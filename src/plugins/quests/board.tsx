@@ -144,9 +144,9 @@ export function Board(props: Props) {
             <span style={{ color: 'var(--ui-line)' }}>{'★'.repeat(5 - r.stars)}</span>
           </div>
           <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('Рейтинг острова · {n} очков уюта', { n: r.score })}</div>
-          {r.tips.map((t) => (
-            <div key={t} style={{ fontSize: '13px' }}>
-              💡 {t}
+          {r.tips.map((tip) => (
+            <div key={tip} style={{ fontSize: '13px' }}>
+              💡 {t(tip)}
             </div>
           ))}
         </div>

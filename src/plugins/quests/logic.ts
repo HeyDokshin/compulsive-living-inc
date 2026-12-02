@@ -79,6 +79,7 @@ export interface Rating {
   tips: string[]
 }
 
+// tips are interface texts: shown through t() on the board (their English is in core's ui.json5)
 const PARTS: Array<{ key: keyof RatingInput; weight: number; cap: number; tip: string }> = [
   { key: 'decor', weight: 4, cap: 120, tip: 'Поставьте на острове больше поделок: скамейки, фонари, заборы.' },
   { key: 'flowers', weight: 1, cap: 80, tip: 'Посадите цветы — они делают остров наряднее.' },

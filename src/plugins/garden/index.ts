@@ -40,7 +40,7 @@ declare module '@sdk' {
 }
 
 const COLOR_NAMES: Record<string, string> = {
-  red: 'красный',
+  red: t('красный'),
   white: t('белый'),
   yellow: t('жёлтый'),
   pink: t('розовый'),

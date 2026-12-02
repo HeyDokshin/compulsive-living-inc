@@ -4,6 +4,8 @@ import { blinkAmount, moodOfLine, mouthOpen, stepBlink, stripTag, BLINK_SECONDS 
 describe('faces', () => {
   it('reads the mood of a line: tag, words, punctuation', () => {
     expect(moodOfLine('[sad] Всё хорошо!')).toBe('sad')
+    expect(moodOfLine("Hooray, it's you!")).toBe('joy')
+    expect(moodOfLine('I miss our chats.')).toBe('sad')
     expect(stripTag('[sad] Всё хорошо!')).toBe('Всё хорошо!')
     expect(moodOfLine('Ура, ты пришёл!')).toBe('joy')
     expect(moodOfLine('Мне так жаль…')).toBe('sad')

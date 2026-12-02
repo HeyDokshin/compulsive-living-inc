@@ -12,16 +12,17 @@ export function stripTag(text: string): string {
   return text.replace(TAGS, '').trim()
 }
 
+// Russian and English (the lines come in either language)
 const WORDS: Array<[Expression, RegExp]> = [
-  ['love', /❤|♥|💕|обожаю|люблю|прелесть|чудо как/i],
-  ['sad', /жаль|грустн|скуча|увы|эх[,.!…\s]|печал|плак|одиноко|прощай/i],
+  ['love', /❤|♥|💕|обожаю|люблю|прелесть|чудо как|\badore|\blove\b|\blovely\b/i],
+  ['sad', /жаль|грустн|скуча|увы|эх[,.!…\s]|печал|плак|одиноко|прощай|\bsad\b|\bsorry\b|\bmiss\b|\balas\b|\blonely\b|\bcry\b/i],
   // whole words: \b knows only Latin letters ("мой" must not read as "ой")
-  ['angry', /(?<!\p{L})фу(?!\p{L})|хмф|грр|не люблю|сердит|злит|безобраз|ну уж нет/iu],
-  ['sleepy', /зев|сонн|спать|спим|хр-р|ночи|устал/i],
-  ['surprised', /\?!|!\?|(?<!\p{L})(ой|ого)(?!\p{L})|неужели|правда\?|вот это да|ух ты/iu],
-  ['shy', /смущ|стесн|краснею|неловко/i],
-  ['thinking', /(?<!\p{L})хм+|интересно\.\.\.|интересно…|дума(ю|ет)|может быть|наверное/iu],
-  ['joy', /ура|здорово|отлично|чудесн|прекрасн|замечательн|потрясающ|класс/i],
+  ['angry', /(?<!\p{L})фу(?!\p{L})|хмф|грр|не люблю|сердит|злит|безобраз|ну уж нет|\bhmph\b|\bgrr\b|can't stand|\bugh\b/iu],
+  ['sleepy', /зев|сонн|спать|спим|хр-р|ночи|устал|\byawn|\bsleep|\btired\b|\bzzz/i],
+  ['surprised', /\?!|!\?|(?<!\p{L})(ой|ого)(?!\p{L})|неужели|правда\?|вот это да|ух ты|\bwow\b|\breally\?|\bimagine that\b/iu],
+  ['shy', /смущ|стесн|краснею|неловко|\bblush|\bawkward\b/i],
+  ['thinking', /(?<!\p{L})хм+|интересно\.\.\.|интересно…|дума(ю|ет)|может быть|наверное|\bhm+\b|\bi wonder\b|\bmaybe\b|\bperhaps\b|\bprobably\b/iu],
+  ['joy', /ура|здорово|отлично|чудесн|прекрасн|замечательн|потрясающ|класс|\bhooray\b|\bgreat\b|\bwonderful\b|\bexcellent\b|\bamazing\b|\bbrilliant\b/i],
 ]
 
 /**

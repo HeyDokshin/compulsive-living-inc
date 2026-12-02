@@ -90,7 +90,7 @@ const Config = z.object({
 
 const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils' }
 const KIND_VERB: Record<Kind, string> = { fish: t('Поймана рыба'), bug: t('Поймано насекомое'), fossil: t('Окаменелость') }
-const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости' }
+const KIND_TITLE: Record<Kind, string> = { fish: t('Рыбы'), bug: t('Насекомые'), fossil: t('Окаменелости') }
 const PLACE_NAMES: Record<string, string> = {
   river: t('река'),
   pond: t('пруд'),
