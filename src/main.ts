@@ -34,5 +34,13 @@ void game
     setTimeout(() => splash?.remove(), 700)
   })
 
+// Served from the web (not opened from disk): installable, and kept for offline play.
+if (import.meta.env.PROD && location.protocol.startsWith('http')) {
+  const link = (rel: string, href: string) => document.head.append(Object.assign(document.createElement('link'), { rel, href }))
+  link('manifest', 'manifest.webmanifest')
+  link('apple-touch-icon', 'icon-192.png')
+  if ('serviceWorker' in navigator) void navigator.serviceWorker.register('sw.js').catch(() => undefined)
+}
+
 // Handy in the browser devtools: `game.entities.world.entities`
 Object.assign(globalThis, { game })

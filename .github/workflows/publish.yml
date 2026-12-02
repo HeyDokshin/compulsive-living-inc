@@ -38,6 +38,8 @@ jobs:
         run: |
           mkdir site
           cp dist/index.html site/index.html
+          # installable from the page, playable offline (index.html works without these too)
+          cp dist/manifest.webmanifest dist/sw.js dist/icon-*.png site/
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages

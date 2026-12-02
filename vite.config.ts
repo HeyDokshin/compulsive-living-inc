@@ -5,6 +5,8 @@ import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import JSON5 from 'json5'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { ICON_SIZES, icon, manifest, serviceWorker } from './tools/build/pwa'
+import pkg from './package.json' with { type: 'json' }
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
@@ -57,11 +59,28 @@ function pluginHotReload(): Plugin {
   }
 }
 
+/**
+ * Next to the one-file build: what installs the game from its page and keeps it for offline play
+ * (manifest, service worker, icons). index.html needs none of it; opened from disk it skips them.
+ */
+function pwaFiles(): Plugin {
+  return {
+    name: 'cl-pwa-files',
+    apply: 'build',
+    generateBundle() {
+      const icons = ICON_SIZES.map((s) => `icon-${s}.png`)
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: manifest(pkg.version) })
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorker(pkg.version, ['index.html', 'manifest.webmanifest', ...icons]) })
+      ICON_SIZES.forEach((s, i) => this.emitFile({ type: 'asset', fileName: icons[i]!, source: icon(s) }))
+    },
+  }
+}
+
 export default defineConfig(({ command }) => ({
   // Build = one self-contained dist/index.html (scripts, worker, content inlined):
   // open it with a double click, no server needed.
   base: './',
-  plugins: [devConfigWriter(), pluginHotReload(), ...(command === 'build' ? [viteSingleFile()] : [])],
+  plugins: [devConfigWriter(), pluginHotReload(), ...(command === 'build' ? [viteSingleFile(), pwaFiles()] : [])],
   // UI is written in TSX with Preact.
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   resolve: {
