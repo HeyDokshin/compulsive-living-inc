@@ -43,13 +43,15 @@ interface Shared {
   clickAt: number
   /** Seconds until the grid path is next checked for corners to cut. */
   lookIn: number
+  /** performance.now() of the last movement key, stick or action key (the marker is for them, not the mouse). */
+  keysAt: number
   /** Step rule between columns for click-to-walk (set in start). */
   canStep: ((a: Cell, b: Cell) => boolean) | null
 }
 const shared = new WeakMap<object, Shared>()
 const stateOf = (api: PluginApi) => {
   let st = shared.get(api)
-  if (!st) shared.set(api, (st = { walk: null, useHeld: false, clickHeld: false, clickAt: 0, lookIn: 0, canStep: null }))
+  if (!st) shared.set(api, (st = { walk: null, useHeld: false, clickHeld: false, clickAt: 0, lookIn: 0, keysAt: -Infinity, canStep: null }))
   return st
 }
 
@@ -94,8 +96,11 @@ const Config = z.object({
   /** Seconds the mouse cursor keeps showing the hovered cell after it stops moving. */
   hoverTimeout: z.number().min(0).max(30).default(4).meta({ label: 'hover timeout (s)', step: 0.5 }),
   cursor: z.boolean().default(true),
-  /** Show the marker on the cell under the mouse too (off: only the cell in front and where a click walks). */
-  cursorOnHover: z.boolean().default(false).meta({ label: 'cursor on hover' }),
+  /**
+   * Draw the cell marker while the mouse is in use too (under it, in front, where a click walks).
+   * Off: with the mouse there is no frame on the blocks, only the hint; keys and gamepad bring it back.
+   */
+  cursorOnHover: z.boolean().default(false).meta({ label: 'cursor with mouse' }),
   /** The marker hides on cells this much higher than the feet (walls). */
   markerMaxRise: z.number().min(0.5).max(10).default(1.6).meta({ label: 'marker max rise', step: 0.1 }),
   cursorColor: z.string().default('#ffffff').meta({ color: true }),
@@ -181,6 +186,7 @@ export default definePlugin({
           let tx = 0
           let tz = 0
           if (mag > 0.01) {
+            st.keysAt = performance.now()
             st.walk = null // keys/stick take over from click-to-walk
             api.render.camera.screenToWorldDir(r, u, dir)
             const len = Math.hypot(dir.x, dir.z) || 1
@@ -333,7 +339,10 @@ export default definePlugin({
       priority: 800,
       run: ({ dt }) => {
         const walking = st.walk?.target
-        cursor.update(player, dt, walking ?? hovered(), !walking && !cfg.cursorOnHover)
+        // the mouse moved since the last key: it is what one plays with now, no frame on the blocks
+        const ptr = api.input.pointer
+        const mouse = ptr.inside && ptr.movedAt > st.keysAt
+        cursor.update(player, dt, walking ?? hovered(), !cfg.cursorOnHover && (mouse || !!walking))
       },
     })
     api.ui.slot('hud.bottom', () => <Hint cursor={cursor} cfg={cfg} api={api} />)
@@ -351,6 +360,7 @@ export default definePlugin({
     let modalAt = -Infinity
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
+      st.keysAt = performance.now()
       if (!api.ui.modalOpen.value && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
     })
     api.systems.add({
@@ -369,7 +379,10 @@ export default definePlugin({
     })
     // The second action: rotate, take, put away… (shown next to the main one in the hint).
     const altKey = api.input.action('useAlt', ['KeyF', 'Pad2'], 'Второе действие')
-    api.input.on(altKey, () => act(cursor.front.x, cursor.front.z, 'secondary'))
+    api.input.on(altKey, () => {
+      st.keysAt = performance.now()
+      act(cursor.front.x, cursor.front.z, 'secondary')
+    })
 
     // Click: walk next to the clicked cell and act on it (or just walk there).
     const standY = (x: number, z: number): number | null => {
@@ -497,7 +510,7 @@ class Cursor {
     this.mesh.renderOrder = 2
   }
 
-  /** `quiet`: a hovered cell is resolved (hint, target) but the marker is not drawn on it. */
+  /** `quiet`: the cell is resolved (hint, target) but no marker is drawn (playing with the mouse). */
   update(e: Entity, dt: number, pointed: Cell | null = null, quiet = false): void {
     this.time += dt
     const t = e.transform
@@ -505,7 +518,7 @@ class Cursor {
     const show = this.cfg.cursor && !this.api.ui.modalOpen.value && !!t && !!view
     // the marker fades out and in instead of blinking
     const mat = this.mesh.material as InstanceType<Three['MeshBasicMaterial']>
-    const goal = show && !(pointed && quiet) && !this.high ? 1 : 0
+    const goal = show && !quiet && !this.high ? 1 : 0
     mat.opacity += (goal - mat.opacity) * Math.min(1, dt * 12)
     this.mesh.visible = mat.opacity > 0.01
     if (!show) return
