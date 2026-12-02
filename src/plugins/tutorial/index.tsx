@@ -229,8 +229,8 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
       <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.35 }}>{current.text}</div>
       {current.keys?.length ? (
         <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-          {current.keys.map((k) => (
-            <ui.Key key={k}>{k.includes(':') ? api.input.keyLabel(k) : k}</ui.Key>
+          {[...new Set(current.keys.map((k) => (k.includes(':') ? api.input.keyLabel(k) : k)))].filter(Boolean).map((label) => (
+            <ui.Key key={label}>{label}</ui.Key>
           ))}
         </div>
       ) : null}

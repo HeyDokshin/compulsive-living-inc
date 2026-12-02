@@ -19,6 +19,9 @@ const KEY_TO_CODE: Record<string, string> = {
   ArrowRight: 'ArrowRight',
 }
 
+/** A phone or tablet (the main pointer is a finger): play starts in touch mode. */
+const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+
 /** Physical key code; falls back to `key` for synthetic/virtual keyboards that leave `code` empty. */
 export function keyCodeOf(e: KeyboardEvent): string {
   if (e.code) return e.code
@@ -61,8 +64,21 @@ export class Input {
 
   /** Bumps when bindings or the device in use change (key caps on screen follow). */
   private shown = signal(0)
-  /** What the player touched last. */
-  private device: Device = 'keyboard'
+  /** What the player touched last (read in a component, it stays current). */
+  readonly deviceNow = signal<Device>(COARSE ? 'touch' : 'keyboard')
+  private device: Device = COARSE ? 'touch' : 'keyboard'
+  /** Icons of the on-screen buttons that do actions (shown instead of key caps when playing by touch). */
+  private touchIcons = new Map<string, string>()
+  setTouchIcon(action: string, icon: string | null): void {
+    if (icon) this.touchIcons.set(action, icon)
+    else this.touchIcons.delete(action)
+    this.shown.value++
+  }
+  /** Fingers on the screen (pointer id → client position); two of them pinch to zoom. */
+  private fingers = new Map<number, { x: number; y: number }>()
+  private pinch = 0
+  /** Wheel units per pixel of pinch (spread the fingers = zoom in). */
+  pinchScale = 4
   /** Asked first about gamepad presses: true = taken (menus). */
   capture?: (code: string) => boolean
 
@@ -88,6 +104,8 @@ export class Input {
   /** Key cap text of an action for the device in use (read in a component, it stays current). */
   keyLabel(action: string): string {
     this.shown.value
+    // fingers have no keys: an on-screen button's icon, a tap for what the pointer does, else nothing
+    if (this.device === 'touch') return this.touchIcons.get(action) ?? (this.keysOf(action).includes('Mouse0') ? '👆' : '')
     const code = shownKey(this.keysOf(action), this.device)
     return code ? keyName(code) : '—'
   }
@@ -95,7 +113,19 @@ export class Input {
   private setDevice(device: Device): void {
     if (device === this.device) return
     this.device = device
+    this.deviceNow.value = device
     this.shown.value++
+  }
+
+  /**
+   * An on-screen button held or let go: the action's first key goes down or up as if pressed (its
+   * listeners run on the way down).
+   */
+  hold(action: string, down: boolean): void {
+    const code = this.keysOf(action)[0]
+    if (!code) return
+    if (down) this.pressFn?.(code)
+    else this.down.delete(code)
   }
 
   keysOf(id: string): string[] {
@@ -168,9 +198,9 @@ export class Input {
       const t = e.target as HTMLElement | null
       return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
     }
-    const press = (code: string, e?: Event) => {
+    const press = (code: string, e?: Event, device?: Device) => {
       const pad = isPadCode(code)
-      this.setDevice(pad ? 'gamepad' : 'keyboard')
+      this.setDevice(device ?? (pad ? 'gamepad' : this.device === 'touch' && !e ? 'touch' : 'keyboard'))
       if (pad && this.capture?.(code)) return
       if (!this.down.has(code)) {
         this.pressed.add(code)
@@ -190,37 +220,83 @@ export class Input {
       press(code, e)
     }
     const ku = (e: KeyboardEvent) => this.down.delete(keyCodeOf(e))
-    const md = (e: MouseEvent) => press(`Mouse${e.button}`, e)
-    const mu = (e: MouseEvent) => this.down.delete(`Mouse${e.button}`)
-    const wh = (e: WheelEvent) => {
-      this.wheel += e.deltaY
-      e.preventDefault()
-    }
-    const blur = () => this.down.clear()
-    const mm = (e: MouseEvent) => {
+    // Pointer events: the mouse as before; one finger is the left button (tap to walk, hold to sneak
+    // after it), two fingers pinch to zoom and lift the button so nobody walks off.
+    const here = (e: PointerEvent) => {
       this.pointer.x = e.clientX
       this.pointer.y = e.clientY
       this.pointer.inside = true
       this.pointer.movedAt = performance.now()
     }
-    const ml = () => (this.pointer.inside = false)
-    target.addEventListener('mousemove', mm)
-    target.addEventListener('mouseleave', ml)
+    const spread = () => {
+      const [a, b] = [...this.fingers.values()]
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+    }
+    const pd = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') {
+        here(e)
+        return press(`Mouse${e.button}`, e, 'keyboard')
+      }
+      e.preventDefault()
+      this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (this.fingers.size === 1) {
+        here(e)
+        press('Mouse0', undefined, 'touch')
+      } else {
+        this.down.delete('Mouse0')
+        this.pinch = spread()
+      }
+    }
+    const pm = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return here(e)
+      const f = this.fingers.get(e.pointerId)
+      if (!f) return
+      f.x = e.clientX
+      f.y = e.clientY
+      if (this.fingers.size === 1) here(e)
+      else if (this.fingers.size === 2) {
+        const now = spread()
+        this.wheel -= (now - this.pinch) * this.pinchScale
+        this.pinch = now
+      }
+    }
+    const pu = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return this.down.delete(`Mouse${e.button}`)
+      this.fingers.delete(e.pointerId)
+      if (!this.fingers.size) this.down.delete('Mouse0')
+    }
+    const wh = (e: WheelEvent) => {
+      this.wheel += e.deltaY
+      e.preventDefault()
+    }
+    const blur = () => {
+      this.down.clear()
+      this.fingers.clear()
+    }
+    const ml = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') this.pointer.inside = false
+    }
+    // the page doesn't scroll or zoom under the fingers: the game takes them
+    target.style.touchAction = 'none'
+    target.addEventListener('pointermove', pm)
+    target.addEventListener('pointerleave', ml)
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
     window.addEventListener('blur', blur)
-    target.addEventListener('mousedown', md)
-    window.addEventListener('mouseup', mu)
+    target.addEventListener('pointerdown', pd)
+    window.addEventListener('pointerup', pu)
+    window.addEventListener('pointercancel', pu)
     target.addEventListener('wheel', wh, { passive: false })
     this.detach = () => {
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)
       window.removeEventListener('blur', blur)
-      target.removeEventListener('mousedown', md)
-      window.removeEventListener('mouseup', mu)
+      target.removeEventListener('pointerdown', pd)
+      window.removeEventListener('pointerup', pu)
+      window.removeEventListener('pointercancel', pu)
       target.removeEventListener('wheel', wh)
-      target.removeEventListener('mousemove', mm)
-      target.removeEventListener('mouseleave', ml)
+      target.removeEventListener('pointermove', pm)
+      target.removeEventListener('pointerleave', ml)
     }
   }
 

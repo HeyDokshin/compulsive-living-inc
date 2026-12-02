@@ -24,6 +24,10 @@ const CSS = `
 .cl-phone-label { font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; }
 .cl-phone-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; font-weight: 800; font-size: 16px; }
 .cl-phone-back { border: none; background: #f1e4cc; width: 32px; height: 32px; border-radius: 50%; font-size: 16px; cursor: pointer; color: inherit; }
+/* by touch: bigger targets */
+[data-input='touch'] .cl-phone-back { width: 44px; height: 44px; }
+[data-input='touch'] .cl-phone-tile { width: 70px; height: 70px; }
+[data-input='touch'] .cl-phone-label { font-size: 13px; }
 .cl-ms { margin: 8px 6px; padding: 10px 12px; border-radius: 22px; background: var(--ui-pat-stars), #fffaf0; box-shadow: 0 2px 8px rgba(90, 60, 30, 0.1); }
 .cl-ms-top { display: flex; gap: 10px; align-items: center; }
 .cl-ms-icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 34%; background: #fff0c8; }

@@ -91,6 +91,12 @@ export interface PluginApi {
     readonly stick: { readonly x: number; readonly y: number }
     /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. */
     readonly pointer: { readonly x: number; readonly y: number; readonly inside: boolean; readonly movedAt: number }
+    /** What the player plays with right now: 'keyboard' (and mouse), 'gamepad' or 'touch' (read in a component, it stays current). */
+    readonly device: ReadonlySignal<'keyboard' | 'gamepad' | 'touch'>
+    /** An on-screen button held down or let go: the action behaves as if its key were. */
+    hold(action: string, down: boolean): void
+    /** The icon of the on-screen button for an action: shown in place of its key cap when playing by touch. */
+    touchIcon(action: string, icon: string): void
   }
 
   commands: {

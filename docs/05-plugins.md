@@ -49,6 +49,7 @@ export default definePlugin({
 | сервис `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Привет!')` — эмоция или реплика над головой; событие `emotes:shown`; эмоции — реестр `emotes:emotes` |
 | `biped.action = { name, t: 0 }` | анимация: `swing`, `pickup`, `wave`, `cheer`, `nod`, `sad`, `clap` |
 | `api.commands.register(...)` | команда консоли (`` ` `` / `ё`) |
+| `api.input.device` / `api.input.hold(action, down)` / `api.input.touchIcon(action, icon)` | чем играют сейчас (`keyboard` · `gamepad` · `touch`); экранная кнопка держит действие; значок кнопки вместо клавиши в подсказках при игре пальцем |
 | `api.render.add(object3D)` | объект сцены three.js |
 | `api.render.voxelModel(id, { scale?, palette?, shadow? })` / `api.render.instanced(id, places, { palette? })` | модель как объект three.js (`shadow: false` — без своей тени); много неподвижных копий одной модели одним вызовом отрисовки на часть модели (`places`: `{ x, y, z, rotY?, scale? }`), освобождать — `obj.userData.dispose()` |
 | `api.world.getBlock / setBlock / isSolid / surfaceY` | воксельный мир; `setBlock` проходит через хук `world:beforeSetBlock` |

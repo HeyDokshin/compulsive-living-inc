@@ -89,6 +89,14 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-slotbox.selected { border-color: var(--ui-accent); background: #eef9f3; }
 .cl-slotbox.equipped::after { content: '✦'; position: absolute; top: 2px; left: 6px; color: var(--ui-gold); font-size: 13px; }
 .cl-slotbox img { width: 48px; height: 48px; pointer-events: none; }
+
+/* Playing by touch: targets a finger can hit (about 44 px and more), a little more room between them. */
+[data-input='touch'] .cl-btn { padding: 12px 22px; font-size: 16px; min-height: 46px; }
+[data-input='touch'] .cl-close { width: 44px; height: 44px; font-size: 18px; }
+[data-input='touch'] .cl-row { padding: 12px 14px; min-height: 46px; }
+[data-input='touch'] .cl-grid { gap: 10px; }
+[data-input='touch'] .cl-slotbox:hover { transform: none; }
+[data-input='touch'] .cl-title-btn { min-height: 52px; }
 .cl-count { position: absolute; right: 4px; bottom: 2px; font-size: 12px; font-weight: 800; background: #fff;
   border-radius: 999px; padding: 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 

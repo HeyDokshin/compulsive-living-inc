@@ -71,6 +71,12 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       wasPressed: (a) => game.input.wasPressed(a),
       on: (a, fn) => track(game.input.on(a, fn)),
       consumeWheel: () => game.input.consumeWheel(),
+      device: game.input.deviceNow,
+      hold: (a, down) => game.input.hold(a, down),
+      touchIcon: (a, icon) => {
+        game.input.setTouchIcon(a, icon)
+        track(() => game.input.setTouchIcon(a, null))
+      },
     },
     commands: {
       register: (cmd) => game.commands.register({ ...cmd, id: cmd.id ?? `${owner}:${cmd.name}` }, owner),

@@ -1,3 +1,4 @@
+import { effect } from '@preact/signals'
 import JSON5 from 'json5'
 import type { ZodType } from 'zod'
 import { h } from 'preact'
@@ -207,6 +208,8 @@ export class Game {
     this.ui.mount(document.body)
     this.ui.onSound = (id) => this.sounds.has(id) && this.audio.play(id)
     this.input.capture = (code) => this.ui.navigate(code)
+    // the UI knows what the player plays with: fingers get bigger targets (theme: [data-input=touch])
+    effect(() => void (document.documentElement.dataset.input = this.input.deviceNow.value))
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')
