@@ -5,7 +5,7 @@
  * things, become friends (5 hearts → a photo), move in every few days and sometimes think about
  * moving away.
  */
-import { definePlugin, findPath, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, findPath, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal, t } from '@sdk'
 import { Talk } from './talkUi'
 import { setupHomes } from './homes'
 import { activityAt, fill, hearts, lettersDue, MAX_POINTS, pickLine, type LetterTopic, type LineDef } from './talk'
@@ -113,7 +113,10 @@ const Config = z.object({
     })
     .prefault({}),
   /** What friendship is called at each number of hearts (0…5). */
-  levels: z.array(z.string()).length(6).default(['Незнакомец', 'Знакомый', 'Приятель', 'Друг', 'Близкий друг', 'Лучший друг']),
+  levels: z
+    .array(z.string())
+    .length(6)
+    .default([t('Незнакомец'), t('Знакомый'), t('Приятель'), t('Друг'), t('Близкий друг'), t('Лучший друг')]),
   /** Letters: the morning chance that one friend (2+ hearts) just writes, and that a letter has something inside. */
   letterChance: z.number().min(0).max(1).default(0.2).meta({ label: 'chat letter chance', step: 0.05 }),
   letterGiftChance: z.number().min(0).max(1).default(0.5).meta({ label: 'letter gift chance', step: 0.05 }),
@@ -129,12 +132,12 @@ const Config = z.object({
   requestBells: z.tuple([z.number().int(), z.number().int()]).default([300, 1200]),
   /** Things a villager may ask for: a tag and how they say it. */
   requests: z.array(z.object({ tag: z.string(), label: z.string() })).default([
-    { tag: '#collection:fish', label: 'любую рыбу' },
-    { tag: '#collection:bugs', label: 'любое насекомое' },
-    { tag: '#core:fruits', label: 'какой-нибудь фрукт' },
-    { tag: '#garden:flowers', label: 'цветок' },
-    { tag: '#core:materials', label: 'немного материалов' },
-    { tag: '#core:beach_finds', label: 'что-нибудь с пляжа' },
+    { tag: '#collection:fish', label: t('любую рыбу') },
+    { tag: '#collection:bugs', label: t('любое насекомое') },
+    { tag: '#core:fruits', label: t('какой-нибудь фрукт') },
+    { tag: '#garden:flowers', label: t('цветок') },
+    { tag: '#core:materials', label: t('немного материалов') },
+    { tag: '#core:beach_finds', label: t('что-нибудь с пляжа') },
   ]),
   /** Neighbours come up to say hello once a day: from this close (cells), not more often than every so many seconds. */
   hailRadius: z.number().min(0).max(20).default(8).meta({ label: 'hail radius', step: 0.5 }),
@@ -147,7 +150,7 @@ const Config = z.object({
   stride: z.number().min(0.2).max(3).default(0.9).meta({ step: 0.05 }),
   stepVolume: z.number().min(0).max(1).default(0.35).meta({ label: 'step volume', step: 0.05 }),
   /** What villagers call a player without a name. */
-  playerName: z.string().default('сосед'),
+  playerName: z.string().default(t('сосед')),
   /** Watering can villagers carry (they water flowers through the interaction matrix). */
   tool: z.string().default('core:watering_can'),
 })
@@ -252,8 +255,8 @@ export default definePlugin({
         if (pieces.has(photoId(v))) continue
         pieces.register({
           id: photoId(v),
-          name: `Фото: ${v.name}`,
-          description: `${v.name} подарил${v.she ? 'а' : ''} на память.`,
+          name: t('Фото: {name}', { name: v.name }),
+          description: t('{name} подарил{a} на память.', { name: v.name, a: v.she ? 'а' : '' }),
           model: 'villagers:photo',
           price: 0,
           stack: 1,
@@ -316,7 +319,7 @@ export default definePlugin({
           if (ex >= x0 && ex < x0 + 3 && ez >= z0 && ez < z0 + 4 && !e.inventory) api.entities.despawn(e)
         }
         return api.entities.spawn({
-          name: `Дом: ${v.name}`,
+          name: t('Дом: {name}', { name: v.name }),
           transform: { x: x0 + 1.5, y, z: z0 + 1.5, rotY: 0 },
           model: { shape: 'voxel', ref: 'villagers:house', palette: v.house, size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
           blocker: { w: 3, d: 3, h: 4 },
@@ -371,8 +374,11 @@ export default definePlugin({
         leaving: -1,
       }
       if (!quiet) {
-        state.value.news = [...state.value.news, `К нам переехал${v.she ? 'а' : ''} ${v.name} (${v.animal})! Загляните познакомиться.`]
-        api.ui.toast(`На остров переехал${v.she ? 'а' : ''} ${v.name}!`, { ms: 3500 })
+        state.value.news = [
+          ...state.value.news,
+          t('К нам переехал{a} {name} ({animal})! Загляните познакомиться.', { a: v.she ? 'а' : '', name: v.name, animal: v.animal }),
+        ]
+        api.ui.toast(t('На остров переехал{a} {name}!', { a: v.she ? 'а' : '', name: v.name }), { ms: 3500 })
       }
       touch()
       api.events.emit('villagers:movedIn', { id: v.id })
@@ -406,7 +412,7 @@ export default definePlugin({
         phrase: v.phrase,
         animal: v.animal,
         player: api.session.player || cfg.playerName,
-        a: v.she ? 'а' : '',
+        a: v.she ? t('а') : '',
         hearts: hearts(r.points),
         level: cfg.levels[hearts(r.points)]!.toLowerCase(),
         ...extra,
@@ -416,7 +422,7 @@ export default definePlugin({
       const present = gift ? somethingFrom(v) : undefined
       // a postscript about what's in the envelope
       const ps = present
-        ? fill(pickLine(lines.all(), 'letter_ps', { ...situation(v, r), hour: 12 }, Math.random) ?? '{item} — тебе.', {
+        ? fill(pickLine(lines.all(), 'letter_ps', { ...situation(v, r), hour: 12 }, Math.random) ?? t('{item} — тебе.'), {
             item: items.get(present)?.name ?? present,
             phrase: v.phrase,
           })
@@ -459,7 +465,7 @@ export default definePlugin({
       if (home) api.entities.despawn(home)
       visits.clear(id)
       delete state.value.residents[id]
-      if (v) state.value.news = [...state.value.news, `${v.name} переехал${v.she ? 'а' : ''} на другой остров. Будем скучать!`]
+      if (v) state.value.news = [...state.value.news, t('{name} переехал{a} на другой остров. Будем скучать!', { name: v.name, a: v.she ? 'а' : '' })]
       touch()
       api.events.emit('villagers:movedOut', { id })
     }
@@ -637,7 +643,7 @@ export default definePlugin({
         { personality: v.personality, hour: api.time.hour, raining: raining(), hearts: hearts(r.points), season: api.time.season },
         Math.random,
       )
-      return fill(text ?? '', { name: v.name, phrase: v.phrase, animal: v.animal, player: api.session.player || cfg.playerName, a: v.she ? 'а' : '' })
+      return fill(text ?? '', { name: v.name, phrase: v.phrase, animal: v.animal, player: api.session.player || cfg.playerName, a: v.she ? t('а') : '' })
     }
     const moodOf = (b: Brain): string => {
       if (raining() && Math.random() < 0.6) return 'emotes:rain'
@@ -840,7 +846,7 @@ export default definePlugin({
       entity: 'villager',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${defs.get(ctx.target!.villager!.id)?.name ?? ''}`,
+      label: (ctx) => t('Поговорить: {name}', { name: defs.get(ctx.target!.villager!.id)?.name ?? '' }),
       when: (ctx) => !brains.get(ctx.target!)?.asleep,
       run: (ctx) => {
         talking.value = ctx.target!
@@ -855,7 +861,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'core:dig',
-      label: 'Постучать',
+      label: t('Постучать'),
       run: (ctx) => {
         const id = ctx.target!.villagerHome!.id
         const v = defs.get(id)
@@ -866,7 +872,11 @@ export default definePlugin({
           visits.enter(ctx.actor, id)
           return
         }
-        api.ui.toast(b?.asleep ? `Тишина… ${v?.name ?? 'Кто-то'} спит. Zzz` : `${v?.name ?? 'Хозяин'} сейчас гуляет где-то на острове.`)
+        api.ui.toast(
+          b?.asleep
+            ? t('Тишина… {name} спит. Zzz', { name: v?.name ?? t('Кто-то') })
+            : t('{name} сейчас гуляет где-то на острове.', { name: v?.name ?? t('Хозяин') }),
+        )
       },
     })
     api.events.on('ui:closed', ({ id }) => {
@@ -878,7 +888,7 @@ export default definePlugin({
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('villagers:talk', () => talking.value)
     api.ui.window({
       id: 'villagers:talk',
-      title: 'Разговор',
+      title: t('Разговор'),
       backdrop: 'clear',
       align: 'bottom',
       component: () => (
@@ -899,7 +909,7 @@ export default definePlugin({
           const asks = Object.entries(st.residents)
             .filter(([, r]) => r.request)
             .map(([id]) => defs.get(id)?.name)
-          return asks.length ? { icon: '📝', text: `Ждут вашей помощи: ${asks.join(', ')}.` } : null
+          return asks.length ? { icon: '📝', text: t('Ждут вашей помощи: {who}.', { who: asks.join(', ') }) } : null
         },
       })
     } catch {
@@ -909,7 +919,7 @@ export default definePlugin({
       api.registry('tutorial:steps').register({
         id: 'villagers:tutorial_talk',
         order: 72,
-        text: 'Поговорите с кем-нибудь из соседей.',
+        text: t('Поговорите с кем-нибудь из соседей.'),
         keys: ['player:use'],
         event: 'ui:opened',
         when: (p: { id: string }) => p.id === 'villagers:talk',
@@ -920,14 +930,15 @@ export default definePlugin({
 
     api.commands.register({
       name: 'villagers',
-      description:
+      description: t(
         'Жители: villagers · villagers add [id] · villagers friend <id> <очки> · villagers leave <id> · villagers visit [id] (в гости) · villagers post (утренняя почта сейчас)',
+      ),
       usage: '[add [id] | friend id points | leave id | visit [id] | post]',
       run: ([what, id, n]) => {
         if (what === 'add') {
           const v = id ? defs.get(id.includes(':') ? id : `villagers:${id}`) : newcomers()[0]
-          if (!v || resident(v.id)) throw new Error('нет такого или уже живёт')
-          if (!moveIn(v)) throw new Error('нет места для дома')
+          if (!v || resident(v.id)) throw new Error(t('нет такого или уже живёт'))
+          if (!moveIn(v)) throw new Error(t('нет места для дома'))
         }
         const full = id && (id.includes(':') ? id : `villagers:${id}`)
         if (what === 'friend' && full && resident(full)) {
@@ -946,7 +957,7 @@ export default definePlugin({
           const npc = vid ? npcOf(vid) : undefined
           const home = vid ? homeOf(vid) : undefined
           const pl = player()
-          if (!vid || !npc || !home || !pl) throw new Error('никто не живёт')
+          if (!vid || !npc || !home || !pl) throw new Error(t('никто не живёт'))
           const b = brains.get(npc)
           if (b) Object.assign(b, { home: true, asleep: false, path: [] })
           Object.assign(npc.transform, { x: home.transform.x, z: home.transform.z })
@@ -962,7 +973,7 @@ export default definePlugin({
             const v = defs.get(rid)
             const npc = npcOf(rid)
             const b = npc ? brains.get(npc) : undefined
-            return `${(v?.name ?? rid).padEnd(10)} ${'♥'.repeat(hearts(r.points))}${'♡'.repeat(5 - hearts(r.points))} ${cfg.levels[hearts(r.points)]} · ${b?.asleep ? 'спит' : (b?.activity ?? '')}${r.request ? ` · просит ${r.request.label}` : ''}${r.leaving >= 0 ? ' · собирается уезжать' : ''}`
+            return `${(v?.name ?? rid).padEnd(10)} ${'♥'.repeat(hearts(r.points))}${'♡'.repeat(5 - hearts(r.points))} ${cfg.levels[hearts(r.points)]} · ${b?.asleep ? t('спит') : (b?.activity ?? '')}${r.request ? ` · просит ${r.request.label}` : ''}${r.leaving >= 0 ? t(' · собирается уезжать') : ''}`
           })
           .join('\n')
       },

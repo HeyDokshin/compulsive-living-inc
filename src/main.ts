@@ -1,14 +1,16 @@
 import './engine/hmr'
-import { Game, type GamePlugin } from './engine/Game'
+// first: the language, before anything builds texts
+import './language'
+import { Game } from './engine/Game'
+import { currentLocale } from './engine/i18n'
 import { config } from 'zod'
 import { ru } from 'zod/locales'
 import * as sdk from './sdk'
 import { assetFiles, contentFiles, configFiles, modAssets, modFiles } from './dataFiles'
+import { pluginModules } from './pluginModules'
 
-// Every folder in src/plugins/ with an index.ts (or index.tsx) is a plugin. Add a folder — get a plugin.
-const pluginModules = import.meta.glob<{ default: GamePlugin }>('./plugins/*/index.{ts,tsx}', { eager: true })
-
-config(ru()) // messages about invalid data are shown to players (mods, the content editor)
+// messages about invalid data are shown to players (mods, the content editor): in Russian too
+if (currentLocale() === 'ru') config(ru())
 
 const game = new Game(document.getElementById('app')!)
 

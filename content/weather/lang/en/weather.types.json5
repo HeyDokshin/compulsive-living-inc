@@ -1,0 +1,14 @@
+// English for weather.types: per entry id, the fields that replace the Russian ones.
+{
+  'weather:clear': { name: "Clear", night: { name: "Clear night" } },
+  'weather:fair': { name: "Fair", night: { name: "Fair" } },
+  'weather:cloudy': { name: "Cloudy" },
+  'weather:windy': { name: "Windy" },
+  'weather:fog': { name: "Fog" },
+  'weather:drizzle': { name: "Drizzle" },
+  'weather:rain': { name: "Rain" },
+  'weather:downpour': { name: "Downpour" },
+  'weather:storm': { name: "Thunderstorm" },
+  'weather:snow': { name: "Snow" },
+  'weather:snowfall': { name: "Heavy snow" },
+}

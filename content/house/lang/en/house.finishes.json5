@@ -1,0 +1,14 @@
+// English for house.finishes: per entry id, the fields that replace the Russian ones.
+{
+  'house:wall_cream': { name: "«Cream» wallpaper" },
+  'house:wall_mint': { name: "«Mint» wallpaper" },
+  'house:wall_rose': { name: "«Rose» wallpaper" },
+  'house:wall_sky': { name: "«Sky» wallpaper" },
+  'house:wall_logs': { name: "Log walls" },
+  'house:wall_brick': { name: "Brick wall" },
+  'house:floor_planks': { name: "«Light planks» floor" },
+  'house:floor_dark': { name: "«Dark parquet» floor" },
+  'house:floor_tiles': { name: "«Tiles» floor" },
+  'house:floor_carpet': { name: "«Peach» carpet" },
+  'house:floor_grass': { name: "«Lawn» floor" },
+}

@@ -1,0 +1,15 @@
+// English for museum.dialogue: per entry id, the fields that replace the Russian ones.
+{
+  'museum:greet_first': { lines: ["Oh, hello! I'm Mira — a capybara and, from today, the keeper of this museum. Bring fish, bugs and fossils, and I'll find them a place in the halls."] },
+  'museum:greet': { lines: ["Welcome to the museum! Hush, hush… the exhibits like their peace.", "Oh, it's you! Lovely to see you. Brought something interesting?", "Hello! I was just polishing the cases.", "Ah, a visitor! A museum without visitors is just a very quiet house."] },
+  'museum:pick': { lines: ["[happy] What would you like to give the museum?", "Show me what you've got!"] },
+  'museum:nothing': { lines: ["[thinking] Hm… nothing in your pockets is new to the museum. But I'm patient!", "Nothing to give yet — we have all of these already. Catch, dig, and come back!"] },
+  'museum:thanks': { lines: ["Wonderful! «{name}» will take its place in the hall. {description}", "Ah, «{name}»! What a find. {description}", "Thank you! I'll put «{name}» in a case right away. {description}"] },
+  'museum:assess': { lines: ["[thinking] Well, well, let's take a closer look… It's a {name}! {description}", "Oh, why, it's a {name}! {description}"] },
+  'museum:assess_dup': { lines: ["We already have this one — keep it or sell it."] },
+  'museum:progress': { lines: ["The museum has {count} of {total} exhibits now. The halls are slowly coming to life!"] },
+  'museum:hint_new': { lines: ["They say there's someone on the island right now who isn't in our collection yet…", "[thinking] I heard new residents turn up on the island at this time of year. Maybe look by the water or the flowers?"] },
+  'museum:hint_none': { lines: ["It seems we already have everything that lives on the island right now. Come back at another time of day or year!"] },
+  'museum:complete': { lines: ["[joy] You've collected absolutely everything! I… I think I'm about to cry with happiness."] },
+  'museum:bye': { lines: ["Do come again!", "Take care of yourself and your net!", "See you! I'll be here, among the cases."] },
+}

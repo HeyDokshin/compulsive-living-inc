@@ -3,7 +3,7 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { definePlugin, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type InteractionContext, type RegistryEntry, t } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -41,13 +41,13 @@ declare module '@sdk' {
 
 const COLOR_NAMES: Record<string, string> = {
   red: 'красный',
-  white: 'белый',
-  yellow: 'жёлтый',
-  pink: 'розовый',
-  orange: 'оранжевый',
-  purple: 'фиолетовый',
-  black: 'чёрный',
-  blue: 'голубой',
+  white: t('белый'),
+  yellow: t('жёлтый'),
+  pink: t('розовый'),
+  orange: t('оранжевый'),
+  purple: t('фиолетовый'),
+  black: t('чёрный'),
+  blue: t('голубой'),
 }
 
 const Config = z.object({
@@ -96,7 +96,7 @@ export default definePlugin({
         if (!reg.has(seeds)) {
           reg.register({
             id: seeds,
-            name: `Семена: ${s.name.toLowerCase()}`,
+            name: t('Семена: {name}', { name: s.name.toLowerCase() }),
             stack: 10,
             model: 'garden:seeds',
             tags: ['garden:seeds'],
@@ -234,7 +234,7 @@ export default definePlugin({
       tool: '#core:watering_cans',
       entity: 'flower',
       priority: 30,
-      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? 'Уже полит' : 'Полить'),
+      label: (ctx) => (ctx.target!.flower!.watered === api.time.dayIndex ? t('Уже полит') : t('Полить')),
       sound: 'core:splash',
       particles: 'core:splash',
       run: (ctx) => {
@@ -251,7 +251,7 @@ export default definePlugin({
       priority: 20,
       anim: 'pickup',
       sound: 'core:pickup',
-      label: 'Сорвать',
+      label: t('Сорвать'),
       when: (ctx) => !ctx.held || !api.registry('items').isTagged(ctx.held, '#core:watering_cans'),
       run: (ctx) => {
         const e = ctx.target!
@@ -259,7 +259,7 @@ export default definePlugin({
         if (!s) return false
         const id = flowerItem(s, e.flower!.color)
         if (items().add(ctx.actor, id, 1) > 0) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(t('Карманы полны'))
           return false
         }
         api.entities.despawn(e)
@@ -280,7 +280,7 @@ export default definePlugin({
       tool: '#garden:flowers',
       block: '#core:flora_soil',
       priority: 12,
-      label: 'Посадить',
+      label: t('Посадить'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -295,7 +295,7 @@ export default definePlugin({
       tool: '#garden:seeds',
       block: '#core:flora_soil',
       priority: 12,
-      label: 'Посеять',
+      label: t('Посеять'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -338,7 +338,7 @@ export default definePlugin({
           [...by]
             .sort()
             .map(([k, n]) => `${String(n).padStart(4)}  ${k}`)
-            .join('\n') || 'цветов нет'
+            .join('\n') || t('цветов нет')
         )
       },
     })

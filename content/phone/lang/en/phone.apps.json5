@@ -1,0 +1,12 @@
+// English for phone.apps: per entry id, the fields that replace the Russian ones.
+{
+  'phone:pockets': { name: "Pockets" },
+  'phone:map': { name: "Map" },
+  'phone:milestones': { name: "Milestones" },
+  'phone:tasks': { name: "Tasks" },
+  'phone:book': { name: "Encyclopedia" },
+  'phone:prices': { name: "Today's prices" },
+  'phone:wardrobe': { name: "Wardrobe" },
+  'phone:emotes': { name: "Emotes" },
+  'phone:menu': { name: "Menu" },
+}

@@ -1,4 +1,4 @@
-import { deepMerge, downloadFile, JSON5, ui, useMemo, useState, type ComponentChildren, type PluginApi, type RegistryEntry, type RegistryView } from '@sdk'
+import { deepMerge, downloadFile, JSON5, ui, useMemo, useState, type ComponentChildren, type PluginApi, type RegistryEntry, type RegistryView, t } from '@sdk'
 import type { EditorConfig, KindDef } from './index'
 import {
   dropEntry,
@@ -70,7 +70,7 @@ export function Editor({ api, cfg, kinds }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(980px, 90vw)' }}>
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <div style={row}>
-          <span style={{ fontWeight: 800 }}>Мод:</span>
+          <span style={{ fontWeight: 800 }}>{t('Мод:')}</span>
           {mods.map((m) => (
             <ui.Button key={m.id} secondary={m.id !== mod.id} onClick={() => setPicked(m.id)}>
               {m.name}
@@ -79,7 +79,7 @@ export function Editor({ api, cfg, kinds }: Props) {
           <NewMod api={api} onDone={(m) => (setPicked(m), bump((n) => n + 1))} />
         </div>
         <ui.Button secondary onClick={() => void api.mods.exportZip(mod.id).then((zip) => downloadFile(`${mod.id}.zip`, zip, 'application/zip'))}>
-          Скачать .zip
+          {t('Скачать .zip')}
         </ui.Button>
       </div>
       <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -87,7 +87,7 @@ export function Editor({ api, cfg, kinds }: Props) {
           <select
             class="cl-input"
             value={registry}
-            aria-label="Что менять"
+            aria-label={t('Что менять')}
             onChange={(e) => {
               setRegistry((e.target as HTMLSelectElement).value)
               setId(null)
@@ -101,7 +101,7 @@ export function Editor({ api, cfg, kinds }: Props) {
               </option>
             ))}
           </select>
-          <input class="cl-input" value={query} placeholder="Поиск по имени или id" onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+          <input class="cl-input" value={query} placeholder={t('Поиск по имени или id')} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
           <div style={{ height: '46vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
             {entries.slice(0, cfg.listLimit).map((e) => (
               <button
@@ -118,11 +118,11 @@ export function Editor({ api, cfg, kinds }: Props) {
                   {typeof e.name === 'string' ? e.name : e.id.split(':')[1]}
                   <small style={{ ...soft, marginLeft: '6px' }}>{e.id}</small>
                 </span>
-                {changed.has(e.id) && <span title="Изменено в этом моде">✏️</span>}
+                {changed.has(e.id) && <span title={t('Изменено в этом моде')}>✏️</span>}
               </button>
             ))}
-            {entries.length > cfg.listLimit && <div style={soft}>…ещё {entries.length - cfg.listLimit}, уточните поиск</div>}
-            {!entries.length && <div style={soft}>Ничего не нашлось.</div>}
+            {entries.length > cfg.listLimit && <div style={soft}>{t('…ещё {n}, уточните поиск', { n: entries.length - cfg.listLimit })}</div>}
+            {!entries.length && <div style={soft}>{t('Ничего не нашлось.')}</div>}
           </div>
         </div>
         <div style={{ flex: '2 1 380px', minWidth: 0 }}>
@@ -153,7 +153,7 @@ export function Editor({ api, cfg, kinds }: Props) {
           ) : (
             <div style={{ ...soft, fontSize: '14px', lineHeight: 1.5 }}>
               Выберите запись слева. Правки сохраняются в мод «{mod.name}» и сразу видны в игре, сами файлы игры не меняются. Чтобы добавить своё, откройте
-              похожую запись и нажмите «Копия».
+              {t('похожую запись и нажмите «Копия».')}
             </div>
           )}
         </div>
@@ -205,7 +205,7 @@ function Form(p: FormProps) {
     if (asText !== null) {
       try {
         const parsed: unknown = JSON5.parse(asText)
-        if (!isObj(parsed)) throw new Error('нужен объект { … }')
+        if (!isObj(parsed)) throw new Error(t('нужен объект { … }'))
         entry = { ...parsed, id: p.isNew && typeof parsed.id === 'string' ? parsed.id : draft.id } as Entry
       } catch (e) {
         return setErrors([`Текст не читается: ${e instanceof Error ? e.message : String(e)}`])
@@ -213,7 +213,7 @@ function Form(p: FormProps) {
     } else if (Object.keys(broken).length) return setErrors(Object.entries(broken).map(([k, m]) => `${k}: ${m}`))
     const problems = api.content.check(registry, entry)
     if (p.isNew && !entry.id.startsWith(`${p.modId}:`)) problems.push(`id: должен начинаться с «${p.modId}:»`)
-    if (p.isNew && api.content.ids(registry).includes(entry.id)) problems.push('id: такой уже есть')
+    if (p.isNew && api.content.ids(registry).includes(entry.id)) problems.push(t('id: такой уже есть'))
     if (base) {
       const lost = removedKeys(base, entry)
       if (lost.length) problems.push(`убрать поля чужой записи нельзя (${lost.join(', ')}) — задайте другое значение`)
@@ -247,12 +247,12 @@ function Form(p: FormProps) {
         </div>
         <span style={soft}>
           {p.isNew
-            ? 'новая запись'
+            ? t('новая запись')
             : p.isOwn
-              ? 'запись мода'
+              ? t('запись мода')
               : p.isChanged
-                ? 'изменено'
-                : (api.content.ownerOf(registry, p.entry.id) ?? '').replace('content:', 'из набора ')}
+                ? t('изменено')
+                : (api.content.ownerOf(registry, p.entry.id) ?? '').replace('content:', t('из набора '))}
         </span>
       </div>
       <div style={{ maxHeight: '46vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '6px' }}>
@@ -291,29 +291,29 @@ function Form(p: FormProps) {
       <div style={{ ...row, justifyContent: 'space-between' }}>
         <div style={row}>
           <ui.Button disabled={busy} onClick={save}>
-            {busy ? 'Сохраняем…' : 'Сохранить'}
+            {busy ? t('Сохраняем…') : t('Сохранить')}
           </ui.Button>
           <ui.Button secondary onClick={() => setAsText(asText === null ? JSON.stringify(draft, null, 2) : null)}>
-            {asText === null ? 'Текстом' : 'Полями'}
+            {asText === null ? t('Текстом') : t('Полями')}
           </ui.Button>
           {p.isNew ? (
             <ui.Button secondary onClick={p.onCancel}>
-              Отмена
+              {t('Отмена')}
             </ui.Button>
           ) : (
             <ui.Button secondary disabled={busy} onClick={() => p.onCopy(p.entry)}>
-              Копия
+              {t('Копия')}
             </ui.Button>
           )}
           {registry === 'items' && !p.isNew && (
             <ui.Button secondary onClick={give}>
-              В карманы
+              {t('В карманы')}
             </ui.Button>
           )}
         </div>
         {!p.isNew && p.isChanged && (
           <ui.Button secondary disabled={busy} onClick={() => (sure ? void work(p.onDrop) : setSure(true))}>
-            {sure ? 'Точно?' : p.isOwn ? 'Удалить' : 'Вернуть как было'}
+            {sure ? t('Точно?') : p.isOwn ? t('Удалить') : t('Вернуть как было')}
           </ui.Button>
         )}
       </div>
@@ -343,7 +343,7 @@ function FieldInput({ field, value, onValue, onBroken }: { field: Field; value: 
     if (raw.trim() === '' && field.kind !== 'text' && field.kind !== 'long') return onValue(undefined)
     if (field.kind === 'number') {
       const n = Number(raw.replace(',', '.'))
-      return Number.isFinite(n) ? onValue(n) : onBroken('нужно число')
+      return Number.isFinite(n) ? onValue(n) : onBroken(t('нужно число'))
     }
     if (field.kind === 'lines')
       return onValue(
@@ -430,10 +430,12 @@ function FirstMod({ api, onDone }: { api: PluginApi; onDone(id: string): void })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(440px, 86vw)' }}>
       <div style={{ fontSize: '14px', lineHeight: 1.5 }}>
-        Здесь можно менять предметы, рецепты, жителей, их реплики и всё остальное — и добавлять своё. Правки живут в вашем моде: файлы игры не меняются, мод
-        можно выключить или отдать другому.
+        {t(
+          'Здесь можно менять предметы, рецепты, жителей, их реплики и всё остальное — и добавлять своё. Правки живут в вашем моде: файлы игры не меняются, мод',
+        )}
+        {t('можно выключить или отдать другому.')}
       </div>
-      <div style={{ fontWeight: 800 }}>Как назовём ваш мод?</div>
+      <div style={{ fontWeight: 800 }}>{t('Как назовём ваш мод?')}</div>
       <NameMod api={api} onDone={onDone} />
     </div>
   )
@@ -445,7 +447,7 @@ function NameMod({ api, onDone }: { api: PluginApi; onDone(id: string): void }) 
   const create = async () => {
     const id = slug(name)
     try {
-      await api.mods.create({ id, name: name.trim() || 'Мой мод', author: api.session.player })
+      await api.mods.create({ id, name: name.trim() || t('Мой мод'), author: api.session.player })
       onDone(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -464,12 +466,12 @@ function NameMod({ api, onDone }: { api: PluginApi; onDone(id: string): void }) 
         style={{ width: '220px' }}
         maxLength={40}
         value={name}
-        placeholder="Мой мод"
-        aria-label="Название мода"
+        placeholder={t('Мой мод')}
+        aria-label={t('Название мода')}
         onInput={(e) => setName((e.target as HTMLInputElement).value)}
       />
       <button type="submit" class="cl-btn">
-        Создать
+        {t('Создать')}
       </button>
       {error && <span style={bad}>{error}</span>}
     </form>

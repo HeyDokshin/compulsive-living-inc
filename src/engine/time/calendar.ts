@@ -1,4 +1,5 @@
 /** Calendar math for the game clock (pure). Local time of the device, like cozy island games. */
+import { currentLocale, t } from '../i18n'
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Hemisphere = 'north' | 'south'
@@ -57,6 +58,8 @@ export const SEASON_NAMES: Record<Season, string> = { spring: 'весна', summ
 export const SEASON_ICONS: Record<Season, string> = { spring: '🌸', summer: '☀️', autumn: '🍂', winter: '❄️' }
 
 export function formatDate(g: GameDate): string {
+  if (currentLocale() !== 'ru')
+    return `${t('Вс,Пн,Вт,Ср,Чт,Пт,Сб').split(',')[g.weekday]}, ${g.day} ${t('янв,фев,мар,апр,мая,июн,июл,авг,сен,окт,ноя,дек').split(',')[g.month]}`
   return `${WEEKDAYS[g.weekday]}, ${g.day} ${MONTHS[g.month]}`
 }
 

@@ -1,0 +1,5 @@
+// English for items: per entry id, the fields that replace the Russian ones.
+{
+  'crafting:paint': { name: "Paint", description: "Repaint a piece at the workbench." },
+  'crafting:bait': { name: "Bait", description: "Throw it in the water — a fish will turn up nearby." },
+}

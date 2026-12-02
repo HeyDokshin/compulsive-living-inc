@@ -3,7 +3,7 @@
  * grow over days), rocks to hit for stone and iron, daily dig spots with fossils. Trees change color
  * with the seasons. Everything advances on `time:day`, including days missed while away.
  */
-import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season, t as tr } from '@sdk'
 import { DEFAULT_RULES, chop, liveDay, newTree, shake, type GrowthRules, type TreeState } from './growth'
 
 export interface TreeKind extends RegistryEntry {
@@ -138,7 +138,7 @@ export default definePlugin({
               instanced: !wobble.has(e),
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
-      e.name = kind ? (t.stage < 2 ? `${kind.name} (молодое)` : kind.name) : 'Дерево'
+      e.name = kind ? (t.stage < 2 ? tr('{name} (молодое)', { name: kind.name }) : kind.name) : tr('Дерево')
       api.render.refreshView(e)
     }
     const refreshAll = () => {
@@ -316,7 +316,7 @@ export default definePlugin({
       entity: 'tree',
       priority: 30,
       anim: 'none',
-      label: (ctx) => (ctx.target!.tree!.stage < 2 ? 'Подрастает…' : 'Потрясти'),
+      label: (ctx) => (ctx.target!.tree!.stage < 2 ? tr('Подрастает…') : tr('Потрясти')),
       when: (ctx) => !isAxe(ctx.held) && !(ctx.target!.tree!.stage < 2 && api.registry('items').isTagged(ctx.held ?? '', '#core:shovels')),
       run: (ctx) => {
         const e = ctx.target!
@@ -343,7 +343,7 @@ export default definePlugin({
       tool: '#core:axes',
       entity: 'tree',
       priority: 40,
-      label: 'Рубить',
+      label: tr('Рубить'),
       when: (ctx) => ctx.target!.tree!.stage === 2,
       sound: 'nature:chop',
       particles: 'nature:chips',
@@ -351,7 +351,7 @@ export default definePlugin({
         const e = ctx.target!
         startWobble(e)
         if (!chop(e.tree!, api.time.dayIndex, rules())) {
-          api.ui.toast('Сегодня это дерево уже отдало всю древесину')
+          api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину'))
           return
         }
         const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
@@ -363,7 +363,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'tree',
       priority: 40,
-      label: 'Выкопать',
+      label: tr('Выкопать'),
       when: (ctx) => ctx.target!.tree!.stage < 2,
       sound: 'core:dig',
       particles: 'core:clods',
@@ -390,14 +390,14 @@ export default definePlugin({
         tree: newTree(kindId, api.time.dayIndex, 0, !!kind?.fruitItem, rules()),
       })
       updateTree(e)
-      api.ui.toast(`Посажено: ${kind?.name ?? 'дерево'}. Подрастёт через пару дней.`)
+      api.ui.toast(tr('Посажено: {name}. Подрастёт через пару дней.', { name: kind?.name ?? tr('дерево') }))
     }
     interactions.register({
       id: 'nature:plant_fruit',
       tool: '#core:fruits',
       block: '#core:flora_soil',
       priority: 10,
-      label: 'Посадить',
+      label: tr('Посадить'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -409,7 +409,7 @@ export default definePlugin({
       tool: '#nature:saplings',
       block: '#core:flora_soil',
       priority: 10,
-      label: 'Посадить',
+      label: tr('Посадить'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -422,7 +422,7 @@ export default definePlugin({
       tool: '#nature:rock_tools',
       entity: 'rock',
       priority: 40,
-      label: 'Ударить',
+      label: tr('Ударить'),
       sound: 'nature:rock_hit',
       particles: 'nature:rock_chips',
       run: (ctx) => {
@@ -432,7 +432,7 @@ export default definePlugin({
           rock.day = api.time.dayIndex
         }
         if (rock.hits >= cfg.rockHitsPerDay) {
-          api.ui.toast('Камень на сегодня всё. Приходите завтра!')
+          api.ui.toast(tr('Камень на сегодня всё. Приходите завтра!'))
           return
         }
         rock.hits++
@@ -446,7 +446,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'digSpot',
       priority: 60,
-      label: 'Раскопать',
+      label: tr('Раскопать'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -467,7 +467,7 @@ export default definePlugin({
           const spots = [...api.entities.world.with('digSpot')].length
           const fruit = [...api.entities.world.with('tree')].filter((e) => e.tree.fruit > 0).length
           if (!spots && !fruit) return null
-          const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
+          const parts = [spots && tr('мест раскопок: {n}', { n: spots }), fruit && tr('деревьев с фруктами: {n}', { n: fruit })].filter(Boolean) as string[]
           const text = parts.join(', ')
           return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
         },
@@ -481,7 +481,7 @@ export default definePlugin({
       api.registry('tutorial:steps').register({
         id: 'nature:tutorial_shake',
         order: 55,
-        text: 'Потрясите дерево — вдруг упадёт фрукт.',
+        text: tr('Потрясите дерево — вдруг упадёт фрукт.'),
         keys: ['player:use'],
         event: 'interaction:performed',
         when: (p: { id: string }) => p.id === 'nature:shake',
@@ -502,7 +502,9 @@ export default definePlugin({
           if (e.tree.stage < 2) s.young++
           by.set(e.tree.kind, s)
         }
-        return [...by].map(([k, s]) => `${(kinds.get(k)?.name ?? k).padEnd(10)} ${s.n} (молодых ${s.young}), фруктов ${s.fruit}`).join('\n') || 'деревьев нет'
+        return (
+          [...by].map(([k, s]) => `${(kinds.get(k)?.name ?? k).padEnd(10)} ${s.n} (молодых ${s.young}), фруктов ${s.fruit}`).join('\n') || tr('деревьев нет')
+        )
       },
     })
   },

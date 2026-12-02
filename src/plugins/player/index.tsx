@@ -9,7 +9,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi } from '@sdk'
+import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, t } from '@sdk'
 import { gaitOf, moveBody, steer, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 
 declare module '@sdk' {
@@ -123,11 +123,11 @@ export default definePlugin({
     )
 
     const keys = {
-      up: api.input.action('up', ['KeyW', 'ArrowUp', 'Pad12'], 'Идти вверх'),
-      down: api.input.action('down', ['KeyS', 'ArrowDown', 'Pad13'], 'Идти вниз'),
-      left: api.input.action('left', ['KeyA', 'ArrowLeft', 'Pad14'], 'Идти влево'),
-      right: api.input.action('right', ['KeyD', 'ArrowRight', 'Pad15'], 'Идти вправо'),
-      run: api.input.action('run', ['Space', 'Pad1'], 'Бежать'),
+      up: api.input.action('up', ['KeyW', 'ArrowUp', 'Pad12'], t('Идти вверх')),
+      down: api.input.action('down', ['KeyS', 'ArrowDown', 'Pad13'], t('Идти вниз')),
+      left: api.input.action('left', ['KeyA', 'ArrowLeft', 'Pad14'], t('Идти влево')),
+      right: api.input.action('right', ['KeyD', 'ArrowRight', 'Pad15'], t('Идти вправо')),
+      run: api.input.action('run', ['Space', 'Pad1'], t('Бежать')),
       click: api.input.action('click', ['Mouse0']),
     }
 
@@ -347,7 +347,7 @@ export default definePlugin({
 
     // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
     // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
-    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], 'Действие')
+    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], t('Действие'))
     let modalAt = -Infinity
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
@@ -368,7 +368,7 @@ export default definePlugin({
       },
     })
     // The second action: rotate, take, put away… (shown next to the main one in the hint).
-    const altKey = api.input.action('useAlt', ['KeyF', 'Pad2'], 'Второе действие')
+    const altKey = api.input.action('useAlt', ['KeyF', 'Pad2'], t('Второе действие'))
     api.input.on(altKey, () => act(cursor.front.x, cursor.front.z, 'secondary'))
 
     // Click: walk next to the clicked cell and act on it (or just walk there).

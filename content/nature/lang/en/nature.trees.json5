@@ -1,0 +1,7 @@
+// English for nature.trees: per entry id, the fields that replace the Russian ones.
+{
+  'nature:apple': { name: "Apple tree" },
+  'nature:peach': { name: "Peach tree" },
+  'nature:orange': { name: "Orange tree" },
+  'nature:oak': { name: "Oak" },
+}

@@ -1,0 +1,10 @@
+// English for shop.shelves: per entry id, the fields that replace the Russian ones.
+{
+  'shop:daily': { name: "Today's pieces" },
+  'shop:finishes': { name: "Wallpaper and floors" },
+  'shop:paths': { name: "For paths" },
+  'shop:cards': { name: "Recipe cards" },
+  'shop:plants': { name: "Saplings" },
+  'shop:seeds': { name: "Seeds" },
+  'shop:basics': { name: "Every day" },
+}

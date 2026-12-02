@@ -2,7 +2,7 @@
  * Chests: a decor piece (`decor:chest`, crafted at the workbench) that keeps things for you. Each chest
  * has its own slots, saved with it. A chest with things in it can't be picked up.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type Signal, t } from '@sdk'
 import { isEmpty, putInto, takeFrom, type Slot } from './slots'
 
 declare module '@sdk' {
@@ -44,7 +44,7 @@ export default definePlugin({
       priority: 40,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Открыть сундук',
+      label: t('Открыть сундук'),
       when: (ctx) => ctx.target?.decor?.piece === cfg.chestPiece,
       run: (ctx) => {
         open.value = ctx.target!
@@ -54,14 +54,14 @@ export default definePlugin({
     // Things inside: the chest stays put.
     api.hooks.tap('decor:canTake', (ok, { entity }) => {
       if (!ok || entity.decor?.piece !== cfg.chestPiece || !entity.storage || isEmpty(entity.storage.slots)) return ok
-      api.ui.toast('Сначала заберите вещи из сундука.')
+      api.ui.toast(t('Сначала заберите вещи из сундука.'))
       return false
     })
     // The open chest is the one the window shows; forget it when it goes away.
     api.events.on('ui:closed', ({ id }) => id === 'storage:chest' && (open.value = null))
     api.events.on('entity:despawned', ({ entity }) => entity === open.value && (open.value = null))
 
-    api.ui.window({ id: 'storage:chest', title: 'Сундук', component: () => <Chest api={api} cfg={cfg} chest={open} slotsOf={slotsOf} version={version} /> })
+    api.ui.window({ id: 'storage:chest', title: t('Сундук'), component: () => <Chest api={api} cfg={cfg} chest={open} slotsOf={slotsOf} version={version} /> })
   },
 })
 
@@ -94,7 +94,7 @@ function Chest({
     const taken = inv.remove(actor, id, count)
     const left = putInto(slots, id, taken, stack(id))
     if (left) inv.add(actor, id, left, { quiet: true }) // didn't fit: back to the pockets
-    if (left === taken) api.ui.toast('Сундук полон.')
+    if (left === taken) api.ui.toast(t('Сундук полон.'))
     api.audio.play('core:drop')
     changed()
   }
@@ -105,7 +105,7 @@ function Chest({
     const n = takeFrom(slots, i, count)
     const left = inv.add(actor, id, n, { quiet: true })
     if (left) putInto(slots, id, left, stack(id))
-    if (left === n) api.ui.toast('Карманы полны.')
+    if (left === n) api.ui.toast(t('Карманы полны.'))
     api.audio.play('core:pickup')
     changed()
   }
@@ -132,23 +132,23 @@ function Chest({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В сундуке</div>
+      <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('В сундуке')}</div>
       {grid(slots, (i, s, one) => fetch(i, one ? 1 : s.count))}
-      <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах</div>
+      <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('В карманах')}</div>
       {grid(pocket, (_, s, one) => store(s.id, one ? 1 : s.count))}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Клик — переложить всё, правый клик — одну штуку.</span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('Клик — переложить всё, правый клик — одну штуку.')}</span>
         <span style={{ display: 'flex', gap: '8px' }}>
           {isEmpty(slots) ? (
             <ui.Button secondary onClick={() => api.services.get('decor:pieces').take(actor, box) && api.ui.close()}>
-              Унести сундук
+              {t('Унести сундук')}
             </ui.Button>
           ) : (
             <ui.Button secondary onClick={fetchAll}>
-              Забрать всё
+              {t('Забрать всё')}
             </ui.Button>
           )}
-          <ui.Button onClick={storeAll}>Положить всё</ui.Button>
+          <ui.Button onClick={storeAll}>{t('Положить всё')}</ui.Button>
         </span>
       </div>
     </div>

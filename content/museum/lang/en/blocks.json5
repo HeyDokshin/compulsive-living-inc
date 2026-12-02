@@ -1,0 +1,13 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'museum:parquet': { name: "Parquet" },
+  'museum:wall': { name: "Wall" },
+  'museum:wainscot': { name: "Panel" },
+  'museum:glass': { name: "Window" },
+  'museum:carpet_fish': { name: "Carpet" },
+  'museum:carpet_bugs': { name: "Carpet" },
+  'museum:carpet_fossils': { name: "Carpet" },
+  'museum:pedestal': { name: "Display" },
+  'museum:desk': { name: "Desk" },
+  'museum:mat': { name: "Doormat" },
+}

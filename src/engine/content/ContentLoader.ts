@@ -3,6 +3,7 @@ import type { RegistryHub } from '../registry/RegistryHub'
 import type { RegistryEntry } from '../registry/Registry'
 import { deepMerge, isPlainObject } from '../util/objects'
 import { createLogger } from '../util/log'
+import { contentTranslations, currentLocale } from '../i18n'
 
 const log = createLogger('content')
 
@@ -70,6 +71,15 @@ export class ContentLoader {
     })
     // Patches go first: plugins that make things out of entries as they appear already see them changed.
     for (const f of files) this.loadPatches(f.pack, f.registry, f.data)
+    // then the player's language over them (lang/<locale>/<registry>.json5: per id, the fields to replace)
+    for (const tr of contentTranslations(currentLocale(), this.files)) {
+      if (!wanted(tr.pack) || !this.registries.has(tr.registry)) continue
+      try {
+        this.loadPatches(tr.pack, tr.registry, { patch: tr.patch })
+      } catch (e) {
+        this.fail(tr.pack, `${tr.pack}/lang/${currentLocale()}/${tr.registry}`, e)
+      }
+    }
     for (const f of files) {
       try {
         this.loadEntries(f.pack, f.registry, f.data)

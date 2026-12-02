@@ -1,0 +1,19 @@
+// English for villagers.villagers: per entry id, the fields that replace the Russian ones.
+{
+  'villagers:ponchik': { name: "Donut", phrase: "nom", animal: "bear cub", favourite: { label: "peaches" }, hated: { label: "pebbles" } },
+  'villagers:iriska': { name: "Toffee", phrase: "ah", animal: "little fox", favourite: { label: "shells" }, hated: { label: "wood" } },
+  'villagers:pryg': { name: "Hop", phrase: "hop", animal: "rabbit", favourite: { label: "oranges" }, hated: { label: "snails" } },
+  'villagers:kuvshinka': { name: "Lily", phrase: "ribbit", animal: "frog", favourite: { label: "fireflies" }, hated: { label: "pike" } },
+  'villagers:kryak': { name: "Quack", phrase: "quack", animal: "duckling", favourite: { label: "dragonflies" }, hated: { label: "pufferfish" } },
+  'villagers:murka': { name: "Murka", phrase: "purr", animal: "cat", favourite: { label: "salmon" }, hated: { label: "bumblebees" } },
+  'villagers:kudryashka': { name: "Curly", phrase: "baa", animal: "lamb", favourite: { label: "apples" }, hated: { label: "ants" } },
+  'villagers:syrok': { name: "Cheesy", phrase: "squeak", animal: "mouse", favourite: { label: "amber" }, hated: { label: "moths" } },
+  'villagers:kolyuchka': { name: "Prickles", phrase: "pff", animal: "hedgehog", favourite: { label: "snails" }, hated: { label: "prickly fish" } },
+  'villagers:bublik': { name: "Bagel", phrase: "crunch", animal: "raccoon", favourite: { label: "peaches" }, hated: { label: "sawdust and bits of wood" } },
+  'villagers:plombir': { name: "Sundae", phrase: "splash", animal: "penguin", favourite: { label: "mackerel" }, hated: { label: "oranges" } },
+  'villagers:shishka': { name: "Pinecone", phrase: "tsk", animal: "squirrel", favourite: { label: "megalodon teeth" }, hated: { label: "moths" } },
+  'villagers:pyatnyshko': { name: "Dotty", phrase: "la-la", animal: "fawn", favourite: { label: "peacock butterflies" }, hated: { label: "grey stones" } },
+  'villagers:pirozhok': { name: "Dumpling", phrase: "oink", animal: "piglet", favourite: { label: "apples" }, hated: { label: "ants" } },
+  'villagers:ugu': { name: "Hoo", phrase: "hoo", animal: "owlet", favourite: { label: "trilobites" }, hated: { label: "noisy cicadas" } },
+  'villagers:tuchka': { name: "Cloudy", phrase: "mm", animal: "koala", favourite: { label: "flowers, any kind" }, hated: { label: "rhinoceros beetles" } },
+}

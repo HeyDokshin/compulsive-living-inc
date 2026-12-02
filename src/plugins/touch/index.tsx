@@ -4,18 +4,18 @@
  * the second action, running, the next tool, the pockets. They show while the game is played by
  * touch and step aside for keys or a gamepad. Which buttons, and their icons, are config.
  */
-import { definePlugin, z, type PluginApi } from '@sdk'
+import { definePlugin, z, type PluginApi, t } from '@sdk'
 
 const Config = z.object({
   /** The buttons, bottom to top: an action id, an icon, its name; `hold` keeps it down while pressed (running). */
   buttons: z
     .array(z.object({ action: z.string(), icon: z.string(), label: z.string(), big: z.boolean().default(false), hold: z.boolean().default(false) }))
     .default([
-      { action: 'player:use', icon: '✋', label: 'Действие', big: true, hold: true },
-      { action: 'player:useAlt', icon: '↻', label: 'Второе действие', big: false, hold: false },
-      { action: 'player:run', icon: '🏃', label: 'Бежать', big: false, hold: true },
-      { action: 'items:cycleTool', icon: '🧰', label: 'Инструмент', big: false, hold: false },
-      { action: 'items:pockets', icon: '🎒', label: 'Карманы', big: false, hold: false },
+      { action: 'player:use', icon: '✋', label: t('Действие'), big: true, hold: true },
+      { action: 'player:useAlt', icon: '↻', label: t('Второе действие'), big: false, hold: false },
+      { action: 'player:run', icon: '🏃', label: t('Бежать'), big: false, hold: true },
+      { action: 'items:cycleTool', icon: '🧰', label: t('Инструмент'), big: false, hold: false },
+      { action: 'items:pockets', icon: '🎒', label: t('Карманы'), big: false, hold: false },
     ]),
   /** Room above the bottom-right corner (the minimap sits there), pixels. */
   bottom: z.number().min(0).max(600).default(200).meta({ step: 4 }),

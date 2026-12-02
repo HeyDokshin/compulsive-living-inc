@@ -1,0 +1,9 @@
+// English for items: per entry id, the fields that replace the Russian ones.
+{
+  'nature:sapling_apple': { name: "Apple sapling" },
+  'nature:sapling_peach': { name: "Peach sapling" },
+  'nature:sapling_orange': { name: "Orange sapling" },
+  'nature:sapling_oak': { name: "Oak sapling" },
+  'nature:fossil': { name: "Fossil", description: "Something ancient. If only you knew what…" },
+  'nature:iron': { name: "Iron nugget" },
+}

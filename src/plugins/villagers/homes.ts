@@ -5,7 +5,7 @@
  * they are in (the `home` activity of their day) and they let you in and wait inside; at night they
  * sleep and the door stays shut. Their furniture is theirs: it can't be taken.
  */
-import { z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import { z, type Entity, type PluginApi, type RegistryEntry, type Services, t } from '@sdk'
 
 type Shell = ReturnType<Services['rooms:kit']['build']>
 
@@ -64,7 +64,7 @@ export function setupHomes(
     for (const v of opts.defs.all()) {
       const room = roomId(v.id)
       owners.set(room, v.id)
-      api.interiors.define(room, { name: `Дом: ${v.name}`, icon: '🏡' })
+      api.interiors.define(room, { name: t('Дом: {name}', { name: v.name }), icon: '🏡' })
     }
   }
   api.events.on('content:loaded', defineRooms)
@@ -173,7 +173,7 @@ export function setupHomes(
     if (!ok || !entity.transform) return ok
     const room = api.interiors.roomAt(entity.transform.x, entity.transform.z)
     if (room && owners.has(room)) {
-      api.ui.toast('Это не ваше — вещи хозяев остаются у них.')
+      api.ui.toast(t('Это не ваше — вещи хозяев остаются у них.'))
       return false
     }
     return ok

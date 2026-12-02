@@ -1,5 +1,5 @@
 /** The phone's screens: home (apps), milestones. */
-import { ui, useEffect, useState, type PluginApi, type RegistryView } from '@sdk'
+import { ui, useEffect, useState, type PluginApi, type RegistryView, t, intlLocale } from '@sdk'
 import type { PhoneApp } from './index'
 
 export type Screen = 'home' | 'milestones'
@@ -72,8 +72,8 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
       <div class="cl-phone-bar">
         <span>{time}</span>
         <span class="cl-phone-chips">
-          {bells !== null && <span class="cl-phone-chip">🔔 {bells.toLocaleString('ru-RU')}</span>}
-          {leaves !== null && <span class="cl-phone-chip">🍃 {leaves.toLocaleString('ru-RU')}</span>}
+          {bells !== null && <span class="cl-phone-chip">🔔 {bells.toLocaleString(intlLocale())}</span>}
+          {leaves !== null && <span class="cl-phone-chip">🍃 {leaves.toLocaleString(intlLocale())}</span>}
         </span>
       </div>
       <div class="cl-phone-body">
@@ -123,15 +123,13 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
   return (
     <div>
       <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" aria-label="Назад" onClick={back}>
+        <button type="button" class="cl-phone-back" aria-label={t('Назад')} onClick={back}>
           ←
         </button>
-        <span>Вехи</span>
-        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {reached} из {total}
-        </span>
+        <span>{t('Вехи')}</span>
+        <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('{n} из {all}', { n: reached, all: total })}</span>
       </div>
-      {!list.length && <div class="cl-ms">Пока здесь пусто.</div>}
+      {!list.length && <div class="cl-ms">{t('Пока здесь пусто.')}</div>}
       {list.map((m) => {
         const top = m.tiers[m.tiers.length - 1] ?? 1
         const next = m.tiers[m.tier]
@@ -142,7 +140,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
               <span class="cl-ms-icon">{m.icon}</span>
               <div>
                 <div class="cl-ms-name">{m.name}</div>
-                <div class="cl-ms-text">{m.text.replace('{value}', m.value.toLocaleString('ru-RU'))}</div>
+                <div class="cl-ms-text">{m.text.replace('{value}', m.value.toLocaleString(intlLocale()))}</div>
               </div>
             </div>
             <div class="cl-ms-track">
@@ -153,15 +151,15 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
               ))}
             </div>
             <div class="cl-ms-foot">
-              <span>{m.value.toLocaleString('ru-RU')}</span>
-              <span>{next !== undefined ? `до следующей: ${(next - m.value).toLocaleString('ru-RU')}` : 'все вехи пройдены ✨'}</span>
+              <span>{m.value.toLocaleString(intlLocale())}</span>
+              <span>{next !== undefined ? t('до следующей: {n}', { n: (next - m.value).toLocaleString(intlLocale()) }) : t('все вехи пройдены ✨')}</span>
             </div>
           </div>
         )
       })}
       <div style={{ padding: '8px', textAlign: 'center' }}>
         <ui.Button secondary onClick={back}>
-          Назад
+          {t('Назад')}
         </ui.Button>
       </div>
     </div>

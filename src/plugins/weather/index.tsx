@@ -6,7 +6,7 @@
  * moves the plants, and tells other plugins (`weather:forecast`) what it is like and on which days it
  * rained — the garden counts that as watering.
  */
-import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry, t, intlLocale } from '@sdk'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
 
@@ -185,20 +185,25 @@ export default definePlugin({
     api.registry('options').register({
       id: OPTION,
       order: 10,
-      label: 'Погода',
+      label: t('Погода'),
       choices: [
-        ['real', 'Как за окном'],
-        ['island', 'Своя у острова'],
+        ['real', t('Как за окном')],
+        ['island', t('Своя у острова')],
       ],
       default: 'real',
       hint: () => {
         statusVersion.value
-        if (!wanted()) return 'Остров сам решает, какая погода. Игра не обращается к сети за погодой.'
+        if (!wanted()) return t('Остров сам решает, какая погода. Игра не обращается к сети за погодой.')
         const at = live.updatedAt
-        const where = live.place ? live.place.name || 'место рядом с вами' : ''
-        const when = at ? new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''
-        const now = at && where ? `Сейчас: ${where}, обновлено в ${when}. ` : 'Погоды из сети пока нет — остров показывает свою. '
-        return `${now}Город определяется примерно, по интернет-адресу (сервисы ipwho.is и geojs.io), хранится только в этом браузере и не попадает в сохранения. Прогноз: Open-Meteo.com.`
+        const where = live.place ? live.place.name || t('место рядом с вами') : ''
+        const when = at ? new Date(at).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' }) : ''
+        const now = at && where ? t('Сейчас: {where}, обновлено в {when}. ', { where, when }) : t('Погоды из сети пока нет — остров показывает свою. ')
+        return (
+          now +
+          t(
+            'Город определяется примерно, по интернет-адресу (сервисы ipwho.is и geojs.io), хранится только в этом браузере и не попадает в сохранения. Прогноз: Open-Meteo.com.',
+          )
+        )
       },
     })
     const rained = new Map<number, boolean>()
@@ -374,9 +379,9 @@ export default definePlugin({
         order: 10,
         line: () => {
           const parts: Array<[string, WeatherDef | undefined]> = [
-            ['утром', atHour(8)],
-            ['днём', atHour(13)],
-            ['вечером', atHour(19)],
+            [t('утром'), atHour(8)],
+            [t('днём'), atHour(13)],
+            [t('вечером'), atHour(19)],
           ]
           const groups: Array<[string[], WeatherDef]> = []
           for (const [when, w] of parts) {
@@ -388,8 +393,8 @@ export default definePlugin({
           if (!groups.length) return null
           const text =
             groups.length === 1
-              ? `Весь день ${groups[0]![1].name.toLowerCase()}`
-              : groups.map(([w, d]) => `${w.join(' и ')} ${d.name.toLowerCase()}`).join(', ')
+              ? t('Весь день {what}', { what: groups[0]![1].name.toLowerCase() })
+              : groups.map(([w, d]) => `${w.join(t(' и '))} ${d.name.toLowerCase()}`).join(', ')
           return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
         },
       })
@@ -411,7 +416,7 @@ export default definePlugin({
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}`
+        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? t(' (зафиксировано)') : moment ? t(' (как за окном)') : t(' (своя у острова)')}\nсегодня: ${day}`
       },
     })
   },

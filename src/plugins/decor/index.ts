@@ -7,7 +7,7 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import { definePlugin, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type PluginApi, type RegistryEntry, t } from '@sdk'
 import { fits, topmost, type Layer, type Placed } from './layers'
 
 export interface Variant {
@@ -157,7 +157,7 @@ export default definePlugin({
           if (items.has(id)) continue
           items.register({
             id,
-            name: v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name,
+            name: v.name && piece.variants.length > 1 ? `${piece.name} (${t(v.name)})` : piece.name,
             description: piece.description,
             stack: piece.stack,
             model: piece.model,
@@ -174,11 +174,11 @@ export default definePlugin({
             const id = rareItemId(piece.id, v.id, pat.id)
             byItem.set(id, { piece, variant: v, pattern: pat })
             if (items.has(id)) continue
-            const base = v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name
+            const base = v.name && piece.variants.length > 1 ? `${piece.name} (${t(v.name)})` : piece.name
             items.register({
               id,
               name: `✦ ${base} ${pat.name}`,
-              description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
+              description: `${piece.description ?? ''} ${t('Редкая: такой узор попадается нечасто.')}`.trim(),
               stack: piece.stack,
               model: piece.model,
               palette: v.palette,
@@ -210,7 +210,7 @@ export default definePlugin({
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)
       api.audio.play('ui:open')
-      api.ui.toast(`✨ Редкая находка: ${api.registry('items').get(rare)?.name ?? rare}!`, { ms: 3600 })
+      api.ui.toast(t('✨ Редкая находка: {item}!', { item: api.registry('items').get(rare)?.name ?? rare }), { ms: 3600 })
       return rare
     })
     registerItems()
@@ -304,12 +304,12 @@ export default definePlugin({
       if (!e.decor || !api.hooks.run('decor:canTake', true, { entity: e, actor })) return false
       // a table with something on it: take that first
       if (layerOf(e) === 'floor' && placedAt(Math.floor(e.transform!.x), Math.floor(e.transform!.z)).some((p) => p.layer === 'top')) {
-        api.ui.toast('Сначала заберите то, что стоит сверху.')
+        api.ui.toast(t('Сначала заберите то, что стоит сверху.'))
         return false
       }
       const id = e.decor.pattern ? rareItemId(e.decor.piece, e.decor.variant, e.decor.pattern) : variantItemId(e.decor.piece, e.decor.variant)
       if (inventory().add(actor, id, 1, { quiet: true }) > 0) {
-        api.ui.toast('Карманы полны')
+        api.ui.toast(t('Карманы полны'))
         return false
       }
       const name = api.registry('items').get(id)?.name ?? id
@@ -344,7 +344,7 @@ export default definePlugin({
       id: 'decor:place',
       tool: '#decor:pieces',
       priority: 30,
-      label: (ctx) => `Поставить: ${api.registry('items').get(ctx.held ?? '')?.name ?? ''}`,
+      label: (ctx) => t('Поставить: {item}', { item: api.registry('items').get(ctx.held ?? '')?.name ?? '' }),
       sound: 'core:drop',
       anim: 'pickup',
       when: (ctx) => {
@@ -366,7 +366,7 @@ export default definePlugin({
       id: 'decor:take',
       entity: 'decor',
       priority: 12,
-      label: 'Забрать',
+      label: t('Забрать'),
       sound: 'core:pickup',
       anim: 'pickup',
       run: (ctx) => {
@@ -379,7 +379,7 @@ export default definePlugin({
       entity: 'decor',
       button: 'secondary',
       priority: 10,
-      label: 'Повернуть',
+      label: t('Повернуть'),
       anim: 'none',
       sound: 'core:drop',
       run: (ctx) => {

@@ -1,4 +1,5 @@
 import { effect } from '@preact/signals'
+import { currentLocale, defaultLocale, setLocale } from './i18n'
 import JSON5 from 'json5'
 import type { ZodType } from 'zod'
 import { h } from 'preact'
@@ -44,7 +45,7 @@ import { Options, type OptionDef } from './session/options'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
-import { applyUserSettings } from './session/settings'
+import { applyUserSettings, loadUserSettings } from './session/settings'
 import { Audio } from './audio/Audio'
 import { SoundDefSchema, type SoundDef } from './audio/defs'
 import { Particles } from './fx/Particles'
@@ -353,6 +354,9 @@ export class Game {
 
   async boot(opts: BootOptions): Promise<void> {
     this.files = { contentFiles: opts.contentFiles, configFiles: opts.configFiles, assetFiles: opts.assetFiles }
+    // the player's language before anything is shown or loaded (interface texts and content patches)
+    setLocale(loadUserSettings().language || defaultLocale(), opts.contentFiles)
+    document.documentElement.lang = currentLocale()
     Object.assign(this.sdk, opts.sdk)
     for (const p of opts.plugins) this.builtIn.add(p.id)
     for (const path of Object.keys(opts.contentFiles)) {
@@ -429,7 +433,10 @@ export class Game {
 
   /** Content of the game and of the active mods. */
   private setContentFiles(): void {
-    this.content.setFiles({ ...this.files.contentFiles, ...this.mods.contentFiles() }, { ...this.files.assetFiles, ...this.mods.assetFiles() })
+    const files = { ...this.files.contentFiles, ...this.mods.contentFiles() }
+    // the interface texts of the mods' translations too
+    setLocale(currentLocale(), files)
+    this.content.setFiles(files, { ...this.files.assetFiles, ...this.mods.assetFiles() })
   }
 
   /** (Re)load the code of the enabled mods and take their files into the content. */

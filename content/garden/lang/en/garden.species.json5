@@ -1,0 +1,6 @@
+// English for garden.species: per entry id, the fields that replace the Russian ones.
+{
+  'garden:tulip': { name: "Tulip" },
+  'garden:cosmos': { name: "Cosmos" },
+  'garden:rose': { name: "Rose" },
+}

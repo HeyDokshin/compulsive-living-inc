@@ -1,0 +1,15 @@
+// English for villagers.personalities: per entry id, the fields that replace the Russian ones.
+{
+  'villagers:sleepy': { name: "Sleepyhead" },
+  'villagers:sporty': { name: "Sporty" },
+  'villagers:elegant': { name: "Fashionista" },
+  'villagers:dreamy': { name: "Dreamer" },
+  'villagers:cheerful': { name: "Joker" },
+  'villagers:grumpy': { name: "Grump" },
+  'villagers:caring': { name: "Caring" },
+  'villagers:bookish': { name: "Bookworm" },
+  'villagers:shy': { name: "Shy" },
+  'villagers:foodie': { name: "Foodie" },
+  'villagers:adventurer': { name: "Adventurer" },
+  'villagers:artsy': { name: "Artist" },
+}

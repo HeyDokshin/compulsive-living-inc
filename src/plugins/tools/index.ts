@@ -4,7 +4,7 @@
  * nature and garden plugins, fishing and bugs in theirs; here are the fallbacks (a swing, a note). Adding a tool action is one
  * `interactions.register(...)` call, from any plugin.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, z, t } from '@sdk'
 
 const Config = z.object({
   /** Tool notes are shown at most once per this many seconds. */
@@ -56,7 +56,7 @@ export default definePlugin({
       id: 'tools:fill_hole',
       tool: '#core:shovels',
       priority: 20,
-      label: 'Закопать',
+      label: t('Закопать'),
       sound: 'core:dig',
       particles: 'core:clods',
       when: (ctx) => {
@@ -74,7 +74,7 @@ export default definePlugin({
       tool: '#core:shovels',
       block: '#core:diggable',
       priority: 10,
-      label: 'Копать',
+      label: t('Копать'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -95,42 +95,42 @@ export default definePlugin({
       id: 'tools:cast',
       tool: '#core:rods',
       block: '#core:liquid',
-      label: 'Забросить удочку',
+      label: t('Забросить удочку'),
       sound: 'core:splash',
       particles: 'core:splash',
-      run: () => note('Здесь рыба не водится.'),
+      run: () => note(t('Здесь рыба не водится.')),
     })
     interactions.register({
       id: 'tools:water',
       tool: '#core:watering_cans',
       block: '#core:flora_soil',
-      label: 'Полить',
+      label: t('Полить'),
       sound: 'core:splash',
       particles: 'core:splash',
-      run: () => note('Поливайте цветы — политые цветы рядом друг с другом размножаются.'),
+      run: () => note(t('Поливайте цветы — политые цветы рядом друг с другом размножаются.')),
     })
     interactions.register({
       id: 'tools:net_swing',
       tool: '#core:nets',
       priority: -10,
-      label: 'Взмахнуть сачком',
+      label: t('Взмахнуть сачком'),
       sound: 'core:swing',
-      run: () => note('Никого не поймали.'),
+      run: () => note(t('Никого не поймали.')),
     })
     interactions.register({
       id: 'tools:axe_swing',
       tool: '#core:axes',
       priority: -10,
-      label: 'Взмахнуть топором',
+      label: t('Взмахнуть топором'),
       sound: 'core:swing',
-      run: () => note('Подойдите к дереву, чтобы нарубить древесины.'),
+      run: () => note(t('Подойдите к дереву, чтобы нарубить древесины.')),
     })
     // Any tool, nothing to do: just a swing (keeps the controls feeling alive).
     interactions.register({
       id: 'tools:swing',
       tool: '#core:tools',
       priority: -100,
-      label: 'Взмахнуть',
+      label: t('Взмахнуть'),
       sound: 'core:swing',
       run: () => undefined,
     })

@@ -1,0 +1,19 @@
+// English for quests.tasks: per entry id, the fields that replace the Russian ones.
+{
+  'quests:fish': { text: "Catch fish: {count}" },
+  'quests:bugs': { text: "Catch bugs: {count}" },
+  'quests:water': { text: "Water flowers: {count}" },
+  'quests:shake': { text: "Shake trees: {count}" },
+  'quests:rocks': { text: "Tap rocks: {count}" },
+  'quests:dig': { text: "Dig up cracked spots: {count}" },
+  'quests:fruit': { text: "Pick fruit: {count}" },
+  'quests:shells': { text: "Find shells on the beach: {count}" },
+  'quests:sell': { text: "Sell things worth {count} 🔔" },
+  'quests:craft': { text: "Craft things: {count}" },
+  'quests:talk': { text: "Talk to neighbours: {count}" },
+  'quests:gift': { text: "Give gifts to neighbours: {count}" },
+  'quests:help': { text: "Fulfil a neighbour's request" },
+  'quests:donate': { text: "Give an exhibit to the museum" },
+  'quests:place': { text: "Place furniture: {count}" },
+  'quests:pave': { text: "Lay a path, tiles: {count}" },
+}

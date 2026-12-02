@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { z } from 'zod'
 import type { Game } from '../Game'
 import { SaveService } from '../save/SaveService'
@@ -94,7 +95,7 @@ export class SessionManager {
         log.error('loading the save failed, starting a fresh island:', e)
         // The broken save stays as it is: the fresh island is only a backdrop for the title screen.
         await this.build(null, { slot: save.meta.slot, demo: true })
-        this.game.title.show('main', 'Не получилось загрузить сохранение — оно осталось нетронутым.')
+        this.game.title.show('main', t('Не получилось загрузить сохранение — оно осталось нетронутым.'))
       }
     })
   }
@@ -212,10 +213,10 @@ export class SessionManager {
     try {
       parsed = saveFromJson(text)
     } catch {
-      throw new Error('это не файл сохранения (не JSON)')
+      throw new Error(t('это не файл сохранения (не JSON)'))
     }
     const check = SaveShape.safeParse(parsed)
-    if (!check.success) throw new Error('файл сохранения повреждён или не от этой игры')
+    if (!check.success) throw new Error(t('файл сохранения повреждён или не от этой игры'))
     const data = this.saves.upgrade(parsed as SaveData)
     data.meta = { ...data.meta, slot }
     await this.storage.write(data)
@@ -238,7 +239,7 @@ export class SessionManager {
         () => (this.saveFailed = false),
         (e) => {
           log.error('autosave failed:', e)
-          if (!this.saveFailed) this.game.ui.toast('Не получается сохранить игру: проверьте место на диске и настройки браузера', { ms: 6000 })
+          if (!this.saveFailed) this.game.ui.toast(t('Не получается сохранить игру: проверьте место на диске и настройки браузера'), { ms: 6000 })
           this.saveFailed = true
         },
       )

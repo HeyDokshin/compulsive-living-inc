@@ -6,7 +6,7 @@
  *   down, one level with you gets a block on top — up to the world's top level (4 blocks above the
  *   ground; the 5th level only holds things put on top), never below the ground level.
  */
-import { definePlugin, z, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type RegistryEntry, t } from '@sdk'
 import { terraformOp } from './terraform'
 
 export interface PathDef extends RegistryEntry {
@@ -102,7 +102,7 @@ export default definePlugin({
       id: 'landscaping:pave',
       tool: '#landscaping:paths',
       priority: 25,
-      label: 'Проложить дорожку',
+      label: t('Проложить дорожку'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -128,7 +128,7 @@ export default definePlugin({
       tool: '#core:shovels',
       button: 'secondary',
       priority: 30,
-      label: 'Снять дорожку',
+      label: t('Снять дорожку'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -136,7 +136,7 @@ export default definePlugin({
       run: (ctx) => {
         const p = byBlock().get(ctx.block)!
         if (inventory().add(ctx.actor, p.id, 1, { quiet: true }) > 0) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(t('Карманы полны'))
           return false
         }
         api.world.setBlock(ctx.x, ctx.y, ctx.z, under.get(key(ctx.x, ctx.z)) ?? cfg.top)
@@ -157,7 +157,7 @@ export default definePlugin({
       tool: '#core:shovels',
       button: 'secondary',
       priority: 20,
-      label: (ctx) => (opAt(ctx) === 'lower' ? 'Срыть' : 'Насыпать'),
+      label: (ctx) => (opAt(ctx) === 'lower' ? t('Срыть') : t('Насыпать')),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',

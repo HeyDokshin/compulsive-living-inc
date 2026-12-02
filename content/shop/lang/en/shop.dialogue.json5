@@ -1,0 +1,12 @@
+// English for shop.dialogue: per entry id, the fields that replace the Russian ones.
+{
+  'shop:greet_first': { lines: ["Hi, hi! I'm Tosha, this is my shop. Every morning I bring something new — do drop in!"] },
+  'shop:greet': { lines: ["Oh, a customer! Look what I brought today.", "Hi! There's something interesting on the shelves today.", "Come in, come in! Bells like to keep moving.", "Good morning — or is it not morning any more? Welcome anyway!"] },
+  'shop:browse': { lines: ["[happy] Take your pick, no rush.", "All fresh, all today's!"] },
+  'shop:thanks': { lines: ["«{name}» — an excellent choice!", "Here you go! «{name}» will surely come in handy.", "Thanks for shopping! Come again."] },
+  'shop:poor': { lines: ["[worried] Oh, not enough bells. «{name}» costs {price}, and you have {bells}.", "[worried] A bit short on bells… Maybe sell something in the box?"] },
+  'shop:full': { lines: ["Your pockets are full! Make a little room."] },
+  'shop:sold_out': { lines: ["That's all gone for today. I'll bring something else tomorrow!"] },
+  'shop:market': { lines: ["[wink] Listen to what they're saying at the market.", "[wink] I heard a thing or two about prices!"] },
+  'shop:bye': { lines: ["Bye-bye!", "Come tomorrow — there'll be new things!", "Good luck on the island!"] },
+}

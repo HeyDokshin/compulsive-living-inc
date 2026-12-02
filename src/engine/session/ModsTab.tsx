@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useState } from 'preact/hooks'
 import type { Game } from '../Game'
 import type { ModManifest } from '../mods/package'
@@ -49,24 +50,22 @@ export function ModsTab({ game }: { game: Game }) {
         <div style={{ fontWeight: 800, fontSize: '18px' }}>
           {m.name} <small style={{ color: 'var(--ui-text-soft)' }}>{m.version}</small>
         </div>
-        {m.author && <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>Автор: {m.author}</div>}
+        {m.author && <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('Автор: {name}', { name: m.author })}</div>}
         {m.description && <div style={{ fontSize: '14px' }}>{m.description}</div>}
         <div style={{ fontSize: '13px', fontWeight: 700, color: m.main ? '#c96f4a' : 'var(--ui-text-soft)' }}>
           {m.main
-            ? 'В моде есть код: он сможет всё, что может сама игра. Ставьте моды с кодом только от тех, кому доверяете.'
-            : 'В моде только данные, кода нет.'}
+            ? t('В моде есть код: он сможет всё, что может сама игра. Ставьте моды с кодом только от тех, кому доверяете.')
+            : t('В моде только данные, кода нет.')}
         </div>
         {replaces && (
-          <div style={{ fontSize: '13px' }}>
-            Заменит установленный «{replaces.name}» {replaces.version}.
-          </div>
+          <div style={{ fontSize: '13px' }}>{t('Заменит установленный «{name}» {version}.', { name: replaces.name, version: replaces.version })}</div>
         )}
         {note && <div style={{ fontSize: '13px', color: '#c96f4a' }}>{note}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <Button secondary onClick={() => setPending(null)}>
-            Отмена
+            {t('Отмена')}
           </Button>
-          <Button onClick={() => void install(pending)}>Установить</Button>
+          <Button onClick={() => void install(pending)}>{t('Установить')}</Button>
         </div>
       </div>
     )
@@ -81,7 +80,7 @@ export function ModsTab({ game }: { game: Game }) {
         void choose(e.dataTransfer?.files[0])
       }}
     >
-      {!list.length && <div style={{ fontSize: '14px' }}>Модов пока нет. Установите .zip или положите папку в mods/.</div>}
+      {!list.length && <div style={{ fontSize: '14px' }}>{t('Модов пока нет. Установите .zip или положите папку в mods/.')}</div>}
       {list.map((m) => (
         <div
           key={m.id}
@@ -90,7 +89,7 @@ export function ModsTab({ game }: { game: Game }) {
           <input
             type="checkbox"
             checked={m.enabled}
-            aria-label={`Включить ${m.name}`}
+            aria-label={t('Включить {name}', { name: m.name })}
             style={{ width: '22px', height: '22px', flex: 'none', accentColor: 'var(--ui-accent)' }}
             onChange={(e) => {
               mods.setEnabled(m.id, (e.target as HTMLInputElement).checked)
@@ -102,7 +101,7 @@ export function ModsTab({ game }: { game: Game }) {
               {m.name} <small style={{ color: 'var(--ui-text-soft)' }}>{m.version}</small>
             </div>
             <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-              {[m.author, m.hasCode ? 'с кодом' : 'только данные', m.source === 'folder' ? 'из папки mods/' : ''].filter(Boolean).join(' · ')}
+              {[m.author, m.hasCode ? t('с кодом') : t('только данные'), m.source === 'folder' ? t('из папки mods/') : ''].filter(Boolean).join(' · ')}
             </div>
             {m.description && <div style={{ fontSize: '13px' }}>{m.description}</div>}
             {m.enabled &&
@@ -114,7 +113,7 @@ export function ModsTab({ game }: { game: Game }) {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <Button secondary onClick={() => void attempt(async () => downloadFile(`${m.id}.zip`, await mods.exportZip(m.id), 'application/zip'))}>
-              Экспорт
+              {t('Экспорт')}
             </Button>
             {m.source === 'installed' && (
               <Button
@@ -128,7 +127,7 @@ export function ModsTab({ game }: { game: Game }) {
                   })
                 }}
               >
-                {confirm === m.id ? 'Точно?' : 'Удалить'}
+                {confirm === m.id ? t('Точно?') : t('Удалить')}
               </Button>
             )}
           </div>
@@ -137,12 +136,12 @@ export function ModsTab({ game }: { game: Game }) {
       {note && <div style={{ fontSize: '13px', color: '#c96f4a' }}>{note}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
         <Button secondary onClick={() => void pickFile('.zip,application/zip').then(choose)}>
-          Установить .zip
+          {t('Установить .zip')}
         </Button>
         {dirty || mods.safeMode ? (
-          <Button onClick={() => void game.title.applyMods()}>Применить</Button>
+          <Button onClick={() => void game.title.applyMods()}>{t('Применить')}</Button>
         ) : (
-          <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Файл можно перетащить сюда</span>
+          <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{t('Файл можно перетащить сюда')}</span>
         )}
       </div>
     </div>

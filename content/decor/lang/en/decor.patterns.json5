@@ -1,0 +1,11 @@
+// English for decor.patterns: per entry id, the fields that replace the Russian ones.
+{
+  'decor:stars': { name: "with stars" },
+  'decor:dots': { name: "polka-dot" },
+  'decor:hearts': { name: "with hearts" },
+  'decor:flowers': { name: "flowery" },
+  'decor:stripes': { name: "striped" },
+  'decor:checker': { name: "checked" },
+  'decor:waves': { name: "with waves" },
+  'decor:zigzag': { name: "zigzag" },
+}

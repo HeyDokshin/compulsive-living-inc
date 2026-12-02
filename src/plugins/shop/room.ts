@@ -4,6 +4,7 @@
  * counter at the back (talk to her there for the sell box and today's prices). Sold-out things are
  * gone from the shelves until tomorrow.
  */
+import { t } from '@sdk'
 import type { Entity, PluginApi, ReadonlySignal, Services } from '@sdk'
 
 type Three = PluginApi['render']['three']
@@ -36,7 +37,7 @@ export function setupShopRoom(
   },
 ): ShopRoom {
   const T = api.render.three
-  api.interiors.define(SHOP_ROOM, { name: 'Лавка Тоши', icon: '🛍️' })
+  api.interiors.define(SHOP_ROOM, { name: t('Лавка Тоши'), icon: '🛍️' })
   const inside = () => api.interiors.current === SHOP_ROOM
   const makePlan = () => {
     const a = api.interiors.area(SHOP_ROOM)
@@ -227,15 +228,15 @@ export function setupShopRoom(
     anim: 'none',
     label: (ctx) => {
       const id = goodAt(ctx)!
-      return `Купить: ${api.registry('items').get(id)?.name ?? id} · ${priceOf(id)?.price ?? '?'} 🔔`
+      return t('Купить: {item} · {price} 🔔', { item: api.registry('items').get(id)?.name ?? id, price: priceOf(id)?.price ?? '?' })
     },
     when: (ctx) => !!goodAt(ctx),
     run: (ctx) => {
       const id = goodAt(ctx)!
       const r = opts.shop.buy(ctx.actor, id)
       const name = api.registry('items').get(id)?.name ?? id
-      if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(`Куплено: ${name}`, { icon }))
-      else api.ui.toast(r === 'poor' ? 'Не хватает колокольчиков.' : r === 'full' ? 'Карманы полны.' : 'Этого уже нет.')
+      if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(t('Куплено: {item}', { item: name }), { icon }))
+      else api.ui.toast(r === 'poor' ? t('Не хватает колокольчиков.') : r === 'full' ? t('Карманы полны.') : t('Этого уже нет.'))
       return r === 'ok'
     },
   })
@@ -244,7 +245,7 @@ export function setupShopRoom(
     priority: 64,
     anim: 'none',
     sound: 'ui:open',
-    label: 'Поговорить с Тошей',
+    label: t('Поговорить с Тошей'),
     when: (ctx) => inside() && plan().counter.some((c) => c.x === ctx.x && c.z === ctx.z),
     run: () => opts.onCounter(),
   })

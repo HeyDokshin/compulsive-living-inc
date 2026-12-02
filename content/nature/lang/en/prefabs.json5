@@ -1,0 +1,6 @@
+// English for prefabs: per entry id, the fields that replace the Russian ones.
+{
+  'nature:tree': { components: { name: "Tree" } },
+  'nature:rock': { components: { name: "Rock" } },
+  'nature:dig_spot': { components: { name: "Crack in the ground" } },
+}

@@ -5,7 +5,7 @@
  * sneaking (use key or mouse button held) never scares them, walking does from a block away, running
  * from three. A missed swing scares the ones around. Bugs are not saved — new ones keep arriving.
  */
-import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, z, type Entity, type PluginApi, type Services, t } from '@sdk'
 
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Three = PluginApi['render']['three']
@@ -272,7 +272,7 @@ export default definePlugin({
       id: 'bugs:catch',
       tool: '#core:nets',
       priority: 40,
-      label: 'Поймать сачком',
+      label: t('Поймать сачком'),
       sound: 'core:swing',
       when: (ctx) => !!inReach(ctx),
       run: (ctx) => {
@@ -441,8 +441,8 @@ export default definePlugin({
       name: 'bugs',
       description: 'Насекомые рядом',
       run: () =>
-        bugs.map((b) => `${b.species.name} (${b.place}) @ ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}${b.fleeing ? ' убегает' : ''}`).join('\n') ||
-        'рядом никого',
+        bugs.map((b) => `${b.species.name} (${b.place}) @ ${b.x.toFixed(1)},${b.y.toFixed(1)},${b.z.toFixed(1)}${b.fleeing ? t(' убегает') : ''}`).join('\n') ||
+        t('рядом никого'),
     })
   },
 })

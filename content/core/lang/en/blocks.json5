@@ -1,0 +1,10 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'core:grass': { name: "Grass" },
+  'core:dirt': { name: "Dirt" },
+  'core:sand': { name: "Sand" },
+  'core:cliff': { name: "Cliff" },
+  'core:stone': { name: "Stone" },
+  'core:planks': { name: "Planks" },
+  'core:water': { name: "Water" },
+}

@@ -1,0 +1,7 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'landscaping:path_stone': { name: "Stone path" },
+  'landscaping:path_brick': { name: "Brick path" },
+  'landscaping:path_wood': { name: "Boardwalk" },
+  'landscaping:path_dirt': { name: "Trail" },
+}

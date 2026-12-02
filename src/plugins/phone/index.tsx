@@ -5,7 +5,7 @@
  * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
  * leaves, weather).
  */
-import { definePlugin, signal, ui, z, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, ui, z, type RegistryEntry, t } from '@sdk'
 import { Phone, useStyle, type Screen } from './phone'
 
 export interface PhoneApp extends RegistryEntry {
@@ -44,7 +44,7 @@ export default definePlugin({
     useStyle()
     const apps = api.createRegistry<PhoneApp>('phone:apps', AppSchema as never)
     const screen = signal<Screen>('home')
-    const key = api.input.action('open', ['KeyQ', 'Pad8'], 'Телефон')
+    const key = api.input.action('open', ['KeyQ', 'Pad8'], t('Телефон'))
     const open = () => {
       screen.value = 'home'
       api.ui.open('phone:phone')
@@ -55,7 +55,7 @@ export default definePlugin({
     })
     api.ui.window({
       id: 'phone:phone',
-      title: 'Телефон',
+      title: t('Телефон'),
       bare: true,
       align: 'left',
       backdrop: 'clear',
@@ -70,7 +70,7 @@ export default definePlugin({
     api.ui.slot(
       'hud.bottomLeft',
       () => (
-        <button type="button" class="cl-phone-button" title={`Телефон (${api.input.keyLabel('phone:open')})`} onClick={open}>
+        <button type="button" class="cl-phone-button" title={t('Телефон ({key})', { key: api.input.keyLabel('phone:open') })} onClick={open}>
           {/* a plain little phone: a soft body and a screen */}
           <svg width="40" height="56" viewBox="0 0 40 56" aria-hidden="true">
             <rect x="2" y="2" width="36" height="52" rx="12" fill="#fffaf0" stroke="#e8d8bc" stroke-width="3" />

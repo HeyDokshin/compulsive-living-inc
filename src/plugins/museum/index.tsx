@@ -4,7 +4,7 @@
  * fossils fill their pedestals as you donate at the reception desk. Unknown fossils dug from dig
  * spots are identified there first. The hall itself is data (content/museum/museum.layouts.json5).
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, z, type Entity, type ReadonlySignal, t } from '@sdk'
 import { Curator, type DialogueDef } from './curator'
 import { HALL_ID, HallConfig, setupHall } from './interior'
 
@@ -47,9 +47,9 @@ const Config = z.object({
 })
 
 const HALLS = [
-  { kind: 'fish', title: 'Рыбы', icon: '🐟' },
-  { kind: 'bug', title: 'Насекомые', icon: '🦋' },
-  { kind: 'fossil', title: 'Окаменелости', icon: '🦴' },
+  { kind: 'fish', title: t('Рыбы'), icon: '🐟' },
+  { kind: 'bug', title: t('Насекомые'), icon: '🦋' },
+  { kind: 'fossil', title: t('Окаменелости'), icon: '🦴' },
 ] as const
 
 export default definePlugin({
@@ -64,7 +64,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     // its size comes from the hall's layout (once the layout is read)
     let hallSize: { w: number; d: number } | undefined
-    const defineHall = () => api.interiors.define(HALL_ID, { name: 'Музей острова', icon: '🏛️', echo: cfg.echo, ...(hallSize ? { size: hallSize } : {}) })
+    const defineHall = () => api.interiors.define(HALL_ID, { name: t('Музей острова'), icon: '🏛️', echo: cfg.echo, ...(hallSize ? { size: hallSize } : {}) })
     defineHall()
     api.config.onChange(defineHall)
     const catalog = () => api.services.get('collection:catalog')
@@ -150,7 +150,7 @@ export default definePlugin({
         api.entities.despawn(e)
       }
       return api.entities.spawn({
-        name: 'Музей',
+        name: t('Музей'),
         transform: { x: x0 + cfg.width / 2, y, z: z0 + cfg.depth / 2, rotY: 0 },
         model: { shape: 'voxel', ref: 'museum:building', size: [cfg.width, 5, cfg.depth], color: '#f7ecd6', anchor: 'bottom' },
         blocker: { w: cfg.width, d: cfg.depth, h: 6 },
@@ -201,7 +201,7 @@ export default definePlugin({
       api.registry('daily:sections').register({
         id: 'museum:today',
         order: 40,
-        line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
+        line: () => (museumEntity() ? { icon: '🏛', text: t('В музее {n} из {all} экспонатов.', { n: donated.size, all: catalog().all().length }) } : null),
       })
     } catch {
       // no daily notes
@@ -211,7 +211,7 @@ export default definePlugin({
         id: 'museum:tutorial_visit',
         order: 80,
         day: 2,
-        text: 'Загляните в музей в центре острова: находки дарят у стойки.',
+        text: t('Загляните в музей в центре острова: находки дарят у стойки.'),
         keys: ['player:use'],
         event: 'interior:changed',
         when: (p: { id: string | null }) => p.id === HALL_ID,
@@ -224,7 +224,7 @@ export default definePlugin({
       id: 'museum:enter',
       entity: 'museum',
       priority: 50,
-      label: 'Зайти в музей',
+      label: t('Зайти в музей'),
       anim: 'none',
       sound: 'ui:open',
       run: (ctx) => {
@@ -241,7 +241,7 @@ export default definePlugin({
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('museum:desk', () => hall.curator())
     api.ui.window({
       id: 'museum:desk',
-      title: 'Музей острова',
+      title: t('Музей острова'),
       backdrop: 'clear',
       align: 'bottom', // like a conversation: the curator stays in view
       component: () => (
@@ -272,11 +272,11 @@ export default definePlugin({
         if (what === 'in' && pl) {
           const at = hall.entrance()
           if (at) api.interiors.enter(HALL_ID, pl, at)
-          return 'внутри'
+          return t('внутри')
         }
         if (what === 'out' && pl) {
           api.interiors.exit(pl)
-          return 'снаружи'
+          return t('снаружи')
         }
         if (what === 'all') {
           for (const s of catalog().all()) donated.set(s.id, api.time.dayIndex)
@@ -288,7 +288,7 @@ export default definePlugin({
           const old = museumEntity()
           if (old) api.entities.despawn(old)
           const e = place()
-          if (!e) return 'нет места'
+          if (!e) return t('нет места')
           return `музей на ${Math.floor(e.transform!.x)}, ${Math.floor(e.transform!.z)}`
         }
         const counts = HALLS.map(
@@ -300,7 +300,7 @@ export default definePlugin({
             }/${catalog().all(h.kind).length}`,
         )
         const m = museumEntity()
-        return `${counts.join(' · ')}\nздание: ${m ? `${Math.floor(m.transform!.x)}, ${Math.floor(m.transform!.z)}` : 'нет'}`
+        return `${counts.join(' · ')}\nздание: ${m ? `${Math.floor(m.transform!.x)}, ${Math.floor(m.transform!.z)}` : t('нет')}`
       },
     })
   },

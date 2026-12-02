@@ -5,7 +5,7 @@
  * it to grow the house (the builders finish overnight), pay it back whenever you like.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Services } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Services, t, intlLocale } from '@sdk'
 import { hatchOf, moveToWall, payment, planRoom, stairsOf, windowsOf, type RoomPlan } from './room'
 
 export const HOME = 'house:home'
@@ -134,8 +134,8 @@ export default definePlugin({
         wainscot: z.object({ material: z.string(), color: z.string(), height: z.number().min(0.1).max(3) }).optional(),
       }) as never,
     )
-    api.interiors.define(HOME, { name: 'Мой дом', icon: '🏠' })
-    api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
+    api.interiors.define(HOME, { name: t('Мой дом'), icon: '🏠' })
+    api.interiors.define(ATTIC, { name: t('Мансарда'), icon: '🪜' })
     api.components.define('home', z.object({}))
     api.components.define('mailbox', z.object({}))
     const area = api.interiors.area(HOME)
@@ -415,14 +415,14 @@ export default definePlugin({
               if (ex >= x0 && ex <= x0 + cfg.size && ez >= z0 && ez < z0 + cfg.size + cfg.frontRows && !e.inventory) api.entities.despawn(e)
             }
             const home = api.entities.spawn({
-              name: 'Мой дом',
+              name: t('Мой дом'),
               transform: { x: x0 + cfg.size / 2, y, z: z0 + cfg.size / 2, rotY: 0 },
               model: houseModel(),
               blocker: { w: cfg.size, d: cfg.size, h: 5 },
               home: {},
             })
             api.entities.spawn({
-              name: 'Почтовый ящик',
+              name: t('Почтовый ящик'),
               transform: { x: x0 + cfg.size + 0.5, y, z: z0 + cfg.size + 0.5, rotY: 0 },
               model: {
                 shape: 'voxel',
@@ -466,7 +466,12 @@ export default definePlugin({
       refreshHouse()
       if (here()) build()
       if (next)
-        api.ui.toast(next.attic ? `Готово: ${next.name}! Наверх — по лестнице у правой стены.` : `Готово: ${next.name}! Комната стала больше.`, { ms: 4000 })
+        api.ui.toast(
+          next.attic
+            ? t('Готово: {name}! Наверх — по лестнице у правой стены.', { name: next.name })
+            : t('Готово: {name}! Комната стала больше.', { name: next.name }),
+          { ms: 4000 },
+        )
     })
 
     // --- interactions -----------------------------------------------------------------------------
@@ -477,7 +482,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Войти домой',
+      label: t('Войти домой'),
       run: (ctx) => api.interiors.enter(HOME, ctx.actor, entrance()),
     })
     interactions.register({
@@ -486,7 +491,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'Почтовый ящик ✉️' : 'Почтовый ящик'),
+      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? t('Почтовый ящик ✉️') : t('Почтовый ящик')),
       // new letters first; the loan and the house from there
       run: () => void api.ui.open(api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'mail:letters' : 'house:mailbox'),
     })
@@ -499,7 +504,7 @@ export default definePlugin({
       id: 'house:leave',
       priority: 60,
       anim: 'none',
-      label: 'Выйти',
+      label: t('Выйти'),
       when: atDoor,
       run: (ctx) => goOut(ctx.actor),
     })
@@ -509,7 +514,7 @@ export default definePlugin({
       priority: 60,
       anim: 'none',
       sound: 'ui:click',
-      label: () => (state.value.lights ? 'Выключить свет' : 'Включить свет'),
+      label: () => (state.value.lights ? t('Выключить свет') : t('Включить свет')),
       when: atDoor,
       run: () => void set({ lights: !state.value.lights }),
     })
@@ -519,7 +524,7 @@ export default definePlugin({
       priority: 55,
       anim: 'none',
       sound: 'ui:click',
-      label: () => (state.value.curtains ? 'Открыть шторы' : 'Задёрнуть шторы'),
+      label: () => (state.value.curtains ? t('Открыть шторы') : t('Задёрнуть шторы')),
       when: (ctx) => {
         const room = here()
         return !!room && windowsOf(plan(room)).some((c) => c.x === ctx.x - areaOf(room).x && c.z === ctx.z - areaOf(room).z)
@@ -530,7 +535,7 @@ export default definePlugin({
       id: 'house:finish',
       tool: '#house:finishes',
       priority: 25,
-      label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? 'Постелить пол' : 'Поклеить обои'),
+      label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? t('Постелить пол') : t('Поклеить обои')),
       sound: 'core:dig',
       when: (ctx) => !!here() && !!finishes.get(ctx.held ?? ''),
       run: (ctx) => {
@@ -539,7 +544,7 @@ export default definePlugin({
         if (!f || !room) return false
         const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
         if (old === f.id) {
-          api.ui.toast('Уже так и есть.')
+          api.ui.toast(t('Уже так и есть.'))
           return false
         }
         inventory().remove(ctx.actor, f.id, 1)
@@ -552,7 +557,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'house:mailbox',
-      title: 'Почтовый ящик',
+      title: t('Почтовый ящик'),
       component: () => <Mailbox api={api} state={state} set={set} levelDef={levelDef} />,
     })
 
@@ -562,13 +567,13 @@ export default definePlugin({
         order: 42,
         line: () => {
           const s = state.value
-          if (s.readyDay >= 0) return { icon: '🏗', text: 'Строители заканчивают дом — к утру он станет больше.' }
+          if (s.readyDay >= 0) return { icon: '🏗', text: t('Строители заканчивают дом — к утру он станет больше.') }
           if (s.debt > 0)
             return {
               icon: '🏠',
-              text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🔔. Платить можно у почтового ящика.`,
+              text: t('Кредит за дом: {n} 🔔. Платить можно у почтового ящика.', { n: s.debt.toLocaleString(intlLocale()) }),
             }
-          return levelDef(s.level + 1) ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
+          return levelDef(s.level + 1) ? null : { icon: '🏠', text: t('Дом построен полностью. Самое время его обставить!') }
         },
       })
     } catch {
@@ -578,7 +583,7 @@ export default definePlugin({
       api.registry('tutorial:steps').register({
         id: 'house:tutorial_home',
         order: 78,
-        text: 'Найдите свой домик и загляните внутрь.',
+        text: t('Найдите свой домик и загляните внутрь.'),
         keys: ['player:use'],
         event: 'interior:changed',
         when: (p: { id: string | null }) => p.id === HOME,
@@ -592,7 +597,7 @@ export default definePlugin({
         id: 'house:tutorial_mailbox',
         order: 96,
         day: 3,
-        text: 'У почтового ящика рядом с домом можно взять кредит и расширить дом.',
+        text: t('У почтового ящика рядом с домом можно взять кредит и расширить дом.'),
         keys: ['player:use'],
         event: 'ui:opened',
         when: (p: { id: string }) => p.id === 'house:mailbox',
@@ -617,7 +622,7 @@ export default definePlugin({
         }
         if (what === 'paid') set({ debt: 0 })
         const s = state.value
-        return `${levelDef()?.name} (уровень ${s.level}), долг ${s.debt}, обои ${s.wall}, пол ${s.floor}, свет ${s.lights ? 'вкл' : 'выкл'}`
+        return `${levelDef()?.name} (уровень ${s.level}), долг ${s.debt}, обои ${s.wall}, пол ${s.floor}, свет ${s.lights ? t('вкл') : t('выкл')}`
       },
     })
   },
@@ -637,13 +642,13 @@ function Mailbox(props: {
   const bells = wallet.bells.value
   const cur = props.levelDef(s.level)
   const next = props.levelDef(s.level + 1)
-  const fmt = (n: number) => n.toLocaleString('ru-RU')
+  const fmt = (n: number) => n.toLocaleString(intlLocale())
   const pay = (want: number) => {
     const n = payment(want, s.debt, bells)
     if (!n || !wallet.spend(n)) return
     props.set({ debt: s.debt - n })
     api.audio.play('economy:coins')
-    if (s.debt - n === 0) api.ui.toast('Кредит выплачен полностью! Теперь дом можно расширить.', { ms: 3500 })
+    if (s.debt - n === 0) api.ui.toast(t('Кредит выплачен полностью! Теперь дом можно расширить.'), { ms: 3500 })
   }
   const build = () => {
     if (!next || s.debt > 0 || s.readyDay >= 0) return
@@ -656,46 +661,49 @@ function Mailbox(props: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
       {mail && (
         <ui.Button secondary onClick={() => api.ui.open('mail:letters')}>
-          ✉️ Письма{mail.waiting() ? ` · новых: ${mail.waiting()}` : ''}
+          ✉️ {t('Письма')}
+          {mail.waiting() ? t(' · новых: {n}', { n: mail.waiting() }) : ''}
         </ui.Button>
       )}
       <div>
-        <div style={{ fontWeight: 800, fontSize: '16px' }}>{cur?.name ?? 'Дом'}</div>
+        <div style={{ fontWeight: 800, fontSize: '16px' }}>{cur?.name ?? t('Дом')}</div>
         <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          Комната {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} · в кошельке {fmt(bells)} 🔔
+          {t('Комната {w}×{d} · в кошельке {n} 🔔', { w: cur?.room.w ?? '?', d: cur?.room.d ?? '?', n: fmt(bells) })}
         </div>
       </div>
       {s.debt > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div>
-            Кредит за дом: <b>{fmt(s.debt)} 🔔</b>. Процентов нет, сроков тоже — платите, когда удобно.
+            {t('Кредит за дом:')} <b>{fmt(s.debt)} 🔔</b>. {t('Процентов нет, сроков тоже — платите, когда удобно.')}
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {[1000, 10000].map((n) => (
               <ui.Button key={n} secondary disabled={bells < 1} onClick={() => pay(n)}>
-                Внести {fmt(Math.min(n, s.debt))}
+                {t('Внести {n}', { n: fmt(Math.min(n, s.debt)) })}
               </ui.Button>
             ))}
             <ui.Button disabled={bells < 1} onClick={() => pay(s.debt)}>
-              Внести {fmt(Math.min(s.debt, bells))}
+              {t('Внести {n}', { n: fmt(Math.min(s.debt, bells)) })}
             </ui.Button>
           </div>
         </div>
       ) : null}
       {s.readyDay >= 0 ? (
-        <div style={{ color: 'var(--ui-accent)', fontWeight: 700 }}>🏗 Строители работают — к утру будет {next?.name.toLowerCase()}.</div>
+        <div style={{ color: 'var(--ui-accent)', fontWeight: 700 }}>
+          🏗 {t('Строители работают — к утру будет {what}.', { what: next?.name.toLowerCase() ?? '' })}
+        </div>
       ) : next ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div style={{ fontSize: '13px' }}>
-            Следующий: <b>{next.name}</b>, комната {next.room.w}×{next.room.d}. Кредит {fmt(next.cost)} 🔔.
-            {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>Сначала выплатите текущий кредит.</div>}
+            {t('Следующий:')} <b>{next.name}</b>, {t('комната {w}×{d}. Кредит {n} 🔔.', { w: next.room.w, d: next.room.d, n: fmt(next.cost) })}
+            {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>{t('Сначала выплатите текущий кредит.')}</div>}
           </div>
           <ui.Button disabled={s.debt > 0} onClick={build}>
-            Расширить
+            {t('Расширить')}
           </ui.Button>
         </div>
       ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>Это самый большой дом. Обставляйте!</div>
+        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('Это самый большой дом. Обставляйте!')}</div>
       )}
     </div>
   )

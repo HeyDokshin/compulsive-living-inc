@@ -56,9 +56,9 @@ export function pickByRarity<T extends { rarity: number }>(list: readonly T[], w
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 
-/** "круглый год", "сен–дек", "мар–июн, сен–окт" — for the encyclopedia. */
-export function describeMonths(months: number[]): string {
-  if (!months.length || months.length >= 12) return 'круглый год'
+/** "круглый год", "сен–дек", "мар–июн, сен–окт" — for the encyclopedia (month names and the whole year in the player's language). */
+export function describeMonths(months: number[], names: readonly string[] = MONTHS, allYear = 'круглый год'): string {
+  if (!months.length || months.length >= 12) return allYear
   const set = new Set(months)
   const runs: Array<[number, number]> = []
   // start each run at a month whose previous month is not in the set (handles wrap over the new year)
@@ -68,11 +68,11 @@ export function describeMonths(months: number[]): string {
     while (set.has(end === 12 ? 1 : end + 1) && (end === 12 ? 1 : end + 1) !== m) end = end === 12 ? 1 : end + 1
     runs.push([m, end])
   }
-  return runs.map(([a, b]) => (a === b ? MONTHS[a - 1] : `${MONTHS[a - 1]}–${MONTHS[b - 1]}`)).join(', ')
+  return runs.map(([a, b]) => (a === b ? names[a - 1] : `${names[a - 1]}–${names[b - 1]}`)).join(', ')
 }
 
-export function describeHours(hours: [number, number] | undefined): string {
-  if (!hours || hours[0] === hours[1]) return 'весь день'
+export function describeHours(hours: [number, number] | undefined, allDay = 'весь день'): string {
+  if (!hours || hours[0] === hours[1]) return allDay
   const f = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
   return `${f(hours[0])}–${f(hours[1])}`
 }

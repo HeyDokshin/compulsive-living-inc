@@ -1,3 +1,4 @@
+import { intlLocale, t } from '../i18n'
 import { useEffect, useState } from 'preact/hooks'
 import { Button } from '../ui/components'
 import { downloadFile, pickFile } from '../ui/files'
@@ -7,9 +8,9 @@ import type { SaveMeta } from '../save/format'
 export const fmtTime = (s: number) => {
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return h ? `${h} ч ${m} мин` : `${m} мин`
+  return h ? t('{h} ч {m} мин', { h, m }) : t('{m} мин', { m })
 }
-export const fmtDate = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+export const fmtDate = (ms: number) => new Date(ms).toLocaleString(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Menu tab «Острова»: save, slots (load / overwrite / delete / export / import), new island.
@@ -32,7 +33,7 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
       await fn()
       setNote(label)
     } catch (e) {
-      setNote(`Ошибка: ${e instanceof Error ? e.message : String(e)}`)
+      setNote(t('Ошибка: {message}', { message: e instanceof Error ? e.message : String(e) }))
     } finally {
       setBusy(false)
       refresh()
@@ -40,21 +41,21 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
   }
 
   const exportSlot = (slot: string) =>
-    run('Файл сохранения скачан', async () => downloadFile(`compulsive-living-${slot}.json`, await sm.exportSlot(slot), 'application/json'))
+    run(t('Файл сохранения скачан'), async () => downloadFile(`compulsive-living-${slot}.json`, await sm.exportSlot(slot), 'application/json'))
 
   const importInto = async (slot: string) => {
     const file = await pickFile('.json,application/json')
-    if (file) void run('Сохранение импортировано', async () => sm.importInto(await file.text(), slot))
+    if (file) void run(t('Сохранение импортировано'), async () => sm.importInto(await file.text(), slot))
   }
 
   const s = sm.session
   const ask = (key: string, label: string, action: () => void) =>
     confirm === key ? (
       <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px' }}>Точно?</span>
-        <Button onClick={action}>Да</Button>
+        <span style={{ fontSize: '13px' }}>{t('Точно?')}</span>
+        <Button onClick={action}>{t('Да')}</Button>
         <Button secondary onClick={() => setConfirm(null)}>
-          Нет
+          {t('Нет')}
         </Button>
       </span>
     ) : (
@@ -70,11 +71,12 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
           <div>
             <div style={{ fontWeight: 800, fontSize: '16px' }}>{s.name}</div>
             <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>
-              {s.player ? `${s.player} · ` : ''}сид {game.worldConfig.seed} · в игре {fmtTime(s.playTime)} · слот {s.slot.replace('slot', '')}
+              {s.player ? `${s.player} · ` : ''}
+              {t('сид {seed} · в игре {time} · слот {slot}', { seed: game.worldConfig.seed, time: fmtTime(s.playTime), slot: s.slot.replace('slot', '') })}
             </div>
           </div>
-          <Button disabled={busy} onClick={() => run('Сохранено', () => sm.save())}>
-            Сохранить
+          <Button disabled={busy} onClick={() => run(t('Сохранено'), () => sm.save())}>
+            {t('Сохранить')}
           </Button>
         </div>
       )}
@@ -98,37 +100,39 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
             >
               <div>
                 <div style={{ fontWeight: 800 }}>
-                  Слот {i + 1}
+                  {t('Слот {n}', { n: i + 1 })}
                   {m ? ` · ${m.name}` : ''}
                 </div>
                 <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
-                  {m && sm.missingMods(m).length > 0 && <div style={{ color: '#c96f4a' }}>нет модов: {sm.missingMods(m).join(', ')}</div>}
-                  {m ? `${m.player ? `${m.player} · ` : ''}${fmtDate(m.savedAt)} · ${fmtTime(m.playTime)} · сид ${m.seed}` : 'пусто'}
+                  {m && sm.missingMods(m).length > 0 && (
+                    <div style={{ color: '#c96f4a' }}>{t('нет модов: {list}', { list: sm.missingMods(m).join(', ') })}</div>
+                  )}
+                  {m ? `${m.player ? `${m.player} · ` : ''}${fmtDate(m.savedAt)} · ${fmtTime(m.playTime)} · ${t('сид {seed}', { seed: m.seed })}` : t('пусто')}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 {m && (
-                  <Button disabled={busy} onClick={() => run('Загружено', () => (onTitle ? game.title.load(slot) : sm.load(slot)))}>
-                    Загрузить
+                  <Button disabled={busy} onClick={() => run(t('Загружено'), () => (onTitle ? game.title.load(slot) : sm.load(slot)))}>
+                    {t('Загрузить')}
                   </Button>
                 )}
                 {onTitle ? null : m ? (
-                  ask(`save:${slot}`, 'Перезаписать', () => run('Сохранено', () => sm.save(slot)))
+                  ask(`save:${slot}`, t('Перезаписать'), () => run(t('Сохранено'), () => sm.save(slot)))
                 ) : (
-                  <Button secondary disabled={busy} onClick={() => run('Сохранено', () => sm.save(slot))}>
-                    Сохранить сюда
+                  <Button secondary disabled={busy} onClick={() => run(t('Сохранено'), () => sm.save(slot))}>
+                    {t('Сохранить сюда')}
                   </Button>
                 )}
                 {m && (
                   <Button secondary disabled={busy} onClick={() => exportSlot(slot)}>
-                    Экспорт
+                    {t('Экспорт')}
                   </Button>
                 )}
                 {m ? (
-                  ask(`del:${slot}`, 'Удалить', () => run('Удалено', () => sm.storage.remove(slot)))
+                  ask(`del:${slot}`, t('Удалить'), () => run(t('Удалено'), () => sm.storage.remove(slot)))
                 ) : (
                   <Button secondary disabled={busy} onClick={() => importInto(slot)}>
-                    Импорт
+                    {t('Импорт')}
                   </Button>
                 )}
               </div>
@@ -138,10 +142,10 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-        <span style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{note || (onTitle ? '' : 'Игра сохраняется сама каждые пару минут.')}</span>
+        <span style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{note || (onTitle ? '' : t('Игра сохраняется сама каждые пару минут.'))}</span>
         {!onTitle && (
           <Button secondary disabled={busy} onClick={() => void game.title.leaveGame('new')}>
-            Новый остров
+            {t('Новый остров')}
           </Button>
         )}
       </div>

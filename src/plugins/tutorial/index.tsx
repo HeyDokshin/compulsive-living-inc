@@ -4,7 +4,7 @@
  * neighbours, later days add catching, the museum, crafting, trade and the house. They complete on
  * game events or a polled check, in any order, even before their day. Progress is saved per island.
  */
-import { definePlugin, signal, ui, type Entity, type GameEvents, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, signal, ui, type Entity, type GameEvents, type PluginApi, type RegistryEntry, type Signal, t } from '@sdk'
 import { finishedBy, lessonFor } from './days'
 
 export interface TutorialStep extends RegistryEntry {
@@ -79,7 +79,7 @@ export default definePlugin({
       {
         id: 'tutorial:walk',
         order: 10,
-        text: 'Прогуляйтесь по острову — клавишами или кликом мыши по клетке.',
+        text: t('Прогуляйтесь по острову — клавишами или кликом мыши по клетке.'),
         keys: ['player:up', 'player:left', 'player:down', 'player:right', 'player:click'],
         check: () => {
           const t = player()?.transform
@@ -91,7 +91,7 @@ export default definePlugin({
       {
         id: 'tutorial:pockets',
         order: 30,
-        text: 'Загляните в карманы — там ваши инструменты.',
+        text: t('Загляните в карманы — там ваши инструменты.'),
         keys: ['items:pockets'],
         event: 'ui:opened',
         when: (p: GameEvents['ui:opened']) => p.id === 'items:pockets',
@@ -99,14 +99,14 @@ export default definePlugin({
       {
         id: 'tutorial:shovel',
         order: 40,
-        text: 'Возьмите в руки лопату.',
+        text: t('Возьмите в руки лопату.'),
         keys: ['items:cycleTool'],
         check: () => heldIs('#core:shovels'),
       },
       {
         id: 'tutorial:dig',
         order: 50,
-        text: 'Выкопайте ямку на траве или песке.',
+        text: t('Выкопайте ямку на траве или песке.'),
         keys: ['player:use'],
         event: 'interaction:performed',
         when: (p: GameEvents['interaction:performed']) => p.id === 'tools:dig',
@@ -114,14 +114,14 @@ export default definePlugin({
       {
         id: 'tutorial:pickup',
         order: 60,
-        text: 'Найдите на пляже ракушку и подберите её.',
+        text: t('Найдите на пляже ракушку и подберите её.'),
         keys: ['player:use'],
         event: 'items:picked' as keyof GameEvents,
       },
       {
         id: 'tutorial:menu',
         order: 70,
-        text: 'Меню — сохранения и настройки. Игра сохраняется сама. А внешность меняют на C.',
+        text: t('Меню — сохранения и настройки. Игра сохраняется сама. А внешность меняют на C.'),
         keys: ['Esc'],
         event: 'ui:opened',
         when: (p: GameEvents['ui:opened']) => p.id === 'engine:menu',
@@ -138,8 +138,8 @@ export default definePlugin({
       const pl = player()?.transform
       if (pl) api.fx.burst('core:sparkle', { x: pl.x, y: pl.y + 1.2, z: pl.z }, { amount: 0.6 })
       const finished = finishedBy(steps.all(), done, id)
-      if (finished === 'all') api.ui.toast('Обучение пройдено! Хорошей жизни на острове ✿', { ms: 4000 })
-      else if (finished === 'day' && !lessonFor(steps.all(), done, today.value)) api.ui.toast('На сегодня всё! Новые советы — завтра ✿', { ms: 4000 })
+      if (finished === 'all') api.ui.toast(t('Обучение пройдено! Хорошей жизни на острове ✿'), { ms: 4000 })
+      else if (finished === 'day' && !lessonFor(steps.all(), done, today.value)) api.ui.toast(t('На сегодня всё! Новые советы — завтра ✿'), { ms: 4000 })
     }
 
     // Event-driven steps: one subscription per distinct event, rebuilt when steps are added
@@ -187,7 +187,7 @@ export default definePlugin({
         if (a === 'skip') progress.value = { ...progress.value, skipped: true }
         syncDay()
         const p = progress.value
-        return `день ${today.value}: ${p.done.length}/${steps.all().length}${p.skipped ? ' (пропущено)' : ''}`
+        return `день ${today.value}: ${p.done.length}/${steps.all().length}${p.skipped ? t(' (пропущено)') : ''}`
       },
     })
   },
@@ -217,13 +217,13 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
         <span style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          День {lesson.day} · {doneToday + 1}/{all.length}
+          {t('День {day}', { day: lesson.day })} · {doneToday + 1}/{all.length}
         </span>
         <button
           onClick={() => (progress.value = { ...p, skipped: true })}
           style={{ border: 0, background: 'none', color: 'var(--ui-text-soft)', font: '700 12px var(--ui-font)', cursor: 'pointer' }}
         >
-          Пропустить
+          {t('Пропустить')}
         </button>
       </div>
       <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.35 }}>{current.text}</div>

@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n'
 import type { Game } from '../Game'
 import { uiPrefs } from '../ui/prefs'
 import { createLogger } from '../util/log'
@@ -27,6 +28,8 @@ export interface UserSettings {
   bindings: Record<string, string[]>
   /** Options of plugins: id → value. */
   options: Record<string, string | boolean>
+  /** Language of the game (empty: the device's own, Russian or else English). Takes effect on the next start. */
+  language: '' | Locale
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
@@ -45,6 +48,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   instantText: false,
   bindings: {},
   options: {},
+  language: '',
 }
 
 /** Engine config values per quality level (paths in config · engine). */

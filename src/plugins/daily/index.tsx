@@ -7,7 +7,7 @@
  *
  * A section returns null when it has nothing to say today.
  */
-import { definePlugin, signal, ui, z, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, signal, ui, z, type PluginApi, type RegistryEntry, type Signal, t, intlLocale } from '@sdk'
 
 export interface DailySection extends RegistryEntry {
   order: number
@@ -60,7 +60,7 @@ export default definePlugin({
       lines.value = collect()
       api.ui.open('daily:summary')
     }
-    api.ui.window({ id: 'daily:summary', title: 'Новый день', component: () => <Card api={api} lines={lines} /> })
+    api.ui.window({ id: 'daily:summary', title: t('Новый день'), component: () => <Card api={api} lines={lines} /> })
 
     api.events.on('session:started', () => {
       if (cfg.enabled && lastDay !== api.time.dayIndex) openIn = cfg.delay
@@ -95,17 +95,17 @@ export default definePlugin({
 })
 
 function greeting(hour: number): string {
-  if (hour < 5) return 'Доброй ночи'
-  if (hour < 12) return 'Доброе утро'
-  if (hour < 18) return 'Добрый день'
-  return 'Добрый вечер'
+  if (hour < 5) return t('Доброй ночи')
+  if (hour < 12) return t('Доброе утро')
+  if (hour < 18) return t('Добрый день')
+  return t('Добрый вечер')
 }
 
-const SEASONS: Record<string, string> = { spring: 'весна 🌸', summer: 'лето ☀️', autumn: 'осень 🍂', winter: 'зима ❄️' }
+const SEASONS: Record<string, string> = { spring: t('весна') + ' 🌸', summer: t('лето') + ' ☀️', autumn: t('осень') + ' 🍂', winter: t('зима') + ' ❄️' }
 
 function Card({ api, lines }: { api: PluginApi; lines: Signal<Array<{ icon: string; text: string }>> }) {
   const now = api.time.now()
-  const date = new Date(now.ms).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
+  const date = new Date(now.ms).toLocaleDateString(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
       <div>
@@ -123,7 +123,7 @@ function Card({ api, lines }: { api: PluginApi; lines: Signal<Array<{ icon: stri
         ))}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <ui.Button onClick={() => api.ui.close()}>Хорошего дня!</ui.Button>
+        <ui.Button onClick={() => api.ui.close()}>{t('Хорошего дня!')}</ui.Button>
       </div>
     </div>
   )

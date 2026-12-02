@@ -4,7 +4,7 @@
  * with something tucked into the envelope. The box opens on its own window; letters are kept with
  * the island.
  */
-import { definePlugin, signal, ui, useEffect, useState, z, type PluginApi, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, ui, useEffect, useState, z, type PluginApi, type ReadonlySignal, t } from '@sdk'
 import { pending, withLetter, type Letter } from './box'
 
 export type { Letter } from './box'
@@ -63,7 +63,7 @@ export default definePlugin({
         if (l.gift) letter.gift = { ...l.gift }
         commit({ letters: withLetter(s.letters, letter, cfg.keep), next: s.next + 1 })
         api.events.emit('mail:received', { from: l.from })
-        api.ui.toast(`Письмо от: ${l.from}`, { icon: '✉️' })
+        api.ui.toast(t('Письмо от: {from}', { from: l.from }), { icon: '✉️' })
       },
       letters,
       waiting: () => state.value.letters.filter(pending).length,
@@ -74,7 +74,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'mail:letters',
-      title: 'Письма',
+      title: t('Письма'),
       pattern: 'hearts',
       component: () => <Letters api={api} letters={letters} update={update} />,
     })
@@ -85,7 +85,7 @@ export default definePlugin({
         order: 38,
         line: () => {
           const n = box.waiting()
-          return n ? { icon: '✉️', text: n === 1 ? 'В почтовом ящике письмо.' : `В почтовом ящике писем: ${n}.` } : null
+          return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : t('В почтовом ящике писем: {n}.', { n }) } : null
         },
       })
     } catch {
@@ -97,10 +97,11 @@ export default definePlugin({
       description: 'Почта: mail (список) · mail test (письмо себе) · mail open',
       usage: '[test | open]',
       run: ([what]) => {
-        if (what === 'test') box.send({ from: 'Почтальон', text: 'Проверка связи! Почта работает.', gift: { item: 'core:apple', count: 2 } })
+        if (what === 'test') box.send({ from: t('Почтальон'), text: t('Проверка связи! Почта работает.'), gift: { item: 'core:apple', count: 2 } })
         if (what === 'open') api.ui.open('mail:letters')
         return (
-          state.value.letters.map((l) => `${l.read ? ' ' : '•'} ${l.from}: ${l.text.slice(0, 50)}${l.gift && !l.taken ? ' 🎁' : ''}`).join('\n') || 'писем нет'
+          state.value.letters.map((l) => `${l.read ? ' ' : '•'} ${l.from}: ${l.text.slice(0, 50)}${l.gift && !l.taken ? ' 🎁' : ''}`).join('\n') ||
+          t('писем нет')
         )
       },
     })
@@ -118,13 +119,13 @@ function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Lette
   useEffect(() => {
     if (open && !open.read) props.update(open.id, { read: true })
   }, [open?.id])
-  if (!all.length) return <div style={{ width: 'min(420px, 86vw)', color: 'var(--ui-text-soft)' }}>Писем пока нет. Соседи пишут тем, с кем дружат.</div>
+  if (!all.length) return <div style={{ width: 'min(420px, 86vw)', color: 'var(--ui-text-soft)' }}>{t('Писем пока нет. Соседи пишут тем, с кем дружат.')}</div>
 
   const take = (l: Letter) => {
     if (!l.gift || l.taken || !actor) return
     const inv = api.services.get('items:inventory')
     const left = inv.add(actor, l.gift.item, l.gift.count, { fresh: true })
-    if (left >= l.gift.count) return api.ui.toast('Карманы полны.')
+    if (left >= l.gift.count) return api.ui.toast(t('Карманы полны.'))
     props.update(l.id, left ? { gift: { ...l.gift, count: left } } : { taken: true })
     api.audio.play('ui:pop')
   }
@@ -179,9 +180,11 @@ function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Lette
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', lineHeight: 'normal' }}>
               <ui.ItemSlot icon={api.ui.itemIcon(open.gift.item)} title={items.get(open.gift.item)?.name} count={open.gift.count} />
               {open.taken ? (
-                <span style={{ color: 'var(--ui-text-soft)' }}>В конверте было: {items.get(open.gift.item)?.name ?? open.gift.item}</span>
+                <span style={{ color: 'var(--ui-text-soft)' }}>
+                  {t('В конверте было: {item}', { item: items.get(open.gift.item)?.name ?? open.gift.item })}
+                </span>
               ) : (
-                <ui.Button onClick={() => take(open)}>Забрать: {items.get(open.gift.item)?.name ?? open.gift.item}</ui.Button>
+                <ui.Button onClick={() => take(open)}>{t('Забрать: {item}', { item: items.get(open.gift.item)?.name ?? open.gift.item })}</ui.Button>
               )}
             </div>
           )}

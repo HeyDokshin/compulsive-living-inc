@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { render, type ComponentType } from 'preact'
 import { signal, computed, effect } from '@preact/signals'
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -258,12 +259,12 @@ export class UiHost {
     const ms = opts.ms ?? 2200
     setTimeout(
       () => {
-        this.toasts.value = this.toasts.value.map((t) => (t === entry ? { ...t, leaving: true } : t))
+        this.toasts.value = this.toasts.value.map((x) => (x === entry ? { ...x, leaving: true } : x))
       },
       Math.max(0, ms - LEAVE_MS),
     )
     setTimeout(() => {
-      this.toasts.value = this.toasts.value.filter((t) => t.key !== entry.key)
+      this.toasts.value = this.toasts.value.filter((x) => x.key !== entry.key)
     }, ms)
   }
 
@@ -298,7 +299,7 @@ function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leav
           <div class="cl-window-inner">
             <div class="cl-window-title">
               <span>{win.title}</span>
-              <button class="cl-close" aria-label="Закрыть" onClick={() => host.close()}>
+              <button class="cl-close" aria-label={t('Закрыть')} onClick={() => host.close()}>
                 ×
               </button>
             </div>
@@ -324,14 +325,14 @@ function Root({ host }: { host: UiHost }) {
     last.current = win
     if (!prev || prev === win) return
     setGone({ def: prev, key: Date.now() })
-    const t = window.setTimeout(() => setGone(null), LEAVE_MS)
-    return () => window.clearTimeout(t)
+    const timer = window.setTimeout(() => setGone(null), LEAVE_MS)
+    return () => window.clearTimeout(timer)
   }, [win])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
-      const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return
       // One owner for Esc: close the open window, or (nothing open) ask for the menu.
       host.back()
       e.stopImmediatePropagation()

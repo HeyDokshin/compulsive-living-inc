@@ -1,0 +1,11 @@
+// English for economy.market: per entry id, the fields that replace the Russian ones.
+{
+  'economy:fish': { name: "Fish" },
+  'economy:bugs': { name: "Bugs" },
+  'economy:fossils': { name: "Fossils" },
+  'economy:fruit': { name: "Fruit" },
+  'economy:flowers': { name: "Flowers" },
+  'economy:materials': { name: "Materials" },
+  'economy:beach': { name: "Beach finds" },
+  'economy:decor': { name: "Pieces" },
+}

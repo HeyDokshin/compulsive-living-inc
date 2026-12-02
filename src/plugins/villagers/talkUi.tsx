@@ -1,5 +1,5 @@
 /** A conversation with a villager: chat, gifts, requests, and the talk about moving away. */
-import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal, t, intlLocale } from '@sdk'
 import type { PersonalityDef, VillagerDef, VillagersConfig, VillagerState } from './index'
 import { fill, giftTaste, hearts, MAX_POINTS, pickLine, type LineDef } from './talk'
 
@@ -32,7 +32,7 @@ export function Talk(props: Props) {
     if (!v || !r) return '…'
     const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
     const others = Object.keys(props.state.value.residents).filter((id) => id !== v.id)
-    const other = props.defs.get(others[Math.floor(Math.random() * others.length)] ?? '')?.name ?? 'кто-то'
+    const other = props.defs.get(others[Math.floor(Math.random() * others.length)] ?? '')?.name ?? t('кто-то')
     const line = pickLine(
       props.lines.all(),
       topic,
@@ -45,7 +45,7 @@ export function Talk(props: Props) {
       animal: v.animal,
       player: api.session.player || cfg.playerName,
       other,
-      a: v.she ? 'а' : '',
+      a: v.she ? t('а') : '',
       hearts: hearts(r.points),
       ...extra,
     })
@@ -90,7 +90,7 @@ export function Talk(props: Props) {
       add(cfg.requestPoints)
       api.events.emit('villagers:helped', { id: v.id, item: id })
       const bells = reward()
-      setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString('ru-RU')} 🔔)`)
+      setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString(intlLocale())} 🔔)`)
       setMode('talk')
       return
     }
@@ -162,7 +162,7 @@ export function Talk(props: Props) {
   return (
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
-        speaker={`${v.name} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${cfg.levels[h]}`}
+        speaker={`${v.name} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
         text={text}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={() => voiceBlip(api, pers?.voice ?? 320)}
@@ -181,7 +181,7 @@ export function Talk(props: Props) {
             leaving
               ? [
                   [
-                    'Оставайся!',
+                    t('Оставайся!'),
                     () => {
                       r.leaving = -1
                       add(10)
@@ -189,7 +189,7 @@ export function Talk(props: Props) {
                     },
                   ],
                   [
-                    'Удачи на новом месте',
+                    t('Удачи на новом месте'),
                     () => {
                       r.leaving = today + 1
                       props.touch()
@@ -198,10 +198,10 @@ export function Talk(props: Props) {
                   ],
                 ]
               : [
-                  mode === 'gift' ? ['Назад', () => setMode('talk')] : ['Поболтать', chat],
-                  mode === 'talk' && gifts.length > 0 && ['Подарить', () => setMode('gift')],
-                  mode === 'talk' && [r.request ? `Принёс ${r.request.label}?` : 'Помочь чем-нибудь?', ask],
-                  ['Пока!', () => api.ui.close()],
+                  mode === 'gift' ? [t('Назад'), () => setMode('talk')] : [t('Поболтать'), chat],
+                  mode === 'talk' && gifts.length > 0 && [t('Подарить'), () => setMode('gift')],
+                  mode === 'talk' && [r.request ? t('Принёс {item}?', { item: r.request.label }) : t('Помочь чем-нибудь?'), ask],
+                  [t('Пока!'), () => api.ui.close()],
                 ]
           }
         />

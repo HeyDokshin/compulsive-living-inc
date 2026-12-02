@@ -1,0 +1,5 @@
+// English for quests.projects: per entry id, the fields that replace the Russian ones.
+{
+  'quests:fountain': { name: "Fountain on the square", description: "It babbles, sparkles and gathers the neighbours." },
+  'quests:pier': { name: "Pier", description: "Wooden boards out into the sea — a joy to fish from." },
+}

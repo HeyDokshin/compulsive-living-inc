@@ -6,7 +6,7 @@
  * - the held item appears in the character's hand
  * - shells washed up on beaches
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type Signal, t } from '@sdk'
 import { addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
 
 export type { Inventory, Stack } from './inventory'
@@ -205,13 +205,13 @@ export default definePlugin({
       anim: 'pickup',
       sound: 'core:pickup',
       particles: 'core:sparkle',
-      label: (ctx) => `Подобрать: ${nameOf(ctx.target!.item!.id)}`,
+      label: (ctx) => t('Подобрать: {item}', { item: nameOf(ctx.target!.item!.id) }),
       run: (ctx) => {
         const target = ctx.target!
         const it = target.item!
         const left = service.add(ctx.actor, it.id, it.count, { moved: it.dropped })
         if (left === it.count) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(t('Карманы полны'))
           return false
         }
         if (left > 0) it.count = left
@@ -225,10 +225,10 @@ export default definePlugin({
       anim: 'pickup',
       sound: 'core:eat',
       particles: 'core:munch',
-      label: (ctx) => `Съесть: ${nameOf(ctx.held!)}`,
+      label: (ctx) => t('Съесть: {item}', { item: nameOf(ctx.held!) }),
       run: (ctx) => {
         service.remove(ctx.actor, ctx.held!, 1)
-        api.ui.toast('Ням! Вкусно.')
+        api.ui.toast(t('Ням! Вкусно.'))
       },
     })
 
@@ -237,10 +237,10 @@ export default definePlugin({
       for (const e of api.entities.world.with('inventory', cfg.giveTo as 'inventory')) return e
       return undefined
     }
-    const pocketsKey = api.input.action('pockets', ['KeyI', 'Tab', 'Pad3'], 'Карманы')
-    const cycleKey = api.input.action('cycleTool', ['KeyR', 'Pad5'], 'Сменить инструмент')
+    const pocketsKey = api.input.action('pockets', ['KeyI', 'Tab', 'Pad3'], t('Карманы'))
+    const cycleKey = api.input.action('cycleTool', ['KeyR', 'Pad5'], t('Сменить инструмент'))
     const cycleBackKey = api.input.action('cycleToolBack', ['Pad4'])
-    const dropKey = api.input.action('drop', ['KeyG'], 'Выбросить из рук')
+    const dropKey = api.input.action('drop', ['KeyG'], t('Выбросить из рук'))
     api.input.on(pocketsKey, () => api.ui.toggle('items:pockets'))
     api.input.on(cycleKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, 1)))
     api.input.on(cycleBackKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, -1)))
@@ -248,7 +248,7 @@ export default definePlugin({
       if (api.ui.modalOpen.value) return
       withOwner((a) => {
         const inv = a.inventory!
-        if (inv.equipped === null) return api.ui.toast('В руках ничего нет')
+        if (inv.equipped === null) return api.ui.toast(t('В руках ничего нет'))
         service.drop(a, inv.equipped, 1)
       })
     })
@@ -259,7 +259,7 @@ export default definePlugin({
 
     // --- UI -------------------------------------------------------------------------------
     const selected = signal<number | null>(null)
-    api.ui.window({ id: 'items:pockets', title: 'Карманы', component: () => <Pockets api={api} service={service} owner={owner} selected={selected} /> })
+    api.ui.window({ id: 'items:pockets', title: t('Карманы'), component: () => <Pockets api={api} service={service} owner={owner} selected={selected} /> })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />)
 
     api.commands.register({
@@ -423,7 +423,7 @@ function HeldHud({ api, service, owner }: Props) {
   service.version.value // re-render on changes
   const a = owner()
   const id = a ? service.held(a) : null
-  const name = id ? (api.registry('items').get(id)?.name ?? id) : 'Руки свободны'
+  const name = id ? (api.registry('items').get(id)?.name ?? id) : t('Руки свободны')
   return (
     <ui.Pill>
       {id ? <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} /> : <span style={{ fontSize: '20px' }}>✋</span>}
@@ -440,7 +440,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
   service.version.value
   const a = owner()
   const inv = a?.inventory
-  if (!a || !inv) return <div>Нет карманов.</div>
+  if (!a || !inv) return <div>{t('Нет карманов.')}</div>
   const items = api.registry('items')
   const sel = selected.value
   const selStack = sel !== null ? inv.slots[sel] : null
@@ -481,7 +481,9 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
               <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', maxWidth: '260px' }}>{def.description ?? ' '}</div>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>{inv.equipped === sel ? 'Убрать из рук' : 'В руки'}</ui.Button>
+              <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>
+                {inv.equipped === sel ? t('Убрать из рук') : t('В руки')}
+              </ui.Button>
               <ui.Button
                 secondary
                 onClick={() => {
@@ -490,7 +492,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
                   api.ui.close()
                 }}
               >
-                Выбросить
+                {t('Выбросить')}
               </ui.Button>
             </div>
           </>

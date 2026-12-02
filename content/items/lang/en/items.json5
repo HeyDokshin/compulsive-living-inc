@@ -1,0 +1,14 @@
+// English for items: per entry id, the fields that replace the Russian ones.
+{
+  'core:shovel': { name: "Shovel", description: "Dig holes and fill them in again." },
+  'core:axe': { name: "Axe", description: "Chop trees and split rocks." },
+  'core:net': { name: "Net", description: "Catch bugs. Come up slowly!" },
+  'core:fishing_rod': { name: "Fishing rod", description: "Cast it into the water and strike when the float dips." },
+  'core:watering_can': { name: "Watering can", description: "Water the flowers." },
+  'core:apple': { name: "Apple" },
+  'core:peach': { name: "Peach" },
+  'core:orange': { name: "Orange" },
+  'core:wood': { name: "Wood" },
+  'core:stone': { name: "Pebble" },
+  'core:shell': { name: "Shell", description: "Found on the beach." },
+}

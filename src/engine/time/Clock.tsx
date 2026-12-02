@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Game } from '../Game'
 import { formatDate, formatTime, SEASON_ICONS, SEASON_NAMES } from './calendar'
+import { t } from '../i18n'
 
 /** HUD clock: the time large, the date and season under it — a quiet corner of the screen. */
 export function Clock({ game }: { game: Game }) {
@@ -15,7 +16,7 @@ export function Clock({ game }: { game: Game }) {
     <div class="cl-clock">
       <div class="cl-clock-time">{formatTime(g)}</div>
       <div class="cl-clock-date">
-        <span title={SEASON_NAMES[g.season]}>{SEASON_ICONS[g.season]}</span>
+        <span title={t(SEASON_NAMES[g.season])}>{SEASON_ICONS[g.season]}</span>
         <span>{formatDate(g)}</span>
       </div>
     </div>

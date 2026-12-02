@@ -1,0 +1,16 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'house:baseboard': { name: "Baseboard" },
+  'house:wall_cream': { name: "Wallpaper" },
+  'house:wall_mint': { name: "Wallpaper" },
+  'house:wall_rose': { name: "Wallpaper" },
+  'house:wall_sky': { name: "Wallpaper" },
+  'house:wall_logs': { name: "Logs" },
+  'house:wall_brick': { name: "Brick" },
+  'house:floor_planks': { name: "Floor" },
+  'house:floor_dark': { name: "Floor" },
+  'house:floor_tiles': { name: "Floor" },
+  'house:floor_carpet': { name: "Carpet" },
+  'house:floor_grass': { name: "Lawn" },
+  'house:stairs': { name: "Stairs" },
+}

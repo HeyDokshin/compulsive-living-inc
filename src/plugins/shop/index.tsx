@@ -4,7 +4,7 @@
  * daily stock. Buying spends bells from the `economy:wallet`. From the counter you can also open the
  * sell box and today's market prices.
  */
-import { definePlugin, signal, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, z, type Entity, type RegistryEntry, t } from '@sdk'
 import { Counter } from './counter'
 import { setupShopRoom } from './room'
 import { pickDaily } from './stock'
@@ -185,7 +185,7 @@ export default definePlugin({
               if (ex >= x0 && ex < x0 + cfg.width && ez >= z0 && ez < z0 + cfg.depth + cfg.frontRows && !e.inventory) api.entities.despawn(e)
             }
             return api.entities.spawn({
-              name: 'Лавка Тоши',
+              name: t('Лавка Тоши'),
               transform: { x: x0 + cfg.width / 2, y, z: z0 + cfg.depth / 2, rotY: 0 },
               model: { shape: 'voxel', ref: 'shop:stall', size: [cfg.width, 3, cfg.depth], color: '#d9a56c', anchor: 'bottom' },
               blocker: { w: cfg.width, d: cfg.depth, h: 3 },
@@ -261,14 +261,14 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Зайти в лавку',
+      label: t('Зайти в лавку'),
       run: (ctx) => room.enter(ctx.actor),
     })
     // talking to Tosha is a close-up of the two of you (at the stall or behind the counter inside)
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('shop:counter', () => (room.inside() ? room.keeper() : keeper))
     api.ui.window({
       id: 'shop:counter',
-      title: 'Лавка Тоши',
+      title: t('Лавка Тоши'),
       backdrop: 'clear',
       align: 'bottom',
       component: () => (
@@ -295,7 +295,7 @@ export default definePlugin({
         line: () => {
           const daily = shop.today().filter((s) => s.shelf.count > 0)
           const names = daily.flatMap((s) => s.goods.map((g) => items.get(g.id)?.name ?? g.id)).slice(0, 4)
-          return names.length && stalls().length ? { icon: '🛍', text: `У Тоши сегодня: ${names.join(', ')}.` } : null
+          return names.length && stalls().length ? { icon: '🛍', text: t('У Тоши сегодня: {what}.', { what: names.join(', ') }) } : null
         },
       })
     } catch {
@@ -307,7 +307,7 @@ export default definePlugin({
         id: 'shop:tutorial_visit',
         order: 82,
         day: 2,
-        text: 'Познакомьтесь с Тошей: красная панда держит лавку в центре острова.',
+        text: t('Познакомьтесь с Тошей: красная панда держит лавку в центре острова.'),
         keys: ['player:use'],
         event: 'ui:opened',
         when: (p: { id: string }) => p.id === 'shop:counter',
@@ -323,7 +323,7 @@ export default definePlugin({
       run: ([what]) => {
         if (what === 'in') {
           for (const pl of players) room.enter(pl)
-          return 'в лавке'
+          return t('в лавке')
         }
         return shop
           .today()

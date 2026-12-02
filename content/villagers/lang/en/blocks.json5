@@ -1,0 +1,5 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'villagers:floor': { name: "Floor" },
+  'villagers:wall': { name: "Wall" },
+}

@@ -4,7 +4,7 @@
  * island. The picture of the island is drawn from the blocks' colors and redrawn when land
  * changes (terraforming, paths, a new island).
  */
-import { definePlugin, signal, useEffect, useRef, z, type PluginApi } from '@sdk'
+import { definePlugin, signal, useEffect, useRef, z, type PluginApi, t } from '@sdk'
 
 const Config = z.object({
   /** Blocks from the player to the edge of the round map. */
@@ -194,7 +194,7 @@ export default definePlugin({
         outside.value && (
           <button
             type="button"
-            title="Карта острова"
+            title={t('Карта острова')}
             onClick={() => api.ui.open('minimap:full')}
             style={{
               pointerEvents: 'auto',
@@ -214,7 +214,7 @@ export default definePlugin({
     )
     api.ui.window({
       id: 'minimap:full',
-      title: 'Карта острова',
+      title: t('Карта острова'),
       component: () => (
         <div style={{ borderRadius: '28px', overflow: 'hidden', boxShadow: 'inset 0 0 0 4px #fffaf0' }}>
           <MapCanvas api={api} picture={picture} size={Math.min(520, Math.floor(window.innerHeight * 0.6))} radius={null} turn={false} />

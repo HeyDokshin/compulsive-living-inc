@@ -1,0 +1,7 @@
+// English for wardrobe.options: per entry id, the fields that replace the Russian ones.
+{
+  'wardrobe:hair_short': { name: "Short" },
+  'wardrobe:hair_bob': { name: "Bob" },
+  'wardrobe:hair_buns': { name: "Buns" },
+  'wardrobe:hair_spiky': { name: "Spiky" },
+}

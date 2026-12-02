@@ -4,7 +4,7 @@
  * notices the bobber, comes closer, nibbles a few times and then bites. Press the action key right on
  * the bite to hook it; too early or too late and it swims off. Walking away reels the line in.
  */
-import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, z, type Entity, type PluginApi, type Services, t as tr } from '@sdk'
 import { judgeReel, planBite, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 
@@ -336,7 +336,7 @@ export default definePlugin({
           return true
         }
         scare(c.fish)
-        api.ui.toast(result === 'early' ? 'Слишком рано — рыба уплыла…' : 'Сорвалась…')
+        api.ui.toast(result === 'early' ? tr('Слишком рано — рыба уплыла…') : tr('Сорвалась…'))
       } else if (c.fish) {
         scare(c.fish)
       }
@@ -349,7 +349,7 @@ export default definePlugin({
       id: 'fishing:reel',
       tool: '#core:rods',
       priority: 100,
-      label: () => (cast?.bit ? 'Подсечь!' : 'Вытянуть удочку'),
+      label: () => (cast?.bit ? tr('Подсечь!') : tr('Вытянуть удочку')),
       sound: 'core:swing',
       when: (ctx) => !!cast && cast.actor === ctx.actor,
       run: () => reel(),
@@ -360,7 +360,7 @@ export default definePlugin({
       tool: '#fishing:baits',
       block: '#core:liquid',
       priority: 15,
-      label: 'Бросить наживку',
+      label: tr('Бросить наживку'),
       sound: 'fishing:plop',
       when: (ctx) => !!water().kindAt(ctx.x, ctx.z),
       run: (ctx) => {
@@ -368,7 +368,7 @@ export default definePlugin({
         if (api.services.get('items:inventory').remove(ctx.actor, ctx.held!, 1) < 1) return false
         const y = waterTop(ctx.x, ctx.z)
         fx.ripple(ctx.x + 0.5, y + 0.9, ctx.z + 0.5, 1.6)
-        if (!spawnNear(ctx.x + 0.5, ctx.z + 0.5, kind, cfg.baitRadius)) api.ui.toast('Никто не приплыл… Попробуйте в другом месте.')
+        if (!spawnNear(ctx.x + 0.5, ctx.z + 0.5, kind, cfg.baitRadius)) api.ui.toast(tr('Никто не приплыл… Попробуйте в другом месте.'))
       },
     })
     interactions.register({
@@ -376,7 +376,7 @@ export default definePlugin({
       tool: '#core:rods',
       block: '#core:liquid',
       priority: 10,
-      label: 'Забросить удочку',
+      label: tr('Забросить удочку'),
       when: (ctx) => !cast && !!water().kindAt(ctx.x, ctx.z),
       run: (ctx) => startCast(ctx.actor, ctx.x, ctx.z, water().kindAt(ctx.x, ctx.z)!),
     })
@@ -494,7 +494,7 @@ export default definePlugin({
             scare(f)
             c.fish = null
             endCast()
-            api.ui.toast('Сорвалась…')
+            api.ui.toast(tr('Сорвалась…'))
             return
           }
         }
@@ -517,7 +517,7 @@ export default definePlugin({
     api.commands.register({
       name: 'fish',
       description: 'Тени рыб рядом: вид и вода',
-      run: () => fish.map((f) => `${f.species.name} (${f.kind}) ${f.state} @ ${f.x.toFixed(1)},${f.z.toFixed(1)}`).join('\n') || 'рядом нет рыб',
+      run: () => fish.map((f) => `${f.species.name} (${f.kind}) ${f.state} @ ${f.x.toFixed(1)},${f.z.toFixed(1)}`).join('\n') || tr('рядом нет рыб'),
     })
   },
 })

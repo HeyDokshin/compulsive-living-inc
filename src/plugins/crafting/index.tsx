@@ -5,7 +5,7 @@
  * action key to learn it. Paint repaints a decor piece in another color.
  * A workbench stands near the middle of every new island.
  */
-import { definePlugin, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type RegistryEntry, t } from '@sdk'
 import { Bench } from './bench'
 import type { Ingredient } from './recipes'
 
@@ -108,8 +108,8 @@ export default definePlugin({
         if (items.has(id)) continue
         items.register({
           id,
-          name: `Рецепт: ${resultName(r)}`,
-          description: 'Возьмите в руки и нажмите действие, чтобы выучить.',
+          name: t('Рецепт: {item}', { item: resultName(r) }),
+          description: t('Возьмите в руки и нажмите действие, чтобы выучить.'),
           stack: 1,
           model: 'crafting:card',
           price: r.cardPrice,
@@ -129,17 +129,17 @@ export default definePlugin({
       tool: '#crafting:cards',
       priority: 90,
       anim: 'none',
-      label: 'Выучить рецепт',
+      label: t('Выучить рецепт'),
       run: (ctx) => {
         const recipe = cards.get(ctx.held ?? '')
         const r = recipe ? recipes.get(recipe) : undefined
         if (!r) return false
         if (!book.learn(r.id)) {
-          api.ui.toast('Этот рецепт вы уже знаете.')
+          api.ui.toast(t('Этот рецепт вы уже знаете.'))
           return false
         }
         inventory().remove(ctx.actor, ctx.held!, 1)
-        api.ui.toast(`Новый рецепт: ${resultName(r)}! Смастерить можно на верстаке.`, { ms: 3200 })
+        api.ui.toast(t('Новый рецепт: {item}! Смастерить можно на верстаке.', { item: resultName(r) }), { ms: 3200 })
         api.audio.play('ui:pop')
       },
     })
@@ -149,7 +149,7 @@ export default definePlugin({
       priority: 40,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Мастерить',
+      label: t('Мастерить'),
       when: (ctx) => ctx.target?.decor?.piece === cfg.benchPiece,
       run: () => void api.ui.open('crafting:bench'),
     })
@@ -161,14 +161,14 @@ export default definePlugin({
       priority: 20,
       anim: 'pickup',
       sound: 'core:pickup',
-      label: 'Забрать верстак',
+      label: t('Забрать верстак'),
       when: (ctx) => ctx.target?.decor?.piece === cfg.benchPiece,
       run: (ctx) => decor().take(ctx.actor, ctx.target!),
     })
 
     api.ui.window({
       id: 'crafting:bench',
-      title: 'Верстак',
+      title: t('Верстак'),
       component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} book={book} resultName={resultName} />,
     })
 
@@ -200,7 +200,7 @@ export default definePlugin({
         id: 'crafting:tutorial_craft',
         order: 85,
         day: 2,
-        text: 'Смастерите что-нибудь на верстаке — например, скамейку из древесины.',
+        text: t('Смастерите что-нибудь на верстаке — например, скамейку из древесины.'),
         keys: ['player:use'],
         event: 'crafting:crafted',
       })
@@ -208,7 +208,7 @@ export default definePlugin({
         id: 'crafting:tutorial_place',
         order: 94,
         day: 3,
-        text: 'Поставьте поделку на острове или дома: возьмите её в руки из карманов.',
+        text: t('Поставьте поделку на острове или дома: возьмите её в руки из карманов.'),
         keys: ['player:use'],
         event: 'interaction:performed',
         when: (p: { id: string }) => p.id === 'decor:place',

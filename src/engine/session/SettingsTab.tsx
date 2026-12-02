@@ -5,6 +5,12 @@ import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
 import { UI_SCALES, loadUserSettings, updateUserSettings, type Quality, type UserSettings } from './settings'
+import { currentLocale, defaultLocale, t, type Locale } from '../i18n'
+
+const LANGUAGES: Array<[Locale, string]> = [
+  ['ru', 'Русский'],
+  ['en', 'English'],
+]
 
 const QUALITY: Array<{ id: Quality; label: string; hint: string }> = [
   { id: 'low', label: 'Низкое', hint: 'без теней и эффектов, ровный мир' },
@@ -23,7 +29,7 @@ const PAGES = [
 function Row({ label, children }: { label: string; children: ComponentChildren }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', minHeight: '38px', flexWrap: 'wrap' }}>
-      <span style={{ fontWeight: 700 }}>{label}</span>
+      <span style={{ fontWeight: 700 }}>{t(label)}</span>
       {children}
     </div>
   )
@@ -41,7 +47,7 @@ export function SettingsTab({ game }: { game: Game }) {
       max={1}
       step={0.05}
       value={s[key]}
-      aria-label={label}
+      aria-label={t(label)}
       style={{ width: '220px', accentColor: 'var(--ui-accent)' }}
       onInput={(e) => set({ [key]: Number((e.target as HTMLInputElement).value) })}
     />
@@ -50,7 +56,7 @@ export function SettingsTab({ game }: { game: Game }) {
     <input
       type="checkbox"
       checked={s[key]}
-      aria-label={label}
+      aria-label={t(label)}
       style={{ width: '20px', height: '20px', accentColor: 'var(--ui-accent)' }}
       onChange={(e) => set({ [key]: (e.target as HTMLInputElement).checked })}
     />
@@ -60,7 +66,7 @@ export function SettingsTab({ game }: { game: Game }) {
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
         {PAGES.map(([id, label]) => (
           <Button key={id} secondary={page !== id} onClick={() => setPage(id)}>
-            {label}
+            {t(label)}
           </Button>
         ))}
       </div>
@@ -70,13 +76,13 @@ export function SettingsTab({ game }: { game: Game }) {
             <div style={{ display: 'flex', gap: '6px' }}>
               {QUALITY.map((q) => (
                 <Button key={q.id} secondary={s.quality !== q.id} onClick={() => set({ quality: q.id })}>
-                  {q.label}
+                  {t(q.label)}
                 </Button>
               ))}
             </div>
           </Row>
           <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', textAlign: 'right', marginTop: '-4px' }}>
-            {QUALITY.find((q) => q.id === s.quality)?.hint}
+            {t(QUALITY.find((q) => q.id === s.quality)?.hint ?? '')}
           </div>
           <Row label="Тряска камеры">{check('cameraShake', 'Тряска камеры')}</Row>
           <Row label="Показывать FPS">{check('showFps', 'Показывать FPS')}</Row>
@@ -104,6 +110,23 @@ export function SettingsTab({ game }: { game: Game }) {
             </div>
           </Row>
           <Row label="Реплики сразу целиком">{check('instantText', 'Реплики сразу целиком')}</Row>
+          <Row label="Язык · Language">
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {LANGUAGES.map(([id, name]) => (
+                <Button
+                  key={id}
+                  secondary={(s.language || defaultLocale()) !== id}
+                  onClick={() => {
+                    set({ language: id })
+                    // texts and content are read in the chosen language from the start: start again
+                    if (id !== currentLocale()) location.reload()
+                  }}
+                >
+                  {name}
+                </Button>
+              ))}
+            </div>
+          </Row>
         </>
       )}
       {page === 'island' &&
@@ -119,17 +142,19 @@ export function SettingsTab({ game }: { game: Game }) {
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {o.choices.map(([v, label]) => (
                       <Button key={label} secondary={v !== value} onClick={() => set({ options: { ...s.options, [o.id]: v } })}>
-                        {label}
+                        {t(label)}
                       </Button>
                     ))}
                   </div>
                 </Row>
-                {hint && <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{hint}</div>}
+                {hint && <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t(hint)}</div>}
               </div>
             )
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
-      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>Настройки хранятся в этом браузере и не зависят от сохранений.</div>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>
+        {t('Настройки хранятся в этом браузере и не зависят от сохранений.')}
+      </div>
     </div>
   )
 }
@@ -158,7 +183,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
       const loser = actions.find((a) => a.id !== me.id && a.keys.includes(code))
       if (loser) next[loser.id] = loser.keys.filter((k) => k !== code)
       set(next)
-      setNote(loser ? `Клавиша «${keyName(code)}» была у «${loser.label}» — там её больше нет.` : '')
+      setNote(loser ? t('Клавиша «{key}» была у «{action}» — там её больше нет.', { key: keyName(code), action: t(loser.label ?? '') }) : '')
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
@@ -174,12 +199,12 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
           const pad = a.keys.filter(isPadCode)
           return (
             <button key={a.id} class="cl-row" aria-pressed={waiting === a.id} onClick={() => (setWaiting(a.id), setNote(''))}>
-              <span style={{ flex: 1 }}>{a.label}</span>
+              <span style={{ flex: 1 }}>{t(a.label ?? '')}</span>
               {waiting === a.id ? (
-                <span style={{ color: 'var(--ui-accent)' }}>Нажмите клавишу… (Esc — отмена)</span>
+                <span style={{ color: 'var(--ui-accent)' }}>{t('Нажмите клавишу… (Esc — отмена)')}</span>
               ) : (
                 <>
-                  {keys.length ? keys.map((k) => <Key key={k}>{k}</Key>) : <span style={{ color: '#c96f4a', fontSize: '12px' }}>нет клавиши</span>}
+                  {keys.length ? keys.map((k) => <Key key={k}>{k}</Key>) : <span style={{ color: '#c96f4a', fontSize: '12px' }}>{t('нет клавиши')}</span>}
                   {pad.length > 0 && <span style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>🎮 {pad.map(keyName).join(', ')}</span>}
                 </>
               )}
@@ -188,9 +213,9 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || 'Нажмите на действие, потом на новую клавишу.'}</span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || t('Нажмите на действие, потом на новую клавишу.')}</span>
         <Button secondary disabled={!Object.keys(bindings).length} onClick={() => (set({}), setNote(''))}>
-          Сбросить
+          {t('Сбросить')}
         </Button>
       </div>
     </div>

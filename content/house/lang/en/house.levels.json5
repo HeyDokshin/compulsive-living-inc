@@ -1,0 +1,6 @@
+// English for house.levels: per entry id, the fields that replace the Russian ones.
+{
+  'house:level_1': { name: "Hut" },
+  'house:level_2': { name: "Cottage" },
+  'house:level_3': { name: "House with an attic" },
+}

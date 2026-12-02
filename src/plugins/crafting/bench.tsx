@@ -1,5 +1,5 @@
 /** The workbench window: craft known recipes (pick a color for decor), or repaint a piece. */
-import { ui, useState, type ComponentChildren, type Entity, type PluginApi } from '@sdk'
+import { ui, useState, type ComponentChildren, type Entity, type PluginApi, t } from '@sdk'
 import type { Crafting, CraftingConfig, RecipeDef } from './index'
 import { have, plan, tally } from './recipes'
 
@@ -41,13 +41,13 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
     if (left) inv.spawnDrop(out, left, actor.transform!.x, actor.transform!.y, actor.transform!.z)
     api.audio.play('crafting:hammer')
     api.events.emit('crafting:crafted', { actor, recipe: rec.id, item: out, count: rec.count })
-    setNote(`Готово: ${items.get(out)?.name ?? out}${rec.count > 1 ? ` ×${rec.count}` : ''}!`)
+    setNote(t('Готово: {item}!', { item: `${items.get(out)?.name ?? out}${rec.count > 1 ? ` ×${rec.count}` : ''}` }))
   }
 
   const tabs = (
     <div style={{ display: 'flex', gap: '8px' }}>
       <ui.Button secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
-        🔨 Мастерить
+        {t('🔨 Мастерить')}
       </ui.Button>
       <ui.Button secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
         🎨 Перекрасить ({inv.count(actor, cfg.paint)})
@@ -105,12 +105,12 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
             </div>
           </div>
           <ui.Button disabled={!take} onClick={() => craft(r)}>
-            Смастерить
+            {t('Смастерить')}
           </ui.Button>
         </div>
       )}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', minHeight: '16px' }}>
-        {note || `Известно рецептов: ${known.length} из ${recipes().length}. Новые — на открытках в магазине.`}
+        {note || t('Известно рецептов: {n} из {all}. Новые — на открытках в магазине.', { n: known.length, all: recipes().length })}
       </div>
     </div>
   )
@@ -128,7 +128,7 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
     if (inv.remove(actor, cfg.paint, 1) < 1 || inv.remove(actor, from, 1) < 1) return
     inv.add(actor, to, 1, { quiet: true })
     api.audio.play('crafting:hammer')
-    setNote(`Перекрашено: ${items.get(to)?.name ?? to}`)
+    setNote(t('Перекрашено: {item}', { item: items.get(to)?.name ?? to }))
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
@@ -153,10 +153,10 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
           )
         })
       ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах нет поделок, которые можно перекрасить.</div>
+        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('В карманах нет поделок, которые можно перекрасить.')}</div>
       )}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-        {note || (paints ? `Одна краска — одна перекраска. Краски: ${paints}.` : 'Нужна краска: её делают на верстаке из двух цветов.')}
+        {note || (paints ? t('Одна краска — одна перекраска. Краски: {n}.', { n: paints }) : t('Нужна краска: её делают на верстаке из двух цветов.'))}
       </div>
     </div>
   )

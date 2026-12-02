@@ -1,0 +1,18 @@
+// English for emotes.emotes: per entry id, the fields that replace the Russian ones.
+{
+  'emotes:hello': { name: "Hello" },
+  'emotes:joy': { name: "Joy" },
+  'emotes:love': { name: "Love" },
+  'emotes:clap': { name: "Bravo" },
+  'emotes:surprise': { name: "Wow!" },
+  'emotes:question': { name: "What?" },
+  'emotes:sad': { name: "Sad" },
+  'emotes:sleepy': { name: "Sleepy…" },
+  'emotes:note': { name: "A song" },
+  'emotes:idea': { name: "Idea" },
+  'emotes:shy': { name: "Shy" },
+  'emotes:flower': { name: "A flower" },
+  'emotes:rain': { name: "Rain" },
+  'emotes:cold': { name: "Chilly" },
+  'emotes:gift': { name: "A gift" },
+}

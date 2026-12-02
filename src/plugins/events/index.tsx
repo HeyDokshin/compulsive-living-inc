@@ -3,7 +3,21 @@
  * While one is on, a guest (content/events/events.guests.json5) stands on the plaza with a small
  * shop of their own, and decor goes up around them. When it's over, they pack up.
  */
-import { definePlugin, signal, ui, useState, voiceBlip, z, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import {
+  definePlugin,
+  signal,
+  ui,
+  useState,
+  voiceBlip,
+  z,
+  type Entity,
+  type PluginApi,
+  type RegistryEntry,
+  type RegistryView,
+  type Signal,
+  t,
+  intlLocale,
+} from '@sdk'
 import { isOn, type When } from './calendar'
 
 export interface EventDef extends RegistryEntry, When {
@@ -192,7 +206,7 @@ export default definePlugin({
       entity: 'guest',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${guests.get(ctx.target!.guest!.id)?.name ?? ''}`,
+      label: (ctx) => t('Поговорить: {name}', { name: guests.get(ctx.target!.guest!.id)?.name ?? '' }),
       run: (ctx) => {
         talking.value = ctx.target!
         api.ui.open('events:guest')
@@ -201,7 +215,7 @@ export default definePlugin({
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('events:guest', () => talking.value)
     api.ui.window({
       id: 'events:guest',
-      title: 'Гость острова',
+      title: t('Гость острова'),
       backdrop: 'clear',
       align: 'bottom',
       component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} />,
@@ -233,7 +247,7 @@ export default definePlugin({
         }
         checkIn = 0
         const ev = today()
-        return ev ? `сегодня: ${ev.name}${cfg.force ? ' (включено вручную)' : ''}` : 'сегодня праздников нет'
+        return ev ? `сегодня: ${ev.name}${cfg.force ? t(' (включено вручную)') : ''}` : t('сегодня праздников нет')
       },
     })
   },
@@ -268,7 +282,7 @@ function GuestTalk({
     if (!wallet || !wallet.spend(price)) return setText(line('poor'))
     if (api.services.get('items:inventory').add(actor, item, 1, { quiet: true, fresh: true }) > 0) {
       wallet.add(price)
-      return setText('Карманы полны!')
+      return setText(t('Карманы полны!'))
     }
     api.audio.play('economy:coins')
     setText(line('thanks'))
@@ -291,7 +305,7 @@ function GuestTalk({
                 <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={items.get(s.item)?.name} onClick={() => buy(s.item, s.price)} />
                 <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(s.item)?.name ?? s.item}</span>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : '#d9774a' }}>
-                  {s.price.toLocaleString('ru-RU')} 🔔
+                  {s.price.toLocaleString(intlLocale())} 🔔
                 </span>
               </div>
             ))}
@@ -299,9 +313,9 @@ function GuestTalk({
         )}
         <ui.Choices
           items={[
-            shopping ? ['Назад', () => setShopping(false)] : ['Купить', () => setShopping(true)],
-            !shopping && ['Поболтать', () => setText(line('chat'))],
-            ['Пока!', () => (setText(line('bye')), api.ui.close())],
+            shopping ? [t('Назад'), () => setShopping(false)] : [t('Купить'), () => setShopping(true)],
+            !shopping && [t('Поболтать'), () => setText(line('chat'))],
+            [t('Пока!'), () => (setText(line('bye')), api.ui.close())],
           ]}
         />
       </ui.Dialogue>

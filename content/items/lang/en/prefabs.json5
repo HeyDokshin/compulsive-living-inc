@@ -1,0 +1,4 @@
+// English for prefabs: per entry id, the fields that replace the Russian ones.
+{
+  'items:drop': { components: { name: "Item" } },
+}

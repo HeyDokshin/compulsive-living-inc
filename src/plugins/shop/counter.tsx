@@ -1,5 +1,5 @@
 /** Talking to Тоша at the counter: buy today's goods, or go sell / check the market. */
-import { ui, useState, voiceBlip, type PluginApi, type ReadonlySignal } from '@sdk'
+import { ui, useState, voiceBlip, type PluginApi, type ReadonlySignal, t, intlLocale } from '@sdk'
 import type { Shop } from './index'
 
 export function Counter(props: {
@@ -35,8 +35,10 @@ export function Counter(props: {
     const down = all.filter(([, d]) => d < 0.95).slice(-1)
     const pct = (d: number) => `${d > 1 ? '+' : '−'}${Math.round(Math.abs(d - 1) * 100)}%`
     return [
-      up.length ? `Дороже всего сейчас: ${up.map(([c, d]) => `${c.name.toLowerCase()} (${pct(d)})`).join(', ')}.` : 'Сегодня ничего особенно не подорожало.',
-      down.length ? `А вот ${down[0]![0].name.toLowerCase()} подешевели (${pct(down[0]![1])}).` : '',
+      up.length
+        ? t('Дороже всего сейчас: {what}.', { what: up.map(([c, d]) => `${c.name.toLowerCase()} (${pct(d)})`).join(', ') })
+        : t('Сегодня ничего особенно не подорожало.'),
+      down.length ? t('А вот {what} подешевели ({pct}).', { what: down[0]![0].name.toLowerCase(), pct: pct(down[0]![1]) }) : '',
     ].join(' ')
   }
 
@@ -58,7 +60,7 @@ export function Counter(props: {
   return (
     <div style={{ width: 'min(620px, 90vw)' }}>
       <ui.Dialogue
-        speaker="Тоша, лавочница"
+        speaker={t('Тоша, лавочница')}
         text={text}
         typeSpeed={props.typeSpeed}
         onBlip={() => voiceBlip(api, props.voicePitch)}
@@ -79,7 +81,7 @@ export function Counter(props: {
                       <ui.ItemSlot icon={api.ui.itemIcon(g.id)} title={items.get(g.id)?.name} onClick={() => buy(g.id, g.price)} />
                       <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(g.id)?.name}</span>
                       <span style={{ fontSize: '11px', fontWeight: 800, color: g.price <= wallet.bells.value ? 'var(--ui-text)' : '#d9774a' }}>
-                        {g.price.toLocaleString('ru-RU')} 🔔{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
+                        {g.price.toLocaleString(intlLocale())} 🔔{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
                       </span>
                     </div>
                   ))}
@@ -90,14 +92,16 @@ export function Counter(props: {
         )}
         <ui.Choices
           items={[
-            mode === 'talk' ? ['Купить', () => (setMode('buy'), setText(say('browse')))] : ['Назад', () => (setMode('talk'), setText(say('greet')))],
-            ['Продать', () => api.ui.open('economy:sell')],
-            mode === 'talk' && ['Что на рынке?', () => setText(`${say('market')} ${marketNews()}`)],
-            ['Цены дня', () => api.ui.open('economy:market')],
-            ['Пока!', () => api.ui.close()],
+            mode === 'talk' ? [t('Купить'), () => (setMode('buy'), setText(say('browse')))] : [t('Назад'), () => (setMode('talk'), setText(say('greet')))],
+            [t('Продать'), () => api.ui.open('economy:sell')],
+            mode === 'talk' && [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`)],
+            [t('Цены дня'), () => api.ui.open('economy:market')],
+            [t('Пока!'), () => api.ui.close()],
           ]}
         />
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>В кошельке {wallet.bells.value.toLocaleString('ru-RU')} 🔔</div>
+        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
+          {t('В кошельке {n} 🔔', { n: wallet.bells.value.toLocaleString(intlLocale()) })}
+        </div>
       </ui.Dialogue>
     </div>
   )

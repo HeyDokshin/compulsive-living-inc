@@ -2,7 +2,7 @@
  * Talking to the curator: her lines (registry `museum:dialogue`) type out with a soft babble, then
  * a few choices — donate, identify a fossil, how's the museum, bye.
  */
-import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, t } from '@sdk'
 
 export interface DialogueDef extends RegistryEntry {
   lines: string[]
@@ -54,10 +54,10 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
 
   const choices: Array<[string, () => void]> =
     mode === 'donate'
-      ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
+      ? [[t('Назад'), () => (setMode('talk'), setText(say('greet')))]]
       : [
           [
-            'Подарить находку',
+            t('Подарить находку'),
             () => {
               if (!candidates.length) return setText(say('nothing'))
               setMode('donate')
@@ -67,7 +67,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
           ...(unknown
             ? ([
                 [
-                  `Оценить окаменелость (${unknown})`,
+                  t('Оценить окаменелость ({n})', { n: unknown }),
                   () => {
                     const id = deps.identify(actor)
                     const s = id ? catalog.get(id) : undefined
@@ -78,7 +78,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               ] as Array<[string, () => void]>)
             : []),
           [
-            'Как дела у музея?',
+            t('Как дела у музея?'),
             () => {
               const count = deps.donatedCount()
               if (count >= total) return setText(say('complete'))
@@ -86,14 +86,14 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               setText(`${say('progress', { count, total })} ${say(fresh ? 'hint_new' : 'hint_none')}`)
             },
           ],
-          ['Пока!', () => api.ui.close()],
+          [t('Пока!'), () => api.ui.close()],
         ]
 
   const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
   return (
     <div style={{ width: 'min(560px, 88vw)' }}>
       <ui.Dialogue
-        speaker="Мира, смотрительница"
+        speaker={t('Мира, смотрительница')}
         text={text}
         typeSpeed={deps.typeSpeed}
         onBlip={() => voiceBlip(api, deps.voicePitch)}

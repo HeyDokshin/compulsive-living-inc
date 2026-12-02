@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
@@ -14,14 +15,14 @@ const TITLES = { main: '', new: 'Новый остров', islands: 'Остро�
 
 /** The title screen: logo and menu on the left, the chosen page as a panel beside it. */
 export function TitleScreen({ game }: { game: Game }) {
-  const t = game.title
-  const view = t.view.value
+  const title = game.title
+  const view = title.view.value
   const [metas, setMetas] = useState<SaveMeta[] | null>(null)
   useEffect(() => {
     game.sessions.storage.list().then(setMetas, () => setMetas([]))
   }, [view, game])
   const latest = metas?.[0]
-  const go = (v: typeof view) => () => (t.view.value = t.view.value === v ? 'main' : v)
+  const go = (v: typeof view) => () => (title.view.value = title.view.value === v ? 'main' : v)
 
   return (
     <div class="cl-title">
@@ -31,47 +32,48 @@ export function TitleScreen({ game }: { game: Game }) {
           <br />
           Living
         </h1>
-        {t.busy.value ? (
+        {title.busy.value ? (
           <div class="cl-title-busy">
             <span class="cl-title-dots">
               <i />
               <i />
               <i />
             </span>
-            {t.busy.value}
+            {title.busy.value}
           </div>
         ) : (
           <div class="cl-title-menu">
             {latest && (
-              <button class="cl-title-btn main" onClick={() => void t.resume(latest.slot)}>
-                Продолжить
+              <button class="cl-title-btn main" onClick={() => void title.resume(latest.slot)}>
+                {t('Продолжить')}
                 <small>{[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}</small>
               </button>
             )}
             {metas && (
               <button class={`cl-title-btn${latest ? '' : ' main'}${view === 'new' ? ' on' : ''}`} onClick={go('new')}>
-                Новый остров
+                {t('Новый остров')}
               </button>
             )}
             <button class={`cl-title-btn${view === 'islands' ? ' on' : ''}`} onClick={go('islands')}>
-              Острова
+              {t('Острова')}
             </button>
             <button class={`cl-title-btn${view === 'mods' ? ' on' : ''}`} onClick={go('mods')}>
-              Моды{game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
+              {t('Моды')}
+              {game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
             </button>
             <button class={`cl-title-btn${view === 'settings' ? ' on' : ''}`} onClick={go('settings')}>
-              Настройки
+              {t('Настройки')}
             </button>
           </div>
         )}
-        {game.mods.safeMode && <div class="cl-pill">Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».</div>}
-        {t.note.value && <div class="cl-pill">{t.note.value}</div>}
+        {game.mods.safeMode && <div class="cl-pill">{t('Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».')}</div>}
+        {title.note.value && <div class="cl-pill">{title.note.value}</div>}
       </div>
-      {!t.busy.value && view !== 'main' && (
+      {!title.busy.value && view !== 'main' && (
         <div class="cl-window cl-title-panel" role="dialog">
           <div class="cl-window-title">
-            <span>{TITLES[view]}</span>
-            <button class="cl-close" aria-label="Закрыть" onClick={() => (t.view.value = 'main')}>
+            <span>{t(TITLES[view])}</span>
+            <button class="cl-close" aria-label={t('Закрыть')} onClick={() => (title.view.value = 'main')}>
               ×
             </button>
           </div>
@@ -123,17 +125,17 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
         create()
       }}
     >
-      <Field label="Как назовём остров?">
+      <Field label={t('Как назовём остров?')}>
         <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
       </Field>
-      <Field label="Как вас зовут?" hint="Так вас будут звать соседи.">
-        <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder="Ваше имя" onInput={(e) => setPlayer(value(e))} />
+      <Field label={t('Как вас зовут?')} hint={t('Так вас будут звать соседи.')}>
+        <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder={t('Ваше имя')} onInput={(e) => setPlayer(value(e))} />
       </Field>
-      <Field label="Сид" hint="Необязательно: одинаковый сид — одинаковый остров.">
-        <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
+      <Field label={t('Сид')} hint={t('Необязательно: одинаковый сид — одинаковый остров.')}>
+        <input class="cl-input" maxLength={40} value={seed} placeholder={t('случайный')} onInput={(e) => setSeed(value(e))} />
       </Field>
       <div>
-        <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '5px' }}>Место для сохранения</div>
+        <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '5px' }}>{t('Место для сохранения')}</div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           {slots.map((s, i) => {
             const m = taken(s)
@@ -147,7 +149,7 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
                   setSure(false)
                 }}
               >
-                {i + 1} · {m ? m.name : 'пусто'}
+                {i + 1} · {m ? m.name : t('пусто')}
               </button>
             )
           })}
@@ -156,20 +158,20 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
       {(old || !slot) && (
         <div style={{ fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
           {!slot
-            ? 'Все места заняты. Выберите, какой остров заменить.'
+            ? t('Все места заняты. Выберите, какой остров заменить.')
             : sure
-              ? `Остров «${old!.name}» исчезнет навсегда. Точно начать новый на его месте?`
-              : `Здесь уже живёт остров «${old!.name}» — новый займёт его место.`}
+              ? t('Остров «{name}» исчезнет навсегда. Точно начать новый на его месте?', { name: old!.name })
+              : t('Здесь уже живёт остров «{name}» — новый займёт его место.', { name: old!.name })}
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
         {sure && (
           <Button secondary onClick={() => setSure(false)}>
-            Нет
+            {t('Нет')}
           </Button>
         )}
         <button type="submit" class="cl-btn" disabled={!slot}>
-          {sure ? 'Да, заменить' : 'В путь!'}
+          {sure ? t('Да, заменить') : t('В путь!')}
         </button>
       </div>
     </form>

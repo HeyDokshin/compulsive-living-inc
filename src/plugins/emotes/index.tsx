@@ -2,7 +2,7 @@
  * Emotes and short speech over heads. The player picks one (T); anyone can show one through the
  * `emotes:show` service. Emotes are data: content/emotes/emotes.emotes.json5.
  */
-import { definePlugin, ui, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, ui, z, type Entity, type RegistryEntry, t } from '@sdk'
 import { glyphBubble, textBubble } from './bubble'
 
 export interface EmoteDef extends RegistryEntry {
@@ -179,13 +179,13 @@ export default definePlugin({
       for (const e of api.entities.world.with('player', 'transform')) return e
       return undefined
     }
-    const key = api.input.action('wheel', ['KeyT', 'Pad10'], 'Эмоции')
+    const key = api.input.action('wheel', ['KeyT', 'Pad10'], t('Эмоции'))
     api.input.on(key, () => {
       if (!api.ui.modalOpen.value) api.ui.open('emotes:wheel')
     })
     api.ui.window({
       id: 'emotes:wheel',
-      title: 'Эмоции',
+      title: t('Эмоции'),
       backdrop: 'clear',
       align: 'bottom',
       component: () => (

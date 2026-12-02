@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { signal } from '@preact/signals'
 import { h } from 'preact'
 import type { Game } from '../Game'
@@ -56,7 +57,7 @@ export class Title {
   }
 
   load(slot: string): Promise<void> {
-    return this.work('Плывём на остров…', async () => {
+    return this.work(t('Плывём на остров…'), async () => {
       await this.game.sessions.load(slot)
       if (!this.game.sessions.session.demo) this.play()
     })
@@ -64,11 +65,11 @@ export class Title {
 
   /** Mods were switched: rebuild the backdrop with them. */
   applyMods(): Promise<void> {
-    return this.work('Подключаем моды…', () => this.game.applyMods())
+    return this.work(t('Подключаем моды…'), () => this.game.applyMods())
   }
 
   create(opts: NewSessionOptions): Promise<void> {
-    return this.work('Поднимаем остров из моря…', async () => {
+    return this.work(t('Поднимаем остров из моря…'), async () => {
       await this.game.sessions.newGame(opts)
       this.play()
       this.game.events.emit('session:created', { slot: this.game.sessions.session.slot })
@@ -82,7 +83,7 @@ export class Title {
       this.show(view)
     } catch (e) {
       log.error('save failed, staying in the game:', e)
-      this.game.ui.toast('Не получилось сохранить остров — остаёмся в игре')
+      this.game.ui.toast(t('Не получилось сохранить остров — остаёмся в игре'))
     }
   }
 
@@ -95,7 +96,7 @@ export class Title {
       await fn()
     } catch (e) {
       log.error(e)
-      this.note.value = `Не получилось: ${e instanceof Error ? e.message : String(e)}`
+      this.note.value = t('Не получилось: {message}', { message: e instanceof Error ? e.message : String(e) })
     } finally {
       this.busy.value = ''
     }

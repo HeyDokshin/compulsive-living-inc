@@ -1,0 +1,14 @@
+// English for events.calendar: per entry id, the fields that replace the Russian ones.
+{
+  'events:harvest': { name: "Harvest fair", note: "A harvest fair on the square! Bruno the badger brought saplings and pumpkin pies… well, crafts." },
+  'events:winter_lights': { name: "Winter lights", note: "Winter lights! Pip the penguin brought glowing decorations." },
+  'events:spring_bloom': { name: "Spring bloom", note: "Spring bloom! Bruno is selling seeds and flower pots." },
+  'events:summer_fest': { name: "Summer festival", note: "Summer festival! A bonfire and lanterns on the square tonight." },
+  'events:snow_day': { name: "Snow day", note: "Snow day! Pip brought warm lanterns and winter wreaths." },
+  'events:thaw': { name: "Thaw", note: "The thaw! Bruno is selling everything for the garden: planters and saplings." },
+  'events:fishing_day': { name: "Fishing day", note: "Fishing day! Pip is trading bait and trophy frames." },
+  'events:bug_day': { name: "Bug day", note: "Bug day! Bruno brought nets, frames and candles for night hunting." },
+  'events:moon_night': { name: "Moon night", note: "Moon night! Lanterns and wind chimes on the square tonight." },
+  'events:leaf_fest': { name: "Leaf fall", note: "The leaf-fall festival! Bruno is selling barrels, stools and cosy little things." },
+  'events:saturday': { name: "Saturday market", note: "Saturday — Bruno's market is on the square." },
+}

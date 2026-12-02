@@ -9,7 +9,7 @@
  * report lines and typing (`line`, `typing`); the rest happens here. The player can turn the
  * close-ups off in the settings; faces still play then.
  */
-import { definePlugin, signal, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, signal, z, type Entity, type PluginApi, type Services, t } from '@sdk'
 import { shotFor, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -107,11 +107,11 @@ export default definePlugin({
     api.registry('options').register({
       id: OPTION,
       order: 20,
-      label: 'Разговоры крупным планом',
-      hint: 'Камера опускается к собеседникам, по краям — полосы как в кино.',
+      label: t('Разговоры крупным планом'),
+      hint: t('Камера опускается к собеседникам, по краям — полосы как в кино.'),
       choices: [
-        [true, 'Да'],
-        [false, 'Нет'],
+        [true, t('Да')],
+        [false, t('Нет')],
       ],
       default: true,
     })

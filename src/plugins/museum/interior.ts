@@ -4,7 +4,7 @@
  * drawn by the rooms kit. Pedestals hold tanks, terrariums and fossils for everything donated; empty
  * slots show a placard. The reception desk opens the donation window, the door takes you back out.
  */
-import { z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import { z, type Entity, type PluginApi, type RegistryEntry, type Services, t } from '@sdk'
 import { floorBlock, parseHall, WALLS, type Cell, type HallPlan } from './layout'
 
 type Three = PluginApi['render']['three']
@@ -469,13 +469,13 @@ export function setupHall(
     anim: 'none',
     label: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
-      return s?.species ? `Посмотреть: ${s.species.name}` : 'Пустая витрина'
+      return s?.species ? t('Посмотреть: {name}', { name: s.species.name }) : t('Пустая витрина')
     },
     when: (ctx) => inside() && !!slotAt(ctx.x, ctx.z),
     run: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
       if (!s) return false
-      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: 3600 })
+      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : t('Здесь пока пусто. Подарите музею находку у стойки.'), { ms: 3600 })
     },
   })
   interactions.register({
@@ -484,7 +484,7 @@ export function setupHall(
     priority: 60,
     anim: 'none',
     sound: 'ui:pop',
-    label: 'Поговорить со смотрительницей',
+    label: t('Поговорить со смотрительницей'),
     when: () => inside(),
     run: (ctx) => opts.onDesk(ctx.actor),
   })

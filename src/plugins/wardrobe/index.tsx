@@ -4,7 +4,7 @@
  * so packs can add styles and swatches. The look lives in the player's `model` component
  * (`palette` + `parts`), so it is saved with the island automatically.
  */
-import { definePlugin, signal, ui, useState, z, type ComponentChildren, type Entity, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, signal, ui, useState, z, type ComponentChildren, type Entity, type PluginApi, type RegistryEntry, type Signal, t } from '@sdk'
 
 interface WardrobeOption extends RegistryEntry {
   kind: 'style' | 'color'
@@ -45,12 +45,12 @@ const Config = z.object({
 
 /** Palette channels shown in the editor, in order. */
 const CHANNELS: Array<{ id: string; label: string }> = [
-  { id: 'h', label: 'Волосы' },
-  { id: 's', label: 'Кожа' },
-  { id: 'e', label: 'Глаза' },
-  { id: 't', label: 'Рубашка' },
-  { id: 'p', label: 'Штаны' },
-  { id: 'o', label: 'Обувь' },
+  { id: 'h', label: t('Волосы') },
+  { id: 's', label: t('Кожа') },
+  { id: 'e', label: t('Глаза') },
+  { id: 't', label: t('Рубашка') },
+  { id: 'p', label: t('Штаны') },
+  { id: 'o', label: t('Обувь') },
 ]
 
 export default definePlugin({
@@ -62,7 +62,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema as never)
-    const key = api.input.action('open', ['KeyC'], 'Внешность')
+    const key = api.input.action('open', ['KeyC'], t('Внешность'))
     api.input.on(key, () => !api.ui.modalOpen.value && api.ui.open('wardrobe:editor'))
 
     // A new island starts with the editor: who came to live here?
@@ -74,7 +74,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'wardrobe:editor',
-      title: 'Внешность',
+      title: t('Внешность'),
       backdrop: 'clear',
       align: 'right',
       component: () => <Editor api={api} creating={creating} />,
@@ -112,7 +112,7 @@ function player(api: PluginApi): Entity | undefined {
 function Editor({ api, creating }: { api: PluginApi; creating: Signal<boolean> }) {
   const [, redraw] = useState(0)
   const p = player(api)
-  if (!p?.model) return <div>Персонаж не найден.</div>
+  if (!p?.model) return <div>{t('Персонаж не найден.')}</div>
   const options = api.registry('wardrobe:options').all()
   const styles = options.filter((o) => o.kind === 'style' && o.part && o.model)
   const palette = p.model.palette ?? {}
@@ -143,17 +143,19 @@ function Editor({ api, creating }: { api: PluginApi; creating: Signal<boolean> }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '320px' }}>
-      {creating.value && <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Добро пожаловать на «{api.session.name}»! Кто здесь теперь живёт?</div>}
-      <Section label="Имя">
+      {creating.value && (
+        <div style={{ fontSize: '14px', lineHeight: 1.4 }}>{t('Добро пожаловать на «{name}»! Кто здесь теперь живёт?', { name: api.session.name })}</div>
+      )}
+      <Section label={t('Имя')}>
         <input
           class="cl-input"
           maxLength={20}
           value={api.session.player}
-          placeholder="Ваше имя"
+          placeholder={t('Ваше имя')}
           onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
         />
       </Section>
-      <Section label="Причёска">
+      <Section label={t('Причёска')}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {styles.map((s) => {
             const active = (parts[s.part!] ?? 'core:chibi_head') === s.model
@@ -199,9 +201,9 @@ function Editor({ api, creating }: { api: PluginApi; creating: Signal<boolean> }
       })}
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <ui.Button secondary onClick={randomize}>
-          🎲 Случайно
+          {t('🎲 Случайно')}
         </ui.Button>
-        <ui.Button onClick={() => api.ui.close()}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>
+        <ui.Button onClick={() => api.ui.close()}>{creating.value ? t('Это я!') : t('Готово')}</ui.Button>
       </div>
     </div>
   )

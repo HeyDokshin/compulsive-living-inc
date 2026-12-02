@@ -4,7 +4,7 @@
  * Tasks, achievements, rewards and projects are data (content/quests/*.json5); what counts for a
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
-import { definePlugin, signal, ui, z, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type RegistryEntry, type Signal, t, intlLocale } from '@sdk'
 import { Board } from './board'
 import { advance, pickTasks, rate, tierOf, type DailyTask, type Rating, type TaskTemplate } from './logic'
 
@@ -181,19 +181,19 @@ export default definePlugin({
     // --- tracking ------------------------------------------------------------------------------------
     const bump = (track: string, amount: number, match: (params: Record<string, unknown>) => boolean = () => true) => {
       roll()
-      for (const t of state.value.tasks) {
-        const def = tasks.get(t.id)
+      for (const task of state.value.tasks) {
+        const def = tasks.get(task.id)
         if (!def || def.track !== track || !match(def.params ?? {})) continue
-        if (advance(t, amount)) {
+        if (advance(task, amount)) {
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
-          api.ui.toast(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 🍃`, { ms: 3200 })
+          api.ui.toast(t('Задание выполнено: {task} +{n} 🍃', { task: def.text.replace('{count}', String(task.goal)), n: def.points }), { ms: 3200 })
           checkAchievements()
           if (!state.value.bonus && state.value.tasks.every((x) => x.done)) {
             state.value.bonus = true
             addPoints(cfg.bonus)
-            api.ui.toast(`Все задания дня выполнены! Бонус +${cfg.bonus} 🍃`, { ms: 3600 })
+            api.ui.toast(t('Все задания дня выполнены! Бонус +{n} 🍃', { n: cfg.bonus }), { ms: 3600 })
           }
         }
       }
@@ -213,7 +213,7 @@ export default definePlugin({
         for (let i = have; i < tier; i++) pts += a.points[i] ?? 0
         state.value.achievements[a.id] = tier
         state.value.points += pts
-        api.ui.toast(`${a.icon} Достижение «${a.name}» — ступень ${tier}! +${pts} 🍃`, { ms: 3600 })
+        api.ui.toast(`${a.icon} ` + t('Достижение «{name}» — ступень {tier}! +{n} 🍃', { name: a.name, tier, n: pts }), { ms: 3600 })
       }
     }
     const points = signal(0)
@@ -289,7 +289,7 @@ export default definePlugin({
             const y = decor.freeCell(x, z)
             if (y === null || decor.freeCell(x, z + 1) === null || decor.freeCell(x, z - 1) === null) continue
             return api.entities.spawn({
-              name: 'Доска острова',
+              name: t('Доска острова'),
               transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 },
               model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
               blocker: { w: 1, d: 1, h: 2 },
@@ -308,7 +308,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Доска острова',
+      label: t('Доска острова'),
       run: () => void api.ui.open('quests:board'),
     })
     try {
@@ -316,7 +316,7 @@ export default definePlugin({
         id: 'quests:tutorial_board',
         order: 92,
         day: 3,
-        text: 'Загляните на доску острова: задания дня приносят листики.',
+        text: t('Загляните на доску острова: задания дня приносят листики.'),
         keys: ['player:use'],
         event: 'ui:opened',
         when: (p: { id: string }) => p.id === 'quests:board',
@@ -359,13 +359,14 @@ export default definePlugin({
       })
     }
     const fund = (p: ProjectDef, actor: Entity): string | null => {
-      if (state.value.projects[p.id]) return 'Уже в работе.'
-      if (rating().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
+      if (state.value.projects[p.id]) return t('Уже в работе.')
+      if (rating().stars < p.stars) return t('Нужен рейтинг острова {stars}.', { stars: '★'.repeat(p.stars) })
       const inv = api.services.get('items:inventory')
       const wallet = api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null
-      if (!wallet || wallet.bells.value < p.bells) return 'Не хватает колокольчиков.'
+      if (!wallet || wallet.bells.value < p.bells) return t('Не хватает колокольчиков.')
       for (const it of p.items)
-        if (inv.count(actor, it.item) < it.count) return `Нужно ещё: ${items.get(it.item)?.name ?? it.item} ×${it.count - inv.count(actor, it.item)}.`
+        if (inv.count(actor, it.item) < it.count)
+          return t('Нужно ещё: {item} ×{n}.', { item: items.get(it.item)?.name ?? it.item, n: it.count - inv.count(actor, it.item) })
       wallet.spend(p.bells)
       for (const it of p.items) inv.remove(actor, it.item, it.count)
       state.value.projects[p.id] = { state: 'funded', day: api.time.dayIndex + 1 }
@@ -378,7 +379,7 @@ export default definePlugin({
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'
-          api.ui.toast(`Построено: ${def.name}!`, { ms: 4000 })
+          api.ui.toast(t('Построено: {name}!', { name: def.name }), { ms: 4000 })
         }
       }
       touch()
@@ -401,7 +402,7 @@ export default definePlugin({
             for (let k = 0; k < 9 && ok; k++) ok = free(x0 + (k % 3), z0 + Math.floor(k / 3), y)
             if (!ok) continue
             api.entities.spawn({
-              name: 'Фонтан',
+              name: t('Фонтан'),
               transform: { x: x0 + 1.5, y, z: z0 + 1.5, rotY: 0 },
               model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
               blocker: { w: 3, d: 3, h: 2 },
@@ -463,7 +464,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'quests:board',
-      title: 'Доска острова',
+      title: t('Доска острова'),
       component: () => (
         <Board
           api={api}
@@ -487,8 +488,8 @@ export default definePlugin({
         order: 15,
         line: () => {
           roll()
-          const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
-          return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
+          const names = state.value.tasks.map((task) => tasks.get(task.id)?.text.replace('{count}', String(task.goal)).toLowerCase()).filter(Boolean)
+          return names.length ? { icon: '📋', text: t('Задания дня: {what}. Подробности — на доске острова.', { what: names.join(', ') }) } : null
         },
       })
     } catch {
@@ -509,7 +510,7 @@ export default definePlugin({
         if (what === 'build') {
           const def = projects.get(n?.includes(':') ? n : `quests:${n}`)
           if (!def) throw new Error(`нет проекта "${n}": ${projects.ids().join(', ')}`)
-          if (!build(def)) throw new Error('не нашлось места')
+          if (!build(def)) throw new Error(t('не нашлось места'))
           state.value.projects[def.id] = { state: 'built', day: api.time.dayIndex }
           touch()
           return `построено: ${def.name}`
@@ -525,9 +526,9 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   const s = state.value
   const done = s.tasks.filter((t) => t.done).length
   return (
-    <div class="cl-pill" title="Листики за задания дня">
+    <div class="cl-pill" title={t('Листики за задания дня')}>
       <span>🍃</span>
-      <span>{s.points.toLocaleString('ru-RU')}</span>
+      <span>{s.points.toLocaleString(intlLocale())}</span>
       {s.tasks.length > 0 && (
         <span style={{ opacity: 0.6, fontSize: '12px' }}>
           · {done}/{s.tasks.length}

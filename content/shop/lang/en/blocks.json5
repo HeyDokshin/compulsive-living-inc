@@ -1,0 +1,6 @@
+// English for blocks: per entry id, the fields that replace the Russian ones.
+{
+  'shop:floor': { name: "Floor" },
+  'shop:wall': { name: "Wall" },
+  'shop:fixture': { name: "Shelf" },
+}

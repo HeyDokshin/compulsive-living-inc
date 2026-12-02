@@ -1,0 +1,15 @@
+// English for quests.achievements: per entry id, the fields that replace the Russian ones.
+{
+  'quests:a_fish': { name: "Angler", text: "Fish caught: {value}" },
+  'quests:a_bugs': { name: "Entomologist", text: "Bugs caught: {value}" },
+  'quests:a_museum': { name: "Patron", text: "Given to the museum: {value}" },
+  'quests:a_bells': { name: "Trader", text: "Bells earned: {value}" },
+  'quests:a_garden': { name: "Gardener", text: "Flowers watered: {value}" },
+  'quests:a_craft': { name: "Maker", text: "Things crafted: {value}" },
+  'quests:a_friend': { name: "Good neighbour", text: "Chats with neighbours: {value}" },
+  'quests:a_gifts': { name: "Generous soul", text: "Gifts to neighbours: {value}" },
+  'quests:a_help': { name: "Helping hand", text: "Requests fulfilled: {value}" },
+  'quests:a_tasks': { name: "Busy bee", text: "Tasks done: {value}" },
+  'quests:a_decor': { name: "Decorator", text: "Furniture placed: {value}" },
+  'quests:a_paths': { name: "Path maker", text: "Path tiles laid: {value}" },
+}
