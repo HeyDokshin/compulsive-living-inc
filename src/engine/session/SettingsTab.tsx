@@ -4,12 +4,14 @@ import type { Game } from '../Game'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
-import { UI_SCALES, loadUserSettings, updateUserSettings, type Quality, type UserSettings } from './settings'
+import { UI_SCALES, deviceInfo, loadUserSettings, resolveQuality, updateUserSettings, type QualityChoice, type UserSettings } from './settings'
 
-const QUALITY: Array<{ id: Quality; label: string; hint: string }> = [
+const QUALITY: Array<{ id: QualityChoice; label: string; hint: string }> = [
+  { id: 'auto', label: 'Авто', hint: 'по устройству; понижается, если кадры не успевают' },
   { id: 'low', label: 'Низкое', hint: 'без теней и эффектов, ровный мир' },
-  { id: 'medium', label: 'Среднее', hint: 'мягкие тени, эффекты' },
-  { id: 'high', label: 'Высокое', hint: 'всё на максимум' },
+  { id: 'medium', label: 'Среднее', hint: 'HDR, мягкие тени, AO в полразрешения, tilt-shift' },
+  { id: 'high', label: 'Высокое', hint: 'HDR, AO, свечение, глубина резкости' },
+  { id: 'ultra', label: 'Ультра', hint: 'всё на максимум: MSAA, тени 4K, точный AO' },
 ]
 
 const PAGES = [
@@ -67,7 +69,7 @@ export function SettingsTab({ game }: { game: Game }) {
       {page === 'picture' && (
         <>
           <Row label="Качество графики">
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {QUALITY.map((q) => (
                 <Button key={q.id} secondary={s.quality !== q.id} onClick={() => set({ quality: q.id })}>
                   {q.label}
@@ -77,6 +79,7 @@ export function SettingsTab({ game }: { game: Game }) {
           </Row>
           <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', textAlign: 'right', marginTop: '-4px' }}>
             {QUALITY.find((q) => q.id === s.quality)?.hint}
+            {s.quality === 'auto' && ` · сейчас: ${QUALITY.find((q) => q.id === resolveQuality(s, deviceInfo(game)))?.label}`}
           </div>
           <Row label="Тряска камеры">{check('cameraShake', 'Тряска камеры')}</Row>
           <Row label="Показывать FPS">{check('showFps', 'Показывать FPS')}</Row>

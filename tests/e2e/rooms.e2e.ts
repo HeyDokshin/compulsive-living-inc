@@ -9,9 +9,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { offline } from './offline'
 
 /**
- * What a frame may cost (all passes, 1100 × 700, default zoom, once models have loaded — during the
- * load a frame briefly costs more) — about 1.5 × what it cost when set (0.19, the same in Chromium
- * and WebKit: island 134 calls / 534 k triangles, house 71 / 74 k; 0.20 with soft-edged things: island 152 / 586 k). Raise on purpose, with a reason.
+ * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
+ * during the load a frame briefly costs more) — about 1.5 × what it cost when set (0.19, the same in
+ * Chromium and WebKit: island 134 calls / 534 k triangles, house 71 / 74 k; 0.20 with soft-edged
+ * things: island 152 / 586 k; 0.26 with the HDR picture, whose effect passes add draw calls of one
+ * triangle each: island 160 / 540 k). Raise on purpose, with a reason.
  */
 const BUDGET = { island: { calls: 210, triangles: 800_000 }, room: { calls: 120, triangles: 150_000 } }
 
@@ -49,7 +51,21 @@ async function settled(page: Page, place: string | null): Promise<void> {
 /** The frame's cost once the scene has settled (models finish loading after the meshes). */
 async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
   await page.waitForTimeout(3000)
-  const f = await page.evaluate(() => game.renderer.frameStats())
+  // the median of a few frames in a row: the first frame after the page has waited on the test can
+  // count work done in between (with the HDR picture on, about one more scene)
+  const f = await page.evaluate(
+    () =>
+      new Promise<{ calls: number; triangles: number }>((done) => {
+        const seen: Array<{ calls: number; triangles: number }> = []
+        const next = () => {
+          seen.push(game.renderer.frameStats())
+          if (seen.length < 5) return requestAnimationFrame(next)
+          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[2]!
+          done({ calls: mid('calls'), triangles: mid('triangles') })
+        }
+        requestAnimationFrame(next)
+      }),
+  )
   // what is drawn, by kind — to see where a browser's extra draw calls come from
   const parts = await page.evaluate(() => {
     type O = { visible: boolean; children: O[]; type: string; name: string; castShadow?: boolean; isMesh?: boolean; isPoints?: boolean; isSprite?: boolean }
@@ -78,6 +94,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
+  // measured on High (the HDR picture): 'auto' would pick Low on a software GPU
+  await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'high' })))
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
@@ -160,6 +178,16 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await shot('museum')
   await run(page, 'museum out')
   await settled(page, null)
+
+  // --- the look: one frame at golden hour on Low (the light chain of 0.25) and on High (HDR) -------------
+  for (const q of ['low', 'high']) {
+    await run(page, `quality ${q}`)
+    await run(page, 'photo 17.8')
+    await page.waitForFunction(() => game.renderer.chunks.pending === 0, null, { timeout: 60_000 })
+    await page.waitForTimeout(3000)
+    await shot(`photo ${q}`)
+  }
+  await run(page, 'photo off')
 
   expect(errors).toEqual([])
 })

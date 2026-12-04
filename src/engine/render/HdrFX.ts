@@ -1,0 +1,216 @@
+import { Color, HalfFloatType, LinearFilter, Vector3, type OrthographicCamera, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import {
+  BloomEffect,
+  DepthOfFieldEffect,
+  EffectComposer,
+  EffectPass,
+  LookupTexture,
+  LUT3DEffect,
+  RenderPass,
+  SMAAEffect,
+  SMAAPreset,
+  TiltShiftEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
+  type Effect,
+} from 'postprocessing'
+import { N8AOPostPass } from 'n8ao'
+import type { EngineConfig } from '../engineConfig'
+import { buildGradeLut, gradeKey, type GradeSettings } from './gradeLut'
+
+type FxConfig = EngineConfig['fx']
+
+const TONE: Record<FxConfig['toneMapping'], ToneMappingMode> = {
+  agx: ToneMappingMode.AGX,
+  neutral: ToneMappingMode.NEUTRAL,
+  aces: ToneMappingMode.ACES_FILMIC,
+}
+
+const rgb = (c: Color, hex: string): [number, number, number] => {
+  c.set(hex)
+  // the grade works on display values: the hex is what it looks like
+  return [c.r, c.g, c.b].map((v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)) as [number, number, number]
+}
+
+/**
+ * The HDR picture on `postprocessing`: scene (half-float) → ambient occlusion (n8ao) → one merged
+ * effect pass: SMAA, depth of field or tilt-shift, bloom, tone mapping, the grade's lookup table,
+ * vignette. The set of effects is rebuilt only when it changes (an effect turned on or off); their
+ * settings are uniforms, cheap to change every frame.
+ */
+export class HdrFX {
+  readonly composer: EffectComposer
+  private ao: N8AOPostPass
+  private effects: EffectPass | null = null
+  private bloom: BloomEffect | null = null
+  private dof: DepthOfFieldEffect | null = null
+  private tilt: TiltShiftEffect | null = null
+  private tone: ToneMappingEffect | null = null
+  private vignette: VignetteEffect | null = null
+  private lut: LookupTexture | null = null
+  private lutKey = ''
+  private structure = ''
+  private tmp = new Color()
+  /** Where the depth of field keeps things sharp (the camera's focus point, set every frame). */
+  readonly focus = new Vector3()
+  private focusScale = 1
+  private cfg: FxConfig | null = null
+
+  constructor(
+    renderer: WebGLRenderer,
+    scene: Scene,
+    private camera: OrthographicCamera | PerspectiveCamera,
+  ) {
+    this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
+    this.ao = new N8AOPostPass(scene, camera, 1, 1)
+    // our buffers are linear: no gamma here, the output pass encodes
+    this.ao.configuration.gammaCorrection = false
+    // no second drawing of the see-through things (water): its shade is that of the bottom seen through it
+    this.ao.autoDetectTransparency = false
+    this.ao.configuration.transparencyAware = false
+    this.composer.addPass(new RenderPass(scene, camera))
+    this.composer.addPass(this.ao)
+  }
+
+  /** Whether this device can draw the HDR picture (half-float colour targets). */
+  static supported(renderer: WebGLRenderer): boolean {
+    const ext = renderer.extensions
+    return ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float')
+  }
+
+  /** Where the scene is drawn (materials are compiled for it). */
+  get sceneTarget() {
+    return this.composer.inputBuffer
+  }
+
+  setSize(width: number, height: number): void {
+    this.composer.setSize(width, height, false)
+  }
+
+  /** 0..1 multiplier for the depth-of-field strength (lowered in close-ups). Uniforms only. */
+  setFocusScale(k: number): void {
+    if (Math.abs(k - this.focusScale) < 0.005) return
+    this.focusScale = k
+    if (this.cfg) this.updateFocus(this.cfg)
+  }
+
+  apply(fx: FxConfig): void {
+    this.cfg = fx
+    if (this.composer.multisampling !== fx.msaa) this.composer.multisampling = fx.msaa
+    // AO: n8ao measures in world units (a block is 1)
+    this.ao.enabled = fx.ao.enabled
+    const ao = this.ao.configuration
+    if (ao.halfRes !== fx.ao.halfRes) ao.halfRes = fx.ao.halfRes
+    if (ao.aoRadius !== fx.ao.radius) ao.aoRadius = fx.ao.radius
+    if (ao.distanceFalloff !== fx.ao.falloff) ao.distanceFalloff = fx.ao.falloff
+    if (ao.intensity !== fx.ao.intensity) ao.intensity = fx.ao.intensity
+    if (!ao.color.equals(this.tmp.set(fx.ao.color))) ao.color = this.tmp.clone()
+    if (this.aoQuality !== fx.ao.quality) {
+      this.aoQuality = fx.ao.quality
+      this.ao.setQualityMode(fx.ao.quality)
+    }
+
+    const key = JSON.stringify([fx.smaa, fx.focus.mode, fx.bloom.enabled, fx.vignette.darkness > 0])
+    if (key !== this.structure) {
+      this.structure = key
+      this.rebuild(fx)
+    }
+    if (this.bloom) {
+      this.bloom.intensity = fx.bloom.intensity
+      this.bloom.luminanceMaterial.threshold = fx.bloom.threshold
+      this.bloom.luminanceMaterial.smoothing = fx.bloom.smoothing
+      this.bloom.mipmapBlurPass.radius = fx.bloom.radius
+    }
+    if (this.tone) this.tone.mode = TONE[fx.toneMapping]
+    if (this.vignette) {
+      this.vignette.darkness = fx.vignette.darkness
+      this.vignette.offset = fx.vignette.offset
+    }
+    this.updateFocus(fx)
+    this.updateLut(fx.grade)
+  }
+
+  private aoQuality = ''
+
+  private updateFocus(fx: FxConfig): void {
+    const f = fx.focus
+    if (this.dof) {
+      this.dof.cocMaterial.focusRange = f.range
+      this.dof.bokehScale = f.bokeh * this.focusScale
+    }
+    if (this.tilt) {
+      // a close-up widens the sharp band until nothing is blurred
+      this.tilt.focusArea = f.band + (1 - f.band) * (1 - this.focusScale)
+      this.tilt.feather = f.feather
+    }
+  }
+
+  private updateLut(g: FxConfig['grade']): void {
+    const s: GradeSettings = {
+      saturation: g.saturation,
+      contrast: g.contrast,
+      warmth: g.warmth,
+      lift: g.lift,
+      liftColor: rgb(this.tmp, g.liftColor),
+      shadowTint: rgb(this.tmp, g.shadowTint),
+      shadowAmount: g.shadowAmount,
+      highlightTint: rgb(this.tmp, g.highlightTint),
+      highlightAmount: g.highlightAmount,
+    }
+    const key = `${g.lutSize}:${gradeKey(s)}`
+    if (key === this.lutKey || !this.lut) return
+    this.lutKey = key
+    const size = this.lut.image.width
+    if (size !== g.lutSize) {
+      // another size: a new texture, a new effect set
+      this.lut.dispose()
+      this.lut = null
+      this.structure = ''
+      this.lutKey = ''
+      if (this.cfg) this.apply(this.cfg)
+      return
+    }
+    buildGradeLut(size, s, this.lut.image.data as Float32Array)
+    this.lut.needsUpdate = true
+  }
+
+  private rebuild(fx: FxConfig): void {
+    if (this.effects) {
+      this.composer.removePass(this.effects)
+      this.effects.dispose()
+    }
+    this.bloom = this.dof = this.tilt = this.vignette = null
+    const list: Effect[] = []
+    // SMAA first: it reads the scene itself
+    if (fx.smaa) list.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
+    if (fx.focus.mode === 'depth') {
+      this.dof = new DepthOfFieldEffect(this.camera, { focusRange: fx.focus.range, bokehScale: fx.focus.bokeh, resolutionScale: 0.5 })
+      this.dof.target = this.focus
+      list.push(this.dof)
+    } else if (fx.focus.mode === 'tilt') list.push((this.tilt = new TiltShiftEffect({ focusArea: fx.focus.band, feather: fx.focus.feather })))
+    if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))
+    list.push((this.tone = new ToneMappingEffect({ mode: TONE[fx.toneMapping] })))
+    if (!this.lut || this.lut.image.width !== fx.grade.lutSize) {
+      this.lut?.dispose()
+      this.lut = LookupTexture.createNeutral(fx.grade.lutSize)
+      this.lut.minFilter = this.lut.magFilter = LinearFilter
+      this.lutKey = ''
+    }
+    // the table is in display values (sRGB in, sRGB out)
+    list.push(new LUT3DEffect(this.lut))
+    if (fx.vignette.darkness > 0) list.push((this.vignette = new VignetteEffect({ darkness: fx.vignette.darkness, offset: fx.vignette.offset })))
+    this.effects = new EffectPass(this.camera, ...list)
+    this.composer.addPass(this.effects)
+  }
+
+  render(dt: number): void {
+    this.composer.render(dt)
+  }
+
+  dispose(): void {
+    this.effects?.dispose()
+    this.lut?.dispose()
+    this.composer.dispose()
+  }
+}

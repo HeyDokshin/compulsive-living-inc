@@ -168,6 +168,8 @@ export const EngineConfigSchema = z.object({
       time: z.number().min(0).max(24).default(10).meta({ label: 'time (h)', step: 0.1 }),
       timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
       maxElevation: z.number().min(10).max(90).default(54).meta({ label: 'max sun elevation°', step: 1 }),
+      /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
+      minElevation: z.number().min(1).max(45).default(13).meta({ label: 'min sun elevation°', step: 0.5 }),
       keys: z
         .array(
           z.object({
@@ -210,6 +212,109 @@ export const EngineConfigSchema = z.object({
       shadowSoftness: z.number().min(0).max(10).default(1.6).meta({ label: 'shadow softness', step: 0.25 }),
       shadowStrength: z.number().min(0).max(1).default(0.8).meta({ label: 'shadow strength', step: 0.01 }),
       waterSpeed: z.number().min(0).max(5).default(1).meta({ label: 'water speed', step: 0.05 }),
+    })
+    .prefault({}),
+  /**
+   * The HDR picture (quality Medium and up): the scene in half-float, sky light, ambient occlusion,
+   * bloom on bright spots, depth of field, AgX tone mapping and a colour grade by lookup table.
+   * 'classic' keeps the light chain of `style` (quality Low, and devices without half-float targets).
+   */
+  fx: z
+    .object({
+      pipeline: z.enum(['classic', 'hdr']).default('hdr'),
+      toneMapping: z.enum(['agx', 'neutral', 'aces']).default('neutral').meta({ label: 'tone mapping' }),
+      exposure: z.number().min(0.2).max(3).default(1.08).meta({ step: 0.01 }),
+      /** Antialiasing by edge detection (cheap, after the scene) and MSAA samples of the scene itself. */
+      smaa: z.boolean().default(true),
+      msaa: z.number().int().min(0).max(8).default(0).meta({ label: 'MSAA samples', step: 1 }),
+      /** Light from the whole sky instead of a flat hemisphere: warm on the side facing a low sun. */
+      sky: z
+        .object({
+          enabled: z.boolean().default(true),
+          /** The horizon's colour between the day-cycle sky (0) and background (1). */
+          horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
+          horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
+          glow: z.number().min(0).max(4).default(0.9).meta({ label: 'sun glow', step: 0.05 }),
+          glowPower: z.number().min(1).max(32).default(5).meta({ label: 'glow tightness', step: 0.5 }),
+          /** Multiplies the day-cycle ambient. */
+          intensity: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        })
+        .prefault({}),
+      ao: z
+        .object({
+          enabled: z.boolean().default(true),
+          intensity: z.number().min(0).max(10).default(2.4).meta({ step: 0.1 }),
+          /** Reach of the occlusion, in blocks. */
+          radius: z.number().min(0.1).max(8).default(1.2).meta({ step: 0.05 }),
+          falloff: z.number().min(0.05).max(4).default(0.6).meta({ step: 0.05 }),
+          quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('Medium'),
+          halfRes: z.boolean().default(false).meta({ label: 'half resolution' }),
+          /** Shade colour: a soft violet reads painted, black reads dirty. */
+          color: z.string().default('#3d2f52').meta({ color: true }),
+        })
+        .prefault({}),
+      bloom: z
+        .object({
+          enabled: z.boolean().default(true),
+          intensity: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
+          /** Only light brighter than this (linear, before tone mapping) glows. */
+          threshold: z.number().min(0).max(4).default(0.9).meta({ step: 0.01 }),
+          smoothing: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
+          radius: z.number().min(0).max(1).default(0.7).meta({ step: 0.01 }),
+        })
+        .prefault({}),
+      /**
+       * The miniature look: 'depth' blurs by distance from the focus (the player), 'tilt' blurs the
+       * top and bottom bands of the screen (cheaper), 'off' keeps everything sharp.
+       */
+      focus: z
+        .object({
+          mode: z.enum(['off', 'tilt', 'depth']).default('depth'),
+          /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
+          range: z.number().min(1).max(200).default(26).meta({ step: 1 }),
+          band: z.number().min(0).max(1).default(0.38).meta({ label: 'tilt band', step: 0.01 }),
+          feather: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
+          /** Size of the blur. */
+          bokeh: z.number().min(0).max(10).default(2.4).meta({ step: 0.1 }),
+        })
+        .prefault({}),
+      grade: z
+        .object({
+          saturation: z.number().min(0).max(2).default(1.24).meta({ step: 0.01 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
+          warmth: z.number().min(-1).max(1).default(0.3).meta({ step: 0.01 }),
+          lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
+          liftColor: z.string().default('#efe6ff').meta({ label: 'lift colour', color: true }),
+          shadowTint: z.string().default('#5d6fc0').meta({ label: 'shadow tint', color: true }),
+          shadowAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'shadow tint amount', step: 0.01 }),
+          highlightTint: z.string().default('#ffc68c').meta({ label: 'highlight tint', color: true }),
+          highlightAmount: z.number().min(0).max(1).default(0.12).meta({ label: 'highlight tint amount', step: 0.01 }),
+          /** Entries per side of the lookup table. */
+          lutSize: z.number().int().min(8).max(64).default(32).meta({ label: 'LUT size', step: 8 }),
+        })
+        .prefault({}),
+      vignette: z
+        .object({
+          darkness: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+          /** Where the darkening starts, from the middle (0) to the corners (1). */
+          offset: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
+        })
+        .prefault({}),
+      /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). */
+      dynamic: z
+        .object({
+          enabled: z.boolean().default(true),
+          targetFps: z.number().min(20).max(144).default(55).meta({ label: 'target fps', step: 1 }),
+          minScale: z.number().min(0.3).max(1).default(0.6).meta({ label: 'min scale', step: 0.05 }),
+          step: z.number().min(0.02).max(0.5).default(0.1).meta({ step: 0.01 }),
+          interval: z.number().min(0.25).max(10).default(1.5).meta({ label: 'interval (s)', step: 0.25 }),
+          headroom: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
+          calmToRaise: z.number().int().min(1).max(30).default(4).meta({ label: 'calm to raise', step: 1 }),
+          cooldown: z.number().min(0).max(120).default(20).meta({ label: 'cooldown (s)', step: 1 }),
+          slowToDrop: z.number().int().min(1).max(30).default(3).meta({ label: 'slow to drop quality', step: 1 }),
+          hitch: z.number().min(0.05).max(2).default(0.25).meta({ label: 'hitch (s)', step: 0.05 }),
+        })
+        .prefault({}),
     })
     .prefault({}),
   /** The game clock (see TimeService). */
