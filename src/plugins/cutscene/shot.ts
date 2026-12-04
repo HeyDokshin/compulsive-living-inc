@@ -9,6 +9,8 @@ export interface ShotSettings {
   eyeHeight: number
   /** Gap kept on screen between the listener's head and the speaker's face (blocks). */
   clearance: number
+  /** The screen shape (width / height) the two-shot is composed for: a narrower one sees wider. */
+  aspect: number
 }
 
 export interface ShotInput {
@@ -26,6 +28,8 @@ export interface ShotInput {
   viewYaw: number
   /** …or the other one (when the nearer one is blocked by a wall or a tree). */
   flip: boolean
+  /** The screen's width / height now (a phone held upright is below 1). */
+  aspect: number
   cfg: ShotSettings
 }
 
@@ -68,6 +72,7 @@ export function shotFor(i: ShotInput): Shot {
   out.z = i.pz + dz * lean
   out.y = i.py + (i.ny - i.py) * lean + c.eyeHeight
   out.pitch = c.pitch
-  out.zoom = c.zoom * Math.min(1, c.fit / Math.max(0.1, dist))
+  // the frame's height is what zoom sets: a screen narrower than the shot is composed for takes it wider
+  out.zoom = c.zoom * Math.min(1, c.fit / Math.max(0.1, dist)) * Math.min(1, i.aspect / Math.max(0.1, c.aspect))
   return out
 }

@@ -3,8 +3,12 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { uiPrefs } from './prefs'
 
-export function Pill({ children }: { children: ComponentChildren }) {
-  return <div class="cl-pill">{children}</div>
+export function Pill({ children, title }: { children: ComponentChildren; title?: string }) {
+  return (
+    <div class="cl-pill" title={title}>
+      {children}
+    </div>
+  )
 }
 
 /**

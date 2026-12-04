@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { angleDiff, shotFor, type ShotInput } from '../src/plugins/cutscene/shot'
 
-const cfg = { zoom: 7, fit: 2, pitch: 15, overShoulder: 30, leanSpeaker: 0.15, eyeHeight: 1, clearance: 0.9 }
-const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, speaking: true, viewYaw: 45, flip: false, cfg }
+const cfg = { zoom: 7, fit: 2, pitch: 15, overShoulder: 30, leanSpeaker: 0.15, eyeHeight: 1, clearance: 0.9, aspect: 1.3 }
+const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, speaking: true, viewYaw: 45, flip: false, aspect: 16 / 9, cfg }
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
@@ -39,5 +39,10 @@ describe('conversation close-up', () => {
   it('widens when they stand far apart', () => {
     expect(shotFor(base).zoom).toBeCloseTo(7)
     expect(shotFor({ ...base, nx: 4 }).zoom).toBeCloseTo(3.5)
+  })
+
+  it('widens on a screen narrower than the shot is composed for (a phone held upright)', () => {
+    expect(shotFor({ ...base, aspect: 1.3 }).zoom).toBeCloseTo(7)
+    expect(shotFor({ ...base, aspect: 0.65 }).zoom).toBeCloseTo(3.5)
   })
 })

@@ -143,7 +143,21 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.fill()
 }
 
-function MapCanvas({ api, picture, size, radius, turn }: { api: PluginApi; picture: IslandPicture; size: number; radius: number | null; turn: boolean }) {
+function MapCanvas({
+  api,
+  picture,
+  size,
+  radius,
+  turn,
+  hud = false,
+}: {
+  api: PluginApi
+  picture: IslandPicture
+  size: number
+  radius: number | null
+  turn: boolean
+  hud?: boolean
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let raf = 0
@@ -158,7 +172,9 @@ function MapCanvas({ api, picture, size, radius, turn }: { api: PluginApi; pictu
     return () => cancelAnimationFrame(raf)
   }, [radius, turn])
   const ratio = Math.min(2, window.devicePixelRatio || 1)
-  return <canvas ref={ref} width={size * ratio} height={size * ratio} style={{ width: `${size}px`, height: `${size}px`, display: 'block' }} />
+  // the HUD's map follows --cl-map-size when the theme sets it (a phone: smaller); the big map keeps its size
+  const css = hud ? `var(--cl-map-size, ${size}px)` : `${size}px`
+  return <canvas ref={ref} width={size * ratio} height={size * ratio} style={{ width: css, height: css, display: 'block' }} />
 }
 
 export default definePlugin({
@@ -194,6 +210,7 @@ export default definePlugin({
         outside.value && (
           <button
             type="button"
+            class="cl-minimap"
             title="Карта острова"
             onClick={() => api.ui.open('minimap:full')}
             style={{
@@ -207,7 +224,7 @@ export default definePlugin({
               boxShadow: '0 8px 24px rgba(70, 50, 30, 0.3)',
             }}
           >
-            <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn />
+            <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn hud />
           </button>
         ),
       { order: 10 },

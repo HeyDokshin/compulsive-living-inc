@@ -306,6 +306,15 @@ export default definePlugin({
     const look = new T.Vector3()
     const land = new T.Vector3()
 
+    /**
+     * Back to the island's usual view (quarter 0: rooms face it with their door) once the ride, which
+     * turned the camera towards the sea, is over — else the shop is first seen from behind its counter.
+     */
+    const homeView = () => {
+      const d = (((0 - cam.quarter) % 4) + 4) % 4
+      if (d) cam.rotate(d === 3 ? -1 : d)
+    }
+
     const startArrival = () => {
       const p = player()
       if (!p?.transform || ride) return
@@ -328,7 +337,7 @@ export default definePlugin({
         hopTo: { x: tip.x, y: deckY, z: tip.z },
         unlock: control().lock('onboarding:ride', { freeze: true }),
       }
-      // the camera: the view at the end looks the way the boat comes in
+      // the camera: the view at the end looks the way the boat comes in (the usual one comes back after the welcome)
       boatAt(r, 1, pose)
       const want = quarterFacing(pose.heading)
       const d = (((want - cam.quarter) % 4) + 4) % 4
@@ -519,6 +528,7 @@ export default definePlugin({
       if (!alive) return // the plugins are reloading (an island loads): nothing more to do here
       // skipped halfway: Ося still sails off
       if (res.skipped && actor('osya') && !leaving) sailAway()
+      homeView()
       if (state.stage === 'arrive') setStage('shop')
       void api.save.saveNow()
     }
@@ -802,7 +812,7 @@ const CSS = `
 .cl-intro-title small { display: block; font: 800 15px var(--ui-font); letter-spacing: .32em; text-transform: uppercase; opacity: .9; }
 .cl-intro-title b { display: block; font: 900 clamp(34px, 6.4vw, 64px) var(--ui-font); margin-top: 6px; }
 @keyframes cl-intro-title { from { opacity: 0; transform: translate(-50%, 10px); letter-spacing: .04em; } }
-.cl-intro-skip { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(9vh + 14px); pointer-events: auto; border: 0;
+.cl-intro-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); bottom: calc(9vh + 14px); pointer-events: auto; border: 0;
   border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .18); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; }
 .cl-intro-skip:hover { background: rgba(255, 255, 255, .3); }
 .cl-ui[data-touch] .cl-intro-skip { padding: 12px 18px; }

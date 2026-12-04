@@ -16,9 +16,9 @@ type G = {
   title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
   devConsole: { execute(line: string): Promise<void> }
-  interiors: { current: string | null }
+  interiors: { current: string | null; area(id: string): { x: number; z: number; w: number; d: number } }
   changingPlace: boolean
-  services: { get(name: string): { current?: { value: string | null } } }
+  services: { get(name: string): { current?: { value: string | null }; walkTo?(x: number, z: number): boolean } }
   entities: { world: { with(...c: string[]): Iterable<{ inventory?: { slots: Array<{ id: string } | null> }; introActor?: { role: string } }> } }
 }
 declare const game: G
@@ -58,9 +58,10 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await shot('atelier')
   await page.getByRole('button', { name: 'Это я!' }).dispatchEvent('click')
 
-  // on the boat: skip the ride, Капа's welcome starts at the pier
+  // on the boat: skip the ride, Капа's welcome starts at the pier. Real clicks (not dispatched events):
+  // nothing on screen may catch them first — the HUD, faded out for the scene, once did
   await at(page, null)
-  await page.locator('.cl-intro-skip').dispatchEvent('click')
+  await page.locator('.cl-intro-skip').click({ timeout: WAIT })
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
   await shot('welcome')
@@ -73,7 +74,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.locator('.cl-intro-skip').dispatchEvent('click')
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
-  await run(page, 'scene skip')
+  await page.locator('.cl-scene-skip').click({ timeout: WAIT })
+  await playing(page, null)
 
   // to the shop: the hint shows the way, Тоша hands the kit over
   await expect(page.locator('.cl-intro-hint')).toBeVisible({ timeout: WAIT })
@@ -88,6 +90,16 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   for (const id of ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']) expect(kit).toContain(id)
   await expect(page.locator('.cl-intro-hint')).toHaveCount(0)
   expect(await page.evaluate(() => [...game.entities.world.with('introActor')].length)).toBe(0)
+
+  // and out of the shop on foot, through its door (the shop's plan: a 12 × 10 room in the middle of its area)
+  // (the first day's summary comes once the kit is handed over: closed by its own button)
+  await page.getByRole('button', { name: 'Хорошего дня!' }).click({ timeout: WAIT })
+  const walking = await page.evaluate(() => {
+    const a = game.interiors.area('shop:room')
+    return game.services.get('player:control').walkTo!(a.x + Math.floor((a.w - 12) / 2) + 6, a.z + Math.floor((a.d - 10) / 2) + 9)
+  })
+  expect(walking).toBe(true)
+  await at(page, null)
 
   expect(errors).toEqual([])
 })

@@ -77,6 +77,8 @@ const Config = z.object({
   pitch: z.number().min(0).max(60).default(9).meta({ step: 1 }),
   /** The character moves aside for the panel: this share of half the screen. */
   aside: z.number().min(0).max(0.8).default(0.36).meta({ step: 0.01 }),
+  /** On a tall (portrait) screen the panel is a sheet at the bottom (theme.ts): the character is framed above this share of the height. */
+  sheet: z.number().min(0).max(0.8).default(0.56).meta({ step: 0.01 }),
   /** Seconds to glide into the close-up and back. */
   blend: z.number().min(0.05).max(3).default(0.8).meta({ step: 0.05 }),
   /** One press of a turn button turns the character this much (degrees); dragging: degrees per pixel. */
@@ -211,12 +213,15 @@ export default definePlugin({
         t.rotY = (yaw * Math.PI) / 180 + shown
         const s = cam.shot
         const rad = (yaw * Math.PI) / 180
-        const zoom = api.engineConfig.camera.viewSize / cfg.shotHeight
-        // the character steps aside for the panel on wide screens
+        // the character steps aside for the panel on wide screens, and up above it on tall ones
         const w = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
-        const halfW = (cfg.shotHeight / 2) * w
+        const sheet = w > 1.1 ? 0 : cfg.sheet
+        const height = cfg.shotHeight / (1 - sheet)
+        const zoom = api.engineConfig.camera.viewSize / height
+        const halfW = (height / 2) * w
         const aside = w > 1.1 ? halfW * cfg.aside : 0
-        s.target.set(t.x + Math.cos(rad) * aside, t.y + 0.72, t.z - Math.sin(rad) * aside)
+        const below = (height * sheet) / 2 / Math.cos((cfg.pitch * Math.PI) / 180)
+        s.target.set(t.x + Math.cos(rad) * aside, t.y + 0.72 - below, t.z - Math.sin(rad) * aside)
         s.yaw = yaw
         s.pitch = cfg.pitch
         s.zoom = zoom
@@ -382,7 +387,7 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
         )}
         {page === 'clothes' && ['t', 'p', 'o'].map(swatchRow)}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '6px' }}>
           <ui.Button secondary onClick={() => (turn.value -= (cfg.turnStep * Math.PI) / 180)}>
             ↺

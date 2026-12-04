@@ -425,10 +425,10 @@ function HeldHud({ api, service, owner }: Props) {
   const id = a ? service.held(a) : null
   const name = id ? (api.registry('items').get(id)?.name ?? id) : 'Руки свободны'
   return (
-    <ui.Pill>
+    <ui.Pill title={name}>
       {id ? <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} /> : <span style={{ fontSize: '20px' }}>✋</span>}
-      <span>{name}</span>
-      <span style={{ display: 'inline-flex', gap: '4px', marginLeft: '6px' }}>
+      <span class="cl-held-name">{name}</span>
+      <span class="cl-held-keys" style={{ display: 'inline-flex', gap: '4px', marginLeft: '6px' }}>
         <ui.Key>{api.input.keyLabel('items:cycleTool')}</ui.Key>
         <ui.Key>{api.input.keyLabel('items:pockets')}</ui.Key>
       </span>
