@@ -6,6 +6,7 @@
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { offline } from './offline'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, once models have loaded — during the
@@ -76,6 +77,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   })
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
+  await offline(page)
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
