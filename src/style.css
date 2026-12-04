@@ -14,6 +14,11 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  /* fingers drive the game (walk, pinch, twist), not the page */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 #splash {
   position: fixed;

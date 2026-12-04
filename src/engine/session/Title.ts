@@ -71,7 +71,7 @@ export class Title {
     return this.work('Поднимаем остров из моря…', async () => {
       await this.game.sessions.newGame(opts)
       this.play()
-      this.game.events.emit('session:created', { slot: this.game.sessions.session.slot })
+      this.game.events.emit('session:created', { slot: this.game.sessions.session.slot, intro: opts.intro !== false })
     })
   }
 

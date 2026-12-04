@@ -1,0 +1,873 @@
+/**
+ * The first day. A new island starts in the atelier (the `wardrobe` studio), then Ося rows the new
+ * islander in to a pier on the beach — the camera comes in from a wide look at the island and ends
+ * exactly in the usual view — where Капа meets them and shows how to walk, run, sneak, turn and
+ * zoom the view and pick things up (the scene `onboarding:welcome`). Their things wait in the shop:
+ * a marker over the stall shows the way, and inside Тоша hands them over one by one
+ * (`onboarding:kit`). Every part can be skipped; old islands are simply done.
+ *
+ * Stages are saved: create → arrive → shop → done. The starting kit is taken out of the pockets on
+ * a new island and kept here until Тоша gives it back. Капа and Ося are entities only for a while:
+ * they are tagged `introActor` and cleared away when an island is loaded.
+ */
+import { definePlugin, signal, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
+import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
+
+export type Stage = 'create' | 'arrive' | 'shop' | 'done'
+
+declare module '@sdk' {
+  interface Components {
+    /** Someone of the introduction (Капа, Ося): cleared away when an island is loaded. */
+    introActor?: { role: string }
+  }
+  interface GameEvents {
+    /** The introduction moved on (`done`: the island is the player's own). */
+    'onboarding:stage': { stage: Stage }
+  }
+}
+
+const KeySchema = z.object({ at: z.number(), yaw: z.number(), pitch: z.number(), zoom: z.number().positive(), focus: z.number() })
+const CastSchema = z.object({ name: z.string(), head: z.string(), colors: z.record(z.string(), z.string()) })
+
+const Config = z.object({
+  /** The pier the boat comes to: cells out from the beach (two wide); open sea needed past its end. */
+  pierLength: z.number().int().min(2).max(12).default(5).meta({ label: 'pier length', step: 1 }),
+  clear: z.number().int().min(1).max(12).default(4).meta({ label: 'open sea past the pier', step: 1 }),
+  /** How far out at sea the ride starts (blocks past the pier) and how far the boat swings aside. */
+  approach: z.number().min(6).max(80).default(24).meta({ label: 'ride from (blocks)', step: 1 }),
+  sway: z.number().min(0).max(12).default(3.5).meta({ step: 0.1 }),
+  rideSeconds: z.number().min(3).max(60).default(17).meta({ label: 'ride (s)', step: 0.5 }),
+  /** The title card shows over this part of the ride. */
+  titleFrom: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+  titleTo: z.number().min(0).max(1).default(0.56).meta({ step: 0.01 }),
+  /** From this share of the ride the camera eases onto where it would follow the player anyway. */
+  settleFrom: z.number().min(0).max(1).default(0.7).meta({ label: 'camera settles from', step: 0.01 }),
+  /** The camera's way: offsets from the usual view (degrees, × zoom), and what it looks at (0 land … 1 boat). */
+  shot: z.array(KeySchema).default([
+    { at: 0, yaw: 40, pitch: -10, zoom: 0.26, focus: 0.45 },
+    { at: 0.38, yaw: 26, pitch: -10, zoom: 0.46, focus: 0.78 },
+    { at: 0.72, yaw: 10, pitch: -5, zoom: 1.05, focus: 1 },
+    { at: 1, yaw: 0, pitch: 0, zoom: 1, focus: 1 },
+  ]),
+  /** Waves under the boat: up and down (blocks), rolling (radians). */
+  bob: z.number().min(0).max(0.5).default(0.05).meta({ step: 0.005 }),
+  roll: z.number().min(0).max(0.3).default(0.035).meta({ step: 0.005 }),
+  /** The boat model: deck height over its bottom, how deep it sits, where the two stand (along it, blocks from the middle). */
+  boat: z
+    .object({
+      model: z.string().default('onboarding:boat'),
+      deck: z.number().default(0.375),
+      draft: z.number().default(0.22),
+      length: z.number().default(3),
+      bow: z.number().default(0.85),
+      stern: z.number().default(-0.95),
+    })
+    .default({ model: 'onboarding:boat', deck: 0.375, draft: 0.22, length: 3, bow: 0.85, stern: -0.95 }),
+  hopSeconds: z.number().min(0.1).max(2).default(0.55).meta({ label: 'hop ashore (s)', step: 0.05 }),
+  hopHeight: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
+  /** Ося leaving: seconds, and the share of them spent turning round. */
+  departSeconds: z.number().min(2).max(40).default(13).meta({ label: 'boat leaves (s)', step: 0.5 }),
+  departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
+  /** Seconds between wake splashes behind the moving boat. */
+  wakeEvery: z.number().min(0.05).max(2).default(0.22).meta({ step: 0.01 }),
+  /** Капа goes about her business once she is out of sight and this far away (blocks). */
+  leaveDistance: z.number().min(4).max(60).default(14).meta({ step: 1 }),
+  /** Each thing Тоша hands over shows this long (the use key goes on sooner). */
+  /** Where the player stands to be handed the kit: this far in front of Тоша (blocks). */
+  counterGap: z.number().min(0.5).max(5).default(1.6).meta({ step: 0.1 }),
+  /** The handover close-up: from in front of the player, turned aside a little, looking down over the counter. */
+  giveShot: z
+    .object({
+      yaw: z.number().default(18),
+      pitch: z.number().default(22),
+      zoom: z.number().default(6.5),
+      height: z.number().default(0.85),
+      clip: z.number().default(0.4),
+      stepBack: z.number().default(0.6),
+      follow: z.number().default(2.4),
+      blend: z.number().default(0.8),
+    })
+    .default({ yaw: 18, pitch: 22, zoom: 6.5, height: 0.85, clip: 0.4, stepBack: 0.6, follow: 2.4, blend: 0.8 }),
+  giveSeconds: z.number().min(0.5).max(8).default(2.6).meta({ label: 'each gift (s)', step: 0.1 }),
+  /** The marker over the stall: height over its roof, bobbing, color. */
+  markerHeight: z.number().min(1).max(10).default(4.4).meta({ step: 0.1 }),
+  markerBob: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+  markerColor: z.string().default('#ff8fa8').meta({ color: true }),
+  cast: z.object({ kapa: CastSchema, osya: CastSchema }).default({
+    kapa: { name: 'Капа', head: 'onboarding:head_capybara', colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' } },
+    osya: { name: 'Ося', head: 'onboarding:head_otter', colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' } },
+  }),
+})
+type Config = z.infer<typeof Config>
+
+const KitSchema = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
+const SavedSchema = z.object({
+  stage: z.enum(['create', 'arrive', 'shop', 'done']),
+  kit: KitSchema,
+  landing: z.object({ x: z.number(), z: z.number(), dx: z.number(), dz: z.number(), length: z.number() }).nullable(),
+})
+type Saved = z.infer<typeof SavedSchema>
+
+type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+
+/** What the ride is doing right now. */
+interface RideState {
+  phase: 'ride' | 'hop'
+  t: number
+  /** Ride time at the start of this tick (the boat is drawn between the two). */
+  prevT: number
+  ride: Ride
+  level: number
+  hopFrom: { x: number; y: number; z: number }
+  hopTo: { x: number; y: number; z: number }
+  unlock: () => void
+}
+
+export default definePlugin({
+  id: 'onboarding',
+  version: '0.1.0',
+  description: 'Первый день: ателье, лодка к острову, встреча с Капой, вещи у Тоши',
+  dependsOn: ['player', 'scenes', 'items'],
+  optionalDependsOn: ['wardrobe', 'shop', 'cutscene', 'terrain'],
+
+  setup(api) {
+    const cfg = api.config.define(Config)
+    const T = api.render.three
+    const cam = api.render.camera
+    api.components.define('introActor', z.object({ role: z.string() }))
+
+    const state: Saved = { stage: 'done', kit: [], landing: null }
+    /** False once the plugin is unloaded (scenes it awaited end then: don't act on their endings). */
+    let alive = true
+    const stage = signal<Stage>('done')
+    api.save.register<Saved>({
+      version: 1,
+      save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),
+      load: (d) => {
+        const r = SavedSchema.safeParse(d)
+        if (!r.success) return api.log.warn('onboarding: odd save, the island counts as done')
+        Object.assign(state, r.data)
+        stage.value = state.stage
+      },
+    })
+    const setStage = (s: Stage) => {
+      state.stage = s
+      stage.value = s
+      api.events.emit('onboarding:stage', { stage: s })
+    }
+
+    const player = (): Entity | undefined => {
+      for (const e of api.entities.world.with('player', 'transform')) return e
+      return undefined
+    }
+    const inventory = () => api.services.get('items:inventory')
+    const control = () => api.services.get('player:control')
+    const scenes = () => api.services.get('scenes:play')
+    /** Капа and Ося while they are about (looked up every frame: kept at hand). */
+    const cast: Record<string, Entity | undefined> = {}
+    const actor = (role: 'kapa' | 'osya'): Entity | undefined => {
+      const e = cast[role]
+      return e && api.entities.world.has(e) ? e : undefined
+    }
+    const blocks = api.registry('blocks')
+    const liquid = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
+
+    // the HUD's first-days card and the morning card wait until the island is the player's own
+    api.hooks.tap('tutorial:hidden', (v) => v || stage.value !== 'done')
+    api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done')
+
+    // --- the landing: a pier on a beach, close to the shop ---------------------------------------------
+    const cellOf = (x: number, z: number): Cell => {
+      const y = api.world.surfaceY(x, z)
+      if (y <= 0) return 'other'
+      if (liquid(x, y, z)) return 'sea'
+      return api.world.getBlock(x, y - 1, z) === 'core:sand' && !api.world.blockerAt(x, z) ? 'sand' : 'other'
+    }
+    let stallE: Entity | undefined
+    const stall = (): Entity | undefined => {
+      if (stallE && api.entities.world.has(stallE)) return stallE
+      stallE = undefined
+      for (const e of api.entities.world.with('shopStall', 'transform')) return (stallE = e)
+      return undefined
+    }
+    const buildLanding = (): Landing | null => {
+      const s = stall()?.transform
+      const near = s ? { x: s.x, z: s.z } : { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
+      const l = findLanding({ sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf }, { length: cfg.pierLength, clear: cfg.clear, near })
+      if (!l) return null
+      const y = api.world.surfaceY(l.x, l.z)
+      for (const c of pierCells(l)) {
+        api.world.setBlock(c.x, y - 1, c.z, 'core:planks')
+        // posts down to the sea bed every other step
+        if (c.k % 2 === 0) for (let py = y - 2; py > 0 && !api.world.isSolid(c.x, py, c.z); py--) api.world.setBlock(c.x, py, c.z, 'core:planks')
+      }
+      // a sign at the foot of the pier, on the beach beside it
+      const sx = l.x - l.dz
+      const sz = l.z - l.dx
+      if (cellOf(sx, sz) === 'sand')
+        api.entities.spawn({
+          name: 'Табличка у причала',
+          transform: { x: sx + 0.5, y: api.world.surfaceY(sx, sz), z: sz + 0.5, rotY: Math.atan2(-l.dx, -l.dz) },
+          model: { shape: 'voxel', ref: 'onboarding:sign', size: [1, 1, 1], color: '#c8875a', anchor: 'bottom' },
+          blocker: { w: 1, d: 1, h: 1 },
+        })
+      return l
+    }
+    /** The sea's surface by the pier (its top water block, plus one). */
+    const seaLevel = (l: Landing) => {
+      const p = pierPoint(l, l.length + 1)
+      const x = Math.floor(p.x)
+      const z = Math.floor(p.z)
+      let y = api.world.surfaceY(x, z)
+      while (liquid(x, y + 1, z)) y++
+      return liquid(x, y, z) ? y + 1 : api.world.surfaceY(l.x, l.z) - 0.4
+    }
+
+    // --- Ося's boat ---------------------------------------------------------------------------------------
+    const boat = api.render.add(new T.Group())
+    boat.name = 'onboarding:boat'
+    boat.visible = false
+    let hull: Obj | null = null
+    const showBoat = (on: boolean) => {
+      if (on && !hull) {
+        hull = api.render.voxelModel(cfg.boat.model, { shadow: true })
+        boat.add(hull)
+      }
+      boat.visible = on
+    }
+    /** Where the boat is drawn: the ride's or the departure's pose, waves on top. */
+    const pose: BoatPose = { x: 0, z: 0, heading: 0 }
+    let waveTime = 0
+    /** The sea's surface at the pier (the boat lying there between ride and departure). */
+    let seaLevelCache = 0
+    const placeBoat = (p: BoatPose, level: number) => {
+      boat.position.set(p.x, level - cfg.boat.draft + Math.sin(waveTime * 1.7) * cfg.bob, p.z)
+      boat.rotation.set(Math.sin(waveTime * 1.3) * cfg.roll * 0.5, p.heading, Math.sin(waveTime * 1.1) * cfg.roll)
+    }
+    /** A spot on the boat (blocks along it from the middle) in the world. */
+    const onBoat = (p: BoatPose, along: number, level: number, out: { x: number; y: number; z: number }) => {
+      out.x = p.x + Math.sin(p.heading) * along
+      out.z = p.z + Math.cos(p.heading) * along
+      out.y = level - cfg.boat.draft + cfg.boat.deck + Math.sin(waveTime * 1.7) * cfg.bob
+      return out
+    }
+    const spot = { x: 0, y: 0, z: 0 }
+    /** Keep someone standing on the boat (Ося rows facing the stern, as rowers do). */
+    const carry = (e: Entity | undefined, p: BoatPose, along: number, level: number, back = false) => {
+      const t = e?.transform
+      if (!t) return
+      onBoat(p, along, level, spot)
+      t.x = spot.x
+      t.y = spot.y
+      t.z = spot.z
+      t.rotY = back ? p.heading + Math.PI : p.heading
+    }
+    const row = (e: Entity | undefined) => {
+      if (e?.biped && !e.biped.action) e.biped.action = { name: 'row', t: 0 }
+    }
+    let wake = 0
+    let stroke = 0
+    const splashes = (p: BoatPose, level: number, dt: number, moving: boolean) => {
+      if (!moving) return
+      if ((wake -= dt) <= 0) {
+        wake = cfg.wakeEvery
+        const back = -cfg.boat.length / 2
+        api.fx.burst('core:splash', { x: p.x + Math.sin(p.heading) * back, y: level, z: p.z + Math.cos(p.heading) * back }, { amount: 0.25, scale: 0.6 })
+      }
+      // an oar stroke about every two seconds (the rowing animation's beat)
+      if ((stroke -= dt) <= 0) {
+        stroke = 1.96
+        api.audio.play('onboarding:oar', { at: { x: p.x, z: p.z } })
+      }
+    }
+
+    const spawnCast = (role: 'kapa' | 'osya', at: { x: number; y: number; z: number; rotY: number }) => {
+      const c = cfg.cast[role]
+      return (cast[role] = api.entities.spawn({
+        name: c.name,
+        transform: { ...at },
+        model: { shape: 'rig', ref: 'core:chibi', palette: c.colors, parts: { head: c.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        biped: { speed: 0 },
+        ...(role === 'kapa' ? { blobShadow: { radius: 0.34, opacity: 0.3 } } : {}),
+        introActor: { role },
+      }))
+    }
+    const clearCast = () => {
+      for (const e of [...api.entities.world.with('introActor')]) api.entities.despawn(e)
+      cast.kapa = cast.osya = undefined
+    }
+
+    // --- the ride in --------------------------------------------------------------------------------------
+    let ride: RideState | null = null
+    const title = signal<string | null>(null)
+    const riding = signal(false)
+    const shot: ShotPose = { yaw: 0, pitch: 0, zoom: 1, focus: 1 }
+    const look = new T.Vector3()
+    const land = new T.Vector3()
+
+    const startArrival = () => {
+      const p = player()
+      if (!p?.transform || ride) return
+      clearCast()
+      const l = state.landing
+      if (!l) return void welcome() // no beach for a pier: meet right where the player is
+      const level = (seaLevelCache = seaLevel(l))
+      const dock = pierPoint(l, l.length + cfg.boat.length / 2 + 0.05)
+      const from = pierPoint(l, l.length + cfg.boat.length / 2 + cfg.approach)
+      const r: Ride = { from, to: dock, sway: cfg.sway }
+      const deckY = api.world.surfaceY(l.x, l.z)
+      const tip = pierPoint(l, l.length - 0.5)
+      ride = {
+        phase: 'ride',
+        t: 0,
+        prevT: 0,
+        ride: r,
+        level,
+        hopFrom: { x: 0, y: 0, z: 0 },
+        hopTo: { x: tip.x, y: deckY, z: tip.z },
+        unlock: control().lock('onboarding:ride', { freeze: true }),
+      }
+      // the camera: the view at the end looks the way the boat comes in
+      boatAt(r, 1, pose)
+      const want = quarterFacing(pose.heading)
+      const d = (((want - cam.quarter) % 4) + 4) % 4
+      cam.rotate(d === 3 ? -1 : d)
+      boatAt(r, 0, pose)
+      waveTime = 0
+      showBoat(true)
+      placeBoat(pose, level)
+      carry(p, pose, cfg.boat.bow, level)
+      const osya = spawnCast('osya', { x: pose.x, y: level, z: pose.z, rotY: pose.heading })
+      carry(osya, pose, cfg.boat.stern, level, true)
+      const kapaAt = pierPoint(l, -0.35)
+      spawnCast('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) })
+      cam.target.set(pose.x, level, pose.z)
+      land.set(pierPoint(l, 0).x, deckY, pierPoint(l, 0).z)
+      shotFor(0)
+      cam.cut(true, 0.01)
+      riding.value = true
+      api.ui.cinema.value = true
+    }
+
+    /** The camera at time `u` of the ride. */
+    const shotFor = (u: number) => {
+      shotAt(cfg.shot, u, shot)
+      const focus = api.engineConfig.camera.focusHeight
+      look.set(boat.position.x, boat.position.y + focus, boat.position.z)
+      look.lerp(land, 1 - Math.min(1, Math.max(0, shot.focus)))
+      // the end: onto where the camera follows the player anyway — handing it back is invisible
+      const s = Math.min(1, Math.max(0, (u - cfg.settleFrom) / (1 - cfg.settleFrom)))
+      look.lerp(cam.target, s * s * (3 - 2 * s))
+      cam.shot.target.copy(look)
+      cam.shot.yaw = cam.targetYaw + shot.yaw
+      cam.shot.pitch = api.engineConfig.camera.pitch + shot.pitch
+      cam.shot.zoom = api.engineConfig.camera.zoom * shot.zoom
+      cam.shot.clip = 200
+    }
+
+    const skipRide = () => {
+      if (ride?.phase === 'ride') ride.prevT = ride.t = cfg.rideSeconds
+    }
+
+    const docked = () => {
+      if (!ride) return
+      const p = player()
+      api.audio.play('onboarding:bell')
+      cam.cut(false, 0.35)
+      riding.value = false
+      title.value = null
+      ride.phase = 'hop'
+      ride.t = 0
+      if (p?.transform) ride.hopFrom = { x: p.transform.x, y: p.transform.y, z: p.transform.z }
+    }
+
+    const ashore = () => {
+      if (!ride) return
+      ride.unlock()
+      ride = null
+      api.ui.cinema.value = false
+      api.audio.play('core:step_wood')
+      void welcome()
+    }
+
+    api.systems.add({
+      id: 'ride',
+      phase: 'update',
+      run: ({ dt }) => {
+        const r = ride
+        if (!r) return
+        const p = player()
+        const osya = actor('osya')
+        if (r.phase === 'ride') {
+          r.prevT = r.t
+          r.t = Math.min(cfg.rideSeconds, r.t + dt)
+          const u = r.t / cfg.rideSeconds
+          boatAt(r.ride, u, pose)
+          carry(p, pose, cfg.boat.bow, r.level)
+          carry(osya, pose, cfg.boat.stern, r.level, true)
+          row(osya)
+          if (p?.biped) p.biped.speed = 0
+          const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
+          if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || 'Остров' : null
+          if (r.t >= cfg.rideSeconds) docked()
+          return
+        }
+        // the hop ashore: up and over onto the pier's end
+        r.t += dt
+        const k = Math.min(1, r.t / cfg.hopSeconds)
+        const t = p?.transform
+        if (t) {
+          t.x = r.hopFrom.x + (r.hopTo.x - r.hopFrom.x) * k
+          t.z = r.hopFrom.z + (r.hopTo.z - r.hopFrom.z) * k
+          t.y = r.hopFrom.y + (r.hopTo.y - r.hopFrom.y) * k + Math.sin(Math.PI * k) * cfg.hopHeight
+        }
+        carry(osya, pose, cfg.boat.stern, r.level, true)
+        if (k >= 1) ashore()
+      },
+    })
+
+    // the boat is drawn every frame between the last two ticks of the ride (like the entities on it)
+    let leaving: { t: number; ride: Ride; level: number } | null = null
+    api.systems.add({
+      id: 'boat',
+      phase: 'render',
+      run: ({ dt, alpha }) => {
+        if (!boat.visible) return
+        waveTime += dt
+        if (ride) {
+          const u = (ride.phase === 'ride' ? ride.prevT + (ride.t - ride.prevT) * alpha : cfg.rideSeconds) / cfg.rideSeconds
+          boatAt(ride.ride, u, pose)
+          placeBoat(pose, ride.level)
+          splashes(pose, ride.level, dt, ride.phase === 'ride' && u < 0.97)
+          if (ride.phase === 'ride') shotFor(u)
+          return
+        }
+        if (leaving) {
+          leaving.t += dt
+          const u = leaving.t / cfg.departSeconds
+          departAt(leaving.ride, u, cfg.departTurn, pose)
+          placeBoat(pose, leaving.level)
+          const osya = actor('osya')
+          carry(osya, pose, cfg.boat.stern, leaving.level, true)
+          row(osya)
+          splashes(pose, leaving.level, dt, u > cfg.departTurn)
+          if (u >= 1) {
+            leaving = null
+            showBoat(false)
+            if (osya) api.entities.despawn(osya)
+          }
+          return
+        }
+        // lying at the pier (Ося rocks with it; she may turn to talk)
+        placeBoat(pose, seaLevelCache)
+        const osya = actor('osya')?.transform
+        if (osya) osya.y = onBoat(pose, cfg.boat.stern, seaLevelCache, spot).y
+      },
+    })
+
+    const sailAway = () => {
+      const l = state.landing
+      if (!l || !boat.visible) return
+      const from = pierPoint(l, l.length + cfg.boat.length / 2 + 0.05)
+      leaving = { t: 0, ride: { from, to: pierPoint(l, l.length + cfg.boat.length / 2 + cfg.approach), sway: 0 }, level: seaLevel(l) }
+    }
+
+    // --- Капа's welcome -----------------------------------------------------------------------------------
+    const shellTask = {
+      start: (ctx: { player: Entity; mem: Record<string, number> }) => void (ctx.mem.n = inventory().count(ctx.player, 'core:shell')),
+      check: (ctx: { player: Entity; mem: Record<string, number> }) => inventory().count(ctx.player, 'core:shell') > ctx.mem.n!,
+    }
+    const dropShell = () => {
+      const kapa = actor('kapa')?.transform ?? player()?.transform
+      if (!kapa) return
+      // a free sandy (or any dry) cell a couple of steps from her
+      for (let r = 2; r <= 4; r++)
+        for (let dz = -r; dz <= r; dz++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
+            const x = Math.floor(kapa.x) + dx
+            const z = Math.floor(kapa.z) + dz
+            const y = api.world.surfaceY(x, z)
+            if (y <= 0 || liquid(x, y, z) || liquid(x, y - 1, z) || api.world.blockerAt(x, z) || Math.abs(y - kapa.y) > 0.5) continue
+            if (api.world.getBlock(x, y - 1, z) === 'core:planks') continue
+            inventory().spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
+            api.fx.burst('core:splash', { x: x + 0.5, y: y + 0.2, z: z + 0.5 }, { amount: 0.5, scale: 0.7 })
+            return
+          }
+    }
+
+    const welcome = async () => {
+      const p = player()
+      if (!p?.transform) return
+      let kapa = actor('kapa')
+      if (!kapa) {
+        // no pier: Капа comes up to the player
+        const t = p.transform
+        const fx = Math.round(Math.sin(t.rotY) * 2)
+        const fz = Math.round(Math.cos(t.rotY) * 2)
+        const x = Math.floor(t.x) + fx
+        const z = Math.floor(t.z) + fz
+        kapa = spawnCast('kapa', { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: Math.atan2(-fx, -fz) })
+      }
+      const osya = actor('osya')
+      const res = await scenes().play('onboarding:welcome', {
+        actors: { kapa, ...(osya ? { osya } : {}) },
+        actions: { shell: dropShell, sail: sailAway },
+        tasks: { 'onboarding:shell': shellTask },
+      })
+      if (!alive) return // the plugins are reloading (an island loads): nothing more to do here
+      // skipped halfway: Ося still sails off
+      if (res.skipped && actor('osya') && !leaving) sailAway()
+      if (state.stage === 'arrive') setStage('shop')
+      void api.save.saveNow()
+    }
+
+    // --- the shop: a marker over the stall, the kit handed over inside -----------------------------------
+    const marker = api.render.add(new T.Group())
+    marker.name = 'onboarding:marker'
+    marker.visible = false
+    const markerMat = api.render.stylize(new T.MeshBasicMaterial({ color: cfg.markerColor }))
+    const whiteMat = api.render.stylize(new T.MeshBasicMaterial({ color: '#ffffff' }))
+    const arrowHead = new T.Mesh(new T.ConeGeometry(0.42, 0.6, 24).rotateX(Math.PI), markerMat)
+    const arrowShaft = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.55, 16), markerMat)
+    arrowShaft.position.y = 0.55
+    const dot = new T.Mesh(new T.SphereGeometry(0.11, 12, 8), whiteMat)
+    dot.position.set(0, 0.1, 0.3)
+    marker.add(arrowHead, arrowShaft)
+    arrowHead.add(dot)
+    let markerTime = 0
+    const ndc = new T.Vector3()
+    /** The arrow at the edge of the screen (moved by hand: no re-render per frame). */
+    let edge: HTMLElement | null = null
+    const shopHint = signal(false)
+
+    api.systems.add({
+      id: 'marker',
+      phase: 'render',
+      run: ({ dt }) => {
+        const s = stall()
+        const on = stage.value === 'shop' && !!s && api.interiors.current === null && !scenes().current.value
+        if (shopHint.value !== on) shopHint.value = on
+        marker.visible = on
+        if (!on || !s?.transform) {
+          if (edge) edge.style.opacity = '0'
+          return
+        }
+        markerTime += dt
+        marker.position.set(s.transform.x, s.transform.y + cfg.markerHeight + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
+        marker.rotation.y = markerTime * 1.6
+        // off screen: an arrow at the edge points the way
+        if (!edge) return
+        ndc.copy(marker.position).project(cam.camera)
+        const inside = Math.abs(ndc.x) < 0.92 && Math.abs(ndc.y) < 0.88
+        edge.style.opacity = inside ? '0' : '1'
+        if (inside) return
+        const m = Math.max(Math.abs(ndc.x) / 0.9, Math.abs(ndc.y) / 0.84)
+        const ex = ndc.x / m
+        const ey = ndc.y / m
+        edge.style.left = `${(ex * 0.5 + 0.5) * 100}%`
+        edge.style.top = `${(-ey * 0.5 + 0.5) * 100}%`
+        edge.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(-ey, ex)}rad)`
+      },
+    })
+
+    // Капа goes about her business once the player is away and she is out of sight
+    let away = 0
+    api.systems.add({
+      id: 'leave',
+      phase: 'render',
+      run: ({ dt }) => {
+        if ((away -= dt) > 0 || ride || scenes().current.value) return
+        away = 0.5
+        const kapa = actor('kapa')
+        const p = player()?.transform
+        if (!kapa?.transform || !p || stage.value === 'arrive') return
+        if (Math.hypot(kapa.transform.x - p.x, kapa.transform.z - p.z) < cfg.leaveDistance) return
+        ndc.set(kapa.transform.x, kapa.transform.y + 0.6, kapa.transform.z).project(cam.camera)
+        if (Math.abs(ndc.x) < 1.1 && Math.abs(ndc.y) < 1.1) return
+        api.entities.despawn(kapa)
+      },
+    })
+
+    // the kit, handed over one thing at a time
+    const gift = signal<{ icon: string; name: string; text: string; count: number } | null>(null)
+    let nextGift: (() => void) | null = null
+    api.input.on('player:use', () => nextGift?.())
+    /** The handover should stop: the scene is being skipped, or everything is unloading. */
+    const skipping = () => !alive || scenes().skipping
+    const give = async () => {
+      const p = player()
+      if (!p) return
+      const inv = inventory()
+      const items = api.registry('items')
+      const kit = state.kit.slice()
+      // the camera comes round to the front of the player (the counter and Тоша cut away)
+      if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').end()
+      giving = p
+      // a step back from the counter, so the close-up can cut it away in front
+      const pt = p.transform
+      if (pt) {
+        const bx = pt.x - Math.sin(pt.rotY) * cfg.giveShot.stepBack
+        const bz = pt.z - Math.cos(pt.rotY) * cfg.giveShot.stepBack
+        const free = Math.abs(api.world.surfaceY(Math.floor(bx), Math.floor(bz)) - pt.y) < 0.01 && !api.world.blockerAt(Math.floor(bx), Math.floor(bz))
+        backTo.set(free ? bx : pt.x, pt.y, free ? bz : pt.z)
+      }
+      cam.cut(true, cfg.giveShot.blend)
+      api.ui.cinema.value = true
+      for (const k of kit) {
+        if (skipping()) break // the rest goes into the pockets at once
+        inv.add(p, k.id, k.count, { quiet: true, moved: true })
+        state.kit = state.kit.filter((x) => x !== k)
+        // into the hands: raised for everyone to see
+        const slot = inv.of(p)?.slots.findIndex((s) => s?.id === k.id) ?? -1
+        inv.equip(p, slot >= 0 ? slot : null)
+        if (p.biped) p.biped.action = { name: 'present', t: 0 }
+        api.audio.play('onboarding:gift')
+        const t = p.transform
+        if (t) api.fx.burst('core:sparkle', { x: t.x, y: t.y + 1.6, z: t.z }, { amount: 0.8 })
+        const def = items.get(k.id)
+        gift.value = { icon: await api.ui.itemIcon(k.id), name: def?.name ?? k.id, text: def?.description ?? '', count: k.count }
+        // shown for a while; the use key hurries it on (after a moment: not by a key still held), a skip ends it
+        await new Promise<void>((done) => {
+          const start = performance.now()
+          const timer = setInterval(() => {
+            const t = (performance.now() - start) / 1000
+            if (t >= 0.4) nextGift = go
+            if (t >= cfg.giveSeconds || skipping()) go()
+          }, 100)
+          function go() {
+            clearInterval(timer)
+            nextGift = null
+            done()
+          }
+        })
+      }
+      gift.value = null
+      inv.equip(p, null)
+      giving = null
+    }
+    /** Whom the handover shot looks at (null: no handover now). */
+    let giving: Entity | null = null
+    const giveLook = new T.Vector3()
+    const backTo = new T.Vector3()
+    api.systems.add({
+      id: 'giveShot',
+      phase: 'render',
+      priority: 101, // after the conversation shot
+      run: ({ dt }) => {
+        const t = giving?.transform
+        if (!t) return
+        const g = cfg.giveShot
+        const k = 1 - Math.exp(-g.follow * dt)
+        const step = Math.min(1, dt * 4)
+        t.x += (backTo.x - t.x) * step
+        t.z += (backTo.z - t.z) * step
+        giveLook.set(t.x, t.y + g.height, t.z)
+        cam.shot.target.lerp(giveLook, k)
+        // facing the camera means rotY = the view's yaw
+        const yaw = (t.rotY * 180) / Math.PI + g.yaw
+        cam.shot.yaw += (((((yaw - cam.shot.yaw) % 360) + 540) % 360) - 180) * k
+        cam.shot.pitch += (g.pitch - cam.shot.pitch) * k
+        cam.shot.zoom *= Math.pow(g.zoom / cam.shot.zoom, k)
+        cam.shot.clip = g.clip
+      },
+    })
+    /** Everything still kept goes back to the pockets at once (skipped, or the command). */
+    const giveAll = () => {
+      const p = player()
+      if (!p) return
+      for (const k of state.kit) inventory().add(p, k.id, k.count, { quiet: true, moved: true })
+      state.kit = []
+    }
+
+    const kitScene = async () => {
+      if (state.stage !== 'shop' || scenes().current.value) return
+      const shop = api.services.has('shop:counter') ? api.services.get('shop:counter') : null
+      const tosha = shop?.keeper() ?? undefined
+      // the player steps up to the counter, in front of her
+      const spots: Record<string, { x: number; z: number }> = tosha ? { counter: { x: tosha.position.x, z: tosha.position.z + cfg.counterGap } } : {}
+      const res = await scenes().play('onboarding:kit', { actors: tosha ? { tosha } : {}, spots, actions: { give } })
+      if (!alive) return
+      if (giving) {
+        giving = null
+        cam.cut(false, 0.6)
+      }
+      gift.value = null
+      if (res.skipped || state.kit.length) giveAll()
+      finish()
+    }
+    const finish = () => {
+      giveAll()
+      setStage('done')
+      clearCast()
+      if (!leaving) showBoat(false)
+      api.audio.play('onboarding:welcome')
+      api.ui.toast(`🏝️ Остров «${api.session.name || 'Остров'}» — твой дом. Хорошего первого дня! ✿`, { ms: 5200 })
+      void api.save.saveNow()
+    }
+
+    // --- the stages ----------------------------------------------------------------------------------------
+    api.events.on('session:created', ({ intro }) => {
+      if (!intro) return
+      const p = player()
+      // the kit waits at Тоша's
+      if (p?.inventory) {
+        const inv = inventory()
+        const kit: Saved['kit'] = []
+        for (const s of p.inventory.slots) if (s) kit.push({ id: s.id, count: s.count })
+        for (const k of kit) inv.remove(p, k.id, k.count)
+        state.kit = kit
+      }
+      state.landing = buildLanding()
+      if (state.landing) seaLevelCache = seaLevel(state.landing)
+      setStage('create')
+      // no atelier (a mod took it away): straight onto the boat
+      if (!api.services.has('wardrobe:atelier')) {
+        setStage('arrive')
+        startArrival()
+      }
+    })
+    api.events.on('wardrobe:created', () => {
+      if (state.stage !== 'create') return
+      setStage('arrive')
+      // made in place (not in the studio): the ride starts now; from the studio — once out of it (the veil is up)
+      if (api.interiors.current === null) startArrival()
+    })
+    /** Outdoors with the boat still to come (not on it, not already met): it comes in. */
+    const comeIn = () => {
+      if (alive && state.stage === 'arrive' && api.interiors.current === null && !ride && !scenes().current.value && !actor('kapa')) startArrival()
+    }
+    api.events.on('interior:changed', ({ id }) => {
+      if (id === null) comeIn()
+      // into the shop with the kit waiting
+      if (id === 'shop:room' && state.stage === 'shop') setTimeout(() => alive && void kitScene(), 700)
+    })
+    api.events.on('session:started', ({ loaded }) => {
+      if (!loaded) return
+      clearCast()
+      if (state.landing) seaLevelCache = seaLevel(state.landing)
+      // the tab was closed on the way: the boat comes in again
+      // (once: the ride may have started, or even ended, on the way back outdoors meanwhile)
+      if (state.stage === 'arrive') setTimeout(comeIn, 300)
+      if (state.stage === 'shop' && api.interiors.current === 'shop:room') setTimeout(() => alive && void kitScene(), 900)
+    })
+
+    api.onDispose(() => {
+      alive = false
+      ride?.unlock()
+      if (riding.value) {
+        cam.cut(false, 0.1)
+        api.ui.cinema.value = false
+      }
+    })
+
+    api.ui.slot('screen', () => <Overlay title={title} riding={riding} skip={skipRide} gift={gift} shopHint={shopHint} edgeRef={(el) => (edge = el)} />)
+
+    api.commands.register({
+      name: 'intro',
+      description: 'Знакомство с островом: intro — где мы; intro skip — пропустить всё; intro ride — заново приплыть; intro shop — вещи у Тоши',
+      usage: '[skip | ride | shop]',
+      run: ([a]) => {
+        if (a === 'skip') {
+          scenes().skip()
+          skipRide()
+          finish()
+          return 'готово: остров ваш'
+        }
+        if (a === 'ride') {
+          if (!state.landing) state.landing = buildLanding()
+          setStage('arrive')
+          startArrival()
+          return state.landing ? 'плывём' : 'нет места для причала — встреча на месте'
+        }
+        if (a === 'shop') {
+          setStage('shop')
+          return 'заходите в лавку'
+        }
+        return `этап: ${state.stage}; вещи у Тоши: ${state.kit.map((k) => `${k.id}×${k.count}`).join(', ') || 'нет'}; причал: ${state.landing ? `${state.landing.x},${state.landing.z}` : 'нет'}`
+      },
+    })
+  },
+})
+
+const CSS = `
+.cl-intro-bars::before, .cl-intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #120c14;
+  animation: cl-intro-bar .9s ease-out both; }
+.cl-intro-bars::before { top: 0; } .cl-intro-bars::after { bottom: 0; }
+@keyframes cl-intro-bar { from { transform: scaleY(0); } }
+.cl-intro-bars::before { transform-origin: top; } .cl-intro-bars::after { transform-origin: bottom; }
+.cl-intro-title { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; color: #fff; pointer-events: none;
+  text-shadow: 0 2px 18px rgba(30, 20, 40, .55); animation: cl-intro-title 1.4s ease-out both; }
+.cl-intro-title small { display: block; font: 800 15px var(--ui-font); letter-spacing: .32em; text-transform: uppercase; opacity: .9; }
+.cl-intro-title b { display: block; font: 900 clamp(34px, 6.4vw, 64px) var(--ui-font); margin-top: 6px; }
+@keyframes cl-intro-title { from { opacity: 0; transform: translate(-50%, 10px); letter-spacing: .04em; } }
+.cl-intro-skip { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(9vh + 14px); pointer-events: auto; border: 0;
+  border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .18); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; }
+.cl-intro-skip:hover { background: rgba(255, 255, 255, .3); }
+.cl-ui[data-touch] .cl-intro-skip { padding: 12px 18px; }
+.cl-intro-gift { position: absolute; left: 50%; top: max(9vh, 60px); transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
+  background: rgba(255, 250, 240, .97); border-radius: 24px; padding: 12px 20px 12px 12px; box-shadow: var(--ui-shadow); max-width: min(520px, 92vw);
+  animation: cl-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
+.cl-intro-gift img { width: 64px; height: 64px; border-radius: 18px; background: #fff1dc; padding: 6px; flex: none; }
+.cl-intro-gift b { display: block; font: 900 20px var(--ui-font); }
+.cl-intro-gift span { display: block; font: 600 14px/1.35 var(--ui-font); opacity: .8; }
+.cl-intro-gift i { font-style: normal; color: var(--ui-accent); }
+.cl-intro-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(460px, 90vw);
+  background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 10px 18px; box-shadow: var(--ui-shadow); font: 700 15px/1.35 var(--ui-font);
+  text-align: center; animation: cl-pop .3s ease-out; pointer-events: none; }
+.cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.cl-intro-edge::before { content: ''; position: absolute; left: -18px; top: -16px; border: 16px solid transparent; border-left: 26px solid var(--ui-accent);
+  filter: drop-shadow(0 2px 4px rgba(40, 20, 30, .35)); }
+`
+let styled = false
+function useStyle(): void {
+  if (styled || typeof document === 'undefined') return
+  styled = true
+  const s = document.createElement('style')
+  s.textContent = CSS
+  document.head.appendChild(s)
+}
+
+function Overlay(props: {
+  title: Signal<string | null>
+  riding: Signal<boolean>
+  skip: () => void
+  gift: Signal<{ icon: string; name: string; text: string; count: number } | null>
+  shopHint: Signal<boolean>
+  edgeRef: (el: HTMLElement | null) => void
+}) {
+  useStyle()
+  const g = props.gift.value
+  return (
+    <>
+      <div class="cl-intro-edge" ref={props.edgeRef} />
+      {props.riding.value && (
+        <div class="cl-intro-bars" style={{ position: 'absolute', inset: 0 }}>
+          {props.title.value && (
+            <div class="cl-intro-title">
+              <small>Добро пожаловать на остров</small>
+              <b>«{props.title.value}»</b>
+            </div>
+          )}
+          <button class="cl-intro-skip" onClick={props.skip}>
+            Пропустить ▸▸
+          </button>
+        </div>
+      )}
+      {props.shopHint.value && <div class="cl-intro-hint">🛍 Забеги в лавку к Тоше — она хранит твои вещи</div>}
+      {g && (
+        <div class="cl-intro-gift" key={g.name}>
+          <img src={g.icon} alt="" />
+          <div>
+            <b>
+              {g.name}
+              {g.count > 1 && <i> ×{g.count}</i>}
+            </b>
+            {g.text && <span>{g.text}</span>}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

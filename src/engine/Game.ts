@@ -1,6 +1,7 @@
 import JSON5 from 'json5'
 import type { ZodType } from 'zod'
 import { h } from 'preact'
+import { effect } from '@preact/signals'
 import { EventBus } from './events/EventBus'
 import { Hooks } from './events/Hooks'
 import { RegistryHub } from './registry/RegistryHub'
@@ -207,6 +208,8 @@ export class Game {
     this.ui.mount(document.body)
     this.ui.onSound = (id) => this.sounds.has(id) && this.audio.play(id)
     this.input.capture = (code) => this.ui.navigate(code)
+    // fingers on the screen: bigger buttons and windows
+    effect(() => void (this.ui.touch.value = this.input.device.value === 'touch'))
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')

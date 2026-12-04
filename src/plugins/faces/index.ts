@@ -87,6 +87,9 @@ interface FaceState extends FaceClock {
   prevTexture: InstanceType<PluginApi['render']['three']['CanvasTexture']> | null
   /** 0 → 1 while fading from the previous expression. */
   fade: number
+  /** The head's face with the character's own style over it (`model.face`), and what it was made from. */
+  layout: FaceSlot['face'] | null
+  layoutFrom: object | null
 }
 
 export default definePlugin({
@@ -127,6 +130,8 @@ export default definePlugin({
           prevCanvas: null,
           prevTexture: null,
           fade: 1,
+          layout: null,
+          layoutFrom: null,
         }
         states.set(root, s)
       }
@@ -168,6 +173,16 @@ export default definePlugin({
     const pose: FacePose = { expr: 'neutral', blink: 0, mouth: 0, lookX: 0, lookY: 0 }
     const v = new T.Vector3()
     const blinkRange: [number, number] = [2, 5]
+    /** The face as this character wears it: the head's layout with their own style over it. */
+    const layoutOf = (s: FaceState, slot: FaceSlot, root: Obj): FaceSlot['face'] => {
+      const own = root.userData.faceStyle as Record<string, string | number | boolean> | undefined
+      if (!own) return slot.face
+      if (s.layoutFrom !== own || !s.layout) {
+        s.layoutFrom = own
+        s.layout = { ...slot.face, style: { ...slot.face.style, ...own } }
+      }
+      return s.layout
+    }
     const paint = (slot: FaceSlot) => {
       const root = slot.root
       if (!root.visible) return
@@ -247,7 +262,7 @@ export default definePlugin({
         slot.fadeFrom(s.prevTexture, 0)
       }
       s.shownExpr = pose.expr
-      drawFace(s.canvas.getContext('2d')!, res, h, slot.face, pose)
+      drawFace(s.canvas.getContext('2d')!, res, h, layoutOf(s, slot, root), pose)
       s.texture!.needsUpdate = true
       slot.picture(s.texture)
     }

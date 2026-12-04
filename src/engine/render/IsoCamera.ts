@@ -71,8 +71,13 @@ export class IsoCamera {
   }
 
   zoomBy(wheelDelta: number): void {
+    this.zoomTimes(Math.exp(-wheelDelta * this.cfg.zoomSpeed))
+  }
+
+  /** Zoom by a factor (a pinch: above 1 = closer). */
+  zoomTimes(factor: number): void {
     const c = this.cfg
-    c.zoom = MathUtils.clamp(c.zoom * Math.exp(-wheelDelta * c.zoomSpeed), c.minZoom, c.maxZoom)
+    c.zoom = MathUtils.clamp(c.zoom * factor, c.minZoom, c.maxZoom)
   }
 
   /** Screen-relative movement → world XZ (for panning or "up = away from camera" controls). */

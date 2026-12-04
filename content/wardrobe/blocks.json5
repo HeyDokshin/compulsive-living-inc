@@ -1,0 +1,4 @@
+// The atelier: an invisible floor to stand on — the studio (podium, backdrop) is drawn by the wardrobe plugin.
+{
+  entries: [{ id: 'wardrobe:floor', name: 'Подиум', color: '#f6e6d8', invisible: true, sounds: { step: 'core:step_wood' } }],
+}

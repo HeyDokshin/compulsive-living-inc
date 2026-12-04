@@ -25,6 +25,10 @@ declare module '@sdk' {
   interface Registries {
     'tutorial:steps': TutorialStep
   }
+  interface GameHooks {
+    /** Hide the card for now (an introduction teaches its own way): return true. Checked a few times a second. */
+    'tutorial:hidden': { value: boolean; ctx: Record<string, never> }
+  }
 }
 
 interface Progress {
@@ -162,6 +166,8 @@ export default definePlugin({
       subscribe()
       stepsVersion.value++
     })
+    // Someone else is teaching right now (checked with the polled steps).
+    const hidden = signal(false)
     // Polled steps.
     let poll = 0
     api.systems.add({
@@ -170,13 +176,14 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((poll -= dt) > 0) return
         poll = 0.25
+        hidden.value = api.hooks.run('tutorial:hidden', false, {})
         const p = progress.value
         if (p.skipped) return
         for (const s of steps.all()) if (s.check && !p.done.includes(s.id) && s.check(api)) complete(s.id)
       },
     })
 
-    api.ui.slot('hud.topLeft', () => <Card api={api} progress={progress} today={today} stepsVersion={stepsVersion} />)
+    api.ui.slot('hud.topLeft', () => (hidden.value ? null : <Card api={api} progress={progress} today={today} stepsVersion={stepsVersion} />))
     api.commands.register({
       name: 'tutorial',
       description: 'Обучение: tutorial reset — начать заново, skip — пропустить, day <n> — советы этого дня',

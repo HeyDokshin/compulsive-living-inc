@@ -6,6 +6,7 @@
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { offline } from './offline'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, once models have loaded — during the
@@ -22,7 +23,7 @@ const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to sof
 
 type G = {
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
-  title: { create(o: { name: string; player: string; seed: number }): Promise<void> }
+  title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
   ui: { close(): void }
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number } }
@@ -76,9 +77,10 @@ test('into the house and the museum and back, saved and loaded in a room', async
   })
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
+  await offline(page)
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
-  await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7 }))
+  await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
   // the frame is measured with the neighbours standing at their homes (stopped as soon as the island
   // is up): where they wander would make its cost a matter of luck (each in view adds its fur)
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)

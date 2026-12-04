@@ -46,6 +46,8 @@ export default definePlugin({
 | `api.config.define(schema)` | живые настройки, файл `config/<id>.json5`, панель F2 |
 | `api.input.action('jump', ['Space', 'Pad0'], 'Прыжок')` | действие ввода; `isDown`, `wasPressed`, `on`; с подписью — игрок может переназначить в настройках |
 | `api.input.keyLabel('jump_mod:jump')` | что написать на клавише (следует за привязками и устройством) |
+| `api.input.device` | чем играют сейчас: `'keyboard'`, `'gamepad'` или `'touch'` (сигнал) |
+| `api.input.hold('jump_mod:jump', down)` / `api.input.setTouchLabel(action, '🦘')` | кнопка на экране держит действие, как клавиша; на сенсорном экране подсказки показывают её значок |
 | сервис `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Привет!')` — эмоция или реплика над головой; событие `emotes:shown`; эмоции — реестр `emotes:emotes` |
 | `biped.action = { name, t: 0 }` | анимация: `swing`, `pickup`, `wave`, `cheer`, `nod`, `sad`, `clap` |
 | `api.commands.register(...)` | команда консоли (`` ` `` / `ё`) |
@@ -229,6 +231,13 @@ api.save.register({
 - **Шаги обучения** — реестр `tutorial:steps`: `{ id, order, day, text, keys, event, when }` или `check(api)`. `keys` — действия ввода (`player:use`) или просто текст. `day` — день острова, с которого шаг показывается (по умолчанию первый). Шаг засчитывается в любом порядке, даже раньше своего дня; прогресс сохраняется с островом. Команды: `tutorial reset`, `tutorial skip`, `tutorial day <n>`.
 - **Музыка** — плагин `ambience`: аккорды, бас и мелодия по пентатонике, днём мажор, ночью тише и в миноре; после ~4 минут музыки пауза. Громкость: Esc → Настройки → «Музыка» и «Природа».
 
+## Первый день: ателье, сценки, знакомство
+
+- **Сценки** (`scenes`) — сценарии в реестре `scenes:scripts` (`content/<пакет>/scenes.scripts.json5`): `{ id, cast: { kapa: { name, title, voice, speed } }, steps }`. Шаг делает одно: `say` + `text` (реплика; `touch` / `pad` — другой текст на этих устройствах; `ask` — ответы с `goto`), `task` (задание «сделай сам» с карточкой: `text`, `keys`, `who`), `walk` + `to`, `face` + `at`, `emote` + `id`, `act` + `anim`, `wait`, `run` (действие плагина, сценка ждёт его), `label` / `goto`; `devices` — только на этих устройствах. В тексте: `{player}`, `{island}`, `{key:<действие>}` (клавиша, как у игрока сейчас), в начале — тег лица `[joy]`. Сервис `scenes:play`: `play(id, { actors, spots, actions, tasks, vars, skippable })` → `{ skipped }`, `current`, `skip()`. Общие задания — реестр `scenes:tasks` (`scenes:walk`, `near`, `run`, `sneak`, `turn`, `zoom`). Команда `scene <id> | skip | list`.
+- **Управление игроком из сценария** — сервис `player:control`: `lock(reason, { freeze })` → снять, `walkTo(x, z, { gait })`, `walking`, `stop()`. С `freeze` игрок не ходит и не падает — его везут (лодка).
+- **Ателье** (`wardrobe`) — студия-комната `wardrobe:studio` и сервис `wardrobe:atelier.create()`; лицо персонажа — `model.face` (`eyeColor`, `eyeGap`, `eyeY`, `eyeSize`, `lids`, `blush`, `brows`, `mouth`, `mouthY`, `mouthWide`, `mouthColor`) поверх стиля лица модели; варианты — `kind: 'face'` и готовые образы `kind: 'look'` в `wardrobe:options`. Событие `wardrobe:created`.
+- **Знакомство** (`onboarding`) — этапы `create → arrive → shop → done` хранятся с островом; стартовый набор лежит у Тоши до сценки `onboarding:kit`. Пристань ищется чистой функцией (`landing.ts`), путь лодки и камера — `arrival.ts` (ключи кадра в конфиге `shot`). Пока знакомство идёт, карточки обучения и утра ждут (хуки `tutorial:hidden`, `daily:wait`). Новый остров без вступления — `title.create({ …, intro: false })`. Команда `intro` · `intro skip` · `intro ride` · `intro shop`.
+
 ## Время, погода, природа
 
 - **Время** идёт по часам устройства: за ночь деревья отрастят фрукты. Для тестов: `time 6:00`, `time +2d`, `time mode scaled` (быстрые сутки).
@@ -328,6 +337,9 @@ face: { center: [4, 3.2], size: [7.6, 5.6], front: 7, erase: { e: 's', b: 's' },
 | `Esc` / `Pad9` | закрыть окно, а если окон нет — меню (сохранения, новый остров) |
 | `Z` / `X` | повернуть камеру на 90° (раньше `Q` / `E`; `E` теперь — действие) |
 | колесо мыши | зум |
+| касание | как ЛКМ: коснуться — дойти, держать палец — красться за ним |
+| щипок / поворот двумя пальцами | зум / повернуть камеру |
+| кнопки на экране (после касания) | ✋ действие (держать — красться), 🔁 второе действие, 🏃 бег (вкл/выкл), 🎒 карманы, 🛠️ инструмент, 😊 эмоции, ☰ меню; плагин `touch`, `show: always` — показывать всегда |
 | `` ` `` / `ё` | консоль (`help` — все команды) |
 | `F2` | показать/скрыть панель настроек |
 

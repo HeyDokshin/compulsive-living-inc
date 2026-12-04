@@ -42,7 +42,7 @@ export function keyName(code: string): string {
   return NAMES[code] ?? code.replace(/^(Key|Digit|Numpad)/, '')
 }
 
-export type Device = 'keyboard' | 'gamepad'
+export type Device = 'keyboard' | 'gamepad' | 'touch'
 
 export const isPadCode = (code: string): boolean => /^(Pad|Stick)/.test(code)
 

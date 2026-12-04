@@ -32,6 +32,8 @@ export interface NewSessionOptions {
   name?: string
   player?: string
   demo?: boolean
+  /** A new island starts with its introduction (who you are, the arrival, the first lessons). Default true. */
+  intro?: boolean
 }
 
 /** Shape check for save files coming from outside (imports), before anything touches the game. */

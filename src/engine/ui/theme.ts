@@ -177,4 +177,20 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   .cl-window-body { padding: 6px 14px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .cl-title-logo { animation: none } }
+/* fingers: every target at least ~44 px, no text selection or long-press menus, room for the notch */
+.cl-ui[data-touch] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.cl-ui[data-touch] .cl-btn { min-height: 46px; padding: 12px 24px; font-size: 16px; }
+.cl-ui[data-touch] .cl-close { width: 44px; height: 44px; font-size: 22px; }
+.cl-ui[data-touch] .cl-row { min-height: 48px; padding: 10px 14px; }
+.cl-ui[data-touch] .cl-slotbox { width: 72px; height: 72px; }
+.cl-ui[data-touch] .cl-slotbox img { width: 54px; height: 54px; }
+.cl-ui[data-touch] .cl-input { min-height: 46px; font-size: 16px; }
+.cl-ui[data-touch] .cl-title-btn { padding: 15px 24px; }
+.cl-ui[data-touch] .cl-grid { gap: 10px; }
+.cl-ui[data-touch] .cl-phone-tile { width: 70px; height: 70px; font-size: 34px; }
+.cl-ui[data-touch] .cl-phone-back { width: 44px; height: 44px; }
+.cl-ui[data-touch] .cl-slot-hud\\.bottomLeft, .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { bottom: max(18px, env(safe-area-inset-bottom)); }
+.cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
+.cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
+.cl-ui[data-touch] .cl-slot-hud\\.bottom { bottom: 112px; }
 `

@@ -1,13 +1,21 @@
 /**
- * Appearance editor (C) and character creation on a new island: hairstyle and colors of hair, skin, eyes, shirt, pants and shoes.
- * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5),
- * so packs can add styles and swatches. The look lives in the player's `model` component
- * (`palette` + `parts`), so it is saved with the island automatically.
+ * The atelier: who you are on the island. A new island starts here, in a studio of its own (a
+ * podium before a soft backdrop, `studio.ts`); later the same editor opens wherever you stand (C).
+ * The camera comes in close, the character turns on the podium (buttons or dragging) and answers
+ * every choice with a smile. Pages: you (name, ready-made looks), hair (style and color), face
+ * (eyes: color, shape, how far apart; brows, blush, smile; skin) and clothes (shirt, pants, shoes).
+ *
+ * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
+ * packs can add styles, swatches, faces and looks. The look lives in the player's `model` component
+ * (`palette`, `parts`, `face`), so it is saved with the island automatically.
  */
 import { definePlugin, signal, ui, useState, z, type ComponentChildren, type Entity, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
+
+type FaceStyle = Record<string, string | number | boolean>
 
 interface WardrobeOption extends RegistryEntry {
-  kind: 'style' | 'color'
+  kind: 'style' | 'color' | 'face' | 'look'
   name?: string
   /** style: rig part to swap and the model to put there */
   part?: string
@@ -15,11 +23,29 @@ interface WardrobeOption extends RegistryEntry {
   /** color: palette channel and value */
   channel?: string
   color?: string
+  /** face: which group (eyes, gap, brows, blush, mouth) and the face style it sets */
+  group?: string
+  style?: FaceStyle
+  /** look: everything at once */
+  parts?: Record<string, string>
+  palette?: Record<string, string>
+  face?: FaceStyle
+}
+
+export interface Atelier {
+  /** Make the character of a new island: into the studio, the atelier opens. `wardrobe:created`
+   * fires when they are done, and they step out of the studio. */
+  create(): void
+  /** Id of the studio room. */
+  readonly studio: string
 }
 
 declare module '@sdk' {
   interface Registries {
     'wardrobe:options': WardrobeOption
+  }
+  interface Services {
+    'wardrobe:atelier': Atelier
   }
   interface GameEvents {
     /** The character of a new island is ready. */
@@ -27,80 +53,198 @@ declare module '@sdk' {
   }
 }
 
+const Face = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
 const OptionSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
-  kind: z.enum(['style', 'color']),
+  kind: z.enum(['style', 'color', 'face', 'look']),
   name: z.string().optional(),
   part: z.string().optional(),
   model: z.string().optional(),
   channel: z.string().optional(),
   color: z.string().optional(),
+  group: z.string().optional(),
+  style: Face.optional(),
+  parts: z.record(z.string(), z.string()).optional(),
+  palette: z.record(z.string(), z.string()).optional(),
+  face: Face.optional(),
 })
 
 const Config = z.object({
-  /** Camera zoom while the editor is open (a close look at the character). */
-  previewZoom: z.number().min(1).max(8).default(4.6).meta({ label: 'preview zoom', step: 0.1 }),
+  /** Blocks of height the close-up shows (the character is about 1.4 tall). */
+  shotHeight: z.number().min(1).max(12).default(2.6).meta({ label: 'close-up height (blocks)', step: 0.1 }),
+  /** Camera height in degrees above the ground in the close-up. */
+  pitch: z.number().min(0).max(60).default(9).meta({ step: 1 }),
+  /** The character moves aside for the panel: this share of half the screen. */
+  aside: z.number().min(0).max(0.8).default(0.36).meta({ step: 0.01 }),
+  /** Seconds to glide into the close-up and back. */
+  blend: z.number().min(0.05).max(3).default(0.8).meta({ step: 0.05 }),
+  /** One press of a turn button turns the character this much (degrees); dragging: degrees per pixel. */
+  turnStep: z.number().min(5).max(180).default(45).meta({ label: 'turn step (°)', step: 5 }),
+  dragTurn: z.number().min(0.05).max(2).default(0.5).meta({ label: 'drag turn (°/px)', step: 0.05 }),
+  studio: z
+    .object({
+      backdropTop: z.string().default('#f7cfdc').meta({ color: true }),
+      backdropBottom: z.string().default('#fff4e8').meta({ color: true }),
+      floor: z.string().default('#f6e6d8').meta({ color: true }),
+      podium: z.string().default('#fffaf3').meta({ color: true }),
+      rim: z.string().default('#e8b68a').meta({ color: true }),
+    })
+    .default({ backdropTop: '#f7cfdc', backdropBottom: '#fff4e8', floor: '#f6e6d8', podium: '#fffaf3', rim: '#e8b68a' }),
 })
 
-/** Palette channels shown in the editor, in order. */
-const CHANNELS: Array<{ id: string; label: string }> = [
-  { id: 'h', label: 'Волосы' },
-  { id: 's', label: 'Кожа' },
-  { id: 'e', label: 'Глаза' },
-  { id: 't', label: 'Рубашка' },
-  { id: 'p', label: 'Штаны' },
-  { id: 'o', label: 'Обувь' },
+/** Palette channels by page, in order. */
+const CHANNELS: Record<string, string> = { h: 'Цвет волос', s: 'Кожа', e: 'Цвет глаз', t: 'Рубашка', p: 'Штаны', o: 'Обувь' }
+const FACE_GROUPS: Array<[string, string]> = [
+  ['eyes', 'Глаза'],
+  ['gap', 'Посадка глаз'],
+  ['brows', 'Брови'],
+  ['blush', 'Румянец'],
+  ['mouth', 'Улыбка'],
 ]
+/** What a face looks like when the character hasn't chosen (the head's own style). */
+const FACE_DEFAULTS: FaceStyle = { eyeSize: 0.8, lids: 0, eyeGap: 1.5, brows: true, blush: '#ff98ad', mouthWide: 1 }
+const PAGES = [
+  ['me', 'Я'],
+  ['hair', 'Причёска'],
+  ['face', 'Лицо'],
+  ['clothes', 'Одежда'],
+] as const
+type Page = (typeof PAGES)[number][0]
 
 export default definePlugin({
   id: 'wardrobe',
-  version: '0.1.0',
-  description: 'Редактор внешности персонажа (C)',
+  version: '0.2.0',
+  description: 'Ателье: детальный редактор персонажа (новый остров — в студии, потом на C)',
   dependsOn: ['player'],
+  optionalDependsOn: ['faces'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema as never)
+    const studio = setupStudio(api, cfg.studio)
     const key = api.input.action('open', ['KeyC'], 'Внешность')
     api.input.on(key, () => !api.ui.modalOpen.value && api.ui.open('wardrobe:editor'))
 
-    // A new island starts with the editor: who came to live here?
     const creating = signal(false)
-    api.events.on('session:created', () => {
+    const atelier: Atelier = {
+      studio: STUDIO,
+      create() {
+        const p = player(api)
+        if (!p) return
+        creating.value = true
+        if (studio.inside) api.ui.open('wardrobe:editor')
+        else api.interiors.enter(STUDIO, p, { ...studio.spot(), rotY: (STUDIO_YAW * Math.PI) / 180 })
+      },
+    }
+    api.services.provide('wardrobe:atelier', atelier)
+    // into the studio: the atelier opens as soon as the veil lifts
+    api.events.on('interior:changed', ({ id }) => {
+      if (id === STUDIO && creating.value) setTimeout(() => api.ui.open('wardrobe:editor'), 400)
+    })
+    // A new island starts with the character: in the studio (the introduction), or right there.
+    api.events.on('session:created', ({ intro }) => {
+      if (intro) return atelier.create()
       creating.value = true
       api.ui.open('wardrobe:editor')
+    })
+    // saved while still in the studio (the tab was closed): back to the atelier
+    api.events.on('session:started', () => {
+      if (!studio.inside) return
+      creating.value = true
+      setTimeout(() => api.ui.open('wardrobe:editor'), 600)
     })
 
     api.ui.window({
       id: 'wardrobe:editor',
-      title: 'Внешность',
+      title: 'Ателье',
       backdrop: 'clear',
       align: 'right',
-      component: () => <Editor api={api} creating={creating} />,
+      component: () => <Editor api={api} creating={creating} turn={turn} cfg={cfg} />,
     })
 
-    // Close-up while dressing up: zoom in and turn the character to face the camera.
-    let savedZoom: number | null = null
+    // --- the close-up: the camera comes in, the character turns to it ---------------------------------
+    const cam = api.render.camera
+    const open = signal(false)
+    /** How far the character is turned from facing the camera (radians): wanted, and shown. */
+    const turn = signal(0)
+    let shown = 0
+    let yaw = STUDIO_YAW
     api.events.on('ui:opened', ({ id }) => {
       if (id !== 'wardrobe:editor') return
-      savedZoom = api.engineConfig.camera.zoom
-      api.render.setZoom(cfg.previewZoom)
       const p = player(api)
-      if (p?.transform) {
-        const f = api.render.camera.forwardXZ()
-        p.transform.rotY = Math.atan2(-f.x, -f.z)
-      }
+      if (!p?.transform) return
+      open.value = true
+      yaw = studio.inside ? STUDIO_YAW : cam.viewYaw
+      turn.value = 0
+      shown = 0
+      p.transform.rotY = (yaw * Math.PI) / 180
+      cam.shot.target.copy(cam.target)
+      cam.shot.yaw = cam.viewYaw
+      cam.shot.pitch = cam.viewPitch
+      cam.shot.zoom = cam.shownZoom
+      cam.cut(true, cfg.blend)
+      api.ui.cinema.value = true // the clock and hints step aside
     })
     api.events.on('ui:closed', ({ id }) => {
-      if (id !== 'wardrobe:editor' || savedZoom === null) return
-      api.render.setZoom(savedZoom)
-      savedZoom = null
+      if (id !== 'wardrobe:editor' || !open.value) return
+      open.value = false
+      cam.cut(false, cfg.blend)
+      api.ui.cinema.value = false
       if (!creating.value) return
       creating.value = false
       void api.save.saveNow()
       api.events.emit('wardrobe:created', {})
+      const p = player(api)
+      if (p && studio.inside) setTimeout(() => api.interiors.exit(p), 250)
     })
+    api.systems.add({
+      id: 'closeup',
+      phase: 'render',
+      priority: 95,
+      run: ({ dt }) => {
+        if (!open.value) return
+        const p = player(api)
+        const t = p?.transform
+        if (!t) return
+        shown += (turn.value - shown) * Math.min(1, dt * 7)
+        t.rotY = (yaw * Math.PI) / 180 + shown
+        const s = cam.shot
+        const rad = (yaw * Math.PI) / 180
+        const zoom = api.engineConfig.camera.viewSize / cfg.shotHeight
+        // the character steps aside for the panel on wide screens
+        const w = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
+        const halfW = (cfg.shotHeight / 2) * w
+        const aside = w > 1.1 ? halfW * cfg.aside : 0
+        s.target.set(t.x + Math.cos(rad) * aside, t.y + 0.72, t.z - Math.sin(rad) * aside)
+        s.yaw = yaw
+        s.pitch = cfg.pitch
+        s.zoom = zoom
+        s.clip = 3
+      },
+    })
+    // dragging across the picture turns the character
+    let dragX: number | null = null
+    const down = (e: PointerEvent) => {
+      if (open.value && (e.target as HTMLElement | null)?.tagName === 'CANVAS') dragX = e.clientX
+    }
+    const move = (e: PointerEvent) => {
+      if (dragX === null) return
+      turn.value += ((e.clientX - dragX) * cfg.dragTurn * Math.PI) / 180
+      dragX = e.clientX
+    }
+    const up = () => void (dragX = null)
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerdown', down)
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+      api.onDispose(() => {
+        window.removeEventListener('pointerdown', down)
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', up)
+      })
+    }
+    api.onDispose(() => open.value && cam.cut(false, 0.01))
   },
 })
 
@@ -109,101 +253,172 @@ function player(api: PluginApi): Entity | undefined {
   return undefined
 }
 
-function Editor({ api, creating }: { api: PluginApi; creating: Signal<boolean> }) {
+const same = (a: unknown, b: unknown) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b)
+
+function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal<boolean>; turn: Signal<number>; cfg: { turnStep: number } }) {
   const [, redraw] = useState(0)
+  const [page, setPage] = useState<Page>('me')
   const p = player(api)
   if (!p?.model) return <div>Персонаж не найден.</div>
   const options = api.registry('wardrobe:options').all()
   const styles = options.filter((o) => o.kind === 'style' && o.part && o.model)
+  const swatches = (ch: string) => options.filter((o) => o.kind === 'color' && o.channel === ch && o.color)
   const palette = p.model.palette ?? {}
   const parts = p.model.parts ?? {}
+  const face = p.model.face ?? {}
 
-  const apply = (change: { palette?: Record<string, string>; parts?: Record<string, string> }) => {
-    p.model = {
-      ...p.model!,
-      palette: { ...palette, ...change.palette },
-      parts: { ...parts, ...change.parts },
-    }
+  /** The character likes it: a smile (and a little hop for a whole new look). */
+  const react = (big: boolean) => {
+    if (api.services.has('faces:control')) api.services.get('faces:control').show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
+    if (big && p.biped && !p.biped.action) p.biped.action = { name: 'cheer', t: 0 }
+  }
+  const apply = (change: { palette?: Record<string, string>; parts?: Record<string, string>; face?: FaceStyle }, big = false) => {
+    const pal = { ...palette, ...change.palette }
+    const f = { ...face, ...change.face }
+    // the drawn eyes follow the eye color
+    if (change.palette?.e) f.eyeColor = change.palette.e
+    p.model = { ...p.model!, palette: pal, parts: { ...parts, ...change.parts }, face: f }
     api.render.refreshView(p)
     api.audio.play('ui:click')
+    react(big)
     redraw((n) => n + 1)
   }
 
   const pick = <T,>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)]
   const randomize = () => {
-    const look: { palette: Record<string, string>; parts: Record<string, string> } = { palette: {}, parts: {} }
+    const look: { palette: Record<string, string>; parts: Record<string, string>; face: FaceStyle } = { palette: {}, parts: {}, face: {} }
     const style = pick(styles)
     if (style) look.parts[style.part!] = style.model!
-    for (const ch of CHANNELS) {
-      const c = pick(options.filter((o) => o.kind === 'color' && o.channel === ch.id && o.color))
-      if (c) look.palette[ch.id] = c.color!
+    for (const ch of Object.keys(CHANNELS)) {
+      const c = pick(swatches(ch))
+      if (c) look.palette[ch] = c.color!
     }
-    apply(look)
+    for (const [g] of FACE_GROUPS) Object.assign(look.face, pick(options.filter((o) => o.kind === 'face' && o.group === g))?.style)
+    apply(look, true)
   }
 
+  const swatchRow = (ch: string) => (
+    <Section key={ch} label={CHANNELS[ch]!}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+        {swatches(ch).map((s) => (
+          <Swatch
+            key={s.id}
+            color={s.color!}
+            label={`${CHANNELS[ch]}: ${s.name ?? s.color}`}
+            active={same(palette[ch], s.color)}
+            onClick={() => apply({ palette: { [ch]: s.color! } })}
+          />
+        ))}
+      </div>
+    </Section>
+  )
+  const chips = (label: string, list: WardrobeOption[], active: (o: WardrobeOption) => boolean, choose: (o: WardrobeOption) => void) => (
+    <Section key={label} label={label}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+        {list.map((o) => (
+          <button key={o.id} class={`cl-btn${active(o) ? '' : ' secondary'}`} onClick={() => choose(o)}>
+            {o.name ?? o.id}
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
+  const faceOn = (o: WardrobeOption) => Object.entries(o.style ?? {}).every(([k, v]) => same(face[k] ?? FACE_DEFAULTS[k], v))
+  const looks = options.filter((o) => o.kind === 'look')
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '320px' }}>
-      {creating.value && <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Добро пожаловать на «{api.session.name}»! Кто здесь теперь живёт?</div>}
-      <Section label="Имя">
-        <input
-          class="cl-input"
-          maxLength={20}
-          value={api.session.player}
-          placeholder="Ваше имя"
-          onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
-        />
-      </Section>
-      <Section label="Причёска">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-          {styles.map((s) => {
-            const active = (parts[s.part!] ?? 'core:chibi_head') === s.model
-            return (
-              <button key={s.id} class={`cl-btn${active ? '' : ' secondary'}`} onClick={() => apply({ parts: { [s.part!]: s.model! } })}>
-                {s.name ?? s.id}
-              </button>
-            )
-          })}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(360px, 86vw)' }}>
+      {creating.value && (
+        <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Скоро лодка отвезёт тебя на остров «{api.session.name}». Но сначала — кто туда поплывёт?</div>
+      )}
+      <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+        {PAGES.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minHeight: '220px' }}>
+        {page === 'me' && (
+          <>
+            <Section label="Имя">
+              <input
+                class="cl-input"
+                maxLength={20}
+                value={api.session.player}
+                placeholder="Как тебя зовут?"
+                onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
+              />
+            </Section>
+            {looks.length > 0 &&
+              chips(
+                'Готовые образы',
+                looks,
+                () => false,
+                (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face } }, true),
+              )}
+          </>
+        )}
+        {page === 'hair' && (
+          <>
+            {chips(
+              'Причёска',
+              styles,
+              (s) => (parts[s.part!] ?? 'core:chibi_head') === s.model,
+              (s) => apply({ parts: { [s.part!]: s.model! } }),
+            )}
+            {swatchRow('h')}
+          </>
+        )}
+        {page === 'face' && (
+          <>
+            {swatchRow('e')}
+            {FACE_GROUPS.map(([g, label]) => {
+              const list = options.filter((o) => o.kind === 'face' && o.group === g && o.style)
+              return list.length ? chips(label, list, faceOn, (o) => apply({ face: o.style })) : null
+            })}
+            {swatchRow('s')}
+          </>
+        )}
+        {page === 'clothes' && ['t', 'p', 'o'].map(swatchRow)}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <ui.Button secondary onClick={() => (turn.value -= (cfg.turnStep * Math.PI) / 180)}>
+            ↺
+          </ui.Button>
+          <ui.Button secondary onClick={() => (turn.value += (cfg.turnStep * Math.PI) / 180)}>
+            ↻
+          </ui.Button>
+          <ui.Button secondary onClick={randomize}>
+            🎲 Случайно
+          </ui.Button>
         </div>
-      </Section>
-      {CHANNELS.map((ch) => {
-        const swatches = options.filter((o) => o.kind === 'color' && o.channel === ch.id && o.color)
-        if (!swatches.length) return null
-        return (
-          <Section key={ch.id} label={ch.label}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
-              {swatches.map((s) => {
-                const active = palette[ch.id]?.toLowerCase() === s.color!.toLowerCase()
-                return (
-                  <button
-                    key={s.id}
-                    title={s.name ?? s.color}
-                    aria-label={`${ch.label}: ${s.name ?? s.color}`}
-                    onClick={() => apply({ palette: { [ch.id]: s.color! } })}
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      background: s.color,
-                      cursor: 'pointer',
-                      border: active ? '3px solid var(--ui-accent)' : '3px solid #fff',
-                      boxShadow: active ? '0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.18)' : '0 2px 5px rgba(0,0,0,.12)',
-                      transform: active ? 'scale(1.1)' : 'none',
-                      transition: 'transform .1s',
-                    }}
-                  />
-                )
-              })}
-            </div>
-          </Section>
-        )
-      })}
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <ui.Button secondary onClick={randomize}>
-          🎲 Случайно
-        </ui.Button>
         <ui.Button onClick={() => api.ui.close()}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>
       </div>
     </div>
+  )
+}
+
+function Swatch({ color, label, active, onClick }: { color: string; label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      onClick={onClick}
+      style={{
+        width: '32px',
+        height: '32px',
+        borderRadius: '50%',
+        background: color,
+        cursor: 'pointer',
+        border: active ? '3px solid var(--ui-accent)' : '3px solid #fff',
+        boxShadow: active ? '0 0 0 2px #fff, 0 2px 6px rgba(0,0,0,.18)' : '0 2px 5px rgba(0,0,0,.12)',
+        transform: active ? 'scale(1.1)' : 'none',
+        transition: 'transform .1s',
+      }}
+    />
   )
 }
 

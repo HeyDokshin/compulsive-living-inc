@@ -20,7 +20,7 @@ type Expression = NonNullable<ReturnType<Services['faces:control']['ofLine']>>
 export interface Cutscene {
   /** While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). */
   conversation(windowId: string, who: () => Target | null | undefined): void
-  /** Start a conversation by hand (it ends with `end`). */
+  /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line they say: their face shows what it says (a leading `[joy]` tag wins). */
   line(text: string): void
@@ -141,14 +141,20 @@ export default definePlugin({
     const begin = (t: Target) => {
       const p = player()
       if (!p) return
+      const was = who
       who = t
       speaking = false
-      flip = false
       checked = false
-      startYaw = cam.viewYaw
       const f = faces()
+      if (was && was !== t) {
+        f?.look(was, null)
+        f?.talk(was, false)
+      }
       f?.look(t, p)
       f?.look(p, t)
+      if (was) return // already in a scene: the shot glides over to them
+      flip = false
+      startYaw = cam.viewYaw
       if (!closeups()) return
       // start the shot where the camera is now: no jump
       cam.shot.target.copy(cam.target)

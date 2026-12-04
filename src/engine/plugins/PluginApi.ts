@@ -89,8 +89,14 @@ export interface PluginApi {
     consumeWheel(): number
     /** Left stick of the first gamepad (x right, y down), deadzone applied. Live object. */
     readonly stick: { readonly x: number; readonly y: number }
-    /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. */
+    /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. A finger on a touch screen moves it too. */
     readonly pointer: { readonly x: number; readonly y: number; readonly inside: boolean; readonly movedAt: number }
+    /** What the player plays with now: 'keyboard' (and mouse), 'gamepad' or 'touch'. */
+    readonly device: ReadonlySignal<'keyboard' | 'gamepad' | 'touch'>
+    /** An on-screen button holds an action down or lets it go (`isDown` meanwhile; listeners run on press). */
+    hold(action: string, down: boolean): void
+    /** The icon an on-screen button shows for an action; key caps show it on a touch screen (null: back to the key). */
+    setTouchLabel(action: string, label: string | null): void
   }
 
   commands: {
@@ -120,7 +126,10 @@ export interface PluginApi {
     ): THREE.Object3D
     /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
      * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
-    rigModel(id: string, opts?: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> }): THREE.Object3D
+    rigModel(
+      id: string,
+      opts?: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string>; face?: Record<string, string | number | boolean> },
+    ): THREE.Object3D
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the

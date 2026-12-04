@@ -1,0 +1,93 @@
+/**
+ * The first day as a new player takes it: the atelier in its studio, out onto Ося's boat (skipped
+ * to the pier), Капа's welcome, the marker to the shop, and Тоша handing the starting kit over.
+ * The pockets are empty until then and full after; no errors on the way; a reload in the middle
+ * picks up where it was.
+ */
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { offline } from './offline'
+
+// errors the browser prints about the software GPU, not about the game
+const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
+
+type G = {
+  title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
+  sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
+  devConsole: { execute(line: string): Promise<void> }
+  interiors: { current: string | null }
+  changingPlace: boolean
+  services: { get(name: string): { current?: { value: string | null } } }
+  entities: { world: { with(...c: string[]): Iterable<{ inventory?: { slots: Array<{ id: string } | null> }; introActor?: { role: string } }> } }
+}
+declare const game: G
+
+const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
+const pockets = (page: Page) =>
+  page.evaluate(() => {
+    for (const e of game.entities.world.with('player', 'inventory')) return e.inventory!.slots.filter((s) => s !== null).map((s) => s!.id)
+    return []
+  })
+// the software GPU of a shared CI runner draws a frame in seconds: everything here waits in minutes
+const WAIT = 150_000
+const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: WAIT })
+const playing = (page: Page, id: string | null) => page.waitForFunction((i) => game.services.get('scenes:play').current!.value === i, id, { timeout: WAIT })
+
+// this walk measures no frames (rooms.e2e.ts does): a small window draws several times faster
+test.use({ viewport: { width: 720, height: 450 } })
+test.setTimeout(600_000)
+
+test('the first day: atelier, boat, welcome, the kit from the shop', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
+  })
+  const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+
+  await offline(page)
+  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
+  await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
+
+  // the atelier, in its studio; the kit is not in the pockets
+  await at(page, 'wardrobe:studio')
+  await expect(page.getByRole('button', { name: 'Это я!' })).toBeVisible({ timeout: WAIT })
+  expect(await pockets(page)).toEqual([])
+  await shot('atelier')
+  await page.getByRole('button', { name: 'Это я!' }).dispatchEvent('click')
+
+  // on the boat: skip the ride, Капа's welcome starts at the pier
+  await at(page, null)
+  await page.locator('.cl-intro-skip').dispatchEvent('click')
+  await playing(page, 'onboarding:welcome')
+  await page.waitForSelector('.cl-scene', { timeout: WAIT })
+  await shot('welcome')
+
+  // saved and loaded in the middle: the boat comes in again
+  const slot = await page.evaluate(() => game.sessions.session.slot)
+  await page.evaluate(() => game.sessions.save())
+  await page.evaluate((s) => game.sessions.load(s), slot)
+  await at(page, null)
+  await page.locator('.cl-intro-skip').dispatchEvent('click')
+  await playing(page, 'onboarding:welcome')
+  await page.waitForSelector('.cl-scene', { timeout: WAIT })
+  await run(page, 'scene skip')
+
+  // to the shop: the hint shows the way, Тоша hands the kit over
+  await expect(page.locator('.cl-intro-hint')).toBeVisible({ timeout: WAIT })
+  expect(await pockets(page)).not.toContain('core:shovel')
+  await run(page, 'shop in')
+  await at(page, 'shop:room')
+  await playing(page, 'onboarding:kit')
+  await shot('kit')
+  await run(page, 'scene skip')
+  await playing(page, null)
+  const kit = await pockets(page)
+  for (const id of ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']) expect(kit).toContain(id)
+  await expect(page.locator('.cl-intro-hint')).toHaveCount(0)
+  expect(await page.evaluate(() => [...game.entities.world.with('introActor')].length)).toBe(0)
+
+  expect(errors).toEqual([])
+})

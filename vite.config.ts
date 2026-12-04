@@ -1,12 +1,15 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import JSON5 from 'json5'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { pwa } from './tools/pwa.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
+const version = (JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { version: string }).version
 
 /**
  * Dev-only endpoint: the in-game debug panel POSTs tuned values here
@@ -59,9 +62,10 @@ function pluginHotReload(): Plugin {
 
 export default defineConfig(({ command }) => ({
   // Build = one self-contained dist/index.html (scripts, worker, content inlined):
-  // open it with a double click, no server needed.
+  // open it with a double click, no server needed. Beside it: the manifest, icons and service worker,
+  // used only when the game is played from its page (installed as an app, works without a network).
   base: './',
-  plugins: [devConfigWriter(), pluginHotReload(), ...(command === 'build' ? [viteSingleFile()] : [])],
+  plugins: [devConfigWriter(), pluginHotReload(), ...(command === 'build' ? [viteSingleFile(), pwa(version)] : [])],
   // UI is written in TSX with Preact.
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   resolve: {

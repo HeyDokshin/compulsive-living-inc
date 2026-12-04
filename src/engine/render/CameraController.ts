@@ -52,6 +52,8 @@ export class CameraController {
     // the camera is the director's during a shot (dialogue close-ups)
     input.on(ACTIONS.rotL, () => !this.cinematic && !iso.shotWeight && iso.rotate(-1))
     input.on(ACTIONS.rotR, () => !this.cinematic && !iso.shotWeight && iso.rotate(1))
+    // two fingers turned on a touch screen
+    input.onTwist = (dir) => !this.cinematic && !iso.shotWeight && iso.rotate(dir)
   }
 
   /** Point the camera at the middle of the island. */
@@ -114,8 +116,10 @@ export class CameraController {
       iso.target.y += (ground - iso.target.y) * Math.min(1, ctx.dt * 4)
     }
     const wheel = this.input.consumeWheel()
-    if (wheel && !this.cinematic && !iso.shotWeight) {
-      iso.zoomBy(wheel)
+    const pinch = this.input.consumePinch()
+    if ((wheel || pinch !== 1) && !this.cinematic && !iso.shotWeight) {
+      if (wheel) iso.zoomBy(wheel)
+      if (pinch !== 1) iso.zoomTimes(pinch)
       this.onZoom?.()
     }
   }
