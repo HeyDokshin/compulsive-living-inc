@@ -734,8 +734,12 @@ export default definePlugin({
       // made in place (not in the studio): the ride starts now; from the studio — once out of it (the veil is up)
       if (api.interiors.current === null) startArrival()
     })
+    /** Outdoors with the boat still to come (not on it, not already met): it comes in. */
+    const comeIn = () => {
+      if (alive && state.stage === 'arrive' && api.interiors.current === null && !ride && !scenes().current.value && !actor('kapa')) startArrival()
+    }
     api.events.on('interior:changed', ({ id }) => {
-      if (id === null && state.stage === 'arrive' && !ride && !scenes().current.value && !actor('kapa')) startArrival()
+      if (id === null) comeIn()
       // into the shop with the kit waiting
       if (id === 'shop:room' && state.stage === 'shop') setTimeout(() => alive && void kitScene(), 700)
     })
@@ -744,7 +748,8 @@ export default definePlugin({
       clearCast()
       if (state.landing) seaLevelCache = seaLevel(state.landing)
       // the tab was closed on the way: the boat comes in again
-      if (state.stage === 'arrive' && api.interiors.current === null) setTimeout(() => alive && startArrival(), 300)
+      // (once: the ride may have started, or even ended, on the way back outdoors meanwhile)
+      if (state.stage === 'arrive') setTimeout(comeIn, 300)
       if (state.stage === 'shop' && api.interiors.current === 'shop:room') setTimeout(() => alive && void kitScene(), 900)
     })
 

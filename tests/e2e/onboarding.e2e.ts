@@ -64,6 +64,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await at(page, null)
   await page.locator('.cl-intro-skip').dispatchEvent('click')
   await page.waitForSelector('.cl-scene', { timeout: 60_000 })
+  expect(await scene(page)).toBe('onboarding:welcome')
   await run(page, 'scene skip')
 
   // to the shop: the hint shows the way, Тоша hands the kit over
