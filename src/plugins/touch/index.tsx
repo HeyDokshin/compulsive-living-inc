@@ -35,7 +35,8 @@ const BUTTONS: Button[] = [
 const CSS = `
 .cl-touch { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(200px, calc(env(safe-area-inset-bottom) + 182px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 10px; animation: cl-pop .25s ease-out; }
-@media (max-height: 540px) { .cl-touch { bottom: max(18px, env(safe-area-inset-bottom)); right: calc(max(18px, env(safe-area-inset-right)) + 178px); } }
+/* a phone on its side: beside the (smaller, theme.ts) map in the corner */
+@media (max-height: 540px) { .cl-touch { bottom: max(14px, env(safe-area-inset-bottom)); right: calc(max(14px, env(safe-area-inset-right)) + 136px); gap: 8px; } }
 .cl-touch-row { display: flex; align-items: flex-end; gap: 10px; }
 .cl-touch button { pointer-events: auto; touch-action: none; border: 3px solid #fff; border-radius: 50%; display: grid; place-items: center; padding: 0;
   background: var(--ui-pat-dots) 0 0 / 12px, rgba(255, 250, 240, .9); color: var(--ui-text); font-family: var(--ui-font); cursor: pointer;
@@ -44,6 +45,14 @@ const CSS = `
 .cl-touch .big { width: 86px; height: 86px; font-size: 38px; }
 .cl-touch .mid { width: 60px; height: 60px; font-size: 26px; }
 .cl-touch .small { width: 46px; height: 46px; font-size: 20px; }
+/* a phone held upright: the map is up top (theme.ts), the buttons take the corner under the thumb, out of the player's way */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .cl-touch { bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); gap: 8px; }
+  .cl-touch-row { gap: 8px; }
+  .cl-touch .big { width: 76px; height: 76px; font-size: 34px; }
+  .cl-touch .mid { width: 54px; height: 54px; font-size: 23px; }
+  .cl-touch .small { width: 42px; height: 42px; font-size: 18px; }
+}
 `
 
 let styled = false

@@ -59,6 +59,8 @@ const Config = z.object({
   leanSpeaker: z.number().min(0).max(0.5).default(0.14).meta({ label: 'lean to speaker', step: 0.01 }),
   /** Gap kept on screen between the listener's head and the speaker's face (blocks). */
   clearance: z.number().min(0).max(2).default(1.25).meta({ step: 0.05 }),
+  /** The screen shape (width / height) the two-shot is composed for: on a narrower one (a phone upright) it widens. */
+  aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
   eyeHeight: z.number().min(0).max(3).default(0.95).meta({ step: 0.05 }),
   /** Everything nearer to the camera than this many blocks in front of the focus is cut away. */
@@ -234,7 +236,7 @@ export default definePlugin({
     // --- every frame: the shot follows the two, they face each other --------------------------------
     const p0 = new T.Vector3()
     const n0 = new T.Vector3()
-    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, speaking: false, viewYaw: 45, flip: false, cfg }
+    const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, speaking: false, viewYaw: 45, flip: false, aspect: 1, cfg }
     /** Side of the shot chosen at the start (and kept unless it gets blocked). */
     let flip = false
     let lastSpeaking = false
@@ -281,6 +283,7 @@ export default definePlugin({
         input.ny = n0.y
         input.nz = n0.z
         input.speaking = speaking
+        input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
         // sides are chosen against the view the conversation started from (the shot moves the view)
         input.viewYaw = startYaw
         // pick a side the camera can see the two from (re-checked when the speaker changes)

@@ -126,7 +126,7 @@ function Card({ api, lines }: { api: PluginApi; lines: Signal<Array<{ icon: stri
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <ui.Button onClick={() => api.ui.close()}>Хорошего дня!</ui.Button>
       </div>
     </div>

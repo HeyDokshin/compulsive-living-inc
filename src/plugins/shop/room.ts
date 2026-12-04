@@ -64,8 +64,11 @@ export function setupShopRoom(
     for (let z = p.z0; z < p.z0 + D; z++)
       for (let x = p.x0; x < p.x0 + W; x++) {
         w.setBlock(x, FLOOR, z, 'shop:floor')
-        const ring = x === p.x0 || z === p.z0 || x === p.x0 + W - 1 || z === p.z0 + D - 1
-        if (ring) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, 'shop:wall')
+        // the door's cell stays open: stepping into it is the way out
+        const door = x === p.door.x && z === p.door.z
+        const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + W - 1 || z === p.z0 + D - 1)
+        // (islands saved before this had a wall there too: cleared)
+        if (ring || door) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, door ? 'air' : 'shop:wall')
       }
     for (const c of [...p.shelves, ...p.tables, ...p.counter]) w.setBlock(c.x, FLOOR + 1, c.z, 'shop:fixture')
     shell?.dispose()

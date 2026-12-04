@@ -472,7 +472,7 @@ const CSS = `
   gap: 8px; align-items: center; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.35; animation: cl-pop .3s cubic-bezier(.3,1.4,.5,1); }
 .cl-scene-hint[data-done] { background: var(--ui-accent); color: #fff; transition: background-color .2s; }
 .cl-scene-keys { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
-.cl-scene-skip { position: absolute; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); pointer-events: auto;
+.cl-scene-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); pointer-events: auto;
   border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(30, 20, 30, .45); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; z-index: 2; }
 .cl-scene-skip:hover { background: rgba(30, 20, 30, .65); }
 .cl-ui[data-touch] .cl-scene-skip { padding: 12px 18px; }

@@ -100,9 +100,12 @@ export function setupHomes(
     const look = lookOf(villagerId)
     for (let z = p.z0; z < p.z0 + ROOM; z++)
       for (let x = p.x0; x < p.x0 + ROOM; x++) {
-        const ring = x === p.x0 || z === p.z0 || x === p.x0 + ROOM - 1 || z === p.z0 + ROOM - 1
+        // the door's cell stays open: stepping into it is the way out
+        const door = x === p.door.x && z === p.door.z
+        const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + ROOM - 1 || z === p.z0 + ROOM - 1)
         w.setBlock(x, FLOOR, z, 'villagers:floor')
-        if (ring) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, 'villagers:wall')
+        // (islands saved before this had a wall there too: cleared)
+        if (ring || door) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, door ? 'air' : 'villagers:wall')
       }
     shell?.dispose()
     shell = null

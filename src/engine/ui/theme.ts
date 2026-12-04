@@ -29,12 +29,13 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   text-shadow: 0 2px 0 rgba(90, 70, 60, 0.35), 0 6px 18px rgba(60, 40, 30, 0.3); }
 .cl-clock-date { position: relative; isolation: isolate; display: flex; gap: 6px; align-items: center; padding: 4px 12px; border-radius: 999px; color: var(--ui-text);
   font-size: 13px; font-weight: 700; filter: drop-shadow(0 4px 8px rgba(80, 60, 40, 0.18)); }
-.cl-slot { transition: opacity 0.4s ease; }
+/* hidden HUD must not catch clicks: visibility (not just opacity) — it flips at the end of the fade out, at once on the way back */
+.cl-slot { transition: opacity 0.4s ease, visibility 0.4s; }
 .cl-bare { pointer-events: auto; animation: cl-pop 0.22s ease-out; }
 .cl-quiet { transition: opacity 0.5s ease, transform 0.5s ease; }
 .cl-quiet:not([data-awake]) { opacity: 0; transform: translateY(-6px); pointer-events: none; }
 .cl-ui[data-peek] .cl-quiet { opacity: 1; transform: none; pointer-events: auto; }
-.cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) { opacity: 0; pointer-events: none; }
+.cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) > * { pointer-events: none; }
 .cl-slot-screen > * { pointer-events: none; }
 .cl-slot-hud\\.topLeft { top: 16px; left: 16px; flex-direction: column; align-items: flex-start; }
@@ -68,6 +69,9 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-window-title { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 14px 18px 6px 22px; font-size: 20px; font-weight: 800; }
 .cl-window-body { padding: 8px 20px 20px; }
+/* the window's buttons stay in reach while its content scrolls (short screens) */
+.cl-window-foot { position: sticky; bottom: -20px; z-index: 1; margin: 0 -20px -20px; padding: 12px 20px 18px;
+  background: linear-gradient(rgba(255, 250, 240, 0), var(--ui-bg) 12px); }
 .cl-close { border: 0; background: var(--ui-bg-2); color: var(--ui-text-soft); width: 32px; height: 32px; border-radius: 50%;
   font-size: 18px; font-weight: 800; cursor: pointer; }
 .cl-close:hover { background: var(--ui-accent-2); color: #fff; }
@@ -168,6 +172,15 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   .cl-title-side { align-items: center; text-align: center; gap: 16px; }
   .cl-title-panel { margin: 0 auto; max-height: none; flex: none; }
 }
+/* a tall screen: a window beside the picture (the atelier) becomes a sheet at its bottom, the picture above it */
+@media (max-aspect-ratio: 11/10) {
+  .cl-backdrop.left, .cl-backdrop.right { justify-content: center; align-items: flex-end; padding: 0 0 max(6px, env(safe-area-inset-bottom)); }
+  .cl-backdrop.clear.left .cl-window-inner, .cl-backdrop.clear.right .cl-window-inner { max-height: calc(48vh / var(--ui-zoom)); }
+}
+/* fingers: the touch buttons say what the keys do, the held item's key caps are not needed */
+.cl-ui[data-touch] .cl-held-keys { display: none; }
+/* a phone, either way up: what is in hand shows by its picture alone (the name sits on its tooltip) */
+@media (max-width: 560px), (max-height: 540px) { .cl-ui[data-touch] .cl-held-name { display: none; } }
 @media (max-width: 560px) {
   .cl-slot-hud\\.topLeft { max-width: 52vw; }
   .cl-slot-hud\\.topRight { gap: 6px; }
@@ -193,4 +206,41 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottom { bottom: 112px; }
+/*
+ * A phone held upright: the touch buttons take the bottom right corner (the thumb), the map goes up to
+ * the top right, smaller, with the held item under it; the clock gets smaller and the hints (what is
+ * under the finger, what the action does) stand above it on the left — the middle stays free for the
+ * player. (Last, and as specific as the touch rules above: it wins over them.)
+ */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .cl-ui { --cl-map-size: 92px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-minimap { border-width: 4px !important; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.topRight { top: calc(max(14px, env(safe-area-inset-top)) + 92px + 54px); right: max(14px, env(safe-area-inset-right)); }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.topLeft { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: calc(100vw - 92px - 52px); }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); gap: 8px; }
+  .cl-clock-time { font-size: 30px; }
+  .cl-clock-date { font-size: 12px; padding: 3px 10px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
+}
+/*
+ * A phone on its side (a short screen): the title's logo beside its menu; in play the map shrinks with the
+ * held item above it, and the hints stand above the clock on the left (the touch buttons sit between).
+ */
+@media (max-height: 540px) and (min-aspect-ratio: 11/10) {
+  .cl-ui { --cl-map-size: 108px; }
+  .cl-title { flex-direction: row; justify-content: center; padding: 3vh 4vw; }
+  .cl-title-side { flex-direction: row; align-items: center; text-align: left; gap: 32px; }
+  .cl-title-logo { font-size: clamp(34px, 6vw, 56px); }
+  .cl-title-menu { gap: 8px; width: 240px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-title-btn { padding: 8px 20px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight { flex-direction: column; align-items: flex-end; gap: 8px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-minimap { border-width: 4px !important; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
+  .cl-clock-time { font-size: 32px; }
+  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); }
+}
 `
