@@ -29,8 +29,14 @@ const pockets = (page: Page) =>
     for (const e of game.entities.world.with('player', 'inventory')) return e.inventory!.slots.filter((s) => s !== null).map((s) => s!.id)
     return []
   })
-const scene = (page: Page) => page.evaluate(() => game.services.get('scenes:play').current!.value)
-const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: 60_000 })
+// the software GPU of a shared CI runner draws a frame in seconds: everything here waits in minutes
+const WAIT = 150_000
+const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: WAIT })
+const playing = (page: Page, id: string | null) => page.waitForFunction((i) => game.services.get('scenes:play').current!.value === i, id, { timeout: WAIT })
+
+// this walk measures no frames (rooms.e2e.ts does): a small window draws several times faster
+test.use({ viewport: { width: 720, height: 450 } })
+test.setTimeout(600_000)
 
 test('the first day: atelier, boat, welcome, the kit from the shop', async ({ page }, info) => {
   const errors: string[] = []
@@ -47,7 +53,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
 
   // the atelier, in its studio; the kit is not in the pockets
   await at(page, 'wardrobe:studio')
-  await expect(page.getByRole('button', { name: 'Это я!' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Это я!' })).toBeVisible({ timeout: WAIT })
   expect(await pockets(page)).toEqual([])
   await shot('atelier')
   await page.getByRole('button', { name: 'Это я!' }).dispatchEvent('click')
@@ -55,8 +61,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   // on the boat: skip the ride, Капа's welcome starts at the pier
   await at(page, null)
   await page.locator('.cl-intro-skip').dispatchEvent('click')
-  await page.waitForSelector('.cl-scene', { timeout: 60_000 })
-  expect(await scene(page)).toBe('onboarding:welcome')
+  await playing(page, 'onboarding:welcome')
+  await page.waitForSelector('.cl-scene', { timeout: WAIT })
   await shot('welcome')
 
   // saved and loaded in the middle: the boat comes in again
@@ -65,19 +71,19 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.evaluate((s) => game.sessions.load(s), slot)
   await at(page, null)
   await page.locator('.cl-intro-skip').dispatchEvent('click')
-  await page.waitForSelector('.cl-scene', { timeout: 60_000 })
-  expect(await scene(page)).toBe('onboarding:welcome')
+  await playing(page, 'onboarding:welcome')
+  await page.waitForSelector('.cl-scene', { timeout: WAIT })
   await run(page, 'scene skip')
 
   // to the shop: the hint shows the way, Тоша hands the kit over
-  await expect(page.locator('.cl-intro-hint')).toBeVisible()
+  await expect(page.locator('.cl-intro-hint')).toBeVisible({ timeout: WAIT })
   expect(await pockets(page)).not.toContain('core:shovel')
   await run(page, 'shop in')
   await at(page, 'shop:room')
-  await page.waitForFunction(() => game.services.get('scenes:play').current!.value === 'onboarding:kit', null, { timeout: 30_000 })
+  await playing(page, 'onboarding:kit')
   await shot('kit')
   await run(page, 'scene skip')
-  await page.waitForFunction(() => game.services.get('scenes:play').current!.value === null, null, { timeout: 30_000 })
+  await playing(page, null)
   const kit = await pockets(page)
   for (const id of ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']) expect(kit).toContain(id)
   await expect(page.locator('.cl-intro-hint')).toHaveCount(0)
