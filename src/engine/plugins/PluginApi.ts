@@ -126,7 +126,10 @@ export interface PluginApi {
     ): THREE.Object3D
     /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
      * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
-    rigModel(id: string, opts?: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> }): THREE.Object3D
+    rigModel(
+      id: string,
+      opts?: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string>; face?: Record<string, string | number | boolean> },
+    ): THREE.Object3D
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the

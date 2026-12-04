@@ -1,0 +1,31 @@
+// The introduction's sounds (synthesized, see content/core/sounds.json5 for the format).
+[
+  // an oar dipping in: a soft hiss of water, low
+  { id: 'onboarding:oar', bus: 'sfx', volume: 0.45, pitchJitter: 0.12, layers: [
+    { wave: 'noise', duration: 0.32, gain: 0.12, attack: 0.04, filter: { type: 'lowpass', freq: 900, freqEnd: 300, q: 0.7 } },
+    { wave: 'sine', freq: 180, freqEnd: 120, duration: 0.18, gain: 0.05, delay: 0.02 },
+  ] },
+  // the ship's bell when the boat comes alongside
+  { id: 'onboarding:bell', bus: 'sfx', volume: 0.5, layers: [
+    { wave: 'sine', freq: 1046, duration: 1.4, gain: 0.12 },
+    { wave: 'sine', freq: 2093, duration: 0.9, gain: 0.05 },
+    { wave: 'sine', freq: 1046, duration: 1.2, gain: 0.08, delay: 0.32 },
+    { wave: 'sine', freq: 2093, duration: 0.7, gain: 0.03, delay: 0.32 },
+  ] },
+  // something of yours handed over: a little rising flourish
+  { id: 'onboarding:gift', bus: 'sfx', volume: 0.6, layers: [
+    { wave: 'triangle', freq: 784, duration: 0.1, gain: 0.13 },
+    { wave: 'triangle', freq: 988, duration: 0.1, gain: 0.13, delay: 0.09 },
+    { wave: 'triangle', freq: 1175, duration: 0.12, gain: 0.13, delay: 0.18 },
+    { wave: 'triangle', freq: 1568, duration: 0.36, gain: 0.12, delay: 0.28 },
+    { wave: 'sine', freq: 3136, duration: 0.3, gain: 0.03, delay: 0.28 },
+  ] },
+  // all done: the island is yours
+  { id: 'onboarding:welcome', bus: 'sfx', volume: 0.6, layers: [
+    { wave: 'triangle', freq: 523, duration: 0.16, gain: 0.12 },
+    { wave: 'triangle', freq: 659, duration: 0.16, gain: 0.12, delay: 0.14 },
+    { wave: 'triangle', freq: 784, duration: 0.16, gain: 0.12, delay: 0.28 },
+    { wave: 'triangle', freq: 1046, duration: 0.5, gain: 0.12, delay: 0.42 },
+    { wave: 'triangle', freq: 784, duration: 0.5, gain: 0.06, delay: 0.42 },
+  ] },
+]

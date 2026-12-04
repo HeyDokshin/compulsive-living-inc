@@ -18,6 +18,10 @@ declare module '@sdk' {
   interface Registries {
     'daily:sections': DailySection
   }
+  interface GameHooks {
+    /** Hold the card back for now (an introduction is playing): return true. */
+    'daily:wait': { value: boolean; ctx: Record<string, never> }
+  }
 }
 
 const Config = z.object({
@@ -74,8 +78,8 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         if (openIn < 0) return
-        // wait for other windows (menus, tutorial prompts) to close
-        if (api.ui.modalOpen.value) return
+        // wait for other windows (menus, tutorial prompts) to close, and for scenes to end
+        if (api.ui.modalOpen.value || api.ui.cinema.value || api.hooks.run('daily:wait', false, {})) return
         if ((openIn -= dt) <= 0) {
           openIn = -1
           show()

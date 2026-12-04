@@ -47,6 +47,8 @@ export const ModelSchema = z.object({
   palette: z.record(z.string(), z.string()).optional(),
   /** Rig only: swap the model of named parts, e.g. `{ head: 'core:chibi_head_bob' }` (hairstyles, hats…). */
   parts: z.record(z.string(), z.string()).optional(),
+  /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
+  face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */
   instanced: z.boolean().optional(),
   /** A rare pattern over the model: a motif material (light = motif) in one color. */
@@ -173,8 +175,9 @@ export interface GameEvents {
   'interaction:performed': { id: string; ctx: InteractionContext }
   /** A new game or a loaded save is fully set up (plugins started). */
   'session:started': { loaded: boolean; slot: string }
-  /** A new island from the title screen is ready and shown: time to create the character. */
-  'session:created': { slot: string }
+  /** A new island from the title screen is ready and shown: time to create the character
+   * (`intro`: play the introduction — false for quick starts and tests). */
+  'session:created': { slot: string; intro: boolean }
   'save:saved': { slot: string }
   /** A new game hour started. */
   'time:hour': { hour: number; dayIndex: number }

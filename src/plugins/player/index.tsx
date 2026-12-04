@@ -9,7 +9,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi } from '@sdk'
+import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
 import { gaitOf, moveBody, steer, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 
 declare module '@sdk' {
@@ -22,6 +22,26 @@ declare module '@sdk' {
     /** A click-to-walk reached the clicked cell (and should act on it). */
     'player:arrived': { x: number; z: number }
   }
+  interface Services {
+    'player:control': PlayerControl
+  }
+}
+
+/** Scenes take the player by the hand: no controls for a while, walk somewhere, ride a boat. */
+export interface PlayerControl {
+  /**
+   * Take the controls away (keys, clicks, the use key) until the returned function is called; locks
+   * from several plugins add up. `freeze`: no walking or falling either — the player is carried
+   * (set their transform yourself).
+   */
+  lock(reason: string, opts?: { freeze?: boolean }): () => void
+  /** Some lock is on (read in components: it is a signal). */
+  readonly locked: boolean
+  /** Walk to the cell (x, z) round obstacles, at a gait (default walk); false: no way there. Works while locked. */
+  walkTo(x: number, z: number, opts?: { gait?: Gait }): boolean
+  /** A walk (a click or `walkTo`) is under way. */
+  readonly walking: boolean
+  stop(): void
 }
 
 /** Click-to-walk in progress. */
@@ -47,11 +67,31 @@ interface Shared {
   keysAt: number
   /** Step rule between columns for click-to-walk (set in start). */
   canStep: ((a: Cell, b: Cell) => boolean) | null
+  /** Who took the controls away, and whether one of them carries the player. */
+  locks: Map<string, { freeze: boolean }>
+  lockCount: Signal<number>
+  /** Pace of a walk a scene asked for (null: the keys decide). */
+  walkGait: Gait | null
 }
 const shared = new WeakMap<object, Shared>()
 const stateOf = (api: PluginApi) => {
   let st = shared.get(api)
-  if (!st) shared.set(api, (st = { walk: null, useHeld: false, clickHeld: false, clickAt: 0, lookIn: 0, keysAt: -Infinity, canStep: null }))
+  if (!st)
+    shared.set(
+      api,
+      (st = {
+        walk: null,
+        useHeld: false,
+        clickHeld: false,
+        clickAt: 0,
+        lookIn: 0,
+        keysAt: -Infinity,
+        canStep: null,
+        locks: new Map(),
+        lockCount: signal(0),
+        walkGait: null,
+      }),
+    )
   return st
 }
 
@@ -173,16 +213,23 @@ export default definePlugin({
         for (const e of api.entities.world.with('player', 'transform')) {
           const p = e.player
           const t = e.transform
+          // Carried (a boat): the scene moves the player.
+          if (frozen(st)) {
+            p.vx = p.vz = p.vy = 0
+            continue
+          }
           // Input: keys + left stick, relative to the camera (up = away from the camera).
-          // No walking while a window is open or during a tool swing / pickup.
-          const locked = api.ui.modalOpen.value || !!e.biped?.action
+          // No walking while a window is open or during a tool swing / pickup; a scene's lock takes the keys only.
+          const busy = api.ui.modalOpen.value || !!e.biped?.action
+          const locked = busy || st.locks.size > 0
           let r = locked ? 0 : Number(api.input.isDown(keys.right)) - Number(api.input.isDown(keys.left)) + api.input.stick.x
           let u = locked ? 0 : Number(api.input.isDown(keys.up)) - Number(api.input.isDown(keys.down)) - api.input.stick.y
           const mag = Math.hypot(r, u)
           if (mag > 1) ((r /= mag), (u /= mag))
           // Gait: run on its key; sneak while the use key or the left button is held; walk otherwise.
           const dragging = st.clickHeld && api.input.isDown(keys.click) && performance.now() - st.clickAt > cfg.holdDelay * 1000
-          const speed = api.input.isDown(keys.run) ? cfg.runSpeed : st.useHeld || dragging ? cfg.sneakSpeed : cfg.walkSpeed
+          const gait: Gait = st.walkGait ?? (api.input.isDown(keys.run) ? 'run' : st.useHeld || dragging ? 'sneak' : 'walk')
+          const speed = gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed
           let tx = 0
           let tz = 0
           if (mag > 0.01) {
@@ -193,7 +240,7 @@ export default definePlugin({
             const k = Math.min(1, mag) * speed
             tx = (dir.x / len) * k
             tz = (dir.z / len) * k
-          } else if (st.walk && !locked) {
+          } else if (st.walk && !busy) {
             const w = st.walk
             // Cut corners: skip a waypoint when the next one is in a straight, walkable line.
             if ((st.lookIn -= dt) <= 0 && st.canStep) {
@@ -218,6 +265,7 @@ export default definePlugin({
               tz = (dz / len) * k
             } else {
               st.walk = null
+              st.walkGait = null
               if (w.target) {
                 t.rotY = Math.atan2(w.target.x + 0.5 - t.x, w.target.z + 0.5 - t.z)
                 if (w.act) api.events.emit('player:arrived', { x: w.target.x, z: w.target.z })
@@ -243,22 +291,22 @@ export default definePlugin({
           p.grounded = body.grounded
 
           const hs = Math.hypot(realVx, realVz)
-          const gait = gaitOf(hs, cfg.sneakSpeed, cfg.walkSpeed)
-          if (p.gait !== gait) p.gait = gait
+          const moved = gaitOf(hs, cfg.sneakSpeed, cfg.walkSpeed)
+          if (p.gait !== moved) p.gait = moved
           // Give up a click-walk that can't make progress (blocked by something new).
           if (st.walk) {
             st.walk.stuckFor = hs < 0.3 && Math.hypot(tx, tz) > 0.1 ? st.walk.stuckFor + dt : 0
-            if (st.walk.stuckFor > 0.8) st.walk = null
+            if (st.walk.stuckFor > 0.8) ((st.walk = null), (st.walkGait = null))
           }
           // Footsteps (and puffs of dust when running) by the block underfoot; soft when sneaking.
           if (p.grounded && hs > 0.3) {
             stepDist += hs * dt
-            if (stepDist >= (gait === 'run' ? cfg.runStride : cfg.stride)) {
+            if (stepDist >= (moved === 'run' ? cfg.runStride : cfg.stride)) {
               stepDist = 0
               const under = api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z))
               const sound = blocks.get(under)?.sounds?.step
-              if (sound) api.audio.play(sound, { at: t, volume: gait === 'run' ? 1 : gait === 'walk' ? 0.8 : cfg.sneakVolume })
-              if (gait === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
+              if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
+              if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
             }
           } else stepDist = 0.6
           // Face where the body actually goes.
@@ -330,7 +378,7 @@ export default definePlugin({
     }
     // Mouse hover: show the hovered cell for a while after the mouse moves.
     const hovered = (): Cell | null => {
-      if (api.ui.modalOpen.value || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
+      if (api.ui.modalOpen.value || st.locks.size || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
       return pointed()
     }
     api.systems.add({
@@ -342,13 +390,13 @@ export default definePlugin({
         // the mouse moved since the last key: it is what one plays with now, no frame on the blocks
         const ptr = api.input.pointer
         const mouse = ptr.inside && ptr.movedAt > st.keysAt
-        cursor.update(player, dt, walking ?? hovered(), !cfg.cursorOnHover && (mouse || !!walking))
+        cursor.update(player, dt, walking ?? hovered(), (!cfg.cursorOnHover && (mouse || !!walking)) || st.locks.size > 0)
       },
     })
-    api.ui.slot('hud.bottom', () => <Hint cursor={cursor} cfg={cfg} api={api} />)
+    api.ui.slot('hud.bottom', () => <Hint cursor={cursor} cfg={cfg} api={api} locked={st.lockCount} />)
 
     const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary') => {
-      if (api.ui.modalOpen.value || player.biped?.action) return
+      if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
       const ctx = { ...api.interactions.at(player, x, z), button }
       const def = api.interactions.perform(ctx)
       if (def && player.biped && def.anim !== 'none') player.biped.action = { name: def.anim ?? 'swing', t: 0 }
@@ -361,13 +409,13 @@ export default definePlugin({
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
       st.keysAt = performance.now()
-      if (!api.ui.modalOpen.value && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
+      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
     })
     api.systems.add({
       id: 'use',
       phase: 'preUpdate',
       run: () => {
-        if (api.ui.modalOpen.value) {
+        if (api.ui.modalOpen.value || st.locks.size) {
           modalAt = performance.now()
           st.useHeld = false
         }
@@ -414,7 +462,7 @@ export default definePlugin({
       return true
     }
     api.input.on('player:click', () => {
-      if (api.ui.modalOpen.value) return
+      if (api.ui.modalOpen.value || st.locks.size) return
       st.clickHeld = true
       st.clickAt = performance.now()
       const cell = pointed()
@@ -427,7 +475,7 @@ export default definePlugin({
       phase: 'preUpdate',
       run: ({ dt }) => {
         if (!st.clickHeld) return
-        if (!api.input.isDown('player:click') || api.ui.modalOpen.value) {
+        if (!api.input.isDown('player:click') || api.ui.modalOpen.value || st.locks.size) {
           st.clickHeld = false
           return
         }
@@ -440,8 +488,53 @@ export default definePlugin({
       },
     })
     api.events.on('player:arrived', ({ x, z }) => act(x, z))
+
+    const control: PlayerControl = {
+      lock(reason, opts) {
+        st.locks.set(reason, { freeze: !!opts?.freeze })
+        st.lockCount.value = st.locks.size
+        st.useHeld = false
+        st.clickHeld = false
+        if (!st.walkGait) st.walk = null // the player's own walk ends; a scene's goes on
+        return () => {
+          st.locks.delete(reason)
+          st.lockCount.value = st.locks.size
+        }
+      },
+      get locked() {
+        return st.lockCount.value > 0
+      },
+      walkTo(x, z, opts) {
+        const ok = walkTo({ x, z })
+        if (ok) {
+          st.walk!.act = false
+          st.walkGait = opts?.gait ?? 'walk'
+        }
+        return ok
+      },
+      get walking() {
+        return !!st.walk
+      },
+      stop() {
+        st.walk = null
+        st.walkGait = null
+      },
+    }
+    api.services.provide('player:control', control)
+    // a new island or a load starts with free hands
+    api.onDispose(() => {
+      st.locks.clear()
+      st.lockCount.value = 0
+      st.walkGait = null
+    })
   },
 })
+
+const frozen = (st: Shared): boolean => {
+  if (!st.locks.size) return false
+  for (const l of st.locks.values()) if (l.freeze) return true
+  return false
+}
 
 function playerEntity(api: PluginApi): Entity | undefined {
   for (const e of api.entities.world.with('player')) return e
@@ -568,9 +661,9 @@ class Cursor {
   }
 }
 
-function Hint({ cursor, cfg, api }: { cursor: Cursor; cfg: Config; api: PluginApi }) {
+function Hint({ cursor, cfg, api, locked }: { cursor: Cursor; cfg: Config; api: PluginApi; locked: Signal<number> }) {
   const h = cursor.hint.value
-  if (!cfg.hint || api.ui.modalOpen.value || (!h.action && !h.name && !h.alt)) return null
+  if (!cfg.hint || api.ui.modalOpen.value || locked.value || (!h.action && !h.name && !h.alt)) return null
   // a new hint cross-fades in (keyed by what it says)
   return (
     <div key={`${h.action}|${h.name}|${h.alt}`} style={{ animation: 'cl-rise .25s ease-out' }}>

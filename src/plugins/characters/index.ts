@@ -6,10 +6,10 @@
  */
 import { definePlugin, z, type Entity } from '@sdk'
 
-const ACTIONS = ['swing', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap'] as const
+const ACTIONS = ['swing', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
 export type BipedAction = (typeof ACTIONS)[number]
 /** Seconds an action lasts. */
-const LASTS: Record<BipedAction, number> = { swing: 0.42, pickup: 0.5, wave: 1.1, cheer: 0.9, nod: 0.7, sad: 1.3, clap: 1 }
+const LASTS: Record<BipedAction, number> = { swing: 0.42, pickup: 0.5, wave: 1.1, cheer: 0.9, nod: 0.7, sad: 1.3, clap: 1, present: 2.4, row: 4 }
 
 declare module '@sdk' {
   interface Components {
@@ -144,6 +144,21 @@ export default definePlugin({
               const beat = Math.sin(act.t * 22) * 0.3 * ease
               if (p.armL) ((p.armL.obj.rotation.x = -1.3 * ease), (p.armL.obj.rotation.z = beat))
               if (p.armR) ((p.armR.obj.rotation.x = -1.3 * ease), (p.armR.obj.rotation.z = -beat))
+            }
+            if (act.name === 'present') {
+              // what was just received, held up high in both hands (a little hop as it goes up)
+              const up = Math.min(1, f / 0.15, (1 - f) / 0.15)
+              if (p.armL) ((p.armL.obj.rotation.x = -2.9 * up), (p.armL.obj.rotation.z = -0.25 * up))
+              if (p.armR) ((p.armR.obj.rotation.x = -2.9 * up), (p.armR.obj.rotation.z = 0.25 * up))
+              if (p.body && f < 0.2) p.body.obj.position.y += Math.sin((f / 0.2) * Math.PI) * 1.6
+              if (p.head) p.head.obj.rotation.x = -0.18 * up
+            }
+            if (act.name === 'row') {
+              // oars: both arms pull together, the body leans with them
+              const stroke = Math.sin(act.t * 3.2)
+              if (p.armL) p.armL.obj.rotation.x = (-1.1 + stroke * 0.6) * ease
+              if (p.armR) p.armR.obj.rotation.x = (-1.1 + stroke * 0.6) * ease
+              if (p.body) p.body.obj.rotation.x = -stroke * 0.1 * ease
             }
             if (act.name === 'nod' && p.head) p.head.obj.rotation.x = Math.sin(f * Math.PI * 4) * 0.22 * ease
             if (act.name === 'sad') {

@@ -4,7 +4,7 @@
  * daily stock. Buying spends bells from the `economy:wallet`. From the counter you can also open the
  * sell box and today's market prices.
  */
-import { definePlugin, signal, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
 import { setupShopRoom } from './room'
 import { pickDaily } from './stock'
@@ -23,7 +23,13 @@ export interface DialogueDef extends RegistryEntry {
   lines: string[]
 }
 
+type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+
 export interface Shop {
+  /** Тоша where the player sees her: behind the counter inside, or at the stall (null: not placed yet). */
+  keeper(): Obj | null
+  /** The player is inside the shop. */
+  inside(): boolean
   /** Today's shelves: item ids with price and how many are left (Infinity = no limit). */
   today(): Array<{ shelf: ShelfDef; goods: Array<{ id: string; price: number; left: number }> }>
   buy(actor: Entity, itemId: string): 'ok' | 'poor' | 'full' | 'sold_out' | 'unknown'
@@ -110,6 +116,8 @@ export default definePlugin({
     api.events.on('time:day', roll)
 
     const shop: Shop = {
+      keeper: () => (room.inside() ? room.keeper() : keeper),
+      inside: () => room.inside(),
       today: () => {
         roll()
         return shelves

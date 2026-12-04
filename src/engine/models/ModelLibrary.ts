@@ -133,9 +133,14 @@ export class ModelLibrary {
   }
 
   /** A rig: one pivot group per part (named after the part) holding that part's mesh. */
-  createRig(id: string, opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> } = {}): Object3D {
+  createRig(
+    id: string,
+    opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string>; face?: Record<string, string | number | boolean> } = {},
+  ): Object3D {
     const root = new Group()
     root.name = id
+    // the drawn face's own style over the head's (read by whoever paints faces)
+    if (opts.face) root.userData.faceStyle = opts.face
     const rig = this.rigs.get(id)
     if (!rig) {
       log.warn(`unknown rig "${id}"`)
