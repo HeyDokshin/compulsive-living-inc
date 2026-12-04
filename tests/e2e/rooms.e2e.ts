@@ -40,10 +40,13 @@ type G = {
 declare const game: G
 
 const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
+// the software GPU of a shared CI runner draws the HDR picture in seconds a frame: waits are in minutes
+const WAIT = 150_000
+test.setTimeout(900_000)
 
 /** Wait until the veil is down and the place is meshed. */
 async function settled(page: Page, place: string | null): Promise<void> {
-  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: 60_000 })
+  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: WAIT })
   await page.waitForTimeout(800)
   await page.evaluate(() => game.ui.close())
 }
@@ -144,9 +147,9 @@ test('into the house and the museum and back, saved and loaded in a room', async
     // the starting room is 8 × 8, centered in its 16 × 16 area: the window is the 3rd cell of the back wall
     Object.assign(p, { x: a.x + 4 + 2 + 0.5, z: a.z + 4 + 1 + 0.5, rotY: Math.PI })
   })
-  await expect(page.getByText('Задёрнуть шторы')).toBeVisible()
+  await expect(page.getByText('Задёрнуть шторы')).toBeVisible({ timeout: WAIT })
   await page.keyboard.press('KeyE')
-  await expect(page.getByText('Открыть шторы')).toBeVisible()
+  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT })
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 
@@ -155,7 +158,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, HOUSE)
   expect(await page.evaluate(() => game.world.onIsland)).toBe(false)
-  await expect(page.getByText('Открыть шторы')).toBeVisible() // the curtains stayed drawn
+  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT }) // the curtains stayed drawn
 
   // out: back on the island, standing on its ground
   await run(page, 'house out')
@@ -183,7 +186,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   for (const q of ['low', 'high']) {
     await run(page, `quality ${q}`)
     await run(page, 'photo 17.8')
-    await page.waitForFunction(() => game.renderer.chunks.pending === 0, null, { timeout: 60_000 })
+    await page.waitForFunction(() => game.renderer.chunks.pending === 0, null, { timeout: WAIT })
     await page.waitForTimeout(3000)
     await shot(`photo ${q}`)
   }

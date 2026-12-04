@@ -169,7 +169,7 @@ export const EngineConfigSchema = z.object({
       timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
       maxElevation: z.number().min(10).max(90).default(54).meta({ label: 'max sun elevation°', step: 1 }),
       /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
-      minElevation: z.number().min(1).max(45).default(13).meta({ label: 'min sun elevation°', step: 0.5 }),
+      minElevation: z.number().min(1).max(45).default(16).meta({ label: 'min sun elevation°', step: 0.5 }),
       keys: z
         .array(
           z.object({
