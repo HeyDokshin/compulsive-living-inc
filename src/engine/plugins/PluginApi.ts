@@ -135,6 +135,12 @@ export interface PluginApi {
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water. */
     setCover(c: { snow?: number; ice?: number; litter?: number; litterColors?: [string, string]; stars?: number }): void
+    /**
+     * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
+     * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
+     * things a plugin draws itself on the ground add it.
+     */
+    groundLift(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
     setWind(strength: number): void
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */

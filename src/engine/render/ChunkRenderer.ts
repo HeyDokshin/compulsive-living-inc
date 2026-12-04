@@ -131,6 +131,7 @@ export class ChunkRenderer {
                 pad,
                 round,
                 tint,
+                origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16],
                 table: {
                   kind: table.kind.slice(),
                   tiles: new Float32Array(0),
@@ -285,6 +286,8 @@ export class ChunkRenderer {
     if (buf.uv.length) geo.setAttribute('uv', new BufferAttribute(buf.uv, 2))
     if (buf.tile.length) geo.setAttribute('tile', new BufferAttribute(buf.tile, 4))
     if (buf.detail?.length) geo.setAttribute('detail', new BufferAttribute(buf.detail, 1))
+    if (buf.color2?.length) geo.setAttribute('color2', new BufferAttribute(buf.color2, 3))
+    if (buf.mat2?.length) geo.setAttribute('groundPair', new BufferAttribute(buf.mat2, 2))
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
     geo.computeBoundingSphere()

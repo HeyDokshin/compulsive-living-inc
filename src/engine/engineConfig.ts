@@ -90,6 +90,11 @@ export const EngineConfigSchema = z.object({
           keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
+          /** How far borders between ground materials wander off the block grid (blocks), and how fast they wiggle. */
+          edgeWarp: z.number().min(0).max(1).default(0.45).meta({ label: 'border wander', step: 0.05 }),
+          edgeScale: z.number().min(0.05).max(2).default(0.35).meta({ label: 'border wiggle', step: 0.05 }),
+          /** Fine raggedness of those borders, drawn per pixel (0 = smooth curves). */
+          edgeRagged: z.number().min(0).max(1).default(0.35).meta({ label: 'border ragged', step: 0.05 }),
           /** Material detail close up (grass blades, rock…). */
           detail: z.number().min(0).max(1).default(0.9).meta({ label: 'material detail', step: 0.05 }),
           /** A second, finer layer of the same material over the first (blades over tufts), and how much finer. */
@@ -99,6 +104,12 @@ export const EngineConfigSchema = z.object({
           detailSharp: z.number().min(0.25).max(1).default(0.6).meta({ label: 'detail sharpness', step: 0.05 }),
           /** Light and shade of the detail, stronger (>1) or softer. */
           detailContrast: z.number().min(0.5).max(3).default(1.35).meta({ label: 'detail contrast', step: 0.05 }),
+          /** The detail's light and shade as relief (bump): blades and grains catch the low sun. 0 = flat. */
+          detailBump: z.number().min(0).max(6).default(1.5).meta({ label: 'detail relief', step: 0.1 }),
+          /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), and glints. */
+          snowDepth: z.number().min(0).max(1).default(0.34).meta({ label: 'snow depth', step: 0.01 }),
+          snowEdge: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'snow rim', step: 0.01 }),
+          snowGlint: z.number().min(0).max(10).default(3).meta({ label: 'snow glints', step: 0.1 }),
           /** Texels of one material tile in the detail atlas (more = crisper close up, more memory). */
           detailSize: z.number().int().min(64).max(1024).default(512).meta({ label: 'detail tile size', step: 64 }),
           /** Material tiles per block. */

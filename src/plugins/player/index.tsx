@@ -640,7 +640,16 @@ class Cursor {
     const k = Math.min(1, dt * 18)
     this.pos.x += (cx + 0.5 - this.pos.x) * k
     this.pos.z += (cz + 0.5 - this.pos.z) * k
-    this.pos.y += (top + 0.03 - this.pos.y) * k
+    // on the snow, not under it: the highest of the drawn ground at the cell's middle and corners
+    const lift = this.api.render.groundLift
+    const snow = Math.max(
+      lift(cx + 0.5, cz + 0.5),
+      lift(cx + 0.05, cz + 0.05),
+      lift(cx + 0.95, cz + 0.05),
+      lift(cx + 0.05, cz + 0.95),
+      lift(cx + 0.95, cz + 0.95),
+    )
+    this.pos.y += (top + 0.03 + snow - this.pos.y) * k
     this.mesh.position.set(this.pos.x, this.pos.y, this.pos.z)
     this.mesh.scale.setScalar(1 + Math.sin(this.time * 4) * 0.035)
 
