@@ -8,6 +8,7 @@ import {
   DirectionalLight,
   GridHelper,
   HemisphereLight,
+  LightProbe,
   MathUtils,
   Mesh,
   NeutralToneMapping,
@@ -31,6 +32,9 @@ import { createLightState, sampleLight, type LightState } from './dayCycle'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
+import { HdrFX } from './HdrFX'
+import { FrameGovernor } from './frameGovernor'
+import { skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
 import { stylize, styleUniforms, type StyleOptions } from './style'
 import { pickCurved, type VoxelHit } from '../world/pick'
@@ -45,6 +49,8 @@ export class Renderer {
   readonly iso: IsoCamera
   readonly sun = new DirectionalLight()
   readonly ambient = new HemisphereLight()
+  /** Light from the whole sky (the HDR picture; the hemisphere light stands in otherwise). */
+  readonly probe = new LightProbe()
   private grid?: GridHelper
   private axes?: AxesHelper
   private resizeObserver: ResizeObserver
@@ -61,6 +67,14 @@ export class Renderer {
   private active: ChunkRenderer
   readonly mesher = new MesherPool()
   readonly postfx: PostFX
+  /** The HDR picture, made the first time it is asked for (and only where the device can draw it). */
+  hdr: HdrFX | null = null
+  /** How the frame is drawn now: straight to the screen, the light chain, or the HDR picture. */
+  pipeline: 'none' | 'classic' | 'hdr' = 'classic'
+  /** Dynamic resolution: the render scale follows the frame time. */
+  readonly governor = new FrameGovernor()
+  /** Even the smallest render scale can't keep the frame rate: a lower quality would (auto quality listens). */
+  onTooSlow?: () => void
   private surfaces = new Set<{ mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } }>()
   private palette: VoxelWorld['palette']
   readonly entityRenderer: EntityRenderer
@@ -90,7 +104,7 @@ export class Renderer {
     s.far = 400
     this.sun.shadow.bias = -0.0004
     this.sun.shadow.normalBias = 0.04
-    this.scene.add(this.sun, this.sun.target, this.ambient)
+    this.scene.add(this.sun, this.sun.target, this.ambient, this.probe)
 
     this.atlas = new BlockAtlas()
     this.island = new ChunkRenderer(world, this.atlas, this.mesher)
@@ -209,12 +223,26 @@ export class Renderer {
       this.island.setBorders(debug.showChunks)
     }
 
-    this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
-    this.renderer.toneMappingExposure = style.exposure
+    const fx = this.cfg.fx
+    this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
+    if (this.pipeline === 'hdr') {
+      if (!this.hdr) {
+        this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera)
+        this.resize()
+      }
+      this.hdr.apply(fx)
+      // the effect pass maps the tones: the scene itself stays linear
+      this.renderer.toneMapping = NoToneMapping
+      this.renderer.toneMappingExposure = fx.exposure
+    } else {
+      this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
+      this.renderer.toneMappingExposure = style.exposure
+    }
+    if (!fx.dynamic.enabled && this.governor.scale !== 1) this.governor.reset()
     this.sun.shadow.intensity = style.shadowStrength
     styleUniforms.uWaterSpeed.value = style.waterSpeed
-    const ratio = Math.min(window.devicePixelRatio, render.maxPixelRatio)
-    this.postfx.setSamples(ratio > 1.5 ? Math.min(render.msaa, render.msaaDense) : render.msaa)
+    const dense = Math.min(window.devicePixelRatio, render.maxPixelRatio) > 1.5
+    this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
     this.postfx.apply(style)
 
     if (debug.showGrid && !this.grid) this.scene.add((this.grid = new GridHelper(256, 256, 0x335566, 0x557788)))
@@ -222,12 +250,31 @@ export class Renderer {
     if (debug.showAxes && !this.axes) this.scene.add((this.axes = new AxesHelper(4)))
     if (!debug.showAxes && this.axes) (this.axes.removeFromParent(), (this.axes = undefined))
 
+    this.updatePixelRatio()
+  }
+
+  /** The device's pixel ratio (capped by the quality) times the dynamic render scale. */
+  private updatePixelRatio(): void {
+    const ratio = Math.min(window.devicePixelRatio, this.cfg.render.maxPixelRatio) * this.governor.scale
     // Resizing reallocates render targets: only when the pixel ratio really changed.
-    if (ratio !== this.last.ratio) {
-      this.last.ratio = ratio
-      this.renderer.setPixelRatio(ratio)
-      this.resize()
-    }
+    if (ratio === this.last.ratio) return
+    this.last.ratio = ratio
+    this.renderer.setPixelRatio(ratio)
+    this.resize()
+  }
+
+  private lastFrameAt = 0
+
+  /** Feed the frame time to the dynamic resolution. */
+  private govern(): void {
+    const now = performance.now()
+    const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
+    this.lastFrameAt = now
+    const d = this.cfg.fx.dynamic
+    if (!d.enabled || this.pipeline === 'none') return
+    const verdict = this.governor.update(dt, d)
+    if (verdict !== 'none') this.updatePixelRatio()
+    if (verdict === 'drop') this.onTooSlow?.()
   }
 
   /** Values from the previous applyConfig, to skip expensive work when nothing changed. */
@@ -304,16 +351,23 @@ export class Renderer {
     styleUniforms.uCurveCenter.value.copy(this.iso.target)
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
-    if (this.cfg.style.postfx) {
-      this.postfx.setTiltScale(Math.min(1, this.cfg.style.tiltShiftZoom / this.iso.shownZoom))
+    const closeUp = Math.min(1, this.cfg.style.tiltShiftZoom / this.iso.shownZoom)
+    if (this.pipeline === 'hdr' && this.hdr) {
+      this.hdr.focus.copy(this.iso.target)
+      this.hdr.setFocusScale(closeUp)
+      this.hdr.render(ctx.dt)
+    } else if (this.pipeline === 'classic') {
+      this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    this.govern()
   }
 
   /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */
   async warmUp(): Promise<void> {
     const target = this.renderer.getRenderTarget()
-    if (this.cfg.style.postfx) this.renderer.setRenderTarget(this.postfx.sceneTarget)
+    if (this.pipeline === 'hdr' && this.hdr) this.renderer.setRenderTarget(this.hdr.sceneTarget)
+    else if (this.pipeline === 'classic') this.renderer.setRenderTarget(this.postfx.sceneTarget)
     const done = this.renderer.compileAsync(this.scene, this.iso.camera)
     this.renderer.setRenderTarget(target)
     await done
@@ -428,6 +482,7 @@ export class Renderer {
 
   dispose(): void {
     this.postfx.dispose()
+    this.hdr?.dispose()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.mesher.dispose()
@@ -442,7 +497,7 @@ export class Renderer {
     let dir: [number, number, number]
     if (light.dayCycle) {
       if (light.timeSpeed > 0) light.time = (light.time + light.timeSpeed * dt) % 24
-      let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState)
+      let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation)
       if (this.adjustLight) st = this.adjustLight(st, light.time)
       this.sun.color.copy(st.sun)
       this.sun.intensity = st.sunIntensity
@@ -452,12 +507,56 @@ export class Renderer {
       if (this.scene.background instanceof Color) this.scene.background.copy(st.background)
       else this.scene.background = st.background.clone()
       dir = st.dir
+      this.skyLight(st)
     } else {
       const az = MathUtils.degToRad(light.sunAzimuth)
       const el = MathUtils.degToRad(light.sunElevation)
       dir = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]
+      this.probe.intensity = 0
     }
     this.placeSun(dir)
+  }
+
+  private sh = new Float32Array(27)
+  private skyLook: SkyLook = {
+    zenith: [0, 0, 0],
+    horizon: [0, 0, 0],
+    ground: [0, 0, 0],
+    sun: [0, 0, 0],
+    sunDir: [0, 1, 0],
+    intensity: 1,
+    horizonFalloff: 1,
+    glow: 0,
+    glowPower: 1,
+  }
+
+  /** The HDR picture's ambient: the whole sky as a light probe instead of the hemisphere light. */
+  private skyLight(st: LightState): void {
+    const sky = this.cfg.fx.sky
+    const on = this.pipeline === 'hdr' && sky.enabled
+    // both lights stay in the scene (another light count would recompile every material)
+    this.probe.intensity = on ? 1 : 0
+    if (!on) return
+    this.ambient.intensity = 0
+    // inside a room the sky outside doesn't show: no horizon colour, no glow
+    const outside = this.active === this.island
+    const k = outside ? sky.horizonMix : 0
+    const l = this.skyLook
+    for (let c = 0; c < 3; c++) {
+      const key = c === 0 ? 'r' : c === 1 ? 'g' : 'b'
+      l.zenith[c] = st.sky[key]
+      l.horizon[c] = st.sky[key] + (st.background[key] - st.sky[key]) * k
+      l.ground[c] = st.ground[key]
+      l.sun[c] = st.sun[key]
+    }
+    l.sunDir = st.dir
+    l.intensity = st.ambient * sky.intensity
+    l.horizonFalloff = sky.horizonFalloff
+    l.glow = outside ? sky.glow : 0
+    l.glowPower = sky.glowPower
+    skySH(l, this.sh)
+    const co = this.probe.sh.coefficients
+    for (let j = 0; j < 9; j++) co[j]!.set(this.sh[j * 3]!, this.sh[j * 3 + 1]!, this.sh[j * 3 + 2]!)
   }
 
   private sunRight = new Vector3()
@@ -498,6 +597,7 @@ export class Renderer {
     const h = this.container.clientHeight
     this.renderer.setSize(w, h, false)
     this.postfx?.setSize(w, h, this.renderer.getPixelRatio())
+    this.hdr?.setSize(w, h)
     this.postfx?.apply(this.cfg.style)
     this.iso.resize(w, h)
   }

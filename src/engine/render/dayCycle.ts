@@ -33,8 +33,15 @@ export function createLightState(): LightState {
   return { sun: new Color(), sunIntensity: 0, sky: new Color(), ground: new Color(), ambient: 0, background: new Color(), dir: [0, 1, 0], isNight: false }
 }
 
-/** Interpolate the keyframe curve at `hour` (wraps around midnight) into `out`. */
-export function sampleLight(keys: LightKey[], hour: number, azimuthDeg: number, maxElevationDeg: number, out = createLightState()): LightState {
+/** Interpolate the keyframe curve at `hour` (wraps around midnight) into `out`; the sun stays at least `minElevationDeg` up. */
+export function sampleLight(
+  keys: LightKey[],
+  hour: number,
+  azimuthDeg: number,
+  maxElevationDeg: number,
+  out = createLightState(),
+  minElevationDeg = maxElevationDeg * 0.12,
+): LightState {
   if (sortedFor !== keys) {
     sortedFor = keys
     sorted = [...keys].sort((x, y) => x.t - y.t)
@@ -54,7 +61,8 @@ export function sampleLight(keys: LightKey[], hour: number, azimuthDeg: number, 
   const dayPhase = (h - 6) / 12
   const isNight = dayPhase < 0 || dayPhase > 1
   const phase = isNight ? ((h + 6) % 24) / 12 : dayPhase
-  const elevation = (Math.max(0.12, Math.sin(phase * Math.PI)) * (maxElevationDeg * Math.PI)) / 180
+  // never quite down: a low sun still throws long shadows (golden hour), it doesn't graze the ground
+  const elevation = (Math.max(minElevationDeg, Math.sin(phase * Math.PI) * maxElevationDeg) * Math.PI) / 180
   const az = ((azimuthDeg + (phase - 0.5) * 140) * Math.PI) / 180
 
   mix(out.sun, prev.sun, next.sun)
@@ -77,9 +85,9 @@ export const DEFAULT_LIGHT_KEYS: LightKey[] = [
   { t: 6.3, sun: '#ffc8a8', sunIntensity: 1.1, sky: '#ffdccf', ground: '#b8a090', ambient: 1.4, background: '#ffcfbf' },
   { t: 8.5, sun: '#fff0d8', sunIntensity: 1.7, sky: '#d9ecff', ground: '#c9b393', ambient: 1.45, background: '#b5e3f2' },
   { t: 12, sun: '#fff8ee', sunIntensity: 1.9, sky: '#e2f1ff', ground: '#cdb796', ambient: 1.55, background: '#aee0f2' },
-  { t: 16, sun: '#ffe6bf', sunIntensity: 1.8, sky: '#e6ecff', ground: '#cdb48f', ambient: 1.45, background: '#c4e2ee' },
-  // golden hour: low warm sun, peachy sky
-  { t: 17.4, sun: '#ffc68a', sunIntensity: 1.65, sky: '#ffe2cf', ground: '#c9a88c', ambient: 1.45, background: '#ffd2b4' },
-  { t: 18.2, sun: '#ffb494', sunIntensity: 1.2, sky: '#ffd9e0', ground: '#c09aa4', ambient: 1.5, background: '#ffbcc2' },
+  { t: 16, sun: '#ffe6bf', sunIntensity: 2, sky: '#e6ecff', ground: '#cdb48f', ambient: 1.35, background: '#c4e2ee' },
+  // golden hour: a low warm sun strong against a softer sky, for long shadows that read; peachy sky
+  { t: 17.4, sun: '#ffc68a', sunIntensity: 2.3, sky: '#ffe2cf', ground: '#c9a88c', ambient: 1.15, background: '#ffd2b4' },
+  { t: 18.2, sun: '#ffb494', sunIntensity: 1.6, sky: '#ffd9e0', ground: '#c09aa4', ambient: 1.3, background: '#ffbcc2' },
   { t: 19.6, sun: '#c9b0ff', sunIntensity: 0.65, sky: '#a596e0', ground: '#625878', ambient: 1.25, background: '#7468b8' },
 ]

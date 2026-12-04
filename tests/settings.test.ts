@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../src/engine/config/ConfigService'
 import { EngineConfigSchema, WorldConfigSchema } from '../src/engine/engineConfig'
-import { QUALITY_PRESETS } from '../src/engine/session/settings'
+import { lowerQuality, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality } from '../src/engine/session/settings'
 import { WorldService } from '../src/engine/world/WorldService'
 import { Registry } from '../src/engine/registry/Registry'
 import { EventBus } from '../src/engine/events/EventBus'
@@ -20,6 +20,29 @@ describe('quality presets', () => {
         expect(got, `${name}: ${path}`).toBe(value)
       }
     }
+  })
+})
+
+describe('auto quality', () => {
+  const gpu = { hdr: true, touch: false, software: false }
+  it('guesses by device: desktop high, phone medium, no half-float or no GPU low', () => {
+    expect(resolveQuality({ quality: 'auto' }, gpu)).toBe('high')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, touch: true })).toBe('medium')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, hdr: false })).toBe('low')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, software: true })).toBe('low')
+  })
+  it("keeps what it settled on, and the player's own choice over it", () => {
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'medium' }, gpu)).toBe('medium')
+    expect(resolveQuality({ quality: 'ultra', autoQuality: 'low' }, { ...gpu, software: true })).toBe('ultra')
+  })
+  it('steps down one level at a time, stopping at low', () => {
+    expect(lowerQuality('ultra')).toBe('high')
+    expect(lowerQuality('medium')).toBe('low')
+    expect(lowerQuality('low')).toBeNull()
+  })
+  it('has a preset for every level, all setting the same paths', () => {
+    const keys = Object.keys(QUALITY_PRESETS.high).sort()
+    for (const q of QUALITY_LEVELS) expect(Object.keys(QUALITY_PRESETS[q]).sort(), q).toEqual(keys)
   })
 })
 

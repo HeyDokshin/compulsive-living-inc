@@ -44,7 +44,7 @@ import { Options, type OptionDef } from './session/options'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
-import { applyUserSettings } from './session/settings'
+import { applyUserSettings, deviceInfo, loadUserSettings, lowerQuality, resolveQuality, updateUserSettings } from './session/settings'
 import { Audio } from './audio/Audio'
 import { SoundDefSchema, type SoundDef } from './audio/defs'
 import { Particles } from './fx/Particles'
@@ -365,6 +365,15 @@ export class Game {
     await this.loadMods()
     this.setConfigFiles()
     applyUserSettings(this) // per-device preferences (quality, volume) over the config files
+    // 'auto' quality: frames late even at the smallest render scale — a level lower, remembered on this device
+    this.renderer.onTooSlow = () => {
+      const s = loadUserSettings()
+      if (s.quality !== 'auto') return
+      const lower = lowerQuality(resolveQuality(s, deviceInfo(this)))
+      if (!lower) return
+      log.info(`frames run late: quality down to ${lower}`)
+      updateUserSettings(this, { autoQuality: lower })
+    }
     // Registered after the initial file load so it only reacts to later edits.
     this.config.onChange('world', () => this.world.regenerateSoon())
     const latest = await this.sessions.latest()

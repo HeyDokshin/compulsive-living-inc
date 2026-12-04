@@ -3,6 +3,7 @@ import type { Game } from '../Game'
 import type { CommandDef } from '../types'
 import { getPath } from '../util/objects'
 import { formatDate, formatTime, SEASON_NAMES } from '../time/calendar'
+import { deviceInfo, loadUserSettings, QUALITY_LEVELS, resolveQuality, updateUserSettings, type QualityChoice } from '../session/settings'
 
 type Cmd = Omit<CommandDef, 'id'>
 
@@ -125,6 +126,43 @@ export function builtinCommands(game: Game): Cmd[] {
         if (value === undefined) return JSON5.stringify(getPath(values, path), null, 2)
         game.config.set(id, path, JSON5.parse(value))
         return `${id}.${path} = ${value}`
+      },
+    },
+    {
+      name: 'quality',
+      description: 'Качество графики: quality (сейчас) · quality low|medium|high|ultra|auto',
+      usage: '[level]',
+      run: ([level]) => {
+        if (level) {
+          if (level !== 'auto' && !QUALITY_LEVELS.includes(level as never)) throw new Error(`no quality "${level}"`)
+          updateUserSettings(game, { quality: level as QualityChoice })
+        }
+        const s = loadUserSettings()
+        return `${s.quality} → ${resolveQuality(s, deviceInfo(game))} · ${game.renderer.pipeline}`
+      },
+    },
+    {
+      name: 'photo',
+      description: 'Кадр для сравнения с концептами: ясно, золотой час, без интерфейса · photo off — вернуть как было',
+      usage: '[hour=17.8] [zoom=1.6] [quarter=0] | off',
+      run: ([hour, zoom, quarter], ctx) => {
+        const weather = game.commands.all().find((c) => c.name === 'weather')
+        if (hour === 'off') {
+          game.config.set('engine', 'time.drivesLight', true)
+          game.ui.cinema.value = false
+          void weather?.run(['auto'], ctx)
+          return 'photo off'
+        }
+        const h = hour !== undefined ? num(hour, 'hour') : 17.8
+        void weather?.run(['weather:clear'], ctx)
+        game.config.set('engine', 'time.drivesLight', false)
+        game.config.set('engine', 'light.time', ((h % 24) + 24) % 24)
+        game.config.set('engine', 'camera.zoom', zoom !== undefined ? num(zoom, 'zoom') : 1.6)
+        const iso = game.renderer.iso
+        const q = quarter !== undefined ? num(quarter, 'quarter') : 0
+        iso.rotate((((q - iso.quarter) % 4) + 4) % 4)
+        game.ui.cinema.value = true
+        return `photo: ${h} h, ${game.renderer.pipeline}`
       },
     },
     {

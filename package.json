@@ -1,7 +1,7 @@
 {
   "name": "compulsive-living",
   "private": true,
-  "version": "0.25.0",
+  "version": "0.26.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,8 @@
     "@preact/signals": "^2.11.4",
     "json5": "^2.2.3",
     "miniplex": "^2.0.0",
+    "n8ao": "^2.1.0",
+    "postprocessing": "^6.39.6",
     "preact": "^11.2.0",
     "simplex-noise": "^4.0.3",
     "three": "^0.187.0",

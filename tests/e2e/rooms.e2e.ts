@@ -9,9 +9,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { offline } from './offline'
 
 /**
- * What a frame may cost (all passes, 1100 × 700, default zoom, once models have loaded — during the
- * load a frame briefly costs more) — about 1.5 × what it cost when set (0.19, the same in Chromium
- * and WebKit: island 134 calls / 534 k triangles, house 71 / 74 k; 0.20 with soft-edged things: island 152 / 586 k). Raise on purpose, with a reason.
+ * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
+ * during the load a frame briefly costs more) — about 1.5 × what it cost when set (0.19, the same in
+ * Chromium and WebKit: island 134 calls / 534 k triangles, house 71 / 74 k; 0.20 with soft-edged
+ * things: island 152 / 586 k; 0.26 with the HDR picture, whose effect passes add draw calls of one
+ * triangle each: island 160 / 540 k). Raise on purpose, with a reason.
  */
 const BUDGET = { island: { calls: 210, triangles: 800_000 }, room: { calls: 120, triangles: 150_000 } }
 
@@ -38,10 +40,13 @@ type G = {
 declare const game: G
 
 const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
+// the software GPU of a shared CI runner draws the HDR picture in seconds a frame: waits are in minutes
+const WAIT = 150_000
+test.setTimeout(900_000)
 
 /** Wait until the veil is down and the place is meshed. */
 async function settled(page: Page, place: string | null): Promise<void> {
-  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: 60_000 })
+  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: WAIT })
   await page.waitForTimeout(800)
   await page.evaluate(() => game.ui.close())
 }
@@ -49,7 +54,21 @@ async function settled(page: Page, place: string | null): Promise<void> {
 /** The frame's cost once the scene has settled (models finish loading after the meshes). */
 async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
   await page.waitForTimeout(3000)
-  const f = await page.evaluate(() => game.renderer.frameStats())
+  // the median of a few frames in a row: the first frame after the page has waited on the test can
+  // count work done in between (with the HDR picture on, about one more scene)
+  const f = await page.evaluate(
+    () =>
+      new Promise<{ calls: number; triangles: number }>((done) => {
+        const seen: Array<{ calls: number; triangles: number }> = []
+        const next = () => {
+          seen.push(game.renderer.frameStats())
+          if (seen.length < 5) return requestAnimationFrame(next)
+          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[2]!
+          done({ calls: mid('calls'), triangles: mid('triangles') })
+        }
+        requestAnimationFrame(next)
+      }),
+  )
   // what is drawn, by kind — to see where a browser's extra draw calls come from
   const parts = await page.evaluate(() => {
     type O = { visible: boolean; children: O[]; type: string; name: string; castShadow?: boolean; isMesh?: boolean; isPoints?: boolean; isSprite?: boolean }
@@ -78,6 +97,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
+  // measured on High (the HDR picture): 'auto' would pick Low on a software GPU
+  await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'high' })))
   await page.goto(pathToFileURL(resolve('dist/index.html')).href)
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
@@ -126,9 +147,9 @@ test('into the house and the museum and back, saved and loaded in a room', async
     // the starting room is 8 × 8, centered in its 16 × 16 area: the window is the 3rd cell of the back wall
     Object.assign(p, { x: a.x + 4 + 2 + 0.5, z: a.z + 4 + 1 + 0.5, rotY: Math.PI })
   })
-  await expect(page.getByText('Задёрнуть шторы')).toBeVisible()
+  await expect(page.getByText('Задёрнуть шторы')).toBeVisible({ timeout: WAIT })
   await page.keyboard.press('KeyE')
-  await expect(page.getByText('Открыть шторы')).toBeVisible()
+  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT })
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 
@@ -137,7 +158,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, HOUSE)
   expect(await page.evaluate(() => game.world.onIsland)).toBe(false)
-  await expect(page.getByText('Открыть шторы')).toBeVisible() // the curtains stayed drawn
+  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT }) // the curtains stayed drawn
 
   // out: back on the island, standing on its ground
   await run(page, 'house out')
@@ -160,6 +181,16 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await shot('museum')
   await run(page, 'museum out')
   await settled(page, null)
+
+  // --- the look: one frame at golden hour on Low (the light chain of 0.25) and on High (HDR) -------------
+  for (const q of ['low', 'high']) {
+    await run(page, `quality ${q}`)
+    await run(page, 'photo 17.8')
+    await page.waitForFunction(() => game.renderer.chunks.pending === 0, null, { timeout: WAIT })
+    await page.waitForTimeout(3000)
+    await shot(`photo ${q}`)
+  }
+  await run(page, 'photo off')
 
   expect(errors).toEqual([])
 })
