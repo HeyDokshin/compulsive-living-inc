@@ -148,6 +148,8 @@ export class UiHost {
 
   /** Cut-scene mode: the HUD fades out (windows and the 'screen' slot stay). */
   readonly cinema = signal(false)
+  /** Played with fingers: bigger targets everywhere (`data-touch` on the root). */
+  readonly touch = signal(false)
   /** Everything on the HUD shows, quiet parts included (`ui.Quiet`) — e.g. while the phone is out. */
   readonly peek = signal(false)
 
@@ -204,6 +206,10 @@ export class UiHost {
     effect(() => {
       if (this.peek.value) root.dataset.peek = ''
       else delete root.dataset.peek
+    })
+    effect(() => {
+      if (this.touch.value) root.dataset.touch = ''
+      else delete root.dataset.touch
     })
     parent.appendChild(root)
     render(<Root host={this} />, root)

@@ -89,8 +89,14 @@ export interface PluginApi {
     consumeWheel(): number
     /** Left stick of the first gamepad (x right, y down), deadzone applied. Live object. */
     readonly stick: { readonly x: number; readonly y: number }
-    /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. */
+    /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. A finger on a touch screen moves it too. */
     readonly pointer: { readonly x: number; readonly y: number; readonly inside: boolean; readonly movedAt: number }
+    /** What the player plays with now: 'keyboard' (and mouse), 'gamepad' or 'touch'. */
+    readonly device: ReadonlySignal<'keyboard' | 'gamepad' | 'touch'>
+    /** An on-screen button holds an action down or lets it go (`isDown` meanwhile; listeners run on press). */
+    hold(action: string, down: boolean): void
+    /** The icon an on-screen button shows for an action; key caps show it on a touch screen (null: back to the key). */
+    setTouchLabel(action: string, label: string | null): void
   }
 
   commands: {

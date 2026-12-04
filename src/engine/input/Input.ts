@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals'
 import type { Dispose } from '../util/disposables'
 import { isPadCode, keyName, shownKey, type Device } from './keyNames'
+import { TouchGestures } from './touch'
 
 const KEY_TO_CODE: Record<string, string> = {
   '`': 'Backquote',
@@ -29,6 +30,9 @@ export function keyCodeOf(e: KeyboardEvent): string {
   if (/^F\d{1,2}$/.test(k)) return k
   return k
 }
+
+/** Key cap of the left button on a touch screen: the finger. */
+const TAP = '👆'
 
 export interface ActionDef {
   id: string
@@ -61,10 +65,21 @@ export class Input {
 
   /** Bumps when bindings or the device in use change (key caps on screen follow). */
   private shown = signal(0)
-  /** What the player touched last. */
-  private device: Device = 'keyboard'
+  /** What the player touched last: keyboard (and mouse), gamepad or a touch screen. */
+  readonly device = signal<Device>('keyboard')
   /** Asked first about gamepad presses: true = taken (menus). */
   capture?: (code: string) => boolean
+  /** Actions held by on-screen buttons (touch), as if one of their keys were down. */
+  private held = new Set<string>()
+  private heldPressed = new Set<string>()
+  /** What on-screen buttons show for an action on a touch screen (its icon), instead of a key. */
+  private touchLabels = new Map<string, string>()
+  /** Zoom factor gathered from pinches since the last `consumePinch()`. */
+  private pinch = 1
+  /** Two fingers turned a step: the camera rotates (set by the camera). */
+  onTwist?: (dir: 1 | -1) => void
+  /** Radians two fingers turn for one camera step. */
+  twistStep = 0.6
 
   define(id: string, keys: string[], owner: string, label?: string): Dispose {
     this.actions.set(id, { id, owner, keys, label })
@@ -88,14 +103,50 @@ export class Input {
   /** Key cap text of an action for the device in use (read in a component, it stays current). */
   keyLabel(action: string): string {
     this.shown.value
-    const code = shownKey(this.keysOf(action), this.device)
+    const device = this.device.value
+    if (device === 'touch') {
+      const t = this.touchLabels.get(action)
+      if (t) return t
+    }
+    const code = shownKey(this.keysOf(action), device)
+    if (device === 'touch' && code === 'Mouse0') return TAP
     return code ? keyName(code) : '—'
   }
 
-  private setDevice(device: Device): void {
-    if (device === this.device) return
-    this.device = device
+  /** The icon an on-screen button shows for an action: key caps show it on a touch screen. */
+  setTouchLabel(action: string, label: string | null): void {
+    if (label) this.touchLabels.set(action, label)
+    else this.touchLabels.delete(action)
     this.shown.value++
+  }
+
+  private setDevice(device: Device): void {
+    if (device === this.device.value) return
+    this.device.value = device
+    this.shown.value++
+  }
+
+  /**
+   * An on-screen button holds an action down (`down` true) or lets it go: `isDown` is true meanwhile,
+   * and the action's listeners run when it goes down, as with one of its keys.
+   */
+  hold(action: string, down: boolean): void {
+    if (!down) {
+      this.held.delete(action)
+      return
+    }
+    this.setDevice('touch')
+    if (this.held.has(action)) return
+    this.held.add(action)
+    this.heldPressed.add(action)
+    for (const fn of [...(this.listeners.get(action) ?? [])]) fn()
+  }
+
+  /** Zoom factor from pinching since the last call (1 = none). */
+  consumePinch(): number {
+    const p = this.pinch
+    this.pinch = 1
+    return p
   }
 
   keysOf(id: string): string[] {
@@ -107,12 +158,12 @@ export class Input {
   }
 
   isDown(action: string): boolean {
-    return this.keysOf(action).some((k) => this.down.has(k))
+    return this.held.has(action) || this.keysOf(action).some((k) => this.down.has(k))
   }
 
   /** True during the tick after the key went down. */
   wasPressed(action: string): boolean {
-    return this.keysOf(action).some((k) => this.pressed.has(k))
+    return this.heldPressed.has(action) || this.keysOf(action).some((k) => this.pressed.has(k))
   }
 
   /** Immediate callback on press (UI-style actions: open console, rotate camera). */
@@ -132,6 +183,7 @@ export class Input {
 
   endTick(): void {
     this.pressed.clear()
+    this.heldPressed.clear()
   }
 
   /**
@@ -168,9 +220,9 @@ export class Input {
       const t = e.target as HTMLElement | null
       return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
     }
-    const press = (code: string, e?: Event) => {
+    const press = (code: string, e?: Event, device?: Device) => {
       const pad = isPadCode(code)
-      this.setDevice(pad ? 'gamepad' : 'keyboard')
+      this.setDevice(device ?? (pad ? 'gamepad' : 'keyboard'))
       if (pad && this.capture?.(code)) return
       if (!this.down.has(code)) {
         this.pressed.add(code)
@@ -191,12 +243,43 @@ export class Input {
     }
     const ku = (e: KeyboardEvent) => this.down.delete(keyCodeOf(e))
     const md = (e: MouseEvent) => press(`Mouse${e.button}`, e)
+    // Fingers on the picture: a press of the left button where the finger is, pinch and twist.
+    const gestures = new TouchGestures({
+      point: (x, y) => {
+        this.pointer.x = x
+        this.pointer.y = y
+        this.pointer.inside = true
+        this.pointer.movedAt = performance.now()
+      },
+      down: () => press('Mouse0', undefined, 'touch'),
+      up: () => this.down.delete('Mouse0'),
+      pinch: (f) => (this.pinch *= f),
+      twist: (dir) => this.onTwist?.(dir),
+    })
+    const pd = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      e.preventDefault() // no emulated mouse events, no browser zoom or scroll
+      target.setPointerCapture?.(e.pointerId)
+      gestures.twistStep = this.twistStep
+      gestures.start(e.pointerId, e.clientX, e.clientY)
+    }
+    const pm = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') gestures.move(e.pointerId, e.clientX, e.clientY)
+      else if (e.pointerType === 'mouse' && this.device.value === 'touch') this.setDevice('keyboard') // a real mouse is back
+    }
+    const pu = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') gestures.end(e.pointerId)
+    }
     const mu = (e: MouseEvent) => this.down.delete(`Mouse${e.button}`)
     const wh = (e: WheelEvent) => {
       this.wheel += e.deltaY
       e.preventDefault()
     }
-    const blur = () => this.down.clear()
+    const blur = () => {
+      this.down.clear()
+      this.held.clear()
+      gestures.cancel()
+    }
     const mm = (e: MouseEvent) => {
       this.pointer.x = e.clientX
       this.pointer.y = e.clientY
@@ -212,7 +295,15 @@ export class Input {
     target.addEventListener('mousedown', md)
     window.addEventListener('mouseup', mu)
     target.addEventListener('wheel', wh, { passive: false })
+    target.addEventListener('pointerdown', pd)
+    target.addEventListener('pointermove', pm)
+    target.addEventListener('pointerup', pu)
+    target.addEventListener('pointercancel', pu)
     this.detach = () => {
+      target.removeEventListener('pointerdown', pd)
+      target.removeEventListener('pointermove', pm)
+      target.removeEventListener('pointerup', pu)
+      target.removeEventListener('pointercancel', pu)
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)
       window.removeEventListener('blur', blur)

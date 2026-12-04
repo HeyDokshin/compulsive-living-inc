@@ -3,12 +3,15 @@ import { Game, type GamePlugin } from './engine/Game'
 import { config } from 'zod'
 import { ru } from 'zod/locales'
 import * as sdk from './sdk'
+import { setupInstall } from './engine/session/install'
 import { assetFiles, contentFiles, configFiles, modAssets, modFiles } from './dataFiles'
 
 // Every folder in src/plugins/ with an index.ts (or index.tsx) is a plugin. Add a folder — get a plugin.
 const pluginModules = import.meta.glob<{ default: GamePlugin }>('./plugins/*/index.{ts,tsx}', { eager: true })
 
 config(ru()) // messages about invalid data are shown to players (mods, the content editor)
+
+if (import.meta.env.PROD) setupInstall() // the page as an app: manifest, icons, offline copy
 
 const game = new Game(document.getElementById('app')!)
 

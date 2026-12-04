@@ -30,14 +30,18 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: web
-          path: dist/index.html
+          path: |
+            dist/index.html
+            dist/manifest.webmanifest
+            dist/sw.js
+            dist/icon-*.png
           if-no-files-found: error
       - name: Publish to gh-pages (play in the browser)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir site
-          cp dist/index.html site/index.html
+          cp dist/index.html dist/manifest.webmanifest dist/sw.js dist/icon-*.png site/
           touch site/.nojekyll
           cd site
           git init -q -b gh-pages

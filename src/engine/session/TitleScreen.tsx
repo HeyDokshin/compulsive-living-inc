@@ -7,6 +7,7 @@ import { GAME_VERSION } from '../version'
 import { MAX_NAME, cleanName, parseSeed } from './names'
 import { ModsTab } from './ModsTab'
 import { SavesTab, fmtTime } from './SavesTab'
+import { install, installOffer } from './install'
 import { DEFAULT_ISLAND } from './SessionManager'
 import { SettingsTab } from './SettingsTab'
 
@@ -62,6 +63,12 @@ export function TitleScreen({ game }: { game: Game }) {
             <button class={`cl-title-btn${view === 'settings' ? ' on' : ''}`} onClick={go('settings')}>
               Настройки
             </button>
+            {installOffer.value && (
+              <button class="cl-title-btn" onClick={() => void install()}>
+                Установить игру
+                <small>как приложение, играть и без сети</small>
+              </button>
+            )}
           </div>
         )}
         {game.mods.safeMode && <div class="cl-pill">Прошлый запуск с модами не завершился — сейчас они выключены. Проверьте раздел «Моды».</div>}
