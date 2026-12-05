@@ -34,8 +34,8 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text);
   /* toasts drop under the clock wherever it stands at the top (minimal layout, narrower screens) */
   --cl-under-clock: calc(max(20px, env(safe-area-inset-top)) + 52px); }
-/* an installed iPhone app whose window is shorter than its screen (session/install.ts): the whole screen */
-:root[data-full-height] .cl-ui { bottom: auto; height: var(--cl-app-h); }
+/* an installed iPhone app (session/install.ts): the whole screen, whatever iOS lays fixed layers out in */
+:root[data-full-height] .cl-ui { bottom: auto; height: calc(var(--cl-app-h) / var(--ui-zoom, 1)); }
 .cl-ui * { box-sizing: border-box; }
 .cl-slot { position: absolute; display: flex; gap: 10px; pointer-events: none; }
 .cl-slot > * { pointer-events: auto; }

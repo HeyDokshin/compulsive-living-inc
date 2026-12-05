@@ -38,34 +38,31 @@ export function setupInstall(): void {
 }
 
 /**
- * iOS, played as an installed app under its see-through status bar: the window can come out shorter
- * than the screen by the bar (the page starts under the bar and ends that far above the bottom edge,
- * the page's background showing below). The screen's height then, null when the window fills it.
+ * An installed iPhone app always fills its screen, but under its see-through status bar iOS lays fixed
+ * layers out shorter than the screen by the bar (the game ended that far above the bottom edge, the
+ * page's background showing below) — while the window's own sizes can say the whole screen. So the
+ * game takes the screen's height outright: iOS reports the screen upright, whichever way it is held.
  */
-export function fullHeight(innerHeight: number, screenWidth: number, screenHeight: number): number | null {
-  const long = Math.max(screenWidth, screenHeight)
-  const short = Math.min(screenWidth, screenHeight)
-  const screen = innerHeight > short ? long : short // which way up the phone is held
-  const gap = screen - innerHeight
-  return gap > 0 && gap <= MAX_BAR ? screen : null
+export function appHeight(screenWidth: number, screenHeight: number, landscape: boolean): number {
+  return landscape ? Math.min(screenWidth, screenHeight) : Math.max(screenWidth, screenHeight)
 }
-/** The tallest status bar (with a notch or an island): a bigger gap is something else, left alone. */
-const MAX_BAR = 80
 
-/** Fit the game to the whole screen of an installed iPhone app (`fullHeight`), on every resize. */
+/** Played as an app installed from Safari's Home Screen (iPhone, iPad). */
+function iosApp(): boolean {
+  if ((navigator as { standalone?: boolean }).standalone === true) return true
+  return /iP(hone|ad|od)/.test(navigator.userAgent) && matchMedia('(display-mode: standalone)').matches
+}
+
+/** Fit the game to the whole screen of an installed iPhone app (`appHeight`), whichever way it is held. */
 function fitStandalone(): void {
-  if (!(navigator as { standalone?: boolean }).standalone) return
+  if (!iosApp()) return
   const root = document.documentElement
-  const fit = () => {
-    const h = fullHeight(window.innerHeight, screen.width, screen.height)
-    if (h) {
-      root.style.setProperty('--cl-app-h', `${h}px`)
-      root.dataset.fullHeight = ''
-    } else delete root.dataset.fullHeight
-  }
+  const landscape = matchMedia('(orientation: landscape)')
+  const fit = () => root.style.setProperty('--cl-app-h', `${appHeight(screen.width, screen.height, landscape.matches)}px`)
+  root.dataset.fullHeight = ''
   fit()
+  landscape.addEventListener('change', fit)
   window.addEventListener('resize', fit)
-  window.addEventListener('orientationchange', () => setTimeout(fit, 300)) // the sizes settle after the turn
 }
 
 /** Ask the browser to install the game (from a click). */
