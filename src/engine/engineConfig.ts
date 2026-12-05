@@ -58,6 +58,10 @@ export const EngineConfigSchema = z.object({
     .object({
       background: z.string().default('#9fd3e6').meta({ color: true }),
       shadows: z.boolean().default(true),
+      /** Shadows sharp at contact and softer with the distance to what casts them (PCSS; High and Ultra). */
+      softShadows: z.boolean().default(true).meta({ label: 'soft shadows (PCSS)' }),
+      /** How big the sun looks (radians): how fast shadows soften with distance (the real sun: 0.0093). */
+      sunSize: z.number().min(0.002).max(0.2).default(0.035).meta({ label: 'sun size (PCSS)', step: 0.001 }),
       maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
       /** Shadows reach at most this far from the camera focus; zoomed in they cover just the picture. */
       shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
@@ -325,8 +329,10 @@ export const EngineConfigSchema = z.object({
           horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
           glow: z.number().min(0).max(4).default(0.9).meta({ label: 'sun glow', step: 0.05 }),
           glowPower: z.number().min(1).max(32).default(5).meta({ label: 'glow tightness', step: 0.5 }),
-          /** Multiplies the day-cycle ambient. */
-          intensity: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+          /** Multiplies the day-cycle ambient. The sky is the fill light: weaker than the sun, so shadows read. */
+          intensity: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
+          /** Multiplies the day-cycle sun outdoors: the sun is the key light (rooms keep theirs). */
+          sun: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
         })
         .prefault({}),
       /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */

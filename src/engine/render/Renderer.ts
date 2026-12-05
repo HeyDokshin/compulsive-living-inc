@@ -19,6 +19,8 @@ import {
   NeutralToneMapping,
   NoToneMapping,
   PCFShadowMap,
+  BasicShadowMap,
+  ShaderChunk,
   PMREMGenerator,
   PointLight,
   RGBAFormat,
@@ -48,11 +50,16 @@ import { HdrFX } from './HdrFX'
 import { FrameGovernor } from './frameGovernor'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
+import { penumbraScale, withPcss } from './pcss'
 import { stylize, styleUniforms, type StyleOptions } from './style'
 import { pickCurved, type VoxelHit } from '../world/pick'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
 export type SurfaceRect = [number, number, number, number] | [number, number, number, number, number]
+
+/** Soft shadows (PCSS) live in the plain shadow branch: patched in once, before any shader compiles. */
+const PCSS_CHUNK = withPcss(ShaderChunk.shadowmap_pars_fragment)
+if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
 
 /** three.js scene, lights + day cycle, iso camera, voxel chunks, and the `model` → `view` sync for entities. */
 export class Renderer {
@@ -175,6 +182,16 @@ export class Renderer {
     glowUniforms.uGlowWarm.value = render.glow.warm
     this.renderer.shadowMap.enabled = render.shadows
     this.sun.castShadow = render.shadows
+    // PCSS reads the shadow map as depth: the plain map type; otherwise hardware-filtered PCF
+    const type = render.softShadows && PCSS_CHUNK ? BasicShadowMap : PCFShadowMap
+    if (this.renderer.shadowMap.type !== type) {
+      this.renderer.shadowMap.type = type
+      this.scene.traverse((o) => {
+        const m = (o as Mesh).material
+        if (Array.isArray(m)) for (const x of m) x.needsUpdate = true
+        else if (m) m.needsUpdate = true
+      })
+    }
     if (this.sun.shadow.mapSize.x !== render.shadowMapSize) {
       this.sun.shadow.mapSize.set(render.shadowMapSize, render.shadowMapSize)
       this.sun.shadow.map?.dispose() // re-created at the new size on the next frame
@@ -699,6 +716,8 @@ export class Renderer {
       return
     }
     this.ambient.intensity = 0
+    // outdoors the sun is the key light and the sky the fill: shadows read (the classic picture keeps the old balance)
+    if (outside) this.sun.intensity *= sky.sun
     const k = outside ? sky.horizonMix : 0
     const l = this.skyLook
     for (let c = 0; c < 3; c++) {
@@ -789,7 +808,11 @@ export class Renderer {
       sc.updateProjectionMatrix()
     }
     const texel = (2 * half) / render.shadowMapSize
-    this.sun.shadow.radius = Math.min(style.shadowSoftness * 4, style.shadowSoftness * (render.softnessTexel / texel))
+    // PCSS: the radius carries texels of penumbra per unit of map depth; PCF: a fixed blur
+    this.sun.shadow.radius =
+      this.renderer.shadowMap.type === BasicShadowMap
+        ? penumbraScale(render.sunSize, sc.near, sc.far, half, render.shadowMapSize)
+        : Math.min(style.shadowSoftness * 4, style.shadowSoftness * (render.softnessTexel / texel))
     const d = this.sunDir.set(dir[0], dir[1], dir[2]).normalize()
     const right = this.sunRight.set(d.z, 0, -d.x)
     if (right.lengthSq() < 1e-6) right.set(1, 0, 0)

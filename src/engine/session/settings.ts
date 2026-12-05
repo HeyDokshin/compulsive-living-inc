@@ -58,6 +58,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   ultra: {
     'render.maxPixelRatio': 2,
     'render.shadows': true,
+    'render.softShadows': true,
     'render.shadowMapSize': 4096,
     'render.msaa': 4,
     'style.postfx': true,
@@ -85,6 +86,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   high: {
     'render.maxPixelRatio': 2,
     'render.shadows': true,
+    'render.softShadows': true,
     'render.shadowMapSize': 2048,
     'render.msaa': 4,
     'style.postfx': true,
@@ -113,6 +115,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   medium: {
     'render.maxPixelRatio': 1.5,
     'render.shadows': true,
+    'render.softShadows': false,
     'render.shadowMapSize': 1024,
     'render.msaa': 2,
     'style.postfx': true,
@@ -141,6 +144,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   low: {
     'render.maxPixelRatio': 1,
     'render.shadows': false,
+    'render.softShadows': false,
     'render.shadowMapSize': 512,
     'render.msaa': 0,
     'style.postfx': false,
