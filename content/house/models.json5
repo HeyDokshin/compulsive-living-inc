@@ -4,8 +4,9 @@
     id: 'house:house_1',
     scale: 0.125,
     palette: {"f": "#b9bcc6", "F": "#d8d2c8", "w": "#c99560", "W": "#b58450", "X": "#b58450", "d": "#8f5e3c", "D": "#6e4630", "k": "#f2c14e", "r": "#8a5a3a", "g": "#a6d8f0", "R": "#a8584a", "q": "#c8705a", "t": "#8a5a3a", "b": "#8a5a3a"},
+    shutters: { glass: 'g', frame: 'r', key: 'h', color: '#6f9a62', width: 2 },
     glow: { g: 1 },
-    fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:logs', W: 'house:logs', X: 'house:logs' }, tile: 8, strength: 0.6, always: true },
+    fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:logs', W: 'house:logs', X: 'house:logs', h: 'core:planks' }, tile: 8, strength: 0.6, always: true },
     layers: [
       ['................................', '................................', '................................', '................................', '................................', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '..ffffffffffffffffffffffffffff..', '...........ffffffffff...........', '...........ffffffffff...........', '...........ffffffffff...........', '................................'],
       ['................................', '................................', '................................', '................................', '................................', '................................', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwwwwwwwwwwwwwwww...', '...wwwwwwwwwwwddddwwwwwwwwwww...', '................................', '................................', '................................', '................................', '................................'],
@@ -38,6 +39,7 @@
     id: 'house:house_2',
     scale: 0.125,
     palette: {"f": "#b9bcc6", "F": "#d8d2c8", "w": "#f7ecd6", "W": "#f7ecd6", "X": "#f7ecd6", "b": "#c99560", "t": "#c99560", "d": "#7fbfa8", "D": "#5aa596", "k": "#f2c14e", "r": "#fffaf0", "g": "#a6d8f0", "R": "#4f9a8a", "q": "#6fb7a8", "c": "#c8705a", "C": "#a8584a", "p": "#8a5a3a", "l": "#ff8fa8", "o": "#ffe08a"},
+    shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 },
     glow: { g: 1 },
     fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'core:plaster', W: 'core:plaster', X: 'core:plaster' }, tile: 8, strength: 0.6, always: true },
     layers: [
@@ -77,6 +79,7 @@
     id: 'house:house_3',
     scale: 0.125,
     palette: {"f": "#b9bcc6", "F": "#d8d2c8", "w": "#fff4e2", "W": "#fff4e2", "X": "#fff4e2", "b": "#a6cbea", "t": "#8f5e3c", "d": "#e8645a", "D": "#c8504a", "k": "#f2c14e", "r": "#fffaf0", "g": "#a6d8f0", "R": "#5a6aa8", "q": "#7a8ad0", "c": "#b9bcc6", "C": "#9a9ca6", "p": "#8a5a3a", "l": "#ff8fa8", "o": "#ffe08a", "L": "#ffe9a8"},
+    shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 },
     glow: { g: 1 },
     fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:timbered', W: 'house:timbered', X: 'house:timbered' }, tile: 8, strength: 0.6, always: true },
     layers: [

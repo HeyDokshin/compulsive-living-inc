@@ -29,6 +29,7 @@ import { withGlow } from '../render/glow'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
 import { buildSmoothGeometry } from './smoothMesh'
+import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 
@@ -394,16 +395,30 @@ export class ModelLibrary {
     }
   }
 
+  private readonly expanded = new WeakMap<ModelDef, ModelDef>()
+  /** A model's definition as it is drawn: with what it asks to be added (shutters). */
+  private defOf(id: string): ModelDef | undefined {
+    const def = this.models.get(id)
+    if (!def?.shutters || !def.layers) return def
+    let d = this.expanded.get(def)
+    if (!d) {
+      const s = def.shutters
+      d = { ...def, layers: addShutters(def.layers, s), palette: { ...def.palette, [s.key]: def.palette[s.key] ?? s.color ?? '#ffffff' } }
+      this.expanded.set(def, d)
+    }
+    return d
+  }
+
   /** Parsed model + its definition (for icons, tools, previews). */
   async getModel(id: string, palette?: Record<string, string>): Promise<{ model: VoxelModel; def: ModelDef; colors: string[] } | null> {
-    const def = this.models.get(id)
+    const def = this.defOf(id)
     if (!def) return null
     const model = this.ready.get(id) ?? (await this.load(id, def))
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
-    const def = this.models.get(id)
+    const def = this.defOf(id)
     if (!def) {
       log.warn(`unknown model "${id}"`)
       return
