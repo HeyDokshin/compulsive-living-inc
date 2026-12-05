@@ -18,6 +18,7 @@ import {
   createFaceUniforms,
   createFurMaterial,
   furUniforms,
+  plushUniforms,
   type FabricSlots,
   type FaceUniforms,
   type PatternUniforms,
@@ -47,7 +48,19 @@ export class ModelLibrary {
   /** The same, for models with parts that light up at dusk (`glow`). */
   private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
-  look: CharacterLook = { round: true, fur: true, faces: true, fabric: true, maxShells: 12, furFrom: 2.4, furFull: 6 }
+  look: CharacterLook = {
+    round: true,
+    fur: true,
+    faces: true,
+    fabric: true,
+    maxShells: 12,
+    furFrom: 2.4,
+    furFull: 6,
+    rim: 0.28,
+    rimBack: 0.35,
+    sheen: 0.35,
+    bump: 0.6,
+  }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
   private characterMaterial = createCharacterMaterial()
@@ -378,6 +391,10 @@ export class ModelLibrary {
     const shells = t > 0 ? Math.max(3, Math.round(l.maxShells * t)) : 0
     furUniforms.uFurFade.value = t
     furUniforms.uFurShells.value = shells
+    plushUniforms.uRim.value = l.rim
+    plushUniforms.uRimBack.value = l.rimBack
+    plushUniforms.uSheen.value = l.sheen
+    plushUniforms.uBump.value = l.bump
     // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     fabricUniforms.uMatFade.value = near
@@ -615,6 +632,11 @@ export interface CharacterLook {
   furFrom: number
   /** …and is full grown at this many. */
   furFull: number
+  /** Soft rim light; extra rim with the sun behind; highlight along strands; relief of the weave. */
+  rim: number
+  rimBack: number
+  sheen: number
+  bump: number
 }
 
 const smoothstep = (a: number, b: number, v: number) => {

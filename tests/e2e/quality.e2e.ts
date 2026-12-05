@@ -1,0 +1,57 @@
+/**
+ * The quality levels at their ends: Low (what phones and weak laptops get) and Ultra (all on). Each
+ * frame — the island and the house — stays within its level's budget of draw calls and triangles.
+ * High is measured by the walk in rooms.e2e.ts.
+ */
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { offline } from './offline'
+import { frame, NOISE, run, settled, type G } from './walk'
+
+declare const game: G
+test.setTimeout(900_000)
+
+/**
+ * About 1.5 × what a frame cost when set (0.33, Chromium, 1100 × 700, default zoom): Low — island
+ * 87 calls / 345 k triangles, house 54 / 23 k (no shadows, no effect passes, things as plain voxel
+ * faces); Ultra — island 188 / 1095 k, house 114 / 77 k (the first lamp's shadow costs about 50 calls).
+ * Raise on purpose, with a reason.
+ */
+const BUDGETS = {
+  low: { island: { calls: 130, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
+  ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 120_000 } },
+} as const
+
+for (const [level, budget] of Object.entries(BUDGETS)) {
+  test(`a frame on ${level} stays within its budget`, async ({ page, browserName }, info) => {
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+    page.on('console', (m) => {
+      if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
+    })
+    await offline(page)
+    await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q })), level)
+    await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+    await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
+    await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
+    // neighbours stay at home: where they wander would make the cost a matter of luck
+    expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
+    await settled(page, null)
+    await run(page, 'time 11:00')
+
+    const island = await frame(page, `${browserName} ${level} island`)
+    info.annotations.push({ type: `${level} island frame`, description: JSON.stringify(island) })
+    expect(island.calls).toBeLessThan(budget.island.calls)
+    expect(island.triangles).toBeLessThan(budget.island.triangles)
+
+    await run(page, 'house in')
+    await settled(page, 'house:home')
+    const room = await frame(page, `${browserName} ${level} house`)
+    info.annotations.push({ type: `${level} house frame`, description: JSON.stringify(room) })
+    expect(room.calls).toBeLessThan(budget.room.calls)
+    expect(room.triangles).toBeLessThan(budget.room.triangles)
+
+    expect(errors).toEqual([])
+  })
+}

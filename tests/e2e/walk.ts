@@ -1,0 +1,72 @@
+/**
+ * What the walks share: the game's handle as tests see it, waiting for a place to settle, and the
+ * cost of a frame (draw calls and triangles, all passes).
+ */
+import type { Page } from '@playwright/test'
+
+// errors the browser prints about the software GPU, not about the game
+export const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
+
+export type G = {
+  sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
+  title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
+  ui: { close(): void }
+  devConsole: { execute(line: string): Promise<void> }
+  interiors: { current: string | null; area(id: string): { x: number; z: number } }
+  changingPlace: boolean
+  world: { onIsland: boolean; surfaceY(x: number, z: number): number }
+  renderer: { chunks: { pending: number }; frameStats(): { calls: number; triangles: number }; scene: { getObjectByName(n: string): unknown } }
+  entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number } }> } }
+  engineConfig: { camera: { zoom: number } }
+  scheduler: { setEnabled(id: string, on: boolean): boolean }
+  registries: { get(name: string): { all(): Array<Record<string, unknown>>; has(id: string): boolean } }
+}
+declare const game: G
+
+export const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
+// the software GPU of a shared CI runner draws the HDR picture in seconds a frame: waits are in minutes
+export const WAIT = 150_000
+
+/** Wait until the veil is down and the place is meshed. */
+export async function settled(page: Page, place: string | null): Promise<void> {
+  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: WAIT })
+  await page.waitForTimeout(800)
+  await page.evaluate(() => game.ui.close())
+}
+
+/** The frame's cost once the scene has settled (models finish loading after the meshes). */
+export async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
+  await page.waitForTimeout(3000)
+  // the median of a few frames in a row: the first frame after the page has waited on the test can
+  // count work done in between (with the HDR picture on, about one more scene)
+  const f = await page.evaluate(
+    () =>
+      new Promise<{ calls: number; triangles: number }>((done) => {
+        const seen: Array<{ calls: number; triangles: number }> = []
+        const next = () => {
+          seen.push(game.renderer.frameStats())
+          if (seen.length < 5) return requestAnimationFrame(next)
+          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[2]!
+          done({ calls: mid('calls'), triangles: mid('triangles') })
+        }
+        requestAnimationFrame(next)
+      }),
+  )
+  // what is drawn, by kind — to see where a browser's extra draw calls come from
+  const parts = await page.evaluate(() => {
+    type O = { visible: boolean; children: O[]; type: string; name: string; castShadow?: boolean; isMesh?: boolean; isPoints?: boolean; isSprite?: boolean }
+    const out: Record<string, number> = {}
+    const walk = (o: O, group: string) => {
+      if (!o.visible) return
+      if (o.isMesh || o.isPoints || o.isSprite) {
+        out[group] = (out[group] ?? 0) + 1
+        if (o.castShadow) out[`${group} (shadow)`] = (out[`${group} (shadow)`] ?? 0) + 1
+      }
+      for (const c of o.children) walk(c, group)
+    }
+    for (const c of (game.renderer.scene as unknown as O).children) walk(c, c.name || c.type)
+    return out
+  })
+  console.log(`[frame] ${label}: ${JSON.stringify(f)} ${JSON.stringify(parts)}`)
+  return f
+}

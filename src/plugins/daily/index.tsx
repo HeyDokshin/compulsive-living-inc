@@ -79,7 +79,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if (openIn < 0) return
         // wait for other windows (menus, tutorial prompts) to close, and for scenes to end
-        if (api.ui.modalOpen.value || api.ui.cinema.value || api.hooks.run('daily:wait', false, {})) return
+        if (api.ui.modalOpen.value || api.ui.cinema.value || api.hooks.run('daily:wait', false, NO_CTX)) return
         if ((openIn -= dt) <= 0) {
           openIn = -1
           show()
@@ -97,6 +97,9 @@ export default definePlugin({
     })
   },
 })
+
+/** The `daily:wait` hook's (empty) context: asked every frame while the summary waits, so made once. */
+const NO_CTX = {}
 
 function greeting(hour: number): string {
   if (hour < 5) return 'Доброй ночи'

@@ -274,6 +274,28 @@ export function builtinCommands(game: Game): Cmd[] {
       },
     },
     {
+      name: 'profile',
+      description: 'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра',
+      usage: '[seconds=5] [top=15]',
+      run: async ([seconds, top]) => {
+        const sec = seconds !== undefined ? num(seconds, 'seconds') : 5
+        game.scheduler.startProfile()
+        const t0 = performance.now()
+        await new Promise((done) => setTimeout(done, sec * 1000))
+        const { frames, systems } = game.scheduler.stopProfile()
+        const wall = performance.now() - t0
+        const total = systems.reduce((a, s) => a + s.msPerFrame, 0)
+        const f = game.renderer.frameStats()
+        const lines = systems
+          .slice(0, top !== undefined ? num(top, 'top') : 15)
+          .map((s) => `${s.msPerFrame.toFixed(2).padStart(7)} ms  ${s.phase.padEnd(10)} ${s.id}`)
+        return [
+          `${frames} frames in ${(wall / 1000).toFixed(1)} s (${((frames * 1000) / wall).toFixed(0)} fps), systems ${total.toFixed(2)} ms/frame; draw calls ${f.calls}, triangles ${f.triangles}`,
+          ...lines,
+        ].join('\n')
+      },
+    },
+    {
       name: 'chunks',
       description: 'Статистика чанков (меши, треугольники, в очереди)',
       run: () => {

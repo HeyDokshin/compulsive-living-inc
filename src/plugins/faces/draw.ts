@@ -126,8 +126,18 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     g.beginPath()
     g.ellipse(ex, ey, rx * big, ry * big, 0, 0, Math.PI * 2)
     g.fill()
-    // shine
+    // glassy like a plush toy's eyes: a darker pupil, light gathering at the bottom
+    g.fillStyle = '#000000'
+    g.globalAlpha = 0.45
+    g.beginPath()
+    g.ellipse(ex, ey + ry * 0.06 * big, rx * 0.55 * big, ry * 0.6 * big, 0, 0, Math.PI * 2)
+    g.fill()
     g.fillStyle = '#ffffff'
+    g.globalAlpha = 0.25
+    g.beginPath()
+    g.ellipse(ex, ey + ry * 0.6 * big, rx * 0.6 * big, ry * 0.26 * big, 0, 0, Math.PI * 2)
+    g.fill()
+    // shine (the fill is still white)
     g.globalAlpha = 0.95
     g.beginPath()
     g.arc(ex - rx * 0.32 * big, ey - ry * 0.38 * big, rx * 0.36 * big, 0, Math.PI * 2)

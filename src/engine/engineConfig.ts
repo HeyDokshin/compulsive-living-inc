@@ -218,6 +218,14 @@ export const EngineConfigSchema = z.object({
           furFrom: z.number().min(0.5).max(20).default(2.4).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
           /** …and is fully grown at this many. */
           furFull: z.number().min(0.5).max(40).default(6).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+          /** Soft rim light at the edges (plush, never plastic). */
+          rim: z.number().min(0).max(1).default(0.28).meta({ step: 0.01 }),
+          /** Extra rim with the sun behind: light glowing through the fuzz. */
+          rimBack: z.number().min(0).max(2).default(0.35).meta({ label: 'rim backlight', step: 0.01 }),
+          /** Highlight along fur and hair strands. */
+          sheen: z.number().min(0).max(2).default(0.35).meta({ label: 'fur sheen', step: 0.01 }),
+          /** Relief of the weave of clothes close up. */
+          bump: z.number().min(0).max(3).default(0.6).meta({ label: 'weave relief', step: 0.05 }),
         })
         .prefault({}),
       /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */
