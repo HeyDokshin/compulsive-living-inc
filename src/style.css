@@ -10,7 +10,7 @@ body {
   position: fixed;
   inset: 0;
 }
-/* an installed iPhone app whose window is shorter than its screen (install.ts): the whole screen */
+/* an installed iPhone app (session/install.ts): the whole screen, whatever iOS lays fixed layers out in */
 :root[data-full-height] #app,
 :root[data-full-height] #splash {
   bottom: auto;

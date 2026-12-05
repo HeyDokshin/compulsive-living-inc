@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { ICON_SIZES, OFFLINE_FILES, crc32, encodePng, iconPixels, manifest, serviceWorker } from '../tools/pwa'
-import { fullHeight } from '../src/engine/session/install'
+import { appHeight } from '../src/engine/session/install'
 
 describe('installable game', () => {
   it('crc32 matches the PNG reference value', () => {
@@ -50,13 +50,9 @@ describe('installable game', () => {
 })
 
 describe('an installed iPhone app fills its screen', () => {
-  it('a window short of the screen by the status bar gets the screen height', () => {
-    expect(fullHeight(785, 390, 844)).toBe(844) // upright, Dynamic Island: 59 short
-    expect(fullHeight(888, 430, 932)).toBe(932)
-  })
-  it('a window that fills the screen, or is short by something else, is left alone', () => {
-    expect(fullHeight(844, 390, 844)).toBeNull()
-    expect(fullHeight(390, 390, 844)).toBeNull() // on its side: the screen is reported upright
-    expect(fullHeight(600, 390, 844)).toBeNull() // a keyboard, not a status bar
+  it('takes the screen height the way the phone is held (iOS reports the screen upright)', () => {
+    expect(appHeight(390, 844, false)).toBe(844)
+    expect(appHeight(390, 844, true)).toBe(390)
+    expect(appHeight(844, 390, false)).toBe(844)
   })
 })
