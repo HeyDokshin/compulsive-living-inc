@@ -8,7 +8,7 @@
 import { definePlugin, z, type PluginApi } from '@sdk'
 
 const Config = z.object({
-  tuftDensity: z.number().min(0).max(1).default(0.16).meta({ label: 'tuft density', step: 0.01 }),
+  tuftDensity: z.number().min(0).max(1).default(0).meta({ label: 'tuft density', step: 0.01 }),
   flowerDensity: z.number().min(0).max(0.5).default(0.07).meta({ label: 'flower density', step: 0.005 }),
   clusterScale: z.number().min(0.01).max(0.5).default(0.09).meta({ label: 'cluster scale', step: 0.005 }),
   sway: z.number().min(0).max(0.5).default(0.12).meta({ step: 0.01 }),

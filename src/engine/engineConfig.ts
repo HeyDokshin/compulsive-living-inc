@@ -164,6 +164,12 @@ export const EngineConfigSchema = z.object({
           merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
         })
         .prefault({}),
+      /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
+      vegetation: z
+        .object({
+          density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+        })
+        .prefault({}),
       /** Round, plush characters: smooth parts, fur and hair, drawn faces. */
       characters: z
         .object({

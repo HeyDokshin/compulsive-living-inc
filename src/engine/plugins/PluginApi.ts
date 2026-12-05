@@ -153,6 +153,8 @@ export interface PluginApi {
     refreshView(entity: Entity): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
+    /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
+    readonly vegetationDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
     readonly pixelsPerBlock: number
     /** Camera smoothly follows this entity (null = free camera). */

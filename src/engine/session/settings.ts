@@ -74,6 +74,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.water.reflections': true,
     'render.terrain.detailSize': 512,
     'render.models.style': 'auto',
+    'render.vegetation.density': 1.25,
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
@@ -98,6 +99,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.water.reflections': true,
     'render.terrain.detailSize': 512,
     'render.models.style': 'auto',
+    'render.vegetation.density': 1,
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
@@ -123,6 +125,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.water.reflections': true,
     'render.terrain.detailSize': 256,
     'render.models.style': 'auto',
+    'render.vegetation.density': 0.6,
     'render.characters.fur': true,
     'render.characters.maxShells': 8,
     'render.characters.fabric': true,
@@ -150,6 +153,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     // things as plain voxel faces: a few times fewer triangles
     'render.models.style': 'blocks',
     // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
+    'render.vegetation.density': 0.3,
     'render.characters.fur': false,
     'render.characters.maxShells': 6,
     'render.characters.fabric': false,

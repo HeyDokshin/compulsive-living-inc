@@ -1,0 +1,263 @@
+/**
+ * What grows where on the meadow, decided per cell from a hash of the cell and the world's seed (no
+ * random sequence): grass tufts thick on lawns in drifting patches, clover in clumps, a pebble here
+ * and there, shells on the beaches, reeds in the shallows along the banks, lily pads on still water
+ * a little way out. The same world always gets the same meadow, an edit changes only the cells it
+ * touches, and nothing has to be saved.
+ *
+ * Plants keep off a cell's rounded edges where the ground drops away (the rounded mesh sinks there),
+ * so nothing floats. Pure: no three.js, tested in Vitest.
+ */
+
+/** What tops each column. */
+export const enum Top {
+  None = 0,
+  Lawn = 1,
+  Sand = 2,
+  Water = 3,
+}
+
+export interface MeadowGround {
+  sizeX: number
+  sizeZ: number
+  /** Per column (x + z·sizeX): Y where things stand (above the highest solid block). */
+  land: Int16Array
+  /** Per column: what tops it (`Top`). For water, `land` is the bed's top and `surface` the water's. */
+  top: Uint8Array
+  /** Per column: Y of the water's surface (0 when dry). */
+  surface: Int16Array
+  /** Per column: 1 where nothing may grow (paths, buildings, things standing there). */
+  blocked?: Uint8Array
+}
+
+export interface MeadowRules {
+  /** Tufts per lawn cell at the thickest (before `density`). */
+  tufts: number
+  /** Patches across a block (smaller = larger patches), and how much the thin parts thin out (0…1). */
+  patchScale: number
+  patchiness: number
+  /** Chance per lawn cell of a clover clump, a pebble; per sand cell of a shell or a pebble. */
+  clover: number
+  pebbles: number
+  shells: number
+  /** Chance per bank cell (water beside land) of reeds; per open-water cell near the bank of a lily pad. */
+  reeds: number
+  lilies: number
+  /** Overall share (the quality level's vegetation density). */
+  density: number
+}
+
+/** One thing that grows or lies there: kinds are drawn one mesh each. */
+export const enum Kind {
+  Tuft = 0,
+  Clover = 1,
+  Pebble = 2,
+  Shell = 3,
+  Reed = 4,
+  Lily = 5,
+}
+export const KINDS = 6
+
+/**
+ * Per kind, 6 numbers per item: x, y, z (where its base stands), turn (radians), size (1 = usual),
+ * tint (0…1: which way its colour leans — dry or lush, light or dark).
+ */
+export interface Meadow {
+  items: Float32Array[]
+  counts: Int32Array
+}
+
+export const STRIDE = 6
+
+/** A hash of integers to 0…1 (one stream per `k`). */
+export function hash(x: number, z: number, k: number, seed: number): number {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul(k | 0, 0x9e3779b1) ^ Math.imul(seed | 0, 0x85ebca77)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
+}
+
+/** Smooth value noise in 0…1 over the hash. */
+export function patch(x: number, z: number, seed: number): number {
+  const x0 = Math.floor(x)
+  const z0 = Math.floor(z)
+  let fx = x - x0
+  let fz = z - z0
+  fx = fx * fx * (3 - 2 * fx)
+  fz = fz * fz * (3 - 2 * fz)
+  const a = hash(x0, z0, 99, seed)
+  const b = hash(x0 + 1, z0, 99, seed)
+  const c = hash(x0, z0 + 1, 99, seed)
+  const d = hash(x0 + 1, z0 + 1, 99, seed)
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
+}
+
+/** How far in from a side where the ground drops away (or water starts) things keep. */
+const EDGE = 0.28
+/** …and from any side at all. */
+const INSET = 0.04
+const MAX_PER_CELL = 8
+
+/** Grow the meadow over a piece of ground. Pass `out` to reuse its arrays. */
+export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: Meadow): Meadow {
+  const m: Meadow = out ?? { items: Array.from({ length: KINDS }, () => new Float32Array(0)), counts: new Int32Array(KINDS) }
+  m.counts.fill(0)
+  const { sizeX, sizeZ } = g
+  const at = (x: number, z: number) => x + z * sizeX
+  const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ
+  const free = (i: number) => !g.blocked || g.blocked[i] !== 1
+  const push = (k: Kind, x: number, y: number, z: number, turn: number, size: number, tint: number) => {
+    const n = m.counts[k]!
+    let a = m.items[k]!
+    if ((n + 1) * STRIDE > a.length) {
+      const b = new Float32Array(Math.max(64 * STRIDE, a.length * 2))
+      b.set(a)
+      m.items[k] = a = b
+    }
+    const o = n * STRIDE
+    a[o] = x
+    a[o + 1] = y
+    a[o + 2] = z
+    a[o + 3] = turn
+    a[o + 4] = size
+    a[o + 5] = tint
+    m.counts[k] = n + 1
+  }
+  // the part of a cell things may stand on: in from the sides where the ground drops or water starts
+  const box = [0, 0, 0, 0]
+  const span = (x: number, z: number) => {
+    const i = at(x, z)
+    const h = g.land[i]!
+    const low = (nx: number, nz: number) => {
+      if (!inside(nx, nz)) return true
+      const j = at(nx, nz)
+      return g.land[j]! < h || g.top[j] === Top.Water
+    }
+    box[0] = x + (low(x - 1, z) ? EDGE : INSET)
+    box[1] = x + 1 - (low(x + 1, z) ? EDGE : INSET)
+    box[2] = z + (low(x, z - 1) ? EDGE : INSET)
+    box[3] = z + 1 - (low(x, z + 1) ? EDGE : INSET)
+  }
+  const nearLand = (x: number, z: number, reach: number) => {
+    for (let dz = -reach; dz <= reach; dz++)
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (!inside(x + dx, z + dz)) continue
+        const t = g.top[at(x + dx, z + dz)]
+        if (t === Top.Lawn || t === Top.Sand) return true
+      }
+    return false
+  }
+
+  for (let z = 0; z < sizeZ; z++)
+    for (let x = 0; x < sizeX; x++) {
+      const i = at(x, z)
+      if (!free(i)) continue
+      const top = g.top[i]
+      const y = g.land[i]!
+      if (top === Top.Lawn) {
+        span(x, z)
+        // thick in some places, thin in others, never bare
+        const p = patch(x * r.patchScale, z * r.patchScale, seed)
+        const thick = 1 - r.patchiness + r.patchiness * Math.min(1, p * 1.6)
+        const want = r.tufts * thick * r.density
+        let n = Math.floor(want)
+        if (hash(x, z, 1, seed) < want - n) n++
+        n = Math.min(n, MAX_PER_CELL)
+        for (let k = 0; k < n; k++) {
+          const u = hash(x, z, 10 + k, seed)
+          const v = hash(x, z, 20 + k, seed)
+          push(
+            Kind.Tuft,
+            box[0]! + (box[1]! - box[0]!) * u,
+            y,
+            box[2]! + (box[3]! - box[2]!) * v,
+            hash(x, z, 30 + k, seed) * Math.PI * 2,
+            0.75 + 0.5 * hash(x, z, 40 + k, seed) * (0.5 + 0.5 * thick),
+            patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
+          )
+        }
+        // clover in clumps where the patches are lush
+        if (hash(x, z, 2, seed) < r.clover * r.density * p * 2) {
+          push(
+            Kind.Clover,
+            mid(box, 0, hash(x, z, 3, seed)),
+            y,
+            mid(box, 2, hash(x, z, 4, seed)),
+            hash(x, z, 5, seed) * 6.283,
+            0.8 + 0.4 * hash(x, z, 6, seed),
+            hash(x, z, 7, seed),
+          )
+        }
+        if (hash(x, z, 8, seed) < r.pebbles * r.density) {
+          push(
+            Kind.Pebble,
+            mid(box, 0, hash(x, z, 9, seed)),
+            y,
+            mid(box, 2, hash(x, z, 50, seed)),
+            hash(x, z, 51, seed) * 6.283,
+            0.6 + 0.6 * hash(x, z, 52, seed),
+            hash(x, z, 53, seed),
+          )
+        }
+      } else if (top === Top.Sand) {
+        span(x, z)
+        if (hash(x, z, 60, seed) < r.shells * r.density) {
+          push(
+            Kind.Shell,
+            mid(box, 0, hash(x, z, 61, seed)),
+            y,
+            mid(box, 2, hash(x, z, 62, seed)),
+            hash(x, z, 63, seed) * 6.283,
+            0.7 + 0.5 * hash(x, z, 64, seed),
+            hash(x, z, 65, seed),
+          )
+        }
+        if (hash(x, z, 66, seed) < r.pebbles * r.density * 1.5) {
+          push(
+            Kind.Pebble,
+            mid(box, 0, hash(x, z, 67, seed)),
+            y,
+            mid(box, 2, hash(x, z, 68, seed)),
+            hash(x, z, 69, seed) * 6.283,
+            0.5 + 0.5 * hash(x, z, 70, seed),
+            hash(x, z, 71, seed),
+          )
+        }
+      } else if (top === Top.Water) {
+        const s = g.surface[i]!
+        const depth = s - y
+        if (depth <= 0) continue
+        // reeds stand in the shallows right by the bank, in clumps along it
+        if (depth <= 2 && nearLand(x, z, 1)) {
+          const along = patch(x * 0.35 + 5, z * 0.35, seed)
+          if (hash(x, z, 80, seed) < r.reeds * r.density * along * 2) {
+            const n = 2 + Math.floor(hash(x, z, 81, seed) * 3)
+            for (let k = 0; k < n; k++)
+              push(
+                Kind.Reed,
+                x + 0.15 + 0.7 * hash(x, z, 82 + k, seed),
+                y,
+                z + 0.15 + 0.7 * hash(x, z, 90 + k, seed),
+                hash(x, z, 98 + k, seed) * 6.283,
+                0.7 + 0.6 * hash(x, z, 106 + k, seed),
+                (s - y) / 2,
+              )
+          }
+        } else if (!nearLand(x, z, 1) && nearLand(x, z, 3) && hash(x, z, 120, seed) < r.lilies * r.density) {
+          // lily pads a little way out, on the surface
+          push(
+            Kind.Lily,
+            x + 0.2 + 0.6 * hash(x, z, 121, seed),
+            s,
+            z + 0.2 + 0.6 * hash(x, z, 122, seed),
+            hash(x, z, 123, seed) * 6.283,
+            0.7 + 0.5 * hash(x, z, 124, seed),
+            hash(x, z, 125, seed),
+          )
+        }
+      }
+    }
+  return m
+}
+
+const mid = (box: number[], o: number, t: number) => box[o]! + (box[o + 1]! - box[o]!) * (0.15 + 0.7 * t)

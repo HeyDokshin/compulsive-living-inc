@@ -128,6 +128,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       get pixelsPerBlock() {
         return game.renderer.pixelsPerBlock
       },
+      get vegetationDensity() {
+        return game.engineConfig.render.vegetation.density
+      },
       follow: (entity) => {
         game.camera.follow = entity
         if (entity) game.camera.placed = true
