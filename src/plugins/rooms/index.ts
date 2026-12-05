@@ -116,6 +116,11 @@ const Config = z.object({
   lamp: Hex.default('#ffc978').meta({ color: true }),
   lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
   evening: z.number().min(0).max(1).default(0.35).meta({ label: 'warm evening light', step: 0.01 }),
+  /** Where lamps get real light (`api.render.lampLights`): how bright a wall lamp lights the room, how far (blocks). */
+  lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),
+  lampReach: z.number().min(0.5).max(12).default(4.5).meta({ label: 'lamp reach', step: 0.1 }),
+  /** …and the room's ambient light at night is this much dimmer then, so the lamps' pools read (0…1). */
+  nightDim: z.number().min(0).max(1).default(0.5).meta({ label: 'night dim', step: 0.01 }),
 })
 type Config = z.infer<typeof Config>
 
@@ -155,6 +160,7 @@ export default definePlugin({
           warm.set(cfg.lamp)
           st.sky.lerp(warm, cfg.evening * night)
           st.ground.lerp(warm, cfg.evening * night * 0.6)
+          if (api.render.lampLights > 0) st.ambient *= 1 - cfg.nightDim * night
         }
         return st
       },
@@ -614,7 +620,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     opacity: 0,
   })
   disposables.push(lampMat, glowMat)
-  const lamps: Array<{ run: WallRun; obj: Obj }> = []
+  // where a wall lamp's light comes from: a little way out into the room, so it doesn't glare on the wall right by it
+  const lightOut = 0.45
+  const lamps: Array<{ run: WallRun; obj: Obj; at: InstanceType<Three['Vector3']> }> = []
   for (const s of sconces) {
     const g = new T.Group()
     const b = new MeshBuilder(tiles)
@@ -636,7 +644,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     glow.position.y += 0.05
     g.add(shade, glow)
     root.add(g)
-    lamps.push({ run: s.run, obj: g })
+    lamps.push({ run: s.run, obj: g, at: new T.Vector3(s.x + inward[0]! * lightOut, s.y, s.z + inward[1]! * lightOut) })
   }
 
   // --- every frame -----------------------------------------------------------------------------------
@@ -685,6 +693,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       glowMat.opacity = Math.min(1, glow) * (0.85 + 0.15 * Math.sin(time * 2.1))
       glowMat.color.set(c.lamp)
       lampMat.emissiveIntensity = glow
+      // the lamps on the far walls light the room (the near ones are hidden with their wall)
+      if (glow > 0.01 && api.render.lampLights > 0)
+        for (const l of lamps) if (l.obj.visible) api.render.lamp(l.at.x, l.at.y, l.at.z, glowMat.color, glow * c.lampLight, c.lampReach)
       if (dust) {
         const m = dust.material as InstanceType<Three['PointsMaterial']>
         m.opacity = Math.min(1, beamMat.opacity * 4.5)

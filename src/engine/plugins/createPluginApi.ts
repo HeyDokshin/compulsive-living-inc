@@ -129,6 +129,10 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       get pixelsPerBlock() {
         return game.renderer.pixelsPerBlock
       },
+      lamp: (x, y, z, c, intensity, reach) => game.renderer.lamps.add(x, y, z, c.r, c.g, c.b, intensity, reach),
+      get lampLights() {
+        return game.engineConfig.render.lamps.lights
+      },
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density
       },

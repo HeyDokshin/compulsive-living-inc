@@ -170,6 +170,22 @@ export const EngineConfigSchema = z.object({
           density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         })
         .prefault({}),
+      /**
+       * Lamps in rooms light what is around them for real (furniture, people, the floor and the walls):
+       * this many point lights go to the lamps that matter most where the camera looks (0: none, only
+       * their glow and painted pools). Brightness scales what plugins ask for; the first `shadows` of
+       * them cast soft shadows.
+       */
+      lamps: z
+        .object({
+          lights: z.number().int().min(0).max(8).default(4).meta({ step: 1 }),
+          intensity: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
+          /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
+          decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+          shadows: z.number().int().min(0).max(2).default(0).meta({ step: 1 }),
+          shadowSize: z.number().int().min(128).max(1024).default(256).meta({ label: 'shadow size', step: 128 }),
+        })
+        .prefault({}),
       /** Windows, lanterns and lamps light up at dusk (models list their glowing palette characters: `glow`). */
       glow: z
         .object({

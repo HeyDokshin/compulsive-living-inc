@@ -20,6 +20,7 @@ import {
   NoToneMapping,
   PCFShadowMap,
   PMREMGenerator,
+  PointLight,
   RGBAFormat,
   Scene,
   Vector3,
@@ -39,6 +40,7 @@ import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
 import { glowUniforms, lightsOn } from './glow'
+import { LAMP_STRIDE, LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
@@ -399,6 +401,7 @@ export class Renderer {
     }
     this.active.update(this.iso.target.x, this.iso.target.z)
     this.updateLight(ctx.dt)
+    this.updateLamps()
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
     styleUniforms.uTime.value += ctx.dt
@@ -617,6 +620,57 @@ export class Renderer {
     // windows and lamps: lit in the evening outside, always in a room
     const g = this.cfg.render.glow
     glowUniforms.uGlow.value = (this.active !== this.island ? g.indoor : lightsOn(light.time, g.on, g.off, g.fade, g.late)) * g.intensity
+  }
+
+  /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`), the frame forgets them. */
+  readonly lamps = new LampList()
+  private readonly bulbs: PointLight[] = []
+  private readonly lampPick = new Int32Array(8)
+  private readonly lampScore = new Float32Array(8)
+
+  /** Real lights for the lamps that matter most where the camera looks (in rooms, as many as the quality level has). */
+  private updateLamps(): void {
+    const c = this.cfg.render.lamps
+    // how many lights there are is part of every lit material's shader: while inside, the count stays
+    // the same (unused ones are dark), and on the island there are none
+    const want = this.active !== this.island ? Math.min(c.lights, this.lampPick.length) : 0
+    while (this.bulbs.length < want) {
+      const b = new PointLight(0xffffff, 0, 1, 2)
+      b.shadow.bias = -0.003
+      b.shadow.normalBias = 0.02
+      b.shadow.radius = 3
+      // a lamp's light sits inside its own shade: what is that close casts no shadow
+      b.shadow.camera.near = 0.5
+      b.visible = false
+      this.scene.add(b)
+      this.bulbs.push(b)
+    }
+    const t = this.iso.target
+    const n = this.lamps.choose(t.x, t.y, t.z, want, this.lampPick, this.lampScore)
+    const d = this.lamps.data
+    for (let i = 0; i < this.bulbs.length; i++) {
+      const b = this.bulbs[i]!
+      b.visible = i < want
+      const shadow = i < c.shadows && this.cfg.render.shadows
+      if (b.castShadow !== shadow) b.castShadow = shadow
+      if (shadow && b.shadow.mapSize.x !== c.shadowSize) {
+        b.shadow.mapSize.set(c.shadowSize, c.shadowSize)
+        b.shadow.map?.dispose()
+        b.shadow.map = null
+      }
+      if (i >= n) {
+        b.intensity = 0
+        continue
+      }
+      const o = this.lampPick[i]! * LAMP_STRIDE
+      b.position.set(d[o]!, d[o + 1]!, d[o + 2]!)
+      b.color.setRGB(d[o + 3]!, d[o + 4]!, d[o + 5]!)
+      b.intensity = d[o + 6]! * c.intensity
+      b.distance = d[o + 7]!
+      b.decay = c.decay
+      b.shadow.camera.far = b.distance
+    }
+    this.lamps.clear()
   }
 
   private sh = new Float32Array(27)

@@ -155,6 +155,15 @@ export interface PluginApi {
     refreshView(entity: Entity): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
+    /**
+     * A lamp shines at (x, y, z) this frame — call every frame it is on. In rooms the quality level
+     * gives the few that matter most where the camera looks a real light (`render.lamps`): warm light
+     * on the furniture, the people, the floor and the walls, fading out by `reach` blocks. `intensity`
+     * is about 1 for a lamp in the evening.
+     */
+    lamp(x: number, y: number, z: number, color: THREE.Color, intensity: number, reach: number): void
+    /** How many lamps get a real light (0: none — a plugin paints its own pools of light instead). */
+    readonly lampLights: number
     /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
     readonly vegetationDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
