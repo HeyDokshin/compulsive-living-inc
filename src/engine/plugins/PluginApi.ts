@@ -6,7 +6,7 @@ import type { SystemDef } from '../loop/Scheduler'
 import type { Components, Entity, GameEvents, GameHooks, Registries, CommandDef, Services } from '../types'
 import type { ComponentType } from 'preact'
 import type { ReadonlySignal, Signal } from '@preact/signals'
-import type { UiSlot, WindowDef } from '../ui/UiHost'
+import type { HudLayout, UiSlot, WindowDef } from '../ui/UiHost'
 import type { InteractionContext, InteractionDef } from '../interact/Interactions'
 import type { SaverDef } from '../save/SaveService'
 import type { LoopHandle, LoopOptions, NoteOptions, PlayOptions } from '../audio/Audio'
@@ -114,6 +114,8 @@ export interface PluginApi {
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
      * (default 256). Shared: don't dispose it. Grey until rendered, then fills in by itself. */
     material(id: string, size?: number): THREE.Texture
+    /** The next drawn frame as a PNG (the 3D picture alone: no HUD). Null if the browser refuses. */
+    snapshot(): Promise<Blob | null>
     /** A voxel model from the `models` registry as a three.js object (appears when loaded). Not added to the scene. */
     voxelModel(id: string, opts?: { scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
     /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
@@ -252,6 +254,10 @@ export interface PluginApi {
     readonly cinema: Signal<boolean>
     /** Show every quiet part of the HUD (`ui.Quiet`) — e.g. while the phone is out. */
     readonly peek: Signal<boolean>
+    /** How much the HUD shows: 'comfortable' (all of it) or 'minimal' (tools, a small map and clock). */
+    readonly layout: Signal<HudLayout>
+    /** Set true and the HUD steps aside for a while (hints, toasts and windows stay) — walking in the minimal layout. */
+    readonly hush: Signal<boolean>
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. */

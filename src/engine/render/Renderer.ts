@@ -412,7 +412,18 @@ export class Renderer {
       this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    // read the picture now, before the browser clears the drawing buffer
+    if (this.pictures.length) {
+      const wanted = this.pictures.splice(0)
+      this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
+    }
     this.govern()
+  }
+
+  private readonly pictures: Array<(b: Blob | null) => void> = []
+  /** The next frame as a PNG (the 3D picture only). */
+  picture(): Promise<Blob | null> {
+    return new Promise((resolve) => this.pictures.push(resolve))
   }
 
   /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */

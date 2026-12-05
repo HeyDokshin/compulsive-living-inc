@@ -66,17 +66,19 @@ export default definePlugin({
     api.events.on('ui:closed', ({ id }) => {
       if (id === 'phone:phone') api.ui.peek.value = false
     })
-    // the button by the clock
+    // a glass phone leaning in the corner by the clock, little apps lit on its screen
     api.ui.slot(
-      'hud.bottomLeft',
+      'hud.bottomRight',
       () => (
         <button type="button" class="cl-phone-button" title={`Телефон (${api.input.keyLabel('phone:open')})`} onClick={open}>
-          {/* a plain little phone: a soft body and a screen */}
-          <svg width="40" height="56" viewBox="0 0 40 56" aria-hidden="true">
-            <rect x="2" y="2" width="36" height="52" rx="12" fill="#fffaf0" stroke="#e8d8bc" stroke-width="3" />
-            <rect x="8" y="9" width="24" height="34" rx="6" fill="#bfe6d0" />
-            <circle cx="20" cy="48" r="2.2" fill="#e0cfb0" />
-          </svg>
+          <span class="cl-phonebtn-body cl-glass">
+            <span class="cl-phonebtn-screen">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </span>
           <ui.Key>{api.input.keyLabel('phone:open')}</ui.Key>
         </button>
       ),

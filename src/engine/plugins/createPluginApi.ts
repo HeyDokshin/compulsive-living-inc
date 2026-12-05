@@ -101,6 +101,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         }
       },
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
       setModel: (e, model) => {
@@ -250,6 +251,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       modalOpen: game.ui.modalOpen,
       cinema: game.ui.cinema,
       peek: game.ui.peek,
+      layout: game.ui.layout,
+      hush: game.ui.hush,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id) => game.icons.item(id),
     },

@@ -182,7 +182,7 @@ api.registries.interactions.register({
 
 ## 9. UI
 
-- Preact-хост поверх canvas. Плагины регистрируют UI в **слотах**: `screen` (весь экран под остальным HUD — полосы, оверлеи), `hud.topLeft`, `hud.topRight`, `hud.bottom`, `hud.bottomLeft`, `hud.bottomRight`, `hud.center`. `api.ui.cinema` — режим сцены: HUD уходит, окна и `screen` остаются.
+- Preact-хост поверх canvas. Плагины регистрируют UI в **слотах**: `screen` (весь экран под остальным HUD — полосы, оверлеи), `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.bottom` (над доком, не нажимается), `hud.dock` (стеклянный док: `ui.DockButton`), `hud.bottomLeft`, `hud.bottomRight`, `hud.center`. `api.ui.cinema` — режим сцены: HUD уходит, окна и `screen` остаются. `api.ui.layout` — «полный» или «минимальный» HUD, `api.ui.hush` — HUD на время в сторону (подсказки и окна остаются).
 - Состояние для UI — через signals, которые плагины выставляют (`api.ui.state`).
 - Общие UI-примитивы в SDK: окно, сетка инвентаря, диалоговое облачко, радиальное меню инструментов, тосты.
 

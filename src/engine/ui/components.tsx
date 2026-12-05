@@ -174,3 +174,58 @@ export function Choices({ items }: { items: Array<[string, () => void] | false |
     </div>
   )
 }
+
+/** Line drawings for HUD buttons (24 × 24, drawn with the text colour). */
+const GLYPHS = {
+  /** A round arrow turning to the left (the camera turns). */
+  'turn-left': '<path d="M5.2 13.4a7.2 7.2 0 1 0 2.4-6.9"/><path d="M4.4 3.8v4.6h4.6"/>',
+  'turn-right': '<path d="M18.8 13.4a7.2 7.2 0 1 1-2.4-6.9"/><path d="M19.6 3.8v4.6H15"/>',
+  /** A little camera with a spark: take a picture. */
+  camera:
+    '<path d="M3.5 9.2a2.4 2.4 0 0 1 2.4-2.4h1.7l1.3-2h5.2l1.3 2h1.7a2.4 2.4 0 0 1 2.4 2.4v7.4a2.4 2.4 0 0 1-2.4 2.4H5.9a2.4 2.4 0 0 1-2.4-2.4z"/><circle cx="11.5" cy="12.8" r="3.1"/><path d="M20.5 2.6v3.6M18.7 4.4h3.6"/>',
+  /** Four soft squares: everything in the pockets. */
+  grid: '<rect x="4" y="4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="2"/>',
+  /** An open hand: nothing held. */
+  hand: '<path d="M8 12.5V6.2a1.5 1.5 0 0 1 3 0v5.3M11 11V4.7a1.5 1.5 0 0 1 3 0V11M14 11.2V6.2a1.5 1.5 0 0 1 3 0v7.3a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-4.6-2.2l-2.6-3.3a1.5 1.5 0 0 1 2.3-1.9L8 15"/>',
+} as const
+export type GlyphName = keyof typeof GLYPHS
+
+export function Glyph({ name, size = 24 }: { name: GlyphName; size?: number }) {
+  return (
+    <svg
+      class="cl-glyph"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: GLYPHS[name] }}
+    />
+  )
+}
+
+/**
+ * A round button of the glass dock (slot 'hud.dock'). `tool`: a big one with an item's picture;
+ * `small`: a glyph. `extra` buttons stay out of the minimal layout; `place` names it for the phone
+ * layout, which may move it out of the dock (`cl-dock-<place>`).
+ */
+export function DockButton(props: {
+  children: ComponentChildren
+  title: string
+  onClick: () => void
+  kind?: 'tool' | 'small'
+  selected?: boolean
+  extra?: boolean
+  place?: string
+}) {
+  const cls = `cl-dock-btn ${props.kind ?? 'small'}${props.extra ? ' cl-dock-extra' : ''}${props.place ? ` cl-dock-${props.place}` : ''}`
+  return (
+    <button type="button" class={cls} title={props.title} aria-label={props.title} aria-pressed={props.selected} onClick={props.onClick}>
+      {props.children}
+    </button>
+  )
+}

@@ -36,10 +36,20 @@ const CSS = `
   border: 3px solid #fffaf0; box-sizing: border-box; }
 .cl-ms-dot.done { background: #f2b84b; }
 .cl-ms-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
-.cl-phone-button { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none;
-  cursor: pointer; padding: 0; margin-right: 6px; }
-.cl-phone-button svg { display: block; filter: drop-shadow(0 5px 10px rgba(70, 50, 30, 0.3)); transition: transform 0.25s cubic-bezier(.3, 1.4, .5, 1); }
-.cl-phone-button:hover svg { transform: translateY(-3px) rotate(-4deg); }
+/* the HUD's button: a glass phone leaning in the corner, its screen lit with little apps (size: --cl-phone-size, per layout) */
+.cl-phone-button { --ph: var(--cl-phone-size, 96px); pointer-events: auto; position: relative; border: 0; background: none; padding: 0; cursor: pointer; transform: rotate(-8deg);
+  transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+.cl-phone-button:hover { transform: rotate(-3deg) translateY(-4px) scale(1.04); }
+.cl-phonebtn-body { display: block; width: calc(var(--ph) * .62); height: var(--ph); border-radius: calc(var(--ph) * .2); padding: calc(var(--ph) * .07); }
+.cl-phonebtn-screen { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: calc(var(--ph) * .05); width: 100%; height: 100%;
+  border-radius: calc(var(--ph) * .14); padding: calc(var(--ph) * .09) calc(var(--ph) * .07);
+  background: linear-gradient(160deg, rgba(191, 230, 208, .9), rgba(127, 207, 176, .78)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.cl-phonebtn-screen i { aspect-ratio: 1; border-radius: 32%; background: rgba(255, 250, 240, .9); box-shadow: 0 1px 2px rgba(40, 80, 60, .18); }
+.cl-phonebtn-screen i:nth-child(2) { background: var(--ui-accent-2); }
+.cl-phonebtn-screen i:nth-child(3) { background: var(--ui-gold); }
+.cl-phone-button .cl-key { position: absolute; right: -8px; bottom: -6px; transform: rotate(8deg); }
+
+.cl-phone-button:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 4px; }
 `
 
 let styled = false

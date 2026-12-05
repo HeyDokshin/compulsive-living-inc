@@ -52,7 +52,7 @@ import { ParticleDefSchema, type ParticleDef } from './fx/defs'
 import { BlockSchema, PrefabSchema, type BlockDef, type CommandDef, type Entity, type GameEvents, type GameHooks, type PrefabDef } from './types'
 import { createLogger } from './util/log'
 import { TimeService, type SavedTime } from './time/TimeService'
-import { Clock } from './time/Clock'
+import { ClockPill, DateCard } from './time/Clock'
 import { Blockers } from './world/Blockers'
 import { fromCorner, Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from './world/Interiors'
 import { VoxelWorld } from './world/VoxelWorld'
@@ -650,7 +650,9 @@ export class Game {
     this.input.define('engine:menu', ['Pad9'], 'engine', 'Меню')
     this.input.on('engine:menu', toggleMenu)
     this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }) }, 'engine')
-    this.ui.slot('hud.bottomLeft', () => h(Clock, { game: this }), 'engine', 10)
+    this.ui.slot('hud.top', () => h(ClockPill, { game: this, place: 'top' }), 'engine', 0)
+    this.ui.slot('hud.bottomRight', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 10)
+    this.ui.slot('hud.bottom', () => h(DateCard, { game: this }), 'engine', -10)
     this.ui.slot('hud.topRight', () => h(FpsMeter, { game: this }), 'engine', 100)
   }
 }

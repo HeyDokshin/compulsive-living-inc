@@ -63,3 +63,46 @@ export function formatDate(g: GameDate): string {
 export function formatTime(g: GameDate): string {
   return `${String(Math.floor(g.hour)).padStart(2, '0')}:${String(g.minute).padStart(2, '0')}`
 }
+
+const WEEKDAYS_LONG = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
+const MONTHS_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+
+/** The day in full, in two lines: 'Пятница,' and '26 ноября'. */
+export function formatLongDate(g: GameDate): [string, string] {
+  return [`${WEEKDAYS_LONG[g.weekday]},`, `${g.day} ${MONTHS_OF[g.month]}`]
+}
+
+/** Signs of the zodiac; [m] is the one a month starts in (January: Capricorn). */
+const SIGNS = ['Козерог', 'Водолей', 'Рыбы', 'Овен', 'Телец', 'Близнецы', 'Рак', 'Лев', 'Дева', 'Весы', 'Скорпион', 'Стрелец']
+/** Day of each month the next sign begins. */
+const SIGN_STARTS = [20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22]
+
+export function zodiacOf(month: number, day: number): string {
+  return day >= SIGN_STARTS[month]! ? SIGNS[(month + 1) % 12]! : SIGNS[month]!
+}
+
+/** Days from one new moon to the next. */
+const SYNODIC = 29.530588853
+/** A new moon: 6 January 2000, 18:14 UTC. */
+const NEW_MOON_MS = Date.UTC(2000, 0, 6, 18, 14)
+export const MOON_PHASES = [
+  'новолуние',
+  'молодая луна',
+  'первая четверть',
+  'растущая луна',
+  'полнолуние',
+  'убывающая луна',
+  'последняя четверть',
+  'старая луна',
+] as const
+
+/** The moon's age in days since the last new moon (0…29.5). */
+export function moonAge(ms: number): number {
+  const d = (ms - NEW_MOON_MS) / DAY_MS
+  return ((d % SYNODIC) + SYNODIC) % SYNODIC
+}
+
+/** Which of the eight phases the moon is in (0 = new, 4 = full). */
+export function moonPhase(ms: number): number {
+  return Math.floor((moonAge(ms) / SYNODIC) * 8 + 0.5) % 8
+}

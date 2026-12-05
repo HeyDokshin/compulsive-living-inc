@@ -7,10 +7,31 @@ import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } fr
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
 
-/** Places on screen where plugins can put UI. */
-export type UiSlot = 'screen' | 'hud.topLeft' | 'hud.topRight' | 'hud.bottomLeft' | 'hud.bottom' | 'hud.bottomRight' | 'hud.center' | 'menu'
+/**
+ * Places on screen where plugins can put UI. 'hud.top' is the middle of the top edge; 'hud.dock' the
+ * glass dock at the bottom (its buttons sit in one panel: `ui.DockButton`); 'hud.bottom' stands above
+ * the dock (hints, the date card — not clickable).
+ */
+export type UiSlot =
+  'screen' | 'hud.top' | 'hud.topLeft' | 'hud.topRight' | 'hud.bottomLeft' | 'hud.bottom' | 'hud.dock' | 'hud.bottomRight' | 'hud.center' | 'menu'
 /** Slots of the HUD ('menu' is drawn by the Esc menu). 'screen' covers the whole screen under the rest (overlays, bars). */
-export const UI_SLOTS: UiSlot[] = ['screen', 'hud.topLeft', 'hud.topRight', 'hud.bottomLeft', 'hud.bottom', 'hud.bottomRight', 'hud.center']
+export const UI_SLOTS: UiSlot[] = [
+  'screen',
+  'hud.top',
+  'hud.topLeft',
+  'hud.topRight',
+  'hud.bottomLeft',
+  'hud.bottom',
+  'hud.dock',
+  'hud.bottomRight',
+  'hud.center',
+]
+
+/**
+ * How much the HUD shows: 'comfortable' — everything (the full dock, a big map, the clock in the
+ * corner); 'minimal' — the tools, a small map and clock, and nothing at all while walking (`hush`).
+ */
+export type HudLayout = 'comfortable' | 'minimal'
 
 interface SlotEntry {
   key: number
@@ -152,6 +173,10 @@ export class UiHost {
   readonly touch = signal(false)
   /** Everything on the HUD shows, quiet parts included (`ui.Quiet`) — e.g. while the phone is out. */
   readonly peek = signal(false)
+  /** How much the HUD shows (`data-layout` on the root). */
+  readonly layout = signal<HudLayout>('comfortable')
+  /** The HUD steps aside for a while (walking in the minimal layout); hints, toasts and windows stay. */
+  readonly hush = signal(false)
 
   /** A soft fade over the whole screen (after a jump to another place: no hard cut). */
   flash(): void {
@@ -210,6 +235,11 @@ export class UiHost {
     effect(() => {
       if (this.touch.value) root.dataset.touch = ''
       else delete root.dataset.touch
+    })
+    effect(() => {
+      root.dataset.layout = this.layout.value
+      if (this.hush.value) root.dataset.hush = ''
+      else delete root.dataset.hush
     })
     parent.appendChild(root)
     render(<Root host={this} />, root)
