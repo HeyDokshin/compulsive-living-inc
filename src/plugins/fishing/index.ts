@@ -7,6 +7,7 @@
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { judgeReel, planBite, type BitePlan } from './bite'
 import { WaterFx } from './fx'
+import { outlineMesh, sideProfile } from './outline'
 
 const Config = z.object({
   maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max shadows', step: 1 }),
@@ -44,6 +45,10 @@ const Config = z.object({
   /** Shadow length for size 1 and 6 (blocks). */
   shadowMin: z.number().min(0.1).max(2).default(0.35).meta({ step: 0.05 }),
   shadowMax: z.number().min(0.2).max(3).default(1.3).meta({ step: 0.05 }),
+  /** A shadow's shape is its fish's side outline: how wide it is from above for how tall from the side,
+   * and the soft rim (share of its length). */
+  shadowWidth: z.number().min(0.2).max(2.5).default(1.3).meta({ label: 'shadow width', step: 0.01 }),
+  shadowFeather: z.number().min(0).max(0.2).default(0.05).meta({ label: 'shadow feather', step: 0.005 }),
 })
 type Config = z.infer<typeof Config>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
@@ -127,10 +132,46 @@ export default definePlugin({
     }
 
     // --- shadows -------------------------------------------------------------------------------
-    const geo = new T.CircleGeometry(0.5, 18)
-    geo.rotateX(-Math.PI / 2)
-    const mat = api.render.stylize(new T.MeshBasicMaterial({ color: '#173847', transparent: true, opacity: cfg.shadowOpacity, depthWrite: false }))
-    api.config.onChange(() => (mat.opacity = cfg.shadowOpacity))
+    // each species its own shape, from its model (made once, on its first shadow)
+    type Geo = NonNullable<ConstructorParameters<typeof T.Mesh>[0]>
+    const shapes = new Map<string, Geo>()
+    /** White, with the rim's fade as alpha: the material gives the colour. */
+    const geometry = (position: Float32Array, alpha: Float32Array | null, index: Uint16Array | null): Geo => {
+      const g: Geo = new T.BufferGeometry()
+      g.setAttribute('position', new T.BufferAttribute(position, 3))
+      const rgba = new Float32Array((position.length / 3) * 4).fill(1)
+      if (alpha) for (let i = 0; i < alpha.length; i++) rgba[i * 4 + 3] = alpha[i]!
+      g.setAttribute('color', new T.BufferAttribute(rgba, 4))
+      if (index) g.setIndex(new T.BufferAttribute(index, 1))
+      return g
+    }
+    // a fish without a model: a plain oval
+    const oval = new T.CircleGeometry(0.5, 18).rotateX(-Math.PI / 2).scale(1, 1, 0.48)
+    const fallback = geometry(oval.attributes.position!.array as Float32Array, null, oval.index!.array as Uint16Array)
+    oval.dispose()
+    const shapeOf = (s: SpeciesDef): Geo => {
+      const had = shapes.get(s.id)
+      if (had) return had
+      const layers = api.registry('models').get(s.model)?.layers
+      const m = layers ? outlineMesh(sideProfile(layers), cfg.shadowWidth, cfg.shadowFeather) : null
+      const g = m?.index.length ? geometry(m.position, m.alpha, m.index) : fallback
+      shapes.set(s.id, g)
+      return g
+    }
+    const dropShapes = () => {
+      for (const g of shapes.values()) if (g !== fallback) g.dispose()
+      shapes.clear()
+    }
+    const mat = api.render.stylize(
+      new T.MeshBasicMaterial({ color: '#173847', transparent: true, opacity: cfg.shadowOpacity, depthWrite: false, vertexColors: true }),
+    )
+    api.config.onChange(() => {
+      mat.opacity = cfg.shadowOpacity
+      // the shapes' settings may have changed: made again, the shadows swimming now too
+      dropShapes()
+      for (const f of fish) f.mesh.geometry = shapeOf(f.species)
+    })
+    api.onDispose(() => (dropShapes(), fallback.dispose()))
     const fish: Fish[] = []
     // One tracked container: shadows, bobber and line come and go as its children.
     const group = api.render.add(new T.Group())
@@ -171,7 +212,7 @@ export default definePlugin({
       if (!species) return null
       const y = waterTop(x, z)
       const len = cfg.shadowMin + ((species.size - 1) / 5) * (cfg.shadowMax - cfg.shadowMin)
-      const mesh = new T.Mesh(geo, mat)
+      const mesh = new T.Mesh(shapeOf(species), mat)
       mesh.scale.setScalar(0.001)
       mesh.renderOrder = 2
       group.add(mesh)
@@ -423,7 +464,7 @@ export default definePlugin({
             }
           }
           if (f.state !== 'flee' && f.fade < 1) f.fade = Math.min(1, f.fade + dt / cfg.fadeIn)
-          f.mesh.scale.set(f.len * f.fade, 1, f.len * 0.48 * f.fade)
+          f.mesh.scale.setScalar(f.len * f.fade)
           f.bump = Math.max(0, f.bump - dt * 3)
           const bx = Math.sin(f.heading) * f.bump * 0.18
           const bz = Math.cos(f.heading) * f.bump * 0.18
