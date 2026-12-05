@@ -79,6 +79,11 @@ export const ModelDefSchema = z.looseObject({
     })
     .optional(),
   /**
+   * What lights up at dusk (windows, lanterns, lamp shades): palette character → how much (0…1). The
+   * light is warm, as strong as the hour asks (`render.glow` in the engine config), and blooms.
+   */
+  glow: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  /**
    * A drawn face on round rigs (expressions, blinking, talking — the `faces` plugin): where it sits on the
    * front of this model, which painted voxels it replaces, and its look.
    */

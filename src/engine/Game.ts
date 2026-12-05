@@ -625,7 +625,10 @@ export class Game {
       this.audio.listener.x = this.renderer.iso.target.x
       this.audio.listener.z = this.renderer.iso.target.z
       this.time.tick(ctx.dt, this.loop.paused)
-      if (this.engineConfig.time.drivesLight) this.engineConfig.light.time = this.time.now().hour
+      // the clock lights the island; the title has its own hour (sunset)
+      this.title.tick(ctx.dt)
+      const titleHour = this.title.visible.value ? this.engineConfig.title.hour : -1
+      if (this.engineConfig.time.drivesLight) this.engineConfig.light.time = titleHour >= 0 ? titleHour : this.time.now().hour
       this.renderer.render(ctx)
       this.sessions.tick(ctx.dt, this.loop.paused)
       if (!this.engineConfig.debug.showPanel) return

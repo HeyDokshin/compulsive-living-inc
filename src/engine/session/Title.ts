@@ -34,8 +34,43 @@ export class Title {
         if (!this.busy.value) this.view.value = 'main'
       },
     }
-    g.camera.cinematic = g.engineConfig.title
+    this.drift = { ...g.engineConfig.title }
+    this.findVillage()
+    g.camera.cinematic = this.drift
     this.visible.value = true
+  }
+
+  /** The drifting camera while the title is up (its centre follows the village as it appears). */
+  private drift: { zoom: number; orbit: number; orbitSpeed: number; center?: { x: number; z: number } } | null = null
+  private readonly center = { x: 0, z: 0 }
+  private lookIn = 0
+
+  /** Every frame while the title is up: the village may appear after the title (a backdrop loading). */
+  tick(dt: number): void {
+    if (!this.visible.value || (this.lookIn -= dt) > 0) return
+    this.lookIn = 1
+    this.findVillage()
+  }
+
+  /** Circle the middle of the island's buildings (things standing on several cells), if there are any. */
+  private findVillage(): void {
+    const d = this.drift
+    const t = this.game.engineConfig.title
+    if (!d) return
+    let x = 0
+    let z = 0
+    let n = 0
+    if (t.village)
+      for (const e of this.game.entities.world.with('blocker', 'transform')) {
+        if ((e.blocker.w ?? 1) * (e.blocker.d ?? 1) < t.buildingCells) continue
+        x += e.transform.x
+        z += e.transform.z
+        n++
+      }
+    if (!n) return void delete d.center
+    this.center.x = x / n
+    this.center.z = z / n
+    d.center = this.center
   }
 
   /** Into the game: the camera glides down to the player. */

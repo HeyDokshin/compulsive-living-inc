@@ -25,6 +25,7 @@ import {
 import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
+import { withGlow } from '../render/glow'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
 import { buildSmoothGeometry } from './smoothMesh'
@@ -42,6 +43,8 @@ export class ModelLibrary {
   private ready = new Map<string, VoxelModel | null>()
   private geometries = new Map<string, BufferGeometry>()
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
+  /** The same, for models with parts that light up at dusk (`glow`). */
+  private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
   look: CharacterLook = { round: true, fur: true, faces: true, fabric: true, maxShells: 12, furFrom: 2.4, furFull: 6 }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
@@ -210,6 +213,7 @@ export class ModelLibrary {
       const amount = data.colorIndex.map((ci) => def.fur?.keys[chars[ci - 1] ?? ''] ?? 0)
       geo.setAttribute('fur', new Float32BufferAttribute(amount, 1))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
       // Shells: a coarser copy of the same surface (fluff hides the difference; ~half the
       // triangles, drawn many times over), only where fur grows.
@@ -469,12 +473,14 @@ export class ModelLibrary {
     const fabric = this.fabricSlots(def, geo)
     const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
-    if (!fabric && !pat && !map) return this.material
+    const glow = !!geo.getAttribute('glow')
+    if (!fabric && !pat && !map) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}`
+    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat = createCharacterMaterial(undefined, fabric, pat)
+      if (glow) withGlow(mat)
       if (map) {
         mat.map = map
         mat.alphaTest = 0.5
@@ -507,6 +513,7 @@ export class ModelLibrary {
       const data = buildSmoothGeometry(model, pivot, { ...round, keep: round.keep ?? 0.62 })
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     if (!geo && style === 'auto') {
@@ -532,6 +539,7 @@ export class ModelLibrary {
       const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette }, b)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     if (!geo) {
@@ -540,6 +548,7 @@ export class ModelLibrary {
       const data = buildVoxelGeometry(model, pivot, maxMerge)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     return { geo, key }
@@ -689,3 +698,18 @@ function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
 }
 
 export { surfaceFor } from './thingMesh'
+
+/** Per vertex, how much it lights up at dusk (the model's `glow`); nothing when none does. */
+function setGlow(geo: BufferGeometry, colorIndex: ArrayLike<number>, def: ModelDef): void {
+  const g = def.glow
+  if (!g) return
+  const chars = Object.keys(def.palette)
+  const w = new Float32Array(colorIndex.length)
+  let any = false
+  for (let i = 0; i < colorIndex.length; i++) {
+    const v = g[chars[colorIndex[i]! - 1] ?? ''] ?? 0
+    w[i] = v
+    if (v > 0) any = true
+  }
+  if (any) geo.setAttribute('glow', new Float32BufferAttribute(w, 1))
+}

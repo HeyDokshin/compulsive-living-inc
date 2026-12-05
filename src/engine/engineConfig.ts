@@ -170,6 +170,24 @@ export const EngineConfigSchema = z.object({
           density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         })
         .prefault({}),
+      /** Windows, lanterns and lamps light up at dusk (models list their glowing palette characters: `glow`). */
+      glow: z
+        .object({
+          /** Hours: lights come on, go out (they fade in and out over `fade` hours). */
+          on: z.number().min(12).max(23).default(17.6).meta({ step: 0.1 }),
+          off: z.number().min(0).max(11).default(6.4).meta({ step: 0.1 }),
+          fade: z.number().min(0.1).max(4).default(0.9).meta({ step: 0.05 }),
+          /** Share left after midnight (a night-light). */
+          late: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+          /** Brightness of the light (HDR: above 1 it blooms). */
+          intensity: z.number().min(0).max(8).default(2.4).meta({ step: 0.1 }),
+          color: z.string().default('#ffc57a').meta({ color: true }),
+          /** How much of the light is the warm colour (the rest is the thing's own colour). */
+          warm: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          /** In a room the lamps are on, day or night. */
+          indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
+        })
+        .prefault({}),
       /** Round, plush characters: smooth parts, fur and hair, drawn faces. */
       characters: z
         .object({
@@ -413,6 +431,12 @@ export const EngineConfigSchema = z.object({
       orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
       /** Seconds of the slow zoom-in when the game starts. */
       glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
+      /** Light of the backdrop: this hour (sunset, windows lighting up); -1 — the clock's own. */
+      hour: z.number().min(-1).max(24).default(18.1).meta({ step: 0.1 }),
+      /** Circle the village (the buildings' middle) instead of the island's middle. */
+      village: z.boolean().default(true),
+      /** Things standing on at least this many cells count as buildings. */
+      buildingCells: z.number().int().min(1).max(64).default(6).meta({ step: 1 }),
     })
     .prefault({}),
   mods: z

@@ -38,6 +38,7 @@ import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
+import { glowUniforms, lightsOn } from './glow'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
@@ -168,6 +169,8 @@ export class Renderer {
   /** Re-apply config values that are not read every frame. */
   applyConfig(): void {
     const { render, light, debug } = this.cfg
+    glowUniforms.uGlowColor.value.set(render.glow.color)
+    glowUniforms.uGlowWarm.value = render.glow.warm
     this.renderer.shadowMap.enabled = render.shadows
     this.sun.castShadow = render.shadows
     if (this.sun.shadow.mapSize.x !== render.shadowMapSize) {
@@ -595,6 +598,9 @@ export class Renderer {
       this.probe.intensity = 0
     }
     this.placeSun(dir)
+    // windows and lamps: lit in the evening outside, always in a room
+    const g = this.cfg.render.glow
+    glowUniforms.uGlow.value = (this.active !== this.island ? g.indoor : lightsOn(light.time, g.on, g.off, g.fade, g.late)) * g.intensity
   }
 
   private sh = new Float32Array(27)
