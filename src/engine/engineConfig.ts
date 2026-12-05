@@ -421,7 +421,7 @@ export const EngineConfigSchema = z.object({
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.24).meta({ step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.3).meta({ step: 0.01 }),
           contrast: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
           warmth: z.number().min(-1).max(1).default(0.3).meta({ step: 0.01 }),
           lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),

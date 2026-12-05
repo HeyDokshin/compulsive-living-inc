@@ -9,7 +9,7 @@
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
 import { growMeadow, Kind, KINDS, STRIDE, Top, type Meadow, type MeadowGround } from './scatter'
-import { cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, type Shape } from './shapes'
+import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, type Shape } from './shapes'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -49,6 +49,31 @@ const Config = z.object({
   shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
   reed: z.object({ root: color().default('#4f7d3c'), tip: color().default('#b9c97c'), head: color().default('#7a4a2b') }).prefault({}),
   lily: z.object({ root: color().default('#3f8c45'), tip: color().default('#86c56a') }).prefault({}),
+  /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
+  bushes: z
+    .object({
+      edge: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+      near: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
+      field: z.number().min(0).max(0.2).default(0.012).meta({ step: 0.002 }),
+      root: color().default('#356b2e'),
+      tip: color().default('#8ccc58'),
+      /** Some lean to this (flowering, or yellower). */
+      alt: color().default('#b6d36a'),
+      sway: z.number().min(0).max(0.3).default(0.025).meta({ step: 0.005 }),
+    })
+    .prefault({}),
+  /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
+  blooms: z
+    .object({
+      share: z.number().min(0).max(1).default(0.28).meta({ step: 0.01 }),
+      per: z.number().min(0).max(5).default(2.2).meta({ step: 0.1 }),
+      mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
+      height: z.number().min(0.05).max(0.8).default(0.24).meta({ step: 0.01 }),
+      stem: color().default('#4f8c35'),
+      leaf: color().default('#86c95e'),
+      colors: z.array(color()).length(4).default(['#fbf6ea', '#ffd45c', '#f5a0bd', '#b7a2f2']),
+    })
+    .prefault({}),
   /** Region size (blocks) of the grass meshes: whole regions off screen are skipped. */
   region: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
@@ -75,7 +100,21 @@ export default definePlugin({
       dirty = false
       density = api.render.vegetationDensity
       ground = readGround(api, cfg, ground)
-      meadow = growMeadow(ground, api.world.seed, { ...cfg, density }, meadow)
+      meadow = growMeadow(
+        ground,
+        api.world.seed,
+        {
+          ...cfg,
+          density,
+          bushEdge: cfg.bushes.edge,
+          bushNear: cfg.bushes.near,
+          bushField: cfg.bushes.field,
+          bloomShare: cfg.blooms.share,
+          bloomPer: cfg.blooms.per,
+          bloomMix: cfg.blooms.mix,
+        },
+        meadow,
+      )
       view.build(meadow)
     }
     api.systems.add({
@@ -162,7 +201,7 @@ attribute float shade;
 uniform vec3 uRoot;
 uniform vec3 uTip;
 uniform vec3 uAlt;
-uniform vec3 uHead;
+uniform vec3 uHeads[4];
 uniform float uAltAmount;
 uniform float uSwayAmp;
 uniform float uGrow;
@@ -207,7 +246,8 @@ const VERTEX_BODY = `
   transformed += transpose(im) * off / dot(im[0], im[0]);
   // colour: root to tip, the tip leaning to the alternative where the tint says
   vec3 tip = mix(uTip, uAlt, smoothstep(0.55, 0.9, inst.r) * uAltAmount);
-  vMeadowColor = shade < 0.0 ? uHead : mix(uRoot, tip, shade) * (0.92 + 0.16 * inst.r);
+  // heads (petals, seed heads): one of four colours by the tint
+  vMeadowColor = shade < 0.0 ? uHeads[int(clamp(inst.r, 0.0, 0.999) * 4.0)] : mix(uRoot, tip, shade) * (0.92 + 0.16 * inst.r);
 }
 `
 
@@ -215,7 +255,8 @@ interface KindLook {
   root: Color
   tip: Color
   alt: Color
-  head: Color
+  /** Four head colours (the same four for most kinds). */
+  heads: Color[]
   altAmount: number
   sway: number
 }
@@ -245,7 +286,14 @@ class MeadowView {
     this.walkers = api.entities.world.with('biped', 'transform')
     this.focus = new this.T.Vector3()
     for (let k = 0; k < KINDS; k++) {
-      const look: KindLook = { root: new this.T.Color(), tip: new this.T.Color(), alt: new this.T.Color(), head: new this.T.Color(), altAmount: 0, sway: 0 }
+      const look: KindLook = {
+        root: new this.T.Color(),
+        tip: new this.T.Color(),
+        alt: new this.T.Color(),
+        heads: [0, 1, 2, 3].map(() => new this.T.Color()),
+        altAmount: 0,
+        sway: 0,
+      }
       this.looks.push(look)
       this.materials.push(this.material(look))
     }
@@ -264,7 +312,7 @@ class MeadowView {
       uRoot: { value: look.root },
       uTip: { value: look.tip },
       uAlt: { value: look.alt },
-      uHead: { value: look.head },
+      uHeads: { value: look.heads },
       uAltAmount: {
         get value() {
           return look.altAmount
@@ -296,7 +344,16 @@ class MeadowView {
   reshape(): void {
     for (const g of this.geometries) g.dispose()
     const c = this.cfg
-    const shapes: Shape[] = [tuftShape(c.blades, c.height), cloverShape(), pebbleShape(), shellShape(), reedShape(c.reedHeight), lilyShape()]
+    const shapes: Shape[] = [
+      tuftShape(c.blades, c.height),
+      cloverShape(),
+      pebbleShape(),
+      shellShape(),
+      reedShape(c.reedHeight),
+      lilyShape(),
+      bushShape(),
+      bloomShape(c.blooms.height),
+    ]
     this.geometries = shapes.map((s) => {
       const g: Geometry = new this.T.BufferGeometry()
       g.setAttribute('position', new this.T.BufferAttribute(s.position, 3))
@@ -313,12 +370,12 @@ class MeadowView {
   season(s: Season): void {
     this.seasonNow = s
     const c = this.cfg
-    const set = (k: Kind, root: string, tip: string, alt = tip, altAmount = 0, sway = 0, head = root) => {
+    const set = (k: Kind, root: string, tip: string, alt = tip, altAmount = 0, sway = 0, head: string | readonly string[] = root) => {
       const l = this.looks[k]!
       l.root.set(root)
       l.tip.set(tip)
       l.alt.set(alt)
-      l.head.set(head)
+      for (let i = 0; i < 4; i++) l.heads[i]!.set(typeof head === 'string' ? head : head[i % head.length]!)
       l.altAmount = altAmount
       l.sway = sway
     }
@@ -328,6 +385,10 @@ class MeadowView {
     set(Kind.Shell, c.shell.root, c.shell.tip)
     set(Kind.Reed, c.reed.root, c.reed.tip, c.grassTip.autumn, s === 'autumn' ? 0.8 : 0.2, c.sway * 1.4, c.reed.head)
     set(Kind.Lily, c.lily.root, c.lily.tip, c.lily.tip, 0, c.sway * 0.15)
+    // bushes turn with the year like the grass does, a little
+    const b = c.bushes
+    set(Kind.Bush, b.root, b.tip, s === 'autumn' ? c.grassTip.autumn : b.alt, s === 'autumn' ? 0.7 : 0.3, b.sway)
+    set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
   }
 
   /** Snow on the ground (0…1): that share of the plants is under it. */
@@ -379,7 +440,8 @@ class MeadowView {
         mesh.computeBoundingSphere()
         if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway, and the world's curve
         mesh.frustumCulled = split
-        mesh.castShadow = false
+        // bushes are few and big enough to cast a shadow
+        mesh.castShadow = k === Kind.Bush
         mesh.receiveShadow = true
         mesh.visible = this.visible && !this.api.interiors.current
         this.api.render.add(mesh)

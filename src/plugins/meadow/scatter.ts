@@ -53,6 +53,17 @@ export interface MeadowRules {
    */
   clump?: number
   tall?: number
+  /**
+   * Bushes: chance per lawn cell at the foot of a terrace, next to something standing (a tree, a rock,
+   * a house), and anywhere (in patches).
+   */
+  bushEdge?: number
+  bushNear?: number
+  bushField?: number
+  /** Wildflowers: the share of the lawn their patches cover, flowers per cell there, how many colours a patch mixes (0…1). */
+  bloomShare?: number
+  bloomPer?: number
+  bloomMix?: number
 }
 
 /** One thing that grows or lies there: kinds are drawn one mesh each. */
@@ -63,8 +74,10 @@ export const enum Kind {
   Shell = 3,
   Reed = 4,
   Lily = 5,
+  Bush = 6,
+  Bloom = 7,
 }
-export const KINDS = 6
+export const KINDS = 8
 
 /**
  * Per kind, 6 numbers per item: x, y, z (where its base stands), turn (radians), size (1 = usual),
@@ -214,6 +227,58 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             0.6 + 0.6 * hash(x, z, 52, seed),
             hash(x, z, 53, seed),
           )
+        }
+        if (bare < 0.2) {
+          // bushes: at the foot of terraces, by what stands on the lawn, now and then in the open
+          let wallX = 0
+          let wallZ = 0
+          let near = false
+          for (let d = 0; d < 4; d++) {
+            const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0)
+            const nz = z + (d === 2 ? 1 : d === 3 ? -1 : 0)
+            if (!inside(nx, nz)) continue
+            const j = at(nx, nz)
+            if (g.land[j]! > y) ((wallX += nx - x), (wallZ += nz - z))
+            if (g.blocked && g.blocked[j] === 1) near = true
+          }
+          const wall = wallX !== 0 || wallZ !== 0
+          const chance = (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
+          if (chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
+            push(
+              Kind.Bush,
+              x + 0.5 + wallX * 0.22 + (hash(x, z, 91, seed) - 0.5) * 0.3,
+              y,
+              z + 0.5 + wallZ * 0.22 + (hash(x, z, 92, seed) - 0.5) * 0.3,
+              hash(x, z, 93, seed) * 6.283,
+              0.75 + 0.5 * hash(x, z, 94, seed),
+              hash(x, z, 95, seed),
+            )
+          }
+          // wildflowers in patches, each patch mostly one or two colours
+          const share = r.bloomShare ?? 0
+          if (share > 0) {
+            const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
+            const inPatch = (bp - (1 - share)) / Math.max(0.05, share)
+            if (inPatch > 0) {
+              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density
+              let n = Math.floor(want)
+              if (hash(x, z, 100, seed) < want - n) n++
+              const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)
+              for (let k = 0; k < Math.min(n, 5); k++) {
+                const own = hash(x, z, 110 + k, seed)
+                const c = own < (r.bloomMix ?? 0.25) ? hash(x, z, 120 + k, seed) : hue
+                push(
+                  Kind.Bloom,
+                  mid(box, 0, hash(x, z, 130 + k, seed)),
+                  y,
+                  mid(box, 2, hash(x, z, 140 + k, seed)),
+                  hash(x, z, 150 + k, seed) * 6.283,
+                  0.8 + 0.45 * hash(x, z, 160 + k, seed),
+                  Math.min(0.999, c),
+                )
+              }
+            }
+          }
         }
       } else if (top === Top.Sand) {
         span(x, z)

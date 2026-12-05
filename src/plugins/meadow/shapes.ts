@@ -243,3 +243,69 @@ export function lilyShape(): Shape {
   dome(o, 0, 0.01, 0, 0.26, 14, 0.008, 1, 1, 0.8, 0.3, 0.6)
   return o.done()
 }
+
+/**
+ * A ball of leaves (lat-long, a few rows), its surface lumpy so it reads as foliage, not a sphere;
+ * normals out and a little up (soft, painted light), `shade` from the dark inside below to the lit top.
+ */
+function leafBall(o: Builder, cx: number, cy: number, cz: number, r: number, seed: number): void {
+  const rows = 5
+  const cols = 9
+  const start = o.p.length / 3
+  for (let j = 0; j <= rows; j++) {
+    const v = j / rows
+    const phi = v * Math.PI
+    for (let i = 0; i < cols; i++) {
+      const th = (i / cols) * Math.PI * 2 + (j % 2) * (Math.PI / cols)
+      const bump = j === 0 || j === rows ? 1 : 0.86 + 0.28 * rnd(i + seed * 7, j + seed * 13)
+      const nx = Math.sin(phi) * Math.cos(th)
+      const ny = Math.cos(phi)
+      const nz = Math.sin(phi) * Math.sin(th)
+      // a flatter underside: it sits on the ground
+      const y = cy + ny * r * (ny < 0 ? 0.55 : 0.9) * bump
+      o.vert(cx + nx * r * bump, Math.max(0, y), cz + nz * r * bump, nx, ny + 0.6, nz, Math.max(0, y) * 0.6, 0.25 + 0.75 * (0.5 + 0.5 * ny))
+    }
+  }
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const a = start + j * cols + i
+      const b = start + j * cols + ((i + 1) % cols)
+      const c = start + (j + 1) * cols + i
+      const d = start + (j + 1) * cols + ((i + 1) % cols)
+      o.tri(a, c, b)
+      o.tri(b, c, d)
+    }
+}
+
+/** A bush: three or four leaf balls heaped together, about a block across and two thirds of one high. */
+export function bushShape(): Shape {
+  const o = new Builder()
+  leafBall(o, 0, 0.32, 0, 0.36, 1)
+  leafBall(o, 0.26, 0.22, 0.1, 0.26, 2)
+  leafBall(o, -0.22, 0.2, 0.14, 0.24, 3)
+  leafBall(o, 0.05, 0.2, -0.24, 0.25, 4)
+  return o.done()
+}
+
+/**
+ * A wildflower sprig: a thin stem with two leaves and a round flower head (shade -1 on the petals,
+ * which the plugin colours per flower), a lighter eye in the middle.
+ */
+export function bloomShape(height: number): Shape {
+  const o = new Builder()
+  blade(o, 0, 0, 1, 0, height, 0.018, 0.02, 2, 0.4, 0.1)
+  blade(o, 0.01, 0, 1, 0.3, height * 0.45, 0.04, 0.09, 2, 0.6)
+  blade(o, -0.01, 0, -1, -0.2, height * 0.35, 0.035, 0.08, 2, 0.6)
+  // the head: five petals round a centre, facing up and a little sideways
+  const y = height
+  const petals = 5
+  const c = o.vert(0, y + 0.012, 0, 0, 1, 0, 1, -1)
+  const ring: number[] = []
+  for (let k = 0; k < petals * 2; k++) {
+    const a = (k / (petals * 2)) * Math.PI * 2
+    const r = k % 2 === 0 ? 0.11 : 0.05
+    ring.push(o.vert(Math.cos(a) * r, y, Math.sin(a) * r, Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3, 1, -1))
+  }
+  for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
+  return o.done()
+}

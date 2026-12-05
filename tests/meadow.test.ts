@@ -100,8 +100,10 @@ describe('meadow shapes', async () => {
     shell: s.shellShape(),
     reed: s.reedShape(0.9),
     lily: s.lilyShape(),
+    bush: s.bushShape(),
+    bloom: s.bloomShape(0.24),
   }
-  it.each(Object.entries(all))('%s is a sound mesh standing on the ground', (_name, m) => {
+  it.each(Object.entries(all))('%s is a sound mesh standing on the ground', (name, m) => {
     const n = m.position.length / 3
     expect(n).toBeGreaterThan(3)
     expect(m.index.length % 3).toBe(0)
@@ -116,7 +118,8 @@ describe('meadow shapes', async () => {
       expect(m.bend[v]).toBeLessThanOrEqual(1)
     }
     expect(minY).toBeGreaterThanOrEqual(-1e-6)
-    expect(span).toBeLessThan(0.6)
+    // a bush fills its cell; the rest stay well inside it
+    expect(span).toBeLessThan(name === 'bush' ? 0.75 : 0.6)
   })
   it('keeps a tuft cheap and its roots still', () => {
     const t = all.tuft
@@ -162,5 +165,46 @@ describe('meadow shapes', async () => {
       return sum / n
     }
     expect(spread(0.7)).toBeLessThan(spread(0) * 0.5)
+  })
+
+  it('puts bushes at the foot of the terrace and by what stands on the lawn', () => {
+    const g = ground()
+    // a tree at (5, 30)
+    g.blocked![5 + 30 * 40] = 1
+    const m = growMeadow(g, 7, { ...rules, bushEdge: 0.6, bushNear: 0.8, bushField: 0 })
+    let foot = 0
+    let byTree = 0
+    each(m, Kind.Bush, (x, y, z) => {
+      const cx = Math.floor(x)
+      const cz = Math.floor(z)
+      // nowhere else: every bush has a wall or a tree beside it
+      const wall = (cx === 9 && cz < 10) || (cz === 10 && cx >= 10 && cx < 20)
+      const tree = Math.abs(cx - 5) + Math.abs(cz - 30) === 1
+      expect(wall || tree).toBe(true)
+      if (wall) (foot++, expect(y).toBe(3))
+      if (tree) byTree++
+    })
+    expect(foot).toBeGreaterThan(3)
+    expect(byTree).toBeGreaterThan(0)
+  })
+
+  it('grows wildflowers in patches, each patch mostly one colour', () => {
+    const m = growMeadow(ground(), 7, { ...rules, bloomShare: 0.4, bloomPer: 2, bloomMix: 0 })
+    expect(m.counts[Kind.Bloom]).toBeGreaterThan(20)
+    // a patch's flowers (neighbouring cells) share the colour slot most of the time
+    const slot = new Map<number, number>()
+    const a = m.items[Kind.Bloom]!
+    for (let i = 0; i < m.counts[Kind.Bloom]!; i++)
+      slot.set(Math.floor(a[i * STRIDE]!) + Math.floor(a[i * STRIDE + 2]!) * 40, Math.floor(a[i * STRIDE + 5]! * 4))
+    let same = 0
+    let pairs = 0
+    for (const [cell, c] of slot) {
+      const right = slot.get(cell + 1)
+      if (right === undefined) continue
+      pairs++
+      if (right === c) same++
+    }
+    expect(same / pairs).toBeGreaterThan(0.7)
+    each(m, Kind.Bloom, (x) => expect(x).toBeLessThan(20))
   })
 })
