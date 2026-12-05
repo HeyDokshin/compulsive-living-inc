@@ -3,11 +3,9 @@
  * frame — the island and the house — stays within its level's budget of draw calls and triangles.
  * High is measured by the walk in rooms.e2e.ts.
  */
-import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, NOISE, run, settled, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, type G } from './walk'
 
 declare const game: G
 test.setTimeout(900_000)
@@ -33,7 +31,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     })
     await offline(page)
     await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q })), level)
-    await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+    await page.goto(gameUrl())
     await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
     await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
     // neighbours stay at home: where they wander would make the cost a matter of luck

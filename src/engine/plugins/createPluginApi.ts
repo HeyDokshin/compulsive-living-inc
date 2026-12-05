@@ -27,6 +27,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     id: owner,
     log: createLogger(owner),
     engineConfig: game.engineConfig,
+    testing: game.testing,
 
     registry: (name) => game.registries.get<never>(name).view(owner, track) as never,
     createRegistry: <T extends RegistryEntry>(name: string, schema?: ZodType<T>) => {

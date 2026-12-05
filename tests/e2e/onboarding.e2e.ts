@@ -4,10 +4,9 @@
  * The pockets are empty until then and full after; no errors on the way; a reload in the middle
  * picks up where it was.
  */
-import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { offline } from './offline'
+import { gameUrl } from './walk'
 
 // errors the browser prints about the software GPU, not about the game
 const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
@@ -68,7 +67,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
-  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await page.goto(gameUrl(false)) // the day's summary after the kit is part of the first day
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
 

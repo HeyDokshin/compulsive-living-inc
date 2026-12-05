@@ -35,6 +35,8 @@ export interface PluginApi {
   readonly log: Logger
   /** Read-only engine settings (camera, light, loop). */
   readonly engineConfig: Readonly<EngineConfig>
+  /** Started by automated tests (`?test` in the address): skip what only gets in their way, such as cards popping up. */
+  readonly testing: boolean
 
   /** A built-in or plugin registry: `api.registry('blocks')`, `api.registry('fishing:baits')`. */
   registry<K extends keyof Registries & string>(name: K): RegistryView<Registries[K] & RegistryEntry>

@@ -116,6 +116,8 @@ export class Game {
 
   // services
   readonly engineConfig: EngineConfig
+  /** Started for automated tests (`?test` in the address): plugins skip what only gets in a test's way. */
+  readonly testing: boolean
   readonly worldConfig: WorldConfig
   readonly entities: Entities
   readonly content: ContentLoader
@@ -146,7 +148,8 @@ export class Game {
   /** Plugins that came from mods. */
   private modPlugins: string[] = []
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, opts: { testing?: boolean } = {}) {
+    this.testing = !!opts.testing
     const reg = <T extends { id: string }>(name: string, schema?: ZodType<T>) => this.registries.create<T>(name, schema, 'engine')
     this.blocks = reg('blocks', BlockSchema as ZodType<BlockDef>)
     this.prefabs = reg('prefabs', PrefabSchema as ZodType<PrefabDef>)
