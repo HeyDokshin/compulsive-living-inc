@@ -119,8 +119,17 @@ describe('voxel models', () => {
     seen.add(key(-1, -1, -1))
     while (todo.length) {
       const [x, y, z] = todo.pop()!
-      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
-        const nx = x + dx, ny = y + dy, nz = z + dz
+      for (const [dx, dy, dz] of [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ] as const) {
+        const nx = x + dx,
+          ny = y + dy,
+          nz = z + dz
         if (nx < -1 || ny < -1 || nz < -1 || nx > W || ny > H || nz > D) continue
         const inside = nx >= 0 && ny >= 0 && nz >= 0 && nx < W && ny < H && nz < D
         if ((inside && full(nx, ny, nz)) || seen.has(key(nx, ny, nz))) continue
@@ -151,8 +160,17 @@ describe('voxel models', () => {
     const stack = [first as readonly [number, number, number]]
     while (stack.length) {
       const [x, y, z] = stack.pop()!
-      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
-        const nx = x + dx, ny = y + dy, nz = z + dz
+      for (const [dx, dy, dz] of [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ] as const) {
+        const nx = x + dx,
+          ny = y + dy,
+          nz = z + dz
         if (nx < 0 || ny < 0 || nz < 0 || nx >= W || ny >= H || nz >= D || !full(nx, ny, nz) || joined.has(key(nx, ny, nz))) continue
         joined.add(key(nx, ny, nz))
         stack.push([nx, ny, nz])
