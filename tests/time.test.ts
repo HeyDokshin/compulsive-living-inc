@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { seasonOf, toGameDate, localDayIndex } from '../src/engine/time/calendar'
+import { seasonOf, toGameDate, localDayIndex, zodiacOf, moonPhase, moonAge, formatLongDate } from '../src/engine/time/calendar'
 import { TimeService } from '../src/engine/time/TimeService'
 import { EventBus } from '../src/engine/events/EventBus'
 import { EngineConfigSchema } from '../src/engine/engineConfig'
 import type { GameEvents } from '../src/engine/types'
 
 describe('calendar', () => {
+  it('names the zodiac sign at its borders', () => {
+    expect(zodiacOf(0, 5)).toBe('Козерог')
+    expect(zodiacOf(0, 20)).toBe('Водолей')
+    expect(zodiacOf(3, 25)).toBe('Телец')
+    expect(zodiacOf(10, 26)).toBe('Стрелец')
+    expect(zodiacOf(11, 21)).toBe('Стрелец')
+    expect(zodiacOf(11, 22)).toBe('Козерог')
+  })
+
+  it('knows the phase of the moon', () => {
+    // known full moons and new moons (UTC)
+    expect(moonPhase(Date.UTC(2024, 0, 25, 18))).toBe(4)
+    expect(moonPhase(Date.UTC(2025, 9, 7, 3))).toBe(4)
+    expect(moonPhase(Date.UTC(2024, 3, 8, 18))).toBe(0)
+    expect(moonAge(Date.UTC(2000, 0, 6, 18, 14))).toBeCloseTo(0, 5)
+    // a quarter a week after the new moon
+    expect(moonPhase(Date.UTC(2024, 3, 15, 18))).toBe(2)
+  })
+
+  it('writes the day in full', () => {
+    const g = toGameDate(new Date(2026, 10, 27, 10).getTime())
+    expect(formatLongDate(g)).toEqual(['Пятница,', '27 ноября'])
+  })
+
   it('maps months to seasons for both hemispheres', () => {
     expect(seasonOf(10, 'north')).toBe('autumn')
     expect(seasonOf(10, 'south')).toBe('spring')

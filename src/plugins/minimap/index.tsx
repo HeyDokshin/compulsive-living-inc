@@ -1,5 +1,5 @@
 /**
- * A round mini-map in the corner: the island around the player, turned the way the camera looks,
+ * A round mini-map in the bottom left corner, a window in a glass rim: the island around the player, turned the way the camera looks,
  * with neighbours and buildings marked; click it (or open «Карта» on the phone) for the whole
  * island. The picture of the island is drawn from the blocks' colors and redrawn when land
  * changes (terraforming, paths, a new island).
@@ -9,8 +9,8 @@ import { definePlugin, signal, useEffect, useRef, z, type PluginApi } from '@sdk
 const Config = z.object({
   /** Blocks from the player to the edge of the round map. */
   radius: z.number().min(6).max(64).default(22).meta({ step: 1 }),
-  /** Diameter on screen (CSS pixels). */
-  size: z.number().int().min(80).max(320).default(150).meta({ step: 2 }),
+  /** Pixels across the map's picture (the theme sizes it on screen per layout: --cl-map-size). */
+  size: z.number().int().min(80).max(320).default(280).meta({ step: 2 }),
   /** Seconds after a change before the island picture is redrawn. */
   redraw: z.number().min(0.1).max(10).default(1).meta({ label: 'redraw after (s)', step: 0.1 }),
 })
@@ -205,25 +205,10 @@ export default definePlugin({
     api.onDispose(() => window.clearTimeout(pending))
 
     api.ui.slot(
-      'hud.bottomRight',
+      'hud.bottomLeft',
       () =>
         outside.value && (
-          <button
-            type="button"
-            class="cl-minimap"
-            title="Карта острова"
-            onClick={() => api.ui.open('minimap:full')}
-            style={{
-              pointerEvents: 'auto',
-              padding: 0,
-              border: '6px solid #fffaf0',
-              borderRadius: '50%',
-              overflow: 'hidden',
-              cursor: 'pointer',
-              background: '#7fcde6',
-              boxShadow: '0 8px 24px rgba(70, 50, 30, 0.3)',
-            }}
-          >
+          <button type="button" class="cl-minimap" title="Карта острова" onClick={() => api.ui.open('minimap:full')}>
             <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn hud />
           </button>
         ),

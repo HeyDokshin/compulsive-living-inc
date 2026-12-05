@@ -22,11 +22,21 @@ export interface NetsResult {
   index: number[]
 }
 
+export interface NetsOptions {
+  /**
+   * 0…1: how much vertex normals follow the surface's own faces (area-weighted, over every quad, kept
+   * or not, so pieces cut from one volume meet without seams) instead of the density gradient. The
+   * gradient of a coarse field rounds a sharp step into a soft slope of light; the faces keep the
+   * step's wall facing sideways and its lip bevelled.
+   */
+  faceNormals?: number
+}
+
 /**
  * Build the surface. `keepQuad(x, y, z, axis)` may drop the quad around the edge from sample
  * (x, y, z) along `axis` (e.g. water quads that lie against the ground).
  */
-export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: number, axis: number) => boolean): NetsResult {
+export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: number, axis: number) => boolean, opts: NetsOptions = {}): NetsResult {
   const { d, nx, ny, nz, iso } = g
   const idx = (x: number, y: number, z: number) => x + nx * (y + ny * z)
   const inside = (i: number) => d[i]! > iso
@@ -92,8 +102,35 @@ export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: nu
 
   const P = out.position
   const N = out.normal
-  const quad = (a: number, b: number, c: number, e: number) => {
+  const faceK = Math.max(0, Math.min(1, opts.faceNormals ?? 0))
+  const acc = faceK > 0 ? new Float32Array(N.length) : null
+  const quad = (a: number, b: number, c: number, e: number, keep: boolean) => {
     if (a < 0 || b < 0 || c < 0 || e < 0) return
+    if (acc) {
+      // the quad's normal (cross of its diagonals: twice its area), facing out like the gradient
+      const d1x = P[c * 3]! - P[a * 3]!
+      const d1y = P[c * 3 + 1]! - P[a * 3 + 1]!
+      const d1z = P[c * 3 + 2]! - P[a * 3 + 2]!
+      const d2x = P[e * 3]! - P[b * 3]!
+      const d2y = P[e * 3 + 1]! - P[b * 3 + 1]!
+      const d2z = P[e * 3 + 2]! - P[b * 3 + 2]!
+      let qx = d1y * d2z - d1z * d2y
+      let qy = d1z * d2x - d1x * d2z
+      let qz = d1x * d2y - d1y * d2x
+      const gx = N[a * 3]! + N[b * 3]! + N[c * 3]! + N[e * 3]!
+      const gy = N[a * 3 + 1]! + N[b * 3 + 1]! + N[c * 3 + 1]! + N[e * 3 + 1]!
+      const gz = N[a * 3 + 2]! + N[b * 3 + 2]! + N[c * 3 + 2]! + N[e * 3 + 2]!
+      if (qx * gx + qy * gy + qz * gz < 0) {
+        qx = -qx
+        qy = -qy
+        qz = -qz
+      }
+      addTo(acc, a, qx, qy, qz)
+      addTo(acc, b, qx, qy, qz)
+      addTo(acc, c, qx, qy, qz)
+      addTo(acc, e, qx, qy, qz)
+    }
+    if (!keep) return
     const ux = P[b * 3]! - P[a * 3]!
     const uy = P[b * 3 + 1]! - P[a * 3 + 1]!
     const uz = P[b * 3 + 2]! - P[a * 3 + 2]!
@@ -113,14 +150,32 @@ export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: nu
     for (let y = 1; y < cy; y++)
       for (let x = 1; x < cx; x++) {
         const here = inside(idx(x, y, z))
-        if (here !== inside(idx(x + 1, y, z)) && (!keepQuad || keepQuad(x, y, z, 0)))
-          quad(vert[cell(x, y - 1, z - 1)]!, vert[cell(x, y, z - 1)]!, vert[cell(x, y, z)]!, vert[cell(x, y - 1, z)]!)
-        if (here !== inside(idx(x, y + 1, z)) && (!keepQuad || keepQuad(x, y, z, 1)))
-          quad(vert[cell(x - 1, y, z - 1)]!, vert[cell(x, y, z - 1)]!, vert[cell(x, y, z)]!, vert[cell(x - 1, y, z)]!)
-        if (here !== inside(idx(x, y, z + 1)) && (!keepQuad || keepQuad(x, y, z, 2)))
-          quad(vert[cell(x - 1, y - 1, z)]!, vert[cell(x, y - 1, z)]!, vert[cell(x, y, z)]!, vert[cell(x - 1, y, z)]!)
+        if (here !== inside(idx(x + 1, y, z)))
+          quad(vert[cell(x, y - 1, z - 1)]!, vert[cell(x, y, z - 1)]!, vert[cell(x, y, z)]!, vert[cell(x, y - 1, z)]!, !keepQuad || keepQuad(x, y, z, 0))
+        if (here !== inside(idx(x, y + 1, z)))
+          quad(vert[cell(x - 1, y, z - 1)]!, vert[cell(x, y, z - 1)]!, vert[cell(x, y, z)]!, vert[cell(x - 1, y, z)]!, !keepQuad || keepQuad(x, y, z, 1))
+        if (here !== inside(idx(x, y, z + 1)))
+          quad(vert[cell(x - 1, y - 1, z)]!, vert[cell(x, y - 1, z)]!, vert[cell(x, y, z)]!, vert[cell(x - 1, y, z)]!, !keepQuad || keepQuad(x, y, z, 2))
       }
+  if (acc)
+    for (let v = 0; v < N.length / 3; v++) {
+      const fl = Math.hypot(acc[v * 3]!, acc[v * 3 + 1]!, acc[v * 3 + 2]!)
+      if (fl < 1e-9) continue
+      const x = N[v * 3]! + (acc[v * 3]! / fl - N[v * 3]!) * faceK
+      const y = N[v * 3 + 1]! + (acc[v * 3 + 1]! / fl - N[v * 3 + 1]!) * faceK
+      const z = N[v * 3 + 2]! + (acc[v * 3 + 2]! / fl - N[v * 3 + 2]!) * faceK
+      const l = Math.hypot(x, y, z) || 1
+      N[v * 3] = x / l
+      N[v * 3 + 1] = y / l
+      N[v * 3 + 2] = z / l
+    }
   return out
+}
+
+function addTo(acc: Float32Array, v: number, x: number, y: number, z: number): void {
+  acc[v * 3] = acc[v * 3]! + x
+  acc[v * 3 + 1] = acc[v * 3 + 1]! + y
+  acc[v * 3 + 2] = acc[v * 3 + 2]! + z
 }
 
 /** Separable 3-sample box blur, `passes` times along each axis listed (0 = x, 1 = y, 2 = z). In place. */

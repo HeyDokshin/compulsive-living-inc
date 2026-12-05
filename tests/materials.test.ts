@@ -88,10 +88,29 @@ describe('procedural materials', () => {
       'scales',
       'herringbone',
       'zigzag',
+      'timber',
     ] as const) {
       const m = MaterialSchema.parse({ id: 't:' + kind, layers: [{ kind, colors: ['#000000', '#ffffff'] }] })
       const d = renderMaterial(m, 16)
       expect(d.some((v, i) => i % 4 !== 3 && Number.isFinite(v))).toBe(true)
     }
+  })
+
+  it('a half-timbered wall: dark beams on the panel edges, light infill inside', () => {
+    const m = MaterialSchema.parse({ id: 't:timber', layers: [{ kind: 'timber', colors: ['#000000', '#ffffff'], scale: 2, params: { rows: 2, braces: 0 } }] })
+    const size = 64
+    const d = renderMaterial(m, size)
+    const at = (x: number, y: number) => d[(y * size + x) * 4]!
+    // the middle of a panel is infill, its edges (a post, a rail) are beam
+    expect(at(16, 16)).toBeGreaterThan(180)
+    expect(at(0, 16)).toBeLessThan(60)
+    expect(at(16, 0)).toBeLessThan(60)
+    expect(at(32, 40)).toBeLessThan(60)
+    // with braces everywhere, a panel's middle lies on its brace
+    const braced = renderMaterial(
+      MaterialSchema.parse({ id: 't:braced', layers: [{ kind: 'timber', colors: ['#000000', '#ffffff'], scale: 2, params: { rows: 2, braces: 1 } }] }),
+      size,
+    )
+    expect(braced[(16 * size + 16) * 4]!).toBeLessThan(60)
   })
 })

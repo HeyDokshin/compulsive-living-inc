@@ -45,6 +45,28 @@
     ],
   },
   {
+    // roof shingles: short rounded tiles in staggered rows, each row a little shadowed under the next
+    id: 'house:shingles',
+    shading: 1,
+    occlusion: 0.8,
+    layers: [
+      { kind: 'boards', colors: ['#c4b8ae', '#e9e0d6', '#fbf5ee'], scale: 2, octaves: 4, relief: 1.5, params: { rows: 6, lengths: 3, gap: 0.14, stagger: 0.5 }, seed: 230 },
+      { kind: 'noise', colors: ['#e6ddd4', '#ffffff'], scale: 10, octaves: 3, blend: 'multiply', opacity: 0.35, seed: 231 },
+    ],
+  },
+  {
+    // half-timbered wall: plaster between dark beams — posts and rails on every block, a brace in
+    // some panels; the beams stand a little proud of the plaster
+    id: 'house:timbered',
+    shading: 0.8,
+    occlusion: 0.6,
+    layers: [
+      { kind: 'noise', colors: ['#d8d2c8', '#f4f0ea'], scale: 3, octaves: 5, relief: 0.4, seed: 240 },
+      { kind: 'grain', colors: ['#cfc8bc', '#ffffff'], scale: 96, blend: 'overlay', opacity: 0.35, seed: 241 },
+      { kind: 'timber', colors: ['#5c4232', '#ffffff'], scale: 1, octaves: 3, blend: 'multiply', relief: -0.9, params: { rows: 1, braces: 0.45, width: 0.16 }, seed: 242 },
+    ],
+  },
+  {
     // brick with mortar
     id: 'house:brick',
     shading: 1,

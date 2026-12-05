@@ -1,4 +1,5 @@
 import { Vector2, Vector3, type Material } from 'three'
+import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
 
 /**
  * Uniforms shared by every stylized material. Updating `.value` here updates all of them at once.
@@ -75,13 +76,23 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         gl_Position = projectionMatrix * mvPosition;
       }`,
     )
+    // lit materials take the island's bounced light (see gi/IrradianceVolume)
+    if (shader.fragmentShader.includes('#include <lights_fragment_begin>') && shader.vertexShader.includes('#include <project_vertex>')) {
+      Object.assign(shader.uniforms, giUniforms)
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\n' + GI_VERTEX_DECLS)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + GI_VERTEX)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
+        .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + GI_FRAGMENT)
+    }
     if (opts.flowUv) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + DECLS)
         .replace('fract(vMapUv)', 'fract(vMapUv + vec2(uTime * 0.045, uTime * 0.03) * uWaterSpeed)')
     }
   }
-  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}`
+  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:gi`
   material.needsUpdate = true
   return material
 }

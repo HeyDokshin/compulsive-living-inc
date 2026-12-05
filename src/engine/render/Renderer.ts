@@ -19,8 +19,12 @@ import {
   NeutralToneMapping,
   NoToneMapping,
   PCFShadowMap,
+  BasicShadowMap,
+  ShaderChunk,
   PMREMGenerator,
+  PointLight,
   RGBAFormat,
+  RedFormat,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -38,18 +42,37 @@ import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
+import { glowUniforms, lightsOn } from './glow'
+import { LAMP_STRIDE, LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
 import { FrameGovernor } from './frameGovernor'
+import { GpuStats } from './gpuStats'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
+import { penumbraScale, withPcss } from './pcss'
+import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
+import { giUniforms } from './gi/giShader'
+import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
-import { pickCurved, type VoxelHit } from '../world/pick'
+import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
 export type SurfaceRect = [number, number, number, number] | [number, number, number, number, number]
+
+/** Soft shadows (PCSS) live in the plain shadow branch: patched in once, before any shader compiles. */
+const PCSS_CHUNK = withPcss(ShaderChunk.shadowmap_pars_fragment)
+if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
+
+/** How far a pick ray reaches (blocks). */
+const PICK_REACH = 1200
+/**
+ * The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters: past
+ * a rounded kerb down to the next level, seen at the camera's angle (one block down is about 1.7).
+ */
+const PICK_BEHIND = 2
 
 /** three.js scene, lights + day cycle, iso camera, voxel chunks, and the `model` → `view` sync for entities. */
 export class Renderer {
@@ -73,6 +96,21 @@ export class Renderer {
   }
   /** The island's chunks (kept, hidden, while a room is shown). */
   readonly island: ChunkRenderer
+  private readonly gi: IrradianceVolume
+  private readonly giSettings: GiSettings = {
+    enabled: true,
+    sky: 0.85,
+    bounce: 0.9,
+    bias: 0.6,
+    sunStep: 4,
+    fade: 2,
+    boxColor: [0.5, 0.5, 0.5],
+    cell: 2,
+    rays: 32,
+    reach: 16,
+    above: 8,
+    range: 1,
+  }
   private active: ChunkRenderer
   readonly mesher = new MesherPool()
   readonly postfx: PostFX
@@ -82,6 +120,9 @@ export class Renderer {
   pipeline: 'none' | 'classic' | 'hdr' = 'classic'
   /** Dynamic resolution: the render scale follows the frame time. */
   readonly governor = new FrameGovernor()
+  /** The GPU's time per frame (`stats-gl`): the debug panel and the `profile` command. */
+  readonly gpu: GpuStats
+  private gpuPanel: (() => void) | null = null
   /** Even the smallest render scale can't keep the frame rate: a lower quality would (auto quality listens). */
   onTooSlow?: () => void
   private surfaces = new Set<{ mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } }>()
@@ -98,6 +139,7 @@ export class Renderer {
     private library: ModelLibrary,
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, stencil: true })
+    this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     this.renderer.shadowMap.type = PCFShadowMap
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
@@ -121,6 +163,33 @@ export class Renderer {
     this.scene.add(this.island.group)
     this.palette = world.palette
     this.postfx = new PostFX(this.renderer, this.scene, this.iso.camera)
+
+    // the island's bounced light: blocks and the things that stand in the way (houses, rocks)
+    const blockers = entities.world.with('blocker', 'transform')
+    this.gi = new IrradianceVolume(
+      world,
+      () => this.atlas.table,
+      () => {
+        const out: GiBox[] = []
+        for (const e of blockers) {
+          const t = e.transform
+          const w = e.blocker.w ?? 1
+          const d = e.blocker.d ?? 1
+          const y = Math.round(t.y)
+          out.push({
+            x0: Math.floor(t.x - w / 2 + 0.001),
+            z0: Math.floor(t.z - d / 2 + 0.001),
+            x1: Math.floor(t.x - w / 2 + 0.001) + w,
+            z1: Math.floor(t.z - d / 2 + 0.001) + d,
+            y0: y,
+            y1: y + (e.blocker.h ?? 3),
+          })
+        }
+        return out
+      },
+    )
+    blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged())
+    blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged())
 
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
@@ -168,8 +237,34 @@ export class Renderer {
   /** Re-apply config values that are not read every frame. */
   applyConfig(): void {
     const { render, light, debug } = this.cfg
+    glowUniforms.uGlowColor.value.set(render.glow.color)
+    const gi = this.cfg.fx.gi
+    const gs = this.giSettings
+    gs.enabled = gi.enabled
+    gs.sky = gi.sky
+    gs.bounce = gi.bounce
+    gs.bias = gi.bias
+    gs.sunStep = gi.sunStep
+    gs.fade = gi.fade
+    gs.cell = gi.cell
+    gs.rays = gi.rays
+    gs.reach = gi.reach
+    gs.above = gi.above
+    this.tmpColor.set(gi.boxColor)
+    gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
+    glowUniforms.uGlowWarm.value = render.glow.warm
     this.renderer.shadowMap.enabled = render.shadows
     this.sun.castShadow = render.shadows
+    // PCSS reads the shadow map as depth: the plain map type; otherwise hardware-filtered PCF
+    const type = render.softShadows && PCSS_CHUNK ? BasicShadowMap : PCFShadowMap
+    if (this.renderer.shadowMap.type !== type) {
+      this.renderer.shadowMap.type = type
+      this.scene.traverse((o) => {
+        const m = (o as Mesh).material
+        if (Array.isArray(m)) for (const x of m) x.needsUpdate = true
+        else if (m) m.needsUpdate = true
+      })
+    }
     if (this.sun.shadow.mapSize.x !== render.shadowMapSize) {
       this.sun.shadow.mapSize.set(render.shadowMapSize, render.shadowMapSize)
       this.sun.shadow.map?.dispose() // re-created at the new size on the next frame
@@ -213,6 +308,7 @@ export class Renderer {
             keep: tr.keep,
             ao: tr.ao,
             edgeWarp: tr.edgeWarp,
+            bevel: tr.bevel,
             edgeScale: tr.edgeScale,
           }
         : null
@@ -237,6 +333,10 @@ export class Renderer {
     terrainUniforms.uDetailContrast.value = tr.detailContrast
     terrainUniforms.uDetailBump.value = tr.detailBump
     terrainUniforms.uEdgeRagged.value = tr.edgeRagged
+    terrainUniforms.uLip.value = tr.lip
+    terrainUniforms.uUnderLip.value = tr.underLip
+    terrainUniforms.uStrata.value = tr.strata
+    terrainUniforms.uPebbles.value = tr.pebbles
     terrainUniforms.uSnowDepth.value = tr.snowDepth
     terrainUniforms.uSnowEdge.value = tr.snowEdge
     terrainUniforms.uSnowGlint.value = tr.snowGlint
@@ -297,6 +397,9 @@ export class Renderer {
     this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
     this.postfx.apply(style)
 
+    if (debug.showGpu && !this.gpuPanel) this.gpuPanel = this.gpu.watch()
+    if (!debug.showGpu && this.gpuPanel) (this.gpuPanel(), (this.gpuPanel = null))
+    this.gpu.panel = debug.showGpu
     if (debug.showGrid && !this.grid) this.scene.add((this.grid = new GridHelper(256, 256, 0x335566, 0x557788)))
     if (!debug.showGrid && this.grid) (this.grid.removeFromParent(), (this.grid = undefined))
     if (debug.showAxes && !this.axes) this.scene.add((this.axes = new AxesHelper(4)))
@@ -371,9 +474,7 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
 
   render(ctx: TickContext): void {
-    const info = this.renderer.info.render
-    this.lastFrame.calls = info.calls
-    this.lastFrame.triangles = info.triangles
+    // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
     this.entityRenderer.render(ctx)
@@ -396,6 +497,12 @@ export class Renderer {
     }
     this.active.update(this.iso.target.x, this.iso.target.z)
     this.updateLight(ctx.dt)
+    this.updateLamps()
+    // bounced light on the island only (rooms, icons and other pictures keep theirs)
+    const onIsland = this.active === this.island
+    if (onIsland) this.gi.update(ctx.dt, this.sunDir, this.giSettings)
+    giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
+    this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
     styleUniforms.uTime.value += ctx.dt
@@ -404,6 +511,7 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     const closeUp = Math.min(1, this.cfg.style.tiltShiftZoom / this.iso.shownZoom)
+    this.gpu.begin()
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.focus.copy(this.iso.target)
       this.hdr.setFocusScale(closeUp)
@@ -412,7 +520,23 @@ export class Renderer {
       this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    this.gpu.end()
+    const info = this.renderer.info.render
+    this.lastFrame.calls = info.calls
+    this.lastFrame.triangles = info.triangles
+    giUniforms.uGIOn.value = 0
+    // read the picture now, before the browser clears the drawing buffer
+    if (this.pictures.length) {
+      const wanted = this.pictures.splice(0)
+      this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
+    }
     this.govern()
+  }
+
+  private readonly pictures: Array<(b: Blob | null) => void> = []
+  /** The next frame as a PNG (the 3D picture only). */
+  picture(): Promise<Blob | null> {
+    return new Promise((resolve) => this.pictures.push(resolve))
   }
 
   /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */
@@ -443,19 +567,49 @@ export class Renderer {
     return snowLift(x, z, s)
   }
 
+  /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
+  private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
+  private readonly pickHit = (x: number, y: number, z: number): boolean => {
+    if (this.world.get(x, y, z) === 0) return false
+    for (const skip of this.pickSkips) if (skip(x, y, z)) return false
+    return true
+  }
+
+  /** Let picking pass through the blocks `skip` says yes to (until the returned function is called). */
+  pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void {
+    this.pickSkips.push(skip)
+    return () => {
+      const i = this.pickSkips.indexOf(skip)
+      if (i >= 0) this.pickSkips.splice(i, 1)
+    }
+  }
+
   pick(clientX: number, clientY: number): VoxelHit | null {
     const r = this.renderer.domElement.getBoundingClientRect()
     const nx = ((clientX - r.left) / r.width) * 2 - 1
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
     const o = this.pickOrigin.set(nx, ny, -1).unproject(cam)
-    cam.getWorldDirection(this.pickDir)
-    const v = this.world
-    return pickCurved(o, this.pickDir, (x, y, z) => v.get(x, y, z) !== 0, 1200, {
-      k: this.cfg.style.curvature,
-      center: this.iso.target,
-      forward: this.iso.forwardXZ(),
-    })
+    const d = cam.getWorldDirection(this.pickDir)
+    const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
+    const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
+    if (!this.cfg.render.terrain.smoothPick) return voxel
+    const chunks = this.active
+    const ground = castCurved(
+      o,
+      d,
+      (from) => {
+        let h = chunks.raycastGround(from, d, PICK_REACH)
+        // snow is drawn raised over the meshed ground: meet the raised surface (as the curve is met)
+        const lift = h ? this.groundLift(h.point.x, h.point.z) : 0
+        if (lift > 0) h = chunks.raycastGround({ x: from.x, y: from.y - lift, z: from.z }, d, PICK_REACH) ?? h
+        return h && cellUnderSurface(h, d, this.pickHit)
+      },
+      curve,
+    )
+    // water is not drawn as ground: the bed under it is never what the cursor means
+    const liquid = voxel ? this.atlas.table.liquid?.[this.world.get(voxel.x, voxel.y, voxel.z)] === 1 : false
+    return nearestPick(voxel, ground, liquid ? 0 : PICK_BEHIND)
   }
 
   /** Apply the game's look (curvature, sway…) to a custom material. */
@@ -521,6 +675,67 @@ export class Renderer {
   /** Call after the atlas changed. */
   refreshSurfaces(): void {
     for (const s of this.surfaces) this.updateSurfaceTiles(s)
+    this.updateWearLook()
+  }
+
+  private wearTexture: DataTexture | null = null
+  private wearLook: { block: string; on: string[] } = { block: 'core:dirt', on: [] }
+
+  /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
+  setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string[] }): void {
+    const u = terrainUniforms
+    if (look) this.wearLook = look
+    if (!map) {
+      this.wearTexture?.dispose()
+      this.wearTexture = null
+      u.uWear.value = null
+      u.uWearOn.value = 0
+      return
+    }
+    const t = this.wearTexture
+    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
+      t?.dispose()
+      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+      tex.magFilter = LinearFilter
+      tex.minFilter = LinearFilter
+      tex.unpackAlignment = 1
+      tex.needsUpdate = true
+      this.wearTexture = tex
+      u.uWear.value = tex
+    }
+    // the island's, even while a room is shown
+    u.uWearOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    u.uWearSize.value = [map.sizeX, map.sizeZ]
+    u.uWearOn.value = 1
+    this.updateWearLook()
+  }
+
+  wearChanged(): void {
+    if (this.wearTexture) this.wearTexture.needsUpdate = true
+  }
+
+  /** What worn ground looks like and where it can show: from the atlas (detail slots, block colours). */
+  private updateWearLook(): void {
+    const u = terrainUniforms
+    const table = this.atlas.table
+    const plan = this.atlas.detail
+    const mask = u.uWearMask.value
+    mask.fill(0)
+    const num = this.palette.peek(this.wearLook.block)
+    if (num !== undefined && table.topColor && num * 3 + 2 < table.topColor.length) {
+      u.uWearColor.value = [table.topColor[num * 3]!, table.topColor[num * 3 + 1]!, table.topColor[num * 3 + 2]!]
+      u.uWearSlot.value = table.detailTop?.[num] ?? -1
+    }
+    for (const id of this.wearLook.on) {
+      const b = this.palette.peek(id)
+      const slot = b !== undefined && table.detailTop && b < table.detailTop.length ? table.detailTop[b]! : -1
+      if (slot < 0 || slot >= mask.length) continue
+      mask[slot] = 1
+      // the material's patches (clover, dry grass…) wear too
+      const first = plan.variants[slot * 2] ?? 0
+      const count = plan.variants[slot * 2 + 1] ?? 0
+      for (let k = 0; k < count; k++) if (first + k < mask.length) mask[first + k] = 1
+    }
   }
 
   private updateSurfaceTiles(s: { mesh: Mesh; blockId: string; transparent: boolean }): void {
@@ -547,6 +762,7 @@ export class Renderer {
   }
 
   dispose(): void {
+    this.gpuPanel?.()
     this.postfx.dispose()
     this.hdr?.dispose()
     this.skyEnv?.dispose()
@@ -555,6 +771,7 @@ export class Renderer {
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.mesher.dispose()
+    this.gi.dispose()
     this.resizeObserver.disconnect()
     this.renderer.dispose()
     this.renderer.domElement.remove()
@@ -584,6 +801,60 @@ export class Renderer {
       this.probe.intensity = 0
     }
     this.placeSun(dir)
+    // windows and lamps: lit in the evening outside, always in a room
+    const g = this.cfg.render.glow
+    glowUniforms.uGlow.value = (this.active !== this.island ? g.indoor : lightsOn(light.time, g.on, g.off, g.fade, g.late)) * g.intensity
+  }
+
+  /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`), the frame forgets them. */
+  readonly lamps = new LampList()
+  private readonly bulbs: PointLight[] = []
+  private readonly lampPick = new Int32Array(8)
+  private readonly lampScore = new Float32Array(8)
+
+  /** Real lights for the lamps that matter most where the camera looks (in rooms, as many as the quality level has). */
+  private updateLamps(): void {
+    const c = this.cfg.render.lamps
+    // how many lights there are is part of every lit material's shader: while inside, the count stays
+    // the same (unused ones are dark), and on the island there are none
+    const want = this.active !== this.island ? Math.min(c.lights, this.lampPick.length) : 0
+    while (this.bulbs.length < want) {
+      const b = new PointLight(0xffffff, 0, 1, 2)
+      b.shadow.bias = -0.003
+      b.shadow.normalBias = 0.02
+      b.shadow.radius = 3
+      // a lamp's light sits inside its own shade: what is that close casts no shadow
+      b.shadow.camera.near = 0.5
+      b.visible = false
+      this.scene.add(b)
+      this.bulbs.push(b)
+    }
+    const t = this.iso.target
+    const n = this.lamps.choose(t.x, t.y, t.z, want, this.lampPick, this.lampScore)
+    const d = this.lamps.data
+    for (let i = 0; i < this.bulbs.length; i++) {
+      const b = this.bulbs[i]!
+      b.visible = i < want
+      const shadow = i < c.shadows && this.cfg.render.shadows
+      if (b.castShadow !== shadow) b.castShadow = shadow
+      if (shadow && b.shadow.mapSize.x !== c.shadowSize) {
+        b.shadow.mapSize.set(c.shadowSize, c.shadowSize)
+        b.shadow.map?.dispose()
+        b.shadow.map = null
+      }
+      if (i >= n) {
+        b.intensity = 0
+        continue
+      }
+      const o = this.lampPick[i]! * LAMP_STRIDE
+      b.position.set(d[o]!, d[o + 1]!, d[o + 2]!)
+      b.color.setRGB(d[o + 3]!, d[o + 4]!, d[o + 5]!)
+      b.intensity = d[o + 6]! * c.intensity
+      b.distance = d[o + 7]!
+      b.decay = c.decay
+      b.shadow.camera.far = b.distance
+    }
+    this.lamps.clear()
   }
 
   private sh = new Float32Array(27)
@@ -612,6 +883,8 @@ export class Renderer {
       return
     }
     this.ambient.intensity = 0
+    // outdoors the sun is the key light and the sky the fill: shadows read (the classic picture keeps the old balance)
+    if (outside) this.sun.intensity *= sky.sun
     const k = outside ? sky.horizonMix : 0
     const l = this.skyLook
     for (let c = 0; c < 3; c++) {
@@ -702,7 +975,11 @@ export class Renderer {
       sc.updateProjectionMatrix()
     }
     const texel = (2 * half) / render.shadowMapSize
-    this.sun.shadow.radius = Math.min(style.shadowSoftness * 4, style.shadowSoftness * (render.softnessTexel / texel))
+    // PCSS: the radius carries texels of penumbra per unit of map depth; PCF: a fixed blur
+    this.sun.shadow.radius =
+      this.renderer.shadowMap.type === BasicShadowMap
+        ? penumbraScale(render.sunSize, sc.near, sc.far, half, render.shadowMapSize)
+        : Math.min(style.shadowSoftness * 4, style.shadowSoftness * (render.softnessTexel / texel))
     const d = this.sunDir.set(dir[0], dir[1], dir[2]).normalize()
     const right = this.sunRight.set(d.z, 0, -d.x)
     if (right.lengthSq() < 1e-6) right.set(1, 0, 0)

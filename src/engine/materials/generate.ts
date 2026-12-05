@@ -353,6 +353,32 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
       const edge = smoothstep(0, (1.5 * cols * 2) / res + 0.03, gap)
       return clamp01((0.35 + 0.65 * id) * edge)
     }
+    case 'timber': {
+      // a frame of beams (0) round panels of infill (1): `scale` panels across, `rows` down, posts and
+      // rails on every edge, a brace corner to corner in some panels (`braces`: their share), leaning
+      // one way or the other
+      const cols = n
+      const rows = Math.max(1, Math.round(p.rows ?? n))
+      const x = u * cols
+      const y = v * rows
+      const col = Math.floor(x)
+      const row = Math.floor(y)
+      const fx = x - col
+      const fy = y - row
+      let d = Math.min(fx, 1 - fx, fy, 1 - fy)
+      const h = hash2(mod(col, cols), mod(row, rows), a.seed)
+      const braces = p.braces ?? 0.5
+      if (h < braces) {
+        const t = h < braces / 2 ? fy : 1 - fy
+        d = Math.min(d, Math.abs(fx - t) * Math.SQRT1_2)
+      }
+      // the beam's half width, never under a texel and a bit
+      const w = Math.max((p.width ?? 0.14) / 2, (0.8 * Math.max(cols, rows)) / res)
+      const edge = (0.6 * Math.max(cols, rows)) / res
+      const infill = smoothstep(w - edge, w + edge, d)
+      const grain = fbm(u, v, cols * 2, a.octaves, a.roughness, a.seed + 3, res, 0.25)
+      return clamp01(infill * (0.85 + 0.15 * grain) + (1 - infill) * 0.12 * grain)
+    }
     case 'knit': {
       // rows of V stitches: two slanted loops per cell
       const cols = n

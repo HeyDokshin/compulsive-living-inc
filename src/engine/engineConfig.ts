@@ -58,6 +58,10 @@ export const EngineConfigSchema = z.object({
     .object({
       background: z.string().default('#9fd3e6').meta({ color: true }),
       shadows: z.boolean().default(true),
+      /** Shadows sharp at contact and softer with the distance to what casts them (PCSS; High and Ultra). */
+      softShadows: z.boolean().default(true).meta({ label: 'soft shadows (PCSS)' }),
+      /** How big the sun looks (radians): how fast shadows soften with distance (the real sun: 0.0093). */
+      sunSize: z.number().min(0.002).max(0.2).default(0.035).meta({ label: 'sun size (PCSS)', step: 0.001 }),
       maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
       /** Shadows reach at most this far from the camera focus; zoomed in they cover just the picture. */
       shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
@@ -117,6 +121,13 @@ export const EngineConfigSchema = z.object({
           smoothAcross: z.number().int().min(0).max(10).default(6).meta({ label: 'round outlines', step: 1 }),
           /** How soft edges get (blur passes up and down; more turns steps into slopes). */
           smoothUp: z.number().int().min(0).max(3).default(0).meta({ label: 'soft edges', step: 1 }),
+          /** Terraces as steps with a bevelled lip (normals from the surface's faces) rather than soft slopes of light. */
+          bevel: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          /**
+           * The cursor picks the block under the drawn ground (a ray against the smooth surface)
+           * rather than the first block the ray enters: at rounded edges these differ.
+           */
+          smoothPick: z.boolean().default(true).meta({ label: 'pick on the drawn ground' }),
           keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
@@ -136,6 +147,14 @@ export const EngineConfigSchema = z.object({
           detailContrast: z.number().min(0.5).max(3).default(1.35).meta({ label: 'detail contrast', step: 0.05 }),
           /** The detail's light and shade as relief (bump): blades and grains catch the low sun. 0 = flat. */
           detailBump: z.number().min(0).max(6).default(1.5).meta({ label: 'detail relief', step: 0.1 }),
+          /**
+           * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
+           * below in earthy layers with pebbles, embossed so the low sun rakes across them.
+           */
+          lip: z.number().min(0).max(1).default(0.22).meta({ label: 'lip light', step: 0.01 }),
+          underLip: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under lip', step: 0.01 }),
+          strata: z.number().min(0).max(1).default(0.35).meta({ label: 'cliff layers', step: 0.01 }),
+          pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
           /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), and glints. */
           snowDepth: z.number().min(0).max(1).default(0.34).meta({ label: 'snow depth', step: 0.01 }),
           snowEdge: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'snow rim', step: 0.01 }),
@@ -164,6 +183,46 @@ export const EngineConfigSchema = z.object({
           merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
         })
         .prefault({}),
+      /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
+      vegetation: z
+        .object({
+          density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+        })
+        .prefault({}),
+      /**
+       * Lamps in rooms light what is around them for real (furniture, people, the floor and the walls):
+       * this many point lights go to the lamps that matter most where the camera looks (0: none, only
+       * their glow and painted pools). Brightness scales what plugins ask for; the first `shadows` of
+       * them cast soft shadows.
+       */
+      lamps: z
+        .object({
+          lights: z.number().int().min(0).max(8).default(4).meta({ step: 1 }),
+          intensity: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
+          /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
+          decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+          shadows: z.number().int().min(0).max(2).default(0).meta({ step: 1 }),
+          shadowSize: z.number().int().min(128).max(1024).default(256).meta({ label: 'shadow size', step: 128 }),
+        })
+        .prefault({}),
+      /** Windows, lanterns and lamps light up at dusk (models list their glowing palette characters: `glow`). */
+      glow: z
+        .object({
+          /** Hours: lights come on, go out (they fade in and out over `fade` hours). */
+          on: z.number().min(12).max(23).default(17.6).meta({ step: 0.1 }),
+          off: z.number().min(0).max(11).default(6.4).meta({ step: 0.1 }),
+          fade: z.number().min(0.1).max(4).default(0.9).meta({ step: 0.05 }),
+          /** Share left after midnight (a night-light). */
+          late: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+          /** Brightness of the light (HDR: above 1 it blooms). */
+          intensity: z.number().min(0).max(8).default(2.4).meta({ step: 0.1 }),
+          color: z.string().default('#ffc57a').meta({ color: true }),
+          /** How much of the light is the warm colour (the rest is the thing's own colour). */
+          warm: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          /** In a room the lamps are on, day or night. */
+          indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
+        })
+        .prefault({}),
       /** Round, plush characters: smooth parts, fur and hair, drawn faces. */
       characters: z
         .object({
@@ -178,6 +237,14 @@ export const EngineConfigSchema = z.object({
           furFrom: z.number().min(0.5).max(20).default(2.4).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
           /** …and is fully grown at this many. */
           furFull: z.number().min(0.5).max(40).default(6).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+          /** Soft rim light at the edges (plush, never plastic). */
+          rim: z.number().min(0).max(1).default(0.28).meta({ step: 0.01 }),
+          /** Extra rim with the sun behind: light glowing through the fuzz. */
+          rimBack: z.number().min(0).max(2).default(0.35).meta({ label: 'rim backlight', step: 0.01 }),
+          /** Highlight along fur and hair strands. */
+          sheen: z.number().min(0).max(2).default(0.35).meta({ label: 'fur sheen', step: 0.01 }),
+          /** Relief of the weave of clothes close up. */
+          bump: z.number().min(0).max(3).default(0.6).meta({ label: 'weave relief', step: 0.05 }),
         })
         .prefault({}),
       /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */
@@ -277,8 +344,36 @@ export const EngineConfigSchema = z.object({
           horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
           glow: z.number().min(0).max(4).default(0.9).meta({ label: 'sun glow', step: 0.05 }),
           glowPower: z.number().min(1).max(32).default(5).meta({ label: 'glow tightness', step: 0.5 }),
-          /** Multiplies the day-cycle ambient. */
-          intensity: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+          /** Multiplies the day-cycle ambient. The sky is the fill light: weaker than the sun, so shadows read. */
+          intensity: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
+          /** Multiplies the day-cycle sun outdoors: the sun is the key light (rooms keep theirs). */
+          sun: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
+        })
+        .prefault({}),
+      /**
+       * Light that bounces around the island (probes baked over the voxels in a worker): less sky in
+       * ravines, by walls and under eaves; the colour of sunlit ground thrown onto what stands on it.
+       */
+      gi: z
+        .object({
+          enabled: z.boolean().default(true),
+          /** How much the sky's fill light follows how much sky a spot sees (0 = not at all). */
+          sky: z.number().min(0).max(1).default(0.85).meta({ label: 'sky occlusion', step: 0.05 }),
+          /** Strength of the sunlight bounced off coloured surfaces. */
+          bounce: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
+          /** Blocks per probe across, rays per probe, how far (blocks) a ray looks. */
+          cell: z.number().int().min(1).max(4).default(2).meta({ step: 1 }),
+          rays: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
+          reach: z.number().min(4).max(32).default(16).meta({ step: 1 }),
+          /** Probe layers over the highest block (trees and roofs stand up there). */
+          above: z.number().int().min(1).max(16).default(8).meta({ step: 1 }),
+          /** The sample point moves this far (blocks) off the surface, out of the probes buried in it. */
+          bias: z.number().min(0).max(2).default(0.6).meta({ step: 0.05 }),
+          /** Bake again when the sun has turned this far (degrees); the new light fades in over `fade` seconds. */
+          sunStep: z.number().min(0.5).max(30).default(4).meta({ label: 'sun step', step: 0.5 }),
+          fade: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
+          /** Colour of houses, rocks and other things that block light (linear rgb as hex). */
+          boxColor: z.string().default('#8a7f70').meta({ color: true }),
         })
         .prefault({}),
       /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */
@@ -331,7 +426,7 @@ export const EngineConfigSchema = z.object({
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.24).meta({ step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.3).meta({ step: 0.01 }),
           contrast: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
           warmth: z.number().min(-1).max(1).default(0.3).meta({ step: 0.01 }),
           lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
@@ -407,6 +502,12 @@ export const EngineConfigSchema = z.object({
       orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
       /** Seconds of the slow zoom-in when the game starts. */
       glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
+      /** Light of the backdrop: this hour (sunset, windows lighting up); -1 — the clock's own. */
+      hour: z.number().min(-1).max(24).default(18.1).meta({ step: 0.1 }),
+      /** Circle the village (the buildings' middle) instead of the island's middle. */
+      village: z.boolean().default(true),
+      /** Things standing on at least this many cells count as buildings. */
+      buildingCells: z.number().int().min(1).max(64).default(6).meta({ step: 1 }),
     })
     .prefault({}),
   mods: z
@@ -429,6 +530,8 @@ export const EngineConfigSchema = z.object({
       /** Debug panel (toggle with F2). */
       showPanel: z.boolean().default(false),
       showFps: z.boolean().default(false).meta({ label: 'show FPS' }),
+      /** FPS, CPU and GPU milliseconds per frame (stats-gl; the GPU only where the browser has timer queries). */
+      showGpu: z.boolean().default(false).meta({ label: 'show GPU time' }),
       showClock: z.boolean().default(true).meta({ label: 'show clock' }),
       showGrid: z.boolean().default(false),
       showAxes: z.boolean().default(false),

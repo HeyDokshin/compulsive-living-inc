@@ -6,7 +6,7 @@ import type { SystemDef } from '../loop/Scheduler'
 import type { Components, Entity, GameEvents, GameHooks, Registries, CommandDef, Services } from '../types'
 import type { ComponentType } from 'preact'
 import type { ReadonlySignal, Signal } from '@preact/signals'
-import type { UiSlot, WindowDef } from '../ui/UiHost'
+import type { HudLayout, UiSlot, WindowDef } from '../ui/UiHost'
 import type { InteractionContext, InteractionDef } from '../interact/Interactions'
 import type { SaverDef } from '../save/SaveService'
 import type { LoopHandle, LoopOptions, NoteOptions, PlayOptions } from '../audio/Audio'
@@ -114,6 +114,8 @@ export interface PluginApi {
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
      * (default 256). Shared: don't dispose it. Grey until rendered, then fills in by itself. */
     material(id: string, size?: number): THREE.Texture
+    /** The next drawn frame as a PNG (the 3D picture alone: no HUD). Null if the browser refuses. */
+    snapshot(): Promise<Blob | null>
     /** A voxel model from the `models` registry as a three.js object (appears when loaded). Not added to the scene. */
     voxelModel(id: string, opts?: { scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
     /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
@@ -136,6 +138,15 @@ export interface PluginApi {
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water. */
     setCover(c: { snow?: number; ice?: number; litter?: number; litterColors?: [string, string]; stars?: number }): void
     /**
+     * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),
+     * drawn on the tops of the blocks `on` names (a tag, e.g. `#core:flora_soil`) as the top of block
+     * `block` (its colour and close-up material), with a ragged edge where the wear passes about half.
+     * Keep the array and call `wearChanged()` after changing it; `null` removes the wear.
+     */
+    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string }): void
+    /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
+    wearChanged(): void
+    /**
      * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
      * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
      * things a plugin draws itself on the ground add it.
@@ -153,6 +164,17 @@ export interface PluginApi {
     refreshView(entity: Entity): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
+    /**
+     * A lamp shines at (x, y, z) this frame — call every frame it is on. In rooms the quality level
+     * gives the few that matter most where the camera looks a real light (`render.lamps`): warm light
+     * on the furniture, the people, the floor and the walls, fading out by `reach` blocks. `intensity`
+     * is about 1 for a lamp in the evening.
+     */
+    lamp(x: number, y: number, z: number, color: THREE.Color, intensity: number, reach: number): void
+    /** How many lamps get a real light (0: none — a plugin paints its own pools of light instead). */
+    readonly lampLights: number
+    /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
+    readonly vegetationDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
     readonly pixelsPerBlock: number
     /** Camera smoothly follows this entity (null = free camera). */
@@ -188,6 +210,12 @@ export interface PluginApi {
     updateBlocker(entity: Entity): void
     /** The voxel under a screen point (client pixels), e.g. the mouse — curvature-corrected. */
     pick(clientX: number, clientY: number): VoxelHit | null
+    /**
+     * Let `pick` pass through the blocks `skip` says yes to — solid but not drawn where they are
+     * (a room's walls cut low for the camera). Called per block on the ray: keep it cheap. Returns
+     * the undo; undone with the plugin too.
+     */
+    pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void
     getBlock(x: number, y: number, z: number): string
     /** Edits go through the `world:beforeSetBlock` hook and emit `world:blockChanged`. */
     setBlock(x: number, y: number, z: number, id: string): boolean
@@ -250,6 +278,10 @@ export interface PluginApi {
     readonly cinema: Signal<boolean>
     /** Show every quiet part of the HUD (`ui.Quiet`) — e.g. while the phone is out. */
     readonly peek: Signal<boolean>
+    /** How much the HUD shows: 'comfortable' (all of it) or 'minimal' (tools, a small map and clock). */
+    readonly layout: Signal<HudLayout>
+    /** Set true and the HUD steps aside for a while (hints, toasts and windows stay) — walking in the minimal layout. */
+    readonly hush: Signal<boolean>
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. */

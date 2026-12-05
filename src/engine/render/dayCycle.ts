@@ -82,12 +82,13 @@ export function sampleLight(
 export const DEFAULT_LIGHT_KEYS: LightKey[] = [
   { t: 0, sun: '#b3c0ff', sunIntensity: 0.55, sky: '#9eaaf0', ground: '#5d5880', ambient: 1.4, background: '#36407a' },
   { t: 4.5, sun: '#bfc8ff', sunIntensity: 0.5, sky: '#a6b0f0', ground: '#625c84', ambient: 1.4, background: '#46508a' },
-  { t: 6.3, sun: '#ffc8a8', sunIntensity: 1.1, sky: '#ffdccf', ground: '#b8a090', ambient: 1.4, background: '#ffcfbf' },
+  { t: 6.3, sun: '#ffc8a8', sunIntensity: 1.1, sky: '#ffdccf', ground: '#c4a890', ambient: 1.5, background: '#ffcfbf' },
   { t: 8.5, sun: '#fff0d8', sunIntensity: 1.7, sky: '#d9ecff', ground: '#c9b393', ambient: 1.45, background: '#b5e3f2' },
   { t: 12, sun: '#fff8ee', sunIntensity: 1.9, sky: '#e2f1ff', ground: '#cdb796', ambient: 1.55, background: '#aee0f2' },
-  { t: 16, sun: '#ffe6bf', sunIntensity: 2, sky: '#e6ecff', ground: '#cdb48f', ambient: 1.35, background: '#c4e2ee' },
-  // golden hour: a low warm sun strong against a softer sky, for long shadows that read; peachy sky
-  { t: 17.4, sun: '#ffc68a', sunIntensity: 2.3, sky: '#ffe2cf', ground: '#c9a88c', ambient: 1.15, background: '#ffd2b4' },
-  { t: 18.2, sun: '#ffb494', sunIntensity: 1.6, sky: '#ffd9e0', ground: '#c09aa4', ambient: 1.3, background: '#ffbcc2' },
+  { t: 16, sun: '#ffe6bf', sunIntensity: 2, sky: '#e6ecff', ground: '#cdb48f', ambient: 1.45, background: '#c4e2ee' },
+  // golden hour: a low warm sun strong against a peachy sky, for long shadows that read; the sky fills
+  // them in warm and bright enough that the grass in shade stays green, not olive
+  { t: 17.4, sun: '#ffc68a', sunIntensity: 2.3, sky: '#ffe6d6', ground: '#d4b08c', ambient: 1.45, background: '#ffd2b4' },
+  { t: 18.2, sun: '#ffb494', sunIntensity: 1.6, sky: '#ffdde2', ground: '#c9a2a8', ambient: 1.45, background: '#ffbcc2' },
   { t: 19.6, sun: '#c9b0ff', sunIntensity: 0.65, sky: '#a596e0', ground: '#625878', ambient: 1.25, background: '#7468b8' },
 ]

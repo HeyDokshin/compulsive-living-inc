@@ -111,6 +111,9 @@ const Config = z.object({
   /** Lamps in rooms: how bright the pool of light on the floor and the walls is, and how far it reaches (× glow size). */
   lampPool: z.number().min(0).max(1.5).default(0.5).meta({ label: 'lamp pool', step: 0.05 }),
   lampReach: z.number().min(0.5).max(3).default(1.4).meta({ label: 'lamp reach', step: 0.05 }),
+  /** …or, where the quality level gives lamps real light (`api.render.lampLights`), how bright it is and how far it reaches (× glow size). */
+  lampLight: z.number().min(0).max(8).default(1.1).meta({ label: 'lamp light', step: 0.05 }),
+  lampLightReach: z.number().min(0.5).max(6).default(2.5).meta({ label: 'lamp light reach', step: 0.05 }),
   /** The halo sits this far (blocks) towards the camera, so the shade it shines from glows instead of hiding it. */
   haloForward: z.number().min(0).max(2).default(0.55).meta({ label: 'halo forward', step: 0.05 }),
   /** Wall pieces hang this high above the floor (blocks). */
@@ -416,12 +419,13 @@ export default definePlugin({
 })
 
 /**
- * Soft halos over glowing pieces at night (sprites, pooled per entity); inside rooms a lamp also casts
- * a pool of warm light on the floor around it and on the walls near it, fading with distance.
+ * Soft halos over glowing pieces at night (sprites, pooled per entity); inside rooms a lamp also lights
+ * the room around it: for real where the quality level gives lamps lights, else as painted pools of
+ * warm light on the floor around it and on the walls near it, fading with distance.
  */
 function setupGlow(
   api: PluginApi,
-  cfg: { glow: number; indoorGlow: number; lampPool: number; lampReach: number; haloForward: number },
+  cfg: { glow: number; indoorGlow: number; lampPool: number; lampReach: number; lampLight: number; lampLightReach: number; haloForward: number },
   piece: (id: string) => PieceDef | undefined,
 ) {
   const T = api.render.three
@@ -463,6 +467,7 @@ function setupGlow(
     reach: number[]
     /** Where the pools were laid out for. */
     at: [number, number, number]
+    color: InstanceType<typeof T.Color>
   }
   const lit = new Map<Entity, Lit>()
   // the walls around may have changed (a room built, the house grown): lay the pools out again
@@ -583,7 +588,7 @@ function setupGlow(
           )
           halo.scale.setScalar(glow.size)
           group.add(halo)
-          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN] }
+          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color: new T.Color(glow.color) }
           for (let i = 0; i < 5; i++) l.pools.push(makePool(glow.color))
           lit.set(e, l)
         }
@@ -594,8 +599,13 @@ function setupGlow(
         l.halo.position.set(t.x, t.y + glow.y, t.z).add(toCamera)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown
-        // pools of light: only in rooms (outside the ground is uneven and the sky is wide)
-        const pools = shown && here !== null && cfg.lampPool > 0 && l.halo.visible
+        // light on the room: real where there are lamp lights, else painted pools (only in rooms:
+        // outside the ground is uneven and the sky is wide)
+        const lights = api.render.lampLights > 0
+        if (lights && shown && here !== null && l.halo.visible) {
+          api.render.lamp(t.x, t.y + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
+        }
+        const pools = !lights && shown && here !== null && cfg.lampPool > 0 && l.halo.visible
         if (pools && (l.at[0] !== t.x || l.at[1] !== t.y || l.at[2] !== t.z)) layOut(l, t.x, t.y, t.z, glow.size, glow.y)
         for (let i = 0; i < 5; i++) {
           const m = l.pools[i]!

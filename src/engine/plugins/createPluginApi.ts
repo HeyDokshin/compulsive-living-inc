@@ -100,7 +100,10 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
       },
+      setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, on: game.blocks.resolve(look.on).map((b) => b.id) }),
+      wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
       setModel: (e, model) => {
@@ -127,6 +130,13 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       eachFace: (fn) => game.modelLibrary.eachFace(fn),
       get pixelsPerBlock() {
         return game.renderer.pixelsPerBlock
+      },
+      lamp: (x, y, z, c, intensity, reach) => game.renderer.lamps.add(x, y, z, c.r, c.g, c.b, intensity, reach),
+      get lampLights() {
+        return game.engineConfig.render.lamps.lights
+      },
+      get vegetationDensity() {
+        return game.engineConfig.render.vegetation.density
       },
       follow: (entity) => {
         game.camera.follow = entity
@@ -182,6 +192,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.world.sea
       },
       pick: (clientX, clientY) => game.renderer.pick(clientX, clientY),
+      pickThrough: (skip) => track(game.renderer.pickThrough(skip)),
       blockerAt: (x, z) => game.blockers.at(x, z),
       updateBlocker: (e) => game.blockers.update(e),
       getBlock: (x, y, z) => game.world.getBlock(x, y, z),
@@ -247,6 +258,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       modalOpen: game.ui.modalOpen,
       cinema: game.ui.cinema,
       peek: game.ui.peek,
+      layout: game.ui.layout,
+      hush: game.ui.hush,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id) => game.icons.item(id),
     },

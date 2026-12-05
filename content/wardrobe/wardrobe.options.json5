@@ -12,6 +12,9 @@
   { id: 'wardrobe:hair_long', kind: 'style', part: 'head', model: 'core:chibi_head_long', name: 'Длинные' },
   { id: 'wardrobe:hair_curly', kind: 'style', part: 'head', model: 'core:chibi_head_curly', name: 'Кудри' },
   { id: 'wardrobe:hair_fringe', kind: 'style', part: 'head', model: 'core:chibi_head_fringe', name: 'Чёлка' },
+  // hats take the shirt's color
+  { id: 'wardrobe:hat_beanie', kind: 'style', part: 'head', model: 'core:chibi_head_beanie', name: 'Шапочка' },
+  { id: 'wardrobe:hat_beret', kind: 'style', part: 'head', model: 'core:chibi_head_beret', name: 'Берет' },
 
   { id: 'wardrobe:hair_brown', kind: 'color', channel: 'h', color: '#8a5a48' },
   { id: 'wardrobe:hair_dark', kind: 'color', channel: 'h', color: '#4a3638' },

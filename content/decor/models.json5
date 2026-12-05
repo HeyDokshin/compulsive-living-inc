@@ -83,6 +83,7 @@
     id: 'decor:lamp',
     scale: 0.0625,
     palette: {"p": "#4a4a52", "q": "#3a3a40", "g": "#ffe9a8"},
+    glow: { g: 1 },
     fabric: { keys: { p: 'core:metal', q: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['........', '.qqqqqq.', '.qqqqqq.', '.qqqqqq.', '.qqqqqq.', '.qqqqqq.', '.qqqqqq.', '........'],
@@ -335,6 +336,7 @@
     id: 'decor:floor_lamp',
     scale: 0.0625,
     palette: {"p": "#fff1c8", "q": "#8a7a6a", "g": "#ffe9a8"},
+    glow: { g: 1 },
     layers: [
       ['........', '...qq...', '..qqqq..', '.qqqqqq.', '.qqqqqq.', '..qqqq..', '...qq...', '........'],
       ['........', '........', '........', '...qq...', '...qq...', '........', '........', '........'],
@@ -400,6 +402,7 @@
     id: 'decor:table_lamp',
     scale: 0.0625,
     palette: {"p": "#fff1c8", "q": "#c99560", "g": "#ffe9a8"},
+    glow: { g: 1 },
     layers: [
       ['......', '.qqqq.', '.qqqq.', '.qqqq.', '.qqqq.', '......'],
       ['......', '......', '..qq..', '..qq..', '......', '......'],
@@ -566,6 +569,7 @@
     id: 'decor:stone_lantern',
     scale: 0.0625,
     palette: {"s": "#b8b4ac", "S": "#a8a49c", "g": "#ffe9a8"},
+    glow: { g: 1 },
     fabric: { keys: { s: 'core:stone', S: 'core:stone' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['..........', '.ssssssss.', '.ssssssss.', '.ssssssss.', '.ssssssss.', '.ssssssss.', '.ssssssss.', '.ssssssss.', '.ssssssss.', '..........'],

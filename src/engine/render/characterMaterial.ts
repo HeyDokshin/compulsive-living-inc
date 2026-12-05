@@ -20,6 +20,38 @@ export const furUniforms = {
   uFurFade: { value: 0 },
 }
 
+/** How plush characters catch the light (from `render.characters`; shared by every character material). */
+export const plushUniforms = {
+  /** Soft rim at the edges, always on. */
+  uRim: { value: 0.28 },
+  /** Extra rim from the sun behind the character: light glowing through the fuzz. */
+  uRimBack: { value: 0.35 },
+  /** Highlight running along fur and hair strands. */
+  uSheen: { value: 0.35 },
+  /** Relief of the weave (knit, denim…) close up. */
+  uBump: { value: 0.6 },
+}
+
+const PLUSH_DECLS = `
+uniform float uRim;
+uniform float uRimBack;
+uniform float uSheen;
+uniform float uBump;
+`
+
+/** The sun as it reaches this point, shadow included (none: no light, pointing up). Sets `sunDir`, `sunCol`. */
+const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
+  vec3 sunDir = vec3(0.0, 1.0, 0.0);
+  vec3 sunCol = vec3(0.0);
+  vec3 sunFull = vec3(0.0);
+  #if NUM_DIR_LIGHTS > 0
+    // after the light loops, directLight is the last directional light with its shadow applied
+    sunDir = directLight.direction;
+    sunCol = directLight.color;
+    sunFull = directionalLights[0].color;
+  #endif
+`
+
 export interface FurLook {
   /** Strand length (voxels). */
   length: number
@@ -79,13 +111,16 @@ const FACE_SAMPLE = `
   }
 `
 
-/** Soft rim light (plush look): brighter where the surface turns away from the camera. */
+/**
+ * Soft rim light (plush look): brighter where the surface turns away from the camera, and brighter
+ * still with the sun behind — light glowing through the fuzz at the edges.
+ */
 const RIM = `
   {
-    vec3 rimN = normalize(vNormal);
     vec3 rimV = normalize(vViewPosition);
-    float rim = pow(1.0 - clamp(dot(rimN, rimV), 0.0, 1.0), 2.5);
-    outgoingLight += diffuseColor.rgb * rim * 0.28;
+    float rim = pow(1.0 - clamp(dot(normal, rimV), 0.0, 1.0), 2.5);
+    float back = pow(clamp(dot(-rimV, sunDir), 0.0, 1.0), 2.0);
+    outgoingLight += diffuseColor.rgb * rim * (vec3(uRim) + sunFull * (back * uRimBack));
   }
 `
 
@@ -145,6 +180,7 @@ vec3 tri3(sampler2D t, vec3 p, vec3 w) {
 `
 const FABRIC_SAMPLE = `
   float matFade = max(uMatFade, uMatAlways);
+  float fabricH = 0.5;
   if (matFade > 0.0) {
     vec3 tw = pow(abs(normalize(vObjNormal)), vec3(4.0));
     tw /= (tw.x + tw.y + tw.z + 1e-5);
@@ -152,6 +188,23 @@ const FABRIC_SAMPLE = `
     float rest = max(0.0, 1.0 - vFabric.x - vFabric.y - vFabric.z);
     vec3 detail = tri3(uMat0, mp, tw) * vFabric.x + tri3(uMat1, mp, tw) * vFabric.y + tri3(uMat2, mp, tw) * vFabric.z + vec3(0.5) * rest;
     diffuseColor.rgb *= mix(vec3(1.0), detail * 2.0, matFade * uMatStrength);
+    fabricH = dot(detail, vec3(0.333));
+  }
+`
+/**
+ * The weave in relief: the detail's brightness as a height over the surface, turned into a tilted
+ * normal from its screen-space slope (no normal maps, no tangents).
+ */
+const FABRIC_BUMP = `#include <normal_fragment_maps>
+  if (matFade > 0.0 && uBump > 0.0) {
+    float bh = (fabricH - 0.5) * matFade * uMatStrength * uBump * 0.02;
+    vec3 dpx = dFdx(-vViewPosition);
+    vec3 dpy = dFdy(-vViewPosition);
+    vec3 r1 = cross(dpy, normal);
+    vec3 r2 = cross(normal, dpx);
+    float det = dot(dpx, r1);
+    vec3 grad = sign(det) * (dFdx(bh) * r1 + dFdy(bh) * r2);
+    normal = normalize(abs(det) * normal - grad);
   }
 `
 
@@ -164,6 +217,7 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
     if (face) Object.assign(shader.uniforms, face)
     if (fabric) Object.assign(shader.uniforms, fabric, fabricUniforms)
     if (pattern) Object.assign(shader.uniforms, pattern)
+    Object.assign(shader.uniforms, plushUniforms)
     // where surface patterns are read: the part's own space, shifted per instance so that every
     // copy of a thing (each tree, each chair) shows its own piece of the pattern
     const matPos = `
@@ -188,6 +242,7 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
       .replace(
         '#include <common>',
         '#include <common>\n' +
+          PLUSH_DECLS +
           (face ? FACE_DECLS : local ? 'varying vec3 vObjPos;\nvarying vec3 vObjNormal;\n' : '') +
           (fabric ? FABRIC_DECLS : mapped ? 'varying vec3 vMatPos;\n' : '') +
           (pattern ? PATTERN_DECLS : ''),
@@ -199,11 +254,31 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
           (pattern ? PATTERN_SAMPLE : '') +
           (face ? FACE_SAMPLE + 'diffuseColor.rgb = mix(diffuseColor.rgb, faceColor.rgb, faceColor.a);' : ''),
       )
+      .replace('#include <normal_fragment_maps>', fabric ? FABRIC_BUMP : '#include <normal_fragment_maps>')
+      .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
       .replace('#include <opaque_fragment>', RIM + '#include <opaque_fragment>')
   }
   mat.customProgramCacheKey = () => `character:${face ? 'face' : 'plain'}:${fabric ? 'fabric' : ''}:${pattern ? 'pattern' : ''}`
   return stylize(mat)
 }
+
+/**
+ * A highlight along the strands (Kajiya–Kay): bright where the half vector stands across a strand.
+ * A strand runs out from the surface, bending down the surface as it droops, so drooping hair gets
+ * a band of light across the head and a fluffy sweater a soft glow at the tips.
+ */
+const FUR_SHEEN = `
+  {
+    vec3 downV = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
+    vec3 along = downV - normal * dot(downV, normal);
+    vec3 strand = normalize(mix(normal, along, clamp(uFurDroop, 0.0, 1.0)) + vec3(1e-4));
+    vec3 hv = normalize(sunDir + normalize(vViewPosition));
+    // shifted a little toward the root, like a real hair's cuticle
+    float th = dot(strand, hv) + 0.1 * (furHash - 0.5) - 0.08;
+    float s = pow(max(0.0, 1.0 - th * th), 24.0) * smoothstep(-0.2, 0.3, dot(normal, sunDir));
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0), 0.5) * sunCol * (s * uSheen * vShell);
+  }
+`
 
 /**
  * Fur shells over a character part (drawn as instances: instance i = shell i + 1). The geometry
@@ -226,7 +301,7 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
     uFurThick: { value: look.thickness },
   }
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, furUniforms, own)
+    Object.assign(shader.uniforms, furUniforms, plushUniforms, own)
     if (face) Object.assign(shader.uniforms, face)
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -265,8 +340,10 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
       .replace(
         '#include <common>',
         `#include <common>
+        ${PLUSH_DECLS}
         uniform float uFurDensity;
         uniform float uFurThick;
+        uniform float uFurDroop;
         varying float vShell;
         varying float vFur;
         varying vec3 vFurPos;
@@ -275,6 +352,7 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        float furHash = 0.5;
         {
           if (vShell > vFur) discard;
           // one strand per cell of a 3D grid over the surface (sampled at the root, so a strand
@@ -288,9 +366,11 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
           ${face ? FACE_SAMPLE + 'if (faceColor.a > 0.25) discard;' : ''}
           // darker at the roots, a little sheen at the tips
           diffuseColor.rgb *= mix(0.62, 1.12, vShell) * (0.92 + 0.16 * h.y);
+          furHash = h.z;
         }`,
       )
-      .replace('#include <opaque_fragment>', RIM + '#include <opaque_fragment>')
+      .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
+      .replace('#include <opaque_fragment>', RIM + FUR_SHEEN + '#include <opaque_fragment>')
   }
   mat.customProgramCacheKey = () => `fur:${face ? 'face' : 'plain'}`
   return stylize(mat)

@@ -18,17 +18,24 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   --ui-zoom: 1;
   --ui-radius: 18px;
   --ui-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  /* liquid glass: the HUD floats over the island, frosted, with the same quiet patterns as the panels */
+  --ui-glass: rgba(255, 255, 255, .24);
+  --ui-glass-dim: rgba(0, 0, 0, .15);
+  --ui-glass-btn: rgba(0, 0, 0, .2);
+  --ui-glass-on: rgba(0, 0, 0, .44);
+  --ui-glass-blur: blur(12px) saturate(1.5);
+  --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .16), 0 10px 30px rgba(50, 40, 70, .16);
+  --ui-glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 45%);
+  --ui-glass-text: 0 1px 2px rgba(40, 30, 60, .32);
+  /* the dock's height (the hints stand above it) and the map's size, per layout */
+  --cl-dock-h: 96px;
+  --cl-map-size: clamp(140px, min(34vh, 50vw - 405px), 280px);
 }
 .cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text); }
 .cl-ui * { box-sizing: border-box; }
 .cl-slot { position: absolute; display: flex; gap: 10px; pointer-events: none; }
 .cl-slot > * { pointer-events: auto; }
 .cl-slot-screen { inset: 0; }
-.cl-clock { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
-.cl-clock-time { font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; color: #fffdf7; font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 0 rgba(90, 70, 60, 0.35), 0 6px 18px rgba(60, 40, 30, 0.3); }
-.cl-clock-date { position: relative; isolation: isolate; display: flex; gap: 6px; align-items: center; padding: 4px 12px; border-radius: 999px; color: var(--ui-text);
-  font-size: 13px; font-weight: 700; filter: drop-shadow(0 4px 8px rgba(80, 60, 40, 0.18)); }
 /* hidden HUD must not catch clicks: visibility (not just opacity) — it flips at the end of the fade out, at once on the way back */
 .cl-slot { transition: opacity 0.4s ease, visibility 0.4s; }
 .cl-bare { pointer-events: auto; animation: cl-pop 0.22s ease-out; }
@@ -40,15 +47,71 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-slot-screen > * { pointer-events: none; }
 .cl-slot-hud\\.topLeft { top: 16px; left: 16px; flex-direction: column; align-items: flex-start; }
 .cl-slot-hud\\.topRight { top: 16px; right: 16px; flex-direction: column; align-items: flex-end; }
-.cl-slot-hud\\.bottomLeft { bottom: 18px; left: 18px; align-items: flex-end; }
-.cl-slot-hud\\.bottomRight { bottom: 18px; right: 18px; align-items: flex-end; }
-.cl-slot-hud\\.bottom { bottom: 24px; left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
+.cl-slot-hud\\.top { top: 20px; left: 0; right: 0; margin: 0 auto; width: max-content; flex-direction: column; align-items: center; }
+.cl-slot-hud\\.bottomLeft { bottom: 16px; left: 16px; align-items: flex-end; }
+.cl-slot-hud\\.bottomRight { bottom: 16px; right: 18px; align-items: flex-end; gap: 14px; }
+.cl-slot-hud\\.bottom { bottom: calc(24px + var(--cl-dock-h) + 14px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
 .cl-slot-hud\\.bottom > * { pointer-events: none; }
+/* the dock: one glass panel of round buttons along the bottom (the glass is a layer of its own, so a
+   button the phone layout takes out of it is placed against the screen) */
+.cl-slot-hud\\.dock { bottom: 24px; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); align-items: center;
+  gap: 12px; padding: 10px 24px; border-radius: 999px; isolation: isolate; }
+.cl-slot-hud\\.dock:empty { display: none; }
+.cl-slot-hud\\.dock::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--ui-glass-sheen), var(--ui-pat-stars-light) 0 0 / 22px, var(--ui-glass);
+  -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
+
+/* glass: a frosted layer under the content (text stays crisp), the quiet pattern in light lines over it */
+.cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .74); }
+.cl-glass::before, .cl-slot .cl-pill::before, .cl-minimap::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--ui-glass-sheen), var(--glass-pat, var(--ui-pat-dots-light)) 0 0 / 16px, var(--glass-bg, var(--ui-glass));
+  -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); -webkit-mask-box-image: none; }
+.cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .74); }
+
+.cl-dock-btn { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 999px; color: #fff;
+  background: var(--ui-glass-btn) padding-box; cursor: pointer; pointer-events: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
+  transition: transform .16s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, box-shadow .15s; }
+.cl-dock-btn:hover { transform: translateY(-2px) scale(1.05); background-color: rgba(0, 0, 0, .28); }
+.cl-dock-btn:active { transform: scale(.94); }
+.cl-dock-btn[aria-pressed='true'] { border-color: #fff; background-color: var(--ui-glass-on); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .5); }
+.cl-dock-btn.tool img { display: block; width: 56px; height: 56px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .22)); }
+.cl-dock-btn.small { background-color: var(--ui-glass-dim); }
+.cl-dock-btn.small .cl-glyph { width: 32px; height: 32px; filter: drop-shadow(0 1px 1px rgba(40, 30, 60, .3)); }
+.cl-dock-btn:focus-visible, .cl-clock:focus-visible, .cl-minimap:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
+
+/* the clock: a glass pill — big in the corner (comfortable), small at the top (minimal, phones); a tap shows the date card */
+.cl-clock { border: 0; background: none; cursor: pointer; border-radius: 999px; padding: 10px 24px; font: 900 32px/1.05 var(--ui-font);
+  font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.cl-clock-top { display: none; padding: 10px 16px; font-size: 20px; --glass-bg: var(--ui-glass-dim); }
+.cl-ui[data-layout='minimal'] .cl-clock-top { display: block; }
+.cl-ui[data-layout='minimal'] .cl-clock-corner { display: none; }
+.cl-date-card { width: 334px; max-width: calc(100vw - 32px); padding: 22px 24px; border-radius: 40px; display: flex; flex-direction: column; gap: 8px;
+  --glass-pat: var(--ui-pat-stars-light); }
+.cl-date-title { font-size: 40px; font-weight: 900; line-height: 1.08; }
+.cl-date-sub { font-size: 21px; font-weight: 800; color: rgba(255, 255, 255, .72); }
+
+/* the map: a round window in a glass rim */
+.cl-minimap { position: relative; isolation: isolate; display: block; padding: 8px; border: 0; border-radius: 50%; background: none; cursor: pointer;
+  transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
+.cl-minimap:hover { transform: scale(1.02); }
+.cl-minimap canvas { border-radius: 50%; }
+.cl-minimap::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(120% 60% at 30% 0%, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 10px 18px rgba(255, 255, 255, .2), inset 0 -10px 22px rgba(10, 40, 70, .24); }
+
+/* the minimal layout: the tools alone in a smaller dock, a smaller map */
+.cl-ui[data-layout='minimal'] { --cl-dock-h: 76px; --cl-phone-size: 132px; --cl-map-size: clamp(130px, 28vh, 230px); }
+.cl-ui[data-layout='minimal'] .cl-slot-hud\\.dock { bottom: 20px; padding: 8px 10px 8px 8px; gap: 8px; }
+.cl-ui[data-layout='minimal'] .cl-dock-btn.tool img { width: 40px; height: 40px; }
+.cl-ui[data-layout='minimal'] .cl-dock-extra { display: none; }
+/* …and while walking, nothing at all (hints, toasts and windows stay) */
+.cl-ui[data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility .6s; }
+.cl-ui[data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) > * { pointer-events: none; }
 .cl-slot-hud\\.center { top: 50%; left: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; }
 
 .cl-pill { position: relative; isolation: isolate; border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 14px;
   filter: drop-shadow(0 4px 8px rgba(110, 80, 70, .16)); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.cl-pill::before, .cl-toast::before, .cl-clock-date::before { -webkit-mask-box-image: var(--ui-wave) 40 / 18px round; content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+.cl-pill::before, .cl-toast::before { -webkit-mask-box-image: var(--ui-wave) 40 / 18px round; content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
   background: var(--ui-pat-dots), rgba(255, 250, 240, .94); background-size: 14px; }
 .cl-key { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 8px; background: var(--ui-bg-2);
   border: 1.5px solid var(--ui-line); font-size: 12px; font-weight: 800; text-align: center; color: var(--ui-text-soft); }
@@ -185,7 +248,6 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   .cl-slot-hud\\.topLeft { max-width: 52vw; }
   .cl-slot-hud\\.topRight { gap: 6px; }
   .cl-slot-hud\\.topRight .cl-pill { padding: 5px 11px; font-size: 12px; }
-  .cl-slot-hud\\.bottom { bottom: 76px; }
   .cl-window { min-width: 0; border-radius: 20px; }
   .cl-window-body { padding: 6px 14px 16px; }
 }
@@ -205,42 +267,82 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft, .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { bottom: max(18px, env(safe-area-inset-bottom)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
-.cl-ui[data-touch] .cl-slot-hud\\.bottom { bottom: 112px; }
-/*
- * A phone held upright: the touch buttons take the bottom right corner (the thumb), the map goes up to
- * the top right, smaller, with the held item under it; the clock gets smaller and the hints (what is
- * under the finger, what the action does) stand above it on the left — the middle stays free for the
- * player. (Last, and as specific as the touch rules above: it wins over them.)
- */
-@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 92px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
-    flex-direction: column-reverse; align-items: flex-end; gap: 8px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-minimap { border-width: 4px !important; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.topRight { top: calc(max(14px, env(safe-area-inset-top)) + 92px + 54px); right: max(14px, env(safe-area-inset-right)); }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.topLeft { top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: calc(100vw - 92px - 52px); }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); gap: 8px; }
-  .cl-clock-time { font-size: 30px; }
-  .cl-clock-date { font-size: 12px; padding: 3px 10px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
+/* a narrower screen: a tighter dock, the clock goes up top so the corner keeps only the phone */
+@media (max-width: 1180px) {
+  .cl-ui { --cl-dock-h: 80px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner { display: none; }
+  .cl-slot-hud\\.dock { gap: 8px; padding: 8px 14px; }
+  .cl-dock-btn.tool img { width: 44px; height: 44px; }
+  .cl-dock-btn.small .cl-glyph { width: 28px; height: 28px; }
 }
 /*
- * A phone on its side (a short screen): the title's logo beside its menu; in play the map shrinks with the
- * held item above it, and the hints stand above the clock on the left (the touch buttons sit between).
+ * Phones, either way up: the clock moves to the top (small), the phone button leaves the corner (the
+ * touch buttons take it). (Last, and as specific as the touch and layout rules above: it wins over them.)
+ */
+@media (max-width: 560px), (max-height: 540px) {
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner { display: none; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.top { top: max(14px, env(safe-area-inset-top)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool img { width: 40px; height: 40px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); padding: 8px; gap: 8px; }
+  .cl-ui { --cl-dock-h: 76px; }
+}
+/*
+ * A phone held upright: the dock along the bottom with the tools alone; turning the camera and the
+ * snapshot go up to the corners of the top edge, the clock between them; the map at the top right,
+ * the phone at the top left; the pockets button stands over the dock; the touch buttons above the
+ * dock on the right (the thumb), the hints above it on the left — the middle stays free for the player.
+ */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .cl-ui { --cl-map-size: 128px; --cl-phone-size: 84px; --cl-top: max(14px, env(safe-area-inset-top)); --cl-row2: calc(var(--cl-top) + 58px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { max-width: calc(100vw - 12px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { position: fixed; padding: 10px;
+    background: var(--ui-glass-sheen), var(--ui-glass); -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur);
+    box-shadow: var(--ui-glass-edge); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.small .cl-glyph { width: 24px; height: 24px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl { top: var(--cl-top); left: max(16px, env(safe-area-inset-left)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr { top: var(--cl-top); left: calc(max(16px, env(safe-area-inset-left)) + 54px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { top: var(--cl-top); right: max(16px, env(safe-area-inset-right)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 14px); left: calc(50% - 28px); padding: 14px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; top: var(--cl-row2); left: auto; right: max(12px, env(safe-area-inset-right)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: var(--cl-row2); right: auto; left: max(6px, env(safe-area-inset-left));
+    flex-direction: column; align-items: flex-start; gap: 10px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-row2) + var(--cl-map-size) + 28px); right: max(12px, env(safe-area-inset-right)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: calc(var(--cl-row2) + 104px); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - var(--cl-map-size) - 52px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 84px); }
+  .cl-date-card { width: 280px; padding: 18px 20px; border-radius: 32px; }
+  .cl-date-title { font-size: 32px; }
+  .cl-date-sub { font-size: 17px; }
+}
+/*
+ * A phone on its side (a short screen): the title's logo beside its menu; in play the dock keeps the
+ * tools and the pockets (two fingers turn the camera) and stands beside the map in the bottom left
+ * corner, the touch buttons take the right one, the phone goes up to the top right, the hints stand
+ * over the map.
  */
 @media (max-height: 540px) and (min-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 108px; }
+  .cl-ui { --cl-map-size: 104px; --cl-phone-size: 64px; }
   .cl-title { flex-direction: row; justify-content: center; padding: 3vh 4vw; }
   .cl-title-side { flex-direction: row; align-items: center; text-align: left; gap: 32px; }
   .cl-title-logo { font-size: clamp(34px, 6vw, 56px); }
   .cl-title-menu { gap: 8px; width: 240px; }
   :is(.cl-ui, .cl-ui[data-touch]) .cl-title-btn { padding: 8px 20px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight { flex-direction: column; align-items: flex-end; gap: 8px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-minimap { border-width: 4px !important; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
-  .cl-clock-time { font-size: 32px; }
-  :is(.cl-ui, .cl-ui[data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { display: none; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.small .cl-glyph { width: 24px; height: 24px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { padding: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); align-items: flex-start; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { right: calc(max(14px, env(safe-area-inset-right)) + var(--cl-phone-size) * .7 + 20px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { max-width: calc(50vw - 80px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { left: calc(max(10px, env(safe-area-inset-left)) + var(--cl-map-size) + 28px); right: auto; margin: 0; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--cl-map-size) + 28px); }
+  .cl-date-card { width: 260px; padding: 14px 18px; border-radius: 28px; }
+  .cl-date-title { font-size: 26px; }
+  .cl-date-sub { font-size: 15px; }
 }
 `

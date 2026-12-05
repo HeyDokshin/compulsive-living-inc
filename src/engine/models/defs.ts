@@ -79,6 +79,25 @@ export const ModelDefSchema = z.looseObject({
     })
     .optional(),
   /**
+   * What lights up at dusk (windows, lanterns, lamp shades): palette character → how much (0…1). The
+   * light is warm, as strong as the hour asks (`render.glow` in the engine config), and blooms.
+   */
+  glow: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  /**
+   * Shutters beside every window: glass characters, the frame round them (skipped), the shutters'
+   * palette character (one of the model's — e.g. the door's, so recoloured houses keep them matching —
+   * or a new one with `color`), the width of one (voxels). Laid flat on the outside wall.
+   */
+  shutters: z
+    .object({
+      glass: z.string().min(1),
+      frame: z.string().default(''),
+      key: z.string().length(1),
+      color: z.string().optional(),
+      width: z.number().int().min(1).max(8).default(2),
+    })
+    .optional(),
+  /**
    * A drawn face on round rigs (expressions, blinking, talking — the `faces` plugin): where it sits on the
    * front of this model, which painted voxels it replaces, and its look.
    */

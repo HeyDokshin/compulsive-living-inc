@@ -17,6 +17,17 @@ interface SystemEntry extends SystemDef {
   owner: string
   enabled: boolean
   order: number
+  /** Milliseconds spent in it since profiling started. */
+  ms: number
+}
+
+/** What one system cost while profiling. */
+export interface SystemCost {
+  id: string
+  owner: string
+  phase: Phase
+  /** Average milliseconds per rendered frame. */
+  msPerFrame: number
 }
 
 const log = createLogger('systems')
@@ -27,10 +38,13 @@ export class Scheduler {
   private counter = 0
   /** Is the player in a room? (outdoor systems wait) */
   indoors: () => boolean = () => false
+  /** Timing every system (the `profile` command); off, the loop does no timing at all. */
+  private profiling = false
+  private profiledFrames = 0
 
   add(def: SystemDef, owner: string): Dispose {
     if (this.systems.some((s) => s.id === def.id)) throw new Error(`System "${def.id}" already exists`)
-    const entry: SystemEntry = { ...def, owner, enabled: true, order: this.counter++ }
+    const entry: SystemEntry = { ...def, owner, enabled: true, order: this.counter++, ms: 0 }
     this.systems.push(entry)
     this.systems.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
     return () => {
@@ -41,10 +55,16 @@ export class Scheduler {
 
   run(phase: Phase, ctx: TickContext): void {
     const indoors = this.indoors()
+    const timed = this.profiling
+    if (timed && phase === 'render') this.profiledFrames++
     for (const s of this.systems) {
       if (s.phase !== phase || !s.enabled || (indoors && s.outdoors)) continue
       try {
-        s.run(ctx)
+        if (timed) {
+          const t0 = performance.now()
+          s.run(ctx)
+          s.ms += performance.now() - t0
+        } else s.run(ctx)
       } catch (e) {
         s.enabled = false
         log.error(`System "${s.id}" (${s.owner}) threw and was disabled:`, e)
@@ -57,6 +77,24 @@ export class Scheduler {
     const s = this.systems.find((x) => x.id === id)
     if (s) s.enabled = enabled
     return !!s
+  }
+
+  /** Start timing every system (from zero). */
+  startProfile(): void {
+    for (const s of this.systems) s.ms = 0
+    this.profiledFrames = 0
+    this.profiling = true
+  }
+
+  /** Stop timing: what each system cost per frame since `startProfile`, the most expensive first. */
+  stopProfile(): { frames: number; systems: SystemCost[] } {
+    this.profiling = false
+    const frames = Math.max(1, this.profiledFrames)
+    const systems = this.systems
+      .filter((s) => s.ms > 0)
+      .map((s) => ({ id: s.id, owner: s.owner, phase: s.phase, msPerFrame: s.ms / frames }))
+      .sort((a, b) => b.msPerFrame - a.msPerFrame)
+    return { frames: this.profiledFrames, systems }
   }
 
   list(): ReadonlyArray<Readonly<SystemEntry>> {

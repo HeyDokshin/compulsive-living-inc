@@ -18,6 +18,7 @@ import {
   createFaceUniforms,
   createFurMaterial,
   furUniforms,
+  plushUniforms,
   type FabricSlots,
   type FaceUniforms,
   type PatternUniforms,
@@ -25,9 +26,11 @@ import {
 import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
+import { withGlow } from '../render/glow'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
 import { buildSmoothGeometry } from './smoothMesh'
+import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 
@@ -42,8 +45,22 @@ export class ModelLibrary {
   private ready = new Map<string, VoxelModel | null>()
   private geometries = new Map<string, BufferGeometry>()
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
+  /** The same, for models with parts that light up at dusk (`glow`). */
+  private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
-  look: CharacterLook = { round: true, fur: true, faces: true, fabric: true, maxShells: 12, furFrom: 2.4, furFull: 6 }
+  look: CharacterLook = {
+    round: true,
+    fur: true,
+    faces: true,
+    fabric: true,
+    maxShells: 12,
+    furFrom: 2.4,
+    furFull: 6,
+    rim: 0.28,
+    rimBack: 0.35,
+    sheen: 0.35,
+    bump: 0.6,
+  }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
   private characterMaterial = createCharacterMaterial()
@@ -210,6 +227,7 @@ export class ModelLibrary {
       const amount = data.colorIndex.map((ci) => def.fur?.keys[chars[ci - 1] ?? ''] ?? 0)
       geo.setAttribute('fur', new Float32BufferAttribute(amount, 1))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
       // Shells: a coarser copy of the same surface (fluff hides the difference; ~half the
       // triangles, drawn many times over), only where fur grows.
@@ -373,6 +391,10 @@ export class ModelLibrary {
     const shells = t > 0 ? Math.max(3, Math.round(l.maxShells * t)) : 0
     furUniforms.uFurFade.value = t
     furUniforms.uFurShells.value = shells
+    plushUniforms.uRim.value = l.rim
+    plushUniforms.uRimBack.value = l.rimBack
+    plushUniforms.uSheen.value = l.sheen
+    plushUniforms.uBump.value = l.bump
     // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     fabricUniforms.uMatFade.value = near
@@ -390,16 +412,30 @@ export class ModelLibrary {
     }
   }
 
+  private readonly expanded = new WeakMap<ModelDef, ModelDef>()
+  /** A model's definition as it is drawn: with what it asks to be added (shutters). */
+  private defOf(id: string): ModelDef | undefined {
+    const def = this.models.get(id)
+    if (!def?.shutters || !def.layers) return def
+    let d = this.expanded.get(def)
+    if (!d) {
+      const s = def.shutters
+      d = { ...def, layers: addShutters(def.layers, s), palette: { ...def.palette, [s.key]: def.palette[s.key] ?? s.color ?? '#ffffff' } }
+      this.expanded.set(def, d)
+    }
+    return d
+  }
+
   /** Parsed model + its definition (for icons, tools, previews). */
   async getModel(id: string, palette?: Record<string, string>): Promise<{ model: VoxelModel; def: ModelDef; colors: string[] } | null> {
-    const def = this.models.get(id)
+    const def = this.defOf(id)
     if (!def) return null
     const model = this.ready.get(id) ?? (await this.load(id, def))
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
-    const def = this.models.get(id)
+    const def = this.defOf(id)
     if (!def) {
       log.warn(`unknown model "${id}"`)
       return
@@ -469,12 +505,14 @@ export class ModelLibrary {
     const fabric = this.fabricSlots(def, geo)
     const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
-    if (!fabric && !pat && !map) return this.material
+    const glow = !!geo.getAttribute('glow')
+    if (!fabric && !pat && !map) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}`
+    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat = createCharacterMaterial(undefined, fabric, pat)
+      if (glow) withGlow(mat)
       if (map) {
         mat.map = map
         mat.alphaTest = 0.5
@@ -507,6 +545,7 @@ export class ModelLibrary {
       const data = buildSmoothGeometry(model, pivot, { ...round, keep: round.keep ?? 0.62 })
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     if (!geo && style === 'auto') {
@@ -532,6 +571,7 @@ export class ModelLibrary {
       const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette }, b)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     if (!geo) {
@@ -540,6 +580,7 @@ export class ModelLibrary {
       const data = buildVoxelGeometry(model, pivot, maxMerge)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
     }
     return { geo, key }
@@ -591,6 +632,11 @@ export interface CharacterLook {
   furFrom: number
   /** …and is full grown at this many. */
   furFull: number
+  /** Soft rim light; extra rim with the sun behind; highlight along strands; relief of the weave. */
+  rim: number
+  rimBack: number
+  sheen: number
+  bump: number
 }
 
 const smoothstep = (a: number, b: number, v: number) => {
@@ -689,3 +735,18 @@ function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
 }
 
 export { surfaceFor } from './thingMesh'
+
+/** Per vertex, how much it lights up at dusk (the model's `glow`); nothing when none does. */
+function setGlow(geo: BufferGeometry, colorIndex: ArrayLike<number>, def: ModelDef): void {
+  const g = def.glow
+  if (!g) return
+  const chars = Object.keys(def.palette)
+  const w = new Float32Array(colorIndex.length)
+  let any = false
+  for (let i = 0; i < colorIndex.length; i++) {
+    const v = g[chars[colorIndex[i]! - 1] ?? ''] ?? 0
+    w[i] = v
+    if (v > 0) any = true
+  }
+  if (any) geo.setAttribute('glow', new Float32BufferAttribute(w, 1))
+}

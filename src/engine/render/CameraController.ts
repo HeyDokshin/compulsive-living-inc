@@ -25,7 +25,8 @@ export class CameraController {
   /** False until the camera got a sensible place (island center or a followed entity). */
   placed = false
   /** Title screen: a slow drift around the island instead of following and panning. */
-  cinematic: { zoom: number; orbit: number; orbitSpeed: number } | null = null
+  /** The title's drifting camera: circles `center` (default: the island's middle). */
+  cinematic: { zoom: number; orbit: number; orbitSpeed: number; center?: { x: number; z: number } } | null = null
   /** Rooms are small: the drift holds still inside one. */
   insideRoom: () => boolean = () => false
   private angle = 0
@@ -82,9 +83,11 @@ export class CameraController {
     if (drift) {
       const v = this.world.voxels
       this.angle += ((drift.orbitSpeed * Math.PI) / 180) * ctx.dt
-      const x = v.sizeX / 2 + Math.cos(this.angle) * drift.orbit
-      const z = v.sizeZ / 2 + Math.sin(this.angle) * drift.orbit
-      this.goal.set(x, this.world.surfaceY(v.sizeX / 2, v.sizeZ / 2), z)
+      const cx = drift.center?.x ?? v.sizeX / 2
+      const cz = drift.center?.z ?? v.sizeZ / 2
+      const x = cx + Math.cos(this.angle) * drift.orbit
+      const z = cz + Math.sin(this.angle) * drift.orbit
+      this.goal.set(x, this.world.surfaceY(Math.floor(cx), Math.floor(cz)), z)
       // Far away (the title just opened): cut, don't sweep.
       if (iso.target.distanceToSquared(this.goal) > 9) iso.target.copy(this.goal)
       else iso.target.lerp(this.goal, Math.min(1, ctx.dt * 2))

@@ -1,7 +1,8 @@
 /**
  * Items in the world and in pockets:
  * - `inventory` component + the `items:inventory` service other plugins use (add, remove, equip, drop…)
- * - pockets window (I / Tab), held-item HUD, cycling tools (R), dropping (G)
+ * - pockets window (I / Tab), the tools in the dock (a tap takes one, again puts it away), the held
+ *   thing's pill (when it is not a tool), cycling tools (R), dropping (G)
  * - items on the ground (`item` component), picked up through the interaction matrix
  * - the held item appears in the character's hand
  * - shells washed up on beaches
@@ -260,7 +261,17 @@ export default definePlugin({
     // --- UI -------------------------------------------------------------------------------
     const selected = signal<number | null>(null)
     api.ui.window({ id: 'items:pockets', title: 'Карманы', component: () => <Pockets api={api} service={service} owner={owner} selected={selected} /> })
-    api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />)
+    api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
+    api.ui.slot('hud.dock', () => <DockTools api={api} service={service} owner={owner} />, { order: 10 })
+    api.ui.slot(
+      'hud.dock',
+      () => (
+        <ui.DockButton title={`Карманы (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={() => api.ui.toggle('items:pockets')}>
+          <ui.Glyph name="grid" />
+        </ui.DockButton>
+      ),
+      { order: 30 },
+    )
 
     api.commands.register({
       name: 'give',
@@ -419,20 +430,47 @@ function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): 
 
 type Props = { api: PluginApi; service: InventoryService; owner: () => Entity | undefined }
 
+/** What is in hand, when it is not a tool (the dock shows those): a fruit, a present, a fish. */
 function HeldHud({ api, service, owner }: Props) {
   service.version.value // re-render on changes
   const a = owner()
   const id = a ? service.held(a) : null
-  const name = id ? (api.registry('items').get(id)?.name ?? id) : 'Руки свободны'
+  if (!id || api.registry('items').isTagged(id, '#core:tools')) return null
+  const name = api.registry('items').get(id)?.name ?? id
   return (
     <ui.Pill title={name}>
-      {id ? <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} /> : <span style={{ fontSize: '20px' }}>✋</span>}
+      <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} />
       <span class="cl-held-name">{name}</span>
       <span class="cl-held-keys" style={{ display: 'inline-flex', gap: '4px', marginLeft: '6px' }}>
-        <ui.Key>{api.input.keyLabel('items:cycleTool')}</ui.Key>
-        <ui.Key>{api.input.keyLabel('items:pockets')}</ui.Key>
+        <ui.Key>{api.input.keyLabel('items:drop')}</ui.Key>
       </span>
     </ui.Pill>
+  )
+}
+
+/** The tools in the pockets, in their order, as the dock's big buttons; the one in hand is ringed. */
+function DockTools({ api, service, owner }: Props) {
+  service.version.value
+  const a = owner()
+  const inv = a?.inventory
+  if (!a || !inv) return null
+  const items = api.registry('items')
+  return (
+    <>
+      {inv.slots.map((s, i) =>
+        s && items.isTagged(s.id, '#core:tools') ? (
+          <ui.DockButton
+            key={i}
+            kind="tool"
+            title={items.get(s.id)?.name ?? s.id}
+            selected={inv.equipped === i}
+            onClick={() => service.equip(a, inv.equipped === i ? null : i)}
+          >
+            <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={56} />
+          </ui.DockButton>
+        ) : null,
+      )}
+    </>
   )
 }
 

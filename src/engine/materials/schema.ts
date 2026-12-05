@@ -34,6 +34,8 @@ export const LAYER_KINDS = [
   'scales',
   'herringbone',
   'zigzag',
+  // a half-timbered wall: posts, rails and braces of dark beams, light infill between
+  'timber',
 ] as const
 export type LayerKind = (typeof LAYER_KINDS)[number]
 

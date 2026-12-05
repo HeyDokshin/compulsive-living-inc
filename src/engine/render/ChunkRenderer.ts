@@ -1,4 +1,5 @@
 import {
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -6,11 +7,16 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
+  FrontSide,
   type Material,
   Mesh,
   type MeshLambertMaterial,
   type MeshStandardMaterial,
+  Ray,
+  Vector3,
 } from 'three'
+import { MeshBVH } from 'three-mesh-bvh'
+import type { SurfaceHit, Vec3 } from '../world/pick'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { MesherPool } from '../world/mesher/MesherPool'
 import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
@@ -231,6 +237,66 @@ export class ChunkRenderer {
     }
   }
 
+  /**
+   * Where a ray (world space, before the world's curve) meets the drawn rounded ground first, within
+   * `far`: null in the blocks style or when it misses. Each chunk's ground gets its bounding volume
+   * hierarchy the first time a ray reaches it (a few milliseconds, once per meshing).
+   */
+  raycastGround(o: Vec3, d: Vec3, far: number): SurfaceHit | null {
+    if (!this.round) return null
+    const ray = this.ray
+    // a chunk's ground, in its own space (a little bigger: the snow and the rounding may stick out)
+    const box = this.box
+    box.min.set(-1, -1, -1)
+    box.max.set(17, this.world.height + 1, 17)
+    // the chunks the ray passes, nearest first: one is built only when the ray gets that far
+    const near = this.near
+    near.length = 0
+    for (const m of this.meshes.values()) {
+      const mesh = m.opaque
+      if (!mesh?.visible) continue
+      const at = mesh.position
+      ray.origin.set(o.x - at.x, o.y - at.y, o.z - at.z)
+      ray.direction.set(d.x, d.y, d.z)
+      if (!ray.intersectBox(box, this.entry)) continue
+      mesh.userData.pickEntry = this.entry.distanceTo(ray.origin)
+      near.push(mesh)
+    }
+    near.sort(byEntry)
+    let best: SurfaceHit | null = null
+    let reach = far
+    for (const mesh of near) {
+      if (mesh.userData.pickEntry > reach) break
+      const at = mesh.position
+      ray.origin.set(o.x - at.x, o.y - at.y, o.z - at.z)
+      ray.direction.set(d.x, d.y, d.z)
+      let bvh = this.bvhs.get(mesh.geometry)
+      if (!bvh) {
+        // indirect: the geometry's index stays as the GPU has it
+        bvh = new MeshBVH(mesh.geometry, { indirect: true })
+        this.bvhs.set(mesh.geometry, bvh)
+      }
+      const hit = bvh.raycastFirst(ray, FrontSide, 0, reach)
+      if (!hit?.face) continue
+      reach = hit.distance
+      const n = hit.face.normal
+      best = {
+        t: hit.distance,
+        point: { x: hit.point.x + at.x, y: hit.point.y + at.y, z: hit.point.z + at.z },
+        normal: { x: n.x, y: n.y, z: n.z },
+      }
+    }
+    near.length = 0
+    return best
+  }
+
+  private readonly ray = new Ray()
+  private readonly box = new Box3()
+  private readonly entry = new Vector3()
+  private readonly near: Mesh[] = []
+  /** Each ground mesh's hierarchy for picking (gone with the geometry). */
+  private readonly bvhs = new WeakMap<BufferGeometry, MeshBVH>()
+
   get pending(): number {
     return this.world.dirty.size + this.inFlight.size
   }
@@ -316,6 +382,7 @@ export class ChunkRenderer {
 }
 
 const noop = () => {}
+const byEntry = (a: Mesh, b: Mesh) => a.userData.pickEntry - b.userData.pickEntry
 
 function setDissolve(this: Mesh, _r: unknown, _s: unknown, _c: unknown, _g: unknown, material: Material): void {
   terrainUniforms.uDissolve.value = Math.min(1, (this.userData.fade as ChunkMeshes).progress ?? 1)

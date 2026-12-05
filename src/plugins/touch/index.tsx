@@ -2,7 +2,8 @@
  * Playing with fingers: buttons on the screen for what keys do. The picture itself is handled by the
  * engine (a tap walks, holding sneaks after the finger, pinch zooms, two fingers turn the camera);
  * here are the action (hold to sneak, let go to act — as with its key), the second action, running
- * (a toggle: one finger is busy tapping), pockets, tool, emotes and the menu. They show only while
+ * (a toggle: one finger is busy tapping), emotes and the menu (the tools and pockets are in the dock;
+ * pockets get a button here in the minimal layout). They show only while
  * the screen was touched last, and key caps in hints turn into the same icons.
  */
 import { definePlugin, effect, signal, z, type PluginApi, type Signal } from '@sdk'
@@ -19,12 +20,14 @@ interface Button {
   /** Held while the finger is on it (the action key), or pressed once. */
   kind: 'hold' | 'tap' | 'toggle'
   size: 'big' | 'mid' | 'small'
+  /** The dock has this one (always, or in the comfortable layout): no button of its own then. */
+  inDock?: 'always' | 'comfortable'
 }
 
 /** Small row on top, the big ones below (the action under the thumb, rightmost). */
 const BUTTONS: Button[] = [
-  { action: 'items:pockets', icon: '🎒', title: 'Карманы', kind: 'tap', size: 'small' },
-  { action: 'items:cycleTool', icon: '🛠️', title: 'Сменить инструмент', kind: 'tap', size: 'small' },
+  { action: 'items:pockets', icon: '🎒', title: 'Карманы', kind: 'tap', size: 'small', inDock: 'comfortable' },
+  { action: 'items:cycleTool', icon: '🛠️', title: 'Сменить инструмент', kind: 'tap', size: 'small', inDock: 'always' },
   { action: 'emotes:wheel', icon: '😊', title: 'Эмоции', kind: 'tap', size: 'small' },
   { action: 'engine:menu', icon: '☰', title: 'Меню', kind: 'tap', size: 'small' },
   { action: 'player:useAlt', icon: '🔁', title: 'Второе действие', kind: 'hold', size: 'mid' },
@@ -33,10 +36,10 @@ const BUTTONS: Button[] = [
 ]
 
 const CSS = `
-.cl-touch { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(200px, calc(env(safe-area-inset-bottom) + 182px));
+.cl-touch { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(220px, calc(env(safe-area-inset-bottom) + 200px));
   display: flex; flex-direction: column; align-items: flex-end; gap: 10px; animation: cl-pop .25s ease-out; }
-/* a phone on its side: beside the (smaller, theme.ts) map in the corner */
-@media (max-height: 540px) { .cl-touch { bottom: max(14px, env(safe-area-inset-bottom)); right: calc(max(14px, env(safe-area-inset-right)) + 136px); gap: 8px; } }
+/* a phone on its side: in the corner (the map and the phone are in the other one, theme.ts) */
+@media (max-height: 540px) { .cl-touch { bottom: max(12px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); gap: 8px; } }
 .cl-touch-row { display: flex; align-items: flex-end; gap: 10px; }
 .cl-touch button { pointer-events: auto; touch-action: none; border: 3px solid #fff; border-radius: 50%; display: grid; place-items: center; padding: 0;
   background: var(--ui-pat-dots) 0 0 / 12px, rgba(255, 250, 240, .9); color: var(--ui-text); font-family: var(--ui-font); cursor: pointer;
@@ -45,9 +48,9 @@ const CSS = `
 .cl-touch .big { width: 86px; height: 86px; font-size: 38px; }
 .cl-touch .mid { width: 60px; height: 60px; font-size: 26px; }
 .cl-touch .small { width: 46px; height: 46px; font-size: 20px; }
-/* a phone held upright: the map is up top (theme.ts), the buttons take the corner under the thumb, out of the player's way */
+/* a phone held upright: the map is up top (theme.ts), the buttons stand over the dock under the thumb, out of the player's way */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-touch { bottom: max(14px, env(safe-area-inset-bottom)); right: max(14px, env(safe-area-inset-right)); gap: 8px; }
+  .cl-touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 14px); right: max(14px, env(safe-area-inset-right)); gap: 8px; }
   .cl-touch-row { gap: 8px; }
   .cl-touch .big { width: 76px; height: 76px; font-size: 34px; }
   .cl-touch .mid { width: 54px; height: 54px; font-size: 23px; }
@@ -126,10 +129,11 @@ function Buttons({ api, running }: { api: PluginApi; running: Signal<boolean> })
       </button>
     )
   }
+  const own = (b: Button) => !b.inDock || (b.inDock === 'comfortable' && api.ui.layout.value === 'minimal')
   return (
     <div class="cl-touch">
-      <div class="cl-touch-row">{BUTTONS.filter((b) => b.size === 'small').map(button)}</div>
-      <div class="cl-touch-row">{BUTTONS.filter((b) => b.size !== 'small').map(button)}</div>
+      <div class="cl-touch-row">{BUTTONS.filter((b) => b.size === 'small' && own(b)).map(button)}</div>
+      <div class="cl-touch-row">{BUTTONS.filter((b) => b.size !== 'small' && own(b)).map(button)}</div>
     </div>
   )
 }
