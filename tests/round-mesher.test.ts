@@ -224,3 +224,59 @@ describe('water depth and wet shores', () => {
     expect(dryFar).toBe(0)
   })
 })
+
+describe('bevelled terraces', () => {
+  // a straight step one block high along x = 8 (world), far from the plateau's corners
+  const step = (x: number, y: number) => (y <= 4 || (y === 5 && x < 8) ? GRASS : 0)
+  /** Normals' y of the step's vertices (at z ≈ 8) by x, and their colours' green share. */
+  const profile = (bevel: number) => {
+    const m = meshChunkRound(chunk(0, step, { ...round, bevel })).opaque
+    const wall: number[] = []
+    const seams: number[] = []
+    for (let v = 0; v < m.position.length / 3; v++) {
+      const x = m.position[v * 3]!
+      const y = m.position[v * 3 + 1]!
+      if (Math.abs(m.position[v * 3 + 2]! - 8) > 0.4) continue
+      if (Math.abs(x - 8) < 0.05 && y > 5.2 && y < 5.8) wall.push(m.normal[v * 3 + 1]!)
+      if (Math.abs(x - 8) > 1.5) seams.push(m.normal[v * 3 + 1]!)
+    }
+    return { wall: Math.max(...wall), flat: Math.min(...seams) }
+  }
+
+  it('turns the wall of a step sideways; flat ground stays flat', () => {
+    const soft = profile(0)
+    const crisp = profile(0.85)
+    expect(soft.wall).toBeGreaterThan(0.5)
+    expect(crisp.wall).toBeLessThan(0.35)
+    expect(crisp.flat).toBeGreaterThan(0.98)
+  })
+
+  it('gives the wall its side colour', () => {
+    const m = meshChunkRound(chunk(0, step, { ...round, bevel: 0.85 })).opaque
+    for (let v = 0; v < m.position.length / 3; v++) {
+      const x = m.position[v * 3]!
+      const y = m.position[v * 3 + 1]!
+      if (Math.abs(x - 8) > 0.05 || y < 5.2 || y > 5.8) continue
+      // side colour (0.7, 0.5, 0.3) rather than top (0.4, 0.8, 0.3): more red than green
+      expect(m.color[v * 3]!).toBeGreaterThan(m.color[v * 3 + 1]!)
+    }
+  })
+
+  it('shades the same across a chunk border (normals see the faces next door)', () => {
+    // a step along z = 8 that runs from chunk 0 into chunk 1
+    const stepZ = (_x: number, y: number, z: number) => (y <= 4 || (y === 5 && z < 8) ? GRASS : 0)
+    const a = meshChunkRound(chunk(0, stepZ, { ...round, bevel: 0.85 })).opaque
+    const b = meshChunkRound(chunk(1, stepZ, { ...round, bevel: 0.85 })).opaque
+    const at = (m: typeof a, x: number) => {
+      let best = -1
+      let bestD = Infinity
+      for (let v = 0; v < m.position.length / 3; v++) {
+        const d = Math.abs(m.position[v * 3]! - x) + Math.abs(m.position[v * 3 + 2]! - 8) + Math.abs(m.position[v * 3 + 1]! - 5.5)
+        if (d < bestD) ((bestD = d), (best = v))
+      }
+      return m.normal[best * 3 + 1]!
+    }
+    // the last wall vertex of chunk 0 and the first of chunk 1 (local x 15.8 and -0.2 ≈ the same line)
+    expect(Math.abs(at(a, 15.83) - at(b, -0.17))).toBeLessThan(0.05)
+  })
+})

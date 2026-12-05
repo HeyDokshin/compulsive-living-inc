@@ -27,6 +27,12 @@ export interface RoundParams {
    */
   edgeWarp?: number
   edgeScale?: number
+  /**
+   * 0…1: how much the ground's normals follow its own faces (see `NetsOptions.faceNormals`): a
+   * terrace's wall faces sideways and its lip is bevelled, instead of the whole step shading like a
+   * gentle slope.
+   */
+  bevel?: number
 }
 
 export interface RoundInput {
@@ -139,7 +145,7 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
   const hiZ = (pad + sz) * k
   const owned = (x: number, z: number) => x >= lo && x < hiX && z >= lo && z < hiZ
 
-  const ground = surfaceNets(sg, (x, _y, z) => owned(x, z))
+  const ground = surfaceNets(sg, (x, _y, z) => owned(x, z), { faceNormals: r.bevel ?? 0 })
   const waterNets = surfaceNets(wg, (x, y, z, axis) => {
     if (!owned(x, z)) return false
     // the inside sample of this edge must be water, not deep in the ground; near the bank the water

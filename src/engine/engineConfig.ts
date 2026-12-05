@@ -121,6 +121,8 @@ export const EngineConfigSchema = z.object({
           smoothAcross: z.number().int().min(0).max(10).default(6).meta({ label: 'round outlines', step: 1 }),
           /** How soft edges get (blur passes up and down; more turns steps into slopes). */
           smoothUp: z.number().int().min(0).max(3).default(0).meta({ label: 'soft edges', step: 1 }),
+          /** Terraces as steps with a bevelled lip (normals from the surface's faces) rather than soft slopes of light. */
+          bevel: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
           keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
@@ -140,6 +142,14 @@ export const EngineConfigSchema = z.object({
           detailContrast: z.number().min(0.5).max(3).default(1.35).meta({ label: 'detail contrast', step: 0.05 }),
           /** The detail's light and shade as relief (bump): blades and grains catch the low sun. 0 = flat. */
           detailBump: z.number().min(0).max(6).default(1.5).meta({ label: 'detail relief', step: 0.1 }),
+          /**
+           * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
+           * below in earthy layers with pebbles, embossed so the low sun rakes across them.
+           */
+          lip: z.number().min(0).max(1).default(0.22).meta({ label: 'lip light', step: 0.01 }),
+          underLip: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under lip', step: 0.01 }),
+          strata: z.number().min(0).max(1).default(0.35).meta({ label: 'cliff layers', step: 0.01 }),
+          pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
           /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), and glints. */
           snowDepth: z.number().min(0).max(1).default(0.34).meta({ label: 'snow depth', step: 0.01 }),
           snowEdge: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'snow rim', step: 0.01 }),
@@ -333,6 +343,32 @@ export const EngineConfigSchema = z.object({
           intensity: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
           /** Multiplies the day-cycle sun outdoors: the sun is the key light (rooms keep theirs). */
           sun: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
+        })
+        .prefault({}),
+      /**
+       * Light that bounces around the island (probes baked over the voxels in a worker): less sky in
+       * ravines, by walls and under eaves; the colour of sunlit ground thrown onto what stands on it.
+       */
+      gi: z
+        .object({
+          enabled: z.boolean().default(true),
+          /** How much the sky's fill light follows how much sky a spot sees (0 = not at all). */
+          sky: z.number().min(0).max(1).default(0.85).meta({ label: 'sky occlusion', step: 0.05 }),
+          /** Strength of the sunlight bounced off coloured surfaces. */
+          bounce: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
+          /** Blocks per probe across, rays per probe, how far (blocks) a ray looks. */
+          cell: z.number().int().min(1).max(4).default(2).meta({ step: 1 }),
+          rays: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
+          reach: z.number().min(4).max(32).default(16).meta({ step: 1 }),
+          /** Probe layers over the highest block (trees and roofs stand up there). */
+          above: z.number().int().min(1).max(16).default(8).meta({ step: 1 }),
+          /** The sample point moves this far (blocks) off the surface, out of the probes buried in it. */
+          bias: z.number().min(0).max(2).default(0.6).meta({ step: 0.05 }),
+          /** Bake again when the sun has turned this far (degrees); the new light fades in over `fade` seconds. */
+          sunStep: z.number().min(0.5).max(30).default(4).meta({ label: 'sun step', step: 0.5 }),
+          fade: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
+          /** Colour of houses, rocks and other things that block light (linear rgb as hex). */
+          boxColor: z.string().default('#8a7f70').meta({ color: true }),
         })
         .prefault({}),
       /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */

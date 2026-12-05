@@ -46,6 +46,11 @@ export const terrainUniforms = {
   uSnowGlint: { value: 3 },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
+  /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
+  uLip: { value: 0.22 },
+  uUnderLip: { value: 0.35 },
+  uStrata: { value: 0.35 },
+  uPebbles: { value: 0.5 },
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
   uIce: { value: 0 },
@@ -129,6 +134,10 @@ uniform float uDetailFineScale;
 uniform float uDetailSharp;
 uniform float uDetailContrast;
 uniform float uEdgeRagged;
+uniform float uLip;
+uniform float uUnderLip;
+uniform float uStrata;
+uniform float uPebbles;
 uniform float uTime;
 uniform float uCaustics;
 uniform float uCausticScale;
@@ -242,6 +251,29 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         }
         diffuseColor.rgb *= mix(vec3(1.0), max(d, 0.0) * 2.0, uDetailStrength);
         groundRelief = dot(d, vec3(0.3333)) * uDetailStrength;
+      }
+      {
+        // terraces (one block high: their tops lie on whole heights): a bevelled lip catching the
+        // light, shade just under it, and the cliff below in earthy layers with a few pebbles
+        vec3 tn = normalize(vWNormal);
+        float cliff = 1.0 - smoothstep(0.2, 0.55, tn.y);
+        float lip = smoothstep(0.3, 0.55, tn.y) * (1.0 - smoothstep(0.8, 0.96, tn.y));
+        float h = fract(vWPos.y - 0.001);
+        // along the face: whichever of x and z it runs along
+        float along = abs(tn.x) > abs(tn.z) ? vWPos.z : vWPos.x;
+        float wob = (vNoise(vec2(along * 0.9, vWPos.y * 0.5) + 4.1) - 0.5) * 0.12;
+        float layers = vNoise(vec2(along * 0.35, (vWPos.y + wob) * 7.0)) * 0.65 + vNoise(vec2(along * 1.7, (vWPos.y + wob) * 15.0)) * 0.35;
+        vec2 pc = vec2(along, vWPos.y) * 5.0;
+        vec2 pcell = floor(pc);
+        float ph = vHash(pcell + 0.71);
+        float pebble = step(1.0 - 0.18 * uPebbles, ph) * (1.0 - smoothstep(0.18, 0.36, length(fract(pc) - 0.5 + (vec2(vHash(pcell + 3.1), vHash(pcell + 5.9)) - 0.5) * 0.3)));
+        float under = cliff * smoothstep(0.55, 0.92, h) * (1.0 - smoothstep(0.96, 1.0, h));
+        diffuseColor.rgb *= 1.0 + lip * uLip;
+        diffuseColor.rgb *= 1.0 - under * uUnderLip;
+        diffuseColor.rgb *= 1.0 + (layers - 0.5) * 2.0 * uStrata * cliff;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + vec3(0.03), pebble * cliff);
+        // embossed: the layers and pebbles as relief
+        groundRelief = mix(groundRelief, layers * 0.8 + pebble * 0.6, cliff * max(uStrata, uPebbles * 0.5));
       }
       if (uLitter > 0.0) {
         // leaves (or petals) here and there, thicker in some places than others

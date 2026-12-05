@@ -51,6 +51,9 @@ import { FrameGovernor } from './frameGovernor'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
 import { penumbraScale, withPcss } from './pcss'
+import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
+import { giUniforms } from './gi/giShader'
+import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
 import { pickCurved, type VoxelHit } from '../world/pick'
 
@@ -83,6 +86,21 @@ export class Renderer {
   }
   /** The island's chunks (kept, hidden, while a room is shown). */
   readonly island: ChunkRenderer
+  private readonly gi: IrradianceVolume
+  private readonly giSettings: GiSettings = {
+    enabled: true,
+    sky: 0.85,
+    bounce: 0.9,
+    bias: 0.6,
+    sunStep: 4,
+    fade: 2,
+    boxColor: [0.5, 0.5, 0.5],
+    cell: 2,
+    rays: 32,
+    reach: 16,
+    above: 8,
+    range: 1,
+  }
   private active: ChunkRenderer
   readonly mesher = new MesherPool()
   readonly postfx: PostFX
@@ -132,6 +150,33 @@ export class Renderer {
     this.palette = world.palette
     this.postfx = new PostFX(this.renderer, this.scene, this.iso.camera)
 
+    // the island's bounced light: blocks and the things that stand in the way (houses, rocks)
+    const blockers = entities.world.with('blocker', 'transform')
+    this.gi = new IrradianceVolume(
+      world,
+      () => this.atlas.table,
+      () => {
+        const out: GiBox[] = []
+        for (const e of blockers) {
+          const t = e.transform
+          const w = e.blocker.w ?? 1
+          const d = e.blocker.d ?? 1
+          const y = Math.round(t.y)
+          out.push({
+            x0: Math.floor(t.x - w / 2 + 0.001),
+            z0: Math.floor(t.z - d / 2 + 0.001),
+            x1: Math.floor(t.x - w / 2 + 0.001) + w,
+            z1: Math.floor(t.z - d / 2 + 0.001) + d,
+            y0: y,
+            y1: y + (e.blocker.h ?? 3),
+          })
+        }
+        return out
+      },
+    )
+    blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged())
+    blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged())
+
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
     this.entityRenderer.lift = this.groundLift
@@ -179,6 +224,20 @@ export class Renderer {
   applyConfig(): void {
     const { render, light, debug } = this.cfg
     glowUniforms.uGlowColor.value.set(render.glow.color)
+    const gi = this.cfg.fx.gi
+    const gs = this.giSettings
+    gs.enabled = gi.enabled
+    gs.sky = gi.sky
+    gs.bounce = gi.bounce
+    gs.bias = gi.bias
+    gs.sunStep = gi.sunStep
+    gs.fade = gi.fade
+    gs.cell = gi.cell
+    gs.rays = gi.rays
+    gs.reach = gi.reach
+    gs.above = gi.above
+    this.tmpColor.set(gi.boxColor)
+    gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
     glowUniforms.uGlowWarm.value = render.glow.warm
     this.renderer.shadowMap.enabled = render.shadows
     this.sun.castShadow = render.shadows
@@ -235,6 +294,7 @@ export class Renderer {
             keep: tr.keep,
             ao: tr.ao,
             edgeWarp: tr.edgeWarp,
+            bevel: tr.bevel,
             edgeScale: tr.edgeScale,
           }
         : null
@@ -259,6 +319,10 @@ export class Renderer {
     terrainUniforms.uDetailContrast.value = tr.detailContrast
     terrainUniforms.uDetailBump.value = tr.detailBump
     terrainUniforms.uEdgeRagged.value = tr.edgeRagged
+    terrainUniforms.uLip.value = tr.lip
+    terrainUniforms.uUnderLip.value = tr.underLip
+    terrainUniforms.uStrata.value = tr.strata
+    terrainUniforms.uPebbles.value = tr.pebbles
     terrainUniforms.uSnowDepth.value = tr.snowDepth
     terrainUniforms.uSnowEdge.value = tr.snowEdge
     terrainUniforms.uSnowGlint.value = tr.snowGlint
@@ -419,6 +483,11 @@ export class Renderer {
     this.active.update(this.iso.target.x, this.iso.target.z)
     this.updateLight(ctx.dt)
     this.updateLamps()
+    // bounced light on the island only (rooms, icons and other pictures keep theirs)
+    const onIsland = this.active === this.island
+    if (onIsland) this.gi.update(ctx.dt, this.sunDir, this.giSettings)
+    giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
+    this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
     styleUniforms.uTime.value += ctx.dt
@@ -435,6 +504,7 @@ export class Renderer {
       this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    giUniforms.uGIOn.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {
       const wanted = this.pictures.splice(0)
@@ -605,6 +675,7 @@ export class Renderer {
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.mesher.dispose()
+    this.gi.dispose()
     this.resizeObserver.disconnect()
     this.renderer.dispose()
     this.renderer.domElement.remove()
