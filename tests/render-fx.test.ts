@@ -134,3 +134,31 @@ describe('frame governor', () => {
     expect(g.scale).toBe(1)
   })
 })
+
+describe('sky picture for reflections', () => {
+  it('is the zenith straight up, the horizon round the middle, the glow towards the sun', async () => {
+    const { skyEquirect } = await import('../src/engine/render/skyLight')
+    const W = 32
+    const H = 16
+    const look = {
+      zenith: [0.2, 0.4, 0.9] as [number, number, number],
+      horizon: [0.9, 0.7, 0.5] as [number, number, number],
+      ground: [0.3, 0.3, 0.2] as [number, number, number],
+      sun: [1, 0.8, 0.5] as [number, number, number],
+      sunDir: [1, 0.05, 0] as const,
+      intensity: 3,
+      horizonFalloff: 0.5,
+      glow: 1,
+      glowPower: 8,
+    }
+    const px = skyEquirect(look, W, H, new Float32Array(W * H * 4))
+    const at = (i: number, j: number, c: number) => px[(i + j * W) * 4 + c]!
+    // the top row: blue as the zenith (no intensity in the picture)
+    expect(at(0, H - 1, 2)).toBeGreaterThan(at(0, H - 1, 0))
+    expect(at(0, H - 1, 2)).toBeLessThan(1)
+    // just above the horizon, away from the sun (u = 0 looks down -x): warm like the horizon
+    expect(at(0, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 2))
+    // towards the sun (+x is the middle column), brighter than away from it
+    expect(at(W / 2, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 0))
+  })
+})

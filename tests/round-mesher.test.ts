@@ -176,3 +176,51 @@ describe('rounded island', () => {
     })
   })
 })
+
+describe('water depth and wet shores', () => {
+  // ground up to y 2 (stands at 3); a pond 2 deep over x 4…11, z 4…11 (bed at 1, surface at 3); a shallow shelf x 4…5
+  const pond = (x: number, y: number, z: number) => {
+    const inPond = x >= 4 && x < 12 && z >= 4 && z < 12
+    const bed = x < 6 ? 2 : 1
+    if (!inPond) return y <= 3 ? GRASS : 0
+    if (y < bed) return SAND
+    if (y <= 3) return WATER
+    return 0
+  }
+  const out = meshChunkRound(chunk(0, pond))
+
+  it('tells the water how deep it is over its bed', () => {
+    const w = out.transparent
+    expect(w.wetness).toBeDefined()
+    let deep = 0
+    let shallow = 0
+    for (let v = 0; v < w.position.length / 3; v++) {
+      if (w.normal[v * 3 + 1]! < 0.5) continue
+      const x = w.position[v * 3]!
+      const z = w.position[v * 3 + 2]!
+      if (x > 8 && x < 11 && z > 6 && z < 10) deep = Math.max(deep, w.wetness![v * 2]!)
+      if (x > 4.6 && x < 5.4 && z > 6 && z < 10) shallow = Math.max(shallow, w.wetness![v * 2]!)
+    }
+    expect(deep).toBeGreaterThan(shallow)
+    expect(deep).toBeGreaterThanOrEqual(1.5)
+  })
+
+  it('marks the drowned bed and the wet bank', () => {
+    const g = out.opaque
+    let drowned = 0
+    let wetBank = 0
+    let dryFar = 0
+    for (let v = 0; v < g.position.length / 3; v++) {
+      if (g.normal[v * 3 + 1]! < 0.7) continue
+      const x = g.position[v * 3]!
+      const z = g.position[v * 3 + 2]!
+      const [under, wet] = [g.wetness![v * 2]!, g.wetness![v * 2 + 1]!]
+      if (x > 8 && x < 11 && z > 6 && z < 10) drowned = Math.max(drowned, under)
+      if (x > 2.5 && x < 3.6 && z > 6 && z < 10) wetBank = Math.max(wetBank, wet)
+      if (x < 1 && z < 1) dryFar = Math.max(dryFar, wet, under)
+    }
+    expect(drowned).toBeGreaterThan(0.5)
+    expect(wetBank).toBeGreaterThan(0)
+    expect(dryFar).toBe(0)
+  })
+})

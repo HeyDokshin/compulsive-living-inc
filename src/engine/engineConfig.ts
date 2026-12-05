@@ -74,6 +74,36 @@ export const EngineConfigSchema = z.object({
       msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
       ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
       waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
+      /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
+      water: z
+        .object({
+          shallow: z.string().default('#36c4bd').meta({ color: true }),
+          deep: z.string().default('#1f6f9e').meta({ color: true }),
+          /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
+          clarity: z.number().min(0.2).max(6).default(2.2).meta({ step: 0.1 }),
+          shallowAlpha: z.number().min(0).max(1).default(0.6).meta({ label: 'shallow alpha', step: 0.01 }),
+          deepAlpha: z.number().min(0).max(1).default(0.9).meta({ label: 'deep alpha', step: 0.01 }),
+          foam: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          /** How far out the foam reaches (blocks of depth). */
+          foamWidth: z.number().min(0.05).max(2).default(0.35).meta({ label: 'foam width', step: 0.05 }),
+          foamColor: z.string().default('#f4fbff').meta({ color: true }),
+          /** Waves per block (larger = smaller waves) and how steep they get. */
+          waveScale: z.number().min(0.2).max(6).default(1.6).meta({ label: 'wave scale', step: 0.1 }),
+          waveStrength: z.number().min(0).max(2).default(0.35).meta({ label: 'wave strength', step: 0.05 }),
+          roughness: z.number().min(0).max(1).default(0.08).meta({ step: 0.01 }),
+          /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
+          reflections: z.boolean().default(true),
+          reflectionStrength: z.number().min(0).max(3).default(1).meta({ label: 'reflection strength', step: 0.05 }),
+          /** Light the waves focus on the shallow bed: how bright, how large (per block), how fast it fades with depth. */
+          caustics: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          causticScale: z.number().min(0.1).max(4).default(0.8).meta({ label: 'caustic scale', step: 0.05 }),
+          causticFade: z.number().min(0).max(4).default(0.8).meta({ label: 'caustic fade', step: 0.05 }),
+          /** How strongly the water tints the bed under it (per block of depth). */
+          bedTint: z.number().min(0).max(2).default(0.6).meta({ label: 'bed tint', step: 0.05 }),
+          /** Ground at the water's edge darkened by the wet (0…1). */
+          wetDark: z.number().min(0).max(1).default(0.45).meta({ label: 'wet dark', step: 0.05 }),
+        })
+        .prefault({}),
       /**
        * The island's look: 'round' — soft rounded land without pixel textures (squircle outlines,
        * block colors, material detail close up); 'blocks' — classic voxels with the pixel atlas.
@@ -249,6 +279,16 @@ export const EngineConfigSchema = z.object({
           glowPower: z.number().min(1).max(32).default(5).meta({ label: 'glow tightness', step: 0.5 }),
           /** Multiplies the day-cycle ambient. */
           intensity: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        })
+        .prefault({}),
+      /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */
+      haze: z
+        .object({
+          enabled: z.boolean().default(true),
+          /** At most this thick (0…1), starting this far (blocks) beyond the focus, thickening over `range` blocks. */
+          amount: z.number().min(0).max(1).default(0.45).meta({ step: 0.01 }),
+          start: z.number().min(0).max(100).default(4).meta({ step: 1 }),
+          range: z.number().min(1).max(400).default(45).meta({ step: 1 }),
         })
         .prefault({}),
       ao: z

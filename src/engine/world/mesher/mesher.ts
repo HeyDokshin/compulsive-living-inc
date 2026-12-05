@@ -78,6 +78,11 @@ export interface MeshBuffers {
    */
   color2?: Float32Array
   mat2?: Float32Array
+  /**
+   * Rounded island, two per vertex. Water: depth to the bed (blocks) and land around (0…1). Ground:
+   * depth under water (0 if dry) and how close water is just below (0…1, wet ground at the edge).
+   */
+  wetness?: Float32Array
   index: Uint32Array
 }
 

@@ -46,6 +46,9 @@ export interface RoundInput {
 /** Reach (blocks) of a block's vote for the material of the ground around it. */
 const VOTE_RADIUS = 2
 
+/** Deepest water measured (blocks): deeper reads as this. */
+const MAX_DEPTH = 4
+
 /** A fresh empty array (buffers are transferred out of the worker: never share one). */
 const none = () => new Float32Array(0)
 
@@ -123,6 +126,8 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
   // how close real water is (to keep the surface near it only)
   const wet = new Float32Array(water)
   boxBlur({ d: wet, nx, ny, nz }, [0, 2], r.smoothAcross + 2, tmp)
+  // where the real water is, sharp (under it the bed gets caustics)
+  const pool = new Float32Array(water)
   // water is drawn where it meets air: its field holds the ground too, so no faces hide in the bed
   for (let i = 0; i < n; i++) water[i] = Math.max(water[i]!, solid[i]! > 0.5 ? 1 : 0)
   const wg = { d: water, nx, ny, nz, iso: 0.5 }
@@ -256,6 +261,20 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
     pair.hi = Math.max(b1, b2)
     pair.t = (pair.hi === b1 ? s1 : s2) / (s1 + s2)
   }
+  /** Blocks from a point of the water's surface down to the bed (the smooth ground), at most `MAX_DEPTH`. */
+  const depthBelow = (x: number, y: number, z: number): number => {
+    for (let d = 0; d <= MAX_DEPTH * k; d++) {
+      if (y - d < 0) return d / k
+      if (solid[idx(x, y - d, z)]! >= 0.5) return d / k
+    }
+    return MAX_DEPTH
+  }
+  /** Blocks of water over a point of the ground (0 if dry). */
+  const depthUnder = (x: number, y: number, z: number): number => {
+    let d = 1
+    while (d <= MAX_DEPTH * k && y + d < ny && pool[idx(x, y + d, z)]! > 0.5) d++
+    return d === 1 ? 0 : (d - 1) / k
+  }
   const colorOf = (arr: Float32Array | undefined, b: number, c: number) => (arr && b * 3 + c < arr.length ? arr[b * 3 + c]! : 0.8)
 
   const build = (nets: ReturnType<typeof surfaceNets>, liquid: boolean): MeshBuffers => {
@@ -267,6 +286,8 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
     // the ground: a second material per vertex (its colour, detail slot and share) for organic borders
     const color2 = liquid ? none() : new Float32Array(count * 3)
     const mat2 = liquid ? none() : new Float32Array(count * 2)
+    // water: depth to the bed and land around; ground: depth under water and how close water is
+    const wetness = new Float32Array(count * 2)
     for (let v = 0; v < count; v++) {
       const fx = nets.position[v * 3]!
       const fy = nets.position[v * 3 + 1]!
@@ -287,7 +308,18 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
         const ly = Math.min(ny - 1, Math.max(0, Math.round(fy)))
         const lz = Math.min(nz - 1, Math.max(0, Math.round(fz)))
         detail[v] = land[idx(lx, ly, lz)]!
+        wetness[v * 2] = ny_ > 0.5 ? depthBelow(lx, ly, lz) : 0
+        wetness[v * 2 + 1] = detail[v]!
         continue
+      }
+      {
+        const lx = Math.min(nx - 1, Math.max(0, Math.round(fx)))
+        const lz = Math.min(nz - 1, Math.max(0, Math.round(fz)))
+        const under = depthUnder(lx, Math.round(fy), lz)
+        wetness[v * 2] = under
+        // just above the water line (the layer under the vertex holds water nearby): wet ground
+        const ly = Math.round(fy - k * 0.6)
+        wetness[v * 2 + 1] = under > 0 || ly < 0 || ly >= ny ? 0 : wet[idx(lx, ly, lz)]!
       }
       if (warp > 0) material(px, py, pz)
       else {
@@ -328,8 +360,8 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
       }
     }
     return liquid
-      ? { position, normal, uv: none(), tile: none(), color, detail, index: new Uint32Array(nets.index) }
-      : { position, normal, uv: none(), tile: none(), color, detail, color2, mat2, index: new Uint32Array(nets.index) }
+      ? { position, normal, uv: none(), tile: none(), color, detail, wetness, index: new Uint32Array(nets.index) }
+      : { position, normal, uv: none(), tile: none(), color, detail, color2, mat2, wetness, index: new Uint32Array(nets.index) }
   }
   return { opaque: build(ground, false), transparent: build(waterNets, true) }
 }

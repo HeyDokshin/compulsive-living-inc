@@ -5,7 +5,12 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DataTexture,
+  DataUtils,
   DirectionalLight,
+  EquirectangularReflectionMapping,
+  HalfFloatType,
+  LinearFilter,
   GridHelper,
   HemisphereLight,
   LightProbe,
@@ -14,9 +19,12 @@ import {
   NeutralToneMapping,
   NoToneMapping,
   PCFShadowMap,
+  PMREMGenerator,
+  RGBAFormat,
   Scene,
   Vector3,
   WebGLRenderer,
+  type WebGLCubeRenderTarget,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { TickContext } from '../types'
@@ -26,7 +34,7 @@ import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { snowLift, type SnowLook } from './snowCover'
-import { terrainUniforms } from './terrainMaterial'
+import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
@@ -35,7 +43,7 @@ import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
 import { FrameGovernor } from './frameGovernor'
-import { skySH, type SkyLook } from './skyLight'
+import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
 import { stylize, styleUniforms, type StyleOptions } from './style'
 import { pickCurved, type VoxelHit } from '../world/pick'
@@ -236,6 +244,32 @@ export class Renderer {
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
     this.island.waterOpacity = render.waterOpacity
+    const wa = render.water
+    const lin = (hex: string, out: [number, number, number]) => {
+      const c = this.tmpColor.set(hex)
+      out[0] = c.r
+      out[1] = c.g
+      out[2] = c.b
+    }
+    lin(wa.shallow, terrainUniforms.uWaterShallow.value)
+    lin(wa.deep, terrainUniforms.uWaterDeep.value)
+    lin(wa.foamColor, waterUniforms.uFoamColor.value)
+    waterUniforms.uClarity.value = wa.clarity
+    waterUniforms.uShallowAlpha.value = wa.shallowAlpha
+    waterUniforms.uDeepAlpha.value = wa.deepAlpha
+    waterUniforms.uFoam.value = wa.foam
+    waterUniforms.uFoamWidth.value = wa.foamWidth
+    waterUniforms.uWaveScale.value = wa.waveScale
+    waterUniforms.uWaveStrength.value = wa.waveStrength
+    terrainUniforms.uCaustics.value = wa.caustics
+    terrainUniforms.uCausticScale.value = wa.causticScale
+    terrainUniforms.uCausticFade.value = wa.causticFade
+    terrainUniforms.uWetDark.value = wa.wetDark
+    terrainUniforms.uBedTint.value = wa.bedTint
+    const wm = this.island.roundWaterMaterial
+    wm.roughness = wa.roughness
+    wm.envMapIntensity = wa.reflectionStrength
+    this.skyEnvKey = '' // redraw the reflected sky
     if (debug.showChunks !== this.last.borders) {
       this.last.borders = debug.showChunks
       this.island.setBorders(debug.showChunks)
@@ -515,6 +549,9 @@ export class Renderer {
   dispose(): void {
     this.postfx.dispose()
     this.hdr?.dispose()
+    this.skyEnv?.dispose()
+    this.skyPicture.dispose()
+    this.pmrem?.dispose()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.mesher.dispose()
@@ -568,10 +605,13 @@ export class Renderer {
     const on = this.pipeline === 'hdr' && sky.enabled
     // both lights stay in the scene (another light count would recompile every material)
     this.probe.intensity = on ? 1 : 0
-    if (!on) return
-    this.ambient.intensity = 0
-    // inside a room the sky outside doesn't show: no horizon colour, no glow
+    // inside a room the sky outside doesn't show: no horizon colour, no glow, no air
     const outside = this.active === this.island
+    if (!on) {
+      this.hdr?.setAir(st.background.r, st.background.g, st.background.b, outside)
+      return
+    }
+    this.ambient.intensity = 0
     const k = outside ? sky.horizonMix : 0
     const l = this.skyLook
     for (let c = 0; c < 3; c++) {
@@ -589,7 +629,59 @@ export class Renderer {
     skySH(l, this.sh)
     const co = this.probe.sh.coefficients
     for (let j = 0; j < 9; j++) co[j]!.set(this.sh[j * 3]!, this.sh[j * 3 + 1]!, this.sh[j * 3 + 2]!)
+    if (outside) this.skyReflection(l)
+    const air = l.intensity
+    this.hdr?.setAir(l.horizon[0] * air, l.horizon[1] * air, l.horizon[2] * air, outside)
   }
+
+  /** The sky the water mirrors: a small picture of the same sky, prefiltered (PMREM) for rough reflections. */
+  private static readonly SKY_W = 64
+  private static readonly SKY_H = 32
+  private skyPixels = new Float32Array(Renderer.SKY_W * Renderer.SKY_H * 4)
+  private skyHalf = new Uint16Array(Renderer.SKY_W * Renderer.SKY_H * 4)
+  private skyPicture = (() => {
+    const t = new DataTexture(this.skyHalf, Renderer.SKY_W, Renderer.SKY_H, RGBAFormat, HalfFloatType)
+    t.mapping = EquirectangularReflectionMapping
+    t.magFilter = LinearFilter
+    t.minFilter = LinearFilter
+    return t
+  })()
+  private pmrem: PMREMGenerator | null = null
+  private skyEnv: WebGLCubeRenderTarget | null = null
+  private skyEnvKey = ''
+  private skyEnvAt = -Infinity
+
+  private skyReflection(l: SkyLook): void {
+    const wa = this.cfg.render.water
+    const wm = this.island.roundWaterMaterial
+    if (!wa.reflections) {
+      if (wm.envMap) {
+        wm.envMap = null
+        wm.needsUpdate = true
+      }
+      return
+    }
+    // the sky drifts slowly with the time of day: redraw at most every `SKY_EVERY` seconds, and only when it changed
+    const now = performance.now() / 1000
+    if (now - this.skyEnvAt < Renderer.SKY_EVERY && this.skyEnvKey !== '') return
+    const key = skyKey(l)
+    if (key === this.skyEnvKey) return
+    this.skyEnvKey = key
+    this.skyEnvAt = now
+    // the picture holds radiance without the ambient's intensity: the water's envMapIntensity scales it
+    const px = skyEquirect(l, Renderer.SKY_W, Renderer.SKY_H, this.skyPixels)
+    const k = l.intensity
+    for (let i = 0; i < px.length; i++) this.skyHalf[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : px[i]! * k)
+    this.skyPicture.needsUpdate = true
+    this.pmrem ??= new PMREMGenerator(this.renderer)
+    const had = this.skyEnv
+    this.skyEnv = this.pmrem.fromEquirectangular(this.skyPicture, this.skyEnv ?? undefined)
+    if (wm.envMap !== this.skyEnv.texture) {
+      wm.envMap = this.skyEnv.texture
+      if (!had) wm.needsUpdate = true
+    }
+  }
+  private static readonly SKY_EVERY = 0.5
 
   private sunRight = new Vector3()
   private sunUp = new Vector3()
@@ -633,4 +725,12 @@ export class Renderer {
     this.postfx?.apply(this.cfg.style)
     this.iso.resize(w, h)
   }
+}
+
+/** A coarse fingerprint of the sky's look: the reflection is redrawn only when it changes visibly. */
+function skyKey(l: SkyLook): string {
+  const q = (v: number) => Math.round(v * 64)
+  let s = ''
+  for (const a of [l.zenith, l.horizon, l.ground, l.sun]) s += `${q(a[0])},${q(a[1])},${q(a[2])};`
+  return s + `${q(l.sunDir[0])},${q(l.sunDir[1])},${q(l.sunDir[2])};${q(l.intensity)};${q(l.glow)}`
 }
