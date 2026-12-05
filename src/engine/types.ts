@@ -100,6 +100,9 @@ export const BlockSchema = z.looseObject({
   /** Not drawn at all (still walked on and into if `solid`): for places that draw their own
    * surfaces over the blocks, like rooms with real walls and floors. */
   invisible: z.boolean().default(false),
+  /** A table, a shelf, a counter standing on the floor: things are put on it, but nobody walks onto
+   * it (the cell above it counts as blocked, so the automatic step-up doesn't climb it). */
+  furniture: z.boolean().default(false),
   /** Rendered in the see-through pass (water, glass). */
   transparent: z.boolean().default(false),
   /** Liquid surface: drawn slightly below the block top and animated (needs `transparent`). */
@@ -207,6 +210,11 @@ export interface GameHooks {
    * E.g. a dug hole blocks its column so characters walk around it.
    */
   'movement:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
+  /**
+   * May nothing be put down in the cell (x, y, z): furniture set out, an item dropped, a seed or a
+   * sapling planted? E.g. weeds grow there (pulled up, the cell is free again). Walking is not affected.
+   */
+  'place:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
   /** Which item an actor holds (the inventory plugin answers this). */
   'interaction:held': { value: string | null; ctx: { actor: Entity } }
   /** Adjust the light every frame (weather: darker skies, tints). Mutate and return the state. */

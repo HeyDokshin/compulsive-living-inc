@@ -1,0 +1,9 @@
+// A weed in the lawn: pulled up with the action key. Walked through, but nothing is put down on it.
+// Drawn by the meadow, in the lawn's grass (swaying, parting, under the snow): no model of its own.
+[
+  { id: 'weeds:weed', components: {
+      name: 'Сорняк',
+      transform: { x: 0, y: 0, z: 0 },
+      weed: { day: 0 },
+  } },
+]

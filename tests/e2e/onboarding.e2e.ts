@@ -4,10 +4,9 @@
  * The pockets are empty until then and full after; no errors on the way; a reload in the middle
  * picks up where it was.
  */
-import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { offline } from './offline'
+import { gameUrl } from './walk'
 
 // errors the browser prints about the software GPU, not about the game
 const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
@@ -18,7 +17,7 @@ type G = {
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number; w: number; d: number } }
   changingPlace: boolean
-  services: { get(name: string): { current?: { value: string | null }; walkTo?(x: number, z: number): boolean } }
+  services: { get(name: string): { current?: { value: string | null }; walkTo?(x: number, z: number): boolean; gap?: number | null } }
   entities: { world: { with(...c: string[]): Iterable<{ inventory?: { slots: Array<{ id: string } | null> }; introActor?: { role: string } }> } }
 }
 declare const game: G
@@ -34,6 +33,27 @@ const WAIT = 150_000
 const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: WAIT })
 const playing = (page: Page, id: string | null) => page.waitForFunction((i) => game.services.get('scenes:play').current!.value === i, id, { timeout: WAIT })
 
+/**
+ * A conversation's two stand at the talking distance (`cutscene.talkDistance`, 1.35 blocks): the
+ * player has stepped up to whom they talk to, or back from right on top of them. Where the ground
+ * doesn't let them (a counter between, a ledge) a little more is fine, never closer.
+ */
+const talking = async (page: Page, who: string) => {
+  const gap = () => page.evaluate(() => game.services.get('cutscene:talk').gap ?? null)
+  await page
+    .waitForFunction(
+      () => {
+        const g = game.services.get('cutscene:talk').gap
+        return g !== null && g !== undefined && g >= 1.2 && g <= 2.4
+      },
+      null,
+      { timeout: WAIT },
+    )
+    .catch(async () => {
+      throw new Error(`${who}: the two stand ${await gap()} blocks apart`)
+    })
+}
+
 // this walk measures no frames (rooms.e2e.ts does): a small window draws several times faster
 test.use({ viewport: { width: 720, height: 450 } })
 test.setTimeout(600_000)
@@ -47,7 +67,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
-  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await page.goto(gameUrl(false)) // the day's summary after the kit is part of the first day
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
 
@@ -74,6 +94,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.locator('.cl-intro-skip').dispatchEvent('click')
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
+  // the two stand at talking distance: the player steps up to Капа (or back), never into her
+  await talking(page, 'welcome')
   await page.locator('.cl-scene-skip').click({ timeout: WAIT })
   await playing(page, null)
 
@@ -83,6 +105,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await run(page, 'shop in')
   await at(page, 'shop:room')
   await playing(page, 'onboarding:kit')
+  await talking(page, 'kit')
   await shot('kit')
   await run(page, 'scene skip')
   await playing(page, null)

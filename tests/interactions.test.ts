@@ -47,6 +47,16 @@ describe('interaction matrix', () => {
     expect(inter.find(ctx({ held: null, block: 't:stone' }))?.id).toBe('t:any')
   })
 
+  it('a click skips idle rules (an empty swing), the key does not', () => {
+    const { add, inter } = setup()
+    add({ id: 'swing', tool: '#t:tools', priority: -10, idle: true })
+    add({ id: 'dig', tool: '#t:shovels', block: '#t:diggable' })
+    expect(inter.find(ctx({ held: 't:shovel', block: 't:stone' }))?.id).toBe('t:swing')
+    expect(inter.find(ctx({ held: 't:shovel', block: 't:stone', via: 'click' }))).toBe(null)
+    // a real rule still wins for a click
+    expect(inter.find(ctx({ held: 't:shovel', via: 'click' }))?.id).toBe('t:dig')
+  })
+
   it('targets entities by component, respects priority, when() and run() === false', () => {
     const { add, inter, log } = setup()
     add({ id: 'pickup', entity: 'item', priority: 100 })

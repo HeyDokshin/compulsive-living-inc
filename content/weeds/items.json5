@@ -1,0 +1,7 @@
+// What pulled weeds become: sold for a little (or kept for compost one day).
+{
+  entries: [
+    { id: 'weeds:weeds', name: 'Сорняки', description: 'Выдернуты с корнем. Газону стало легче.', stack: 99, model: 'weeds:bunch', price: 10,
+      tags: ['weeds:weeds'], held: { grip: [2, 0, 1] } },
+  ],
+}

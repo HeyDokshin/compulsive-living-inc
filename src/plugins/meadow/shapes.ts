@@ -309,3 +309,45 @@ export function bloomShape(height: number): Shape {
   for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
   return o.done()
 }
+
+/**
+ * A weed: a rosette of broad, toothy leaves lying low and fanning out, a few coarse blades standing
+ * up through it and `stalks` bare stalks with a puff of seed on top (shade -1, coloured by the
+ * plugin) — a darker, rougher thing than the lawn's tufts, standing out in it to be pulled.
+ */
+export function weedShape(height: number, stalks: number): Shape {
+  const o = new Builder()
+  const leaves = 7
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + rnd(i, 11) * 0.5
+    const dx = Math.cos(a)
+    const dz = Math.sin(a)
+    // low and wide: they lean far out, barely rising
+    blade(o, dx * 0.03, dz * 0.03, dx, dz, height * (0.22 + rnd(i, 12) * 0.12), 0.11 + rnd(i, 13) * 0.04, 0.26 + rnd(i, 14) * 0.08, 3, 0.75)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + rnd(i, 15) * 1.2
+    blade(o, 0, 0, Math.cos(a), Math.sin(a), height * (0.6 + rnd(i, 16) * 0.3), 0.06, 0.12 + rnd(i, 17) * 0.1, 3, 0.5)
+  }
+  for (let i = 0; i < stalks; i++) {
+    const a = rnd(i, 18) * Math.PI * 2
+    const dx = Math.cos(a)
+    const dz = Math.sin(a)
+    const h = height * (0.85 + rnd(i, 19) * 0.3)
+    const lean = 0.05 + rnd(i, 20) * 0.06
+    blade(o, dx * 0.02, dz * 0.02, dx, dz, h, 0.022, lean, 2, 0.4, 0.2)
+    // the seed puff: a small round of points, a little over the stalk's top
+    const tx = dx * (0.02 + lean)
+    const tz = dz * (0.02 + lean)
+    const ty = h * (1 - 0.12 * lean) + 0.01
+    const c = o.vert(tx, ty + 0.04, tz, 0, 1, 0, 1, -1)
+    const ring: number[] = []
+    for (let k = 0; k < 8; k++) {
+      const b = (k / 8) * Math.PI * 2
+      const r = k % 2 === 0 ? 0.055 : 0.04
+      ring.push(o.vert(tx + Math.cos(b) * r, ty, tz + Math.sin(b) * r, Math.cos(b) * 0.5, 1, Math.sin(b) * 0.5, 1, -1))
+    }
+    for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
+  }
+  return o.done()
+}

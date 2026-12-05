@@ -3,6 +3,8 @@
  * cost of a frame (draw calls and triangles, all passes).
  */
 import type { Page } from '@playwright/test'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 // errors the browser prints about the software GPU, not about the game
 export const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
@@ -22,6 +24,9 @@ export type G = {
   registries: { get(name: string): { all(): Array<Record<string, unknown>>; has(id: string): boolean } }
 }
 declare const game: G
+
+/** The built game as players open it; `test` adds `?test` (no day's summary popping up, see Game.testing). */
+export const gameUrl = (test = true): string => pathToFileURL(resolve('dist/index.html')).href + (test ? '?test' : '')
 
 export const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
 // the software GPU of a shared CI runner draws the HDR picture in seconds a frame: waits are in minutes

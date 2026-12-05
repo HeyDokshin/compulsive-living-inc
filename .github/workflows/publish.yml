@@ -19,15 +19,15 @@ jobs:
     name: Check and build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: web
           path: |
@@ -54,8 +54,8 @@ jobs:
     needs: web
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -78,12 +78,12 @@ jobs:
           kill -0 "$pid" || { echo "the app quit"; cat app.log; exit 1; }
           kill "$pid"
           cat app.log
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: mac
           path: CompulsiveLiving-macOS.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mac-screenshot
@@ -95,12 +95,12 @@ jobs:
     needs: [web, mac]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: web
           path: out/web
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: mac
           path: out/mac

@@ -116,6 +116,8 @@ export class Game {
 
   // services
   readonly engineConfig: EngineConfig
+  /** Started for automated tests (`?test` in the address): plugins skip what only gets in a test's way. */
+  readonly testing: boolean
   readonly worldConfig: WorldConfig
   readonly entities: Entities
   readonly content: ContentLoader
@@ -146,7 +148,8 @@ export class Game {
   /** Plugins that came from mods. */
   private modPlugins: string[] = []
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, opts: { testing?: boolean } = {}) {
+    this.testing = !!opts.testing
     const reg = <T extends { id: string }>(name: string, schema?: ZodType<T>) => this.registries.create<T>(name, schema, 'engine')
     this.blocks = reg('blocks', BlockSchema as ZodType<BlockDef>)
     this.prefabs = reg('prefabs', PrefabSchema as ZodType<PrefabDef>)
@@ -194,8 +197,9 @@ export class Game {
     this.title = new Title(this)
     this.time = new TimeService(this.engineConfig.time, this.events)
     this.blockers = new Blockers(this.entities)
-    // Engine-level answer: entities with a `blocker` footprint are walked around.
-    this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z), { priority: -100 })
+    // Engine-level answer: entities with a `blocker` footprint are walked around, and so is furniture
+    // (the space on a table is for things, not for feet).
+    this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register('engine:time', { version: 1, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime) }, 'engine')
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })

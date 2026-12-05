@@ -1,7 +1,7 @@
 {
   "name": "compulsive-living",
   "private": true,
-  "version": "0.35.0",
+  "version": "0.37.0",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -20,7 +20,8 @@
     "app": "npm run build && node tools/desktop/build.mjs",
     "play": "npm run build && open dist/index.html",
     "format:check": "prettier --check .",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "e2e:smoke": "playwright test smoke --project chromium --trace off"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

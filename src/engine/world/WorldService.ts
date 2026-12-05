@@ -21,8 +21,8 @@ export class WorldService {
   private active: VoxelWorld = this.island
   lastReport?: GenerateReport
   private running: Promise<void> = Promise.resolve()
-  /** solid flag per palette number (1 solid, 0 not, 255 unknown yet); reset when blocks change */
-  private solid = new Uint8Array(0)
+  /** Flags per palette number (SOLID | FURNITURE, 255 unknown yet); reset when blocks change */
+  private flags = new Uint8Array(0)
   private signature = ''
   private regenTimer?: ReturnType<typeof setTimeout>
 
@@ -33,7 +33,7 @@ export class WorldService {
     private events: EventBus<GameEvents>,
     private hooks: Hooks<GameHooks>,
   ) {
-    blocks.onChange(() => (this.solid = new Uint8Array(0)))
+    blocks.onChange(() => (this.flags = new Uint8Array(0)))
   }
 
   /** The world being played: a room's while inside one, else the island. */
@@ -119,20 +119,30 @@ export class WorldService {
   }
 
   isSolid(x: number, y: number, z: number): boolean {
+    return (this.flagsAt(x, y, z) & SOLID) !== 0
+  }
+
+  /** A table, a shelf, a counter: things are put on it, nobody walks onto it (see `BlockDef.furniture`). */
+  isFurniture(x: number, y: number, z: number): boolean {
+    return (this.flagsAt(x, y, z) & FURNITURE) !== 0
+  }
+
+  private flagsAt(x: number, y: number, z: number): number {
     const n = this.voxels.get(x, y, z)
-    if (n === 0) return false
+    if (n === 0) return 0
     // Hot path (physics, picking, path finding): cache the answer per palette number.
-    if (n >= this.solid.length) {
+    if (n >= this.flags.length) {
       const grown = new Uint8Array(Math.max(this.voxels.palette.size, n + 1)).fill(255)
-      grown.set(this.solid)
-      this.solid = grown
+      grown.set(this.flags)
+      this.flags = grown
     }
-    let v = this.solid[n]!
+    let v = this.flags[n]!
     if (v === 255) {
-      v = (this.blocks.get(this.voxels.palette.id(n))?.solid ?? true) ? 1 : 0
-      this.solid[n] = v
+      const b = this.blocks.get(this.voxels.palette.id(n))
+      v = ((b?.solid ?? true) ? SOLID : 0) | (b?.furniture ? FURNITURE : 0)
+      this.flags[n] = v
     }
-    return v === 1
+    return v
   }
 
   /** Y of the cell above the highest solid block (where something can stand). */
@@ -162,6 +172,9 @@ export class WorldService {
     this.events.emit('world:generated', { seed, ms: report.ms })
   }
 }
+
+const SOLID = 1
+const FURNITURE = 2
 
 const fnIds = new WeakMap<Function, number>()
 let nextFnId = 1

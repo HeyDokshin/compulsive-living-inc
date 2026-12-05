@@ -5,11 +5,12 @@
  * colours, hides under the snow, and shrinks into the ground's colour as the camera pulls back.
  *
  * Nothing is saved: the meadow follows from the world (`scatter.ts`, a hash per cell and the seed).
+ * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
 import { growMeadow, Kind, KINDS, STRIDE, Top, type Meadow, type MeadowGround } from './scatter'
-import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, type Shape } from './shapes'
+import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, weedShape, type Shape } from './shapes'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -72,6 +73,19 @@ const Config = z.object({
       stem: color().default('#4f8c35'),
       leaf: color().default('#86c95e'),
       colors: z.array(color()).length(4).default(['#fbf6ea', '#ffd45c', '#f5a0bd', '#b7a2f2']),
+    })
+    .prefault({}),
+  /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): height,
+   * seed stalks, colours, sway. */
+  weeds: z
+    .object({
+      height: z.number().min(0.1).max(1.2).default(0.62).meta({ step: 0.01 }),
+      stalks: z.number().int().min(0).max(5).default(3).meta({ step: 1 }),
+      root: color().default('#355f27'),
+      tip: color().default('#6f9a3e'),
+      autumn: color().default('#a08a3a'),
+      head: color().default('#f3efe2'),
+      sway: z.number().min(0).max(0.3).default(0.05).meta({ step: 0.005 }),
     })
     .prefault({}),
   /** Region size (blocks) of the grass meshes: whole regions off screen are skipped. */
@@ -276,6 +290,12 @@ class MeadowView {
   private seasonNow: Season
   private walkers
   private focus: Vec3
+  private weedLook: KindLook
+  private weedMat: Material
+  private weedGeo: Geometry | null = null
+  private weedMesh: InstancedMesh | null = null
+  private weedsDirty = true
+  private weeds
 
   constructor(
     private api: PluginApi,
@@ -297,11 +317,28 @@ class MeadowView {
       this.looks.push(look)
       this.materials.push(this.material(look))
     }
+    this.weedLook = {
+      root: new this.T.Color(),
+      tip: new this.T.Color(),
+      alt: new this.T.Color(),
+      heads: [0, 1, 2, 3].map(() => new this.T.Color()),
+      altAmount: 0,
+      sway: 0,
+    }
+    this.weedMat = this.material(this.weedLook)
+    this.weeds = api.entities.world.with('weed', 'transform')
+    const offAdd = this.weeds.onEntityAdded.subscribe(() => void (this.weedsDirty = true))
+    const offRemove = this.weeds.onEntityRemoved.subscribe(() => void (this.weedsDirty = true))
     this.reshape()
     api.onDispose(() => {
+      offAdd()
+      offRemove()
       this.clear()
+      this.clearWeeds()
       for (const g of this.geometries) g.dispose()
       for (const m of this.materials) m.dispose()
+      this.weedGeo?.dispose()
+      this.weedMat.dispose()
     })
   }
 
@@ -354,16 +391,21 @@ class MeadowView {
       bushShape(),
       bloomShape(c.blooms.height),
     ]
-    this.geometries = shapes.map((s) => {
-      const g: Geometry = new this.T.BufferGeometry()
-      g.setAttribute('position', new this.T.BufferAttribute(s.position, 3))
-      g.setAttribute('normal', new this.T.BufferAttribute(s.normal, 3))
-      g.setAttribute('bend', new this.T.BufferAttribute(s.bend, 1))
-      g.setAttribute('shade', new this.T.BufferAttribute(s.shade, 1))
-      g.setIndex(new this.T.BufferAttribute(s.index, 1))
-      return g
-    })
+    this.geometries = shapes.map((s) => this.geometry(s))
+    this.weedGeo?.dispose()
+    this.weedGeo = this.geometry(weedShape(c.weeds.height, c.weeds.stalks))
+    this.weedsDirty = true
     this.season(this.seasonNow)
+  }
+
+  private geometry(s: Shape): Geometry {
+    const g: Geometry = new this.T.BufferGeometry()
+    g.setAttribute('position', new this.T.BufferAttribute(s.position, 3))
+    g.setAttribute('normal', new this.T.BufferAttribute(s.normal, 3))
+    g.setAttribute('bend', new this.T.BufferAttribute(s.bend, 1))
+    g.setAttribute('shade', new this.T.BufferAttribute(s.shade, 1))
+    g.setIndex(new this.T.BufferAttribute(s.index, 1))
+    return g
   }
 
   /** Colours for the season (the grass's tips change). */
@@ -389,6 +431,13 @@ class MeadowView {
     const b = c.bushes
     set(Kind.Bush, b.root, b.tip, s === 'autumn' ? c.grassTip.autumn : b.alt, s === 'autumn' ? 0.7 : 0.3, b.sway)
     set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
+    const w = this.weedLook
+    const wc = c.weeds
+    w.root.set(wc.root)
+    w.tip.set(s === 'autumn' ? wc.autumn : wc.tip)
+    w.alt.copy(w.tip)
+    for (const h of w.heads) h.set(wc.head)
+    w.sway = wc.sway
   }
 
   /** Snow on the ground (0…1): that share of the plants is under it. */
@@ -450,8 +499,47 @@ class MeadowView {
     }
   }
 
+  /** The weeds as they are now: one mesh, made again when one comes up or is pulled (a few times a day). */
+  private buildWeeds(): void {
+    this.weedsDirty = false
+    this.clearWeeds()
+    const n = this.weeds.entities.length
+    if (!n || !this.weedGeo) return
+    const T = this.T
+    const mesh = new T.InstancedMesh(this.weedGeo, this.weedMat, n)
+    const mat = new T.Matrix4()
+    const q = new T.Quaternion()
+    const up = new T.Vector3(0, 1, 0)
+    const p = new T.Vector3()
+    const s = new T.Vector3(1, 1, 1)
+    const tint = new T.Color()
+    let i = 0
+    for (const e of this.weeds) {
+      const t = e.transform
+      q.setFromAxisAngle(up, t.rotY)
+      mesh.setMatrixAt(i, mat.compose(p.set(t.x, t.y, t.z), q, s))
+      const r = Math.abs((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1)
+      mesh.setColorAt(i++, tint.setRGB(0.3 + r * 0.4, r, 0))
+    }
+    mesh.computeBoundingSphere()
+    if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway, and the world's curve
+    mesh.frustumCulled = false
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.visible = this.visible && !this.api.interiors.current
+    this.api.render.add(mesh)
+    this.weedMesh = mesh
+  }
+
+  private clearWeeds(): void {
+    this.weedMesh?.removeFromParent()
+    this.weedMesh?.dispose()
+    this.weedMesh = null
+  }
+
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
   frame(): void {
+    if (this.weedsDirty) this.buildWeeds()
     const c = this.cfg
     const ppb = this.api.render.pixelsPerBlock
     this.shared.uGrow.value = c.fadeIn > c.fadeOut ? Math.min(1, Math.max(0, (ppb - c.fadeOut) / (c.fadeIn - c.fadeOut))) : 1
@@ -485,6 +573,7 @@ class MeadowView {
   setVisible(v: boolean): void {
     this.visible = v
     for (const m of this.meshes) m.visible = v
+    if (this.weedMesh) this.weedMesh.visible = v
   }
 
   private clear(): void {

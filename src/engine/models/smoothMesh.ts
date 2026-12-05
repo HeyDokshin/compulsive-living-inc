@@ -103,3 +103,47 @@ function nearestColor(m: VoxelModel, x: number, y: number, z: number): number {
       }
   return best || 1
 }
+
+/**
+ * Lean the normals toward the direction out of the shape's middle (`amount` 0…1): a cloud of round
+ * lumps (a tree's crown, a bush) then lights like one soft ball with gentle bumps, instead of every
+ * crease between the lumps turning dark. Changes `data.normal` in place.
+ */
+export function softenNormals(data: Pick<GeometryData, 'position' | 'normal'>, amount: number): void {
+  if (amount <= 0 || !data.position.length) return
+  const p = data.position
+  let x0 = Infinity
+  let y0 = Infinity
+  let z0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  let z1 = -Infinity
+  for (let i = 0; i < p.length; i += 3) {
+    x0 = Math.min(x0, p[i]!)
+    x1 = Math.max(x1, p[i]!)
+    y0 = Math.min(y0, p[i + 1]!)
+    y1 = Math.max(y1, p[i + 1]!)
+    z0 = Math.min(z0, p[i + 2]!)
+    z1 = Math.max(z1, p[i + 2]!)
+  }
+  const cx = (x0 + x1) / 2
+  const cy = (y0 + y1) / 2
+  const cz = (z0 + z1) / 2
+  const n = data.normal
+  for (let i = 0; i < p.length; i += 3) {
+    let rx = p[i]! - cx
+    let ry = p[i + 1]! - cy
+    let rz = p[i + 2]! - cz
+    const rl = Math.hypot(rx, ry, rz) || 1
+    rx /= rl
+    ry /= rl
+    rz /= rl
+    const nx = n[i]! + (rx - n[i]!) * amount
+    const ny = n[i + 1]! + (ry - n[i + 1]!) * amount
+    const nz = n[i + 2]! + (rz - n[i + 2]!) * amount
+    const nl = Math.hypot(nx, ny, nz) || 1
+    n[i] = nx / nl
+    n[i + 1] = ny / nl
+    n[i + 2] = nz / nl
+  }
+}

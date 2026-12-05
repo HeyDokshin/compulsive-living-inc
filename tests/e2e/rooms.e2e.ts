@@ -3,11 +3,9 @@
  * inside, loaded again (straight into the room), out to the island, into the museum and back. No
  * errors on the way, and each frame stays within its budget of draw calls and triangles.
  */
-import { pathToFileURL } from 'node:url'
-import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, NOISE, run, settled, WAIT, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -40,7 +38,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await offline(page)
   // measured on High (the HDR picture): 'auto' would pick Low on a software GPU
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'high' })))
-  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
   // the frame is measured with the neighbours standing at their homes (stopped as soon as the island

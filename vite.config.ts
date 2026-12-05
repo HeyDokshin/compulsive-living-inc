@@ -80,5 +80,7 @@ export default defineConfig(({ command }) => ({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // the test files share workers (no module state leaks between them): 2 s instead of 5
+    isolate: false,
   },
 }))

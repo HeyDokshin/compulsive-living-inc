@@ -14,12 +14,15 @@ import type { ModelSpec } from '../types'
 import { stylize } from './style'
 
 const START = 32
+/** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
+const SLOT = 8
 const HERE = [0, 0, 0] as const
+const NO_PART = { root: '', pivot: HERE }
 
 /** An instanced mesh that grows, and uploads only when something in it really changed. */
 class Instances {
   mesh: InstancedMesh
-  private slots = new Float32Array(START * 6)
+  private slots = new Float32Array(START * SLOT)
   private n = 0
   private dirty = false
 
@@ -36,19 +39,24 @@ class Instances {
     this.n = 0
   }
 
-  /** Put the next instance at (x, y, z), turned around y, scaled; `extra` = any per-instance number. */
-  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0): void {
+  /**
+   * Put the next instance at (x, y, z), turned around y, scaled; `extra` = any per-instance number;
+   * `tiltX`, `tiltZ` lean it (radians, around its own x and z, after the turn — a tree's crown swaying).
+   */
+  push(x: number, y: number, z: number, rotY: number, scale: number, extra = 0, tiltX = 0, tiltZ = 0): void {
     const i = this.n++
     if (i >= this.mesh.instanceMatrix.count) this.grow()
     const s = this.slots
-    const o = i * 6
+    const o = i * SLOT
     if (
       s[o] === Math.fround(x) &&
       s[o + 1] === Math.fround(y) &&
       s[o + 2] === Math.fround(z) &&
       s[o + 3] === Math.fround(rotY) &&
       s[o + 4] === Math.fround(scale) &&
-      s[o + 5] === Math.fround(extra)
+      s[o + 5] === Math.fround(extra) &&
+      s[o + 6] === Math.fround(tiltX) &&
+      s[o + 7] === Math.fround(tiltZ)
     )
       return
     s[o] = x
@@ -57,16 +65,27 @@ class Instances {
     s[o + 3] = rotY
     s[o + 4] = scale
     s[o + 5] = extra
+    s[o + 6] = tiltX
+    s[o + 7] = tiltZ
     this.dirty = true
     const m = this.mesh.instanceMatrix.array
-    const c = Math.cos(rotY) * scale
-    const k = Math.sin(rotY) * scale
+    // turn (y) · tilt x · tilt z, scaled; column-major
+    const c = Math.cos(rotY)
+    const k = Math.sin(rotY)
+    const ca = Math.cos(tiltX)
+    const sa = Math.sin(tiltX)
+    const cb = Math.cos(tiltZ)
+    const sb = Math.sin(tiltZ)
     const p = i * 16
-    m[p] = c
-    m[p + 2] = -k
-    m[p + 5] = scale
-    m[p + 8] = k
-    m[p + 10] = c
+    m[p] = (c * cb + k * sa * sb) * scale
+    m[p + 1] = ca * sb * scale
+    m[p + 2] = (c * sa * sb - k * cb) * scale
+    m[p + 4] = (k * sa * cb - c * sb) * scale
+    m[p + 5] = ca * cb * scale
+    m[p + 6] = (k * sb + c * sa * cb) * scale
+    m[p + 8] = k * ca * scale
+    m[p + 9] = -sa * scale
+    m[p + 10] = c * ca * scale
     m[p + 12] = x
     m[p + 13] = y
     m[p + 14] = z
@@ -110,7 +129,7 @@ class Instances {
     const alphaNow = this.mesh.geometry.getAttribute('aAlpha') as BufferAttribute | undefined
     if (alpha && alphaNow) (alphaNow.array as Float32Array).set(alpha.array as Float32Array)
     // the next frame writes everything again
-    this.slots = new Float32Array(capacity * 6).fill(NaN)
+    this.slots = new Float32Array(capacity * SLOT).fill(NaN)
     this.dirty = true
   }
 }
@@ -122,6 +141,18 @@ interface Piece {
   /** Offset from the entity before turning. */
   x: number
   y: number
+  z: number
+  /** The top part it hangs from (itself for a top part): a tilt of that part moves it too, round that part's pivot. */
+  root: string
+  px: number
+  py: number
+  pz: number
+}
+
+/** A part of an instanced rig leaning (radians round its pivot, in the entity's own frame). */
+export interface PartTilt {
+  part: string
+  x: number
   z: number
 }
 
@@ -142,19 +173,43 @@ export class ModelBatches {
     for (const b of this.byKey.values()) b.begin()
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number): void {
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
-    for (const p of pieces) p.batch.push(x + c * p.x + s * p.z, y + p.y, z - s * p.x + c * p.z, rotY, p.scale)
+    for (const p of pieces) {
+      if (!tilt || p.root !== tilt.part) {
+        p.batch.push(x + c * p.x + s * p.z, y + p.y, z - s * p.x + c * p.z, rotY, p.scale)
+        continue
+      }
+      // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
+      const ca = Math.cos(tilt.x)
+      const sa = Math.sin(tilt.x)
+      const cb = Math.cos(tilt.z)
+      const sb = Math.sin(tilt.z)
+      const vx = p.x - p.px
+      const vy = p.y - p.py
+      const vz = p.z - p.pz
+      const ox = p.px + cb * vx - sb * vy
+      const oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
+      const oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
+      p.batch.push(x + c * ox + s * oz, y + oy, z - s * ox + c * oz, rotY, p.scale, 0, tilt.x, tilt.z)
+    }
   }
 
   private load(spec: ModelSpec): Piece[] {
     const pieces: Piece[] = []
     const epoch = this.epoch
-    const add = (geo: BufferGeometry, scale: number, key: string, at: readonly [number, number, number], material: Material) => {
+    const add = (
+      geo: BufferGeometry,
+      scale: number,
+      key: string,
+      at: readonly [number, number, number],
+      material: Material,
+      part: { root: string; pivot: readonly [number, number, number] } = NO_PART,
+    ) => {
       if (epoch !== this.epoch) return
       let batch = this.byKey.get(key)
       if (!batch) {
@@ -164,7 +219,7 @@ export class ModelBatches {
         })
         this.byKey.set(key, batch)
       }
-      pieces.push({ batch, scale, x: at[0], y: at[1], z: at[2] })
+      pieces.push({ batch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
     }
     if (spec.shape === 'rig') this.library.rigGeometry(spec.ref!, spec, add)
     else this.library.voxelGeometry(spec.ref!, spec.palette, (geo, scale, key, material) => add(geo, spec.scale ?? scale, key, HERE, material), spec.pattern)

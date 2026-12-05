@@ -7,6 +7,7 @@ import { Blockers } from '../src/engine/world/Blockers'
 import { fromCorner, Interiors, legacyCorners, originOf, ROOM_STRIDE, roomChunks, ROOMS_FROM } from '../src/engine/world/Interiors'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { WorldService } from '../src/engine/world/WorldService'
+import { moveBody } from '../src/plugins/player/physics'
 import type { BlockDef, GameEvents, GameHooks, PrefabDef } from '../src/engine/types'
 import type { WorldGenStep } from '../src/engine/world/WorldGen'
 
@@ -121,6 +122,40 @@ describe('WorldService', () => {
     steps.removeOwner('test')
     add()
     expect(await w.regenerateIfStepsChanged()).toBe(true)
+  })
+})
+
+describe('furniture', () => {
+  it('stands in the way like a block, and the space on it is for things, not feet', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const blocks = new Registry<BlockDef>('blocks')
+    blocks.register({ id: 't:floor', color: '#fff', solid: true } as BlockDef, 'test')
+    blocks.register({ id: 't:table', color: '#fff', solid: true, furniture: true } as BlockDef, 'test')
+    const w = new WorldService(
+      { seed: 1, chunksX: 1, chunksZ: 1, height: 8 } as never,
+      blocks,
+      new Registry<WorldGenStep>('worldgen'),
+      new EventBus<GameEvents>(),
+      new Hooks<GameHooks>(),
+    )
+    await w.regenerate()
+    for (let x = 0; x < 8; x++) w.setBlock(x, 0, 4, 't:floor')
+    w.setBlock(4, 1, 4, 't:table') // a table across the way
+    w.setBlock(6, 1, 4, 't:floor') // and a step of ground further on
+    expect(w.isSolid(4, 1, 4) && w.isFurniture(4, 1, 4)).toBe(true)
+    expect(w.isFurniture(6, 1, 4)).toBe(false)
+    // the engine's answer to `movement:blocked`: the cell on top of furniture is taken
+    const q = { solid: (x: number, y: number, z: number) => w.isSolid(x, y, z) || w.isFurniture(x, y - 1, z), liquid: () => false }
+    const rules = { step: 1, maxDrop: 1, gravity: 30, waterBlocks: true }
+    const body = { x: 3.5, y: 1, z: 4.5, vy: 0, grounded: true }
+    for (let i = 0; i < 20; i++) moveBody(body, { radius: 0.3, height: 1.6 }, rules, q, 0.1, 0, 1 / 60)
+    expect(body.y).toBe(1) // walked up to the table, not onto it
+    expect(body.x).toBeLessThan(3.75)
+    // the same step of ground is climbed as before
+    const hill = { x: 5.5, y: 1, z: 4.5, vy: 0, grounded: true }
+    for (let i = 0; i < 10; i++) moveBody(hill, { radius: 0.3, height: 1.6 }, rules, q, 0.1, 0, 1 / 60)
+    expect(hill.y).toBe(2)
   })
 })
 

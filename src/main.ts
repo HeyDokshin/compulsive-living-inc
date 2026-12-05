@@ -13,7 +13,8 @@ config(ru()) // messages about invalid data are shown to players (mods, the cont
 
 if (import.meta.env.PROD) setupInstall() // the page as an app: manifest, icons, offline copy
 
-const game = new Game(document.getElementById('app')!)
+// `?test` in the address: a run by automated tests (see Game.testing)
+const game = new Game(document.getElementById('app')!, { testing: new URLSearchParams(location.search).has('test') })
 
 globalThis.__CL_HMR__ = {
   plugin: (def) => void game.reloadPlugins([def]),

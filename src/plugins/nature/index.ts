@@ -51,6 +51,16 @@ const Config = z.object({
   foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
   rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
   /** Size of grown trees: world units per voxel of the tree rig (1/12 = character scale). */
+  /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
+  wobble: z
+    .object({
+      seconds: z.number().min(0.1).max(3).default(1.1).meta({ step: 0.05 }),
+      speed: z.number().min(1).max(80).default(26).meta({ step: 1 }),
+      lean: z.number().min(0).max(0.5).default(0.09).meta({ step: 0.005 }),
+      /** Share of the lean the other way round, so it sways, not swings on a hinge. */
+      cross: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+    })
+    .default({ seconds: 1.1, speed: 26, lean: 0.09, cross: 0.45 }),
   treeScale: z
     .number()
     .min(0.03)
@@ -109,11 +119,9 @@ export default definePlugin({
     }
     const cellKey = (x: number, z: number) => `${x},${z}`
 
+    // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
     const wobble = new Map<Entity, number>()
-    const startWobble = (e: Entity) => {
-      wobble.set(e, clock)
-      updateTree(e)
-    }
+    const startWobble = (e: Entity) => void wobble.set(e, clock)
 
     // --- looks ------------------------------------------------------------------------------
     const updateTree = (e: Entity) => {
@@ -134,8 +142,8 @@ export default definePlugin({
               anchor: 'bottom',
               scale: cfg.treeScale * (t.stage === 1 ? 0.6 : 1),
               palette,
-              // all still trees in a few draw calls; a shaken one gets a body of its own for a moment
-              instanced: !wobble.has(e),
+              // all trees in a few draw calls (a shaken one sways in its batch: api.render.tilt)
+              instanced: true,
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
       e.name = kind ? (t.stage < 2 ? `${kind.name} (молодое)` : kind.name) : 'Дерево'
@@ -155,15 +163,18 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         clock += dt
+        const w = cfg.wobble
         for (const [e, start] of wobble) {
           const age = clock - start
-          if (age < 0.8 && api.entities.world.has(e)) {
-            const canopy = e.view?.getObjectByName('canopy')
-            if (canopy) canopy.rotation.z = Math.sin(age * 38) * 0.07 * (1 - age / 0.8)
+          if (age < w.seconds && api.entities.world.has(e)) {
+            // a sway that dies down, a little round both axes so it doesn't look like a hinge
+            const fade = 1 - age / w.seconds
+            const a = Math.sin(age * w.speed) * w.lean * fade * fade
+            api.render.tilt(e, 'canopy', a * w.cross, a)
             continue
           }
           wobble.delete(e)
-          if (api.entities.world.has(e)) updateTree(e)
+          api.render.tilt(e, null)
         }
       },
     })
@@ -378,7 +389,7 @@ export default definePlugin({
     })
 
     const canPlantAt = (ctx: InteractionContext) => {
-      if (ctx.entities.length || ctx.y < 0) return false
+      if (ctx.entities.length || ctx.y < 0 || api.hooks.run('place:blocked', false, { x: ctx.x, y: ctx.y + 1, z: ctx.z })) return false
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (blocked.has(cellKey(ctx.x + dx, ctx.z + dz))) return false
       return api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR
     }

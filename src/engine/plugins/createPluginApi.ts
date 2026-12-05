@@ -27,6 +27,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     id: owner,
     log: createLogger(owner),
     engineConfig: game.engineConfig,
+    testing: game.testing,
 
     registry: (name) => game.registries.get<never>(name).view(owner, track) as never,
     createRegistry: <T extends RegistryEntry>(name: string, schema?: ZodType<T>) => {
@@ -106,6 +107,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
+      tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
       setModel: (e, model) => {
         // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
         if (e.model) {

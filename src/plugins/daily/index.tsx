@@ -66,12 +66,13 @@ export default definePlugin({
     }
     api.ui.window({ id: 'daily:summary', title: 'Новый день', component: () => <Card api={api} lines={lines} /> })
 
+    // not in automated tests: the card would stand in front of everything they look at (`daily` opens it)
     api.events.on('session:started', () => {
-      if (cfg.enabled && lastDay !== api.time.dayIndex) openIn = cfg.delay
+      if (cfg.enabled && !api.testing && lastDay !== api.time.dayIndex) openIn = cfg.delay
     })
     // A new day while playing (not the catch-up of days missed while away).
     api.events.on('time:day', ({ catchUp }) => {
-      if (!catchUp && cfg.enabled && lastDay !== api.time.dayIndex) openIn = cfg.delay
+      if (!catchUp && cfg.enabled && !api.testing && lastDay !== api.time.dayIndex) openIn = cfg.delay
     })
     api.systems.add({
       id: 'open',
