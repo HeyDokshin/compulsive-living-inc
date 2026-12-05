@@ -48,6 +48,9 @@ export interface InventoryService {
   readonly version: ReadonlySignal<number>
 }
 
+/** What furniture not yet set out looks like (`ItemDef.ground.parcel`). */
+const PARCEL = 'items:parcel'
+
 const Kit = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
 
 const Config = z.object({
@@ -65,6 +68,8 @@ const Config = z.object({
   shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
   heldScale: z.number().min(0.2).max(3).default(1.4).meta({ label: 'held item scale', step: 0.05 }),
+  /** A parcel in the hands, times `heldScale` (it is half a block wide at 1). */
+  parcelScale: z.number().min(0.2).max(2).default(0.7).meta({ label: 'held parcel scale', step: 0.05 }),
   /** Seconds between glints on items lying nearby (0 = none). */
   glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
 })
@@ -78,6 +83,11 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const items = api.registry('items')
+    /** The model seen on the ground and in the hands: the item's own, or a parcel for things set out somewhere. */
+    const shownModel = (id: string) => {
+      const def = items.get(id)
+      return def?.ground?.parcel ? PARCEL : def?.model
+    }
     const version = signal(0)
     const changed = (actor: Entity) => {
       version.value++
@@ -170,10 +180,21 @@ export default definePlugin({
         let y = api.world.surfaceY(x, z)
         const top = api.world.getBlock(x, y - 1, z)
         const t = actor.transform!
-        if (y <= 0 || Math.abs(y - t.y) > 1 || api.registry('blocks').isTagged(top, '#core:liquid') || api.world.isSolid(x, y, z)) {
+        if (
+          y <= 0 ||
+          Math.abs(y - t.y) > 1 ||
+          api.registry('blocks').isTagged(top, '#core:liquid') ||
+          api.world.isSolid(x, y, z) ||
+          api.hooks.run('place:blocked', false, { x, y, z })
+        ) {
           x = Math.floor(t.x)
           z = Math.floor(t.z)
           y = t.y
+        }
+        // nowhere to put it down (weeds underfoot too): it stays in the pockets
+        if (api.hooks.run('place:blocked', false, { x, y: Math.floor(y), z })) {
+          api.ui.toast('Здесь ничего не положить')
+          return null
         }
         const taken = takeFromSlot(inv, slot, count ?? s.count)!
         changed(actor)
@@ -185,12 +206,13 @@ export default definePlugin({
       },
       spawnDrop(id, count, x, y, z) {
         const def = items.get(id)
+        const model = shownModel(id)
         return api.entities.spawn('items:drop', {
           name: def?.name ?? id,
           transform: { x, y, z, rotY: Math.random() * Math.PI * 2 },
           item: { id, count },
-          model: def?.model
-            ? { shape: 'voxel', ref: def.model, palette: def.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }
+          model: model
+            ? { shape: 'voxel', ref: model, palette: def?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }
             : { shape: 'box', size: [0.3, 0.3, 0.3], color: def?.icon?.color ?? '#ccc', anchor: 'bottom' },
         })
       },
@@ -308,10 +330,11 @@ export default definePlugin({
           h.id = id
           holders.set(e.view, h)
           const hand = e.view.getObjectByName('armR')
-          const model = id ? items.get(id)?.model : undefined
+          const model = id ? shownModel(id) : undefined
           if (!hand || !model) continue
           const T = api.render.three
-          const hold = items.get(id!)?.held
+          // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
+          const hold = model === PARCEL ? { tilt: 0, scale: cfg.parcelScale, grip: undefined } : items.get(id!)?.held
           const holder = new T.Group()
           // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
           // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
@@ -345,7 +368,7 @@ export default definePlugin({
     const layDown = (e: Entity) => {
       laid.add(e.view!)
       const def = items.get(e.item!.id)
-      if (!def?.model || def.ground?.lie === false) return
+      if (!def?.model || def.ground?.lie === false || def.ground?.parcel) return
       const view = e.view!
       void api.render.modelInfo(def.model).then((info) => {
         const inner = view.children[0]

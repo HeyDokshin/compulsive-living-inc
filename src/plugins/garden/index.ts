@@ -140,6 +140,7 @@ export default definePlugin({
       if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:flora_soil')) return null
       if (api.world.getBlock(x, y, z) !== api.world.AIR) return null
       if (api.hooks.run('movement:blocked', false, { x, y, z })) return null // tree, rock, hole…
+      if (api.hooks.run('place:blocked', false, { x, y, z })) return null // weeds…
       for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return null
       return y
     }

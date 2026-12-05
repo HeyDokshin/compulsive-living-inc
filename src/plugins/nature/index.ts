@@ -378,7 +378,7 @@ export default definePlugin({
     })
 
     const canPlantAt = (ctx: InteractionContext) => {
-      if (ctx.entities.length || ctx.y < 0) return false
+      if (ctx.entities.length || ctx.y < 0 || api.hooks.run('place:blocked', false, { x: ctx.x, y: ctx.y + 1, z: ctx.z })) return false
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (blocked.has(cellKey(ctx.x + dx, ctx.z + dz))) return false
       return api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR
     }

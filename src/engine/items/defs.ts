@@ -33,8 +33,10 @@ export const ItemDefSchema = z.looseObject({
       scale: z.number().positive().default(1),
     })
     .optional(),
-  /** On the ground: `lie` lays the model down (default: yes for tall, thin models like tools). */
-  ground: z.object({ lie: z.boolean().optional() }).optional(),
+  /** On the ground: `lie` lays the model down (default: yes for tall, thin models like tools);
+   * `parcel`: a thing that is set out somewhere (furniture) lies about and is carried as a parcel —
+   * the thing itself is only seen once it is set out (the parcel's ribbon takes its `palette`). */
+  ground: z.object({ lie: z.boolean().optional(), parcel: z.boolean().optional() }).optional(),
   /** Sell price (economy stage). */
   price: z.number().int().min(0).optional(),
 })

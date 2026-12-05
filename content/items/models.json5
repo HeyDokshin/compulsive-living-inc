@@ -1,5 +1,21 @@
 // Item models (drawn as text, see content/core/models.json5 for the format). Scale 1/16: 8 voxels = half a block.
 [
+  // A parcel: a piece of furniture not set out yet (on the ground and in the hands). The ribbon is
+  // the piece's own paint ('p', 'P' its shade, from the item's palette).
+  {
+    id: 'items:parcel',
+    scale: 0.0625,
+    palette: {"c": "#e0bb8c", "d": "#cfa676", "p": "#f39aa8", "P": "#e07f90"},
+    layers: [
+      ['dccppccd', 'cccccccc', 'cccccccc', 'pccccccp', 'pccccccp', 'cccccccc', 'cccccccc', 'dccppccd'],
+      ['dccppccd', 'cccccccc', 'cccccccc', 'pccccccp', 'pccccccp', 'cccccccc', 'cccccccc', 'dccppccd'],
+      ['dccppccd', 'cccccccc', 'cccccccc', 'pccccccp', 'pccccccp', 'cccccccc', 'cccccccc', 'dccppccd'],
+      ['dccppccd', 'cccccccc', 'cccccccc', 'pccccccp', 'pccccccp', 'cccccccc', 'cccccccc', 'dccppccd'],
+      ['dccppccd', 'cccccccc', 'cccccccc', 'pccccccp', 'pccccccp', 'cccccccc', 'cccccccc', 'dccppccd'],
+      ['cccppccc', 'cccppccc', 'cccppccc', 'pppppppp', 'pppppppp', 'cccppccc', 'cccppccc', 'cccppccc'],
+      ['........', '........', '..P..P..', '..pPPp..', '..pPPp..', '..P..P..', '........', '........'],
+    ],
+  },
   // Apple
   {
     id: 'core:apple',

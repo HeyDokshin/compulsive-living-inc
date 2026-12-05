@@ -168,7 +168,7 @@ export default definePlugin({
             price: piece.price,
             tags: ['decor:pieces'],
             held: { tilt: 0, scale: 0.7 },
-            ground: { lie: false },
+            ground: { lie: false, parcel: true },
           })
         }
         // rare versions: the same piece with a pattern over it (hidden from shops; found by luck)
@@ -188,7 +188,7 @@ export default definePlugin({
               price: Math.round(piece.price * cfg.rarePrice),
               tags: ['decor:pieces', 'decor:rare'],
               held: { tilt: 0, scale: 0.7 },
-              ground: { lie: false },
+              ground: { lie: false, parcel: true },
             })
           }
       }
@@ -260,7 +260,13 @@ export default definePlugin({
     /** Ground height of a cell free for furniture (rugs don't count), or null. */
     const freeCell = (x: number, z: number): number | null => {
       const y = ground(x, z)
-      if (y === null || api.world.blockerAt(x, z) || api.hooks.run('movement:blocked', false, { x, y, z })) return null
+      if (
+        y === null ||
+        api.world.blockerAt(x, z) ||
+        api.hooks.run('movement:blocked', false, { x, y, z }) ||
+        api.hooks.run('place:blocked', false, { x, y, z })
+      )
+        return null
       for (const e of api.entities.world.with('transform')) {
         if (Math.floor(e.transform.x) !== x || Math.floor(e.transform.z) !== z) continue
         if (!e.decor || layerOf(e) !== 'rug') return null

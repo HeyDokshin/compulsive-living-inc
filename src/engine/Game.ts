@@ -194,8 +194,9 @@ export class Game {
     this.title = new Title(this)
     this.time = new TimeService(this.engineConfig.time, this.events)
     this.blockers = new Blockers(this.entities)
-    // Engine-level answer: entities with a `blocker` footprint are walked around.
-    this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z), { priority: -100 })
+    // Engine-level answer: entities with a `blocker` footprint are walked around, and so is furniture
+    // (the space on a table is for things, not for feet).
+    this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register('engine:time', { version: 1, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime) }, 'engine')
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })
