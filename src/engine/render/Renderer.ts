@@ -25,6 +25,7 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
+import { snowLift, type SnowLook } from './snowCover'
 import { terrainUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
@@ -115,6 +116,7 @@ export class Renderer {
 
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
+    this.entityRenderer.lift = this.groundLift
 
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
@@ -194,7 +196,18 @@ export class Renderer {
     const tint = { seed: this.tintSeed, scale: t.scale, strength: t.strength, a: toMul(t.sunny), b: toMul(t.shady) }
     const maxMerge = style.curvature > 0 ? 1 : Infinity
     const tr = render.terrain
-    const round = tr.style === 'round' ? { subdiv: tr.subdiv, smoothAcross: tr.smoothAcross, smoothUp: tr.smoothUp, keep: tr.keep, ao: tr.ao } : null
+    const round =
+      tr.style === 'round'
+        ? {
+            subdiv: tr.subdiv,
+            smoothAcross: tr.smoothAcross,
+            smoothUp: tr.smoothUp,
+            keep: tr.keep,
+            ao: tr.ao,
+            edgeWarp: tr.edgeWarp,
+            edgeScale: tr.edgeScale,
+          }
+        : null
     const meshKey = JSON.stringify([curve, tint, maxMerge, round])
     if (meshKey !== this.last.mesh) {
       const styleChanged = !!round !== !!this.island.round
@@ -214,6 +227,11 @@ export class Renderer {
     terrainUniforms.uDetailFineScale.value = tr.detailFineScale
     terrainUniforms.uDetailSharp.value = tr.detailSharp
     terrainUniforms.uDetailContrast.value = tr.detailContrast
+    terrainUniforms.uDetailBump.value = tr.detailBump
+    terrainUniforms.uEdgeRagged.value = tr.edgeRagged
+    terrainUniforms.uSnowDepth.value = tr.snowDepth
+    terrainUniforms.uSnowEdge.value = tr.snowEdge
+    terrainUniforms.uSnowGlint.value = tr.snowGlint
     this.island.editFade = tr.editFade
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
@@ -377,6 +395,20 @@ export class Renderer {
   private pickDir = new Vector3()
 
   /** The voxel under a screen point (client pixels), corrected for world curvature. */
+  private snowLook: SnowLook = { snow: 0, depth: 0, edge: 0.05 }
+  /**
+   * How far the drawn ground lies above the blocks' tops at world (x, z): the snow's slabs on the
+   * island (0 in rooms, with flat blocks, and without snow). Things stand on it, the marker lies on it.
+   */
+  readonly groundLift = (x: number, z: number): number => {
+    if (this.world !== this.island.world || !this.island.round) return 0
+    const s = this.snowLook
+    s.snow = terrainUniforms.uSnow.value
+    s.depth = terrainUniforms.uSnowDepth.value
+    s.edge = terrainUniforms.uSnowEdge.value
+    return snowLift(x, z, s)
+  }
+
   pick(clientX: number, clientY: number): VoxelHit | null {
     const r = this.renderer.domElement.getBoundingClientRect()
     const nx = ((clientX - r.left) / r.width) * 2 - 1

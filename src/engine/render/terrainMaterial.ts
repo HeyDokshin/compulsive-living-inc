@@ -40,6 +40,14 @@ export const terrainUniforms = {
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: { value: 0 },
   uSnowColor: { value: [0.92, 0.95, 1.0] as [number, number, number] },
+  /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); glints in it. */
+  uSnowDepth: { value: 0.34 },
+  uSnowEdge: { value: 0.05 },
+  uSnowGlint: { value: 3 },
+  /** How ragged borders between ground materials are (noise on the border, in shares). */
+  uEdgeRagged: { value: 0.35 },
+  /** Light and shade of the material detail as relief (bump), 0 = flat. */
+  uDetailBump: { value: 1.5 },
   uIce: { value: 0 },
   uIceColor: { value: [0.78, 0.88, 0.95] as [number, number, number] },
   /** Fallen leaves or petals scattered on what faces up (0…1), in two colors (linear). */
@@ -57,17 +65,11 @@ export const terrainUniforms = {
  */
 export type Dissolve = 'in' | 'out'
 
-const DECLS = `
-#define MAX_SLOTS ${MAX_SLOTS}
-uniform vec2 uVariants[MAX_SLOTS];
-uniform vec4 uVariantLooks[MAX_SLOTS];
-uniform float uVarietyScale;
-uniform float uVarietyTint;
+/** Noise and the snow's drifts, the same in the vertex shader (slabs) and the fragment shader (colour). */
+const NOISE = `
 uniform float uSnow;
-uniform vec3 uSnowColor;
-uniform float uLitter;
-uniform vec3 uLitterA;
-uniform vec3 uLitterB;
+uniform float uSnowDepth;
+uniform float uSnowEdge;
 float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -75,7 +77,26 @@ float vNoise(vec2 p) {
 }
 /** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
 float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
-uniform sampler2D uDetailAtlas;
+/** Snow settles in drifts that join up as it gets deeper: where the drift is above this, there is snow. */
+float snowDrift(vec2 xz) { return vPatch(xz * 0.21 + 3.7) * 0.6 + vPatch(xz * 0.73) * 0.4; }
+float snowLine() { return 1.0 - uSnow * 1.15; }
+/** 0…1 of the full depth: a slab with a short rounded rim. */
+float snowSlab(vec2 xz) { float e = snowLine(); return smoothstep(e, e + uSnowEdge, snowDrift(xz)); }
+`
+
+const DECLS = `
+#define MAX_SLOTS ${MAX_SLOTS}
+uniform vec2 uVariants[MAX_SLOTS];
+uniform vec4 uVariantLooks[MAX_SLOTS];
+uniform float uVarietyScale;
+uniform float uVarietyTint;
+uniform vec3 uSnowColor;
+uniform float uSnowGlint;
+uniform float uDetailBump;
+uniform float uLitter;
+uniform vec3 uLitterA;
+uniform vec3 uLitterB;
+${NOISE}uniform sampler2D uDetailAtlas;
 uniform vec2 uDetailGrid;
 uniform float uDetailStrength;
 uniform float uDetailScale;
@@ -83,7 +104,10 @@ uniform float uDetailFine;
 uniform float uDetailFineScale;
 uniform float uDetailSharp;
 uniform float uDetailContrast;
+uniform float uEdgeRagged;
 varying float vDetail;
+varying vec3 vColor2;
+varying vec2 vMat2;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 vec3 detailTap(vec2 p, vec2 tile) {
@@ -119,13 +143,47 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float detail;\nvarying float vDetail;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDetail = detail;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNormal = normal;')
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDissolve;\n' + DECLS).replace(
-      '#include <color_fragment>',
-      `${cut}#include <color_fragment>
-      if (vDetail > -0.5) {
-        float slot = floor(vDetail + 0.5);
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+          NOISE,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        // winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal
+        float snowLift = 0.0;
+        if (uSnow > 0.0 && uSnowDepth > 0.0) {
+          float up = smoothstep(0.3, 0.75, normal.y);
+          if (up > 0.0) {
+            vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;
+            float d = uSnowDepth * min(1.0, uSnow * 1.5) * up;
+            snowLift = d * snowSlab(xz);
+            const float e = 0.3;
+            float gx = (snowSlab(xz + vec2(e, 0.0)) - snowSlab(xz - vec2(e, 0.0))) * d / (2.0 * e);
+            float gz = (snowSlab(xz + vec2(0.0, e)) - snowSlab(xz - vec2(0.0, e))) * d / (2.0 * e);
+            objectNormal = normalize(objectNormal - vec3(gx, 0.0, gz));
+          }
+        }`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uDissolve;\n' + DECLS)
+      .replace(
+        '#include <color_fragment>',
+        `${cut}
+      // a border between two materials, drawn per pixel where their shares meet, ragged with noise
+      float edge = vMat2.y + ((vNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (vNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
+      float edgeW = max(fwidth(edge) * 0.75, 0.002);
+      float second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
+      diffuseColor.rgb *= mix(vColor.rgb, vColor2, second);
+      float detailSlot = second > 0.5 ? vMat2.x : vDetail;
+      float groundRelief = 0.5;
+      if (detailSlot > -0.5) {
+        float slot = floor(detailSlot + 0.5);
         vec3 w = pow(abs(normalize(vWNormal)), vec3(4.0));
         w /= (w.x + w.y + w.z + 1e-5);
         vec3 p = vWPos * uDetailScale;
@@ -143,6 +201,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
           if (uDetailStrength > 0.0) d = mix(d, detailTri(vs, p, w), m);
         }
         diffuseColor.rgb *= mix(vec3(1.0), max(d, 0.0) * 2.0, uDetailStrength);
+        groundRelief = dot(d, vec3(0.3333)) * uDetailStrength;
       }
       if (uLitter > 0.0) {
         // leaves (or petals) here and there, thicker in some places than others
@@ -153,14 +212,37 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uLitterA, uLitterB, vNoise(vWPos.xz * 1.9)), l * 0.9);
       }
       if (uSnow > 0.0) {
-        // snow settles on what faces up, in drifts that join up as it gets deeper
-        float up = smoothstep(0.45, 0.8, normalize(vWNormal).y);
-        float drift = vPatch(vWPos.xz * 0.21 + 3.7) * 0.6 + vPatch(vWPos.xz * 0.73) * 0.4;
-        float s = up * smoothstep(1.0 - uSnow * 1.15, 1.0 - uSnow * 1.15 + 0.12, drift);
-        float sparkle = 0.94 + 0.06 * vNoise(vWPos.xz * 9.0);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor * sparkle, s);
+        // snow on what faces up, a touch wider than its slab so the rim is white too
+        float up = smoothstep(0.3, 0.7, normalize(vWNormal).y);
+        float drift = snowDrift(vWPos.xz);
+        float e = snowLine();
+        float s = up * smoothstep(e - 0.035, e + 0.005, drift);
+        // the thin rim a little blue (it lets the light through), the slab itself white with grain
+        float thick = smoothstep(e, e + uSnowEdge * 1.5, drift);
+        vec3 snow = uSnowColor * (0.94 + 0.06 * vNoise(vWPos.xz * 9.0)) * mix(vec3(0.76, 0.86, 1.0), vec3(1.0), thick);
+        // glints: a few grains catch the light, each from its own angle
+        vec2 cell = floor(vWPos.xz * 36.0);
+        float g = vHash(cell + 0.37);
+        float tw = fract(g * 7.31 + dot(normalize(vViewPosition), vec3(5.1, 3.7, 4.3)));
+        float glint = step(0.94, g) * smoothstep(0.9, 1.0, tw) * thick;
+        diffuseColor.rgb = mix(diffuseColor.rgb, snow * (1.0 + glint * uSnowGlint), s);
+        groundRelief = mix(groundRelief, 0.5, s);
       }`,
-    )
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+      if (uDetailBump > 0.0) {
+        // the material's light and shade as relief: blades and grains catch the low sun
+        vec2 dh = vec2(dFdx(groundRelief), dFdy(groundRelief)) * uDetailBump;
+        vec3 sx = normalize(dFdx(-vViewPosition));
+        vec3 sy = normalize(dFdy(-vViewPosition));
+        vec3 r1 = cross(sy, normal);
+        vec3 r2 = cross(normal, sx);
+        float det = dot(sx, r1) * faceDirection;
+        normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+      }`,
+      )
   }
   mat.customProgramCacheKey = () => 'terrain-round' + (dissolve ?? '')
   return stylize(mat)

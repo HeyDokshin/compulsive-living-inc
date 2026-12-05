@@ -8,7 +8,7 @@
  * neighbours on each side, enough for the blur and the normals, so chunks meet without seams.
  */
 import { boxBlur, surfaceNets } from '../../models/surfaceNets'
-import { LIQUID_INSET, tintAt, type BlockTable, type MeshBuffers, type MeshOutput, type TintParams } from './mesher'
+import { LIQUID_INSET, tintAt, valueNoise, type BlockTable, type MeshBuffers, type MeshOutput, type TintParams } from './mesher'
 
 export interface RoundParams {
   /** Fine samples per block (odd: every block keeps its middle). */
@@ -21,6 +21,12 @@ export interface RoundParams {
   keep: number
   /** Shade in creases (0…1). */
   ao: number
+  /**
+   * How far (blocks) borders between materials wander from the block grid, and how fast they
+   * wiggle (per block): grass spills onto the path in tongues instead of following the cells.
+   */
+  edgeWarp?: number
+  edgeScale?: number
 }
 
 export interface RoundInput {
@@ -33,7 +39,12 @@ export interface RoundInput {
   table: BlockTable
   round: RoundParams
   tint?: TintParams
+  /** World X/Z of the chunk's corner (the material borders' noise continues across chunks). */
+  origin?: [number, number]
 }
+
+/** Reach (blocks) of a block's vote for the material of the ground around it. */
+const VOTE_RADIUS = 2
 
 /** A fresh empty array (buffers are transferred out of the worker: never share one). */
 const none = () => new Float32Array(0)
@@ -49,10 +60,12 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
   // invisible blocks (kind air in the table, e.g. room walls drawn by their owner) are not meshed
   const solidAt = (b: number) => b !== 0 && !isLiquid(b) && !(b < table.kind.length && table.kind[b] === 0)
 
-  // only the layers where something happens (a lot of the world is solid below and air above)
+  // only the layers where something happens (a lot of the world is solid below and air above):
+  // mixed layers, and a solid layer under one with air (a perfectly flat lawn has no mixed layer)
   let y0 = PY
   let y1 = -1
-  for (let y = 0; y < PY; y++) {
+  let openAbove = false
+  for (let y = PY - 1; y >= 0; y--) {
     let solid = false
     let open = false
     for (let z = 0; z < PZ && !(solid && open); z++)
@@ -60,14 +73,11 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
         if (solidAt(at(x, y, z))) solid = true
         else open = true
       }
-    if (solid && open) {
+    if ((solid && open) || (solid && openAbove) || isLiquidLayer(y)) {
       y0 = Math.min(y0, y)
       y1 = Math.max(y1, y)
     }
-    if (isLiquidLayer(y)) {
-      y0 = Math.min(y0, y)
-      y1 = Math.max(y1, y)
-    }
+    openAbove = open
   }
   function isLiquidLayer(y: number): boolean {
     for (let z = 0; z < PZ; z++) for (let x = 0; x < PX; x++) if (isLiquid(at(x, y, z))) return true
@@ -164,6 +174,88 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
         }
     return best
   }
+  const warp = r.edgeWarp ?? 0
+  const ws = r.edgeScale ?? 0.4
+  const ox0 = input.origin?.[0] ?? 0
+  const oz0 = input.origin?.[1] ?? 0
+  /** -1…1, two octaves: big tongues and a ragged rim. */
+  const warpAt = (x: number, z: number, axis: number) =>
+    (valueNoise(x * ws, z * ws, 71 + axis) - 0.5) * 1.4 + (valueNoise(x * ws * 2.9 + 5.3, z * ws * 2.9 - 1.7, 83 + axis) - 0.5) * 0.6
+  // scratch for `material` (no allocations per vertex)
+  const candB = new Int32Array(75)
+  const candW = new Float32Array(75)
+  /** The two materials of a border (lower block number first) and the share of the second (0…1). */
+  const pair = { lo: 0, hi: 0, t: 0 }
+  /**
+   * The ground's materials at a point, for organic borders: the blocks around (5 × 3 × 5) vote with
+   * a soft kernel of their distance, so a staircase of cells reads as a smooth curve, and each
+   * material's vote wavers with its own world-space noise, so the curve wanders in tongues and bays.
+   * The two strongest go out with the share of the second: the shader draws the border between
+   * them per pixel. A vertex with one material only says so with a share of ½ and both slots its
+   * own: whichever way its triangle's neighbours lean, the colour near it stays its own.
+   * Deterministic: the same world, the same borders.
+   */
+  const material = (px: number, py: number, pz: number): void => {
+    const wx = ox0 + px - pad
+    const wz = oz0 + pz - pad
+    // where the vote is taken, pushed about a little (the borders' big tongues)
+    const qx = px + warpAt(wx, wz, 0) * warp
+    const qz = pz + warpAt(wx, wz, 1) * warp
+    const bx = Math.floor(qx)
+    const by = Math.floor(py)
+    const bz = Math.floor(qz)
+    let n = 0
+    for (let dz = -2; dz <= 2; dz++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = bx + dx
+          const y = by + dy
+          const z = bz + dz
+          if (x < 0 || z < 0 || y < 0 || x >= PX || z >= PZ || y >= PY) continue
+          const b = at(x, y, z)
+          if (!solidAt(b)) continue
+          const ex = Math.max(x - qx, 0, qx - (x + 1))
+          const ey = Math.max(y - py, 0, py - (y + 1)) * 2.5
+          const ez = Math.max(z - qz, 0, qz - (z + 1))
+          const d = Math.sqrt(ex * ex + ey * ey + ez * ez)
+          if (d >= VOTE_RADIUS) continue
+          const w = (1 - d / VOTE_RADIUS) ** 2
+          let i = 0
+          while (i < n && candB[i] !== b) i++
+          if (i === n) {
+            candB[n] = b
+            candW[n++] = 0
+          }
+          candW[i] = candW[i]! + w
+        }
+    let b1 = -1
+    let s1 = 0
+    let b2 = -1
+    let s2 = 0
+    for (let i = 0; i < n; i++) {
+      const b = candB[i]!
+      // the material's own noise: its border bulges where it is high
+      const sc = candW[i]! * (1 + (valueNoise(wx * ws * 2.3, wz * ws * 2.3, 97 + b) - 0.5) * 1.2)
+      if (b1 < 0 || sc > s1) {
+        b2 = b1
+        s2 = s1
+        b1 = b
+        s1 = sc
+      } else if (b2 < 0 || sc > s2) {
+        b2 = b
+        s2 = sc
+      }
+    }
+    if (b1 < 0 || s1 <= 0) b1 = nearest(px, py, pz, solidAt)
+    if (b2 < 0 || s2 <= 0) {
+      pair.lo = pair.hi = b1
+      pair.t = 0.5
+      return
+    }
+    pair.lo = Math.min(b1, b2)
+    pair.hi = Math.max(b1, b2)
+    pair.t = (pair.hi === b1 ? s1 : s2) / (s1 + s2)
+  }
   const colorOf = (arr: Float32Array | undefined, b: number, c: number) => (arr && b * 3 + c < arr.length ? arr[b * 3 + c]! : 0.8)
 
   const build = (nets: ReturnType<typeof surfaceNets>, liquid: boolean): MeshBuffers => {
@@ -172,6 +264,9 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
     const normal = new Float32Array(nets.normal)
     const color = new Float32Array(count * 3)
     const detail = new Float32Array(count)
+    // the ground: a second material per vertex (its colour, detail slot and share) for organic borders
+    const color2 = liquid ? none() : new Float32Array(count * 3)
+    const mat2 = liquid ? none() : new Float32Array(count * 2)
     for (let v = 0; v < count; v++) {
       const fx = nets.position[v * 3]!
       const fy = nets.position[v * 3 + 1]!
@@ -194,32 +289,47 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
         detail[v] = land[idx(lx, ly, lz)]!
         continue
       }
-      const b = nearest(px, py, pz, solidAt)
+      if (warp > 0) material(px, py, pz)
+      else {
+        pair.lo = pair.hi = nearest(px, py, pz, solidAt)
+        pair.t = 0.5
+      }
       // top color on what faces up, side color on walls, blended over the soft lip
       const t = Math.min(1, Math.max(0, (ny_ - 0.35) / 0.4))
       const top = t * t * (3 - 2 * t)
-      let cr = colorOf(table.sideColor, b, 0) * (1 - top) + colorOf(table.topColor, b, 0) * top
-      let cg = colorOf(table.sideColor, b, 1) * (1 - top) + colorOf(table.topColor, b, 1) * top
-      let cb = colorOf(table.sideColor, b, 2) * (1 - top) + colorOf(table.topColor, b, 2) * top
-      if (tint && top > 0 && b < table.tint!.length && table.tint![b] === 1) {
-        const [tr, tg, tb] = tintAt(tint, tint.origin[0] + px - pad, tint.origin[1] + pz - pad)
-        cr *= 1 + (tr - 1) * top
-        cg *= 1 + (tg - 1) * top
-        cb *= 1 + (tb - 1) * top
-      }
       // crease shade: how much ground there is just outside the surface
       const ox = Math.round(fx + normal[v * 3]! * k * 0.6)
       const oy = Math.round(fy + ny_ * k * 0.6)
       const oz = Math.round(fz + normal[v * 3 + 2]! * k * 0.6)
       const around = ox >= 0 && oy >= 0 && oz >= 0 && ox < nx && oy < ny && oz < nz ? solid[idx(ox, oy, oz)]! : 0
       const shade = 1 - r.ao * Math.min(1, Math.max(0, (around - 0.08) * 2.2))
-      color[v * 3] = cr * shade
-      color[v * 3 + 1] = cg * shade
-      color[v * 3 + 2] = cb * shade
       const slots = top >= 0.5 ? table.detailTop : table.detailSide
-      detail[v] = slots && b < slots.length ? slots[b]! : -1
+      for (let m = 0; m < 2; m++) {
+        const b = m === 0 ? pair.lo : pair.hi
+        const out = m === 0 ? color : color2
+        let cr = colorOf(table.sideColor, b, 0) * (1 - top) + colorOf(table.topColor, b, 0) * top
+        let cg = colorOf(table.sideColor, b, 1) * (1 - top) + colorOf(table.topColor, b, 1) * top
+        let cb = colorOf(table.sideColor, b, 2) * (1 - top) + colorOf(table.topColor, b, 2) * top
+        if (tint && top > 0 && b < table.tint!.length && table.tint![b] === 1) {
+          const [tr, tg, tb] = tintAt(tint, tint.origin[0] + px - pad, tint.origin[1] + pz - pad)
+          cr *= 1 + (tr - 1) * top
+          cg *= 1 + (tg - 1) * top
+          cb *= 1 + (tb - 1) * top
+        }
+        out[v * 3] = cr * shade
+        out[v * 3 + 1] = cg * shade
+        out[v * 3 + 2] = cb * shade
+        const slot = slots && b < slots.length ? slots[b]! : -1
+        if (m === 0) detail[v] = slot
+        else {
+          mat2[v * 2] = slot
+          mat2[v * 2 + 1] = pair.t
+        }
+      }
     }
-    return { position, normal, uv: none(), tile: none(), color, detail, index: new Uint32Array(nets.index) }
+    return liquid
+      ? { position, normal, uv: none(), tile: none(), color, detail, index: new Uint32Array(nets.index) }
+      : { position, normal, uv: none(), tile: none(), color, detail, color2, mat2, index: new Uint32Array(nets.index) }
   }
   return { opaque: build(ground, false), transparent: build(waterNets, true) }
 }

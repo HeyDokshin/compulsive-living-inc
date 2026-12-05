@@ -72,6 +72,12 @@ export interface MeshBuffers {
   color: Float32Array
   /** Rounded island: detail material slot per vertex (-1 = none). */
   detail?: Float32Array
+  /**
+   * Rounded ground: the second material of a border per vertex — its colour, and its detail slot
+   * with its share (0…1); the shader draws the border between `color` and `color2` per pixel.
+   */
+  color2?: Float32Array
+  mat2?: Float32Array
   index: Uint32Array
 }
 

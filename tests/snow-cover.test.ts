@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { hash12, noise2, snowDrift, snowLift } from '../src/engine/render/snowCover'
+
+describe('snow slabs on the CPU', () => {
+  const look = (snow: number) => ({ snow, depth: 0.3, edge: 0.05 })
+
+  it('hashes and noises into 0…1', () => {
+    for (let i = 0; i < 500; i++) {
+      const x = i * 1.37 - 200
+      const y = i * 0.71 + 50
+      expect(hash12(x, y)).toBeGreaterThanOrEqual(0)
+      expect(hash12(x, y)).toBeLessThan(1)
+      expect(noise2(x * 0.1, y * 0.1)).toBeGreaterThanOrEqual(0)
+      expect(noise2(x * 0.1, y * 0.1)).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('lies nowhere without snow, and never thicker than a slab', () => {
+    for (let x = 0; x < 64; x += 0.7)
+      for (let z = 0; z < 64; z += 0.9) {
+        expect(snowLift(x, z, look(0))).toBe(0)
+        const h = snowLift(x, z, look(0.8))
+        expect(h).toBeGreaterThanOrEqual(0)
+        expect(h).toBeLessThanOrEqual(0.3 + 1e-9)
+      }
+  })
+
+  it('covers more ground as it gets deeper: patches, then nearly everything', () => {
+    const share = (snow: number) => {
+      let n = 0
+      let covered = 0
+      for (let x = 0; x < 96; x += 0.5)
+        for (let z = 0; z < 96; z += 0.5) {
+          n++
+          if (snowLift(x, z, look(snow)) > 0.15) covered++
+        }
+      return covered / n
+    }
+    const light = share(0.35)
+    const deep = share(1)
+    expect(light).toBeGreaterThan(0.02)
+    expect(light).toBeLessThan(0.6)
+    expect(deep).toBeGreaterThan(0.95)
+  })
+
+  it('is a smooth surface: a short step changes the height a little', () => {
+    let worst = 0
+    for (let x = 0; x < 48; x += 0.05) worst = Math.max(worst, Math.abs(snowLift(x + 0.01, 7.3, look(0.5)) - snowLift(x, 7.3, look(0.5))))
+    expect(worst).toBeLessThan(0.05)
+    // and the drift itself is continuous
+    expect(Math.abs(snowDrift(10.001, 3) - snowDrift(10, 3))).toBeLessThan(0.01)
+  })
+})

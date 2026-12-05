@@ -100,6 +100,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
       },
+      groundLift: (x, z) => game.renderer.groundLift(x, z),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
       setModel: (e, model) => {

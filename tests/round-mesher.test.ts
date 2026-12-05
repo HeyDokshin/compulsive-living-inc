@@ -3,26 +3,27 @@ import { meshChunkRound, type RoundInput } from '../src/engine/world/mesher/roun
 
 const GRASS = 1
 const WATER = 2
+const SAND = 3
 const table = {
-  kind: new Uint8Array([0, 1, 2]),
+  kind: new Uint8Array([0, 1, 2, 1]),
   tiles: new Float32Array(72),
-  liquid: new Uint8Array([0, 0, 1]),
-  topColor: new Float32Array([0, 0, 0, 0.4, 0.8, 0.3, 0.5, 0.8, 0.9]),
-  sideColor: new Float32Array([0, 0, 0, 0.7, 0.5, 0.3, 0.5, 0.8, 0.9]),
-  detailTop: new Int16Array([-1, 0, -1]),
-  detailSide: new Int16Array([-1, 1, -1]),
+  liquid: new Uint8Array([0, 0, 1, 0]),
+  topColor: new Float32Array([0, 0, 0, 0.4, 0.8, 0.3, 0.5, 0.8, 0.9, 0.9, 0.85, 0.6]),
+  sideColor: new Float32Array([0, 0, 0, 0.7, 0.5, 0.3, 0.5, 0.8, 0.9, 0.9, 0.85, 0.6]),
+  detailTop: new Int16Array([-1, 0, -1, 2]),
+  detailSide: new Int16Array([-1, 1, -1, 2]),
 }
 const round = { subdiv: 3, smoothAcross: 6, smoothUp: 0, keep: 0.62, ao: 0.4 }
 const H = 12
 const PAD = 3
 
 /** A chunk of a world given by a block function over world coordinates. */
-function chunk(cx: number, block: (x: number, y: number, z: number) => number): RoundInput {
+function chunk(cx: number, block: (x: number, y: number, z: number) => number, r: RoundInput['round'] = round): RoundInput {
   const PX = 16 + PAD * 2
   const vol = new Uint16Array(PX * PX * (H + 2))
   for (let y = 0; y < H; y++)
     for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = block(cx * 16 + x, y, z)
-  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, round }
+  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, round: r, origin: [cx * 16, 0] }
 }
 
 // ground up to y 4 (stands at 5), a 6×6 plateau one higher across the chunk border at x 16, a single block
@@ -110,5 +111,68 @@ describe('rounded island', () => {
       // the water surface: lowered a little under the brim, never down at the bed
       expect(w.position[v * 3 + 1]).toBeGreaterThan(4.5)
     }
+  })
+
+  describe('borders between materials', () => {
+    const organic = { ...round, edgeWarp: 0.45, edgeScale: 0.35 }
+    // a lawn and a beach, the border a straight line along x = 24 (inside chunk 1)
+    const beach = (x: number, y: number) => (y <= 4 ? (x >= 24 ? SAND : GRASS) : 0)
+    const m = meshChunkRound(chunk(1, beach, organic)).opaque
+    /** Which material a top vertex shows (as the shader decides, without the fine noise). */
+    const shows = (v: number) => {
+      const lo = m.detail![v]!
+      const hi = m.mat2![v * 2]!
+      return m.mat2![v * 2 + 1]! > 0.5 ? hi : lo
+    }
+
+    it('gives every vertex a pair of materials and the share of the second', () => {
+      // (a perfectly flat chunk has a surface too)
+      expect(m.position.length).toBeGreaterThan(0)
+      expect(m.color2!.length).toBe(m.color.length)
+      expect(m.mat2!.length).toBe((m.position.length / 3) * 2)
+      for (let v = 0; v < m.position.length / 3; v++) {
+        const t = m.mat2![v * 2 + 1]!
+        expect(t).toBeGreaterThanOrEqual(0)
+        expect(t).toBeLessThanOrEqual(1)
+      }
+    })
+
+    it('lets the border wander off the block grid, and keeps far ground its own', () => {
+      let grassOnSand = 0
+      let sandOnGrass = 0
+      for (let v = 0; v < m.position.length / 3; v++) {
+        if (m.normal[v * 3 + 1]! < 0.95) continue
+        const x = m.position[v * 3]! + 16
+        const slot = shows(v)
+        if (x < 21) expect(slot).toBe(0) // grass
+        if (x > 27) expect(slot).toBe(2) // sand
+        if (x > 24.3 && slot === 0) grassOnSand++
+        if (x < 23.7 && slot === 2) sandOnGrass++
+      }
+      // tongues both ways: not a ruler line on the cells
+      expect(grassOnSand).toBeGreaterThan(0)
+      expect(sandOnGrass).toBeGreaterThan(0)
+    })
+
+    it('draws the same borders every time and across chunk borders', () => {
+      const again = meshChunkRound(chunk(1, beach, organic)).opaque
+      expect([...again.mat2!]).toEqual([...m.mat2!])
+      expect([...again.color2!]).toEqual([...m.color2!])
+      // chunk 2 shares the border x = 32 with chunk 1: the same pair and share there
+      const next = meshChunkRound(chunk(2, beach, organic)).opaque
+      const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`
+      const there = new Map<string, number>()
+      for (let v = 0; v < next.position.length / 3; v++) there.set(key(next.position[v * 3]! + 16, next.position[v * 3 + 1]!, next.position[v * 3 + 2]!), v)
+      let shared = 0
+      for (let v = 0; v < m.position.length / 3; v++) {
+        const w = there.get(key(m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!))
+        if (w === undefined) continue
+        shared++
+        expect(next.detail![w]).toBe(m.detail![v])
+        expect(next.mat2![w * 2]).toBe(m.mat2![v * 2])
+        expect(next.mat2![w * 2 + 1]).toBeCloseTo(m.mat2![v * 2 + 1]!, 5)
+      }
+      expect(shared).toBeGreaterThan(0)
+    })
   })
 })

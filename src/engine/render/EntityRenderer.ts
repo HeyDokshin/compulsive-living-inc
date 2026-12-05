@@ -79,6 +79,8 @@ export class EntityRenderer {
   visibleAt: (x: number, z: number) => boolean = () => true
   /** Can a ball show up in the picture? (set by the Renderer from the camera) */
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
+  /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
+  lift: (x: number, z: number) => number = () => 0
 
   render(ctx: TickContext): void {
     this.frame++
@@ -101,8 +103,8 @@ export class EntityRenderer {
       if (!t) continue
       const p = this.prev.get(e) ?? t
       const x = lerp(p.x, t.x, a)
-      const y = lerp(p.y, t.y, a)
       const z = lerp(p.z, t.z, a)
+      const y = lerp(p.y, t.y, a) + this.lift(x, z)
       const rotY = lerpAngle(p.rotY, t.rotY, a)
       const b = e.blocker
       const r = b ? Math.max(DEFAULT_RADIUS, ((b.w ?? 1) + (b.d ?? 1)) / 2 + (b.h ?? 3)) : DEFAULT_RADIUS

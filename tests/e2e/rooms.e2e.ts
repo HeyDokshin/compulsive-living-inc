@@ -13,7 +13,8 @@ import { offline } from './offline'
  * during the load a frame briefly costs more) — about 1.5 × what it cost when set (0.19, the same in
  * Chromium and WebKit: island 134 calls / 534 k triangles, house 71 / 74 k; 0.20 with soft-edged
  * things: island 152 / 586 k; 0.26 with the HDR picture, whose effect passes add draw calls of one
- * triangle each: island 160 / 540 k). Raise on purpose, with a reason.
+ * triangle each: island 160 / 540 k; 0.27 with boulders along the banks: island 172 / 624 k).
+ * Raise on purpose, with a reason.
  */
 const BUDGET = { island: { calls: 210, triangles: 800_000 }, room: { calls: 120, triangles: 150_000 } }
 
