@@ -9,6 +9,7 @@ import {
   type Material,
   Mesh,
   type MeshLambertMaterial,
+  type MeshStandardMaterial,
 } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { MesherPool } from '../world/mesher/MesherPool'
@@ -34,7 +35,7 @@ export class ChunkRenderer {
   readonly transparentMaterial: MeshLambertMaterial
   /** The rounded island's ground and water (style 'round'). */
   readonly roundMaterial: MeshLambertMaterial = createTerrainMaterial()
-  readonly roundWaterMaterial: MeshLambertMaterial = createWaterMaterial(0.8)
+  readonly roundWaterMaterial: MeshStandardMaterial = createWaterMaterial()
   private readonly dissolveIn = createTerrainMaterial('in')
   private readonly dissolveOut = createTerrainMaterial('out')
   /** Seconds edited ground takes to dissolve into its new shape (0 = at once). */
@@ -72,7 +73,7 @@ export class ChunkRenderer {
 
   set waterOpacity(v: number) {
     this.transparentMaterial.opacity = v
-    this.roundWaterMaterial.opacity = Math.min(1, v + 0.08)
+    // the rounded water owns its alpha (by depth: `render.water`)
   }
 
   /** Materials for the current style. */
@@ -80,7 +81,7 @@ export class ChunkRenderer {
     return this.round ? this.roundMaterial : this.opaqueMaterial
   }
 
-  get water(): MeshLambertMaterial {
+  get water(): MeshLambertMaterial | MeshStandardMaterial {
     return this.round ? this.roundWaterMaterial : this.transparentMaterial
   }
 
@@ -274,7 +275,7 @@ export class ChunkRenderer {
     this.setBorders(false)
   }
 
-  private replace(old: Mesh | undefined, buf: MeshBuffers, mat: MeshLambertMaterial, cx: number, cz: number): Mesh | undefined {
+  private replace(old: Mesh | undefined, buf: MeshBuffers, mat: Material, cx: number, cz: number): Mesh | undefined {
     if (old) {
       old.removeFromParent()
       old.geometry.dispose()
@@ -286,6 +287,7 @@ export class ChunkRenderer {
     if (buf.uv.length) geo.setAttribute('uv', new BufferAttribute(buf.uv, 2))
     if (buf.tile.length) geo.setAttribute('tile', new BufferAttribute(buf.tile, 4))
     if (buf.detail?.length) geo.setAttribute('detail', new BufferAttribute(buf.detail, 1))
+    if (buf.wetness?.length) geo.setAttribute('wetness', new BufferAttribute(buf.wetness, 2))
     if (buf.color2?.length) geo.setAttribute('color2', new BufferAttribute(buf.color2, 3))
     if (buf.mat2?.length) geo.setAttribute('groundPair', new BufferAttribute(buf.mat2, 2))
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))

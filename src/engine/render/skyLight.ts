@@ -76,6 +76,29 @@ function sky(look: SkyLook, x: number, y: number, z: number, out: Rgb): Rgb {
   return out
 }
 
+/**
+ * The sky as an equirectangular picture (RGBA, linear radiance as the sky's colours show, without
+ * `intensity`), laid out as three.js reads one: u around from -x through +z, v from straight down
+ * (row 0) to straight up. For reflections (PMREM). `out` holds w·h·4 numbers.
+ */
+export function skyEquirect(look: SkyLook, w: number, h: number, out: Float32Array): Float32Array {
+  for (let j = 0; j < h; j++) {
+    const lat = ((j + 0.5) / h - 0.5) * Math.PI
+    const cy = Math.cos(lat)
+    const y = Math.sin(lat)
+    for (let i = 0; i < w; i++) {
+      const phi = ((i + 0.5) / w - 0.5) * 2 * Math.PI
+      const L = sky(look, cy * Math.cos(phi), y, cy * Math.sin(phi), radiance)
+      const o = (i + j * w) * 4
+      out[o] = L[0]
+      out[o + 1] = L[1]
+      out[o + 2] = L[2]
+      out[o + 3] = 1
+    }
+  }
+  return out
+}
+
 /** Project the sky onto 9 SH coefficients: `out` holds 27 numbers (r, g, b for each). */
 export function skySH(look: SkyLook, out = new Float32Array(27)): Float32Array {
   out.fill(0)

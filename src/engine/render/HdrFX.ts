@@ -18,6 +18,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, type GradeSettings } from './gradeLut'
+import { HazeEffect } from './HazeEffect'
 
 type FxConfig = EngineConfig['fx']
 
@@ -48,6 +49,9 @@ export class HdrFX {
   private tilt: TiltShiftEffect | null = null
   private tone: ToneMappingEffect | null = null
   private vignette: VignetteEffect | null = null
+  private haze: HazeEffect | null = null
+  private hazeOn = true
+  private focusView = new Vector3()
   private lut: LookupTexture | null = null
   private lutKey = ''
   private structure = ''
@@ -111,7 +115,7 @@ export class HdrFX {
       this.ao.setQualityMode(fx.ao.quality)
     }
 
-    const key = JSON.stringify([fx.smaa, fx.focus.mode, fx.bloom.enabled, fx.vignette.darkness > 0])
+    const key = JSON.stringify([fx.smaa, fx.focus.mode, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
     if (key !== this.structure) {
       this.structure = key
       this.rebuild(fx)
@@ -123,6 +127,7 @@ export class HdrFX {
       this.bloom.mipmapBlurPass.radius = fx.bloom.radius
     }
     if (this.tone) this.tone.mode = TONE[fx.toneMapping]
+    this.haze?.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     if (this.vignette) {
       this.vignette.darkness = fx.vignette.darkness
       this.vignette.offset = fx.vignette.offset
@@ -132,6 +137,16 @@ export class HdrFX {
   }
 
   private aoQuality = ''
+
+  /** The air's colour (linear, the sky's horizon) and whether there is air at all (none indoors). */
+  setAir(r: number, g: number, b: number, on: boolean): void {
+    if (!this.haze) return
+    this.haze.setColor(r, g, b)
+    if (on !== this.hazeOn) {
+      this.hazeOn = on
+      if (this.cfg) this.haze.set(on ? this.cfg.haze.amount : 0, this.cfg.haze.start, this.cfg.haze.range)
+    }
+  }
 
   private updateFocus(fx: FxConfig): void {
     const f = fx.focus
@@ -180,7 +195,7 @@ export class HdrFX {
       this.composer.removePass(this.effects)
       this.effects.dispose()
     }
-    this.bloom = this.dof = this.tilt = this.vignette = null
+    this.bloom = this.dof = this.tilt = this.vignette = this.haze = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
@@ -189,6 +204,10 @@ export class HdrFX {
       this.dof.target = this.focus
       list.push(this.dof)
     } else if (fx.focus.mode === 'tilt') list.push((this.tilt = new TiltShiftEffect({ focusArea: fx.focus.band, feather: fx.focus.feather })))
+    if (fx.haze.enabled) {
+      list.push((this.haze = new HazeEffect()))
+      this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
+    }
     if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))
     list.push((this.tone = new ToneMappingEffect({ mode: TONE[fx.toneMapping] })))
     if (!this.lut || this.lut.image.width !== fx.grade.lutSize) {
@@ -205,6 +224,7 @@ export class HdrFX {
   }
 
   render(dt: number): void {
+    if (this.haze) this.haze.setFocusDepth(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z)
     this.composer.render(dt)
   }
 

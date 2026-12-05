@@ -1,4 +1,4 @@
-import { DoubleSide, MeshLambertMaterial, type Texture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type Texture } from 'three'
 import { stylize, styleUniforms } from './style'
 
 /** Detail slots the shader knows (same as BlockAtlas.MAX_DETAIL_SLOTS). */
@@ -56,6 +56,30 @@ export const terrainUniforms = {
   uLitterB: { value: [0.95, 0.6, 0.15] as [number, number, number] },
   /** Night (0…1): stars twinkle in the water. */
   uStars: { value: 0 },
+  /** Caustics: the light the waves focus on the shallow bed (0…1), their size (per block), how fast they fade with depth. */
+  uCaustics: { value: 0.6 },
+  uCausticScale: { value: 0.8 },
+  uCausticFade: { value: 0.8 },
+  /** How strongly the water over the bed takes its light's red away (per block of depth): the bed turns turquoise. */
+  uBedTint: { value: 0.6 },
+  /** Wet ground at the water's edge: how much darker it gets (0…1). */
+  uWetDark: { value: 0.45 },
+}
+
+/** The water's look (set from `render.water` by the renderer). */
+export const waterUniforms = {
+  /** Depth (blocks) at which the water has turned from the shallows' colour to the deep one. */
+  uClarity: { value: 2.2 },
+  /** How opaque the shallows and the deep water are. */
+  uShallowAlpha: { value: 0.6 },
+  uDeepAlpha: { value: 0.9 },
+  /** Foam at the shore (0…1), how far out it reaches (blocks of depth), its colour (linear). */
+  uFoam: { value: 0.85 },
+  uFoamWidth: { value: 0.35 },
+  uFoamColor: { value: [0.95, 0.98, 1.0] as [number, number, number] },
+  /** Waves: their size (per block, larger = smaller waves) and how steep their slopes get. */
+  uWaveScale: { value: 1.6 },
+  uWaveStrength: { value: 0.35 },
 }
 
 /**
@@ -105,6 +129,15 @@ uniform float uDetailFineScale;
 uniform float uDetailSharp;
 uniform float uDetailContrast;
 uniform float uEdgeRagged;
+uniform float uTime;
+uniform float uCaustics;
+uniform float uCausticScale;
+uniform float uCausticFade;
+uniform float uWetDark;
+uniform float uBedTint;
+uniform vec3 uWaterShallow;
+uniform float uIce;
+varying vec2 vWet;
 varying float vDetail;
 varying vec3 vColor2;
 varying vec2 vMat2;
@@ -116,6 +149,13 @@ vec3 detailTap(vec2 p, vec2 tile) {
   vec2 uv = (tile + 0.02 + fract(p) * 0.96) * cell;
   vec2 g = cell * 0.96 * uDetailSharp;
   return textureGrad(uDetailAtlas, uv, dFdx(p) * g, dFdy(p) * g).rgb;
+}
+/** Bright lines the waves focus on the bed: the ridges of two drifting, warped noises. */
+float caustic(vec2 p, float t) {
+  vec2 q = p + vec2(vNoise(p * 0.7 + t * 0.21), vNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
+  float a = 1.0 - abs(vNoise(q * 1.9 + t * 0.13) * 2.0 - 1.0);
+  float b = 1.0 - abs(vNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
+  return pow(a, 7.0) + pow(b, 9.0) * 0.7;
 }
 vec3 detailTri(float slot, vec3 p, vec3 w) {
   vec2 tile = vec2(mod(slot, uDetailGrid.x), floor(slot / uDetailGrid.x));
@@ -141,11 +181,11 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
 `
     : ''
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms)
+    Object.assign(shader.uniforms, terrainUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           NOISE,
       )
       .replace(
@@ -168,7 +208,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uDissolve;\n' + DECLS)
@@ -211,6 +251,24 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         float l = up * step(1.0 - uLitter * (0.1 + 0.26 * where), spot);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uLitterA, uLitterB, vNoise(vWPos.xz * 1.9)), l * 0.9);
       }
+      if (vWet.y > 0.0 && uWetDark > 0.0) {
+        // wet ground at the edge of the water: darker, a little more saturated
+        float wetK = vWet.y * (1.0 - uSnow);
+        vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 1.6;
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(dark, diffuseColor.rgb), wetK * uWetDark);
+      }
+      if (vWet.x > 0.0) {
+        // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
+        float depth = vWet.x;
+        diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint));
+      }
+      if (vWet.x > 0.0 && uCaustics > 0.0) {
+        // moving caustics light the shallow bed, fading with depth
+        float depth = vWet.x;
+        float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
+        float c = caustic(vWPos.xz * uCausticScale, uTime) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
+        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.0;
+      }
       if (uSnow > 0.0) {
         // snow on what faces up, a touch wider than its slab so the rim is white too
         float up = smoothstep(0.3, 0.7, normalize(vWNormal).y);
@@ -248,13 +306,20 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
   return stylize(mat)
 }
 
-export function createWaterMaterial(opacity: number): MeshLambertMaterial {
-  const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, side: DoubleSide })
+export function createWaterMaterial(): MeshStandardMaterial {
+  // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
+  const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.08, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, { uTime: styleUniforms.uTime })
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float detail;\nvarying float vShore;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = detail;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNormal = normal;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float detail;\nattribute vec2 wetness;\nvarying float vShore;\nvarying float vDepth;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvShore = detail;\nvDepth = wetness.x;\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNormal = normal;',
+      )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -263,40 +328,66 @@ export function createWaterMaterial(opacity: number): MeshLambertMaterial {
         uniform vec3 uIceColor;
         uniform float uStars;
         varying float vShore;
+        varying float vDepth;
         uniform vec3 uWaterDeep;
         uniform vec3 uWaterShallow;
+        uniform float uClarity;
+        uniform float uShallowAlpha;
+        uniform float uDeepAlpha;
+        uniform float uFoam;
+        uniform float uFoamWidth;
+        uniform vec3 uFoamColor;
+        uniform float uWaveScale;
+        uniform float uWaveStrength;
         uniform float uTime;
+        uniform float uWind;
         varying vec3 vWPos;
         varying vec3 vWNormal;
         float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float wNoise(vec2 p) {
           vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y);
+        }
+        /** Height of the waves: two layers drifting apart, and a finer chop. */
+        float waveH(vec2 q, float t) {
+          return wNoise(q + vec2(t * 0.11, t * 0.07)) * 0.6 + wNoise(q * 1.9 - vec2(t * 0.09, -t * 0.12)) * 0.3 + wNoise(q * 4.3 + vec2(-t * 0.2, t * 0.17)) * 0.1;
         }`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         vec3 emissiveAccum = vec3(0.0);
+        float foam = 0.0;
         {
           vec2 q = vWPos.xz;
           float t = uTime;
-          // slow soft swell, two layers drifting apart
+          float top = step(0.5, vWNormal.y);
+          // the colour by depth: turquoise over the shallows, the bed showing through, deep blue further out
+          float deep = smoothstep(0.0, uClarity, vDepth);
           float swell = wNoise(q * 0.35 + vec2(t * 0.05, t * 0.03)) * 0.6 + wNoise(q * 0.9 - vec2(t * 0.07, -t * 0.04)) * 0.4;
-          vec3 col = mix(uWaterDeep, uWaterShallow, smoothstep(0.25, 0.85, swell));
-          // little glints that come and go
-          float g = wNoise(q * 3.2 + vec2(t * 0.6, t * 0.35)) * wNoise(q * 2.3 - vec2(t * 0.4, t * 0.5));
-          col += vec3(1.0) * smoothstep(0.42, 0.6, g) * 0.35 * step(0.5, vWNormal.y);
+          vec3 col = mix(uWaterShallow, uWaterDeep, deep) * (0.92 + 0.16 * swell);
+          float alpha = mix(uShallowAlpha, uDeepAlpha, deep);
+          // foam: a ragged line at the shore and bands running in towards it, broken up
+          float breakup = smoothstep(0.3, 0.7, wNoise(q * 2.6 + vec2(t * 0.25, -t * 0.2)));
+          // the shore: shallow water, or (under a steep bank) land right beside it
+          float shoreD = min(vDepth, (1.0 - smoothstep(0.3, 0.62, vShore)) * uFoamWidth * 3.0);
+          float line = 1.0 - smoothstep(uFoamWidth * 0.3, uFoamWidth, shoreD + (wNoise(q * 3.1) - 0.5) * uFoamWidth * 0.6);
+          float near = 1.0 - smoothstep(0.0, uFoamWidth * 3.0, shoreD);
+          float bands = smoothstep(0.8, 0.95, fract(shoreD * 2.4 + t * 0.3 + wNoise(q * 0.7) * 0.8)) * near;
+          foam = clamp(line * (0.55 + 0.45 * breakup) + bands * breakup, 0.0, 1.0) * uFoam * top;
           // falls and banks: a lighter, foamy face
-          col = mix(col, vec3(0.92, 0.98, 1.0), (1.0 - smoothstep(0.3, 0.8, vWNormal.y)) * 0.45);
+          foam = max(foam, (1.0 - smoothstep(0.3, 0.8, vWNormal.y)) * 0.45);
+          col = mix(col, uFoamColor, foam);
+          alpha = mix(alpha, 0.95, foam);
           // winter: ice from the banks out, a ragged edge, frosty and nearly opaque
           float ice = 0.0;
           if (uIce > 0.0) {
             float edge = vShore + (wNoise(q * 0.9) - 0.5) * 0.25 + (wNoise(q * 3.1) - 0.5) * 0.08;
-            ice = step(0.5, vWNormal.y) * smoothstep(0.62 - uIce * 0.55, 0.66 - uIce * 0.55, edge);
+            ice = top * smoothstep(0.62 - uIce * 0.55, 0.66 - uIce * 0.55, edge);
             float frost = 0.9 + 0.1 * wNoise(q * 6.0);
             col = mix(col, uIceColor * frost, ice);
-            diffuseColor.a = mix(diffuseColor.a, 0.96, ice);
+            alpha = mix(alpha, 0.96, ice);
+            foam = max(foam, ice);
           }
           // at night the stars show in the open water: a point here and there, twinkling, wobbled by the swell
           if (uStars > 0.0) {
@@ -307,13 +398,33 @@ export function createWaterMaterial(opacity: number): MeshLambertMaterial {
             float d = length(sq - at);
             float twinkle = 0.55 + 0.45 * sin(t * (1.5 + big * 3.0) + big * 40.0);
             float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
-            emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * step(0.5, vWNormal.y) * (1.0 - ice);
+            emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
           }
           diffuseColor.rgb *= col;
+          diffuseColor.a *= alpha;
+        }`,
+      )
+      // foam and ice are matte
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.85, foam);')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        if (vWNormal.y > 0.5 && uWaveStrength > 0.0) {
+          // the waves' slopes (finite differences), into view space: glints dance on them
+          vec2 q = vWPos.xz * uWaveScale;
+          const float e = 0.08;
+          float h0 = waveH(q, uTime);
+          vec2 g = vec2(waveH(q + vec2(e, 0.0), uTime) - h0, waveH(q + vec2(0.0, e), uTime) - h0) / e;
+          // the weather's wind (1 = a light breeze) roughens them
+          float ws = uWaveStrength * (0.6 + 0.4 * uWind) * (1.0 - foam);
+          vec3 nw = normalize(vec3(-g.x * ws, 1.0, -g.y * ws));
+          normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
       )
       // stars glow by themselves (night light doesn't dim them)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += emissiveAccum;')
+      // the sky picture is for the mirror only: the sky's light on the water already comes from the light probe
+      .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))
   }
   mat.customProgramCacheKey = () => 'water-round'
   return stylize(mat)
