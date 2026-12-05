@@ -67,16 +67,73 @@ export interface Curvature {
  * Raise the ray by the drop at the previous hit and cast again (converges in a few steps).
  */
 export function pickCurved(o: Vec3, d: Vec3, hit: (x: number, y: number, z: number) => boolean, maxDist: number, curve?: Curvature): VoxelHit | null {
-  let h = raycastVoxels(o, d, hit, maxDist)
+  return castCurved(o, d, (from) => raycastVoxels(from, d, hit, maxDist), curve)
+}
+
+/** `pickCurved` for any caster (the voxels, the smooth ground): `cast` takes the ray's origin, the direction stays. */
+export function castCurved(o: Vec3, d: Vec3, cast: (from: Vec3) => VoxelHit | null, curve?: Curvature): VoxelHit | null {
+  let h = cast(o)
   if (!curve || curve.k <= 0 || !h) return h
   for (let i = 0; i < 4 && h; i++) {
     const px = o.x + d.x * h.t
     const pz = o.z + d.z * h.t
     const dd = (px - curve.center.x) * curve.forward.x + (pz - curve.center.z) * curve.forward.z
     const lift = curve.k * dd * dd
-    const next = raycastVoxels({ x: o.x, y: o.y + lift, z: o.z }, d, hit, maxDist)
+    const next = cast({ x: o.x, y: o.y + lift, z: o.z })
     if (!next || (next.x === h.x && next.y === h.y && next.z === h.z)) return next ?? h
     h = next
   }
   return h
+}
+
+/** Where a ray met the drawn, smooth ground, and which way the surface faces there. */
+export interface SurfaceHit {
+  t: number
+  point: Vec3
+  normal: Vec3
+}
+
+/**
+ * The block under a point of the smooth ground. The rounded surface lies inside its blocks (a kerb
+ * is cut back, a slope runs across the corners), so a voxel ray can take the cell above or beside
+ * the one the cursor shows: the block just behind the surface is the one meant. The face is the
+ * surface's main direction (a block put there goes on top, or beside on a wall).
+ */
+export function cellUnderSurface(h: SurfaceHit, d: Vec3, solid: (x: number, y: number, z: number) => boolean): VoxelHit | null {
+  const { point: p, normal: n } = h
+  for (const depth of SURFACE_DEPTHS) {
+    const x = Math.floor(p.x - n.x * depth)
+    const y = Math.floor(p.y - n.y * depth)
+    const z = Math.floor(p.z - n.z * depth)
+    if (solid(x, y, z)) return { x, y, z, face: mainAxis(n), t: h.t }
+  }
+  // a thin edge: the first block a little further along the ray
+  const x = Math.floor(p.x + d.x * 0.35)
+  const y = Math.floor(p.y + d.y * 0.35)
+  const z = Math.floor(p.z + d.z * 0.35)
+  return solid(x, y, z) ? { x, y, z, face: mainAxis(n), t: h.t } : null
+}
+
+/** How far behind the surface (blocks) to look for its block: just under it, then deeper. */
+const SURFACE_DEPTHS = [0.3, 0.7]
+
+function mainAxis(n: Vec3): [number, number, number] {
+  const ax = Math.abs(n.x)
+  const ay = Math.abs(n.y)
+  const az = Math.abs(n.z)
+  if (ay >= ax && ay >= az) return [0, n.y < 0 ? -1 : 1, 0]
+  if (ax >= az) return [n.x < 0 ? -1 : 1, 0, 0]
+  return [0, 0, n.z < 0 ? -1 : 1]
+}
+
+/**
+ * The voxel ray or the smooth ground, whichever the eye meets: the ground when it is in front of
+ * the voxel hit or no more than `behind` blocks behind it (the drawn ground is cut back from the
+ * blocks' corners); the voxel hit when something not drawn as ground stands in front (water's
+ * surface, a block skipped by the ground).
+ */
+export function nearestPick(voxel: VoxelHit | null, ground: VoxelHit | null, behind: number): VoxelHit | null {
+  if (!ground) return voxel
+  if (!voxel || ground.t <= voxel.t + behind) return ground
+  return voxel
 }

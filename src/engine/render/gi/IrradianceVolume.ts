@@ -30,6 +30,8 @@ export class IrradianceVolume {
   /** World + boxes as last sent; what changed since. */
   private worldKey = NaN
   private worldDirtyAt = -1
+  /** Has the baker been sent a world yet? (a bake asked before that has nothing to light) */
+  private worldSent = false
   private boxesDirty = true
   private bakedSun = new Vector3(0, -2, 0)
   private sunNow = new Vector3()
@@ -65,7 +67,7 @@ export class IrradianceVolume {
 
   /** Every frame on the island: keep the bake fresh and fade the new one in. */
   update(dt: number, sunDir: Vector3, s: GiSettings): void {
-    this.now += dt
+    if (Number.isFinite(dt)) this.now += dt
     const u = giUniforms
     u.uGIBias.value = s.bias
     u.uGISky.value = s.sky
@@ -84,11 +86,12 @@ export class IrradianceVolume {
     }
     this.sunNow.copy(sunDir).normalize()
     if (this.waiting) return
-    const worldDue = this.worldDirtyAt >= 0 && (this.now - this.worldDirtyAt > 0.8 || !this.baked)
+    const worldDue = !this.worldSent || (this.worldDirtyAt >= 0 && (this.now - this.worldDirtyAt > 0.8 || !this.baked))
     const turned = this.sunNow.angleTo(this.bakedSun) > (s.sunStep * Math.PI) / 180
     if (!worldDue && !turned) return
     if (worldDue) {
       this.send({ kind: 'world', world: this.snapshot(s) })
+      this.worldSent = true
       this.worldDirtyAt = -1
     }
     this.bakedSun.copy(this.sunNow)

@@ -1,7 +1,7 @@
 {
   "name": "compulsive-living",
   "private": true,
-  "version": "0.34.0",
+  "version": "0.35.0",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -30,7 +30,9 @@
     "postprocessing": "^6.39.6",
     "preact": "^11.2.0",
     "simplex-noise": "^4.0.3",
+    "stats-gl": "^4.2.3",
     "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0",
     "tweakpane": "^4.0.5",
     "zod": "^4.6.7"
   },

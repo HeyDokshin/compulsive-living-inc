@@ -275,14 +275,19 @@ export function builtinCommands(game: Game): Cmd[] {
     },
     {
       name: 'profile',
-      description: 'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра',
+      description: 'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра и временем GPU',
       usage: '[seconds=5] [top=15]',
       run: async ([seconds, top]) => {
         const sec = seconds !== undefined ? num(seconds, 'seconds') : 5
+        const gpu = game.renderer.gpu
+        const unwatch = gpu.watch()
         game.scheduler.startProfile()
         const t0 = performance.now()
         await new Promise((done) => setTimeout(done, sec * 1000))
         const { frames, systems } = game.scheduler.stopProfile()
+        const gpuMs = gpu.gpuMs
+        const timed = gpu.supported
+        unwatch()
         const wall = performance.now() - t0
         const total = systems.reduce((a, s) => a + s.msPerFrame, 0)
         const f = game.renderer.frameStats()
@@ -291,6 +296,7 @@ export function builtinCommands(game: Game): Cmd[] {
           .map((s) => `${s.msPerFrame.toFixed(2).padStart(7)} ms  ${s.phase.padEnd(10)} ${s.id}`)
         return [
           `${frames} frames in ${(wall / 1000).toFixed(1)} s (${((frames * 1000) / wall).toFixed(0)} fps), systems ${total.toFixed(2)} ms/frame; draw calls ${f.calls}, triangles ${f.triangles}`,
+          timed ? `GPU ${gpuMs.toFixed(2)} ms/frame (stats-gl, all passes)` : 'GPU: this browser has no timer queries',
           ...lines,
         ].join('\n')
       },

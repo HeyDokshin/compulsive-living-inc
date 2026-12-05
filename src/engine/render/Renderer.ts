@@ -49,6 +49,7 @@ import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
 import { FrameGovernor } from './frameGovernor'
+import { GpuStats } from './gpuStats'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { inView, shadowHalf, type CullView } from './ViewCull'
 import { penumbraScale, withPcss } from './pcss'
@@ -56,7 +57,7 @@ import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
-import { pickCurved, type VoxelHit } from '../world/pick'
+import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
 export type SurfaceRect = [number, number, number, number] | [number, number, number, number, number]
@@ -64,6 +65,11 @@ export type SurfaceRect = [number, number, number, number] | [number, number, nu
 /** Soft shadows (PCSS) live in the plain shadow branch: patched in once, before any shader compiles. */
 const PCSS_CHUNK = withPcss(ShaderChunk.shadowmap_pars_fragment)
 if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
+
+/** How far a pick ray reaches (blocks). */
+const PICK_REACH = 1200
+/** The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters. */
+const PICK_BEHIND = 1.2
 
 /** three.js scene, lights + day cycle, iso camera, voxel chunks, and the `model` → `view` sync for entities. */
 export class Renderer {
@@ -111,6 +117,9 @@ export class Renderer {
   pipeline: 'none' | 'classic' | 'hdr' = 'classic'
   /** Dynamic resolution: the render scale follows the frame time. */
   readonly governor = new FrameGovernor()
+  /** The GPU's time per frame (`stats-gl`): the debug panel and the `profile` command. */
+  readonly gpu: GpuStats
+  private gpuPanel: (() => void) | null = null
   /** Even the smallest render scale can't keep the frame rate: a lower quality would (auto quality listens). */
   onTooSlow?: () => void
   private surfaces = new Set<{ mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } }>()
@@ -127,6 +136,7 @@ export class Renderer {
     private library: ModelLibrary,
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, stencil: true })
+    this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     this.renderer.shadowMap.type = PCFShadowMap
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
@@ -384,6 +394,9 @@ export class Renderer {
     this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
     this.postfx.apply(style)
 
+    if (debug.showGpu && !this.gpuPanel) this.gpuPanel = this.gpu.watch()
+    if (!debug.showGpu && this.gpuPanel) (this.gpuPanel(), (this.gpuPanel = null))
+    this.gpu.panel = debug.showGpu
     if (debug.showGrid && !this.grid) this.scene.add((this.grid = new GridHelper(256, 256, 0x335566, 0x557788)))
     if (!debug.showGrid && this.grid) (this.grid.removeFromParent(), (this.grid = undefined))
     if (debug.showAxes && !this.axes) this.scene.add((this.axes = new AxesHelper(4)))
@@ -497,6 +510,7 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     const closeUp = Math.min(1, this.cfg.style.tiltShiftZoom / this.iso.shownZoom)
+    this.gpu.begin()
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.focus.copy(this.iso.target)
       this.hdr.setFocusScale(closeUp)
@@ -505,6 +519,7 @@ export class Renderer {
       this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    this.gpu.end()
     giUniforms.uGIOn.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {
@@ -571,12 +586,21 @@ export class Renderer {
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
     const o = this.pickOrigin.set(nx, ny, -1).unproject(cam)
-    cam.getWorldDirection(this.pickDir)
-    return pickCurved(o, this.pickDir, this.pickHit, 1200, {
-      k: this.cfg.style.curvature,
-      center: this.iso.target,
-      forward: this.iso.forwardXZ(),
-    })
+    const d = cam.getWorldDirection(this.pickDir)
+    const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
+    const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
+    if (!this.cfg.render.terrain.smoothPick) return voxel
+    const chunks = this.active
+    const ground = castCurved(
+      o,
+      d,
+      (from) => {
+        const h = chunks.raycastGround(from, d, PICK_REACH)
+        return h && cellUnderSurface(h, d, this.pickHit)
+      },
+      curve,
+    )
+    return nearestPick(voxel, ground, PICK_BEHIND)
   }
 
   /** Apply the game's look (curvature, sway…) to a custom material. */
@@ -728,6 +752,7 @@ export class Renderer {
   }
 
   dispose(): void {
+    this.gpuPanel?.()
     this.postfx.dispose()
     this.hdr?.dispose()
     this.skyEnv?.dispose()

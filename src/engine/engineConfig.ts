@@ -123,6 +123,11 @@ export const EngineConfigSchema = z.object({
           smoothUp: z.number().int().min(0).max(3).default(0).meta({ label: 'soft edges', step: 1 }),
           /** Terraces as steps with a bevelled lip (normals from the surface's faces) rather than soft slopes of light. */
           bevel: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          /**
+           * The cursor picks the block under the drawn ground (a ray against the smooth surface)
+           * rather than the first block the ray enters: at rounded edges these differ.
+           */
+          smoothPick: z.boolean().default(true).meta({ label: 'pick on the drawn ground' }),
           keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
@@ -525,6 +530,8 @@ export const EngineConfigSchema = z.object({
       /** Debug panel (toggle with F2). */
       showPanel: z.boolean().default(false),
       showFps: z.boolean().default(false).meta({ label: 'show FPS' }),
+      /** FPS, CPU and GPU milliseconds per frame (stats-gl; the GPU only where the browser has timer queries). */
+      showGpu: z.boolean().default(false).meta({ label: 'show GPU time' }),
       showClock: z.boolean().default(true).meta({ label: 'show clock' }),
       showGrid: z.boolean().default(false),
       showAxes: z.boolean().default(false),
