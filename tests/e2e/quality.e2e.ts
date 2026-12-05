@@ -16,6 +16,7 @@ test.setTimeout(900_000)
  * About 1.5 × what a frame cost when set (0.33, Chromium, 1100 × 700, default zoom): Low — island
  * 87 calls / 345 k triangles, house 54 / 23 k (no shadows, no effect passes, things as plain voxel
  * faces); Ultra — island 188 / 1095 k, house 114 / 77 k (the first lamp's shadow costs about 50 calls).
+ * 0.34 (bushes, wildflowers, motes; 1280 × 720): Low — island 90 / 360 k; Ultra — island 216 / 1309 k.
  * Raise on purpose, with a reason.
  */
 const BUDGETS = {

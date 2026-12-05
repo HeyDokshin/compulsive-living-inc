@@ -16,10 +16,12 @@ import { frame, NOISE, run, settled, WAIT, type G } from './walk'
  * things: island 152 / 586 k; 0.26 with the HDR picture, whose effect passes add draw calls of one
  * triangle each: island 160 / 540 k; 0.27 with boulders along the banks: island 172 / 624 k; 0.29 with
  * the meadow's grass as geometry: island 187 / 1003 k, under the phase-4 budget of 1.5 M triangles;
- * 0.33 with lamp light in rooms: island 189 / 1004 k, house 102 / 73 k). Low and Ultra: quality.e2e.ts.
+ * 0.33 with lamp light in rooms: island 189 / 1004 k, house 102 / 73 k; 0.34 with bushes and wildflowers
+ * as two more kinds of meadow instances per region, bushes casting shadows, and the motes: island
+ * 216 / 1196 k, measured at 1280 × 720). Low and Ultra: quality.e2e.ts.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 210, triangles: 1_500_000 }, room: { calls: 120, triangles: 150_000 } }
+const BUDGET = { island: { calls: 270, triangles: 1_500_000 }, room: { calls: 120, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'
