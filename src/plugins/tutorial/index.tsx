@@ -14,6 +14,9 @@ export interface TutorialStep extends RegistryEntry {
   text: string
   /** Key caps on the card: input actions (`player:use` — follows the player's bindings) or plain text. */
   keys?: string[]
+  /** Said differently on a touch screen (no keys, no mouse), with its own caps (on-screen buttons' icons). */
+  touch?: string
+  touchKeys?: string[]
   /** Completes when this event fires (and `when` agrees, if given). */
   event?: keyof GameEvents
   when?(payload: never, api: PluginApi): boolean
@@ -85,6 +88,8 @@ export default definePlugin({
         order: 10,
         text: 'Прогуляйтесь по острову — клавишами или кликом мыши по клетке.',
         keys: ['player:up', 'player:left', 'player:down', 'player:right', 'player:click'],
+        touch: 'Прогуляйтесь по острову — коснитесь клетки, куда идти.',
+        touchKeys: ['player:click'],
         check: () => {
           const t = player()?.transform
           if (!t) return false
@@ -127,6 +132,8 @@ export default definePlugin({
         order: 70,
         text: 'Меню — сохранения и настройки. Игра сохраняется сама. А внешность меняют на C.',
         keys: ['Esc'],
+        touch: 'Меню — сохранения и настройки. Игра сохраняется сама.',
+        touchKeys: ['engine:menu'],
         event: 'ui:opened',
         when: (p: GameEvents['ui:opened']) => p.id === 'engine:menu',
       },
@@ -208,6 +215,9 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
   if (!lesson) return null
   const { current, steps: all } = lesson
   const doneToday = all.filter((s) => p.done.includes(s.id)).length
+  const touch = api.input.device.value === 'touch'
+  const text = (touch && current.touch) || current.text
+  const keys = (touch && current.touch ? current.touchKeys : current.keys) ?? []
   return (
     <div
       style={{
@@ -233,10 +243,10 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
           Пропустить
         </button>
       </div>
-      <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.35 }}>{current.text}</div>
-      {current.keys?.length ? (
+      <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.35 }}>{text}</div>
+      {keys.length ? (
         <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-          {current.keys.map((k) => (
+          {keys.map((k) => (
             <ui.Key key={k}>{k.includes(':') ? api.input.keyLabel(k) : k}</ui.Key>
           ))}
         </div>

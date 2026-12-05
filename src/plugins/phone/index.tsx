@@ -79,7 +79,7 @@ export default definePlugin({
               <i />
             </span>
           </span>
-          <ui.Key>{api.input.keyLabel('phone:open')}</ui.Key>
+          {api.input.device.value !== 'touch' && <ui.Key>{api.input.keyLabel('phone:open')}</ui.Key>}
         </button>
       ),
       { order: 0 },

@@ -28,12 +28,44 @@ export function setupInstall(): void {
   add('meta', { name: 'mobile-web-app-capable', content: 'yes' })
   add('meta', { name: 'apple-mobile-web-app-title', content: 'Compulsive Living' })
   add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' })
+  fitStandalone()
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}) // no copy: plays online as before
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault() // our own button on the title screen instead of the browser's banner
     installOffer.value = e as InstallPrompt
   })
   window.addEventListener('appinstalled', () => (installOffer.value = null))
+}
+
+/**
+ * iOS, played as an installed app under its see-through status bar: the window can come out shorter
+ * than the screen by the bar (the page starts under the bar and ends that far above the bottom edge,
+ * the page's background showing below). The screen's height then, null when the window fills it.
+ */
+export function fullHeight(innerHeight: number, screenWidth: number, screenHeight: number): number | null {
+  const long = Math.max(screenWidth, screenHeight)
+  const short = Math.min(screenWidth, screenHeight)
+  const screen = innerHeight > short ? long : short // which way up the phone is held
+  const gap = screen - innerHeight
+  return gap > 0 && gap <= MAX_BAR ? screen : null
+}
+/** The tallest status bar (with a notch or an island): a bigger gap is something else, left alone. */
+const MAX_BAR = 80
+
+/** Fit the game to the whole screen of an installed iPhone app (`fullHeight`), on every resize. */
+function fitStandalone(): void {
+  if (!(navigator as { standalone?: boolean }).standalone) return
+  const root = document.documentElement
+  const fit = () => {
+    const h = fullHeight(window.innerHeight, screen.width, screen.height)
+    if (h) {
+      root.style.setProperty('--cl-app-h', `${h}px`)
+      root.dataset.fullHeight = ''
+    } else delete root.dataset.fullHeight
+  }
+  fit()
+  window.addEventListener('resize', fit)
+  window.addEventListener('orientationchange', () => setTimeout(fit, 300)) // the sizes settle after the turn
 }
 
 /** Ask the browser to install the game (from a click). */

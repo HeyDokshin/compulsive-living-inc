@@ -31,7 +31,11 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   --cl-dock-h: 96px;
   --cl-map-size: clamp(140px, min(34vh, 50vw - 405px), 280px);
 }
-.cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text); }
+.cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text);
+  /* toasts drop under the clock wherever it stands at the top (minimal layout, narrower screens) */
+  --cl-under-clock: calc(max(20px, env(safe-area-inset-top)) + 52px); }
+/* an installed iPhone app whose window is shorter than its screen (session/install.ts): the whole screen */
+:root[data-full-height] .cl-ui { bottom: auto; height: var(--cl-app-h); }
 .cl-ui * { box-sizing: border-box; }
 .cl-slot { position: absolute; display: flex; gap: 10px; pointer-events: none; }
 .cl-slot > * { pointer-events: auto; }
@@ -100,7 +104,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 10px 18px rgba(255, 255, 255, .2), inset 0 -10px 22px rgba(10, 40, 70, .24); }
 
 /* the minimal layout: the tools alone in a smaller dock, a smaller map */
-.cl-ui[data-layout='minimal'] { --cl-dock-h: 76px; --cl-phone-size: 132px; --cl-map-size: clamp(130px, 28vh, 230px); }
+.cl-ui[data-layout='minimal'] { --cl-dock-h: 76px; --cl-phone-size: 132px; --cl-map-size: clamp(130px, 28vh, 230px); --cl-toast-top: var(--cl-under-clock); }
 .cl-ui[data-layout='minimal'] .cl-slot-hud\\.dock { bottom: 20px; padding: 8px 10px 8px 8px; gap: 8px; }
 .cl-ui[data-layout='minimal'] .cl-dock-btn.tool img { width: 40px; height: 40px; }
 .cl-ui[data-layout='minimal'] .cl-dock-extra { display: none; }
@@ -159,9 +163,9 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-count { position: absolute; right: 4px; bottom: 2px; font-size: 12px; font-weight: 800; background: #fff;
   border-radius: 999px; padding: 0 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 
-.cl-toasts { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
-  gap: 8px; align-items: center; }
-.cl-toast { position: relative; isolation: isolate; border-radius: 999px; padding: 9px 20px; font-weight: 700; font-size: 15px;
+.cl-toasts { position: absolute; top: var(--cl-toast-top, max(18px, env(safe-area-inset-top))); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
+  gap: 8px; align-items: center; width: max-content; max-width: calc(100vw - 32px); }
+.cl-toast { position: relative; isolation: isolate; border-radius: 999px; padding: 9px 20px; font-weight: 700; font-size: 15px; text-align: center; max-width: 100%;
   filter: drop-shadow(0 6px 12px rgba(110, 80, 70, .18)); animation: cl-pop .28s cubic-bezier(.3, 1.4, .5, 1); display: flex; gap: 8px; align-items: center;
   transition: transform .25s ease; }
 .cl-toast.leaving { animation: cl-pop-out .22s ease-in forwards; }
@@ -269,7 +273,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
 /* a narrower screen: a tighter dock, the clock goes up top so the corner keeps only the phone */
 @media (max-width: 1180px) {
-  .cl-ui { --cl-dock-h: 80px; }
+  .cl-ui { --cl-dock-h: 80px; --cl-toast-top: var(--cl-under-clock); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner { display: none; }
   .cl-slot-hud\\.dock { gap: 8px; padding: 8px 14px; }
@@ -286,7 +290,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.top { top: max(14px, env(safe-area-inset-top)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool img { width: 40px; height: 40px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); padding: 8px; gap: 8px; }
-  .cl-ui { --cl-dock-h: 76px; }
+  .cl-ui { --cl-dock-h: 76px; --cl-toast-top: var(--cl-under-clock); }
 }
 /*
  * A phone held upright: the dock along the bottom with the tools alone; turning the camera and the
@@ -295,8 +299,16 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
  * dock on the right (the thumb), the hints above it on the left — the middle stays free for the player.
  */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 128px; --cl-phone-size: 84px; --cl-top: max(14px, env(safe-area-inset-top)); --cl-row2: calc(var(--cl-top) + 58px); }
+  .cl-ui { --cl-map-size: 128px; --cl-phone-size: 84px; --cl-top: max(14px, env(safe-area-inset-top)); --cl-row2: calc(var(--cl-top) + 58px);
+    /* the bottom edge, and the room the dock of tools takes over it (none while there are no tools) */
+    --cl-bot: max(12px, env(safe-area-inset-bottom)); --cl-dock-room: 90px; }
+  .cl-ui:not(:has(.cl-dock-btn.tool)) { --cl-dock-room: 0px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { max-width: calc(100vw - 12px); }
+  /* the dock's own glass only around tools (its other buttons stand apart on the screen) */
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool)) { padding: 0; }
+  .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool))::before { display: none; }
+  /* toasts: over the buttons at the bottom, clear of the clock, the map and the phone up top */
+  .cl-toasts { top: auto; bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 140px); flex-direction: column-reverse; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { position: fixed; padding: 10px;
     background: var(--ui-glass-sheen), var(--ui-glass); -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur);
     box-shadow: var(--ui-glass-edge); }
@@ -304,7 +316,8 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl { top: var(--cl-top); left: max(16px, env(safe-area-inset-left)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr { top: var(--cl-top); left: calc(max(16px, env(safe-area-inset-left)) + 54px); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { top: var(--cl-top); right: max(16px, env(safe-area-inset-right)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 14px); left: calc(50% - 28px); padding: 14px; }
+  /* the pockets in the bottom left corner, across from the touch buttons */
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { bottom: calc(var(--cl-bot) + var(--cl-dock-room)); left: max(16px, env(safe-area-inset-left)); padding: 14px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; top: var(--cl-row2); left: auto; right: max(12px, env(safe-area-inset-right)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: var(--cl-row2); right: auto; left: max(6px, env(safe-area-inset-left));
     flex-direction: column; align-items: flex-start; gap: 10px; }
@@ -312,7 +325,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-row2) + var(--cl-map-size) + 28px); right: max(12px, env(safe-area-inset-right)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: calc(var(--cl-row2) + 104px); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - var(--cl-map-size) - 52px); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 84px); }
+    bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 70px); }
   .cl-date-card { width: 280px; padding: 18px 20px; border-radius: 32px; }
   .cl-date-title { font-size: 32px; }
   .cl-date-sub { font-size: 17px; }

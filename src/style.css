@@ -10,6 +10,12 @@ body {
   position: fixed;
   inset: 0;
 }
+/* an installed iPhone app whose window is shorter than its screen (install.ts): the whole screen */
+:root[data-full-height] #app,
+:root[data-full-height] #splash {
+  bottom: auto;
+  height: var(--cl-app-h);
+}
 #app canvas {
   display: block;
   width: 100%;

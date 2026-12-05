@@ -50,7 +50,7 @@ const CSS = `
 .cl-touch .small { width: 46px; height: 46px; font-size: 20px; }
 /* a phone held upright: the map is up top (theme.ts), the buttons stand over the dock under the thumb, out of the player's way */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px + 14px); right: max(14px, env(safe-area-inset-right)); gap: 8px; }
+  .cl-touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--cl-dock-room, 90px)); right: max(14px, env(safe-area-inset-right)); gap: 8px; }
   .cl-touch-row { gap: 8px; }
   .cl-touch .big { width: 76px; height: 76px; font-size: 34px; }
   .cl-touch .mid { width: 54px; height: 54px; font-size: 23px; }
