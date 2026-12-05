@@ -87,6 +87,12 @@ export default definePlugin({
   },
 })
 
+/** 1 at hour `at`, falling to 0 `width` hours either side (round midnight too). */
+function bump(h: number, at: number, width: number): number {
+  const d = Math.min(Math.abs(h - at), 24 - Math.abs(h - at)) / width
+  return Math.max(0, 1 - d * d)
+}
+
 class Motes {
   private T: PluginApi['render']['three']
   private points: InstanceType<PluginApi['render']['three']['Points']> | null = null
@@ -181,11 +187,7 @@ class Motes {
     u.uWobble.value = c.wobble
     // how many, by the hour and the weather
     const h = this.api.time.hour
-    const bump = (at: number) => {
-      const d = Math.min(Math.abs(h - at), 24 - Math.abs(h - at)) / c.golden
-      return Math.max(0, 1 - d * d)
-    }
-    const golden = Math.max(bump(c.morning), bump(c.evening))
+    const golden = Math.max(bump(h, c.morning, c.golden), bump(h, c.evening, c.golden))
     const daylight = h > c.morning && h < c.evening ? c.day : 0
     let amount = Math.max(golden, daylight)
     const forecast = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast') : null

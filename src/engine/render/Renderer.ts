@@ -68,8 +68,11 @@ if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
 
 /** How far a pick ray reaches (blocks). */
 const PICK_REACH = 1200
-/** The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters. */
-const PICK_BEHIND = 1.2
+/**
+ * The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters: past
+ * a rounded kerb down to the next level, seen at the camera's angle (one block down is about 1.7).
+ */
+const PICK_BEHIND = 2
 
 /** three.js scene, lights + day cycle, iso camera, voxel chunks, and the `model` → `view` sync for entities. */
 export class Renderer {
@@ -595,12 +598,17 @@ export class Renderer {
       o,
       d,
       (from) => {
-        const h = chunks.raycastGround(from, d, PICK_REACH)
+        let h = chunks.raycastGround(from, d, PICK_REACH)
+        // snow is drawn raised over the meshed ground: meet the raised surface (as the curve is met)
+        const lift = h ? this.groundLift(h.point.x, h.point.z) : 0
+        if (lift > 0) h = chunks.raycastGround({ x: from.x, y: from.y - lift, z: from.z }, d, PICK_REACH) ?? h
         return h && cellUnderSurface(h, d, this.pickHit)
       },
       curve,
     )
-    return nearestPick(voxel, ground, PICK_BEHIND)
+    // water is not drawn as ground: the bed under it is never what the cursor means
+    const liquid = voxel ? this.atlas.table.liquid?.[this.world.get(voxel.x, voxel.y, voxel.z)] === 1 : false
+    return nearestPick(voxel, ground, liquid ? 0 : PICK_BEHIND)
   }
 
   /** Apply the game's look (curvature, sway…) to a custom material. */
@@ -694,7 +702,8 @@ export class Renderer {
       this.wearTexture = tex
       u.uWear.value = tex
     }
-    u.uWearOrigin.value = [this.world.originX, this.world.originZ]
+    // the island's, even while a room is shown
+    u.uWearOrigin.value = [this.island.world.originX, this.island.world.originZ]
     u.uWearSize.value = [map.sizeX, map.sizeZ]
     u.uWearOn.value = 1
     this.updateWearLook()

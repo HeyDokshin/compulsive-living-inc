@@ -32,6 +32,8 @@ const Config = z.object({
   climb: z.number().min(0).max(20).default(4).meta({ step: 0.5 }),
   sand: z.number().min(0).max(5).default(0.6).meta({ step: 0.1 }),
   wander: z.number().min(0).max(2).default(0.8).meta({ step: 0.05 }),
+  /** How wide the wander's bends are (smaller = longer bends; per block). */
+  wanderScale: z.number().min(0.02).max(2).default(0.33).meta({ label: 'wander scale', step: 0.01 }),
   /** Buildings: blockers at least this many cells big have a door that trails lead to. */
   building: z.number().int().min(2).max(64).default(6).meta({ step: 1 }),
   /** A step's wear (0…255 at its middle) and its reach (blocks). */
@@ -233,7 +235,8 @@ function readGround(api: PluginApi, cfg: Config): Ground {
         continue
       }
       // trails wander a little (a smooth bump field), keep off sand where they can
-      const wob = Math.sin(x * 0.37 + w.seed) * Math.cos(z * 0.29 - w.seed * 0.5) * 0.5 + 0.5
+      const f = cfg.wanderScale
+      const wob = Math.sin(x * f * 1.12 + w.seed) * Math.cos(z * f * 0.88 - w.seed * 0.5) * 0.5 + 0.5
       cost[i] = 1 + wob * cfg.wander + (soil.has(top) ? 0 : cfg.sand)
     }
   return {

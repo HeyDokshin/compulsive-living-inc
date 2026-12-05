@@ -52,6 +52,11 @@ export class GpuStats {
     return sum / logs.length
   }
 
+  /** Forget what was measured so far (a `profile` run averages only its own frames). */
+  restart(): void {
+    if (this.stats) this.stats.averageGpu.logs.length = 0
+  }
+
   begin(): void {
     this.stats?.begin()
   }

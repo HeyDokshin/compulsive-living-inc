@@ -53,6 +53,8 @@ export class IrradianceVolume {
         console.error('[gi] worker error', e.message)
         this.worker = null
         this.waiting = 0
+        // bake on the main thread from now on: it needs the world first
+        this.worldSent = false
       }
     } catch (e) {
       // some browsers refuse workers on file:// pages: bake on the main thread instead

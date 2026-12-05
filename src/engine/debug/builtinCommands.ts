@@ -281,6 +281,7 @@ export function builtinCommands(game: Game): Cmd[] {
         const sec = seconds !== undefined ? num(seconds, 'seconds') : 5
         const gpu = game.renderer.gpu
         const unwatch = gpu.watch()
+        gpu.restart()
         game.scheduler.startProfile()
         const t0 = performance.now()
         await new Promise((done) => setTimeout(done, sec * 1000))
