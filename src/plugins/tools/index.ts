@@ -96,6 +96,7 @@ export default definePlugin({
       tool: '#core:rods',
       block: '#core:liquid',
       label: 'Забросить удочку',
+      idle: true,
       sound: 'core:splash',
       particles: 'core:splash',
       run: () => note('Здесь рыба не водится.'),
@@ -105,6 +106,7 @@ export default definePlugin({
       tool: '#core:watering_cans',
       block: '#core:flora_soil',
       label: 'Полить',
+      idle: true,
       sound: 'core:splash',
       particles: 'core:splash',
       run: () => note('Поливайте цветы — политые цветы рядом друг с другом размножаются.'),
@@ -114,6 +116,7 @@ export default definePlugin({
       tool: '#core:nets',
       priority: -10,
       label: 'Взмахнуть сачком',
+      idle: true,
       sound: 'core:swing',
       run: () => note('Никого не поймали.'),
     })
@@ -122,6 +125,7 @@ export default definePlugin({
       tool: '#core:axes',
       priority: -10,
       label: 'Взмахнуть топором',
+      idle: true,
       sound: 'core:swing',
       run: () => note('Подойдите к дереву, чтобы нарубить древесины.'),
     })
@@ -131,6 +135,7 @@ export default definePlugin({
       tool: '#core:tools',
       priority: -100,
       label: 'Взмахнуть',
+      idle: true,
       sound: 'core:swing',
       run: () => undefined,
     })

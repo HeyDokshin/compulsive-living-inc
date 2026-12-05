@@ -24,6 +24,7 @@ const BUDGETS = {
 
 for (const [level, budget] of Object.entries(BUDGETS)) {
   test(`a frame on ${level} stays within its budget`, async ({ page, browserName }, info) => {
+    test.skip(browserName !== 'chromium', 'budgets are measured in Chromium (WebKit plays the walks in rooms and onboarding)')
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
     page.on('console', (m) => {

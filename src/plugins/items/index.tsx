@@ -41,6 +41,8 @@ export interface InventoryService {
   held(actor: Entity): string | null
   equip(actor: Entity, slot: number | null): void
   cycleTools(actor: Entity, dir: 1 | -1): void
+  /** The n-th tool in the pockets (0-based, as the dock shows them) into the hands; again — hands empty. */
+  pickTool(actor: Entity, n: number): void
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
   spawnDrop(id: string, count: number, x: number, y: number, z: number): Entity
@@ -172,6 +174,16 @@ export default definePlugin({
         const id = heldItem(inv)
         if (id) void api.ui.itemIcon(id).then((icon) => api.ui.toast(nameOf(id), { icon, ms: 900 }))
       },
+      pickTool(actor, n) {
+        const inv = actor.inventory
+        if (!inv) return
+        let seen = 0
+        for (let i = 0; i < inv.slots.length; i++) {
+          const s = inv.slots[i]
+          if (!s || !items.isTagged(s.id, '#core:tools')) continue
+          if (seen++ === n) return service.equip(actor, inv.equipped === i ? null : i)
+        }
+      },
       drop(actor, slot, count) {
         const inv = actor.inventory
         const s = inv?.slots[slot]
@@ -267,6 +279,11 @@ export default definePlugin({
     api.input.on(pocketsKey, () => api.ui.toggle('items:pockets'))
     api.input.on(cycleKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, 1)))
     api.input.on(cycleBackKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, -1)))
+    // 1…9: the tools in the dock's order (the same key again puts it away)
+    for (let n = 1; n <= 9; n++) {
+      const key = api.input.action(`tool${n}`, [`Digit${n}`], n === 1 ? 'Инструмент из дока (1…9)' : undefined)
+      api.input.on(key, () => !api.ui.modalOpen.value && withOwner((a) => service.pickTool(a, n - 1)))
+    }
     api.input.on(dropKey, () => {
       if (api.ui.modalOpen.value) return
       withOwner((a) => {

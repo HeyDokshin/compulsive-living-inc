@@ -84,6 +84,37 @@ export function canStand(q: WorldQuery, r: MoveRules, x: number, y: number, z: n
   return y - g.y <= r.maxDrop + EPS
 }
 
+/** Directions tried around a stuck body, evenly around the circle. */
+const UNSTICK_DIRS = 16
+
+/**
+ * A body found inside something solid (a thing set down on it, a tree grown there, a scene that put it
+ * there) can't walk out: every step starts inside. Move it to the nearest free spot it can stand on,
+ * looking around in rings `step` apart up to `range` away (feet level or up to `r.step` higher).
+ * Returns false (and leaves `b` alone) when it isn't stuck or no free spot is that close.
+ */
+export function unstick(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, range: number, step: number): boolean {
+  if (!boxHits(q, s, b.x, b.y, b.z)) return false
+  const floorY = Math.floor(b.y + EPS)
+  for (let d = step; d <= range + EPS; d += step) {
+    for (let i = 0; i < UNSTICK_DIRS; i++) {
+      const a = (i / UNSTICK_DIRS) * Math.PI * 2
+      const x = b.x + Math.cos(a) * d
+      const z = b.z + Math.sin(a) * d
+      for (let k = 0; k <= Math.ceil(r.step); k++) {
+        const y = k === 0 ? b.y : floorY + k
+        if (boxHits(q, s, x, y, z) || !canStand(q, r, x, y, z)) continue
+        b.x = x
+        b.y = y
+        b.z = z
+        b.vy = 0
+        return true
+      }
+    }
+  }
+  return false
+}
+
 /** Move by (dx, dz) this tick with sliding, auto-step and gravity. Mutates `b`. */
 export function moveBody(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, dx: number, dz: number, dt: number): void {
   for (const axis of ['x', 'z'] as const) {

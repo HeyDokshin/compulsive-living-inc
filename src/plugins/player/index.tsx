@@ -10,7 +10,7 @@
  * cursor while the button is held.
  */
 import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
-import { gaitOf, moveBody, steer, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import { gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 
 declare module '@sdk' {
   interface Components {
@@ -110,6 +110,9 @@ const Config = z.object({
   turnSpeed: z.number().min(1).max(40).default(10).meta({ label: 'turn speed', step: 0.5 }),
   radius: z.number().min(0.1).max(0.49).default(0.3).meta({ step: 0.01 }),
   height: z.number().min(0.5).max(3).default(1.3).meta({ step: 0.05 }),
+  /** Found inside something solid: look this far (blocks) for a free spot, in rings this far apart. */
+  unstickRange: z.number().min(0.5).max(6).default(2.5).meta({ label: 'unstick range', step: 0.1 }),
+  unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
   step: z.number().int().min(0).max(3).default(1).meta({ label: 'step height', step: 1 }),
   maxDrop: z.number().int().min(0).max(32).default(1).meta({ label: 'max drop', step: 1 }),
   gravity: z.number().min(1).max(80).default(32).meta({ step: 1 }),
@@ -142,6 +145,8 @@ const Config = z.object({
    */
   cursorOnHover: z.boolean().default(false).meta({ label: 'cursor with mouse' }),
   /** The marker hides on cells this much higher than the feet (walls). */
+  /** The cell in front changes only once the spot ahead is this far (blocks) into the next one: no flicker walking along a row. */
+  targetHold: z.number().min(0).max(0.45).default(0.18).meta({ label: 'target hold', step: 0.01 }),
   markerMaxRise: z.number().min(0.5).max(10).default(1.6).meta({ label: 'marker max rise', step: 0.1 }),
   cursorColor: z.string().default('#ffffff').meta({ color: true }),
   hint: z.boolean().default(true),
@@ -280,6 +285,8 @@ export default definePlugin({
           body.z = t.z
           body.vy = p.vy
           body.grounded = p.grounded
+          // something solid where the player stands (set down on them, grown there): step out first
+          unstick(body, shape, rules, query, cfg.unstickRange, cfg.unstickStep)
           moveBody(body, shape, rules, query, p.vx * dt, p.vz * dt, dt)
           // Velocity that actually happened (so walking into a wall doesn't keep the legs running).
           const realVx = (body.x - t.x) / dt
@@ -395,9 +402,9 @@ export default definePlugin({
     })
     api.ui.slot('hud.bottom', () => <Hint cursor={cursor} cfg={cfg} api={api} locked={st.lockCount} />)
 
-    const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary') => {
+    const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary', via: 'click' | 'key' = 'key') => {
       if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
-      const ctx = { ...api.interactions.at(player, x, z), button }
+      const ctx = { ...api.interactions.at(player, x, z), button, via }
       const def = api.interactions.perform(ctx)
       if (def && player.biped && def.anim !== 'none') player.biped.action = { name: def.anim ?? 'swing', t: 0 }
     }
@@ -451,7 +458,8 @@ export default definePlugin({
     const walkTo = (target: Cell): boolean => {
       const t = player.transform!
       const start = { x: Math.floor(t.x), z: Math.floor(t.z) }
-      const actsThere = !!api.interactions.find(api.interactions.at(player, target.x, target.z))
+      // only something real to do there brings the player next to the cell (an empty swing doesn't)
+      const actsThere = !!api.interactions.find({ ...api.interactions.at(player, target.x, target.z), via: 'click' })
       const adjacent = (c: Cell) => Math.abs(c.x - target.x) + Math.abs(c.z - target.z) === 1
       const isGoal = actsThere || standY(target.x, target.z) === null ? adjacent : (c: Cell) => c.x === target.x && c.z === target.z
       const path = findPath(start, { canStep, isGoal, target, maxNodes: 5000 })
@@ -487,7 +495,7 @@ export default definePlugin({
         walkTo(cell)
       },
     })
-    api.events.on('player:arrived', ({ x, z }) => act(x, z))
+    api.events.on('player:arrived', ({ x, z }) => act(x, z, 'primary', 'click'))
 
     const control: PlayerControl = {
       lock(reason, opts) {
@@ -619,11 +627,33 @@ class Cursor {
     // The cell one step ahead in the facing direction.
     const fx = Math.sin(t.rotY)
     const fz = Math.cos(t.rotY)
-    let cx = Math.floor(view.position.x + fx * 0.85)
-    let cz = Math.floor(view.position.z + fz * 0.85)
-    if (cx === Math.floor(view.position.x) && cz === Math.floor(view.position.z)) {
-      cx = Math.floor(view.position.x + fx * 1.3)
-      cz = Math.floor(view.position.z + fz * 1.3)
+    let ax = view.position.x + fx * 0.85
+    let az = view.position.z + fz * 0.85
+    let cx = Math.floor(ax)
+    let cz = Math.floor(az)
+    const ownX = Math.floor(view.position.x)
+    const ownZ = Math.floor(view.position.z)
+    if (cx === ownX && cz === ownZ) {
+      ax = view.position.x + fx * 1.3
+      az = view.position.z + fz * 1.3
+      cx = Math.floor(ax)
+      cz = Math.floor(az)
+    }
+    // keep the cell in front while the spot ahead is still near it (walking along a row doesn't flicker)
+    const hold = this.cfg.targetHold
+    const pf = this.front
+    if (
+      (cx !== pf.x || cz !== pf.z) &&
+      (pf.x !== ownX || pf.z !== ownZ) &&
+      ax > pf.x - hold &&
+      ax < pf.x + 1 + hold &&
+      az > pf.z - hold &&
+      az < pf.z + 1 + hold &&
+      Math.abs(pf.x - ownX) <= 1 &&
+      Math.abs(pf.z - ownZ) <= 1
+    ) {
+      cx = pf.x
+      cz = pf.z
     }
     this.front.x = cx
     this.front.z = cz
@@ -634,6 +664,8 @@ class Cursor {
     this.cell.x = cx
     this.cell.z = cz
     const ctx = this.api.interactions.at(e, cx, cz)
+    // the mouse's hint says what a click does (no empty swings), the key's what the key does
+    ctx.via = pointed ? 'click' : 'key'
     const top = ctx.y + 1
     // a wall in front (its top far above the feet): no marker floating up there, the hint stays
     this.high = top > t.y + this.cfg.markerMaxRise

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxHits, canStand, gaitOf, moveBody, steer, type Body, type WorldQuery } from '../src/plugins/player/physics'
+import { boxHits, canStand, gaitOf, moveBody, steer, unstick, type Body, type WorldQuery } from '../src/plugins/player/physics'
 
 /** Tiny world: ground height per column (solid below), optional water columns. */
 function world(heights: Record<string, number>, water = new Set<string>(), base = 1): WorldQuery {
@@ -74,6 +74,38 @@ describe('player physics', () => {
     expect(boxHits(q, shape, 0.8, 1, 0.5)).toBe(true)
     expect(canStand(q, rules, 0.5, 1, 0.5)).toBe(true)
     expect(canStand(q, rules, 0.5, 3, 0.5)).toBe(false)
+  })
+})
+
+describe('getting out of things', () => {
+  // a 1×1 pillar three blocks high set down where the player stands (a cupboard, a grown tree)
+  const pillar = (): WorldQuery => {
+    const ground = world({})
+    return { solid: (x, y, z) => (x === 2 && z === 2 && y >= 1 && y < 4) || ground.solid(x, y, z), liquid: ground.liquid }
+  }
+
+  it('a body inside something steps out to the nearest free spot and can walk again', () => {
+    const b = body(2.5, 1, 2.5)
+    const q = pillar()
+    expect(boxHits(q, shape, b.x, b.y, b.z)).toBe(true)
+    expect(unstick(b, shape, rules, q, 2.5, 0.2)).toBe(true)
+    expect(boxHits(q, shape, b.x, b.y, b.z)).toBe(false)
+    expect(Math.hypot(b.x - 2.5, b.z - 2.5)).toBeLessThan(1.1)
+    expect(b.y).toBe(1)
+    // and walks on, away from it
+    const x = b.x
+    walk(b, q, 0.1, 0, 10)
+    expect(b.x).toBeGreaterThan(x)
+  })
+
+  it('leaves a free body alone, and gives up when nothing is near', () => {
+    const free = body(0.5, 1, 0.5)
+    expect(unstick(free, shape, rules, pillar(), 2.5, 0.2)).toBe(false)
+    expect(free.x).toBe(0.5)
+    const walled: WorldQuery = { solid: (_x, y) => y < 4, liquid: () => false }
+    const b = body(0.5, 1, 0.5)
+    expect(unstick(b, shape, rules, walled, 1, 0.2)).toBe(false)
+    expect(b.x).toBe(0.5)
   })
 })
 

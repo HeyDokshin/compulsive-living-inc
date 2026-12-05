@@ -1,5 +1,6 @@
-# Every push and pull request: the checks, then a walk through the built game (into the house and the
-# museum, saved and loaded in a room) in Chromium and in WebKit — the engine of the macOS app and Safari.
+# Every push: the checks (lint, format, types, unit tests — a minute or two).
+# Pull requests (and by hand): also the walks through the built game in Chromium and WebKit —
+# the engine of the macOS app and Safari. The game is built once and handed to both.
 name: Test
 
 on:
@@ -12,12 +13,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   check:
     name: Check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,8 +30,27 @@ jobs:
       - run: npm ci
       - run: npm run check
 
+  build:
+    name: Build
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
   e2e:
     name: Play (${{ matrix.browser }})
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -42,8 +63,20 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist
+      - name: Browser cache
+        id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
       - run: npm run e2e -- --project ${{ matrix.browser }}
       - uses: actions/upload-artifact@v5
         if: always()

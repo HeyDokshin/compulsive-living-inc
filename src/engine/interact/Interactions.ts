@@ -21,6 +21,8 @@ export interface InteractionContext {
   target?: Entity
   /** Which button: the main action (E) or the second one (F) — default primary. */
   button?: 'primary' | 'secondary'
+  /** How it was asked for: a click walks there first and skips `idle` rules; a key (default) does anything. */
+  via?: 'click' | 'key'
 }
 
 /**
@@ -33,6 +35,11 @@ export interface InteractionDef extends RegistryEntry {
   /** Shown in the hint: "Копать", "Подобрать". May depend on the context. */
   label: string | ((ctx: InteractionContext) => string)
   priority?: number
+  /**
+   * Nothing really happens (an empty swing, "no fish here"): a click only walks there, the key still
+   * plays it — so clicking around with a tool in hand is walking, not waving it at every cell.
+   */
+  idle?: boolean
   /** 'secondary' = the second action key (F): rotate, take, put away… Default 'primary'. */
   button?: 'primary' | 'secondary'
   tool?: string | null
@@ -71,6 +78,7 @@ export class Interactions {
     const button = ctx.button ?? 'primary'
     for (const def of candidates) {
       if ((def.button ?? 'primary') !== button) continue
+      if (def.idle && ctx.via === 'click') continue
       if (!this.matchTool(def.tool, ctx.held)) continue
       if (def.block && !this.matchBlock(def.block, ctx.block)) continue
       let target: Entity | undefined
