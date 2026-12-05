@@ -35,6 +35,8 @@ export const ModelDefSchema = z.looseObject({
   pivot: Vec3.optional(),
   /** Draw smooth and rounded instead of blocky (trees, rocks, bushes). */
   round: RoundSchema.optional(),
+  /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
+  softNormals: z.number().min(0).max(1).optional(),
   /**
    * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
    * (furniture, crates, buildings), softly rounded for round ones with many small boxes (pots, vases,

@@ -29,7 +29,7 @@ import { stylize } from '../render/style'
 import { withGlow } from '../render/glow'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
-import { buildSmoothGeometry } from './smoothMesh'
+import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
@@ -221,6 +221,7 @@ export class ModelLibrary {
     let furGeo = this.geometries.get(key + '|fur')
     if (!geo) {
       const data = buildSmoothGeometry(model, pivot, round)
+      if (def.softNormals) softenNormals(data, def.softNormals)
       geo = toGeometry(data, resolveColors(model, def, colors))
       // fur amount per vertex from the palette character it was painted with
       const chars = Object.keys(def.palette)
@@ -486,16 +487,27 @@ export class ModelLibrary {
   rigGeometry(
     id: string,
     opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> },
-    cb: (geo: BufferGeometry, scale: number, key: string, at: [number, number, number], material: Material) => void,
+    cb: (
+      geo: BufferGeometry,
+      scale: number,
+      key: string,
+      at: [number, number, number],
+      material: Material,
+      part: { root: string; pivot: [number, number, number] },
+    ) => void,
   ): void {
     const rig = this.rigs.get(id)
     if (!rig) return void log.warn(`unknown rig "${id}"`)
     const scale = opts.scale ?? rig.scale
     for (const part of rig.parts) {
+      // the top part it hangs from: leaning that one moves this one too
+      let root = part
+      while (root.parent) root = rig.parts.find((q) => q.name === root.parent) ?? { ...root, parent: undefined }
+      const where = { root: root.name, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
       const modelId = opts.parts?.[part.name] ?? part.model
       this.withModel(modelId, (model, def) => {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
-        if (geo.index!.count) cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo))
+        if (geo.index!.count) cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo), where)
       })
     }
   }
@@ -543,6 +555,7 @@ export class ModelLibrary {
     let geo = this.geometries.get(key)
     if (!geo && round) {
       const data = buildSmoothGeometry(model, pivot, { ...round, keep: round.keep ?? 0.62 })
+      if (def.softNormals) softenNormals(data, def.softNormals)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)

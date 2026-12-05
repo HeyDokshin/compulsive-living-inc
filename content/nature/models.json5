@@ -23,20 +23,22 @@
   {
     id: 'nature:canopy',
     palette: {"l": "#7cc45e", "d": "#5aa64a", "h": "#9ad97a"},
-    // a cloud of rounded caps (a big core, caps all round, a crown on top), lit on top, shaded below
-    fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 7, strength: 0.85, always: true },
+    // a solid cloud of round lumps (a big core, a ring of lumps, shoulders, a top): lit on top, shaded below
+    fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 7, strength: 0.7, always: true },
+    // solid all through; normals pulled toward a ball so the light rolls over it like one soft crown
+    softNormals: 0.55,
     layers: [
-      ['..............', '..............', '..............', '..............', '..............', '..............', '.ddd..ld......', '.ldd..ld......', '..ld..........', '..............', '..............', '..............', '..............', '..............'],
-      ['..............', '..............', '..............', '.........dd...', '......dddddl..', '.dddddddlddl..', 'ldldddldlldd..', 'dddddddddddd..', 'dddldddddddd..', '.ddl..ddlldd..', '.......ddd....', '.......ddl....', '.......dl.....', '..............'],
-      ['..............', '......ddd.....', '...ldldddd....', '...dddlddldd..', '.ddddddlddddd.', 'lddddddddllld.', 'dddddddllddd..', 'dddlddddddddd.', 'ddddldddddddd.', '.ddddddddldll.', '....d.dddldd..', '......ddddd...', '......dddd....', '.......dd.....'],
-      ['......ddd.....', '.....ddddd....', '...llldddd....', '..llllddllll..', '.lllllllllldl.', 'lllllllddllhl.', 'lllllhlllldld.', 'hlldllldlllll.', 'llllllldlllld.', '.lllddlllllll.', '...dddlllllh..', '...lddlllll...', '.....lhllhl...', '......llll....'],
-      ['......llll....', '.....hlllll...', '...llllllll...', '..llddllllld..', '..lllhlllllh..', 'hhllllhllllld.', 'hlllllhllllh..', 'lllllllllllhh.', 'hlhllllllldlh.', '.hdllllllllhh.', '..lllllhlll...', '...llllllhl...', '....lllhlll...', '......llll....'],
-      ['......lhll....', '.....llllll...', '...hhdllldl...', '..hhlllllll...', '..hdlddllll...', '..hhddldldlh..', '.hhdllllhdl...', '.hhldllllll...', '.dhlllllddhh..', '..hlllldddh...', '..hllllllll...', '...lllllllh...', '....llhlllh...', '.......hhh....'],
-      ['......lhh.....', '.....hllll....', '.....hdlll....', '....lllllh....', '....lllllll...', '....llhdlll...', '...lllddlll...', '...lllldllh...', '...lllldld....', '...llllldl....', '...hlhllll....', '...hhlhhhd....', '.......llh....', '..............'],
-      ['..............', '......hhl.....', '......hhhh....', '....hhhlh.....', '....hhlllll...', '....hllllll...', '...llldlhll...', '...llllllll...', '...llllllh....', '...llllldh....', '....h.lhhh....', '..............', '..............', '..............'],
-      ['..............', '..............', '..............', '..............', '.....hh.hd....', '.....hhhhhh...', '....hhllhhh...', '...hhhllhh....', '...hhhlhh.....', '....hl.hh.....', '..............', '..............', '..............', '..............'],
-      ['..............', '..............', '..............', '..............', '..............', '..............', '......hh......', '......hh......', '..............', '..............', '..............', '..............', '..............', '..............'],
-      ['..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............', '..............'],
+      ['..............', '..............', '..............', '..............', '..............', '......dd......', '.....dddd.....', '.....dddd.....', '......dd......', '..............', '..............', '..............', '..............', '..............'],
+      ['..............', '..............', '..............', '..............', '.....dddd.....', '....ddlldd....', '....dddddd....', '....dllddd....', '....dddddd....', '.....dddd.....', '..............', '..............', '..............', '..............'],
+      ['..............', '..............', '.....dd..dd...', '.....ddddddd..', '...ddddllddd..', '..dddldlddd...', '..ddddldlld...', '...dddllddd...', '...dlddlldd...', '...ddllldd....', '...ddddddd....', '......dddd....', '.......dd.....', '..............'],
+      ['..............', '......d.......', '....ddddddld..', '....dldldlll..', '.dddlldllldl..', '.dlllllldldd..', '.ddldldddddd..', '..ddlllddddd..', '..dddllddlld..', '..dlllddlddd..', '...ldddldl....', '....ddldld....', '......dldd....', '..............'],
+      ['..............', '.....dl.......', '....llllddll..', '..ddllllllll..', '.llllllldldld.', '.lllddllllld..', '.lldllldllll..', '.dllllllldlld.', '..dlldlllllld.', '..llllldllll..', '..dldllllld...', '....llldll....', '......lldl....', '..............'],
+      ['..............', '..............', '....lllldlh...', '..llllhlhdll..', '.hllhlllllll..', '.lllllhdlhdh..', '.dlllhllhlll..', '.llllllllldll.', '..llldllllll..', '..llllllllll..', '...lldldll....', '......llld....', '......llhl....', '..............'],
+      ['..............', '..............', '.....ll.......', '....llllhhh...', '..hhhhllllh...', '.hhlllllhlll..', '.hhdlhllhddl..', '..lhllldlllh..', '..ldllldllhh..', '...dllllllh...', '.....hdddl....', '......hhl.....', '..............', '..............'],
+      ['..............', '..............', '.....hh.......', '....lhdh......', '....hlldlll...', '....llldlllh..', '...lldlllllh..', '..hhhhllllh...', '..hlllllhl....', '...llhllll....', '......hhll....', '.......hh.....', '..............', '..............'],
+      ['..............', '..............', '..............', '....hhh.......', '....hhhhhhl...', '....hhlhlhh...', '....hllllhh...', '...hhldllh....', '...lhdlldh....', '...lhhhhhh....', '.......hhh....', '..............', '..............', '..............'],
+      ['..............', '..............', '..............', '..............', '..............', '.....hhhl.....', '.....hllh.....', '.....hllh.....', '.....hhlh.....', '..............', '..............', '..............', '..............', '..............'],
+      ['..............', '..............', '..............', '..............', '..............', '..............', '......hl......', '......hl......', '..............', '..............', '..............', '..............', '..............', '..............'],
     ],
   },
   // Small apple hanging on the tree

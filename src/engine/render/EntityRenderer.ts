@@ -18,7 +18,7 @@ import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
-import { BlobBatch, ModelBatches } from './Batches'
+import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
 import { stylize } from './style'
 
 /**
@@ -28,6 +28,8 @@ import { stylize } from './style'
  */
 export class EntityRenderer {
   private prev = new WeakMap<Entity, Transform>()
+  /** Parts leaning this frame (a shaken tree's crown), batched or not. */
+  private tilts = new WeakMap<Entity, PartTilt>()
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
   private silhouetteMaterials = new Map<string, MeshBasicMaterial>()
@@ -116,7 +118,9 @@ export class EntityRenderer {
         view.visible = visible
       }
       if (!visible) continue
-      if (batched) this.batches.place(spec, x, y, z, rotY)
+      const tilt = this.tilts.get(e)
+      if (batched) this.batches.place(spec, x, y, z, rotY, tilt)
+      else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Parts may load asynchronously; look for new meshes now and then, not every frame.
       if (view && e.silhouette && (this.frame + (e.uid ?? 0)) % 15 === 0) this.applySilhouette(view, e.silhouette)
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
@@ -152,6 +156,24 @@ export class EntityRenderer {
         this.leaving.splice(i, 1)
       }
     }
+  }
+
+  /**
+   * Lean a part of an entity's model (radians round x and z of the part's pivot, in the entity's own
+   * frame) — drawn so until changed; `part` null stands it straight again. Works on instanced models
+   * too, so a shaken tree sways where it stands instead of being rebuilt.
+   */
+  tilt(e: Entity, part: string | null, x = 0, z = 0): void {
+    const was = this.tilts.get(e)
+    if (part === null) {
+      if (was) e.view?.getObjectByName(was.part)?.rotation.set(0, 0, 0)
+      this.tilts.delete(e)
+      return
+    }
+    if (was && was.part === part) {
+      was.x = x
+      was.z = z
+    } else this.tilts.set(e, { part, x, z })
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */

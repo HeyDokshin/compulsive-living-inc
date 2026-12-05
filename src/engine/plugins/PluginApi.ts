@@ -164,6 +164,12 @@ export interface PluginApi {
     setModel(entity: Entity, model: NonNullable<Entity['model']>): void
     /** Rebuild an entity's 3D view after changing its `model` (e.g. recolored clothes, another rig). */
     refreshView(entity: Entity): void
+    /**
+     * Lean a part of an entity's rig (radians round x and z at the part's pivot, in the entity's own
+     * frame; parts hanging from it go along) until changed — also for `instanced` models, which stay
+     * batched. `part` null stands it straight. Call each frame of an animation (a tree shaking).
+     */
+    tilt(entity: Entity, part: string | null, x?: number, z?: number): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
     /**

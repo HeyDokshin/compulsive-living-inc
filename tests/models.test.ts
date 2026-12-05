@@ -104,4 +104,60 @@ describe('voxel models', () => {
     // no hole in the box: every cell of the body is filled
     for (let y = 0; y < 6; y++) for (let z = 0; z < 8; z++) for (let x = 0; x < 8; x++) expect(voxelAt(m, x, y, z)).toBeGreaterThan(0)
   })
+
+  it('the tree crown is solid: no air inside, no gaps up a column, one piece', () => {
+    const defs = (JSON5.parse(readFileSync('content/nature/models.json5', 'utf8')) as unknown[]).map((m) => ModelDefSchema.parse(m))
+    const def = defs.find((d) => d.id === 'nature:canopy')!
+    expect(def.softNormals).toBeGreaterThan(0)
+    const m = parseLayers(def.layers!, def.palette!)
+    const [W, H, D] = m.size
+    const full = (x: number, y: number, z: number) => voxelAt(m, x, y, z) > 0
+    // flood the air from outside: every empty cell is reached, so nothing hollow hides inside
+    const seen = new Set<number>()
+    const key = (x: number, y: number, z: number) => ((y + 1) * (D + 2) + z + 1) * (W + 2) + x + 1
+    const todo: [number, number, number][] = [[-1, -1, -1]]
+    seen.add(key(-1, -1, -1))
+    while (todo.length) {
+      const [x, y, z] = todo.pop()!
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+        const nx = x + dx, ny = y + dy, nz = z + dz
+        if (nx < -1 || ny < -1 || nz < -1 || nx > W || ny > H || nz > D) continue
+        const inside = nx >= 0 && ny >= 0 && nz >= 0 && nx < W && ny < H && nz < D
+        if ((inside && full(nx, ny, nz)) || seen.has(key(nx, ny, nz))) continue
+        seen.add(key(nx, ny, nz))
+        todo.push([nx, ny, nz])
+      }
+    }
+    let solid = 0
+    for (let y = 0; y < H; y++)
+      for (let z = 0; z < D; z++)
+        for (let x = 0; x < W; x++) {
+          if (full(x, y, z)) solid++
+          else expect(seen.has(key(x, y, z)), `air shut in at ${x},${y},${z}`).toBe(true)
+        }
+    expect(solid).toBeGreaterThan(W * H * D * 0.25)
+    // up any column, the leaves run unbroken from the lowest to the highest
+    for (let z = 0; z < D; z++)
+      for (let x = 0; x < W; x++) {
+        const ys = Array.from({ length: H }, (_, y) => y).filter((y) => full(x, y, z))
+        if (ys.length) expect(ys.length, `gap in column ${x},${z}`).toBe(ys[ys.length - 1]! - ys[0]! + 1)
+      }
+    // and it is one piece
+    const first = (() => {
+      for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (full(x, y, z)) return [x, y, z] as const
+      throw new Error('empty crown')
+    })()
+    const joined = new Set([key(...first)])
+    const stack = [first as readonly [number, number, number]]
+    while (stack.length) {
+      const [x, y, z] = stack.pop()!
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
+        const nx = x + dx, ny = y + dy, nz = z + dz
+        if (nx < 0 || ny < 0 || nz < 0 || nx >= W || ny >= H || nz >= D || !full(nx, ny, nz) || joined.has(key(nx, ny, nz))) continue
+        joined.add(key(nx, ny, nz))
+        stack.push([nx, ny, nz])
+      }
+    }
+    expect(joined.size).toBe(solid)
+  })
 })

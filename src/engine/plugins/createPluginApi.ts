@@ -107,6 +107,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
+      tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
       setModel: (e, model) => {
         // a plain assignment would not put a new component into the ECS queries (nothing would draw it)
         if (e.model) {

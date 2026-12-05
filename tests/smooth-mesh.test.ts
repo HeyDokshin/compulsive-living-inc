@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSmoothGeometry } from '../src/engine/models/smoothMesh'
+import { buildSmoothGeometry, softenNormals } from '../src/engine/models/smoothMesh'
 import { parseLayers } from '../src/engine/models/voxelModel'
 
 const cube = parseLayers(
@@ -58,5 +58,29 @@ describe('smooth meshes for round characters', () => {
     )
     const e = buildSmoothGeometry(ear, [0, 0, 0], opts)
     expect(e.max[1]).toBeGreaterThan(3)
+  })
+})
+
+describe('soft normals for a crown', () => {
+  // two points either side of the middle, both facing straight up
+  const data = () => ({ position: [-1, 0, 0, 1, 0, 0], normal: [0, 1, 0, 0, 1, 0] })
+
+  it('leaves normals alone at zero and turns them out of the middle at one', () => {
+    const a = data()
+    softenNormals(a, 0)
+    expect([...a.normal]).toEqual([0, 1, 0, 0, 1, 0])
+    const b = data()
+    softenNormals(b, 1)
+    expect(b.normal[0]).toBeCloseTo(-1)
+    expect(b.normal[3]).toBeCloseTo(1)
+    expect(b.normal[1]).toBeCloseTo(0)
+  })
+
+  it('blends part way and keeps them unit length', () => {
+    const c = data()
+    softenNormals(c, 0.5)
+    expect(c.normal[3]).toBeGreaterThan(0.5)
+    expect(c.normal[4]).toBeGreaterThan(0.5)
+    for (let i = 0; i < 6; i += 3) expect(Math.hypot(c.normal[i]!, c.normal[i + 1]!, c.normal[i + 2]!)).toBeCloseTo(1)
   })
 })
