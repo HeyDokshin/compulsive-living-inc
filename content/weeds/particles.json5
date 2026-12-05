@@ -1,0 +1,5 @@
+// Bits of blade and soil when a weed comes out.
+[
+  { id: 'weeds:pull', count: 9, colors: ['#6fae4c', '#8cc865', '#a77b55'], size: [0.05, 0.1], speed: [1, 2], spread: 1,
+    gravity: 6, drag: 1, life: [0.4, 0.7], radius: 0.2, spin: 4 },
+]

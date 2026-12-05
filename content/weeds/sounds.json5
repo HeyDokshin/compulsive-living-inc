@@ -1,0 +1,7 @@
+// A tuft torn out of the turf: a short rip and a soft thump of soil.
+[
+  { id: 'weeds:pull', volume: 0.7, pitchJitter: 0.08, layers: [
+    { wave: 'noise', duration: 0.12, gain: 0.22, filter: { type: 'bandpass', freq: 1800, freqEnd: 900, q: 1.2 } },
+    { wave: 'sine', freq: 180, freqEnd: 120, delay: 0.08, duration: 0.09, gain: 0.16 },
+  ] },
+]

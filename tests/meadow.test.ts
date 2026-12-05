@@ -102,6 +102,7 @@ describe('meadow shapes', async () => {
     lily: s.lilyShape(),
     bush: s.bushShape(),
     bloom: s.bloomShape(0.24),
+    weed: s.weedShape(0.5, 2),
   }
   it.each(Object.entries(all))('%s is a sound mesh standing on the ground', (name, m) => {
     const n = m.position.length / 3

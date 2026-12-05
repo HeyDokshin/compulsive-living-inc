@@ -1,0 +1,16 @@
+// Weeds (drawn as text, see content/core/models.json5 for the format). Scale 1/16.
+[
+  // Pulled weeds, roots and all
+  {
+    id: 'weeds:bunch',
+    scale: 0.0625,
+    palette: {"g": "#6fae4c", "G": "#5a9640", "r": "#a77b55"},
+    layers: [
+      ['.....', '.rrr.', '.rrr.', '.....'],
+      ['..g..', '.ggg.', '.ggg.', '..g..'],
+      ['..g..', '.gGg.', '.gGg.', '.....'],
+      ['.g...', '..G..', '..g.g', '.....'],
+      ['.....', '.g...', '....g', '.....'],
+    ],
+  },
+]
