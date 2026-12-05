@@ -186,6 +186,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.world.sea
       },
       pick: (clientX, clientY) => game.renderer.pick(clientX, clientY),
+      pickThrough: (skip) => track(game.renderer.pickThrough(skip)),
       blockerAt: (x, z) => game.blockers.at(x, z),
       updateBlocker: (e) => game.blockers.update(e),
       getBlock: (x, y, z) => game.world.getBlock(x, y, z),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces } from '../src/plugins/rooms/shell'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces } from '../src/plugins/rooms/shell'
 
 const box = { x0: 10, z0: 20, w: 8, d: 6 }
 
@@ -81,5 +81,24 @@ describe('room shell', () => {
     const night = dayBlend(keys, 1)
     expect([night.i, night.j]).toEqual([2, 0])
     expect(night.k).toBeCloseTo(0.5)
+  })
+
+  it('lets clicks through the walls drawn low, not the floor under them or the far walls', () => {
+    const box = { x0: 10, z0: 20, w: 6, d: 5 }
+    const low = new Set(['south', 'east'] as const)
+    // the south wall (z = 24), corners included, from the floor up
+    expect(cutAway(box, 9, low, 12, 9, 24)).toBe(true)
+    expect(cutAway(box, 9, low, 10, 11, 24)).toBe(true)
+    expect(cutAway(box, 9, low, 15, 12, 24)).toBe(true)
+    // the east wall between the corners
+    expect(cutAway(box, 9, low, 15, 10, 22)).toBe(true)
+    // the floor block under a low wall stays, as do the far walls, the room and outside
+    expect(cutAway(box, 9, low, 12, 8, 24)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 10, 20)).toBe(false)
+    expect(cutAway(box, 9, low, 10, 10, 22)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 9, 22)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 9, 25)).toBe(false)
+    expect(cutAway(box, 9, low, 16, 9, 22)).toBe(false)
+    expect(cutAway(box, 9, new Set(), 12, 9, 24)).toBe(false)
   })
 })

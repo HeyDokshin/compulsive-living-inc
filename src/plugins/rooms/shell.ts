@@ -53,6 +53,17 @@ export function sideOf(box: RoomBox, x: number, z: number): Side | null {
 }
 
 /**
+ * Is block (x, y, z) part of a wall that is cut low for the camera (`low`: the sides drawn low)? Such
+ * blocks are still solid to walk into, but clicks go through them to what is drawn behind. The floor
+ * under the wall (below `floorY`) stays.
+ */
+export function cutAway(box: RoomBox, floorY: number, low: ReadonlySet<Side>, x: number, y: number, z: number): boolean {
+  if (y < floorY || x < box.x0 || z < box.z0 || x >= box.x0 + box.w || z >= box.z0 + box.d) return false
+  const side = sideOf(box, x, z)
+  return side !== null && low.has(side)
+}
+
+/**
  * The four walls of a room with their openings (door and window cells on the ring). Neighbouring
  * opening cells of one kind merge (a double door). North / south walls run the full width (they
  * close the corners); west / east fit between them.

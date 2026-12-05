@@ -457,6 +457,23 @@ export class Renderer {
     return snowLift(x, z, s)
   }
 
+  /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
+  private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
+  private readonly pickHit = (x: number, y: number, z: number): boolean => {
+    if (this.world.get(x, y, z) === 0) return false
+    for (const skip of this.pickSkips) if (skip(x, y, z)) return false
+    return true
+  }
+
+  /** Let picking pass through the blocks `skip` says yes to (until the returned function is called). */
+  pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void {
+    this.pickSkips.push(skip)
+    return () => {
+      const i = this.pickSkips.indexOf(skip)
+      if (i >= 0) this.pickSkips.splice(i, 1)
+    }
+  }
+
   pick(clientX: number, clientY: number): VoxelHit | null {
     const r = this.renderer.domElement.getBoundingClientRect()
     const nx = ((clientX - r.left) / r.width) * 2 - 1
@@ -464,8 +481,7 @@ export class Renderer {
     const cam = this.iso.camera
     const o = this.pickOrigin.set(nx, ny, -1).unproject(cam)
     cam.getWorldDirection(this.pickDir)
-    const v = this.world
-    return pickCurved(o, this.pickDir, (x, y, z) => v.get(x, y, z) !== 0, 1200, {
+    return pickCurved(o, this.pickDir, this.pickHit, 1200, {
       k: this.cfg.style.curvature,
       center: this.iso.target,
       forward: this.iso.forwardXZ(),

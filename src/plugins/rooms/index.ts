@@ -5,11 +5,12 @@
  * that darken towards the walls, windows with the sky of the hour behind them (stars at night, rain
  * running down the glass), curtains, sills, light falling through the windows with dust drifting in
  * it, wall lamps that glow in the evening, a door with its frame and a mat. Walls between the room and
- * the camera stay low, like a dollhouse, and follow the camera round.
+ * the camera stay low, like a dollhouse, and follow the camera round; clicks pass through what they
+ * no longer show.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
 import { MeshBuilder } from './geometry'
-import { dayBlend, facesCamera, floorShade, planWalls, wallPieces, type RoomBox, type WallRun } from './shell'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
 
 export type { RoomBox } from './shell'
 
@@ -643,6 +644,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   let drawn = 0
   let drawTo = 0
   let lastTime = 0
+  // the walls drawn low let clicks through to the floor and things behind them
+  const low = new Set<Side>()
+  const unpick = api.world.pickThrough((x, y, z) => low.size > 0 && cutAway(box, Y, low, x, y, z))
   const state: Live = {
     lights: true,
     update(time, yaw, sky, light, grey, night, rain, c) {
@@ -654,10 +658,12 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       const shut = 1 - 0.85 * drawn
       if (yaw !== lastYaw) {
         lastYaw = yaw
+        low.clear()
         for (const v of views) {
           const near = facesCamera(v.run, yaw)
           v.full.visible = !near
           v.low.visible = near
+          if (near) low.add(v.run.side)
         }
         for (const w of windowViews) {
           const near = facesCamera(w.run, yaw)
@@ -703,6 +709,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       drawTo = closed ? 1 : 0
     },
     dispose() {
+      unpick()
       live.delete(state)
       root.removeFromParent()
       for (const d of disposables) d.dispose()

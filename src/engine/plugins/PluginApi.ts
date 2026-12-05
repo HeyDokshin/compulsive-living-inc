@@ -192,6 +192,12 @@ export interface PluginApi {
     updateBlocker(entity: Entity): void
     /** The voxel under a screen point (client pixels), e.g. the mouse — curvature-corrected. */
     pick(clientX: number, clientY: number): VoxelHit | null
+    /**
+     * Let `pick` pass through the blocks `skip` says yes to — solid but not drawn where they are
+     * (a room's walls cut low for the camera). Called per block on the ray: keep it cheap. Returns
+     * the undo; undone with the plugin too.
+     */
+    pickThrough(skip: (x: number, y: number, z: number) => boolean): () => void
     getBlock(x: number, y: number, z: number): string
     /** Edits go through the `world:beforeSetBlock` hook and emit `world:blockChanged`. */
     setBlock(x: number, y: number, z: number, id: string): boolean
