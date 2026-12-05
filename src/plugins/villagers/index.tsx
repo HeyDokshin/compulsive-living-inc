@@ -32,6 +32,8 @@ export interface VillagerDef extends RegistryEntry {
   she: boolean
   animal: string
   head: string
+  /** Relative body scale (1 = player size; bears/deer slightly taller, mice/hedgehogs smaller). */
+  scale?: number
   personality: string
   phrase: string
   colors: Record<string, string>
@@ -200,6 +202,7 @@ export default definePlugin({
         she: z.boolean().default(false),
         animal: z.string(),
         head: z.string(),
+        scale: z.number().min(0.75).max(1.25).default(1),
         personality: z.string(),
         phrase: z.string(),
         colors: z.record(z.string(), z.string()).default({}),
@@ -327,12 +330,13 @@ export default definePlugin({
     }
     const spawnBody = (v: VillagerDef, home: Entity) => {
       const d = door(home)
+      const s = v.scale ?? 1
       return api.entities.spawn({
         name: v.name,
         transform: { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', palette: v.colors, parts: { head: v.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette: v.colors, parts: { head: v.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: 0.34 * s, opacity: 0.3 },
         villager: { id: v.id },
         inventory: { slots: [{ id: cfg.tool, count: 1 }], equipped: 0 },
       })
@@ -965,6 +969,78 @@ export default definePlugin({
             return `${(v?.name ?? rid).padEnd(10)} ${'♥'.repeat(hearts(r.points))}${'♡'.repeat(5 - hearts(r.points))} ${cfg.levels[hearts(r.points)]} · ${b?.asleep ? 'спит' : (b?.activity ?? '')}${r.request ? ` · просит ${r.request.label}` : ''}${r.leaving >= 0 ? ' · собирается уезжать' : ''}`
           })
           .join('\n')
+      },
+    })
+    const lineupProps: Entity[] = []
+    let lineupActive = false
+    const clearLineup = () => {
+      for (const e of lineupProps) if (api.entities.world.has(e)) api.entities.despawn(e)
+      lineupProps.length = 0
+      if (lineupActive) {
+        lineupActive = false
+        api.render.camera.cut(false, 0.25)
+      }
+    }
+    api.events.on('session:started', clearLineup)
+    api.events.on('interior:changed', clearLineup)
+    api.onDispose(clearLineup)
+
+    const DEFAULT_LINEUP = ['villagers:iriska', 'villagers:bublik', 'villagers:ugu', 'villagers:kolyuchka', 'villagers:ponchik', 'villagers:pryg']
+    api.commands.register({
+      name: 'lineup',
+      description: 'Линейка персонажей для сравнения с концептами: lineup [ids...] · lineup off — убрать',
+      usage: '[off | id1 id2 ...]',
+      run: (args) => {
+        if (args[0] === 'off') {
+          clearLineup()
+          return 'lineup off'
+        }
+        clearLineup()
+        const pl = player()
+        if (!pl) throw new Error('нет игрока')
+        const ids = args.length ? args.map((a) => (a.includes(':') ? a : `villagers:${a}`)) : DEFAULT_LINEUP
+        const list = ids.map((id) => defs.get(id)).filter((v): v is VillagerDef => !!v)
+        if (!list.length) throw new Error('нет таких жителей')
+        const px = pl.transform.x
+        const pz = pl.transform.z
+        const py = api.world.surfaceY(px, pz)
+        pl.transform.y = py
+        pl.transform.rotY = 0
+        const step = 1.12
+        const half = Math.floor(list.length / 2)
+        list.forEach((v, i) => {
+          const slot = i < half ? i - half : i - half + 1
+          const x = px + slot * step
+          const y = api.world.surfaceY(x, pz)
+          const s = v.scale ?? 1
+          lineupProps.push(
+            api.entities.spawn({
+              name: v.name,
+              transform: { x, y, z: pz, rotY: 0 },
+              model: {
+                shape: 'rig',
+                ref: 'core:chibi',
+                scale: s / 12,
+                palette: v.colors,
+                parts: { head: v.head },
+                size: [1, 1, 1],
+                color: '#fff',
+                anchor: 'bottom',
+              },
+              biped: { speed: 0 },
+              blobShadow: { radius: 0.34 * s, opacity: 0.3 },
+            }),
+          )
+        })
+        const cam = api.render.camera
+        cam.shot.target.set(px, py + 0.68, pz)
+        cam.shot.yaw = 0
+        cam.shot.pitch = 14
+        cam.shot.zoom = Math.max(2.6, Math.min(4.6, 26 / ((list.length + 1.8) * step)))
+        cam.shot.clip = 200
+        cam.cut(true, 0.05)
+        lineupActive = true
+        return `lineup: ${list.map((v) => v.name).join(', ')}`
       },
     })
   },

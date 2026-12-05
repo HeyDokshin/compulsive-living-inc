@@ -22,70 +22,69 @@ const Config = z.object({
   clump: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   tall: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
   /** Chances per cell. */
-  clover: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
-  pebbles: z.number().min(0).max(1).default(0.025).meta({ step: 0.005 }),
+  clover: z.number().min(0).max(1).default(0.09).meta({ step: 0.01 }),
+  pebbles: z.number().min(0).max(1).default(0.055).meta({ step: 0.005 }),
   shells: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
   reeds: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
   lilies: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
   /** Blades per tuft and their height (blocks). */
   blades: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
-  height: z.number().min(0.1).max(1).default(0.38).meta({ step: 0.01 }),
+  height: z.number().min(0.1).max(1).default(0.27).meta({ step: 0.01 }),
   reedHeight: z.number().min(0.2).max(2).default(0.95).meta({ label: 'reed height', step: 0.05 }),
   /** Sway (blocks at the tip, in a light breeze); how far around a walker the grass parts, and how much. */
-  sway: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
+  sway: z.number().min(0).max(0.5).default(0.06).meta({ step: 0.01 }),
   pushRadius: z.number().min(0.1).max(3).default(0.65).meta({ label: 'push radius', step: 0.05 }),
   pushStrength: z.number().min(0).max(2).default(1).meta({ label: 'push strength', step: 0.05 }),
   /** Screen pixels per block below which the grass has sunk into the ground, and above which it stands full. */
   fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
   fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),
-  /** Grass: root and tip by season, and the dry tint some patches lean to. */
-  grassRoot: color().default('#4f8c35'),
+  /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
+  grassRoot: color().default('#7bb24a'),
   grassTip: z
-    .object({ spring: color().default('#a9de6c'), summer: color().default('#8fcf55'), autumn: color().default('#d2b552'), winter: color().default('#9db07e') })
+    .object({ spring: color().default('#b4d966'), summer: color().default('#a2cc58'), autumn: color().default('#d6b458'), winter: color().default('#98ba56') })
     .prefault({}),
-  grassDry: color().default('#d9c766'),
-  dryAmount: z.number().min(0).max(1).default(0.35).meta({ label: 'dry patches', step: 0.05 }),
-  cloverColors: z.object({ root: color().default('#3f8a3a'), tip: color().default('#7fca5e') }).prefault({}),
-  stone: z.object({ root: color().default('#7d7a74'), tip: color().default('#cdc8bd') }).prefault({}),
+  grassDry: color().default('#d4c36e'),
+  dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
+  cloverColors: z.object({ root: color().default('#5b9a42'), tip: color().default('#92c966') }).prefault({}),
+  stone: z.object({ root: color().default('#8c8880'), tip: color().default('#d4cfc4') }).prefault({}),
   shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
-  reed: z.object({ root: color().default('#4f7d3c'), tip: color().default('#b9c97c'), head: color().default('#7a4a2b') }).prefault({}),
-  lily: z.object({ root: color().default('#3f8c45'), tip: color().default('#86c56a') }).prefault({}),
+  reed: z.object({ root: color().default('#5e8b46'), tip: color().default('#bfcc7e'), head: color().default('#7a4a2b') }).prefault({}),
+  lily: z.object({ root: color().default('#4c944c'), tip: color().default('#8dc870') }).prefault({}),
   /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
   bushes: z
     .object({
       edge: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
       near: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
       field: z.number().min(0).max(0.2).default(0.012).meta({ step: 0.002 }),
-      root: color().default('#356b2e'),
-      tip: color().default('#8ccc58'),
+      root: color().default('#508236'),
+      tip: color().default('#8fc056'),
       /** Some lean to this (flowering, or yellower). */
-      alt: color().default('#b6d36a'),
+      alt: color().default('#b7cf68'),
       sway: z.number().min(0).max(0.3).default(0.025).meta({ step: 0.005 }),
     })
     .prefault({}),
   /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
   blooms: z
     .object({
-      share: z.number().min(0).max(1).default(0.28).meta({ step: 0.01 }),
-      per: z.number().min(0).max(5).default(2.2).meta({ step: 0.1 }),
+      share: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+      per: z.number().min(0).max(5).default(2.4).meta({ step: 0.1 }),
       mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
-      height: z.number().min(0.05).max(0.8).default(0.24).meta({ step: 0.01 }),
-      stem: color().default('#4f8c35'),
-      leaf: color().default('#86c95e'),
-      colors: z.array(color()).length(4).default(['#fbf6ea', '#ffd45c', '#f5a0bd', '#b7a2f2']),
+      height: z.number().min(0.05).max(0.8).default(0.22).meta({ step: 0.01 }),
+      stem: color().default('#6ca444'),
+      leaf: color().default('#95ca64'),
+      colors: z.array(color()).length(4).default(['#fcf8ee', '#ffd96a', '#f5a8c2', '#bfb0f2']),
     })
     .prefault({}),
-  /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): height,
-   * seed stalks, colours, sway. */
+  /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
   weeds: z
     .object({
-      height: z.number().min(0.1).max(1.2).default(0.62).meta({ step: 0.01 }),
-      stalks: z.number().int().min(0).max(5).default(3).meta({ step: 1 }),
-      root: color().default('#355f27'),
-      tip: color().default('#6f9a3e'),
-      autumn: color().default('#a08a3a'),
-      head: color().default('#f3efe2'),
-      sway: z.number().min(0).max(0.3).default(0.05).meta({ step: 0.005 }),
+      height: z.number().min(0.1).max(1.2).default(0.36).meta({ step: 0.01 }),
+      stalks: z.number().int().min(0).max(5).default(2).meta({ step: 1 }),
+      root: color().default('#6b9d42'),
+      tip: color().default('#9dc462'),
+      autumn: color().default('#bfa654'),
+      head: color().default('#f5f0e2'),
+      sway: z.number().min(0).max(0.3).default(0.04).meta({ step: 0.005 }),
     })
     .prefault({}),
   /** Region size (blocks) of the grass meshes: whole regions off screen are skipped. */
@@ -231,8 +230,8 @@ const VERTEX_BODY = `
     inst = instanceColor.rgb;
   #endif
   vec3 base = instanceMatrix[3].xyz;
-  // snow hides a share of them (each its own turn), the far view sinks them into the ground
-  float grow = uGrow * step(uBuried, inst.g);
+  // far view sinks grass into the ground; snow hiding is handled spatially by stylize({ hideUnderSnow })
+  float grow = uGrow;
   transformed.y *= grow;
   transformed.xz *= mix(1.0, grow, 0.5);
   vec3 off = vec3(0.0);
@@ -258,10 +257,11 @@ const VERTEX_BODY = `
   // into the instance's own frame (it is only turned and scaled evenly)
   mat3 im = mat3(instanceMatrix);
   transformed += transpose(im) * off / dot(im[0], im[0]);
-  // colour: root to tip, the tip leaning to the alternative where the tint says
+  // colour: root matches lawn, tip leans warm sunlit or dry
   vec3 tip = mix(uTip, uAlt, smoothstep(0.55, 0.9, inst.r) * uAltAmount);
   // heads (petals, seed heads): one of four colours by the tint
-  vMeadowColor = shade < 0.0 ? uHeads[int(clamp(inst.r, 0.0, 0.999) * 4.0)] : mix(uRoot, tip, shade) * (0.92 + 0.16 * inst.r);
+  vMeadowColor = shade < 0.0 ? uHeads[int(clamp(inst.r, 0.0, 0.999) * 4.0)] : mix(uRoot, tip, shade) * (0.94 + 0.12 * inst.r);
+  vMeadowTip = max(0.0, shade);
 }
 `
 
@@ -315,7 +315,9 @@ class MeadowView {
         sway: 0,
       }
       this.looks.push(look)
-      this.materials.push(this.material(look))
+      // land plants vanish cleanly under snow slabs; water/beach plants (reeds, lilies, shells) stay
+      const hideUnderSnow = k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
+      this.materials.push(this.material(look, hideUnderSnow))
     }
     this.weedLook = {
       root: new this.T.Color(),
@@ -325,7 +327,7 @@ class MeadowView {
       altAmount: 0,
       sway: 0,
     }
-    this.weedMat = this.material(this.weedLook)
+    this.weedMat = this.material(this.weedLook, true)
     this.weeds = api.entities.world.with('weed', 'transform')
     const offAdd = this.weeds.onEntityAdded.subscribe(() => void (this.weedsDirty = true))
     const offRemove = this.weeds.onEntityRemoved.subscribe(() => void (this.weedsDirty = true))
@@ -342,7 +344,7 @@ class MeadowView {
     })
   }
 
-  private material(look: KindLook): Material {
+  private material(look: KindLook, hideUnderSnow: boolean): Material {
     const T = this.T
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
     const own = {
@@ -364,17 +366,27 @@ class MeadowView {
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, own, this.shared)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\n' + VERTEX_DECLS + 'varying vec3 vMeadowColor;')
+        .replace('#include <common>', '#include <common>\n' + VERTEX_DECLS + 'varying vec3 vMeadowColor;\nvarying float vMeadowTip;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX_BODY)
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vMeadowColor;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vMeadowColor;\nvarying float vMeadowTip;')
         // the instance colour holds data (tint, a random number), not a colour: only our own colour applies
         .replace('#include <color_fragment>', 'diffuseColor.rgb *= vMeadowColor;')
         // both sides of a blade lit alike: keep the upward-leaning normal instead of flipping it on the back
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
+        // warm backlit translucency on sunlit tips so grass & flowers read velvety, never dark spiky silhouettes
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          #if NUM_DIR_LIGHTS > 0
+            vec3 mView = normalize(vViewPosition);
+            float mBack = pow(clamp(dot(-mView, directLight.direction), 0.0, 1.0), 2.0);
+            reflectedLight.directDiffuse += diffuseColor.rgb * directLight.color * (0.08 + 0.24 * mBack) * vMeadowTip;
+          #endif`,
+        )
     }
-    mat.customProgramCacheKey = () => 'meadow'
-    return this.api.render.stylize(mat)
+    mat.customProgramCacheKey = () => (hideUnderSnow ? 'meadow-snow' : 'meadow')
+    return this.api.render.stylize(mat, { hideUnderSnow })
   }
 
   /** Make the shapes and colours again (their settings changed). */

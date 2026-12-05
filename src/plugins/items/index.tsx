@@ -353,6 +353,7 @@ export default definePlugin({
           // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
           const hold = model === PARCEL ? { tilt: 0, scale: cfg.parcelScale, grip: undefined } : items.get(id!)?.held
           const holder = new T.Group()
+          holder.name = 'held'
           // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
           // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
           const rigScale = hand.parent?.parent?.scale.x ?? 1 / 12

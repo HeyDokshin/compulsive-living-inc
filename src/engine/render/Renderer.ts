@@ -153,8 +153,8 @@ export class Renderer {
     const s = this.sun.shadow.camera
     s.near = 1
     s.far = 400
-    this.sun.shadow.bias = -0.0004
-    this.sun.shadow.normalBias = 0.04
+    this.sun.shadow.bias = -0.00035
+    this.sun.shadow.normalBias = 0.035
     this.scene.add(this.sun, this.sun.target, this.ambient, this.probe)
 
     this.atlas = new BlockAtlas()
@@ -339,6 +339,7 @@ export class Renderer {
     terrainUniforms.uPebbles.value = tr.pebbles
     terrainUniforms.uSnowDepth.value = tr.snowDepth
     terrainUniforms.uSnowEdge.value = tr.snowEdge
+    terrainUniforms.uSnowRimShadow.value = tr.snowRimShadow
     terrainUniforms.uSnowGlint.value = tr.snowGlint
     this.island.editFade = tr.editFade
     terrainUniforms.uVarietyScale.value = tr.varietyScale
@@ -735,6 +736,19 @@ export class Renderer {
       const first = plan.variants[slot * 2] ?? 0
       const count = plan.variants[slot * 2 + 1] ?? 0
       for (let k = 0; k < count; k++) if (first + k < mask.length) mask[first + k] = 1
+    }
+    // fallen leaves/petals gather on grass and soil, never as confetti across sand beaches or stone
+    const litterMask = u.uLitterMask.value
+    litterMask.fill(0)
+    const soilIds = new Set([...this.wearLook.on, 'core:grass', 'core:dirt'])
+    for (const id of soilIds) {
+      const b = this.palette.peek(id)
+      const slot = b !== undefined && table.detailTop && b < table.detailTop.length ? table.detailTop[b]! : -1
+      if (slot < 0 || slot >= litterMask.length) continue
+      litterMask[slot] = 1
+      const first = plan.variants[slot * 2] ?? 0
+      const count = plan.variants[slot * 2 + 1] ?? 0
+      for (let k = 0; k < count; k++) if (first + k < litterMask.length) litterMask[first + k] = 1
     }
   }
 

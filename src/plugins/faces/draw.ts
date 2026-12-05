@@ -26,6 +26,7 @@ const SIDES = [-1, 1] as const
 /** Brows that say something: [height above the eye in eye heights, tilt (+ = inner end down)]. */
 const BROWS: Partial<Record<Expression, readonly [number, number]>> = {
   angry: [1.05, 0.5],
+  focus: [1.08, 0.42],
   sad: [1.2, -0.4],
   worried: [1.25, -0.35],
   surprised: [1.6, 0],
@@ -43,31 +44,31 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
   const u = W / fw // pixels per voxel
   const X = (vx: number) => ((vx - (cx - fw / 2)) / fw) * W
   const Y = (vy: number) => (1 - (vy - (cy - fh / 2)) / fh) * H
-  const eyeColor = str(s.eyeColor, '#2a2230')
-  const gap = num(s.eyeGap, 1.5)
-  const eyeY = num(s.eyeY, 3.5)
-  const size = num(s.eyeSize, 0.8)
+  const eyeColor = str(s.eyeColor, '#2b1d17')
+  const gap = num(s.eyeGap, 1.55)
+  const eyeY = num(s.eyeY, 2.8)
+  const size = num(s.eyeSize, 0.72)
   const lids = num(s.lids, 0)
   const e = p.expr
   g.lineCap = 'round'
   g.lineJoin = 'round'
 
-  // blush first (under everything)
-  const blushAmount = e === 'shy' || e === 'love' ? 0.75 : e === 'joy' || e === 'happy' || e === 'wink' ? 0.5 : 0.3
+  // blush first (under everything): soft rosy oval cheeks right beneath outer eyes
+  const blushAmount = e === 'shy' || e === 'love' ? 0.72 : e === 'joy' || e === 'happy' || e === 'wink' ? 0.48 : 0.32
   if (s.blush !== false) {
-    g.fillStyle = str(s.blush, '#ff98ad')
+    g.fillStyle = str(s.blush, '#f795a4')
     g.globalAlpha = blushAmount
     for (const side of SIDES) {
       g.beginPath()
-      g.ellipse(X(cx + side * (gap + 0.55)), Y(eyeY - 1.05), 0.62 * u, 0.3 * u, 0, 0, Math.PI * 2)
+      g.ellipse(X(cx + side * (gap + 0.52)), Y(eyeY - 0.85), 0.64 * u, 0.34 * u, 0, 0, Math.PI * 2)
       g.fill()
     }
     g.globalAlpha = 1
   }
 
-  // eyes
-  const rx = 0.52 * size * u
-  const ry = 0.74 * size * u
+  // eyes: glossy round plush bead eyes
+  const rx = 0.56 * size * u
+  const ry = 0.64 * size * u
   const lx = p.lookX * 0.32 * u
   const ly = -p.lookY * 0.28 * u
   for (const side of SIDES) {
@@ -244,6 +245,12 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
       g.moveTo(mx - 0.3 * wide, my)
       g.quadraticCurveTo(mx - 0.15 * wide, my - 0.12 * wide, mx, my)
       g.quadraticCurveTo(mx + 0.15 * wide, my + 0.12 * wide, mx + 0.3 * wide, my)
+      break
+    case 'focus':
+      // tiny determined "3" / pursed mouth while aiming or fishing
+      g.moveTo(mx - 0.14 * wide, my - 0.1 * wide)
+      g.quadraticCurveTo(mx + 0.12 * wide, my - 0.04 * wide, mx - 0.04 * wide, my + 0.02 * wide)
+      g.quadraticCurveTo(mx + 0.14 * wide, my + 0.08 * wide, mx - 0.14 * wide, my + 0.14 * wide)
       break
     case 'thinking':
     case 'sleepy':

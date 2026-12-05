@@ -101,12 +101,14 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Рыбалка: тени рыб, поплавок, поклёвка и подсечка',
   dependsOn: ['items', 'collection', 'terrain'],
+  optionalDependsOn: ['faces'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const T = api.render.three
     const catalog = () => api.services.get('collection:catalog')
     const water = () => api.services.get('terrain:water')
+    const faces = () => (api.services.has('faces:control') ? api.services.get('faces:control') : null)
     const liquid = (id: string) => api.registry('blocks').isTagged(id, '#core:liquid')
 
     /** Top water cell of a column (y), or -1. */
@@ -297,16 +299,20 @@ export default definePlugin({
     const lineMat = new T.LineBasicMaterial({ color: '#f4f0e6', transparent: true, opacity: 0.85 })
     api.onDispose(() => (lineGeo.dispose(), lineMat.dispose(), mat.dispose()))
 
-    const endCast = () => {
+    const endCast = (mood?: 'neutral' | 'joy' | 'sad') => {
       if (!cast) return
+      const actor = cast.actor
       cast.bobber.removeFromParent()
       cast.line.removeFromParent()
       fx.hideMark()
       if (cast.fish && cast.fish.state !== 'flee') cast.fish.state = 'swim'
       cast = null
+      if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
+      else if (mood === 'sad') faces()?.show(actor, 'sad', 1.2)
+      else faces()?.show(actor, 'neutral', 0.15)
     }
-    api.onDispose(endCast)
-    api.events.on('session:started', endCast)
+    api.onDispose(() => endCast())
+    api.events.on('session:started', () => endCast())
 
     const scare = (f: Fish | null) => {
       if (!f) return
@@ -314,6 +320,8 @@ export default definePlugin({
       f.heading += Math.PI
       f.tx = f.x + Math.sin(f.heading) * 6
       f.tz = f.z + Math.cos(f.heading) * 6
+      fx.ripple(f.x, f.y + 0.24, f.z, 1.3, 0.7)
+      api.fx.burst('core:splash', { x: f.x, y: f.y + 0.18, z: f.z }, { amount: 0.45, scale: 0.6 })
     }
 
     const startCast = (actor: Entity, cx: number, cz: number, kind: string) => {
@@ -353,9 +361,11 @@ export default definePlugin({
         dip: 0,
         helped: false,
       }
-      fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.4)
+      fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.35, 0.85)
+      fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.95, 1.0, 0.14)
       api.audio.play('fishing:cast', { at: { x: cx + 0.5, z: cz + 0.5 } })
-      api.fx.burst('core:splash', { x: cx + 0.5, y: y + 0.85, z: cz + 0.5 }, { amount: 0.4, scale: 0.6 })
+      api.fx.burst('core:splash', { x: cx + 0.5, y: y + 0.85, z: cz + 0.5 }, { amount: 0.5, scale: 0.65 })
+      faces()?.show(actor, 'focus')
       return true
     }
 
@@ -369,19 +379,22 @@ export default definePlugin({
           const f = c.fish
           removeFish(f)
           c.fish = null
-          endCast()
-          api.fx.burst('core:splash', at, { amount: 1.2 })
-          fx.ripple(at.x, at.y + 0.08, at.z, 2)
+          endCast('joy')
+          api.fx.burst('core:splash', at, { amount: 1.4 })
+          fx.ripple(at.x, at.y + 0.08, at.z, 1.8, 0.8)
+          fx.ripple(at.x, at.y + 0.08, at.z, 2.5, 1.05, 0.14)
           api.render.shake(cfg.shake * 0.6, 0.25)
           catalog().celebrate(c.actor, f.species.id, at)
           return true
         }
         scare(c.fish)
         api.ui.toast(result === 'early' ? 'Слишком рано — рыба уплыла…' : 'Сорвалась…')
+        endCast('sad')
+        return true
       } else if (c.fish) {
         scare(c.fish)
       }
-      endCast()
+      endCast('neutral')
       return true
     }
 
@@ -517,7 +530,8 @@ export default definePlugin({
             c.nextNibble++
             c.dip = 0.35
             f.bump = 1
-            fx.ripple(c.x, c.y + 0.08, c.z, 0.9, 0.7)
+            fx.ripple(c.x, c.y + 0.08, c.z, 0.95, 0.7)
+            api.fx.burst('core:splash', { x: c.x, y: c.y, z: c.z }, { amount: 0.25, scale: 0.45 })
             api.audio.play('fishing:plop', { at: { x: c.x, z: c.z } })
           }
           if (!c.bit && c.since >= c.plan.biteAt) {
@@ -525,16 +539,18 @@ export default definePlugin({
             c.dip = 1
             f.bump = 1
             api.audio.play('fishing:bite', { at: { x: c.x, z: c.z } })
-            api.fx.burst('core:splash', { x: c.x, y: c.y, z: c.z }, { amount: 0.8 })
-            fx.ripple(c.x, c.y + 0.08, c.z, 1.6, 0.8)
-            fx.ripple(c.x, c.y + 0.08, c.z, 2.4, 1.1, 0.15)
+            api.fx.burst('core:splash', { x: c.x, y: c.y, z: c.z }, { amount: 1.0 })
+            fx.ripple(c.x, c.y + 0.08, c.z, 1.5, 0.75)
+            fx.ripple(c.x, c.y + 0.08, c.z, 2.2, 1.0, 0.12)
+            fx.ripple(c.x, c.y + 0.08, c.z, 2.8, 1.2, 0.24)
             fx.showMark(c.x, c.y + 1.15, c.z)
+            faces()?.show(c.actor, 'surprised', 1.0)
             api.render.shake(cfg.shake, 0.3)
           }
           if (c.bit && judgeReel(c.since, c.plan.biteAt, cfg.biteWindow) === 'late') {
             scare(f)
             c.fish = null
-            endCast()
+            endCast('sad')
             api.ui.toast('Сорвалась…')
             return
           }

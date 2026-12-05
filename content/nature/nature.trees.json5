@@ -7,6 +7,7 @@
   { id: 'nature:orange', name: 'Апельсин', fruitItem: 'core:orange', fruitModel: 'nature:fruit_orange', sapling: 'nature:sapling_orange' },
   { id: 'nature:oak', name: 'Дуб', sapling: 'nature:sapling_oak',
     seasons: {
-      autumn: { l: '#e8b04e', d: '#c98a3a', h: '#f2d27a' },
+      spring: { l: '#7db856', d: '#578c3d', h: '#a2d476' },
+      autumn: { l: '#e2a84c', d: '#be8036', h: '#f0cc76' },
     } },
 ]

@@ -4,8 +4,21 @@
     id: 'villagers:head_rabbit',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.7, "i": 0.25}, "length": 0.8, "density": 6, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.05, 3.5], r: [3.65, 3.15, 3.25] },
+        { kind: 'ellipsoid', key: 'S', at: [4, 2.05, 6.25], r: [1.55, 1.05, 1.15], k: 0.55 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.35, 7.25], r: [0.46, 0.34, 0.36], k: 0.2 },
+        // tall plush bunny ears with pink inner scoop
+        { kind: 'capsule', key: 's', a: [2.4, 5.5, 3.5], b: [2.1, 10.2, 3.3], r: 1.05, r2: 0.72, k: 0.45 },
+        { kind: 'capsule', key: 's', a: [5.6, 5.5, 3.5], b: [5.9, 10.2, 3.3], r: 1.05, r2: 0.72, k: 0.45 },
+        { kind: 'capsule', key: 'i', a: [2.4, 6.1, 4.15], b: [2.15, 9.5, 3.95], r: 0.52, r2: 0.35, k: 0.2 },
+        { kind: 'capsule', key: 'i', a: [5.6, 6.1, 4.15], b: [5.85, 9.5, 3.95], r: 0.52, r2: 0.35, k: 0.2 },
+      ],
+    },
+    fur: {"keys": {"s": 0.9, "S": 0.65, "i": 0.2}, "length": 0.48, "density": 9, "droop": 0.12, "thickness": 0.4},
+    face: {"center": [4, 2.9], "size": [7.4, 5.0], "front": 6.2, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.6, "eyeY": 3.25, "eyeSize": 0.7, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -24,8 +37,24 @@
     id: 'villagers:head_fox',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.8, "i": 0.3}, "length": 1.0, "density": 6, "droop": 0.35},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    // iconic plush fox (Concept 07): wide fluffy white cheeks, tapered pointed muzzle, dark nose, big triangular ears
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.2, 3.45], r: [3.65, 3.05, 3.2] },
+        { kind: 'ellipsoid', key: 'S', at: [1.5, 2.0, 4.35], r: [2.25, 1.45, 2.1], k: 0.8 },
+        { kind: 'ellipsoid', key: 'S', at: [6.5, 2.0, 4.35], r: [2.25, 1.45, 2.1], k: 0.8 },
+        { kind: 'capsule', key: 'S', a: [4, 2.05, 5.1], b: [4, 2.1, 7.65], r: 1.55, r2: 0.82, k: 0.55 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.45, 8.35], r: [0.58, 0.42, 0.46], k: 0.18 },
+        // large pointed triangular fox ears
+        { kind: 'cone', key: 's', a: [1.85, 5.2, 3.4], b: [0.85, 8.8, 3.6], ra: 1.55, rb: 0.32, k: 0.4 },
+        { kind: 'cone', key: 's', a: [6.15, 5.2, 3.4], b: [7.15, 8.8, 3.6], ra: 1.55, rb: 0.32, k: 0.4 },
+        { kind: 'cone', key: 'i', a: [1.85, 5.5, 4.2], b: [1.05, 8.1, 4.15], ra: 0.85, rb: 0.2, k: 0.2 },
+        { kind: 'cone', key: 'i', a: [6.15, 5.5, 4.2], b: [6.95, 8.1, 4.15], ra: 0.85, rb: 0.2, k: 0.2 },
+      ],
+    },
+    fur: {"keys": {"s": 0.9, "S": 0.8, "i": 0.2}, "length": 0.52, "density": 9, "droop": 0.14, "thickness": 0.4},
+    face: {"center": [4, 3.0], "size": [7.6, 5.2], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.65, "eyeY": 3.45, "eyeSize": 0.68, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.sSSSSs.', '........', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssSSSSss', '...SS...', '........'],
@@ -41,8 +70,21 @@
     id: 'villagers:head_bear',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.6, "i": 0.3}, "length": 1.1, "density": 5, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.5], r: [3.85, 3.25, 3.4] },
+        { kind: 'ellipsoid', key: 'S', at: [4, 2.05, 6.5], r: [1.85, 1.3, 1.45], k: 0.55 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.55, 7.8], r: [0.68, 0.48, 0.45], k: 0.2 },
+        // round teddy ears
+        { kind: 'ellipsoid', key: 's', at: [1.3, 5.85, 3.5], r: [1.35, 1.35, 0.9], k: 0.4 },
+        { kind: 'ellipsoid', key: 's', at: [6.7, 5.85, 3.5], r: [1.35, 1.35, 0.9], k: 0.4 },
+        { kind: 'ellipsoid', key: 'i', at: [1.3, 5.85, 4.1], r: [0.75, 0.75, 0.42], k: 0.2 },
+        { kind: 'ellipsoid', key: 'i', at: [6.7, 5.85, 4.1], r: [0.75, 0.75, 0.42], k: 0.2 },
+      ],
+    },
+    fur: {"keys": {"s": 0.95, "S": 0.55, "i": 0.2}, "length": 0.55, "density": 9, "droop": 0.12, "thickness": 0.42},
+    face: {"center": [4, 3.0], "size": [7.6, 5.2], "front": 6.2, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.65, "eyeY": 3.45, "eyeSize": 0.7, "mouthY": 1.65}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '..SSSS..', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', '..SSSS..', '........'],
@@ -57,7 +99,17 @@
     id: 'villagers:head_frog',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    face: {"center": [4, 4.4], "size": [8, 7.6], "front": 7, "erase": {"e": "s", "b": "s", "d": "s"}, "style": {"eyeGap": 2.5, "eyeY": 6.4, "mouthY": 1.5, "eyeSize": 0.95, "mouthWide": 1.8}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 2.75, 3.6], r: [3.95, 2.75, 3.35] },
+        { kind: 'ellipsoid', key: 'S', at: [4, 1.55, 5.2], r: [3.1, 1.35, 1.9], k: 0.7 },
+        // cute bulging frog eye bumps on top
+        { kind: 'ellipsoid', key: 's', at: [1.65, 5.6, 4.7], r: [1.55, 1.55, 1.5], k: 0.55 },
+        { kind: 'ellipsoid', key: 's', at: [6.35, 5.6, 4.7], r: [1.55, 1.55, 1.5], k: 0.55 },
+      ],
+    },
+    face: {"center": [4, 4.1], "size": [8, 7.2], "front": 5.8, "erase": {"e": "s", "b": "s", "d": "s"}, "style": {"eyeGap": 2.35, "eyeY": 5.75, "mouthY": 1.75, "eyeSize": 0.9, "mouthWide": 1.7}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sdddddds'],
@@ -73,8 +125,16 @@
     id: 'villagers:head_duck',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 0.6}, "length": 0.5, "density": 7, "droop": 0.2},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9, "mouth": "none"}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.5], r: [3.65, 3.1, 3.25] },
+        { kind: 'ellipsoid', key: 'y', at: [4, 2.05, 6.85], r: [1.75, 0.72, 1.55], k: 0.35 },
+        { kind: 'cone', key: 's', a: [4, 5.9, 3.5], b: [4.5, 7.6, 3.2], ra: 0.85, rb: 0.32, k: 0.35 },
+      ],
+    },
+    fur: {"keys": {"s": 0.55}, "length": 0.4, "density": 9, "droop": 0.1, "thickness": 0.38},
+    face: {"center": [4, 3.1], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.65, "eyeY": 3.45, "eyeSize": 0.72, "mouthY": 1.9, "mouth": "none"}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', '..yyyy..', '..yyyy..', '...yy...'],
@@ -90,8 +150,21 @@
     id: 'villagers:head_cat',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.7, "i": 0.2}, "length": 0.8, "density": 6, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.05, 3.5], r: [3.75, 3.0, 3.2] },
+        { kind: 'ellipsoid', key: 'S', at: [3.35, 1.95, 6.25], r: [1.05, 0.8, 0.95], k: 0.45 },
+        { kind: 'ellipsoid', key: 'S', at: [4.65, 1.95, 6.25], r: [1.05, 0.8, 0.95], k: 0.45 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.42, 7.05], r: [0.42, 0.3, 0.34], k: 0.18 },
+        { kind: 'cone', key: 's', a: [1.65, 5.1, 3.4], b: [0.95, 8.1, 3.55], ra: 1.35, rb: 0.3, k: 0.38 },
+        { kind: 'cone', key: 's', a: [6.35, 5.1, 3.4], b: [7.05, 8.1, 3.55], ra: 1.35, rb: 0.3, k: 0.38 },
+        { kind: 'cone', key: 'i', a: [1.65, 5.4, 4.1], b: [1.1, 7.5, 4.05], ra: 0.72, rb: 0.18, k: 0.2 },
+        { kind: 'cone', key: 'i', a: [6.35, 5.4, 4.1], b: [6.9, 7.5, 4.05], ra: 0.72, rb: 0.18, k: 0.2 },
+      ],
+    },
+    fur: {"keys": {"s": 0.85, "S": 0.65, "i": 0.2}, "length": 0.46, "density": 9, "droop": 0.12, "thickness": 0.4},
+    face: {"center": [4, 2.95], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.6, "eyeY": 3.35, "eyeSize": 0.72, "mouthY": 1.55}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -107,8 +180,22 @@
     id: 'villagers:head_sheep',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"w": 1, "s": 0.3}, "length": 1.3, "density": 4, "droop": 0.1, "thickness": 0.5},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "w", "b": "w"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 2.9, 3.9], r: [3.25, 2.85, 3.1] },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.2, 7.0], r: [0.48, 0.34, 0.36], k: 0.2 },
+        // fluffy wool cloud surrounding face & drooping ears
+        { kind: 'ellipsoid', key: 'w', at: [4, 5.55, 3.2], r: [4.25, 2.35, 3.8], k: 0.65 },
+        { kind: 'ellipsoid', key: 'w', at: [4, 3.3, 1.4], r: [4.1, 3.0, 2.2], k: 0.65 },
+        { kind: 'ellipsoid', key: 'w', at: [1.0, 4.4, 3.4], r: [1.8, 1.9, 2.0], k: 0.65 },
+        { kind: 'ellipsoid', key: 'w', at: [7.0, 4.4, 3.4], r: [1.8, 1.9, 2.0], k: 0.65 },
+        { kind: 'ellipsoid', key: 'S', at: [0.25, 3.0, 3.8], r: [1.2, 0.72, 0.75], rot: [0, 0, 22], k: 0.3 },
+        { kind: 'ellipsoid', key: 'S', at: [7.75, 3.0, 3.8], r: [1.2, 0.72, 0.75], rot: [0, 0, -22], k: 0.3 },
+      ],
+    },
+    fur: {"keys": {"w": 1, "s": 0.25}, "length": 0.75, "density": 7, "droop": 0.08, "thickness": 0.48},
+    face: {"center": [4, 2.85], "size": [7.2, 4.8], "front": 6.2, "erase": {"e": "w", "b": "w"}, "style": {"eyeGap": 1.45, "eyeY": 3.15, "eyeSize": 0.7, "mouthY": 1.55}},
     layers: [
       ['.wwwwww.', '.wwwwww.', '.wwwwww.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.'],
       ['wwwwwwww', 'wwwwwwww', 'wwwwwwww', 'wssssssw', 'wssssssw', 'wssssssw', 'wssnnssw'],
@@ -123,8 +210,21 @@
     id: 'villagers:head_mouse',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 0.8, "S": 0.6, "i": 0.2}, "length": 0.6, "density": 7, "droop": 0.25},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.0, 3.45], r: [3.55, 2.95, 3.15] },
+        { kind: 'capsule', key: 'S', a: [4, 2.05, 5.2], b: [4, 2.1, 7.25], r: 1.35, r2: 0.65, k: 0.5 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.32, 7.85], r: [0.46, 0.36, 0.36], k: 0.18 },
+        // big round plush mouse ears
+        { kind: 'ellipsoid', key: 's', at: [1.0, 5.8, 3.5], r: [1.95, 1.95, 0.72], k: 0.35 },
+        { kind: 'ellipsoid', key: 's', at: [7.0, 5.8, 3.5], r: [1.95, 1.95, 0.72], k: 0.35 },
+        { kind: 'ellipsoid', key: 'i', at: [1.0, 5.8, 4.0], r: [1.3, 1.3, 0.38], k: 0.18 },
+        { kind: 'ellipsoid', key: 'i', at: [7.0, 5.8, 4.0], r: [1.3, 1.3, 0.38], k: 0.18 },
+      ],
+    },
+    fur: {"keys": {"s": 0.8, "S": 0.55, "i": 0.2}, "length": 0.44, "density": 9, "droop": 0.1, "thickness": 0.38},
+    face: {"center": [4, 2.95], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.55, "eyeY": 3.35, "eyeSize": 0.72, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -141,8 +241,26 @@
     id: 'villagers:head_hedgehog',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"w": 1, "s": 0.5, "S": 0.4}, "length": 1.2, "density": 4, "droop": 0.05, "thickness": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    // plush hedgehog (Concept 07): soft round cream face, cute pointed nose, spiky quill halo around crown & back
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 2.95, 4.0], r: [3.35, 2.9, 3.0] },
+        { kind: 'capsule', key: 'S', a: [4, 2.15, 5.4], b: [4, 2.25, 7.25], r: 1.35, r2: 0.65, k: 0.5 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.42, 7.85], r: [0.5, 0.36, 0.38], k: 0.18 },
+        { kind: 'ellipsoid', key: 's', at: [1.3, 4.95, 4.3], r: [0.85, 0.95, 0.55], k: 0.3 },
+        { kind: 'ellipsoid', key: 's', at: [6.7, 4.95, 4.3], r: [0.85, 0.95, 0.55], k: 0.3 },
+        // back hood & spiky quill silhouette cones
+        { kind: 'ellipsoid', key: 'w', at: [4, 3.6, 2.1], r: [4.25, 3.65, 2.85], k: 0.55 },
+        { kind: 'cone', key: 'w', a: [4, 5.6, 2.4], b: [4, 8.2, 1.5], ra: 1.3, rb: 0.25, k: 0.45 },
+        { kind: 'cone', key: 'w', a: [2.0, 5.2, 2.6], b: [0.4, 7.4, 2.0], ra: 1.2, rb: 0.25, k: 0.45 },
+        { kind: 'cone', key: 'w', a: [6.0, 5.2, 2.6], b: [7.6, 7.4, 2.0], ra: 1.2, rb: 0.25, k: 0.45 },
+        { kind: 'cone', key: 'w', a: [1.1, 3.2, 2.5], b: [-0.8, 3.6, 1.9], ra: 1.15, rb: 0.25, k: 0.45 },
+        { kind: 'cone', key: 'w', a: [6.9, 3.2, 2.5], b: [8.8, 3.6, 1.9], ra: 1.15, rb: 0.25, k: 0.45 },
+      ],
+    },
+    fur: {"keys": {"w": 1, "s": 0.45, "S": 0.35}, "length": 0.72, "density": 7, "droop": 0.05, "thickness": 0.34},
+    face: {"center": [4, 2.95], "size": [7.2, 4.8], "front": 6.2, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.3, "eyeSize": 0.7, "mouthY": 1.6}},
     layers: [
       ['.wwwwww.', '.wwwwww.', '.wwwwww.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........'],
       ['wwwwwwww', 'wwwwwwww', 'wwwwwwww', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', '...SS...', '........'],
@@ -157,8 +275,23 @@
     id: 'villagers:head_raccoon',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.7, "d": 0.6, "i": 0.2}, "length": 1.0, "density": 6, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "d", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    // plush raccoon/badger (Concept 07): round fluffy cheeks, sculpted white snout, dark button nose, twin eye-mask patches, round ears
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.5], r: [3.8, 3.15, 3.3] },
+        { kind: 'ellipsoid', key: 'S', at: [4, 2.0, 6.35], r: [1.7, 1.15, 1.45], k: 0.55 },
+        { kind: 'ellipsoid', key: 'd', at: [2.25, 3.45, 5.95], r: [1.35, 1.1, 0.95], k: 0.35 },
+        { kind: 'ellipsoid', key: 'd', at: [5.75, 3.45, 5.95], r: [1.35, 1.1, 0.95], k: 0.35 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.45, 7.65], r: [0.64, 0.44, 0.44], k: 0.18 },
+        { kind: 'ellipsoid', key: 's', at: [1.35, 5.8, 3.45], r: [1.3, 1.35, 0.85], k: 0.38 },
+        { kind: 'ellipsoid', key: 's', at: [6.65, 5.8, 3.45], r: [1.3, 1.35, 0.85], k: 0.38 },
+        { kind: 'ellipsoid', key: 'i', at: [1.35, 5.8, 4.0], r: [0.72, 0.75, 0.4], k: 0.18 },
+        { kind: 'ellipsoid', key: 'i', at: [6.65, 5.8, 4.0], r: [0.72, 0.75, 0.4], k: 0.18 },
+      ],
+    },
+    fur: {"keys": {"s": 0.9, "S": 0.65, "d": 0.55, "i": 0.2}, "length": 0.48, "density": 9, "droop": 0.12, "thickness": 0.4},
+    face: {"center": [4, 3.0], "size": [7.6, 5.2], "front": 6.1, "erase": {"e": "d", "b": "s"}, "style": {"eyeGap": 1.65, "eyeY": 3.45, "eyeSize": 0.7, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -173,8 +306,16 @@
     id: 'villagers:head_penguin',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 0.4, "S": 0.3}, "length": 0.4, "density": 7, "droop": 0.2},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "S", "b": "S"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.15, 3.45], r: [3.65, 3.25, 3.3] },
+        { kind: 'ellipsoid', key: 'S', at: [4, 2.75, 5.45], r: [2.85, 2.45, 1.5], k: 0.45 },
+        { kind: 'cone', key: 'y', a: [4, 2.3, 6.45], b: [4, 2.1, 8.15], ra: 0.95, rb: 0.3, k: 0.22 },
+      ],
+    },
+    fur: {"keys": {"s": 0.35, "S": 0.28}, "length": 0.36, "density": 9, "droop": 0.08, "thickness": 0.38},
+    face: {"center": [4, 3.05], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "S", "b": "S"}, "style": {"eyeGap": 1.55, "eyeY": 3.45, "eyeSize": 0.72, "mouthY": 1.9, "mouth": "none"}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.SSSSSS.', '........', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sSSSSSSs', '........', '........'],
@@ -188,8 +329,21 @@
     id: 'villagers:head_squirrel',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.8, "i": 0.2}, "length": 0.9, "density": 6, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.05, 3.5], r: [3.65, 3.0, 3.2] },
+        { kind: 'ellipsoid', key: 'S', at: [2.1, 2.0, 5.2], r: [1.65, 1.2, 1.45], k: 0.65 },
+        { kind: 'ellipsoid', key: 'S', at: [5.9, 2.0, 5.2], r: [1.65, 1.2, 1.45], k: 0.65 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.4, 6.95], r: [0.46, 0.34, 0.36], k: 0.2 },
+        { kind: 'cone', key: 's', a: [1.9, 5.3, 3.45], b: [1.4, 8.2, 3.5], ra: 1.1, rb: 0.32, k: 0.35 },
+        { kind: 'cone', key: 's', a: [6.1, 5.3, 3.45], b: [6.6, 8.2, 3.5], ra: 1.1, rb: 0.32, k: 0.35 },
+        { kind: 'ellipsoid', key: 'S', at: [1.35, 8.35, 3.5], r: [0.5, 0.55, 0.45], k: 0.25 },
+        { kind: 'ellipsoid', key: 'S', at: [6.65, 8.35, 3.5], r: [0.5, 0.55, 0.45], k: 0.25 },
+      ],
+    },
+    fur: {"keys": {"s": 0.9, "S": 0.75, "i": 0.2}, "length": 0.48, "density": 9, "droop": 0.12, "thickness": 0.4},
+    face: {"center": [4, 2.95], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.6, "eyeY": 3.35, "eyeSize": 0.72, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -206,8 +360,23 @@
     id: 'villagers:head_deer',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 0.8, "S": 0.6, "i": 0.3}, "length": 0.6, "density": 6, "droop": 0.25},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.5], r: [3.5, 3.05, 3.2] },
+        { kind: 'capsule', key: 'S', a: [4, 2.05, 5.3], b: [4, 2.05, 7.2], r: 1.35, r2: 0.8, k: 0.5 },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.38, 7.85], r: [0.54, 0.38, 0.38], k: 0.18 },
+        // gentle wide deer ears & little antlers
+        { kind: 'ellipsoid', key: 's', at: [0.55, 4.9, 3.3], r: [1.55, 0.85, 0.65], rot: [0, 0, -24], k: 0.35 },
+        { kind: 'ellipsoid', key: 's', at: [7.45, 4.9, 3.3], r: [1.55, 0.85, 0.65], rot: [0, 0, 24], k: 0.35 },
+        { kind: 'capsule', key: 'n', a: [2.6, 5.8, 3.3], b: [2.1, 8.6, 3.3], r: 0.38, r2: 0.25, k: 0.2 },
+        { kind: 'capsule', key: 'n', a: [5.4, 5.8, 3.3], b: [5.9, 8.6, 3.3], r: 0.38, r2: 0.25, k: 0.2 },
+        { kind: 'capsule', key: 'n', a: [2.3, 7.3, 3.3], b: [1.4, 8.2, 3.5], r: 0.26, k: 0.15 },
+        { kind: 'capsule', key: 'n', a: [5.7, 7.3, 3.3], b: [6.6, 8.2, 3.5], r: 0.26, k: 0.15 },
+      ],
+    },
+    fur: {"keys": {"s": 0.75, "S": 0.55, "i": 0.25}, "length": 0.44, "density": 9, "droop": 0.1, "thickness": 0.38},
+    face: {"center": [4, 3.0], "size": [7.4, 5.0], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.6, "eyeY": 3.4, "eyeSize": 0.74, "mouthY": 1.6}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sssSSsss', '........'],
@@ -224,8 +393,18 @@
     id: 'villagers:head_pig',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 0.3, "i": 0.2}, "length": 0.4, "density": 7, "droop": 0.2},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.5], r: [3.8, 3.2, 3.35] },
+        // sculpted flat rounded snout + floppy ears
+        { kind: 'box', key: 'i', at: [4, 2.35, 6.95], r: [1.55, 1.05, 0.82], round: 0.62, k: 0.35 },
+        { kind: 'ellipsoid', key: 'i', at: [1.35, 5.9, 4.1], r: [1.35, 1.05, 0.85], rot: [22, 0, 18], k: 0.35 },
+        { kind: 'ellipsoid', key: 'i', at: [6.65, 5.9, 4.1], r: [1.35, 1.05, 0.85], rot: [22, 0, -18], k: 0.35 },
+      ],
+    },
+    fur: {"keys": {"s": 0.25, "i": 0.15}, "length": 0.32, "density": 9, "droop": 0.08, "thickness": 0.36},
+    face: {"center": [4, 3.05], "size": [7.6, 5.2], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.75, "eyeY": 3.55, "eyeSize": 0.7, "mouthY": 1.45}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', '..iiii..', '........'],
@@ -241,8 +420,20 @@
     id: 'villagers:head_owl',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "S": 0.15}, "length": 0.8, "density": 6, "droop": 0.3},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "S", "b": "S"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9, "mouth": "none", "eyeSize": 0.95}},
+    // iconic plush owl (Concept 07): round feathered head, twin sculpted circular cream eye-discs, curved golden beak, ear tufts
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.25, 3.5], r: [3.85, 3.35, 3.35] },
+        { kind: 'ellipsoid', key: 'S', at: [2.25, 3.35, 5.85], r: [1.75, 1.75, 1.05], k: 0.35 },
+        { kind: 'ellipsoid', key: 'S', at: [5.75, 3.35, 5.85], r: [1.75, 1.75, 1.05], k: 0.35 },
+        { kind: 'cone', key: 'y', a: [4, 2.75, 6.45], b: [4, 1.95, 7.65], ra: 0.72, rb: 0.22, k: 0.2 },
+        { kind: 'cone', key: 's', a: [1.55, 5.5, 3.5], b: [0.75, 7.75, 3.6], ra: 1.25, rb: 0.32, k: 0.4 },
+        { kind: 'cone', key: 's', a: [6.45, 5.5, 3.5], b: [7.25, 7.75, 3.6], ra: 1.25, rb: 0.32, k: 0.4 },
+      ],
+    },
+    fur: {"keys": {"s": 0.85, "S": 0.25}, "length": 0.48, "density": 9, "droop": 0.14, "thickness": 0.4},
+    face: {"center": [4, 3.2], "size": [7.6, 5.2], "front": 6.1, "erase": {"e": "S", "b": "S"}, "style": {"eyeGap": 1.75, "eyeY": 3.45, "mouthY": 1.9, "mouth": "none", "eyeSize": 0.86}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'sSSSSSSs', '...y....'],
@@ -258,8 +449,20 @@
     id: 'villagers:head_koala',
     scale: 0.08333333333333333,
     palette: {"s": "#c99a70", "S": "#fff4e6", "e": "#2a2230", "n": "#4a2e2a", "b": "#ffadbb", "i": "#ffc4d6", "d": "#3a3434", "y": "#ffb34a", "w": "#fffaf0"},
-    fur: {"keys": {"s": 1, "w": 1, "S": 0.6}, "length": 1.1, "density": 5, "droop": 0.25},
-    face: {"center": [4, 3.2], "size": [7.6, 5.6], "front": 7, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.5, "eyeY": 3.5, "mouthY": 1.9}},
+    sdf: {
+      res: 2.0,
+      shapes: [
+        { kind: 'ellipsoid', key: 's', at: [4, 3.1, 3.5], r: [3.7, 3.15, 3.3] },
+        { kind: 'ellipsoid', key: 'n', at: [4, 2.75, 6.85], r: [0.82, 1.15, 0.58], k: 0.25 },
+        // huge fluffy round koala side ears
+        { kind: 'ellipsoid', key: 's', at: [0.35, 4.35, 3.3], r: [1.95, 2.0, 0.95], k: 0.45 },
+        { kind: 'ellipsoid', key: 's', at: [7.65, 4.35, 3.3], r: [1.95, 2.0, 0.95], k: 0.45 },
+        { kind: 'ellipsoid', key: 'w', at: [0.35, 4.35, 3.85], r: [1.35, 1.45, 0.55], k: 0.28 },
+        { kind: 'ellipsoid', key: 'w', at: [7.65, 4.35, 3.85], r: [1.35, 1.45, 0.55], k: 0.28 },
+      ],
+    },
+    fur: {"keys": {"s": 0.9, "w": 1.0, "S": 0.55}, "length": 0.56, "density": 9, "droop": 0.12, "thickness": 0.42},
+    face: {"center": [4, 3.0], "size": [7.6, 5.2], "front": 6.1, "erase": {"e": "s", "b": "s"}, "style": {"eyeGap": 1.75, "eyeY": 3.45, "eyeSize": 0.68, "mouthY": 1.4}},
     layers: [
       ['.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '.ssssss.', '........'],
       ['ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', 'ssssssss', '...nn...'],

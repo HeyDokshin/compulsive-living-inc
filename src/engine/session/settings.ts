@@ -75,6 +75,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.reflections': true,
     'render.terrain.detailSize': 512,
+    'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
     'render.vegetation.density': 1.25,
     'render.lamps.lights': 4,
@@ -104,6 +105,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.reflections': true,
     'render.terrain.detailSize': 512,
+    'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
     'render.vegetation.density': 1,
     'render.lamps.lights': 4,
@@ -134,6 +136,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.reflections': true,
     'render.terrain.detailSize': 256,
+    'render.terrain.snowGlint': 1.4,
     'render.models.style': 'auto',
     'render.vegetation.density': 0.6,
     'render.lamps.lights': 2,
@@ -164,6 +167,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': false,
     'render.water.reflections': false,
     'render.terrain.detailSize': 128,
+    'render.terrain.snowGlint': 0,
     // things as plain voxel faces: a few times fewer triangles
     'render.models.style': 'blocks',
     // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels

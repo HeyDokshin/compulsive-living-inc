@@ -112,15 +112,16 @@ const FACE_SAMPLE = `
 `
 
 /**
- * Soft rim light (plush look): brighter where the surface turns away from the camera, and brighter
- * still with the sun behind — light glowing through the fuzz at the edges.
+ * Soft rim light & gentle wrap translucency (plush characters & fluffy tree crowns): brighter where
+ * the surface turns away from the camera, with warm sunlight wrapping through fuzz and blossoms.
  */
 const RIM = `
   {
     vec3 rimV = normalize(vViewPosition);
-    float rim = pow(1.0 - clamp(dot(normal, rimV), 0.0, 1.0), 2.5);
+    float rim = pow(1.0 - clamp(dot(normal, rimV), 0.0, 1.0), 2.3);
     float back = pow(clamp(dot(-rimV, sunDir), 0.0, 1.0), 2.0);
-    outgoingLight += diffuseColor.rgb * rim * (vec3(uRim) + sunFull * (back * uRimBack));
+    float wrap = max(0.0, (dot(normal, sunDir) + 0.35) / 1.35) * (1.0 - max(0.0, dot(normal, sunDir)));
+    outgoingLight += diffuseColor.rgb * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + sunCol * wrap * 0.22);
   }
 `
 

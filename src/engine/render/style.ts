@@ -1,5 +1,6 @@
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
+import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 
 /**
  * Uniforms shared by every stylized material. Updating `.value` here updates all of them at once.
@@ -21,6 +22,8 @@ export interface StyleOptions {
   sway?: number
   /** Scroll the texture over time (water). */
   flowUv?: boolean
+  /** Hide ground plants (grass, weeds, blooms) cleanly underneath snow slabs using the exact snow drift field. */
+  hideUnderSnow?: boolean
 }
 
 const DECLS = `
@@ -41,10 +44,29 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   const sway = opts.sway ?? 0
+  const hideUnderSnow = opts.hideUnderSnow === true
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     Object.assign(shader.uniforms, styleUniforms)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS)
+    if (hideUnderSnow) Object.assign(shader.uniforms, snowUniforms)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS + (hideUnderSnow ? SNOW_NOISE_GLSL : ''))
+    if (hideUnderSnow) {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        if (uSnow > 0.0) {
+          vec3 snowBase = vec3(0.0);
+          #ifdef USE_INSTANCING
+            snowBase = instanceMatrix[3].xyz;
+          #endif
+          vec2 snowXZ = (modelMatrix * vec4(snowBase, 1.0)).xz;
+          float sLine = snowLine();
+          // plants vanish cleanly inside snow slabs while staying full in thawed grass pockets
+          float sKeep = 1.0 - smoothstep(sLine - 0.035, sLine + 0.005, snowDrift(snowXZ));
+          transformed *= sKeep;
+        }`,
+      )
+    }
     if (sway > 0) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -92,7 +114,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('fract(vMapUv)', 'fract(vMapUv + vec2(uTime * 0.045, uTime * 0.03) * uWaterSpeed)')
     }
   }
-  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:gi`
+  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:gi`
   material.needsUpdate = true
   return material
 }

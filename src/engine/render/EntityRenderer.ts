@@ -264,18 +264,20 @@ export class EntityRenderer {
     return m
   }
 
-  /** A soft round shadow on the ground under (x, y, z). */
+  /** A soft round shadow on the ground (or raised snow slab) under (x, y, z). */
   private blob(s: { radius: number; opacity: number }, x: number, y: number, z: number): void {
-    // ground under the entity: the first non-air cell at or below its feet
+    // ground under the entity: the first non-air cell at or below its feet, plus any snow slab lift
+    const snow = this.lift(x, z)
     let ground = 0
-    for (let gy = Math.floor(y + 0.01); gy >= 0; gy--) {
+    for (let gy = Math.floor(y - snow + 0.05); gy >= 0; gy--) {
       if (this.world.get(Math.floor(x), gy - 1, Math.floor(z))) {
         ground = gy
         break
       }
     }
-    const lift = Math.max(0, y - ground)
-    this.blobs.push(x, ground + 0.02, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
+    const surface = ground + snow
+    const lift = Math.max(0, y - surface)
+    this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
   }
 }
 
@@ -284,9 +286,10 @@ function makeBlobTexture(): CanvasTexture {
   c.width = c.height = 64
   const g = c.getContext('2d')!
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  grad.addColorStop(0, 'rgba(60,40,80,1)')
-  grad.addColorStop(0.55, 'rgba(60,40,80,0.6)')
-  grad.addColorStop(1, 'rgba(60,40,80,0)')
+  grad.addColorStop(0, 'rgba(38,46,76,1)')
+  grad.addColorStop(0.48, 'rgba(38,46,76,0.68)')
+  grad.addColorStop(0.8, 'rgba(38,46,76,0.18)')
+  grad.addColorStop(1, 'rgba(38,46,76,0)')
   g.fillStyle = grad
   g.fillRect(0, 0, 64, 64)
   const t = new CanvasTexture(c)

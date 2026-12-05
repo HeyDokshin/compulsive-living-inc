@@ -3,7 +3,8 @@
   // Tree trunk 3×12×3
   {
     id: 'nature:trunk',
-    palette: {"w": "#b0805a", "k": "#93664a"},
+    palette: {"w": "#ad7d54", "k": "#8c613f"},
+    fabric: { keys: { w: 'core:bark', k: 'core:bark' }, tile: 4, strength: 0.36, always: true },
     layers: [
       ['www', 'www', 'www'],
       ['kwk', 'kwk', 'kwk'],
@@ -24,9 +25,9 @@
     id: 'nature:canopy',
     palette: {"l": "#7cc45e", "d": "#5aa64a", "h": "#9ad97a"},
     // a solid cloud of round lumps (a big core, a ring of lumps, shoulders, a top): lit on top, shaded below
-    fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 7, strength: 0.7, always: true },
-    // solid all through; normals pulled toward a ball so the light rolls over it like one soft crown
-    softNormals: 0.55,
+    fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 5.5, strength: 0.48, always: true },
+    // solid all through; normals pulled toward a ball so the light rolls over it like one soft cloud
+    softNormals: 0.68,
     layers: [
       ['..............', '..............', '..............', '..............', '..............', '......dd......', '.....dddd.....', '.....dddd.....', '......dd......', '..............', '..............', '..............', '..............', '..............'],
       ['..............', '..............', '..............', '..............', '.....dddd.....', '....ddlldd....', '....dddddd....', '....dllddd....', '....dddddd....', '.....dddd.....', '..............', '..............', '..............', '..............'],

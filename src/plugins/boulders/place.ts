@@ -147,14 +147,14 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
         const cz = z + 0.5 + dz * off + dx * along
         out.push(rock(cx, y, cz, size, x, z, s, seed, r.shapes))
         if (cellHash(x, z, s + 24, seed) < r.companion) {
-          // a smaller one beside it, further out
-          const k = size * 0.5
+          // a cluster: 1–2 smaller companion stones nestled beside the main boulder
+          const k = size * 0.52
           const side = cellHash(x, z, s + 32, seed) < 0.5 ? -1 : 1
           out.push(
             rock(
-              cx - dx * size * 0.35 + dz * side * size * 0.55,
-              y - size * 0.05,
-              cz - dz * size * 0.35 + dx * side * size * 0.55,
+              cx - dx * size * 0.34 + dz * side * size * 0.52,
+              y - size * 0.06,
+              cz - dz * size * 0.34 + dx * side * size * 0.52,
               k,
               x,
               z,
@@ -163,6 +163,22 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
               r.shapes,
             ),
           )
+          if (cellHash(x, z, s + 36, seed) < r.companion * 0.85) {
+            const k2 = size * 0.34
+            out.push(
+              rock(
+                cx - dx * size * 0.28 - dz * side * size * 0.44,
+                y - size * 0.1,
+                cz - dz * size * 0.28 - dx * side * size * 0.44,
+                k2,
+                x,
+                z,
+                s + 44,
+                seed,
+                r.shapes,
+              ),
+            )
+          }
         }
       }
     }

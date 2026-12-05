@@ -20,16 +20,17 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   --ui-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with the same quiet patterns as the panels */
   --ui-glass: rgba(255, 255, 255, .24);
-  --ui-glass-dim: rgba(0, 0, 0, .15);
-  --ui-glass-btn: rgba(0, 0, 0, .2);
-  --ui-glass-on: rgba(0, 0, 0, .44);
-  --ui-glass-blur: blur(12px) saturate(1.5);
-  --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .16), 0 10px 30px rgba(50, 40, 70, .16);
-  --ui-glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 45%);
-  --ui-glass-text: 0 1px 2px rgba(40, 30, 60, .32);
-  /* the dock's height (the hints stand above it) and the map's size, per layout */
-  --cl-dock-h: 96px;
-  --cl-map-size: clamp(140px, min(34vh, 50vw - 405px), 280px);
+  --ui-glass-dim: rgba(24, 34, 38, .44);
+  --ui-glass-btn: rgba(20, 28, 32, .24);
+  --ui-glass-on: rgba(20, 28, 32, .48);
+  --ui-glass-blur: blur(14px) saturate(1.45);
+  --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .52), inset 0 -1px 0 rgba(255, 255, 255, .14), 0 10px 28px rgba(34, 40, 62, .18);
+  --ui-glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 48%);
+  --ui-glass-text: 0 1px 2px rgba(24, 30, 46, .42);
+  /* consistent HUD tokens: edge inset, dock height, and compact map size */
+  --cl-hud-edge: 18px;
+  --cl-dock-h: 92px;
+  --cl-map-size: clamp(120px, min(28vh, 42vw - 340px), 224px);
 }
 .cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text);
   /* toasts drop under the clock wherever it stands at the top (minimal layout, narrower screens) */
@@ -49,16 +50,16 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) > * { pointer-events: none; }
 .cl-slot-screen > * { pointer-events: none; }
-.cl-slot-hud\\.topLeft { top: 16px; left: 16px; flex-direction: column; align-items: flex-start; }
-.cl-slot-hud\\.topRight { top: 16px; right: 16px; flex-direction: column; align-items: flex-end; }
-.cl-slot-hud\\.top { top: 20px; left: 0; right: 0; margin: 0 auto; width: max-content; flex-direction: column; align-items: center; }
-.cl-slot-hud\\.bottomLeft { bottom: 16px; left: 16px; align-items: flex-end; }
-.cl-slot-hud\\.bottomRight { bottom: 16px; right: 18px; align-items: flex-end; gap: 14px; }
-.cl-slot-hud\\.bottom { bottom: calc(24px + var(--cl-dock-h) + 14px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
+.cl-slot-hud\\.topLeft { top: var(--cl-hud-edge); left: var(--cl-hud-edge); flex-direction: column; align-items: flex-start; }
+.cl-slot-hud\\.topRight { top: var(--cl-hud-edge); right: var(--cl-hud-edge); flex-direction: column; align-items: flex-end; }
+.cl-slot-hud\\.top { top: var(--cl-hud-edge); left: 0; right: 0; margin: 0 auto; width: max-content; flex-direction: column; align-items: center; }
+.cl-slot-hud\\.bottomLeft { bottom: var(--cl-hud-edge); left: var(--cl-hud-edge); align-items: flex-end; }
+.cl-slot-hud\\.bottomRight { bottom: var(--cl-hud-edge); right: var(--cl-hud-edge); align-items: flex-end; gap: 12px; }
+.cl-slot-hud\\.bottom { bottom: calc(var(--cl-hud-edge) + var(--cl-dock-h) + 12px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
 .cl-slot-hud\\.bottom > * { pointer-events: none; }
 /* the dock: one glass panel of round buttons along the bottom (the glass is a layer of its own, so a
    button the phone layout takes out of it is placed against the screen) */
-.cl-slot-hud\\.dock { bottom: 24px; left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); align-items: center;
+.cl-slot-hud\\.dock { bottom: var(--cl-hud-edge); left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); align-items: center;
   gap: 12px; padding: 10px 24px; border-radius: 999px; isolation: isolate; }
 .cl-slot-hud\\.dock:empty { display: none; }
 .cl-slot-hud\\.dock::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
@@ -66,11 +67,14 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
 
 /* glass: a frosted layer under the content (text stays crisp), the quiet pattern in light lines over it */
-.cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .74); }
+.cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .78); }
 .cl-glass::before, .cl-slot .cl-pill::before, .cl-minimap::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: var(--ui-glass-sheen), var(--glass-pat, var(--ui-pat-dots-light)) 0 0 / 16px, var(--glass-bg, var(--ui-glass));
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); -webkit-mask-box-image: none; }
-.cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .74); }
+/* HUD pills & task card use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
+.cl-slot .cl-pill, .cl-task-card { --glass-bg: var(--ui-glass-dim); }
+.cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
+.cl-glass .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
 
 .cl-dock-btn { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 999px; color: #fff;
   background: var(--ui-glass-btn) padding-box; cursor: pointer; pointer-events: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
