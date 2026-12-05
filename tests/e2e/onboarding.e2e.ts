@@ -18,7 +18,7 @@ type G = {
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number; w: number; d: number } }
   changingPlace: boolean
-  services: { get(name: string): { current?: { value: string | null }; walkTo?(x: number, z: number): boolean } }
+  services: { get(name: string): { current?: { value: string | null }; walkTo?(x: number, z: number): boolean; gap?: number | null } }
   entities: { world: { with(...c: string[]): Iterable<{ inventory?: { slots: Array<{ id: string } | null> }; introActor?: { role: string } }> } }
 }
 declare const game: G
@@ -33,6 +33,27 @@ const pockets = (page: Page) =>
 const WAIT = 150_000
 const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: WAIT })
 const playing = (page: Page, id: string | null) => page.waitForFunction((i) => game.services.get('scenes:play').current!.value === i, id, { timeout: WAIT })
+
+/**
+ * A conversation's two stand at the talking distance (`cutscene.talkDistance`, 1.35 blocks): the
+ * player has stepped up to whom they talk to, or back from right on top of them. Where the ground
+ * doesn't let them (a counter between, a ledge) a little more is fine, never closer.
+ */
+const talking = async (page: Page, who: string) => {
+  const gap = () => page.evaluate(() => game.services.get('cutscene:talk').gap ?? null)
+  await page
+    .waitForFunction(
+      () => {
+        const g = game.services.get('cutscene:talk').gap
+        return g !== null && g !== undefined && g >= 1.2 && g <= 2.4
+      },
+      null,
+      { timeout: WAIT },
+    )
+    .catch(async () => {
+      throw new Error(`${who}: the two stand ${await gap()} blocks apart`)
+    })
+}
 
 // this walk measures no frames (rooms.e2e.ts does): a small window draws several times faster
 test.use({ viewport: { width: 720, height: 450 } })
@@ -74,6 +95,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.locator('.cl-intro-skip').dispatchEvent('click')
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
+  // the two stand at talking distance: the player steps up to Капа (or back), never into her
+  await talking(page, 'welcome')
   await page.locator('.cl-scene-skip').click({ timeout: WAIT })
   await playing(page, null)
 
@@ -83,6 +106,7 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await run(page, 'shop in')
   await at(page, 'shop:room')
   await playing(page, 'onboarding:kit')
+  await talking(page, 'kit')
   await shot('kit')
   await run(page, 'scene skip')
   await playing(page, null)

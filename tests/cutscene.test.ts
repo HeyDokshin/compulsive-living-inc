@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { angleDiff, shotFor, type ShotInput } from '../src/plugins/cutscene/shot'
+import { angleDiff, shotFor, standOff, type ShotInput } from '../src/plugins/cutscene/shot'
 
-const cfg = { zoom: 7, fit: 2, pitch: 15, overShoulder: 30, leanSpeaker: 0.15, eyeHeight: 1, clearance: 0.9, aspect: 1.3 }
+const cfg = { zoom: 7, fit: 2, pitch: 15, overShoulder: 30, leanSpeaker: 0.15, eyeHeight: 1, clearance: 0.9, aspect: 1.3, clip: 2.2, clipMargin: 0.9 }
 const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, speaking: true, viewYaw: 45, flip: false, aspect: 16 / 9, cfg }
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
@@ -44,5 +44,42 @@ describe('conversation close-up', () => {
   it('widens on a screen narrower than the shot is composed for (a phone held upright)', () => {
     expect(shotFor({ ...base, aspect: 1.3 }).zoom).toBeCloseTo(7)
     expect(shotFor({ ...base, aspect: 0.65 }).zoom).toBeCloseTo(3.5)
+  })
+
+  it('never cuts away either of the two, however far apart they stand', () => {
+    for (const nx of [1.4, 3, 6, 10]) {
+      for (const speaking of [true, false]) {
+        const s = { ...shotFor({ ...base, nx, speaking }) }
+        const [cx, cz] = camDir(s.yaw)
+        // how far each stands towards the camera from the focus: the cut is in front of both
+        for (const [x, z] of [
+          [base.px, base.pz],
+          [nx, base.nz],
+        ] as const)
+          expect((x - s.x) * cx + (z - s.z) * cz).toBeLessThanOrEqual(s.clip - cfg.clipMargin + 1e-9)
+        expect(s.clip).toBeGreaterThanOrEqual(cfg.clip)
+      }
+    }
+  })
+})
+
+describe('talking distance', () => {
+  it('steps up to it, and back when standing on top of them', () => {
+    expect(standOff(3, 1.35, 2, 0.1)).toBeCloseTo(0.2)
+    expect(standOff(0.4, 1.35, 2, 0.1)).toBeCloseTo(-0.2)
+    expect(standOff(1.36, 1.35, 2, 0.1)).toBe(0)
+    // the last bit: no overshoot
+    expect(standOff(1.45, 1.35, 2, 1)).toBeCloseTo(0.1)
+    expect(standOff(1.2, 1.35, 2, 1)).toBeCloseTo(-0.15)
+    // too far to be talking: nobody walks over
+    expect(standOff(9, 1.35, 2, 0.1)).toBe(0)
+  })
+
+  it('ends at the distance from any start', () => {
+    for (const start of [0.05, 0.7, 2.5, 5.5]) {
+      let d = start
+      for (let i = 0; i < 200; i++) d -= standOff(d, 1.35, 1.6, 1 / 60)
+      expect(Math.abs(d - 1.35)).toBeLessThanOrEqual(0.03)
+    }
   })
 })

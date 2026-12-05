@@ -10,7 +10,7 @@
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, signal, z, type Entity, type PluginApi, type Services } from '@sdk'
-import { shotFor, type ShotInput } from './shot'
+import { shotFor, standOff, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
@@ -28,6 +28,8 @@ export interface Cutscene {
   typing(on: boolean): void
   end(): void
   readonly active: boolean
+  /** How far apart (blocks, across the ground) the player and whom they talk to stand; null outside a conversation. */
+  readonly gap: number | null
   /**
    * "Cheating to the camera": an angle someone faces in the scene (rotY) turned part of the way
    * towards the camera, so faces read on screen while they still look at each other.
@@ -63,14 +65,18 @@ const Config = z.object({
   aspect: z.number().min(0.3).max(3).default(1.3).meta({ step: 0.05 }),
   /** Height of the faces above the feet (blocks). */
   eyeHeight: z.number().min(0).max(3).default(0.95).meta({ step: 0.05 }),
-  /** Everything nearer to the camera than this many blocks in front of the focus is cut away. */
+  /** Everything nearer to the camera than this many blocks in front of the focus is cut away… */
   clip: z.number().min(0.5).max(30).default(2.2).meta({ step: 0.1 }),
+  /** …but never the two talking: the cut stays this far in front of the nearer one (blocks). */
+  clipMargin: z.number().min(0.2).max(4).default(0.9).meta({ label: 'clip margin', step: 0.05 }),
   /** How quickly the shot follows speaker changes (1/s). */
   follow: z.number().min(0.5).max(20).default(2.6).meta({ step: 0.1 }),
-  /** The player steps up to this distance from whom they talk to (blocks)… */
+  /** The player steps up (or back) to this distance from whom they talk to (blocks)… */
   talkDistance: z.number().min(0.6).max(4).default(1.35).meta({ label: 'talk distance', step: 0.05 }),
-  /** …at this pace (blocks/s). */
+  /** …at this pace (blocks/s), only onto level ground where the whole of them fits: nothing within
+   * this far round their feet (blocks, the walker's half width) — a counter between stops them. */
   stepSpeed: z.number().min(0.2).max(6).default(1.6).meta({ label: 'step speed', step: 0.1 }),
+  footprint: z.number().min(0.05).max(0.49).default(0.3).meta({ step: 0.01 }),
   /** How quickly both turn to face each other (1/s). */
   turnSpeed: z.number().min(0.5).max(30).default(8).meta({ label: 'turn speed', step: 0.5 }),
   /** Degrees both turn from each other towards the camera ("cheating"), so their faces show. */
@@ -129,6 +135,7 @@ export default definePlugin({
     }
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const pos = new T.Vector3()
+    const gapAt = new T.Vector3()
     const posOf = (t: Target, out: typeof pos): boolean => {
       if (isObj(t)) {
         t.getWorldPosition(out)
@@ -210,6 +217,11 @@ export default definePlugin({
       get active() {
         return who !== null
       },
+      get gap() {
+        const p = player()
+        if (!who || !p || !posOf(who, gapAt)) return null
+        return Math.hypot(gapAt.x - p.transform.x, gapAt.z - p.transform.z)
+      },
       cheat(rotY) {
         if (!who || cam.shotWeight === 0) return rotY
         // the camera looks along -(sin yaw, cos yaw): facing it means rotY = viewYaw
@@ -242,6 +254,19 @@ export default definePlugin({
     let lastSpeaking = false
     let checked = false
     let startYaw = 45
+    /** As the walking rules have it: level ground under the feet, and nothing the body would be in. */
+    const fits = (x: number, z: number, y: number): boolean => {
+      if (Math.abs(api.world.surfaceY(Math.floor(x), Math.floor(z)) - y) > 0.01) return false
+      const r = cfg.footprint
+      const fy = Math.round(y)
+      for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++)
+        for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
+          if (api.world.blockerAt(cx, cz)) return false
+          for (let cy = fy; cy <= fy + 1; cy++)
+            if (api.world.isSolid(cx, cy, cz) || api.hooks.run('movement:blocked', false, { x: cx, y: cy, z: cz })) return false
+        }
+      return true
+    }
     api.systems.add({
       id: 'shot',
       phase: 'render',
@@ -251,22 +276,17 @@ export default definePlugin({
         const p = player()
         if (!t || !p?.transform || !posOf(t, n0)) return
         const pt = p.transform
-        // step up and turn to each other
+        // step up (or back, when right on top of them) and turn to each other
         const dx = n0.x - pt.x
         const dz = n0.z - pt.z
         const dist = Math.hypot(dx, dz)
-        if (dist > cfg.talkDistance + 0.02 && dist < 4) {
-          const step = Math.min(dist - cfg.talkDistance, cfg.stepSpeed * dt)
+        const step = dist > 0.01 ? standOff(dist, cfg.talkDistance, cfg.stepSpeed, dt) : 0
+        if (step !== 0) {
           const nx = pt.x + (dx / dist) * step
           const nz = pt.z + (dz / dist) * step
-          const cx = Math.floor(nx)
-          const cz = Math.floor(nz)
-          // only onto free, level ground
-          if (
-            Math.abs(api.world.surfaceY(cx, cz) - pt.y) < 0.01 &&
-            !api.world.blockerAt(cx, cz) &&
-            !api.hooks.run('movement:blocked', false, { x: cx, y: Math.round(pt.y), z: cz })
-          ) {
+          // only where all of them stands on free, level ground (not the centre alone: half of them
+          // would be inside a counter)
+          if (fits(nx, nz, pt.y)) {
             pt.x = nx
             pt.z = nz
           }
@@ -308,7 +328,7 @@ export default definePlugin({
         s.yaw += (((((goal.yaw - s.yaw) % 360) + 540) % 360) - 180) * f
         s.pitch += (goal.pitch - s.pitch) * f
         s.zoom *= Math.pow(goal.zoom / s.zoom, f)
-        s.clip = cfg.clip
+        s.clip += (goal.clip - s.clip) * f
       },
     })
     api.onDispose(() => {

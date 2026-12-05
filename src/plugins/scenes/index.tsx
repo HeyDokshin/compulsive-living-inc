@@ -85,6 +85,8 @@ const Config = z.object({
   bipedPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'biped pace', step: 0.1 }),
   /** How close a walk gets before it counts as there (blocks). */
   arrive: z.number().min(0.02).max(1).default(0.08).meta({ step: 0.01 }),
+  /** Walking up to someone stops this far from them (blocks), not on top of them: room to talk. */
+  standOff: z.number().min(0.6).max(4).default(1.35).meta({ label: 'stand off', step: 0.05 }),
   /** Seconds a done task waits before the scene goes on (the player sees it worked). */
   taskPause: z.number().min(0).max(3).default(0.6).meta({ label: 'pause after a task (s)', step: 0.05 }),
   /** Tasks: blocks walked, seconds running or sneaking, zoom change, distance that counts as "next to". */
@@ -218,6 +220,7 @@ export default definePlugin({
       skipped = false
       api.events.emit('scenes:started', { id })
       const actors: Record<string, Target> = { ...opts.actors, player: pl }
+      lastPartner = null
       const vars = { player: api.session.player || 'друг', island: api.session.name, ...opts.vars }
       let unlock = control().lock(`scenes:${id}`)
       api.ui.cinema.value = true
@@ -308,13 +311,24 @@ export default definePlugin({
       return { skipped }
     }
 
+    /** Whom the player last talked with in this scene (the close-up stays on the two). */
+    let lastPartner: Target | null = null
+    const firstPartner = (actors: Record<string, Target>): Target | null => {
+      for (const [k, t] of Object.entries(actors)) if (k !== 'player') return t
+      return null
+    }
+
     const say = (script: Script, s: Step, actors: Record<string, Target>, vars: Record<string, string>) =>
       new Promise<string | undefined>((resolve) => {
         if (skipped) return resolve(undefined)
         const cast = script.cast[s.say!] ?? { name: s.say === 'player' ? vars.player! : s.say!, voice: 420, speed: 0.028 }
         const who = actors[s.say!]
-        if (who && s.say !== 'player') cutscene()?.begin(who)
-        else api.ui.cinema.value = true
+        // a close-up of the two: the one speaking, or (when the player speaks) whom they answer
+        const partner = s.say !== 'player' ? who : (lastPartner ?? firstPartner(actors))
+        if (partner) {
+          cutscene()?.begin(partner)
+          lastPartner = partner
+        } else api.ui.cinema.value = true
         const text = fill(textFor(s, api.input.device.value), vars, (a) => api.input.keyLabel(a))
         let answered = false
         const answer = (goto?: string) => {
@@ -357,8 +371,18 @@ export default definePlugin({
 
     const walk = async (s: Step, actors: Record<string, Target>, spots: Record<string, { x: number; z: number }>) => {
       const who = actors[s.walk!]
-      const to = spots[s.to!] ?? (actors[s.to!] ? posOf(actors[s.to!]!) : null)
-      if (!who || !to) return
+      const toActor = !spots[s.to!] && actors[s.to!] ? posOf(actors[s.to!]!) : null
+      const from = who ? posOf(who) : null
+      let to = spots[s.to!] ?? toActor
+      if (!who || !to || !from) return
+      if (toActor) {
+        // up to someone: stop short of them, on the side one comes from
+        const dx = from.x - toActor.x
+        const dz = from.z - toActor.z
+        const d = Math.hypot(dx, dz)
+        if (d <= cfg.standOff) return
+        to = { x: toActor.x + (dx / d) * cfg.standOff, z: toActor.z + (dz / d) * cfg.standOff }
+      }
       const speed = s.gait === 'run' ? cfg.walkSpeed * 1.8 : s.gait === 'sneak' ? cfg.walkSpeed * 0.5 : cfg.walkSpeed
       if (s.walk === 'player') {
         if (!control().walkTo(Math.floor(to.x), Math.floor(to.z), { gait: s.gait ?? 'walk' })) return
