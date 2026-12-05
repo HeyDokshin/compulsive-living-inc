@@ -474,9 +474,7 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
 
   render(ctx: TickContext): void {
-    const info = this.renderer.info.render
-    this.lastFrame.calls = info.calls
-    this.lastFrame.triangles = info.triangles
+    // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
     this.entityRenderer.render(ctx)
@@ -523,6 +521,9 @@ export class Renderer {
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
     this.gpu.end()
+    const info = this.renderer.info.render
+    this.lastFrame.calls = info.calls
+    this.lastFrame.triangles = info.triangles
     giUniforms.uGIOn.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {

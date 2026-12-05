@@ -37,16 +37,17 @@ export async function settled(page: Page, place: string | null): Promise<void> {
 /** The frame's cost once the scene has settled (models finish loading after the meshes). */
 export async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
   await page.waitForTimeout(3000)
-  // the median of a few frames in a row: the first frame after the page has waited on the test can
-  // count work done in between (with the HDR picture on, about one more scene)
+  // the median of a few frames in a row, taken once no chunk is being meshed: a chunk swapped while
+  // counting (a jump in time brings snow, wear, a new season) draws twice for a moment
   const f = await page.evaluate(
     () =>
       new Promise<{ calls: number; triangles: number }>((done) => {
-        const seen: Array<{ calls: number; triangles: number }> = []
+        let seen: Array<{ calls: number; triangles: number }> = []
         const next = () => {
-          seen.push(game.renderer.frameStats())
-          if (seen.length < 5) return requestAnimationFrame(next)
-          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[2]!
+          if (game.renderer.chunks.pending > 0 || game.changingPlace) seen = []
+          else seen.push(game.renderer.frameStats())
+          if (seen.length < 7) return requestAnimationFrame(next)
+          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[3]!
           done({ calls: mid('calls'), triangles: mid('triangles') })
         }
         requestAnimationFrame(next)
