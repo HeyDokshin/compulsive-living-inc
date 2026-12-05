@@ -500,6 +500,13 @@ const CSS = `
   border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(30, 20, 30, .45); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; z-index: 2; }
 .cl-scene-skip:hover { background: rgba(30, 20, 30, .65); }
 .cl-ui[data-touch] .cl-scene-skip { padding: 12px 18px; }
+/* a phone held upright: the clock, the map and the phone fill the top (theme.ts) — the task's card goes over the buttons at the
+   bottom (toasts stand over it), skipping under the map */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .cl-scene-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
+  .cl-ui:has(.cl-scene-hint) .cl-toasts { bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px + 112px); }
+  .cl-scene-skip { top: calc(var(--cl-row2, 72px) + var(--cl-map-size, 128px) + 28px); }
+}
 `
 let styled = false
 function useStyle(): void {
