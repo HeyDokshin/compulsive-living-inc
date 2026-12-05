@@ -83,20 +83,34 @@ export class Input {
 
   define(id: string, keys: string[], owner: string, label?: string): Dispose {
     this.actions.set(id, { id, owner, keys, label })
+    this.boundKeys = null
     return () => {
       if (this.actions.get(id)?.owner === owner) this.actions.delete(id)
+      this.boundKeys = null
     }
+  }
+
+  /** Every key some action uses (rebuilt when bindings change). */
+  private boundKeys: Set<string> | null = null
+  private isBound(code: string): boolean {
+    if (!this.boundKeys) {
+      this.boundKeys = new Set()
+      for (const id of this.actions.keys()) for (const k of this.keysOf(id)) this.boundKeys.add(k)
+    }
+    return this.boundKeys.has(code)
   }
 
   /** User/config rebinding. */
   rebind(id: string, keys: string[]): void {
     this.overrides.set(id, keys)
+    this.boundKeys = null
     this.shown.value++
   }
 
   /** All user bindings at once. */
   setBindings(bindings: Record<string, string[]>): void {
     this.overrides = new Map(Object.entries(bindings))
+    this.boundKeys = null
     this.shown.value++
   }
 
@@ -239,6 +253,12 @@ export class Input {
     const kd = (e: KeyboardEvent) => {
       const code = keyCodeOf(e)
       if (isTyping(e) && code !== 'Backquote') return
+      // The game's own keys are the game's, held or tapped, repeats included: a key nobody takes
+      // goes on to the browser, and Safari and the macOS app answer it with the "can't do that"
+      // beep (walking with WASD beeped on every step). Shortcuts with ⌘, Ctrl or ⌥ stay the system's.
+      // (Space on a focused button still presses it)
+      const onControl = code === 'Space' && !!(e.target as HTMLElement | null)?.closest?.('button, a, select, summary, [role="button"]')
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !onControl && (this.isBound(code) || e.key.length === 1)) e.preventDefault()
       press(code, e)
     }
     const ku = (e: KeyboardEvent) => this.down.delete(keyCodeOf(e))
