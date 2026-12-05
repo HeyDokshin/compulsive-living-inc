@@ -138,6 +138,15 @@ export interface PluginApi {
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water. */
     setCover(c: { snow?: number; ice?: number; litter?: number; litterColors?: [string, string]; stars?: number }): void
     /**
+     * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),
+     * drawn on the tops of the blocks `on` names (a tag, e.g. `#core:flora_soil`) as the top of block
+     * `block` (its colour and close-up material), with a ragged edge where the wear passes about half.
+     * Keep the array and call `wearChanged()` after changing it; `null` removes the wear.
+     */
+    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string }): void
+    /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
+    wearChanged(): void
+    /**
      * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
      * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
      * things a plugin draws itself on the ground add it.

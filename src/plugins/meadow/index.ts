@@ -17,6 +17,9 @@ const Config = z.object({
   tufts: z.number().min(0).max(8).default(3).meta({ step: 0.1 }),
   patchScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'patch scale', step: 0.01 }),
   patchiness: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
+  /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
+  clump: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
+  tall: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
   /** Chances per cell. */
   clover: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
   pebbles: z.number().min(0).max(1).default(0.025).meta({ step: 0.005 }),
@@ -59,7 +62,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Живой луг: трава, клевер, камешки, ракушки, тростник и кувшинки',
   dependsOn: ['terrain'],
-  optionalDependsOn: ['seasons'],
+  optionalDependsOn: ['seasons', 'trails'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -88,6 +91,7 @@ export default definePlugin({
     api.events.on('world:generated', soon)
     api.events.on('session:started', soon)
     api.events.on('world:blockChanged', soon)
+    api.events.on('trails:changed', soon)
     api.config.onChange(() => {
       view.reshape()
       soon()
@@ -115,7 +119,8 @@ function readGround(api: PluginApi, cfg: Config, out?: MeadowGround): MeadowGrou
   const g: MeadowGround =
     out && out.sizeX === sizeX && out.sizeZ === sizeZ
       ? out
-      : { sizeX, sizeZ, land: new Int16Array(n), top: new Uint8Array(n), surface: new Int16Array(n), blocked: new Uint8Array(n) }
+      : { sizeX, sizeZ, land: new Int16Array(n), top: new Uint8Array(n), surface: new Int16Array(n), blocked: new Uint8Array(n), worn: new Uint8Array(n) }
+  const trails = api.services.has('trails:wear') ? api.services.get('trails:wear') : null
   const blocks = api.registry('blocks')
   const liquid = new Set(blocks.resolve('#core:liquid').map((b) => b.id))
   const lawn = new Set(blocks.resolve(cfg.lawn).map((b) => b.id))
@@ -127,6 +132,7 @@ function readGround(api: PluginApi, cfg: Config, out?: MeadowGround): MeadowGrou
       g.land[i] = y
       g.surface[i] = 0
       g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
+      g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
       let top = y
       while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++
       if (top > y) {

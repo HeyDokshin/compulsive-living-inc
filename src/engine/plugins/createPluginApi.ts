@@ -100,6 +100,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
       },
+      setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, on: game.blocks.resolve(look.on).map((b) => b.id) }),
+      wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),

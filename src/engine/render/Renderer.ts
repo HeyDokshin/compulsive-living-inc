@@ -24,6 +24,7 @@ import {
   PMREMGenerator,
   PointLight,
   RGBAFormat,
+  RedFormat,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -641,6 +642,66 @@ export class Renderer {
   /** Call after the atlas changed. */
   refreshSurfaces(): void {
     for (const s of this.surfaces) this.updateSurfaceTiles(s)
+    this.updateWearLook()
+  }
+
+  private wearTexture: DataTexture | null = null
+  private wearLook: { block: string; on: string[] } = { block: 'core:dirt', on: [] }
+
+  /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
+  setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string[] }): void {
+    const u = terrainUniforms
+    if (look) this.wearLook = look
+    if (!map) {
+      this.wearTexture?.dispose()
+      this.wearTexture = null
+      u.uWear.value = null
+      u.uWearOn.value = 0
+      return
+    }
+    const t = this.wearTexture
+    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
+      t?.dispose()
+      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+      tex.magFilter = LinearFilter
+      tex.minFilter = LinearFilter
+      tex.unpackAlignment = 1
+      tex.needsUpdate = true
+      this.wearTexture = tex
+      u.uWear.value = tex
+    }
+    u.uWearOrigin.value = [this.world.originX, this.world.originZ]
+    u.uWearSize.value = [map.sizeX, map.sizeZ]
+    u.uWearOn.value = 1
+    this.updateWearLook()
+  }
+
+  wearChanged(): void {
+    if (this.wearTexture) this.wearTexture.needsUpdate = true
+  }
+
+  /** What worn ground looks like and where it can show: from the atlas (detail slots, block colours). */
+  private updateWearLook(): void {
+    const u = terrainUniforms
+    const table = this.atlas.table
+    const plan = this.atlas.detail
+    const mask = u.uWearMask.value
+    mask.fill(0)
+    const num = this.palette.peek(this.wearLook.block)
+    if (num !== undefined && table.topColor && num * 3 + 2 < table.topColor.length) {
+      u.uWearColor.value = [table.topColor[num * 3]!, table.topColor[num * 3 + 1]!, table.topColor[num * 3 + 2]!]
+      u.uWearSlot.value = table.detailTop?.[num] ?? -1
+    }
+    for (const id of this.wearLook.on) {
+      const b = this.palette.peek(id)
+      const slot = b !== undefined && table.detailTop && b < table.detailTop.length ? table.detailTop[b]! : -1
+      if (slot < 0 || slot >= mask.length) continue
+      mask[slot] = 1
+      // the material's patches (clover, dry grass…) wear too
+      const first = plan.variants[slot * 2] ?? 0
+      const count = plan.variants[slot * 2 + 1] ?? 0
+      for (let k = 0; k < count; k++) if (first + k < mask.length) mask[first + k] = 1
+    }
   }
 
   private updateSurfaceTiles(s: { mesh: Mesh; blockId: string; transparent: boolean }): void {

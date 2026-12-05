@@ -28,6 +28,8 @@ export interface MeadowGround {
   surface: Int16Array
   /** Per column: 1 where nothing may grow (paths, buildings, things standing there). */
   blocked?: Uint8Array
+  /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
+  worn?: Uint8Array
 }
 
 export interface MeadowRules {
@@ -45,6 +47,12 @@ export interface MeadowRules {
   lilies: number
   /** Overall share (the quality level's vegetation density). */
   density: number
+  /**
+   * 0…1: how much a cell's tufts gather into clumps around a spot of their own instead of spreading
+   * evenly (no grid of grass), and how much larger patches of tall grass stand out.
+   */
+  clump?: number
+  tall?: number
 }
 
 /** One thing that grows or lies there: kinds are drawn one mesh each. */
@@ -156,10 +164,17 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       const y = g.land[i]!
       if (top === Top.Lawn) {
         span(x, z)
-        // thick in some places, thin in others, never bare
+        // thick in some places, thin in others, never bare — except where it is trodden bare
         const p = patch(x * r.patchScale, z * r.patchScale, seed)
         const thick = 1 - r.patchiness + r.patchiness * Math.min(1, p * 1.6)
-        const want = r.tufts * thick * r.density
+        const bare = g.worn ? g.worn[i]! / 255 : 0
+        const trodden = bare <= 0.25 ? 1 : bare >= 0.55 ? 0 : 1 - (bare - 0.25) / 0.3
+        const want = r.tufts * thick * r.density * trodden
+        // the cell's tufts gather around a spot of their own; tall grass in larger patches
+        const clump = r.clump ?? 0
+        const cu = hash(x, z, 80, seed)
+        const cv = hash(x, z, 81, seed)
+        const tall = 1 + (r.tall ?? 0) * (patch(x * r.patchScale * 0.6 + 41, z * r.patchScale * 0.6 - 13, seed) - 0.4) * 1.5
         let n = Math.floor(want)
         if (hash(x, z, 1, seed) < want - n) n++
         n = Math.min(n, MAX_PER_CELL)
@@ -168,16 +183,16 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           const v = hash(x, z, 20 + k, seed)
           push(
             Kind.Tuft,
-            box[0]! + (box[1]! - box[0]!) * u,
+            box[0]! + (box[1]! - box[0]!) * (u + (cu - u) * clump),
             y,
-            box[2]! + (box[3]! - box[2]!) * v,
+            box[2]! + (box[3]! - box[2]!) * (v + (cv - v) * clump),
             hash(x, z, 30 + k, seed) * Math.PI * 2,
-            0.75 + 0.5 * hash(x, z, 40 + k, seed) * (0.5 + 0.5 * thick),
+            (0.75 + 0.5 * hash(x, z, 40 + k, seed) * (0.5 + 0.5 * thick)) * Math.max(0.5, tall),
             patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
           )
         }
         // clover in clumps where the patches are lush
-        if (hash(x, z, 2, seed) < r.clover * r.density * p * 2) {
+        if (hash(x, z, 2, seed) < r.clover * r.density * p * 2 * trodden) {
           push(
             Kind.Clover,
             mid(box, 0, hash(x, z, 3, seed)),
@@ -188,7 +203,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 7, seed),
           )
         }
-        if (hash(x, z, 8, seed) < r.pebbles * r.density) {
+        // pebbles, more of them on the trails (gravel kicked up)
+        if (hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8)) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 9, seed)),

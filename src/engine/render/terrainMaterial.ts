@@ -46,6 +46,15 @@ export const terrainUniforms = {
   uSnowGlint: { value: 3 },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
+  /** Worn ground (trails): one byte per column, where the island's corner is and how big it is; off when 0. */
+  uWear: { value: null as Texture | null },
+  uWearOn: { value: 0 },
+  uWearOrigin: { value: [0, 0] as [number, number] },
+  uWearSize: { value: [1, 1] as [number, number] },
+  /** What worn ground turns into: colour (linear) and detail slot; which detail slots wear (1 per slot). */
+  uWearColor: { value: [0.5, 0.35, 0.22] as [number, number, number] },
+  uWearSlot: { value: -1 },
+  uWearMask: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
   uLip: { value: 0.22 },
   uUnderLip: { value: 0.35 },
@@ -134,6 +143,13 @@ uniform float uDetailFineScale;
 uniform float uDetailSharp;
 uniform float uDetailContrast;
 uniform float uEdgeRagged;
+uniform sampler2D uWear;
+uniform float uWearOn;
+uniform vec2 uWearOrigin;
+uniform vec2 uWearSize;
+uniform vec3 uWearColor;
+uniform float uWearSlot;
+uniform float uWearMask[MAX_SLOTS];
 uniform float uLip;
 uniform float uUnderLip;
 uniform float uStrata;
@@ -251,6 +267,29 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         }
         diffuseColor.rgb *= mix(vec3(1.0), max(d, 0.0) * 2.0, uDetailStrength);
         groundRelief = dot(d, vec3(0.3333)) * uDetailStrength;
+      }
+      if (uWearOn > 0.5 && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
+        // worn ground: trails where people walk, their edge ragged, grass tongues left in the middle
+        vec3 wn = normalize(vWNormal);
+        float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
+        float wr = (vNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.3 + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.16 + (vNoise(vWPos.xz * 13.0) - 0.5) * 0.08;
+        float worn = smoothstep(0.44, 0.52, wv + wr) * smoothstep(0.55, 0.85, wn.y);
+        if (worn > 0.0) {
+          vec3 dirt = uWearColor * (0.92 + 0.16 * vNoise(vWPos.xz * 0.7));
+          float dRelief = 0.5;
+          if (uWearSlot > -0.5 && uDetailStrength > 0.0) {
+            vec3 w3 = pow(abs(wn), vec3(4.0));
+            w3 /= (w3.x + w3.y + w3.z + 1e-5);
+            vec3 dd = detailTri(uWearSlot, vWPos * uDetailScale, w3);
+            dirt *= mix(vec3(1.0), max(dd, 0.0) * 2.0, uDetailStrength);
+            dRelief = dot(dd, vec3(0.3333)) * uDetailStrength;
+          }
+          // the grass at the trail's rim is trodden darker
+          float rim = smoothstep(0.3, 0.44, wv + wr) * (1.0 - worn);
+          diffuseColor.rgb *= 1.0 - rim * 0.18;
+          diffuseColor.rgb = mix(diffuseColor.rgb, dirt, worn);
+          groundRelief = mix(groundRelief, dRelief, worn);
+        }
       }
       {
         // terraces (one block high: their tops lie on whole heights): a bevelled lip catching the

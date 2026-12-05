@@ -123,4 +123,44 @@ describe('meadow shapes', async () => {
     expect(t.index.length / 3).toBeLessThanOrEqual(7 * 5)
     for (let v = 0; v < t.bend.length; v++) if (t.position[v * 3 + 1]! < 1e-6) expect(t.bend[v]).toBe(0)
   })
+
+  it('leaves trodden ground bare, with gravel on it', () => {
+    const g = ground()
+    g.worn = new Uint8Array(g.land.length)
+    // a trail along z = 20 across the lawn
+    for (let x = 0; x < 20; x++) g.worn[x + 20 * 40] = 255
+    const m = growMeadow(g, 7, { ...rules, pebbles: 0.1 })
+    each(m, Kind.Tuft, (_x, _y, z) => expect(Math.floor(z)).not.toBe(20))
+    each(m, Kind.Clover, (_x, _y, z) => expect(Math.floor(z)).not.toBe(20))
+    let gravel = 0
+    each(m, Kind.Pebble, (_x, _y, z) => void (Math.floor(z) === 20 && gravel++))
+    expect(gravel).toBeGreaterThan(5)
+  })
+
+  it('gathers the tufts of a cell into a clump when asked', () => {
+    // spread: the mean distance of a cell's tufts from their own middle
+    const spread = (clump: number) => {
+      const m = growMeadow(ground(), 7, { ...rules, tufts: 4, patchiness: 0, clump })
+      const cells = new Map<number, number[]>()
+      each(m, Kind.Tuft, (x, _y, z) => {
+        const k = Math.floor(x) + Math.floor(z) * 40
+        const list = cells.get(k) ?? []
+        list.push(x, z)
+        cells.set(k, list)
+      })
+      let sum = 0
+      let n = 0
+      for (const l of cells.values()) {
+        if (l.length < 4) continue
+        let mx = 0
+        let mz = 0
+        for (let i = 0; i < l.length; i += 2) ((mx += l[i]!), (mz += l[i + 1]!))
+        mx /= l.length / 2
+        mz /= l.length / 2
+        for (let i = 0; i < l.length; i += 2) ((sum += Math.hypot(l[i]! - mx, l[i + 1]! - mz)), n++)
+      }
+      return sum / n
+    }
+    expect(spread(0.7)).toBeLessThan(spread(0) * 0.5)
+  })
 })
