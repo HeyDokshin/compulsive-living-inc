@@ -1,13 +1,27 @@
-import { MathUtils, OrthographicCamera, Vector3 } from 'three'
+import { MathUtils, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 
+/** Distance from target for a narrow-FOV perspective camera to match an orthographic `halfHeight` at the focus plane. */
+export function miniatureDistance(halfHeight: number, fovDeg: number): number {
+  const halfFov = MathUtils.degToRad(MathUtils.clamp(fovDeg, 8, 60)) * 0.5
+  return halfHeight / Math.max(1e-4, Math.tan(halfFov))
+}
+
 /**
- * Orthographic isometric camera.
- * Yaw snaps in 90° steps (starting at 45°) and animates smoothly; zoom scales the ortho frustum.
+ * Isometric camera supporting classic orthographic projection and narrow-FOV telephoto "miniature" perspective (B6).
+ * Yaw snaps in 90° steps (starting at 45°) and animates smoothly; zoom scales the focus-plane framing identically in both modes.
  */
 export class IsoCamera {
-  readonly camera = new OrthographicCamera(-1, 1, 1, -1, -500, 1000)
+  readonly ortho = new OrthographicCamera(-1, 1, 1, -1, -500, 1000)
+  readonly persp = new PerspectiveCamera(22, 1, 0.5, 600)
   readonly target = new Vector3(0, 0, 0)
+  /** Active camera (orthographic or narrow-FOV miniature perspective). */
+  get camera(): OrthographicCamera | PerspectiveCamera {
+    return this.cfg.mode === 'miniature' ? this.persp : this.ortho
+  }
+  /** Frustum half-extents at the focus plane (world blocks), valid in both ortho and miniature modes. */
+  halfWidth = 1
+  halfHeight = 1
   /** Which of the 4 views (0..3). */
   quarter = 0
   private yaw = 45
@@ -127,22 +141,37 @@ export class IsoCamera {
     this.viewPitch = c.pitch + (s.pitch - c.pitch) * w
     this.shownZoom = shown
     const half = c.viewSize / 2 / shown
-    this.camera.left = -half * this.aspect
-    this.camera.right = half * this.aspect
-    this.camera.top = half
-    this.camera.bottom = -half
-    this.camera.updateProjectionMatrix()
+    this.halfHeight = half
+    this.halfWidth = half * this.aspect
+    this.ortho.left = -this.halfWidth
+    this.ortho.right = this.halfWidth
+    this.ortho.top = half
+    this.ortho.bottom = -half
+    this.ortho.updateProjectionMatrix()
 
     const yaw = MathUtils.degToRad(this.viewYaw)
     const pitch = MathUtils.degToRad(this.viewPitch)
-    const dist = 200
+    const miniature = c.mode === 'miniature'
+    const dist = miniature ? miniatureDistance(half, c.fov) : 200
     this.look.copy(this.target)
     if (w > 0) this.look.lerp(s.target, w)
-    // in a shot, cut away what stands between the camera and the focus (ortho: a near plane does it)
-    const near = w > 0 ? dist - 80 + (80 - s.clip) * w : -500
-    if (near !== this.camera.near) {
-      this.camera.near = near
-      this.camera.updateProjectionMatrix()
+    if (miniature) {
+      const near = Math.max(0.4, w > 0 ? Math.max(0.4, dist - s.clip) : dist * 0.08)
+      const far = dist + 240
+      if (this.persp.fov !== c.fov || this.persp.aspect !== this.aspect || this.persp.near !== near || this.persp.far !== far) {
+        this.persp.fov = c.fov
+        this.persp.aspect = this.aspect
+        this.persp.near = near
+        this.persp.far = far
+        this.persp.updateProjectionMatrix()
+      }
+    } else {
+      // in a shot, cut away what stands between the camera and the focus (ortho: a near plane does it)
+      const near = w > 0 ? dist - 80 + (80 - s.clip) * w : -500
+      if (near !== this.ortho.near) {
+        this.ortho.near = near
+        this.ortho.updateProjectionMatrix()
+      }
     }
     if (this.shakeLeft > 0) {
       this.shakeLeft = Math.max(0, this.shakeLeft - dt)
@@ -152,11 +181,12 @@ export class IsoCamera {
       this.look.y += Math.sin(this.shakeTime * 47 + 1.3) * a * 0.6
       this.look.z += Math.cos(this.shakeTime * 53) * a
     }
-    this.camera.position.set(
+    const cam = this.camera
+    cam.position.set(
       this.look.x + dist * Math.cos(pitch) * Math.sin(yaw),
       this.look.y + dist * Math.sin(pitch),
       this.look.z + dist * Math.cos(pitch) * Math.cos(yaw),
     )
-    this.camera.lookAt(this.look)
+    cam.lookAt(this.look)
   }
 }

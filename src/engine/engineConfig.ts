@@ -39,6 +39,10 @@ export const EngineConfigSchema = z.object({
     .prefault({}),
   camera: z
     .object({
+      /** Camera projection: classic orthographic isometry or narrow-FOV telephoto miniature perspective (B6). */
+      mode: z.enum(['ortho', 'miniature']).default('ortho').meta({ label: 'projection' }),
+      /** Vertical field of view (degrees) in miniature perspective mode. */
+      fov: z.number().min(12).max(40).default(22).meta({ label: 'miniature FOV°', step: 1 }),
       pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
@@ -423,7 +427,7 @@ export const EngineConfigSchema = z.object({
           /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
           range: z.number().min(1).max(200).default(34).meta({ step: 1 }),
           band: z.number().min(0).max(1).default(0.58).meta({ label: 'tilt band', step: 0.01 }),
-          feather: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+          feather: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
           /** Size of the blur. */
           bokeh: z.number().min(0).max(10).default(1.45).meta({ step: 0.1 }),
         })
@@ -457,10 +461,10 @@ export const EngineConfigSchema = z.object({
           targetFps: z.number().min(20).max(144).default(55).meta({ label: 'target fps', step: 1 }),
           minScale: z.number().min(0.3).max(1).default(0.6).meta({ label: 'min scale', step: 0.05 }),
           step: z.number().min(0.02).max(0.5).default(0.1).meta({ step: 0.01 }),
-          interval: z.number().min(0.25).max(10).default(1.5).meta({ label: 'interval (s)', step: 0.25 }),
-          headroom: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
-          calmToRaise: z.number().int().min(1).max(30).default(4).meta({ label: 'calm to raise', step: 1 }),
-          cooldown: z.number().min(0).max(120).default(20).meta({ label: 'cooldown (s)', step: 1 }),
+          interval: z.number().min(0.25).max(10).default(2.5).meta({ label: 'interval (s)', step: 0.25 }),
+          headroom: z.number().min(0).max(1).default(0.18).meta({ step: 0.01 }),
+          calmToRaise: z.number().int().min(1).max(30).default(8).meta({ label: 'calm to raise', step: 1 }),
+          cooldown: z.number().min(0).max(120).default(60).meta({ label: 'cooldown (s)', step: 1 }),
           slowToDrop: z.number().int().min(1).max(30).default(3).meta({ label: 'slow to drop quality', step: 1 }),
           hitch: z.number().min(0.05).max(2).default(0.25).meta({ label: 'hitch (s)', step: 0.05 }),
         })

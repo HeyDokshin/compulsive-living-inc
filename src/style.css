@@ -2,6 +2,7 @@ html,
 body {
   margin: 0;
   height: 100%;
+  min-height: 100lvh;
   overflow: hidden;
   background: #9fd3e6;
   font-family: system-ui, sans-serif;
@@ -12,7 +13,8 @@ body {
 }
 /* an installed iPhone app (session/install.ts): the whole screen, whatever iOS lays fixed layers out in */
 :root[data-full-height] #app,
-:root[data-full-height] #splash {
+:root[data-full-height] #splash,
+:root[data-full-height] .cl-ui {
   bottom: auto;
   height: var(--cl-app-h);
 }

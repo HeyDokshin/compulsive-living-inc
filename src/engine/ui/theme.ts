@@ -217,7 +217,9 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-input:focus { border-color: var(--ui-accent); }
 .cl-input::placeholder { color: var(--ui-text-soft); opacity: .7; }
 
-.cl-title { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: center; gap: 24px; padding: 4vh 5vw; overflow: auto;
+.cl-title { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: center; gap: 24px;
+  padding: max(4vh, calc(env(safe-area-inset-top) + 18px)) max(5vw, env(safe-area-inset-right)) max(4vh, calc(env(safe-area-inset-bottom) + 18px)) max(5vw, env(safe-area-inset-left));
+  overflow: auto;
   background: linear-gradient(90deg, rgba(255, 250, 240, .55), rgba(255, 250, 240, 0) 60%); animation: cl-fade .5s ease-out; }
 .cl-title-side { display: flex; flex-direction: column; align-items: flex-start; gap: 26px; flex: none; }
 .cl-title-logo { margin: 0; font-size: clamp(44px, 7vw, 84px); line-height: .95; font-weight: 900; letter-spacing: -.02em; color: #fffaf0;
@@ -236,17 +238,18 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 .cl-title-dots { display: inline-flex; gap: 5px; }
 .cl-title-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ui-accent); }
 .cl-title .cl-pill { white-space: normal; max-width: min(420px, 88vw); }
-.cl-title-version { position: fixed; left: 16px; bottom: 12px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(90, 70, 60, .6); }
+.cl-title-version { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(90, 70, 60, .6); pointer-events: none; }
 @keyframes cl-bob { 50% { transform: translateY(-6px) } }
 @media (max-width: 760px) {
   .cl-title { flex-direction: column; justify-content: flex-start; }
   .cl-title-side { align-items: center; text-align: center; gap: 16px; }
-  .cl-title-panel { margin: 0 auto; max-height: none; flex: none; }
+  .cl-title:has(.cl-title-panel) .cl-title-side, .cl-title:has(.cl-title-panel) .cl-title-version { display: none; }
+  .cl-title-panel { margin: auto; max-height: calc(100% - 8px); width: min(420px, 94vw); flex: none; }
 }
 /* a tall screen: a window beside the picture (the atelier) becomes a sheet at its bottom, the picture above it */
 @media (max-aspect-ratio: 11/10) {
-  .cl-backdrop.left, .cl-backdrop.right { justify-content: center; align-items: flex-end; padding: 0 0 max(6px, env(safe-area-inset-bottom)); }
-  .cl-backdrop.clear.left .cl-window-inner, .cl-backdrop.clear.right .cl-window-inner { max-height: calc(48vh / var(--ui-zoom)); }
+  .cl-backdrop.left, .cl-backdrop.right { justify-content: center; align-items: flex-end; padding: 0 0 max(10px, env(safe-area-inset-bottom)); }
+  .cl-backdrop.clear.left .cl-window-inner, .cl-backdrop.clear.right .cl-window-inner { max-height: calc(52dvh / var(--ui-zoom)); }
 }
 /* fingers: the touch buttons say what the keys do, the held item's key caps are not needed */
 .cl-ui[data-touch] .cl-held-keys { display: none; }
@@ -305,7 +308,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-ui { --cl-map-size: 128px; --cl-phone-size: 84px; --cl-top: max(14px, env(safe-area-inset-top)); --cl-row2: calc(var(--cl-top) + 58px);
     /* the bottom edge, and the room the dock of tools takes over it (none while there are no tools) */
-    --cl-bot: max(12px, env(safe-area-inset-bottom)); --cl-dock-room: 90px; }
+    --cl-bot: max(16px, env(safe-area-inset-bottom)); --cl-dock-room: 94px; }
   .cl-ui:not(:has(.cl-dock-btn.tool)) { --cl-dock-room: 0px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { max-width: calc(100vw - 12px); }
   /* the dock's own glass only around tools (its other buttons stand apart on the screen) */
@@ -329,7 +332,7 @@ ${patternCss('rgba(176, 124, 72, .09)', 'rgba(255, 255, 255, .2)')}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-row2) + var(--cl-map-size) + 28px); right: max(12px, env(safe-area-inset-right)); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: calc(var(--cl-row2) + 104px); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - var(--cl-map-size) - 52px); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
-    bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 70px); }
+    bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 76px); }
   .cl-date-card { width: 280px; padding: 18px 20px; border-radius: 32px; }
   .cl-date-title { font-size: 32px; }
   .cl-date-sub { font-size: 17px; }
