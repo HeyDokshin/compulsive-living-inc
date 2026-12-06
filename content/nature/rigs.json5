@@ -8,9 +8,9 @@
     parts: [
       { name: 'trunk', model: 'nature:trunk', pivot: [1.5, 0, 1.5], at: [0, 0, 0] },
       { name: 'canopy', model: 'nature:canopy', pivot: [7, 0, 7], at: [0, 10, 0] },
-      { name: 'fruitA', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [3, 14, 6.4], parent: 'canopy' },
-      { name: 'fruitB', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [6.4, 15, 2], parent: 'canopy' },
-      { name: 'fruitC', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [-2, 13, 6.2], parent: 'canopy' },
+      { name: 'fruitA', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [3.6, 14.5, 7.6], parent: 'canopy' },
+      { name: 'fruitB', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [7.8, 15.8, 2.4], parent: 'canopy' },
+      { name: 'fruitC', model: 'nature:none', pivot: [1.5, 3, 1.5], at: [-2.6, 13.8, 7.4], parent: 'canopy' },
     ],
   },
   {
