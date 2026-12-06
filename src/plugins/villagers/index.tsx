@@ -27,6 +27,13 @@ export interface Fancy {
   label: string
 }
 
+export interface OutfitDef extends RegistryEntry {
+  name: string
+  parts: Record<string, string>
+  colors: Record<string, string>
+  prop?: string
+}
+
 export interface VillagerDef extends RegistryEntry {
   name: string
   she: boolean
@@ -34,6 +41,12 @@ export interface VillagerDef extends RegistryEntry {
   head: string
   /** Relative body scale (1 = player size; bears/deer slightly taller, mice/hedgehogs smaller). */
   scale?: number
+  /** Default modular outfit id (`villagers:outfits`). */
+  outfit?: string
+  /** Innate species body parts (tail, quills, paws, talons, wings, chest fur). */
+  anatomy?: Record<string, string>
+  /** Optional override for held hand prop. */
+  prop?: string
   personality: string
   phrase: string
   colors: Record<string, string>
@@ -61,6 +74,8 @@ export interface Resident {
   furnished?: boolean
   /** Friendship level they last wrote about (hearts). */
   level?: number
+  /** Current outfit id if changed from their default (`villagers:outfits`). */
+  outfit?: string
   /** Yesterday's gift they loved / what they were helped with: tomorrow's letter. */
   thanks?: string
   helped?: string
@@ -80,6 +95,7 @@ declare module '@sdk' {
   }
   interface Registries {
     'villagers:personalities': PersonalityDef
+    'villagers:outfits': OutfitDef
     'villagers:villagers': VillagerDef
     'villagers:lines': LineDef & RegistryEntry
   }
@@ -194,6 +210,16 @@ export default definePlugin({
         schedule: z.array(z.tuple([z.number(), z.number(), z.string()])).default([]),
       }) as never,
     )
+    const outfits = api.createRegistry<OutfitDef>(
+      'villagers:outfits',
+      z.looseObject({
+        id: z.string(),
+        name: z.string(),
+        parts: z.record(z.string(), z.string()).default({}),
+        colors: z.record(z.string(), z.string()).default({}),
+        prop: z.string().optional(),
+      }) as never,
+    )
     const defs = api.createRegistry<VillagerDef>(
       'villagers:villagers',
       z.looseObject({
@@ -203,6 +229,9 @@ export default definePlugin({
         animal: z.string(),
         head: z.string(),
         scale: z.number().min(0.75).max(1.25).default(1),
+        outfit: z.string().optional(),
+        anatomy: z.record(z.string(), z.string()).optional(),
+        prop: z.string().optional(),
         personality: z.string(),
         phrase: z.string(),
         colors: z.record(z.string(), z.string()).default({}),
@@ -328,17 +357,57 @@ export default definePlugin({
       }
       return null
     }
+    const FUR_KEYS = ['s', 'S', 'd', 'n', 'i', 'w', 'y'] as const
+    /** Compose a villager's modular rig parts, palette & hand prop for a given outfit id. */
+    const dressOf = (v: VillagerDef, outfitId?: string) => {
+      const chosenId = outfitId ?? v.outfit
+      const out = chosenId ? outfits.get(chosenId) : undefined
+      const swapped = !!outfitId && outfitId !== v.outfit
+      // Start with neutral rig slots, apply species anatomy (tail, paws, talons, fur chest), then layer modular clothing items!
+      const parts: Record<string, string> = {
+        hat: 'none',
+        glasses: 'none',
+        facial: 'none',
+        top: 'wardrobe:top_knit',
+        outer: 'none',
+        neck: 'none',
+        bag: 'none',
+        tail: 'none',
+        ...v.anatomy,
+        head: v.head,
+        ...out?.parts,
+      }
+      // Preserve species fur colors on any outfit; use custom clothing colors on their signature outfit or outfit defaults when swapped.
+      const palette: Record<string, string> = swapped ? { ...v.colors, ...out?.colors } : { ...out?.colors, ...v.colors }
+      if (swapped) {
+        for (const k of FUR_KEYS) if (v.colors[k]) palette[k] = v.colors[k]!
+      }
+      const prop = swapped ? out?.prop : (v.prop ?? out?.prop)
+      return { parts, palette, prop }
+    }
+
+    const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
+      const { parts, palette, prop } = dressOf(v, outfitId)
+      if (npc.model) npc.model = { ...npc.model, parts, palette }
+      if (npc.inventory) {
+        npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
+        npc.inventory.equipped = prop ? 1 : null
+      }
+      api.render.refreshView(npc)
+    }
+
     const spawnBody = (v: VillagerDef, home: Entity) => {
       const d = door(home)
       const s = v.scale ?? 1
+      const { parts, palette, prop } = dressOf(v, resident(v.id)?.outfit)
       return api.entities.spawn({
         name: v.name,
         transform: { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette: v.colors, parts: { head: v.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34 * s, opacity: 0.3 },
+        blobShadow: { radius: 0.38 * s, opacity: 0.34 },
         villager: { id: v.id },
-        inventory: { slots: [{ id: cfg.tool, count: 1 }], equipped: 0 },
+        inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
       })
     }
     // their homes inside: a visit while they are in
@@ -781,10 +850,13 @@ export default definePlugin({
             }
             if ((b.wait -= dt) > 0) continue
             if (b.water) {
-              // water the flower through the interaction matrix, like the player would
+              // water the flower through the interaction matrix, temporarily equipping the watering can
               t.rotY = Math.atan2(b.water.x + 0.5 - t.x, b.water.z + 0.5 - t.z)
+              const prevEq = npc.inventory?.equipped ?? null
+              if (npc.inventory) npc.inventory.equipped = 0
               const ctx = api.interactions.at(npc, b.water.x, b.water.z)
               const def = api.interactions.perform(ctx)
+              if (npc.inventory) npc.inventory.equipped = prevEq
               if (def && npc.biped) npc.biped.action = { name: 'swing', t: 0 }
               b.water = undefined
               b.wait = 2 + Math.random() * 3
@@ -925,8 +997,8 @@ export default definePlugin({
     api.commands.register({
       name: 'villagers',
       description:
-        'Жители: villagers · villagers add [id] · villagers friend <id> <очки> · villagers leave <id> · villagers visit [id] (в гости) · villagers post (утренняя почта сейчас)',
-      usage: '[add [id] | friend id points | leave id | visit [id] | post]',
+        'Жители: villagers · villagers add [id] · villagers outfit <id> [наряд|random] · villagers friend <id> <очки> · villagers leave <id> · villagers visit [id] · villagers post',
+      usage: '[add [id] | outfit [id] [outfit] | friend id points | leave id | visit [id] | post]',
       run: ([what, id, n]) => {
         if (what === 'add') {
           const v = id ? defs.get(id.includes(':') ? id : `villagers:${id}`) : newcomers()[0]
@@ -934,6 +1006,23 @@ export default definePlugin({
           if (!moveIn(v)) throw new Error('нет места для дома')
         }
         const full = id && (id.includes(':') ? id : `villagers:${id}`)
+        if (what === 'outfit') {
+          const allOutfits = outfits.all()
+          if (!full) return allOutfits.map((o) => `${o.id.padEnd(26)} ${o.name}`).join('\n')
+          const v = defs.get(full)
+          const r = resident(full)
+          const npc = npcOf(full)
+          if (!v || !r || !npc) throw new Error('такой сосед здесь не живёт')
+          const pick =
+            !n || n === 'random'
+              ? allOutfits[Math.floor(Math.random() * allOutfits.length)]
+              : outfits.get(n.includes(':') ? n : n.startsWith('outfit_') ? `villagers:${n}` : `villagers:outfit_${n}`)
+          if (!pick) throw new Error(`нет наряда "${n}"`)
+          r.outfit = pick.id
+          applyOutfit(npc, v, pick.id)
+          touch()
+          return `${v.name} теперь носит: ${pick.name} (${pick.id})`
+        }
         if (what === 'friend' && full && resident(full)) {
           resident(full)!.points = Math.max(0, Math.min(MAX_POINTS, Number(n)))
           touch()
@@ -985,7 +1074,8 @@ export default definePlugin({
     api.events.on('interior:changed', clearLineup)
     api.onDispose(clearLineup)
 
-    const DEFAULT_LINEUP = ['villagers:iriska', 'villagers:bublik', 'villagers:ugu', 'villagers:kolyuchka', 'villagers:ponchik', 'villagers:pryg']
+    // Concept 07 showcase order: Badger/Raccoon Scholar, Fox Postman, Hedgehog Baker, [Player], Owl Bookworm, Bear/Otter Lantern, Rabbit Gardener
+    const DEFAULT_LINEUP = ['villagers:bublik', 'villagers:iriska', 'villagers:kolyuchka', 'villagers:ugu', 'villagers:ponchik', 'villagers:pryg']
     api.commands.register({
       name: 'lineup',
       description: 'Линейка персонажей для сравнения с концептами: lineup [ids...] · lineup off — убрать',
@@ -1006,13 +1096,14 @@ export default definePlugin({
         const py = api.world.surfaceY(px, pz)
         pl.transform.y = py
         pl.transform.rotY = 0
-        const step = 1.12
+        const step = 1.24
         const half = Math.floor(list.length / 2)
         list.forEach((v, i) => {
           const slot = i < half ? i - half : i - half + 1
           const x = px + slot * step
           const y = api.world.surfaceY(x, pz)
           const s = v.scale ?? 1
+          const { parts, palette, prop } = dressOf(v, resident(v.id)?.outfit)
           lineupProps.push(
             api.entities.spawn({
               name: v.name,
@@ -1021,22 +1112,23 @@ export default definePlugin({
                 shape: 'rig',
                 ref: 'core:chibi',
                 scale: s / 12,
-                palette: v.colors,
-                parts: { head: v.head },
+                palette,
+                parts,
                 size: [1, 1, 1],
                 color: '#fff',
                 anchor: 'bottom',
               },
               biped: { speed: 0 },
-              blobShadow: { radius: 0.34 * s, opacity: 0.3 },
+              blobShadow: { radius: 0.38 * s, opacity: 0.34 },
+              ...(prop ? { inventory: { slots: [{ id: prop, count: 1 }], equipped: 0 } } : {}),
             }),
           )
         })
         const cam = api.render.camera
-        cam.shot.target.set(px, py + 0.68, pz)
+        cam.shot.target.set(px, py + 0.72, pz)
         cam.shot.yaw = 0
-        cam.shot.pitch = 14
-        cam.shot.zoom = Math.max(2.6, Math.min(4.6, 26 / ((list.length + 1.8) * step)))
+        cam.shot.pitch = 13
+        cam.shot.zoom = Math.max(2.6, Math.min(4.8, 26 / ((list.length + 1.4) * step)))
         cam.shot.clip = 200
         cam.cut(true, 0.05)
         lineupActive = true

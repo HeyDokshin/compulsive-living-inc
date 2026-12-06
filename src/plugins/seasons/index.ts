@@ -148,7 +148,7 @@ class Falling {
     g.quadraticCurveTo(2, 16, 16, 2)
     g.fill()
     const tex = new T.CanvasTexture(c)
-    const mat = api.render.stylize(new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide }))
+    const mat = api.render.stylize(new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, depthWrite: false, side: T.DoubleSide }))
     const geo = new T.PlaneGeometry(1, 1)
     const max = Math.max(1, cfg.maxFalling)
     this.mesh = new T.InstancedMesh(geo, mat, max)

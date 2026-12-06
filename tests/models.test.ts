@@ -89,7 +89,7 @@ describe('voxel models', () => {
     for (const m of parsed) expect(() => parseLayers(m.layers!, m.palette)).not.toThrow()
     const rigs = (JSON5.parse(readFileSync('content/core/rigs.json5', 'utf8')) as unknown[]).map((r) => RigDefSchema.parse(r))
     const ids = new Set(parsed.map((m) => m.id))
-    for (const part of rigs[0]!.parts) expect(ids.has(part.model)).toBe(true)
+    for (const part of rigs[0]!.parts) if (part.model) expect(ids.has(part.model)).toBe(true)
   })
 
   it('the parcel is a closed box with a ribbon in the paint of what is inside', () => {

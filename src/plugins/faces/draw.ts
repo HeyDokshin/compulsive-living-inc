@@ -127,25 +127,26 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     g.beginPath()
     g.ellipse(ex, ey, rx * big, ry * big, 0, 0, Math.PI * 2)
     g.fill()
-    // glassy like a plush toy's eyes: a darker pupil, light gathering at the bottom
-    g.fillStyle = '#000000'
-    g.globalAlpha = 0.45
+    // glassy like a plush toy's bead eyes: deep dark iris, warm amber lower crescent, crisp dual catchlights
+    g.fillStyle = '#090504'
+    g.globalAlpha = 0.58
     g.beginPath()
-    g.ellipse(ex, ey + ry * 0.06 * big, rx * 0.55 * big, ry * 0.6 * big, 0, 0, Math.PI * 2)
+    g.ellipse(ex, ey + ry * 0.04 * big, rx * 0.62 * big, ry * 0.66 * big, 0, 0, Math.PI * 2)
     g.fill()
+    g.fillStyle = '#e8b692'
+    g.globalAlpha = 0.24
+    g.beginPath()
+    g.ellipse(ex, ey + ry * 0.58 * big, rx * 0.62 * big, ry * 0.28 * big, 0, 0, Math.PI * 2)
+    g.fill()
+    // crisp primary + secondary white catchlights
     g.fillStyle = '#ffffff'
-    g.globalAlpha = 0.25
+    g.globalAlpha = 0.96
     g.beginPath()
-    g.ellipse(ex, ey + ry * 0.6 * big, rx * 0.6 * big, ry * 0.26 * big, 0, 0, Math.PI * 2)
+    g.arc(ex - rx * 0.32 * big, ey - ry * 0.36 * big, rx * 0.36 * big, 0, Math.PI * 2)
     g.fill()
-    // shine (the fill is still white)
-    g.globalAlpha = 0.95
+    g.globalAlpha = 0.72
     g.beginPath()
-    g.arc(ex - rx * 0.32 * big, ey - ry * 0.38 * big, rx * 0.36 * big, 0, Math.PI * 2)
-    g.fill()
-    g.globalAlpha = 0.7
-    g.beginPath()
-    g.arc(ex + rx * 0.3 * big, ey + ry * 0.35 * big, rx * 0.16 * big, 0, Math.PI * 2)
+    g.arc(ex + rx * 0.32 * big, ey + ry * 0.34 * big, rx * 0.17 * big, 0, Math.PI * 2)
     g.fill()
     g.globalAlpha = 1
     g.restore()
@@ -166,29 +167,36 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
     }
   }
 
-  // brows (only when they say something)
+  // brows: expressive tilted brows for moods, plus soft cute rounded bean-brows at rest (like concepts 07–09)
   if (s.brows !== false && p.blink < 0.88) {
     const b = BROWS[e]
-    if (b) {
-      g.strokeStyle = str(s.brows, eyeColor)
-      g.globalAlpha = 0.85
-      g.lineWidth = Math.max(1, 0.17 * u)
-      for (const side of SIDES) {
-        const bx = X(cx + side * gap) + lx * 0.5
-        const by = Y(eyeY) - ry * b[0] - (e === 'thinking' && side === 1 ? ry * 0.35 : 0)
-        const half = rx * 1.05
+    g.strokeStyle = str(s.browColor ?? s.brows, '#5c3c2e')
+    g.globalAlpha = b ? 0.86 : 0.72
+    g.lineWidth = Math.max(1.2, (b ? 0.19 : 0.22) * u)
+    for (const side of SIDES) {
+      const bx = X(cx + side * (gap + (b ? 0 : 0.06))) + lx * 0.45
+      const by = Y(eyeY) - ry * (b ? b[0] : 1.38) - (e === 'thinking' && side === 1 ? ry * 0.35 : 0)
+      if (b) {
+        const half = rx * 1.02
         g.beginPath()
-        // inner end is the one nearer the middle (side -1: right end; side 1: left end)
         g.moveTo(bx - half, by + (side === 1 ? b[1] : -b[1]) * half * 0.6)
         g.lineTo(bx + half, by + (side === 1 ? -b[1] : b[1]) * half * 0.6)
         g.stroke()
+      } else {
+        // soft curved plush bean brow
+        const half = rx * 0.68
+        g.beginPath()
+        g.moveTo(bx - half, by + side * ry * 0.08)
+        g.quadraticCurveTo(bx, by - ry * 0.22, bx + half, by - side * ry * 0.04)
+        g.stroke()
       }
-      g.globalAlpha = 1
     }
+    g.globalAlpha = 1
   }
 
   // mouth
   if (s.mouth === 'none') return
+  const animalMouth = s.mouth === 'animal'
   const my = Y(num(s.mouthY, 1.8))
   const mx = X(cx)
   const wide = num(s.mouthWide, 1) * u
@@ -266,8 +274,17 @@ export function drawFace(g: CanvasRenderingContext2D, W: number, H: number, f: F
       g.quadraticCurveTo(mx + 0.21 * wide, my + 0.3 * wide, mx + 0.42 * wide, my - 0.06 * wide)
       break
     default:
-      g.moveTo(mx - 0.3 * wide, my - 0.04 * wide)
-      g.quadraticCurveTo(mx, my + 0.2 * wide, mx + 0.3 * wide, my - 0.04 * wide)
+      if (animalMouth) {
+        // split philtrum + warm curved plush snout smile (fox, badger, hedgehog, otter, cat, bunny)
+        g.moveTo(mx, my - 0.26 * wide)
+        g.lineTo(mx, my + 0.02 * wide)
+        g.moveTo(mx - 0.38 * wide, my - 0.02 * wide)
+        g.quadraticCurveTo(mx - 0.19 * wide, my + 0.22 * wide, mx, my + 0.02 * wide)
+        g.quadraticCurveTo(mx + 0.19 * wide, my + 0.22 * wide, mx + 0.38 * wide, my - 0.02 * wide)
+      } else {
+        g.moveTo(mx - 0.3 * wide, my - 0.04 * wide)
+        g.quadraticCurveTo(mx, my + 0.2 * wide, mx + 0.3 * wide, my - 0.04 * wide)
+      }
   }
   g.stroke()
 }

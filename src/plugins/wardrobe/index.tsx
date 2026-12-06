@@ -17,16 +17,17 @@ type FaceStyle = Record<string, string | number | boolean>
 interface WardrobeOption extends RegistryEntry {
   kind: 'style' | 'color' | 'face' | 'look'
   name?: string
-  /** style: rig part to swap and the model to put there */
+  /** style: rig part to swap and the model to put there (or `slot` + `parts` for multi-part garments) */
   part?: string
   model?: string
+  slot?: string
   /** color: palette channel and value */
   channel?: string
   color?: string
   /** face: which group (eyes, gap, brows, blush, mouth) and the face style it sets */
   group?: string
   style?: FaceStyle
-  /** look: everything at once */
+  /** look / multi-part style: parts to apply at once */
   parts?: Record<string, string>
   palette?: Record<string, string>
   face?: FaceStyle
@@ -61,6 +62,7 @@ const OptionSchema = z.looseObject({
   name: z.string().optional(),
   part: z.string().optional(),
   model: z.string().optional(),
+  slot: z.string().optional(),
   channel: z.string().optional(),
   color: z.string().optional(),
   group: z.string().optional(),
@@ -96,7 +98,30 @@ const Config = z.object({
 })
 
 /** Palette channels by page, in order. */
-const CHANNELS: Record<string, string> = { h: 'Цвет волос', s: 'Кожа', e: 'Цвет глаз', t: 'Рубашка', p: 'Штаны', o: 'Обувь' }
+const CHANNELS: Record<string, string> = {
+  h: 'Цвет волос и бороды',
+  s: 'Кожа',
+  e: 'Цвет глаз',
+  t: 'Свитер / рубашка',
+  u: 'Пальто / фартук / комбинезон',
+  a: 'Шапка / шарф / сумка',
+  p: 'Брюки',
+  o: 'Обувь',
+}
+const SLOT_DEFAULTS: Record<string, string> = {
+  head: 'core:chibi_head',
+  hat: 'none',
+  glasses: 'none',
+  facial: 'none',
+  top: 'core:chibi_top',
+  outer: 'none',
+  neck: 'none',
+  bag: 'core:chibi_backpack',
+  armL: 'core:chibi_arm',
+  armR: 'core:chibi_arm',
+  shoeL: 'core:chibi_shoes',
+  shoeR: 'core:chibi_shoes',
+}
 const FACE_GROUPS: Array<[string, string]> = [
   ['eyes', 'Глаза'],
   ['gap', 'Посадка глаз'],
@@ -266,7 +291,9 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
   const p = player(api)
   if (!p?.model) return <div>Персонаж не найден.</div>
   const options = api.registry('wardrobe:options').all()
-  const styles = options.filter((o) => o.kind === 'style' && o.part && o.model)
+  const styles = options.filter((o) => o.kind === 'style' && o.part === 'head' && o.model)
+  const slotStyles = (slot: string) => options.filter((o) => o.kind === 'style' && o.slot === slot && o.parts)
+  const slotActive = (o: WardrobeOption) => Object.entries(o.parts ?? {}).every(([k, v]) => (parts[k] ?? SLOT_DEFAULTS[k] ?? 'none') === v)
   const swatches = (ch: string) => options.filter((o) => o.kind === 'color' && o.channel === ch && o.color)
   const palette = p.model.palette ?? {}
   const parts = p.model.parts ?? {}
@@ -294,6 +321,10 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
     const look: { palette: Record<string, string>; parts: Record<string, string>; face: FaceStyle } = { palette: {}, parts: {}, face: {} }
     const style = pick(styles)
     if (style) look.parts[style.part!] = style.model!
+    for (const sl of ['hat', 'glasses', 'facial', 'top', 'outer', 'neck', 'bag', 'shoes']) {
+      const choice = pick(slotStyles(sl))
+      if (choice?.parts) Object.assign(look.parts, choice.parts)
+    }
     for (const ch of Object.keys(CHANNELS)) {
       const c = pick(swatches(ch))
       if (c) look.palette[ch] = c.color!
@@ -372,12 +403,15 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
               (s) => (parts[s.part!] ?? 'core:chibi_head') === s.model,
               (s) => apply({ parts: { [s.part!]: s.model! } }),
             )}
+            {chips('Головной убор', slotStyles('hat'), slotActive, (s) => apply({ parts: s.parts }))}
+            {chips('Усы и борода', slotStyles('facial'), slotActive, (s) => apply({ parts: s.parts }))}
             {swatchRow('h')}
           </>
         )}
         {page === 'face' && (
           <>
             {swatchRow('e')}
+            {chips('Очки', slotStyles('glasses'), slotActive, (s) => apply({ parts: s.parts }))}
             {FACE_GROUPS.map(([g, label]) => {
               const list = options.filter((o) => o.kind === 'face' && o.group === g && o.style)
               return list.length ? chips(label, list, faceOn, (o) => apply({ face: o.style })) : null
@@ -385,7 +419,20 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
             {swatchRow('s')}
           </>
         )}
-        {page === 'clothes' && ['t', 'p', 'o'].map(swatchRow)}
+        {page === 'clothes' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '46vh', overflowY: 'auto', paddingRight: '4px' }}>
+            {chips('Свитер / рубашка', slotStyles('top'), slotActive, (s) => apply({ parts: s.parts }))}
+            {swatchRow('t')}
+            {chips('Верхняя одежда', slotStyles('outer'), slotActive, (s) => apply({ parts: s.parts }))}
+            {swatchRow('u')}
+            {chips('Шарф / бант', slotStyles('neck'), slotActive, (s) => apply({ parts: s.parts }))}
+            {chips('Сумка / рюкзак', slotStyles('bag'), slotActive, (s) => apply({ parts: s.parts }))}
+            {swatchRow('a')}
+            {swatchRow('p')}
+            {chips('Обувь', slotStyles('shoes'), slotActive, (s) => apply({ parts: s.parts }))}
+            {swatchRow('o')}
+          </div>
+        )}
       </div>
       <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '6px' }}>

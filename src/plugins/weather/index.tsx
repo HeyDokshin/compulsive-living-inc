@@ -454,7 +454,7 @@ class Precipitation {
   ) {
     const T = api.render.three
     this.rain = new Field(api, new T.BoxGeometry(0.025, 0.55, 0.025), '#d6e8ff', 0.55, 4000)
-    this.snow = new Field(api, new T.BoxGeometry(0.08, 0.08, 0.08), '#ffffff', 0.92, 4000)
+    this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     api.onDispose(() => {
       this.rainSound?.stop()
@@ -555,6 +555,7 @@ class Field {
     color: string,
     opacity: number,
     private max: number,
+    private varyScale = false,
   ) {
     const T = api.render.three
     const mat = api.render.stylize(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }))
@@ -591,7 +592,13 @@ class Field {
       this.pos[o] = x
       this.pos[o + 1] = y
       this.pos[o + 2] = z
-      this.m.makeTranslation(x, y, z)
+      if (this.varyScale) {
+        const s = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(this.phase[i]! * 3.7))
+        this.m.makeScale(s, s, s)
+        this.m.setPosition(x, y, z)
+      } else {
+        this.m.makeTranslation(x, y, z)
+      }
       this.mesh.setMatrixAt(i, this.m)
     }
     this.mesh.instanceMatrix.needsUpdate = true

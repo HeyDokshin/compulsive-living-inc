@@ -108,6 +108,8 @@ export const ModelDefSchema = z.looseObject({
    * light is warm, as strong as the hour asks (`render.glow` in the engine config), and blooms.
    */
   glow: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
+  gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**
    * Shutters beside every window: glass characters, the frame round them (skipped), the shutters'
    * palette character (one of the model's — e.g. the door's, so recoloured houses keep them matching —
@@ -155,9 +157,10 @@ export const RigDefSchema = z.looseObject({
   round: RoundSchema.optional(),
   parts: z.array(
     z.object({
-      /** Animations find parts by name (legL, legR, armL, armR, body, head…). */
+      /** Animations find parts by name (legL, legR, armL, armR, body, head, hat, outer, shoes…). */
       name: z.string(),
-      model: z.string(),
+      /** Default model for this slot (omit for optional empty slots like hat, glasses, outer, tail). */
+      model: z.string().optional(),
       /** Rotation point inside the model, voxel units from its min corner. */
       pivot: Vec3,
       /** Where the pivot sits in rig space (voxel units; y up, feet at 0, front = +z). */

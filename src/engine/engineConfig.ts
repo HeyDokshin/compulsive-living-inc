@@ -393,12 +393,12 @@ export const EngineConfigSchema = z.object({
       ao: z
         .object({
           enabled: z.boolean().default(true),
-          intensity: z.number().min(0).max(10).default(1.8).meta({ step: 0.1 }),
+          intensity: z.number().min(0).max(10).default(2.0).meta({ step: 0.1 }),
           /** Reach of the occlusion, in blocks. */
-          radius: z.number().min(0.1).max(8).default(1.0).meta({ step: 0.05 }),
+          radius: z.number().min(0.1).max(8).default(0.95).meta({ step: 0.05 }),
           falloff: z.number().min(0.05).max(4).default(0.6).meta({ step: 0.05 }),
-          quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('Medium'),
-          halfRes: z.boolean().default(false).meta({ label: 'half resolution' }),
+          quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
+          halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
           /** Shade colour: a cool slate-blue reads airy and painted, black reads dirty. */
           color: z.string().default('#455382').meta({ color: true }),
         })
@@ -406,11 +406,11 @@ export const EngineConfigSchema = z.object({
       bloom: z
         .object({
           enabled: z.boolean().default(true),
-          intensity: z.number().min(0).max(4).default(0.48).meta({ step: 0.05 }),
+          intensity: z.number().min(0).max(4).default(0.44).meta({ step: 0.05 }),
           /** Only light brighter than this (linear, before tone mapping) glows. */
-          threshold: z.number().min(0).max(4).default(0.92).meta({ step: 0.01 }),
-          smoothing: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
-          radius: z.number().min(0).max(1).default(0.7).meta({ step: 0.01 }),
+          threshold: z.number().min(0).max(4).default(0.95).meta({ step: 0.01 }),
+          smoothing: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+          radius: z.number().min(0).max(1).default(0.68).meta({ step: 0.01 }),
         })
         .prefault({}),
       /**
@@ -421,24 +421,24 @@ export const EngineConfigSchema = z.object({
         .object({
           mode: z.enum(['off', 'tilt', 'depth']).default('depth'),
           /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
-          range: z.number().min(1).max(200).default(22).meta({ step: 1 }),
-          band: z.number().min(0).max(1).default(0.55).meta({ label: 'tilt band', step: 0.01 }),
+          range: z.number().min(1).max(200).default(34).meta({ step: 1 }),
+          band: z.number().min(0).max(1).default(0.58).meta({ label: 'tilt band', step: 0.01 }),
           feather: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
           /** Size of the blur. */
-          bokeh: z.number().min(0).max(10).default(2.6).meta({ step: 0.1 }),
+          bokeh: z.number().min(0).max(10).default(1.45).meta({ step: 0.1 }),
         })
         .prefault({}),
       grade: z
         .object({
           saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
-          contrast: z.number().min(0.5).max(1.5).default(1.04).meta({ step: 0.01 }),
-          warmth: z.number().min(-1).max(1).default(0.18).meta({ step: 0.01 }),
-          lift: z.number().min(0).max(0.2).default(0.025).meta({ step: 0.005 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.05).meta({ step: 0.01 }),
+          warmth: z.number().min(-1).max(1).default(0.19).meta({ step: 0.01 }),
+          lift: z.number().min(0).max(0.2).default(0.022).meta({ step: 0.005 }),
           liftColor: z.string().default('#ebf0ff').meta({ label: 'lift colour', color: true }),
           shadowTint: z.string().default('#5b78d1').meta({ label: 'shadow tint', color: true }),
-          shadowAmount: z.number().min(0).max(1).default(0.22).meta({ label: 'shadow tint amount', step: 0.01 }),
-          highlightTint: z.string().default('#ffe0b2').meta({ label: 'highlight tint', color: true }),
-          highlightAmount: z.number().min(0).max(1).default(0.14).meta({ label: 'highlight tint amount', step: 0.01 }),
+          shadowAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'shadow tint amount', step: 0.01 }),
+          highlightTint: z.string().default('#ffe4bc').meta({ label: 'highlight tint', color: true }),
+          highlightAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'highlight tint amount', step: 0.01 }),
           /** Entries per side of the lookup table. */
           lutSize: z.number().int().min(8).max(64).default(32).meta({ label: 'LUT size', step: 8 }),
         })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSdfGeometry, type SdfDef } from '../src/engine/models/sdfBody'
+import { buildSdfGeometry, sdfToVoxelModel, type SdfDef } from '../src/engine/models/sdfBody'
 
 describe('SDF plush body builder (sdfBody)', () => {
   const palette = { s: '#ffdcc4', h: '#7a4a38', n: '#f0b89e', t: '#7cb8e8' }
@@ -74,5 +74,20 @@ describe('SDF plush body builder (sdfBody)', () => {
     const geo = buildSdfGeometry(def, palette, [0, 0, 0])
     expect(geo.position.length / 3).toBeGreaterThan(60)
     expect(geo.max[1]).toBeGreaterThan(6)
+  })
+
+  it('auto-voxelizes pure SDF definitions for icon and low-spec fallbacks', () => {
+    const def: SdfDef = {
+      shapes: [
+        { kind: 'ellipsoid', key: 't', at: [3, 2, 2], r: [2.5, 1.8, 1.8] },
+        { kind: 'ellipsoid', key: 'n', at: [3, 2, 3.85], r: [0.5, 0.5, 0.5], k: 0.15 },
+      ],
+    }
+    const vm = sdfToVoxelModel(def, palette)
+    expect(vm.size[0]).toBeGreaterThanOrEqual(5)
+    expect(vm.colors[1]).toBe(palette.s)
+    expect(vm.colors[4]).toBe(palette.t)
+    const filled = vm.voxels.filter((v) => v > 0).length
+    expect(filled).toBeGreaterThan(20)
   })
 })

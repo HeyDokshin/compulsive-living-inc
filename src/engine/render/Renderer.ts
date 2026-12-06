@@ -138,7 +138,7 @@ export class Renderer {
     private world: VoxelWorld,
     private library: ModelLibrary,
   ) {
-    this.renderer = new WebGLRenderer({ antialias: true, stencil: true })
+    this.renderer = new WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     this.renderer.shadowMap.type = PCFShadowMap
     // counted per frame (every pass: shadows, scene, effects), not per render call

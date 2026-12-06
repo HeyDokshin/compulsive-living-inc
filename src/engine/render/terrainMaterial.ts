@@ -364,7 +364,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
           float tw = fract(g * 7.31 + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
           glint = step(0.986, g) * smoothstep(0.88, 1.0, tw) * thick;
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, snow * (1.0 + glint * uSnowGlint), s);
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         groundRelief = mix(groundRelief, 0.5, s);
         snowFactor = s;
       }`,
@@ -375,7 +375,15 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
       // snow bounces sky light softly into its own shadows: crisp cool sky-blue instead of dark grey
       if (snowFactor > 0.0) {
         reflectedLight.indirectDiffuse += vec3(0.11, 0.15, 0.22) * snowFactor * diffuseColor.rgb;
-      }`,
+      }
+      // wet sand ribbon right above the waterline catches warm low-angle sunlight sheen
+      #if NUM_DIR_LIGHTS > 0
+        if (vWet.y > 0.04 && vWet.x <= 0.02 && snowFactor < 0.5) {
+          vec3 wetH = normalize(directLight.direction + normalize(vViewPosition));
+          float wetSpec = pow(max(0.0, dot(normal, wetH)), 42.0) * vWet.y * (1.0 - uIce);
+          reflectedLight.directSpecular += directLight.color * (wetSpec * 0.36);
+        }
+      #endif`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -398,7 +406,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
 
 export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
-  const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.08, metalness: 0 })
+  const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.055, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms, waterUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader

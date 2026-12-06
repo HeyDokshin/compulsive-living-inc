@@ -221,5 +221,79 @@ await page.screenshot({ path: resolve(outDir, '07-player-tool-closeup.png') })
 }
 await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
 
+// 8. Tight close-up of the 5 Concept-07 Animal Villagers (Badger Scholar, Fox Postman, Hedgehog Baker, Owl Bookworm, Bear/Otter Lantern)
+await cmd('lineup bublik iriska kolyuchka ugu')
+await page.evaluate(() => {
+  const g = globalThis.game
+  const pl = [...g.entities.world.with('player', 'transform')][0]
+  if (pl?.inventory) pl.inventory.equipped = null
+  g.renderer.iso.shot.zoom = 5.2
+})
+await settle(900)
+await page.screenshot({ path: resolve(outDir, '08-villagers-closeup.png') })
+{
+  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
+  console.log(`[shot] 08-villagers-closeup.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
+}
+await cmd('lineup off')
+await settle(400)
+
+// 9. Showcase of the 4 Concept-09 Human Outfits (Professor, Baker, Sailor in Raincoat, Gardener in Overalls)
+await page.evaluate(() => {
+  const g = globalThis.game
+  const pl = [...g.entities.world.with('player', 'transform')][0]
+  const px = pl.transform.x
+  const pz = pl.transform.z
+  const py = g.world.surfaceY(px, pz)
+  pl.transform.rotY = 0
+  const looks = ['wardrobe:look_professor', 'wardrobe:look_gardener', 'wardrobe:look_sailor', 'wardrobe:look_sunny']
+  const reg = g.registries.get('wardrobe:options')
+  const spawned = []
+  looks.forEach((id, i) => {
+    const opt = reg.get(id)
+    if (!opt) return
+    const slot = i < 2 ? i - 2 : i - 1
+    const x = px + slot * 1.24
+    const y = g.world.surfaceY(x, pz)
+    spawned.push(
+      g.entities.spawn({
+        name: opt.name,
+        transform: { x, y, z: pz, rotY: 0 },
+        model: {
+          shape: 'rig',
+          ref: 'core:chibi',
+          palette: opt.palette,
+          parts: opt.parts,
+          face: opt.face,
+          size: [1, 1, 1],
+          color: '#fff',
+          anchor: 'bottom',
+        },
+        biped: { speed: 0 },
+        blobShadow: { radius: 0.38, opacity: 0.34 },
+      }),
+    )
+  })
+  globalThis.__humanProps = spawned
+  const cam = g.renderer.iso
+  cam.shot.target.set(px, py + 0.72, pz)
+  cam.shot.yaw = 0
+  cam.shot.pitch = 13
+  cam.shot.zoom = 5.0
+  cam.shot.clip = 200
+  cam.cut(true, 0.05)
+})
+await settle(900)
+await page.screenshot({ path: resolve(outDir, '09-human-outfits.png') })
+{
+  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
+  console.log(`[shot] 09-human-outfits.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
+}
+await page.evaluate(() => {
+  const g = globalThis.game
+  for (const e of globalThis.__humanProps ?? []) g.entities.despawn(e)
+  g.renderer.iso.cut(false, 0.05)
+})
+
 await browser.close()
 console.log(`Saved shots to ${outDir}`)

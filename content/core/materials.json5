@@ -195,12 +195,32 @@
   },
   {
     id: 'core:tweed',
-    shading: 0.6,
-    occlusion: 0.3,
+    shading: 0.72,
+    occlusion: 0.38,
     layers: [
-      { kind: 'twill', colors: ['#888888', '#c4c4c4'], scale: 10, relief: 0.4, params: { wobble: 1 }, seed: 38 },
-      { kind: 'grain', colors: ['#5a5a5a', '#f0f0f0'], scale: 96, blend: 'overlay', opacity: 0.5, seed: 39 },
-      { kind: 'noise', colors: ['#8a8a8a', '#d6d6d6'], scale: 6, octaves: 3, blend: 'soft', opacity: 0.5, seed: 40 },
+      { kind: 'twill', colors: ['#7e7e7e', '#cdcdcd'], scale: 11, relief: 0.62, params: { wobble: 0.8 }, seed: 38 },
+      { kind: 'grain', colors: ['#585858', '#f0f0f0'], scale: 96, blend: 'overlay', opacity: 0.5, seed: 39 },
+      { kind: 'noise', colors: ['#8a8a8a', '#d6d6d6'], scale: 6, octaves: 3, blend: 'soft', opacity: 0.45, seed: 40 },
+    ],
+  },
+  {
+    // heavy cotton duck canvas for baker aprons, postman satchels & backpacks
+    id: 'core:canvas',
+    shading: 0.68,
+    occlusion: 0.34,
+    layers: [
+      { kind: 'weave', colors: ['#868686', '#cfcfcf'], scale: 18, relief: 0.58, seed: 94 },
+      { kind: 'grain', colors: ['#7c7c7c', '#dcdcdc'], scale: 112, blend: 'overlay', opacity: 0.3, seed: 95 },
+    ],
+  },
+  {
+    // supple pebbled leather for lace-up boots, brogues, straps & hardcover books
+    id: 'core:leather',
+    shading: 0.58,
+    occlusion: 0.28,
+    layers: [
+      { kind: 'cells', colors: ['#909090', '#c4c4c4'], scale: 22, relief: 0.42, seed: 96 },
+      { kind: 'noise', colors: ['#9c9c9c', '#cecece'], scale: 4, octaves: 3, blend: 'overlay', opacity: 0.35, seed: 97 },
     ],
   },
   {

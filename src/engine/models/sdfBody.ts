@@ -9,6 +9,7 @@
  */
 import { surfaceNets } from './surfaceNets'
 import type { SmoothGeometry } from './smoothMesh'
+import type { VoxelModel } from './voxelModel'
 
 export type Vec3 = readonly [number, number, number]
 
@@ -263,18 +264,53 @@ export function evalSdf(compiled: readonly CompiledPrim[], x: number, y: number,
 /** Palette index of the additive primitive closest to surface point (x, y, z). */
 function nearestKey(compiled: readonly CompiledPrim[], x: number, y: number, z: number): number {
   let best = 1
-  let bestD = Infinity
+  let bestScore = Infinity
   for (let i = 0; i < compiled.length; i++) {
     const cp = compiled[i]!
     if (cp.sub) continue
     const pd = primSd(cp, x, y, z)
-    // slight preference for later detail primitives (e.g. nose, collar, inner ear) when tied on the surface
-    if (pd <= bestD + 1e-4) {
-      bestD = pd
+    // Later detail primitives (buttons, stripes, pockets, noses) take crisp ownership right on their surface
+    const detailBias = pd < 0.2 && cp.k <= 0.35 ? -0.14 - i * 0.004 : -i * 0.002
+    const score = pd + detailBias
+    if (score <= bestScore + 1e-4) {
+      bestScore = score
       best = cp.colorIdx
     }
   }
   return best
+}
+
+/**
+ * Coarse voxelization of an SDF description so pure-SDF models (without manual ASCII `layers`)
+ * automatically work with `IconRenderer`, `resolveColors`, and low-quality `blocks` fallback.
+ */
+export function sdfToVoxelModel(def: SdfDef, palette: Record<string, string>): VoxelModel {
+  const chars = Object.keys(palette)
+  const colors = ['#000000', ...chars.map((c) => palette[c]!)]
+  const compiled = compile(def.shapes, chars)
+  let maxX = 1
+  let maxY = 1
+  let maxZ = 1
+  for (const cp of compiled) {
+    if (cp.sub) continue
+    maxX = Math.max(maxX, Math.ceil(cp.maxX))
+    maxY = Math.max(maxY, Math.ceil(cp.maxY))
+    maxZ = Math.max(maxZ, Math.ceil(cp.maxZ))
+  }
+  const sx = Math.min(48, Math.max(1, maxX))
+  const sy = Math.min(48, Math.max(1, maxY))
+  const sz = Math.min(48, Math.max(1, maxZ))
+  const voxels = new Uint8Array(sx * sy * sz)
+  for (let y = 0; y < sy; y++) {
+    for (let z = 0; z < sz; z++) {
+      for (let x = 0; x < sx; x++) {
+        if (evalSdf(compiled, x + 0.5, y + 0.5, z + 0.5) <= 0.35) {
+          voxels[x + z * sx + y * sx * sz] = nearestKey(compiled, x + 0.5, y + 0.5, z + 0.5)
+        }
+      }
+    }
+  }
+  return { size: [sx, sy, sz], voxels, colors }
 }
 
 /**
