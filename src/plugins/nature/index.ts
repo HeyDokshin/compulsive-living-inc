@@ -124,10 +124,11 @@ export default definePlugin({
     const startWobble = (e: Entity) => void wobble.set(e, clock)
 
     // --- looks ------------------------------------------------------------------------------
+    let seasonOverride: Season | undefined
     const updateTree = (e: Entity) => {
       const t = e.tree!
       const kind = kinds.get(t.kind)
-      const season = api.time.season
+      const season = seasonOverride ?? api.time.season
       const palette = { ...SEASON_CANOPY[season], ...kind?.seasons?.[season] }
       const fruit = kind?.fruitModel ?? 'nature:none'
       const show = (n: number) => (t.fruit >= n && season !== 'winter' ? fruit : 'nature:none')
@@ -152,7 +153,16 @@ export default definePlugin({
     const refreshAll = () => {
       for (const e of api.entities.world.with('tree')) updateTree(e)
     }
-    api.events.on('time:season', refreshAll)
+    api.events.on('time:season', () => {
+      seasonOverride = undefined
+      refreshAll()
+    })
+    api.events.on('seasons:cover', ({ season }) => {
+      if (season !== seasonOverride) {
+        seasonOverride = season
+        refreshAll()
+      }
+    })
     api.events.on('plugin:loaded', ({ id }) => id === api.id && refreshAll())
 
     // A shaken tree wobbles for a moment.
