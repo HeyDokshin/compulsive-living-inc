@@ -106,9 +106,9 @@ export const EngineConfigSchema = z.object({
           reflections: z.boolean().default(true),
           reflectionStrength: z.number().min(0).max(3).default(1.15).meta({ label: 'reflection strength', step: 0.05 }),
           /** Light the waves focus on the shallow bed: how bright, how large (per block), how fast it fades with depth. */
-          caustics: z.number().min(0).max(1).default(0.72).meta({ step: 0.05 }),
+          caustics: z.number().min(0).max(1).default(0.88).meta({ step: 0.05 }),
           causticScale: z.number().min(0.1).max(4).default(0.85).meta({ label: 'caustic scale', step: 0.05 }),
-          causticFade: z.number().min(0).max(4).default(0.75).meta({ label: 'caustic fade', step: 0.05 }),
+          causticFade: z.number().min(0).max(4).default(0.95).meta({ label: 'caustic fade', step: 0.05 }),
           /** How strongly the water tints the bed under it (per block of depth). */
           bedTint: z.number().min(0).max(2).default(0.55).meta({ label: 'bed tint', step: 0.05 }),
           /** Ground at the water's edge darkened by the wet (0…1). */

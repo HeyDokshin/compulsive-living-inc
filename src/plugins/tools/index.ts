@@ -52,6 +52,7 @@ export default definePlugin({
     }
 
     // --- shovel ---------------------------------------------------------------------------
+    const blocks = api.registry('blocks')
     interactions.register({
       id: 'tools:fill_hole',
       tool: '#core:shovels',
@@ -61,7 +62,9 @@ export default definePlugin({
       particles: 'core:clods',
       when: (ctx) => {
         const h = holes.get(key(ctx.x, ctx.z))
-        return !!h && ctx.y === h.y - 1 && ctx.entities.length === 0
+        if (!h || ctx.entities.length > 0) return false
+        // Match either a dry dug hole (ctx.y === h.y - 1) or a water-flooded trench cell (ctx.y === h.y)
+        return ctx.y === h.y - 1 || (ctx.y === h.y && blocks.isTagged(ctx.block, '#core:liquid'))
       },
       run: (ctx) => {
         const h = holes.get(key(ctx.x, ctx.z))!
@@ -88,6 +91,83 @@ export default definePlugin({
         if (!api.world.setBlock(ctx.x, ctx.y, ctx.z, api.world.AIR)) return false
         holes.set(key(ctx.x, ctx.z), { y: ctx.y, block: ctx.block })
       },
+    })
+    // Friendly shovel refusal feedback (A4 + A7): explains why a cell can't be dug with a soft thud & dust puff
+    interactions.register({
+      id: 'tools:shovel_refuse',
+      tool: '#core:shovels',
+      priority: -5,
+      label: 'Нельзя копать',
+      idle: true,
+      sound: 'ui:close',
+      particles: 'core:dust',
+      run: (ctx) => {
+        if (ctx.entities.length) note('Мешает дерево или предмет.')
+        else if (ctx.y < 1 || holes.has(key(ctx.x, ctx.z))) note('Ниже копать нельзя.')
+        else note('Здесь слишком твёрдо для лопаты.')
+      },
+    })
+
+    // Shovel target ghost preview (A4): shows the exact block that will be dug (amber) or filled (mint)
+    const T = api.render.three
+    const ghostGeo = new T.BoxGeometry(0.96, 0.96, 0.96)
+    const ghostMat = api.render.stylize(new T.MeshBasicMaterial({ color: '#f5b855', transparent: true, opacity: 0.24, depthWrite: false }))
+    const ghostMesh = api.render.add(new T.Mesh(ghostGeo, ghostMat))
+    const edgeGeo = new T.EdgesGeometry(ghostGeo)
+    const edgeMat = api.render.stylize(new T.LineBasicMaterial({ color: '#ffe6b0', transparent: true, opacity: 0.85, depthWrite: false }))
+    const ghostEdges = new T.LineSegments(edgeGeo, edgeMat)
+    ghostMesh.add(ghostEdges)
+    ghostMesh.visible = false
+    ghostMesh.renderOrder = 4
+    let targetCell: { x: number; y: number; z: number } | null = null
+    api.events.on('player:target', (e) => {
+      targetCell = { x: e.x, y: e.y, z: e.z }
+    })
+    api.systems.add({
+      id: 'shovel_ghost',
+      outdoors: true,
+      phase: 'render',
+      run: () => {
+        if (!targetCell || api.interiors.current || api.ui.modalOpen.value) {
+          ghostMesh.visible = false
+          return
+        }
+        const player = [...api.entities.world.with('player', 'transform')][0]
+        if (!player) {
+          ghostMesh.visible = false
+          return
+        }
+        const held = api.services.has('items:inventory') ? api.services.get('items:inventory').held(player) : null
+        if (!held || !api.registry('items').isTagged(held, '#core:shovels')) {
+          ghostMesh.visible = false
+          return
+        }
+        const ctx = api.interactions.at(player, targetCell.x, targetCell.z)
+        const rule = api.interactions.find(ctx)
+        if (rule?.id === 'tools:dig') {
+          ghostMat.color.set('#f5b855')
+          edgeMat.color.set('#ffe6b0')
+          ghostMesh.position.set(ctx.x + 0.5, ctx.y + 0.5, ctx.z + 0.5)
+          ghostMesh.visible = true
+        } else if (rule?.id === 'tools:fill_hole') {
+          const h = holes.get(key(ctx.x, ctx.z))
+          if (h) {
+            ghostMat.color.set('#7fd4a8')
+            edgeMat.color.set('#d8ffeb')
+            ghostMesh.position.set(ctx.x + 0.5, h.y + 0.5, ctx.z + 0.5)
+            ghostMesh.visible = true
+          } else ghostMesh.visible = false
+        } else {
+          ghostMesh.visible = false
+        }
+      },
+    })
+    api.onDispose(() => {
+      ghostMesh.removeFromParent()
+      ghostGeo.dispose()
+      ghostMat.dispose()
+      edgeGeo.dispose()
+      edgeMat.dispose()
     })
 
     // --- fallbacks: what a tool does when no plugin has anything better ---------------------
@@ -118,6 +198,7 @@ export default definePlugin({
       label: 'Взмахнуть сачком',
       idle: true,
       sound: 'core:swing',
+      particles: 'core:dust',
       run: () => note('Никого не поймали.'),
     })
     interactions.register({
@@ -127,6 +208,7 @@ export default definePlugin({
       label: 'Взмахнуть топором',
       idle: true,
       sound: 'core:swing',
+      particles: 'core:dust',
       run: () => note('Подойдите к дереву, чтобы нарубить древесины.'),
     })
     // Any tool, nothing to do: just a swing (keeps the controls feeling alive).
@@ -137,6 +219,7 @@ export default definePlugin({
       label: 'Взмахнуть',
       idle: true,
       sound: 'core:swing',
+      particles: 'core:dust',
       run: () => undefined,
     })
 

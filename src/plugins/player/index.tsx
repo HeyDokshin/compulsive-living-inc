@@ -10,7 +10,7 @@
  * cursor while the button is held.
  */
 import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
-import { gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import { boxHits, gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 
 declare module '@sdk' {
   interface Components {
@@ -444,6 +444,8 @@ export default definePlugin({
       const y = api.world.surfaceY(x, z)
       if (y <= 0 || query.liquid(x, y - 1, z) || query.liquid(x, y, z)) return null
       if (query.solid(x, y, z) || query.solid(x, y + 1, z)) return null
+      // Respect physical body radius & furniture/blockers so click-to-walk never squeezes into half-cell gaps (A6)
+      if (boxHits(query, { radius: cfg.radius, height: cfg.height }, x + 0.5, y, z + 0.5)) return null
       return y
     }
     const canStep = (a: Cell, b: Cell) => {
