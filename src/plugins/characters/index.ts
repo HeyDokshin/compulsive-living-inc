@@ -5,6 +5,7 @@
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
 import { definePlugin, z, type Entity } from '@sdk'
+import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
 export type BipedAction = (typeof ACTIONS)[number]
@@ -44,9 +45,19 @@ interface Parts {
   armR?: PartRef
   body?: PartRef
   head?: PartRef
+  tail?: PartRef
+  neck?: PartRef
+  bag?: PartRef
+  /** Secondary spring states for tail/scarf/bag inertia (F16). */
+  springs?: {
+    lastYaw: number
+    tailY: SpringState
+    tailX: SpringState
+    bounce: SpringState
+  }
 }
 interface PartRef {
-  obj: { rotation: { x: number; z: number }; position: { y: number }; getObjectByName?: (name: string) => unknown }
+  obj: { rotation: { x: number; y: number; z: number }; position: { y: number }; getObjectByName?: (name: string) => unknown }
   restY: number
 }
 
@@ -76,9 +87,15 @@ export default definePlugin({
       let p = cache.get(view)
       if (!p || !p.body) {
         p = {}
-        for (const name of ['legL', 'legR', 'armL', 'armR', 'body', 'head'] as const) {
+        for (const name of ['legL', 'legR', 'armL', 'armR', 'body', 'head', 'tail', 'neck', 'bag'] as const) {
           const obj = view.getObjectByName(name)
           if (obj) p[name] = { obj, restY: obj.position.y }
+        }
+        p.springs = {
+          lastYaw: e.transform?.rotY ?? 0,
+          tailY: { x: 0, v: 0 },
+          tailX: { x: 0, v: 0 },
+          bounce: { x: 0, v: 0 },
         }
         cache.set(view, p)
       }
@@ -127,6 +144,29 @@ export default definePlugin({
           if (p.head) {
             p.head.obj.rotation.z = Math.sin(b.phase) * 0.06 * k + Math.sin(time * 0.9 + uid) * 0.035 * idle - sway * 0.4
             p.head.obj.rotation.x = Math.sin(time * 1.3 + uid * 0.5) * 0.025 * idle
+          }
+          // Secondary spring-damper inertia on tail, scarf (neck) and backpack/satchel (bag) (F16)
+          if (p.springs && (p.tail || p.neck || p.bag)) {
+            const sp = p.springs
+            const yawNow = e.transform?.rotY ?? sp.lastYaw
+            const turnVel = dt > 1e-4 ? angleDelta(sp.lastYaw, yawNow) / Math.max(dt, 1 / 120) : 0
+            sp.lastYaw = yawNow
+            const tailWag = Math.sin(time * (2.6 + moving * 2.2) + uid * 2.1) * (0.09 + 0.16 * k)
+            const tailLagY = stepSpring(sp.tailY, -turnVel * 0.16 + tailWag, 38, 7.5, dt, 0.55)
+            const tailLagX = stepSpring(sp.tailX, -0.14 * k + Math.cos(b.phase * 2) * 0.06 * k, 42, 8.5, dt, 0.35)
+            const bounce = stepSpring(sp.bounce, Math.abs(Math.cos(b.phase)) * cfg.bob * 0.45 * k, 58, 9.5, dt, 0.6)
+            if (p.tail) {
+              p.tail.obj.rotation.y = tailLagY
+              p.tail.obj.rotation.x = tailLagX
+            }
+            if (p.neck) {
+              p.neck.obj.rotation.x = bounce * 0.18 + 0.04 * k
+              p.neck.obj.rotation.z = tailLagY * 0.16
+            }
+            if (p.bag) {
+              p.bag.obj.position.y = p.bag.restY + bounce * 0.35
+              p.bag.obj.rotation.x = bounce * 0.22
+            }
           }
 
           // One-shot actions layered on top.

@@ -451,18 +451,18 @@ export class Renderer {
 
   /** What the camera sees, refreshed every frame. */
   private cull: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
+  private activeCamera: IsoCamera['camera'] | null = null
 
   private updateCull(): void {
     const c = this.cull
-    const cam = this.iso.camera
     const f = this.iso.forwardXZ()
     c.x = this.iso.target.x
     c.y = this.iso.target.y
     c.z = this.iso.target.z
     c.fx = f.x
     c.fz = f.z
-    c.halfW = cam.right
-    c.halfH = cam.top
+    c.halfW = this.iso.halfWidth
+    c.halfH = this.iso.halfHeight
     c.pitch = MathUtils.degToRad(this.iso.viewPitch)
     c.curvature = this.cfg.style.curvature
     c.margin = this.cfg.render.cullMargin
@@ -478,15 +478,27 @@ export class Renderer {
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
+    this.entityRenderer.focusX = this.iso.target.x
+    this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.render(ctx)
     this.active.cull()
     // layers, not `visible`: the owner decides whether a surface is shown at all
     for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
 
     this.iso.update(ctx.dt)
-    const d = this.cfg.render.detail
     const cam = this.iso.camera
-    const ppb = this.renderer.domElement.height / Math.max(1e-3, cam.top - cam.bottom)
+    if (this.activeCamera && this.activeCamera !== cam) {
+      this.postfx.setCamera(cam)
+      if (this.hdr) {
+        this.hdr.dispose()
+        this.hdr = new HdrFX(this.renderer, this.scene, cam)
+        this.hdr.setSize(this.renderer.domElement.width, this.renderer.domElement.height)
+        this.hdr.apply(this.cfg.fx)
+      }
+    }
+    this.activeCamera = cam
+    const d = this.cfg.render.detail
+    const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
     // characters are 12 voxels per block
     this.library.updateFur(ppb / 12)
@@ -590,8 +602,9 @@ export class Renderer {
     const nx = ((clientX - r.left) / r.width) * 2 - 1
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
-    const o = this.pickOrigin.set(nx, ny, -1).unproject(cam)
-    const d = cam.getWorldDirection(this.pickDir)
+    const persp = 'isPerspectiveCamera' in cam && cam.isPerspectiveCamera
+    const o = persp ? this.pickOrigin.copy(cam.position) : this.pickOrigin.set(nx, ny, -1).unproject(cam)
+    const d = persp ? this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize() : cam.getWorldDirection(this.pickDir)
     const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
     if (!this.cfg.render.terrain.smoothPick) return voxel

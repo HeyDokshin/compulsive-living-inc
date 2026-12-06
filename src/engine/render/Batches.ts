@@ -11,6 +11,7 @@ import {
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
+import { useLodMesh } from './lod'
 import { stylize } from './style'
 
 const START = 32
@@ -137,6 +138,8 @@ class Instances {
 /** One instanced geometry of a model: a voxel model has one, a rig one per part. */
 interface Piece {
   batch: Instances
+  /** Optional coarse distance-LOD batch for high-poly canopies/bushes far from focus (E7). */
+  lodBatch?: Instances
   scale: number
   /** Offset from the entity before turning. */
   x: number
@@ -173,15 +176,17 @@ export class ModelBatches {
     for (const b of this.byKey.values()) b.begin()
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt): void {
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, dist = 0): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
+    const far = useLodMesh(dist)
     for (const p of pieces) {
+      const target = far && p.lodBatch ? p.lodBatch : p.batch
       if (!tilt || p.root !== tilt.part) {
-        p.batch.push(x + c * p.x + s * p.z, y + p.y, z - s * p.x + c * p.z, rotY, p.scale)
+        target.push(x + c * p.x + s * p.z, y + p.y, z - s * p.x + c * p.z, rotY, p.scale)
         continue
       }
       // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
@@ -195,22 +200,14 @@ export class ModelBatches {
       const ox = p.px + cb * vx - sb * vy
       const oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
       const oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
-      p.batch.push(x + c * ox + s * oz, y + oy, z - s * ox + c * oz, rotY, p.scale, 0, tilt.x, tilt.z)
+      target.push(x + c * ox + s * oz, y + oy, z - s * ox + c * oz, rotY, p.scale, 0, tilt.x, tilt.z)
     }
   }
 
   private load(spec: ModelSpec): Piece[] {
     const pieces: Piece[] = []
     const epoch = this.epoch
-    const add = (
-      geo: BufferGeometry,
-      scale: number,
-      key: string,
-      at: readonly [number, number, number],
-      material: Material,
-      part: { root: string; pivot: readonly [number, number, number] } = NO_PART,
-    ) => {
-      if (epoch !== this.epoch) return
+    const getBatch = (geo: BufferGeometry, key: string, material: Material): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
         batch = new Instances(this.parent, geo, material, (mesh) => {
@@ -219,10 +216,30 @@ export class ModelBatches {
         })
         this.byKey.set(key, batch)
       }
-      pieces.push({ batch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
+      return batch
+    }
+    const add = (
+      geo: BufferGeometry,
+      scale: number,
+      key: string,
+      at: readonly [number, number, number],
+      material: Material,
+      part: { root: string; pivot: readonly [number, number, number] } = NO_PART,
+      lod?: { geo: BufferGeometry; key: string },
+    ) => {
+      if (epoch !== this.epoch) return
+      const batch = getBatch(geo, key, material)
+      const lodBatch = lod ? getBatch(lod.geo, lod.key, material) : undefined
+      pieces.push({ batch, lodBatch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
     }
     if (spec.shape === 'rig') this.library.rigGeometry(spec.ref!, spec, add)
-    else this.library.voxelGeometry(spec.ref!, spec.palette, (geo, scale, key, material) => add(geo, spec.scale ?? scale, key, HERE, material), spec.pattern)
+    else
+      this.library.voxelGeometry(
+        spec.ref!,
+        spec.palette,
+        (geo, scale, key, material, lod) => add(geo, spec.scale ?? scale, key, HERE, material, NO_PART, lod),
+        spec.pattern,
+      )
     return pieces
   }
 

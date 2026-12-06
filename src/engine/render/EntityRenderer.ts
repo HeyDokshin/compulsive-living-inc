@@ -3,6 +3,7 @@ import {
   CanvasTexture,
   AlwaysStencilFunc,
   GreaterDepth,
+  type InstancedMesh,
   KeepStencilOp,
   Mesh,
   NotEqualStencilFunc,
@@ -19,6 +20,7 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
+import { lodFurShells } from './lod'
 import { stylize } from './style'
 
 /**
@@ -83,10 +85,14 @@ export class EntityRenderer {
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number) => number = () => 0
+  /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
+  focusX = 0
+  focusZ = 0
 
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
+    const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()
     for (const e of this.models) {
@@ -118,9 +124,27 @@ export class EntityRenderer {
         view.visible = visible
       }
       if (!visible) continue
+      const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
-      if (batched) this.batches.place(spec, x, y, z, rotY, tilt)
+      if (batched) this.batches.place(spec, x, y, z, rotY, tilt, dist)
       else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
+      // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
+      if (view && view.userData.rig) {
+        let shells = view.userData.furShells as InstancedMesh[] | undefined
+        if (!shells || (this.frame + (e.uid ?? 0)) % 30 === 0) {
+          shells = []
+          view.traverse((o) => {
+            if (o.userData.fur) shells!.push(o as InstancedMesh)
+          })
+          view.userData.furShells = shells
+        }
+        const want = lodFurShells(maxFur, dist)
+        for (const m of shells) {
+          const n = Math.min(want, m.instanceMatrix.count)
+          if (m.count !== n) m.count = n
+          if (m.visible !== n > 0) m.visible = n > 0
+        }
+      }
       // Parts may load asynchronously; look for new meshes now and then, not every frame.
       if (view && e.silhouette && (this.frame + (e.uid ?? 0)) % 15 === 0) this.applySilhouette(view, e.silhouette)
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)

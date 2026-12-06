@@ -39,6 +39,10 @@ export const EngineConfigSchema = z.object({
     .prefault({}),
   camera: z
     .object({
+      /** Camera projection: classic orthographic isometry or narrow-FOV telephoto miniature perspective (B6). */
+      mode: z.enum(['ortho', 'miniature']).default('ortho').meta({ label: 'projection' }),
+      /** Vertical field of view (degrees) in miniature perspective mode. */
+      fov: z.number().min(12).max(40).default(22).meta({ label: 'miniature FOV°', step: 1 }),
       pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
