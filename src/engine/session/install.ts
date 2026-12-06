@@ -58,7 +58,10 @@ function fitStandalone(): void {
   if (!iosApp()) return
   const root = document.documentElement
   const landscape = matchMedia('(orientation: landscape)')
-  const fit = () => root.style.setProperty('--cl-app-h', `${appHeight(screen.width, screen.height, landscape.matches)}px`)
+  const fit = () => {
+    const h = Math.max(appHeight(screen.width, screen.height, landscape.matches), window.innerHeight, document.documentElement.clientHeight)
+    root.style.setProperty('--cl-app-h', `${h}px`)
+  }
   root.dataset.fullHeight = ''
   fit()
   landscape.addEventListener('change', fit)

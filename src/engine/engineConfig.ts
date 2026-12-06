@@ -427,7 +427,7 @@ export const EngineConfigSchema = z.object({
           /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
           range: z.number().min(1).max(200).default(34).meta({ step: 1 }),
           band: z.number().min(0).max(1).default(0.58).meta({ label: 'tilt band', step: 0.01 }),
-          feather: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
+          feather: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
           /** Size of the blur. */
           bokeh: z.number().min(0).max(10).default(1.45).meta({ step: 0.1 }),
         })
