@@ -32,6 +32,9 @@ export const EngineConfigSchema = z.object({
       maxWait: z.number().min(0.2).max(10).default(3).meta({ label: 'max wait (s)', step: 0.1 }),
       /** How much a room echoes when its definition doesn't say (0 none … 1 a stone hall). */
       echo: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
+      /** Minimum cozy zoom inside rooms, and how smoothly the camera glides into it. */
+      minZoom: z.number().min(0.5).max(8).default(3.2).meta({ label: 'room min zoom', step: 0.1 }),
+      zoomGlide: z.number().min(0).max(2).default(0.45).meta({ label: 'room zoom glide (s)', step: 0.05 }),
     })
     .prefault({}),
   camera: z
@@ -40,7 +43,7 @@ export const EngineConfigSchema = z.object({
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
       viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
-      zoom: z.number().min(0.1).max(8).default(4).meta({ step: 0.05 }),
+      zoom: z.number().min(0.1).max(8).default(4.6).meta({ step: 0.05 }),
       minZoom: z.number().min(0.05).max(10).default(0.2).meta({ step: 0.05 }),
       maxZoom: z.number().min(0.1).max(10).default(6).meta({ step: 0.05 }),
       zoomSpeed: z.number().min(0).max(0.01).default(0.0015).meta({ step: 0.0001 }),
@@ -81,31 +84,31 @@ export const EngineConfigSchema = z.object({
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
       water: z
         .object({
-          shallow: z.string().default('#36c4bd').meta({ color: true }),
-          deep: z.string().default('#1f6f9e').meta({ color: true }),
+          shallow: z.string().default('#52dad2').meta({ color: true }),
+          deep: z.string().default('#2478a8').meta({ color: true }),
           /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
-          clarity: z.number().min(0.2).max(6).default(2.2).meta({ step: 0.1 }),
-          shallowAlpha: z.number().min(0).max(1).default(0.6).meta({ label: 'shallow alpha', step: 0.01 }),
-          deepAlpha: z.number().min(0).max(1).default(0.9).meta({ label: 'deep alpha', step: 0.01 }),
-          foam: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          clarity: z.number().min(0.2).max(6).default(2.6).meta({ step: 0.1 }),
+          shallowAlpha: z.number().min(0).max(1).default(0.44).meta({ label: 'shallow alpha', step: 0.01 }),
+          deepAlpha: z.number().min(0).max(1).default(0.86).meta({ label: 'deep alpha', step: 0.01 }),
+          foam: z.number().min(0).max(1).default(0.9).meta({ step: 0.05 }),
           /** How far out the foam reaches (blocks of depth). */
-          foamWidth: z.number().min(0.05).max(2).default(0.35).meta({ label: 'foam width', step: 0.05 }),
-          foamColor: z.string().default('#f4fbff').meta({ color: true }),
+          foamWidth: z.number().min(0.05).max(2).default(0.48).meta({ label: 'foam width', step: 0.05 }),
+          foamColor: z.string().default('#f6fcff').meta({ color: true }),
           /** Waves per block (larger = smaller waves) and how steep they get. */
-          waveScale: z.number().min(0.2).max(6).default(1.6).meta({ label: 'wave scale', step: 0.1 }),
-          waveStrength: z.number().min(0).max(2).default(0.35).meta({ label: 'wave strength', step: 0.05 }),
-          roughness: z.number().min(0).max(1).default(0.08).meta({ step: 0.01 }),
+          waveScale: z.number().min(0.2).max(6).default(1.75).meta({ label: 'wave scale', step: 0.1 }),
+          waveStrength: z.number().min(0).max(2).default(0.42).meta({ label: 'wave strength', step: 0.05 }),
+          roughness: z.number().min(0).max(1).default(0.06).meta({ step: 0.01 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
           reflections: z.boolean().default(true),
-          reflectionStrength: z.number().min(0).max(3).default(1).meta({ label: 'reflection strength', step: 0.05 }),
+          reflectionStrength: z.number().min(0).max(3).default(1.15).meta({ label: 'reflection strength', step: 0.05 }),
           /** Light the waves focus on the shallow bed: how bright, how large (per block), how fast it fades with depth. */
-          caustics: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
-          causticScale: z.number().min(0.1).max(4).default(0.8).meta({ label: 'caustic scale', step: 0.05 }),
-          causticFade: z.number().min(0).max(4).default(0.8).meta({ label: 'caustic fade', step: 0.05 }),
+          caustics: z.number().min(0).max(1).default(0.72).meta({ step: 0.05 }),
+          causticScale: z.number().min(0.1).max(4).default(0.85).meta({ label: 'caustic scale', step: 0.05 }),
+          causticFade: z.number().min(0).max(4).default(0.75).meta({ label: 'caustic fade', step: 0.05 }),
           /** How strongly the water tints the bed under it (per block of depth). */
-          bedTint: z.number().min(0).max(2).default(0.6).meta({ label: 'bed tint', step: 0.05 }),
+          bedTint: z.number().min(0).max(2).default(0.55).meta({ label: 'bed tint', step: 0.05 }),
           /** Ground at the water's edge darkened by the wet (0…1). */
-          wetDark: z.number().min(0).max(1).default(0.45).meta({ label: 'wet dark', step: 0.05 }),
+          wetDark: z.number().min(0).max(1).default(0.38).meta({ label: 'wet dark', step: 0.05 }),
         })
         .prefault({}),
       /**
@@ -144,21 +147,22 @@ export const EngineConfigSchema = z.object({
           /** Below 1 keeps detail sharp further away (sharper mip level; too low shimmers). */
           detailSharp: z.number().min(0.25).max(1).default(0.6).meta({ label: 'detail sharpness', step: 0.05 }),
           /** Light and shade of the detail, stronger (>1) or softer. */
-          detailContrast: z.number().min(0.5).max(3).default(1.35).meta({ label: 'detail contrast', step: 0.05 }),
+          detailContrast: z.number().min(0.5).max(3).default(1.12).meta({ label: 'detail contrast', step: 0.05 }),
           /** The detail's light and shade as relief (bump): blades and grains catch the low sun. 0 = flat. */
-          detailBump: z.number().min(0).max(6).default(1.5).meta({ label: 'detail relief', step: 0.1 }),
+          detailBump: z.number().min(0).max(6).default(0.55).meta({ label: 'detail relief', step: 0.1 }),
           /**
            * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
            * below in earthy layers with pebbles, embossed so the low sun rakes across them.
            */
           lip: z.number().min(0).max(1).default(0.22).meta({ label: 'lip light', step: 0.01 }),
-          underLip: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under lip', step: 0.01 }),
-          strata: z.number().min(0).max(1).default(0.35).meta({ label: 'cliff layers', step: 0.01 }),
+          underLip: z.number().min(0).max(1).default(0.32).meta({ label: 'shade under lip', step: 0.01 }),
+          strata: z.number().min(0).max(1).default(0.4).meta({ label: 'cliff layers', step: 0.01 }),
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
-          /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), and glints. */
-          snowDepth: z.number().min(0).max(1).default(0.34).meta({ label: 'snow depth', step: 0.01 }),
-          snowEdge: z.number().min(0.01).max(0.5).default(0.05).meta({ label: 'snow rim', step: 0.01 }),
-          snowGlint: z.number().min(0).max(10).default(3).meta({ label: 'snow glints', step: 0.1 }),
+          /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
+          snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
+          snowEdge: z.number().min(0.01).max(0.5).default(0.048).meta({ label: 'snow rim', step: 0.01 }),
+          snowRimShadow: z.number().min(0).max(1).default(0.38).meta({ label: 'snow rim shadow', step: 0.02 }),
+          snowGlint: z.number().min(0).max(10).default(1.8).meta({ label: 'snow glints', step: 0.1 }),
           /** Texels of one material tile in the detail atlas (more = crisper close up, more memory). */
           detailSize: z.number().int().min(64).max(1024).default(512).meta({ label: 'detail tile size', step: 64 }),
           /** Material tiles per block. */
@@ -234,17 +238,17 @@ export const EngineConfigSchema = z.object({
           /** Fur shells close up (more = denser, softer fur; costs drawing time). */
           maxShells: z.number().int().min(2).max(32).default(14).meta({ label: 'fur shells', step: 1 }),
           /** Fur appears from this many screen pixels per voxel… */
-          furFrom: z.number().min(0.5).max(20).default(2.4).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
+          furFrom: z.number().min(0.5).max(20).default(1.8).meta({ label: 'fur from (px/voxel)', step: 0.1 }),
           /** …and is fully grown at this many. */
-          furFull: z.number().min(0.5).max(40).default(6).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
+          furFull: z.number().min(0.5).max(40).default(4.8).meta({ label: 'fur full (px/voxel)', step: 0.1 }),
           /** Soft rim light at the edges (plush, never plastic). */
-          rim: z.number().min(0).max(1).default(0.28).meta({ step: 0.01 }),
+          rim: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
           /** Extra rim with the sun behind: light glowing through the fuzz. */
-          rimBack: z.number().min(0).max(2).default(0.35).meta({ label: 'rim backlight', step: 0.01 }),
+          rimBack: z.number().min(0).max(2).default(0.48).meta({ label: 'rim backlight', step: 0.01 }),
           /** Highlight along fur and hair strands. */
-          sheen: z.number().min(0).max(2).default(0.35).meta({ label: 'fur sheen', step: 0.01 }),
+          sheen: z.number().min(0).max(2).default(0.42).meta({ label: 'fur sheen', step: 0.01 }),
           /** Relief of the weave of clothes close up. */
-          bump: z.number().min(0).max(3).default(0.6).meta({ label: 'weave relief', step: 0.05 }),
+          bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
         })
         .prefault({}),
       /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */
@@ -275,7 +279,7 @@ export const EngineConfigSchema = z.object({
       dayCycle: z.boolean().default(true).meta({ label: 'day cycle' }),
       time: z.number().min(0).max(24).default(10).meta({ label: 'time (h)', step: 0.1 }),
       timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
-      maxElevation: z.number().min(10).max(90).default(54).meta({ label: 'max sun elevation°', step: 1 }),
+      maxElevation: z.number().min(10).max(90).default(38).meta({ label: 'max sun elevation°', step: 1 }),
       /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
       minElevation: z.number().min(1).max(45).default(16).meta({ label: 'min sun elevation°', step: 0.5 }),
       keys: z
@@ -342,12 +346,12 @@ export const EngineConfigSchema = z.object({
           /** The horizon's colour between the day-cycle sky (0) and background (1). */
           horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
           horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
-          glow: z.number().min(0).max(4).default(0.9).meta({ label: 'sun glow', step: 0.05 }),
+          glow: z.number().min(0).max(4).default(0.7).meta({ label: 'sun glow', step: 0.05 }),
           glowPower: z.number().min(1).max(32).default(5).meta({ label: 'glow tightness', step: 0.5 }),
           /** Multiplies the day-cycle ambient. The sky is the fill light: weaker than the sun, so shadows read. */
-          intensity: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
+          intensity: z.number().min(0).max(3).default(0.66).meta({ step: 0.05 }),
           /** Multiplies the day-cycle sun outdoors: the sun is the key light (rooms keep theirs). */
-          sun: z.number().min(0).max(4).default(1.7).meta({ step: 0.05 }),
+          sun: z.number().min(0).max(4).default(1.65).meta({ step: 0.05 }),
         })
         .prefault({}),
       /**
@@ -389,24 +393,24 @@ export const EngineConfigSchema = z.object({
       ao: z
         .object({
           enabled: z.boolean().default(true),
-          intensity: z.number().min(0).max(10).default(2.4).meta({ step: 0.1 }),
+          intensity: z.number().min(0).max(10).default(2.0).meta({ step: 0.1 }),
           /** Reach of the occlusion, in blocks. */
-          radius: z.number().min(0.1).max(8).default(1.2).meta({ step: 0.05 }),
+          radius: z.number().min(0.1).max(8).default(0.95).meta({ step: 0.05 }),
           falloff: z.number().min(0.05).max(4).default(0.6).meta({ step: 0.05 }),
-          quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('Medium'),
-          halfRes: z.boolean().default(false).meta({ label: 'half resolution' }),
-          /** Shade colour: a soft violet reads painted, black reads dirty. */
-          color: z.string().default('#3d2f52').meta({ color: true }),
+          quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
+          halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
+          /** Shade colour: a cool slate-blue reads airy and painted, black reads dirty. */
+          color: z.string().default('#455382').meta({ color: true }),
         })
         .prefault({}),
       bloom: z
         .object({
           enabled: z.boolean().default(true),
-          intensity: z.number().min(0).max(4).default(0.5).meta({ step: 0.05 }),
+          intensity: z.number().min(0).max(4).default(0.44).meta({ step: 0.05 }),
           /** Only light brighter than this (linear, before tone mapping) glows. */
-          threshold: z.number().min(0).max(4).default(0.9).meta({ step: 0.01 }),
-          smoothing: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
-          radius: z.number().min(0).max(1).default(0.7).meta({ step: 0.01 }),
+          threshold: z.number().min(0).max(4).default(0.95).meta({ step: 0.01 }),
+          smoothing: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+          radius: z.number().min(0).max(1).default(0.68).meta({ step: 0.01 }),
         })
         .prefault({}),
       /**
@@ -417,24 +421,24 @@ export const EngineConfigSchema = z.object({
         .object({
           mode: z.enum(['off', 'tilt', 'depth']).default('depth'),
           /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
-          range: z.number().min(1).max(200).default(26).meta({ step: 1 }),
-          band: z.number().min(0).max(1).default(0.38).meta({ label: 'tilt band', step: 0.01 }),
-          feather: z.number().min(0).max(1).default(0.3).meta({ step: 0.01 }),
+          range: z.number().min(1).max(200).default(34).meta({ step: 1 }),
+          band: z.number().min(0).max(1).default(0.58).meta({ label: 'tilt band', step: 0.01 }),
+          feather: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
           /** Size of the blur. */
-          bokeh: z.number().min(0).max(10).default(2.4).meta({ step: 0.1 }),
+          bokeh: z.number().min(0).max(10).default(1.45).meta({ step: 0.1 }),
         })
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.3).meta({ step: 0.01 }),
-          contrast: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
-          warmth: z.number().min(-1).max(1).default(0.3).meta({ step: 0.01 }),
-          lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
-          liftColor: z.string().default('#efe6ff').meta({ label: 'lift colour', color: true }),
-          shadowTint: z.string().default('#5d6fc0').meta({ label: 'shadow tint', color: true }),
-          shadowAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'shadow tint amount', step: 0.01 }),
-          highlightTint: z.string().default('#ffc68c').meta({ label: 'highlight tint', color: true }),
-          highlightAmount: z.number().min(0).max(1).default(0.12).meta({ label: 'highlight tint amount', step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.05).meta({ step: 0.01 }),
+          warmth: z.number().min(-1).max(1).default(0.19).meta({ step: 0.01 }),
+          lift: z.number().min(0).max(0.2).default(0.022).meta({ step: 0.005 }),
+          liftColor: z.string().default('#ebf0ff').meta({ label: 'lift colour', color: true }),
+          shadowTint: z.string().default('#5b78d1').meta({ label: 'shadow tint', color: true }),
+          shadowAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'shadow tint amount', step: 0.01 }),
+          highlightTint: z.string().default('#ffe4bc').meta({ label: 'highlight tint', color: true }),
+          highlightAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'highlight tint amount', step: 0.01 }),
           /** Entries per side of the lookup table. */
           lutSize: z.number().int().min(8).max(64).default(32).meta({ label: 'LUT size', step: 8 }),
         })

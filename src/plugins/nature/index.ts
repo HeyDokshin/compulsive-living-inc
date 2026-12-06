@@ -37,10 +37,10 @@ declare module '@sdk' {
 }
 
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#a5dd8a', d: '#7fc06e', h: '#ffd1e3' },
-  summer: { l: '#7cc45e', d: '#5aa64a', h: '#9ad97a' },
-  autumn: { l: '#f0a54a', d: '#d9803a', h: '#f6cf6a' },
-  winter: { l: '#e9f0f5', d: '#8aa58a', h: '#ffffff' },
+  spring: { l: '#ffeef3', d: '#d9a4b4', h: '#ffffff' },
+  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478' },
+  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868' },
+  winter: { l: '#f4f8fd', d: '#9ab49e', h: '#ffffff' },
 }
 
 const Config = z.object({

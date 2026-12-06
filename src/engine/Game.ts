@@ -261,6 +261,7 @@ export class Game {
   /** Names and icons of rooms (for the loading veil). */
   readonly rooms = new Map<string, { name: string; icon: string; echo?: number }>()
   private moving = false
+  private outdoorZoom: number | null = null
 
   /** Is the player on the way into or out of a room (the veil is up)? */
   get changingPlace(): boolean {
@@ -281,14 +282,24 @@ export class Game {
       await this.ui.veil(id ? (room?.name ?? 'Помещение') : this.sessions.session.name || 'Остров', id ? (room?.icon ?? '🚪') : '🏝️', c.veilIn * 1000)
       if (id) {
         const t = actor.transform
+        if (this.outdoorZoom === null) this.outdoorZoom = this.engineConfig.camera.zoom
         this.interiors.enter(id, { x: t.x, y: t.y, z: t.z, rotY: t.rotY })
         this.openSpace(id)
         if (at) this.moveActor(actor, at)
+        if (this.engineConfig.camera.zoom < c.minZoom) {
+          this.engineConfig.camera.zoom = c.minZoom
+          if (c.zoomGlide > 0) this.renderer.iso.glide(c.zoomGlide)
+        }
       } else {
         const back = this.interiors.exit()
         this.openSpace(null)
         // out of the door, facing away from it
         if (back) this.moveActor(actor, { ...back, rotY: back.rotY + Math.PI })
+        if (this.outdoorZoom !== null) {
+          this.engineConfig.camera.zoom = this.outdoorZoom
+          this.outdoorZoom = null
+          if (c.zoomGlide > 0) this.renderer.iso.glide(c.zoomGlide)
+        }
       }
       this.events.emit('interior:changed', { id })
       const until = performance.now() + c.maxWait * 1000

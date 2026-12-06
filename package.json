@@ -21,7 +21,8 @@
     "play": "npm run build && open dist/index.html",
     "format:check": "prettier --check .",
     "e2e": "playwright test --trace off",
-    "e2e:smoke": "playwright test smoke --project chromium --trace off"
+    "e2e:smoke": "playwright test smoke --project chromium --trace off",
+    "shots": "node tools/shots.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

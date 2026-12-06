@@ -2,6 +2,27 @@ import { z } from 'zod'
 
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
+const SdfBaseFields = {
+  key: z.string().min(1),
+  op: z.enum(['union', 'sub']).optional(),
+  k: z.number().min(0).max(8).optional(),
+  rot: Vec3.optional(),
+}
+
+const SdfPrimSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ellipsoid'), ...SdfBaseFields, at: Vec3, r: Vec3 }),
+  z.object({ kind: z.literal('capsule'), ...SdfBaseFields, a: Vec3, b: Vec3, r: z.number().positive(), r2: z.number().positive().optional() }),
+  z.object({ kind: z.literal('box'), ...SdfBaseFields, at: Vec3, r: Vec3, round: z.number().min(0).optional() }),
+  z.object({ kind: z.literal('cone'), ...SdfBaseFields, a: Vec3, b: Vec3, ra: z.number().positive(), rb: z.number().positive() }),
+])
+
+/** Smooth plush shapes from SDF primitives (see sdfBody.ts). */
+const SdfDefSchema = z.object({
+  res: z.number().min(0.8).max(5).optional(),
+  pad: z.number().min(0.1).max(4).optional(),
+  shapes: z.array(SdfPrimSchema).min(1),
+})
+
 /** Smooth, rounded meshing instead of blocks (see smoothMesh). */
 const RoundSchema = z.object({
   /** Fine samples per voxel (1 = low-poly round, 3 = smooth). */
@@ -35,6 +56,8 @@ export const ModelDefSchema = z.looseObject({
   pivot: Vec3.optional(),
   /** Draw smooth and rounded instead of blocky (trees, rocks, bushes). */
   round: RoundSchema.optional(),
+  /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
+  sdf: SdfDefSchema.optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
   /**
@@ -85,6 +108,8 @@ export const ModelDefSchema = z.looseObject({
    * light is warm, as strong as the hour asks (`render.glow` in the engine config), and blooms.
    */
   glow: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
+  gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**
    * Shutters beside every window: glass characters, the frame round them (skipped), the shutters'
    * palette character (one of the model's — e.g. the door's, so recoloured houses keep them matching —
@@ -132,9 +157,10 @@ export const RigDefSchema = z.looseObject({
   round: RoundSchema.optional(),
   parts: z.array(
     z.object({
-      /** Animations find parts by name (legL, legR, armL, armR, body, head…). */
+      /** Animations find parts by name (legL, legR, armL, armR, body, head, hat, outer, shoes…). */
       name: z.string(),
-      model: z.string(),
+      /** Default model for this slot (omit for optional empty slots like hat, glasses, outer, tail). */
+      model: z.string().optional(),
       /** Rotation point inside the model, voxel units from its min corner. */
       pivot: Vec3,
       /** Where the pivot sits in rig space (voxel units; y up, feet at 0, front = +z). */

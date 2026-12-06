@@ -112,15 +112,37 @@ const FACE_SAMPLE = `
 `
 
 /**
- * Soft rim light (plush look): brighter where the surface turns away from the camera, and brighter
- * still with the sun behind — light glowing through the fuzz at the edges.
+ * Tactile plush, velvet, subsurface warm scatter, crease AO & per-zone specular highlight:
+ * - soft Charlie-style grazing fuzz rim + backlit sunlit halo (felt/wool silhouette);
+ * - warm peach subsurface wrap across the terminator so dolls/muzzles never look cold grey;
+ * - subtle screen-space curvature crease shade in folds, collars, pockets & boot soles;
+ * - GGX-lite specular driven by per-vertex `vGloss` (matte wool vs semi-gloss leather vs glossy rubber/metal/nose).
  */
 const RIM = `
   {
     vec3 rimV = normalize(vViewPosition);
-    float rim = pow(1.0 - clamp(dot(normal, rimV), 0.0, 1.0), 2.5);
-    float back = pow(clamp(dot(-rimV, sunDir), 0.0, 1.0), 2.0);
-    outgoingLight += diffuseColor.rgb * rim * (vec3(uRim) + sunFull * (back * uRimBack));
+    float ndv = clamp(dot(normal, rimV), 0.0, 1.0);
+    float ndl = dot(normal, sunDir);
+    float rim = pow(1.0 - ndv, 2.5);
+    float velvet = pow(1.0 - ndv, 3.8) * (1.0 - glossVal * 0.75);
+    float back = pow(clamp(dot(-rimV, sunDir), 0.0, 1.0), 1.85);
+    float wrap = max(0.0, (ndl + 0.45) / 1.45) * (1.0 - max(0.0, ndl));
+    // subtle crease darkening in sharp folds (lapels, cuffs, pockets, boot welts)
+    float curv = clamp(length(fwidth(normal)) * 1.35, 0.0, 0.22);
+    outgoingLight *= 1.0 - curv * 0.55;
+    // warm subsurface bounce + grazing felt fuzz
+    vec3 sssTint = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.94, 0.86) + vec3(0.05, 0.015, 0.01), 0.55 * (1.0 - glossVal));
+    outgoingLight += sssTint * sunCol * (wrap * 0.28);
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.28) * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + velvet * 0.14);
+    // crisp specular highlight on leather boots, raincoats, glasses, brass buttons & wet noses
+    if (glossVal > 0.02) {
+      vec3 hv = normalize(sunDir + rimV);
+      float ndh = max(0.0, dot(normal, hv));
+      float shininess = mix(18.0, 96.0, glossVal * glossVal);
+      float spec = pow(ndh, shininess) * smoothstep(-0.05, 0.2, ndl) * glossVal;
+      float fres = pow(1.0 - ndv, 4.0) * glossVal * 0.16;
+      outgoingLight += sunCol * (spec * (0.25 + 0.85 * glossVal)) + vec3(fres);
+    }
   }
 `
 
@@ -230,19 +252,25 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
       .replace(
         '#include <common>',
         '#include <common>\n' +
+          'attribute float gloss;\nvarying float vGloss;\n' +
           (local ? 'varying vec3 vObjPos;\nvarying vec3 vObjNormal;\n' : '') +
           (mapped ? 'varying vec3 vMatPos;\n' : '') +
           (fabric ? 'attribute vec3 fabric;\nvarying vec3 vFabric;' : ''),
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n' + (local ? 'vObjPos = position; vObjNormal = normal;' : '') + (mapped ? matPos : '') + (fabric ? 'vFabric = fabric;' : ''),
+        '#include <begin_vertex>\n' +
+          'vGloss = gloss;\n' +
+          (local ? 'vObjPos = position; vObjNormal = normal;' : '') +
+          (mapped ? matPos : '') +
+          (fabric ? 'vFabric = fabric;' : ''),
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         '#include <common>\n' +
           PLUSH_DECLS +
+          'varying float vGloss;\n' +
           (face ? FACE_DECLS : local ? 'varying vec3 vObjPos;\nvarying vec3 vObjNormal;\n' : '') +
           (fabric ? FABRIC_DECLS : mapped ? 'varying vec3 vMatPos;\n' : '') +
           (pattern ? PATTERN_DECLS : ''),
@@ -250,9 +278,14 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
       .replace(
         '#include <color_fragment>',
         '#include <color_fragment>\n' +
+          'float glossVal = vGloss;\n' +
           (fabric ? FABRIC_SAMPLE : '') +
           (pattern ? PATTERN_SAMPLE : '') +
-          (face ? FACE_SAMPLE + 'diffuseColor.rgb = mix(diffuseColor.rgb, faceColor.rgb, faceColor.a);' : ''),
+          (face
+            ? FACE_SAMPLE +
+              'diffuseColor.rgb = mix(diffuseColor.rgb, faceColor.rgb, faceColor.a);\n' +
+              'if (faceColor.a > 0.35 && dot(faceColor.rgb, vec3(0.333)) < 0.28) glossVal = max(glossVal, 0.72);'
+            : ''),
       )
       .replace('#include <normal_fragment_maps>', fabric ? FABRIC_BUMP : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
@@ -352,20 +385,23 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        float glossVal = 0.0;
         float furHash = 0.5;
         {
           if (vShell > vFur) discard;
-          // one strand per cell of a 3D grid over the surface (sampled at the root, so a strand
-          // is the same column through every shell)
-          vec3 q = vFurPos * uFurDensity;
+          // organic curl-tuft clumping: softly pull strands toward plush curl centers so hair/wool reads as soft tufts, not static noise
+          vec3 curl = sin(vFurPos.yzx * 2.35) * cos(vFurPos.zxy * 1.9);
+          vec3 q = (vFurPos + curl * (0.11 * vShell)) * uFurDensity;
           vec3 cell = floor(q);
           vec3 h = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
-          float d = length(fract(q) - (0.25 + 0.5 * h));
-          float r = uFurThick * (1.0 - vShell / max(vFur, 0.001)) * (0.75 + 0.5 * h.x);
+          float d = length(fract(q) - (0.24 + 0.52 * h));
+          float taper = pow(max(0.0, 1.0 - vShell / max(vFur, 0.001)), 0.72);
+          float r = uFurThick * (0.18 + 0.92 * taper) * (0.78 + 0.44 * h.x);
           if (d > r) discard;
           ${face ? FACE_SAMPLE + 'if (faceColor.a > 0.25) discard;' : ''}
-          // darker at the roots, a little sheen at the tips
-          diffuseColor.rgb *= mix(0.62, 1.12, vShell) * (0.92 + 0.16 * h.y);
+          // warm rich roots, soft sunlit wool tips, gentle tuft variation
+          float tuft = 0.93 + 0.07 * sin(dot(vFurPos, vec3(1.9, 2.3, 1.7)));
+          diffuseColor.rgb *= mix(vec3(0.66, 0.62, 0.60), vec3(1.14, 1.12, 1.08), vShell) * (0.93 + 0.14 * h.y) * tuft;
           furHash = h.z;
         }`,
       )

@@ -43,9 +43,9 @@ export function patch(x: number, y: number): number {
   return smoothstep(0.15, 0.85, noise2(x, y) * 0.7 + noise2(x * 2.3 + 7.1, y * 2.3 + 7.1) * 0.3)
 }
 
-/** snowDrift: where the drift is above the snow line, there is snow. */
+/** snowDrift: broad, organic pillowy snow drifts (matches `snowDrift` in terrainMaterial.ts and style.ts). */
 export function snowDrift(x: number, z: number): number {
-  return patch(x * 0.21 + 3.7, z * 0.21 + 3.7) * 0.6 + patch(x * 0.73, z * 0.73) * 0.4
+  return patch(x * 0.17 + 3.7, z * 0.17 + 3.7) * 0.72 + patch(x * 0.48, z * 0.48) * 0.28
 }
 
 export interface SnowLook {
@@ -63,3 +63,29 @@ export function snowLift(x: number, z: number, s: SnowLook): number {
   const line = 1 - s.snow * 1.15
   return s.depth * Math.min(1, s.snow * 1.5) * smoothstep(line, line + s.edge, snowDrift(x, z))
 }
+
+/** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
+export const snowUniforms = {
+  uSnow: { value: 0 },
+  uSnowDepth: { value: 0.3 },
+  uSnowEdge: { value: 0.048 },
+}
+
+/** GLSL mirror of `hash12` / `noise2` / `patch` / `snowDrift` / `snowSlab`, shared by terrain and foliage shaders. */
+export const SNOW_NOISE_GLSL = `
+uniform float uSnow;
+uniform float uSnowDepth;
+uniform float uSnowEdge;
+float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float vNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(vHash(i), vHash(i + vec2(1.0, 0.0)), f.x), mix(vHash(i + vec2(0.0, 1.0)), vHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+/** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
+float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
+/** Snow settles in broad organic pillowy drifts: where the drift is above snowLine(), there is snow. */
+float snowDrift(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
+float snowLine() { return 1.0 - uSnow * 1.15; }
+/** 0…1 of the full depth: a sculpted slab with a rounded rim. */
+float snowSlab(vec2 xz) { float e = snowLine(); return smoothstep(e, e + uSnowEdge, snowDrift(xz)); }
+`

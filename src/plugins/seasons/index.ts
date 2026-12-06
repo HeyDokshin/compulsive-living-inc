@@ -21,13 +21,13 @@ const Config = z.object({
    * fallen leaves or petals lying about, and how many fall through the air around you. */
   snow: Month.default([0.95, 0.8, 0.2, 0, 0, 0, 0, 0, 0, 0, 0, 0.5]),
   ice: Month.default([0.85, 0.7, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.3]),
-  litter: Month.default([0, 0, 0, 0.35, 0.15, 0, 0, 0, 0.15, 0.6, 0.75, 0.15]),
+  litter: Month.default([0, 0, 0, 0.35, 0.15, 0, 0, 0, 0.15, 0.55, 0.65, 0.06]),
   falling: Month.default([0, 0, 0, 0.5, 0.3, 0, 0, 0, 0.3, 0.9, 1, 0.15]),
   /** While it snows the snow lies thicker by up to this much. */
   snowfall: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
   /** Colors of what lies about and falls: petals in spring, leaves the rest of the year. */
   petals: z.tuple([z.string(), z.string()]).default(['#ffc4d6', '#fff2f5']),
-  leaves: z.tuple([z.string(), z.string()]).default(['#d9602a', '#f2b03a']),
+  leaves: z.tuple([z.string(), z.string()]).default(['#c96d3a', '#dda248']),
   /** The most leaves in the air at once, how far around the camera, how big, how fast they fall. */
   maxFalling: z.number().int().min(0).max(400).default(70).meta({ label: 'max falling', step: 1 }),
   radius: z.number().min(4).max(40).default(14).meta({ step: 1 }),
@@ -148,7 +148,7 @@ class Falling {
     g.quadraticCurveTo(2, 16, 16, 2)
     g.fill()
     const tex = new T.CanvasTexture(c)
-    const mat = api.render.stylize(new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: T.DoubleSide }))
+    const mat = api.render.stylize(new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5, depthWrite: false, side: T.DoubleSide }))
     const geo = new T.PlaneGeometry(1, 1)
     const max = Math.max(1, cfg.maxFalling)
     this.mesh = new T.InstancedMesh(geo, mat, max)

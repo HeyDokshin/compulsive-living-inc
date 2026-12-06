@@ -101,16 +101,16 @@ function blade(
   }
 }
 
-/** `blades` blades from a small root, fanning out, of mixed heights. */
+/** `blades` blades from a small root, fanning out softly with upward-biased normals for velvety grass. */
 export function tuftShape(blades: number, height: number): Shape {
   const o = new Builder()
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * Math.PI * 2 + rnd(i, 1) * 0.9
-    const r = 0.05 + rnd(i, 2) * 0.07
+    const r = 0.045 + rnd(i, 2) * 0.065
     const dx = Math.cos(a)
     const dz = Math.sin(a)
-    const h = height * (0.65 + rnd(i, 3) * 0.55)
-    blade(o, dx * r, dz * r, dx, dz, h, 0.06 + rnd(i, 4) * 0.03, 0.14 + rnd(i, 5) * 0.18, 3, 0.6)
+    const h = height * (0.68 + rnd(i, 3) * 0.48)
+    blade(o, dx * r, dz * r, dx, dz, h, 0.072 + rnd(i, 4) * 0.03, 0.11 + rnd(i, 5) * 0.14, 3, 0.88)
   }
   return o.done()
 }
@@ -277,13 +277,15 @@ function leafBall(o: Builder, cx: number, cy: number, cz: number, r: number, see
     }
 }
 
-/** A bush: three or four leaf balls heaped together, about a block across and two thirds of one high. */
+/** A bush: a layered cluster of soft organic foliage puffs, never smooth plastic spheres. */
 export function bushShape(): Shape {
   const o = new Builder()
-  leafBall(o, 0, 0.32, 0, 0.36, 1)
-  leafBall(o, 0.26, 0.22, 0.1, 0.26, 2)
-  leafBall(o, -0.22, 0.2, 0.14, 0.24, 3)
-  leafBall(o, 0.05, 0.2, -0.24, 0.25, 4)
+  leafBall(o, 0, 0.3, 0, 0.34, 1)
+  leafBall(o, 0.25, 0.21, 0.11, 0.25, 2)
+  leafBall(o, -0.22, 0.2, 0.14, 0.23, 3)
+  leafBall(o, 0.06, 0.19, -0.23, 0.24, 4)
+  leafBall(o, -0.14, 0.27, -0.15, 0.2, 5)
+  leafBall(o, 0.16, 0.28, -0.06, 0.19, 6)
   return o.done()
 }
 
@@ -311,41 +313,40 @@ export function bloomShape(height: number): Shape {
 }
 
 /**
- * A weed: a rosette of broad, toothy leaves lying low and fanning out, a few coarse blades standing
- * up through it and `stalks` bare stalks with a puff of seed on top (shade -1, coloured by the
- * plugin) — a darker, rougher thing than the lawn's tufts, standing out in it to be pulled.
+ * A soft compact weed: low rounded rosette leaves, a few gentle upright sprouts and `stalks` short
+ * seed stalks with a pale dandelion puff on top — blends organically into the lawn instead of spiky agaves.
  */
 export function weedShape(height: number, stalks: number): Shape {
   const o = new Builder()
-  const leaves = 7
+  const leaves = 6
   for (let i = 0; i < leaves; i++) {
-    const a = (i / leaves) * Math.PI * 2 + rnd(i, 11) * 0.5
+    const a = (i / leaves) * Math.PI * 2 + rnd(i, 11) * 0.45
     const dx = Math.cos(a)
     const dz = Math.sin(a)
-    // low and wide: they lean far out, barely rising
-    blade(o, dx * 0.03, dz * 0.03, dx, dz, height * (0.22 + rnd(i, 12) * 0.12), 0.11 + rnd(i, 13) * 0.04, 0.26 + rnd(i, 14) * 0.08, 3, 0.75)
+    // low, broad, soft-lit leaves
+    blade(o, dx * 0.025, dz * 0.025, dx, dz, height * (0.28 + rnd(i, 12) * 0.12), 0.13 + rnd(i, 13) * 0.03, 0.2 + rnd(i, 14) * 0.06, 3, 0.88, 0.15)
   }
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + rnd(i, 15) * 1.2
-    blade(o, 0, 0, Math.cos(a), Math.sin(a), height * (0.6 + rnd(i, 16) * 0.3), 0.06, 0.12 + rnd(i, 17) * 0.1, 3, 0.5)
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + rnd(i, 15) * 1.1
+    blade(o, 0, 0, Math.cos(a), Math.sin(a), height * (0.58 + rnd(i, 16) * 0.22), 0.065, 0.09 + rnd(i, 17) * 0.07, 3, 0.86, 0.1)
   }
   for (let i = 0; i < stalks; i++) {
     const a = rnd(i, 18) * Math.PI * 2
     const dx = Math.cos(a)
     const dz = Math.sin(a)
-    const h = height * (0.85 + rnd(i, 19) * 0.3)
-    const lean = 0.05 + rnd(i, 20) * 0.06
-    blade(o, dx * 0.02, dz * 0.02, dx, dz, h, 0.022, lean, 2, 0.4, 0.2)
-    // the seed puff: a small round of points, a little over the stalk's top
+    const h = height * (0.82 + rnd(i, 19) * 0.24)
+    const lean = 0.04 + rnd(i, 20) * 0.05
+    blade(o, dx * 0.02, dz * 0.02, dx, dz, h, 0.022, lean, 2, 0.78, 0.25)
+    // the seed puff: a small soft tuft over the stalk's top
     const tx = dx * (0.02 + lean)
     const tz = dz * (0.02 + lean)
     const ty = h * (1 - 0.12 * lean) + 0.01
-    const c = o.vert(tx, ty + 0.04, tz, 0, 1, 0, 1, -1)
+    const c = o.vert(tx, ty + 0.036, tz, 0, 1, 0, 1, -1)
     const ring: number[] = []
     for (let k = 0; k < 8; k++) {
       const b = (k / 8) * Math.PI * 2
-      const r = k % 2 === 0 ? 0.055 : 0.04
-      ring.push(o.vert(tx + Math.cos(b) * r, ty, tz + Math.sin(b) * r, Math.cos(b) * 0.5, 1, Math.sin(b) * 0.5, 1, -1))
+      const r = k % 2 === 0 ? 0.05 : 0.038
+      ring.push(o.vert(tx + Math.cos(b) * r, ty, tz + Math.sin(b) * r, Math.cos(b) * 0.4, 1, Math.sin(b) * 0.4, 1, -1))
     }
     for (let k = 0; k < ring.length; k++) o.tri(c, ring[(k + 1) % ring.length]!, ring[k]!)
   }

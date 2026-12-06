@@ -216,15 +216,20 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 7, seed),
           )
         }
-        // pebbles, more of them on the trails (gravel kicked up)
-        if (hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8)) {
+        // pebbles & seam details: richer along grass/sand transitions and trails
+        const borderSand =
+          (inside(x - 1, z) && g.top[at(x - 1, z)] === Top.Sand) ||
+          (inside(x + 1, z) && g.top[at(x + 1, z)] === Top.Sand) ||
+          (inside(x, z - 1) && g.top[at(x, z - 1)] === Top.Sand) ||
+          (inside(x, z + 1) && g.top[at(x, z + 1)] === Top.Sand)
+        if (hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0))) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 9, seed)),
             y,
             mid(box, 2, hash(x, z, 50, seed)),
             hash(x, z, 51, seed) * 6.283,
-            0.6 + 0.6 * hash(x, z, 52, seed),
+            0.55 + 0.65 * hash(x, z, 52, seed),
             hash(x, z, 53, seed),
           )
         }

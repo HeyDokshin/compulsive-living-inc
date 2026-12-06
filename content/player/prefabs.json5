@@ -6,9 +6,13 @@
     components: {
       name: 'Игрок',
       transform: { x: 0, y: 0, z: 0 },
-      model: { shape: 'rig', ref: 'core:chibi', palette: { t: '#ffc4d6' } },
+      model: {
+        shape: 'rig',
+        ref: 'core:chibi',
+        palette: { h: '#523426', s: '#fad6be', t: '#88bce8', p: '#7f5435', o: '#4e382e', a: '#c8ab86', c: '#f6efe4' },
+      },
       silhouette: { color: '#fff6fb', opacity: 0.5 },
-      blobShadow: { radius: 0.36, opacity: 0.32 },
+      blobShadow: { radius: 0.38, opacity: 0.34 },
       biped: { speed: 0 },
       player: {},
     },

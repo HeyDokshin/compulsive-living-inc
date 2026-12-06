@@ -29,6 +29,7 @@ import { stylize } from '../render/style'
 import { withGlow } from '../render/glow'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
+import { buildSdfGeometry, sdfToVoxelModel } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
@@ -185,6 +186,7 @@ export class ModelLibrary {
         parent.add(g)
       } else inner.add(g)
       const modelId = opts.parts?.[part.name] ?? part.model
+      if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
         if (round) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
@@ -216,24 +218,30 @@ export class ModelLibrary {
       colors = { ...palette }
       for (const [from, to] of Object.entries(face.erase)) colors[from] = palette?.[to] ?? def.palette[to] ?? '#ff00ff'
     }
-    const key = `round|${id}|${pivot.join(',')}|${colors ? JSON.stringify(colors) : ''}|${round.subdiv},${round.smooth},${round.iso}`
+    const key = `round|${id}|${pivot.join(',')}|${colors ? JSON.stringify(colors) : ''}|${def.sdf ? `sdf:${def.sdf.res ?? 2.2}` : `${round.subdiv},${round.smooth},${round.iso}`}`
     let geo = this.geometries.get(key)
     let furGeo = this.geometries.get(key + '|fur')
     if (!geo) {
-      const data = buildSmoothGeometry(model, pivot, round)
+      const data = def.sdf ? buildSdfGeometry(def.sdf, def.palette, pivot) : buildSmoothGeometry(model, pivot, round)
       if (def.softNormals) softenNormals(data, def.softNormals)
       geo = toGeometry(data, resolveColors(model, def, colors))
       // fur amount per vertex from the palette character it was painted with
       const chars = Object.keys(def.palette)
       const amount = data.colorIndex.map((ci) => def.fur?.keys[chars[ci - 1] ?? ''] ?? 0)
+      const gloss = data.colorIndex.map((ci) => def.gloss?.[chars[ci - 1] ?? ''] ?? 0.08)
       geo.setAttribute('fur', new Float32BufferAttribute(amount, 1))
+      geo.setAttribute('gloss', new Float32BufferAttribute(gloss, 1))
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)
       // Shells: a coarser copy of the same surface (fluff hides the difference; ~half the
       // triangles, drawn many times over), only where fur grows.
       if (amount.some((a) => a > 0)) {
-        const coarse = round.subdiv > 2 ? buildSmoothGeometry(model, pivot, { ...round, subdiv: 2 }) : data
+        const coarse = def.sdf
+          ? buildSdfGeometry(def.sdf, def.palette, pivot, Math.max(1.2, (def.sdf.res ?? 2.2) * 0.65))
+          : round.subdiv > 2
+            ? buildSmoothGeometry(model, pivot, { ...round, subdiv: 2 })
+            : data
         const shellGeo = coarse === data ? geo : toGeometry(coarse, resolveColors(model, def, colors))
         const shellFur = coarse === data ? amount : coarse.colorIndex.map((ci) => def.fur?.keys[chars[ci - 1] ?? ''] ?? 0)
         const idx: number[] = []
@@ -455,8 +463,9 @@ export class ModelLibrary {
       p = (async () => {
         try {
           if (def.layers) return parseLayers(def.layers, def.palette)
+          if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `layers` or `url`')
+          throw new Error('needs `layers`, `sdf` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null
@@ -505,6 +514,7 @@ export class ModelLibrary {
       while (root.parent) root = rig.parts.find((q) => q.name === root.parent) ?? { ...root, parent: undefined }
       const where = { root: root.name, pivot: [root.at[0] * scale, root.at[1] * scale, root.at[2] * scale] as [number, number, number] }
       const modelId = opts.parts?.[part.name] ?? part.model
+      if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
         if (geo.index!.count) cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo), where)
@@ -518,9 +528,10 @@ export class ModelLibrary {
     const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
-    if (!fabric && !pat && !map) return glow ? this.glowMaterial : this.material
+    const gloss = !!def.gloss || !!def.sdf
+    if (!fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}`
+    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat = createCharacterMaterial(undefined, fabric, pat)
@@ -549,10 +560,22 @@ export class ModelLibrary {
   ) {
     // soft and round (low-poly: a sample per voxel) where the model or its rig asks for it
     const round = this.look.round ? (def.round ?? rigRound) : undefined
+    const useSdf = this.look.round && !!def.sdf
     const b = this.build
-    const style = round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
-    const key = `${id}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
+    const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
+    const key = `${id}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
     let geo = this.geometries.get(key)
+    if (!geo && useSdf) {
+      const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
+      if (def.softNormals) softenNormals(data, def.softNormals)
+      geo = toGeometry(data, resolveColors(model, def, palette))
+      const chars = Object.keys(def.palette)
+      const gloss = data.colorIndex.map((ci) => def.gloss?.[chars[ci - 1] ?? ''] ?? 0.12)
+      geo.setAttribute('gloss', new Float32BufferAttribute(gloss, 1))
+      this.setFabric(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
+      this.geometries.set(key, geo)
+    }
     if (!geo && round) {
       const data = buildSmoothGeometry(model, pivot, { ...round, keep: round.keep ?? 0.62 })
       if (def.softNormals) softenNormals(data, def.softNormals)
@@ -666,7 +689,7 @@ function inScene(o: Object3D): boolean {
 
 /** Palette overrides are keyed by the model's palette characters (e.g. recolor the shirt `t`). */
 function resolveColors(model: VoxelModel, def: ModelDef, overrides?: Record<string, string>): string[] {
-  if (!overrides || !def.layers) return model.colors
+  if (!overrides || (!def.layers && !def.sdf)) return model.colors
   const chars = Object.keys(def.palette)
   return model.colors.map((c, i) => (i === 0 ? c : (overrides[chars[i - 1]!] ?? c)))
 }

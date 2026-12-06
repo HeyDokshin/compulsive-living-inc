@@ -19,5 +19,11 @@
     { id: 'core:wood', name: 'Древесина', stack: 30, model: 'core:wood', held: { grip: [4, 2, 2] }, tags: ['core:materials'], price: 60 },
     { id: 'core:stone', name: 'Камешек', stack: 30, model: 'core:stone_item', held: { grip: [2.5, 2, 2.5] }, tags: ['core:materials'], price: 75 },
     { id: 'core:shell', name: 'Ракушка', description: 'Нашлась на пляже.', stack: 10, model: 'core:shell', held: { grip: [3.5, 1, 3] }, tags: ['core:beach_finds'], price: 60 },
+
+    // Cozy neighbour hand props (Concepts 07 & 09: rolled map, wooden spoon, hardcover book, warm lantern)
+    { id: 'villagers:prop_scroll', name: 'Свиток карты', stack: 1, model: 'villagers:prop_scroll', held: { grip: [2, 4.5, 2], tilt: 0.25, scale: 0.56 } },
+    { id: 'villagers:prop_spoon', name: 'Деревянная ложка', stack: 1, model: 'villagers:prop_spoon', held: { grip: [2, 3.0, 2], tilt: 0.72, scale: 0.56 } },
+    { id: 'villagers:prop_book', name: 'Старинная книга', stack: 1, model: 'villagers:prop_book', held: { grip: [3, 3.0, 2], tilt: 0.28, scale: 0.6 } },
+    { id: 'villagers:prop_lantern', name: 'Тёплый фонарь', stack: 1, model: 'villagers:prop_lantern', held: { grip: [3, 7.2, 3], tilt: 0, scale: 0.58 } },
   ],
 }

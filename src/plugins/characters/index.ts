@@ -30,6 +30,11 @@ const Config = z.object({
   bob: z.number().min(0).max(2).default(0.55).meta({ label: 'bounce (voxels)', step: 0.05 }),
   breathe: z.number().min(0).max(1).default(0.18).meta({ label: 'idle breathing', step: 0.01 }),
   blendSpeed: z.number().min(1).max(30).default(10).meta({ label: 'walk/idle blend', step: 0.5 }),
+  /** Relaxed plush stance: arms angle gently outward & slightly forward instead of stiff soldier sides. */
+  armRest: z.number().min(0).max(0.5).default(0.24).meta({ label: 'idle arm outward (rad)', step: 0.01 }),
+  armForward: z.number().min(0).max(0.5).default(0.08).meta({ label: 'idle arm forward (rad)', step: 0.01 }),
+  holdBend: z.number().min(0).max(1).default(0.32).meta({ label: 'held tool arm bend (rad)', step: 0.02 }),
+  idleSway: z.number().min(0).max(0.2).default(0.025).meta({ label: 'idle hip sway (rad)', step: 0.005 }),
 })
 
 interface Parts {
@@ -41,7 +46,7 @@ interface Parts {
   head?: PartRef
 }
 interface PartRef {
-  obj: { rotation: { x: number; z: number }; position: { y: number } }
+  obj: { rotation: { x: number; z: number }; position: { y: number }; getObjectByName?: (name: string) => unknown }
   restY: number
 }
 
@@ -96,19 +101,33 @@ export default definePlugin({
           const s = Math.sin(b.phase)
           const p = partsOf(e)
           const swing = Math.min(1.3, 0.75 + moving * 0.35)
+          const uid = e.uid ?? 0
+          const idle = 1 - k
+          const holding = !!p.armR?.obj.getObjectByName?.('held')
+          const sway = Math.sin(time * 1.15 + uid * 1.7) * cfg.idleSway * idle
+          const out = cfg.armRest * (1 - k * 0.45)
           if (p.legL) p.legL.obj.rotation.x = s * cfg.legSwing * k * swing
           if (p.legR) p.legR.obj.rotation.x = -s * cfg.legSwing * k * swing
-          if (p.armL) p.armL.obj.rotation.x = -s * cfg.armSwing * k * swing
-          if (p.armR) p.armR.obj.rotation.x = s * cfg.armSwing * k * swing
-          const breath = Math.sin(time * 2.2 + (e.uid ?? 0)) * cfg.breathe * (1 - k)
-          if (p.body) p.body.obj.position.y = p.body.restY + Math.abs(Math.cos(b.phase)) * cfg.bob * k + breath
-          if (p.head) {
-            p.head.obj.rotation.z = Math.sin(b.phase) * 0.06 * k + Math.sin(time * 0.9 + (e.uid ?? 0)) * 0.03 * (1 - k)
-            p.head.obj.rotation.x = Math.sin(time * 1.3) * 0.02 * (1 - k)
+          if (p.armL) {
+            p.armL.obj.rotation.x = -s * cfg.armSwing * k * swing - cfg.armForward * idle
+            p.armL.obj.rotation.z = -out - sway * 0.5
           }
-          if (p.body) p.body.obj.rotation.x = 0
-          if (p.armL) p.armL.obj.rotation.z = 0
-          if (p.armR) p.armR.obj.rotation.z = 0
+          if (p.armR) {
+            const carry = holding ? cfg.holdBend : cfg.armForward * idle
+            const rSwing = holding ? cfg.armSwing * 0.45 : cfg.armSwing
+            p.armR.obj.rotation.x = s * rSwing * k * swing - carry
+            p.armR.obj.rotation.z = out * (holding ? 0.65 : 1) - sway * 0.5
+          }
+          const breath = Math.sin(time * 2.2 + uid) * cfg.breathe * idle
+          if (p.body) {
+            p.body.obj.position.y = p.body.restY + Math.abs(Math.cos(b.phase)) * cfg.bob * k + breath
+            p.body.obj.rotation.x = 0.03 * k
+            p.body.obj.rotation.z = sway
+          }
+          if (p.head) {
+            p.head.obj.rotation.z = Math.sin(b.phase) * 0.06 * k + Math.sin(time * 0.9 + uid) * 0.035 * idle - sway * 0.4
+            p.head.obj.rotation.x = Math.sin(time * 1.3 + uid * 0.5) * 0.025 * idle
+          }
 
           // One-shot actions layered on top.
           const act = b.action

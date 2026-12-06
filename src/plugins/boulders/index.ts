@@ -23,7 +23,7 @@ const Config = z.object({
   shoreScale: z.number().min(0.1).max(1).default(0.85).meta({ label: 'shore scale', step: 0.05 }),
   beachScale: z.number().min(0.1).max(1).default(0.4).meta({ label: 'beach scale', step: 0.05 }),
   sizeJitter: z.number().min(0).max(1).default(0.3).meta({ label: 'size jitter', step: 0.05 }),
-  companion: z.number().min(0).max(1).default(0.35).meta({ step: 0.05 }),
+  companion: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
   clusterScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'cluster scale', step: 0.01 }),
   clustering: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
   /** Stone shapes, and how each is made. */

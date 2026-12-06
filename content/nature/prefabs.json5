@@ -6,7 +6,7 @@
       model: { shape: 'rig', ref: 'nature:tree' },
       tree: { kind: 'nature:oak', stage: 2, fruit: 0, fruitDay: 0, growDay: 0, wood: 0, woodDay: 0 },
       blocker: {},
-      blobShadow: { radius: 0.9, opacity: 0.22 },
+      blobShadow: { radius: 0.85, opacity: 0.28 },
   } },
   { id: 'nature:rock', components: {
       name: 'Камень',
@@ -14,6 +14,7 @@
       model: { shape: 'voxel', ref: 'nature:rock', instanced: true },
       rock: { hits: 0, day: 0 },
       blocker: {},
+      blobShadow: { radius: 0.58, opacity: 0.28 },
   } },
   { id: 'nature:dig_spot', components: {
       name: 'Трещинка в земле',

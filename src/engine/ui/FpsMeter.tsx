@@ -23,7 +23,7 @@ export function FpsMeter({ game }: { game: Game }) {
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [game])
-  if (!show) return null
+  if (!show || game.ui.cinema.value) return null
   return (
     <Pill>
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fps} FPS</span>

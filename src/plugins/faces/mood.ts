@@ -1,6 +1,6 @@
 /** Face states and timing for drawn faces — pure, testable. */
 
-export const EXPRESSIONS = ['neutral', 'happy', 'joy', 'sad', 'worried', 'angry', 'surprised', 'sleepy', 'love', 'shy', 'thinking', 'wink'] as const
+export const EXPRESSIONS = ['neutral', 'happy', 'joy', 'sad', 'worried', 'angry', 'surprised', 'sleepy', 'love', 'shy', 'thinking', 'wink', 'focus'] as const
 export type Expression = (typeof EXPRESSIONS)[number]
 
 /** `[joy] Hello!` → joy (the tag is for the face, not to be shown). Lines put together keep theirs. */

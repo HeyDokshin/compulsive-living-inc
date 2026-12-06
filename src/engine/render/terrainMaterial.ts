@@ -1,4 +1,5 @@
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type Texture } from 'three'
+import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { stylize, styleUniforms } from './style'
 
 /** Detail slots the shader knows (same as BlockAtlas.MAX_DETAIL_SLOTS). */
@@ -38,12 +39,13 @@ export const terrainUniforms = {
   uVarietyScale: { value: 0.06 },
   uVarietyTint: { value: 1 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
-  uSnow: { value: 0 },
-  uSnowColor: { value: [0.92, 0.95, 1.0] as [number, number, number] },
-  /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); glints in it. */
-  uSnowDepth: { value: 0.34 },
-  uSnowEdge: { value: 0.05 },
-  uSnowGlint: { value: 3 },
+  uSnow: snowUniforms.uSnow,
+  uSnowColor: { value: [0.97, 0.985, 1.0] as [number, number, number] },
+  /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
+  uSnowDepth: snowUniforms.uSnowDepth,
+  uSnowEdge: snowUniforms.uSnowEdge,
+  uSnowRimShadow: { value: 0.36 },
+  uSnowGlint: { value: 2.2 },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
   /** Worn ground (trails): one byte per column, where the island's corner is and how big it is; off when 0. */
@@ -55,6 +57,8 @@ export const terrainUniforms = {
   uWearColor: { value: [0.5, 0.35, 0.22] as [number, number, number] },
   uWearSlot: { value: -1 },
   uWearMask: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
+  /** Which detail slots accept fallen leaves/petals (1 for grass/soil, 0 for sand/stone/planks). */
+  uLitterMask: { value: new Float32Array(MAX_SLOTS).fill(1) as Float32Array<ArrayBufferLike> },
   /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
   uLip: { value: 0.22 },
   uUnderLip: { value: 0.35 },
@@ -103,24 +107,8 @@ export const waterUniforms = {
  */
 export type Dissolve = 'in' | 'out'
 
-/** Noise and the snow's drifts, the same in the vertex shader (slabs) and the fragment shader (colour). */
-const NOISE = `
-uniform float uSnow;
-uniform float uSnowDepth;
-uniform float uSnowEdge;
-float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float vNoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(vHash(i), vHash(i + vec2(1.0, 0.0)), f.x), mix(vHash(i + vec2(0.0, 1.0)), vHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-/** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
-float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
-/** Snow settles in drifts that join up as it gets deeper: where the drift is above this, there is snow. */
-float snowDrift(vec2 xz) { return vPatch(xz * 0.21 + 3.7) * 0.6 + vPatch(xz * 0.73) * 0.4; }
-float snowLine() { return 1.0 - uSnow * 1.15; }
-/** 0…1 of the full depth: a slab with a short rounded rim. */
-float snowSlab(vec2 xz) { float e = snowLine(); return smoothstep(e, e + uSnowEdge, snowDrift(xz)); }
-`
+/** Noise and the snow's drifts, shared with snowCover.ts and style.ts. */
+const NOISE = SNOW_NOISE_GLSL
 
 const DECLS = `
 #define MAX_SLOTS ${MAX_SLOTS}
@@ -129,11 +117,13 @@ uniform vec4 uVariantLooks[MAX_SLOTS];
 uniform float uVarietyScale;
 uniform float uVarietyTint;
 uniform vec3 uSnowColor;
+uniform float uSnowRimShadow;
 uniform float uSnowGlint;
 uniform float uDetailBump;
 uniform float uLitter;
 uniform vec3 uLitterA;
 uniform vec3 uLitterB;
+uniform float uLitterMask[MAX_SLOTS];
 ${NOISE}uniform sampler2D uDetailAtlas;
 uniform vec2 uDetailGrid;
 uniform float uDetailStrength;
@@ -307,20 +297,32 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         float ph = vHash(pcell + 0.71);
         float pebble = step(1.0 - 0.18 * uPebbles, ph) * (1.0 - smoothstep(0.18, 0.36, length(fract(pc) - 0.5 + (vec2(vHash(pcell + 3.1), vHash(pcell + 5.9)) - 0.5) * 0.3)));
         float under = cliff * smoothstep(0.55, 0.92, h) * (1.0 - smoothstep(0.96, 1.0, h));
+        // steep banks & dug pit walls shift toward warm layered earth/clay instead of stretching top sand/grass
+        vec3 strataCol = mix(diffuseColor.rgb, vec3(0.42, 0.31, 0.21) * (0.88 + 0.24 * layers), cliff * 0.48);
+        diffuseColor.rgb = strataCol;
         diffuseColor.rgb *= 1.0 + lip * uLip;
         diffuseColor.rgb *= 1.0 - under * uUnderLip;
         diffuseColor.rgb *= 1.0 + (layers - 0.5) * 2.0 * uStrata * cliff;
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + vec3(0.03), pebble * cliff);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.32 + vec3(0.03), pebble * cliff);
         // embossed: the layers and pebbles as relief
         groundRelief = mix(groundRelief, layers * 0.8 + pebble * 0.6, cliff * max(uStrata, uPebbles * 0.5));
       }
-      if (uLitter > 0.0) {
-        // leaves (or petals) here and there, thicker in some places than others
-        float up = smoothstep(0.55, 0.85, normalize(vWNormal).y);
-        float spot = vNoise(vWPos.xz * 6.5 + 1.7);
-        float where = vPatch(vWPos.xz * 0.17 + 9.1);
-        float l = up * step(1.0 - uLitter * (0.1 + 0.26 * where), spot);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uLitterA, uLitterB, vNoise(vWPos.xz * 1.9)), l * 0.9);
+      if (uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
+        // organic fallen leaves or petals in clustered drifts on lawns/soil (never confetti on sand beaches)
+        float up = smoothstep(0.58, 0.86, normalize(vWNormal).y);
+        float cluster = vPatch(vWPos.xz * 0.22 + 9.1);
+        vec2 lp = vWPos.xz * 4.2 + vec2(vNoise(vWPos.xz * 1.7), vNoise(vWPos.xz * 1.7 + 4.3)) * 0.55;
+        vec2 lc = floor(lp);
+        vec2 lf = fract(lp) - 0.5;
+        float lh = vHash(lc + 2.3);
+        vec2 loff = (vec2(vHash(lc + 7.1), vHash(lc + 13.7)) - 0.5) * 0.45;
+        float la = lh * 6.2831;
+        vec2 lr = mat2(cos(la), -sin(la), sin(la), cos(la)) * (lf - loff);
+        float leafShape = 1.0 - smoothstep(0.12, 0.24, length(lr * vec2(1.0, 1.85)));
+        float chance = step(1.0 - uLitter * (0.08 + 0.34 * cluster * cluster), lh);
+        float l = up * leafShape * chance;
+        vec3 leafCol = mix(uLitterA, uLitterB, vHash(lc + 19.4)) * (0.85 + 0.25 * vHash(lc + 29.1));
+        diffuseColor.rgb = mix(diffuseColor.rgb, leafCol, l * 0.82);
       }
       if (vWet.y > 0.0 && uWetDark > 0.0) {
         // wet ground at the edge of the water: darker, a little more saturated
@@ -338,25 +340,50 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
         float c = caustic(vWPos.xz * uCausticScale, uTime) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
-        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.0;
+        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
       }
+      float snowFactor = 0.0;
       if (uSnow > 0.0) {
-        // snow on what faces up, a touch wider than its slab so the rim is white too
-        float up = smoothstep(0.3, 0.7, normalize(vWNormal).y);
+        // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
+        float up = smoothstep(0.28, 0.68, normalize(vWNormal).y);
         float drift = snowDrift(vWPos.xz);
         float e = snowLine();
-        float s = up * smoothstep(e - 0.035, e + 0.005, drift);
-        // the thin rim a little blue (it lets the light through), the slab itself white with grain
-        float thick = smoothstep(e, e + uSnowEdge * 1.5, drift);
-        vec3 snow = uSnowColor * (0.94 + 0.06 * vNoise(vWPos.xz * 9.0)) * mix(vec3(0.76, 0.86, 1.0), vec3(1.0), thick);
-        // glints: a few grains catch the light, each from its own angle
-        vec2 cell = floor(vWPos.xz * 36.0);
-        float g = vHash(cell + 0.37);
-        float tw = fract(g * 7.31 + dot(normalize(vViewPosition), vec3(5.1, 3.7, 4.3)));
-        float glint = step(0.94, g) * smoothstep(0.9, 1.0, tw) * thick;
-        diffuseColor.rgb = mix(diffuseColor.rgb, snow * (1.0 + glint * uSnowGlint), s);
+        float s = up * smoothstep(e - 0.012, e + 0.01, drift);
+        // subtle ambient contact shadow cast onto grass/sand immediately outside the raised snow rim
+        float rimAO = up * smoothstep(e - 0.072, e - 0.008, drift) * (1.0 - s) * min(1.0, uSnow * 1.8);
+        diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow;
+        // crisp clean white top with cool periwinkle subsurface tint along the thin rounded rim
+        float thick = smoothstep(e, e + uSnowEdge * 1.35, drift);
+        float grain = 0.97 + 0.03 * vNoise(vWPos.xz * 7.5);
+        vec3 snow = uSnowColor * grain * mix(vec3(0.84, 0.91, 1.0), vec3(1.0), thick);
+        // fine delicate view-dependent micro-sparkles on sunlit snow (off when uSnowGlint == 0 on Low)
+        float glint = 0.0;
+        if (uSnowGlint > 0.0) {
+          vec2 cell = floor(vWPos.xz * 78.0);
+          float g = vHash(cell + 0.37);
+          float tw = fract(g * 7.31 + dot(normalize(vViewPosition), vec3(4.3, 3.1, 3.7)));
+          glint = step(0.986, g) * smoothstep(0.88, 1.0, tw) * thick;
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         groundRelief = mix(groundRelief, 0.5, s);
+        snowFactor = s;
       }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+      // snow bounces sky light softly into its own shadows: crisp cool sky-blue instead of dark grey
+      if (snowFactor > 0.0) {
+        reflectedLight.indirectDiffuse += vec3(0.11, 0.15, 0.22) * snowFactor * diffuseColor.rgb;
+      }
+      // wet sand ribbon right above the waterline catches warm low-angle sunlight sheen
+      #if NUM_DIR_LIGHTS > 0
+        if (vWet.y > 0.04 && vWet.x <= 0.02 && snowFactor < 0.5) {
+          vec3 wetH = normalize(directLight.direction + normalize(vViewPosition));
+          float wetSpec = pow(max(0.0, dot(normal, wetH)), 42.0) * vWet.y * (1.0 - uIce);
+          reflectedLight.directSpecular += directLight.color * (wetSpec * 0.36);
+        }
+      #endif`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -379,7 +406,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
 
 export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
-  const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.08, metalness: 0 })
+  const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.055, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms, waterUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader
@@ -438,18 +465,30 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float swell = wNoise(q * 0.35 + vec2(t * 0.05, t * 0.03)) * 0.6 + wNoise(q * 0.9 - vec2(t * 0.07, -t * 0.04)) * 0.4;
           vec3 col = mix(uWaterShallow, uWaterDeep, deep) * (0.92 + 0.16 * swell);
           float alpha = mix(uShallowAlpha, uDeepAlpha, deep);
-          // foam: a ragged line at the shore and bands running in towards it, broken up
-          float breakup = smoothstep(0.3, 0.7, wNoise(q * 2.6 + vec2(t * 0.25, -t * 0.2)));
-          // the shore: shallow water, or (under a steep bank) land right beside it
-          float shoreD = min(vDepth, (1.0 - smoothstep(0.3, 0.62, vShore)) * uFoamWidth * 3.0);
-          float line = 1.0 - smoothstep(uFoamWidth * 0.3, uFoamWidth, shoreD + (wNoise(q * 3.1) - 0.5) * uFoamWidth * 0.6);
-          float near = 1.0 - smoothstep(0.0, uFoamWidth * 3.0, shoreD);
-          float bands = smoothstep(0.8, 0.95, fract(shoreD * 2.4 + t * 0.3 + wNoise(q * 0.7) * 0.8)) * near;
-          foam = clamp(line * (0.55 + 0.45 * breakup) + bands * breakup, 0.0, 1.0) * uFoam * top;
+          // foam: organic broken frothy tongues and lacy patches lapping at the shore (never a uniform ring)
+          vec2 warp = vec2(wNoise(q * 1.4 + vec2(t * 0.16, -t * 0.12)), wNoise(q * 1.4 + vec2(-t * 0.13 + 7.1, t * 0.18))) - 0.5;
+          vec2 fq = q + warp * 0.65;
+          float frothA = wNoise(fq * 3.8 + vec2(t * 0.24, -t * 0.18));
+          float frothB = wNoise(fq * 8.4 - vec2(t * 0.31, t * 0.22) + 4.2);
+          // lacy web breakup: frothy pockets rather than solid paint
+          float lace = smoothstep(0.36, 0.72, frothA * 0.62 + frothB * 0.38);
+          float shoreD = min(vDepth, (1.0 - smoothstep(0.28, 0.66, vShore)) * uFoamWidth * 2.8);
+          // uneven ragged edge that ebbs and swells slowly with the tide
+          float tide = sin(t * 1.15 + wNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
+          float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
+          // secondary lapping wavelets further out, broken into arcs
+          float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 2.6, shoreD);
+          float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + wNoise(q * 0.6) * 0.9)) * near;
+          float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
+          foam = clamp(edgeMask * (0.25 + 0.85 * lace) + waveBand * outerLace * 0.85, 0.0, 1.0) * uFoam * top;
           // falls and banks: a lighter, foamy face
-          foam = max(foam, (1.0 - smoothstep(0.3, 0.8, vWNormal.y)) * 0.45);
+          foam = max(foam, (1.0 - smoothstep(0.3, 0.8, vWNormal.y)) * 0.38);
           col = mix(col, uFoamColor, foam);
-          alpha = mix(alpha, 0.95, foam);
+          alpha = mix(alpha, 0.92, foam);
+          // subtle Fresnel brightening toward sky-turquoise at shallow viewing angles
+          float ndv = clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(vWNormal, 0.0)).xyz)), 0.0, 1.0);
+          float fres = pow(1.0 - ndv, 3.0) * (1.0 - foam) * top;
+          col = mix(col, mix(uWaterShallow, vec3(0.88, 0.96, 1.0), 0.55), fres * 0.32);
           // winter: ice from the banks out, a ragged edge, frosty and nearly opaque
           float ice = 0.0;
           if (uIce > 0.0) {

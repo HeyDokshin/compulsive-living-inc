@@ -220,12 +220,11 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
   const keys = (touch && current.touch ? current.touchKeys : current.keys) ?? []
   return (
     <div
+      class="cl-glass cl-task-card"
       style={{
-        background: 'rgba(255,250,240,.94)',
-        borderRadius: '20px',
-        padding: '12px 16px',
-        boxShadow: 'var(--ui-shadow)',
-        maxWidth: '300px',
+        borderRadius: '22px',
+        padding: '13px 16px',
+        maxWidth: '296px',
         display: 'flex',
         flexDirection: 'column',
         gap: '8px',
@@ -233,25 +232,25 @@ function Card({ api, progress, today, stepsVersion }: { api: PluginApi; progress
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <span style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>
+        <span style={{ fontWeight: 800, fontSize: '12px', color: 'var(--ui-text-soft)', letterSpacing: '.01em' }}>
           День {lesson.day} · {doneToday + 1}/{all.length}
         </span>
         <button
           onClick={() => (progress.value = { ...p, skipped: true })}
-          style={{ border: 0, background: 'none', color: 'var(--ui-text-soft)', font: '700 12px var(--ui-font)', cursor: 'pointer' }}
+          style={{ border: 0, background: 'none', color: 'var(--ui-text-soft)', font: '700 12px var(--ui-font)', cursor: 'pointer', textShadow: 'inherit' }}
         >
           Пропустить
         </button>
       </div>
       <div style={{ fontWeight: 700, fontSize: '15px', lineHeight: 1.35 }}>{text}</div>
       {keys.length ? (
-        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
           {keys.map((k) => (
             <ui.Key key={k}>{k.includes(':') ? api.input.keyLabel(k) : k}</ui.Key>
           ))}
         </div>
       ) : null}
-      <div style={{ height: '5px', background: 'var(--ui-bg-2)', borderRadius: '999px', overflow: 'hidden' }}>
+      <div style={{ height: '5px', background: 'rgba(255, 255, 255, .24)', borderRadius: '999px', overflow: 'hidden' }}>
         <div style={{ width: `${(doneToday / all.length) * 100}%`, height: '100%', background: 'var(--ui-accent)', transition: 'width .4s' }} />
       </div>
     </div>
