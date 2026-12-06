@@ -9,7 +9,7 @@ import { offline } from './offline'
 import { gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
 
 type Smoke = Omit<G, 'entities'> & {
-  events: { on(name: string, fn: (e: { id: string }) => void): unknown }
+  events: { on(name: string, fn: (e: { id: string; ctx?: { actor?: { player?: unknown } } }) => void): unknown }
   services: { get(name: string): { walkTo?(x: number, z: number): boolean; walking?: boolean; held?(a: unknown): string | null } }
   entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number }; biped?: { action?: unknown } }> } }
 }
@@ -31,10 +31,12 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   await settled(page, null)
   await run(page, 'time 11:00')
 
-  // what the player does, by interaction id
+  // what the player does, by interaction id (ignore villagers watering flowers in the background)
   await page.evaluate(() => {
     const done: string[] = ((globalThis as unknown as { acts: string[] }).acts = [])
-    game.events.on('interaction:performed', (e) => void done.push(e.id))
+    game.events.on('interaction:performed', (e) => {
+      if (e.ctx?.actor?.player) done.push(e.id)
+    })
   })
   const acts = () => page.evaluate(() => (globalThis as unknown as { acts: string[] }).acts.slice())
 
