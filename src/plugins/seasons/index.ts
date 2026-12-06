@@ -4,13 +4,15 @@
  * config; the look is the engine's ground and water shaders (`api.render.setCover`) and a handful of
  * falling leaves or petals around the camera (one instanced draw).
  */
-import { definePlugin, z, type PluginApi } from '@sdk'
+import { definePlugin, z, type PluginApi, type Season } from '@sdk'
 import { monthly } from './cover'
+
+const MONTH_SEASON: readonly Season[] = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter']
 
 declare module '@sdk' {
   interface GameEvents {
-    /** The season's cover changed (0…1 each): what lies on the island now. */
-    'seasons:cover': { snow: number; ice: number; litter: number }
+    /** The season's cover changed (0…1 each): what lies on the island now (plus optional preview season override). */
+    'seasons:cover': { snow: number; ice: number; litter: number; season?: Season }
   }
 }
 
@@ -71,11 +73,12 @@ export default definePlugin({
       tell(now.snow, now.ice, now.litter)
     }
     // others (grass and flowers going under the snow) hear when it changes enough to show
-    const told = { snow: -1, ice: -1, litter: -1 }
-    const tell = (snow: number, ice: number, litter: number) => {
-      if (Math.abs(snow - told.snow) < 0.02 && Math.abs(ice - told.ice) < 0.02 && Math.abs(litter - told.litter) < 0.02) return
-      Object.assign(told, { snow, ice, litter })
-      api.events.emit('seasons:cover', { snow, ice, litter })
+    const told = { snow: -1, ice: -1, litter: -1, season: '' as string }
+    const tell = (snow: number, ice: number, litter: number, season?: Season) => {
+      const s = season ?? ''
+      if (Math.abs(snow - told.snow) < 0.02 && Math.abs(ice - told.ice) < 0.02 && Math.abs(litter - told.litter) < 0.02 && s === told.season) return
+      Object.assign(told, { snow, ice, litter, season: s })
+      api.events.emit('seasons:cover', season ? { snow, ice, litter, season } : { snow, ice, litter })
     }
     api.systems.add({
       id: 'seasons',
@@ -108,7 +111,8 @@ export default definePlugin({
             litterColors: month >= 2 && month <= 4 ? cfg.petals : cfg.leaves,
           })
           falling.set(Math.round(cfg.falling[month]! * cfg.maxFalling), month >= 2 && month <= 4 ? cfg.petals : cfg.leaves)
-          tell(cfg.snow[month]!, cfg.ice[month]!, cfg.litter[month]!)
+          const previewSeason = MONTH_SEASON[month]!
+          tell(cfg.snow[month]!, cfg.ice[month]!, cfg.litter[month]!, previewSeason)
           check = 30
         }
         return `снег ${now.snow.toFixed(2)} · лёд ${now.ice.toFixed(2)} · листва ${now.litter.toFixed(2)} · в воздухе ${now.falling.toFixed(2)}`
