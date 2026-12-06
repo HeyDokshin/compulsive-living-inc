@@ -434,16 +434,16 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
           </div>
         )}
       </div>
-      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '6px' }}>
+      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'nowrap' }}>
+        <div style={{ display: 'flex', gap: '6px', flex: '0 0 auto' }}>
           <ui.Button secondary onClick={() => (turn.value -= (cfg.turnStep * Math.PI) / 180)}>
             ↺
           </ui.Button>
           <ui.Button secondary onClick={() => (turn.value += (cfg.turnStep * Math.PI) / 180)}>
             ↻
           </ui.Button>
-          <ui.Button secondary onClick={randomize}>
-            🎲 Случайно
+          <ui.Button secondary onClick={randomize} aria-label="Случайно">
+            🎲
           </ui.Button>
         </div>
         <ui.Button onClick={() => api.ui.close()}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>

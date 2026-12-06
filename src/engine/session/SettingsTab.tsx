@@ -81,6 +81,16 @@ export function SettingsTab({ game }: { game: Game }) {
             {QUALITY.find((q) => q.id === s.quality)?.hint}
             {s.quality === 'auto' && ` · сейчас: ${QUALITY.find((q) => q.id === resolveQuality(s, deviceInfo(game)))?.label}`}
           </div>
+          <Row label="Камера">
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <Button secondary={s.cameraMode !== 'ortho'} onClick={() => set({ cameraMode: 'ortho' })}>
+                Изометрия
+              </Button>
+              <Button secondary={s.cameraMode !== 'miniature'} onClick={() => set({ cameraMode: 'miniature' })}>
+                Миниатюра
+              </Button>
+            </div>
+          </Row>
           <Row label="Тряска камеры">{check('cameraShake', 'Тряска камеры')}</Row>
           <Row label="Показывать FPS">{check('showFps', 'Показывать FPS')}</Row>
         </>

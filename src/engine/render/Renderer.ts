@@ -195,7 +195,9 @@ export class Renderer {
     this.entityRenderer.inView = this.island.inView = this.inViewFn
     this.entityRenderer.lift = this.groundLift
 
-    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver = new ResizeObserver(() => {
+      this.needsResize = true
+    })
     this.resizeObserver.observe(container)
     this.resize()
     this.applyConfig()
@@ -377,17 +379,22 @@ export class Renderer {
     }
 
     const fx = this.cfg.fx
+    const prevPipeline = this.pipeline
     this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
     if (this.pipeline === 'hdr') {
       if (!this.hdr) {
         this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera)
-        this.resize()
+        const w = this.container.clientWidth
+        const h = this.container.clientHeight
+        if (w > 0 && h > 0) this.hdr.setSize(w, h)
+        this.needsResize = true
       }
       this.hdr.apply(fx)
       // the effect pass maps the tones: the scene itself stays linear
       this.renderer.toneMapping = NoToneMapping
       this.renderer.toneMappingExposure = fx.exposure
     } else {
+      if (this.pipeline !== prevPipeline) this.needsResize = true
       this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
       this.renderer.toneMappingExposure = style.exposure
     }
@@ -416,12 +423,13 @@ export class Renderer {
     if (ratio === this.last.ratio) return
     this.last.ratio = ratio
     this.renderer.setPixelRatio(ratio)
-    this.resize()
+    this.needsResize = true
   }
 
+  private needsResize = false
   private lastFrameAt = 0
 
-  /** Feed the frame time to the dynamic resolution. */
+  /** Feed the frame time to the dynamic resolution. Called BEFORE rendering so any resize never wipes a drawn frame. */
   private govern(): void {
     const now = performance.now()
     const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
@@ -434,7 +442,7 @@ export class Renderer {
   }
 
   /** Values from the previous applyConfig, to skip expensive work when nothing changed. */
-  private last = { mesh: '', borders: false, ratio: 0, look: '' }
+  private last = { mesh: '', borders: false, ratio: 0, look: '', w: 0, h: 0, resizeRatio: 0, resizePipe: '' }
   private tmpColor = new Color()
   private lightState = createLightState()
   /** Per-frame light adjustment (the engine routes it through the `light:adjust` hook — weather). */
@@ -451,18 +459,18 @@ export class Renderer {
 
   /** What the camera sees, refreshed every frame. */
   private cull: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
+  private activeCamera: IsoCamera['camera'] | null = null
 
   private updateCull(): void {
     const c = this.cull
-    const cam = this.iso.camera
     const f = this.iso.forwardXZ()
     c.x = this.iso.target.x
     c.y = this.iso.target.y
     c.z = this.iso.target.z
     c.fx = f.x
     c.fz = f.z
-    c.halfW = cam.right
-    c.halfH = cam.top
+    c.halfW = this.iso.halfWidth
+    c.halfH = this.iso.halfHeight
     c.pitch = MathUtils.degToRad(this.iso.viewPitch)
     c.curvature = this.cfg.style.curvature
     c.margin = this.cfg.render.cullMargin
@@ -475,18 +483,35 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
 
   render(ctx: TickContext): void {
+    // Dynamic resolution & pending canvas resizes MUST happen BEFORE drawing the frame:
+    // calling renderer.setSize() after rendering wipes the WebGL drawing buffer to transparent
+    // right before the browser composites it (causing blue background flashes in Safari/WebKit).
+    this.govern()
+    if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
+    this.entityRenderer.focusX = this.iso.target.x
+    this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.render(ctx)
     this.active.cull()
     // layers, not `visible`: the owner decides whether a surface is shown at all
     for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
 
     this.iso.update(ctx.dt)
-    const d = this.cfg.render.detail
     const cam = this.iso.camera
-    const ppb = this.renderer.domElement.height / Math.max(1e-3, cam.top - cam.bottom)
+    if (this.activeCamera && this.activeCamera !== cam) {
+      this.postfx.setCamera(cam)
+      if (this.hdr) {
+        this.hdr.dispose()
+        this.hdr = new HdrFX(this.renderer, this.scene, cam)
+        this.hdr.setSize(this.renderer.domElement.width, this.renderer.domElement.height)
+        this.hdr.apply(this.cfg.fx)
+      }
+    }
+    this.activeCamera = cam
+    const d = this.cfg.render.detail
+    const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
     // characters are 12 voxels per block
     this.library.updateFur(ppb / 12)
@@ -531,7 +556,6 @@ export class Renderer {
       const wanted = this.pictures.splice(0)
       this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
     }
-    this.govern()
   }
 
   private readonly pictures: Array<(b: Blob | null) => void> = []
@@ -590,8 +614,9 @@ export class Renderer {
     const nx = ((clientX - r.left) / r.width) * 2 - 1
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
-    const o = this.pickOrigin.set(nx, ny, -1).unproject(cam)
-    const d = cam.getWorldDirection(this.pickDir)
+    const persp = 'isPerspectiveCamera' in cam && cam.isPerspectiveCamera
+    const o = persp ? this.pickOrigin.copy(cam.position) : this.pickOrigin.set(nx, ny, -1).unproject(cam)
+    const d = persp ? this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize() : cam.getWorldDirection(this.pickDir)
     const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
     if (!this.cfg.render.terrain.smoothPick) return voxel
@@ -1008,12 +1033,23 @@ export class Renderer {
   }
 
   private resize(): void {
+    this.needsResize = false
     const w = this.container.clientWidth
     const h = this.container.clientHeight
+    if (w <= 0 || h <= 0) return
+    const ratio = this.renderer.getPixelRatio()
+    if (w === this.last.w && h === this.last.h && ratio === this.last.resizeRatio && this.pipeline === this.last.resizePipe) return
+    this.last.w = w
+    this.last.h = h
+    this.last.resizeRatio = ratio
+    this.last.resizePipe = this.pipeline
     this.renderer.setSize(w, h, false)
-    this.postfx?.setSize(w, h, this.renderer.getPixelRatio())
-    this.hdr?.setSize(w, h)
-    this.postfx?.apply(this.cfg.style)
+    // Only resize the active post-processing pipeline so unused MSAA half-float FBOs don't waste VRAM
+    if (this.pipeline === 'hdr') this.hdr?.setSize(w, h)
+    else if (this.pipeline === 'classic') {
+      this.postfx?.setSize(w, h, ratio)
+      this.postfx?.apply(this.cfg.style)
+    }
     this.iso.resize(w, h)
   }
 }

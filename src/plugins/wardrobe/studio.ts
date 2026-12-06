@@ -53,7 +53,7 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
   back.rotation.y = yaw + Math.PI - Math.PI * 0.65 // the arc's middle (0.65π) turned to straight behind
   group.add(back)
 
-  const floor = new T.Mesh(new T.CircleGeometry(7.2, 48).rotateX(-Math.PI / 2), lambert(colors.floor))
+  const floor = new T.Mesh(new T.CircleGeometry(18, 48).rotateX(-Math.PI / 2), lambert(colors.floor))
   floor.position.y = -0.01
   floor.receiveShadow = true
   group.add(floor)

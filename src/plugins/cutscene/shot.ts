@@ -86,7 +86,9 @@ export function shotFor(i: ShotInput): Shot {
   const cx = Math.sin(yaw)
   const cz = Math.cos(yaw)
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
-  out.clip = Math.max(c.clip, toward + c.clipMargin)
+  // Portrait screens show much more foreground below the speakers: keep the near clip further back so water/ground never slice in half
+  const portraitClip = i.aspect < 1 ? c.clip / Math.max(0.45, i.aspect) : c.clip
+  out.clip = Math.max(portraitClip, toward + c.clipMargin)
   return out
 }
 
