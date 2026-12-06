@@ -24,6 +24,8 @@ export interface UserSettings {
   showFps: boolean
   /** Small camera shakes (a fish biting…). */
   cameraShake: boolean
+  /** Camera projection: classic orthographic isometry or telephoto miniature perspective (B6). */
+  cameraMode: 'ortho' | 'miniature'
   /** Size of the whole interface (1 = normal). */
   uiScale: number
   /** Dialogue text at once instead of letter by letter. */
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   muted: false,
   showFps: false,
   cameraShake: true,
+  cameraMode: 'ortho',
   uiScale: 1,
   instantText: false,
   bindings: {},
@@ -253,6 +256,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     game.config.set('engine', 'audio.muted', s.muted)
     game.config.set('engine', 'debug.showFps', s.showFps)
     game.config.set('engine', 'camera.shake', s.cameraShake ? 1 : 0)
+    game.config.set('engine', 'camera.mode', s.cameraMode === 'miniature' ? 'miniature' : 'ortho')
     uiPrefs.instantText.value = s.instantText
     document.documentElement.style.setProperty('--ui-zoom', String(s.uiScale))
     game.input.setBindings(s.bindings)

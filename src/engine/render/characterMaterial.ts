@@ -364,8 +364,9 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
           float len = uFurLength * fur * uFurFade;
           // "down" in the part's own space: tips hang under gravity whatever the pose
           vec3 down = normalize(transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0));
-          float ph = uTime * 1.7 + position.x * 0.9 + position.z * 0.7;
-          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * 0.12;
+          float ph = uTime * (1.7 + uWind * 0.55) + position.x * 0.9 + position.z * 0.7;
+          vec3 windDir = normalize(transpose(mat3(modelMatrix)) * vec3(1.0, 0.0, 0.35));
+          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (0.07 * uWind * sin(uTime * 1.4 + position.y * 0.6));
           transformed += normal * shell * len + (down * uFurDroop + sway) * shell * shell * len;
         }`,
       )

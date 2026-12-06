@@ -27,6 +27,7 @@ import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
 import { withGlow } from '../render/glow'
+import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
 import { buildSdfGeometry, sdfToVoxelModel } from './sdfBody'
@@ -188,13 +189,17 @@ export class ModelLibrary {
       const modelId = opts.parts?.[part.name] ?? part.model
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
+        const castShadow = !TINY_NO_SHADOW_PARTS.has(part.name)
         if (round) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
-          for (const o of this.roundPart(modelId, model, part.pivot, opts.palette, def, def.round ?? round)) g.add(o)
+          for (const o of this.roundPart(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) g.add(o)
           return
         }
         const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def)
-        if (mesh) g.add(mesh)
+        if (mesh) {
+          mesh.castShadow = castShadow
+          g.add(mesh)
+        }
       })
     }
     return root
@@ -211,6 +216,7 @@ export class ModelLibrary {
     palette: Record<string, string> | undefined,
     def: ModelDef,
     round: NonNullable<RigDef['round']>,
+    castShadow = true,
   ): Object3D[] {
     const face = this.look.faces ? def.face : undefined
     let colors = palette
@@ -273,7 +279,7 @@ export class ModelLibrary {
       this.fabricMaterials.set(id, bodyMat)
     }
     const body = new Mesh(geo, bodyMat)
-    body.castShadow = true
+    body.castShadow = castShadow
     body.receiveShadow = true
     if (face && faceUniforms) {
       const slot: FaceSlot = {
@@ -309,6 +315,7 @@ export class ModelLibrary {
       shells.visible = this.furShells > 0
       shells.frustumCulled = false
       shells.userData.fur = true
+      if (faceUniforms) shells.userData.ownMat = true
       this.furMeshes.add(shells)
       out.push(shells)
     }
@@ -390,6 +397,11 @@ export class ModelLibrary {
     }
   }
 
+  /** Current global fur shell ceiling for the active camera zoom. */
+  get currentFurShells(): number {
+    return this.furShells
+  }
+
   /**
    * Once a frame: how many fur shells to draw for this many screen pixels per voxel. Fur grows in
    * smoothly as the camera comes closer and disappears far away (where it would only shimmer).
@@ -414,6 +426,11 @@ export class ModelLibrary {
     for (const m of this.furMeshes) {
       if (prune && !inScene(m)) {
         this.furMeshes.delete(m)
+        if (!m.userData.disposed) {
+          m.userData.disposed = true
+          m.dispose()
+          if (m.userData.ownMat) (m.material as Material).dispose()
+        }
         continue
       }
       m.count = Math.min(shells, m.instanceMatrix.count)
@@ -483,12 +500,16 @@ export class ModelLibrary {
   voxelGeometry(
     id: string,
     palette: Record<string, string> | undefined,
-    cb: (geo: BufferGeometry, scale: number, key: string, material: Material) => void,
+    cb: (geo: BufferGeometry, scale: number, key: string, material: Material, lod?: { geo: BufferGeometry; key: string }) => void,
     pattern?: Pattern,
   ): void {
     this.withModel(id, (model, def) => {
-      const { geo, key } = this.geometry(id, model, def.pivot ?? defaultPivot(model), palette, def)
-      if (geo.index!.count) cb(geo, def.scale, pattern ? `${key}|${JSON.stringify(pattern)}` : key, this.materialOf(id, def, geo, pattern))
+      const pivot = def.pivot ?? defaultPivot(model)
+      const { geo, key } = this.geometry(id, model, pivot, palette, def)
+      if (!geo.index!.count) return
+      const fullKey = pattern ? `${key}|${JSON.stringify(pattern)}` : key
+      const lod = this.lodGeometry(model, pivot, palette, def, undefined, geo, fullKey)
+      cb(geo, def.scale, fullKey, this.materialOf(id, def, geo, pattern), lod)
     })
   }
 
@@ -503,6 +524,7 @@ export class ModelLibrary {
       at: [number, number, number],
       material: Material,
       part: { root: string; pivot: [number, number, number] },
+      lod?: { geo: BufferGeometry; key: string },
     ) => void,
   ): void {
     const rig = this.rigs.get(id)
@@ -517,9 +539,46 @@ export class ModelLibrary {
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
-        if (geo.index!.count) cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo), where)
+        if (!geo.index!.count) return
+        const lod = this.lodGeometry(model, part.pivot, opts.palette, def, rig.round, geo, key)
+        cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo), where, lod)
       })
     }
+  }
+
+  /** Build a coarse distance-LOD proxy (~4–5× fewer triangles) for high-poly instanced smooth/SDF models (E7). */
+  private lodGeometry(
+    model: VoxelModel,
+    pivot: [number, number, number],
+    palette: Record<string, string> | undefined,
+    def: ModelDef,
+    rigRound: RigDef['round'] | undefined,
+    baseGeo: BufferGeometry,
+    baseKey: string,
+  ): { geo: BufferGeometry; key: string } | undefined {
+    if (!this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    const lodKey = `${baseKey}|lod`
+    let lodGeo = this.geometries.get(lodKey)
+    if (!lodGeo) {
+      if (def.sdf && (def.sdf.res ?? 2.2) >= 1.7) {
+        const data = buildSdfGeometry(def.sdf, def.palette, pivot, Math.max(1.0, (def.sdf.res ?? 2.2) * 0.52))
+        if (def.softNormals) softenNormals(data, def.softNormals)
+        lodGeo = toGeometry(data, resolveColors(model, def, palette))
+        this.setFabric(lodGeo, data.colorIndex, model, def)
+        setGlow(lodGeo, data.colorIndex, def)
+      } else {
+        const round = def.round ?? rigRound
+        if (!round || (round.subdiv ?? 1) < 2) return undefined
+        const data = buildSmoothGeometry(model, pivot, { ...round, subdiv: 1, smooth: Math.min(1, round.smooth ?? 1), keep: round.keep ?? 0.62 })
+        if (def.softNormals) softenNormals(data, def.softNormals)
+        lodGeo = toGeometry(data, resolveColors(model, def, palette))
+        this.setFabric(lodGeo, data.colorIndex, model, def)
+        setGlow(lodGeo, data.colorIndex, def)
+      }
+      if (!lodGeo.index?.count || lodGeo.index.count >= (baseGeo.index?.count ?? 0) * 0.75) return undefined
+      this.geometries.set(lodKey, lodGeo)
+    }
+    return { geo: lodGeo, key: lodKey }
   }
 
   /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */

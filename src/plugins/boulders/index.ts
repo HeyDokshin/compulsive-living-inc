@@ -58,8 +58,9 @@ export default definePlugin({
     let dirty = true
     const rebuild = () => {
       dirty = false
-      rocks = placeBoulders(readGround(api, cfg), api.world.seed, cfg, rocks)
-      view.build(rocks)
+      const g = readGround(api, cfg)
+      rocks = placeBoulders(g, api.world.seed, cfg, rocks)
+      view.build(rocks, g)
     }
     api.systems.add({
       id: 'rebuild',
@@ -117,6 +118,9 @@ type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 
 class BouldersView {
   private meshes: InstancedMesh[] = []
+  private foamMesh: InstancedMesh | null = null
+  private foamGeo: Geometry
+  private foamMat: InstanceType<THREE['MeshBasicMaterial']>
   private geometries: Geometry[] = []
   private material: InstanceType<THREE['MeshLambertMaterial']>
   private uniforms = { uRockSnow: { value: 0 } }
@@ -164,11 +168,49 @@ class BouldersView {
     }
     mat.customProgramCacheKey = () => 'boulders'
     this.material = api.render.stylize(mat)
+    // Lacy animated shoreline foam collar around water-standing boulders (Stage 22, 1 batched draw call)
+    this.foamGeo = new this.T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+    const fmat = new this.T.MeshBasicMaterial({ color: '#f6fcff', transparent: true, depthWrite: false, side: this.T.DoubleSide })
+    fmat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms)
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;').replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+          vFoamUv = uv;
+          #ifdef USE_INSTANCING
+            vFoamPhase = instanceMatrix[3][0] * 1.7 + instanceMatrix[3][2] * 2.3;
+          #else
+            vFoamPhase = 0.0;
+          #endif`,
+      )
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nuniform float uRockSnow;\nuniform float uTime;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          {
+            vec2 p = vFoamUv - 0.5;
+            float r = length(p);
+            float ang = atan(p.y, p.x);
+            float wave = sin(ang * 5.0 + uTime * 1.3 + vFoamPhase) * 0.025 + cos(ang * 9.0 - uTime * 0.9 + vFoamPhase) * 0.015;
+            float pulse = fract(uTime * 0.28 + vFoamPhase * 0.13);
+            float inner = smoothstep(0.24, 0.30, r + wave) * (1.0 - smoothstep(0.35, 0.43, r + wave));
+            float ripple = smoothstep(0.27 + pulse * 0.14, 0.31 + pulse * 0.14, r + wave) * (1.0 - smoothstep(0.32 + pulse * 0.14, 0.38 + pulse * 0.14, r + wave)) * (1.0 - pulse) * 0.65;
+            float alpha = clamp(inner * 0.72 + ripple, 0.0, 0.82) * (1.0 - smoothstep(0.45, 0.85, uRockSnow));
+            if (alpha < 0.02) discard;
+            diffuseColor.a *= alpha;
+          }`,
+        )
+    }
+    fmat.customProgramCacheKey = () => 'boulder-foam'
+    this.foamMat = api.render.stylize(fmat)
     this.reshape()
     api.onDispose(() => {
       this.clear()
       for (const g of this.geometries) g.dispose()
       this.material.dispose()
+      this.foamGeo.dispose()
+      this.foamMat.dispose()
     })
   }
 
@@ -204,7 +246,7 @@ class BouldersView {
     }
   }
 
-  build(rocks: RockSite[]): void {
+  build(rocks: RockSite[], ground: Ground): void {
     this.clear()
     const T = this.T
     const m = new T.Matrix4()
@@ -231,6 +273,28 @@ class BouldersView {
       this.api.render.add(mesh)
       this.meshes.push(mesh)
     }
+    // Batched foam rings around boulders standing in water
+    const wet: Array<{ x: number; y: number; z: number; size: number }> = []
+    for (const r of rocks) {
+      const gx = Math.floor(r.x)
+      const gz = Math.floor(r.z)
+      if (gx < 0 || gz < 0 || gx >= ground.sizeX || gz >= ground.sizeZ) continue
+      const wy = ground.water[gx + gz * ground.sizeX] ?? 0
+      if (wy > 0 && r.size >= 0.42) wet.push({ x: r.x, y: wy - 0.12, z: r.z, size: r.size * 1.55 })
+    }
+    if (wet.length) {
+      const fm = new T.InstancedMesh(this.foamGeo, this.foamMat, wet.length)
+      q.identity()
+      wet.forEach((w, i) => {
+        m.compose(p.set(w.x, w.y, w.z), q, sc.setScalar(w.size))
+        fm.setMatrixAt(i, m)
+      })
+      fm.renderOrder = 2
+      fm.frustumCulled = false
+      fm.visible = !this.api.interiors.current
+      this.api.render.add(fm)
+      this.foamMesh = fm
+    }
   }
 
   snow(amount: number): void {
@@ -239,6 +303,7 @@ class BouldersView {
 
   setVisible(v: boolean): void {
     for (const m of this.meshes) m.visible = v
+    if (this.foamMesh) this.foamMesh.visible = v
   }
 
   private clear(): void {
@@ -247,5 +312,10 @@ class BouldersView {
       m.dispose()
     }
     this.meshes = []
+    if (this.foamMesh) {
+      this.foamMesh.removeFromParent()
+      this.foamMesh.dispose()
+      this.foamMesh = null
+    }
   }
 }

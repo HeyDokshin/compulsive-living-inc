@@ -49,7 +49,7 @@ class ScenePass extends Pass {
 
   constructor(
     private scene: Scene,
-    private camera: Camera,
+    public camera: Camera,
   ) {
     super()
   }
@@ -106,6 +106,11 @@ export class PostFX {
   /** Where the scene is drawn (materials are compiled for it). */
   get sceneTarget(): WebGLRenderTarget {
     return this.scenePass.target
+  }
+
+  /** Switch camera when toggling orthographic vs. miniature perspective. */
+  setCamera(camera: Camera): void {
+    this.scenePass.camera = camera
   }
 
   /** MSAA samples of the scene (changing them reallocates its target). */

@@ -66,7 +66,7 @@ const Config = z.object({
   /** Height of the faces above the feet (blocks). */
   eyeHeight: z.number().min(0).max(3).default(0.95).meta({ step: 0.05 }),
   /** Everything nearer to the camera than this many blocks in front of the focus is cut away… */
-  clip: z.number().min(0.5).max(30).default(2.2).meta({ step: 0.1 }),
+  clip: z.number().min(0.5).max(30).default(8.5).meta({ step: 0.1 }),
   /** …but never the two talking: the cut stays this far in front of the nearer one (blocks). */
   clipMargin: z.number().min(0.2).max(4).default(0.9).meta({ label: 'clip margin', step: 0.05 }),
   /** How quickly the shot follows speaker changes (1/s). */

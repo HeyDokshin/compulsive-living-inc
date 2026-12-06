@@ -193,6 +193,11 @@ export class IrradianceVolume {
   dispose(): void {
     this.worker?.terminate()
     this.worker = null
+    if (this.baked) {
+      giUniforms.uGIA.value.dispose()
+      giUniforms.uGIB.value.dispose()
+      this.baked = false
+    }
   }
 }
 
