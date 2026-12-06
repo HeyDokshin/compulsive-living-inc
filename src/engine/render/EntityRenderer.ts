@@ -58,7 +58,11 @@ export class EntityRenderer {
     entities.world.onEntityRemoved.subscribe((e) => {
       const v = e.view
       if (!v) return
-      if (!v.parent || !v.visible) return void v.removeFromParent()
+      if (!v.parent || !v.visible) {
+        v.removeFromParent()
+        disposeView(v)
+        return
+      }
       this.leaving.push({ view: v, t: 0, scale: v.scale.x })
     })
   }
@@ -177,6 +181,7 @@ export class EntityRenderer {
       l.view.scale.setScalar(Math.max(0.001, l.scale * (1 - k * k)))
       if (k >= 1) {
         l.view.removeFromParent()
+        disposeView(l.view)
         this.leaving.splice(i, 1)
       }
     }
@@ -205,6 +210,7 @@ export class EntityRenderer {
     if (!e.view) return
     this.arriving.delete(e.view)
     e.view.removeFromParent()
+    disposeView(e.view)
     this.entities.world.removeComponent(e, 'view')
   }
 
@@ -212,6 +218,7 @@ export class EntityRenderer {
   rebuildAll(): void {
     for (const e of [...this.entities.world.with('view')]) {
       e.view.removeFromParent()
+      disposeView(e.view)
       this.entities.world.removeComponent(e, 'view')
     }
     this.batches.clear()
@@ -303,6 +310,21 @@ export class EntityRenderer {
     const lift = Math.max(0, y - surface)
     this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
   }
+}
+
+function disposeView(view: Object3D): void {
+  view.traverse((o) => {
+    if (o.userData.disposed) return
+    if (o.userData.fur) {
+      o.userData.disposed = true
+      ;(o as InstancedMesh).dispose()
+      if (o.userData.ownMat) ((o as InstancedMesh).material as Material).dispose()
+    } else if (o.userData.face) {
+      o.userData.disposed = true
+      const m = (o as Mesh).material as Material | undefined
+      m?.dispose()
+    }
+  })
 }
 
 function makeBlobTexture(): CanvasTexture {

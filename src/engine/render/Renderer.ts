@@ -195,7 +195,9 @@ export class Renderer {
     this.entityRenderer.inView = this.island.inView = this.inViewFn
     this.entityRenderer.lift = this.groundLift
 
-    this.resizeObserver = new ResizeObserver(() => this.resize())
+    this.resizeObserver = new ResizeObserver(() => {
+      this.needsResize = true
+    })
     this.resizeObserver.observe(container)
     this.resize()
     this.applyConfig()
@@ -377,17 +379,22 @@ export class Renderer {
     }
 
     const fx = this.cfg.fx
+    const prevPipeline = this.pipeline
     this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
     if (this.pipeline === 'hdr') {
       if (!this.hdr) {
         this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera)
-        this.resize()
+        const w = this.container.clientWidth
+        const h = this.container.clientHeight
+        if (w > 0 && h > 0) this.hdr.setSize(w, h)
+        this.needsResize = true
       }
       this.hdr.apply(fx)
       // the effect pass maps the tones: the scene itself stays linear
       this.renderer.toneMapping = NoToneMapping
       this.renderer.toneMappingExposure = fx.exposure
     } else {
+      if (this.pipeline !== prevPipeline) this.needsResize = true
       this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
       this.renderer.toneMappingExposure = style.exposure
     }
@@ -416,12 +423,13 @@ export class Renderer {
     if (ratio === this.last.ratio) return
     this.last.ratio = ratio
     this.renderer.setPixelRatio(ratio)
-    this.resize()
+    this.needsResize = true
   }
 
+  private needsResize = false
   private lastFrameAt = 0
 
-  /** Feed the frame time to the dynamic resolution. */
+  /** Feed the frame time to the dynamic resolution. Called BEFORE rendering so any resize never wipes a drawn frame. */
   private govern(): void {
     const now = performance.now()
     const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
@@ -434,7 +442,7 @@ export class Renderer {
   }
 
   /** Values from the previous applyConfig, to skip expensive work when nothing changed. */
-  private last = { mesh: '', borders: false, ratio: 0, look: '' }
+  private last = { mesh: '', borders: false, ratio: 0, look: '', w: 0, h: 0, resizeRatio: 0, resizePipe: '' }
   private tmpColor = new Color()
   private lightState = createLightState()
   /** Per-frame light adjustment (the engine routes it through the `light:adjust` hook — weather). */
@@ -475,6 +483,11 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
 
   render(ctx: TickContext): void {
+    // Dynamic resolution & pending canvas resizes MUST happen BEFORE drawing the frame:
+    // calling renderer.setSize() after rendering wipes the WebGL drawing buffer to transparent
+    // right before the browser composites it (causing blue background flashes in Safari/WebKit).
+    this.govern()
+    if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
@@ -543,7 +556,6 @@ export class Renderer {
       const wanted = this.pictures.splice(0)
       this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
     }
-    this.govern()
   }
 
   private readonly pictures: Array<(b: Blob | null) => void> = []
@@ -1021,12 +1033,23 @@ export class Renderer {
   }
 
   private resize(): void {
+    this.needsResize = false
     const w = this.container.clientWidth
     const h = this.container.clientHeight
+    if (w <= 0 || h <= 0) return
+    const ratio = this.renderer.getPixelRatio()
+    if (w === this.last.w && h === this.last.h && ratio === this.last.resizeRatio && this.pipeline === this.last.resizePipe) return
+    this.last.w = w
+    this.last.h = h
+    this.last.resizeRatio = ratio
+    this.last.resizePipe = this.pipeline
     this.renderer.setSize(w, h, false)
-    this.postfx?.setSize(w, h, this.renderer.getPixelRatio())
-    this.hdr?.setSize(w, h)
-    this.postfx?.apply(this.cfg.style)
+    // Only resize the active post-processing pipeline so unused MSAA half-float FBOs don't waste VRAM
+    if (this.pipeline === 'hdr') this.hdr?.setSize(w, h)
+    else if (this.pipeline === 'classic') {
+      this.postfx?.setSize(w, h, ratio)
+      this.postfx?.apply(this.cfg.style)
+    }
     this.iso.resize(w, h)
   }
 }

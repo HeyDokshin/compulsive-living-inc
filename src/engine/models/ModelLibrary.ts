@@ -315,6 +315,7 @@ export class ModelLibrary {
       shells.visible = this.furShells > 0
       shells.frustumCulled = false
       shells.userData.fur = true
+      if (faceUniforms) shells.userData.ownMat = true
       this.furMeshes.add(shells)
       out.push(shells)
     }
@@ -425,6 +426,11 @@ export class ModelLibrary {
     for (const m of this.furMeshes) {
       if (prune && !inScene(m)) {
         this.furMeshes.delete(m)
+        if (!m.userData.disposed) {
+          m.userData.disposed = true
+          m.dispose()
+          if (m.userData.ownMat) (m.material as Material).dispose()
+        }
         continue
       }
       m.count = Math.min(shells, m.instanceMatrix.count)
