@@ -27,7 +27,13 @@ describe('ui patterns', () => {
     expect(svg).toContain('viewBox="0 0 144 144"')
     expect(svg).not.toContain('Q') // smooth cubic Bézier waves, no quadratic cusps
 
-    const edge = waveEdgeCss('ui-edge', 'rgba(200,170,130,.5)', 'rgba(94,201,167,.6)')
-    for (const side of ['t', 'r', 'b', 'l']) expect(edge).toContain(`--ui-edge-${side}: url("data:image/svg+xml,`)
+    const edge = waveEdgeCss('ui-edge', '#fffdf8', '#fdf9f0', '#faf1e2', 'ripple', 160, 8)
+    const roll = waveEdgeCss('ui-roll', '#fffdf8', '#fdf9f0', '#faf1e2', 'roll', 180, 9)
+    const paper = waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)
+    for (const side of ['t', 'r', 'b', 'l']) {
+      expect(edge).toContain(`--ui-edge-${side}: url("data:image/svg+xml,`)
+      expect(roll).toContain(`--ui-roll-${side}: url("data:image/svg+xml,`)
+      expect(paper).toContain(`--ui-paper-${side}: url("data:image/svg+xml,`)
+    }
   })
 })

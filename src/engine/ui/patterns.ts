@@ -68,14 +68,93 @@ export function patternCss(dark: string, light: string): string {
 }
 
 /**
+ * Exact organic edge contour profiles traced from the project's hand-crafted art-direction masks:
+ * - `ripple` (delicate varied organic waves — windows & cards)
+ * - `roll`   (wide dreamy rolling hills — dialogue clouds)
+ * - `paper`  (playful hand-cut craft paper facets — toasts & badges)
+ * Values are normalized in 0..1 (0 = outer crest, 1 = inner trough) and loop seamlessly (first == last).
+ */
+export type EdgeProfile = 'ripple' | 'roll' | 'paper'
+
+const PROFILES: Record<EdgeProfile, { smooth: boolean; pts: readonly number[] }> = {
+  // Traced from media_1796634722339_27725128.png (varied, delicate organic ripples)
+  ripple: {
+    smooth: true,
+    pts: [0.55, 0.16, 0.44, 0.42, 0.18, 0.78, 0.2, 0.68, 0.42, 0.46, 0.7, 0.28, 0.82, 0.28, 0.56, 0.4, 0.08, 0.68, 0.18, 0.54, 0.3, 0.66, 0.32, 0.55],
+  },
+  // Traced from media_1796634722339_708eff3d.png (wide dreamy asymmetrical rolling waves)
+  roll: {
+    smooth: true,
+    pts: [0.58, 0.82, 0.64, 0.45, 0.34, 0.32, 0.4, 0.54, 0.62, 0.56, 0.38, 0.18, 0.04, 0.02, 0.12, 0.34, 0.52, 0.64, 0.68, 0.56, 0.44, 0.58],
+  },
+  // Traced from media_1796634722339_f7d7ea7f.png (hand-cut paper craft facets)
+  paper: {
+    smooth: false,
+    pts: [0.56, 0.06, 0.78, 0.52, 0.42, 0.32, 0.12, 0.5, 0.38, 0.68, 0.44, 0.28, 0.52, 0.44, 0.84, 0.6, 0.54, 0.48, 0.32, 0.72, 0.34, 0.66, 0.48, 0.28, 0.56],
+  },
+}
+
+/** Convert periodic 1D profile samples into a smooth closed-loop Catmull-Rom → cubic Bézier SVG path (or faceted polyline). */
+function edgePath(pts: readonly number[], smooth: boolean, period: number, depth: number, side: 't' | 'r' | 'b' | 'l'): string {
+  const n = pts.length - 1
+  const step = period / n
+  const amp = depth * 0.68
+  const base = depth * 0.14
+  const coord = (i: number): [number, number] => {
+    const idx = ((i % n) + n) % n
+    const u = i * step
+    const v = base + pts[idx]! * amp
+    if (side === 't') return [u, v]
+    if (side === 'b') return [u, depth - v]
+    if (side === 'l') return [v, u]
+    return [depth - v, u]
+  }
+  const f = (x: number) => Math.round(x * 100) / 100
+  const [x0, y0] = coord(0)
+  let d =
+    side === 't'
+      ? `M0 ${depth} L${f(x0)} ${f(y0)}`
+      : side === 'b'
+        ? `M0 0 L${f(x0)} ${f(y0)}`
+        : side === 'l'
+          ? `M${depth} 0 L${f(x0)} ${f(y0)}`
+          : `M0 0 L${f(x0)} ${f(y0)}`
+
+  if (!smooth) {
+    for (let i = 1; i <= n; i++) {
+      const [x, y] = coord(i)
+      d += ` L${f(x)} ${f(y)}`
+    }
+  } else {
+    // Periodic Catmull-Rom spline converted to cubic Bézier segments (C1-continuous across tile seam)
+    for (let i = 0; i < n; i++) {
+      const p0 = coord(i - 1)
+      const p1 = coord(i)
+      const p2 = coord(i + 1)
+      const p3 = coord(i + 2)
+      const c1x = p1[0] + (p2[0] - p0[0]) / 6
+      const c1y = p1[1] + (p2[1] - p0[1]) / 6
+      const c2x = p2[0] - (p3[0] - p1[0]) / 6
+      const c2y = p2[1] - (p3[1] - p1[1]) / 6
+      d += ` C${f(c1x)} ${f(c1y)} ${f(c2x)} ${f(c2y)} ${f(p2[0])} ${f(p2[1])}`
+    }
+  }
+  return side === 't'
+    ? `${d} L${period} ${depth} Z`
+    : side === 'b'
+      ? `${d} L${period} 0 Z`
+      : side === 'l'
+        ? `${d} L${depth} ${period} Z`
+        : `${d} L0 ${period} Z`
+}
+
+/**
  * Smooth, organic wavy panel silhouette (9-slice mask without SVG filters, which leave color noise
- * in Safari/WebKit). Uses wide cubic Bézier inflection curves instead of sharp quadratic cusps so
- * corners stay pillowy and edges feel gentle and fluid.
+ * in Safari/WebKit). Uses wide cubic Bézier inflection curves matching the `ripple` art-direction mask.
  */
 export function waveMask(): string {
-  const a = 5 // inset of the edge line
-  const w = 1.9 // gentle wave amplitude
-  // 144×144 viewBox, 48-unit corner slices + 48-unit repeating smooth sine-like edge period
+  const a = 5
+  const w = 1.9
   const path =
     `M${a},48 C${a},20 20,${a} 48,${a} ` +
     `C60,${a - w} 60,${a - w} 72,${a} C84,${a + w} 84,${a + w} 96,${a} ` +
@@ -90,33 +169,26 @@ export function waveMask(): string {
 }
 
 /**
- * Seamless 48px-period sinusoidal wave ribbon strips for all 4 edges of a panel (top, right, bottom,
- * left). Animating their `background-position` by ±48px glides smooth waves continuously clockwise
- * around the entire perimeter without stretching corners.
+ * Seamless periodic organic wave edge strips for all 4 sides of a panel (`t`, `r`, `b`, `l`).
+ * Rendered as solid filled panel cream behind the inner core so the actual outer silhouette of the
+ * panel glides smoothly around all 4 edges with zero seam and one unified drop shadow.
  */
-export function waveEdgeCss(prefix: string, stroke: string, dot: string): string {
-  const enc = (w: number, h: number, body: string) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}")`
-  const top = enc(
-    48,
-    10,
-    `<path d="M0 5 C12 1.5 12 1.5 24 5 C36 8.5 36 8.5 48 5" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.2" fill="${dot}"/>`,
-  )
-  const bottom = enc(
-    48,
-    10,
-    `<path d="M0 5 C12 8.5 12 8.5 24 5 C36 1.5 36 1.5 48 5" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="36" cy="6.8" r="1.2" fill="${dot}"/>`,
-  )
-  const left = enc(
-    10,
-    48,
-    `<path d="M5 0 C1.5 12 1.5 12 5 24 C8.5 36 8.5 36 5 48" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="3.2" cy="12" r="1.2" fill="${dot}"/>`,
-  )
-  const right = enc(
-    10,
-    48,
-    `<path d="M5 0 C8.5 12 8.5 12 5 24 C1.5 36 1.5 36 5 48" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="6.8" cy="36" r="1.2" fill="${dot}"/>`,
-  )
+export function waveEdgeCss(
+  prefix: string,
+  topFill: string,
+  sideFill = topFill,
+  bottomFill = sideFill,
+  profile: EdgeProfile = 'ripple',
+  period = 160,
+  depth = 8,
+): string {
+  const { smooth, pts } = PROFILES[profile]
+  const enc = (w: number, h: number, d: string, fill: string) =>
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="${fill}"/></svg>`)}")`
+  const top = enc(period, depth, edgePath(pts, smooth, period, depth, 't'), topFill)
+  const right = enc(depth, period, edgePath(pts, smooth, period, depth, 'r'), sideFill)
+  const bottom = enc(period, depth, edgePath(pts, smooth, period, depth, 'b'), bottomFill)
+  const left = enc(depth, period, edgePath(pts, smooth, period, depth, 'l'), sideFill)
   return `:root {
   --${prefix}-t: ${top};
   --${prefix}-r: ${right};
