@@ -2,9 +2,10 @@ import { patternCss, waveEdgeCss, waveMask } from './patterns'
 
 /** Shared look of all game UI: sunlit cream panels, flowing wave edges, slowly drifting light patterns, warm espresso text, liquid-glass HUD. */
 export const UI_CSS = /* css */ `
-${patternCss('rgba(196, 152, 102, .11)', 'rgba(255, 255, 255, .28)')}
-${waveEdgeCss('ui-edge', 'rgba(218, 186, 146, .48)', 'rgba(94, 201, 167, .55)')}
-${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)')}
+${patternCss('rgba(184, 140, 92, .085)', 'rgba(255, 255, 255, .24)')}
+${waveEdgeCss('ui-edge', '#fffdf8', '#fdf9f0', '#faf1e2', 'ripple', 160, 8)}
+${waveEdgeCss('ui-roll', '#fffdf8', '#fdf9f0', '#faf1e2', 'roll', 180, 9)}
+${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)}
 :root { --ui-wave: ${waveMask()}; }
 /* smooth organic wavy edges (9-slice mask on background) + flowing wave ribbon around the perimeter */
 :root {
@@ -52,8 +53,16 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
   to { background-position: 0 0, 24px 24px; }
 }
 @keyframes cl-edge-flow {
-  from { background-position: 0 2px, calc(100% - 2px) 0, 0 calc(100% - 2px), 2px 0; }
-  to { background-position: 48px 2px, calc(100% - 2px) 48px, -48px calc(100% - 2px), 2px -48px; }
+  from { background-position: 0 0, 100% 0, 0 100%, 0 0; }
+  to { background-position: 160px 0, 100% 160px, -160px 100%, 0 -160px; }
+}
+@keyframes cl-roll-flow {
+  from { background-position: 0 0, 100% 0, 0 100%, 0 0; }
+  to { background-position: 180px 0, 100% 180px, -180px 100%, 0 -180px; }
+}
+@keyframes cl-paper-flow {
+  from { background-position: 0 0, 100% 0, 0 100%, 0 0; }
+  to { background-position: 140px 0, 100% 140px, -140px 100%, 0 -140px; }
 }
 .cl-ui { position: fixed; inset: 0; zoom: var(--ui-zoom); pointer-events: none; z-index: 10; font-family: var(--ui-font); color: var(--ui-text);
   /* toasts drop under the clock wherever it stands at the top (minimal layout, narrower screens) */
@@ -89,11 +98,6 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
   background: var(--ui-glass-sheen), var(--ui-pat-stars-light) 0 0 / 24px 24px, var(--ui-glass);
   animation: cl-pat-drift-dock 24s linear infinite;
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
-.cl-slot-hud\\.dock::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background-image: var(--ui-gedge-t), var(--ui-gedge-r), var(--ui-gedge-b), var(--ui-gedge-l);
-  background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 48px 10px, 10px 48px, 48px 10px, 10px 48px;
-  opacity: .55; animation: cl-edge-flow 11s linear infinite; }
 
 /* glass: a frosted layer under the content (text stays crisp), slowly drifting light pattern over it */
 .cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .8); }
@@ -161,31 +165,31 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
 .cl-backdrop.left { justify-content: flex-start; padding-left: 4vw; }
 .cl-backdrop.right { justify-content: flex-end; padding-right: 4vw; }
 .cl-backdrop.bottom { align-items: flex-end; padding-bottom: 5vh; }
-.cl-window { position: relative; isolation: isolate; border-radius: 30px;
-  filter: drop-shadow(0 18px 34px rgba(84, 60, 48, .24)) drop-shadow(0 4px 10px rgba(84, 60, 48, .1));
+.cl-window { position: relative; isolation: isolate; border-radius: 28px;
+  filter: drop-shadow(0 18px 36px rgba(78, 56, 44, .22)) drop-shadow(0 4px 10px rgba(78, 56, 44, .09));
   min-width: 300px; max-width: min(calc(92vw / var(--ui-zoom)), 720px); animation: cl-pop .28s cubic-bezier(.3, 1.35, .5, 1); }
-.cl-window::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
+/* solid cream inner core with slowly drifting light pattern */
+.cl-window::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 23px;
   background:
-    radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .82), rgba(255, 249, 238, 0) 64%),
+    radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .72), rgba(255, 249, 238, 0) 64%),
     var(--ui-pat) 0 0 / 32px 32px,
-    linear-gradient(175deg, #fffdf8, #fdf5e7);
-  animation: cl-pat-drift 28s linear infinite;
-  -webkit-mask-box-image: var(--ui-wave) 48 / 38px round; }
-.cl-window::after { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 26px; pointer-events: none;
+    linear-gradient(175deg, #fffdf8, #faf1e2);
+  animation: cl-pat-drift 30s linear infinite; }
+/* solid filled handcrafted organic ripple waves gliding smoothly around the outer silhouette */
+.cl-window::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 28px; pointer-events: none;
   background-image: var(--ui-edge-t), var(--ui-edge-r), var(--ui-edge-b), var(--ui-edge-l);
   background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 48px 10px, 10px 48px, 48px 10px, 10px 48px;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .9), inset 0 -2px 0 rgba(206, 174, 134, .22);
-  animation: cl-edge-flow 9s linear infinite; }
+  background-size: 160px 8px, 8px 160px, 160px 8px, 8px 160px;
+  animation: cl-edge-flow 16s linear infinite; }
 .cl-window-inner { max-height: calc(86vh / var(--ui-zoom)); overflow: auto; border-radius: inherit; }
 .cl-window.wide { max-width: min(calc(96vw / var(--ui-zoom)), 1040px); }
 .cl-window-body > * { max-width: 100%; }
 .cl-window-title { display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 18px 20px 8px 24px; font-size: 21px; font-weight: 900; letter-spacing: -.015em; color: var(--ui-text); }
-.cl-window-body { padding: 8px 24px 24px; }
+  padding: 20px 22px 8px 26px; font-size: 21px; font-weight: 900; letter-spacing: -.02em; color: #4d3d33; }
+.cl-window-body { padding: 8px 26px 26px; }
 /* the window's buttons stay in reach while its content scrolls (short screens) */
-.cl-window-foot { position: sticky; bottom: -24px; z-index: 1; margin: 0 -24px -24px; padding: 14px 24px 20px;
-  background: linear-gradient(rgba(255, 252, 245, 0), var(--ui-bg) 16px); }
+.cl-window-foot { position: sticky; bottom: -26px; z-index: 1; margin: 0 -18px -22px; padding: 14px 18px 18px;
+  background: linear-gradient(rgba(250, 241, 226, 0), rgba(250, 241, 226, .94) 18px); border-radius: 0 0 22px 22px; }
 .cl-close { border: 1.5px solid rgba(214, 190, 158, .5); background: var(--ui-bg-2); color: var(--ui-text-soft); width: 34px; height: 34px; border-radius: 50%;
   font-size: 18px; font-weight: 800; cursor: pointer; display: grid; place-items: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
   transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .16s, color .16s, border-color .16s; }
@@ -202,7 +206,7 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
 .cl-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 1px 0 rgba(36, 118, 92, .26); }
 .cl-btn.secondary { background: linear-gradient(180deg, rgba(255, 255, 255, .65), rgba(255, 255, 255, 0) 56%), var(--ui-pat-dots) 0 0 / 24px 24px, var(--ui-bg-2);
   color: var(--ui-text); text-shadow: none;
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .85), inset 0 0 0 1.5px rgba(214, 190, 158, .55), 0 2px 0 rgba(120, 90, 70, .12); }
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .85), inset 0 0 0 1px rgba(214, 190, 158, .38), 0 2px 0 rgba(120, 90, 70, .1); }
 .cl-btn.secondary:hover { filter: brightness(1.02); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .95), inset 0 0 0 1.5px rgba(94, 201, 167, .65), 0 4px 10px rgba(120, 90, 70, .14); }
 .cl-btn:disabled { opacity: .55; cursor: default; transform: none; filter: saturate(.65); box-shadow: none; animation: none; }
 
@@ -254,20 +258,24 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
 .cl-backdrop.leaving > * { animation: cl-pop-out .22s ease-in forwards; }
 /* whatever joins the HUD slides in softly */
 .cl-slot > * { animation: cl-rise .35s cubic-bezier(.3, 1.2, .5, 1); }
-.cl-dialogue { position: relative; isolation: isolate; filter: drop-shadow(0 12px 24px rgba(84, 60, 48, .2)); }
-.cl-dialogue::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
+.cl-dialogue { position: relative; isolation: isolate; filter: drop-shadow(0 14px 26px rgba(78, 56, 44, .2)); }
+.cl-dialogue::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 18px;
   background:
-    radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .82), rgba(255, 249, 238, 0) 64%),
+    radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .72), rgba(255, 249, 238, 0) 64%),
     var(--ui-pat-hearts) 0 0 / 32px 32px,
-    linear-gradient(175deg, #fffdf8, #fdf5e7);
-  animation: cl-pat-drift 28s linear infinite;
-  -webkit-mask-box-image: var(--ui-wave) 48 / 28px round; }
-.cl-dialogue::after { content: ''; position: absolute; inset: 3px; z-index: -1; border-radius: 19px; pointer-events: none;
-  background-image: var(--ui-edge-t), var(--ui-edge-r), var(--ui-edge-b), var(--ui-edge-l);
+    linear-gradient(175deg, #fffdf8, #faf1e2);
+  animation: cl-pat-drift 30s linear infinite; }
+.cl-dialogue::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 23px; pointer-events: none;
+  background-image: var(--ui-roll-t), var(--ui-roll-r), var(--ui-roll-b), var(--ui-roll-l);
   background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 48px 10px, 10px 48px, 48px 10px, 10px 48px;
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .88);
-  animation: cl-edge-flow 9s linear infinite; }
+  background-size: 180px 9px, 9px 180px, 180px 9px, 9px 180px;
+  animation: cl-roll-flow 18s linear infinite; }
+.cl-toast::before { inset: 4px; -webkit-mask-box-image: none; }
+.cl-toast::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+  background-image: var(--ui-paper-t), var(--ui-paper-r), var(--ui-paper-b), var(--ui-paper-l);
+  background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
+  background-size: 140px 7px, 7px 140px, 140px 7px, 7px 140px;
+  animation: cl-paper-flow 14s linear infinite; }
 .cl-bells-float { position: absolute; right: 12px; top: 100%; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none;
   text-shadow: 0 1px 0 #fff, 0 0 6px #fff; animation: cl-float 1.4s ease-out forwards; }
 @keyframes cl-float { 0% { transform: translateY(6px); opacity: 0 } 15% { transform: translateY(0); opacity: 1 } 100% { transform: translateY(-34px); opacity: 0 } }
@@ -335,7 +343,7 @@ ${waveEdgeCss('ui-gedge', 'rgba(255, 255, 255, .36)', 'rgba(255, 255, 255, .68)'
 @media (prefers-reduced-motion: reduce) {
   .cl-title-logo, .cl-title-btn, .cl-btn, .cl-window::before, .cl-window::after, .cl-dialogue::before, .cl-dialogue::after,
   .cl-slot-hud\\.dock::before, .cl-slot-hud\\.dock::after, .cl-glass::before, .cl-slot .cl-pill::before, .cl-minimap::before,
-  .cl-pill::before, .cl-toast::before { animation: none !important; }
+  .cl-pill::before, .cl-toast::before, .cl-toast::after { animation: none !important; }
 }
 /* fingers: every target at least ~44 px, no text selection or long-press menus, room for the notch */
 .cl-ui[data-touch] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
