@@ -98,8 +98,11 @@ const PROFILES: Record<EdgeProfile, { smooth: boolean; pts: readonly number[] }>
 function edgePath(pts: readonly number[], smooth: boolean, period: number, depth: number, side: 't' | 'r' | 'b' | 'l'): string {
   const n = pts.length - 1
   const step = period / n
-  const amp = depth * 0.68
-  const base = depth * 0.14
+  // Keep the outer organic wave silky (3.2px amplitude, max trough 3.7px) while extending solid fill
+  // 18px inward so concentric rounded corners (r=28 outer / inset 3 r=25 inner) are mathematically
+  // 100% solid with zero corner holes and zero beveled notches.
+  const amp = Math.min(3.2, depth * 0.4)
+  const base = 0.5
   const coord = (i: number): [number, number] => {
     const idx = ((i % n) + n) % n
     const u = i * step

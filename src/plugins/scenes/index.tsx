@@ -489,9 +489,9 @@ function turnTo(from: number, to: number, dt: number): number {
 }
 
 const CSS = `
-.cl-scene { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, 92vw);
-  pointer-events: auto; animation: cl-rise .3s ease-out; }
-.cl-scene-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(460px, 90vw);
+.cl-scene { position: absolute; left: 0; right: 0; margin: 0 auto; bottom: max(28px, env(safe-area-inset-bottom)); width: min(580px, 90vw);
+  pointer-events: auto; animation: cl-rise .24s ease-out; }
+.cl-scene-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 12px 18px; box-shadow: var(--ui-shadow); display: flex; flex-direction: column;
   gap: 8px; align-items: center; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.35; animation: cl-pop .3s cubic-bezier(.3,1.4,.5,1); }
 .cl-scene-hint[data-done] { background: var(--ui-accent); color: #fff; transition: background-color .2s; }
@@ -562,7 +562,7 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
   // a new line: the box keeps its place, the text starts over
   useEffect(() => () => onTyping(false), [])
   return (
-    <div class="cl-scene cl-window" style={{ padding: '16px 18px' }}>
+    <div class="cl-scene">
       <ui.Dialogue
         speaker={line.speaker}
         text={line.text}
