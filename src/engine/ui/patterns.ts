@@ -68,18 +68,59 @@ export function patternCss(dark: string, light: string): string {
 }
 
 /**
- * Wavy panel edges without SVG filters (those leave noise behind in some browsers): a 120×120
- * rounded square with one soft wave per 40-unit edge piece, used as a 9-slice mask — corners stay
- * round, edges repeat whole waves whatever the panel's size.
+ * Smooth, organic wavy panel silhouette (9-slice mask without SVG filters, which leave color noise
+ * in Safari/WebKit). Uses wide cubic Bézier inflection curves instead of sharp quadratic cusps so
+ * corners stay pillowy and edges feel gentle and fluid.
  */
 export function waveMask(): string {
-  const a = 6 // inset of the edge line
-  const w = 3 // wave height
+  const a = 5 // inset of the edge line
+  const w = 1.9 // gentle wave amplitude
+  // 144×144 viewBox, 48-unit corner slices + 48-unit repeating smooth sine-like edge period
   const path =
-    `M${a},40 C${a},20 20,${a} 40,${a} Q50,${a - w * 2} 60,${a} T80,${a} ` +
-    `C100,${a} ${120 - a},20 ${120 - a},40 Q${120 - a + w * 2},50 ${120 - a},60 T${120 - a},80 ` +
-    `C${120 - a},100 100,${120 - a} 80,${120 - a} Q70,${120 - a + w * 2} 60,${120 - a} T40,${120 - a} ` +
-    `C20,${120 - a} ${a},100 ${a},80 Q${a - w * 2},70 ${a},60 T${a},40 Z`
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><path d="${path}" fill="#000"/></svg>`
+    `M${a},48 C${a},20 20,${a} 48,${a} ` +
+    `C60,${a - w} 60,${a - w} 72,${a} C84,${a + w} 84,${a + w} 96,${a} ` +
+    `C124,${a} ${144 - a},20 ${144 - a},48 ` +
+    `C${144 - a + w},60 ${144 - a + w},60 ${144 - a},72 C${144 - a - w},84 ${144 - a - w},84 ${144 - a},96 ` +
+    `C${144 - a},124 124,${144 - a} 96,${144 - a} ` +
+    `C84,${144 - a + w} 84,${144 - a + w} 72,${144 - a} C60,${144 - a - w} 60,${144 - a - w} 48,${144 - a} ` +
+    `C20,${144 - a} ${a},124 ${a},96 ` +
+    `C${a - w},84 ${a - w},84 ${a},72 C${a + w},60 ${a + w},60 ${a},48 Z`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><path d="${path}" fill="#000"/></svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}
+
+/**
+ * Seamless 48px-period sinusoidal wave ribbon strips for all 4 edges of a panel (top, right, bottom,
+ * left). Animating their `background-position` by ±48px glides smooth waves continuously clockwise
+ * around the entire perimeter without stretching corners.
+ */
+export function waveEdgeCss(prefix: string, stroke: string, dot: string): string {
+  const enc = (w: number, h: number, body: string) =>
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}")`
+  const top = enc(
+    48,
+    10,
+    `<path d="M0 5 C12 1.5 12 1.5 24 5 C36 8.5 36 8.5 48 5" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="3.2" r="1.2" fill="${dot}"/>`,
+  )
+  const bottom = enc(
+    48,
+    10,
+    `<path d="M0 5 C12 8.5 12 8.5 24 5 C36 1.5 36 1.5 48 5" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="36" cy="6.8" r="1.2" fill="${dot}"/>`,
+  )
+  const left = enc(
+    10,
+    48,
+    `<path d="M5 0 C1.5 12 1.5 12 5 24 C8.5 36 8.5 36 5 48" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="3.2" cy="12" r="1.2" fill="${dot}"/>`,
+  )
+  const right = enc(
+    10,
+    48,
+    `<path d="M5 0 C8.5 12 8.5 12 5 24 C1.5 36 1.5 36 5 48" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/><circle cx="6.8" cy="36" r="1.2" fill="${dot}"/>`,
+  )
+  return `:root {
+  --${prefix}-t: ${top};
+  --${prefix}-r: ${right};
+  --${prefix}-b: ${bottom};
+  --${prefix}-l: ${left};
+}\n`
 }

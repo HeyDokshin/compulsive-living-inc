@@ -759,11 +759,14 @@ rigs = []
 WINGS = {'butterfly': set('abce'), 'glass': set('g')}
 
 
-def add_bug(name, g, pal, wings=None):
+def add_bug(name, g, pal, wings=None, glossy=True):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
     so the bugs plugin can flap them (hinge along the body line z = 0)."""
     mid = f'collection:{name}'
-    models.append(model(mid, g, pal))
+    extra = {'round': {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
+    if glossy:
+        extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y') else 0.36) for k in pal}
+    models.append({**model(mid, g, pal), **extra})
     if not wings:
         return
     xs = [k[0] for k in g.v]; ys = [k[1] for k in g.v]; zs = [k[2] for k in g.v]
@@ -786,46 +789,46 @@ def add_bug(name, g, pal, wings=None):
         anchor = origin if pname == 'body' else hinge
         pivot = [round(anchor[i] - pmin[i], 3) for i in range(3)]
         at = [round(anchor[i] - origin[i], 3) for i in range(3)]
-        models.append(model(part_id, pg, pal))
+        models.append({**model(part_id, pg, pal), **extra})
         rig_parts.append({'name': pname, 'model': part_id, 'pivot': pivot, 'at': at})
     rigs.append({'id': mid, 'scale': 0.0625, 'parts': rig_parts})
 
-add_bug('cabbage_white', butterfly(), {'a': '#fbfaf2', 'b': '#e6e4d4', 'c': '#3a3a3a', 'k': '#4a4a4a'}, wings=WINGS['butterfly'])
-add_bug('peacock_eye', butterfly(eyespot=True), {'a': '#c9483a', 'b': '#5a2a2a', 'c': '#5a8ad8', 'e': '#ffe08a', 'k': '#3a2a2a'}, wings=WINGS['butterfly'])
-add_bug('moth', butterfly(moth=True), {'a': '#b8a48a', 'b': '#8a765e', 'c': '#6a5a48', 'k': '#7a6a58'}, wings=WINGS['butterfly'])
-add_bug('winter_moth', butterfly(moth=True), {'a': '#e2dccc', 'b': '#bcb4a0', 'c': '#a49c88', 'k': '#9c9484'}, wings=WINGS['butterfly'])
-add_bug('bumblebee', bee(), {'a': '#ffd23a', 'k': '#3a3030', 'g': '#eef6ff'}, wings=WINGS['glass'])
-add_bug('ladybug', ladybug(), {'a': '#e8423a', 'k': '#2a2226', 'e': '#ffffff'})
-add_bug('dragonfly', dragonfly(), {'a': '#3aa0c8', 'b': '#2a6a8a', 'e': '#2a3a4a', 'g': '#dff4ff'}, wings=WINGS['glass'])
-add_bug('red_dragonfly', dragonfly(), {'a': '#e0563a', 'b': '#a8382a', 'e': '#4a2a2a', 'g': '#fff0e6'}, wings=WINGS['glass'])
-add_bug('firefly', firefly(), {'k': '#3a3436', 'a': '#e8704a', 'y': '#f6ff8a'})
-add_bug('cicada', cicada(), {'a': '#6a8a4a', 'b': '#4a5a34', 'e': '#c84a3a', 'g': '#e8f4ec'})
-add_bug('rhino_beetle', rhino(), {'a': '#6a3a2a', 'b': '#4a2a20', 'c': '#9a6a54', 'k': '#3a2420'})
-add_bug('grasshopper', hopper(), {'a': '#7ac45a', 'b': '#5a9a3a', 'e': '#2a3a20'})
-add_bug('cricket', hopper(), {'a': '#6a4a34', 'b': '#4a3424', 'e': '#1e1612'})
-add_bug('pill_bug', pillbug(), {'a': '#8a8a96', 'b': '#6a6a76', 'k': '#4a4a54'})
-add_bug('pond_skater', strider(), {'a': '#4a4a52', 'b': '#2a2a30'})
-add_bug('ant', ant(), {'a': '#3a2a2a', 'b': '#2a1e1e', 'e': '#7a4a3a'})
-add_bug('snail', snail(), {'a': '#d8a46a', 'c': '#a8744a', 'b': '#c8c0b0', 'e': '#3a3434'})
+add_bug('cabbage_white', butterfly(), {'a': '#fffef6', 'b': '#e8f0d8', 'c': '#54687a', 'k': '#5a5058'}, wings=WINGS['butterfly'])
+add_bug('peacock_eye', butterfly(eyespot=True), {'a': '#e85242', 'b': '#6e2e36', 'c': '#5ea4f5', 'e': '#ffe88a', 'k': '#48343a'}, wings=WINGS['butterfly'])
+add_bug('moth', butterfly(moth=True), {'a': '#e4cfb4', 'b': '#b49272', 'c': '#f2b880', 'k': '#7a6250'}, wings=WINGS['butterfly'])
+add_bug('winter_moth', butterfly(moth=True), {'a': '#f4f8ff', 'b': '#c2d8f0', 'c': '#94b8e4', 'k': '#7c8ca4'}, wings=WINGS['butterfly'])
+add_bug('bumblebee', bee(), {'a': '#ffda42', 'k': '#463834', 'g': '#f0f8ff'}, wings=WINGS['glass'])
+add_bug('ladybug', ladybug(), {'a': '#f54842', 'k': '#382c32', 'e': '#ffffff'})
+add_bug('dragonfly', dragonfly(), {'a': '#42c4e8', 'b': '#2e88b8', 'e': '#2a4a6a', 'g': '#e8f8ff'}, wings=WINGS['glass'])
+add_bug('red_dragonfly', dragonfly(), {'a': '#f46246', 'b': '#c43e32', 'e': '#5a2e30', 'g': '#fff4ec'}, wings=WINGS['glass'])
+add_bug('firefly', firefly(), {'k': '#4c4654', 'a': '#f4845a', 'y': '#f8ff92'})
+add_bug('cicada', cicada(), {'a': '#7eb862', 'b': '#547e42', 'e': '#e05846', 'g': '#eaf8f0'})
+add_bug('rhino_beetle', rhino(), {'a': '#8a4c38', 'b': '#623428', 'c': '#c88c6c', 'k': '#4e2c22'})
+add_bug('grasshopper', hopper(), {'a': '#86dc64', 'b': '#5eb042', 'e': '#2e4624'})
+add_bug('cricket', hopper(), {'a': '#946848', 'b': '#6c4832', 'e': '#38261c'})
+add_bug('pill_bug', pillbug(), {'a': '#9ea4bc', 'b': '#7c829c', 'k': '#5a6078'})
+add_bug('pond_skater', strider(), {'a': '#647694', 'b': '#42526c'})
+add_bug('ant', ant(), {'a': '#8c4a38', 'b': '#643226', 'e': '#c47458'})
+add_bug('snail', snail(), {'a': '#e8b478', 'c': '#bc8254', 'b': '#dcd4c4', 'e': '#4a3e3c'})
 
 # stage 16: more bugs
-add_bug('swallowtail', butterfly(eyespot=True), {'a': '#ffe06a', 'b': '#2a2a2a', 'c': '#5a8ad8', 'e': '#e8604a', 'k': '#2a2a2a'}, wings=WINGS['butterfly'])
-add_bug('brimstone', butterfly(), {'a': '#f4f08a', 'b': '#d8d06a', 'c': '#e8a04a', 'k': '#5a5a3a'}, wings=WINGS['butterfly'])
-add_bug('common_blue', butterfly(), {'a': '#8ab4ff', 'b': '#f4f6ff', 'c': '#5a7ad8', 'k': '#3a3a4a'}, wings=WINGS['butterfly'])
-add_bug('tortoiseshell', butterfly(eyespot=True), {'a': '#f08a3a', 'b': '#2a2226', 'c': '#ffd84a', 'e': '#4a6ad8', 'k': '#3a2a2a'}, wings=WINGS['butterfly'])
-add_bug('hawk_moth', butterfly(moth=True), {'a': '#a89aa0', 'b': '#6a5a60', 'c': '#e89aac', 'k': '#5a4a50'}, wings=WINGS['butterfly'])
-add_bug('stag_beetle', stag(), {'a': '#4a2a20', 'b': '#7a3a2a', 'c': '#6a3a2e', 'k': '#2a1a14'})
-add_bug('cockchafer', chafer(spots=True), {'a': '#a8643a', 'b': '#3a2a24', 'c': '#f4efe6', 'k': '#2a1e1a'})
-add_bug('rose_chafer', chafer(), {'a': '#3ac46a', 'b': '#2a8a4a', 'c': '#a8f0c0', 'k': '#1e4a2a'})
-add_bug('firebug', firebug(), {'a': '#e8423a', 'k': '#1e1a1a'})
-add_bug('locust', hopper(), {'a': '#c8b45a', 'b': '#8a7a3a', 'e': '#3a2a1a'})
-add_bug('mantis', mantis(), {'a': '#8ad45a', 'b': '#6aa83a', 'e': '#2a3a1a', 'g': '#e8f6d8'})
-add_bug('wasp', bee(), {'a': '#ffe02a', 'k': '#1e1a1a', 'g': '#f4f8ff'}, wings=WINGS['glass'])
-add_bug('honeybee', bee(), {'a': '#e8a43a', 'k': '#4a3020', 'g': '#f4f8ff'}, wings=WINGS['glass'])
-add_bug('damselfly', dragonfly(), {'a': '#2a6ad8', 'b': '#1a3a8a', 'e': '#1a2a4a', 'g': '#c8d4ee'}, wings=WINGS['glass'])
-add_bug('caterpillar', caterpillar(), {'a': '#8ad45a', 'b': '#6ab43a', 'k': '#3a4a2a', 'e': '#1e2a14'})
-add_bug('garden_spider', spider(), {'a': '#b8864a', 'b': '#7a5a34', 'c': '#fff4e0', 'e': '#1e1a1a'})
-add_bug('springtail', springtail(), {'a': '#5a6a9a', 'b': '#3a4a7a'})
+add_bug('swallowtail', butterfly(eyespot=True), {'a': '#ffe86e', 'b': '#383440', 'c': '#64a8f8', 'e': '#f46c54', 'k': '#3c343e'}, wings=WINGS['butterfly'])
+add_bug('brimstone', butterfly(), {'a': '#f8f48e', 'b': '#e0dc6c', 'c': '#f4aa4e', 'k': '#6a6a42'}, wings=WINGS['butterfly'])
+add_bug('common_blue', butterfly(), {'a': '#7eb8ff', 'b': '#f6f8ff', 'c': '#5286ec', 'k': '#444662'}, wings=WINGS['butterfly'])
+add_bug('tortoiseshell', butterfly(eyespot=True), {'a': '#ff9642', 'b': '#382a32', 'c': '#ffe254', 'e': '#5a82f0', 'k': '#443236'}, wings=WINGS['butterfly'])
+add_bug('hawk_moth', butterfly(moth=True), {'a': '#cab4c4', 'b': '#886c80', 'c': '#ff9eba', 'k': '#6a5464'}, wings=WINGS['butterfly'])
+add_bug('stag_beetle', stag(), {'a': '#7c4234', 'b': '#a85642', 'c': '#c47c62', 'k': '#4e2820'})
+add_bug('cockchafer', chafer(spots=True), {'a': '#c47848', 'b': '#583e34', 'c': '#fff8ee', 'k': '#422e26'})
+add_bug('rose_chafer', chafer(), {'a': '#44dc7a', 'b': '#2ea458', 'c': '#b8f8ce', 'k': '#225e36'})
+add_bug('firebug', firebug(), {'a': '#f44c42', 'k': '#342c30'})
+add_bug('locust', hopper(), {'a': '#d8c468', 'b': '#9e8c44', 'e': '#4c3824'})
+add_bug('mantis', mantis(), {'a': '#94e468', 'b': '#6ec046', 'e': '#344c22', 'g': '#ecfae0'})
+add_bug('wasp', bee(), {'a': '#ffe838', 'k': '#342c2e', 'g': '#f6faff'}, wings=WINGS['glass'])
+add_bug('honeybee', bee(), {'a': '#f4b042', 'k': '#5c3c28', 'g': '#f6faff'}, wings=WINGS['glass'])
+add_bug('damselfly', dragonfly(), {'a': '#428cf4', 'b': '#2a58b8', 'e': '#223862', 'g': '#dcf0ff'}, wings=WINGS['glass'])
+add_bug('caterpillar', caterpillar(), {'a': '#94e468', 'b': '#6ec446', 'k': '#485c34', 'e': '#2a3c1c'})
+add_bug('garden_spider', spider(), {'a': '#cc9656', 'b': '#926c40', 'c': '#fff6e4', 'e': '#342c2c'})
+add_bug('springtail', springtail(), {'a': '#7a94d8', 'b': '#546eb0'})
 
 BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
 STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}
@@ -858,6 +861,10 @@ def dump(ms):
         lines.append(f"    id: '{m['id']}',")
         lines.append(f"    scale: {m['scale']},")
         lines.append(f"    palette: {json.dumps(m['palette'])},")
+        if 'round' in m:
+            lines.append(f"    round: {json.dumps(m['round'])},")
+        if 'gloss' in m:
+            lines.append(f"    gloss: {json.dumps(m['gloss'])},")
         lines.append('    layers: [')
         for layer in m['layers']:
             lines.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')

@@ -57,6 +57,10 @@ export interface WindowDef {
   bare?: boolean
   /** The quiet pattern behind the window's text (default: one chosen from the id). */
   pattern?: UiPattern
+  /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
+  closeOnBackdrop?: boolean
+  /** Show the × close button and allow Esc/B to close (default true; can be a function for dynamic flows). */
+  closable?: boolean | (() => boolean)
 }
 
 const NAV: Record<string, Dir> = {
@@ -163,8 +167,11 @@ export class UiHost {
   /** Esc or B: out of the window, or the title's own way back. */
   back(): void {
     if (this.cover.value) this.cover.value.onEscape?.()
-    else if (this.openId.value) this.close()
-    else this.onIdleEscape?.()
+    else if (this.openId.value) {
+      const win = this.openWindow
+      const canClose = win?.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
+      if (canClose) this.close()
+    } else this.onIdleEscape?.()
   }
 
   /** Cut-scene mode: the HUD fades out (windows and the 'screen' slot stay). */
@@ -320,10 +327,11 @@ export class UiHost {
 
 /** A window on screen: open, or on its way out (`leaving`, not interactive). */
 function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leaving?: boolean }) {
+  const canClose = win.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
   return (
     <div
       class={`cl-backdrop${win.backdrop === 'clear' ? ' clear' : ''}${win.align && win.align !== 'center' ? ' ' + win.align : ''}${leaving ? ' leaving' : ''}`}
-      onPointerDown={(e) => !leaving && e.target === e.currentTarget && host.close()}
+      onPointerDown={(e) => !leaving && canClose && win.closeOnBackdrop !== false && e.target === e.currentTarget && host.close()}
     >
       {win.bare ? (
         <div class="cl-bare" role="dialog" aria-label={win.title}>
@@ -334,9 +342,11 @@ function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leav
           <div class="cl-window-inner">
             <div class="cl-window-title">
               <span>{win.title}</span>
-              <button class="cl-close" aria-label="Закрыть" onClick={() => host.close()}>
-                ×
-              </button>
+              {canClose && (
+                <button class="cl-close" aria-label="Закрыть" onClick={() => host.close()}>
+                  ×
+                </button>
+              )}
             </div>
             <div class="cl-window-body">
               <win.component />

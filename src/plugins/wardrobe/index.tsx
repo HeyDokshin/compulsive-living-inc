@@ -187,6 +187,8 @@ export default definePlugin({
       title: 'Ателье',
       backdrop: 'clear',
       align: 'right',
+      closeOnBackdrop: false,
+      closable: () => !creating.value,
       component: () => <Editor api={api} creating={creating} turn={turn} cfg={cfg} />,
     })
 
@@ -253,10 +255,12 @@ export default definePlugin({
         s.clip = 3
       },
     })
-    // dragging across the picture turns the character
+    // dragging across the picture (canvas or clear backdrop over the player) turns the character
     let dragX: number | null = null
     const down = (e: PointerEvent) => {
-      if (open.value && (e.target as HTMLElement | null)?.tagName === 'CANVAS') dragX = e.clientX
+      if (!open.value) return
+      const el = e.target as HTMLElement | null
+      if (el?.tagName === 'CANVAS' || el?.classList.contains('cl-backdrop')) dragX = e.clientX
     }
     const move = (e: PointerEvent) => {
       if (dragX === null) return

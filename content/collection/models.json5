@@ -400,7 +400,9 @@
   {
     id: 'collection:cabbage_white',
     scale: 0.0625,
-    palette: {"a": "#fbfaf2", "b": "#e6e4d4", "c": "#3a3a3a", "k": "#4a4a4a"},
+    palette: {"a": "#fffef6", "b": "#e8f0d8", "c": "#54687a", "k": "#5a5058"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -410,7 +412,9 @@
   {
     id: 'collection:cabbage_white_body',
     scale: 0.0625,
-    palette: {"a": "#fbfaf2", "b": "#e6e4d4", "c": "#3a3a3a", "k": "#4a4a4a"},
+    palette: {"a": "#fffef6", "b": "#e8f0d8", "c": "#54687a", "k": "#5a5058"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -420,7 +424,9 @@
   {
     id: 'collection:cabbage_white_wing_l',
     scale: 0.0625,
-    palette: {"a": "#fbfaf2", "b": "#e6e4d4", "c": "#3a3a3a", "k": "#4a4a4a"},
+    palette: {"a": "#fffef6", "b": "#e8f0d8", "c": "#54687a", "k": "#5a5058"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -429,7 +435,9 @@
   {
     id: 'collection:cabbage_white_wing_r',
     scale: 0.0625,
-    palette: {"a": "#fbfaf2", "b": "#e6e4d4", "c": "#3a3a3a", "k": "#4a4a4a"},
+    palette: {"a": "#fffef6", "b": "#e8f0d8", "c": "#54687a", "k": "#5a5058"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -438,7 +446,9 @@
   {
     id: 'collection:peacock_eye',
     scale: 0.0625,
-    palette: {"a": "#c9483a", "b": "#5a2a2a", "c": "#5a8ad8", "e": "#ffe08a", "k": "#3a2a2a"},
+    palette: {"a": "#e85242", "b": "#6e2e36", "c": "#5ea4f5", "e": "#ffe88a", "k": "#48343a"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaacec..', 'baaaaccb..', '.baaaaab..', '.kkkkkkk..', '.baaaaab..', 'baaaaccb..', 'baaaacec..', '..........', '..........', '..........'],
       ['....bbb...', '..bbaccb..', '.baaacec..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaacec..', '..bbaccb..', '....bbb...'],
@@ -448,7 +458,9 @@
   {
     id: 'collection:peacock_eye_body',
     scale: 0.0625,
-    palette: {"a": "#c9483a", "b": "#5a2a2a", "c": "#5a8ad8", "e": "#ffe08a", "k": "#3a2a2a"},
+    palette: {"a": "#e85242", "b": "#6e2e36", "c": "#5ea4f5", "e": "#ffe88a", "k": "#48343a"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -458,7 +470,9 @@
   {
     id: 'collection:peacock_eye_wing_l',
     scale: 0.0625,
-    palette: {"a": "#c9483a", "b": "#5a2a2a", "c": "#5a8ad8", "e": "#ffe08a", "k": "#3a2a2a"},
+    palette: {"a": "#e85242", "b": "#6e2e36", "c": "#5ea4f5", "e": "#ffe88a", "k": "#48343a"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaacec', 'baaaaccb', '.baaaaab'],
       ['....bbb.', '..bbaccb', '.baaacec', '........', '........', '........'],
@@ -467,7 +481,9 @@
   {
     id: 'collection:peacock_eye_wing_r',
     scale: 0.0625,
-    palette: {"a": "#c9483a", "b": "#5a2a2a", "c": "#5a8ad8", "e": "#ffe08a", "k": "#3a2a2a"},
+    palette: {"a": "#e85242", "b": "#6e2e36", "c": "#5ea4f5", "e": "#ffe88a", "k": "#48343a"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.baaaaab', 'baaaaccb', 'baaaacec', '........', '........', '........'],
       ['........', '........', '........', '.baaacec', '..bbaccb', '....bbb.'],
@@ -476,7 +492,9 @@
   {
     id: 'collection:moth',
     scale: 0.0625,
-    palette: {"a": "#b8a48a", "b": "#8a765e", "c": "#6a5a48", "k": "#7a6a58"},
+    palette: {"a": "#e4cfb4", "b": "#b49272", "c": "#f2b880", "k": "#7a6250"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '..kkkkk.k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -486,7 +504,9 @@
   {
     id: 'collection:moth_body',
     scale: 0.0625,
-    palette: {"a": "#b8a48a", "b": "#8a765e", "c": "#6a5a48", "k": "#7a6a58"},
+    palette: {"a": "#e4cfb4", "b": "#b49272", "c": "#f2b880", "k": "#7a6250"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.kkkkk.k.', '.........'],
@@ -496,7 +516,9 @@
   {
     id: 'collection:moth_wing_l',
     scale: 0.0625,
-    palette: {"a": "#b8a48a", "b": "#8a765e", "c": "#6a5a48", "k": "#7a6a58"},
+    palette: {"a": "#e4cfb4", "b": "#b49272", "c": "#f2b880", "k": "#7a6250"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -505,7 +527,9 @@
   {
     id: 'collection:moth_wing_r',
     scale: 0.0625,
-    palette: {"a": "#b8a48a", "b": "#8a765e", "c": "#6a5a48", "k": "#7a6a58"},
+    palette: {"a": "#e4cfb4", "b": "#b49272", "c": "#f2b880", "k": "#7a6250"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -514,7 +538,9 @@
   {
     id: 'collection:winter_moth',
     scale: 0.0625,
-    palette: {"a": "#e2dccc", "b": "#bcb4a0", "c": "#a49c88", "k": "#9c9484"},
+    palette: {"a": "#f4f8ff", "b": "#c2d8f0", "c": "#94b8e4", "k": "#7c8ca4"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '..kkkkk.k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -524,7 +550,9 @@
   {
     id: 'collection:winter_moth_body',
     scale: 0.0625,
-    palette: {"a": "#e2dccc", "b": "#bcb4a0", "c": "#a49c88", "k": "#9c9484"},
+    palette: {"a": "#f4f8ff", "b": "#c2d8f0", "c": "#94b8e4", "k": "#7c8ca4"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.kkkkk.k.', '.........'],
@@ -534,7 +562,9 @@
   {
     id: 'collection:winter_moth_wing_l',
     scale: 0.0625,
-    palette: {"a": "#e2dccc", "b": "#bcb4a0", "c": "#a49c88", "k": "#9c9484"},
+    palette: {"a": "#f4f8ff", "b": "#c2d8f0", "c": "#94b8e4", "k": "#7c8ca4"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -543,7 +573,9 @@
   {
     id: 'collection:winter_moth_wing_r',
     scale: 0.0625,
-    palette: {"a": "#e2dccc", "b": "#bcb4a0", "c": "#a49c88", "k": "#9c9484"},
+    palette: {"a": "#f4f8ff", "b": "#c2d8f0", "c": "#94b8e4", "k": "#7c8ca4"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -552,7 +584,9 @@
   {
     id: 'collection:bumblebee',
     scale: 0.0625,
-    palette: {"a": "#ffd23a", "k": "#3a3030", "g": "#eef6ff"},
+    palette: {"a": "#ffda42", "k": "#463834", "g": "#f0f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '.........', '..aaka...', '..aaka...', '.........', '.........', '.........'],
       ['.........', '..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...', '.........', '.........'],
@@ -565,7 +599,9 @@
   {
     id: 'collection:bumblebee_body',
     scale: 0.0625,
-    palette: {"a": "#ffd23a", "k": "#3a3030", "g": "#eef6ff"},
+    palette: {"a": "#ffda42", "k": "#463834", "g": "#f0f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '..aaka...', '..aaka...', '.........'],
       ['..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...'],
@@ -577,7 +613,9 @@
   {
     id: 'collection:bumblebee_wing_l',
     scale: 0.0625,
-    palette: {"a": "#ffd23a", "k": "#3a3030", "g": "#eef6ff"},
+    palette: {"a": "#ffda42", "k": "#463834", "g": "#f0f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['ggg.', '.ggg'],
     ],
@@ -585,7 +623,9 @@
   {
     id: 'collection:bumblebee_wing_r',
     scale: 0.0625,
-    palette: {"a": "#ffd23a", "k": "#3a3030", "g": "#eef6ff"},
+    palette: {"a": "#ffda42", "k": "#463834", "g": "#f0f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.ggg', 'ggg.'],
     ],
@@ -593,7 +633,9 @@
   {
     id: 'collection:ladybug',
     scale: 0.0625,
-    palette: {"a": "#e8423a", "k": "#2a2226", "e": "#ffffff"},
+    palette: {"a": "#f54842", "k": "#382c32", "e": "#ffffff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "e": 0.55},
     layers: [
       ['.k.kk..', '.akaa..', 'aaaaak.', 'aaaaak.', 'aaaaak.', 'akkaak.', '.aaak..', '.k.kk..'],
       ['.......', '..ka...', '.akak..', 'aaaaake', 'aakaake', '.aaak..', '..ak...', '.......'],
@@ -604,7 +646,9 @@
   {
     id: 'collection:dragonfly',
     scale: 0.0625,
-    palette: {"a": "#3aa0c8", "b": "#2a6a8a", "e": "#2a3a4a", "g": "#dff4ff"},
+    palette: {"a": "#42c4e8", "b": "#2e88b8", "e": "#2a4a6a", "g": "#e8f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..............', '..............', '..............', '..............', '..............', '..........aa..', '..............', '..............', '..............', '..............', '..............', '..............'],
       ['..............', '..............', '..............', '..............', '..............', '..........aa..', 'bababababaaaaa', '..........aa..', '..............', '..............', '..............', '..............', '..............'],
@@ -614,7 +658,9 @@
   {
     id: 'collection:dragonfly_body',
     scale: 0.0625,
-    palette: {"a": "#3aa0c8", "b": "#2a6a8a", "e": "#2a3a4a", "g": "#dff4ff"},
+    palette: {"a": "#42c4e8", "b": "#2e88b8", "e": "#2a4a6a", "g": "#e8f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..........aa..', '..............'],
       ['..........aa..', 'bababababaaaaa', '..........aa..'],
@@ -624,7 +670,9 @@
   {
     id: 'collection:dragonfly_wing_l',
     scale: 0.0625,
-    palette: {"a": "#3aa0c8", "b": "#2a6a8a", "e": "#2a3a4a", "g": "#dff4ff"},
+    palette: {"a": "#42c4e8", "b": "#2e88b8", "e": "#2a4a6a", "g": "#e8f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -632,7 +680,9 @@
   {
     id: 'collection:dragonfly_wing_r',
     scale: 0.0625,
-    palette: {"a": "#3aa0c8", "b": "#2a6a8a", "e": "#2a3a4a", "g": "#dff4ff"},
+    palette: {"a": "#42c4e8", "b": "#2e88b8", "e": "#2a4a6a", "g": "#e8f8ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -640,7 +690,9 @@
   {
     id: 'collection:red_dragonfly',
     scale: 0.0625,
-    palette: {"a": "#e0563a", "b": "#a8382a", "e": "#4a2a2a", "g": "#fff0e6"},
+    palette: {"a": "#f46246", "b": "#c43e32", "e": "#5a2e30", "g": "#fff4ec"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..............', '..............', '..............', '..............', '..............', '..........aa..', '..............', '..............', '..............', '..............', '..............', '..............'],
       ['..............', '..............', '..............', '..............', '..............', '..........aa..', 'bababababaaaaa', '..........aa..', '..............', '..............', '..............', '..............', '..............'],
@@ -650,7 +702,9 @@
   {
     id: 'collection:red_dragonfly_body',
     scale: 0.0625,
-    palette: {"a": "#e0563a", "b": "#a8382a", "e": "#4a2a2a", "g": "#fff0e6"},
+    palette: {"a": "#f46246", "b": "#c43e32", "e": "#5a2e30", "g": "#fff4ec"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..........aa..', '..............'],
       ['..........aa..', 'bababababaaaaa', '..........aa..'],
@@ -660,7 +714,9 @@
   {
     id: 'collection:red_dragonfly_wing_l',
     scale: 0.0625,
-    palette: {"a": "#e0563a", "b": "#a8382a", "e": "#4a2a2a", "g": "#fff0e6"},
+    palette: {"a": "#f46246", "b": "#c43e32", "e": "#5a2e30", "g": "#fff4ec"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -668,7 +724,9 @@
   {
     id: 'collection:red_dragonfly_wing_r',
     scale: 0.0625,
-    palette: {"a": "#e0563a", "b": "#a8382a", "e": "#4a2a2a", "g": "#fff0e6"},
+    palette: {"a": "#f46246", "b": "#c43e32", "e": "#5a2e30", "g": "#fff4ec"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -676,7 +734,9 @@
   {
     id: 'collection:firefly',
     scale: 0.0625,
-    palette: {"k": "#3a3436", "a": "#e8704a", "y": "#f6ff8a"},
+    palette: {"k": "#4c4654", "a": "#f4845a", "y": "#f8ff92"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"k": 0.36, "a": 0.36, "y": 0.55},
     layers: [
       ['........', '.ykkka..', '........'],
       ['.ykkka..', 'yykkkaa.', '.ykkka..'],
@@ -686,7 +746,9 @@
   {
     id: 'collection:cicada',
     scale: 0.0625,
-    palette: {"a": "#6a8a4a", "b": "#4a5a34", "e": "#c84a3a", "g": "#e8f4ec"},
+    palette: {"a": "#7eb862", "b": "#547e42", "e": "#e05846", "g": "#eaf8f0"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['...........', '....aaaa...', '...aaaaab..', '....aaaa...', '...........'],
       ['....aaaa...', '..aaaaaabb.', '..aaaaaabb.', '..aaaaaabb.', '....aaaa...'],
@@ -698,7 +760,9 @@
   {
     id: 'collection:rhino_beetle',
     scale: 0.0625,
-    palette: {"a": "#6a3a2a", "b": "#4a2a20", "c": "#9a6a54", "k": "#3a2420"},
+    palette: {"a": "#8a4c38", "b": "#623428", "c": "#c88c6c", "k": "#4e2c22"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..k.k.k......', '..aaaaa......', '.aaaaaaa.....', 'aaaaaaaabbb..', 'aaaaaaaabbb..', '.aaaaaaa.....', '..aaaaa......', '..k.k.k......'],
       ['.............', '..aaaaa......', '.aaaaaaa.b...', 'aaaaaaaabbb..', 'aaaaaaaabbb..', '.aaaaaaa.b...', '..aaaaa......', '.............'],
@@ -714,7 +778,9 @@
   {
     id: 'collection:grasshopper',
     scale: 0.0625,
-    palette: {"a": "#7ac45a", "b": "#5a9a3a", "e": "#2a3a20"},
+    palette: {"a": "#86dc64", "b": "#5eb042", "e": "#2e4624"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55},
     layers: [
       ['b.........b......', '.................', '......aaaa.......', '.................', 'b.........b......'],
       ['.b.....b...b.....', '.....aaaaaa......', '...aaaaaaaaaaa...', '.....aaaaaa......', '.b.....b...b.....'],
@@ -727,7 +793,9 @@
   {
     id: 'collection:cricket',
     scale: 0.0625,
-    palette: {"a": "#6a4a34", "b": "#4a3424", "e": "#1e1612"},
+    palette: {"a": "#946848", "b": "#6c4832", "e": "#38261c"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55},
     layers: [
       ['b.........b......', '.................', '......aaaa.......', '.................', 'b.........b......'],
       ['.b.....b...b.....', '.....aaaaaa......', '...aaaaaaaaaaa...', '.....aaaaaa......', '.b.....b...b.....'],
@@ -740,7 +808,9 @@
   {
     id: 'collection:pill_bug',
     scale: 0.0625,
-    palette: {"a": "#8a8a96", "b": "#6a6a76", "k": "#4a4a54"},
+    palette: {"a": "#9ea4bc", "b": "#7c829c", "k": "#5a6078"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "k": 0.36},
     layers: [
       ['..kk.k..', '.ababa..', 'bababab.', 'babababk', 'bababab.', '.ababa..', '..kk.k..'],
       ['........', '..bab...', '.ababa..', 'bababab.', '.ababa..', '..bab...', '........'],
@@ -750,7 +820,9 @@
   {
     id: 'collection:pond_skater',
     scale: 0.0625,
-    palette: {"a": "#4a4a52", "b": "#2a2a30"},
+    palette: {"a": "#647694", "b": "#42526c"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36},
     layers: [
       ['b.......', 'b...b...', '.b..b...', '.b..b..b', '..b.b..b', '..b.b.b.', '........', '..b.b.b.', '..b.b..b', '.b..b..b', '.b..b...', 'b...b...', 'b.......'],
       ['........', '........', '........', '........', '........', '........', '..aaaaab', '........', '........', '........', '........', '........', '........'],
@@ -759,7 +831,9 @@
   {
     id: 'collection:ant',
     scale: 0.0625,
-    palette: {"a": "#3a2a2a", "b": "#2a1e1e", "e": "#7a4a3a"},
+    palette: {"a": "#8c4a38", "b": "#643226", "e": "#c47458"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55},
     layers: [
       ['....bbb...', '.aa.......', '.aa....a..', '.aa.......', '....bbb...'],
       ['..........', '.aa....a..', 'aaaaaaaaa.', '.aa....a..', '..........'],
@@ -770,7 +844,9 @@
   {
     id: 'collection:snail',
     scale: 0.0625,
-    palette: {"a": "#d8a46a", "c": "#a8744a", "b": "#c8c0b0", "e": "#3a3434"},
+    palette: {"a": "#e8b478", "c": "#bc8254", "b": "#dcd4c4", "e": "#4a3e3c"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "c": 0.55, "b": 0.36, "e": 0.55},
     layers: [
       ['.........', 'bbbbbbbbb', 'bbbbbbbbb', '.........'],
       ['...c.....', '..acaa..b', '..acaa..b', '...c.....'],
@@ -784,7 +860,9 @@
   {
     id: 'collection:swallowtail',
     scale: 0.0625,
-    palette: {"a": "#ffe06a", "b": "#2a2a2a", "c": "#5a8ad8", "e": "#e8604a", "k": "#2a2a2a"},
+    palette: {"a": "#ffe86e", "b": "#383440", "c": "#64a8f8", "e": "#f46c54", "k": "#3c343e"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaacec..', 'baaaaccb..', '.baaaaab..', '.kkkkkkk..', '.baaaaab..', 'baaaaccb..', 'baaaacec..', '..........', '..........', '..........'],
       ['....bbb...', '..bbaccb..', '.baaacec..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaacec..', '..bbaccb..', '....bbb...'],
@@ -794,7 +872,9 @@
   {
     id: 'collection:swallowtail_body',
     scale: 0.0625,
-    palette: {"a": "#ffe06a", "b": "#2a2a2a", "c": "#5a8ad8", "e": "#e8604a", "k": "#2a2a2a"},
+    palette: {"a": "#ffe86e", "b": "#383440", "c": "#64a8f8", "e": "#f46c54", "k": "#3c343e"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -804,7 +884,9 @@
   {
     id: 'collection:swallowtail_wing_l',
     scale: 0.0625,
-    palette: {"a": "#ffe06a", "b": "#2a2a2a", "c": "#5a8ad8", "e": "#e8604a", "k": "#2a2a2a"},
+    palette: {"a": "#ffe86e", "b": "#383440", "c": "#64a8f8", "e": "#f46c54", "k": "#3c343e"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaacec', 'baaaaccb', '.baaaaab'],
       ['....bbb.', '..bbaccb', '.baaacec', '........', '........', '........'],
@@ -813,7 +895,9 @@
   {
     id: 'collection:swallowtail_wing_r',
     scale: 0.0625,
-    palette: {"a": "#ffe06a", "b": "#2a2a2a", "c": "#5a8ad8", "e": "#e8604a", "k": "#2a2a2a"},
+    palette: {"a": "#ffe86e", "b": "#383440", "c": "#64a8f8", "e": "#f46c54", "k": "#3c343e"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.baaaaab', 'baaaaccb', 'baaaacec', '........', '........', '........'],
       ['........', '........', '........', '.baaacec', '..bbaccb', '....bbb.'],
@@ -822,7 +906,9 @@
   {
     id: 'collection:brimstone',
     scale: 0.0625,
-    palette: {"a": "#f4f08a", "b": "#d8d06a", "c": "#e8a04a", "k": "#5a5a3a"},
+    palette: {"a": "#f8f48e", "b": "#e0dc6c", "c": "#f4aa4e", "k": "#6a6a42"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -832,7 +918,9 @@
   {
     id: 'collection:brimstone_body',
     scale: 0.0625,
-    palette: {"a": "#f4f08a", "b": "#d8d06a", "c": "#e8a04a", "k": "#5a5a3a"},
+    palette: {"a": "#f8f48e", "b": "#e0dc6c", "c": "#f4aa4e", "k": "#6a6a42"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -842,7 +930,9 @@
   {
     id: 'collection:brimstone_wing_l',
     scale: 0.0625,
-    palette: {"a": "#f4f08a", "b": "#d8d06a", "c": "#e8a04a", "k": "#5a5a3a"},
+    palette: {"a": "#f8f48e", "b": "#e0dc6c", "c": "#f4aa4e", "k": "#6a6a42"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -851,7 +941,9 @@
   {
     id: 'collection:brimstone_wing_r',
     scale: 0.0625,
-    palette: {"a": "#f4f08a", "b": "#d8d06a", "c": "#e8a04a", "k": "#5a5a3a"},
+    palette: {"a": "#f8f48e", "b": "#e0dc6c", "c": "#f4aa4e", "k": "#6a6a42"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -860,7 +952,9 @@
   {
     id: 'collection:common_blue',
     scale: 0.0625,
-    palette: {"a": "#8ab4ff", "b": "#f4f6ff", "c": "#5a7ad8", "k": "#3a3a4a"},
+    palette: {"a": "#7eb8ff", "b": "#f6f8ff", "c": "#5286ec", "k": "#444662"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -870,7 +964,9 @@
   {
     id: 'collection:common_blue_body',
     scale: 0.0625,
-    palette: {"a": "#8ab4ff", "b": "#f4f6ff", "c": "#5a7ad8", "k": "#3a3a4a"},
+    palette: {"a": "#7eb8ff", "b": "#f6f8ff", "c": "#5286ec", "k": "#444662"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -880,7 +976,9 @@
   {
     id: 'collection:common_blue_wing_l',
     scale: 0.0625,
-    palette: {"a": "#8ab4ff", "b": "#f4f6ff", "c": "#5a7ad8", "k": "#3a3a4a"},
+    palette: {"a": "#7eb8ff", "b": "#f6f8ff", "c": "#5286ec", "k": "#444662"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -889,7 +987,9 @@
   {
     id: 'collection:common_blue_wing_r',
     scale: 0.0625,
-    palette: {"a": "#8ab4ff", "b": "#f4f6ff", "c": "#5a7ad8", "k": "#3a3a4a"},
+    palette: {"a": "#7eb8ff", "b": "#f6f8ff", "c": "#5286ec", "k": "#444662"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -898,7 +998,9 @@
   {
     id: 'collection:tortoiseshell',
     scale: 0.0625,
-    palette: {"a": "#f08a3a", "b": "#2a2226", "c": "#ffd84a", "e": "#4a6ad8", "k": "#3a2a2a"},
+    palette: {"a": "#ff9642", "b": "#382a32", "c": "#ffe254", "e": "#5a82f0", "k": "#443236"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaacec..', 'baaaaccb..', '.baaaaab..', '.kkkkkkk..', '.baaaaab..', 'baaaaccb..', 'baaaacec..', '..........', '..........', '..........'],
       ['....bbb...', '..bbaccb..', '.baaacec..', '..........', '..........', '..........', '........k.', '..........', '..........', '..........', '.baaacec..', '..bbaccb..', '....bbb...'],
@@ -908,7 +1010,9 @@
   {
     id: 'collection:tortoiseshell_body',
     scale: 0.0625,
-    palette: {"a": "#f08a3a", "b": "#2a2226", "c": "#ffd84a", "e": "#4a6ad8", "k": "#3a2a2a"},
+    palette: {"a": "#ff9642", "b": "#382a32", "c": "#ffe254", "e": "#5a82f0", "k": "#443236"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.......k.', '.........'],
@@ -918,7 +1022,9 @@
   {
     id: 'collection:tortoiseshell_wing_l',
     scale: 0.0625,
-    palette: {"a": "#f08a3a", "b": "#2a2226", "c": "#ffd84a", "e": "#4a6ad8", "k": "#3a2a2a"},
+    palette: {"a": "#ff9642", "b": "#382a32", "c": "#ffe254", "e": "#5a82f0", "k": "#443236"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaacec', 'baaaaccb', '.baaaaab'],
       ['....bbb.', '..bbaccb', '.baaacec', '........', '........', '........'],
@@ -927,7 +1033,9 @@
   {
     id: 'collection:tortoiseshell_wing_r',
     scale: 0.0625,
-    palette: {"a": "#f08a3a", "b": "#2a2226", "c": "#ffd84a", "e": "#4a6ad8", "k": "#3a2a2a"},
+    palette: {"a": "#ff9642", "b": "#382a32", "c": "#ffe254", "e": "#5a82f0", "k": "#443236"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55, "k": 0.36},
     layers: [
       ['.baaaaab', 'baaaaccb', 'baaaacec', '........', '........', '........'],
       ['........', '........', '........', '.baaacec', '..bbaccb', '....bbb.'],
@@ -936,7 +1044,9 @@
   {
     id: 'collection:hawk_moth',
     scale: 0.0625,
-    palette: {"a": "#a89aa0", "b": "#6a5a60", "c": "#e89aac", "k": "#5a4a50"},
+    palette: {"a": "#cab4c4", "b": "#886c80", "c": "#ff9eba", "k": "#6a5464"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..........', '..........', '..........', 'baaaaacb..', 'bcaacaab..', '.baacaab..', '.kkkkkkk..', '.baacaab..', 'bcaacaab..', 'baaaaacb..', '..........', '..........', '..........'],
       ['....bbb...', '..bbacab..', '.baaaaab..', '..........', '..........', '..........', '..kkkkk.k.', '..........', '..........', '..........', '.baaaaab..', '..bbacab..', '....bbb...'],
@@ -946,7 +1056,9 @@
   {
     id: 'collection:hawk_moth_body',
     scale: 0.0625,
-    palette: {"a": "#a89aa0", "b": "#6a5a60", "c": "#e89aac", "k": "#5a4a50"},
+    palette: {"a": "#cab4c4", "b": "#886c80", "c": "#ff9eba", "k": "#6a5464"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.........', 'kkkkkkk..', '.........'],
       ['.........', '.kkkkk.k.', '.........'],
@@ -956,7 +1068,9 @@
   {
     id: 'collection:hawk_moth_wing_l',
     scale: 0.0625,
-    palette: {"a": "#a89aa0", "b": "#6a5a60", "c": "#e89aac", "k": "#5a4a50"},
+    palette: {"a": "#cab4c4", "b": "#886c80", "c": "#ff9eba", "k": "#6a5464"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['........', '........', '........', 'baaaaacb', 'bcaacaab', '.baacaab'],
       ['....bbb.', '..bbacab', '.baaaaab', '........', '........', '........'],
@@ -965,7 +1079,9 @@
   {
     id: 'collection:hawk_moth_wing_r',
     scale: 0.0625,
-    palette: {"a": "#a89aa0", "b": "#6a5a60", "c": "#e89aac", "k": "#5a4a50"},
+    palette: {"a": "#cab4c4", "b": "#886c80", "c": "#ff9eba", "k": "#6a5464"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['.baacaab', 'bcaacaab', 'baaaaacb', '........', '........', '........'],
       ['........', '........', '........', '.baaaaab', '..bbacab', '....bbb.'],
@@ -974,7 +1090,9 @@
   {
     id: 'collection:stag_beetle',
     scale: 0.0625,
-    palette: {"a": "#4a2a20", "b": "#7a3a2a", "c": "#6a3a2e", "k": "#2a1a14"},
+    palette: {"a": "#7c4234", "b": "#a85642", "c": "#c47c62", "k": "#4e2820"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..k.k.k.......', '..aaaaa.......', '.aaaaaaa......', 'aaaaaaaaab....', 'aaaaaaaaab....', '.aaaaaaa......', '..aaaaa.......', '..k.k.k.......'],
       ['..............', '..aaaaa.......', '.aaaaaaa.b....', 'aaaaaaaabbb...', 'aaaaaaaabbb...', '.aaaaaaa.b....', '..aaaaa.......', '..............'],
@@ -985,7 +1103,9 @@
   {
     id: 'collection:cockchafer',
     scale: 0.0625,
-    palette: {"a": "#a8643a", "b": "#3a2a24", "c": "#f4efe6", "k": "#2a1e1a"},
+    palette: {"a": "#c47848", "b": "#583e34", "c": "#fff8ee", "k": "#422e26"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..kk.k..', '..ccc...', 'aaaccab.', 'aaaaacb.', 'aaaaaab.', 'aaaaaab.', '..cac...', '..kk.k..'],
       ['........', '..cac...', '.aaaaa..', 'aaaaaabk', 'aaaacabk', '.aaaaa..', '..ccc...', '........'],
@@ -995,7 +1115,9 @@
   {
     id: 'collection:rose_chafer',
     scale: 0.0625,
-    palette: {"a": "#3ac46a", "b": "#2a8a4a", "c": "#a8f0c0", "k": "#1e4a2a"},
+    palette: {"a": "#44dc7a", "b": "#2ea458", "c": "#b8f8ce", "k": "#225e36"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "k": 0.36},
     layers: [
       ['..kk.k..', '..aca...', 'aaaccab.', 'aaaaacb.', 'aaaaaab.', 'aaaaaab.', '..aaa...', '..kk.k..'],
       ['........', '..aac...', '.aaaaa..', 'aaaaaabk', 'aaaacabk', '.aaaaa..', '..aca...', '........'],
@@ -1005,7 +1127,9 @@
   {
     id: 'collection:firebug',
     scale: 0.0625,
-    palette: {"a": "#e8423a", "k": "#1e1a1a"},
+    palette: {"a": "#f44c42", "k": "#342c30"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36},
     layers: [
       ['..kk.k.', '.aaaaa.', 'aaaaaak', 'aaaaaak', 'aaaaaak', '.aaaaa.', '..kk.k.'],
       ['.......', '..aaa..', '.akaaa.', 'aaaakak', '.aaaka.', '..kaa..', '.......'],
@@ -1015,7 +1139,9 @@
   {
     id: 'collection:locust',
     scale: 0.0625,
-    palette: {"a": "#c8b45a", "b": "#8a7a3a", "e": "#3a2a1a"},
+    palette: {"a": "#d8c468", "b": "#9e8c44", "e": "#4c3824"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55},
     layers: [
       ['b.........b......', '.................', '......aaaa.......', '.................', 'b.........b......'],
       ['.b.....b...b.....', '.....aaaaaa......', '...aaaaaaaaaaa...', '.....aaaaaa......', '.b.....b...b.....'],
@@ -1028,7 +1154,9 @@
   {
     id: 'collection:mantis',
     scale: 0.0625,
-    palette: {"a": "#8ad45a", "b": "#6aa83a", "e": "#2a3a1a", "g": "#e8f6d8"},
+    palette: {"a": "#94e468", "b": "#6ec046", "e": "#344c22", "g": "#ecfae0"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..b....b....', '............', '............', '............', '..b....b....'],
       ['...b..b.....', '............', '............', '............', '...b..b.....'],
@@ -1043,7 +1171,9 @@
   {
     id: 'collection:wasp',
     scale: 0.0625,
-    palette: {"a": "#ffe02a", "k": "#1e1a1a", "g": "#f4f8ff"},
+    palette: {"a": "#ffe838", "k": "#342c2e", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '.........', '..aaka...', '..aaka...', '.........', '.........', '.........'],
       ['.........', '..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...', '.........', '.........'],
@@ -1056,7 +1186,9 @@
   {
     id: 'collection:wasp_body',
     scale: 0.0625,
-    palette: {"a": "#ffe02a", "k": "#1e1a1a", "g": "#f4f8ff"},
+    palette: {"a": "#ffe838", "k": "#342c2e", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '..aaka...', '..aaka...', '.........'],
       ['..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...'],
@@ -1068,7 +1200,9 @@
   {
     id: 'collection:wasp_wing_l',
     scale: 0.0625,
-    palette: {"a": "#ffe02a", "k": "#1e1a1a", "g": "#f4f8ff"},
+    palette: {"a": "#ffe838", "k": "#342c2e", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['ggg.', '.ggg'],
     ],
@@ -1076,7 +1210,9 @@
   {
     id: 'collection:wasp_wing_r',
     scale: 0.0625,
-    palette: {"a": "#ffe02a", "k": "#1e1a1a", "g": "#f4f8ff"},
+    palette: {"a": "#ffe838", "k": "#342c2e", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.ggg', 'ggg.'],
     ],
@@ -1084,7 +1220,9 @@
   {
     id: 'collection:honeybee',
     scale: 0.0625,
-    palette: {"a": "#e8a43a", "k": "#4a3020", "g": "#f4f8ff"},
+    palette: {"a": "#f4b042", "k": "#5c3c28", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '.........', '..aaka...', '..aaka...', '.........', '.........', '.........'],
       ['.........', '..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...', '.........', '.........'],
@@ -1097,7 +1235,9 @@
   {
     id: 'collection:honeybee_body',
     scale: 0.0625,
-    palette: {"a": "#e8a43a", "k": "#4a3020", "g": "#f4f8ff"},
+    palette: {"a": "#f4b042", "k": "#5c3c28", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.........', '..aaka...', '..aaka...', '.........'],
       ['..aaka...', '.kaakaakk', '.kaakaakk', '..aaka...'],
@@ -1109,7 +1249,9 @@
   {
     id: 'collection:honeybee_wing_l',
     scale: 0.0625,
-    palette: {"a": "#e8a43a", "k": "#4a3020", "g": "#f4f8ff"},
+    palette: {"a": "#f4b042", "k": "#5c3c28", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['ggg.', '.ggg'],
     ],
@@ -1117,7 +1259,9 @@
   {
     id: 'collection:honeybee_wing_r',
     scale: 0.0625,
-    palette: {"a": "#e8a43a", "k": "#4a3020", "g": "#f4f8ff"},
+    palette: {"a": "#f4b042", "k": "#5c3c28", "g": "#f6faff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "k": 0.36, "g": 0.55},
     layers: [
       ['.ggg', 'ggg.'],
     ],
@@ -1125,7 +1269,9 @@
   {
     id: 'collection:damselfly',
     scale: 0.0625,
-    palette: {"a": "#2a6ad8", "b": "#1a3a8a", "e": "#1a2a4a", "g": "#c8d4ee"},
+    palette: {"a": "#428cf4", "b": "#2a58b8", "e": "#223862", "g": "#dcf0ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..............', '..............', '..............', '..............', '..............', '..........aa..', '..............', '..............', '..............', '..............', '..............', '..............'],
       ['..............', '..............', '..............', '..............', '..............', '..........aa..', 'bababababaaaaa', '..........aa..', '..............', '..............', '..............', '..............', '..............'],
@@ -1135,7 +1281,9 @@
   {
     id: 'collection:damselfly_body',
     scale: 0.0625,
-    palette: {"a": "#2a6ad8", "b": "#1a3a8a", "e": "#1a2a4a", "g": "#c8d4ee"},
+    palette: {"a": "#428cf4", "b": "#2a58b8", "e": "#223862", "g": "#dcf0ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['..............', '..........aa..', '..............'],
       ['..........aa..', 'bababababaaaaa', '..........aa..'],
@@ -1145,7 +1293,9 @@
   {
     id: 'collection:damselfly_wing_l',
     scale: 0.0625,
-    palette: {"a": "#2a6ad8", "b": "#1a3a8a", "e": "#1a2a4a", "g": "#c8d4ee"},
+    palette: {"a": "#428cf4", "b": "#2a58b8", "e": "#223862", "g": "#dcf0ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -1153,7 +1303,9 @@
   {
     id: 'collection:damselfly_wing_r',
     scale: 0.0625,
-    palette: {"a": "#2a6ad8", "b": "#1a3a8a", "e": "#1a2a4a", "g": "#c8d4ee"},
+    palette: {"a": "#428cf4", "b": "#2a58b8", "e": "#223862", "g": "#dcf0ff"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "e": 0.55, "g": 0.55},
     layers: [
       ['.g.g.', 'gg.gg', 'gg.gg', 'gg.gg', 'gg.gg', '.g.g.'],
     ],
@@ -1161,7 +1313,9 @@
   {
     id: 'collection:caterpillar',
     scale: 0.0625,
-    palette: {"a": "#8ad45a", "b": "#6ab43a", "k": "#3a4a2a", "e": "#1e2a14"},
+    palette: {"a": "#94e468", "b": "#6ec446", "k": "#485c34", "e": "#2a3c1c"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "k": 0.36, "e": 0.55},
     layers: [
       ['............', '.kkakbkakbk.', '............'],
       ['.baabbaabba.', 'bbaabbaabaaa', '.baabbaabba.'],
@@ -1171,7 +1325,9 @@
   {
     id: 'collection:garden_spider',
     scale: 0.0625,
-    palette: {"a": "#b8864a", "b": "#7a5a34", "c": "#fff4e0", "e": "#1e1a1a"},
+    palette: {"a": "#cc9656", "b": "#926c40", "c": "#fff6e4", "e": "#342c2c"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36, "c": 0.55, "e": 0.55},
     layers: [
       ['...bb..bb', '...bb..bb', '.........', '.........', '..aa.....', '.........', '.........', '.........', '...bb..bb', '...bb..bb'],
       ['.........', '.........', '..aabbbb.', '.aaaa.b..', '.aaaabbb.', '.aaaa.b..', '..aa.....', '....bbbb.', '.........', '.........'],
@@ -1183,7 +1339,9 @@
   {
     id: 'collection:springtail',
     scale: 0.0625,
-    palette: {"a": "#5a6a9a", "b": "#3a4a7a"},
+    palette: {"a": "#7a94d8", "b": "#546eb0"},
+    round: {"subdiv": 1, "smooth": 2, "iso": 0.44},
+    gloss: {"a": 0.36, "b": 0.36},
     layers: [
       ['.aaa...', '.aaa...'],
       ['aaaaab.', 'aaaaab.'],

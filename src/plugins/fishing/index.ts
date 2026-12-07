@@ -28,14 +28,14 @@ const Config = z.object({
   maxNibbles: z.number().int().min(0).max(8).default(3).meta({ step: 1 }),
   gapMin: z.number().min(0.2).max(5).default(0.8).meta({ label: 'nibble gap min (s)', step: 0.1 }),
   gapMax: z.number().min(0.2).max(8).default(2.2).meta({ label: 'nibble gap max (s)', step: 0.1 }),
-  /** Seconds after the bite during which reeling hooks the fish. */
-  biteWindow: z.number().min(0.15).max(3).default(0.8).meta({ label: 'bite window (s)', step: 0.05 }),
+  /** Seconds after the bite during which reeling hooks the fish (+25% generous window). */
+  biteWindow: z.number().min(0.15).max(3).default(1.0).meta({ label: 'bite window (s)', step: 0.05 }),
   /** Neighbouring cells of the same water a shadow needs (rivers are narrow, the sea is wide). */
   inlandNeighbours: z.number().int().min(0).max(4).default(2).meta({ label: 'inland neighbours', step: 1 }),
   seaNeighbours: z.number().int().min(0).max(4).default(3).meta({ label: 'sea neighbours', step: 1 }),
-  /** If no fish noticed the bobber after this many seconds, one may swim in from nearby (small ponds, river mouths). */
-  helpAfter: z.number().min(0).max(60).default(5).meta({ label: 'fish swims in after (s)', step: 0.5 }),
-  helpChance: z.number().min(0).max(1).default(0.85).meta({ label: 'swim-in chance', step: 0.05 }),
+  /** If no fish noticed the bobber after this many seconds, one swims in from nearby (deterministic). */
+  helpAfter: z.number().min(0).max(60).default(4.5).meta({ label: 'fish swims in after (s)', step: 0.5 }),
+  helpChance: z.number().min(0).max(1).default(1.0).meta({ label: 'swim-in chance', step: 0.05 }),
   /** Seconds a new shadow takes to fade in. */
   fadeIn: z.number().min(0.05).max(5).default(1.2).meta({ label: 'fade in (s)', step: 0.05 }),
   shake: z.number().min(0).max(0.5).default(0.07).meta({ label: 'bite shake', step: 0.01 }),
