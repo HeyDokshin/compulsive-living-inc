@@ -148,6 +148,11 @@ export class HdrFX {
     }
   }
 
+  /** Soft directional sun shafts across the outdoor air (zero indoors or at night). */
+  setSunShafts(r: number, g: number, b: number, dx: number, dy: number, strength: number, time: number): void {
+    this.haze?.setSunShafts(r, g, b, dx, dy, this.hazeOn ? strength : 0, time)
+  }
+
   private updateFocus(fx: FxConfig): void {
     const f = fx.focus
     if (this.dof) {

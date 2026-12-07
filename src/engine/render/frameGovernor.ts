@@ -28,10 +28,20 @@ export interface GovernorSettings {
 
 export type GovernorVerdict = 'none' | 'scale' | 'drop'
 
+export interface FrameTiming {
+  /** Synchronous CPU render work for the previous frame (seconds), if measured. */
+  cpuTime?: number
+  /** Hardware GPU timer query duration for the frame (seconds), if supported by the browser. */
+  gpuTime?: number
+}
+
 export class FrameGovernor {
   /** Share of the full resolution to draw at. */
   scale = 1
   private sum = 0
+  private cpuSum = 0
+  private gpuSum = 0
+  private gpuSamples = 0
   private frames = 0
   private elapsed = 0
   private calm = 0
@@ -43,26 +53,41 @@ export class FrameGovernor {
   /** Start over at full resolution (a new quality level, a resized window). */
   reset(): void {
     this.scale = 1
-    this.sum = this.frames = this.elapsed = this.calm = this.slow = 0
+    this.sum = this.cpuSum = this.gpuSum = this.gpuSamples = this.frames = this.elapsed = this.calm = this.slow = 0
     this.failedAt = 2
     this.failedFor = 0
   }
 
   /**
-   * One frame took `dt` seconds. Returns 'scale' when `scale` changed, 'drop' when the quality should
-   * go down a level (the scale is back at 1 for it), else 'none'.
+   * One frame took `dt` seconds. Optional `timing` separates GPU load from CPU work so dynamic
+   * resolution only steps down on GPU-bound pressure rather than blurring the scene during CPU spikes.
+   * Returns 'scale' when `scale` changed, 'drop' when the quality should go down a level, else 'none'.
    */
-  update(dt: number, s: GovernorSettings): GovernorVerdict {
+  update(dt: number, s: GovernorSettings, timing?: FrameTiming): GovernorVerdict {
     this.failedFor = Math.max(0, this.failedFor - Math.min(dt, s.hitch))
     if (dt <= 0 || dt > s.hitch) return 'none'
     this.sum += dt
+    if (timing?.cpuTime !== undefined && timing.cpuTime >= 0) this.cpuSum += Math.min(timing.cpuTime, dt)
+    if (timing?.gpuTime !== undefined && timing.gpuTime > 0) {
+      this.gpuSum += timing.gpuTime
+      this.gpuSamples++
+    }
     this.frames++
     this.elapsed += dt
     if (this.elapsed < s.interval) return 'none'
     const mean = this.sum / this.frames
-    this.sum = this.frames = this.elapsed = 0
+    const meanCpu = this.cpuSum / this.frames
+    const hasGpu = this.gpuSamples > 0
+    const meanGpu = hasGpu ? this.gpuSum / this.gpuSamples : 0
+    this.sum = this.cpuSum = this.gpuSum = this.gpuSamples = this.frames = this.elapsed = 0
     const budget = 1 / s.targetFps
-    if (mean > budget * (1 + s.headroom)) {
+    const limit = budget * (1 + s.headroom)
+    // When hardware GPU timer queries are available, only treat the frame as GPU-bound if GPU time
+    // itself is over budget. Otherwise (Safari / WebKit / software GL), avoid scaling down resolution
+    // when synchronous CPU work alone accounts for >= 85% of the frame time (CPU-bound hitch).
+    const cpuBound = hasGpu ? meanGpu <= limit : meanCpu > budget && meanCpu >= mean * 0.85
+    const gpuOverBudget = hasGpu ? meanGpu > limit : mean > limit && !cpuBound
+    if (gpuOverBudget) {
       this.calm = 0
       if (this.scale - s.step >= s.minScale - 1e-6) {
         this.failedAt = this.scale
@@ -77,7 +102,7 @@ export class FrameGovernor {
       return 'none'
     }
     this.slow = 0
-    if (this.scale < 1 && ++this.calm >= s.calmToRaise) {
+    if (this.scale < 1 && mean <= limit && ++this.calm >= s.calmToRaise) {
       this.calm = 0
       const next = round(Math.min(1, this.scale + s.step))
       if (next >= this.failedAt - 1e-6 && this.failedFor > 0) return 'none'

@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks'
 import type { Game } from '../Game'
+import { t as tr } from '../i18n/i18n'
 import { Button } from '../ui/components'
 import { SavesTab } from './SavesTab'
 import { SettingsTab } from './SettingsTab'
 
 const TABS = [
-  { id: 'saves', label: 'Острова' },
-  { id: 'settings', label: 'Настройки' },
+  { id: 'saves', key: 'menu.islands' },
+  { id: 'settings', key: 'menu.settings' },
 ] as const
 
 /** Esc menu with tabs. */
@@ -16,14 +17,14 @@ export function GameMenu({ game }: { game: Game }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: 'min(600px, 84vw)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '6px', background: 'var(--ui-bg-2)', padding: '4px', borderRadius: '999px', alignSelf: 'flex-start' }}>
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              key={t.id}
-              class={`cl-btn${tab === t.id ? '' : ' secondary'}`}
+              key={item.id}
+              class={`cl-btn${tab === item.id ? '' : ' secondary'}`}
               style={{ boxShadow: 'none', padding: '6px 16px' }}
-              onClick={() => setTab(t.id)}
+              onClick={() => setTab(item.id)}
             >
-              {t.label}
+              {tr(item.key)}
             </button>
           ))}
         </div>
@@ -32,7 +33,7 @@ export function GameMenu({ game }: { game: Game }) {
             <e.component key={e.key} />
           ))}
           <Button secondary onClick={() => void game.title.leaveGame()}>
-            Главное меню
+            {tr('menu.title')}
           </Button>
         </div>
       </div>

@@ -184,8 +184,15 @@ export default definePlugin({
     const blocks = api.registry('blocks')
     const liquidCache = new Map<string, boolean>()
     api.registry('blocks').onChange(() => liquidCache.clear())
+    const blockedCtx = { x: 0, y: 0, z: 0 }
     const query: WorldQuery = {
-      solid: (x, y, z) => api.world.isSolid(x, y, z) || api.hooks.run('movement:blocked', false, { x, y, z }),
+      solid: (x, y, z) => {
+        if (api.world.isSolid(x, y, z)) return true
+        blockedCtx.x = x
+        blockedCtx.y = y
+        blockedCtx.z = z
+        return api.hooks.run('movement:blocked', false, blockedCtx)
+      },
       liquid: (x, y, z) => {
         const id = api.world.getBlock(x, y, z)
         let v = liquidCache.get(id)
@@ -351,8 +358,15 @@ export default definePlugin({
 
   start(api) {
     const cfg = api.config.define(Config)
+    const blockedCtx = { x: 0, y: 0, z: 0 }
     const query: WorldQuery = {
-      solid: (x, y, z) => api.world.isSolid(x, y, z) || api.hooks.run('movement:blocked', false, { x, y, z }),
+      solid: (x, y, z) => {
+        if (api.world.isSolid(x, y, z)) return true
+        blockedCtx.x = x
+        blockedCtx.y = y
+        blockedCtx.z = z
+        return api.hooks.run('movement:blocked', false, blockedCtx)
+      },
       liquid: (x, y, z) => api.registry('blocks').isTagged(api.world.getBlock(x, y, z), '#core:liquid'),
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.

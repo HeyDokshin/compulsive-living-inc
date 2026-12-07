@@ -1,4 +1,5 @@
 import type { Game } from '../Game'
+import { setLocale, type Locale } from '../i18n/i18n'
 import { uiPrefs } from '../ui/prefs'
 import { createLogger } from '../util/log'
 
@@ -30,6 +31,8 @@ export interface UserSettings {
   uiScale: number
   /** Dialogue text at once instead of letter by letter. */
   instantText: boolean
+  /** UI & content language (Stage 17). */
+  locale: Locale
   /** Keys the player changed: action id → codes. */
   bindings: Record<string, string[]>
   /** Options of plugins: id → value. */
@@ -51,6 +54,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   cameraMode: 'ortho',
   uiScale: 1,
   instantText: false,
+  locale: 'ru',
   bindings: {},
   options: {},
 }
@@ -258,6 +262,7 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     game.config.set('engine', 'camera.shake', s.cameraShake ? 1 : 0)
     game.config.set('engine', 'camera.mode', s.cameraMode === 'miniature' ? 'miniature' : 'ortho')
     uiPrefs.instantText.value = s.instantText
+    setLocale(s.locale)
     document.documentElement.style.setProperty('--ui-zoom', String(s.uiScale))
     game.input.setBindings(s.bindings)
     game.options.values.value = s.options

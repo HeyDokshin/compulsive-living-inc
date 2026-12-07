@@ -1,26 +1,15 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
+import { LOCALES, t } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
 import { UI_SCALES, deviceInfo, loadUserSettings, resolveQuality, updateUserSettings, type QualityChoice, type UserSettings } from './settings'
 
-const QUALITY: Array<{ id: QualityChoice; label: string; hint: string }> = [
-  { id: 'auto', label: 'Авто', hint: 'по устройству; понижается, если кадры не успевают' },
-  { id: 'low', label: 'Низкое', hint: 'без теней и эффектов, ровный мир' },
-  { id: 'medium', label: 'Среднее', hint: 'HDR, мягкие тени, AO в полразрешения, tilt-shift' },
-  { id: 'high', label: 'Высокое', hint: 'HDR, AO, свечение, глубина резкости' },
-  { id: 'ultra', label: 'Ультра', hint: 'всё на максимум: MSAA, тени 4K, точный AO' },
-]
+const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
 
-const PAGES = [
-  ['picture', 'Картинка'],
-  ['sound', 'Звук'],
-  ['interface', 'Интерфейс'],
-  ['keys', 'Управление'],
-  ['island', 'Остров'],
-] as const
+const PAGE_IDS = ['picture', 'sound', 'interface', 'keys', 'island'] as const
 
 function Row({ label, children }: { label: string; children: ComponentChildren }) {
   return (
@@ -34,7 +23,7 @@ function Row({ label, children }: { label: string; children: ComponentChildren }
 /** Menu tab «Настройки»: picture, sound, interface, keys — stored per device, not in saves. */
 export function SettingsTab({ game }: { game: Game }) {
   const [s, setS] = useState<UserSettings>(loadUserSettings)
-  const [page, setPage] = useState<(typeof PAGES)[number][0]>('picture')
+  const [page, setPage] = useState<(typeof PAGE_IDS)[number]>('picture')
   const set = (patch: Partial<UserSettings>) => setS(updateUserSettings(game, patch))
   const slider = (key: 'master' | 'sfx' | 'ui' | 'ambient' | 'music', label: string) => (
     <input
@@ -60,54 +49,63 @@ export function SettingsTab({ game }: { game: Game }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '480px' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
-        {PAGES.map(([id, label]) => (
+        {PAGE_IDS.map((id) => (
           <Button key={id} secondary={page !== id} onClick={() => setPage(id)}>
-            {label}
+            {t(`settings.${id}`)}
           </Button>
         ))}
       </div>
       {page === 'picture' && (
         <>
-          <Row label="Качество графики">
+          <Row label={t('settings.quality')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {QUALITY.map((q) => (
-                <Button key={q.id} secondary={s.quality !== q.id} onClick={() => set({ quality: q.id })}>
-                  {q.label}
+              {QUALITY_IDS.map((qid) => (
+                <Button key={qid} secondary={s.quality !== qid} onClick={() => set({ quality: qid })}>
+                  {t(`settings.quality.${qid}`)}
                 </Button>
               ))}
             </div>
           </Row>
           <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', textAlign: 'right', marginTop: '-4px' }}>
-            {QUALITY.find((q) => q.id === s.quality)?.hint}
-            {s.quality === 'auto' && ` · сейчас: ${QUALITY.find((q) => q.id === resolveQuality(s, deviceInfo(game)))?.label}`}
+            {t(`settings.quality.${s.quality}.hint`)}
+            {s.quality === 'auto' && ` · ${t('settings.quality.now', { label: t(`settings.quality.${resolveQuality(s, deviceInfo(game))}`) })}`}
           </div>
-          <Row label="Камера">
+          <Row label={t('settings.camera')}>
             <div style={{ display: 'flex', gap: '6px' }}>
               <Button secondary={s.cameraMode !== 'ortho'} onClick={() => set({ cameraMode: 'ortho' })}>
-                Изометрия
+                {t('settings.camera.ortho')}
               </Button>
               <Button secondary={s.cameraMode !== 'miniature'} onClick={() => set({ cameraMode: 'miniature' })}>
-                Миниатюра
+                {t('settings.camera.miniature')}
               </Button>
             </div>
           </Row>
-          <Row label="Тряска камеры">{check('cameraShake', 'Тряска камеры')}</Row>
-          <Row label="Показывать FPS">{check('showFps', 'Показывать FPS')}</Row>
+          <Row label={t('settings.cameraShake')}>{check('cameraShake', t('settings.cameraShake'))}</Row>
+          <Row label={t('settings.showFps')}>{check('showFps', t('settings.showFps'))}</Row>
         </>
       )}
       {page === 'sound' && (
         <>
-          <Row label="Общая громкость">{slider('master', 'Общая громкость')}</Row>
-          <Row label="Звуки мира">{slider('sfx', 'Звуки мира')}</Row>
-          <Row label="Музыка">{slider('music', 'Музыка')}</Row>
-          <Row label="Природа (прибой, птицы)">{slider('ambient', 'Природа')}</Row>
-          <Row label="Звуки интерфейса">{slider('ui', 'Звуки интерфейса')}</Row>
-          <Row label="Без звука">{check('muted', 'Без звука')}</Row>
+          <Row label={t('settings.master')}>{slider('master', t('settings.master'))}</Row>
+          <Row label={t('settings.sfx')}>{slider('sfx', t('settings.sfx'))}</Row>
+          <Row label={t('settings.music')}>{slider('music', t('settings.music'))}</Row>
+          <Row label={t('settings.ambient')}>{slider('ambient', t('settings.ambient'))}</Row>
+          <Row label={t('settings.uiSound')}>{slider('ui', t('settings.uiSound'))}</Row>
+          <Row label={t('settings.muted')}>{check('muted', t('settings.muted'))}</Row>
         </>
       )}
       {page === 'interface' && (
         <>
-          <Row label="Размер интерфейса">
+          <Row label={t('settings.language')}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {LOCALES.map((loc) => (
+                <Button key={loc.id} secondary={s.locale !== loc.id} onClick={() => set({ locale: loc.id })}>
+                  {loc.label}
+                </Button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('settings.uiScale')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {UI_SCALES.map((k) => (
                 <Button key={k} secondary={s.uiScale !== k} onClick={() => set({ uiScale: k })}>
@@ -116,7 +114,7 @@ export function SettingsTab({ game }: { game: Game }) {
               ))}
             </div>
           </Row>
-          <Row label="Реплики сразу целиком">{check('instantText', 'Реплики сразу целиком')}</Row>
+          <Row label={t('settings.instantText')}>{check('instantText', t('settings.instantText'))}</Row>
         </>
       )}
       {page === 'island' &&

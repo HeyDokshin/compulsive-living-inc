@@ -200,6 +200,17 @@ export class Input {
     this.heldPressed.clear()
   }
 
+  /** Clear all held keys, touch holds, and gamepad buttons/stick (used on window blur, tab hide, or gamepad disconnect). */
+  clearHeld(): void {
+    this.down.clear()
+    this.pressed.clear()
+    this.held.clear()
+    this.heldPressed.clear()
+    this.padDown.clear()
+    this.stick.x = 0
+    this.stick.y = 0
+  }
+
   /**
    * Read the first connected gamepad (call once per tick). Buttons become codes `Pad0`, `Pad1`…
    * (standard mapping: Pad0 = A/Cross, Pad1 = B/Circle, Pad12–15 = d-pad), usable in bindings.
@@ -296,9 +307,17 @@ export class Input {
       e.preventDefault()
     }
     const blur = () => {
-      this.down.clear()
-      this.held.clear()
+      this.clearHeld()
       gestures.cancel()
+    }
+    const vis = () => {
+      if (document.hidden) blur()
+    }
+    const padLost = () => {
+      for (const code of this.padDown) this.down.delete(code)
+      this.padDown.clear()
+      this.stick.x = 0
+      this.stick.y = 0
     }
     const mm = (e: MouseEvent) => {
       this.pointer.x = e.clientX
@@ -312,6 +331,8 @@ export class Input {
     window.addEventListener('keydown', kd)
     window.addEventListener('keyup', ku)
     window.addEventListener('blur', blur)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', vis)
+    window.addEventListener('gamepaddisconnected', padLost)
     target.addEventListener('mousedown', md)
     window.addEventListener('mouseup', mu)
     target.addEventListener('wheel', wh, { passive: false })
@@ -327,6 +348,8 @@ export class Input {
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)
       window.removeEventListener('blur', blur)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', vis)
+      window.removeEventListener('gamepaddisconnected', padLost)
       target.removeEventListener('mousedown', md)
       window.removeEventListener('mouseup', mu)
       target.removeEventListener('wheel', wh)
