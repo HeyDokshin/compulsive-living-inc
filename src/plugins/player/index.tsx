@@ -11,6 +11,7 @@
  */
 import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
 import { boxHits, gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import { SnowFootprints } from './footprints'
 
 declare module '@sdk' {
   interface Components {
@@ -207,6 +208,8 @@ export default definePlugin({
     const body: Body = { x: 0, y: 0, z: 0, vy: 0, grounded: false }
 
     const dir = new api.render.three.Vector3()
+    // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
+    const footprints = new SnowFootprints(api)
     let stepDist = 0
     api.systems.add({
       id: 'move',
@@ -321,8 +324,10 @@ export default definePlugin({
               const sound = blocks.get(under)?.sounds?.step
               if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
               if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
+              footprints.step(t.x, t.y, t.z, t.rotY)
             }
           } else stepDist = 0.6
+          footprints.update(dt)
           // Face where the body actually goes.
           if (Math.hypot(p.vx, p.vz) > 0.1) {
             const want = Math.atan2(p.vx, p.vz)

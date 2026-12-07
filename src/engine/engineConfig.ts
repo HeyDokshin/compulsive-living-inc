@@ -48,8 +48,8 @@ export const EngineConfigSchema = z.object({
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
       viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
       zoom: z.number().min(0.1).max(8).default(4.6).meta({ step: 0.05 }),
-      minZoom: z.number().min(0.05).max(10).default(0.2).meta({ step: 0.05 }),
-      maxZoom: z.number().min(0.1).max(10).default(6).meta({ step: 0.05 }),
+      minZoom: z.number().min(0.05).max(10).default(1.8).meta({ step: 0.05 }),
+      maxZoom: z.number().min(0.1).max(10).default(5.8).meta({ step: 0.05 }),
       zoomSpeed: z.number().min(0).max(0.01).default(0.0015).meta({ step: 0.0001 }),
       zoomSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'zoom smoothing', step: 0.5 }),
       rotateSmoothing: z.number().min(1).max(40).default(12).meta({ step: 0.5 }),
@@ -77,7 +77,7 @@ export const EngineConfigSchema = z.object({
       /** Size of a shadow texel (blocks) that `style.shadowSoftness` is tuned for. */
       softnessTexel: z.number().min(0.005).max(0.2).default(0.03).meta({ label: 'softness texel', step: 0.005 }),
       /** Blocks around the picture where things are still drawn. */
-      cullMargin: z.number().min(0).max(60).default(6).meta({ label: 'cull margin', step: 1 }),
+      cullMargin: z.number().min(0).max(60).default(4).meta({ label: 'cull margin', step: 1 }),
       shadowMapSize: z.number().int().min(256).max(4096).default(2048).meta({ label: 'shadow map size', step: 256 }),
       /** Antialiasing samples of the post-processing target (0 = off). */
       msaa: z.number().int().min(0).max(8).default(4).meta({ label: 'MSAA samples', step: 1 }),

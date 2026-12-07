@@ -87,8 +87,8 @@ const Config = z.object({
       sway: z.number().min(0).max(0.3).default(0.04).meta({ step: 0.005 }),
     })
     .prefault({}),
-  /** Region size (blocks) of the grass meshes: whole regions off screen are skipped. */
-  region: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
+  /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
+  region: z.number().int().min(8).max(128).default(16).meta({ step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('core:sand'),
@@ -100,19 +100,33 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Живой луг: трава, клевер, камешки, ракушки, тростник и кувшинки',
   dependsOn: ['terrain'],
-  optionalDependsOn: ['seasons', 'trails'],
+  optionalDependsOn: ['seasons', 'trails', 'items', 'weeds'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const view = new MeadowView(api, cfg)
+    const blocks = api.registry('blocks')
+    const trimmed = new Set<number>()
+    const cellKey = (x: number, z: number) => x * 65536 + z
     let meadow: Meadow | undefined
     let ground: MeadowGround | undefined
     let dirty = true
     let density = -1
+
+    api.save.register<{ trimmed: number[] }>({
+      version: 1,
+      save: () => ({ trimmed: [...trimmed] }),
+      load: (d) => {
+        trimmed.clear()
+        for (const k of d.trimmed ?? []) trimmed.add(k)
+        dirty = true
+      },
+    })
+
     const rebuild = () => {
       dirty = false
       density = api.render.vegetationDensity
-      ground = readGround(api, cfg, ground)
+      ground = readGround(api, cfg, trimmed, ground)
       meadow = growMeadow(
         ground,
         api.world.seed,
@@ -140,10 +154,44 @@ export default definePlugin({
       },
     })
     const soon = () => void (dirty = true)
-    api.events.on('world:generated', soon)
+    api.events.on('world:generated', () => {
+      trimmed.clear()
+      soon()
+    })
     api.events.on('session:started', soon)
     api.events.on('world:blockChanged', soon)
     api.events.on('trails:changed', soon)
+
+    // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).
+    api.registry('interactions').register({
+      id: 'meadow:pull_grass',
+      tool: null,
+      block: '#core:flora_soil',
+      priority: 25,
+      anim: 'pickup',
+      sound: 'weeds:pull',
+      particles: 'weeds:pull',
+      label: 'Выдернуть траву',
+      when: (ctx) => {
+        if (api.interiors.current) return false
+        if (trimmed.has(cellKey(ctx.x, ctx.z))) return false
+        if (api.world.blockerAt(ctx.x, ctx.z)) return false
+        if (api.render.groundLift(ctx.x + 0.5, ctx.z + 0.5) > 0.03) return false
+        return blocks.isTagged(ctx.block, cfg.lawn)
+      },
+      run: (ctx) => {
+        if (api.services.has('items:inventory')) {
+          const inv = api.services.get('items:inventory')
+          const itemId = api.registry('items').has('weeds:weeds') ? 'weeds:weeds' : null
+          if (itemId && inv.add(ctx.actor, itemId, 1) < 1) {
+            api.ui.toast('Карманы полны')
+            return false
+          }
+        }
+        trimmed.add(cellKey(ctx.x, ctx.z))
+        dirty = true
+      },
+    })
     api.config.onChange(() => {
       view.reshape()
       soon()
@@ -164,7 +212,7 @@ export default definePlugin({
 })
 
 /** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
-function readGround(api: PluginApi, cfg: Config, out?: MeadowGround): MeadowGround {
+function readGround(api: PluginApi, cfg: Config, trimmed: ReadonlySet<number>, out?: MeadowGround): MeadowGround {
   const w = api.world
   const { sizeX, sizeZ } = w
   const n = sizeX * sizeZ
@@ -183,7 +231,7 @@ function readGround(api: PluginApi, cfg: Config, out?: MeadowGround): MeadowGrou
       const y = w.surfaceY(x, z)
       g.land[i] = y
       g.surface[i] = 0
-      g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
+      g.blocked![i] = w.blockerAt(x, z) || trimmed.has(x * 65536 + z) ? 1 : 0
       g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
       let top = y
       while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++
@@ -473,8 +521,8 @@ class MeadowView {
       const n = m.counts[k]!
       if (!n) continue
       const a = m.items[k]!
-      // the grass in regions (each culled as a whole); the rest is sparse: one mesh each
-      const split = k === Kind.Tuft
+      // split dense meadow layers into 16×16 culled regions so off-screen flora is skipped completely
+      const split = k === Kind.Tuft || k === Kind.Bloom || k === Kind.Clover || k === Kind.Bush || k === Kind.Reed
       const buckets = split ? rx * rz : 1
       const per = new Int32Array(buckets)
       const which = (i: number) =>

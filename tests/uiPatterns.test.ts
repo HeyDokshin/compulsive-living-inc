@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { patternCss, patternFor, patternUrl, UI_PATTERNS } from '../src/engine/ui/patterns'
+import { patternCss, patternFor, patternUrl, UI_PATTERNS, waveEdgeCss, waveMask } from '../src/engine/ui/patterns'
 
 describe('ui patterns', () => {
   it('every pattern is a valid, encoded svg tile in its color', () => {
@@ -18,5 +18,16 @@ describe('ui patterns', () => {
     expect(new Set(['a', 'b', 'shop', 'phone', 'craft', 'map', 'quests', 'museum'].map(patternFor)).size).toBeGreaterThan(2)
     const css = patternCss('#000', '#fff')
     for (const p of UI_PATTERNS) expect(css).toContain(`[data-pattern='${p}']`)
+  })
+
+  it('builds smooth cubic wave masks and 4-edge flowing wave ribbons', () => {
+    const mask = waveMask()
+    expect(mask.startsWith('url("data:image/svg+xml,')).toBe(true)
+    const svg = decodeURIComponent(mask.slice(24, -2))
+    expect(svg).toContain('viewBox="0 0 144 144"')
+    expect(svg).not.toContain('Q') // smooth cubic Bézier waves, no quadratic cusps
+
+    const edge = waveEdgeCss('ui-edge', 'rgba(200,170,130,.5)', 'rgba(94,201,167,.6)')
+    for (const side of ['t', 'r', 'b', 'l']) expect(edge).toContain(`--ui-edge-${side}: url("data:image/svg+xml,`)
   })
 })

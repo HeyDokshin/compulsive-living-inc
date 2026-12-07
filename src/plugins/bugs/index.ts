@@ -18,13 +18,13 @@ const Config = z.object({
   /** Bugs never appear closer than this to the player. */
   minSpawnDistance: z.number().min(0).max(20).default(5).meta({ label: 'min spawn distance', step: 0.5 }),
   /** A walking player scares bugs closer than this (blocks); sneaking never does. */
-  walkScareRadius: z.number().min(0).max(10).default(1).meta({ label: 'scare radius: walking', step: 0.1 }),
+  walkScareRadius: z.number().min(0).max(10).default(0.45).meta({ label: 'scare radius: walking', step: 0.1 }),
   /** A running player scares bugs closer than this (blocks). */
-  runScareRadius: z.number().min(0).max(10).default(3).meta({ label: 'scare radius: running', step: 0.1 }),
+  runScareRadius: z.number().min(0).max(10).default(2.4).meta({ label: 'scare radius: running', step: 0.1 }),
   /** A missed net swing scares bugs this close (blocks). */
-  missScareRadius: z.number().min(0).max(10).default(3).meta({ label: 'scare radius: miss', step: 0.1 }),
+  missScareRadius: z.number().min(0).max(10).default(2.5).meta({ label: 'scare radius: miss', step: 0.1 }),
   /** The net catches bugs this close to the swing point in front of the player. */
-  netReach: z.number().min(0.3).max(3).default(1.05).meta({ label: 'net reach', step: 0.05 }),
+  netReach: z.number().min(0.3).max(3).default(1.8).meta({ label: 'net reach', step: 0.05 }),
   scale: z.number().min(0.2).max(2).default(0.95).meta({ label: 'bug scale', step: 0.05 }),
   /** Brightness of glowing bugs (fireflies, moths) at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
@@ -254,15 +254,18 @@ export default definePlugin({
     // --- net -------------------------------------------------------------------------------------
     const inReach = (ctx: { actor: Entity; x: number; z: number }) => {
       const t = ctx.actor.transform!
-      // the net sweeps the cell in front: anything near its center or right in front of the actor
-      const fx = t.x + Math.sin(t.rotY) * 0.95
-      const fz = t.z + Math.cos(t.rotY) * 0.95
+      // the net sweeps the arc in front of the actor and around the target cell (generous for fluttering butterflies)
+      const fx = t.x + Math.sin(t.rotY) * 1.05
+      const fz = t.z + Math.cos(t.rotY) * 1.05
       let best: Bug | null = null
       let bestD = cfg.netReach
       for (const b of bugs) {
-        if (b.fleeing) continue
-        if (b.y - t.y > 2.8 || b.y - t.y < -1.2) continue
-        const d = Math.min(Math.hypot(b.x - fx, b.z - fz), Math.hypot(b.x - (ctx.x + 0.5), b.z - (ctx.z + 0.5)))
+        if (b.fleeing > 0.45) continue
+        if (b.y - t.y > 3.4 || b.y - t.y < -1.4) continue
+        const dSwing = Math.hypot(b.x - fx, b.z - fz)
+        const dCell = Math.hypot(b.x - (ctx.x + 0.5), b.z - (ctx.z + 0.5))
+        const dSelf = Math.hypot(b.x - t.x, b.z - t.z)
+        const d = Math.min(dSwing, dCell, dSelf <= 1.35 ? dSelf : Infinity)
         if (d < bestD) ((best = b), (bestD = d))
       }
       return best
