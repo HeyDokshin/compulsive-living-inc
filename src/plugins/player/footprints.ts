@@ -28,11 +28,11 @@ function footprintTexture(T: PluginApi['render']['three']) {
   ctx.save()
   ctx.translate(32, 32)
   ctx.scale(0.68, 1.0)
-  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 26)
-  g.addColorStop(0, 'rgba(92, 114, 152, 0.44)')
-  g.addColorStop(0.55, 'rgba(104, 128, 168, 0.30)')
-  g.addColorStop(0.85, 'rgba(130, 152, 190, 0.10)')
-  g.addColorStop(1, 'rgba(130, 152, 190, 0)')
+  const g = ctx.createRadialGradient(0, 0, 5, 0, 0, 27)
+  g.addColorStop(0, 'rgba(68, 92, 136, 0.62)')
+  g.addColorStop(0.55, 'rgba(84, 110, 154, 0.44)')
+  g.addColorStop(0.85, 'rgba(116, 140, 182, 0.16)')
+  g.addColorStop(1, 'rgba(116, 140, 182, 0)')
   ctx.fillStyle = g
   ctx.beginPath()
   ctx.arc(0, 0, 26, 0, Math.PI * 2)
@@ -65,7 +65,7 @@ export class SnowFootprints {
     this.up = new T.Vector3(0, 1, 0)
     this.zeroMat = new T.Matrix4().makeScale(0, 0, 0)
 
-    const geo = new T.PlaneGeometry(0.26, 0.34)
+    const geo = new T.PlaneGeometry(0.3, 0.38)
     geo.rotateX(-Math.PI / 2)
     const tex = footprintTexture(T)
     const mat = api.render.stylize(
@@ -74,8 +74,8 @@ export class SnowFootprints {
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
       }),
     )
     const mesh = new T.InstancedMesh(geo, mat, MAX_PRINTS)
@@ -101,22 +101,23 @@ export class SnowFootprints {
   /** Stamp a footprint if the player is outdoors on snow. */
   step(x: number, y: number, z: number, rotY: number): void {
     if (this.api.interiors.current) return
-    const lift = this.api.render.groundLift(x, z)
-    if (lift <= 0.01) return
     this.side = -this.side
     // Perpendicular to facing direction for left/right boot placement
-    const rx = Math.cos(rotY) * FOOT_OFFSET * this.side
-    const rz = -Math.sin(rotY) * FOOT_OFFSET * this.side
+    const fx = x + Math.cos(rotY) * FOOT_OFFSET * this.side
+    const fz = z - Math.sin(rotY) * FOOT_OFFSET * this.side
+    const lift = this.api.render.groundLift(fx, fz)
+    if (lift <= 0.002) return
     const p = this.prints[this.cursor]!
     if (!p.alive) this.active++
-    p.x = x + rx
-    p.y = y + lift + 0.012
-    p.z = z + rz
+    p.x = fx
+    p.y = y + lift + 0.045
+    p.z = fz
     p.rotY = rotY
     p.age = 0
     p.alive = true
+    const slot = this.cursor
     this.cursor = (this.cursor + 1) % MAX_PRINTS
-    this.writeSlot(this.cursor === 0 ? MAX_PRINTS - 1 : this.cursor - 1, p, 1)
+    this.writeSlot(slot, p, 1)
     this.mesh.instanceMatrix.needsUpdate = true
   }
 

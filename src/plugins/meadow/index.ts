@@ -183,7 +183,8 @@ export default definePlugin({
         if (api.services.has('items:inventory')) {
           const inv = api.services.get('items:inventory')
           const itemId = api.registry('items').has('weeds:weeds') ? 'weeds:weeds' : null
-          if (itemId && inv.add(ctx.actor, itemId, 1) < 1) {
+          // inv.add() returns the leftover count that did NOT fit (0 = added cleanly)
+          if (itemId && inv.add(ctx.actor, itemId, 1) > 0) {
             api.ui.toast('Карманы полны')
             return false
           }
@@ -191,6 +192,12 @@ export default definePlugin({
         trimmed.add(cellKey(ctx.x, ctx.z))
         dirty = true
       },
+    })
+    // Pulling a weed entity also clears any meadow grass tufts on that same cell
+    api.events.on('interaction:performed', ({ id, ctx }) => {
+      if (id !== 'weeds:pull') return
+      trimmed.add(cellKey(ctx.x, ctx.z))
+      dirty = true
     })
     api.config.onChange(() => {
       view.reshape()
