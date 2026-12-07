@@ -816,14 +816,14 @@ const CSS = `
   border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .18); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; }
 .cl-intro-skip:hover { background: rgba(255, 255, 255, .3); }
 .cl-ui[data-touch] .cl-intro-skip { padding: 12px 18px; }
-.cl-intro-gift { position: absolute; left: 50%; top: max(9vh, 60px); transform: translateX(-50%); display: flex; gap: 14px; align-items: center;
+.cl-intro-gift { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(9vh, 60px); display: flex; gap: 14px; align-items: center;
   background: rgba(255, 250, 240, .97); border-radius: 24px; padding: 12px 20px 12px 12px; box-shadow: var(--ui-shadow); max-width: min(520px, 92vw);
   animation: cl-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
 .cl-intro-gift img { width: 64px; height: 64px; border-radius: 18px; background: #fff1dc; padding: 6px; flex: none; }
 .cl-intro-gift b { display: block; font: 900 20px var(--ui-font); }
 .cl-intro-gift span { display: block; font: 600 14px/1.35 var(--ui-font); opacity: .8; }
 .cl-intro-gift i { font-style: normal; color: var(--ui-accent); }
-.cl-intro-hint { position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(460px, 90vw);
+.cl-intro-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 10px 18px; box-shadow: var(--ui-shadow); font: 700 15px/1.35 var(--ui-font);
   text-align: center; animation: cl-pop .3s ease-out; pointer-events: none; }
 .cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }

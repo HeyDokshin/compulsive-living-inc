@@ -3,9 +3,9 @@ import { patternCss, waveEdgeCss, waveMask } from './patterns'
 /** Shared look of all game UI: sunlit cream panels, flowing wave edges, slowly drifting light patterns, warm espresso text, liquid-glass HUD. */
 export const UI_CSS = /* css */ `
 ${patternCss('rgba(184, 140, 92, .085)', 'rgba(255, 255, 255, .24)')}
-${waveEdgeCss('ui-edge', '#fffdf8', '#fdf9f0', '#faf1e2', 'ripple', 160, 8)}
-${waveEdgeCss('ui-roll', '#fffdf8', '#fdf9f0', '#faf1e2', 'roll', 180, 9)}
-${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)}
+${waveEdgeCss('ui-edge', '#fffdf8', '#fdf9f0', '#faf1e2', 'ripple', 160, 18)}
+${waveEdgeCss('ui-roll', '#fffdf8', '#fdf9f0', '#faf1e2', 'roll', 180, 18)}
+${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 :root { --ui-wave: ${waveMask()}; }
 /* smooth organic wavy edges (9-slice mask on background) + flowing wave ribbon around the perimeter */
 :root {
@@ -168,8 +168,8 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)}
 .cl-window { position: relative; isolation: isolate; border-radius: 28px;
   filter: drop-shadow(0 18px 36px rgba(78, 56, 44, .22)) drop-shadow(0 4px 10px rgba(78, 56, 44, .09));
   min-width: 300px; max-width: min(calc(92vw / var(--ui-zoom)), 720px); animation: cl-pop .28s cubic-bezier(.3, 1.35, .5, 1); }
-/* solid cream inner core with slowly drifting light pattern */
-.cl-window::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 23px;
+/* solid cream inner core with slowly drifting light pattern (concentric inset 3px / r=25px inside r=28px outer — zero holes, zero bevels) */
+.cl-window::before { content: ''; position: absolute; inset: 3px; z-index: -1; border-radius: 25px;
   background:
     radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .72), rgba(255, 249, 238, 0) 64%),
     var(--ui-pat) 0 0 / 32px 32px,
@@ -179,9 +179,10 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)}
 .cl-window::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 28px; pointer-events: none;
   background-image: var(--ui-edge-t), var(--ui-edge-r), var(--ui-edge-b), var(--ui-edge-l);
   background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 160px 8px, 8px 160px, 160px 8px, 8px 160px;
+  background-size: 160px 18px, 18px 160px, 160px 18px, 18px 160px;
   animation: cl-edge-flow 16s linear infinite; }
 .cl-window-inner { max-height: calc(86vh / var(--ui-zoom)); overflow: auto; border-radius: inherit; }
+.cl-window-inner:has(.cl-dialogue-wrap) { overflow: visible; }
 .cl-window.wide { max-width: min(calc(96vw / var(--ui-zoom)), 1040px); }
 .cl-window-body > * { max-width: 100%; }
 .cl-window-title { display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -258,23 +259,32 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 7)}
 .cl-backdrop.leaving > * { animation: cl-pop-out .22s ease-in forwards; }
 /* whatever joins the HUD slides in softly */
 .cl-slot > * { animation: cl-rise .35s cubic-bezier(.3, 1.2, .5, 1); }
-.cl-dialogue { position: relative; isolation: isolate; filter: drop-shadow(0 14px 26px rgba(78, 56, 44, .2)); }
-.cl-dialogue::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 18px;
+.cl-dialogue-wrap { position: relative; }
+.cl-dialogue { position: relative; isolation: isolate; min-height: 112px; padding: 18px 22px; font-size: 15px; line-height: 1.5;
+  filter: drop-shadow(0 14px 26px rgba(78, 56, 44, .2)); }
+.cl-dialogue::before { content: ''; position: absolute; inset: 3px; z-index: -1; border-radius: 23px;
   background:
     radial-gradient(120% 75% at 15% 0%, rgba(255, 255, 255, .72), rgba(255, 249, 238, 0) 64%),
     var(--ui-pat-hearts) 0 0 / 32px 32px,
     linear-gradient(175deg, #fffdf8, #faf1e2);
   animation: cl-pat-drift 30s linear infinite; }
-.cl-dialogue::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 23px; pointer-events: none;
+.cl-dialogue::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 26px; pointer-events: none;
   background-image: var(--ui-roll-t), var(--ui-roll-r), var(--ui-roll-b), var(--ui-roll-l);
   background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 180px 9px, 9px 180px, 180px 9px, 9px 180px;
+  background-size: 180px 18px, 18px 180px, 180px 18px, 18px 180px;
   animation: cl-roll-flow 18s linear infinite; }
-.cl-toast::before { inset: 4px; -webkit-mask-box-image: none; }
-.cl-toast::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; pointer-events: none;
+/* Dialogue choices float to the right of the dialogue box (out of flow) so the dialogue plate NEVER jumps vertically! */
+.cl-choices { position: absolute; left: calc(100% + 16px); bottom: 0; z-index: 20; display: flex; flex-direction: column;
+  align-items: stretch; gap: 8px; min-width: 156px; max-width: 240px; animation: cl-fade .18s ease-out; }
+.cl-choices .cl-btn { text-align: center; white-space: nowrap; }
+@media (max-width: 1020px) {
+  .cl-choices { left: auto; right: 0; bottom: calc(100% + 12px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 92vw; }
+}
+.cl-toast::before { inset: 4px; border-radius: 18px; -webkit-mask-box-image: none; }
+.cl-toast::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 22px; pointer-events: none;
   background-image: var(--ui-paper-t), var(--ui-paper-r), var(--ui-paper-b), var(--ui-paper-l);
   background-repeat: repeat-x, repeat-y, repeat-x, repeat-y;
-  background-size: 140px 7px, 7px 140px, 140px 7px, 7px 140px;
+  background-size: 140px 16px, 16px 140px, 140px 16px, 16px 140px;
   animation: cl-paper-flow 14s linear infinite; }
 .cl-bells-float { position: absolute; right: 12px; top: 100%; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none;
   text-shadow: 0 1px 0 #fff, 0 0 6px #fff; animation: cl-float 1.4s ease-out forwards; }
