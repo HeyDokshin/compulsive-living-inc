@@ -115,31 +115,33 @@ export function unstick(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, rang
   return false
 }
 
-/** Move by (dx, dz) this tick with sliding, auto-step and gravity. Mutates `b`. */
-export function moveBody(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, dx: number, dz: number, dt: number): void {
-  for (const axis of ['x', 'z'] as const) {
-    const d = axis === 'x' ? dx : dz
-    if (!d) continue
-    const nx = axis === 'x' ? b.x + d : b.x
-    const nz = axis === 'z' ? b.z + d : b.z
-    if (!boxHits(q, s, nx, b.y, nz) && (!b.grounded || canStand(q, r, nx, b.y, nz))) {
+/** Single-axis horizontal step with auto-step onto higher blocks. Zero allocations. */
+function stepAxis(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, dx: number, dz: number): void {
+  const nx = b.x + dx
+  const nz = b.z + dz
+  if (!boxHits(q, s, nx, b.y, nz) && (!b.grounded || canStand(q, r, nx, b.y, nz))) {
+    b.x = nx
+    b.z = nz
+    return
+  }
+  if (!b.grounded) return
+  // Auto-step onto a higher block.
+  for (let k = 1; k <= Math.ceil(r.step); k++) {
+    const ny = Math.floor(b.y + EPS) + k
+    if (ny - b.y > r.step + EPS) break
+    if (!boxHits(q, s, b.x, ny, b.z) && !boxHits(q, s, nx, ny, nz) && canStand(q, r, nx, ny, nz)) {
       b.x = nx
       b.z = nz
-      continue
-    }
-    if (!b.grounded) continue
-    // Auto-step onto a higher block.
-    for (let k = 1; k <= Math.ceil(r.step); k++) {
-      const ny = Math.floor(b.y + EPS) + k
-      if (ny - b.y > r.step + EPS) break
-      if (!boxHits(q, s, b.x, ny, b.z) && !boxHits(q, s, nx, ny, nz) && canStand(q, r, nx, ny, nz)) {
-        b.x = nx
-        b.z = nz
-        b.y = ny
-        break
-      }
+      b.y = ny
+      return
     }
   }
+}
+
+/** Move by (dx, dz) this tick with sliding, auto-step and gravity. Mutates `b`. */
+export function moveBody(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, dx: number, dz: number, dt: number): void {
+  if (dx) stepAxis(b, s, r, q, dx, 0)
+  if (dz) stepAxis(b, s, r, q, 0, dz)
 
   b.vy -= r.gravity * dt
   const ny = b.y + b.vy * dt

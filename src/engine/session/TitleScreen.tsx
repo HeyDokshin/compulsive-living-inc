@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
+import { t as tr } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
 import { Button } from '../ui/components'
 import { GAME_VERSION } from '../version'
@@ -11,7 +12,7 @@ import { install, installOffer } from './install'
 import { DEFAULT_ISLAND } from './SessionManager'
 import { SettingsTab } from './SettingsTab'
 
-const TITLES = { main: '', new: 'Новый остров', islands: 'Острова', mods: 'Моды', settings: 'Настройки' }
+const TITLE_KEYS = { main: '', new: 'menu.newIsland', islands: 'menu.islands', mods: 'menu.mods', settings: 'menu.settings' } as const
 
 /** The title screen: logo and menu on the left, the chosen page as a panel beside it. */
 export function TitleScreen({ game }: { game: Game }) {
@@ -45,23 +46,24 @@ export function TitleScreen({ game }: { game: Game }) {
           <div class="cl-title-menu">
             {latest && (
               <button class="cl-title-btn main" onClick={() => void t.resume(latest.slot)}>
-                Продолжить
+                {tr('menu.continue')}
                 <small>{[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}</small>
               </button>
             )}
             {metas && (
               <button class={`cl-title-btn${latest ? '' : ' main'}${view === 'new' ? ' on' : ''}`} onClick={go('new')}>
-                Новый остров
+                {tr('menu.newIsland')}
               </button>
             )}
             <button class={`cl-title-btn${view === 'islands' ? ' on' : ''}`} onClick={go('islands')}>
-              Острова
+              {tr('menu.islands')}
             </button>
             <button class={`cl-title-btn${view === 'mods' ? ' on' : ''}`} onClick={go('mods')}>
-              Моды{game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
+              {tr('menu.mods')}
+              {game.mods.list().some((m) => m.enabled && m.errors.length) ? ' ⚠️' : ''}
             </button>
             <button class={`cl-title-btn${view === 'settings' ? ' on' : ''}`} onClick={go('settings')}>
-              Настройки
+              {tr('menu.settings')}
             </button>
             {installOffer.value && (
               <button class="cl-title-btn" onClick={() => void install()}>
@@ -77,7 +79,7 @@ export function TitleScreen({ game }: { game: Game }) {
       {!t.busy.value && view !== 'main' && (
         <div class="cl-window cl-title-panel" role="dialog">
           <div class="cl-window-title">
-            <span>{TITLES[view]}</span>
+            <span>{TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''}</span>
             <button class="cl-close" aria-label="Закрыть" onClick={() => (t.view.value = 'main')}>
               ×
             </button>

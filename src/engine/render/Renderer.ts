@@ -428,15 +428,19 @@ export class Renderer {
 
   private needsResize = false
   private lastFrameAt = 0
+  private lastCpuTime = 0
+  private readonly frameTiming = { cpuTime: 0, gpuTime: 0 }
 
-  /** Feed the frame time to the dynamic resolution. Called BEFORE rendering so any resize never wipes a drawn frame. */
+  /** Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering. */
   private govern(): void {
     const now = performance.now()
     const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
     this.lastFrameAt = now
     const d = this.cfg.fx.dynamic
     if (!d.enabled || this.pipeline === 'none') return
-    const verdict = this.governor.update(dt, d)
+    this.frameTiming.cpuTime = this.lastCpuTime
+    this.frameTiming.gpuTime = this.gpu.supported ? this.gpu.gpuMs / 1000 : 0
+    const verdict = this.governor.update(dt, d, this.frameTiming)
     if (verdict !== 'none') this.updatePixelRatio()
     if (verdict === 'drop') this.onTooSlow?.()
   }
@@ -483,6 +487,7 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
 
   render(ctx: TickContext): void {
+    const renderStart = performance.now()
     // Dynamic resolution & pending canvas resizes MUST happen BEFORE drawing the frame:
     // calling renderer.setSize() after rendering wipes the WebGL drawing buffer to transparent
     // right before the browser composites it (causing blue background flashes in Safari/WebKit).
@@ -556,6 +561,7 @@ export class Renderer {
       const wanted = this.pictures.splice(0)
       this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
     }
+    this.lastCpuTime = (performance.now() - renderStart) / 1000
   }
 
   private readonly pictures: Array<(b: Blob | null) => void> = []
@@ -944,6 +950,16 @@ export class Renderer {
     if (outside) this.skyReflection(l)
     const air = l.intensity
     this.hdr?.setAir(l.horizon[0] * air, l.horizon[1] * air, l.horizon[2] * air, outside)
+    // Soft atmospheric sun shafts: strongest during warm low-elevation golden hour / morning sun outdoors
+    const sunElev = st.dir[1]
+    const lowSun = Math.max(0, 1 - Math.abs(sunElev - 0.34) / 0.38)
+    const shaftStrength = outside && st.sunIntensity > 0.25 ? 0.14 * lowSun * Math.min(1, st.sunIntensity) : 0
+    // Project sun direction onto camera right/up for screen-space ray orientation
+    const camRight = this.tmpVec.set(1, 0, 0).applyQuaternion(this.iso.camera.quaternion)
+    const camUp = this.tmpVec2.set(0, 1, 0).applyQuaternion(this.iso.camera.quaternion)
+    const sdx = st.dir[0] * camRight.x + st.dir[1] * camRight.y + st.dir[2] * camRight.z
+    const sdy = st.dir[0] * camUp.x + st.dir[1] * camUp.y + st.dir[2] * camUp.z
+    this.hdr?.setSunShafts(st.sun.r, st.sun.g, st.sun.b, sdx || 0.7, sdy || 0.7, shaftStrength, styleUniforms.uTime.value)
   }
 
   /** The sky the water mirrors: a small picture of the same sky, prefiltered (PMREM) for rough reflections. */
@@ -995,6 +1011,8 @@ export class Renderer {
   }
   private static readonly SKY_EVERY = 0.5
 
+  private tmpVec = new Vector3()
+  private tmpVec2 = new Vector3()
   private sunRight = new Vector3()
   private sunUp = new Vector3()
   private sunDir = new Vector3()

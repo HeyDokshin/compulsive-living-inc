@@ -106,7 +106,10 @@ export class ChunkRenderer {
     this.world.markAllDirty()
   }
 
-  /** Send dirty chunks to the mesher pool, nearest to `focus` first. */
+  private picked: number[] = []
+  private pickedDist: number[] = []
+
+  /** Send dirty chunks to the mesher pool, nearest to `focus` first without sorting the full dirty set. */
   update(focusX = this.focus.x, focusZ = this.focus.z): void {
     this.focus.x = focusX
     this.focus.z = focusZ
@@ -114,9 +117,9 @@ export class ChunkRenderer {
     if (!world.dirty.size) return
     const free = this.pool.capacity - this.inFlight.size
     if (free <= 0) return
-    const candidates = [...world.dirty].filter((ci) => !this.inFlight.has(ci) && ci < world.chunks.length)
-    candidates.sort((a, b) => dist(world, a, focusX, focusZ) - dist(world, b, focusX, focusZ))
-    for (const ci of candidates.slice(0, free)) {
+    const n = pickNearestChunks(world.dirty, this.inFlight, free, world.chunks.length, (ci) => distSq(world, ci, focusX, focusZ), this.picked, this.pickedDist)
+    for (let i = 0; i < n; i++) {
+      const ci = this.picked[i]!
       world.dirty.delete(ci)
       this.inFlight.add(ci)
       const epoch = this.epoch
@@ -390,8 +393,51 @@ function setDissolve(this: Mesh, _r: unknown, _s: unknown, _c: unknown, _g: unkn
   ;(material as Material & { uniformsNeedUpdate: boolean }).uniformsNeedUpdate = true
 }
 
-function dist(world: VoxelWorld, ci: number, x: number, z: number): number {
+/**
+ * Incremental top-k selection: picks up to `limit` nearest dirty chunk indices not currently in flight
+ * in O(|dirty| * limit) time with zero intermediate array allocations.
+ */
+export function pickNearestChunks(
+  dirty: Iterable<number>,
+  inFlight: ReadonlySet<number>,
+  limit: number,
+  chunkCount: number,
+  score: (ci: number) => number,
+  outIdx: number[] = [],
+  outScore: number[] = [],
+): number {
+  if (limit <= 0) return 0
+  let count = 0
+  for (const ci of dirty) {
+    if (ci >= chunkCount || inFlight.has(ci)) continue
+    const d = score(ci)
+    if (count < limit) {
+      let pos = count++
+      while (pos > 0 && d < outScore[pos - 1]!) {
+        outScore[pos] = outScore[pos - 1]!
+        outIdx[pos] = outIdx[pos - 1]!
+        pos--
+      }
+      outScore[pos] = d
+      outIdx[pos] = ci
+    } else if (d < outScore[limit - 1]!) {
+      let pos = limit - 1
+      while (pos > 0 && d < outScore[pos - 1]!) {
+        outScore[pos] = outScore[pos - 1]!
+        outIdx[pos] = outIdx[pos - 1]!
+        pos--
+      }
+      outScore[pos] = d
+      outIdx[pos] = ci
+    }
+  }
+  return count
+}
+
+function distSq(world: VoxelWorld, ci: number, x: number, z: number): number {
   const c = world.chunks[ci]
   if (!c) return Infinity
-  return Math.hypot(world.originX + c.cx * 16 + 8 - x, world.originZ + c.cz * 16 + 8 - z)
+  const dx = world.originX + c.cx * 16 + 8 - x
+  const dz = world.originZ + c.cz * 16 + 8 - z
+  return dx * dx + dz * dz
 }

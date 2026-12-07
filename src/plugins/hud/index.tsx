@@ -4,8 +4,9 @@
  * small map and clock, and nothing at all while walking (the island to look at). The dock's ends turn
  * the camera and take a picture of the island (saved as a PNG; the HUD is not in it).
  */
-import { definePlugin, downloadFile, effect, ui, z } from '@sdk'
+import { definePlugin, effect, ui, z } from '@sdk'
 import { Calm } from './calm'
+import { setupPhotoMode } from './photo'
 
 const OPTION = 'hud:layout'
 
@@ -107,27 +108,11 @@ export default definePlugin({
       ),
       { order: 0 },
     )
-    let busy = false
-    const photo = async () => {
-      if (busy) return
-      busy = true
-      try {
-        const blob = await api.render.snapshot()
-        if (!blob) return api.ui.toast('Снимок не получился')
-        const d = new Date()
-        const pad = (n: number) => String(n).padStart(2, '0')
-        const name = `island-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`
-        downloadFile(name, new Uint8Array(await blob.arrayBuffer()), 'image/png')
-        api.audio.note({ wave: 'triangle', freq: 1320, duration: 0.05, gain: 0.05, attack: 0.002, bus: 'ui' })
-        api.ui.toast('Снимок сохранён 📸')
-      } finally {
-        busy = false
-      }
-    }
+    const photoMode = setupPhotoMode(api)
     api.ui.slot(
       'hud.dock',
       () => (
-        <ui.DockButton title="Снимок острова" extra place="photo" onClick={() => void photo()}>
+        <ui.DockButton title="Фоторежим" extra place="photo" onClick={() => photoMode.open()}>
           <ui.Glyph name="camera" />
         </ui.DockButton>
       ),

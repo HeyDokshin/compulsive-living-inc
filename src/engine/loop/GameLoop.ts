@@ -7,6 +7,8 @@ export interface LoopOptions {
   tickRate: number
   /** Longest real-time gap simulated in one frame (prevents the "spiral of death" after a tab switch). */
   maxFrameTime?: number
+  /** Maximum fixed simulation ticks executed before rendering a frame (prevents catch-up stalls). */
+  maxTicksPerFrame?: number
   onTickEnd?: () => void
 }
 
@@ -36,6 +38,7 @@ export class GameLoop {
   /** Simulate `seconds` of real time and render once. Returns ticks run. */
   advance(seconds: number): number {
     const max = this.opts.maxFrameTime ?? 0.25
+    const maxTicks = Math.max(1, this.opts.maxTicksPerFrame ?? 4)
     let ran = 0
     if (!this.paused) this.accumulator += Math.min(seconds, max) * this.timeScale
     while (this.stepsRequested > 0) {
@@ -43,11 +46,16 @@ export class GameLoop {
       this.step()
       ran++
     }
-    while (this.accumulator >= this.dt) {
+    let catchUp = 0
+    while (this.accumulator >= this.dt && catchUp < maxTicks) {
       this.accumulator -= this.dt
       this.step()
       ran++
+      catchUp++
     }
+    // If we hit the per-frame tick cap, drop excess backlog so simulation catches up gracefully
+    // instead of compounding lag across subsequent frames or blocking input/render.
+    if (this.accumulator >= this.dt) this.accumulator = this.accumulator % this.dt
     // Frame delta is clamped too: after a long pause (hidden tab) effects and smoothing don't jump.
     this.scheduler.run('render', { dt: Math.min(seconds, max), tick: this.tick, alpha: this.accumulator / this.dt, time: this.time })
     return ran

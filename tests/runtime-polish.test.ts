@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { locale, registerStrings, setLocale, t } from '../src/engine/i18n/i18n'
+import { Input } from '../src/engine/input/Input'
+import { GameLoop } from '../src/engine/loop/GameLoop'
+import { Scheduler } from '../src/engine/loop/Scheduler'
+import { pickNearestChunks } from '../src/engine/render/ChunkRenderer'
+import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
+import { clampPhotoShot, PHOTO_FILTERS } from '../src/plugins/hud/photo'
+
+const GOV: GovernorSettings = {
+  targetFps: 60,
+  minScale: 0.5,
+  step: 0.1,
+  interval: 0.5,
+  headroom: 0.15,
+  calmToRaise: 2,
+  cooldown: 5,
+  slowToDrop: 2,
+  hitch: 0.25,
+}
+
+describe('GameLoop catch-up cap', () => {
+  it('caps fixed simulation ticks on long frames and drops excess backlog', () => {
+    const scheduler = new Scheduler()
+    let ticks = 0
+    let renders = 0
+    scheduler.add({ id: 'test:update', phase: 'update', run: () => ticks++ }, 'test')
+    scheduler.add({ id: 'test:render', phase: 'render', run: () => renders++ }, 'test')
+
+    const loop = new GameLoop(scheduler, { tickRate: 120, maxFrameTime: 0.25, maxTicksPerFrame: 4 })
+    // 0.25s at 120Hz would be 30 ticks without a cap
+    const ran = loop.advance(0.25)
+    expect(ran).toBe(4)
+    expect(ticks).toBe(4)
+    expect(renders).toBe(1)
+
+    // Next normal 60Hz frame should run 2 ticks (120/60), not leftover backlog from the spike
+    const ran2 = loop.advance(1 / 60)
+    expect(ran2).toBe(2)
+    expect(ticks).toBe(6)
+    expect(renders).toBe(2)
+  })
+})
+
+describe('pickNearestChunks incremental scheduler', () => {
+  it('picks top-k nearest dirty chunks excluding in-flight and out-of-range', () => {
+    const dirty = new Set([0, 1, 2, 3, 4, 5, 99])
+    const inFlight = new Set([2])
+    const distances = [50, 10, 1, 30, 5, 20]
+    const outIdx: number[] = []
+    const outScore: number[] = []
+
+    const n = pickNearestChunks(dirty, inFlight, 3, 6, (ci) => distances[ci] ?? Infinity, outIdx, outScore)
+    expect(n).toBe(3)
+    expect(outIdx.slice(0, n)).toEqual([4, 1, 5])
+    expect(outScore.slice(0, n)).toEqual([5, 10, 20])
+  })
+
+  it('handles limit larger than available candidates', () => {
+    const dirty = new Set([1, 0])
+    const outIdx: number[] = []
+    const n = pickNearestChunks(dirty, new Set(), 5, 2, (ci) => (ci === 0 ? 10 : 2), outIdx)
+    expect(n).toBe(2)
+    expect(outIdx.slice(0, n)).toEqual([1, 0])
+  })
+})
+
+describe('FrameGovernor CPU vs GPU separation', () => {
+  it('does not lower render scale when hardware GPU time is within budget (CPU-bound)', () => {
+    const g = new FrameGovernor()
+    let verdict: string = 'none'
+    // Frame takes 28ms total (over 16.7ms budget), but GPU only takes 6ms -> CPU-bound
+    for (let i = 0; i < 25; i++) verdict = g.update(0.028, GOV, { cpuTime: 0.025, gpuTime: 0.006 })
+    expect(verdict).toBe('none')
+    expect(g.scale).toBe(1)
+  })
+
+  it('lowers render scale when hardware GPU time exceeds budget', () => {
+    const g = new FrameGovernor()
+    let scaled = false
+    for (let i = 0; i < 25; i++) {
+      if (g.update(0.028, GOV, { cpuTime: 0.004, gpuTime: 0.024 }) === 'scale') scaled = true
+    }
+    expect(scaled).toBe(true)
+    expect(g.scale).toBeLessThan(1)
+  })
+
+  it('does not lower render scale on CPU-bound frames when GPU timer queries are unavailable', () => {
+    const g = new FrameGovernor()
+    let verdict: string = 'none'
+    // 28ms frame where synchronous CPU work alone is 26ms (>= 85% of frame)
+    for (let i = 0; i < 25; i++) verdict = g.update(0.028, GOV, { cpuTime: 0.026 })
+    expect(verdict).toBe('none')
+    expect(g.scale).toBe(1)
+  })
+})
+
+describe('Input gamepad focus recovery', () => {
+  it('clears held gamepad buttons and stick on clearHeld()', () => {
+    const input = new Input()
+    input.define('jump', ['Pad0'], 'test')
+    // Simulate a connected gamepad with Pad0 held and stick pushed right
+    const orig = navigator.getGamepads
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => [{ connected: true, axes: [0.9, 0], buttons: [{ pressed: true }] }],
+    })
+    try {
+      // Attach a press handler by calling attach on a dummy element or simulating via pollGamepad
+      let pressedCount = 0
+      input.on('jump', () => pressedCount++)
+      // Minimal DOM event target stub for attach()
+      const stub = {
+        addEventListener() {},
+        removeEventListener() {},
+      } as unknown as HTMLElement
+      const origWin = globalThis.window
+      const origDoc = globalThis.document
+      if (!origWin) {
+        ;(globalThis as Record<string, unknown>).window = { addEventListener() {}, removeEventListener() {} }
+      }
+      if (!origDoc) {
+        ;(globalThis as Record<string, unknown>).document = { addEventListener() {}, removeEventListener() {}, hidden: false }
+      }
+      try {
+        input.attach(stub)
+        input.pollGamepad()
+        expect(input.isDown('jump')).toBe(true)
+        expect(input.stick.x).toBeGreaterThan(0.5)
+        expect(pressedCount).toBe(1)
+
+        // Focus lost / blur clears held gamepad state
+        input.clearHeld()
+        expect(input.isDown('jump')).toBe(false)
+        expect(input.stick.x).toBe(0)
+        expect(input.stick.y).toBe(0)
+      } finally {
+        input.dispose()
+        if (!origWin) delete (globalThis as Record<string, unknown>).window
+        if (!origDoc) delete (globalThis as Record<string, unknown>).document
+      }
+    } finally {
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: orig })
+    }
+  })
+})
+
+describe('i18n localization (Stage 17)', () => {
+  it('switches between RU and EN, interpolates variables, and falls back safely', () => {
+    setLocale('ru')
+    expect(locale.value).toBe('ru')
+    expect(t('menu.settings')).toBe('Настройки')
+    setLocale('en')
+    expect(t('menu.settings')).toBe('Settings')
+    expect(t('settings.quality.now', { label: 'High' })).toBe('now: High')
+    registerStrings('en', { 'test.hello': 'Hello, {name}!' })
+    expect(t('test.hello', { name: 'Island' })).toBe('Hello, Island!')
+    expect(t('missing.key')).toBe('missing.key')
+    setLocale('ru')
+  })
+})
+
+describe('Photo Mode helpers (Stage 19)', () => {
+  it('clamps pitch and zoom within safe framing bounds and defines filters', () => {
+    expect(clampPhotoShot(2, 0.5)).toEqual({ pitch: 10, zoom: 1.8 })
+    expect(clampPhotoShot(85, 20)).toEqual({ pitch: 62, zoom: 9.0 })
+    expect(PHOTO_FILTERS.length).toBeGreaterThanOrEqual(5)
+  })
+})
