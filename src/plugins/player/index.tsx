@@ -139,7 +139,7 @@ const Config = z.object({
   menuGrace: z.number().min(0).max(1).default(0.25).meta({ label: 'menu grace (s)', step: 0.05 }),
   /** Seconds the mouse cursor keeps showing the hovered cell after it stops moving. */
   hoverTimeout: z.number().min(0).max(30).default(4).meta({ label: 'hover timeout (s)', step: 0.5 }),
-  cursor: z.boolean().default(true),
+  cursor: z.boolean().default(false),
   /**
    * Draw the cell marker while the mouse is in use too (under it, in front, where a click walks).
    * Off: with the mouse there is no frame on the blocks, only the hint; keys and gamepad bring it back.
@@ -211,6 +211,7 @@ export default definePlugin({
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     const footprints = new SnowFootprints(api)
     let stepDist = 0
+    let printDist = 0
     api.systems.add({
       id: 'move',
       phase: 'update',
@@ -318,15 +319,19 @@ export default definePlugin({
           // Footsteps (and puffs of dust when running) by the block underfoot; soft when sneaking.
           if (p.grounded && hs > 0.3) {
             stepDist += hs * dt
+            printDist += hs * dt
+            if (printDist >= cfg.stride * 0.52) {
+              printDist = 0
+              footprints.step(t.x, t.y, t.z, t.rotY)
+            }
             if (stepDist >= (moved === 'run' ? cfg.runStride : cfg.stride)) {
               stepDist = 0
               const under = api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z))
               const sound = blocks.get(under)?.sounds?.step
               if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
               if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
-              footprints.step(t.x, t.y, t.z, t.rotY)
             }
-          } else stepDist = 0.6
+          } else ((stepDist = 0.6), (printDist = 0.3))
           footprints.update(dt)
           // Face where the body actually goes.
           if (Math.hypot(p.vx, p.vz) > 0.1) {
