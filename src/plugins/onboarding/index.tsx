@@ -24,6 +24,8 @@ declare module '@sdk' {
   interface Services {
     /** Where the introduction is now (`done`: over, or an island from before it). */
     'onboarding:stage': ReadonlySignal<Stage>
+    /** The pier Ося's boat comes to: its cells and the point at its end (null: the island has none). */
+    'onboarding:pier': () => { cells: Array<{ x: number; z: number }>; end: { x: number; z: number } } | null
   }
   interface GameEvents {
     /** The introduction moved on (`done`: the island is the player's own). */
@@ -148,6 +150,9 @@ export default definePlugin({
     let alive = true
     const stage = signal<Stage>('done')
     api.services.provide('onboarding:stage', stage)
+    api.services.provide('onboarding:pier', () =>
+      state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null,
+    )
     api.save.register<Saved>({
       version: 1,
       save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),

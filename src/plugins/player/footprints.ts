@@ -83,7 +83,7 @@ export class SnowFootprints {
     mesh.renderOrder = 1
     for (let i = 0; i < MAX_PRINTS; i++) mesh.setMatrixAt(i, this.zeroMat)
     mesh.instanceMatrix.needsUpdate = true
-    mesh.visible = !api.interiors.current
+    mesh.visible = api.interiors.outdoors
     api.render.add(mesh)
     this.mesh = mesh
 
@@ -100,7 +100,7 @@ export class SnowFootprints {
 
   /** Stamp a footprint if the player is outdoors on snow. */
   step(x: number, y: number, z: number, rotY: number): void {
-    if (this.api.interiors.current) return
+    if (!this.api.interiors.outdoors) return
     this.side = -this.side
     // Perpendicular to facing direction for left/right boot placement
     const fx = x + Math.cos(rotY) * FOOT_OFFSET * this.side

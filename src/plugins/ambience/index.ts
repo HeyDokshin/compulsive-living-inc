@@ -144,7 +144,7 @@ class Nature {
     const h = hour(this.api)
     const day = h >= 6 && h < 18.5
     const at = this.api.render.camera.target
-    const inside = this.api.interiors.current !== null
+    const inside = !this.api.interiors.outdoors
     const heard = inside ? this.cfg.indoors : 1
     if (this.cfg.birds && day && (this.birdIn -= dt) <= 0) {
       this.birdIn = 2.5 + Math.random() * 5
@@ -167,7 +167,7 @@ class Nature {
     this.sample -= dt
     if (this.sample <= 0) {
       this.sample = 1
-      this.shore = this.api.interiors.current ? this.cfg.indoors : waterAround(this.api, 12)
+      this.shore = this.api.interiors.outdoors ? waterAround(this.api, 12) : this.cfg.indoors
     }
     // steering a few times a second is enough for a swell of seconds
     if ((this.steerIn -= dt) > 0) return

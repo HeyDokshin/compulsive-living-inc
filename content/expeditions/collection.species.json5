@@ -1,0 +1,27 @@
+// The expeditions' own species: they live only on the expedition islets (place expeditions:<islet>),
+// all year round and at any hour — a trip there never comes too late for them.
+{
+  entries: [
+    // Приливные пещеры
+    { id: 'expeditions:tide_goby', kind: 'fish', name: 'Приливный бычок', description: 'Пережидает отлив в лужицах между камнями и ждёт, когда море вернётся.', price: 600, place: ['expeditions:caves'], size: 2, rarity: 1 },
+    { id: 'expeditions:rock_blenny', kind: 'fish', name: 'Скальная собачка', description: 'Высовывает из расщелины одну голову с бровками и всем недовольна.', price: 900, place: ['expeditions:caves'], size: 2, rarity: 2 },
+    { id: 'expeditions:cave_blindfish', kind: 'fish', name: 'Пещерная слепушка', description: 'Глаза ей не нужны: в тёмной воде она находит дорогу на ощупь.', price: 2200, place: ['expeditions:caves'], size: 3, rarity: 4 },
+    { id: 'expeditions:pool_crab', kind: 'bug', name: 'Лужевой крабик', description: 'Носит лужицу за собой в панцире и прячется в неё при опасности.', price: 700, place: ['expeditions:caves'], rarity: 1 },
+    { id: 'expeditions:cave_cricket', kind: 'bug', name: 'Пещерный сверчок', description: 'Длинноусый и бледный, поёт так, что эхо подпевает.', price: 1100, place: ['expeditions:caves'], rarity: 2 },
+    { id: 'expeditions:glow_snail', kind: 'bug', name: 'Светоулитка', description: 'Её раковина мерцает бирюзой — по этим огонькам находят путь в пещерах.', price: 2600, place: ['expeditions:caves'], rarity: 4, glow: { color: '#7af0e0', size: 1.4, pulse: true } },
+    // Туманный мыс
+    { id: 'expeditions:mist_herring', kind: 'fish', name: 'Туманная сельдь', description: 'Серебрится в тумане так же, как в воде: и не поймёшь, где она плывёт.', price: 500, place: ['expeditions:cape'], size: 3, rarity: 1 },
+    { id: 'expeditions:cape_wrasse', kind: 'fish', name: 'Полосатый губан', description: 'Чистит камни от водорослей и красуется полосками.', price: 1000, place: ['expeditions:cape'], size: 3, rarity: 2 },
+    { id: 'expeditions:fog_flounder', kind: 'fish', name: 'Туманная камбала', description: 'Лежит на дне плоско-плоско и смотрит наверх обоими глазами.', price: 2400, place: ['expeditions:cape'], size: 5, rarity: 4 },
+    { id: 'expeditions:dune_beetle', kind: 'bug', name: 'Дюнный жук', description: 'Собирает росу из тумана на свою спинку и пьёт по утрам.', price: 800, place: ['expeditions:cape'], rarity: 1 },
+    { id: 'expeditions:heather_pillbug', kind: 'bug', name: 'Вересковая мокрица', description: 'Сиреневая, как вереск, и сворачивается в шарик, если её похвалить.', price: 1200, place: ['expeditions:cape'], rarity: 2 },
+    { id: 'expeditions:salt_ant', kind: 'bug', name: 'Солевой муравей', description: 'Белый от морской соли. Муравейник у них — крупинка к крупинке.', price: 1800, place: ['expeditions:cape'], rarity: 3 },
+    // Сад у источника
+    { id: 'expeditions:spring_minnow', kind: 'fish', name: 'Родниковый гольян', description: 'Крошечный, любит самую холодную и чистую воду у ключа.', price: 400, place: ['expeditions:spring'], size: 1, rarity: 1 },
+    { id: 'expeditions:jade_loach', kind: 'fish', name: 'Нефритовый вьюн', description: 'Зелёный, с усиками; говорят, к перемене погоды он вертится.', price: 1300, place: ['expeditions:spring'], size: 3, rarity: 2 },
+    { id: 'expeditions:lantern_carp', kind: 'fish', name: 'Фонарный карп', description: 'Золотой, будто внутри горит фонарик. Живёт в пруду у источника с давних пор.', price: 3000, place: ['expeditions:spring'], size: 4, rarity: 5 },
+    { id: 'expeditions:moss_snail', kind: 'bug', name: 'Моховая улитка', description: 'Её раковина обросла мхом — она сама себе маленький сад.', price: 600, place: ['expeditions:spring'], rarity: 1 },
+    { id: 'expeditions:azure_ladybug', kind: 'bug', name: 'Лазурная коровка', description: 'Голубая в чёрный горошек. Нигде больше такую не встретишь.', price: 1500, place: ['expeditions:spring'], rarity: 3 },
+    { id: 'expeditions:emerald_chafer', kind: 'bug', name: 'Изумрудный хрущик', description: 'Блестит на солнце, как капля росы на листе.', price: 2000, place: ['expeditions:spring'], rarity: 3 },
+  ],
+}

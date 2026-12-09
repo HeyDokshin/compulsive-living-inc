@@ -333,13 +333,19 @@ export interface PluginApi {
    */
   interiors: {
     /** Name and icon shown on the loading veil; `size` (cells, walls included) for a room bigger than
-     * the usual 16 × 16 — up to 48 × 48; `echo` (0…1) how much steps and sounds ring in it. */
-    define(id: string, look: { name: string; icon: string; size?: { w: number; d: number }; echo?: number }): void
+     * the usual 16 × 16 — up to 48 × 48; `echo` (0…1) how much steps and sounds ring in it; `open`:
+     * a place under the sky (an expedition's islet), lit, rained on and heard like the island — the
+     * island itself still waits, as for any room. */
+    define(id: string, look: { name: string; icon: string; size?: { w: number; d: number }; echo?: number; open?: boolean }): void
     /** Where a room is built (world coordinates, far off the island): build its voxels there with
      * `world.setBlock` on `interior:changed` (the room's world starts empty each time). */
     area(id: string): { x: number; z: number; w: number; d: number }
+    /** The whole of the room's own world, margin included (an open-air place fills it with sea). */
+    bounds(id: string): { x: number; z: number; w: number; d: number }
     /** Room the player is in, or null outside. */
     readonly current: string | null
+    /** Under the sky: on the island, or in an open-air place (`open`). */
+    readonly outdoors: boolean
     /** True while the veil is up (going in or out). */
     readonly changing: boolean
     /** The room a point lies in (rooms are far off the island), or null on the island. */

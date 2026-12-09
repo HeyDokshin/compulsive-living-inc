@@ -1,0 +1,19 @@
+// Researcher's notes: Нора Пескарь, who studied the expedition islets long ago. Four on each islet,
+// lying about (a bottle, a page under a stone); read once, kept in the expedition journal.
+// Some of them tell how to solve a puzzle there.
+{
+  entries: [
+    { id: 'expeditions:n_caves1', place: 'expeditions:caves', order: 1, title: 'Прилив и отлив', text: 'Дважды в день море уходит из пещер и дважды возвращается. В лужицах остаются бычки и крабики — им хватает воды до следующего прилива. А вот морские звёзды, выброшенные на песок, сами обратно не доберутся.' },
+    { id: 'expeditions:n_caves2', place: 'expeditions:caves', order: 2, title: 'Сети', text: 'Старые рыбацкие сети цепляются за камни, и в них путаются крабы. Снимешь хоть одну — пещера скажет спасибо. Я сняла три, остальные — тебе.' },
+    { id: 'expeditions:n_caves3', place: 'expeditions:caves', order: 3, title: 'Светящиеся грибы', text: 'Грибы в ходе к сердцу пещеры загораются, только если коснуться их по порядку — от холодного к тёплому: голубой, зелёный, жёлтый, розовый. Тогда в глубине становится светло.' },
+    { id: 'expeditions:n_caves4', place: 'expeditions:caves', order: 4, title: 'Слепушка', text: 'Видела пещерную слепушку! Она не боится темноты — она в ней живёт. Чтобы её поймать, нужно терпение и тихий шаг.' },
+    { id: 'expeditions:n_cape1', place: 'expeditions:cape', order: 1, title: 'Туман', text: 'Туман на мысу не злой. Он поит траву, жуков и меня по утрам. Дюнный жук собирает его капли спинкой — смешной.' },
+    { id: 'expeditions:n_cape2', place: 'expeditions:cape', order: 2, title: 'Гнёзда', text: 'В траве на мысу гнездятся птицы-крачки. Их гнёзда легко не заметить и задеть. Я втыкала колышки рядом с ними, чтобы обходить стороной.' },
+    { id: 'expeditions:n_cape3', place: 'expeditions:cape', order: 3, title: 'Ветряные колокольчики', text: 'На мысу висят мои колокольчики. Если позвонить в них по росту — от самого маленького к самому большому, — песня уводит туман к морю.' },
+    { id: 'expeditions:n_cape4', place: 'expeditions:cape', order: 4, title: 'После шторма', text: 'Шторм приносит на берег всякое: доски, бутылки, обрывки верёвок. Птицам это мешает. Я собираю — и тебе советую.' },
+    { id: 'expeditions:n_spring1', place: 'expeditions:spring', order: 1, title: 'Источник', text: 'Источник бьёт из-под камня круглый год, даже зимой вода в нём не замерзает и над прудом стоит пар. Вокруг него и вырос сад.' },
+    { id: 'expeditions:n_spring2', place: 'expeditions:spring', order: 2, title: 'Ручейки', text: 'Осенью листья забивают ручейки, и вода перестаёт доходить до цветов. Нужно расчищать — руками, осторожно.' },
+    { id: 'expeditions:n_spring3', place: 'expeditions:spring', order: 3, title: 'Пчелиные цветы', text: 'Пчёлы любят, когда цветы распускаются один за другим, как за год: белый, розовый, жёлтый, лиловый. Тогда им хватает мёда до холодов.' },
+    { id: 'expeditions:n_spring4', place: 'expeditions:spring', order: 4, title: 'Лягушачьи камни', text: 'Лягушкам нужны плоские камни у самой воды — греться на солнце. Я приносила их из речки. Если найдёшь — положи у пруда.' },
+  ],
+}
