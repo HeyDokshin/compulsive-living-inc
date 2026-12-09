@@ -71,7 +71,7 @@ export const formatBells = (n: number) => n.toLocaleString('ru-RU')
 export default definePlugin({
   id: 'economy',
   version: '0.1.0',
-  description: 'Колокольчики: кошелёк и ящик для продажи',
+  description: 'Свистульки: кошелёк и ящик для продажи',
   dependsOn: ['items'],
   // placed after the museum so the box doesn't end up on its plot
   optionalDependsOn: ['museum', 'collection', 'nature', 'garden', 'daily'],
@@ -137,7 +137,7 @@ export default definePlugin({
     try {
       api
         .registry('daily:sections')
-        .register({ id: 'economy:wallet', order: 50, line: () => ({ icon: '🔔', text: `В кошельке ${formatBells(bells.value)} колокольчиков.` }) })
+        .register({ id: 'economy:wallet', order: 50, line: () => ({ icon: '🪙', text: `В кошельке ${formatBells(bells.value)} свистулек.` }) })
       api.registry('daily:sections').register({
         id: 'economy:market',
         order: 45,
@@ -224,7 +224,7 @@ export default definePlugin({
       usage: '[amount]',
       run: ([n]) => {
         if (n) wallet.add(Number(n))
-        return `${formatBells(bells.value)} колокольчиков`
+        return `${formatBells(bells.value)} свистулек`
       },
     })
   },
@@ -271,13 +271,13 @@ function WalletPill({
   return (
     <div style={{ position: 'relative' }}>
       <ui.Pill>
-        <span>🔔</span>
+        <span>🪙</span>
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>{formatBells(shown)}</span>
       </ui.Pill>
       {floats.map((f) => (
         <span key={f.key} class="cl-bells-float" style={{ color: f.amount > 0 ? '#3fa57a' : '#d9774a' }}>
           {f.amount > 0 ? '+' : '−'}
-          {formatBells(Math.abs(f.amount))} 🔔
+          {formatBells(Math.abs(f.amount))} 🪙
         </span>
       ))}
     </div>
@@ -319,7 +319,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   const done = (pay: number, what: string) => {
     if (!pay) return
     api.audio.play('economy:coins')
-    setSold(`${what} — +${formatBells(pay)} 🔔`)
+    setSold(`${what} — +${formatBells(pay)} 🪙`)
   }
   const sellAll = () => {
     let pay = 0
@@ -338,7 +338,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 800 }}>{items.get(id)?.name ?? id}</div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                  {formatBells(price(id))} 🔔 за штуку{trend(id)}
+                  {formatBells(price(id))} 🪙 за штуку{trend(id)}
                   {missing(id) ? ' · 🏛 этого ещё нет в музее' : ''}
                 </div>
               </div>
@@ -357,8 +357,8 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
         <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>В карманах нечего продать. Инструменты ящик не берёт.</div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', fontSize: '13px' }}>
-        <span style={{ color: 'var(--ui-text-soft)' }}>{sold ?? `В кошельке ${formatBells(wallet.bells.value)} 🔔`}</span>
-        {total > 0 && <ui.Button onClick={sellAll}>Продать всё · {formatBells(total)} 🔔</ui.Button>}
+        <span style={{ color: 'var(--ui-text-soft)' }}>{sold ?? `В кошельке ${formatBells(wallet.bells.value)} 🪙`}</span>
+        {total > 0 && <ui.Button onClick={sellAll}>Продать всё · {formatBells(total)} 🪙</ui.Button>}
       </div>
       {cfg.keepUndonated && museum && <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>«Продать всё» не трогает то, чего ещё нет в музее.</div>}
     </div>

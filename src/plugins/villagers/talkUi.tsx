@@ -90,7 +90,7 @@ export function Talk(props: Props) {
       add(cfg.requestPoints)
       api.events.emit('villagers:helped', { id: v.id, item: id })
       const bells = reward()
-      setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString('ru-RU')} 🔔)`)
+      setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString('ru-RU')} 🪙)`)
       setMode('talk')
       return
     }

@@ -1,10 +1,10 @@
 /**
- * Quests: five tasks every day, leaf points 🍃 for doing them, achievements, rewards bought with
+ * Quests: five tasks every day, Pubbles 💠 for doing them, achievements, rewards bought with
  * points, the island rating and island projects. It all lives on the island board near the plaza.
  * Tasks, achievements, rewards and projects are data (content/quests/*.json5); what counts for a
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
-import { definePlugin, signal, ui, z, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, pickDaily, signal, ui, z, type Entity, type RegistryEntry, type Signal } from '@sdk'
 import { Board } from './board'
 import { advance, pickTasks, rate, tierOf, type DailyTask, type Rating, type TaskTemplate } from './logic'
 
@@ -20,8 +20,12 @@ export interface AchievementDef extends RegistryEntry {
 export interface RewardDef extends RegistryEntry {
   item: string
   count: number
+  /** Whistles instead of a thing. */
   bells?: number
   cost: number
+  /** Special things of the day: `pick` of the things with this tag, new each day (instead of `item`). */
+  tag?: string
+  pick?: number
 }
 export interface ProjectDef extends RegistryEntry {
   name: string
@@ -96,7 +100,7 @@ export type QuestsConfig = z.infer<typeof Config>
 export default definePlugin({
   id: 'quests',
   version: '0.1.0',
-  description: 'Задания дня, листики, достижения, рейтинг острова и проекты',
+  description: 'Задания дня, пабблы, достижения, рейтинг острова и проекты',
   dependsOn: ['items'],
   optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily'],
 
@@ -135,6 +139,8 @@ export default definePlugin({
         count: z.number().int().min(1).default(1),
         bells: z.number().int().optional(),
         cost: z.number().int().min(0),
+        tag: z.string().optional(),
+        pick: z.number().int().min(1).default(1),
       }) as never,
     )
     const projects = api.createRegistry<ProjectDef>(
@@ -152,6 +158,16 @@ export default definePlugin({
     api.components.define('questBoard', z.object({}))
     api.components.define('fountain', z.object({}))
 
+    /** The Pubbles catalogue: the fixed rewards, and today's special things in place of each tag. */
+    const catalog = (): RewardDef[] =>
+      rewards.all().flatMap((r) => {
+        if (!r.tag) return [r]
+        const pool = items
+          .tagged(r.tag)
+          .map((i) => i.id)
+          .sort()
+        return pickDaily(pool, r.pick ?? 1, api.world.seed, api.time.dayIndex, r.id).map((id) => ({ ...r, id: `${r.id}:${id}`, item: id }))
+      })
     const fresh = (): QuestState => ({ day: -1, tasks: [], talked: [], bonus: false, points: 0, stats: {}, achievements: {}, projects: {} })
     const state: Signal<QuestState> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
@@ -191,12 +207,12 @@ export default definePlugin({
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
-          api.ui.notify(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 🍃`, { icon: '✅' })
+          api.ui.notify(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 💠`, { icon: '✅' })
           checkAchievements()
           if (!state.value.bonus && state.value.tasks.every((x) => x.done) && api.time.claim(`quests:bonus:${state.value.day}`)) {
             state.value.bonus = true
             addPoints(cfg.bonus)
-            api.ui.notify(`Все задания дня выполнены! Бонус +${cfg.bonus} 🍃`, { icon: '🎉' })
+            api.ui.notify(`Все задания дня выполнены! Бонус +${cfg.bonus} 💠`, { icon: '🎉' })
           }
         }
       }
@@ -216,7 +232,7 @@ export default definePlugin({
         for (let i = have; i < tier; i++) pts += a.points[i] ?? 0
         state.value.achievements[a.id] = tier
         state.value.points += pts
-        api.ui.notify(`Достижение «${a.name}» — ступень ${tier}! +${pts} 🍃`, { icon: a.icon })
+        api.ui.notify(`Достижение «${a.name}» — ступень ${tier}! +${pts} 💠`, { icon: a.icon })
       }
     }
     const points = signal(0)
@@ -355,7 +371,7 @@ export default definePlugin({
       if (rating().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
       const inv = api.services.get('items:inventory')
       const wallet = api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null
-      if (!wallet || wallet.bells.value < p.bells) return 'Не хватает колокольчиков.'
+      if (!wallet || wallet.bells.value < p.bells) return 'Не хватает свистулек.'
       for (const it of p.items)
         if (inv.count(actor, it.item) < it.count) return `Нужно ещё: ${items.get(it.item)?.name ?? it.item} ×${it.count - inv.count(actor, it.item)}.`
       wallet.spend(p.bells)
@@ -464,7 +480,7 @@ export default definePlugin({
           touch={touch}
           tasks={tasks}
           achievements={achievements}
-          rewards={rewards}
+          catalog={catalog}
           projects={projects}
           rating={rating}
           fund={fund}
@@ -507,7 +523,7 @@ export default definePlugin({
           return `построено: ${def.name}`
         }
         if (what === 'done') for (const t of state.value.tasks) bump(tasks.get(t.id)?.track ?? '', t.goal)
-        return `${state.value.points} 🍃\n${state.value.tasks.map((t) => `${t.done ? '✓' : '·'} ${tasks.get(t.id)?.text.replace('{count}', String(t.goal))} (${t.progress}/${t.goal})`).join('\n')}`
+        return `${state.value.points} 💠\n${state.value.tasks.map((t) => `${t.done ? '✓' : '·'} ${tasks.get(t.id)?.text.replace('{count}', String(t.goal))} (${t.progress}/${t.goal})`).join('\n')}`
       },
     })
   },
@@ -517,8 +533,8 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   const s = state.value
   const done = s.tasks.filter((t) => t.done).length
   return (
-    <div class="cl-pill" title="Листики за задания дня">
-      <span>🍃</span>
+    <div class="cl-pill" title="Пабблы за задания дня">
+      <span>💠</span>
       <span>{s.points.toLocaleString('ru-RU')}</span>
       {s.tasks.length > 0 && (
         <span style={{ opacity: 0.6, fontSize: '12px' }}>

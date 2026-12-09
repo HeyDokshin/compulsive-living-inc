@@ -319,7 +319,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
                   {sel.weather === 'rain' ? ' · в дождь' : ''} ·{' '}
                 </>
               )}
-              цена {sel.price} 🔔
+              цена {sel.price} 🪙
               {api.services.has('museum:donations') && api.services.get('museum:donations').has(sel.id) ? ' · 🏛 в музее' : ''}
             </div>
           </div>

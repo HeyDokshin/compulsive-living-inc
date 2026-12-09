@@ -1,4 +1,4 @@
-/** The island board: today's tasks, rewards for leaf points, achievements, the island rating and projects. */
+/** The island board: today's tasks, rewards for Pubbles, achievements, the island rating and projects. */
 import { ui, useState, type Entity, type PluginApi, type RegistryView, type Signal } from '@sdk'
 import type { AchievementDef, ProjectDef, QuestState, QuestsConfig, RewardDef, TaskDef } from './index'
 import { tierOf, type Rating } from './logic'
@@ -10,7 +10,8 @@ interface Props {
   touch: () => void
   tasks: RegistryView<TaskDef>
   achievements: RegistryView<AchievementDef>
-  rewards: RegistryView<RewardDef>
+  /** The Pubbles catalogue for today. */
+  catalog: () => RewardDef[]
   projects: RegistryView<ProjectDef>
   rating: () => Rating
   fund: (p: ProjectDef, actor: Entity) => string | null
@@ -36,7 +37,7 @@ export function Board(props: Props) {
   const fmt = (n: number) => n.toLocaleString('ru-RU')
   const tabs: Array<[Tab, string]> = [
     ['tasks', '📋 Задания'],
-    ['rewards', '🎁 Награды'],
+    ['rewards', '💠 Каталог'],
     ['achievements', '⭐ Достижения'],
     ['island', '🏝 Остров'],
   ]
@@ -57,19 +58,19 @@ export function Board(props: Props) {
               <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)', width: '64px', textAlign: 'right' }}>
                 {fmt(t.progress)}/{fmt(t.goal)}
               </span>
-              <span style={{ fontWeight: 800, width: '56px', textAlign: 'right' }}>+{def?.points ?? 0} 🍃</span>
+              <span style={{ fontWeight: 800, width: '56px', textAlign: 'right' }}>+{def?.points ?? 0} 💠</span>
             </div>
           )
         })}
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {s.bonus ? 'Все задания дня выполнены — бонус получен!' : `Выполните все — и получите бонус +${props.cfg.bonus} 🍃. Новые задания — завтра утром.`}
+          {s.bonus ? 'Все задания дня выполнены — бонус получен!' : `Выполните все — и получите бонус +${props.cfg.bonus} 💠. Новые задания — завтра утром.`}
         </div>
       </div>
     )
   } else if (tab === 'rewards') {
     const buy = (r: RewardDef) => {
       if (!actor) return
-      if (s.points < r.cost) return setNote('Не хватает листиков.')
+      if (s.points < r.cost) return setNote('Не хватает пабблов.')
       if (r.bells) {
         if (!api.services.has('economy:wallet')) return
         api.services.get('economy:wallet').add(r.bells)
@@ -77,31 +78,33 @@ export function Board(props: Props) {
       s.points -= r.cost
       props.touch()
       api.audio.play('economy:coins')
-      setNote(`Получено: ${r.bells ? `${fmt(r.bells)} 🔔` : `${items.get(r.item)?.name ?? r.item}${r.count > 1 ? ` ×${r.count}` : ''}`}`)
+      setNote(`Получено: ${r.bells ? `${fmt(r.bells)} 🪙` : `${items.get(r.item)?.name ?? r.item}${r.count > 1 ? ` ×${r.count}` : ''}`}`)
     }
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {props.rewards.all().map((r) => (
+          {props.catalog().map((r) => (
             <div
               key={r.id}
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '84px', gap: '2px', opacity: s.points >= r.cost ? 1 : 0.5 }}
             >
               {r.bells ? (
                 <div class="cl-slotbox" style={{ fontSize: '26px' }} onClick={() => buy(r)}>
-                  🔔
+                  🪙
                 </div>
               ) : (
                 <ui.ItemSlot icon={api.ui.itemIcon(r.item)} count={r.count} title={items.get(r.item)?.name} onClick={() => buy(r)} />
               )}
               <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>
-                {r.bells ? `${fmt(r.bells)} колокольчиков` : (items.get(r.item)?.name ?? r.item)}
+                {r.bells ? `${fmt(r.bells)} свистулек` : (items.get(r.item)?.name ?? r.item)}
               </span>
-              <span style={{ fontSize: '11px', fontWeight: 800 }}>{fmt(r.cost)} 🍃</span>
+              <span style={{ fontSize: '11px', fontWeight: 800 }}>{fmt(r.cost)} 💠</span>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || `У вас ${fmt(s.points)} 🍃. Нажмите на награду, чтобы обменять.`}</div>
+        <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+          {note || `У вас ${fmt(s.points)} 💠. Особые вещи в каталоге меняются каждый день.`}
+        </div>
       </div>
     )
   } else if (tab === 'achievements') {
@@ -156,7 +159,7 @@ export function Board(props: Props) {
                   {p.name} <span style={{ color: 'var(--ui-gold)', fontSize: '12px' }}>{'★'.repeat(p.stars)}</span>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                  {p.description} {fmt(p.bells)} 🔔{p.items.map((it) => ` · ${items.get(it.item)?.name ?? it.item} ×${it.count}`).join('')}
+                  {p.description} {fmt(p.bells)} 🪙{p.items.map((it) => ` · ${items.get(it.item)?.name ?? it.item} ×${it.count}`).join('')}
                 </div>
               </div>
               {st?.state === 'built' ? (

@@ -6,11 +6,10 @@
  * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
 import { nextLevel, shelfCount } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
-import { pickDaily } from './stock'
 
 export interface ShelfDef extends RegistryEntry {
   name: string
@@ -412,7 +411,7 @@ export default definePlugin({
           .today()
           .map(
             (s) =>
-              `${s.shelf.name}: ${s.goods.map((g) => `${items.get(g.id)?.name ?? g.id} ${g.price}🔔${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`,
+              `${s.shelf.name}: ${s.goods.map((g) => `${items.get(g.id)?.name ?? g.id} ${g.price}🪙${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`,
           )
           .join('\n')
       },

@@ -257,6 +257,8 @@ api.save.register({
 
 ## Магазин, крафт, поделки
 
+- **Валюты**: свистульки 🪙 (Whistles — кошелёк `economy:wallet`, в коде и сейвах `bells`) и пабблы 💠 (Pubbles — за задания дня и достижения, в коде `points` плагина `quests`).
+
 - **Поделки** — реестр `decor:pieces` (`content/decor/decor.pieces.json5`): модель, цена, `variants` (палитры — символ `p` перекрашивается), `blocker`, `glow` (ореол ночью; в комнатах ещё и пятно света на полу и ближних стенах — `lampPool`, `lampReach` в конфиге), `sound` (`{ id, every, jitter }` — звук раз в `every` с: часы тикают, костёр трещит). Каждый цвет — предмет `decor:<поделка>_<цвет>` с тегом `#decor:pieces`. Сервис `decor:pieces`: `of(item)`, `itemId`, `freeCell`, `place`.
 - **Рецепты** — реестр `crafting:recipes`: `piece` (поделка, цвет выбирают при крафте) или `item`, `ingredients` (`item` или `tag`), `learned: start | card`. Для `card` создаётся открытка `crafting:card_<имя>`. Верстак — поделка `decor:workbench`; на новом острове его даёт урок `crafting:lesson` (сцена в `content/crafting/scenes.scripts.json5`, рецепт урока — `lessonRecipe` в конфиге) после знакомства — один раз, `time.claim`.
 - **Лавка** — реестр `shop:shelves`: полка берёт товары по тегу или списку, `count` в день, `stock` на день, `markup`, `levels` — сколько показывать на каждом из 5 уровней лавки (0 — всё, −1 — ещё нет). Улучшения — `shop:levels` (`level`, `bells`, `items`), у Тоши «Расширить лавку». Каждую покупку Тоша сначала называет и спрашивает (`shop.ask`), первый вход за день начинается с новинок; внутри она ходит за игроком (`levels.ts`: `followSpot`). Реплики Тоши — `shop:dialogue`.
@@ -279,7 +281,7 @@ api.save.register({
 ## Задания, достижения, праздники
 
 - **Задания** — `quests:tasks`: `{ text, track, params, count: [min, max], step, points, weight }`. Трекеры: catch {kind} · interact {ids} · pick {tag} · sell · craft · talk · gift · help · donate · buy · place · pave · harvest · cook. Новый трекер — одна строка в плагине `quests` на нужное событие.
-- **Достижения** — `quests:achievements` (stat, tiers, points); **награды** — `quests:rewards`; **проекты** — `quests:projects` (`build: fountain | pier`).
+- **Достижения** — `quests:achievements` (stat, tiers, points); **каталог за пабблы** — `quests:rewards` (`item` + `count`, или `bells` — свистульки, или `tag` + `pick` — столько вещей с тегом, новые каждый день); **проекты** — `quests:projects` (`build: fountain | pier`).
 - **Праздники** — `events:calendar` (`from`/`to` или `weekdays`, гость, часы, украшения, лавка) и `events:guests` (как жители: голова, цвета, реплики по темам). Команда `event <id>` включает праздник для проверки.
 - Команды: `quests`, `quests points 500`, `quests done`, `quests build fountain`, `quests rating`, `event`.
 

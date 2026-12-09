@@ -86,8 +86,8 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
       <div class="cl-phone-bar">
         <span>{time}</span>
         <span class="cl-phone-chips">
-          {bells !== null && <span class="cl-phone-chip">🔔 {bells.toLocaleString('ru-RU')}</span>}
-          {leaves !== null && <span class="cl-phone-chip">🍃 {leaves.toLocaleString('ru-RU')}</span>}
+          {bells !== null && <span class="cl-phone-chip">🪙 {bells.toLocaleString('ru-RU')}</span>}
+          {leaves !== null && <span class="cl-phone-chip">💠 {leaves.toLocaleString('ru-RU')}</span>}
         </span>
       </div>
       <div class="cl-phone-body">
@@ -200,7 +200,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
               <div class="cl-ms-line" />
               <div class="cl-ms-fill" style={{ width: `${Math.min(100, (m.value / top) * 100)}%` }} />
               {m.tiers.map((t, i) => (
-                <span key={t} class={`cl-ms-dot${i < m.tier ? ' done' : ''}`} style={{ left: `${(t / top) * 100}%` }} title={`${t}: +${m.points[i] ?? 0} 🍃`} />
+                <span key={t} class={`cl-ms-dot${i < m.tier ? ' done' : ''}`} style={{ left: `${(t / top) * 100}%` }} title={`${t}: +${m.points[i] ?? 0} 💠`} />
               ))}
             </div>
             <div class="cl-ms-foot">
