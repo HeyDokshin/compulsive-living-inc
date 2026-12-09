@@ -98,9 +98,16 @@ test('into the house and the museum and back, saved and loaded in a room', async
       return def.label({})
     })
   expect(await curtains()).toBe('Задёрнуть шторы')
-  await page.waitForTimeout(1000)
-  await page.keyboard.press('KeyE')
-  await expect.poll(curtains, { timeout: WAIT }).toBe('Открыть шторы')
+  // E acts once the player stands and faces the window (a few frames on a slow software GPU): press
+  // again only when a press long ago changed nothing, so one late press can't open them back
+  for (let i = 0; i < 20 && (await curtains()) === 'Задёрнуть шторы'; i++) {
+    await page.keyboard.press('KeyE')
+    await expect
+      .poll(curtains, { timeout: 5000 })
+      .toBe('Открыть шторы')
+      .catch(() => undefined)
+  }
+  expect(await curtains()).toBe('Открыть шторы')
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 

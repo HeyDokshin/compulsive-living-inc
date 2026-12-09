@@ -29,7 +29,10 @@ test('a year of days, back and forth, saves and loads', async ({ page, browserNa
   page.on('console', (m) => {
     if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
   })
-  page.on('requestfailed', (r) => errors.push(`failed: ${r.url().slice(0, 160)} (${r.failure()?.errorText})`))
+  // a request the page itself dropped (a reload mid-request) is not a failure
+  page.on('requestfailed', (r) => {
+    if (!r.failure()?.errorText.includes('ERR_ABORTED')) errors.push(`failed: ${r.url().slice(0, 160)} (${r.failure()?.errorText})`)
+  })
   await page.setViewportSize({ width: 640, height: 400 })
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
