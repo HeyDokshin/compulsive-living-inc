@@ -195,7 +195,6 @@ export default definePlugin({
       if (!api.save.hasData && !benches().length && !placeBench()) api.log.warn('no place for the workbench')
     })
 
-
     api.commands.register({
       name: 'recipes',
       description: 'Рецепты: recipes (список) · recipes all (выучить все)',

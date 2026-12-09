@@ -1,6 +1,6 @@
 /** The island atlas: the lighthouse story so far, and Efim's six pages — a map, the finds and his notes. */
 import { t, ui, useEffect, useRef, useState, type PluginApi, type RegistryView, type Signal } from '@sdk'
-import { hintCircles, type ChapterDef, type FindDef, type Opens, type PageDef, type QuestDef, type Reward, type Saved } from './index'
+import { hintCircles, type ChapterDef, type FindDef, type Opens, type PageDef, type QuestDef, type Reward, type Saved } from './defs'
 import { activeQuest, progressOf } from './story'
 
 interface Props {
@@ -87,9 +87,7 @@ function Story(props: Props) {
       })}
       {!active && <div style={{ fontSize: '14px' }}>{t('lh.allDone')}</div>}
       {light && (
-        <div style={{ fontSize: '14px', fontWeight: 700 }}>
-          🗼 {t('lh.light.name', { name: t(light).replace('{island}', props.api.session.name) })}
-        </div>
+        <div style={{ fontSize: '14px', fontWeight: 700 }}>🗼 {t('lh.light.name', { name: t(light).replace('{island}', props.api.session.name) })}</div>
       )}
       {!props.opened('atlas') && <div style={soft}>{t('lh.atlas.closed')}</div>}
     </div>

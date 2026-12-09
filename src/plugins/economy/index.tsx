@@ -209,7 +209,6 @@ export default definePlugin({
     })
     api.ui.window({ id: 'economy:sell', title: 'Ящик для продажи', component: () => <SellBox api={api} cfg={cfg} wallet={wallet} market={market} /> })
 
-
     api.commands.register({
       name: 'market',
       description: 'Цены дня по категориям',

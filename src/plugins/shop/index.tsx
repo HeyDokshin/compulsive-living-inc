@@ -310,7 +310,6 @@ export default definePlugin({
       // no daily notes
     }
 
-
     api.commands.register({
       name: 'shop',
       description: 'Товары дня в лавке · shop in (зайти внутрь)',

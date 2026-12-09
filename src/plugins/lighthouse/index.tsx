@@ -11,65 +11,25 @@
  * generated island (places.ts) and kept with it. Nothing waits for a date or a lucky roll: quests
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
-import { definePlugin, signal, t, z, type Entity, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { Atlas } from './atlas'
-import { PLACE_KINDS, PlaceFinder, jitter, type IslandMap, type PlaceKind } from './places'
+import {
+  hintCircles,
+  type Cell,
+  type ChapterDef,
+  type FindDef,
+  type LighthouseStory,
+  type Opens,
+  type PageDef,
+  type QuestDef,
+  type Reward,
+  type Saved,
+} from './defs'
+import { PLACE_KINDS, PlaceFinder, jitter, type IslandMap } from './places'
 import './strings'
-import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled, type StoryQuest, type StoryState } from './story'
+import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled } from './story'
 
-export interface Reward {
-  items?: Array<{ item: string; count: number }>
-  bells?: number
-}
-export type Opens = 'atlas' | 'hints' | 'tower' | 'light'
-export interface ChapterDef extends RegistryEntry {
-  order: number
-  title: string
-  start?: string
-  end?: string
-  opens?: Opens
-  reward?: Reward
-  /** A narrator writes when the chapter is done: `from` and `text` are text keys. */
-  letter?: { from: string; text: string; gift?: { item: string; count: number } }
-}
-export interface QuestDef extends RegistryEntry, StoryQuest {
-  title: string
-  scene?: string
-}
-export interface FindDef extends RegistryEntry {
-  kind: PlaceKind
-  page: string
-  title: string
-  note: string
-}
-export interface PageDef extends RegistryEntry {
-  order: number
-  title: string
-  text: string
-  reward?: Reward
-}
-
-/** What other plugins may ask about the story. */
-export interface LighthouseStory {
-  /** What the story has opened so far: atlas · hints · tower · light; `ferry` — boats find the island (the tower stands). */
-  has(what: Opens | 'ferry'): boolean
-  /** The chapter being played (null: the story hasn't begun). */
-  chapter(): string | null
-}
-
-export interface Cell {
-  x: number
-  y: number
-  z: number
-}
-export interface Sites {
-  lighthouse: Cell | null
-  finds: Record<string, Cell>
-}
-export interface Saved {
-  story: StoryState
-  sites: Sites
-}
+export type { ChapterDef, FindDef, LighthouseStory, Opens, PageDef, QuestDef, Reward, Saved, Sites } from './defs'
 
 declare module '@sdk' {
   interface Registries {
@@ -140,9 +100,7 @@ export default definePlugin({
         end: z.string().optional(),
         opens: z.enum(['atlas', 'hints', 'tower', 'light']).optional(),
         reward: RewardSchema.optional(),
-        letter: z
-          .object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() })
-          .optional(),
+        letter: z.object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() }).optional(),
       }) as never,
     )
     const quests = api.createRegistry<QuestDef>(
@@ -176,7 +134,7 @@ export default definePlugin({
     api.save.register<Saved>({
       version: 1,
       save: () => state.value,
-      load: (d) => (state.value = { story: loadStory(d?.story), sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...(d?.sites?.finds ?? {}) } } }),
+      load: (d) => (state.value = { story: loadStory(d?.story), sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...d?.sites?.finds } } }),
     })
     let order: QuestDef[] = []
     const reorder = () => (order = questOrder(chapters.all(), quests.all()) as QuestDef[])
@@ -221,7 +179,10 @@ export default definePlugin({
       if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
     }
     const rewardText = (r: Reward | undefined): string =>
-      [...(r?.items ?? []).map((it) => `${itemName(it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`), ...(r?.bells ? [t('lh.reward.bells', { n: r.bells.toLocaleString(t('lh.numLocale')) })] : [])].join(', ')
+      [
+        ...(r?.items ?? []).map((it) => `${itemName(it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
+        ...(r?.bells ? [t('lh.reward.bells', { n: r.bells.toLocaleString(t('lh.numLocale')) })] : []),
+      ].join(', ')
 
     const questTitle = (q: QuestDef) => t(q.title, { count: q.count })
 
@@ -280,7 +241,10 @@ export default definePlugin({
       const kind = api.services.has('collection:catalog') ? api.services.get('collection:catalog').get(id)?.kind : undefined
       track('catch', 1, (p) => !p.kind || p.kind === kind)
     })
-    api.events.on('items:picked', ({ actor, id, count }) => isPlayer(actor) && track('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)))
+    api.events.on(
+      'items:picked',
+      ({ actor, id, count }) => isPlayer(actor) && track('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)),
+    )
     api.events.on('interaction:performed', ({ id, ctx }) => isPlayer(ctx.actor) && track('interact', 1, (p) => Array.isArray(p.ids) && p.ids.includes(id)))
     api.events.on('crafting:crafted', () => track('craft'))
     api.events.on('economy:sold', ({ bells }) => track('sell', bells))
@@ -617,12 +581,15 @@ export default definePlugin({
         if (what === 'start') begin()
         if (what === 'next' || what === 'chapter') {
           const ch = activeQuest(order, s)?.chapter
-          do {
-            const q = activeQuest(order, s) as QuestDef | null
-            if (!q) break
+          const whole = what === 'chapter'
+          for (
+            let q = activeQuest(order, s) as QuestDef | null;
+            q;
+            q = whole && activeQuest(order, s)?.chapter === ch ? (activeQuest(order, s) as QuestDef | null) : null
+          ) {
             if (q.track === 'find') for (const e of markers().slice(0, Math.max(0, q.count - s.finds.length))) found(e)
             else finish(q)
-          } while (what === 'chapter' && activeQuest(order, s)?.chapter === ch)
+          }
         }
         if (what === 'find') for (const e of markers().slice(0, arg === 'all' ? undefined : 1)) found(e)
         if (what === 'go') {
@@ -652,18 +619,6 @@ export default definePlugin({
 
 /** The `daily:wait` hook's (empty) context, asked every frame: made once. */
 const NO_CTX = {}
-
-/** Where the pages not yet found lie, roughly: a circle around each, not centred on it. */
-export function hintCircles(saved: Saved, radius: number): Array<{ x: number; z: number; ring: number }> {
-  const out: Array<{ x: number; z: number; ring: number }> = []
-  for (const [id, c] of Object.entries(saved.sites.finds)) {
-    if (saved.story.finds.includes(id)) continue
-    const a = jitter(c.x, c.z, 11) * Math.PI * 2
-    const r = jitter(c.z, c.x, 13) * radius * 0.6
-    out.push({ x: c.x + 0.5 + Math.cos(a) * r, z: c.z + 0.5 + Math.sin(a) * r, ring: radius })
-  }
-  return out
-}
 
 /** Two beams turning over the sea from the lamp at night, and the lamp's glow; nothing until it's lit. */
 function lightBeam(api: PluginApi, cfg: Cfg, where: () => Cell | null, night: () => boolean): void {

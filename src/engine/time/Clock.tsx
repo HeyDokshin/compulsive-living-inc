@@ -39,7 +39,14 @@ export function ClockPill({ game, place }: { game: Game; place: 'top' | 'corner'
   const g = game.time.now()
   const [day, date] = formatLongDate(g)
   return (
-    <button type="button" ref={glass} class={`cl-clock cl-clock-${place} cl-lg`} title={`${day} ${date}`} aria-expanded={calendarOpen.value} onClick={toggleCalendar}>
+    <button
+      type="button"
+      ref={glass}
+      class={`cl-clock cl-clock-${place} cl-lg`}
+      title={`${day} ${date}`}
+      aria-expanded={calendarOpen.value}
+      onClick={toggleCalendar}
+    >
       {formatTime(g)}
     </button>
   )

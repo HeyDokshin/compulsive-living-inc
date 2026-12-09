@@ -239,7 +239,6 @@ export default definePlugin({
       // no daily notes
     }
 
-
     api.commands.register({
       name: 'catch',
       description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',

@@ -44,9 +44,7 @@ export const freshStory = (): StoryState => ({ started: false, done: [], progres
 /** Main quests in the order they're played: by chapter, then by their order in it. */
 export function questOrder(chapters: readonly StoryChapter[], quests: readonly StoryQuest[]): StoryQuest[] {
   const rank = new Map(chapters.map((c) => [c.id, c.order]))
-  return quests
-    .filter((q) => rank.has(q.chapter))
-    .sort((a, b) => rank.get(a.chapter)! - rank.get(b.chapter)! || a.order - b.order || (a.id < b.id ? -1 : 1))
+  return quests.filter((q) => rank.has(q.chapter)).sort((a, b) => rank.get(a.chapter)! - rank.get(b.chapter)! || a.order - b.order || (a.id < b.id ? -1 : 1))
 }
 
 /** The quest to do now (null: not started, or everything's done). */
@@ -107,7 +105,7 @@ export function settled(order: readonly StoryQuest[], state: StoryState): StoryQ
 
 /** A saved state brought up to date: unknown fields filled, lists de-duplicated. */
 export function loadStory(d: Partial<StoryState> | null | undefined): StoryState {
-  const s = { ...freshStory(), ...(d ?? {}) }
+  const s = { ...freshStory(), ...d }
   const uniq = (a: unknown) => (Array.isArray(a) ? [...new Set(a.filter((x): x is string => typeof x === 'string'))] : [])
   return {
     started: !!s.started,

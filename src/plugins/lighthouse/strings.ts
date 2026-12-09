@@ -13,7 +13,8 @@ registerStrings('ru', {
   'lh.cast.mira': 'Мира',
   'lh.cast.mira.title': 'картограф',
   // --- letters at the end of chapters
-  'lh.l.c1': 'Здравствуй, {player}! Капа написала, что ты расчистил ступени моего маяка. Я сначала не поверил, потом сел и долго смотрел в окно. Береги атлас — в нём мои лучшие годы. Ефим.',
+  'lh.l.c1':
+    'Здравствуй, {player}! Капа написала, что ты расчистил ступени моего маяка. Я сначала не поверил, потом сел и долго смотрел в окно. Береги атлас — в нём мои лучшие годы. Ефим.',
   'lh.l.c2': '{player}, соседи — лучшие картографы: они помнят то, чего нет ни на одной карте. Круги в атласе — их подсказки. Удачи в поисках! Мира.',
   'lh.l.c3': '{player}, башня стоит! Я весь вечер смотрела на неё с пристани. Ося говорит, что теперь найдёт дорогу к дальним берегам. Капа.',
   'lh.l.c4': 'Дорогой {player}! Я видел огонь с большой земли — честное слово. Посылаю тебе фонарь, с которым я обходил остров. Теперь смотритель — ты. Ефим.',
@@ -183,10 +184,13 @@ registerStrings('en', {
   'lh.cast.efim.title': 'old lighthouse keeper',
   'lh.cast.mira': 'Mira',
   'lh.cast.mira.title': 'cartographer',
-  'lh.l.c1': 'Hello, {player}! Kapa wrote that you cleared the steps of my lighthouse. I didn’t believe it at first, then I sat and looked out of the window for a long time. Take care of the atlas — my best years are in it. Efim.',
-  'lh.l.c2': '{player}, neighbours are the best cartographers: they remember what no map shows. The circles in the atlas are their hints. Good luck searching! Mira.',
+  'lh.l.c1':
+    'Hello, {player}! Kapa wrote that you cleared the steps of my lighthouse. I didn’t believe it at first, then I sat and looked out of the window for a long time. Take care of the atlas — my best years are in it. Efim.',
+  'lh.l.c2':
+    '{player}, neighbours are the best cartographers: they remember what no map shows. The circles in the atlas are their hints. Good luck searching! Mira.',
   'lh.l.c3': '{player}, the tower stands! I watched it from the pier all evening. Osya says she will find the way to far shores now. Kapa.',
-  'lh.l.c4': 'Dear {player}! I saw the light from the mainland — honestly. I’m sending you the lantern I used on my rounds of the island. You are the keeper now. Efim.',
+  'lh.l.c4':
+    'Dear {player}! I saw the light from the mainland — honestly. I’m sending you the lantern I used on my rounds of the island. You are the keeper now. Efim.',
 
   'lh.numLocale': 'en-GB',
   'lh.name': 'The old lighthouse',

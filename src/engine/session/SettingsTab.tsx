@@ -5,7 +5,18 @@ import { LOCALES, t } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
-import { GRAPHICS_OPTIONS, UI_SCALES, activeChoice, deviceInfo, effectiveValues, loadUserSettings, resolveQuality, updateUserSettings, type QualityChoice, type UserSettings } from './settings'
+import {
+  GRAPHICS_OPTIONS,
+  UI_SCALES,
+  activeChoice,
+  deviceInfo,
+  effectiveValues,
+  loadUserSettings,
+  resolveQuality,
+  updateUserSettings,
+  type QualityChoice,
+  type UserSettings,
+} from './settings'
 
 const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
 

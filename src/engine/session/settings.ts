@@ -254,7 +254,11 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
   {
     id: 'focus',
     label: 'graphics.focus',
-    choices: [choice('focusOff', { 'fx.focus.mode': 'off' }), choice('focusTilt', { 'fx.focus.mode': 'tilt' }), choice('focusDepth', { 'fx.focus.mode': 'depth' })],
+    choices: [
+      choice('focusOff', { 'fx.focus.mode': 'off' }),
+      choice('focusTilt', { 'fx.focus.mode': 'tilt' }),
+      choice('focusDepth', { 'fx.focus.mode': 'depth' }),
+    ],
   },
   {
     id: 'bloom',

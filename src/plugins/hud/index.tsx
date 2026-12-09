@@ -108,7 +108,11 @@ export default definePlugin({
     api.ui.slot(
       'hud.time',
       () => (
-        <ui.DockButton title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`} place="turnr" onClick={() => press('camera:rotateRight')}>
+        <ui.DockButton
+          title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`}
+          place="turnr"
+          onClick={() => press('camera:rotateRight')}
+        >
           <img class="cl-icon" src={turn} width={24} height={24} alt="" />
         </ui.DockButton>
       ),

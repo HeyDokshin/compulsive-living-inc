@@ -499,7 +499,6 @@ export default definePlugin({
       // no daily notes
     }
 
-
     api.commands.register({
       name: 'trees',
       description: 'Деревья острова: сколько, каких, с фруктами',

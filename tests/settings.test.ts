@@ -31,7 +31,10 @@ describe('graphics options', () => {
         const v = cfg.define('engine', EngineConfigSchema, 'engine')
         for (const [path, value] of Object.entries(c.values)) {
           expect(() => cfg.set('engine', path, value), `${c.id}: ${path}`).not.toThrow()
-          expect(path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown>)[k], v), `${c.id}: ${path}`).toBe(value)
+          expect(
+            path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown>)[k], v),
+            `${c.id}: ${path}`,
+          ).toBe(value)
         }
       }
     }

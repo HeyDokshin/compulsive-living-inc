@@ -3,7 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { setLocale, t } from '../src/engine/i18n/i18n'
 import '../src/plugins/lighthouse/strings'
 import { PlaceFinder, type IslandMap, type WaterKind } from '../src/plugins/lighthouse/places'
-import { activeQuest, bump, chapterDone, complete, currentChapter, freshStory, loadStory, progressOf, questOrder, settled, type StoryQuest } from '../src/plugins/lighthouse/story'
+import {
+  activeQuest,
+  bump,
+  chapterDone,
+  complete,
+  currentChapter,
+  freshStory,
+  loadStory,
+  progressOf,
+  questOrder,
+  settled,
+  type StoryQuest,
+} from '../src/plugins/lighthouse/story'
 
 const chapters = [
   { id: 'b', order: 2 },
