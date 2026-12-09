@@ -92,7 +92,7 @@ export default definePlugin({
         if (!reg.has(seeds))
           reg.register({
             id: seeds,
-            name: t('farm.seeds', { name: cropName(c).toLocaleLowerCase(), Name: cropName(c) }),
+            name: t('farm.seeds', { name: cropName(c).toLocaleLowerCase() }),
             description: t('farm.seeds.about', { seasons: seasonsText(c.seasons) }),
             stack: 20,
             model: 'farm:seeds',
