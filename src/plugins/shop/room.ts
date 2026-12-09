@@ -172,6 +172,7 @@ export function setupShopRoom(
     const p = plan()
     return x > p.x0 && z > p.z0 && x < p.x0 + W - 1 && z < p.z0 + D - 1 && !blocked(x, z)
   }
+  const inScene = () => api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
@@ -196,7 +197,8 @@ export function setupShopRoom(
         const gz = goal.z - keeper.position.z
         const far = Math.hypot(gx, gz)
         const near = Math.hypot(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        const walking = spot && far > 0.15 && near > opts.follow.gap * 0.7
+        // in a scene she stays put: the scene sets where the two stand
+        const walking = spot && far > 0.15 && near > opts.follow.gap * 0.7 && !inScene()
         if (walking) {
           const step = Math.min(far, opts.follow.speed * dt)
           const nx = keeper.position.x + (gx / far) * step
