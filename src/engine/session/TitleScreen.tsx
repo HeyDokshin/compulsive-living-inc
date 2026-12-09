@@ -8,6 +8,8 @@ import { GAME_VERSION } from '../version'
 import { MAX_NAME, cleanName, parseSeed } from './names'
 import { ModsTab } from './ModsTab'
 import { SavesTab, fmtTime } from './SavesTab'
+import { ISLAND_SLOT, backupName } from './oneIsland'
+import { downloadFile } from '../ui/files'
 import { install, installOffer } from './install'
 import { DEFAULT_ISLAND } from './SessionManager'
 import { SettingsTab } from './SettingsTab'
@@ -22,7 +24,7 @@ export function TitleScreen({ game }: { game: Game }) {
   useEffect(() => {
     game.sessions.storage.list().then(setMetas, () => setMetas([]))
   }, [view, game])
-  const latest = metas?.[0]
+  const latest = metas?.find((m) => m.slot === ISLAND_SLOT)
   const go = (v: typeof view) => () => (t.view.value = t.view.value === v ? 'main' : v)
 
   return (
@@ -45,7 +47,7 @@ export function TitleScreen({ game }: { game: Game }) {
         ) : (
           <div class="cl-title-menu">
             {latest && (
-              <button class="cl-title-btn main" onClick={() => void t.resume(latest.slot)}>
+              <button class="cl-title-btn main" onClick={() => void t.resume()}>
                 {tr('menu.continue')}
                 <small>{[latest.name, latest.player, fmtTime(latest.playTime)].filter(Boolean).join(' · ')}</small>
               </button>
@@ -107,21 +109,19 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
-/** Names, seed and the slot of a new island; overwriting a slot asks twice. */
+/** Names and seed of a new island. It takes the place of the island there is: that asks twice and offers a copy first. */
 function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
-  const slots = game.sessions.slotIds()
-  const taken = (slot: string) => metas.find((m) => m.slot === slot)
+  const old = metas.find((m) => m.slot === ISLAND_SLOT)
   const [island, setIsland] = useState('')
   const [player, setPlayer] = useState('')
   const [seed, setSeed] = useState('')
-  const [picked, setPicked] = useState<string | null>(null)
   const [sure, setSure] = useState(false)
-  const slot = picked ?? slots.find((s) => !taken(s)) ?? null
-  const old = slot ? taken(slot) : undefined
   const create = () => {
-    if (!slot) return
     if (old && !sure) return setSure(true)
-    void game.title.create({ slot, name: cleanName(island), player: cleanName(player), seed: parseSeed(seed) })
+    void game.title.create({ name: cleanName(island), player: cleanName(player), seed: parseSeed(seed) })
+  }
+  const backup = async () => {
+    if (old) downloadFile(backupName(old), await game.sessions.exportSlot(), 'application/json')
   }
   const value = (e: Event) => (e.target as HTMLInputElement).value
   return (
@@ -141,34 +141,14 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
       <Field label="Сид" hint="Необязательно: одинаковый сид — одинаковый остров.">
         <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
       </Field>
-      <div>
-        <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '5px' }}>Место для сохранения</div>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {slots.map((s, i) => {
-            const m = taken(s)
-            return (
-              <button
-                key={s}
-                type="button"
-                class={`cl-btn${s === slot ? '' : ' secondary'}`}
-                onClick={() => {
-                  setPicked(s)
-                  setSure(false)
-                }}
-              >
-                {i + 1} · {m ? m.name : 'пусто'}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-      {(old || !slot) && (
-        <div style={{ fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
-          {!slot
-            ? 'Все места заняты. Выберите, какой остров заменить.'
-            : sure
-              ? `Остров «${old!.name}» исчезнет навсегда. Точно начать новый на его месте?`
-              : `Здесь уже живёт остров «${old!.name}» — новый займёт его место.`}
+      {old && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
+          <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
+          <span>
+            <Button secondary onClick={() => void backup()}>
+              {tr('island.download')}
+            </Button>
+          </span>
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
@@ -177,8 +157,8 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
             Нет
           </Button>
         )}
-        <button type="submit" class="cl-btn" disabled={!slot}>
-          {sure ? 'Да, заменить' : 'В путь!'}
+        <button type="submit" class="cl-btn">
+          {sure ? tr('newIsland.yes') : tr('newIsland.go')}
         </button>
       </div>
     </form>

@@ -526,11 +526,10 @@ export const EngineConfigSchema = z.object({
     .prefault({}),
   save: z
     .object({
-      /** Minutes between autosaves into the current slot (0 = off). Also saves when the tab is hidden. */
+      /** Minutes between autosaves of the island (0 = off). Also saves when the tab is hidden. */
       autosaveMinutes: z.number().min(0).max(60).default(2).meta({ label: 'autosave (min)', step: 0.5 }),
       /** Continue the most recent save on start. */
       autoLoad: z.boolean().default(true).meta({ label: 'continue last save' }),
-      slots: z.number().int().min(1).max(10).default(3).meta({ step: 1 }),
     })
     .prefault({}),
   debug: z

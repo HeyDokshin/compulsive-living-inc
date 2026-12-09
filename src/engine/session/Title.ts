@@ -83,16 +83,15 @@ export class Title {
     g.renderer.iso.glide(g.engineConfig.title.glide)
   }
 
-  /** The most recent island — it may already be the backdrop. */
-  async resume(slot: string): Promise<void> {
-    const s = this.game.sessions.session
-    if (!s.demo && s.slot === slot) this.play()
-    else await this.load(slot)
+  /** Back to the island — it may already be the backdrop. */
+  async resume(): Promise<void> {
+    if (!this.game.sessions.session.demo) this.play()
+    else await this.load()
   }
 
-  load(slot: string): Promise<void> {
+  load(): Promise<void> {
     return this.work('Плывём на остров…', async () => {
-      await this.game.sessions.load(slot)
+      await this.game.sessions.load()
       if (!this.game.sessions.session.demo) this.play()
     })
   }

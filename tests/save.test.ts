@@ -182,3 +182,50 @@ describe('SaveService', () => {
     expect(migrateSave(old).format).toBe(SAVE_FORMAT)
   })
 })
+
+describe('one island (stage 29)', async () => {
+  const { ISLAND_SLOT, backupName, extraIslands, settleIsland, swapIsland } = await import('../src/engine/session/oneIsland')
+  const island = (slot: string, name: string, savedAt: number) =>
+    ({ format: SAVE_FORMAT, meta: { ...meta, slot, name, savedAt }, world: {}, entities: [], plugins: {} }) as unknown as SaveData
+
+  it('keeps an island that is already in its place, and lists the others', async () => {
+    const s = new MemoryStorage()
+    await s.write(island(ISLAND_SLOT, 'Home', 5))
+    await s.write(island('slot2', 'Old', 9))
+    expect(await settleIsland(s)).toBeNull()
+    expect((await s.read(ISLAND_SLOT))!.meta.name).toBe('Home')
+    expect((await extraIslands(s)).map((m) => m.name)).toEqual(['Old'])
+  })
+
+  it('moves the newest old island into the empty place, keeping the rest', async () => {
+    const s = new MemoryStorage()
+    await s.write(island('slot2', 'Older', 3))
+    await s.write(island('slot3', 'Newest', 8))
+    expect(await settleIsland(s)).toBe('Newest')
+    expect((await s.read(ISLAND_SLOT))!.meta).toMatchObject({ name: 'Newest', slot: ISLAND_SLOT })
+    expect(await s.read('slot3')).toBeNull()
+    expect((await extraIslands(s)).map((m) => m.slot)).toEqual(['slot2'])
+    expect(await settleIsland(s)).toBeNull() // once
+  })
+
+  it('does nothing without saves', async () => {
+    const s = new MemoryStorage()
+    expect(await settleIsland(s)).toBeNull()
+    expect(await s.list()).toEqual([])
+  })
+
+  it('swapping an old island in trades places: nothing is lost', async () => {
+    const s = new MemoryStorage()
+    await s.write(island(ISLAND_SLOT, 'Home', 5))
+    await s.write(island('slot2', 'Old', 9))
+    await swapIsland(s, 'slot2')
+    expect((await s.read(ISLAND_SLOT))!.meta).toMatchObject({ name: 'Old', slot: ISLAND_SLOT })
+    expect((await s.read('slot2'))!.meta).toMatchObject({ name: 'Home', slot: 'slot2' })
+    await expect(swapIsland(s, 'slot5')).rejects.toThrow(/empty/)
+  })
+
+  it('names a downloaded copy after the island and the day', () => {
+    expect(backupName({ name: 'Мой остров', savedAt: new Date(2026, 11, 9).getTime() })).toBe('compulsive-living-Мой-остров-2026-12-09.json')
+    expect(backupName({ name: ' / ', savedAt: new Date(2026, 0, 2).getTime() })).toBe('compulsive-living-island-2026-01-02.json')
+  })
+})

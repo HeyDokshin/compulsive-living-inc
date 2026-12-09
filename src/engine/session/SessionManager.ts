@@ -6,6 +6,7 @@ import { decodeWorld, restoreEntities, saveFromJson, saveToJson } from '../save/
 import type { SaveData, SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
+import { ISLAND_SLOT, extraIslands, settleIsland, swapIsland } from './oneIsland'
 
 const log = createLogger('session')
 
@@ -28,7 +29,6 @@ export interface Session {
 
 export interface NewSessionOptions {
   seed?: number
-  slot?: string
   name?: string
   player?: string
   demo?: boolean
@@ -55,13 +55,15 @@ const SaveShape = z.object({
 })
 
 /**
- * The island being played and its saves: new game, load (as a clean session restart), save,
- * autosave, slots, export/import. All switches go through the game's task queue.
+ * The island being played and its save: new game, load (as a clean session restart), save,
+ * autosave, export/import. One profile has one island (`ISLAND_SLOT`); islands left in the slots of
+ * older versions are offered for download, swapping in or deleting (see `oneIsland.ts`).
+ * All switches go through the game's task queue.
  */
 export class SessionManager {
   readonly saves = new SaveService()
   storage: SaveStorage = new IndexedDbStorage()
-  session: Session = { loaded: false, slot: 'slot1', name: DEFAULT_ISLAND, player: '', createdAt: Date.now(), playTime: 0, demo: true }
+  session: Session = { loaded: false, slot: ISLAND_SLOT, name: DEFAULT_ISLAND, player: '', createdAt: Date.now(), playTime: 0, demo: true }
   /** True while a session is being (re)built — saving is skipped meanwhile. */
   switching = false
   private sinceSave = 0
@@ -70,16 +72,38 @@ export class SessionManager {
 
   constructor(private game: Game) {}
 
-  /** The most recent save, if continuing is enabled and one exists. */
+  /** The island's save, if continuing is enabled and there is one (an older version's slots settle first). */
   async latest(): Promise<SaveData | null> {
     if (!this.game.engineConfig.save.autoLoad) return null
     try {
-      const meta = (await this.storage.list())[0]
-      return meta ? await this.storage.read(meta.slot) : null
+      await this.settle()
+      return await this.storage.read(ISLAND_SLOT)
     } catch (e) {
       log.error('could not read saves:', e)
       return null
     }
+  }
+
+  /** The one-time move to one island: an older version's newest island takes the empty island place. */
+  async settle(): Promise<void> {
+    const moved = await settleIsland(this.storage)
+    if (moved) log.info(`one island now: "${moved}" moved into ${ISLAND_SLOT}`)
+  }
+
+  /** The island's save summary (null: no island yet). */
+  async island(): Promise<SaveMeta | null> {
+    return (await this.storage.list()).find((m) => m.slot === ISLAND_SLOT) ?? null
+  }
+
+  /** Islands left in the slots of older versions (to download, swap in or delete). */
+  extras(): Promise<SaveMeta[]> {
+    return extraIslands(this.storage)
+  }
+
+  /** Play an older version's island instead: the two trade places (the current one is saved first). */
+  async swapIn(slot: string): Promise<void> {
+    if (!this.session.demo) await this.save()
+    await swapIsland(this.storage, slot)
   }
 
   /**
@@ -95,7 +119,7 @@ export class SessionManager {
         if (!save) throw e
         log.error('loading the save failed, starting a fresh island:', e)
         // The broken save stays as it is: the fresh island is only a backdrop for the title screen.
-        await this.build(null, { slot: save.meta.slot, demo: true })
+        await this.build(null, { demo: true })
         this.game.title.show('main', 'Не получилось загрузить сохранение — оно осталось нетронутым.')
       }
     })
@@ -120,7 +144,7 @@ export class SessionManager {
       } else {
         this.session = {
           loaded: false,
-          slot: opts.slot ?? this.session.slot,
+          slot: ISLAND_SLOT,
           name: opts.name || DEFAULT_ISLAND,
           player: opts.player ?? '',
           createdAt: Date.now(),
@@ -168,8 +192,9 @@ export class SessionManager {
     return (meta.mods ?? []).filter((m) => !active.has(m.id)).map((m) => m.name)
   }
 
-  /** Save the current island into a slot (default: the session's slot). */
-  async save(slot = this.session.slot): Promise<SaveMeta | null> {
+  /** Save the island (into its one place). */
+  async save(): Promise<SaveMeta | null> {
+    const slot = ISLAND_SLOT
     if (this.switching || this.session.demo) return null
     const g = this.game
     const meta: SaveMeta = {
@@ -191,25 +216,31 @@ export class SessionManager {
     return meta
   }
 
-  async load(slot: string): Promise<void> {
-    const data = await this.storage.read(slot)
-    if (!data) throw new Error(`slot "${slot}" is empty`)
+  /** Load the island from its save (a clean session restart). */
+  async load(): Promise<void> {
+    const data = await this.storage.read(ISLAND_SLOT)
+    if (!data) throw new Error('there is no island yet')
     await this.start(data)
   }
 
+  /** A new island takes the place of the old one (the menus offer a downloaded copy first). */
   async newGame(opts: NewSessionOptions = {}): Promise<void> {
     await this.start(null, { ...opts, seed: opts.seed ?? Math.floor(Math.random() * 2 ** 31) })
     await this.save()
   }
 
-  async exportSlot(slot: string): Promise<string> {
+  /** A save as a file: the island (default) or an older version's island. */
+  async exportSlot(slot = ISLAND_SLOT): Promise<string> {
     const data = await this.storage.read(slot)
     if (!data) throw new Error(`slot "${slot}" is empty`)
     return saveToJson(data)
   }
 
-  /** Import a save file into a slot. Rejects files that don't look like saves before writing anything. */
-  async importInto(text: string, slot: string): Promise<void> {
+  /**
+   * Replace the island with a save file (a backup or another island). Rejects files that don't look
+   * like saves before writing anything; the island played now is not touched until then.
+   */
+  async replaceFromFile(text: string): Promise<void> {
     let parsed: unknown
     try {
       parsed = saveFromJson(text)
@@ -219,12 +250,8 @@ export class SessionManager {
     const check = SaveShape.safeParse(parsed)
     if (!check.success) throw new Error('файл сохранения повреждён или не от этой игры')
     const data = this.saves.upgrade(parsed as SaveData)
-    data.meta = { ...data.meta, slot }
+    data.meta = { ...data.meta, slot: ISLAND_SLOT }
     await this.storage.write(data)
-  }
-
-  slotIds(): string[] {
-    return Array.from({ length: this.game.engineConfig.save.slots }, (_, i) => `slot${i + 1}`)
   }
 
   /** Per frame: play time and timed autosave. */
