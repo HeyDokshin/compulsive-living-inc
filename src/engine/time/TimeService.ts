@@ -10,6 +10,14 @@ export interface SavedTime {
   scaledMs: number
   /** Last game day the island has lived through (for catching up days that passed while away). */
   lastDayIndex: number
+  /** One-time payouts already made on this island (`claim` keys), so going back to a date never pays twice. */
+  claims: string[]
+}
+
+/** Older saves (v1) had no claims. */
+export function migrateSavedTime(data: unknown): SavedTime {
+  const d = data as Partial<SavedTime>
+  return { offsetMs: d.offsetMs ?? 0, scaledMs: d.scaledMs ?? Date.now(), lastDayIndex: d.lastDayIndex ?? -1, claims: d.claims ?? [] }
 }
 
 /**
@@ -18,6 +26,11 @@ export interface SavedTime {
  * - scaled: a fast clock that only runs while playing (`time.scale` game seconds per real second)
  * - frozen: stands still at `time.frozenHour`
  * Emits `time:hour` and `time:day` (also for days missed while away, capped), `time:season`.
+ *
+ * The day contract (stage 29): a day starts at local midnight on its own, whatever the player is
+ * doing. Moving the date in either direction starts the chosen day — forward, the days between are
+ * lived through quietly (`catchUp`); back, the chosen day starts again (`back`). Nothing in the world
+ * is rolled back: plugins derive daily state from the date and guard one-time payouts with `claim`.
  */
 export class TimeService {
   private offsetMs = 0
@@ -26,6 +39,9 @@ export class TimeService {
   private lastDay = -1
   private lastSeason = ''
   private pendingCatchUp = 0
+  /** The save was made on a later date than today: today starts again once the session is running. */
+  private pendingBack = false
+  private claims = new Set<string>()
   private cached?: GameDate
   private cachedAt = -1
 
@@ -72,18 +88,38 @@ export class TimeService {
     this.lastHour = Math.floor(this.now().hour)
     this.lastSeason = this.now().season
     this.pendingCatchUp = 0
+    this.pendingBack = false
+    this.claims.clear()
   }
 
   save(): SavedTime {
-    return { offsetMs: this.offsetMs, scaledMs: this.scaledMs, lastDayIndex: this.lastDay }
+    return { offsetMs: this.offsetMs, scaledMs: this.scaledMs, lastDayIndex: this.lastDay, claims: [...this.claims] }
+  }
+
+  /**
+   * A one-time payout for `key` (e.g. `quests:task:812:fish3`): true the first time on this island,
+   * false ever after — through reloads, date changes and going back to the same date.
+   */
+  claim(key: string): boolean {
+    if (this.claims.has(key)) return false
+    this.claims.add(key)
+    return true
+  }
+
+  /** Was `key` claimed already (without claiming it)? */
+  claimed(key: string): boolean {
+    return this.claims.has(key)
   }
 
   /** Restore a save; days that passed since then are replayed once the session has started. */
   load(s: SavedTime): void {
     this.offsetMs = s.offsetMs
     this.scaledMs = s.scaledMs
+    this.claims = new Set(s.claims ?? [])
     const today = this.now().dayIndex
     this.pendingCatchUp = Math.max(0, Math.min(this.cfg.maxCatchUpDays, today - s.lastDayIndex))
+    // saved on a later date (the device clock went back): today begins again, nothing is undone
+    this.pendingBack = s.lastDayIndex > today
     this.lastDay = today - this.pendingCatchUp
     this.lastHour = Math.floor(this.now().hour)
     this.lastSeason = this.now().season
@@ -95,7 +131,11 @@ export class TimeService {
     this.pendingCatchUp = 0
     for (let i = 0; i < n; i++) {
       this.lastDay++
-      this.events.emit('time:day', { dayIndex: this.lastDay, date: this.now(), catchUp: i < n - 1 })
+      this.events.emit('time:day', { dayIndex: this.lastDay, date: this.now(), catchUp: i < n - 1, back: false })
+    }
+    if (this.pendingBack) {
+      this.pendingBack = false
+      this.events.emit('time:day', { dayIndex: this.lastDay, date: this.now(), catchUp: false, back: true })
     }
   }
 
@@ -106,7 +146,18 @@ export class TimeService {
     this.shift(delta)
   }
 
-  /** Move the clock by `ms` (positive = forward). Days passed are lived through. */
+  /**
+   * Set the island's date (month 0–11), keeping the time of day. Forward, the days between are lived
+   * through; back, the chosen day starts again. The device clock is not touched (only the offset).
+   */
+  setDate(year: number, month: number, day: number): void {
+    const now = new Date(this.nowMs())
+    const target = new Date(now)
+    target.setFullYear(year, month, day)
+    this.shift(target.getTime() - now.getTime())
+  }
+
+  /** Move the clock by `ms` (positive = forward). Days passed are lived through; going back starts the day again. */
   shift(ms: number): void {
     if (this.cfg.mode === 'scaled') this.scaledMs += ms
     else this.offsetMs += ms
@@ -116,13 +167,18 @@ export class TimeService {
   private checkBoundaries(): void {
     const now = this.now()
     if (this.lastDay < 0) this.reset()
-    // whole days (maybe several after a jump)
-    let guard = 0
-    while (now.dayIndex > this.lastDay && guard++ < this.cfg.maxCatchUpDays) {
-      this.lastDay++
-      this.events.emit('time:day', { dayIndex: this.lastDay, date: now, catchUp: this.lastDay < now.dayIndex })
+    // whole days (maybe several after a jump): only the last `maxCatchUpDays` are lived through
+    if (now.dayIndex > this.lastDay) {
+      this.lastDay = Math.max(this.lastDay, now.dayIndex - Math.max(1, this.cfg.maxCatchUpDays))
+      while (this.lastDay < now.dayIndex) {
+        this.lastDay++
+        this.events.emit('time:day', { dayIndex: this.lastDay, date: now, catchUp: this.lastDay < now.dayIndex, back: false })
+      }
+    } else if (now.dayIndex < this.lastDay) {
+      // went back in time: the chosen day starts again (one-time payouts are guarded by `claim`)
+      this.lastDay = now.dayIndex
+      this.events.emit('time:day', { dayIndex: now.dayIndex, date: now, catchUp: false, back: true })
     }
-    if (now.dayIndex < this.lastDay) this.lastDay = now.dayIndex // went back in time: no events
     const h = Math.floor(now.hour)
     if (h !== this.lastHour) {
       this.lastHour = h

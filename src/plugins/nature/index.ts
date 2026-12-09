@@ -312,11 +312,13 @@ export default definePlugin({
         const kind = kinds.get(e.tree.kind)
         if (liveDay(e.tree, dayIndex, !!kind?.fruitItem, rules())) updateTree(e)
       }
+      // rocks and dig spots refill once per date: going back to a day already lived pays nothing twice
       for (const e of api.entities.world.with('rock')) {
+        if (dayIndex <= e.rock.day) continue
         e.rock.hits = 0
         e.rock.day = dayIndex
       }
-      if (!catchUp) spawnDigSpots()
+      if (!catchUp && api.time.claim(`nature:dig:${dayIndex}`)) spawnDigSpots()
     })
 
     // --- interactions ----------------------------------------------------------------------------
@@ -448,7 +450,7 @@ export default definePlugin({
       particles: 'nature:rock_chips',
       run: (ctx) => {
         const rock = ctx.target!.rock!
-        if (rock.day !== api.time.dayIndex) {
+        if (rock.day < api.time.dayIndex) {
           rock.hits = 0
           rock.day = api.time.dayIndex
         }

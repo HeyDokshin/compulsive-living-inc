@@ -266,8 +266,17 @@ export interface PluginApi {
     readonly hour: number
     readonly dayIndex: number
     readonly season: Season
-    /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. */
+    /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
     shift(ms: number): void
+    /** Set the island's date (month 0–11), keeping the hour; starts that day (see `time:day`). */
+    setDate(year: number, month: number, day: number): void
+    /**
+     * A one-time payout: true the first time `key` is claimed on this island, false ever after
+     * (reloads, date changes, returning to a date). Put the date in the key for daily payouts.
+     */
+    claim(key: string): boolean
+    /** Was `key` claimed already? */
+    claimed(key: string): boolean
   }
 
   /** Preact UI: HUD slots, windows, toasts, item icons. */
@@ -279,6 +288,7 @@ export interface PluginApi {
     open(id: string): void
     close(): void
     toggle(id: string): void
+    /** A short message on top. `icon`: an image URL (an item icon) or a short text such as an emoji. */
     toast(text: string, opts?: { icon?: string; ms?: number }): void
     /** True while a modal window is open — pause gameplay input. */
     readonly modalOpen: ReadonlySignal<boolean>

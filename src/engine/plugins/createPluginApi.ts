@@ -231,6 +231,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.time.now().season
       },
       shift: (ms) => game.time.shift(ms),
+      setDate: (y, m, d) => game.time.setDate(y, m, d),
+      claim: (key) => game.time.claim(key),
+      claimed: (key) => game.time.claimed(key),
     },
     audio: {
       play: (id, opts) => game.audio.play(id, opts),

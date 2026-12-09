@@ -162,10 +162,13 @@ export default definePlugin({
       if (state.value.day === day) return
       state.value.day = day
       state.value.tasks = pickTasks(tasks.all(), cfg.daily, api.world.seed, day)
+      // back on a date already played: what was paid for then stays done (and isn't paid again)
+      for (const t of state.value.tasks) if (api.time.claimed(taskKey(day, t.id))) ((t.done = true), (t.progress = t.goal))
       state.value.talked = []
-      state.value.bonus = false
+      state.value.bonus = api.time.claimed(`quests:bonus:${day}`)
       touch()
     }
+    const taskKey = (day: number, id: string) => `quests:task:${day}:${id}`
     api.events.on('session:started', roll)
     api.events.on('time:day', roll)
 
@@ -184,13 +187,13 @@ export default definePlugin({
       for (const t of state.value.tasks) {
         const def = tasks.get(t.id)
         if (!def || def.track !== track || !match(def.params ?? {})) continue
-        if (advance(t, amount)) {
+        if (advance(t, amount) && api.time.claim(taskKey(state.value.day, t.id))) {
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
           api.ui.toast(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 🍃`, { ms: 3200 })
           checkAchievements()
-          if (!state.value.bonus && state.value.tasks.every((x) => x.done)) {
+          if (!state.value.bonus && state.value.tasks.every((x) => x.done) && api.time.claim(`quests:bonus:${state.value.day}`)) {
             state.value.bonus = true
             addPoints(cfg.bonus)
             api.ui.toast(`Все задания дня выполнены! Бонус +${cfg.bonus} 🍃`, { ms: 3600 })

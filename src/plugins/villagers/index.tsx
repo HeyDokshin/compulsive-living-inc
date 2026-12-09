@@ -570,6 +570,8 @@ export default definePlugin({
         if (r.leaving >= 0 && dayIndex >= r.leaving) moveOut(id)
         r.gifts = 0
       }
+      // the post, arrivals and departures happen once per date: going back to a day changes no one's plans
+      if (!api.time.claim(`villagers:morning:${dayIndex}`)) return touch()
       morningPost()
       const living = Object.entries(st.residents)
       if (living.length < cfg.maxResidents && st.nextArrival >= 0 && dayIndex >= st.nextArrival) {

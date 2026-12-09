@@ -51,7 +51,7 @@ import { Particles } from './fx/Particles'
 import { ParticleDefSchema, type ParticleDef } from './fx/defs'
 import { BlockSchema, PrefabSchema, type BlockDef, type CommandDef, type Entity, type GameEvents, type GameHooks, type PrefabDef } from './types'
 import { createLogger } from './util/log'
-import { TimeService, type SavedTime } from './time/TimeService'
+import { TimeService, migrateSavedTime, type SavedTime } from './time/TimeService'
 import { ClockPill, DateCard } from './time/Clock'
 import { Blockers } from './world/Blockers'
 import { fromCorner, Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from './world/Interiors'
@@ -201,7 +201,11 @@ export class Game {
     // (the space on a table is for things, not for feet).
     this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
     // The clock is part of every save; days missed while away are replayed after the session starts.
-    this.sessions.saves.register('engine:time', { version: 1, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime) }, 'engine')
+    this.sessions.saves.register(
+      'engine:time',
+      { version: 2, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime), migrate: (d) => migrateSavedTime(d) },
+      'engine',
+    )
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })
     this.interiors = this.createInteriors()
     this.camera.insideRoom = () => this.interiors.current !== null
