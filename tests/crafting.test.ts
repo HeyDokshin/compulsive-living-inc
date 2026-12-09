@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { have, plan, tally, type HasTag } from '../src/plugins/crafting/recipes'
+import { have, plan, tally, type HasTag } from '../src/engine/items/recipes'
 import { demand, formatDemand } from '../src/plugins/economy/market'
 import { pickDaily } from '../src/plugins/shop/stock'
 

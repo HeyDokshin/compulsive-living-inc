@@ -5,9 +5,8 @@
  * action key to learn it. Paint repaints a decor piece in another color.
  * A workbench stands near the middle of every new island.
  */
-import { definePlugin, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
-import type { Ingredient } from './recipes'
 
 export interface RecipeDef extends RegistryEntry {
   /** A decor piece (pick a color when crafting)… */

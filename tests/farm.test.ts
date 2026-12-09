@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { afterHarvest, daysToRipe, growDay, harvestYield, moist, RIPE, type CropRule, type Plot } from '../src/plugins/farm/growth'
+
+const tomato: CropRule = { seasons: ['summer'], stageDays: [1, 2, 2], thirst: 0, regrow: 2 }
+const potato: CropRule = { seasons: ['spring', 'summer'], stageDays: [2, 2, 2], thirst: 2 }
+const dry = () => false
+
+describe('crop growth', () => {
+  it('grows only on watered days in its season', () => {
+    const p: Plot = { stage: 0, days: 0, watered: -1 }
+    expect(growDay(tomato, p, 5, 'summer', dry)).toBe(false)
+    p.watered = 5
+    expect(growDay(tomato, p, 5, 'spring', dry)).toBe(false)
+    expect(growDay(tomato, p, 5, 'summer', dry)).toBe(true)
+    expect(p).toEqual({ stage: 1, days: 0, watered: 5 })
+  })
+
+  it('takes rain for water and waits through dry days without withering', () => {
+    const p: Plot = { stage: 1, days: 1, watered: -1 }
+    expect(growDay(tomato, p, 9, 'summer', (d) => d === 9)).toBe(true)
+    expect(p.stage).toBe(2)
+    expect(growDay(tomato, p, 10, 'summer', dry)).toBe(false)
+    expect(p.stage).toBe(2)
+  })
+
+  it('a thirsty-proof crop keeps growing a few days after water', () => {
+    const p: Plot = { stage: 0, days: 0, watered: 3 }
+    expect(moist(potato, p, 5, dry)).toBe(true)
+    expect(moist(potato, p, 6, dry)).toBe(false)
+  })
+
+  it('counts the days left and stops at ripe', () => {
+    const p: Plot = { stage: 0, days: 0, watered: 0 }
+    expect(daysToRipe(tomato, p)).toBe(5)
+    let day = 0
+    while (p.stage < RIPE && day < 20) {
+      p.watered = day
+      growDay(tomato, p, day++, 'summer', dry)
+    }
+    expect(day).toBe(5)
+    expect(growDay(tomato, p, day, 'summer', () => true)).toBe(false)
+  })
+
+  it('regrows or is gone after a harvest', () => {
+    expect(afterHarvest(tomato, { stage: 3, days: 0, watered: 4 })).toEqual({ stage: 2, days: 0, watered: 4 })
+    expect(afterHarvest(potato, { stage: 3, days: 0, watered: 4 })).toBeNull()
+  })
+
+  it('yields the same for the same place and day, within range', () => {
+    const a = harvestYield([2, 4], 10, 12, 30)
+    expect(harvestYield([2, 4], 10, 12, 30)).toBe(a)
+    for (let d = 0; d < 50; d++) {
+      const n = harvestYield([2, 4], d, 3, d)
+      expect(n).toBeGreaterThanOrEqual(2)
+      expect(n).toBeLessThanOrEqual(4)
+    }
+    expect(harvestYield([1, 1], 1, 2, 3)).toBe(1)
+  })
+})

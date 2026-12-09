@@ -1,0 +1,19 @@
+// One-time cooking errands neighbours pin to the shared kitchen's board: two open at a time, in order,
+// never closed by a date. ask: an item or a tag and how many. reward: bells, a recipe (a dish of
+// learn: errand), items. Texts: kitchen.e.<n> (what they write) — the names are the neighbours'.
+{
+  entries: [
+    { id: 'kitchen:e1', order: 1, from: 'villagers:ponchik', ask: { item: 'kitchen:carrot_salad', count: 1 }, reward: { bells: 200, recipe: 'kitchen:pea_soup' } },
+    { id: 'kitchen:e2', order: 2, from: 'villagers:iriska', ask: { item: 'farm:potato', count: 4 }, reward: { bells: 300, recipe: 'kitchen:corn_chowder' } },
+    { id: 'kitchen:e3', order: 3, from: 'villagers:pryg', ask: { item: 'kitchen:fruit_juice', count: 2 }, reward: { bells: 300, recipe: 'kitchen:popcorn' } },
+    { id: 'kitchen:e4', order: 4, from: 'villagers:kuvshinka', ask: { item: 'kitchen:flower_tea', count: 1 }, reward: { bells: 400, items: [{ item: 'farm:seeds_strawberry', count: 4 }] } },
+    { id: 'kitchen:e5', order: 5, from: 'villagers:kryak', ask: { item: 'kitchen:fish_soup', count: 1 }, reward: { bells: 400, recipe: 'kitchen:berry_pie' } },
+    { id: 'kitchen:e6', order: 6, from: 'villagers:murka', ask: { item: 'kitchen:bread', count: 2 }, reward: { bells: 500, recipe: 'kitchen:pumpkin_pie' } },
+    { id: 'kitchen:e7', order: 7, from: 'villagers:kudryashka', ask: { item: 'kitchen:strawberry_jam', count: 1 }, reward: { bells: 500, recipe: 'kitchen:cabbage_rolls' } },
+    { id: 'kitchen:e8', order: 8, from: 'villagers:syrok', ask: { tag: '#farm:crops', count: 10 }, reward: { bells: 600, items: [{ item: 'farm:seeds_pumpkin', count: 4 }] } },
+    { id: 'kitchen:e9', order: 9, from: 'villagers:kolyuchka', ask: { item: 'kitchen:tomato_soup', count: 2 }, reward: { bells: 600, recipe: 'kitchen:pumpkin_soup' } },
+    { id: 'kitchen:e10', order: 10, from: 'villagers:bublik', ask: { tag: '#kitchen:drinks', count: 3 }, reward: { bells: 700, recipe: 'kitchen:turnip_stew' } },
+    { id: 'kitchen:e11', order: 11, from: 'villagers:plombir', ask: { item: 'kitchen:berry_pie', count: 1 }, reward: { bells: 800, items: [{ item: 'farm:seeds_turnip', count: 4 }] } },
+    { id: 'kitchen:e12', order: 12, from: 'villagers:shishka', ask: { tag: '#kitchen:soups', count: 3 }, reward: { bells: 1000, items: [{ item: 'crafting:card_teapot', count: 1 }] } },
+  ],
+}

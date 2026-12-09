@@ -293,6 +293,12 @@ api.save.register({
 - **Отметки на карте** — реестр `minimap:marks`: `{ color, places() }` (точка, или пунктирный круг с `ring`); сервис `minimap:island.picture()` — картинка острова для своих карт.
 - Команды: `lighthouse`, `lighthouse start`, `lighthouse next`, `lighthouse chapter`, `lighthouse find [all]`, `lighthouse go`, `lighthouse reset`.
 
+## Грядки и общая кухня
+
+- **Культуры** — `farm:crops` (`content/farm`): `{ short, seasons, stageDays, thirst, regrow, yield, price }`. Плагин сам заводит предметы урожая `farm:<short>` (теги `#farm:crops`, `#farm:<сезон>`) и семян `farm:seeds_<short>` (`#farm:seeds`, полка «Семена овощей» в лавке). Сеют на траву только в сезон; культура растёт на стадию за `stageDays` «хороших» дней (в сезон и с водой — лейка или дождь за последние `thirst` дней), иначе ждёт и не вянет (чистый `growth.ts`, тест `tests/farm.test.ts`). Спелое собирают рукой (`regrow` — отрастает), лопатой выкапывают; урожай с места и дня фиксирован. Компонент `crop`, событие `farm:harvested`. Команда `farm [seeds|ripe|grow]`.
+- **Кухня** — плита `kitchen:stove` (кусок декора; одна ставится у середины любого острова, в том числе в старых сейвах — ключ `kitchen:stove` в `api.time.claim`). Реестры: `kitchen:dishes` (24 блюда и напитка: `{ short, kind, ware, f, F, learn, seasons, tags, ingredients }`, каждое — предмет с тегами `#kitchen:dishes`/`#kitchen:drinks`, `#kitchen:<сезон>`, супы `#kitchen:soups`), `kitchen:errands` (12 разовых поручений соседей, открыты по два по порядку), `kitchen:tastings` (4 дегустации: `distinct` разных вещей тега), `kitchen:orders` (сезонный стол: открыт в свой сезон, сданное копится). Рецепты: `learn: start` — с начала, `errand` — награда поручения, `villager` — сосед рассказывает, когда ему дарят урожай или блюдо (не чаще конфига в день), `explore` — на полях находок маяка и при пожертвовании в музей. Счёт ингредиентов — общий с верстаком: `have`/`plan`/`tally` в `@sdk`. Сохранение `kitchen` v1 (`book.ts`, тест `tests/kitchen.test.ts`). События `kitchen:cooked`, `kitchen:errand`, `kitchen:tasting`, `kitchen:order`, `kitchen:learned`. Команда `kitchen [all|stove|reset]`.
+- Тексты — ключи `farm.*` и `kitchen.*` (ru и en); модели генерирует `tools/models/farm.py`.
+
 ## Модели и персонажи
 
 Модель можно нарисовать прямо в данных (`content/<pack>/models.json5`): `layers` снизу вверх, в слое — ряды от задней стороны (-z) к передней (+z), в ряду — символы слева направо, `.` — пусто. `palette` сопоставляет символы цветам. 12 вокселей = 1 блок, перед модели смотрит в +z.

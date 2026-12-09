@@ -1,4 +1,4 @@
-/** Recipe math (pure, tested in tests/crafting.test.ts). */
+/** Recipe math shared by the workbench and the kitchen (pure, tested in tests/crafting.test.ts). */
 
 export interface Ingredient {
   item?: string
