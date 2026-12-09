@@ -193,7 +193,7 @@ export default definePlugin({
   description: 'Жители: характеры, распорядок, диалоги, дружба, подарки, просьбы, переезды',
   dependsOn: ['items', 'characters'],
   // homes go up after the big buildings; photos are decor pieces
-  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'tutorial', 'emotes', 'cutscene', 'mail'],
+  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'emotes', 'cutscene', 'mail'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -445,7 +445,7 @@ export default definePlugin({
       }
       if (!quiet) {
         state.value.news = [...state.value.news, `К нам переехал${v.she ? 'а' : ''} ${v.name} (${v.animal})! Загляните познакомиться.`]
-        api.ui.toast(`На остров переехал${v.she ? 'а' : ''} ${v.name}!`, { ms: 3500 })
+        api.ui.notify(`На остров переехал${v.she ? 'а' : ''} ${v.name}!`, { icon: '🏡' })
       }
       touch()
       api.events.emit('villagers:movedIn', { id: v.id })
@@ -964,7 +964,7 @@ export default definePlugin({
       ),
     })
 
-    // --- notes, tutorial, commands -----------------------------------------------------------------
+    // --- notes, commands ---------------------------------------------------------------------------
     try {
       api.registry('daily:sections').register({
         id: 'villagers:news',
@@ -982,18 +982,6 @@ export default definePlugin({
       })
     } catch {
       // no daily notes
-    }
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'villagers:tutorial_talk',
-        order: 72,
-        text: 'Поговорите с кем-нибудь из соседей.',
-        keys: ['player:use'],
-        event: 'ui:opened',
-        when: (p: { id: string }) => p.id === 'villagers:talk',
-      })
-    } catch {
-      // no tutorial
     }
 
     api.commands.register({

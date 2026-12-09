@@ -6,6 +6,7 @@
   { id: 'phone:map', name: 'Карта', icon: '🗺️', color: '#b9e3c6', window: 'minimap:full', order: 20 },
   { id: 'phone:milestones', name: 'Вехи', icon: '🏅', color: '#ffe08a', screen: 'milestones', order: 30 },
   { id: 'phone:tasks', name: 'Задания', icon: '📋', color: '#c9e7ff', window: 'quests:board', order: 40 },
+  { id: 'phone:atlas', name: 'Атлас', icon: '🗼', color: '#f5dcc4', window: 'lighthouse:atlas', order: 45 },
   { id: 'phone:book', name: 'Энциклопедия', icon: '📖', color: '#f3c9e8', window: 'collection:book', order: 50 },
   { id: 'phone:prices', name: 'Цены дня', icon: '📈', color: '#d7f0b8', window: 'economy:market', order: 60 },
   { id: 'phone:wardrobe', name: 'Гардероб', icon: '👕', color: '#e3d4ff', window: 'wardrobe:editor', order: 70 },

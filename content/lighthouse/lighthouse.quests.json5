@@ -1,0 +1,31 @@
+// Main quests of the lighthouse story, played one at a time (chapter by chapter, by `order`).
+// `track` says what counts (only while the quest is the active one):
+//   visit {evening?} — come up to the lighthouse (in the evening: 18:00–04:00)
+//   deliver {item} — hand `count` of the item over at the lighthouse
+//   find — atlas pages found in all (pages found earlier count)
+//   catch {kind: fish|bug} · pick {tag} · talk (different neighbours) · gift · donate · craft
+//   open {window} — open a window
+// `title` is a text key ({count} — the goal); `scene` plays once the quest is done.
+{
+  entries: [
+    { id: 'lighthouse:visit_cape', chapter: 'lighthouse:c1', order: 1, title: 'lh.q.visit_cape', track: 'visit', count: 1, scene: 'lighthouse:c1_ruin' },
+    { id: 'lighthouse:wood', chapter: 'lighthouse:c1', order: 2, title: 'lh.q.wood', track: 'deliver', params: { item: 'core:wood' }, count: 10, scene: 'lighthouse:c1_page' },
+    { id: 'lighthouse:finds_2', chapter: 'lighthouse:c1', order: 3, title: 'lh.q.finds_2', track: 'find', count: 2 },
+    { id: 'lighthouse:stone', chapter: 'lighthouse:c1', order: 4, title: 'lh.q.stone', track: 'deliver', params: { item: 'core:stone' }, count: 8 },
+
+    { id: 'lighthouse:open_atlas', chapter: 'lighthouse:c2', order: 1, title: 'lh.q.open_atlas', track: 'open', params: { window: 'lighthouse:atlas' }, count: 1 },
+    { id: 'lighthouse:fish', chapter: 'lighthouse:c2', order: 2, title: 'lh.q.fish', track: 'catch', params: { kind: 'fish' }, count: 3, scene: 'lighthouse:c2_fish' },
+    { id: 'lighthouse:neighbours', chapter: 'lighthouse:c2', order: 3, title: 'lh.q.neighbours', track: 'talk', count: 3 },
+    { id: 'lighthouse:finds_4', chapter: 'lighthouse:c2', order: 4, title: 'lh.q.finds_4', track: 'find', count: 4 },
+
+    { id: 'lighthouse:shells', chapter: 'lighthouse:c3', order: 1, title: 'lh.q.shells', track: 'pick', params: { tag: '#core:beach_finds' }, count: 6 },
+    { id: 'lighthouse:iron', chapter: 'lighthouse:c3', order: 2, title: 'lh.q.iron', track: 'deliver', params: { item: 'nature:iron' }, count: 4 },
+    { id: 'lighthouse:craft', chapter: 'lighthouse:c3', order: 3, title: 'lh.q.craft', track: 'craft', count: 2 },
+    { id: 'lighthouse:finds_6', chapter: 'lighthouse:c3', order: 4, title: 'lh.q.finds_6', track: 'find', count: 6 },
+
+    { id: 'lighthouse:bugs', chapter: 'lighthouse:c4', order: 1, title: 'lh.q.bugs', track: 'catch', params: { kind: 'bug' }, count: 3 },
+    { id: 'lighthouse:donate', chapter: 'lighthouse:c4', order: 2, title: 'lh.q.donate', track: 'donate', count: 1 },
+    { id: 'lighthouse:invite', chapter: 'lighthouse:c4', order: 3, title: 'lh.q.invite', track: 'gift', count: 2 },
+    { id: 'lighthouse:evening', chapter: 'lighthouse:c4', order: 4, title: 'lh.q.evening', track: 'visit', params: { evening: true }, count: 1 },
+  ],
+}

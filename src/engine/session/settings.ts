@@ -25,8 +25,6 @@ export interface UserSettings {
   showFps: boolean
   /** Small camera shakes (a fish biting…). */
   cameraShake: boolean
-  /** Camera projection: classic orthographic isometry or telephoto miniature perspective (B6). */
-  cameraMode: 'ortho' | 'miniature'
   /** Size of the whole interface (1 = normal). */
   uiScale: number
   /** Dialogue text at once instead of letter by letter. */
@@ -37,6 +35,10 @@ export interface UserSettings {
   bindings: Record<string, string[]>
   /** Options of plugins: id → value. */
   options: Record<string, string | boolean>
+  /** Single effects set by hand over the quality level: option id → choice id (see GRAPHICS_OPTIONS). */
+  graphics: Record<string, string>
+  /** The picture's size follows the frame time (lowered when frames run late, raised back when calm). */
+  dynamicResolution: boolean
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
@@ -51,19 +53,21 @@ export const DEFAULT_SETTINGS: UserSettings = {
   muted: false,
   showFps: false,
   cameraShake: true,
-  cameraMode: 'ortho',
   uiScale: 1,
   instantText: false,
   locale: 'ru',
   bindings: {},
   options: {},
+  graphics: {},
+  dynamicResolution: true,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
 export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | string>> = {
-  // The HDR picture with everything: MSAA on top of SMAA, the finest AO and shadows.
+  // The HDR picture with everything: MSAA on top of SMAA, 64-sample AO, the finest shadows. AO stays at half resolution: full resolution costs ~17 ms a frame more and is hardly seen (the player can turn it on in the graphics page).
   ultra: {
     'render.maxPixelRatio': 2,
+    'render.maxPixels': 4,
     'render.shadows': true,
     'render.softShadows': true,
     'fx.gi.enabled': true,
@@ -73,9 +77,9 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'style.tiltShift': 0.9,
     'style.curvature': 0.0025,
     'fx.pipeline': 'hdr',
-    'fx.msaa': 4,
+    'fx.msaa': 2,
     'fx.ao.enabled': true,
-    'fx.ao.halfRes': false,
+    'fx.ao.halfRes': true,
     'fx.ao.quality': 'High',
     'fx.bloom.enabled': true,
     'fx.focus.mode': 'depth',
@@ -94,6 +98,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   },
   high: {
     'render.maxPixelRatio': 2,
+    'render.maxPixels': 3,
     'render.shadows': true,
     'render.softShadows': true,
     'fx.gi.enabled': true,
@@ -106,7 +111,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.msaa': 0,
     'fx.ao.enabled': true,
     'fx.ao.halfRes': true,
-    'fx.ao.quality': 'High',
+    'fx.ao.quality': 'Medium',
     'fx.bloom.enabled': true,
     'fx.focus.mode': 'depth',
     'fx.haze.enabled': true,
@@ -125,6 +130,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   // HDR at phone cost: AO at half resolution, tilt-shift instead of depth of field. Fur thinner (fewer shells), block close-ups up to 128 texels.
   medium: {
     'render.maxPixelRatio': 1.5,
+    'render.maxPixels': 2.5,
     'render.shadows': true,
     'render.softShadows': false,
     'fx.gi.enabled': true,
@@ -156,6 +162,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   // No shadows or post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
   low: {
     'render.maxPixelRatio': 1,
+    'render.maxPixels': 1.5,
     'render.shadows': false,
     'render.softShadows': false,
     'fx.gi.enabled': false,
@@ -186,6 +193,132 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fabric': false,
     'render.detail.max': 64,
   },
+}
+
+type PresetValues = Record<string, number | boolean | string>
+
+export interface GraphicsChoice {
+  id: string
+  /** i18n key of the name. */
+  label: string
+  /** What it sets, in the same paths as the presets. */
+  values: PresetValues
+}
+
+export interface GraphicsOption {
+  id: string
+  /** i18n key of the title. */
+  label: string
+  choices: GraphicsChoice[]
+}
+
+const choice = (id: string, values: PresetValues): GraphicsChoice => ({ id, label: `graphics.${id}`, values })
+
+/**
+ * The effects a player can set one by one over the quality level, cheapest choice first. A choice's
+ * `values` hold only what tells it from the others, so a preset "is" a choice when it agrees on those.
+ */
+export const GRAPHICS_OPTIONS: GraphicsOption[] = [
+  {
+    id: 'resolution',
+    label: 'graphics.resolution',
+    choices: [choice('res1', { 'render.maxPixelRatio': 1 }), choice('res15', { 'render.maxPixelRatio': 1.5 }), choice('res2', { 'render.maxPixelRatio': 2 })],
+  },
+  {
+    id: 'aa',
+    label: 'graphics.aa',
+    choices: [choice('aaSmaa', { 'fx.msaa': 0 }), choice('aaMsaa2', { 'fx.msaa': 2 }), choice('aaMsaa4', { 'fx.msaa': 4 })],
+  },
+  {
+    id: 'shadows',
+    label: 'graphics.shadows',
+    choices: [
+      choice('shOff', { 'render.shadows': false }),
+      choice('shSimple', { 'render.shadows': true, 'render.softShadows': false, 'render.shadowMapSize': 1024 }),
+      choice('shSoft', { 'render.shadows': true, 'render.softShadows': true, 'render.shadowMapSize': 2048 }),
+      choice('shFine', { 'render.shadows': true, 'render.softShadows': true, 'render.shadowMapSize': 4096 }),
+    ],
+  },
+  {
+    id: 'ao',
+    label: 'graphics.ao',
+    choices: [
+      choice('aoOff', { 'fx.ao.enabled': false }),
+      choice('aoFast', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'Performance' }),
+      choice('aoHalf', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'Medium' }),
+      choice('aoFine', { 'fx.ao.enabled': true, 'fx.ao.halfRes': true, 'fx.ao.quality': 'High' }),
+      choice('aoFull', { 'fx.ao.enabled': true, 'fx.ao.halfRes': false, 'fx.ao.quality': 'Medium' }),
+      choice('aoMax', { 'fx.ao.enabled': true, 'fx.ao.halfRes': false, 'fx.ao.quality': 'High' }),
+    ],
+  },
+  {
+    id: 'focus',
+    label: 'graphics.focus',
+    choices: [
+      choice('focusOff', { 'fx.focus.mode': 'off' }),
+      choice('focusTilt', { 'fx.focus.mode': 'tilt' }),
+      choice('focusDepth', { 'fx.focus.mode': 'depth' }),
+    ],
+  },
+  {
+    id: 'bloom',
+    label: 'graphics.bloom',
+    choices: [choice('bloomOff', { 'fx.bloom.enabled': false }), choice('bloomOn', { 'fx.bloom.enabled': true })],
+  },
+  {
+    id: 'haze',
+    label: 'graphics.haze',
+    choices: [choice('hazeOff', { 'fx.haze.enabled': false }), choice('hazeOn', { 'fx.haze.enabled': true })],
+  },
+  {
+    id: 'water',
+    label: 'graphics.water',
+    choices: [choice('waterOff', { 'render.water.reflections': false }), choice('waterOn', { 'render.water.reflections': true })],
+  },
+  {
+    id: 'vegetation',
+    label: 'graphics.vegetation',
+    choices: [
+      choice('vegSparse', { 'render.vegetation.density': 0.3 }),
+      choice('vegMedium', { 'render.vegetation.density': 0.6 }),
+      choice('vegFull', { 'render.vegetation.density': 1 }),
+      choice('vegLush', { 'render.vegetation.density': 1.25 }),
+    ],
+  },
+  {
+    id: 'fur',
+    label: 'graphics.fur',
+    choices: [
+      choice('furOff', { 'render.characters.fur': false }),
+      choice('furLight', { 'render.characters.fur': true, 'render.characters.maxShells': 8 }),
+      choice('furFull', { 'render.characters.fur': true, 'render.characters.maxShells': 14 }),
+    ],
+  },
+  {
+    id: 'lamps',
+    label: 'graphics.lamps',
+    choices: [
+      choice('lampsOff', { 'render.lamps.lights': 0 }),
+      choice('lampsFew', { 'render.lamps.lights': 2, 'render.lamps.shadows': 0 }),
+      choice('lampsAll', { 'render.lamps.lights': 4, 'render.lamps.shadows': 0 }),
+      choice('lampsShadows', { 'render.lamps.lights': 4, 'render.lamps.shadows': 1 }),
+    ],
+  },
+]
+
+/** The choice of an option that a preset (or the values with overrides on it) agrees with, if any. */
+export function activeChoice(option: GraphicsOption, values: PresetValues): string | undefined {
+  return option.choices.find((c) => Object.entries(c.values).every(([path, v]) => values[path] === v))?.id
+}
+
+/** What the level's preset says, with the player's own choices over it (unknown ids are ignored). */
+export function effectiveValues(level: Quality, graphics: Record<string, string>): PresetValues {
+  const values: PresetValues = { ...QUALITY_PRESETS[level] }
+  for (const option of GRAPHICS_OPTIONS) {
+    const picked = option.choices.find((c) => c.id === graphics[option.id])
+    if (picked) Object.assign(values, picked.values)
+  }
+  return values
 }
 
 /** What the device can do, for picking a level on 'auto'. */
@@ -234,7 +367,10 @@ export function deviceInfo(game: Game): DeviceInfo {
 export function loadUserSettings(): UserSettings {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<UserSettings>) } : { ...DEFAULT_SETTINGS }
+    if (!raw) return { ...DEFAULT_SETTINGS }
+    // `cameraMode` (isometric or miniature) is gone: the camera is the miniature one now
+    const { cameraMode: _gone, ...saved } = JSON.parse(raw) as Partial<UserSettings> & { cameraMode?: unknown }
+    return { ...DEFAULT_SETTINGS, ...saved }
   } catch {
     return { ...DEFAULT_SETTINGS } // private mode, blocked storage…
   }
@@ -251,7 +387,8 @@ function store(s: UserSettings): void {
 /** Push settings into the engine config (live). */
 export function applyUserSettings(game: Game, s = loadUserSettings()): void {
   try {
-    for (const [path, value] of Object.entries(QUALITY_PRESETS[resolveQuality(s, deviceInfo(game))])) game.config.set('engine', path, value)
+    for (const [path, value] of Object.entries(effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics ?? {}))) game.config.set('engine', path, value)
+    game.config.set('engine', 'fx.dynamic.enabled', s.dynamicResolution)
     game.config.set('engine', 'audio.master', s.master)
     game.config.set('engine', 'audio.sfx', s.sfx)
     game.config.set('engine', 'audio.ui', s.ui)
@@ -260,7 +397,6 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     game.config.set('engine', 'audio.muted', s.muted)
     game.config.set('engine', 'debug.showFps', s.showFps)
     game.config.set('engine', 'camera.shake', s.cameraShake ? 1 : 0)
-    game.config.set('engine', 'camera.mode', s.cameraMode === 'miniature' ? 'miniature' : 'ortho')
     uiPrefs.instantText.value = s.instantText
     setLocale(s.locale)
     document.documentElement.style.setProperty('--ui-zoom', String(s.uiScale))

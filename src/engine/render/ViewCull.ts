@@ -1,5 +1,5 @@
 /**
- * What the isometric camera can see, worked out on the ground (pure math, tested). Knows about the
+ * What the island camera can see, worked out on the ground (pure math, tested). Knows about the
  * curved world: things far ahead sink towards the horizon, so a plain frustum test of their unbent
  * position would hide them too early when zoomed out.
  */

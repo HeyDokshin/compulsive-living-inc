@@ -4,7 +4,7 @@
  * rain and snow. They live in a box around where the camera looks and wrap around it, so a few
  * hundred points fill the view wherever one goes.
  *
- * After Drei's `Sparkles` (pmndrs), redone for this game: sized for the orthographic camera (in
+ * After Drei's `Sparkles` (pmndrs), redone for this game: sized for the island's camera (in
  * blocks, by the zoom), bent with the world's curve, drifting with the weather's wind.
  */
 import { definePlugin, z, type PluginApi } from '@sdk'

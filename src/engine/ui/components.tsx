@@ -1,5 +1,6 @@
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
+import { useGlass } from './glass'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { uiPrefs } from './prefs'
 
@@ -210,9 +211,9 @@ export function Glyph({ name, size = 24 }: { name: GlyphName; size?: number }) {
 }
 
 /**
- * A round button of the glass dock (slot 'hud.dock'). `tool`: a big one with an item's picture;
- * `small`: a glyph. `extra` buttons stay out of the minimal layout; `place` names it for the phone
- * layout, which may move it out of the dock (`cl-dock-<place>`).
+ * A round HUD button (the tool bar 'hud.dock', the row 'hud.time'). `tool`: a well with an item's
+ * picture, for a glass pill of its own; `small`: a glass button with an icon. `extra` buttons stay
+ * out of the minimal layout; `place` names it for the phone layouts (`cl-dock-<place>`).
  */
 export function DockButton(props: {
   children: ComponentChildren
@@ -223,10 +224,24 @@ export function DockButton(props: {
   extra?: boolean
   place?: string
 }) {
-  const cls = `cl-dock-btn ${props.kind ?? 'small'}${props.extra ? ' cl-dock-extra' : ''}${props.place ? ` cl-dock-${props.place}` : ''}`
+  const kind = props.kind ?? 'small'
+  // a small button is a glass drop of its own; tools sit in their own glass pill
+  const glass = useGlass()
+  const cls = `cl-dock-btn ${kind}${kind === 'small' ? ' cl-lg' : ''}${props.extra ? ' cl-dock-extra' : ''}${props.place ? ` cl-dock-${props.place}` : ''}`
   return (
-    <button type="button" class={cls} title={props.title} aria-label={props.title} aria-pressed={props.selected} onClick={props.onClick}>
+    <button
+      type="button"
+      ref={kind === 'small' ? glass : undefined}
+      class={cls}
+      title={props.title}
+      aria-label={props.title}
+      aria-pressed={props.selected}
+      onClick={props.onClick}
+    >
       {props.children}
     </button>
   )
 }
+
+/** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
+export { useGlass }

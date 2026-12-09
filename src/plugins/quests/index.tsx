@@ -98,7 +98,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Задания дня, листики, достижения, рейтинг острова и проекты',
   dependsOn: ['items'],
-  optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily', 'tutorial'],
+  optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -191,12 +191,12 @@ export default definePlugin({
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
-          api.ui.toast(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 🍃`, { ms: 3200 })
+          api.ui.notify(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 🍃`, { icon: '✅' })
           checkAchievements()
           if (!state.value.bonus && state.value.tasks.every((x) => x.done) && api.time.claim(`quests:bonus:${state.value.day}`)) {
             state.value.bonus = true
             addPoints(cfg.bonus)
-            api.ui.toast(`Все задания дня выполнены! Бонус +${cfg.bonus} 🍃`, { ms: 3600 })
+            api.ui.notify(`Все задания дня выполнены! Бонус +${cfg.bonus} 🍃`, { icon: '🎉' })
           }
         }
       }
@@ -216,7 +216,7 @@ export default definePlugin({
         for (let i = have; i < tier; i++) pts += a.points[i] ?? 0
         state.value.achievements[a.id] = tier
         state.value.points += pts
-        api.ui.toast(`${a.icon} Достижение «${a.name}» — ступень ${tier}! +${pts} 🍃`, { ms: 3600 })
+        api.ui.notify(`Достижение «${a.name}» — ступень ${tier}! +${pts} 🍃`, { icon: a.icon })
       }
     }
     const points = signal(0)
@@ -314,19 +314,6 @@ export default definePlugin({
       label: 'Доска острова',
       run: () => void api.ui.open('quests:board'),
     })
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'quests:tutorial_board',
-        order: 92,
-        day: 3,
-        text: 'Загляните на доску острова: задания дня приносят листики.',
-        keys: ['player:use'],
-        event: 'ui:opened',
-        when: (p: { id: string }) => p.id === 'quests:board',
-      })
-    } catch {
-      // no tutorial
-    }
 
     api.ui.slot(
       'hud.topRight',
@@ -381,7 +368,7 @@ export default definePlugin({
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'
-          api.ui.toast(`Построено: ${def.name}!`, { ms: 4000 })
+          api.ui.notify(`Построено: ${def.name}!`, { icon: '🏗️' })
         }
       }
       touch()

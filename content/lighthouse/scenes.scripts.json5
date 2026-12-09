@@ -1,0 +1,136 @@
+// Scenes of the lighthouse story. Lines, names and answers are text keys (src/plugins/lighthouse/
+// strings.ts: ru and en). The plugin plays them when nothing else is going on; `run: 'choose:<key>:<value>'`
+// remembers an answer (the atlas shows the light's name, Mira's first page…). Every scene can be skipped.
+[
+  {
+    id: 'lighthouse:c1_start',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c1_start.1' },
+      { say: 'kapa', text: 'lh.s.c1_start.2', ask: [{ label: 'lh.s.c1_start.a_go', goto: 'go' }, { label: 'lh.s.c1_start.a_who', goto: 'who' }] },
+      { label: 'who' },
+      { say: 'kapa', text: 'lh.s.c1_start.who' },
+      { label: 'go' },
+      { say: 'kapa', text: 'lh.s.c1_start.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c1_ruin',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c1_ruin.1' },
+      { say: 'kapa', text: 'lh.s.c1_ruin.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:c1_page',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c1_page.1' },
+      { say: 'kapa', text: 'lh.s.c1_page.2' },
+      { say: 'kapa', text: 'lh.s.c1_page.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c1_end',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c1_end.1' },
+      { say: 'kapa', text: 'lh.s.c1_end.2' },
+      { say: 'kapa', text: 'lh.s.c1_end.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c2_start',
+    cast: { mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 } },
+    steps: [
+      { say: 'mira', text: 'lh.s.c2_start.1' },
+      { say: 'mira', text: 'lh.s.c2_start.2', ask: [{ label: 'lh.s.c2_start.a_shore', goto: 'shore' }, { label: 'lh.s.c2_start.a_hills', goto: 'hills' }] },
+      { label: 'shore' },
+      { run: 'choose:start:shore' },
+      { say: 'mira', text: 'lh.s.c2_start.shore' },
+      { goto: 'end' },
+      { label: 'hills' },
+      { run: 'choose:start:hills' },
+      { say: 'mira', text: 'lh.s.c2_start.hills' },
+      { label: 'end' },
+      { say: 'mira', text: 'lh.s.c2_start.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c2_fish',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'lh.s.c2_fish.1' }],
+  },
+  {
+    id: 'lighthouse:c2_end',
+    cast: { mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 } },
+    steps: [
+      { say: 'mira', text: 'lh.s.c2_end.1' },
+      { say: 'mira', text: 'lh.s.c2_end.2' },
+      { say: 'mira', text: 'lh.s.c2_end.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c3_start',
+    cast: { efim: { name: 'lh.cast.efim', title: 'lh.cast.efim.title', voice: 170, speed: 0.032 } },
+    steps: [
+      { say: 'efim', text: 'lh.s.c3_start.1' },
+      { say: 'efim', text: 'lh.s.c3_start.2' },
+      { say: 'efim', text: 'lh.s.c3_start.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c3_end',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c3_end.1' },
+      { say: 'kapa', text: 'lh.s.c3_end.2' },
+      { say: 'kapa', text: 'lh.s.c3_end.3' },
+    ],
+  },
+  {
+    id: 'lighthouse:c4_start',
+    cast: { kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c4_start.1' },
+      { say: 'kapa', text: 'lh.s.c4_start.2' },
+    ],
+  },
+  {
+    id: 'lighthouse:c4_end',
+    cast: {
+      kapa: { name: 'lh.cast.kapa', title: 'lh.cast.kapa.title', voice: 300, speed: 0.024 },
+      mira: { name: 'lh.cast.mira', title: 'lh.cast.mira.title', voice: 520, speed: 0.022 },
+      efim: { name: 'lh.cast.efim', title: 'lh.cast.efim.title', voice: 170, speed: 0.032 },
+    },
+    steps: [
+      { say: 'kapa', text: 'lh.s.c4_end.1' },
+      { run: 'light' },
+      { say: 'mira', text: 'lh.s.c4_end.2' },
+      {
+        say: 'efim',
+        text: 'lh.s.c4_end.3',
+      },
+      {
+        say: 'kapa',
+        text: 'lh.s.c4_end.ask',
+        ask: [
+          { label: 'lh.s.c4_end.a_star', goto: 'star' },
+          { label: 'lh.s.c4_end.a_home', goto: 'home' },
+          { label: 'lh.s.c4_end.a_island', goto: 'island' },
+        ],
+      },
+      { label: 'star' },
+      { run: 'choose:light:star' },
+      { goto: 'end' },
+      { label: 'home' },
+      { run: 'choose:light:home' },
+      { goto: 'end' },
+      { label: 'island' },
+      { run: 'choose:light:island' },
+      { label: 'end' },
+      { say: 'kapa', text: 'lh.s.c4_end.4' },
+    ],
+  },
+]

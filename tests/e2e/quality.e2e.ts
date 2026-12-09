@@ -15,10 +15,12 @@ test.setTimeout(900_000)
  * 87 calls / 345 k triangles, house 54 / 23 k (no shadows, no effect passes, things as plain voxel
  * faces); Ultra — island 188 / 1095 k, house 114 / 77 k (the first lamp's shadow costs about 50 calls).
  * 0.34 (bushes, wildflowers, motes; 1280 × 720): Low — island 90 / 360 k; Ultra — island 216 / 1309 k.
+ * 0.46 (the perspective camera everywhere, the liquid glass, the lighthouse): Low — island 121–131
+ * calls on CI between runs (where the residents stand), so 150.
  * Raise on purpose, with a reason.
  */
 const BUDGETS = {
-  low: { island: { calls: 130, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
+  low: { island: { calls: 150, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
   ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 120_000 } },
 } as const
 

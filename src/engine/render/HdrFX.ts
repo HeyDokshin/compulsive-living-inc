@@ -1,4 +1,4 @@
-import { Color, HalfFloatType, LinearFilter, Vector3, type OrthographicCamera, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import { Color, HalfFloatType, LinearFilter, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
   BloomEffect,
   DepthOfFieldEffect,
@@ -64,7 +64,7 @@ export class HdrFX {
   constructor(
     renderer: WebGLRenderer,
     scene: Scene,
-    private camera: OrthographicCamera | PerspectiveCamera,
+    private camera: PerspectiveCamera,
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)

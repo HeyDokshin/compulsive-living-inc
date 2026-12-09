@@ -16,10 +16,14 @@ import { frame, gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
  * the meadow's grass as geometry: island 187 / 1003 k, under the phase-4 budget of 1.5 M triangles;
  * 0.33 with lamp light in rooms: island 189 / 1004 k, house 102 / 73 k; 0.34 with bushes and wildflowers
  * as two more kinds of meadow instances per region, bushes casting shadows, and the motes: island
- * 216 / 1196 k, measured at 1280 × 720). Low and Ultra: quality.e2e.ts.
+ * 216 / 1196 k, measured at 1280 × 720; 0.46 with the perspective camera everywhere, the liquid glass
+ * and the lighthouse: island 234 calls in Chromium, but 277 in WebKit on CI's software GL — locally
+ * both browsers draw ~218, the extra is that renderer's); the house with the perspective camera and
+ * its lamps: 119–121 calls on CI between runs (where the residents stand), so room 140. Low and
+ * Ultra: quality.e2e.ts.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 270, triangles: 1_500_000 }, room: { calls: 120, triangles: 150_000 } }
+const BUDGET = { island: { calls: 300, triangles: 1_500_000 }, room: { calls: 140, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'
@@ -86,9 +90,26 @@ test('into the house and the museum and back, saved and loaded in a room', async
     // the starting room is 8 × 8, centered in its 16 × 16 area: the window is the 3rd cell of the back wall
     Object.assign(p, { x: a.x + 4 + 2 + 0.5, z: a.z + 4 + 1 + 0.5, rotY: Math.PI })
   })
-  await expect(page.getByText('Задёрнуть шторы')).toBeVisible({ timeout: WAIT })
-  await page.keyboard.press('KeyE')
-  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT })
+  // no hint on screen says what E does: the curtains' own label tells whether they are drawn
+  const curtains = () =>
+    page.evaluate(() => {
+      const def = game.registries
+        .get('interactions')
+        .all()
+        .find((d) => d.id === 'house:curtains') as { label: (ctx: unknown) => string }
+      return def.label({})
+    })
+  expect(await curtains()).toBe('Задёрнуть шторы')
+  // E acts once the player stands and faces the window (a few frames on a slow software GPU): press
+  // again only when a press long ago changed nothing, so one late press can't open them back
+  for (let i = 0; i < 20 && (await curtains()) === 'Задёрнуть шторы'; i++) {
+    await page.keyboard.press('KeyE')
+    await expect
+      .poll(curtains, { timeout: 5000 })
+      .toBe('Открыть шторы')
+      .catch(() => undefined)
+  }
+  expect(await curtains()).toBe('Открыть шторы')
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 
@@ -97,7 +118,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, HOUSE)
   expect(await page.evaluate(() => game.world.onIsland)).toBe(false)
-  await expect(page.getByText('Открыть шторы')).toBeVisible({ timeout: WAIT }) // the curtains stayed drawn
+  expect(await curtains()).toBe('Открыть шторы') // the curtains stayed drawn
 
   // out: back on the island, standing on its ground
   await run(page, 'house out')

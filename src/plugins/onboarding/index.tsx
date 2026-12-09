@@ -176,7 +176,6 @@ export default definePlugin({
     const liquid = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
 
     // the HUD's first-days card and the morning card wait until the island is the player's own
-    api.hooks.tap('tutorial:hidden', (v) => v || stage.value !== 'done')
     api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done')
 
     // --- the landing: a pier on a beach, close to the shop ---------------------------------------------

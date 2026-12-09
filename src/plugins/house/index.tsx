@@ -106,7 +106,7 @@ export default definePlugin({
   description: 'Дом: интерьер, мебель, обои и полы, кредит и расширение',
   dependsOn: ['items', 'decor', 'economy', 'rooms'],
   // placed after the museum, the shop and the sell box: the house takes the next free plot
-  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'tutorial', 'daily', 'mail'],
+  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -466,7 +466,7 @@ export default definePlugin({
       refreshHouse()
       if (here()) build()
       if (next)
-        api.ui.toast(next.attic ? `Готово: ${next.name}! Наверх — по лестнице у правой стены.` : `Готово: ${next.name}! Комната стала больше.`, { ms: 4000 })
+        api.ui.notify(next.attic ? `Готово: ${next.name}! Наверх — по лестнице у правой стены.` : `Готово: ${next.name}! Комната стала больше.`, { icon: '🏠' })
     })
 
     // --- interactions -----------------------------------------------------------------------------
@@ -574,32 +574,6 @@ export default definePlugin({
     } catch {
       // no daily notes
     }
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'house:tutorial_home',
-        order: 78,
-        text: 'Найдите свой домик и загляните внутрь.',
-        keys: ['player:use'],
-        event: 'interior:changed',
-        when: (p: { id: string | null }) => p.id === HOME,
-      })
-    } catch {
-      // no tutorial
-    }
-
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'house:tutorial_mailbox',
-        order: 96,
-        day: 3,
-        text: 'У почтового ящика рядом с домом можно взять кредит и расширить дом.',
-        keys: ['player:use'],
-        event: 'ui:opened',
-        when: (p: { id: string }) => p.id === 'house:mailbox',
-      })
-    } catch {
-      // no tutorial
-    }
 
     api.commands.register({
       name: 'house',
@@ -643,7 +617,7 @@ function Mailbox(props: {
     if (!n || !wallet.spend(n)) return
     props.set({ debt: s.debt - n })
     api.audio.play('economy:coins')
-    if (s.debt - n === 0) api.ui.toast('Кредит выплачен полностью! Теперь дом можно расширить.', { ms: 3500 })
+    if (s.debt - n === 0) api.ui.notify('Кредит выплачен полностью! Теперь дом можно расширить.', { icon: '🏠' })
   }
   const build = () => {
     if (!next || s.debt > 0 || s.readyDay >= 0) return

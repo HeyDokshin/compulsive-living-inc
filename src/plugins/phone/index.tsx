@@ -3,10 +3,12 @@
  * longer shows — pockets, the map, milestones, tasks, the encyclopedia, prices, the wardrobe…
  * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's window, or a
  * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
- * leaves, weather).
+ * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits on the home screen;
+ * the button counts the unread ones, and they are read once the phone is put away.
  */
 import { definePlugin, signal, ui, z, type RegistryEntry } from '@sdk'
 import { Phone, useStyle, type Screen } from './phone'
+import phoneArt from './assets/phone.png'
 
 export interface PhoneApp extends RegistryEntry {
   name: string
@@ -64,25 +66,30 @@ export default definePlugin({
     // the HUD shows its quiet parts while the phone is out
     api.events.on('ui:opened', ({ id }) => void (api.ui.peek.value = id === 'phone:phone'))
     api.events.on('ui:closed', ({ id }) => {
-      if (id === 'phone:phone') api.ui.peek.value = false
+      if (id !== 'phone:phone') return
+      api.ui.peek.value = false
+      api.ui.readNotices()
     })
-    // a glass phone leaning in the corner by the clock, little apps lit on its screen
+    // the phone itself, leaning in the top left corner in a glass frame
     api.ui.slot(
-      'hud.bottomRight',
-      () => (
-        <button type="button" class="cl-phone-button" title={`Телефон (${api.input.keyLabel('phone:open')})`} onClick={open}>
-          <span class="cl-phonebtn-body cl-glass">
-            <span class="cl-phonebtn-screen">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-          </span>
-          {api.input.device.value !== 'touch' && <ui.Key>{api.input.keyLabel('phone:open')}</ui.Key>}
-        </button>
-      ),
+      'hud.topLeft',
+      () => <PhoneButton title={`Телефон (${api.input.keyLabel('phone:open')})`} unread={api.ui.notices.value.filter((n) => !n.read).length} onClick={open} />,
       { order: 0 },
     )
   },
 })
+
+function PhoneButton({ title, unread, onClick }: { title: string; unread: number; onClick: () => void }) {
+  const glass = ui.useGlass()
+  const label = unread ? `${title}: новых уведомлений — ${unread}` : title
+  return (
+    <button type="button" class="cl-phone-button" title={label} aria-label={label} data-unread={unread || undefined} onClick={onClick}>
+      <span class="cl-phonebtn-body cl-lg" ref={glass}>
+        <span class="cl-phonebtn-shot">
+          <img src={phoneArt} alt="" />
+        </span>
+      </span>
+      {unread > 0 && <span class="cl-phonebtn-badge">{unread > 99 ? '99+' : unread}</span>}
+    </button>
+  )
+}

@@ -9,7 +9,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, findPath, lineWalkable, signal, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
 import { boxHits, gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 import { SnowFootprints } from './footprints'
 
@@ -139,11 +139,11 @@ const Config = z.object({
   menuGrace: z.number().min(0).max(1).default(0.25).meta({ label: 'menu grace (s)', step: 0.05 }),
   /** Seconds the mouse cursor keeps showing the hovered cell after it stops moving. */
   hoverTimeout: z.number().min(0).max(30).default(4).meta({ label: 'hover timeout (s)', step: 0.5 }),
-  /** Draw the marker on the cell in front (the hint and what the key does work either way). */
+  /** Draw the marker on the cell in front (what the key does works either way). */
   cursor: z.boolean().default(false),
   /**
    * Draw the cell marker while the mouse is in use too (under it, in front, where a click walks).
-   * Off: with the mouse there is no frame on the blocks, only the hint; keys and gamepad bring it back.
+   * Off: with the mouse there is no frame on the blocks; keys and gamepad bring it back.
    */
   cursorOnHover: z.boolean().default(false).meta({ label: 'cursor with mouse' }),
   /** The marker hides on cells this much higher than the feet (walls). */
@@ -151,7 +151,6 @@ const Config = z.object({
   targetHold: z.number().min(0).max(0.45).default(0.18).meta({ label: 'target hold', step: 0.01 }),
   markerMaxRise: z.number().min(0.5).max(10).default(1.6).meta({ label: 'marker max rise', step: 0.1 }),
   cursorColor: z.string().default('#ffffff').meta({ color: true }),
-  hint: z.boolean().default(true),
 })
 type Config = z.infer<typeof Config>
 
@@ -425,7 +424,6 @@ export default definePlugin({
         cursor.update(player, dt, walking ?? hovered(), (!cfg.cursorOnHover && (mouse || !!walking)) || st.locks.size > 0)
       },
     })
-    api.ui.slot('hud.bottom', () => <Hint cursor={cursor} cfg={cfg} api={api} locked={st.lockCount} />)
 
     const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary', via: 'click' | 'key' = 'key') => {
       if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
@@ -602,17 +600,7 @@ function placeAtSpawn(api: PluginApi, e: Entity, q: WorldQuery): void {
 
 type Three = PluginApi['render']['three']
 
-/** What the hint shows: an action (with its key) or just the name of what is in front. */
-interface HintState {
-  action: string | null
-  name: string | null
-  /** Input action whose key is shown next to it. */
-  key: string
-  /** The second action (F) here, if any. */
-  alt: string | null
-}
-
-/** Rounded-square marker on the cell in front of the player; resolves what "use" would do there. */
+/** Rounded-square marker on the cell in front of the player (the cell "use" acts on). */
 class Cursor {
   private mesh: InstanceType<Three['Mesh']>
   private last = ''
@@ -624,7 +612,6 @@ class Cursor {
   front = { x: 0, z: 0 }
   /** Cell the marker shows (front, or the mouse-hovered / clicked one). */
   cell = { x: 0, z: 0 }
-  readonly hint = signal<HintState>({ action: null, name: null, key: 'player:use', alt: null })
 
   constructor(
     private api: PluginApi,
@@ -638,12 +625,12 @@ class Cursor {
     this.mesh.renderOrder = 2
   }
 
-  /** `quiet`: the cell is resolved (hint, target) but no marker is drawn (playing with the mouse). */
+  /** `quiet`: the cell is resolved (the target) but no marker is drawn (playing with the mouse). */
   update(e: Entity, dt: number, pointed: Cell | null = null, quiet = false): void {
     this.time += dt
     const t = e.transform
     const view = e.view
-    // the cell in front (the hint, what E does) is resolved whether or not its marker is drawn
+    // the cell in front (what E does) is resolved whether or not its marker is drawn
     const ready = !this.api.ui.modalOpen.value && !!t && !!view
     // the marker fades out and in instead of blinking
     const mat = this.mesh.material as InstanceType<Three['MeshBasicMaterial']>
@@ -692,10 +679,8 @@ class Cursor {
     this.cell.x = cx
     this.cell.z = cz
     const ctx = this.api.interactions.at(e, cx, cz)
-    // the mouse's hint says what a click does (no empty swings), the key's what the key does
-    ctx.via = pointed ? 'click' : 'key'
     const top = ctx.y + 1
-    // a wall in front (its top far above the feet): no marker floating up there, the hint stays
+    // a wall in front (its top far above the feet): no marker floating up there
     this.high = top > t.y + this.cfg.markerMaxRise
     const k = Math.min(1, dt * 18)
     this.pos.x += (cx + 0.5 - this.pos.x) * k
@@ -713,47 +698,12 @@ class Cursor {
     this.mesh.position.set(this.pos.x, this.pos.y, this.pos.z)
     this.mesh.scale.setScalar(1 + Math.sin(this.time * 4) * 0.035)
 
-    const def = this.api.interactions.find(ctx)
-    const action = def ? this.api.interactions.label(def, ctx) : null
-    const altCtx = { ...ctx, target: undefined, button: 'secondary' as const }
-    const altDef = this.api.interactions.find(altCtx)
-    const alt = altDef ? this.api.interactions.label(altDef, altCtx) : null
-    const name = ctx.block !== this.api.world.AIR ? (this.api.registry('blocks').get(ctx.block)?.name ?? ctx.block) : null
     const key = `${cx},${top},${cz},${ctx.block}`
     if (key !== this.last) {
       this.last = key
       this.api.events.emit('player:target', { x: cx, y: ctx.y, z: cz, block: ctx.block })
     }
-    const keyName = pointed ? 'player:click' : 'player:use'
-    const h = this.hint.value
-    if (h.action !== action || h.name !== name || h.key !== keyName || h.alt !== alt) this.hint.value = { action, name, key: keyName, alt }
   }
-}
-
-function Hint({ cursor, cfg, api, locked }: { cursor: Cursor; cfg: Config; api: PluginApi; locked: Signal<number> }) {
-  const h = cursor.hint.value
-  if (!cfg.hint || api.ui.modalOpen.value || locked.value || (!h.action && !h.name && !h.alt)) return null
-  // a new hint cross-fades in (keyed by what it says)
-  return (
-    <div key={`${h.action}|${h.name}|${h.alt}`} style={{ animation: 'cl-rise .25s ease-out' }}>
-      <ui.Pill>
-        {h.action ? (
-          <>
-            <ui.Key>{api.input.keyLabel(h.key)}</ui.Key>
-            <span>{h.action}</span>
-          </>
-        ) : (
-          !h.alt && <span style={{ opacity: 0.8 }}>{h.name}</span>
-        )}
-        {h.alt && (
-          <>
-            <ui.Key>{api.input.keyLabel('player:useAlt')}</ui.Key>
-            <span>{h.alt}</span>
-          </>
-        )}
-      </ui.Pill>
-    </div>
-  )
 }
 
 function cursorCanvas(): HTMLCanvasElement {

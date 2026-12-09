@@ -9,6 +9,8 @@
  */
 import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
 import { addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
+import grid from './assets/grid.svg'
+import gridSmall from './assets/grid-24.svg'
 
 export type { Inventory, Stack } from './inventory'
 
@@ -306,7 +308,8 @@ export default definePlugin({
       'hud.dock',
       () => (
         <ui.DockButton title={`Карманы (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={() => api.ui.toggle('items:pockets')}>
-          <ui.Glyph name="grid" />
+          <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
+          <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
         </ui.DockButton>
       ),
       { order: 30 },
@@ -482,22 +485,21 @@ function HeldHud({ api, service, owner }: Props) {
     <ui.Pill title={name}>
       <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} />
       <span class="cl-held-name">{name}</span>
-      <span class="cl-held-keys" style={{ display: 'inline-flex', gap: '4px', marginLeft: '6px' }}>
-        <ui.Key>{api.input.keyLabel('items:drop')}</ui.Key>
-      </span>
     </ui.Pill>
   )
 }
 
-/** The tools in the pockets, in their order, as the dock's big buttons; the one in hand is ringed. */
+/** The tools in the pockets, in their order, in a glass pill in the middle of the tool bar; the one in hand is ringed. */
 function DockTools({ api, service, owner }: Props) {
   service.version.value
+  const glass = ui.useGlass()
   const a = owner()
   const inv = a?.inventory
   if (!a || !inv) return null
   const items = api.registry('items')
+  if (!inv.slots.some((s) => s && items.isTagged(s.id, '#core:tools'))) return null
   return (
-    <>
+    <div class="cl-tools cl-lg" ref={glass}>
       {inv.slots.map((s, i) =>
         s && items.isTagged(s.id, '#core:tools') ? (
           <ui.DockButton
@@ -507,11 +509,11 @@ function DockTools({ api, service, owner }: Props) {
             selected={inv.equipped === i}
             onClick={() => service.equip(a, inv.equipped === i ? null : i)}
           >
-            <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={56} />
+            <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={44} />
           </ui.DockButton>
         ) : null,
       )}
-    </>
+    </div>
   )
 }
 

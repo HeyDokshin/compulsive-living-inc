@@ -36,19 +36,27 @@ const CSS = `
   border: 3px solid #fffaf0; box-sizing: border-box; }
 .cl-ms-dot.done { background: #f2b84b; }
 .cl-ms-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
-/* the HUD's button: a glass phone leaning in the corner, its screen lit with little apps (size: --cl-phone-size, per layout) */
-.cl-phone-button { --ph: var(--cl-phone-size, 96px); pointer-events: auto; position: relative; border: 0; background: none; padding: 0; cursor: pointer; transform: rotate(-8deg);
-  transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
-.cl-phone-button:hover { transform: rotate(-3deg) translateY(-4px) scale(1.04); }
-.cl-phonebtn-body { display: block; width: calc(var(--ph) * .62); height: var(--ph); border-radius: calc(var(--ph) * .2); padding: calc(var(--ph) * .07); }
-.cl-phonebtn-screen { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: calc(var(--ph) * .05); width: 100%; height: 100%;
-  border-radius: calc(var(--ph) * .14); padding: calc(var(--ph) * .09) calc(var(--ph) * .07);
-  background: linear-gradient(160deg, rgba(191, 230, 208, .9), rgba(127, 207, 176, .78)); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
-.cl-phonebtn-screen i { aspect-ratio: 1; border-radius: 32%; background: rgba(255, 250, 240, .9); box-shadow: 0 1px 2px rgba(40, 80, 60, .18); }
-.cl-phonebtn-screen i:nth-child(2) { background: var(--ui-accent-2); }
-.cl-phonebtn-screen i:nth-child(3) { background: var(--ui-gold); }
-.cl-phone-button .cl-key { position: absolute; right: -8px; bottom: -6px; transform: rotate(8deg); }
+/* the HUD's button: the phone in a glass frame, leaning in the top left corner */
+.cl-phone-button { pointer-events: auto; border: 0; background: none; padding: 6px; cursor: pointer; }
+.cl-phonebtn-body { display: block; padding: 6px 4px 6px 3px; border-radius: 16px; transform: rotate(5deg); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+.cl-phone-button:hover .cl-phonebtn-body { transform: rotate(2deg) translateY(-3px) scale(1.04); }
+.cl-phonebtn-shot { position: relative; display: block; width: 60px; height: 91px; overflow: hidden; }
+.cl-phonebtn-shot img { position: absolute; left: -44.23%; top: -13.92%; width: 192.31%; height: 126.58%; max-width: none; pointer-events: none; }
 
+.cl-phone-button { position: relative; }
+.cl-phonebtn-badge { position: absolute; top: 0; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px;
+  display: grid; place-items: center; background: #ef5a4c; color: #fff; font: 800 12px/1 var(--ui-font); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 8px rgba(0, 0, 0, .25);
+  animation: cl-badge-in .35s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes cl-badge-in { from { transform: scale(0) } to { transform: none } }
+/* news on the home screen */
+.cl-notes { margin: 10px 6px 4px; display: flex; flex-direction: column; gap: 6px; }
+.cl-notes-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px; font-weight: 800; font-size: 14px; }
+.cl-notes-head small { font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
+.cl-note { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 18px; background: #fffaf0; box-shadow: 0 2px 6px rgba(90, 60, 30, 0.08); font-size: 12px; line-height: 1.3; }
+.cl-note.new { background: #fff1cf; }
+.cl-note-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 34%; background: #f4ead8; font-size: 18px; }
+.cl-note-icon img { width: 28px; height: 28px; }
+.cl-note-time { margin-left: auto; flex: none; font-size: 10px; color: var(--ui-text-soft); font-weight: 700; }
 .cl-phone-button:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 4px; }
 `
 
@@ -92,30 +100,67 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
   )
 }
 
+/** How long ago, short. */
+function ago(at: number, now: number): string {
+  const min = Math.floor((now - at) / 60_000)
+  if (min < 1) return 'сейчас'
+  if (min < 60) return `${min} мин`
+  const h = Math.floor(min / 60)
+  return h < 24 ? `${h} ч` : `${Math.floor(h / 24)} д`
+}
+
+/** Notifications kept on the home screen (the rest are dropped from view). */
+const NOTES_SHOWN = 12
+
+function Notes({ api }: { api: PluginApi }) {
+  const list = api.ui.notices.value
+  if (!list.length) return null
+  const unread = list.filter((n) => !n.read).length
+  const now = Date.now()
+  return (
+    <div class="cl-notes">
+      <div class="cl-notes-head">
+        <span>Уведомления</span>
+        {unread > 0 && <small>новых: {unread}</small>}
+      </div>
+      {list.slice(0, NOTES_SHOWN).map((n) => (
+        <div key={n.key} class={`cl-note${n.read ? '' : ' new'}`}>
+          <span class="cl-note-icon">{n.icon && (/^(data:|blob:|https?:|\/)/.test(n.icon) ? <img src={n.icon} alt="" /> : n.icon)}</span>
+          <span>{n.text}</span>
+          <span class="cl-note-time">{ago(n.at, now)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneApp>; screen: { value: Screen } }) {
   const list = apps
     .all()
     .filter((a) => a.screen || (a.window && api.ui.hasWindow(a.window)))
     .sort((a, b) => a.order - b.order)
   return (
-    <div class="cl-phone-grid">
-      {list.map((a) => (
-        <button
-          type="button"
-          key={a.id}
-          class="cl-phone-app"
-          onClick={() => {
-            if (a.screen) screen.value = a.screen
-            else if (a.window) api.ui.open(a.window)
-          }}
-        >
-          <span class="cl-phone-tile" style={{ background: a.color }}>
-            {a.icon}
-          </span>
-          <span class="cl-phone-label">{a.name}</span>
-        </button>
-      ))}
-    </div>
+    <>
+      <Notes api={api} />
+      <div class="cl-phone-grid">
+        {list.map((a) => (
+          <button
+            type="button"
+            key={a.id}
+            class="cl-phone-app"
+            onClick={() => {
+              if (a.screen) screen.value = a.screen
+              else if (a.window) api.ui.open(a.window)
+            }}
+          >
+            <span class="cl-phone-tile" style={{ background: a.color }}>
+              {a.icon}
+            </span>
+            <span class="cl-phone-label">{a.name}</span>
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 

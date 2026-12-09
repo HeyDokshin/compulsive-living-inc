@@ -8,7 +8,7 @@
  * walks go to, what its `run` steps do and its own tasks. Common tasks are in `scenes:tasks`.
  * While a scene plays the player's controls are taken (`player:control`) and the HUD steps aside.
  */
-import { definePlugin, signal, ui, useEffect, voiceBlip, z, type Entity, type PluginApi, type RegistryEntry, type Services, type Signal } from '@sdk'
+import { definePlugin, signal, t, ui, useEffect, voiceBlip, z, type Entity, type PluginApi, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -235,7 +235,7 @@ export default definePlugin({
           switch (kindOf(s)) {
             case 'say': {
               // a line filled from an empty variable ("nothing more to say today") is passed over
-              if (!fill(textFor(s, api.input.device.value), vars, (a) => api.input.keyLabel(a)).trim()) {
+              if (!lineOf(s, vars).trim()) {
                 runner.next()
                 break
               }
@@ -323,6 +323,10 @@ export default definePlugin({
       return null
     }
 
+    /** A line as the player sees it: for this device, translated (a text key or the text itself), names filled in. */
+    const keyLabel = (a: string) => api.input.keyLabel(a)
+    const lineOf = (s: Step, vars: Readonly<Record<string, string>>) => fill(t(textFor(s, api.input.device.value)), vars, keyLabel)
+
     const say = (script: Script, s: Step, actors: Record<string, Target>, vars: Record<string, string>) =>
       new Promise<string | undefined>((resolve) => {
         if (skipped) return resolve(undefined)
@@ -334,7 +338,7 @@ export default definePlugin({
           cutscene()?.begin(partner)
           lastPartner = partner
         } else api.ui.cinema.value = true
-        const text = fill(textFor(s, api.input.device.value), vars, (a) => api.input.keyLabel(a))
+        const text = lineOf(s, vars)
         let answered = false
         const answer = (goto?: string) => {
           if (answered) return
@@ -343,7 +347,9 @@ export default definePlugin({
           line.value = null
           resolve(goto)
         }
-        line.value = { speaker: cast.title ? `${cast.name}, ${cast.title}` : cast.name, text, cast, ask: s.ask ?? [], answer }
+        const name = fill(t(cast.name), vars, keyLabel)
+        const ask = (s.ask ?? []).map((c) => ({ ...c, label: fill(t(c.label), vars, keyLabel) }))
+        line.value = { speaker: cast.title ? `${name}, ${t(cast.title)}` : name, text, cast, ask, answer }
         // skipping the scene answers too
         void waitUntil(() => answered).then(() => answer(undefined))
       })
@@ -356,7 +362,7 @@ export default definePlugin({
       const ctx: TaskContext = { api, player: pl, who: s.who ? (actors[s.who] ?? null) : null, mem: {}, dt: 0 }
       def.start?.(ctx)
       hint.value = {
-        text: fill(textFor(s, api.input.device.value), { player: api.session.player, island: api.session.name }, (a) => api.input.keyLabel(a)),
+        text: lineOf(s, { player: api.session.player, island: api.session.name }),
         keys: s.keys ?? [],
         done: false,
       }
@@ -426,7 +432,6 @@ export default definePlugin({
       else if (!l.ask.length) l.answer()
     })
     // the first-days card waits while a scene teaches
-    api.hooks.tap('tutorial:hidden', (v) => v || current.value !== null)
 
     // common tasks
     const moved = (ctx: TaskContext) => {

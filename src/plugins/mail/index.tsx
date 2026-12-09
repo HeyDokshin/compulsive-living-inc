@@ -63,7 +63,7 @@ export default definePlugin({
         if (l.gift) letter.gift = { ...l.gift }
         commit({ letters: withLetter(s.letters, letter, cfg.keep), next: s.next + 1 })
         api.events.emit('mail:received', { from: l.from })
-        api.ui.toast(`Письмо от: ${l.from}`, { icon: '✉️' })
+        api.ui.notify(`Письмо от: ${l.from}`, { icon: '✉️' })
       },
       letters,
       waiting: () => state.value.letters.filter(pending).length,
