@@ -76,6 +76,8 @@ const Config = z.object({
   /** Each thing Тоша hands over shows this long (the use key goes on sooner). */
   /** Where the player stands to be handed the kit: this far in front of Тоша (blocks). */
   counterGap: z.number().min(0.5).max(5).default(1.6).meta({ step: 0.1 }),
+  /** Seconds the kit scene waits in the shop for Тоша to be standing there (a slow first frame), then plays without her. */
+  keeperWait: z.number().min(0).max(120).default(30).meta({ label: 'keeper wait (s)', step: 1 }),
   /** The handover close-up: from in front of the player, turned aside a little, looking down over the counter. */
   giveShot: z
     .object({
@@ -691,10 +693,15 @@ export default definePlugin({
       state.kit = []
     }
 
-    const kitScene = async () => {
-      if (state.stage !== 'shop' || scenes().current.value) return
+    const kitScene = async (since = performance.now()) => {
+      if (!alive || state.stage !== 'shop' || api.interiors.current !== 'shop:room' || scenes().current.value) return
       const shop = api.services.has('shop:counter') ? api.services.get('shop:counter') : null
       const tosha = shop?.keeper() ?? undefined
+      // the room puts her behind the counter on its first frame, which a slow device draws late
+      if (shop && !tosha && performance.now() - since < cfg.keeperWait * 1000) {
+        setTimeout(() => void kitScene(since), 250)
+        return
+      }
       // the player steps up to the counter, in front of her
       const spots: Record<string, { x: number; z: number }> = tosha ? { counter: { x: tosha.position.x, z: tosha.position.z + cfg.counterGap } } : {}
       const res = await scenes().play('onboarding:kit', { actors: tosha ? { tosha } : {}, spots, actions: { give } })
