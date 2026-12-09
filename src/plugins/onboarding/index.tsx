@@ -150,7 +150,9 @@ export default definePlugin({
     let alive = true
     const stage = signal<Stage>('done')
     api.services.provide('onboarding:stage', stage)
-    api.services.provide('onboarding:pier', () => (state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null))
+    api.services.provide('onboarding:pier', () =>
+      state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null,
+    )
     api.save.register<Saved>({
       version: 1,
       save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),
