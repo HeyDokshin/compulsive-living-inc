@@ -14,6 +14,8 @@
     { id: 'quests:a_help', name: 'Палочка-выручалочка', text: 'Выполнено просьб: {value}', stat: 'helped', tiers: [1, 10, 40, 100], points: [50, 150, 300, 500], icon: '🤝' },
     { id: 'quests:a_tasks', name: 'Деловой', text: 'Выполнено заданий: {value}', stat: 'tasks', tiers: [1, 25, 100, 365], points: [30, 150, 300, 800], icon: '📋' },
     { id: 'quests:a_decor', name: 'Декоратор', text: 'Поставлено поделок: {value}', stat: 'decor_placed', tiers: [1, 20, 100, 300], points: [30, 100, 200, 400], icon: '🪑' },
+    { id: 'quests:a_harvest', name: 'Огородник', text: 'Собрано урожая: {value}', stat: 'harvested', tiers: [5, 50, 250, 1000], points: [30, 100, 200, 400], icon: '🥕' },
+    { id: 'quests:a_cook', name: 'Повар', text: 'Приготовлено блюд: {value}', stat: 'cooked', tiers: [1, 20, 100, 300], points: [30, 100, 200, 400], icon: '🍳' },
     { id: 'quests:a_paths', name: 'Дорожный мастер', text: 'Проложено дорожек: {value}', stat: 'paved', tiers: [10, 100, 500, 2000], points: [30, 100, 200, 400], icon: '🧱' },
   ],
 }

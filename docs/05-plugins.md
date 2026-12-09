@@ -258,14 +258,14 @@ api.save.register({
 ## Магазин, крафт, поделки
 
 - **Поделки** — реестр `decor:pieces` (`content/decor/decor.pieces.json5`): модель, цена, `variants` (палитры — символ `p` перекрашивается), `blocker`, `glow` (ореол ночью; в комнатах ещё и пятно света на полу и ближних стенах — `lampPool`, `lampReach` в конфиге), `sound` (`{ id, every, jitter }` — звук раз в `every` с: часы тикают, костёр трещит). Каждый цвет — предмет `decor:<поделка>_<цвет>` с тегом `#decor:pieces`. Сервис `decor:pieces`: `of(item)`, `itemId`, `freeCell`, `place`.
-- **Рецепты** — реестр `crafting:recipes`: `piece` (поделка, цвет выбирают при крафте) или `item`, `ingredients` (`item` или `tag`), `learned: start | card`. Для `card` создаётся открытка `crafting:card_<имя>`. Верстак — поделка `decor:workbench`.
-- **Лавка** — реестр `shop:shelves`: полка берёт товары по тегу или списку, `count` в день, `stock` на день, `markup`. Реплики Тоши — `shop:dialogue`.
+- **Рецепты** — реестр `crafting:recipes`: `piece` (поделка, цвет выбирают при крафте) или `item`, `ingredients` (`item` или `tag`), `learned: start | card`. Для `card` создаётся открытка `crafting:card_<имя>`. Верстак — поделка `decor:workbench`; на новом острове его даёт урок `crafting:lesson` (сцена в `content/crafting/scenes.scripts.json5`, рецепт урока — `lessonRecipe` в конфиге) после знакомства — один раз, `time.claim`.
+- **Лавка** — реестр `shop:shelves`: полка берёт товары по тегу или списку, `count` в день, `stock` на день, `markup`, `levels` — сколько показывать на каждом из 5 уровней лавки (0 — всё, −1 — ещё нет). Улучшения — `shop:levels` (`level`, `bells`, `items`), у Тоши «Расширить лавку». Каждую покупку Тоша сначала называет и спрашивает (`shop.ask`), первый вход за день начинается с новинок; внутри она ходит за игроком (`levels.ts`: `followSpot`). Реплики Тоши — `shop:dialogue`.
 - Модели: `python3 tools/models/decor.py` (поделки), `tools/models/shop.py` (лавка, Тоша, открытка, краска, наживка), `tools/models/economy.py` (ящик).
 - **Слои поделок**: `layer: floor | rug | top | wall`, у столов `surface` (высота столешницы), `indoor` — только дома. Правила — чистый модуль `plugins/decor/layers.ts`.
 - **Дом** — реестры `house:levels` (модель, размер комнаты, `attic` — мансарда наверху, кредит) и `house:finishes` (обои и полы → блоки). На уровне с мансардой у правой стены лестница: шаг на нижнюю ступень — наверх (`house:attic`, свои обои и пол, стены ниже — `atticWallHeight`), люк в полу мансарды — вниз; под лестницей и люком блок `house:stairs`, на него мебель не ставится. Команда `house up`. Модели: `python3 tools/models/house.py`.
 - **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — `plugins/landscaping/terraform.ts`.
 - **Сундук** — поделка `decor:chest` (плагин `storage`): у каждого свои ячейки (компонент `storage`). Хук `decor:canTake` не даёт унести непустой.
-- Команды: `shop`, `market`, `bells 5000`, `recipes [all]`, `decor [all]`.
+- Команды: `shop`, `market`, `bells 5000`, `recipes [all | lesson]`, `decor [all]`.
 
 ## Жители
 
@@ -278,7 +278,7 @@ api.save.register({
 
 ## Задания, достижения, праздники
 
-- **Задания** — `quests:tasks`: `{ text, track, params, count: [min, max], step, points, weight }`. Трекеры: catch {kind} · interact {ids} · pick {tag} · sell · craft · talk · gift · help · donate · buy · place · pave. Новый трекер — одна строка в плагине `quests` на нужное событие.
+- **Задания** — `quests:tasks`: `{ text, track, params, count: [min, max], step, points, weight }`. Трекеры: catch {kind} · interact {ids} · pick {tag} · sell · craft · talk · gift · help · donate · buy · place · pave · harvest · cook. Новый трекер — одна строка в плагине `quests` на нужное событие.
 - **Достижения** — `quests:achievements` (stat, tiers, points); **награды** — `quests:rewards`; **проекты** — `quests:projects` (`build: fountain | pier`).
 - **Праздники** — `events:calendar` (`from`/`to` или `weekdays`, гость, часы, украшения, лавка) и `events:guests` (как жители: голова, цвета, реплики по темам). Команда `event <id>` включает праздник для проверки.
 - Команды: `quests`, `quests points 500`, `quests done`, `quests build fountain`, `quests rating`, `event`.

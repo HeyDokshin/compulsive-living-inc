@@ -275,6 +275,8 @@ export default definePlugin({
     api.events.on('villagers:helped', () => (bump('help', 1), stat('helped')))
     api.events.on('museum:donated', () => (bump('donate', 1), stat('donations')))
     api.events.on('shop:bought', () => bump('buy', 1))
+    api.events.on('farm:harvested', ({ count }) => (bump('harvest', count), stat('harvested', count)))
+    api.events.on('kitchen:cooked', () => (bump('cook', 1), stat('cooked')))
 
     // --- the island board ------------------------------------------------------------------------------
     const boards = () => [...api.entities.world.with('questBoard', 'transform')]

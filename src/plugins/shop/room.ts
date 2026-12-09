@@ -1,10 +1,11 @@
 /**
  * Inside Тоша's shop: a room of its own behind the stall. Today's goods stand on the shelves along
- * the walls and on the tables in the middle — walk up to a thing and buy it; Тоша waits behind the
- * counter at the back (talk to her there for the sell box and today's prices). Sold-out things are
- * gone from the shelves until tomorrow.
+ * the walls and on the tables in the middle — walk up to a thing and Тоша asks if you'll take it. She
+ * walks along with you, a step behind and to the side; the counter at the back is where to talk to
+ * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import type { Entity, PluginApi, ReadonlySignal, Services } from '@sdk'
+import { followSpot } from './levels'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
@@ -30,6 +31,8 @@ export function setupShopRoom(
     shop: Services['shop:counter']
     version: ReadonlySignal<number>
     keeperScale: number
+    /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
+    follow: { gap: number; speed: number }
     onCounter: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
@@ -48,7 +51,7 @@ export function setupShopRoom(
     for (const x of [x0 + 1, x0 + 2, x0 + 3, x0 + W - 4, x0 + W - 3, x0 + W - 2]) cells.push({ x, z: z0 + 1 })
     const tables = [x0 + 4, x0 + 5, x0 + 6, x0 + 7].map((x) => ({ x, z: z0 + 5 }))
     const counter = [x0 + 4, x0 + 5, x0 + 6, x0 + 7].map((x) => ({ x, z: z0 + 2 }))
-    return { x0, z0, door: { x: x0 + W / 2, z: z0 + D - 1 }, shelves: cells, tables, counter, keeper: { x: x0 + W / 2, z: z0 + 1.5 } }
+    return { x0, z0, door: { x: x0 + W / 2, z: z0 + D - 1 }, shelves: cells, tables, counter }
   }
   // the room lies where its number puts it: worked out again for each visit and each island, kept in between
   let planned: ReturnType<typeof makePlan> | null = null
@@ -162,6 +165,13 @@ export function setupShopRoom(
   let keeper: Obj | null = null
   const players = api.entities.world.with('player', 'transform')
   let time = 0
+  /** Where she walks to (kept between frames, no allocation). */
+  const goal = { x: 0, z: 0 }
+  const blocked = (x: number, z: number) => api.world.getBlock(x, FLOOR + 1, z) !== api.world.AIR
+  const free = (x: number, z: number) => {
+    const p = plan()
+    return x > p.x0 && z > p.z0 && x < p.x0 + W - 1 && z < p.z0 + D - 1 && !blocked(x, z)
+  }
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
@@ -172,14 +182,31 @@ export function setupShopRoom(
       if (!keeper) {
         keeper = api.render.rigModel('shop:keeper')
         keeper.scale.setScalar(opts.keeperScale)
-        const k = plan().keeper
-        keeper.position.set(k.x, FLOOR + 1, k.z)
+        // she greets you by the door
+        const k = plan().door
+        keeper.position.set(k.x + 1.5, FLOOR + 1, k.z - 1)
+        goal.x = keeper.position.x
+        goal.z = keeper.position.z
         group.parent?.add(keeper)
       }
       for (const pl of players) {
-        const face = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
+        // walk along: to a spot a little behind and beside the player, when they've moved off
+        const spot = followSpot(pl.transform, free, opts.follow.gap, goal)
+        const gx = goal.x - keeper.position.x
+        const gz = goal.z - keeper.position.z
+        const far = Math.hypot(gx, gz)
+        const near = Math.hypot(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
+        const walking = spot && far > 0.15 && near > opts.follow.gap * 0.7
+        if (walking) {
+          const step = Math.min(far, opts.follow.speed * dt)
+          const nx = keeper.position.x + (gx / far) * step
+          const nz = keeper.position.z + (gz / far) * step
+          // around the shelves, not through them
+          if (!blocked(Math.floor(nx), Math.floor(nz))) keeper.position.set(nx, FLOOR + 1 + Math.abs(Math.sin(time * 12)) * 0.04, nz)
+        }
+        const face = walking ? Math.atan2(gx, gz) : Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
-        keeper.rotation.y += d * Math.min(1, dt * 4)
+        keeper.rotation.y += d * Math.min(1, dt * 6)
         // out through the door
         const door = plan().door
         if (!api.interiors.changing && Math.floor(pl.transform.x) === door.x && Math.floor(pl.transform.z) === door.z) {
@@ -233,14 +260,8 @@ export function setupShopRoom(
       return `Купить: ${api.registry('items').get(id)?.name ?? id} · ${priceOf(id)?.price ?? '?'} 🔔`
     },
     when: (ctx) => !!goodAt(ctx),
-    run: (ctx) => {
-      const id = goodAt(ctx)!
-      const r = opts.shop.buy(ctx.actor, id)
-      const name = api.registry('items').get(id)?.name ?? id
-      if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(`Куплено: ${name}`, { icon }))
-      else api.ui.toast(r === 'poor' ? 'Не хватает колокольчиков.' : r === 'full' ? 'Карманы полны.' : 'Этого уже нет.')
-      return r === 'ok'
-    },
+    // Тоша names the price and asks; it's bought only on a yes
+    run: (ctx) => opts.shop.ask(goodAt(ctx)!),
   })
   interactions.register({
     id: 'shop:counter_talk',
