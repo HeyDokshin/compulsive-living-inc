@@ -215,7 +215,7 @@ export class Game {
     )
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })
     this.interiors = this.createInteriors()
-    this.camera.insideRoom = () => this.interiors.current !== null
+    this.camera.insideRoom = () => !this.outdoors
     this.panel = new DebugPanel(this.config)
     this.devConsole = new DevConsole(this.commands)
     this.plugins = new PluginManager((def) => createPluginScope(this, def))
@@ -242,7 +242,7 @@ export class Game {
     this.hooks.tap(
       'light:adjust',
       (st) => {
-        if (!interiors.current) return st
+        if (this.outdoors) return st
         const c = this.engineConfig.interior
         st.background.set(c.background)
         st.ambient = Math.max(st.ambient, c.minAmbient)
@@ -270,7 +270,13 @@ export class Game {
   }
 
   /** Names and icons of rooms (for the loading veil). */
-  readonly rooms = new Map<string, { name: string; icon: string; echo?: number }>()
+  readonly rooms = new Map<string, { name: string; icon: string; echo?: number; open?: boolean }>()
+
+  /** Under the sky: on the island, or in an open-air place. */
+  get outdoors(): boolean {
+    const id = this.interiors.current
+    return !id || !!this.rooms.get(id)?.open
+  }
   private moving = false
   private outdoorZoom: number | null = null
 

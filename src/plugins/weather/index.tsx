@@ -50,7 +50,12 @@ declare module '@sdk' {
   interface GameEvents {
     'weather:changed': { id: string }
   }
+  interface GameHooks {
+    /** How misty it is where the player is (0…1): a place may add its own mist to the day's. */
+    'weather:mist': { value: number; ctx: Record<string, never> }
+  }
 }
+const NO_CTX: Record<string, never> = {}
 
 const TypeSchema = z.looseObject({
   id: z.string(),
@@ -327,12 +332,12 @@ export default definePlugin({
           check()
         }
         const k = 1 - Math.exp((-3 / cfg.blend) * dt)
-        for (const key of KEYS) look[key] += (goal[key] - look[key]) * k
+        for (const key of KEYS) look[key] += ((key === 'mist' ? Math.min(1, api.hooks.run('weather:mist', goal.mist, NO_CTX)) : goal[key]) - look[key]) * k
         tint.lerp(tintGoal, k)
         api.render.setWind(0.6 + look.wind * 2)
 
         // lightning now and then, the thunder a little after it
-        const out = api.interiors.current ? 0 : 1
+        const out = api.interiors.outdoors ? 1 : 0
         flash = Math.max(0, flash - dt * 3.2)
         if (current?.lightning && (flashIn -= dt) <= 0) {
           flashIn = cfg.flashFrom + Math.random() * Math.max(0, cfg.flashTo - cfg.flashFrom)

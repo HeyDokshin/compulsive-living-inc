@@ -100,6 +100,13 @@ export class Interiors {
     return { x: o.x + ROOM_MARGIN, z: o.z + ROOM_MARGIN, w: Math.max(ROOM_SIZE, s?.w ?? 0), d: Math.max(ROOM_SIZE, s?.d ?? 0) }
   }
 
+  /** The whole of a room's own world (the room and the margin round it). */
+  bounds(id: string): InteriorBox {
+    const o = this.origin(id)
+    const n = this.chunks(id) * CHUNK
+    return { x: o.x, z: o.z, w: n, d: n }
+  }
+
   /** The room a point belongs to (rooms are far off the island), or null on the island. */
   roomAt(x: number, z: number): string | null {
     if (x < ROOMS_FROM && z < ROOMS_FROM) return null

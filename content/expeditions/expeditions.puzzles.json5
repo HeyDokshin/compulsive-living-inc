@@ -1,0 +1,31 @@
+// Ecological puzzles, three on each islet. Each has `count` things standing about (model):
+//   all    — put each of them right (any order): `doneModel` (or nothing) takes its place
+//   order  — touch them in the right order (`colors` name them, in the order to touch): a wrong
+//            one starts it over. The order is in one of the islet's notes.
+// near: where they stand — water (by a pool, the pond, the shore), cover (in the caves' passage),
+// open, any. label: what the action says at a thing; done: what's said once the puzzle is solved.
+{
+  entries: [
+    { id: 'expeditions:p_stars', near: 'water', place: 'expeditions:caves', kind: 'all', name: 'Звёзды на суше', count: 4, model: 'expeditions:starfish', label: 'Вернуть морскую звезду в воду', done: 'Все звёзды снова в воде!' },
+    { id: 'expeditions:p_nets', near: 'any', place: 'expeditions:caves', kind: 'all', name: 'Сети на камнях', count: 3, model: 'expeditions:net', label: 'Снять старую сеть', done: 'Ни одной сети не осталось — крабики свободны.' },
+    {
+      id: 'expeditions:p_mushrooms', near: 'cover', place: 'expeditions:caves', kind: 'order', name: 'Грибы в ходе', model: 'expeditions:mushroom', label: 'Коснуться гриба',
+      colors: [{ name: 'голубой', color: '#6ac8f0' }, { name: 'зелёный', color: '#7ae08a' }, { name: 'жёлтый', color: '#f4d84a' }, { name: 'розовый', color: '#f48ab8' }],
+      done: 'Грибы разгорелись — в глубине пещеры светло.',
+    },
+    { id: 'expeditions:p_nests', near: 'open', place: 'expeditions:cape', kind: 'all', name: 'Гнёзда в траве', count: 3, model: 'expeditions:nest', doneModel: 'expeditions:nest_staked', label: 'Поставить колышек у гнезда', done: 'Все гнёзда отмечены — их теперь не заденут.' },
+    {
+      id: 'expeditions:p_chimes', near: 'open', place: 'expeditions:cape', kind: 'order', name: 'Колокольчики на ветру', model: 'expeditions:chime', label: 'Позвонить',
+      colors: [{ name: 'самый маленький', scale: 0.6 }, { name: 'поменьше', scale: 0.8 }, { name: 'побольше', scale: 1.0 }, { name: 'самый большой', scale: 1.25 }],
+      done: 'Колокольчики спели — туман отступает к морю.',
+    },
+    { id: 'expeditions:p_debris', near: 'water', place: 'expeditions:cape', kind: 'all', name: 'После шторма', count: 4, model: 'expeditions:debris', label: 'Убрать мусор', done: 'Берег чистый, птицам просторно.' },
+    { id: 'expeditions:p_streams', near: 'water', place: 'expeditions:spring', kind: 'all', name: 'Засорённые ручейки', count: 3, model: 'expeditions:clog', label: 'Расчистить ручеёк', done: 'Ручейки снова бегут к цветам.' },
+    {
+      id: 'expeditions:p_flowers', near: 'open', place: 'expeditions:spring', kind: 'order', name: 'Пчелиные цветы', model: 'expeditions:bud', label: 'Помочь распуститься',
+      colors: [{ name: 'белый', color: '#f8f6ee' }, { name: 'розовый', color: '#f4a8c8' }, { name: 'жёлтый', color: '#f8dc5a' }, { name: 'лиловый', color: '#b08ae0' }],
+      done: 'Цветы распустились по очереди — пчёлы довольны.',
+    },
+    { id: 'expeditions:p_stones', near: 'water', place: 'expeditions:spring', kind: 'all', name: 'Лягушачьи камни', count: 3, model: 'expeditions:stone_spot', doneModel: 'expeditions:frog_stone', label: 'Положить плоский камень', done: 'Лягушки греются на камнях.' },
+  ],
+}

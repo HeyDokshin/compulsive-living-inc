@@ -722,7 +722,7 @@ models = []
 
 def add_fish(name, args, b, w, f, s='#ffffff', d=None, **kw):
     pal = {'b': b, 'w': w, 'f': f, 'e': FISH_EYE, 's': s, 'd': d or b}
-    models.append(model(f'collection:{name}', fish(*args, **kw), pal))
+    models.append(model(name if ':' in name else f'collection:{name}', fish(*args, **kw), pal))
 
 add_fish('crucian', (11, 6, 3), '#c9a35a', '#efe0b0', '#b8864a', pattern='back', d='#a8823e')
 add_fish('carp', (15, 7, 4), '#d98a4a', '#f4e1c0', '#e06a3a', s='#f7f1e6', pattern='spots', d='#c96a2a', whiskers=True)
@@ -762,7 +762,7 @@ WINGS = {'butterfly': set('abce'), 'glass': set('g')}
 def add_bug(name, g, pal, wings=None, glossy=True):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
     so the bugs plugin can flap them (hinge along the body line z = 0)."""
-    mid = f'collection:{name}'
+    mid = name if ':' in name else f'collection:{name}'
     extra = {'round': {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
     if glossy:
         extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y') else 0.36) for k in pal}
@@ -852,6 +852,42 @@ models.append(model('collection:mammoth_tusk', tusk(), {'a': '#efe4c8', 'd': '#a
 models.append(model('collection:turtle_shell', shell(), {'a': '#a8a080', 'd': '#7a7258'}))
 models.append(model('collection:pterosaur_wing', wing(), BONE))
 models.append(model('collection:dino_footprint', footprint(), STONE))
+
+
+# stage 31: the expeditions' own species (ids expeditions:…, data in content/expeditions)
+def crab():
+    g = Grid()
+    ellipsoid(g, 4, 1.4, 3, 3.2, 1.6, 2.4, lambda x, y, z: 'c' if y >= 2 and h01(x, y, z, 5) < 0.2 else 'a', only_top=False)
+    for z in (0, 1, 5, 6):
+        g.set(2, 0, z - 1 if z < 3 else z + 1, 'b')
+        g.set(5, 0, z - 1 if z < 3 else z + 1, 'b')
+    for z in (1, 5):
+        g.set(7, 1, z, 'b')
+        g.set(8, 1, z, 'a')
+        g.set(8, 2, z, 'a')
+    g.set(6, 3, 2, 'e')
+    g.set(6, 3, 4, 'e')
+    return g
+
+
+add_fish('expeditions:tide_goby', (9, 5, 3), '#b8a070', '#efe4c4', '#9c8256', s='#6a5a3a', pattern='spots')
+add_fish('expeditions:rock_blenny', (10, 5, 3), '#7a8a5a', '#e4e8c8', '#e0784a', s='#4a5a3a', pattern='band', d='#5f6e44')
+add_fish('expeditions:cave_blindfish', (11, 5, 3), '#f2d4d0', '#fff2ee', '#e8b8b4', s='#ffffff', dorsal=False)
+add_fish('expeditions:mist_herring', (13, 5, 3), '#a8bccc', '#eef4f8', '#8aa0b4', s='#ffffff', pattern='back', d='#6a849c')
+add_fish('expeditions:cape_wrasse', (12, 6, 3), '#4ab0a0', '#e8f4dc', '#f0a03a', s='#2a6a8a', pattern='stripes')
+add_fish('expeditions:fog_flounder', (12, 3, 8), '#a89a84', '#f4ece0', '#8a7c66', s='#e8dcc4', pattern='spots', flat=True)
+add_fish('expeditions:spring_minnow', (8, 4, 2), '#9cc8a8', '#f0f8ec', '#7aa88a', s='#3a6a4a', pattern='band')
+add_fish('expeditions:jade_loach', (14, 4, 3), '#5aa878', '#dcf0d4', '#3e8a5c', s='#2e5a3e', pattern='spots', whiskers=True)
+add_fish('expeditions:lantern_carp', (14, 7, 4), '#f4b83a', '#fff0c4', '#f08a2a', s='#ffffff', pattern='spots', d='#e0962a', whiskers=True)
+add_bug('expeditions:pool_crab', crab(), {'a': '#e46a4a', 'b': '#b84a34', 'c': '#f4a07a', 'e': '#2a2230'})
+add_bug('expeditions:cave_cricket', hopper(), {'a': '#d8c8b0', 'b': '#b0a088', 'e': '#3a3028'})
+add_bug('expeditions:glow_snail', snail(), {'a': '#5ad8c8', 'b': '#c8f0e8', 'c': '#2a8a8a', 'e': '#2a3a3a'})
+add_bug('expeditions:dune_beetle', rhino(), {'a': '#d8b878', 'b': '#a88a52', 'c': '#f4e0a8', 'k': '#6a5432'})
+add_bug('expeditions:heather_pillbug', pillbug(), {'a': '#a87ab8', 'b': '#7a5294', 'k': '#3a2a42'})
+add_bug('expeditions:salt_ant', ant(), {'a': '#f0ece4', 'b': '#a8a096', 'e': '#3a3a3a'})
+add_bug('expeditions:moss_snail', snail(), {'a': '#8ab85a', 'b': '#e4d8b8', 'c': '#5a8a3a', 'e': '#2a2a22'})
+add_bug('expeditions:azure_ladybug', ladybug(), {'a': '#4a8ae8', 'k': '#1e2a3e', 'e': '#ffffff'})
+add_bug('expeditions:emerald_chafer', chafer(), {'a': '#3ac87a', 'b': '#228a52', 'c': '#a8f0c8', 'k': '#1e3a2a', 's': '#f0f8e8'})
 
 
 def dump(ms):

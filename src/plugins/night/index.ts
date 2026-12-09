@@ -41,7 +41,7 @@ export default definePlugin({
           const dark = Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 6.5) / 1.2))
           const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
           const clear = w ? Math.max(0, Math.min(1, w.light.sun)) : 1
-          const inside = api.interiors.current !== null
+          const inside = !api.interiors.outdoors
           api.render.setCover({ stars: inside ? 0 : dark * clear * cfg.stars })
           const month = api.time.now().month + 1
           const south = api.engineConfig.time.hemisphere === 'south'

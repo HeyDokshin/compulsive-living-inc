@@ -61,7 +61,7 @@ export default definePlugin({
       now.litter = monthly(cfg.litter, d.month, d.day, south)
       now.falling = monthly(cfg.falling, d.month, d.day, south)
       const spring = api.time.season === 'spring'
-      const inside = api.interiors.current !== null
+      const inside = !api.interiors.outdoors
       // rooms have floors of their own: nothing lies on them
       api.render.setCover({
         snow: inside ? 0 : now.snow,

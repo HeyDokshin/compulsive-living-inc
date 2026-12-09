@@ -1,0 +1,96 @@
+// Expedition islets: Ося takes you there from the island's pier. Each is laid out afresh on every
+// visit from its shape and seed (src/plugins/expeditions/gen.ts) — nothing of it is saved but what you
+// found and solved. The route's goal opens once all of the islet's puzzles are solved.
+//   shape     caves | cape | spring
+//   look      the islet's own weather on top of the day's: tint, mist (0…1), light (× sun)
+//   decor     things standing about, by season (all — any season), how many of each
+//   goal      the route's end: its model, the label at it, the story there and the reward
+{
+  entries: [
+    {
+      id: 'expeditions:caves',
+      order: 1,
+      name: 'Приливные пещеры',
+      icon: '🌊',
+      shape: 'caves',
+      seed: 3131,
+      echo: 0.35,
+      look: { tint: '#9cc4d8', tintAmount: 0.18, mist: 0.15, light: 0.95 },
+      decor: {
+        all: [{ model: 'expeditions:kelp', count: 10 }, { model: 'expeditions:shells', count: 8 }, { model: 'expeditions:boulder', count: 6 }],
+        winter: [{ model: 'expeditions:icicles', count: 6 }],
+        summer: [{ model: 'expeditions:anemone', count: 6 }],
+      },
+      arrive: 'Приливные пещеры! Пока вода низко, по лужицам гуляют такие жители, каких дома не встретишь. В самую глубь холма ведёт ход — говорят, Нора Пескарь там что-то нашла.',
+      goal: {
+        model: 'expeditions:crystals',
+        label: 'Осмотреть сердце пещеры',
+        locked: 'Дальше темно и тихо. Сначала помоги пещере — ответ найдётся в заметках Норы.',
+        story: [
+          '[surprised] В сердце холма — зал, а в нём кристаллы светятся, будто внутри живёт прилив.',
+          'Под кристаллом — последняя страничка Норы: «Пещера дышит морем. Пока звёзды в воде, сети сняты и грибы горят по порядку — она светится. Берегите это».',
+          '[joy] Кристаллы вспыхнули в ответ. Кажется, пещера тебя запомнила.',
+        ],
+        reward: { bells: 3000 },
+      },
+    },
+    {
+      id: 'expeditions:cape',
+      order: 2,
+      name: 'Туманный мыс',
+      icon: '🌫️',
+      shape: 'cape',
+      seed: 7717,
+      echo: 0.05,
+      look: { tint: '#d8dce4', tintAmount: 0.28, mist: 0.6, light: 0.85 },
+      decor: {
+        all: [{ model: 'expeditions:grass', count: 22 }, { model: 'expeditions:boulder', count: 8 }],
+        spring: [{ model: 'expeditions:heather', count: 12 }],
+        summer: [{ model: 'expeditions:heather', count: 16 }],
+        autumn: [{ model: 'expeditions:heather_dry', count: 12 }],
+        winter: [{ model: 'expeditions:snowy_tuft', count: 14 }],
+      },
+      arrive: 'Туманный мыс. Отсюда в тумане ничего не видно дальше вытянутой лапы — зато слышно, как поёт ветер. На самом кончике мыса Нора когда-то сложила маяк из камней.',
+      goal: {
+        model: 'expeditions:cairn',
+        label: 'Зажечь фонарь на кончике мыса',
+        locked: 'Туман слишком густой: здесь ещё не всё в порядке. Загляни в заметки Норы.',
+        story: [
+          'Каменный маячок Норы на самом краю мыса. Фонарь в нём давно погас.',
+          '[joy] Огонёк загорелся — и туман расступился! Видно и море, и птиц на скалах, и далёкий свой остров.',
+          'На камне выцарапано: «Туман — это одеяло мыса. Кто бережёт гнёзда и тишину, тому мыс покажет дорогу».',
+        ],
+        reward: { bells: 3000 },
+      },
+    },
+    {
+      id: 'expeditions:spring',
+      order: 3,
+      name: 'Сад у источника',
+      icon: '⛲',
+      shape: 'spring',
+      seed: 5050,
+      echo: 0.05,
+      look: { tint: '#e8f4d8', tintAmount: 0.12, mist: 0.1, light: 1.05 },
+      decor: {
+        all: [{ model: 'expeditions:fern', count: 12 }, { model: 'expeditions:bush', count: 8 }, { model: 'expeditions:boulder', count: 3 }],
+        spring: [{ model: 'expeditions:blossom', count: 14 }],
+        summer: [{ model: 'expeditions:blossom', count: 8 }, { model: 'expeditions:lily', count: 6 }],
+        autumn: [{ model: 'expeditions:bush_red', count: 10 }],
+        winter: [{ model: 'expeditions:snowy_tuft', count: 12 }],
+      },
+      arrive: 'Сад у источника! Здесь всё растёт само — источник поит сад, а сад бережёт источник. Нора писала, что у самой воды стоит её старая чаша.',
+      goal: {
+        model: 'expeditions:basin',
+        label: 'Набрать воды из источника',
+        locked: 'Вода в чаше мутная — саду нужна помощь. Ответ в заметках Норы.',
+        story: [
+          'Каменная чаша у источника. Вода в ней теперь чистая-чистая.',
+          '[joy] В отражении — весь сад: лягушки на камнях, пчёлы над цветами, ручейки бегут как надо.',
+          'На донышке чаши Нора оставила последнюю строку: «Сад — это договор. Мы помогаем ему, он помогает нам. Спасибо, что ты дочитал».',
+        ],
+        reward: { bells: 3000 },
+      },
+    },
+  ],
+}
