@@ -115,8 +115,10 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   expect(await page.evaluate(() => [...game.entities.world.with('introActor')].length)).toBe(0)
 
   // and out of the shop on foot, through its door (the shop's plan: a 12 × 10 room in the middle of its area)
-  // (the first day's summary comes once the kit is handed over: closed by its own button)
-  await page.getByRole('button', { name: 'Хорошего дня!' }).click({ timeout: WAIT })
+  // (the first day's morning comes once the kit is handed over: Kapa tells it, skipped like any scene)
+  await playing(page, 'daily:morning')
+  await run(page, 'scene skip')
+  await playing(page, null)
   const walking = await page.evaluate(() => {
     const a = game.interiors.area('shop:room')
     return game.services.get('player:control').walkTo!(a.x + Math.floor((a.w - 12) / 2) + 6, a.z + Math.floor((a.d - 10) / 2) + 9)
