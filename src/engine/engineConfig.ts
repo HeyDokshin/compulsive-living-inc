@@ -394,6 +394,34 @@ export const EngineConfigSchema = z.object({
           range: z.number().min(1).max(400).default(45).meta({ step: 1 }),
         })
         .prefault({}),
+      /**
+       * Liquid glass under HUD elements (`ui.useGlass`): a lens drawn over the finished picture that
+       * bends it at the rim, frosts and brightens it a little. Lengths in CSS px.
+       */
+      glass: z
+        .object({
+          enabled: z.boolean().default(true),
+          /** How far in from the rim the glass curves (the rest is flat). */
+          bevel: z.number().min(1).max(80).default(22).meta({ step: 1 }),
+          /** How far the curved rim bends what is behind it, in bevel widths. */
+          refraction: z.number().min(0).max(3).default(0.9).meta({ step: 0.01 }),
+          /** Colour split in the bend (0: none). */
+          dispersion: z.number().min(0).max(0.5).default(0.12).meta({ step: 0.01 }),
+          /** 0: clear glass, 1: fully frosted. */
+          frost: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
+          /** Reach of the frost blur. */
+          frostRadius: z.number().min(0.5).max(8).default(2.5).meta({ label: 'frost radius', step: 0.1 }),
+          saturation: z.number().min(0).max(2).default(1.25).meta({ step: 0.01 }),
+          brightness: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
+          tint: z.string().default('#ffffff').meta({ color: true }),
+          tintAmount: z.number().min(0).max(1).default(0.1).meta({ label: 'tint amount', step: 0.01 }),
+          /** The bright edge, strongest on the side facing the light (upper left). */
+          rim: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+          /** The soft shadow the glass casts below itself. */
+          shadow: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
+          shadowSize: z.number().min(0).max(60).default(18).meta({ label: 'shadow size', step: 1 }),
+        })
+        .prefault({}),
       ao: z
         .object({
           enabled: z.boolean().default(true),

@@ -105,6 +105,8 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   background: var(--ui-glass-sheen), var(--glass-pat, var(--ui-pat-dots-light)) 0 0 / 16px 16px, var(--glass-bg, var(--ui-glass));
   animation: cl-pat-drift-sm 20s linear infinite;
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); -webkit-mask-box-image: none; }
+/* liquid glass drawn by the renderer under elements with \`ui.useGlass\`: their CSS glass steps aside */
+.cl-ui[data-lglass] [data-glass]::before { display: none; }
 /* HUD pills & task card use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
 .cl-slot .cl-pill, .cl-task-card { --glass-bg: var(--ui-glass-dim); }
 .cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
@@ -407,6 +409,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   /* the dock's own glass only around tools (its other buttons stand apart on the screen) */
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool)) { padding: 0; }
   .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool))::before, .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool))::after { display: none; }
+  .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool)) { --lglass: 0; }
   /* toasts: over the buttons at the bottom, clear of the clock, the map and the phone up top */
   .cl-toasts { top: auto; bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 140px); flex-direction: column-reverse; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { position: fixed; padding: 10px;

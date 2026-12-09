@@ -6,6 +6,7 @@ import type { Dispose } from '../util/disposables'
 import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
+import { liquidGlass, useGlass } from './glass'
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
 export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
@@ -246,6 +247,11 @@ export class UiHost {
       if (this.touch.value) root.dataset.touch = ''
       else delete root.dataset.touch
     })
+    // the renderer draws the glass: the CSS stand-ins under registered elements step aside
+    effect(() => {
+      if (liquidGlass.value) root.dataset.lglass = ''
+      else delete root.dataset.lglass
+    })
     effect(() => {
       root.dataset.layout = this.layout.value
       if (this.hush.value) root.dataset.hush = ''
@@ -365,6 +371,7 @@ function Root({ host }: { host: UiHost }) {
   const entries = host.allEntries
   const win = host.openWindow
   const cover = host.cover.value
+  const dockGlass = useGlass()
   // the window that just closed stays a moment, fading out
   const [gone, setGone] = useState<{ def: WindowDef; key: number } | null>(null)
   const last = useRef<WindowDef | undefined>(undefined)
@@ -410,7 +417,7 @@ function Root({ host }: { host: UiHost }) {
   return (
     <>
       {UI_SLOTS.map((slot) => (
-        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
+        <div key={slot} class={`cl-slot cl-slot-${slot}`} ref={slot === 'hud.dock' ? dockGlass : undefined}>
           {entries
             .filter((e) => e.slot === slot)
             .map((e) => (

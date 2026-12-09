@@ -4,7 +4,7 @@
  * island. The picture of the island is drawn from the blocks' colors and redrawn when land
  * changes (terraforming, paths, a new island).
  */
-import { definePlugin, signal, useEffect, useRef, z, type PluginApi } from '@sdk'
+import { definePlugin, signal, ui, useEffect, useRef, z, type PluginApi } from '@sdk'
 
 const Config = z.object({
   /** Blocks from the player to the edge of the round map. */
@@ -204,16 +204,15 @@ export default definePlugin({
     api.events.on('session:started', () => (outside.value = !api.interiors.current))
     api.onDispose(() => window.clearTimeout(pending))
 
-    api.ui.slot(
-      'hud.bottomLeft',
-      () =>
-        outside.value && (
-          <button type="button" class="cl-minimap" title="Карта острова" onClick={() => api.ui.open('minimap:full')}>
-            <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn hud />
-          </button>
-        ),
-      { order: 10 },
-    )
+    const HudMap = () => {
+      const glass = ui.useGlass()
+      return (
+        <button type="button" class="cl-minimap" title="Карта острова" ref={glass} onClick={() => api.ui.open('minimap:full')}>
+          <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn hud />
+        </button>
+      )
+    }
+    api.ui.slot('hud.bottomLeft', () => outside.value && <HudMap />, { order: 10 })
     api.ui.window({
       id: 'minimap:full',
       title: 'Карта острова',

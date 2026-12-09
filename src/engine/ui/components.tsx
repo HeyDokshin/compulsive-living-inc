@@ -230,3 +230,6 @@ export function DockButton(props: {
     </button>
   )
 }
+
+/** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
+export { useGlass } from './glass'

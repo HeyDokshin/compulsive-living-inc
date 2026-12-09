@@ -48,6 +48,9 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
+import { GlassPass } from './GlassPass'
+import type { GlassView } from './glassShapes'
+import { collectGlass, liquidGlass } from '../ui/glass'
 import { FrameGovernor } from './frameGovernor'
 import { GpuStats } from './gpuStats'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
@@ -116,6 +119,9 @@ export class Renderer {
   readonly postfx: PostFX
   /** The HDR picture, made the first time it is asked for (and only where the device can draw it). */
   hdr: HdrFX | null = null
+  /** Liquid glass under the HUD (`ui.useGlass`), drawn over the finished picture. */
+  private readonly glass = new GlassPass()
+  private readonly glassView: GlassView = { left: 0, top: 0, scaleX: 1, scaleY: 1, width: 1, height: 1 }
   /** How the frame is drawn now: straight to the screen, the light chain, or the HDR picture. */
   pipeline: 'none' | 'classic' | 'hdr' = 'classic'
   /** Dynamic resolution: the render scale follows the frame time. */
@@ -243,6 +249,8 @@ export class Renderer {
     const gi = this.cfg.fx.gi
     const gs = this.giSettings
     gs.enabled = gi.enabled
+    this.glass.apply(this.cfg.fx.glass)
+    liquidGlass.value = this.cfg.fx.glass.enabled
     gs.sky = gi.sky
     gs.bounce = gi.bounce
     gs.bias = gi.bias
@@ -551,6 +559,8 @@ export class Renderer {
       this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
+    // a picture asked for is of the island alone
+    if (this.cfg.fx.glass.enabled && !this.pictures.length) this.drawGlass()
     this.gpu.end()
     const info = this.renderer.info.render
     this.lastFrame.calls = info.calls
@@ -562,6 +572,17 @@ export class Renderer {
       this.renderer.domElement.toBlob((b) => wanted.forEach((fn) => fn(b)), 'image/png')
     }
     this.lastCpuTime = (performance.now() - renderStart) / 1000
+  }
+
+  private drawGlass(): void {
+    const canvas = this.renderer.domElement
+    const v = this.glassView
+    if (canvas.clientWidth <= 0 || canvas.clientHeight <= 0) return
+    v.width = canvas.width
+    v.height = canvas.height
+    v.scaleX = canvas.width / canvas.clientWidth
+    v.scaleY = canvas.height / canvas.clientHeight
+    this.glass.render(this.renderer, collectGlass(this.glass.shapes, v), v.scaleX)
   }
 
   private readonly pictures: Array<(b: Blob | null) => void> = []
@@ -810,6 +831,8 @@ export class Renderer {
     this.gpuPanel?.()
     this.postfx.dispose()
     this.hdr?.dispose()
+    this.glass.dispose()
+    liquidGlass.value = false
     this.skyEnv?.dispose()
     this.skyPicture.dispose()
     this.pmrem?.dispose()
@@ -1062,6 +1085,9 @@ export class Renderer {
     this.last.resizeRatio = ratio
     this.last.resizePipe = this.pipeline
     this.renderer.setSize(w, h, false)
+    const at = this.renderer.domElement.getBoundingClientRect()
+    this.glassView.left = at.left
+    this.glassView.top = at.top
     // Only resize the active post-processing pipeline so unused MSAA half-float FBOs don't waste VRAM
     if (this.pipeline === 'hdr') this.hdr?.setSize(w, h)
     else if (this.pipeline === 'classic') {

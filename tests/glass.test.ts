@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { cssRadius, GLASS_STRIDE, packGlass, type GlassView } from '../src/engine/render/glassShapes'
+
+describe('liquid glass shapes', () => {
+  // a 400×300 CSS px canvas at (10, 20) drawn at 2× into an 800×600 buffer
+  const view: GlassView = { left: 10, top: 20, scaleX: 2, scaleY: 2, width: 800, height: 600 }
+  const at = (out: Float32Array, i: number) => [...out.slice(i * GLASS_STRIDE, i * GLASS_STRIDE + 6)]
+
+  it('moves a screen box into buffer pixels, origin bottom-left', () => {
+    const out = new Float32Array(GLASS_STRIDE * 2)
+    // 100×40 at the canvas's top-left corner
+    expect(packGlass(out, 1, 10, 20, 100, 40, 12, 0.5, view)).toBe(true)
+    expect(at(out, 1)).toEqual([100, 560, 100, 40, 24, 0.5])
+    expect(at(out, 0)).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('keeps corners within the box: a pill, a circle', () => {
+    const out = new Float32Array(GLASS_STRIDE)
+    packGlass(out, 0, 50, 50, 200, 60, 999, 1, view)
+    expect(out[4]).toBe(60)
+    packGlass(out, 0, 50, 50, 80, 80, 40, 3, view)
+    expect(out[4]).toBe(80)
+    expect(out[5]).toBe(1)
+  })
+
+  it('skips what shows nothing', () => {
+    const out = new Float32Array(GLASS_STRIDE)
+    expect(packGlass(out, 0, 50, 50, 0, 40, 0, 1, view)).toBe(false)
+    expect(packGlass(out, 0, 50, 50, 40, 40, 0, 0, view)).toBe(false)
+    expect(packGlass(out, 0, 50, 50, 40, 40, 0, NaN, view)).toBe(false)
+    expect(packGlass(out, 0, 500, 50, 40, 40, 0, 1, view)).toBe(false)
+    expect(packGlass(out, 0, -60, 50, 40, 40, 0, 1, view)).toBe(false)
+    expect(at(out, 0)).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('reads computed corner radii', () => {
+    expect(cssRadius('24px', 100)).toBe(24)
+    expect(cssRadius('50%', 120)).toBe(60)
+    expect(cssRadius('0px', 120)).toBe(0)
+    expect(cssRadius('', 120)).toBe(0)
+  })
+})
