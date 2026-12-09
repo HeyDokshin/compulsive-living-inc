@@ -117,6 +117,7 @@ export function SettingsTab({ game }: { game: Game }) {
           <Row label={t('settings.instantText')}>{check('instantText', t('settings.instantText'))}</Row>
         </>
       )}
+      {page === 'island' && !game.title.visible.value && <IslandDate game={game} />}
       {page === 'island' &&
         game.optionDefs
           .all()
@@ -141,6 +142,41 @@ export function SettingsTab({ game }: { game: Game }) {
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
       <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>Настройки хранятся в этом браузере и не зависят от сохранений.</div>
+    </div>
+  )
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
+/** The island's date (stage 29): moving it either way starts that day; the device clock stays as it is. */
+function IslandDate({ game }: { game: Game }) {
+  const [value, setValue] = useState(() => isoDate(new Date(game.time.nowMs())))
+  const go = (y: number, m: number, d: number) => {
+    game.time.setDate(y, m, d)
+    setValue(isoDate(new Date(game.time.nowMs())))
+  }
+  const today = new Date()
+  return (
+    <div>
+      <Row label={t('settings.date')}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <input
+            type="date"
+            value={value}
+            aria-label={t('settings.date')}
+            style={{ font: 'inherit', padding: '4px 8px', borderRadius: '10px', border: '1px solid var(--ui-border, #ccc)' }}
+            onChange={(e) => {
+              const [y, m, d] = (e.target as HTMLInputElement).value.split('-').map(Number)
+              if (y && m && d) go(y, m - 1, d)
+            }}
+          />
+          <Button secondary onClick={() => go(today.getFullYear(), today.getMonth(), today.getDate())}>
+            {t('settings.date.today')}
+          </Button>
+        </div>
+      </Row>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('settings.date.hint')}</div>
     </div>
   )
 }

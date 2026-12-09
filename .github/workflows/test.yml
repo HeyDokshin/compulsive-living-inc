@@ -1,6 +1,9 @@
-# Every push: the checks (lint, format, types, unit tests — a minute or two).
+# Every push: the checks (lint, format, types, unit tests) and the GitHub-only checks of tests/ci
+# (every text in Russian and English) — a minute or two.
 # Pull requests (and by hand): also the walks through the built game in Chromium and WebKit —
-# the engine of the macOS app and Safari. The game is built once and handed to both.
+# the engine of the macOS app and Safari — and the GitHub-only walks: the one file needs nothing
+# else on the disk, a year on one island, an island of the previous release still loads; and how
+# much the game file grew, as a comment on the pull request. The game is built once and handed on.
 name: Test
 
 on:
@@ -29,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: GitHub-only checks (tests/ci)
+        run: npm run test:ci
 
   build:
     name: Build
@@ -86,3 +91,135 @@ jobs:
             e2e-report
             e2e-results
           if-no-files-found: ignore
+
+  ci-walks:
+    name: GitHub-only walks (${{ matrix.browser }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Browser cache
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps ${{ matrix.browser }}
+      # the one file on its own (both browsers) and a year on the island (Chromium)
+      - run: npm run e2e:ci -- file year --project ${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ci-walks-${{ matrix.browser }}
+          path: |
+            e2e-report
+            e2e-results
+          if-no-files-found: ignore
+
+  save-compat:
+    name: Saves of the previous release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: The previous release
+        id: old
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          tag=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$version" | head -1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Previous release: ${tag:-none}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the previous release
+        if: steps.old.outputs.tag != ''
+        run: |
+          git worktree add --detach old "${{ steps.old.outputs.tag }}"
+          cd old && npm ci && npm run build
+      - name: Browser cache
+        id: browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - if: steps.old.outputs.tag != ''
+        run: npm run e2e:ci -- save-compat --project chromium
+        env:
+          OLD_DIST: old/dist/index.html
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: save-compat
+          path: |
+            e2e-report
+            e2e-results
+          if-no-files-found: ignore
+
+  size:
+    name: Size
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    # the comment on the pull request (one, updated on every push)
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Build the base branch
+        run: |
+          git worktree add --detach base "${{ github.event.pull_request.base.sha }}"
+          cd base && npm ci && npm run build
+      - name: Compare
+        run: node tools/size.mjs base/dist dist 5 > size.md && cat size.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Comment on the pull request
+        # a pull request from a fork gets a read-only token: the summary above is enough then
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- size-report -->")) | .id' | head -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@size.md >/dev/null
+          else gh pr comment "$PR" --body-file size.md; fi

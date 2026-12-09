@@ -69,7 +69,8 @@ export default definePlugin({
     const today = signal(1)
     const syncDay = () => (today.value = Math.max(1, api.time.dayIndex - progress.value.startDay + 1))
     api.events.on('session:started', syncDay)
-    api.events.on('time:day', syncDay)
+    // going back to an earlier date doesn't take the lessons back a day
+    api.events.on('time:day', ({ back }) => (back ? (today.value = Math.max(today.value, api.time.dayIndex - progress.value.startDay + 1)) : syncDay()))
 
     let start: { x: number; z: number } | null = null
     const player = (): Entity | undefined => {

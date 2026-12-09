@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { seasonOf, toGameDate, localDayIndex, zodiacOf, moonPhase, moonAge, formatLongDate } from '../src/engine/time/calendar'
-import { TimeService } from '../src/engine/time/TimeService'
+import { TimeService, migrateSavedTime } from '../src/engine/time/TimeService'
 import { EventBus } from '../src/engine/events/EventBus'
 import { EngineConfigSchema } from '../src/engine/engineConfig'
 import type { GameEvents } from '../src/engine/types'
@@ -50,9 +50,9 @@ describe('calendar', () => {
 function clock(mode: 'real' | 'scaled' | 'frozen', maxCatchUpDays = 30) {
   const cfg = EngineConfigSchema.parse({ time: { mode, scale: 3600, maxCatchUpDays } }).time
   const events = new EventBus<GameEvents>()
-  const days: Array<{ dayIndex: number; catchUp: boolean }> = []
+  const days: Array<{ dayIndex: number; catchUp: boolean; back: boolean }> = []
   const hours: number[] = []
-  events.on('time:day', (d) => days.push({ dayIndex: d.dayIndex, catchUp: d.catchUp }))
+  events.on('time:day', (d) => days.push({ dayIndex: d.dayIndex, catchUp: d.catchUp, back: d.back }))
   events.on('time:hour', (h) => hours.push(h.hour))
   return { t: new TimeService(cfg, events), days, hours, cfg }
 }
@@ -85,15 +85,89 @@ describe('TimeService', () => {
     expect(days[4]!.dayIndex).toBe(t.now().dayIndex)
   })
 
-  it('time travel forward lives through the days; going back does not', () => {
+  it('time travel forward lives through the days, quietly but for the last', () => {
     const { t, days } = clock('real')
     t.reset()
     t.shift(3 * 86_400_000)
     expect(days.map((d) => d.dayIndex)).toEqual([1, 2, 3].map((n) => t.now().dayIndex - 3 + n))
-    t.shift(-2 * 86_400_000)
-    t.tick(0.016, false)
-    expect(days).toHaveLength(3)
+    expect(days.map((d) => d.catchUp)).toEqual([true, true, false])
+    expect(days.every((d) => !d.back)).toBe(true)
     t.setHour(18.5)
     expect(t.now().hour).toBeCloseTo(18.5, 1)
+  })
+
+  it('going back starts the chosen day again (stage 29)', () => {
+    const { t, days } = clock('real')
+    t.reset()
+    const start = t.now().dayIndex
+    t.shift(3 * 86_400_000)
+    days.length = 0
+    t.shift(-2 * 86_400_000)
+    t.tick(0.016, false)
+    expect(days).toEqual([{ dayIndex: start + 1, catchUp: false, back: true }])
+    // and forward again to a date already lived: an ordinary new day
+    t.shift(86_400_000)
+    expect(days.at(-1)).toEqual({ dayIndex: start + 2, catchUp: false, back: false })
+  })
+
+  it('a long jump forward lives through only the last maxCatchUpDays, in one go', () => {
+    const { t, days } = clock('real', 5)
+    t.reset()
+    t.shift(400 * 86_400_000)
+    expect(days).toHaveLength(5)
+    expect(days.at(-1)).toMatchObject({ dayIndex: t.now().dayIndex, catchUp: false })
+    t.tick(0.016, false)
+    expect(days).toHaveLength(5) // nothing left over for the next frames
+  })
+
+  it('setDate moves to a calendar date and keeps the hour', () => {
+    const { t, days } = clock('real')
+    t.reset()
+    t.setHour(10)
+    const before = t.now()
+    const d = new Date(before.ms)
+    t.setDate(d.getFullYear(), d.getMonth(), d.getDate() - 4)
+    expect(t.now().dayIndex).toBe(before.dayIndex - 4)
+    expect(t.now().hour).toBeCloseTo(10, 1)
+    expect(days.at(-1)).toMatchObject({ dayIndex: before.dayIndex - 4, back: true })
+  })
+
+  it('midnight starts the new day by itself in the scaled clock', () => {
+    const { t, days } = clock('scaled')
+    t.reset()
+    t.setHour(23.9)
+    days.length = 0
+    t.tick(0.2, false) // 0.2 real s × 3600 = 0.2 game hours later
+    expect(days).toHaveLength(1)
+    expect(days[0]).toMatchObject({ catchUp: false, back: false })
+  })
+
+  it('claims pay once per island, through saves and date changes', () => {
+    const { t } = clock('real')
+    t.reset()
+    const key = `quests:task:${t.now().dayIndex}:fish`
+    expect(t.claimed(key)).toBe(false)
+    expect(t.claim(key)).toBe(true)
+    expect(t.claim(key)).toBe(false)
+    t.shift(-86_400_000)
+    t.shift(86_400_000)
+    expect(t.claim(key)).toBe(false)
+    const saved = t.save()
+    const other = clock('real').t
+    other.load(saved)
+    expect(other.claimed(key)).toBe(true)
+    other.reset() // a new island
+    expect(other.claimed(key)).toBe(false)
+  })
+
+  it('a save from a later date starts today again on load; v1 saves get empty claims', () => {
+    const { t, days } = clock('real')
+    t.reset()
+    const saved = t.save()
+    saved.lastDayIndex += 2 // saved "in the future" (the device clock went back)
+    t.load(saved)
+    t.flushCatchUp()
+    expect(days).toEqual([{ dayIndex: t.now().dayIndex, catchUp: false, back: true }])
+    expect(migrateSavedTime({ offsetMs: 5, scaledMs: 1, lastDayIndex: 3 })).toEqual({ offsetMs: 5, scaledMs: 1, lastDayIndex: 3, claims: [] })
   })
 })

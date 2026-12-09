@@ -234,6 +234,11 @@ export default definePlugin({
           }
           switch (kindOf(s)) {
             case 'say': {
+              // a line filled from an empty variable ("nothing more to say today") is passed over
+              if (!fill(textFor(s, api.input.device.value), vars, (a) => api.input.keyLabel(a)).trim()) {
+                runner.next()
+                break
+              }
               runner.next(await say(script, s, actors, vars))
               break
             }

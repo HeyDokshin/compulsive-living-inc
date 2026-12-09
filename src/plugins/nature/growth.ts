@@ -51,7 +51,8 @@ export function liveDay(t: TreeState, day: number, bearsFruit: boolean, rules = 
     t.fruit = rules.fruitCount
     changed = true
   }
-  if (t.woodDay !== day) {
+  // a new date only: going back to a day already lived doesn't grow the wood back
+  if (day > t.woodDay) {
     t.wood = 0
     t.woodDay = day
   }
@@ -70,7 +71,7 @@ export function shake(t: TreeState, today: number, rules = DEFAULT_RULES): numbe
 /** Chop: true if the tree gives wood now (limited per day). */
 export function chop(t: TreeState, today: number, rules = DEFAULT_RULES): boolean {
   if (t.stage < 2) return false
-  if (t.woodDay !== today) {
+  if (today > t.woodDay) {
     t.wood = 0
     t.woodDay = today
   }

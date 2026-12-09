@@ -232,6 +232,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   transition: transform .25s ease; }
 .cl-toast.leaving { animation: cl-pop-out .22s ease-in forwards; }
 .cl-toast img { width: 28px; height: 28px; }
+.cl-toast-icon { font-size: 20px; line-height: 1; margin-right: 6px; vertical-align: -2px; }
 @keyframes cl-pop { from { transform: scale(.85); opacity: 0 } to { transform: scale(1); opacity: 1 } }
 @keyframes cl-fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes cl-fade-out { to { opacity: 0 } }

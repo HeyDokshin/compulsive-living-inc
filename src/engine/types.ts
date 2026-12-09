@@ -184,8 +184,12 @@ export interface GameEvents {
   'save:saved': { slot: string }
   /** A new game hour started. */
   'time:hour': { hour: number; dayIndex: number }
-  /** A new day started (also replayed for days missed while away: `catchUp` true for all but the last). */
-  'time:day': { dayIndex: number; date: GameDate; catchUp: boolean }
+  /**
+   * A new day started: at local midnight, after a date change, or replayed for days missed while away
+   * (`catchUp` true for all but the last). `back`: the date was moved back and this day starts again —
+   * daily state follows the date, one-time payouts are guarded with `api.time.claim`.
+   */
+  'time:day': { dayIndex: number; date: GameDate; catchUp: boolean; back: boolean }
   'time:season': { season: Season }
   'ui:opened': { id: string }
   /** The player went into a room (id) or back outside (null). */

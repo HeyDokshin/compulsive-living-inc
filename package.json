@@ -22,7 +22,9 @@
     "format:check": "prettier --check .",
     "e2e": "playwright test --trace off",
     "e2e:smoke": "playwright test smoke --project chromium --trace off",
-    "shots": "node tools/shots.mjs"
+    "shots": "node tools/shots.mjs",
+    "test:ci": "vitest run --config vitest.ci.config.ts",
+    "e2e:ci": "playwright test --config playwright.ci.config.ts --trace off"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

@@ -139,6 +139,7 @@ const Config = z.object({
   menuGrace: z.number().min(0).max(1).default(0.25).meta({ label: 'menu grace (s)', step: 0.05 }),
   /** Seconds the mouse cursor keeps showing the hovered cell after it stops moving. */
   hoverTimeout: z.number().min(0).max(30).default(4).meta({ label: 'hover timeout (s)', step: 0.5 }),
+  /** Draw the marker on the cell in front (the hint and what the key does work either way). */
   cursor: z.boolean().default(false),
   /**
    * Draw the cell marker while the mouse is in use too (under it, in front, where a click walks).
@@ -642,13 +643,14 @@ class Cursor {
     this.time += dt
     const t = e.transform
     const view = e.view
-    const show = this.cfg.cursor && !this.api.ui.modalOpen.value && !!t && !!view
+    // the cell in front (the hint, what E does) is resolved whether or not its marker is drawn
+    const ready = !this.api.ui.modalOpen.value && !!t && !!view
     // the marker fades out and in instead of blinking
     const mat = this.mesh.material as InstanceType<Three['MeshBasicMaterial']>
-    const goal = show && !quiet && !this.high ? 1 : 0
+    const goal = ready && this.cfg.cursor && !quiet && !this.high ? 1 : 0
     mat.opacity += (goal - mat.opacity) * Math.min(1, dt * 12)
     this.mesh.visible = mat.opacity > 0.01
-    if (!show) return
+    if (!ready) return
     mat.color.set(this.cfg.cursorColor)
     // The cell one step ahead in the facing direction.
     const fx = Math.sin(t.rotY)

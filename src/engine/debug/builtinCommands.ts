@@ -235,8 +235,8 @@ export function builtinCommands(game: Game): Cmd[] {
     },
     {
       name: 'time',
-      description: 'Часы игры: time · time 18:30 · time +3d / +5h (вперёд) · time mode real|scaled|frozen',
-      usage: '[HH:MM | +Nd | +Nh | mode <real|scaled|frozen>]',
+      description: 'Часы игры: time · time 18:30 · time +3d / -2d / +5h · time 2026-12-24 · time mode real|scaled|frozen (назад — день начинается заново)',
+      usage: '[HH:MM | ±Nd | ±Nh | YYYY-MM-DD | mode <real|scaled|frozen>]',
       run: ([a, b]) => {
         if (a === 'mode') game.config.set('engine', 'time.mode', b)
         else if (a && /^\d{1,2}(:\d{2})?$/.test(a)) {
@@ -245,7 +245,10 @@ export function builtinCommands(game: Game): Cmd[] {
         } else if (a && /^[+-]?\d+(\.\d+)?[dh]$/.test(a)) {
           const n = parseFloat(a)
           game.time.shift(n * (a.endsWith('d') ? 86_400_000 : 3_600_000))
-        } else if (a) throw new Error('формат: 18:30, +3d, +5h или mode real|scaled|frozen')
+        } else if (a && /^\d{4}-\d{2}-\d{2}$/.test(a)) {
+          const [y, m, d] = a.split('-').map(Number)
+          game.time.setDate(y!, m! - 1, d!)
+        } else if (a) throw new Error('формат: 18:30, +3d, -2d, +5h, 2026-12-24 или mode real|scaled|frozen')
         const g = game.time.now()
         return `${formatDate(g)} ${formatTime(g)} · ${SEASON_NAMES[g.season]} · день ${g.dayIndex} · режим ${game.engineConfig.time.mode}`
       },

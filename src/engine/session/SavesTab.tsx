@@ -1,28 +1,37 @@
 import { useEffect, useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
 import { Button } from '../ui/components'
 import { downloadFile, pickFile } from '../ui/files'
+import { t } from '../i18n/i18n'
 import type { Game } from '../Game'
 import type { SaveMeta } from '../save/format'
+import { backupName } from './oneIsland'
 
 export const fmtTime = (s: number) => {
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return h ? `${h} ч ${m} мин` : `${m} мин`
+  return h ? t('island.hours', { h, m }) : t('island.minutes', { m })
 }
-export const fmtDate = (t: number) => new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+export const fmtDate = (ms: number) =>
+  new Date(ms).toLocaleString(t('island.dateLocale'), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /**
- * Menu tab «Острова»: save, slots (load / overwrite / delete / export / import), new island.
- * On the title screen (`onTitle`) nothing is being played: only load, delete, export, import.
+ * Menu tab «Мой остров»: the one island — save, download a copy, replace it from a file, start a
+ * new one; and, once, the islands left in the slots of older versions (download / play instead /
+ * delete). On the title screen (`onTitle`) nothing is being played: play instead of save.
  */
 export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: boolean }) {
   const sm = game.sessions
-  const [metas, setMetas] = useState<SaveMeta[]>([])
+  const [island, setIsland] = useState<SaveMeta | null>(null)
+  const [extras, setExtras] = useState<SaveMeta[]>([])
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<string | null>(null)
   const [note, setNote] = useState('')
 
-  const refresh = () => void sm.storage.list().then(setMetas)
+  const refresh = () => {
+    void sm.island().then(setIsland)
+    void sm.extras().then(setExtras)
+  }
   useEffect(refresh, [])
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
@@ -32,29 +41,33 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
       await fn()
       setNote(label)
     } catch (e) {
-      setNote(`Ошибка: ${e instanceof Error ? e.message : String(e)}`)
+      setNote(t('island.error', { msg: e instanceof Error ? e.message : String(e) }))
     } finally {
       setBusy(false)
       refresh()
     }
   }
 
-  const exportSlot = (slot: string) =>
-    run('Файл сохранения скачан', async () => downloadFile(`compulsive-living-${slot}.json`, await sm.exportSlot(slot), 'application/json'))
+  const download = (m: SaveMeta) => run(t('island.downloaded'), async () => downloadFile(backupName(m), await sm.exportSlot(m.slot), 'application/json'))
 
-  const importInto = async (slot: string) => {
+  const replaceFromFile = async () => {
+    setConfirm(null)
     const file = await pickFile('.json,application/json')
-    if (file) void run('Сохранение импортировано', async () => sm.importInto(await file.text(), slot))
+    if (!file) return
+    void run(t('island.replaced'), async () => {
+      await sm.replaceFromFile(await file.text())
+      if (onTitle) await game.title.load()
+      else await sm.load()
+    })
   }
 
-  const s = sm.session
-  const ask = (key: string, label: string, action: () => void) =>
+  const ask = (key: string, label: string, question: string, action: () => void) =>
     confirm === key ? (
-      <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-        <span style={{ fontSize: '13px' }}>Точно?</span>
-        <Button onClick={action}>Да</Button>
+      <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <span style={{ fontSize: '13px', maxWidth: '260px' }}>{question}</span>
+        <Button onClick={action}>{t('island.yes')}</Button>
         <Button secondary onClick={() => setConfirm(null)}>
-          Нет
+          {t('island.no')}
         </Button>
       </span>
     ) : (
@@ -63,85 +76,96 @@ export function SavesTab({ game, onTitle = false }: { game: Game; onTitle?: bool
       </Button>
     )
 
+  const card = (m: SaveMeta, current: boolean, buttons: ComponentChildren) => (
+    <div
+      key={m.slot}
+      style={{
+        background: 'var(--ui-bg-2)',
+        borderRadius: '16px',
+        padding: '10px 14px',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '10px',
+        border: current ? '2.5px solid var(--ui-accent)' : '2.5px solid transparent',
+      }}
+    >
+      <div>
+        <div style={{ fontWeight: 800, fontSize: current ? '16px' : '14px' }}>{m.name}</div>
+        <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
+          {sm.missingMods(m).length > 0 && <div style={{ color: '#c96f4a' }}>{t('island.missingMods', { mods: sm.missingMods(m).join(', ') })}</div>}
+          {[m.player, fmtDate(m.savedAt), fmtTime(m.playTime), t('island.seed', { seed: m.seed })].filter(Boolean).join(' · ')}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>{buttons}</div>
+    </div>
+  )
+
+  const playing = !onTitle && !sm.session.demo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%' }}>
-      {!onTitle && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '16px' }}>{s.name}</div>
-            <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>
-              {s.player ? `${s.player} · ` : ''}сид {game.worldConfig.seed} · в игре {fmtTime(s.playTime)} · слот {s.slot.replace('slot', '')}
-            </div>
-          </div>
-          <Button disabled={busy} onClick={() => run('Сохранено', () => sm.save())}>
-            Сохранить
+      {island ? (
+        card(
+          playing ? { ...island, name: sm.session.name, player: sm.session.player, playTime: sm.session.playTime } : island,
+          true,
+          <>
+            {playing ? (
+              <Button disabled={busy} onClick={() => run(t('island.saved'), () => sm.save())}>
+                {t('island.save')}
+              </Button>
+            ) : (
+              <Button disabled={busy} onClick={() => run('', () => game.title.load())}>
+                {t('island.play')}
+              </Button>
+            )}
+            <Button secondary disabled={busy} onClick={() => download(island)}>
+              {t('island.download')}
+            </Button>
+            {ask('replace', t('island.replace'), t('island.replaceAsk', { name: island.name }), () => void replaceFromFile())}
+          </>,
+        )
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <span style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{t('island.none')}</span>
+          <Button secondary disabled={busy} onClick={() => void replaceFromFile()}>
+            {t('island.fromFile')}
           </Button>
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {sm.slotIds().map((slot, i) => {
-          const m = metas.find((x) => x.slot === slot)
-          return (
-            <div
-              key={slot}
-              style={{
-                background: 'var(--ui-bg-2)',
-                borderRadius: '16px',
-                padding: '10px 14px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '10px',
-                border: !onTitle && slot === s.slot ? '2.5px solid var(--ui-accent)' : '2.5px solid transparent',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 800 }}>
-                  Слот {i + 1}
-                  {m ? ` · ${m.name}` : ''}
-                </div>
-                <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px' }}>
-                  {m && sm.missingMods(m).length > 0 && <div style={{ color: '#c96f4a' }}>нет модов: {sm.missingMods(m).join(', ')}</div>}
-                  {m ? `${m.player ? `${m.player} · ` : ''}${fmtDate(m.savedAt)} · ${fmtTime(m.playTime)} · сид ${m.seed}` : 'пусто'}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                {m && (
-                  <Button disabled={busy} onClick={() => run('Загружено', () => (onTitle ? game.title.load(slot) : sm.load(slot)))}>
-                    Загрузить
-                  </Button>
+      {extras.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div>
+            <div style={{ fontWeight: 800 }}>{t('island.extras')}</div>
+            <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('island.extrasHint')}</div>
+          </div>
+          {extras.map((m) =>
+            card(
+              m,
+              false,
+              <>
+                <Button secondary disabled={busy} onClick={() => download(m)}>
+                  {t('island.download')}
+                </Button>
+                {ask(`swap:${m.slot}`, t('island.swap'), t('island.swapAsk', { name: island?.name ?? '' }), () =>
+                  run(t('island.swapped', { name: m.name }), async () => {
+                    await sm.swapIn(m.slot)
+                    if (onTitle) await game.title.load()
+                    else await sm.load()
+                  }),
                 )}
-                {onTitle ? null : m ? (
-                  ask(`save:${slot}`, 'Перезаписать', () => run('Сохранено', () => sm.save(slot)))
-                ) : (
-                  <Button secondary disabled={busy} onClick={() => run('Сохранено', () => sm.save(slot))}>
-                    Сохранить сюда
-                  </Button>
-                )}
-                {m && (
-                  <Button secondary disabled={busy} onClick={() => exportSlot(slot)}>
-                    Экспорт
-                  </Button>
-                )}
-                {m ? (
-                  ask(`del:${slot}`, 'Удалить', () => run('Удалено', () => sm.storage.remove(slot)))
-                ) : (
-                  <Button secondary disabled={busy} onClick={() => importInto(slot)}>
-                    Импорт
-                  </Button>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+                {ask(`del:${m.slot}`, t('island.delete'), t('island.deleteAsk'), () => run(t('island.deleted'), () => sm.storage.remove(m.slot)))}
+              </>,
+            ),
+          )}
+        </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-        <span style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{note || (onTitle ? '' : 'Игра сохраняется сама каждые пару минут.')}</span>
-        {!onTitle && (
+        <span style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{note || (playing ? t('island.autosave') : '')}</span>
+        {playing && (
           <Button secondary disabled={busy} onClick={() => void game.title.leaveGame('new')}>
-            Новый остров
+            {t('menu.newIsland')}
           </Button>
         )}
       </div>

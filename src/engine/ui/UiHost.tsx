@@ -7,6 +7,9 @@ import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } fr
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
 
+/** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
+export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
+
 /**
  * Places on screen where plugins can put UI. 'hud.top' is the middle of the top edge; 'hud.dock' the
  * glass dock at the bottom (its buttons sit in one panel: `ui.DockButton`); 'hud.bottom' stands above
@@ -421,7 +424,7 @@ function Root({ host }: { host: UiHost }) {
       <div class="cl-toasts">
         {host.toasts.value.map((t) => (
           <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
-            {t.icon && <img src={t.icon} alt="" />}
+            {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
             {t.text}
           </div>
         ))}

@@ -1,0 +1,45 @@
+# Security, GitHub only: known vulnerabilities in the packages the game ships with (npm audit).
+# On pull requests that change the code or the packages, on main, and every Monday (new advisories
+# appear without any change here). Code scanning of the game's own code is GitHub's CodeQL default
+# setup (repository settings → Code security), not a workflow here: GitHub refuses a second CodeQL
+# configuration while the default one is on.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/**'
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      # everything, for the summary (development tools never reach players: it doesn't fail)
+      - name: All packages (report)
+        run: |
+          { echo '### npm audit'; echo '```'; npm audit || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # what goes into the game file: high or critical fails
+      - name: Packages in the game
+        run: npm audit --omit=dev --audit-level=high
