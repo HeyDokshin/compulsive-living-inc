@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cssRadius, GLASS_STRIDE, packGlass, type GlassView } from '../src/engine/render/glassShapes'
+import { cssRadius, GLASS_STRIDE, GlassMotion, packGlass, type GlassView } from '../src/engine/render/glassShapes'
 
 describe('liquid glass shapes', () => {
   // a 400×300 CSS px canvas at (10, 20) drawn at 2× into an 800×600 buffer
@@ -38,5 +38,44 @@ describe('liquid glass shapes', () => {
     expect(cssRadius('50%', 120)).toBe(60)
     expect(cssRadius('0px', 120)).toBe(0)
     expect(cssRadius('', 120)).toBe(0)
+  })
+})
+
+describe('liquid glass motion', () => {
+  it('measures once after a change, then rests', () => {
+    const m = new GlassMotion()
+    expect(m.due(0, 3000)).toBe(true)
+    expect(m.due(16, 3000)).toBe(false)
+    m.touch()
+    expect(m.due(32, 3000)).toBe(true)
+    expect(m.due(48, 3000)).toBe(false)
+  })
+
+  it('measures every frame while something moves, and the frame after it stops', () => {
+    const m = new GlassMotion()
+    m.due(0, 3000)
+    m.start(10)
+    m.start(12)
+    expect(m.due(16, 3000)).toBe(true)
+    expect(m.due(32, 3000)).toBe(true)
+    m.end(40)
+    expect(m.due(48, 3000)).toBe(true)
+    m.end(50)
+    expect(m.due(64, 3000)).toBe(true)
+    expect(m.due(80, 3000)).toBe(false)
+    // more ends than starts do not go below zero
+    m.end(90)
+    m.due(96, 3000)
+    m.start(100)
+    m.end(110)
+    m.due(112, 3000)
+    expect(m.due(128, 3000)).toBe(false)
+  })
+
+  it('forgets a motion whose end never came', () => {
+    const m = new GlassMotion()
+    m.start(0)
+    expect(m.due(2000, 3000)).toBe(true)
+    expect(m.due(3500, 3000)).toBe(false)
   })
 })

@@ -53,3 +53,45 @@ export function cssRadius(value: string, size: number): number {
   if (!(n > 0)) return 0
   return value.endsWith('%') ? (size * n) / 100 : n
 }
+
+/**
+ * When the shapes must be measured again. The page is read only after something that can move or
+ * fade them — a change in the UI's DOM, a resize, a shape added — and on every frame while a CSS
+ * transition or animation runs on a shape or around it; otherwise the last measures are reused.
+ */
+export class GlassMotion {
+  /** Transitions and animations started and not yet ended. */
+  private running = 0
+  private last = -Infinity
+  private dirty = true
+
+  /** Something changed: measure once more. */
+  touch(): void {
+    this.dirty = true
+  }
+
+  /** A transition or animation began (time in ms). */
+  start(now: number): void {
+    this.running++
+    this.last = now
+    this.dirty = true
+  }
+
+  /** One ended or was cancelled: measure its last frame too. */
+  end(now: number): void {
+    this.running = Math.max(0, this.running - 1)
+    this.last = now
+    this.dirty = true
+  }
+
+  /**
+   * Whether to measure this frame; clears the one-off request. A count left up by a motion whose
+   * end never came (its element removed mid-way) is forgotten after `staleMs` without news.
+   */
+  due(now: number, staleMs: number): boolean {
+    if (this.running > 0 && now - this.last > staleMs) this.running = 0
+    const due = this.dirty || this.running > 0
+    this.dirty = false
+    return due
+  }
+}
