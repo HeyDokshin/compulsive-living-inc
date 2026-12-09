@@ -47,3 +47,14 @@ describe('speech bubbles', () => {
     expect(wrapText('  ', 8, width)).toEqual([])
   })
 })
+
+describe('toast icons', async () => {
+  const { isImageUrl } = await import('../src/engine/ui/UiHost')
+  it('shows pictures as images and emoji as text (an emoji is no file to load)', () => {
+    expect(isImageUrl('data:image/png;base64,AAAA')).toBe(true)
+    expect(isImageUrl('blob:file:///x')).toBe(true)
+    expect(isImageUrl('./icons/apple.png')).toBe(true)
+    expect(isImageUrl('✉️')).toBe(false)
+    expect(isImageUrl('🎣')).toBe(false)
+  })
+})

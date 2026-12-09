@@ -1,0 +1,29 @@
+import { defineConfig } from '@playwright/test'
+
+/**
+ * The walks that run on GitHub only (`npm run e2e:ci`, .github/workflows): the built one-file game
+ * opened from disk. `CI_SUITE` picks what runs:
+ * - `ci` (default): tests/ci — file:// self-containment, a year on the island, old saves loading;
+ * - `all`: tests/ci and the everyday walks of tests/e2e (the nightly run, also in Firefox).
+ * Run `npm run build` first. The save check also needs `OLD_DIST` (see save-compat.e2e.ts).
+ */
+const suite = process.env.CI_SUITE ?? 'ci'
+
+export default defineConfig({
+  testDir: 'tests',
+  testMatch: suite === 'all' ? ['ci/*.e2e.ts', 'e2e/*.e2e.ts'] : ['ci/*.e2e.ts'],
+  timeout: 900_000,
+  expect: { timeout: 30_000 },
+  workers: 1,
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'e2e-report' }]],
+  outputDir: 'e2e-results',
+  use: { viewport: { width: 1100, height: 700 }, trace: 'off' },
+  projects: [
+    {
+      name: 'chromium',
+      use: { browserName: 'chromium', launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },
+    },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+  ],
+})
