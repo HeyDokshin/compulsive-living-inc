@@ -18,10 +18,12 @@ import { frame, gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
  * as two more kinds of meadow instances per region, bushes casting shadows, and the motes: island
  * 216 / 1196 k, measured at 1280 × 720; 0.46 with the perspective camera everywhere, the liquid glass
  * and the lighthouse: island 234 calls in Chromium, but 277 in WebKit on CI's software GL — locally
- * both browsers draw ~218, the extra is that renderer's). Low and Ultra: quality.e2e.ts.
+ * both browsers draw ~218, the extra is that renderer's); the house with the perspective camera and
+ * its lamps: 119–121 calls on CI between runs (where the residents stand), so room 140. Low and
+ * Ultra: quality.e2e.ts.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 300, triangles: 1_500_000 }, room: { calls: 120, triangles: 150_000 } }
+const BUDGET = { island: { calls: 300, triangles: 1_500_000 }, room: { calls: 140, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'
