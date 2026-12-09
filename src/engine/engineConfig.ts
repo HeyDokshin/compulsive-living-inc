@@ -39,10 +39,8 @@ export const EngineConfigSchema = z.object({
     .prefault({}),
   camera: z
     .object({
-      /** Camera projection: classic orthographic isometry or narrow-FOV telephoto miniature perspective (B6). */
-      mode: z.enum(['ortho', 'miniature']).default('ortho').meta({ label: 'projection' }),
-      /** Vertical field of view (degrees) in miniature perspective mode. */
-      fov: z.number().min(12).max(40).default(22).meta({ label: 'miniature FOV°', step: 1 }),
+      /** Vertical field of view (degrees) of the telephoto (miniature) perspective. */
+      fov: z.number().min(12).max(40).default(22).meta({ label: 'FOV°', step: 1 }),
       pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
@@ -70,6 +68,8 @@ export const EngineConfigSchema = z.object({
       /** How big the sun looks (radians): how fast shadows soften with distance (the real sun: 0.0093). */
       sunSize: z.number().min(0.002).max(0.2).default(0.035).meta({ label: 'sun size (PCSS)', step: 0.001 }),
       maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
+      /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
+      maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),
       /** Shadows reach at most this far from the camera focus; zoomed in they cover just the picture. */
       shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
       /** Blocks around the picture that still cast shadows into it. */
@@ -395,31 +395,26 @@ export const EngineConfigSchema = z.object({
         })
         .prefault({}),
       /**
-       * Liquid glass under HUD elements (`ui.useGlass`): a lens drawn over the finished picture that
-       * bends it at the rim, frosts and brightens it a little. Lengths in CSS px.
+       * Liquid glass under HUD elements (`ui.useGlass`), after Figma's Glass effect: a lens drawn
+       * over the finished picture. Lengths in CSS px.
        */
       glass: z
         .object({
           enabled: z.boolean().default(true),
-          /** How far in from the rim the glass curves (the rest is flat). */
-          bevel: z.number().min(1).max(80).default(22).meta({ step: 1 }),
-          /** How far the curved rim bends what is behind it, in bevel widths. */
-          refraction: z.number().min(0).max(3).default(0.9).meta({ step: 0.01 }),
-          /** Colour split in the bend (0: none). */
-          dispersion: z.number().min(0).max(0.5).default(0.12).meta({ step: 0.01 }),
-          /** 0: clear glass, 1: fully frosted. */
-          frost: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
-          /** Reach of the frost blur. */
-          frostRadius: z.number().min(0.5).max(8).default(2.5).meta({ label: 'frost radius', step: 0.1 }),
-          saturation: z.number().min(0).max(2).default(1.25).meta({ step: 0.01 }),
-          brightness: z.number().min(0.5).max(1.5).default(1.06).meta({ step: 0.01 }),
-          tint: z.string().default('#ffffff').meta({ color: true }),
-          tintAmount: z.number().min(0).max(1).default(0.1).meta({ label: 'tint amount', step: 0.01 }),
-          /** The bright edge, strongest on the side facing the light (upper left). */
-          rim: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
-          /** The soft shadow the glass casts below itself. */
-          shadow: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
-          shadowSize: z.number().min(0).max(60).default(18).meta({ label: 'shadow size', step: 1 }),
+          /** Where the light comes from, degrees counter-clockwise from the right. */
+          lightAngle: z.number().min(-180).max(180).default(45).meta({ label: 'light angle', step: 1 }),
+          /** How bright the slopes facing the light shine. */
+          lightIntensity: z.number().min(0).max(1).default(0.33).meta({ label: 'light', step: 0.01 }),
+          /** How far the slopes bend what is behind them, in depths (0: flat glass). */
+          refraction: z.number().min(0).max(1).default(0.9).meta({ step: 0.01 }),
+          /** How thick the pane is: the band along the rim that curves. */
+          depth: z.number().min(1).max(200).default(90).meta({ step: 1 }),
+          /** How much the colours part in the bend. */
+          dispersion: z.number().min(0).max(1).default(0.9).meta({ step: 0.01 }),
+          /** Blur of what is behind, px. */
+          frost: z.number().min(0).max(30).default(5).meta({ step: 0.5 }),
+          /** Dark and light grains over it. */
+          noise: z.number().min(0).max(0.5).default(0.16).meta({ step: 0.01 }),
         })
         .prefault({}),
       ao: z
@@ -487,9 +482,9 @@ export const EngineConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(true),
           targetFps: z.number().min(20).max(144).default(55).meta({ label: 'target fps', step: 1 }),
-          minScale: z.number().min(0.3).max(1).default(0.6).meta({ label: 'min scale', step: 0.05 }),
+          minScale: z.number().min(0.3).max(1).default(0.5).meta({ label: 'min scale', step: 0.05 }),
           step: z.number().min(0.02).max(0.5).default(0.1).meta({ step: 0.01 }),
-          interval: z.number().min(0.25).max(10).default(2.5).meta({ label: 'interval (s)', step: 0.25 }),
+          interval: z.number().min(0.25).max(10).default(1).meta({ label: 'interval (s)', step: 0.25 }),
           headroom: z.number().min(0).max(1).default(0.18).meta({ step: 0.01 }),
           calmToRaise: z.number().int().min(1).max(30).default(8).meta({ label: 'calm to raise', step: 1 }),
           cooldown: z.number().min(0).max(120).default(60).meta({ label: 'cooldown (s)', step: 1 }),

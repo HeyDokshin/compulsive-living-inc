@@ -7,6 +7,7 @@ import type { Components, Entity, GameEvents, GameHooks, Registries, CommandDef,
 import type { ComponentType } from 'preact'
 import type { ReadonlySignal, Signal } from '@preact/signals'
 import type { HudLayout, UiSlot, WindowDef } from '../ui/UiHost'
+import type { Notice } from '../ui/notices'
 import type { InteractionContext, InteractionDef } from '../interact/Interactions'
 import type { SaverDef } from '../save/SaveService'
 import type { LoopHandle, LoopOptions, NoteOptions, PlayOptions } from '../audio/Audio'
@@ -290,6 +291,12 @@ export interface PluginApi {
     toggle(id: string): void
     /** A short message on top. `icon`: an image URL (an item icon) or a short text such as an emoji. */
     toast(text: string, opts?: { icon?: string; ms?: number }): void
+    /** News for the phone instead of a toast (achievements, tasks, letters…): kept until read. */
+    notify(text: string, opts?: { icon?: string }): void
+    /** The notifications, newest first. */
+    readonly notices: ReadonlySignal<readonly Notice[]>
+    /** Mark them all read (the phone was looked at). */
+    readNotices(): void
     /** True while a modal window is open — pause gameplay input. */
     readonly modalOpen: ReadonlySignal<boolean>
     /** Cut-scene mode: set true and the HUD fades out (windows and the 'screen' slot stay). */

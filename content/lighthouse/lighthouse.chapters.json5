@@ -1,0 +1,16 @@
+// The lighthouse story (stage 29): four chapters, played one after another. `start` / `end` are
+// scenes (content/lighthouse/scenes.scripts.json5) played as the chapter begins and once all its
+// quests are done. `opens` is what the end changes on the island:
+//   atlas — the way into the lighthouse is clear, the atlas works (phone app, the map table);
+//   hints — the atlas shows circles where the pages not found yet lie;
+//   tower — the tower is restored (and the ferry knows the way: `lighthouse:story`.has('ferry'));
+//   light — the lighthouse shines every night.
+// `reward`: items and bells, given once. `letter`: a narrator writes once the chapter is done (mail), maybe with a gift.
+{
+  entries: [
+    { id: 'lighthouse:c1', order: 1, title: 'lh.c1', start: 'lighthouse:c1_start', end: 'lighthouse:c1_end', opens: 'atlas', reward: { bells: 2000 }, letter: { from: 'lh.cast.efim', text: 'lh.l.c1' } },
+    { id: 'lighthouse:c2', order: 2, title: 'lh.c2', start: 'lighthouse:c2_start', end: 'lighthouse:c2_end', opens: 'hints', reward: { items: [{ item: 'crafting:card_stone_lantern', count: 1 }] }, letter: { from: 'lh.cast.mira', text: 'lh.l.c2' } },
+    { id: 'lighthouse:c3', order: 3, title: 'lh.c3', start: 'lighthouse:c3_start', end: 'lighthouse:c3_end', opens: 'tower', reward: { bells: 5000, items: [{ item: 'decor:floor_lamp_mint', count: 1 }] }, letter: { from: 'lh.cast.kapa', text: 'lh.l.c3' } },
+    { id: 'lighthouse:c4', order: 4, title: 'lh.c4', start: 'lighthouse:c4_start', end: 'lighthouse:c4_end', opens: 'light', reward: { bells: 8000, items: [{ item: 'crafting:card_wall_clock', count: 1 }] }, letter: { from: 'lh.cast.efim', text: 'lh.l.c4', gift: { item: 'villagers:prop_lantern', count: 1 } } },
+  ],
+}

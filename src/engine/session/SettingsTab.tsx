@@ -5,11 +5,11 @@ import { LOCALES, t } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
 import { isPadCode, keyName, withKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
-import { UI_SCALES, deviceInfo, loadUserSettings, resolveQuality, updateUserSettings, type QualityChoice, type UserSettings } from './settings'
+import { GRAPHICS_OPTIONS, UI_SCALES, activeChoice, deviceInfo, effectiveValues, loadUserSettings, resolveQuality, updateUserSettings, type QualityChoice, type UserSettings } from './settings'
 
 const QUALITY_IDS: QualityChoice[] = ['auto', 'low', 'medium', 'high', 'ultra']
 
-const PAGE_IDS = ['picture', 'sound', 'interface', 'keys', 'island'] as const
+const PAGE_IDS = ['picture', 'graphics', 'sound', 'interface', 'keys', 'island'] as const
 
 function Row({ label, children }: { label: string; children: ComponentChildren }) {
   return (
@@ -60,7 +60,7 @@ export function SettingsTab({ game }: { game: Game }) {
           <Row label={t('settings.quality')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {QUALITY_IDS.map((qid) => (
-                <Button key={qid} secondary={s.quality !== qid} onClick={() => set({ quality: qid })}>
+                <Button key={qid} secondary={s.quality !== qid} onClick={() => set({ quality: qid, graphics: {} })}>
                   {t(`settings.quality.${qid}`)}
                 </Button>
               ))}
@@ -70,20 +70,11 @@ export function SettingsTab({ game }: { game: Game }) {
             {t(`settings.quality.${s.quality}.hint`)}
             {s.quality === 'auto' && ` · ${t('settings.quality.now', { label: t(`settings.quality.${resolveQuality(s, deviceInfo(game))}`) })}`}
           </div>
-          <Row label={t('settings.camera')}>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <Button secondary={s.cameraMode !== 'ortho'} onClick={() => set({ cameraMode: 'ortho' })}>
-                {t('settings.camera.ortho')}
-              </Button>
-              <Button secondary={s.cameraMode !== 'miniature'} onClick={() => set({ cameraMode: 'miniature' })}>
-                {t('settings.camera.miniature')}
-              </Button>
-            </div>
-          </Row>
           <Row label={t('settings.cameraShake')}>{check('cameraShake', t('settings.cameraShake'))}</Row>
           <Row label={t('settings.showFps')}>{check('showFps', t('settings.showFps'))}</Row>
         </>
       )}
+      {page === 'graphics' && <Graphics game={game} s={s} set={set} />}
       {page === 'sound' && (
         <>
           <Row label={t('settings.master')}>{slider('master', t('settings.master'))}</Row>
@@ -142,6 +133,46 @@ export function SettingsTab({ game }: { game: Game }) {
           })}
       {page === 'keys' && <Keys game={game} bindings={s.bindings} set={(bindings) => set({ bindings })} />}
       <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', marginTop: '6px' }}>Настройки хранятся в этом браузере и не зависят от сохранений.</div>
+    </div>
+  )
+}
+
+/** One option per effect over the quality level: what is chosen shows lit, the level's own choice when nothing was changed. */
+function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Partial<UserSettings>): void }) {
+  const values = effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics)
+  return (
+    <div style={{ maxHeight: '62vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '4px' }}>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.hint')}</div>
+      {GRAPHICS_OPTIONS.map((o) => {
+        const now = activeChoice(o, values)
+        return (
+          <div key={o.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontWeight: 700 }}>{t(o.label)}</span>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {o.choices.map((c) => (
+                <Button key={c.id} secondary={now !== c.id} onClick={() => set({ graphics: { ...s.graphics, [o.id]: c.id } })}>
+                  {t(c.label)}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      <Row label={t('graphics.dynamic')}>
+        <input
+          type="checkbox"
+          checked={s.dynamicResolution}
+          aria-label={t('graphics.dynamic')}
+          style={{ width: '20px', height: '20px', accentColor: 'var(--ui-accent)' }}
+          onChange={(e) => set({ dynamicResolution: (e.target as HTMLInputElement).checked })}
+        />
+      </Row>
+      <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.dynamic.hint')}</div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Button secondary disabled={!Object.keys(s.graphics).length} onClick={() => set({ graphics: {} })}>
+          {t('graphics.reset')}
+        </Button>
+      </div>
     </div>
   )
 }

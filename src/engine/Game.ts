@@ -1,4 +1,5 @@
 import JSON5 from 'json5'
+import { NOTICES_VERSION } from './ui/notices'
 import type { ZodType } from 'zod'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
@@ -204,6 +205,12 @@ export class Game {
     this.sessions.saves.register(
       'engine:time',
       { version: 2, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime), migrate: (d) => migrateSavedTime(d) },
+      'engine',
+    )
+    // the phone's notifications go with the island
+    this.sessions.saves.register(
+      'engine:notices',
+      { version: NOTICES_VERSION, save: () => this.ui.saveNotices(), load: (d) => this.ui.loadNotices(d) },
       'engine',
     )
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })
@@ -673,8 +680,8 @@ export class Game {
     this.input.on('engine:menu', toggleMenu)
     this.ui.window({ id: 'engine:menu', title: 'Меню', component: () => h(GameMenu, { game: this }) }, 'engine')
     this.ui.slot('hud.top', () => h(ClockPill, { game: this, place: 'top' }), 'engine', 0)
-    this.ui.slot('hud.bottomRight', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 10)
-    this.ui.slot('hud.bottom', () => h(DateCard, { game: this }), 'engine', -10)
+    this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
+    this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)
     this.ui.slot('hud.topRight', () => h(FpsMeter, { game: this }), 'engine', 100)
   }
 }

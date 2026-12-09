@@ -1,0 +1,22 @@
+// Atlas pages pinned to stakes around the island (they appear once the story has begun). `kind` is
+// the sort of place the stake looks for on any island (see src/plugins/lighthouse/places.ts):
+//   cape · shore · river_mouth · river · pond · falls · peak · cliff · grove · meadow · far
+// A kind the island hasn't got falls back to a far corner. Each find belongs to an atlas `page`;
+// `title` / `note` are text keys (Efim's note shows on the page once found). Finds are optional:
+// the story asks for six of the twelve, any six.
+{
+  entries: [
+    { id: 'lighthouse:anchor', kind: 'shore', page: 'lighthouse:shore', title: 'lh.f.anchor', note: 'lh.f.anchor.note' },
+    { id: 'lighthouse:bottle', kind: 'shore', page: 'lighthouse:shore', title: 'lh.f.bottle', note: 'lh.f.bottle.note' },
+    { id: 'lighthouse:boat', kind: 'river_mouth', page: 'lighthouse:river', title: 'lh.f.boat', note: 'lh.f.boat.note' },
+    { id: 'lighthouse:heron', kind: 'river', page: 'lighthouse:river', title: 'lh.f.heron', note: 'lh.f.heron.note' },
+    { id: 'lighthouse:bench', kind: 'pond', page: 'lighthouse:quiet', title: 'lh.f.bench', note: 'lh.f.bench.note' },
+    { id: 'lighthouse:daisies', kind: 'meadow', page: 'lighthouse:quiet', title: 'lh.f.daisies', note: 'lh.f.daisies.note' },
+    { id: 'lighthouse:cairn', kind: 'peak', page: 'lighthouse:hills', title: 'lh.f.cairn', note: 'lh.f.cairn.note' },
+    { id: 'lighthouse:ledge', kind: 'cliff', page: 'lighthouse:hills', title: 'lh.f.ledge', note: 'lh.f.ledge.note' },
+    { id: 'lighthouse:echo', kind: 'falls', page: 'lighthouse:falls', title: 'lh.f.echo', note: 'lh.f.echo.note' },
+    { id: 'lighthouse:hollow', kind: 'grove', page: 'lighthouse:falls', title: 'lh.f.hollow', note: 'lh.f.hollow.note' },
+    { id: 'lighthouse:post', kind: 'far', page: 'lighthouse:edge', title: 'lh.f.post', note: 'lh.f.post.note' },
+    { id: 'lighthouse:seal', kind: 'shore', page: 'lighthouse:edge', title: 'lh.f.seal', note: 'lh.f.seal.note' },
+  ],
+}

@@ -41,6 +41,7 @@ export type {
 export type { ItemDef } from '../engine/items/defs'
 export type { InteractionDef, InteractionContext } from '../engine/interact/Interactions'
 export type { HudLayout, UiSlot, WindowDef } from '../engine/ui/UiHost'
+export type { Notice } from '../engine/ui/notices'
 export type { UiPattern } from '../engine/ui/patterns'
 export type { ModelDef, RigDef } from '../engine/models/defs'
 export type { ModInfo } from '../engine/mods/ModManager'

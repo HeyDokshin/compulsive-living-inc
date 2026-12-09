@@ -135,6 +135,7 @@ export class SessionManager {
       g.camera.follow = null
       this.saves.reset()
       g.interiors.reset()
+      g.ui.loadNotices(null) // a new island has none; a saved one brings its own
       g.openSpace(null)
       g.ui.close()
       if (save) {

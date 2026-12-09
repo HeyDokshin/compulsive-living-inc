@@ -409,7 +409,7 @@ export class Renderer {
     if (!fx.dynamic.enabled && this.governor.scale !== 1) this.governor.reset()
     this.sun.shadow.intensity = style.shadowStrength
     styleUniforms.uWaterSpeed.value = style.waterSpeed
-    const dense = Math.min(window.devicePixelRatio, render.maxPixelRatio) > 1.5
+    const dense = this.basePixelRatio() > 1.5
     this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
     this.postfx.apply(style)
 
@@ -424,9 +424,17 @@ export class Renderer {
     this.updatePixelRatio()
   }
 
-  /** The device's pixel ratio (capped by the quality) times the dynamic render scale. */
+  /** The device's pixel ratio, capped by the quality's ratio and by its budget of pixels (a big Retina screen costs 4× a plain one). */
+  private basePixelRatio(): number {
+    const render = this.cfg.render
+    const ratio = Math.min(window.devicePixelRatio, render.maxPixelRatio)
+    const area = this.container.clientWidth * this.container.clientHeight
+    return area > 0 ? Math.min(ratio, Math.sqrt((render.maxPixels * 1e6) / area)) : ratio
+  }
+
+  /** The base pixel ratio times the dynamic render scale. */
   private updatePixelRatio(): void {
-    const ratio = Math.min(window.devicePixelRatio, this.cfg.render.maxPixelRatio) * this.governor.scale
+    const ratio = this.basePixelRatio() * this.governor.scale
     // Resizing reallocates render targets: only when the pixel ratio really changed.
     if (ratio === this.last.ratio) return
     this.last.ratio = ratio
@@ -471,7 +479,6 @@ export class Renderer {
 
   /** What the camera sees, refreshed every frame. */
   private cull: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
-  private activeCamera: IsoCamera['camera'] | null = null
 
   private updateCull(): void {
     const c = this.cull
@@ -512,17 +519,6 @@ export class Renderer {
     for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
 
     this.iso.update(ctx.dt)
-    const cam = this.iso.camera
-    if (this.activeCamera && this.activeCamera !== cam) {
-      this.postfx.setCamera(cam)
-      if (this.hdr) {
-        this.hdr.dispose()
-        this.hdr = new HdrFX(this.renderer, this.scene, cam)
-        this.hdr.setSize(this.renderer.domElement.width, this.renderer.domElement.height)
-        this.hdr.apply(this.cfg.fx)
-      }
-    }
-    this.activeCamera = cam
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
@@ -641,9 +637,8 @@ export class Renderer {
     const nx = ((clientX - r.left) / r.width) * 2 - 1
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
-    const persp = 'isPerspectiveCamera' in cam && cam.isPerspectiveCamera
-    const o = persp ? this.pickOrigin.copy(cam.position) : this.pickOrigin.set(nx, ny, -1).unproject(cam)
-    const d = persp ? this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize() : cam.getWorldDirection(this.pickDir)
+    const o = this.pickOrigin.copy(cam.position)
+    const d = this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize()
     const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
     if (!this.cfg.render.terrain.smoothPick) return voxel
@@ -1078,6 +1073,8 @@ export class Renderer {
     const w = this.container.clientWidth
     const h = this.container.clientHeight
     if (w <= 0 || h <= 0) return
+    this.updatePixelRatio() // the pixel budget depends on the window's size
+    this.needsResize = false
     const ratio = this.renderer.getPixelRatio()
     if (w === this.last.w && h === this.last.h && ratio === this.last.resizeRatio && this.pipeline === this.last.resizePipe) return
     this.last.w = w

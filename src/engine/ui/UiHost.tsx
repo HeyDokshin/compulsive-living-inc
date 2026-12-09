@@ -1,4 +1,5 @@
 import { render, type ComponentType } from 'preact'
+import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice } from './notices'
 import { signal, computed, effect } from '@preact/signals'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
@@ -6,18 +7,19 @@ import type { Dispose } from '../util/disposables'
 import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
-import { liquidGlass, useGlass } from './glass'
+import { liquidGlass } from './glass'
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
 export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
 
 /**
  * Places on screen where plugins can put UI. 'hud.top' is the middle of the top edge; 'hud.dock' the
- * glass dock at the bottom (its buttons sit in one panel: `ui.DockButton`); 'hud.bottom' stands above
- * the dock (hints, the date card — not clickable).
+ * tool bar at the bottom (glass buttons and pills side by side: `ui.DockButton`); 'hud.time' the row
+ * under the map (the clock between the camera's turn buttons); 'hud.bottom' stands above the tool bar
+ * (not clickable).
  */
 export type UiSlot =
-  'screen' | 'hud.top' | 'hud.topLeft' | 'hud.topRight' | 'hud.bottomLeft' | 'hud.bottom' | 'hud.dock' | 'hud.bottomRight' | 'hud.center' | 'menu'
+  'screen' | 'hud.top' | 'hud.topLeft' | 'hud.topRight' | 'hud.bottomLeft' | 'hud.bottom' | 'hud.dock' | 'hud.time' | 'hud.bottomRight' | 'hud.center' | 'menu'
 /** Slots of the HUD ('menu' is drawn by the Esc menu). 'screen' covers the whole screen under the rest (overlays, bars). */
 export const UI_SLOTS: UiSlot[] = [
   'screen',
@@ -25,6 +27,7 @@ export const UI_SLOTS: UiSlot[] = [
   'hud.topLeft',
   'hud.topRight',
   'hud.bottomLeft',
+  'hud.time',
   'hud.bottom',
   'hud.dock',
   'hud.bottomRight',
@@ -108,6 +111,8 @@ export class UiHost {
   /** The settings are waiting for a key to bind: keys do nothing else. */
   readonly keyCapture = signal(false)
   readonly toasts = signal<ToastEntry[]>([])
+  /** Notifications, newest first (the phone shows them). */
+  readonly notices = signal<readonly Notice[]>([])
   /** True while a modal window is open — gameplay input should pause. */
   readonly modalOpen = computed(() => {
     if (this.cover.value || this.loading.value) return true
@@ -319,6 +324,28 @@ export class UiHost {
     }, ms)
   }
 
+  /** A notification for the phone (no toast): the phone's button shows how many are unread. */
+  notify(text: string, opts: { icon?: string } = {}): void {
+    const entry: Notice = { key: ++this.counter, text, icon: opts.icon, at: Date.now(), read: false }
+    this.onSound?.('ui:pop')
+    this.notices.value = [entry, ...this.notices.value].slice(0, NOTICES_KEPT)
+  }
+
+  /** The notifications for a save (`engine:notices`). */
+  saveNotices(): SavedNotice[] {
+    return saveNotices(this.notices.value)
+  }
+
+  /** Back from a save; `null` — a new island, none. */
+  loadNotices(data: unknown): void {
+    this.notices.value = loadNotices(data, () => ++this.counter)
+  }
+
+  /** Every notification read (the phone was looked at). */
+  readNotices(): void {
+    if (this.notices.value.some((n) => !n.read)) this.notices.value = this.notices.value.map((n) => (n.read ? n : { ...n, read: true }))
+  }
+
   /** Components put into a slot. */
   inSlot(slot: UiSlot): SlotEntry[] {
     return this.entries.value.filter((e) => e.slot === slot)
@@ -371,7 +398,6 @@ function Root({ host }: { host: UiHost }) {
   const entries = host.allEntries
   const win = host.openWindow
   const cover = host.cover.value
-  const dockGlass = useGlass()
   // the window that just closed stays a moment, fading out
   const [gone, setGone] = useState<{ def: WindowDef; key: number } | null>(null)
   const last = useRef<WindowDef | undefined>(undefined)
@@ -417,7 +443,7 @@ function Root({ host }: { host: UiHost }) {
   return (
     <>
       {UI_SLOTS.map((slot) => (
-        <div key={slot} class={`cl-slot cl-slot-${slot}`} ref={slot === 'hud.dock' ? dockGlass : undefined}>
+        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
           {entries
             .filter((e) => e.slot === slot)
             .map((e) => (

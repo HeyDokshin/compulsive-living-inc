@@ -21,13 +21,14 @@ interface GlassEntry {
   chain: CSSStyleDeclaration[]
   /** The HUD slot it stands in (what changes there may move it), else the element itself. */
   slot: Element
-  /** The last measures: the box on screen (CSS px), its corner radius and how much of it shows. */
+  /** The last measures: the box on screen (CSS px, before it is turned), its corner radius, how much of it shows and its own rotation (radians, clockwise). */
   x: number
   y: number
   w: number
   h: number
   radius: number
   opacity: number
+  turn: number
 }
 
 /** A transition or animation with no end heard of for this long (ms) is taken as gone. */
@@ -95,7 +96,7 @@ export function addGlass(el: HTMLElement): () => void {
       break
     }
   }
-  const entry: GlassEntry = { el, chain, slot: el.closest('.cl-slot') ?? el, x: 0, y: 0, w: 0, h: 0, radius: 0, opacity: 0 }
+  const entry: GlassEntry = { el, chain, slot: el.closest('.cl-slot') ?? el, x: 0, y: 0, w: 0, h: 0, radius: 0, opacity: 0, turn: 0 }
   entries.push(entry)
   el.dataset.glass = ''
   if (root) watch(root)
@@ -140,13 +141,20 @@ function measure(): void {
     if (e.opacity <= 0) continue
     const el = e.el
     const r = el.getBoundingClientRect()
-    e.x = r.left
-    e.y = r.top
-    e.w = r.width
-    e.h = r.height
-    // the box on screen over its layout size: CSS zoom and transforms (a press, a hover) scale the corners too
-    const k = el.offsetWidth > 0 ? r.width / el.offsetWidth : 1
-    e.radius = cssRadius(e.chain[0]!.borderTopLeftRadius, el.offsetWidth) * k
+    // the element's own rotation (a phone leaning in its corner); its ancestors' are not followed
+    const m = /^matrix\(([^,]+),\s*([^,]+)/.exec(e.chain[0]!.transform)
+    const turn = m ? Math.atan2(parseFloat(m[2]!), parseFloat(m[1]!)) : 0
+    e.turn = turn
+    const ow = el.offsetWidth
+    const oh = el.offsetHeight
+    // the box on screen over its layout size: CSS zoom and transforms (a press, a hover) scale it and its corners
+    const across = ow * Math.abs(Math.cos(turn)) + oh * Math.abs(Math.sin(turn))
+    const k = across > 0 ? r.width / across : 1
+    e.w = ow * k
+    e.h = oh * k
+    e.x = r.left + (r.width - e.w) / 2
+    e.y = r.top + (r.height - e.h) / 2
+    e.radius = cssRadius(e.chain[0]!.borderTopLeftRadius, ow) * k
   }
 }
 
@@ -156,7 +164,7 @@ export function collectGlass(out: Float32Array, view: GlassView): number {
   let n = 0
   for (let i = 0; i < entries.length && n < GLASS_MAX; i++) {
     const e = entries[i]!
-    if (packGlass(out, n, e.x, e.y, e.w, e.h, e.radius, e.opacity, view)) n++
+    if (packGlass(out, n, e.x, e.y, e.w, e.h, e.radius, e.opacity, e.turn, view)) n++
   }
   return n
 }

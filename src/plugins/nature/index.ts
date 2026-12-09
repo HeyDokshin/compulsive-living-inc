@@ -85,7 +85,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Деревья с фруктами, камни, раскопки; рост по дням и сезоны',
   dependsOn: ['terrain', 'items'],
-  optionalDependsOn: ['tutorial', 'daily'],
+  optionalDependsOn: ['daily'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -499,19 +499,6 @@ export default definePlugin({
       // no daily notes
     }
 
-    // A step for the first-minutes tutorial, if it is installed.
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'nature:tutorial_shake',
-        order: 55,
-        text: 'Потрясите дерево — вдруг упадёт фрукт.',
-        keys: ['player:use'],
-        event: 'interaction:performed',
-        when: (p: { id: string }) => p.id === 'nature:shake',
-      })
-    } catch {
-      // no tutorial plugin
-    }
 
     api.commands.register({
       name: 'trees',

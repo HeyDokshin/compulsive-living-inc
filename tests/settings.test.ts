@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../src/engine/config/ConfigService'
 import { EngineConfigSchema, WorldConfigSchema } from '../src/engine/engineConfig'
-import { lowerQuality, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality } from '../src/engine/session/settings'
+import { activeChoice, effectiveValues, GRAPHICS_OPTIONS, lowerQuality, QUALITY_LEVELS, QUALITY_PRESETS, resolveQuality } from '../src/engine/session/settings'
 import { WorldService } from '../src/engine/world/WorldService'
 import { Registry } from '../src/engine/registry/Registry'
 import { EventBus } from '../src/engine/events/EventBus'
@@ -20,6 +20,30 @@ describe('quality presets', () => {
         expect(got, `${name}: ${path}`).toBe(value)
       }
     }
+  })
+})
+
+describe('graphics options', () => {
+  it('only set valid config paths and values', () => {
+    for (const o of GRAPHICS_OPTIONS) {
+      for (const c of o.choices) {
+        const cfg = new ConfigService()
+        const v = cfg.define('engine', EngineConfigSchema, 'engine')
+        for (const [path, value] of Object.entries(c.values)) {
+          expect(() => cfg.set('engine', path, value), `${c.id}: ${path}`).not.toThrow()
+          expect(path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown>)[k], v), `${c.id}: ${path}`).toBe(value)
+        }
+      }
+    }
+  })
+  it("lights the preset's own choice and puts the player's over it", () => {
+    const ao = GRAPHICS_OPTIONS.find((o) => o.id === 'ao')!
+    expect(activeChoice(ao, effectiveValues('ultra', {}))).toBe('aoFine')
+    expect(activeChoice(ao, effectiveValues('high', {}))).toBe('aoHalf')
+    const mine = effectiveValues('ultra', { ao: 'aoFast', focus: 'focusOff', nope: 'x' })
+    expect(activeChoice(ao, mine)).toBe('aoFast')
+    expect(mine['fx.focus.mode']).toBe('off')
+    expect(mine['render.shadowMapSize']).toBe(4096)
   })
 })
 

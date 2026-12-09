@@ -58,7 +58,7 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'tutorial', 'daily', 'cutscene'],
+  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -205,19 +205,6 @@ export default definePlugin({
       })
     } catch {
       // no daily notes
-    }
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'museum:tutorial_visit',
-        order: 80,
-        day: 2,
-        text: 'Загляните в музей в центре острова: находки дарят у стойки.',
-        keys: ['player:use'],
-        event: 'interior:changed',
-        when: (p: { id: string | null }) => p.id === HALL_ID,
-      })
-    } catch {
-      // no tutorial plugin
     }
 
     api.registry('interactions').register({

@@ -1,0 +1,12 @@
+// The six pages of the island atlas. A page is complete when all its finds are found; its `reward`
+// is given once (recipe cards and decor).
+{
+  entries: [
+    { id: 'lighthouse:shore', order: 1, title: 'lh.p.shore', text: 'lh.p.shore.text', reward: { items: [{ item: 'crafting:card_shell_lamp', count: 1 }] } },
+    { id: 'lighthouse:river', order: 2, title: 'lh.p.river', text: 'lh.p.river.text', reward: { items: [{ item: 'crafting:card_wind_chime', count: 1 }] } },
+    { id: 'lighthouse:quiet', order: 3, title: 'lh.p.quiet', text: 'lh.p.quiet.text', reward: { items: [{ item: 'crafting:card_planter', count: 1 }] } },
+    { id: 'lighthouse:hills', order: 4, title: 'lh.p.hills', text: 'lh.p.hills.text', reward: { items: [{ item: 'crafting:card_bookshelf', count: 1 }] } },
+    { id: 'lighthouse:falls', order: 5, title: 'lh.p.falls', text: 'lh.p.falls.text', reward: { items: [{ item: 'decor:armchair_green', count: 1 }] } },
+    { id: 'lighthouse:edge', order: 6, title: 'lh.p.edge', text: 'lh.p.edge.text', reward: { bells: 3000 } },
+  ],
+}

@@ -4,7 +4,27 @@
  * island. The picture of the island is drawn from the blocks' colors and redrawn when land
  * changes (terraforming, paths, a new island).
  */
-import { definePlugin, signal, ui, useEffect, useRef, z, type PluginApi } from '@sdk'
+import { definePlugin, signal, ui, useEffect, useRef, z, type PluginApi, type RegistryEntry } from '@sdk'
+
+/** A plugin's marks on the map: places (a dot) or areas (`ring`: a dashed circle that radius, in blocks). */
+export interface MapMark extends RegistryEntry {
+  color: string
+  places(): ReadonlyArray<{ x: number; z: number; ring?: number }>
+}
+
+export interface IslandMapPicture {
+  /** The island drawn one pixel per block (drawn now if it hasn't been). Shared: don't draw on it. */
+  picture(): HTMLCanvasElement
+}
+
+declare module '@sdk' {
+  interface Registries {
+    'minimap:marks': MapMark
+  }
+  interface Services {
+    'minimap:island': IslandMapPicture
+  }
+}
 
 const Config = z.object({
   /** Blocks from the player to the edge of the round map. */
@@ -104,6 +124,27 @@ function paint(api: PluginApi, picture: IslandPicture, c: HTMLCanvasElement, opt
     if (w * d < 4) continue
     roundRect(g, e.transform.x - w / 2, e.transform.z - d / 2, w, d, 0.8)
   }
+  // other plugins' marks: dots with a light rim, areas as dashed rings
+  for (const m of api.registry('minimap:marks').all()) {
+    for (const p of m.places()) {
+      g.beginPath()
+      if (p.ring) {
+        g.setLineDash([2.2, 1.6])
+        g.lineWidth = 0.9
+        g.strokeStyle = m.color
+        g.arc(p.x, p.z, p.ring, 0, Math.PI * 2)
+        g.stroke()
+        g.setLineDash([])
+      } else {
+        g.fillStyle = m.color
+        g.strokeStyle = '#fffaf0'
+        g.lineWidth = 0.8
+        g.arc(p.x, p.z, 1.9, 0, Math.PI * 2)
+        g.fill()
+        g.stroke()
+      }
+    }
+  }
   // neighbours: little dots
   g.fillStyle = '#f08a6c'
   for (const e of api.entities.world.with('villager', 'transform')) {
@@ -185,6 +226,13 @@ export default definePlugin({
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
     const picture = new IslandPicture(api)
+    api.createRegistry<MapMark>('minimap:marks')
+    api.services.provide('minimap:island', {
+      picture: () => {
+        if (!picture.version) picture.draw()
+        return picture.canvas
+      },
+    })
     let pending = 0
     // the island's picture: only drawn while the island is the world being played (in a room,
     // `api.world` is the room's)

@@ -67,7 +67,7 @@ export default definePlugin({
 | сервис `quests:progress` | `points` (листики), `milestones()` — достижения как дорожки ступеней |
 | сервис `faces:control` | `show(who, 'joy', сек)`, `mood`, `talk(who, on)`, `look(who, at)`, `ofLine(text)` — мимика (`neutral happy joy sad worried angry surprised sleepy love shy thinking wink`) |
 | сервис `cutscene:talk` | `conversation(windowId, () => собеседник)` — окно-разговор крупным планом; `line(text)`, `typing(on)`; `cheat(rotY)` — повернуть к камере |
-| `api.ui.slot('hud.bottomLeft', Component)` / `api.ui.window({ id, title, component })` / `api.ui.toast(text)` | интерфейс на Preact (TSX): слоты HUD, окна, сообщения; компоненты `ui.Pill`, `ui.Button`, `ui.ItemSlot`, `ui.Grid`… из `@sdk` |
+| `api.ui.slot('hud.bottomLeft', Component)` / `api.ui.window({ id, title, component })` / `api.ui.toast(text)` / `api.ui.notify(text, { icon })` | интерфейс на Preact (TSX): слоты HUD, окна, короткие сообщения, уведомления в телефон; компоненты `ui.Pill`, `ui.Button`, `ui.ItemSlot`, `ui.Grid`… из `@sdk` |
 | `api.registry('interactions').register({ id, tool, block, entity, when, run, label, button })` | ячейка матрицы взаимодействий; `button: 'secondary'` — вторая кнопка (F) |
 | `api.interactions.at(actor, x, z)` → `find` / `perform` | что произойдёт / сделать действие в клетке |
 | `api.services.provide(name, impl)` / `get(name)` | API для других плагинов (тип — через `interface Services`) |
@@ -84,7 +84,7 @@ export default definePlugin({
 | `api.session` | имя острова и игрока (`name`, `player`), `rename(...)`; событие `session:created` — новый остров показан, пора создавать персонажа |
 | `api.save.hasData` | в сейве есть данные этого плагина (нет — новый остров или плагин появился позже: пора засеять) |
 | `api.render.refreshView(entity)` / `api.render.setZoom(z)` | пересобрать модель сущности после смены `model` / плавный зум |
-| события `ui:opened` / `ui:closed` | окно открыто или закрыто (по ним работает обучение) |
+| события `ui:opened` / `ui:closed` | окно открыто или закрыто |
 | `api.world.pick(clientX, clientY)` / `api.input.pointer` | клетка под мышью (с учётом изгиба мира) |
 | `api.render.stylize(material, { sway, flowUv })` | дать своему материалу стиль игры: изгиб мира, покачивание, течение |
 | `api.render.blockSurface(blockId, rects, y)` | плоская поверхность с текстурой блока (так сделано море вокруг острова) |
@@ -225,10 +225,9 @@ api.save.register({
 
 Шаги берутся из блока под ногами (`sounds: { step }` в `blocks.json5`). Громкость каналов sfx, ui и ambient задаётся в `config · engine → audio`. Частицы (`particles.json5`) — это маленькие кубики: `count`, `colors`, `size`, `speed`, `spread`, `gravity` (отрицательная — всплывают), `life`, `glow`.
 
-## Внешность, обучение, звуковой фон
+## Внешность, звуковой фон
 
 - **Причёски и цвета** — записи реестра `wardrobe:options` (`content/wardrobe/wardrobe.options.json5`): `kind: 'style'` меняет модель части рига (`model.parts.head`), `kind: 'color'` — цвет канала палитры (`h s e t p o`). Новая причёска — это новая модель головы в данных.
-- **Шаги обучения** — реестр `tutorial:steps`: `{ id, order, day, text, keys, event, when }` или `check(api)`. `keys` — действия ввода (`player:use`) или просто текст. `day` — день острова, с которого шаг показывается (по умолчанию первый). Шаг засчитывается в любом порядке, даже раньше своего дня; прогресс сохраняется с островом. Команды: `tutorial reset`, `tutorial skip`, `tutorial day <n>`.
 - **Музыка** — плагин `ambience`: аккорды, бас и мелодия по пентатонике, днём мажор, ночью тише и в миноре; после ~4 минут музыки пауза. Громкость: Esc → Настройки → «Музыка» и «Природа».
 
 ## Первый день: ателье, сценки, знакомство
@@ -236,7 +235,7 @@ api.save.register({
 - **Сценки** (`scenes`) — сценарии в реестре `scenes:scripts` (`content/<пакет>/scenes.scripts.json5`): `{ id, cast: { kapa: { name, title, voice, speed } }, steps }`. Шаг делает одно: `say` + `text` (реплика; `touch` / `pad` — другой текст на этих устройствах; `ask` — ответы с `goto`), `task` (задание «сделай сам» с карточкой: `text`, `keys`, `who`), `walk` + `to`, `face` + `at`, `emote` + `id`, `act` + `anim`, `wait`, `run` (действие плагина, сценка ждёт его), `label` / `goto`; `devices` — только на этих устройствах. В тексте: `{player}`, `{island}`, `{key:<действие>}` (клавиша, как у игрока сейчас), в начале — тег лица `[joy]`. Сервис `scenes:play`: `play(id, { actors, spots, actions, tasks, vars, skippable })` → `{ skipped }`, `current`, `skip()`. Общие задания — реестр `scenes:tasks` (`scenes:walk`, `near`, `run`, `sneak`, `turn`, `zoom`). Команда `scene <id> | skip | list`.
 - **Управление игроком из сценария** — сервис `player:control`: `lock(reason, { freeze })` → снять, `walkTo(x, z, { gait })`, `walking`, `stop()`. С `freeze` игрок не ходит и не падает — его везут (лодка).
 - **Ателье** (`wardrobe`) — студия-комната `wardrobe:studio` и сервис `wardrobe:atelier.create()`; лицо персонажа — `model.face` (`eyeColor`, `eyeGap`, `eyeY`, `eyeSize`, `lids`, `blush`, `brows`, `mouth`, `mouthY`, `mouthWide`, `mouthColor`) поверх стиля лица модели; варианты — `kind: 'face'` и готовые образы `kind: 'look'` в `wardrobe:options`. Событие `wardrobe:created`.
-- **Знакомство** (`onboarding`) — этапы `create → arrive → shop → done` хранятся с островом; стартовый набор лежит у Тоши до сценки `onboarding:kit`. Пристань ищется чистой функцией (`landing.ts`), путь лодки и камера — `arrival.ts` (ключи кадра в конфиге `shot`). Пока знакомство идёт, карточки обучения и утра ждут (хуки `tutorial:hidden`, `daily:wait`). Новый остров без вступления — `title.create({ …, intro: false })`. Команда `intro` · `intro skip` · `intro ride` · `intro shop`.
+- **Знакомство** (`onboarding`) — этапы `create → arrive → shop → done` хранятся с островом; стартовый набор лежит у Тоши до сценки `onboarding:kit`. Пристань ищется чистой функцией (`landing.ts`), путь лодки и камера — `arrival.ts` (ключи кадра в конфиге `shot`). Пока знакомство идёт, утренняя карточка ждёт (хук `daily:wait`). Новый остров без вступления — `title.create({ …, intro: false })`. Команда `intro` · `intro skip` · `intro ride` · `intro shop`.
 
 ## Время, погода, природа
 
@@ -283,6 +282,16 @@ api.save.register({
 - **Достижения** — `quests:achievements` (stat, tiers, points); **награды** — `quests:rewards`; **проекты** — `quests:projects` (`build: fountain | pier`).
 - **Праздники** — `events:calendar` (`from`/`to` или `weekdays`, гость, часы, украшения, лавка) и `events:guests` (как жители: голова, цвета, реплики по темам). Команда `event <id>` включает праздник для проверки.
 - Команды: `quests`, `quests points 500`, `quests done`, `quests build fountain`, `quests rating`, `event`.
+
+## Сюжет маяка и атлас
+
+- **Главы** — `lighthouse:chapters`: `{ order, title, start, end, opens, reward, letter }`. `start`/`end` — сценки; `opens` — что меняет финал главы: `atlas` (вход в маяк, атлас), `hints` (круги на карте), `tower` (башня цела, паром знает дорогу), `light` (свет по ночам); `letter: { from, text, gift }` — письмо рассказчика.
+- **Задания** — `lighthouse:quests`: `{ chapter, order, title, track, params, count, scene }`, идут по одному. Трекеры: visit {evening} · deliver {item} (отдать у маяка) · find (страниц найдено всего) · catch {kind} · pick {tag} · talk · gift · donate · craft · sell · open {window} · interact {ids}.
+- **Находки** — `lighthouse:finds`: `{ kind, page, title, note }`; `kind` — какое место искать на острове (`cape shore river_mouth river pond falls peak cliff grove meadow far`, чистый `places.ts`); **страницы атласа** — `lighthouse:pages` (`reward` за все находки страницы).
+- Тексты — ключи (`src/plugins/lighthouse/strings.ts`, ru и en): сценки переводят `text`, имена и ответы через `t`, а текст без ключа показывают как есть. `run: 'choose:<ключ>:<значение>'` в сценке запоминает ответ.
+- Сервис `lighthouse:story`: `has('atlas' | 'hints' | 'tower' | 'light' | 'ferry')`, `chapter()`. События `lighthouse:quest`, `lighthouse:chapter`, `lighthouse:found`.
+- **Отметки на карте** — реестр `minimap:marks`: `{ color, places() }` (точка, или пунктирный круг с `ring`); сервис `minimap:island.picture()` — картинка острова для своих карт.
+- Команды: `lighthouse`, `lighthouse start`, `lighthouse next`, `lighthouse chapter`, `lighthouse find [all]`, `lighthouse go`, `lighthouse reset`.
 
 ## Модели и персонажи
 

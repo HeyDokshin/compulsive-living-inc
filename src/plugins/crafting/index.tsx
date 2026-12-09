@@ -68,7 +68,7 @@ export default definePlugin({
   description: 'Крафт: верстак, рецепты и открытки с рецептами, перекраска поделок',
   dependsOn: ['items', 'decor'],
   // placed after the museum, the shop and the sell box so the workbench doesn't take their spots
-  optionalDependsOn: ['museum', 'economy', 'shop', 'tutorial', 'daily'],
+  optionalDependsOn: ['museum', 'economy', 'shop', 'daily'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -139,7 +139,7 @@ export default definePlugin({
           return false
         }
         inventory().remove(ctx.actor, ctx.held!, 1)
-        api.ui.toast(`Новый рецепт: ${resultName(r)}! Смастерить можно на верстаке.`, { ms: 3200 })
+        api.ui.notify(`Новый рецепт: ${resultName(r)}! Смастерить можно на верстаке.`, { icon: '📜' })
         api.audio.play('ui:pop')
       },
     })
@@ -195,27 +195,6 @@ export default definePlugin({
       if (!api.save.hasData && !benches().length && !placeBench()) api.log.warn('no place for the workbench')
     })
 
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'crafting:tutorial_craft',
-        order: 85,
-        day: 2,
-        text: 'Смастерите что-нибудь на верстаке — например, скамейку из древесины.',
-        keys: ['player:use'],
-        event: 'crafting:crafted',
-      })
-      api.registry('tutorial:steps').register({
-        id: 'crafting:tutorial_place',
-        order: 94,
-        day: 3,
-        text: 'Поставьте поделку на острове или дома: возьмите её в руки из карманов.',
-        keys: ['player:use'],
-        event: 'interaction:performed',
-        when: (p: { id: string }) => p.id === 'decor:place',
-      })
-    } catch {
-      // no tutorial
-    }
 
     api.commands.register({
       name: 'recipes',

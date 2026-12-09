@@ -14,7 +14,6 @@ import {
   Scene,
   Uniform,
   Vector2,
-  Vector4,
   WebGLRenderTarget,
   type WebGLRenderer,
 } from 'three'
@@ -51,18 +50,19 @@ void main() {
   outColor = vec4(c, 1.0);
 }`
 
-/** One quad per shape, grown by the shadow's reach; positions in buffer pixels. */
+/** One quad per shape, turned with it (a pixel wider for the anti-aliased edge); positions in buffer pixels. */
 const GLASS_VERT = /* glsl */ `
 in vec3 position;
 in vec4 aShape;
 in vec4 aLook;
 uniform vec2 uSize;
-uniform float uPad;
 out vec2 vPix;
 flat out vec4 vShape;
 flat out vec4 vLook;
 void main() {
-  vec2 pix = aShape.xy + position.xy * (aShape.zw + uPad);
+  float c = cos(aLook.z), s = sin(aLook.z);
+  vec2 local = position.xy * (aShape.zw + 2.0);
+  vec2 pix = aShape.xy + mat2(c, s, -s, c) * local;
   vPix = pix;
   vShape = aShape;
   vLook = aLook;
@@ -70,18 +70,19 @@ void main() {
 }`
 
 /**
- * The lens. Inside a band of \`uBevel\` px along the rim the glass curves like the edge of a thick
- * pane: the picture is pulled in from further inside (a magnified, bent rim), split a little by
- * colour. The flat middle is the picture frosted, more saturated and lighter, under a faint tint.
- * A thin bright edge faces the light; outside, a soft shadow falls below.
+ * The lens, after Figma's Glass effect. The pane is `uDepth` px thick: within that distance of the
+ * rim its surface curves down (a quarter circle), so a shape thinner than twice the depth is curved
+ * all over. Where it slopes, what is behind is drawn from up to `uRefract × uDepth` px further in,
+ * each colour a little differently (dispersion). The picture behind is frosted by `frost` px;
+ * light from `uLight` catches the slopes facing it (and, weaker, the ones opposite); a fine noise
+ * of dark and light grains lies over it.
  */
 const GLASS_FRAG = /* glsl */ `
 precision highp float;
 uniform sampler2D uScene;
 uniform sampler2D uFrost;
 uniform vec2 uSize;
-uniform float uBevel, uRefract, uDisperse, uFrostAmount, uSaturate, uBright, uRim, uShadow, uShadowSize;
-uniform vec4 uTint;
+uniform float uDepth, uRefract, uDisperse, uFrostAmount, uShine, uNoise, uScale;
 uniform vec2 uLight;
 in vec2 vPix;
 flat in vec4 vShape;
@@ -93,42 +94,44 @@ float box(vec2 p, vec2 b, float r) {
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 
+float grain(vec2 p) {
+  return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
 void main() {
-  vec2 p = vPix - vShape.xy;
+  // into the shape's own frame (it may be turned)
+  mat2 turn = mat2(cos(vLook.z), sin(vLook.z), -sin(vLook.z), cos(vLook.z));
+  vec2 p = (vPix - vShape.xy) * turn;
   vec2 b = vShape.zw;
   float r = vLook.x;
   float opacity = vLook.y;
   float d = box(p, b, r);
-  if (d > 0.5) {
-    // the shadow: the same shape a little lower, softly
-    float ds = box(p + vec2(0.0, uShadowSize * 0.35), b, r);
-    float s = uShadow * opacity * (1.0 - smoothstep(0.0, uShadowSize, ds));
-    if (s < 0.002) discard;
-    outColor = vec4(0.0, 0.0, 0.0, s * s * (3.0 - 2.0 * s));
-    return;
-  }
+  if (d > 0.5) discard;
   // outward normal of the shape (the distance field's slope)
   vec2 e = vec2(0.75, 0.0);
   vec2 n = vec2(box(p + e.xy, b, r) - box(p - e.xy, b, r), box(p + e.yx, b, r) - box(p - e.yx, b, r));
-  n = n / max(length(n), 1e-4);
-  float bevel = max(1.0, min(uBevel, min(b.x, b.y)));
-  // 1 at the rim, 0 where the glass is flat: a quarter circle's slope
-  float x = clamp(1.0 + d / bevel, 0.0, 1.0);
+  n = turn * (n / max(length(n), 1e-4));
+  // the curved band: the depth, but never past the middle
+  float band = max(1.0, min(uDepth, min(b.x, b.y)));
+  float x = clamp(1.0 + d / band, 0.0, 1.0);
+  // 0 where the pane is flat, 1 at the rim, where it is steepest
   float slope = 1.0 - sqrt(max(0.0, 1.0 - x * x));
-  vec2 bend = -n * slope * uRefract * bevel / uSize;
+  vec2 bend = -n * slope * uRefract * uDepth / uSize;
   vec2 uv = vPix / uSize;
-  vec3 sharp = vec3(
-    texture(uScene, uv + bend * (1.0 + uDisperse)).r,
-    texture(uScene, uv + bend).g,
-    texture(uScene, uv + bend * (1.0 - uDisperse)).b);
-  vec3 col = mix(sharp, texture(uFrost, uv + bend).rgb, uFrostAmount);
-  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col = mix(vec3(l), col, uSaturate) * uBright;
-  col = mix(col, uTint.rgb, uTint.a);
-  // light on the rim: a hairline all round, brighter facing the light, and a glow over the curve
-  float facing = 0.5 + 0.5 * dot(n, uLight);
-  float hair = 1.0 - smoothstep(0.0, 2.0, -d);
-  col += uRim * (hair * (0.3 + 0.7 * facing) + slope * slope * facing * 0.45);
+  vec2 ur = uv + bend * (1.0 + uDisperse);
+  vec2 ug = uv + bend;
+  vec2 ub = uv + bend * (1.0 - uDisperse);
+  vec3 sharp = vec3(texture(uScene, ur).r, texture(uScene, ug).g, texture(uScene, ub).b);
+  vec3 soft = vec3(texture(uFrost, ur).r, texture(uFrost, ug).g, texture(uFrost, ub).b);
+  vec3 col = mix(sharp, soft, uFrostAmount);
+  // light on the slopes: strong facing it, half as strong on the far side, a hairline all round
+  float facing = dot(n, uLight);
+  float lit = max(facing, 0.0) + 0.5 * max(-facing, 0.0);
+  float hair = 1.0 - smoothstep(0.0, 1.5 * uScale, -d);
+  col += uShine * (slope * slope * lit * 1.6 + hair * (0.35 + 0.65 * lit));
+  // grains of a CSS pixel: half darker, half lighter
+  float g = grain(floor(vPix / max(uScale, 1.0)));
+  col = mix(col, vec3(step(0.5, g)), uNoise * abs(g - 0.5) * 2.0);
   outColor = vec4(col, clamp(0.5 - d, 0.0, 1.0) * opacity);
 }`
 
@@ -181,18 +184,14 @@ export class GlassPass {
         uScene: new Uniform(null),
         uFrost: new Uniform(this.frost.texture),
         uSize: new Uniform(this.size),
-        uPad: new Uniform(0),
-        uBevel: new Uniform(0),
+        uDepth: new Uniform(0),
         uRefract: new Uniform(0),
         uDisperse: new Uniform(0),
         uFrostAmount: new Uniform(0),
-        uSaturate: new Uniform(1),
-        uBright: new Uniform(1),
-        uRim: new Uniform(0),
-        uShadow: new Uniform(0),
-        uShadowSize: new Uniform(0),
-        uTint: new Uniform(new Vector4(1, 1, 1, 0)),
-        uLight: new Uniform(new Vector2(-0.6, 0.8).normalize()),
+        uShine: new Uniform(0),
+        uNoise: new Uniform(0),
+        uScale: new Uniform(1),
+        uLight: new Uniform(new Vector2(0, 1)),
       },
       transparent: true,
       depthTest: false,
@@ -209,15 +208,14 @@ export class GlassPass {
     this.cfg = cfg
     const u = this.glassMaterial.uniforms
     u.uRefract!.value = cfg.refraction
-    u.uDisperse!.value = cfg.dispersion
-    u.uFrostAmount!.value = cfg.frost
-    u.uSaturate!.value = cfg.saturation
-    u.uBright!.value = cfg.brightness
-    u.uRim!.value = cfg.rim
-    u.uShadow!.value = cfg.shadow
-    const n = parseInt(cfg.tint.replace('#', '').slice(0, 6), 16) || 0
-    ;(u.uTint!.value as Vector4).set(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, cfg.tintAmount)
-    this.frostMaterial.uniforms.uSpread!.value = cfg.frostRadius
+    // Figma's dispersion 1 parts the colours by about a fifth of the bend
+    u.uDisperse!.value = cfg.dispersion * 0.2
+    u.uFrostAmount!.value = Math.min(1, cfg.frost / 2)
+    u.uShine!.value = cfg.lightIntensity
+    u.uNoise!.value = cfg.noise
+    // the angle counts from the right, counter-clockwise (y up in the buffer)
+    const a = (cfg.lightAngle * Math.PI) / 180
+    ;(u.uLight!.value as Vector2).set(Math.cos(a), Math.sin(a))
   }
 
   /**
@@ -240,9 +238,10 @@ export class GlassPass {
       this.frostMaterial.uniforms.uScene!.value = this.glassMaterial.uniforms.uScene!.value = this.picture
     }
     const u = this.glassMaterial.uniforms
-    u.uBevel!.value = this.cfg.bevel * scale
-    u.uShadowSize!.value = this.cfg.shadowSize * scale
-    u.uPad!.value = this.cfg.shadow > 0 ? this.cfg.shadowSize * scale + 2 : 2
+    u.uDepth!.value = this.cfg.depth * scale
+    u.uScale!.value = scale
+    // the 13 taps reach two spreads out, on a picture already four times smaller (itself a blur)
+    this.frostMaterial.uniforms.uSpread!.value = Math.max(0.5, (this.cfg.frost * scale) / 2)
     this.buffer.clearUpdateRanges()
     this.buffer.addUpdateRange(0, count * GLASS_STRIDE)
     this.buffer.needsUpdate = true

@@ -213,7 +213,7 @@ export default definePlugin({
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)
       api.audio.play('ui:open')
-      api.ui.toast(`✨ Редкая находка: ${api.registry('items').get(rare)?.name ?? rare}!`, { ms: 3600 })
+      api.ui.notify(`Редкая находка: ${api.registry('items').get(rare)?.name ?? rare}!`, { icon: '✨' })
       return rare
     })
     registerItems()

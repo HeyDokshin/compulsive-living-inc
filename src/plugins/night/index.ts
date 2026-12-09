@@ -94,7 +94,7 @@ class Fireflies {
     g.fillRect(0, 0, 32, 32)
     const tex = new T.CanvasTexture(c)
     const mat = api.render.stylize(
-      // the camera is orthographic: point sizes are pixels (set from the zoom each frame)
+      // point sizes are pixels, not shrunk with distance (set from the zoom each frame)
       new T.PointsMaterial({
         size: 8,
         map: tex,

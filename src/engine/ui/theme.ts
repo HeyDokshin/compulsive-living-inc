@@ -1,3 +1,5 @@
+import calendarPattern from './assets/calendar-pattern.png'
+import glassPattern from './assets/pattern.jpg'
 import { patternCss, waveEdgeCss, waveMask } from './patterns'
 
 /** Shared look of all game UI: sunlit cream panels, flowing wave edges, slowly drifting light patterns, warm espresso text, liquid-glass HUD. */
@@ -31,10 +33,10 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(255, 255, 255, .18), 0 12px 30px rgba(30, 38, 60, .2);
   --ui-glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 52%);
   --ui-glass-text: 0 1px 2px rgba(20, 26, 42, .46);
-  /* consistent HUD tokens: edge inset, dock height, and compact map size */
-  --cl-hud-edge: 18px;
-  --cl-dock-h: 92px;
-  --cl-map-size: clamp(120px, min(28vh, 42vw - 340px), 224px);
+  /* HUD tokens: edge inset, tool bar height, the map (its window; the rim adds 16 px) clear of the tool bar */
+  --cl-hud-edge: 24px;
+  --cl-dock-h: 84px;
+  --cl-map-size: clamp(120px, min(32vh, 50vw - 346px), 244px);
 }
 @keyframes cl-pat-drift {
   from { background-position: 0 0, 0 0, 0 0; }
@@ -82,22 +84,28 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) { opacity: 0; visibility: hidden; pointer-events: none; }
 .cl-ui[data-cinema] .cl-slot:not(.cl-slot-screen) > * { pointer-events: none; }
 .cl-slot-screen > * { pointer-events: none; }
-.cl-slot-hud\\.topLeft { top: var(--cl-hud-edge); left: var(--cl-hud-edge); flex-direction: column; align-items: flex-start; }
+.cl-slot-hud\\.topLeft { top: 20px; left: var(--cl-hud-edge); flex-direction: column; align-items: flex-start; }
 .cl-slot-hud\\.topRight { top: var(--cl-hud-edge); right: var(--cl-hud-edge); flex-direction: column; align-items: flex-end; }
 .cl-slot-hud\\.top { top: var(--cl-hud-edge); left: 0; right: 0; margin: 0 auto; width: max-content; flex-direction: column; align-items: center; }
-.cl-slot-hud\\.bottomLeft { bottom: var(--cl-hud-edge); left: var(--cl-hud-edge); align-items: flex-end; }
+.cl-slot-hud\\.bottomLeft { bottom: 54px; left: var(--cl-hud-edge); align-items: flex-end; }
+/* the clock between the camera's turn buttons, across the foot of the map */
+.cl-slot-hud\\.time { bottom: 42px; left: calc(var(--cl-hud-edge) + var(--cl-map-size) / 2 + 8px); transform: translateX(-50%); align-items: center; gap: 12px; }
+.cl-slot-hud\\.time:not(:has(.cl-clock-corner)) { display: none; }
 .cl-slot-hud\\.bottomRight { bottom: var(--cl-hud-edge); right: var(--cl-hud-edge); align-items: flex-end; gap: 12px; }
 .cl-slot-hud\\.bottom { bottom: calc(var(--cl-hud-edge) + var(--cl-dock-h) + 12px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; }
 .cl-slot-hud\\.bottom > * { pointer-events: none; }
-/* the dock: one glass panel of round buttons along the bottom (the glass is a layer of its own, so a
-   button the phone layout takes out of it is placed against the screen) */
-.cl-slot-hud\\.dock { bottom: var(--cl-hud-edge); left: 0; right: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); align-items: center;
-  gap: 12px; padding: 10px 24px; border-radius: 999px; isolation: isolate; }
+/* the tool bar: glass drops side by side along the bottom — the camera, the pill of tools, the pockets */
+.cl-slot-hud\\.dock { bottom: var(--cl-hud-edge); --cl-dock-side: calc(var(--cl-hud-edge) * 2 + var(--cl-map-size) + 16px);
+  left: var(--cl-dock-side); right: var(--cl-dock-side); margin: 0 auto; width: max-content; max-width: calc(100vw - var(--cl-dock-side) * 2); align-items: center; gap: 24px; }
 .cl-slot-hud\\.dock:empty { display: none; }
-.cl-slot-hud\\.dock::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: var(--ui-glass-sheen), var(--ui-pat-stars-light) 0 0 / 24px 24px, var(--ui-glass);
-  animation: cl-pat-drift-dock 24s linear infinite;
-  -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); }
+
+/* liquid glass, as drawn in the design: the lens itself is the renderer's (\`ui.useGlass\`); over it a
+   faint pattern and a dark film, a fine dark line around. Without the renderer's glass, a frosted backdrop. */
+.cl-lg { position: relative; isolation: isolate; color: #fff; background: rgba(0, 0, 0, .16); box-shadow: 0 0 0 1px rgba(0, 0, 0, .32);
+  font-family: var(--ui-font); font-weight: 800; --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .66); }
+.cl-lg::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--lg-pat, url("${glassPattern}") 0 0 / 166px 166px); opacity: var(--lg-pat-alpha, .2); }
+.cl-ui:not([data-lglass]) .cl-lg { -webkit-backdrop-filter: blur(5px) saturate(1.3); backdrop-filter: blur(5px) saturate(1.3); }
 
 /* glass: a frosted layer under the content (text stays crisp), slowly drifting light pattern over it */
 .cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .8); }
@@ -106,33 +114,52 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   animation: cl-pat-drift-sm 20s linear infinite;
   -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur); box-shadow: var(--ui-glass-edge); -webkit-mask-box-image: none; }
 /* liquid glass drawn by the renderer under elements with \`ui.useGlass\`: their CSS glass steps aside */
-.cl-ui[data-lglass] [data-glass]::before { display: none; }
+.cl-ui[data-lglass] [data-glass]:not(.cl-lg)::before { display: none; }
 /* HUD pills & task card use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
 .cl-slot .cl-pill, .cl-task-card { --glass-bg: var(--ui-glass-dim); }
 .cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
 .cl-glass .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
 
-.cl-dock-btn { flex: none; display: grid; place-items: center; padding: 8px; border: 2px solid transparent; border-radius: 999px; color: #fff;
-  background: var(--ui-glass-btn) padding-box; cursor: pointer; pointer-events: auto; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16);
-  transition: transform .16s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, box-shadow .15s; }
-.cl-dock-btn:hover { transform: translateY(-2px) scale(1.05); background-color: rgba(0, 0, 0, .28); }
+.cl-dock-btn { flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; color: #fff; cursor: pointer; pointer-events: auto;
+  transition: transform .16s cubic-bezier(.3, 1.4, .5, 1); }
+.cl-dock-btn:hover { transform: scale(1.04); }
 .cl-dock-btn:active { transform: scale(.94); }
-.cl-dock-btn[aria-pressed='true'] { border-color: #fff; background-color: var(--ui-glass-on); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .5); }
-.cl-dock-btn.tool img { display: block; width: 56px; height: 56px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .22)); }
-.cl-dock-btn.small { background-color: var(--ui-glass-dim); }
-.cl-dock-btn.small .cl-glyph { width: 32px; height: 32px; filter: drop-shadow(0 1px 1px rgba(40, 30, 60, .3)); }
+.cl-icon { display: block; flex: none; }
+.cl-flip { transform: scaleX(-1); }
+/* a round glass button: 80 px in the tool bar, 48 px by the clock */
+.cl-dock-btn.small { padding: 24px; }
+.cl-dock-btn.small .cl-glyph { width: 32px; height: 32px; }
+.cl-slot-hud\\.time .cl-dock-btn.small { padding: 12px; }
+/* the tools: a glass pill of 60 px wells, the one in hand ringed */
+/* many tools: the pill keeps clear of the map and scrolls */
+.cl-tools { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 999px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cl-dock-btn.tool { width: 60px; height: 60px; padding: 7px; border-radius: 40px; border: 1px solid rgba(255, 255, 255, .12);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .32), rgba(0, 0, 0, 0)); }
+.cl-dock-btn.tool[aria-pressed='true'] { padding: 4px; border: 4px solid rgba(255, 255, 255, .5);
+  background: linear-gradient(180deg, rgba(0, 0, 0, .44), rgba(102, 102, 102, .44)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .24); }
+.cl-dock-btn.tool img { display: block; width: 44px; height: 44px; }
 .cl-dock-btn:focus-visible, .cl-clock:focus-visible, .cl-minimap:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
 
-/* the clock: a glass pill — big in the corner (comfortable), small at the top (minimal, phones); a tap shows the date card */
-.cl-clock { border: 0; background: none; cursor: pointer; border-radius: 999px; padding: 10px 24px; font: 900 32px/1.05 var(--ui-font);
-  font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-.cl-clock-top { display: none; padding: 10px 16px; font-size: 20px; --glass-bg: var(--ui-glass-dim); }
-.cl-ui[data-layout='minimal'] .cl-clock-top { display: block; }
-.cl-ui[data-layout='minimal'] .cl-clock-corner { display: none; }
-.cl-date-card { width: 334px; max-width: calc(100vw - 32px); padding: 22px 24px; border-radius: 40px; display: flex; flex-direction: column; gap: 8px;
-  --glass-pat: var(--ui-pat-stars-light); }
-.cl-date-title { font-size: 40px; font-weight: 900; line-height: 1.08; }
-.cl-date-sub { font-size: 21px; font-weight: 800; color: rgba(255, 255, 255, .72); }
+/* the clock: a glass pill — under the map (big screens), at the top right (phones); a tap shows the calendar */
+.cl-clock { border: 0; cursor: pointer; border-radius: 999px; padding: 12px 24px; font: 800 24px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; }
+.cl-clock-top { display: none; }
+/* two sizes of an icon: the big one here, the small one on phones */
+.cl-icon-sm { display: none; }
+/* the calendar: the date, the sign and the moon, the week */
+.cl-date-card { width: 420px; max-width: calc(100vw - 32px); padding: 24px 32px; border-radius: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  text-align: center; --lg-pat: url("${calendarPattern}") 0 0 / 320px 320px; --lg-pat-alpha: .08; transition: opacity .5s ease, transform .5s ease; }
+.cl-date-title { font-size: 32px; line-height: 1.1; white-space: nowrap; }
+.cl-date-sub { font-size: 24px; color: rgba(255, 255, 255, .66); white-space: nowrap; }
+.cl-date-week { display: flex; gap: 8px; }
+.cl-date-week span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; font-size: 12px; color: rgba(255, 255, 255, .66);
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.cl-date-week span.on { background: rgba(255, 255, 255, .16); border: 2px solid rgba(255, 255, 255, .44); }
+.cl-date-time { display: none; font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
+/* on a big screen the calendar stays up (a phone shows it when asked) */
+/* the calendar: out only when the clock is tapped */
+.cl-date-wrap { transition: opacity .35s ease, transform .35s ease, visibility .35s; }
+.cl-date-wrap:not([data-open]) { opacity: 0; transform: translateY(-6px); visibility: hidden; pointer-events: none; }
+.cl-date-card { cursor: pointer; }
 
 /* the map: a round window in a glass rim */
 .cl-minimap { position: relative; isolation: isolate; display: block; padding: 8px; border: 0; border-radius: 50%; background: none; cursor: pointer;
@@ -143,14 +170,15 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   background: radial-gradient(120% 60% at 30% 0%, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 10px 18px rgba(255, 255, 255, .2), inset 0 -10px 22px rgba(10, 40, 70, .24); }
 
-/* the minimal layout: the tools alone in a smaller dock, a smaller map */
-.cl-ui[data-layout='minimal'] { --cl-dock-h: 76px; --cl-phone-size: 132px; --cl-map-size: clamp(130px, 28vh, 230px); --cl-toast-top: var(--cl-under-clock); }
-.cl-ui[data-layout='minimal'] .cl-slot-hud\\.dock { bottom: 20px; padding: 8px 10px 8px 8px; gap: 8px; }
-.cl-ui[data-layout='minimal'] .cl-dock-btn.tool img { width: 40px; height: 40px; }
-.cl-ui[data-layout='minimal'] .cl-dock-extra { display: none; }
-/* …and while walking, nothing at all (hints, toasts and windows stay) */
-.cl-ui[data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility .6s; }
-.cl-ui[data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) > * { pointer-events: none; }
+/* no tools yet: no tool bar at all */
+.cl-slot-hud\\.dock:not(:has(.cl-tools)) > * { display: none; }
+/* the minimal layout: standing, all of it; while walking, nothing at all (toasts and windows stay) */
+.cl-ui[data-layout='minimal'][data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility .6s; }
+.cl-ui[data-layout='minimal'][data-hush] .cl-slot:not(.cl-slot-screen):not(.cl-slot-hud\\.bottom) > * { pointer-events: none; }
+/* …but for the phone when news waits in it */
+.cl-ui[data-layout='minimal'][data-hush] .cl-slot.cl-slot-hud\\.topLeft:has(.cl-phone-button[data-unread]) { opacity: 1; visibility: visible; }
+.cl-ui[data-layout='minimal'][data-hush] .cl-slot.cl-slot-hud\\.topLeft:has(.cl-phone-button[data-unread]) > * { pointer-events: auto; }
+/* the comfortable layout on the move: only the calendar steps aside */
 .cl-slot-hud\\.center { top: 50%; left: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; }
 
 .cl-pill { position: relative; isolation: isolate; border-radius: 999px; padding: 7px 16px; font-weight: 700; font-size: 14px;
@@ -342,8 +370,6 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   .cl-backdrop.left, .cl-backdrop.right { justify-content: center; align-items: flex-end; padding: 0 0 max(10px, env(safe-area-inset-bottom)); }
   .cl-backdrop.clear.left .cl-window-inner, .cl-backdrop.clear.right .cl-window-inner { max-height: calc(52dvh / var(--ui-zoom)); }
 }
-/* fingers: the touch buttons say what the keys do, the held item's key caps are not needed */
-.cl-ui[data-touch] .cl-held-keys { display: none; }
 /* a phone, either way up: what is in hand shows by its picture alone (the name sits on its tooltip) */
 @media (max-width: 560px), (max-height: 540px) { .cl-ui[data-touch] .cl-held-name { display: none; } }
 @media (max-width: 560px) {
@@ -373,92 +399,91 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft, .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { bottom: max(18px, env(safe-area-inset-bottom)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
-/* a narrower screen: a tighter dock, the clock goes up top so the corner keeps only the phone */
-@media (max-width: 1180px) {
-  .cl-ui { --cl-dock-h: 80px; --cl-toast-top: var(--cl-under-clock); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner { display: none; }
-  .cl-slot-hud\\.dock { gap: 8px; padding: 8px 14px; }
-  .cl-dock-btn.tool img { width: 44px; height: 44px; }
-  .cl-dock-btn.small .cl-glyph { width: 28px; height: 28px; }
+/* a narrower screen: a tighter tool bar, a smaller calendar */
+@media (max-width: 1020px) {
+  .cl-slot-hud\\.dock { gap: 12px; }
+  .cl-dock-btn.small { padding: 18px; }
+  .cl-date-card { width: 340px; padding: 18px 22px; gap: 10px; }
+  .cl-date-title { font-size: 26px; }
+  .cl-date-sub { font-size: 19px; }
+  .cl-date-week { gap: 5px; }
+  .cl-date-week span { width: 38px; height: 38px; }
 }
 /*
- * Phones, either way up: the clock moves to the top (small), the phone button leaves the corner (the
- * touch buttons take it). (Last, and as specific as the touch and layout rules above: it wins over them.)
+ * Phones, either way up (the phone designs): the clock and the camera button stand in the top right
+ * corner, no turn buttons (two fingers turn the camera); the calendar comes down over the top only
+ * when asked, the time on it, the rest of the top steps aside meanwhile. Walking, the map steps aside
+ * too. (Last, and as specific as the touch and layout rules above: it wins over them.)
  */
 @media (max-width: 560px), (max-height: 540px) {
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner { display: none; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.top { top: max(14px, env(safe-area-inset-top)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool img { width: 40px; height: 40px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); padding: 8px; gap: 8px; }
-  .cl-ui { --cl-dock-h: 76px; --cl-toast-top: var(--cl-under-clock); }
+  .cl-ui { --cl-top: max(12px, env(safe-area-inset-top)); --cl-right: max(12px, env(safe-area-inset-right)); --cl-bot: max(16px, env(safe-area-inset-bottom));
+    --cl-clock-w: 76px; --cl-toast-top: calc(var(--cl-top) + 48px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.top { top: var(--cl-top); left: auto; right: var(--cl-right); margin: 0; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-top { display: block; padding: 12px 16px; font-size: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-clock-corner, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.time { display: none; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { position: fixed; top: var(--cl-top); right: calc(var(--cl-right) + var(--cl-clock-w) + 10px); padding: 8px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo .cl-icon-lg { display: none; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo .cl-icon-sm { display: block; }
+  /* the camera button stays with the clock even before there are tools */
+  .cl-slot-hud\\.dock:not(:has(.cl-tools)) > .cl-dock-photo { display: grid; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); }
+  /* the calendar: only when asked, over the top of the screen */
+  .cl-date-wrap { position: fixed; top: var(--cl-top); left: max(12px, env(safe-area-inset-left)); right: var(--cl-right); z-index: 2; }
+  .cl-date-card { width: auto; max-width: none; padding: 24px 32px; gap: 12px; border: 1px solid rgba(255, 255, 255, .24); }
+  .cl-date-title { font-size: 32px; }
+  .cl-date-sub { font-size: 24px; }
+  .cl-date-week { gap: 8px; }
+  .cl-date-week span { width: 44px; height: 44px; }
+  .cl-date-time { display: block; }
+  .cl-date-week { flex-wrap: wrap; justify-content: center; }
+  .cl-ui:has(.cl-date-wrap[data-open]) :is(.cl-slot-hud\\.top, .cl-slot-hud\\.topLeft, .cl-slot-hud\\.bottomLeft, .cl-dock-photo) { opacity: 0; visibility: hidden; }
+  .cl-ui[data-hush] .cl-slot-hud\\.bottomLeft { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 /*
- * A phone held upright: the dock along the bottom with the tools alone; turning the camera and the
- * snapshot go up to the corners of the top edge, the clock between them; the map at the top right,
- * the phone at the top left; the pockets button stands over the dock; the touch buttons above the
- * dock on the right (the thumb), the hints above it on the left — the middle stays free for the player.
+ * A phone held upright: the map under the clock in the top right corner; at the bottom the pockets
+ * button over the pill of tools; the phone in the top left. The minimal layout stands a little bigger.
  */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 128px; --cl-phone-size: 84px; --cl-top: max(14px, env(safe-area-inset-top)); --cl-row2: calc(var(--cl-top) + 58px);
-    /* the bottom edge, and the room the dock of tools takes over it (none while there are no tools) */
-    --cl-bot: max(16px, env(safe-area-inset-bottom)); --cl-dock-room: 94px; }
-  .cl-ui:not(:has(.cl-dock-btn.tool)) { --cl-dock-room: 0px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { max-width: calc(100vw - 12px); }
-  /* the dock's own glass only around tools (its other buttons stand apart on the screen) */
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool)) { padding: 0; }
-  .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool))::before, .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool))::after { display: none; }
-  .cl-slot-hud\\.dock:not(:has(.cl-dock-btn.tool)) { --lglass: 0; }
-  /* toasts: over the buttons at the bottom, clear of the clock, the map and the phone up top */
-  .cl-toasts { top: auto; bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 140px); flex-direction: column-reverse; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { position: fixed; padding: 10px;
-    background: var(--ui-glass-sheen), var(--ui-glass); -webkit-backdrop-filter: var(--ui-glass-blur); backdrop-filter: var(--ui-glass-blur);
-    box-shadow: var(--ui-glass-edge); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.small .cl-glyph { width: 24px; height: 24px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl { top: var(--cl-top); left: max(16px, env(safe-area-inset-left)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr { top: var(--cl-top); left: calc(max(16px, env(safe-area-inset-left)) + 54px); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { top: var(--cl-top); right: max(16px, env(safe-area-inset-right)); }
-  /* the pockets in the bottom left corner, across from the touch buttons */
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { bottom: calc(var(--cl-bot) + var(--cl-dock-room)); left: max(16px, env(safe-area-inset-left)); padding: 14px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; top: var(--cl-row2); left: auto; right: max(12px, env(safe-area-inset-right)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: var(--cl-row2); right: auto; left: max(6px, env(safe-area-inset-left));
-    flex-direction: column; align-items: flex-start; gap: 10px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-row2) + var(--cl-map-size) + 28px); right: max(12px, env(safe-area-inset-right)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { top: calc(var(--cl-row2) + 104px); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - var(--cl-map-size) - 52px); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
-    bottom: calc(var(--cl-bot) + var(--cl-dock-room) + 76px); }
-  .cl-date-card { width: 280px; padding: 18px 20px; border-radius: 32px; }
-  .cl-date-title { font-size: 32px; }
-  .cl-date-sub { font-size: 17px; }
+  .cl-ui { --cl-map-size: 122px; }
+  .cl-ui[data-layout='minimal'] { --cl-top: max(24px, env(safe-area-inset-top)); --cl-right: max(24px, env(safe-area-inset-right)); --cl-clock-w: 103px; --cl-map-size: 159px; }
+  .cl-ui[data-layout='minimal'] .cl-clock-top { padding: 12px 24px; font-size: 20px; }
+  .cl-ui[data-layout='minimal'] .cl-dock-photo { padding: 12px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; left: auto; top: calc(var(--cl-top) + 40px); right: max(0px, env(safe-area-inset-right)); }
+  .cl-ui[data-layout='minimal'] .cl-slot-hud\\.bottomLeft { top: calc(var(--cl-top) + 46px); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100vw - 18px); flex-direction: column; gap: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { order: -1; padding: 16px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 24px); right: var(--cl-right); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(var(--cl-bot) + 180px); right: var(--cl-right); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { bottom: calc(var(--cl-bot) + 180px); }
+  .cl-toasts { top: auto; bottom: calc(var(--cl-bot) + 180px); flex-direction: column-reverse; }
 }
 /*
- * A phone on its side (a short screen): the title's logo beside its menu; in play the dock keeps the
- * tools and the pockets (two fingers turn the camera) and stands beside the map in the bottom left
- * corner, the touch buttons take the right one, the phone goes up to the top right, the hints stand
- * over the map.
+ * A phone on its side: the map in the bottom left corner, the pill of small tools and the pockets
+ * along the bottom, the phone (smaller) in the top left; the title's logo beside its menu.
  */
 @media (max-height: 540px) and (min-aspect-ratio: 11/10) {
-  .cl-ui { --cl-map-size: 104px; --cl-phone-size: 64px; }
+  .cl-ui { --cl-map-size: 104px; }
   .cl-title { flex-direction: row; justify-content: center; padding: 3vh 4vw; }
   .cl-title-side { flex-direction: row; align-items: center; text-align: left; gap: 32px; }
   .cl-title-logo { font-size: clamp(34px, 6vw, 56px); }
   .cl-title-menu { gap: 8px; width: 240px; }
   :is(.cl-ui, .cl-ui[data-touch]) .cl-title-btn { padding: 8px 20px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnl, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-turnr, :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-photo { display: none; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.small .cl-glyph { width: 24px; height: 24px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { padding: 16px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(10px, env(safe-area-inset-bottom)); left: max(10px, env(safe-area-inset-left)); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: auto; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); align-items: flex-start; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { right: calc(max(14px, env(safe-area-inset-right)) + var(--cl-phone-size) * .7 + 20px); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topLeft { max-width: calc(50vw - 80px); }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { left: calc(max(10px, env(safe-area-inset-left)) + var(--cl-map-size) + 28px); right: auto; margin: 0; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight .cl-pill { padding: 5px 12px; font-size: 13px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottom { left: max(14px, env(safe-area-inset-left)); transform: none; align-items: flex-start;
-    bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--cl-map-size) + 28px); }
-  .cl-date-card { width: 260px; padding: 14px 18px; border-radius: 28px; }
+  .cl-ui .cl-phonebtn-shot { width: 44px; height: 67px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: max(12px, env(safe-area-inset-bottom)); --cl-dock-side: calc(max(12px, env(safe-area-inset-left)) * 2 + var(--cl-map-size) + 16px); gap: 12px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-tools { padding: 8px; gap: 8px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool { width: 48px; height: 48px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-btn.tool img { width: 32px; height: 32px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { padding: 12px; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-lg { display: none; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-sm { display: block; }
+  .cl-date-wrap { left: 50%; right: auto; transform: translateX(-50%); }
+  .cl-date-wrap:not([data-open]) { transform: translate(-50%, -6px); }
+  .cl-date-card { width: 420px; padding: 16px 28px; gap: 8px; }
   .cl-date-title { font-size: 26px; }
-  .cl-date-sub { font-size: 15px; }
+  .cl-date-sub { font-size: 19px; }
+  .cl-date-week { flex-wrap: nowrap; }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.topRight { top: calc(var(--cl-top) + 52px); right: var(--cl-right); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomRight { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); right: var(--cl-right); }
 }
 `

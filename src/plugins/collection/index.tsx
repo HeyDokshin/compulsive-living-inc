@@ -109,7 +109,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Коллекции: виды рыб, насекомых и окаменелостей, энциклопедия',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'tutorial', 'daily'],
+  optionalDependsOn: ['weather', 'daily'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -239,19 +239,6 @@ export default definePlugin({
       // no daily notes
     }
 
-    // A step for the first-minutes tutorial, if it is installed.
-    try {
-      api.registry('tutorial:steps').register({
-        id: 'collection:tutorial_catch',
-        order: 75,
-        day: 2,
-        text: 'Поймайте рыбу удочкой или насекомое сачком. Всё пойманное — в энциклопедии.',
-        keys: ['collection:book'],
-        event: 'collection:caught',
-      })
-    } catch {
-      // no tutorial plugin
-    }
 
     api.commands.register({
       name: 'catch',

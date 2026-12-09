@@ -1,20 +1,25 @@
 /**
- * The HUD's layout and the dock's own buttons. The player picks how much the HUD shows (settings):
- * 'comfortable' — the full dock, a big map, the clock in the corner; 'minimal' — the tools alone, a
- * small map and clock, and nothing at all while walking (the island to look at). The dock's ends turn
- * the camera and take a picture of the island (saved as a PNG; the HUD is not in it).
+ * The HUD's layout and its own buttons. The player picks how much the HUD shows (settings):
+ * 'comfortable' — everything (on a phone the map steps aside while walking); 'minimal' — everything
+ * while standing, nothing while walking but the phone when news waits in it (the island to look at). Buttons by the clock turn the camera; the tool bar's first one takes a picture
+ * of the island (saved as a PNG; the HUD is not in it).
  */
 import { definePlugin, effect, ui, z } from '@sdk'
+import camera from './assets/camera-plus.svg'
+import cameraSmall from './assets/camera-plus-24.svg'
+import turn from './assets/refresh.svg'
 import { Calm } from './calm'
 import { setupPhotoMode } from './photo'
 
 const OPTION = 'hud:layout'
+/** Seconds without a change of place after which the player counts as standing (longer than a tick). */
+const STILL_GAP = 0.25
 
 const Config = z.object({
-  /** Seconds of walking before the minimal HUD steps aside. */
-  hushAfter: z.number().min(0).max(5).default(0.4).meta({ label: 'hush after (s)', step: 0.05 }),
+  /** Seconds of walking before the HUD steps aside. */
+  hushAfter: z.number().min(0).max(5).default(0.15).meta({ label: 'hush after (s)', step: 0.05 }),
   /** Seconds of standing still before it comes back. */
-  wakeAfter: z.number().min(0).max(5).default(0.7).meta({ label: 'wake after (s)', step: 0.05 }),
+  wakeAfter: z.number().min(0).max(10).default(3.5).meta({ label: 'wake after (s)', step: 0.1 }),
   /** Blocks per second the player must move to count as walking. */
   walkSpeed: z.number().min(0).max(5).default(0.4).meta({ step: 0.05 }),
 })
@@ -30,7 +35,7 @@ export default definePlugin({
       id: OPTION,
       order: 5,
       label: 'Интерфейс',
-      hint: 'Полный — всё под рукой. Минимальный — только инструменты, маленькие карта и часы; на ходу экран свободен.',
+      hint: 'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается через пару секунд стоя.',
       choices: [
         ['comfortable', 'Полный'],
         ['minimal', 'Минимальный'],
@@ -53,14 +58,17 @@ export default definePlugin({
       api.ui.hush.value = false
     })
 
-    // walking or standing: how far the player went since the last frame
+    // walking or standing: the player's speed between the moments it actually moved (its place
+    // changes on simulation ticks, not every drawn frame: frames in between say nothing)
     let lastX = NaN
     let lastZ = NaN
+    let since = 0
+    let speed = 0
     api.systems.add({
       id: 'calm',
       phase: 'render',
       run: ({ dt }) => {
-        if (api.ui.layout.value !== 'minimal' || dt <= 0) return
+        if (dt <= 0) return
         let x = NaN
         let z = NaN
         for (const p of api.entities.world.with('player', 'transform')) {
@@ -68,55 +76,55 @@ export default definePlugin({
           z = p.transform.z
           break
         }
-        const moved = Math.hypot(x - lastX, z - lastZ) / dt
-        lastX = x
-        lastZ = z
+        since += dt
+        if (x !== lastX || z !== lastZ) {
+          speed = Number.isNaN(lastX) ? 0 : Math.hypot(x - lastX, z - lastZ) / since
+          lastX = x
+          lastZ = z
+          since = 0
+        } else if (since > STILL_GAP) speed = 0
         // a window or a scene: the HUD is out of the way anyway, and back when it's over
         const busy = api.ui.modalOpen.value || api.ui.cinema.value
         if (busy) calm.wake()
-        const hushed = !busy && calm.step(moved > cfg.walkSpeed, dt)
+        const hushed = !busy && calm.step(speed > cfg.walkSpeed, dt)
         if (api.ui.hush.value !== hushed) api.ui.hush.value = hushed
       },
     })
 
-    // the dock's ends: turn the camera, take a picture
+    // either side of the clock: turn the camera
     const press = (action: string) => {
       api.input.hold(action, true)
       api.input.hold(action, false)
     }
     api.ui.slot(
-      'hud.dock',
+      'hud.time',
       () => (
-        <>
-          <ui.DockButton
-            title={`Повернуть камеру влево (${api.input.keyLabel('camera:rotateLeft')})`}
-            extra
-            place="turnl"
-            onClick={() => press('camera:rotateLeft')}
-          >
-            <ui.Glyph name="turn-left" />
-          </ui.DockButton>
-          <ui.DockButton
-            title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`}
-            extra
-            place="turnr"
-            onClick={() => press('camera:rotateRight')}
-          >
-            <ui.Glyph name="turn-right" />
-          </ui.DockButton>
-        </>
+        <ui.DockButton title={`Повернуть камеру влево (${api.input.keyLabel('camera:rotateLeft')})`} place="turnl" onClick={() => press('camera:rotateLeft')}>
+          <img class="cl-icon cl-flip" src={turn} width={24} height={24} alt="" />
+        </ui.DockButton>
       ),
-      { order: 0 },
+      { order: -10 },
     )
+    api.ui.slot(
+      'hud.time',
+      () => (
+        <ui.DockButton title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`} place="turnr" onClick={() => press('camera:rotateRight')}>
+          <img class="cl-icon" src={turn} width={24} height={24} alt="" />
+        </ui.DockButton>
+      ),
+      { order: 10 },
+    )
+    // the tool bar's first button: a picture of the island
     const photoMode = setupPhotoMode(api)
     api.ui.slot(
       'hud.dock',
       () => (
         <ui.DockButton title="Фоторежим" extra place="photo" onClick={() => photoMode.open()}>
-          <ui.Glyph name="camera" />
+          <img class="cl-icon cl-icon-lg" src={camera} width={32} height={32} alt="" />
+          <img class="cl-icon cl-icon-sm" src={cameraSmall} width={24} height={24} alt="" />
         </ui.DockButton>
       ),
-      { order: 20 },
+      { order: 0 },
     )
   },
 })

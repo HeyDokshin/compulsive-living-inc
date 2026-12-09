@@ -108,11 +108,6 @@ export class PostFX {
     return this.scenePass.target
   }
 
-  /** Switch camera when toggling orthographic vs. miniature perspective. */
-  setCamera(camera: Camera): void {
-    this.scenePass.camera = camera
-  }
-
   /** MSAA samples of the scene (changing them reallocates its target). */
   setSamples(samples: number): void {
     const rt = this.scenePass.target
