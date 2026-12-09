@@ -345,6 +345,9 @@ export default definePlugin({
     // the first visit of a day: Тоша tells what's new
     api.events.on('interior:changed', ({ id }) => {
       if (id !== SHOP_ROOM || newsDay === api.time.dayIndex) return
+      // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
+      if (api.services.has('onboarding:stage') && api.services.get('onboarding:stage').value !== 'done') return
+      if (api.services.has('scenes:play') && api.services.get('scenes:play').current.value) return
       newsDay = api.time.dayIndex
       news.value = true
       api.ui.open('shop:counter')
