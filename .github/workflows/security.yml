@@ -1,6 +1,8 @@
-# Security, GitHub only: known vulnerabilities in the packages the game ships with (npm audit) and
-# GitHub's code scanning (CodeQL) of the game's own code. On pull requests that change the code or
-# the packages, on main, and every Monday (new advisories appear without any change here).
+# Security, GitHub only: known vulnerabilities in the packages the game ships with (npm audit).
+# On pull requests that change the code or the packages, on main, and every Monday (new advisories
+# appear without any change here). Code scanning of the game's own code is GitHub's CodeQL default
+# setup (repository settings → Code security), not a workflow here: GitHub refuses a second CodeQL
+# configuration while the default one is on.
 name: Security
 
 on:
@@ -41,20 +43,3 @@ jobs:
       # what goes into the game file: high or critical fails
       - name: Packages in the game
         run: npm audit --omit=dev --audit-level=high
-
-  codeql:
-    name: CodeQL
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: github/codeql-action/init@v4
-        with:
-          languages: javascript-typescript, actions
-          queries: security-and-quality
-      - uses: github/codeql-action/analyze@v4
-        with:
-          category: '/language:javascript-typescript'
