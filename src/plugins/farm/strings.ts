@@ -41,7 +41,7 @@ registerStrings('en', {
   'farm.c.pumpkin': 'Pumpkin',
   'farm.c.cabbage': 'Cabbage',
   'farm.c.turnip': 'Turnip',
-  'farm.seeds': '{Name} seeds',
+  'farm.seeds': 'Seeds: {name}',
   'farm.seeds.about': 'Sow on grass: {seasons}. Grows when watered or rained on.',
   'farm.season.spring': 'in spring',
   'farm.season.summer': 'in summer',
