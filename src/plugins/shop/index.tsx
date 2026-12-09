@@ -1,22 +1,32 @@
 /**
  * The market stall and Тоша, the red panda who runs it. Shelves are data (content/shop/shop.shelves.json5):
  * each takes goods by tag and shows a few of them per day — the same all day, new tomorrow — with a
- * daily stock. Buying spends bells from the `economy:wallet`. From the counter you can also open the
- * sell box and today's market prices.
+ * daily stock. The shop has five levels (content/shop/shop.levels.json5): each shows more on its
+ * shelves, the last adds whole catalogues of wallpapers and floors. Each purchase is asked about
+ * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
+ * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
-import { setupShopRoom } from './room'
-import { pickDaily } from './stock'
+import { nextLevel, shelfCount } from './levels'
+import { SHOP_ROOM, setupShopRoom } from './room'
 
 export interface ShelfDef extends RegistryEntry {
   name: string
   tag?: string
   items?: string[]
   count: number
+  /** How many it shows at each level (0 all, −1 not yet); none: the same at every level. */
+  levels?: number[]
   stock: number
   markup: number
   order: number
+}
+
+export interface LevelDef extends RegistryEntry {
+  level: number
+  bells: number
+  items: Array<{ item: string; count: number }>
 }
 
 export interface DialogueDef extends RegistryEntry {
@@ -33,6 +43,14 @@ export interface Shop {
   /** Today's shelves: item ids with price and how many are left (Infinity = no limit). */
   today(): Array<{ shelf: ShelfDef; goods: Array<{ id: string; price: number; left: number }> }>
   buy(actor: Entity, itemId: string): 'ok' | 'poor' | 'full' | 'sold_out' | 'unknown'
+  /** The shop's level, 1–5. */
+  level(): number
+  /** What the next level asks (null: the biggest already). */
+  next(): LevelDef | null
+  /** Grow the shop a level: takes the bells and materials. */
+  upgrade(actor: Entity): 'ok' | 'short' | 'max'
+  /** Ask about buying a thing (Тоша names the price; it's bought only on a yes). */
+  ask(itemId: string): void
 }
 
 declare module '@sdk' {
@@ -42,12 +60,14 @@ declare module '@sdk' {
   interface Registries {
     'shop:shelves': ShelfDef
     'shop:dialogue': DialogueDef
+    'shop:levels': LevelDef
   }
   interface Services {
     'shop:counter': Shop
   }
   interface GameEvents {
     'shop:bought': { id: string; price: number }
+    'shop:upgraded': { level: number }
   }
 }
 
@@ -61,6 +81,9 @@ const Config = z.object({
   keeperScale: z.number().min(0.3).max(3).default(1.2).meta({ label: 'keeper scale', step: 0.05 }),
   typeSpeed: z.number().min(0.005).max(0.2).default(0.026).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
+  /** Inside, Тоша keeps this far from you (cells), behind and to the side. */
+  followGap: z.number().min(0.8).max(4).default(1.4).meta({ label: 'follow gap', step: 0.1 }),
+  followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
 })
 
 export default definePlugin({
@@ -81,20 +104,36 @@ export default definePlugin({
         tag: z.string().optional(),
         items: z.array(z.string()).optional(),
         count: z.number().int().min(0).default(0),
+        levels: z.array(z.number().int().min(-1)).optional(),
         stock: z.number().int().min(0).default(0),
         markup: z.number().min(0).default(1),
         order: z.number().default(0),
       }) as never,
     )
     api.createRegistry<DialogueDef>('shop:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }) as never)
+    const levels = api.createRegistry<LevelDef>(
+      'shop:levels',
+      z.looseObject({
+        id: z.string(),
+        level: z.number().int().min(2).max(5),
+        bells: z.number().int().min(0),
+        items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
+      }) as never,
+    )
     api.components.define('shopStall', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
     const inventory = () => api.services.get('items:inventory')
     const items = api.registry('items')
 
-    // Bought today, per item (reset each day); whether we've met.
+    // Bought today, per item (reset each day); whether we've met; the shop's level; the day Тоша last
+    // told what's new.
     let day = -1
     let met = false
+    let level = 1
+    let newsDay = -1
+    /** A thing Тоша is asking about (bought on a yes), and whether she opens with the day's news. */
+    const asking = signal<string | null>(null)
+    const news = signal(false)
     const bought = new Map<string, number>()
     const version = signal(0)
     const roll = () => {
@@ -103,17 +142,27 @@ export default definePlugin({
       bought.clear()
       version.value++
     }
-    api.save.register<{ day: number; bought: Record<string, number>; met: boolean }>({
-      version: 1,
-      save: () => ({ day, bought: Object.fromEntries(bought), met }),
+    type Saved = { day: number; bought: Record<string, number>; met: boolean; level: number; newsDay: number }
+    api.save.register<Saved>({
+      version: 2,
+      save: () => ({ day, bought: Object.fromEntries(bought), met, level, newsDay }),
+      // v1 had no levels: the shop as it was is the first one
+      migrate: (d) => ({ level: 1, newsDay: -1, ...(d as Omit<Saved, 'level' | 'newsDay'>) }),
       load: (d) => {
         day = d.day
         met = d.met
+        level = d.level
+        newsDay = d.newsDay
         bought.clear()
         for (const [id, n] of Object.entries(d.bought)) bought.set(id, n)
       },
     })
     api.events.on('time:day', roll)
+    api.events.on('session:started', () => {
+      if (api.save.hasData) return
+      level = 1
+      newsDay = -1
+    })
 
     const shop: Shop = {
       keeper: () => (room.inside() ? room.keeper() : keeper),
@@ -123,9 +172,13 @@ export default definePlugin({
         return shelves
           .all()
           .sort((a, b) => a.order - b.order)
-          .map((shelf) => {
+          .flatMap((shelf) => {
+            const count = shelfCount(shelf, level)
+            return count === null ? [] : [{ shelf, count }]
+          })
+          .map(({ shelf, count }) => {
             const pool = (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : [])).filter((id) => items.has(id)).sort()
-            const ids = shelf.count > 0 ? pickDaily(pool, shelf.count, api.world.seed, api.time.dayIndex, shelf.id) : pool
+            const ids = count > 0 ? pickDaily(pool, count, api.world.seed, api.time.dayIndex, shelf.id) : pool
             return {
               shelf,
               goods: ids.map((id) => ({
@@ -152,6 +205,25 @@ export default definePlugin({
         api.events.emit('shop:bought', { id, price: g.price })
         api.audio.play('economy:coins')
         return 'ok'
+      },
+      level: () => level,
+      next: () => nextLevel(levels.all(), level),
+      upgrade: (actor) => {
+        const n = shop.next()
+        if (!n) return 'max'
+        const inv = inventory()
+        if (wallet().bells.value < n.bells || n.items.some((it) => inv.count(actor, it.item) < it.count)) return 'short'
+        wallet().spend(n.bells)
+        for (const it of n.items) inv.remove(actor, it.item, it.count)
+        level = n.level
+        version.value++
+        api.events.emit('shop:upgraded', { level })
+        api.audio.play('economy:coins')
+        return 'ok'
+      },
+      ask: (id) => {
+        asking.value = id
+        api.ui.open('shop:counter')
       },
     }
     api.services.provide('shop:counter', shop)
@@ -262,7 +334,24 @@ export default definePlugin({
     })
 
     // inside the shop: goods on the shelves, Tosha behind the counter
-    const room = setupShopRoom(api, { shop, version, keeperScale: cfg.keeperScale, onCounter: () => void api.ui.open('shop:counter'), talking: () => talking })
+    const room = setupShopRoom(api, {
+      shop,
+      version,
+      keeperScale: cfg.keeperScale,
+      follow: { gap: cfg.followGap, speed: cfg.followSpeed },
+      onCounter: () => void api.ui.open('shop:counter'),
+      talking: () => talking,
+    })
+    // the first visit of a day: Тоша tells what's new
+    api.events.on('interior:changed', ({ id }) => {
+      if (id !== SHOP_ROOM || newsDay === api.time.dayIndex) return
+      // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
+      if (api.services.has('onboarding:stage') && api.services.get('onboarding:stage').value !== 'done') return
+      if (api.services.has('scenes:play') && api.services.get('scenes:play').current.value) return
+      newsDay = api.time.dayIndex
+      news.value = true
+      api.ui.open('shop:counter')
+    })
     api.registry('interactions').register({
       id: 'shop:talk',
       entity: 'shopStall',
@@ -289,6 +378,8 @@ export default definePlugin({
             met = true
             return first
           }}
+          asking={asking}
+          news={news}
           setTalking={(on) => void (talking = on)}
           typeSpeed={cfg.typeSpeed}
           voicePitch={cfg.voicePitch}
@@ -323,7 +414,7 @@ export default definePlugin({
           .today()
           .map(
             (s) =>
-              `${s.shelf.name}: ${s.goods.map((g) => `${items.get(g.id)?.name ?? g.id} ${g.price}🔔${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`,
+              `${s.shelf.name}: ${s.goods.map((g) => `${items.get(g.id)?.name ?? g.id} ${g.price}🪙${Number.isFinite(g.left) ? ` (${g.left})` : ''}`).join(', ')}`,
           )
           .join('\n')
       },

@@ -1,0 +1,65 @@
+// What the shared kitchen's stove cooks. Each dish is an item too (kitchen:<short>), named by the key
+// kitchen.d.<short>. kind: dish or drink; ware: the dishware model (bowl, plate, cup, pie, jar, bread)
+// recolored with the food (f) and its shade (F). Ingredients name an item or a tag.
+// learn: start — known from the beginning · errand — an errand's reward · villager — told by a neighbour
+// when they're given something from the garden or the kitchen · explore — written down on the island's
+// finds (atlas pages, museum donations). seasons: which seasonal table it belongs to; tags: extra tags (soups).
+{
+  entries: [
+    // --- known from the start
+    { id: 'kitchen:carrot_salad', short: 'carrot_salad', kind: 'dish', ware: 'plate', f: '#f48a3a', F: '#7cc45a', learn: 'start', seasons: ['spring', 'autumn'], price: 220,
+      ingredients: [{ item: 'farm:carrot', count: 2 }] },
+    { id: 'kitchen:baked_potato', short: 'baked_potato', kind: 'dish', ware: 'plate', f: '#d9b07a', F: '#fff1c4', learn: 'start', seasons: ['spring', 'summer'], price: 200,
+      ingredients: [{ item: 'farm:potato', count: 2 }] },
+    { id: 'kitchen:tomato_soup', short: 'tomato_soup', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#e8503a', F: '#fff6ea', learn: 'start', seasons: ['summer'], price: 300,
+      ingredients: [{ item: 'farm:tomato', count: 3 }] },
+    { id: 'kitchen:fish_soup', short: 'fish_soup', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#f2d9a0', F: '#f48a3a', learn: 'start', seasons: ['winter'], price: 380,
+      ingredients: [{ tag: '#collection:fish', count: 1 }, { item: 'farm:potato', count: 1 }] },
+    { id: 'kitchen:bread', short: 'bread', kind: 'dish', ware: 'bread', f: '#f6dca0', F: '#d9984e', learn: 'start', seasons: ['autumn'], price: 180,
+      ingredients: [{ item: 'farm:wheat', count: 3 }] },
+    { id: 'kitchen:strawberry_jam', short: 'strawberry_jam', kind: 'dish', ware: 'jar', f: '#e23a52', F: '#c92f44', learn: 'start', seasons: ['spring'], price: 280,
+      ingredients: [{ item: 'farm:strawberry', count: 3 }] },
+    { id: 'kitchen:fruit_juice', short: 'fruit_juice', kind: 'drink', ware: 'cup', f: '#ffb347', F: '#ffb347', learn: 'start', seasons: ['summer'], price: 260,
+      ingredients: [{ tag: '#core:fruits', count: 2 }] },
+    { id: 'kitchen:flower_tea', short: 'flower_tea', kind: 'drink', ware: 'cup', f: '#d6a46a', F: '#d6a46a', learn: 'start', seasons: ['spring', 'winter'], price: 160,
+      ingredients: [{ tag: '#garden:flowers', count: 2 }] },
+
+    // --- errands' rewards
+    { id: 'kitchen:pea_soup', short: 'pea_soup', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#9ad86a', F: '#f48a3a', learn: 'errand', seasons: ['spring'], price: 340,
+      ingredients: [{ item: 'farm:pea', count: 3 }, { item: 'farm:carrot', count: 1 }] },
+    { id: 'kitchen:corn_chowder', short: 'corn_chowder', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#f7e08a', F: '#f7c32a', learn: 'errand', seasons: ['summer'], price: 380,
+      ingredients: [{ item: 'farm:corn', count: 2 }, { item: 'farm:potato', count: 1 }] },
+    { id: 'kitchen:popcorn', short: 'popcorn', kind: 'dish', ware: 'bowl', f: '#fff6d8', F: '#f7d14a', learn: 'errand', seasons: ['summer'], price: 240,
+      ingredients: [{ item: 'farm:corn', count: 2 }] },
+    { id: 'kitchen:berry_pie', short: 'berry_pie', kind: 'dish', ware: 'pie', f: '#e23a52', F: '#e8b06a', learn: 'errand', seasons: ['spring', 'summer'], price: 520,
+      ingredients: [{ item: 'farm:strawberry', count: 2 }, { item: 'farm:wheat', count: 2 }] },
+    { id: 'kitchen:pumpkin_pie', short: 'pumpkin_pie', kind: 'dish', ware: 'pie', f: '#f59a3a', F: '#e8b06a', learn: 'errand', seasons: ['autumn'], price: 600,
+      ingredients: [{ item: 'farm:pumpkin', count: 1 }, { item: 'farm:wheat', count: 2 }] },
+    { id: 'kitchen:cabbage_rolls', short: 'cabbage_rolls', kind: 'dish', ware: 'plate', f: '#cfeaa0', F: '#f2523e', learn: 'errand', seasons: ['autumn', 'winter'], price: 480,
+      ingredients: [{ item: 'farm:cabbage', count: 1 }, { item: 'farm:wheat', count: 1 }, { item: 'farm:carrot', count: 1 }] },
+    { id: 'kitchen:pumpkin_soup', short: 'pumpkin_soup', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#f59a3a', F: '#fff1dc', learn: 'errand', seasons: ['autumn'], price: 460,
+      ingredients: [{ item: 'farm:pumpkin', count: 1 }, { item: 'farm:carrot', count: 1 }] },
+    { id: 'kitchen:turnip_stew', short: 'turnip_stew', kind: 'dish', ware: 'bowl', f: '#efe2c8', F: '#c784c0', learn: 'errand', seasons: ['winter'], price: 420,
+      ingredients: [{ item: 'farm:turnip', count: 2 }, { item: 'farm:potato', count: 1 }] },
+
+    // --- told by neighbours
+    { id: 'kitchen:grilled_fish', short: 'grilled_fish', kind: 'dish', ware: 'plate', f: '#c9a070', F: '#ffd34d', learn: 'villager', seasons: ['summer'], price: 520,
+      ingredients: [{ tag: '#collection:fish', count: 1 }, { tag: '#core:fruits', count: 1 }] },
+    { id: 'kitchen:fruit_tart', short: 'fruit_tart', kind: 'dish', ware: 'pie', f: '#ffb38a', F: '#e8b06a', learn: 'villager', seasons: ['summer', 'autumn'], price: 560,
+      ingredients: [{ tag: '#core:fruits', count: 2 }, { item: 'farm:wheat', count: 2 }] },
+    { id: 'kitchen:strawberry_smoothie', short: 'strawberry_smoothie', kind: 'drink', ware: 'cup', f: '#f48aa0', F: '#f48aa0', learn: 'villager', seasons: ['spring', 'summer'], price: 340,
+      ingredients: [{ item: 'farm:strawberry', count: 2 }, { tag: '#core:fruits', count: 1 }] },
+    { id: 'kitchen:vegetable_stew', short: 'vegetable_stew', kind: 'dish', ware: 'bowl', f: '#d9984e', F: '#f48a3a', learn: 'villager', seasons: ['autumn', 'winter'], price: 520,
+      ingredients: [{ item: 'farm:carrot', count: 1 }, { item: 'farm:potato', count: 1 }, { item: 'farm:cabbage', count: 1 }] },
+
+    // --- written down on the island's finds
+    { id: 'kitchen:island_paella', short: 'island_paella', kind: 'dish', ware: 'plate', f: '#f7c94a', F: '#e8503a', learn: 'explore', seasons: ['summer'], price: 700,
+      ingredients: [{ item: 'farm:corn', count: 1 }, { item: 'farm:tomato', count: 1 }, { tag: '#collection:fish', count: 1 }] },
+    { id: 'kitchen:harvest_porridge', short: 'harvest_porridge', kind: 'dish', ware: 'bowl', f: '#f2c47a', F: '#f59a3a', learn: 'explore', seasons: ['autumn'], price: 440,
+      ingredients: [{ item: 'farm:wheat', count: 2 }, { item: 'farm:pumpkin', count: 1 }] },
+    { id: 'kitchen:winter_borscht', short: 'winter_borscht', kind: 'dish', ware: 'bowl', tags: ['kitchen:soups'], f: '#b8325a', F: '#fff6ea', learn: 'explore', seasons: ['winter'], price: 560,
+      ingredients: [{ item: 'farm:cabbage', count: 1 }, { item: 'farm:turnip', count: 1 }, { item: 'farm:carrot', count: 1 }] },
+    { id: 'kitchen:herbal_cordial', short: 'herbal_cordial', kind: 'drink', ware: 'jar', f: '#c784c0', F: '#c784c0', learn: 'explore', seasons: ['winter', 'spring'], price: 480,
+      ingredients: [{ tag: '#garden:flowers', count: 2 }, { tag: '#core:fruits', count: 1 }, { item: 'farm:strawberry', count: 1 }] },
+  ],
+}

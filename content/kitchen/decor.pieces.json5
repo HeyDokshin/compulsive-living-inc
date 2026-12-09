@@ -1,0 +1,13 @@
+// The shared kitchen's stove: one stands near the middle of the island; more can be set out anywhere.
+{
+  entries: [
+    {
+      id: 'kitchen:stove', name: 'Печка', description: 'Общая кухня острова: здесь готовят из урожая.', model: 'kitchen:stove', price: 900, blocker: true,
+      glow: { color: '#ffb347', size: 2.2, y: 0.4, flicker: true },
+      variants: [
+        { id: 'brick', name: 'кирпичная', palette: { b: '#d9876a', B: '#c4705a' } },
+        { id: 'white', name: 'белёная', palette: { b: '#f4efe6', B: '#e2d9cc' } },
+      ],
+    },
+  ],
+}

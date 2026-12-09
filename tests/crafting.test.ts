@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { have, plan, tally, type HasTag } from '../src/plugins/crafting/recipes'
+import { have, plan, tally, type HasTag } from '../src/engine/items/recipes'
 import { demand, formatDemand } from '../src/plugins/economy/market'
-import { pickDaily } from '../src/plugins/shop/stock'
+import { pickDaily } from '../src/engine/util/daily'
 
 const tags: Record<string, string[]> = { 'garden:rose_red': ['garden:flowers'], 'garden:tulip_white': ['garden:flowers'], 'core:apple': ['core:fruits'] }
 const hasTag: HasTag = (id, tag) => !!tags[id]?.includes(tag.replace('#', ''))

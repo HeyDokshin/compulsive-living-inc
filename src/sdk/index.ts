@@ -39,6 +39,8 @@ export type {
   Services,
 } from '../engine/types'
 export type { ItemDef } from '../engine/items/defs'
+export { have, matches, plan, tally, type HasTag, type Ingredient } from '../engine/items/recipes'
+export { pickDaily } from '../engine/util/daily'
 export type { InteractionDef, InteractionContext } from '../engine/interact/Interactions'
 export type { HudLayout, UiSlot, WindowDef } from '../engine/ui/UiHost'
 export type { Notice } from '../engine/ui/notices'

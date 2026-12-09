@@ -10,7 +10,7 @@
  * a new island and kept here until Тоша gives it back. Капа and Ося are entities only for a while:
  * they are tagged `introActor` and cleared away when an island is loaded.
  */
-import { definePlugin, signal, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, signal, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
 import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
 import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
 
@@ -20,6 +20,10 @@ declare module '@sdk' {
   interface Components {
     /** Someone of the introduction (Капа, Ося): cleared away when an island is loaded. */
     introActor?: { role: string }
+  }
+  interface Services {
+    /** Where the introduction is now (`done`: over, or an island from before it). */
+    'onboarding:stage': ReadonlySignal<Stage>
   }
   interface GameEvents {
     /** The introduction moved on (`done`: the island is the player's own). */
@@ -143,6 +147,7 @@ export default definePlugin({
     /** False once the plugin is unloaded (scenes it awaited end then: don't act on their endings). */
     let alive = true
     const stage = signal<Stage>('done')
+    api.services.provide('onboarding:stage', stage)
     api.save.register<Saved>({
       version: 1,
       save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),

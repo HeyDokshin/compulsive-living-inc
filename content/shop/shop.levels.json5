@@ -1,0 +1,9 @@
+// The shop's levels beyond the first: what Тоша needs to grow it (bells and materials). Five in all.
+{
+  entries: [
+    { id: 'shop:level2', level: 2, bells: 20000, items: [{ item: 'core:wood', count: 20 }, { item: 'core:stone', count: 10 }] },
+    { id: 'shop:level3', level: 3, bells: 60000, items: [{ item: 'core:wood', count: 30 }, { item: 'nature:iron', count: 10 }] },
+    { id: 'shop:level4', level: 4, bells: 120000, items: [{ item: 'core:stone', count: 30 }, { item: 'nature:iron', count: 20 }] },
+    { id: 'shop:level5', level: 5, bells: 250000, items: [{ item: 'core:wood', count: 50 }, { item: 'core:stone', count: 50 }, { item: 'nature:iron', count: 30 }] },
+  ],
+}

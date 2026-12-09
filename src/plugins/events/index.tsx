@@ -291,7 +291,7 @@ function GuestTalk({
                 <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={items.get(s.item)?.name} onClick={() => buy(s.item, s.price)} />
                 <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(s.item)?.name ?? s.item}</span>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : '#d9774a' }}>
-                  {s.price.toLocaleString('ru-RU')} 🔔
+                  {s.price.toLocaleString('ru-RU')} 🪙
                 </span>
               </div>
             ))}

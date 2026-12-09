@@ -566,7 +566,7 @@ export default definePlugin({
           if (s.debt > 0)
             return {
               icon: '🏠',
-              text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🔔. Платить можно у почтового ящика.`,
+              text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
             }
           return levelDef(s.level + 1) ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
         },
@@ -636,13 +636,13 @@ function Mailbox(props: {
       <div>
         <div style={{ fontWeight: 800, fontSize: '16px' }}>{cur?.name ?? 'Дом'}</div>
         <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          Комната {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} · в кошельке {fmt(bells)} 🔔
+          Комната {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} · в кошельке {fmt(bells)} 🪙
         </div>
       </div>
       {s.debt > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div>
-            Кредит за дом: <b>{fmt(s.debt)} 🔔</b>. Процентов нет, сроков тоже — платите, когда удобно.
+            Кредит за дом: <b>{fmt(s.debt)} 🪙</b>. Процентов нет, сроков тоже — платите, когда удобно.
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {[1000, 10000].map((n) => (
@@ -661,7 +661,7 @@ function Mailbox(props: {
       ) : next ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div style={{ fontSize: '13px' }}>
-            Следующий: <b>{next.name}</b>, комната {next.room.w}×{next.room.d}. Кредит {fmt(next.cost)} 🔔.
+            Следующий: <b>{next.name}</b>, комната {next.room.w}×{next.room.d}. Кредит {fmt(next.cost)} 🪙.
             {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>Сначала выплатите текущий кредит.</div>}
           </div>
           <ui.Button disabled={s.debt > 0} onClick={build}>

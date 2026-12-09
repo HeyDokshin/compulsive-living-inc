@@ -1,0 +1,8 @@
+// A pan sizzling, then a soft lid tap.
+[
+  { id: 'kitchen:sizzle', volume: 0.7, pitchJitter: 0.05, layers: [
+    { wave: 'noise', duration: 0.55, gain: 0.16, attack: 0.02, filter: { type: 'highpass', freq: 3200, q: 0.7 } },
+    { wave: 'noise', duration: 0.4, gain: 0.08, delay: 0.1, filter: { type: 'bandpass', freq: 5200, q: 1.5 } },
+    { wave: 'triangle', freq: 660, freqEnd: 520, duration: 0.08, gain: 0.1, delay: 0.55 },
+  ] },
+]

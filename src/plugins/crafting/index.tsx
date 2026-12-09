@@ -3,11 +3,12 @@
  * (you choose its color) or a plain item, from items or tags. Some are known from the start, the
  * rest come on recipe cards (`crafting:card_<name>`, sold in the shop) — hold one and press the
  * action key to learn it. Paint repaints a decor piece in another color.
- * A workbench stands near the middle of every new island.
+ * The workbench is given once the introduction is over: Капа sets it down next to the player and
+ * teaches a recipe card and the first thing made (`crafting:lesson`). The lesson is claimed, so going
+ * back in time doesn't give it again; islands from before it simply have their bench.
  */
-import { definePlugin, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
-import type { Ingredient } from './recipes'
 
 export interface RecipeDef extends RegistryEntry {
   /** A decor piece (pick a color when crafting)… */
@@ -57,6 +58,10 @@ const Config = z.object({
   paint: z.string().default('crafting:paint'),
   /** Keep this many cells around the starting workbench free of big buildings. */
   clearance: z.number().int().min(0).max(10).default(4).meta({ step: 1 }),
+  /** The lesson's recipe (a card one: learned from the card it gives). */
+  lessonRecipe: z.string().default('crafting:bonfire'),
+  /** After the introduction, the lesson waits this long (s) outdoors. */
+  lessonDelay: z.number().min(0).max(60).default(2.5).meta({ label: 'lesson delay (s)', step: 0.5 }),
 })
 export type CraftingConfig = z.infer<typeof Config>
 
@@ -68,19 +73,24 @@ export default definePlugin({
   description: 'Крафт: верстак, рецепты и открытки с рецептами, перекраска поделок',
   dependsOn: ['items', 'decor'],
   // placed after the museum, the shop and the sell box so the workbench doesn't take their spots
-  optionalDependsOn: ['museum', 'economy', 'shop', 'daily'],
+  optionalDependsOn: ['museum', 'economy', 'shop', 'daily', 'onboarding', 'scenes'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const recipes = api.createRegistry<RecipeDef>('crafting:recipes', RecipeSchema as never)
     const decor = () => api.services.get('decor:pieces')
     const known = new Set<string>()
-    api.save.register<string[]>({
-      version: 1,
-      save: () => [...known],
-      load: (ids) => {
+    /** An island from before the lesson (its bench was already there): the lesson counts as had. */
+    let before = false
+    api.save.register<{ known: string[]; before?: boolean }>({
+      version: 2,
+      save: () => ({ known: [...known], before }),
+      // v1 was the known recipes alone, on islands that had their bench from the start
+      migrate: (d) => ({ known: d as string[], before: true }),
+      load: (d) => {
         known.clear()
-        for (const id of ids) known.add(id)
+        for (const id of d.known) known.add(id)
+        before = !!d.before
       },
     })
 
@@ -172,18 +182,22 @@ export default definePlugin({
       component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} book={book} resultName={resultName} />,
     })
 
-    // A workbench near the middle of a new island (and of older saves that have none).
+    // --- the workbench and the lesson ------------------------------------------------------------------
     const benches = () => [...api.entities.world.with('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
-    const placeBench = () => {
-      const cx = Math.floor(api.world.sizeX / 2)
-      const cz = Math.floor(api.world.sizeZ / 2)
+    const players = api.entities.world.with('player', 'transform')
+    const player = () => {
+      for (const p of players) return p
+      return undefined
+    }
+    /** A free spot for the bench, nearest to (cx, cz) going outwards from `from` cells away. */
+    const placeBench = (cx = Math.floor(api.world.sizeX / 2), cz = Math.floor(api.world.sizeZ / 2), from = 3) => {
       const ok = (x: number, z: number) => {
         for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (decor().freeCell(x + dx, z + dz) === null) return false
         const r = cfg.clearance
         for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((api.world.blockerAt(x + dx, z + dz)?.blocker?.w ?? 1) > 1) return false
         return true
       }
-      for (let r = 3; r < api.world.sizeX / 2; r++)
+      for (let r = from; r < api.world.sizeX / 2; r++)
         for (let dz = -r; dz <= r; dz++)
           for (let dx = -r; dx <= r; dx++) {
             if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !ok(cx + dx, cz + dz)) continue
@@ -191,15 +205,80 @@ export default definePlugin({
           }
       return null
     }
+    const LESSON = 'crafting:lesson'
+    const intro = () => (api.services.has('onboarding:stage') ? api.services.get('onboarding:stage').value : 'done')
+    const scenes = () => (api.services.has('scenes:play') ? api.services.get('scenes:play') : null)
+    let lessonOn = false
+    let lessonTimer: ReturnType<typeof setTimeout> | undefined
+    /** The lesson's end (or its skip): the bench stays, the card is known, and it's never given again. */
+    const finishLesson = () => {
+      lessonOn = false
+      api.time.claim(LESSON)
+      const p = player()
+      if (p && !benches().length) placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
+      book.learn(cfg.lessonRecipe)
+      void api.save.saveNow()
+    }
+    const lesson = async (again = false) => {
+      const p = player()
+      const s = scenes()
+      if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return
+      // no scenes (a mod took them away): just the bench
+      if (!s) return finishLesson()
+      if (s.current.value) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
+      const bench = benches()[0] ?? placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
+      if (!bench) return api.log.warn('no place for the workbench')
+      lessonOn = true
+      made.clear()
+      const card = cardId(cfg.lessonRecipe)
+      const recipe = recipes.get(cfg.lessonRecipe)
+      await s.play(LESSON, {
+        actors: { bench },
+        actions: {
+          card: () => {
+            const inv = inventory()
+            if (!book.knows(cfg.lessonRecipe) && !inv.count(p, card)) inv.add(p, card, 1, { fresh: true })
+            for (const ing of recipe?.ingredients ?? []) {
+              const lack = ing.item ? ing.count - inv.count(p, ing.item) : 0
+              if (ing.item && lack > 0) inv.add(p, ing.item, lack)
+            }
+          },
+          done: finishLesson,
+        },
+        tasks: {
+          'crafting:learn': { check: () => book.knows(cfg.lessonRecipe) },
+          'crafting:make': { check: () => made.has(cfg.lessonRecipe) },
+        },
+      })
+      if (lessonOn) finishLesson()
+    }
+    /** Recipes made since the lesson began (its last task watches for its own). */
+    const made = new Set<string>()
+    api.events.on('crafting:crafted', ({ recipe }) => void made.add(recipe))
+    const later = () => {
+      clearTimeout(lessonTimer)
+      lessonTimer = setTimeout(() => void lesson(), cfg.lessonDelay * 1000)
+    }
+    api.events.on('onboarding:stage', ({ stage }) => stage === 'done' && later())
+    api.events.on('interior:changed', ({ id }) => id === null && !api.time.claimed(LESSON) && later())
     api.events.on('session:started', () => {
-      if (!api.save.hasData && !benches().length && !placeBench()) api.log.warn('no place for the workbench')
+      lessonOn = false
+      if (!api.save.hasData) before = false
+      if (before) api.time.claim(LESSON)
+      if (!api.time.claimed(LESSON)) later()
     })
+    api.onDispose(() => clearTimeout(lessonTimer))
 
     api.commands.register({
       name: 'recipes',
-      description: 'Рецепты: recipes (список) · recipes all (выучить все)',
-      usage: '[all]',
+      description: 'Рецепты: recipes (список) · recipes all (выучить все) · recipes lesson (урок у верстака ещё раз)',
+      usage: '[all | lesson]',
       run: ([what]) => {
+        if (what === 'lesson') {
+          known.delete(cfg.lessonRecipe)
+          void lesson(true)
+          return 'урок начинается'
+        }
         if (what === 'all') for (const r of recipes.all()) known.add(r.id)
         return recipes
           .all()

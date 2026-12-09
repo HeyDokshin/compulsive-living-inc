@@ -1,21 +1,28 @@
 // What Тоша, the red panda at the stall, says. One line per topic is picked at random.
 // A line may start with a face tag ([joy], [worried], [thinking]…): the speaker's face shows it, players never see it.
-// {name}, {price}, {bells} are filled in by the shop plugin.
+// {name}, {price}, {bells}, {goods}, {cost} are filled in by the shop plugin.
 {
   entries: [
     { id: 'shop:greet_first', lines: ['Привет-привет! Я Тоша, у меня тут лавка. Каждое утро привожу что-нибудь новенькое — заглядывай!'] },
     { id: 'shop:greet', lines: [
       'О, покупатель! Смотри, что сегодня привезла.',
       'Привет! Сегодня на полках кое-что интересное.',
-      'Заходи-заходи! Колокольчики любят движение.',
+      'Заходи-заходи! Свистульки любят движение.',
       'Утро доброе — или уже не утро? Всё равно добро пожаловать!',
     ] },
     { id: 'shop:browse', lines: ['[happy] Выбирай, не торопись.', 'Всё свежее, всё сегодняшнее!'] },
     { id: 'shop:thanks', lines: ['«{name}» — отличный выбор!', 'Держи! «{name}» тебе точно пригодится.', 'Спасибо за покупку! Приходи ещё.'] },
-    { id: 'shop:poor', lines: ['[worried] Ой, не хватает колокольчиков. «{name}» стоит {price}, а у тебя {bells}.', '[worried] Колокольчиков маловато… Может, продашь что-нибудь в ящик?'] },
+    { id: 'shop:poor', lines: ['[worried] Ой, не хватает свистулек. «{name}» стоит {price}, а у тебя {bells}.', '[worried] Свистулек маловато… Может, продашь что-нибудь в ящик?'] },
     { id: 'shop:full', lines: ['Карманы-то полные! Освободи местечко.'] },
     { id: 'shop:sold_out', lines: ['Это на сегодня закончилось. Завтра привезу что-то другое!'] },
     { id: 'shop:market', lines: ['[wink] Слушай, что говорят на рынке.', '[wink] Я тут кое-что слышала про цены!'] },
+    { id: 'shop:news', lines: ['[happy] С добрым днём! Сегодня привезла: {goods}. Посмотришь?', '[happy] Новинки дня: {goods}. Заходи, полки ждут!'] },
+    { id: 'shop:confirm', lines: ['«{name}» — {price} 🪙. Берёшь?', '[thinking] «{name}» за {price} 🪙. Заворачивать?'] },
+    { id: 'shop:cancel', lines: ['Хорошо, пусть пока полежит.', 'Как скажешь! Может, что-то другое?'] },
+    { id: 'shop:upgrade', lines: ['[thinking] Хочу лавку побольше! Нужно {cost}. Поможешь?'] },
+    { id: 'shop:upgrade_short', lines: ['[worried] Пока не хватает: {cost}. Ничего, я подожду!'] },
+    { id: 'shop:upgraded', lines: ['[joy] Ура! Лавка стала больше — завтра… нет, прямо сейчас новые полки!'] },
+    { id: 'shop:max', lines: ['[happy] Лавка теперь самая большая на свете. Спасибо тебе!'] },
     { id: 'shop:bye', lines: ['Пока-пока!', 'Заходи завтра — будет новое!', 'Удачи на острове!'] },
   ],
 }

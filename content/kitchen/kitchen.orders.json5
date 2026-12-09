@@ -1,0 +1,14 @@
+// A season's order set for the island's table: open only in its season, handed in bit by bit; what was
+// handed in stays (a set left half-done waits for its season next year). Title: kitchen.o.<season>.
+{
+  entries: [
+    { id: 'kitchen:o_spring', season: 'spring', reward: { bells: 2500 },
+      lines: [{ item: 'kitchen:carrot_salad', count: 2 }, { item: 'kitchen:pea_soup', count: 1 }, { item: 'kitchen:strawberry_jam', count: 1 }, { item: 'kitchen:flower_tea', count: 2 }] },
+    { id: 'kitchen:o_summer', season: 'summer', reward: { bells: 2500 },
+      lines: [{ item: 'kitchen:tomato_soup', count: 2 }, { item: 'kitchen:corn_chowder', count: 1 }, { item: 'kitchen:popcorn', count: 2 }, { item: 'kitchen:fruit_juice', count: 2 }] },
+    { id: 'kitchen:o_autumn', season: 'autumn', reward: { bells: 2500 },
+      lines: [{ item: 'kitchen:pumpkin_soup', count: 2 }, { item: 'kitchen:pumpkin_pie', count: 1 }, { item: 'kitchen:bread', count: 2 }, { item: 'kitchen:carrot_salad', count: 1 }] },
+    { id: 'kitchen:o_winter', season: 'winter', reward: { bells: 2500 },
+      lines: [{ item: 'kitchen:turnip_stew', count: 2 }, { item: 'kitchen:cabbage_rolls', count: 1 }, { item: 'kitchen:fish_soup', count: 1 }, { item: 'kitchen:flower_tea', count: 2 }] },
+  ],
+}

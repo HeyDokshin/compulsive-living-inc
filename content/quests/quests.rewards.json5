@@ -1,6 +1,7 @@
-// What leaf points buy at the island board.
+// The Pubbles catalogue at the island board. `tag` + `pick`: that many things with the tag, new each day.
 {
   entries: [
+    { id: 'quests:r_special', tag: '#decor:rare', pick: 3, count: 1, cost: 700 },
     { id: 'quests:r_paint', item: 'crafting:paint', count: 3, cost: 120 },
     { id: 'quests:r_paths', item: 'landscaping:brick', count: 20, cost: 200 },
     { id: 'quests:r_card_lamp', item: 'crafting:card_lamp', count: 1, cost: 400 },

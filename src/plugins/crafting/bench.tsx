@@ -1,7 +1,6 @@
 /** The workbench window: craft known recipes (pick a color for decor), or repaint a piece. */
-import { ui, useState, type ComponentChildren, type Entity, type PluginApi } from '@sdk'
+import { have, plan, tally, ui, useState, type ComponentChildren, type Entity, type PluginApi } from '@sdk'
 import type { Crafting, CraftingConfig, RecipeDef } from './index'
-import { have, plan, tally } from './recipes'
 
 interface Props {
   api: PluginApi

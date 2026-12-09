@@ -1,4 +1,4 @@
-/** Today's goods (pure, tested in tests/crafting.test.ts). */
+/** Things for the day: the same all day long and for the same island, new tomorrow (pure, tested in tests/crafting.test.ts). */
 
 /** Integer hash → [0, 1). */
 function hash01(seed: number, day: number, salt: string, i: number): number {

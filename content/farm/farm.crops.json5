@@ -1,0 +1,18 @@
+// Vegetables, berries and grain. A crop grows on grass soil from its seeds, only in its seasons;
+// stageDays: good days seed → sprout → young → ripe (a good day: in season and with water — watered or
+// rain — within `thirst` days). regrow: after picking it grows back from that stage (else it's gone).
+// yield: how many a harvest gives (fixed per place and day). price: of one, at the sell box.
+{
+  entries: [
+    { id: 'farm:carrot', short: 'carrot', seasons: ['spring', 'autumn'], stageDays: [1, 1, 2], thirst: 1, yield: [2, 3], price: 60 },
+    { id: 'farm:pea', short: 'pea', seasons: ['spring'], stageDays: [1, 2, 1], thirst: 0, regrow: 2, yield: [2, 3], price: 50 },
+    { id: 'farm:strawberry', short: 'strawberry', seasons: ['spring', 'summer'], stageDays: [1, 2, 2], thirst: 0, regrow: 2, yield: [2, 4], price: 70 },
+    { id: 'farm:potato', short: 'potato', seasons: ['spring', 'summer'], stageDays: [2, 2, 2], thirst: 2, yield: [3, 4], price: 50 },
+    { id: 'farm:tomato', short: 'tomato', seasons: ['summer'], stageDays: [1, 2, 2], thirst: 0, regrow: 2, yield: [2, 3], price: 70 },
+    { id: 'farm:corn', short: 'corn', seasons: ['summer'], stageDays: [2, 2, 3], thirst: 1, yield: [2, 3], price: 80 },
+    { id: 'farm:wheat', short: 'wheat', seasons: ['summer', 'autumn'], stageDays: [1, 2, 2], thirst: 2, yield: [3, 5], price: 40 },
+    { id: 'farm:pumpkin', short: 'pumpkin', seasons: ['autumn'], stageDays: [2, 3, 3], thirst: 1, yield: [1, 2], price: 180 },
+    { id: 'farm:cabbage', short: 'cabbage', seasons: ['autumn', 'winter'], stageDays: [2, 2, 2], thirst: 1, yield: [1, 2], price: 120 },
+    { id: 'farm:turnip', short: 'turnip', seasons: ['winter'], stageDays: [1, 2, 2], thirst: 2, yield: [2, 3], price: 90 },
+  ],
+}

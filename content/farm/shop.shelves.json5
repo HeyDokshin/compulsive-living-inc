@@ -1,0 +1,4 @@
+// Vegetable seeds next to the flower seeds: all of them, every day (each crop grows in its own seasons).
+{
+  entries: [{ id: 'farm:seeds', name: 'Семена овощей', tag: '#farm:seeds', count: 0, stock: 0, markup: 1, order: 41 }],
+}

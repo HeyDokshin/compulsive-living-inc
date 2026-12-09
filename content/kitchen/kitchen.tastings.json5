@@ -1,0 +1,10 @@
+// Themed tastings at the shared kitchen: bring `distinct` different things of a tag, one of each.
+// Once each. Texts: kitchen.t.<n> (title) and kitchen.t.<n>.about.
+{
+  entries: [
+    { id: 'kitchen:t1', order: 1, tag: '#kitchen:dishes', distinct: 3, reward: { bells: 800 } },
+    { id: 'kitchen:t2', order: 2, tag: '#kitchen:drinks', distinct: 3, reward: { bells: 1000, items: [{ item: 'crafting:card_wind_chime', count: 1 }] } },
+    { id: 'kitchen:t3', order: 3, tag: '#kitchen:soups', distinct: 4, reward: { bells: 1400 } },
+    { id: 'kitchen:t4', order: 4, tag: '#kitchen:dishes', distinct: 8, reward: { bells: 3000, items: [{ item: 'crafting:card_stone_lantern', count: 1 }] } },
+  ],
+}
