@@ -41,7 +41,7 @@ def plinth(v):
         for z in range(S):
             d = math.hypot(x - C, z - C)
             if d <= 11.6:
-                v[(x, 0, z)] = 'S' if noise(x, z) > 0.75 else 's'
+                v[(x, 0, z)] = 's'
             if d <= 10.2:
                 v[(x, 1, z)] = 's'
                 v[(x, 2, z)] = 'S' if d > 9.2 else 's'
@@ -60,8 +60,6 @@ def tower(v, top, ruin):
                 c = 'r' if band else 'w'
                 if ruin:
                     c = 'p' if band else 'W'
-                    if noise(x, z, y) > 0.86:
-                        c = 'm'  # moss
                 v[(x, y, z)] = c
     # door (+z), boarded on the ruin
     for y in range(3, 11):
@@ -73,7 +71,7 @@ def tower(v, top, ruin):
             if ruin and y in (5, 8):
                 v[(x, y, z)] = 'b'
     # small windows up the side (-x and +x)
-    for wy in (16, 27, 38):
+    for wy in (20,):
         if wy + 3 >= top:
             break
         for y in range(wy, wy + 3):
@@ -88,10 +86,10 @@ def ruin_top(v):
     for (x, y, z) in list(v):
         if y < 3:
             continue
-        cut = 22 + int(noise(x // 2, z // 2, 5) * 9)
+        cut = 22 + int(noise(x // 6, z // 6, 5) * 3) * 4
         if y > cut:
             del v[(x, y, z)]
-    for i in range(14):
+    for i in range(0):
         x = int(noise(i, 1, 9) * S)
         z = int(noise(i, 2, 9) * S)
         if math.hypot(x - C, z - C) < 11 and (x, 3, z) not in v:
@@ -106,7 +104,7 @@ def lamp_room(v):
             d = math.hypot(x - C, z - C)
             if d <= 10.4:
                 v[(x, g, z)] = 'g' if d > 9.4 else 'G'
-            if 9.6 < d <= 10.4 and (x + z) % 2 == 0:
+            if False:
                 v[(x, g + 1, z)] = 'g'
                 v[(x, g + 2, z)] = 'g'
             if 9.4 < d <= 10.4:
