@@ -1,0 +1,6 @@
+[
+  { id: 'sky:meteor', bus: 'ambient', volume: 0.5, pitchJitter: 0.12, cooldown: 1, layers: [
+    { wave: 'sine', freq: 2600, freqEnd: 1300, attack: 0.02, duration: 0.7, gain: 0.04 },
+    { wave: 'sine', freq: 3900, freqEnd: 2100, delay: 0.06, attack: 0.02, duration: 0.5, gain: 0.02 },
+  ] },
+]

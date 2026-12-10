@@ -11,3 +11,11 @@ export function monthly(values: readonly number[], month: number, day: number, s
   const [a, b, k] = day < 16 ? [at(m - 1), at(m), (day + 15) / 30] : [at(m), at(m + 1), (day - 16) / 30]
   return a + (b - a) * Math.max(0, Math.min(1, k))
 }
+
+const FIRST = { spring: 2, summer: 5, autumn: 8, winter: 11 } as const
+const SHARES = Object.fromEntries(
+  Object.entries(FIRST).map(([s, first]) => [s, Array.from({ length: 12 }, (_, m) => ((m - first + 12) % 12 < 3 ? 1 : 0))]),
+) as Record<keyof typeof FIRST, number[]>
+
+/** How much of a day belongs to a season (0…1; the four add up to 1): one passes into the next over a month. */
+export const seasonShare = (season: keyof typeof FIRST, month: number, day: number, south = false): number => monthly(SHARES[season], month, day, south)

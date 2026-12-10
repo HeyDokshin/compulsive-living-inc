@@ -1,9 +1,42 @@
 /**
- * Soundscape: generative background music (day/night moods), surf near water, birds by day,
- * crickets at night. Everything follows the time of day (`engine → light.time`).
+ * Soundscape: generative background music (day/night moods), surf near water, and who is heard
+ * outdoors by season, hour and weather (data: content/ambience/ambience.calls.json5).
  */
-import { definePlugin, z, type LoopHandle, type PluginApi } from '@sdk'
+import { definePlugin, z, type LoopHandle, type PluginApi, type RegistryEntry, type RegistryView } from '@sdk'
+import { callRate } from './calls'
 import { Composer, DAY, MOODS, NIGHT, midiToHz, type Mood, type MusicNote } from './music'
+
+interface CallDef extends RegistryEntry {
+  kind: 'birds' | 'crickets'
+  sounds: string[]
+  every: [number, number]
+  hours: [number, number]
+  seasons: Partial<Record<string, number>>
+  volume: [number, number]
+  near: boolean
+  dry: boolean
+}
+
+declare module '@sdk' {
+  interface Registries {
+    'ambience:calls': CallDef
+  }
+}
+
+const Pair = z.tuple([z.number(), z.number()])
+const CallSchema = z.looseObject({
+  id: z.string(),
+  tags: z.array(z.string()).optional(),
+  /** Which switch of the config turns it off. */
+  kind: z.enum(['birds', 'crickets']).default('birds'),
+  sounds: z.array(z.string()).min(1),
+  every: z.tuple([z.number().min(0.1), z.number().min(0.1)]),
+  hours: Pair.default([0, 24]),
+  seasons: z.record(z.string(), z.number().min(0)).default({}),
+  volume: Pair.default([1, 1]),
+  near: z.boolean().default(false),
+  dry: z.boolean().default(false),
+})
 
 const Config = z.object({
   music: z.boolean().default(true),
@@ -24,13 +57,14 @@ type Config = z.infer<typeof Config>
 export default definePlugin({
   id: 'ambience',
   version: '0.1.0',
-  description: 'Фоновая музыка, прибой, птицы и сверчки',
+  description: 'Фоновая музыка, прибой, голоса природы по сезонам',
+  optionalDependsOn: ['weather'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const music = new MusicPlayer(api, cfg)
     api.config.onChange(() => music.retune())
-    const nature = new Nature(api, cfg)
+    const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema as never))
     api.systems.add({
       id: 'soundscape',
       phase: 'render',
@@ -127,13 +161,14 @@ class Nature {
   private sample = 0
   private shore = 0
   private time = 0
-  private birdIn = 2
-  private cricketIn = 1
+  /** Seconds until each is heard again. */
+  private readonly wait = new Map<string, number>()
   private steerIn = 0
 
   constructor(
     private api: PluginApi,
     private cfg: Config,
+    private calls: RegistryView<CallDef>,
   ) {
     api.onDispose(() => this.surf?.stop())
   }
@@ -142,21 +177,28 @@ class Nature {
     this.time += dt
     this.updateSurf(dt)
     const h = hour(this.api)
-    const day = h >= 6 && h < 18.5
-    const at = this.api.render.camera.target
-    const inside = !this.api.interiors.outdoors
-    const heard = inside ? this.cfg.indoors : 1
-    if (this.cfg.birds && day && (this.birdIn -= dt) <= 0) {
-      this.birdIn = 2.5 + Math.random() * 5
-      const a = Math.random() * Math.PI * 2
-      this.api.audio.play(Math.random() < 0.7 ? 'ambience:bird' : 'ambience:bird_whistle', {
-        at: { x: at.x + Math.cos(a) * 8, z: at.z + Math.sin(a) * 8 },
-        volume: (0.6 + Math.random() * 0.4) * heard,
-      })
-    }
-    if (this.cfg.crickets && isNight(h) && (this.cricketIn -= dt) <= 0) {
-      this.cricketIn = 0.4 + Math.random() * 1.1
-      this.api.audio.play('ambience:cricket', { volume: (0.4 + Math.random() * 0.5) * heard })
+    const season = this.api.time.season
+    const weather = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast').current() : undefined
+    const dry = !weather || weather.precipitation === 'none'
+    const heard = this.api.interiors.outdoors ? 1 : this.cfg.indoors
+    for (const c of this.calls.all()) {
+      const rate = this.cfg[c.kind] ? callRate(c, season, h, dry) : 0
+      if (rate <= 0) continue
+      // counted down faster the more often it is heard now
+      const left = (this.wait.get(c.id) ?? c.every[0] * Math.random()) - dt * rate
+      if (left > 0) {
+        this.wait.set(c.id, left)
+        continue
+      }
+      this.wait.set(c.id, c.every[0] + Math.random() * (c.every[1] - c.every[0]))
+      const volume = (c.volume[0] + Math.random() * (c.volume[1] - c.volume[0])) * heard
+      const sound = c.sounds[Math.floor(Math.random() * c.sounds.length)]!
+      if (!c.near) this.api.audio.play(sound, { volume })
+      else {
+        const at = this.api.render.camera.target
+        const a = Math.random() * Math.PI * 2
+        this.api.audio.play(sound, { at: { x: at.x + Math.cos(a) * 8, z: at.z + Math.sin(a) * 8 }, volume })
+      }
     }
   }
 

@@ -27,6 +27,10 @@ const Config = z.object({
   morning: z.number().min(0).max(24).default(7.2).meta({ step: 0.1 }),
   evening: z.number().min(0).max(24).default(17.8).meta({ step: 0.1 }),
   golden: z.number().min(0.2).max(6).default(1.7).meta({ label: 'golden width (h)', step: 0.1 }),
+  /** How many of them by season: pollen in spring, hardly any in the cold. */
+  seasons: z
+    .object({ spring: z.number().min(0).max(2), summer: z.number().min(0).max(2), autumn: z.number().min(0).max(2), winter: z.number().min(0).max(2) })
+    .default({ spring: 1.3, summer: 1, autumn: 0.75, winter: 0.3 }),
   dayColor: color().default('#fff3cf'),
   goldenColor: color().default('#ffc777'),
 })
@@ -189,7 +193,7 @@ class Motes {
     const h = this.api.time.hour
     const golden = Math.max(bump(h, c.morning, c.golden), bump(h, c.evening, c.golden))
     const daylight = h > c.morning && h < c.evening ? c.day : 0
-    let amount = Math.max(golden, daylight)
+    let amount = Math.max(golden, daylight) * c.seasons[this.api.time.season]
     const forecast = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast') : null
     const w = forecast?.current()
     if (w) amount *= w.precipitation === 'none' ? Math.min(1, w.light.sun) : 0

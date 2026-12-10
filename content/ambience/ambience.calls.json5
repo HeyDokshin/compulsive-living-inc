@@ -1,0 +1,21 @@
+// Who is heard outdoors and when: any one of `sounds`, every [from, to] seconds, at `hours` ([from, to), over
+// midnight too), that often by season (times as often; none named = never). `dry`: silent in rain and snow.
+// `near`: heard from a spot around the camera; otherwise from everywhere.
+[
+  { id: 'ambience:birds', kind: 'birds', sounds: ['ambience:bird', 'ambience:bird', 'ambience:bird_whistle'], every: [2.5, 7.5], hours: [6, 18.5],
+    seasons: { spring: 1.4, summer: 1, autumn: 0.5, winter: 0.12 }, volume: [0.6, 1], near: true, dry: true },
+  { id: 'ambience:cuckoos', kind: 'birds', sounds: ['ambience:cuckoo'], every: [18, 45], hours: [6, 13],
+    seasons: { spring: 1, summer: 0.4 }, volume: [0.5, 0.8], near: true, dry: true },
+  { id: 'ambience:cicadas', kind: 'crickets', sounds: ['ambience:cicada'], every: [3, 9], hours: [11, 18],
+    seasons: { summer: 1 }, volume: [0.4, 0.8], dry: true },
+  { id: 'ambience:crickets', kind: 'crickets', sounds: ['ambience:cricket'], every: [0.4, 1.5], hours: [19.5, 5.5],
+    seasons: { spring: 0.4, summer: 1, autumn: 0.35 }, volume: [0.4, 0.9], dry: true },
+  { id: 'ambience:geese_south', kind: 'birds', sounds: ['ambience:geese'], every: [40, 100], hours: [8, 17],
+    seasons: { autumn: 1 }, volume: [0.5, 0.8], near: true, dry: true },
+  { id: 'ambience:rustling', kind: 'birds', sounds: ['ambience:leaves'], every: [5, 14], hours: [0, 24],
+    seasons: { autumn: 1, summer: 0.2 }, volume: [0.4, 0.8], near: true },
+  { id: 'ambience:owls', kind: 'birds', sounds: ['ambience:owl'], every: [20, 60], hours: [20, 5],
+    seasons: { autumn: 1, winter: 0.8, spring: 0.4 }, volume: [0.5, 0.8], near: true, dry: true },
+  { id: 'ambience:tits', kind: 'birds', sounds: ['ambience:tit'], every: [12, 35], hours: [8, 16],
+    seasons: { winter: 1, autumn: 0.4 }, volume: [0.5, 0.8], near: true },
+]

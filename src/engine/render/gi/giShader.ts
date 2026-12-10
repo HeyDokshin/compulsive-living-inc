@@ -1,4 +1,4 @@
-import { Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
+import { Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector2, Vector3 } from 'three'
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
 export const GI_RANGE = 1.5
@@ -20,6 +20,9 @@ export const giUniforms = {
   uGISky: { value: 0.85 },
   /** Sun colour × intensity × bounce strength × GI_RANGE: what one stored unit of bounce is worth. */
   uGISun: { value: new Color(0, 0, 0) },
+  /** Shadows of passing clouds on the island: how dark (0 = none; rooms, icons), and where they have drifted (blocks). */
+  uClouds: { value: 0 },
+  uCloudAt: { value: new Vector2() },
 }
 
 function emptyVolume(): Data3DTexture {
@@ -59,6 +62,13 @@ uniform vec3 uGIScale;
 uniform float uGIBias;
 uniform float uGISky;
 uniform vec3 uGISun;
+uniform float uClouds;
+uniform vec2 uCloudAt;
+float cloudHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float cloudNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 `
 
 /**
@@ -66,6 +76,12 @@ uniform vec3 uGISun;
  * sees, plus the sunlight bounced to it.
  */
 export const GI_FRAGMENT = `
+if (uClouds > 0.0) {
+  // the sun dimmed where a cloud passes: broad soft shapes, drifting
+  vec2 cp = vGIWorld.xz - uCloudAt;
+  float cloud = cloudNoise(cp * 0.06) * 0.68 + cloudNoise(cp * 0.15 + 7.3) * 0.32;
+  reflectedLight.directDiffuse *= 1.0 - uClouds * smoothstep(0.42, 0.66, cloud);
+}
 if (uGIOn > 0.5) {
   vec3 giN = inverseTransformDirection(normal, viewMatrix);
   vec3 giUvw = (vGIWorld + giN * uGIBias - uGIOrigin) * uGIScale;

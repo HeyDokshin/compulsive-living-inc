@@ -27,6 +27,8 @@ export interface WeatherDef extends RegistryEntry {
   wind: number
   /** Rime grows on the ground (0…1). */
   frost: number
+  /** Shadows of passing clouds on the ground (0…1). */
+  clouds: number
   waters: boolean
 }
 
@@ -78,6 +80,7 @@ const TypeSchema = z.looseObject({
   lightning: z.boolean().default(false),
   wind: z.number().min(0).max(1.5).default(0.25),
   frost: z.number().min(0).max(1).default(0),
+  clouds: z.number().min(0).max(1).default(0),
   waters: z.boolean().default(false),
 })
 
