@@ -1,4 +1,5 @@
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type Texture } from 'three'
+import { PUDDLE_GLSL, puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { stylize, styleUniforms } from './style'
 
@@ -82,6 +83,14 @@ export const terrainUniforms = {
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
   uWetDark: { value: 0.45 },
+  /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
+  uWetness: puddleUniforms.uWetness,
+  uPuddles: puddleUniforms.uPuddles,
+  uRain: { value: 0 },
+  uPuddleSky: { value: [0.6, 0.75, 0.85] as [number, number, number] },
+  uSoaked: { value: 0.14 },
+  /** How white rime at its thickest is (`styleUniforms.uFrost` says how thick). */
+  uFrostWhite: { value: 0.6 },
 }
 
 /** The water's look (set from `render.water` by the renderer). */
@@ -124,7 +133,12 @@ uniform float uLitter;
 uniform vec3 uLitterA;
 uniform vec3 uLitterB;
 uniform float uLitterMask[MAX_SLOTS];
-${NOISE}uniform sampler2D uDetailAtlas;
+${NOISE}${PUDDLE_GLSL}uniform float uRain;
+uniform vec3 uPuddleSky;
+uniform float uSoaked;
+uniform float uFrost;
+uniform float uFrostWhite;
+uniform sampler2D uDetailAtlas;
 uniform vec2 uDetailGrid;
 uniform float uDetailStrength;
 uniform float uDetailScale;
@@ -196,7 +210,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
 `
     : ''
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, { uTime: styleUniforms.uTime })
+    Object.assign(shader.uniforms, terrainUniforms, { uTime: styleUniforms.uTime, uFrost: styleUniforms.uFrost })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -342,6 +356,41 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         float c = caustic(vWPos.xz * uCausticScale, uTime) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
         diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
       }
+      float puddle = 0.0;
+      if (uWetness > 0.0 && vWet.x <= 0.0) {
+        // rain: the ground soaks and darkens, and in its hollows water stands, mirroring the sky
+        float wy = normalize(vWNormal).y;
+        diffuseColor.rgb *= 1.0 - uSoaked * uWetness * smoothstep(0.2, 0.7, wy);
+        float field = puddleField(vWPos.xz);
+        float level = smoothstep(0.93, 0.99, wy);
+        puddle = puddleMask(field) * level;
+        // mud round the rim
+        float rim = smoothstep(puddleLine() - 0.07, puddleLine(), field) * level * (1.0 - puddle);
+        diffuseColor.rgb *= 1.0 - rim * uSoaked;
+        if (puddle > 0.0) {
+          vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float fres = pow(1.0 - clamp(dot(normalize(vViewPosition), up), 0.0, 1.0), 2.0);
+          vec3 sky = uPuddleSky * (0.92 + 0.16 * vNoise(vWPos.xz * 1.4 + uTime * 0.12));
+          vec3 water = mix(diffuseColor.rgb * 0.55, sky, 0.42 + 0.45 * fres);
+          if (uRain > 0.0) {
+            // drops ring in it: one ring at a time per cell, some cells resting when it rains less
+            vec2 rq = vWPos.xz * 3.2;
+            vec2 rc = floor(rq);
+            float rh = vHash(rc + 2.7);
+            float rt = fract(uTime * (0.8 + 0.6 * rh) + rh * 17.0);
+            vec2 rp = 0.35 + 0.3 * vec2(vHash(rc + 5.1), vHash(rc + 8.3));
+            float ring = 1.0 - smoothstep(0.02, 0.07, abs(length(fract(rq) - rp) - rt * 0.32));
+            water += ring * (1.0 - rt) * step(vHash(rc + 11.9), 0.35 + uRain * 0.5) * 0.22;
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, water, puddle);
+          groundRelief = mix(groundRelief, 0.5, puddle);
+        }
+      }
+      if (uFrost > 0.0 && vWet.x <= 0.0) {
+        // rime: a thin white bloom on what faces up, thicker here and there
+        float f = uFrost * smoothstep(0.25, 0.8, normalize(vWNormal).y) * (0.45 + 0.35 * vPatch(vWPos.xz * 0.6) + 0.2 * vNoise(vWPos.xz * 11.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor * 0.94, clamp(f, 0.0, 1.0) * uFrostWhite);
+      }
       float snowFactor = 0.0;
       if (uSnow > 0.0) {
         // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
@@ -367,6 +416,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         groundRelief = mix(groundRelief, 0.5, s);
         snowFactor = s;
+        puddle *= 1.0 - s;
       }`,
       )
       .replace(
@@ -376,12 +426,18 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
       if (snowFactor > 0.0) {
         reflectedLight.indirectDiffuse += vec3(0.11, 0.15, 0.22) * snowFactor * diffuseColor.rgb;
       }
+      // a puddle mirrors the sky itself, however dim the light that falls on it
+      if (puddle > 0.0) reflectedLight.indirectDiffuse += uPuddleSky * (puddle * 0.16);
       // wet sand ribbon right above the waterline catches warm low-angle sunlight sheen
       #if NUM_DIR_LIGHTS > 0
         if (vWet.y > 0.04 && vWet.x <= 0.02 && snowFactor < 0.5) {
           vec3 wetH = normalize(directLight.direction + normalize(vViewPosition));
           float wetSpec = pow(max(0.0, dot(normal, wetH)), 42.0) * vWet.y * (1.0 - uIce);
           reflectedLight.directSpecular += directLight.color * (wetSpec * 0.36);
+        }
+        if (puddle > 0.0) {
+          vec3 pudH = normalize(directLight.direction + normalize(vViewPosition));
+          reflectedLight.directSpecular += directLight.color * (pow(max(0.0, dot(normal, pudH)), 120.0) * puddle * 0.7);
         }
       #endif`,
       )

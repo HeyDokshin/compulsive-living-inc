@@ -143,8 +143,19 @@ export interface PluginApi {
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
-     * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water. */
-    setCover(c: { snow?: number; ice?: number; litter?: number; litterColors?: [string, string]; stars?: number }): void
+     * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
+     * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
+     * pass 1), `frost` — rime on the ground and the grass. */
+    setCover(c: {
+      snow?: number
+      ice?: number
+      litter?: number
+      litterColors?: [string, string]
+      stars?: number
+      wet?: number
+      rain?: number
+      frost?: number
+    }): void
     /**
      * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),
      * drawn on the tops of the blocks `on` names (a tag, e.g. `#core:flora_soil`) as the top of block
@@ -160,6 +171,8 @@ export interface PluginApi {
      * things a plugin draws itself on the ground add it.
      */
     groundLift(x: number, z: number): number
+    /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
+    puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
     setWind(strength: number): void
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */

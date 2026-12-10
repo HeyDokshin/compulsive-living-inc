@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { groundAfter, type Ground, type GroundRules, type HourSky } from '../src/plugins/weather/ground'
+import { puddleAt, puddleField } from '../src/engine/render/puddles'
+
+const rules: GroundRules = { soak: 0.9, dry: 0.2, dryInSun: 0.3, pile: 0.3, melt: 0.05, meltInRain: 0.3, rime: 1.5, thaw: 0.6 }
+const sky = (over: Partial<HourSky> = {}): HourSky => ({ rain: 0, snow: 0, frost: 0, sun: 0, ...over })
+const after = (hours: HourSky[], part = 1): Ground => groundAfter(hours, part, rules, { wet: 9, snow: 9, frost: 9 })
+const times = (n: number, s: HourSky) => Array.from({ length: n }, () => s)
+
+describe('the ground after the weather', () => {
+  it('is dry and bare without any, whatever was there before', () => {
+    expect(after([])).toEqual({ wet: 0, snow: 0, frost: 0 })
+    expect(after(times(5, sky({ sun: 1 })))).toEqual({ wet: 0, snow: 0, frost: 0 })
+  })
+  it('gets wet bit by bit within the hour and dries after, sooner in the sun', () => {
+    const half = after([sky({ rain: 1 })], 0.5).wet
+    expect(half).toBeCloseTo(0.45)
+    expect(after([sky({ rain: 1 })]).wet).toBeGreaterThan(half)
+    const rained = times(3, sky({ rain: 1 }))
+    expect(after(rained).wet).toBe(1)
+    expect(after([...rained, sky()]).wet).toBeGreaterThan(after([...rained, sky({ sun: 1 })]).wet)
+    expect(after([...rained, ...times(5, sky())]).wet).toBeCloseTo(0)
+  })
+  it('a drizzle never floods, and lets what a downpour left dry down to its own', () => {
+    expect(after(times(20, sky({ rain: 0.4 }))).wet).toBeCloseTo(0.4)
+    expect(after([...times(3, sky({ rain: 1.7 })), ...times(20, sky({ rain: 0.4 }))]).wet).toBeCloseTo(0.4)
+  })
+  it('snow piles up by how hard it falls, stays for hours and melts faster in rain', () => {
+    expect(after([sky({ snow: 0.45 })]).snow).toBeLessThan(after([sky({ snow: 1.8 })]).snow)
+    const snowed = times(4, sky({ snow: 1 }))
+    expect(after(snowed).snow).toBe(1)
+    expect(after([...snowed, ...times(6, sky())]).snow).toBeCloseTo(0.7)
+    expect(after([...snowed, ...times(2, sky({ rain: 1 }))]).snow).toBeCloseTo(0.3)
+  })
+  it('rime comes and goes with the morning', () => {
+    expect(after([sky({ frost: 1 })]).frost).toBe(1)
+    expect(after([sky({ frost: 1 }), sky(), sky()]).frost).toBe(0)
+  })
+  it('goes on without a jump as one hour becomes the next', () => {
+    const hours = [sky({ rain: 1 }), sky({ snow: 1 }), sky({ frost: 1 })]
+    for (let n = 1; n < hours.length; n++) {
+      const end = after(hours.slice(0, n), 1)
+      const start = after(hours.slice(0, n + 1), 0)
+      expect(start).toEqual(end)
+    }
+  })
+})
+
+describe('puddles', () => {
+  const REACH = 0.26
+  const share = (wet: number) => {
+    let n = 0
+    let covered = 0
+    for (let x = 0; x < 160; x += 0.5)
+      for (let z = 0; z < 160; z += 0.5) {
+        n++
+        if (puddleAt(x, z, wet, REACH) > 0.5) covered++
+      }
+    return covered / n
+  }
+  it('stand in hollows after rain, more of them the wetter it is, and never drown the island', () => {
+    expect(share(0)).toBe(0)
+    expect(share(0.4)).toBeLessThan(share(1))
+    expect(share(1)).toBeGreaterThan(0.03)
+    expect(share(1)).toBeLessThan(0.25)
+  })
+  it('lie in the deepest hollows first', () => {
+    for (let x = 0; x < 60; x += 0.7)
+      for (let z = 0; z < 60; z += 0.7) {
+        expect(puddleField(x, z)).toBeGreaterThanOrEqual(0)
+        expect(puddleAt(x, z, 1, REACH)).toBeGreaterThanOrEqual(puddleAt(x, z, 0.5, REACH))
+      }
+  })
+})

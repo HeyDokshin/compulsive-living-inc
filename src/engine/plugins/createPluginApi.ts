@@ -97,6 +97,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.ice !== undefined) u.uIce.value = Math.max(0, Math.min(1, c.ice))
         if (c.litter !== undefined) u.uLitter.value = Math.max(0, Math.min(1, c.litter))
         if (c.stars !== undefined) u.uStars.value = Math.max(0, Math.min(1, c.stars))
+        if (c.wet !== undefined) u.uWetness.value = Math.max(0, Math.min(1, c.wet))
+        if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
+        if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
         if (c.litterColors) {
           const [a, b] = c.litterColors.map((h) => new THREE.Color(h))
           u.uLitterA.value = [a!.r, a!.g, a!.b]
@@ -106,6 +109,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      puddleAt: (x, z) => game.renderer.puddleAt(x, z),
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),

@@ -167,6 +167,11 @@ export const EngineConfigSchema = z.object({
           snowEdge: z.number().min(0.01).max(0.5).default(0.048).meta({ label: 'snow rim', step: 0.01 }),
           snowRimShadow: z.number().min(0).max(1).default(0.38).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(1.8).meta({ label: 'snow glints', step: 0.1 }),
+          /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
+          puddles: z.number().min(0).max(0.8).default(0.26).meta({ step: 0.01 }),
+          soaked: z.number().min(0).max(1).default(0.14).meta({ label: 'soaked dark', step: 0.01 }),
+          /** Rime at its thickest: how white it makes the ground. */
+          frost: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
           /** Texels of one material tile in the detail atlas (more = crisper close up, more memory). */
           detailSize: z.number().int().min(64).max(1024).default(512).meta({ label: 'detail tile size', step: 64 }),
           /** Material tiles per block. */

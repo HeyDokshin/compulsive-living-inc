@@ -1,95 +1,108 @@
 /**
- * Soft footprints pressed into snow (Stage 27 / 31): a pooled ring buffer of oval indent decals
- * stamped on each footstep whenever snow covers the ground (`api.render.groundLift(x, z) > 0.01`).
- * Never mutates world geometry, allocates zero memory per step, and fades away cleanly over time.
+ * Footprints: soft dents pressed into snow, and wet prints that shoes leave on dry ground after a
+ * puddle, fainter with every step and drying up. Two pools of decals (one draw each), reused round
+ * and round: nothing is made per step, the world is never changed, a long session gathers nothing.
  */
 import type { PluginApi } from '@sdk'
+import { Shoes } from './shoes'
+
+type Three = PluginApi['render']['three']
+
+export interface FootprintConfig {
+  /** Seconds a print in the snow stays, and how many of them it takes to fade. */
+  snowStay: number
+  snowFade: number
+  /** The same for a wet print: it dries. */
+  wetStay: number
+  wetFade: number
+  /** Steps the shoes stay wet after a puddle. */
+  wetSteps: number
+}
 
 const MAX_PRINTS = 72
-const LIFETIME = 32
-const FADE_TIME = 6
 const FOOT_OFFSET = 0.11
+/** Above the ground, so the decal doesn't flicker with it. */
+const ABOVE = 0.045
 
 interface Print {
   x: number
   y: number
   z: number
   rotY: number
+  strength: number
   age: number
   alive: boolean
 }
 
-function footprintTexture(T: PluginApi['render']['three']) {
+/** A soft boot-shaped spot: `stops` from the middle out (position, CSS color). */
+function printTexture(T: Three, stops: ReadonlyArray<readonly [number, string]>) {
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const ctx = c.getContext('2d')!
-  // Soft rounded boot print: recessed cool snow-blue shadow center fading smoothly into snow
-  ctx.clearRect(0, 0, 64, 64)
-  ctx.save()
   ctx.translate(32, 32)
   ctx.scale(0.68, 1.0)
   const g = ctx.createRadialGradient(0, 0, 5, 0, 0, 27)
-  g.addColorStop(0, 'rgba(68, 92, 136, 0.62)')
-  g.addColorStop(0.55, 'rgba(84, 110, 154, 0.44)')
-  g.addColorStop(0.85, 'rgba(116, 140, 182, 0.16)')
-  g.addColorStop(1, 'rgba(116, 140, 182, 0)')
+  for (const [at, color] of stops) g.addColorStop(at, color)
   ctx.fillStyle = g
   ctx.beginPath()
   ctx.arc(0, 0, 26, 0, Math.PI * 2)
   ctx.fill()
-  ctx.restore()
-  const tex = new T.CanvasTexture(c)
-  tex.needsUpdate = true
-  return tex
+  return new T.CanvasTexture(c)
 }
 
-export class SnowFootprints {
-  private readonly mesh: InstanceType<PluginApi['render']['three']['InstancedMesh']>
-  private readonly prints: Print[] = Array.from({ length: MAX_PRINTS }, () => ({ x: 0, y: 0, z: 0, rotY: 0, age: 0, alive: false }))
+/** A ring of decals of one look; the oldest gives way to the newest. */
+class PrintPool {
+  private readonly mesh: InstanceType<Three['InstancedMesh']>
+  private readonly prints: Print[] = Array.from({ length: MAX_PRINTS }, () => ({ x: 0, y: 0, z: 0, rotY: 0, strength: 0, age: 0, alive: false }))
+  private readonly shown: InstanceType<Three['InstancedBufferAttribute']>
   private cursor = 0
-  private side = 1
   private active = 0
-  private readonly mat4: InstanceType<PluginApi['render']['three']['Matrix4']>
-  private readonly pos: InstanceType<PluginApi['render']['three']['Vector3']>
-  private readonly quat: InstanceType<PluginApi['render']['three']['Quaternion']>
-  private readonly scale: InstanceType<PluginApi['render']['three']['Vector3']>
-  private readonly up: InstanceType<PluginApi['render']['three']['Vector3']>
-  private readonly zeroMat: InstanceType<PluginApi['render']['three']['Matrix4']>
+  private on = true
+  private readonly mat4: InstanceType<Three['Matrix4']>
+  private readonly pos: InstanceType<Three['Vector3']>
+  private readonly quat: InstanceType<Three['Quaternion']>
+  private readonly one: InstanceType<Three['Vector3']>
+  private readonly up: InstanceType<Three['Vector3']>
 
-  constructor(private api: PluginApi) {
+  constructor(api: PluginApi, stops: ReadonlyArray<readonly [number, string]>) {
     const T = api.render.three
     this.mat4 = new T.Matrix4()
     this.pos = new T.Vector3()
     this.quat = new T.Quaternion()
-    this.scale = new T.Vector3(1, 1, 1)
+    this.one = new T.Vector3(1, 1, 1)
     this.up = new T.Vector3(0, 1, 0)
-    this.zeroMat = new T.Matrix4().makeScale(0, 0, 0)
-
     const geo = new T.PlaneGeometry(0.3, 0.38)
     geo.rotateX(-Math.PI / 2)
-    const tex = footprintTexture(T)
-    const mat = api.render.stylize(
-      new T.MeshBasicMaterial({
-        map: tex,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -4,
-      }),
-    )
-    const mesh = new T.InstancedMesh(geo, mat, MAX_PRINTS)
+    // each print's own opacity: it fades, not shrinks
+    this.shown = new T.InstancedBufferAttribute(new Float32Array(MAX_PRINTS), 1)
+    this.shown.setUsage(T.DynamicDrawUsage)
+    geo.setAttribute('shown', this.shown)
+    const tex = printTexture(T, stops)
+    const mat = new T.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    })
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float shown;\nvarying float vShown;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = shown;')
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vShown;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vShown;')
+    }
+    mat.customProgramCacheKey = () => 'footprint'
+    const mesh = new T.InstancedMesh(geo, api.render.stylize(mat), MAX_PRINTS)
     mesh.frustumCulled = false
     mesh.renderOrder = 1
-    for (let i = 0; i < MAX_PRINTS; i++) mesh.setMatrixAt(i, this.zeroMat)
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.visible = api.interiors.outdoors
-    api.render.add(mesh)
     this.mesh = mesh
-
-    api.events.on('interior:changed', ({ id }) => void (this.mesh.visible = !id))
-    api.events.on('session:started', () => this.clear())
-    api.events.on('world:generated', () => this.clear())
+    this.hideAll()
+    this.on = api.interiors.outdoors
+    mesh.visible = false
+    api.render.add(mesh)
     api.onDispose(() => {
       mesh.removeFromParent()
       geo.dispose()
@@ -98,67 +111,127 @@ export class SnowFootprints {
     })
   }
 
-  /** Stamp a footprint if the player is outdoors on snow. */
-  step(x: number, y: number, z: number, rotY: number): void {
-    if (!this.api.interiors.outdoors) return
-    this.side = -this.side
-    // Perpendicular to facing direction for left/right boot placement
-    const fx = x + Math.cos(rotY) * FOOT_OFFSET * this.side
-    const fz = z - Math.sin(rotY) * FOOT_OFFSET * this.side
-    const lift = this.api.render.groundLift(fx, fz)
-    if (lift <= 0.002) return
-    const p = this.prints[this.cursor]!
-    if (!p.alive) this.active++
-    p.x = fx
-    p.y = y + lift + 0.045
-    p.z = fz
-    p.rotY = rotY
-    p.age = 0
-    p.alive = true
-    const slot = this.cursor
-    this.cursor = (this.cursor + 1) % MAX_PRINTS
-    this.writeSlot(slot, p, 1)
-    this.mesh.instanceMatrix.needsUpdate = true
+  set visible(v: boolean) {
+    this.on = v
+    this.show()
   }
 
-  /** Advance footprint ages and softly fade/shrink old prints away. */
-  update(dt: number): void {
-    if (!this.active || !this.mesh.visible) return
-    let dirty = false
+  /** No prints, no draw call. */
+  private show(): void {
+    this.mesh.visible = this.on && this.active > 0
+  }
+
+  add(x: number, y: number, z: number, rotY: number, strength: number): void {
+    const i = this.cursor
+    const p = this.prints[i]!
+    this.cursor = (i + 1) % MAX_PRINTS
+    if (!p.alive && this.active++ === 0) this.show()
+    p.x = x
+    p.y = y
+    p.z = z
+    p.rotY = rotY
+    p.strength = strength
+    p.age = 0
+    p.alive = true
+    this.pos.set(x, y, z)
+    this.quat.setFromAxisAngle(this.up, rotY)
+    this.mesh.setMatrixAt(i, this.mat4.compose(this.pos, this.quat, this.one))
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.shown.setX(i, strength)
+    this.shown.needsUpdate = true
+  }
+
+  /** Prints grow old: they stay `stay` seconds, the last `fade` of them fading. */
+  update(dt: number, stay: number, fade: number): void {
+    if (!this.active || !this.on) return
     for (let i = 0; i < MAX_PRINTS; i++) {
       const p = this.prints[i]!
       if (!p.alive) continue
       p.age += dt
-      if (p.age >= LIFETIME) {
+      if (p.age < stay - fade) continue
+      const k = Math.max(0, fade > 0 ? (stay - p.age) / fade : 0)
+      if (k === 0) {
         p.alive = false
-        this.active--
-        this.mesh.setMatrixAt(i, this.zeroMat)
-        dirty = true
-      } else if (p.age > LIFETIME - FADE_TIME) {
-        const k = Math.max(0, (LIFETIME - p.age) / FADE_TIME)
-        this.writeSlot(i, p, k)
-        dirty = true
+        if (--this.active === 0) this.show()
       }
+      this.shown.setX(i, p.strength * Math.min(1, k))
+      this.shown.needsUpdate = true
     }
-    if (dirty) this.mesh.instanceMatrix.needsUpdate = true
   }
 
   clear(): void {
     if (!this.active) return
     this.active = 0
     this.cursor = 0
-    for (let i = 0; i < MAX_PRINTS; i++) {
-      this.prints[i]!.alive = false
-      this.mesh.setMatrixAt(i, this.zeroMat)
-    }
-    this.mesh.instanceMatrix.needsUpdate = true
+    for (const p of this.prints) p.alive = false
+    this.hideAll()
+    this.show()
   }
 
-  private writeSlot(i: number, p: Print, k: number): void {
-    this.pos.set(p.x, p.y, p.z)
-    this.quat.setFromAxisAngle(this.up, p.rotY)
-    this.scale.set(k, 1, k)
-    this.mat4.compose(this.pos, this.quat, this.scale)
-    this.mesh.setMatrixAt(i, this.mat4)
+  private hideAll(): void {
+    this.mat4.makeScale(0, 0, 0)
+    for (let i = 0; i < MAX_PRINTS; i++) {
+      this.mesh.setMatrixAt(i, this.mat4)
+      this.shown.setX(i, 0)
+    }
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.shown.needsUpdate = true
+  }
+}
+
+export class Footprints {
+  private readonly snow: PrintPool
+  private readonly wet: PrintPool
+  private readonly shoes = new Shoes()
+  private side = 1
+
+  constructor(
+    private api: PluginApi,
+    private cfg: FootprintConfig,
+  ) {
+    // pressed snow: a cool blue shade; water on the ground: simply darker
+    this.snow = new PrintPool(api, [
+      [0, 'rgba(68, 92, 136, 0.62)'],
+      [0.55, 'rgba(84, 110, 154, 0.44)'],
+      [0.85, 'rgba(116, 140, 182, 0.16)'],
+      [1, 'rgba(116, 140, 182, 0)'],
+    ])
+    this.wet = new PrintPool(api, [
+      [0, 'rgba(6, 8, 12, 0.42)'],
+      [0.6, 'rgba(6, 8, 12, 0.34)'],
+      [0.88, 'rgba(6, 8, 12, 0.12)'],
+      [1, 'rgba(6, 8, 12, 0)'],
+    ])
+    const clear = () => {
+      this.snow.clear()
+      this.wet.clear()
+      this.shoes.dry()
+    }
+    api.events.on('interior:changed', () => {
+      clear()
+      this.snow.visible = this.wet.visible = api.interiors.outdoors
+    })
+    api.events.on('session:started', clear)
+    api.events.on('world:generated', clear)
+  }
+
+  /** A foot comes down, the body at (x, y, z) facing `rotY`. Returns how deep in a puddle it is (0 = not). */
+  step(x: number, y: number, z: number, rotY: number): number {
+    if (!this.api.interiors.outdoors) return 0
+    this.side = -this.side
+    // left and right of where the body goes
+    const fx = x + Math.cos(rotY) * FOOT_OFFSET * this.side
+    const fz = z - Math.sin(rotY) * FOOT_OFFSET * this.side
+    const lift = this.api.render.groundLift(fx, fz)
+    const puddle = this.api.render.puddleAt(fx, fz)
+    const left = this.shoes.step(puddle, lift > 0.002, this.cfg.wetSteps)
+    if (lift > 0.002) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1)
+    else if (left > 0) this.wet.add(fx, y + ABOVE, fz, rotY, left)
+    return puddle
+  }
+
+  update(dt: number): void {
+    this.snow.update(dt, this.cfg.snowStay, this.cfg.snowFade)
+    this.wet.update(dt, this.cfg.wetStay, this.cfg.wetFade)
   }
 }
