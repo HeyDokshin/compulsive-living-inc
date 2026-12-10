@@ -83,6 +83,9 @@ const Config = z.object({
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
   /** Inside, Тоша keeps this far from you (cells), behind and to the side. */
   followGap: z.number().min(0.8).max(4).default(1.4).meta({ label: 'follow gap', step: 0.1 }),
+  /** Тоша and you don't come closer than this (cells); her half width by the shelves. */
+  keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
+  keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
 })
 
@@ -308,6 +311,7 @@ export default definePlugin({
       version,
       keeperScale: cfg.keeperScale,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
+      body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
       onCounter: () => void api.ui.open('shop:counter'),
       talking: () => talking,
     })

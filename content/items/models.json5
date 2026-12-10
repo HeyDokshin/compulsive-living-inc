@@ -129,6 +129,37 @@
       ['.....', '.kkk.', '.....'],
     ],
   },
+  // Mattock: a long handle, a broad blade one way and a pick the other (the land is shaped with it)
+  {
+    id: 'landscaping:mattock',
+    scale: 0.0625,
+    palette: {"h": "#b98552", "m": "#b9c4cf", "k": "#f0b45a"},
+    sdf: {
+      res: 1.8,
+      shapes: [
+        { kind: 'capsule', key: 'h', a: [2.5, 0.6, 1.5], b: [2.5, 11.6, 1.5], r: 0.54, r2: 0.46 },
+        { kind: 'box', key: 'k', at: [2.5, 10.2, 1.5], r: [0.8, 0.85, 0.75], round: 0.3 },
+        // the broad blade, drooping
+        { kind: 'capsule', key: 'm', a: [3.0, 10.4, 1.5], b: [4.6, 9.8, 1.5], r: 0.5, k: 0.25 },
+        { kind: 'ellipsoid', key: 'm', at: [5.2, 9.2, 1.5], r: [0.5, 1.0, 1.2], k: 0.4 },
+        // the pick
+        { kind: 'cone', key: 'm', a: [2.0, 10.4, 1.5], b: [-0.6, 9.5, 1.5], ra: 0.55, rb: 0.14, k: 0.25 },
+      ],
+    },
+    layers: [
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', '..h..', '.....'],
+      ['.....', 'mmkmm', '.....'],
+      ['.....', '..k..', '.....'],
+    ],
+  },
   // Axe: warm wooden handle & softly bevelled rounded blade
   {
     id: 'core:axe',

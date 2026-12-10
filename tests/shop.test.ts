@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followSpot, nextLevel, shelfCount } from '../src/plugins/shop/levels'
+import { followSpot, giveWay, nextLevel, shelfCount } from '../src/plugins/shop/levels'
 
 describe('shop levels', () => {
   it('shows a shelf by level, or not yet', () => {
@@ -37,5 +37,18 @@ describe('Тоша walking along', () => {
     expect(followSpot({ x: 5.5, z: 5.5, rotY: Math.PI }, onlyInFront, 1.4, s2)).toBe(false)
     expect(followSpot({ x: 5.5, z: 5.5, rotY: 0 }, (x) => x < 5, 1.4, s2)).toBe(true)
     expect(Math.floor(s2.x)).toBeLessThan(5)
+  })
+})
+
+describe('nobody walks through anybody', () => {
+  it('steps aside, slides along a shelf, and says when it cannot', () => {
+    const a = { x: 1, z: 1 }
+    expect(giveWay(a, { x: 1.5, z: 1 }, 0.8, () => true)).toBe(true)
+    expect(a.x).toBeCloseTo(0.7)
+    const stuck = { x: 1, z: 1 }
+    expect(giveWay(stuck, { x: 1.5, z: 1 }, 0.8, () => false)).toBe(false)
+    expect(stuck).toEqual({ x: 1, z: 1 })
+    const still = { x: 5, z: 5 }
+    expect(giveWay(still, { x: 1, z: 1 }, 0.8, () => false)).toBe(true)
   })
 })

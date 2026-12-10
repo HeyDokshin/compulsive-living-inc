@@ -297,6 +297,9 @@ export class Renderer {
     this.library.skinned.light = look.light
     this.library.skinned.blending.blend = look.blend
     this.library.skinned.blending.gait = look.gait
+    this.library.skinned.blending.idleRate = look.idleRate
+    this.library.skinned.blending.breath = look.breath
+    this.library.skinned.blending.breathEvery = look.breathEvery
     this.entityRenderer.turnTime = look.turn
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()

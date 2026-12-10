@@ -35,7 +35,7 @@ export default definePlugin({
       id: OPTION,
       order: 5,
       label: 'Интерфейс',
-      hint: 'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается через пару секунд стоя.',
+      hint: 'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается, когда вы постоите несколько секунд.',
       choices: [
         ['comfortable', 'Полный'],
         ['minimal', 'Минимальный'],
@@ -64,6 +64,7 @@ export default definePlugin({
     let lastZ = NaN
     let since = 0
     let speed = 0
+    const players = api.entities.world.with('player', 'transform')
     api.systems.add({
       id: 'calm',
       phase: 'render',
@@ -71,7 +72,9 @@ export default definePlugin({
         if (dt <= 0) return
         let x = NaN
         let z = NaN
-        for (const p of api.entities.world.with('player', 'transform')) {
+        let acting = false
+        for (const p of players) {
+          acting = !!p.biped?.action
           x = p.transform.x
           z = p.transform.z
           break
@@ -83,10 +86,12 @@ export default definePlugin({
           lastZ = z
           since = 0
         } else if (since > STILL_GAP) speed = 0
-        // a window or a scene: the HUD is out of the way anyway, and back when it's over
-        const busy = api.ui.modalOpen.value || api.ui.cinema.value
-        if (busy) calm.wake()
-        const hushed = !busy && calm.step(speed > cfg.walkSpeed, dt)
+        // a window shows the HUD's quiet parts itself; a scene or a tool at work is not standing about:
+        // the full wait starts again after any of them, so nothing brings the HUD back early
+        const modal = api.ui.modalOpen.value
+        if (modal || acting || api.ui.cinema.value) calm.stir()
+        else calm.step(speed > cfg.walkSpeed, dt)
+        const hushed = !modal && calm.hushed
         if (api.ui.hush.value !== hushed) api.ui.hush.value = hushed
       },
     })

@@ -287,6 +287,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     },
     interactions: {
       find: (ctx) => game.interactions.find(ctx),
+      options: (ctx) => game.interactions.options(ctx),
       perform: (ctx) => game.interactions.perform(ctx),
       label: (d, ctx) => game.interactions.label(d, ctx),
       held: (actor) => game.hooks.run('interaction:held', null, { actor }),

@@ -1,4 +1,4 @@
-/** Shovel terraforming rules (pure, tested in tests/house.test.ts). */
+/** Terraforming rules (pure, tested in tests/house.test.ts). */
 
 export interface TerraformLimits {
   /** How far above / below its original height a column may go. */
@@ -11,7 +11,7 @@ export interface TerraformLimits {
 }
 
 /**
- * What the shovel's second action does to a column: a column standing higher than you is dug down
+ * What the mattock does to a column: a column standing higher than you is dug down
  * ("lower"); one level with you or lower gets a block on top ("raise"). `stand` = where one would
  * stand on the column (top solid + 1), `original` = that height on the freshly generated island.
  */

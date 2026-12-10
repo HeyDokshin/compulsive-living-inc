@@ -19,6 +19,8 @@
         stop: 'Sprint_and_Sudden_Stop',
         slowDown: 'Run_to_Walk_Transition_inplace',
       },
+      // something in the hand: the forearm up in front
+      hold: { upper_armR: [-12, 0, 0], forearmR: [-52, 0, 0] },
       // what the file has no clips of, by hand (everyone on this skeleton moves so)
       moves: {
         // over the shoulder, down, a breath, back

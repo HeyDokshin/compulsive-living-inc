@@ -7,6 +7,7 @@ import {
   SRGBColorSpace,
   Vector3,
   AnimationClip,
+  Quaternion,
   VectorKeyframeTrack,
   type AnimationAction,
   type Bone,
@@ -23,8 +24,8 @@ import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
-import { approach, follow, gaitMix, smooth, type GaitMix } from './motion'
-import { buildMove } from './moves'
+import { approach, follow, gaitMix, smooth, steadyTurns, type GaitMix } from './motion'
+import { buildMove, overlays, standing, type Overlay } from './moves'
 import { clipRate, fitRootMotion, pinRootMotion } from './rootMotion'
 
 const log = createLogger('skinned')
@@ -60,7 +61,16 @@ interface Template {
   runPace: number
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
+  /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
+  hold: Overlay[]
+  breath: Overlay[]
+  /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
+  grip: Quaternion
 }
+
+/** Seconds of averaging that take the tremor out of a file's clips: standing still (slow), and the rest. */
+const STEADY_IDLE = 0.45
+const STEADY = 0.045
 
 /** How animations blend (`render.characters` in the engine config), seconds. */
 export interface Blending {
@@ -68,6 +78,10 @@ export interface Blending {
   blend: number
   /** The gait catching up with a change of speed. */
   gait: number
+  /** How fast the idle clip plays, how deep one breathes (degrees of the chest) and seconds a breath takes. */
+  idleRate: number
+  breath: number
+  breathEvery: number
 }
 
 /**
@@ -80,7 +94,7 @@ export class SkinnedLibrary {
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
-  readonly blending: Blending = { blend: 0.2, gait: 0.12 }
+  readonly blending: Blending = { blend: 0.2, gait: 0.12, idleRate: 0.6, breath: 1.4, breathEvery: 4 }
 
   constructor(private models: Registry<ModelDef>) {}
 
@@ -111,7 +125,7 @@ export class SkinnedLibrary {
           o.frustumCulled = false
         }
       })
-      addHandSocket(body, t.scale)
+      addHandSocket(body, t)
       group.add(body)
       anim.bind(body, t)
     })
@@ -156,6 +170,12 @@ export class SkinnedLibrary {
       })
       const k = def.skinned
       let roles = k.clips
+      const loops = [roles.idle ?? 'idle', roles.walk ?? 'walk', roles.run ?? 'run']
+      for (const clip of clips.values()) {
+        const spread = clip.name === loops[0] ? STEADY_IDLE : STEADY
+        for (const track of clip.tracks)
+          if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops.includes(clip.name))
+      }
       if (k.clipsFrom) {
         const lender = this.models.get(k.clipsFrom)?.skinned
         const from = await this.template(k.clipsFrom, file ? lender?.light : undefined)
@@ -165,12 +185,18 @@ export class SkinnedLibrary {
       }
       const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
       const hits: Record<string, number> = {}
+      const holding = k.hold ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.hold : undefined) ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
       for (const [name, move] of Object.entries(moves)) {
         if (root) clips.set(name, buildMove(name, move, scene, root, idle))
         hits[name] = move.hit * move.seconds
       }
-      return { scene, clips, hits, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
+      const pose = standing(scene, idle)
+      const hold = overlays(scene, pose, holding)
+      const breath = overlays(scene, pose, BREATH)
+      // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
+      const grip = handTurn(scene, pose.stand, hold)
+      return { scene, clips, hits, hold, breath, grip, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
     } catch (e) {
       log.error(`model "${id}":`, e)
       return null
@@ -211,31 +237,72 @@ function rootBone(scene: Object3D): Bone | null {
   return found
 }
 
+/** A breath in, per degree (about the character's axes): the chest opens, the head stays level. */
+const BREATH: Record<string, readonly [number, number, number]> = { spine002: [-10, 0, 0], spine005: [8, 0, 0], shoulderR: [0, 0, 4], shoulderL: [0, 0, -4] }
+/** From the wrist to the middle of the palm (rig voxels). */
+const PALM = 0.75
 const HAND_NAMES = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
+
+const handOf = (body: Object3D): Object3D | undefined => HAND_NAMES.map((n) => body.getObjectByName(n)).find((o) => !!o)
+
+/** What undoes the right hand's turn when standing with the overlays `over` on. */
+function handTurn(scene: Object3D, stand: ReadonlyMap<string, Quaternion>, over: readonly Overlay[]): Quaternion {
+  const out = new Quaternion()
+  for (let o: Object3D | null = handOf(scene) ?? null; o; o = o.parent) {
+    const name = o.name
+    const turn = over.find((v) => v.bone === name)?.turn
+    if (turn) out.premultiply(turn)
+    out.premultiply(stand.get(name) ?? o.quaternion)
+  }
+  return out.invert()
+}
+
+/** An overlay on one character's bone: how the bone is without it (put back before the clips play on). */
+interface Laid {
+  bone: Object3D
+  turn: Quaternion
+  bare: Quaternion
+}
+const lay = (body: Object3D, list: readonly Overlay[]): Laid[] =>
+  list.flatMap(({ bone, turn }) => {
+    const o = body.getObjectByName(bone)
+    return o ? [{ bone: o, turn, bare: o.quaternion.clone() }] : []
+  })
+const NONE = new Quaternion()
+const part = new Quaternion()
+/** Lay a `share` of each overlay over its bone (a small turn may go either way: −1…1). */
+function layOver(list: readonly Laid[], share: number): void {
+  for (const l of list) {
+    part.slerpQuaternions(NONE, l.turn, Math.abs(share))
+    if (share < 0) part.invert()
+    l.bone.quaternion.multiply(part)
+  }
+}
 
 /**
  * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand
  * such a part, so tools sit in the fist of a skinned character as they do on a rig.
  */
-function addHandSocket(body: Object3D, scale: number): void {
+function addHandSocket(body: Object3D, t: Template): void {
   // three.js drops dots and colons from node names: Blender's `hand.R` is `handR`, Mixamo's `mixamorig:RightHand` is `mixamorigRightHand`
-  const hand = HAND_NAMES.map((n) => body.getObjectByName(n)).find((o) => !!o)
+  const hand = handOf(body)
   if (!hand) return
   const unscale = new Group()
-  unscale.scale.setScalar(1 / scale)
+  unscale.scale.setScalar(1 / t.scale)
   const rigScale = new Group()
   rigScale.scale.setScalar(1 / 12)
-  const flip = new Group()
-  // the bone points along +y to the fingers; a rig arm hangs along -y to its fist
-  flip.rotation.z = Math.PI
+  // the palm, up the bone towards the fingers; turned so that the character's axes are the thing's
+  const palm = new Group()
+  palm.position.y = PALM
+  palm.quaternion.copy(t.grip)
   const arm = new Group()
   arm.name = 'armR'
-  // the held item sits 3.4 voxels down the arm: put the fist on the palm
-  arm.position.set(0, 3.0, -0.4)
+  // a rig's arm has its fist at (0, -3.4, 0.4): put that on the palm
+  arm.position.set(0, 3.4, -0.4)
   hand.add(unscale)
   unscale.add(rigScale)
-  rigScale.add(flip)
-  flip.add(arm)
+  rigScale.add(palm)
+  palm.add(arm)
 }
 
 /** A clip in the mix: how much of it there is now and how much there should be. */
@@ -265,6 +332,12 @@ class Anim implements SkinnedAnim {
   private step = 0
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
   private started = false
+  private hold: Laid[] = []
+  private breath: Laid[] = []
+  /** The right hand's socket: something hangs in it when something is held. */
+  private socket: Object3D | undefined
+  private holding = 0
+  private breathing = Math.random()
   names: readonly string[] = []
 
   constructor(private blending: Blending) {}
@@ -272,6 +345,9 @@ class Anim implements SkinnedAnim {
   bind(body: Object3D, t: Template): void {
     this.mixer = new AnimationMixer(body)
     this.t = t
+    this.hold = lay(body, t.hold)
+    this.breath = lay(body, t.breath)
+    this.socket = body.getObjectByName('armR')
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
 
@@ -346,7 +422,7 @@ class Anim implements SkinnedAnim {
     if (this.named) this.aim(this.named.name, 1, this.named.rate)
     else {
       const m = gaitMix(this.speed, t.walkPace, this.has('run') ? t.runPace : Infinity, this.mix)
-      this.aim('idle', m.idle, 1)
+      this.aim('idle', m.idle, this.blending.idleRate)
       const walk = this.aim('walk', m.walk, 0)
       const run = this.aim('run', m.run, 0)
       // walking and running step together
@@ -375,7 +451,18 @@ class Anim implements SkinnedAnim {
     for (const tr of this.loops) put(tr.action, sum > 0 ? (tr.weight / sum) * (1 - cover) : 0)
     for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
     this.started = true
+    // the clips go on from the bones as they left them
+    for (const l of this.hold) l.bone.quaternion.copy(l.bare)
+    for (const l of this.breath) l.bone.quaternion.copy(l.bare)
     mixer.update(dt)
+    for (const l of this.hold) l.bare.copy(l.bone.quaternion)
+    for (const l of this.breath) l.bare.copy(l.bone.quaternion)
+    this.holding = approach(this.holding, this.socket?.children.length ? 1 : 0, slide)
+    if (this.holding > 0) layOver(this.hold, smooth(this.holding) * (1 - cover))
+    const b = this.blending
+    if (b.breathEvery > 0) this.breathing = (this.breathing + dt / b.breathEvery) % 1
+    // (the overlay is ten degrees of the chest)
+    layOver(this.breath, (Math.sin(this.breathing * Math.PI * 2) * b.breath * (1 - cover)) / 10)
   }
 
   /** Set how much of a loop there should be. */

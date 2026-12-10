@@ -57,6 +57,20 @@ describe('meadow', () => {
     })
   })
 
+  it('grows no bush where grass was pulled up', () => {
+    const BUSHY = { ...rules, bushEdge: 0.3, bushNear: 1, bushField: 0.1 }
+    const bushes = (m: ReturnType<typeof growMeadow>) => {
+      const out = new Set<string>()
+      each(m, Kind.Bush, (x, _y, z) => void out.add(`${x},${z}`))
+      return out
+    }
+    const before = bushes(growMeadow(ground(), 7, BUSHY))
+    expect(before.size).toBeGreaterThan(0)
+    const pulled = ground()
+    for (let z = 12; z < 30; z += 3) for (let x = 2; x < 18; x += 3) pulled.blocked![x + z * pulled.sizeX] = 2
+    for (const b of bushes(growMeadow(pulled, 7, BUSHY))) expect(before).toContain(b)
+  })
+
   it('stands everything on its cell, keeping off the edge where the ground drops', () => {
     const g = ground()
     const m = growMeadow(g, 7, rules)

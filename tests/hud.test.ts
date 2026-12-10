@@ -21,6 +21,15 @@ describe('minimal HUD calm', () => {
     }
   })
 
+  it('a window or a swing of a tool starts the wait again', () => {
+    const c = new Calm(0.1, 3)
+    c.step(true, 1)
+    c.step(false, 2.5)
+    c.stir()
+    expect(c.step(false, 2.5)).toBe(true)
+    expect(c.step(false, 0.6)).toBe(false)
+  })
+
   it('wakes at once when asked', () => {
     const c = new Calm(0.1, 5)
     c.step(true, 1)

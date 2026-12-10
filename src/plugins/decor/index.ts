@@ -2,7 +2,7 @@
  * Decor: things you put anywhere on the island — benches, fences, lamps, a bonfire… Pieces and their
  * color variants are data (content/decor/decor.pieces.json5); every variant is an item
  * `decor:<piece>_<variant>`. Hold one and press the action key on free ground to place it (it faces
- * you); take it back with the action key, turn it with the second one (F). Lamps and bonfires glow
+ * you); the action on it asks: take it back or turn it. Lamps and bonfires glow
  * after dark. A plugin can keep a piece from being taken (a chest with things in it) via the
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).

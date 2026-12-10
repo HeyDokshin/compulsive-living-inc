@@ -612,6 +612,7 @@ export default definePlugin({
     interactions.register({
       id: 'expeditions:call',
       button: 'secondary',
+      near: true,
       priority: 60,
       anim: 'none',
       label: () => t('exp.call'),

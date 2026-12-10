@@ -1,8 +1,8 @@
-/** The phone's screens: home (apps), milestones. */
+/** The phone's screens: home (apps), notifications (the bell), milestones. */
 import { ui, useEffect, useState, type PluginApi, type RegistryView } from '@sdk'
 import type { PhoneApp } from './index'
 
-export type Screen = 'home' | 'milestones'
+export type Screen = 'home' | 'notices' | 'milestones'
 
 const CSS = `
 .cl-phone { position: relative; isolation: isolate; width: min(310px, 86vw); height: min(500px, 70vh); margin: 0 0 110px 28px; display: flex; flex-direction: column;
@@ -48,10 +48,17 @@ const CSS = `
   display: grid; place-items: center; background: #ef5a4c; color: #fff; font: 800 12px/1 var(--ui-font); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 3px 8px rgba(0, 0, 0, .25);
   animation: cl-badge-in .35s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes cl-badge-in { from { transform: scale(0) } to { transform: none } }
-/* news on the home screen */
+/* the bell: to the notifications */
+.cl-phone-right { display: flex; align-items: center; gap: 8px; }
+.cl-phone-bell { position: relative; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #f4ead8; font-size: 17px; line-height: 1; cursor: pointer; color: inherit; }
+.cl-phone-bell[aria-pressed='true'] { background: #ffe2a3; }
+.cl-phone-bell:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
+.cl-phone-bell .cl-phonebtn-badge { top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; }
+.cl-ui[data-touch] .cl-phone-bell { width: 44px; height: 44px; }
+.cl-notes-empty { padding: 48px 20px; text-align: center; color: var(--ui-text-soft); font-size: 13px; font-weight: 700; }
+.cl-notes-empty span { display: block; font-size: 34px; margin-bottom: 8px; opacity: .6; }
+/* the notifications */
 .cl-notes { margin: 10px 6px 4px; display: flex; flex-direction: column; gap: 6px; }
-.cl-notes-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px; font-weight: 800; font-size: 14px; }
-.cl-notes-head small { font-size: 11px; color: var(--ui-text-soft); font-weight: 700; }
 .cl-note { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 18px; background: #fffaf0; box-shadow: 0 2px 6px rgba(90, 60, 30, 0.08); font-size: 12px; line-height: 1.3; }
 .cl-note.new { background: #fff1cf; }
 .cl-note-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 34%; background: #f4ead8; font-size: 18px; }
@@ -85,14 +92,22 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
     <div class="cl-phone">
       <div class="cl-phone-bar">
         <span>{time}</span>
-        <span class="cl-phone-chips">
-          {bells !== null && <span class="cl-phone-chip">🪙 {bells.toLocaleString('ru-RU')}</span>}
-          {leaves !== null && <span class="cl-phone-chip">💠 {leaves.toLocaleString('ru-RU')}</span>}
+        <span class="cl-phone-right">
+          <span class="cl-phone-chips">
+            {bells !== null && <span class="cl-phone-chip">🪙 {bells.toLocaleString('ru-RU')}</span>}
+            {leaves !== null && <span class="cl-phone-chip">💠 {leaves.toLocaleString('ru-RU')}</span>}
+          </span>
+          <Bell
+            unread={api.ui.notices.value.filter((n) => !n.read).length}
+            on={screen.value === 'notices'}
+            onClick={() => (screen.value = screen.value === 'notices' ? 'home' : 'notices')}
+          />
         </span>
       </div>
       <div class="cl-phone-body">
         <div class="cl-phone-screen" key={screen.value}>
           {screen.value === 'home' && <Home api={api} apps={apps} screen={screen} />}
+          {screen.value === 'notices' && <Notices api={api} back={() => (screen.value = 'home')} />}
           {screen.value === 'milestones' && <Milestones api={api} back={() => (screen.value = 'home')} />}
         </div>
       </div>
@@ -109,27 +124,52 @@ function ago(at: number, now: number): string {
   return h < 24 ? `${h} ч` : `${Math.floor(h / 24)} д`
 }
 
-/** Notifications kept on the home screen (the rest are dropped from view). */
-const NOTES_SHOWN = 12
+function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      class="cl-phone-bell"
+      title="Уведомления"
+      aria-label={unread ? `Уведомления, новых: ${unread}` : 'Уведомления'}
+      aria-pressed={on}
+      onClick={onClick}
+    >
+      🔔
+      {unread > 0 && <span class="cl-phonebtn-badge">{unread > 99 ? '99+' : unread}</span>}
+    </button>
+  )
+}
 
-function Notes({ api }: { api: PluginApi }) {
+/** All the news there is. What was new as the screen opened stays marked until it is left — then it's read. */
+function Notices({ api, back }: { api: PluginApi; back: () => void }) {
   const list = api.ui.notices.value
-  if (!list.length) return null
   const unread = list.filter((n) => !n.read).length
+  useEffect(() => () => api.ui.readNotices(), [])
   const now = Date.now()
   return (
-    <div class="cl-notes">
-      <div class="cl-notes-head">
+    <div>
+      <div class="cl-phone-head">
+        <button type="button" class="cl-phone-back" aria-label="Назад" onClick={back}>
+          ←
+        </button>
         <span>Уведомления</span>
-        {unread > 0 && <small>новых: {unread}</small>}
+        {unread > 0 && <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>новых: {unread}</span>}
       </div>
-      {list.slice(0, NOTES_SHOWN).map((n) => (
-        <div key={n.key} class={`cl-note${n.read ? '' : ' new'}`}>
-          <span class="cl-note-icon">{n.icon && (/^(data:|blob:|https?:|\/)/.test(n.icon) ? <img src={n.icon} alt="" /> : n.icon)}</span>
-          <span>{n.text}</span>
-          <span class="cl-note-time">{ago(n.at, now)}</span>
+      {!list.length && (
+        <div class="cl-notes-empty">
+          <span>🔕</span>
+          Пока тихо. Письма, задания и достижения будут приходить сюда.
         </div>
-      ))}
+      )}
+      <div class="cl-notes">
+        {list.map((n) => (
+          <div key={n.key} class={`cl-note${n.read ? '' : ' new'}`}>
+            <span class="cl-note-icon">{n.icon && (/^(data:|blob:|https?:|\/)/.test(n.icon) ? <img src={n.icon} alt="" /> : n.icon)}</span>
+            <span>{n.text}</span>
+            <span class="cl-note-time">{ago(n.at, now)}</span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -141,7 +181,6 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
     .sort((a, b) => a.order - b.order)
   return (
     <>
-      <Notes api={api} />
       <div class="cl-phone-grid">
         {list.map((a) => (
           <button

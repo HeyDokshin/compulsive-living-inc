@@ -1,8 +1,8 @@
 /**
  * Landscaping: paths and terraforming.
  * - Path kits (content/landscaping/landscaping.paths.json5) pave a cell of grass, sand or soil; the
- *   shovel's second action (F) on a path lifts it and gives the kit back.
- * - The shovel's second action elsewhere shapes the land: a column standing higher than you is dug
+ *   action on a path, the same kit or the mattock in hand, lifts it and gives the kit back.
+ * - The mattock (`#landscaping:mattocks`, sold by Тоша) shapes the land — the shovel only digs holes: a column standing higher than you is dug
  *   down, one level with you gets a block on top — up to the world's top level (4 blocks above the
  *   ground; the 5th level only holds things put on top), never below the ground level.
  */
@@ -42,7 +42,7 @@ let original: Int16Array | null = null
 export default definePlugin({
   id: 'landscaping',
   version: '0.1.0',
-  description: 'Дорожки и терраформинг лопатой',
+  description: 'Дорожки и терраформинг мотыгой',
   dependsOn: ['items', 'tools'],
 
   setup(api) {
@@ -65,7 +65,7 @@ export default definePlugin({
           stack: cfg.pathStack,
           price: p.price,
           icon: { block: p.block },
-          tags: ['landscaping:paths'],
+          tags: ['landscaping:paths', 'landscaping:path_tools'],
         })
       }
     }
@@ -125,7 +125,7 @@ export default definePlugin({
     })
     interactions.register({
       id: 'landscaping:unpave',
-      tool: '#core:shovels',
+      tool: '#landscaping:path_tools',
       button: 'secondary',
       priority: 30,
       label: 'Снять дорожку',
@@ -153,9 +153,27 @@ export default definePlugin({
       return terraformOp(stand, ctx.actor.transform?.y ?? stand, original[ctx.x + ctx.z * api.world.sizeX] ?? stand, limits)
     }
     interactions.register({
+      id: 'landscaping:terraform_refuse',
+      tool: '#landscaping:mattocks',
+      priority: -5,
+      idle: true,
+      label: 'Здесь не изменить',
+      sound: 'ui:close',
+      particles: 'core:dust',
+      run: (ctx) => {
+        const text = byBlock().has(ctx.block)
+          ? 'Сначала снимите дорожку.'
+          : !outdoors() || !cfg.pavable.includes(ctx.block)
+            ? 'Тут землю не изменить.'
+            : occupied(ctx.x, ctx.z)
+              ? 'Здесь что-то стоит.'
+              : 'Выше или ниже уже нельзя.'
+        api.ui.toast(text)
+      },
+    })
+    interactions.register({
       id: 'landscaping:terraform',
-      tool: '#core:shovels',
-      button: 'secondary',
+      tool: '#landscaping:mattocks',
       priority: 20,
       label: (ctx) => (opAt(ctx) === 'lower' ? 'Срыть' : 'Насыпать'),
       sound: 'core:dig',

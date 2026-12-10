@@ -19,7 +19,7 @@ export interface InteractionContext {
   entities: Entity[]
   /** The entity that matched `entity` in the definition, if any. */
   target?: Entity
-  /** Which button: the main action (E) or the second one (F) — default primary. */
+  /** Which of the things to do there: the main one or the lesser one — default primary. */
   button?: 'primary' | 'secondary'
   /** How it was asked for: a click walks there first and skips `idle` rules; a key (default) does anything. */
   via?: 'click' | 'key'
@@ -40,7 +40,13 @@ export interface InteractionDef extends RegistryEntry {
    * plays it — so clicking around with a tool in hand is walking, not waving it at every cell.
    */
   idle?: boolean
-  /** 'secondary' = the second action key (F): rotate, take, put away… Default 'primary'. */
+  /** Done from where one stands, whatever cell is pointed at (reeling a line in): a click doesn't walk there. */
+  inPlace?: boolean
+  /** A click does it from this far (cells; default 1 — right next to it): a line is cast over the water. */
+  reach?: number
+  /** A click does it only when one is there already (on the cell or by it); from further off it just walks up. */
+  near?: boolean
+  /** 'secondary' = the lesser thing to do with what's there (rotate, put away): where there is a main one too, one chooses. Default 'primary'. */
   button?: 'primary' | 'secondary'
   tool?: string | null
   block?: string
@@ -98,6 +104,14 @@ export class Interactions {
       break
     }
     return this.hooks.run('interaction:resolve', found, ctx)
+  }
+
+  /** All there is to do there with the one action button: the main thing, the lesser one, both (one chooses) or nothing. */
+  options(ctx: InteractionContext): InteractionDef[] {
+    const main = this.find({ ...ctx, button: 'primary' })
+    const lesser = this.find({ ...ctx, button: 'secondary' })
+    if (!lesser) return main ? [main] : []
+    return main && !main.idle ? [main, lesser] : [lesser]
   }
 
   label(def: InteractionDef, ctx: InteractionContext): string {

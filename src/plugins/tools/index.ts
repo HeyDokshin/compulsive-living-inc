@@ -4,12 +4,22 @@
  * nature and garden plugins, fishing and bugs in theirs; here are the fallbacks (a swing, a note). Adding a tool action is one
  * `interactions.register(...)` call, from any plugin.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, z, type Entity } from '@sdk'
 
 const Config = z.object({
+  /** The ground dug is this close (blocks) to the level one stands on. */
+  digLevel: z.number().min(0.1).max(2).default(0.5).meta({ label: 'dig level', step: 0.1 }),
   /** Tool notes are shown at most once per this many seconds. */
   noteCooldown: z.number().min(0).max(30).default(2.5).meta({ label: 'note cooldown (s)', step: 0.5 }),
 })
+
+/** The cells a hole is dug between. */
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
 
 interface Hole {
   y: number
@@ -72,6 +82,11 @@ export default definePlugin({
         return api.world.setBlock(ctx.x, h.y, ctx.z, h.block)
       },
     })
+    // A hole is a hole, not a landscaping job: on the level one stands on, with ground all around it
+    // (never a bite out of a ledge, never a channel for the water to come in).
+    const digsAt = (ctx: { actor: Entity; x: number; y: number; z: number }) =>
+      Math.abs(ctx.actor.transform!.y - (ctx.y + 1)) < cfg.digLevel &&
+      AROUND.every(([dx, dz]) => api.world.isSolid(ctx.x + dx, ctx.y, ctx.z + dz) || holes.has(key(ctx.x + dx, ctx.z + dz)))
     interactions.register({
       id: 'tools:dig',
       tool: '#core:shovels',
@@ -83,9 +98,7 @@ export default definePlugin({
       particleColor: 'block',
       when: (ctx) => {
         if (ctx.entities.length || holes.has(key(ctx.x, ctx.z)) || ctx.y < 1) return false
-        // only where the actor stands about level with the ground
-        const t = ctx.actor.transform!
-        return Math.abs(t.y - (ctx.y + 1)) <= 1
+        return digsAt(ctx)
       },
       run: (ctx) => {
         if (!api.world.setBlock(ctx.x, ctx.y, ctx.z, api.world.AIR)) return false
@@ -104,6 +117,7 @@ export default definePlugin({
       run: (ctx) => {
         if (ctx.entities.length) note('Мешает дерево или предмет.')
         else if (ctx.y < 1 || holes.has(key(ctx.x, ctx.z))) note('Ниже копать нельзя.')
+        else if (blocks.isTagged(ctx.block, '#core:diggable')) note('У самого края не копается: отойдите на ровное место.')
         else note('Здесь слишком твёрдо для лопаты.')
       },
     })

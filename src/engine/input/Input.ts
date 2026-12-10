@@ -273,7 +273,11 @@ export class Input {
       press(code, e)
     }
     const ku = (e: KeyboardEvent) => this.down.delete(keyCodeOf(e))
-    const md = (e: MouseEvent) => press(`Mouse${e.button}`, e)
+    const md = (e: MouseEvent) => {
+      // where it was pressed, even if the mouse hasn't moved since something under it came or went
+      mm(e)
+      press(`Mouse${e.button}`, e)
+    }
     // Fingers on the picture: a press of the left button where the finger is, pinch and twist.
     const gestures = new TouchGestures({
       point: (x, y) => {

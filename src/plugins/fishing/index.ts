@@ -2,10 +2,11 @@
  * Fishing. Fish shadows swim in rivers, ponds and the sea around the player (which species depends on
  * the water, season, hour and weather — see the collection plugin). Cast the rod at water: a shadow
  * notices the bobber, comes closer, nibbles a few times and then bites. Press the action key right on
- * the bite to hook it; too early or too late and it swims off. Walking away reels the line in.
+ * the bite to hook it: a fish that took an interest never gets away — too early and it goes on
+ * nibbling, and once it bites it holds on until it is hooked. Walking away reels the line in.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
-import { judgeReel, planBite, type BitePlan } from './bite'
+import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
 
@@ -28,14 +29,17 @@ const Config = z.object({
   maxNibbles: z.number().int().min(0).max(8).default(3).meta({ step: 1 }),
   gapMin: z.number().min(0.2).max(5).default(0.8).meta({ label: 'nibble gap min (s)', step: 0.1 }),
   gapMax: z.number().min(0.2).max(8).default(2.2).meta({ label: 'nibble gap max (s)', step: 0.1 }),
-  /** Seconds after the bite during which reeling hooks the fish (+25% generous window). */
-  biteWindow: z.number().min(0.15).max(3).default(1.0).meta({ label: 'bite window (s)', step: 0.05 }),
+  /** Seconds between tugs on the line while a biting fish waits to be hooked. */
+  tugEvery: z.number().min(0.3).max(10).default(1.4).meta({ label: 'tug every (s)', step: 0.1 }),
   /** Neighbouring cells of the same water a shadow needs (rivers are narrow, the sea is wide). */
   inlandNeighbours: z.number().int().min(0).max(4).default(2).meta({ label: 'inland neighbours', step: 1 }),
   seaNeighbours: z.number().int().min(0).max(4).default(3).meta({ label: 'sea neighbours', step: 1 }),
   /** If no fish noticed the bobber after this many seconds, one swims in from nearby (deterministic). */
   helpAfter: z.number().min(0).max(60).default(4.5).meta({ label: 'fish swims in after (s)', step: 0.5 }),
-  helpChance: z.number().min(0).max(1).default(1.0).meta({ label: 'swim-in chance', step: 0.05 }),
+  /** A click on water this far away (cells) casts there from the nearest bank. */
+  castReach: z.number().min(1).max(8).default(4).meta({ label: 'cast reach', step: 0.5 }),
+  /** Reeling in too soon is answered with a hint, at most this often (s). */
+  hintEvery: z.number().min(0.5).max(20).default(3).meta({ label: 'hint every (s)', step: 0.5 }),
   /** Seconds a new shadow takes to fade in. */
   fadeIn: z.number().min(0.05).max(5).default(1.2).meta({ label: 'fade in (s)', step: 0.05 }),
   shake: z.number().min(0).max(0.5).default(0.07).meta({ label: 'bite shake', step: 0.01 }),
@@ -90,10 +94,13 @@ interface Cast {
   since: number
   nextNibble: number
   bit: boolean
+  /** When the biting fish tugs again (like `since`). */
+  tugAt: number
   bobber: Obj
   line: InstanceType<Three['Line']>
   dip: number
-  helped: boolean
+  /** When the last "too soon" hint may be said again (like `t`). */
+  hintAt: number
 }
 
 export default definePlugin({
@@ -210,7 +217,14 @@ export default definePlugin({
       spawnAt(x, z, kind)
     }
     const spawnAt = (x: number, z: number, kind: string): Fish | null => {
-      const species = catalog().pick('fish', kind)
+      // nobody about at this hour, in this weather: whoever lives in this water at all
+      const species =
+        catalog().pick('fish', kind) ??
+        catalog().weighted(
+          catalog()
+            .all('fish')
+            .filter((s) => s.place.includes(kind)),
+        )
       if (!species) return null
       const y = waterTop(x, z)
       const len = cfg.shadowMin + ((species.size - 1) / 5) * (cfg.shadowMax - cfg.shadowMin)
@@ -246,8 +260,9 @@ export default definePlugin({
           const d = Math.hypot(dx, dz)
           if (d >= 1.5 && d <= maxR && water().kindAt(Math.floor(cx) + dx, Math.floor(cz) + dz) === kind) cells.push([Math.floor(cx) + dx, Math.floor(cz) + dz])
         }
-      const cell = cells[Math.floor(Math.random() * cells.length)]
-      return cell ? spawnAt(cell[0], cell[1], kind) : null
+      // a puddle of water: right where the bobber is
+      const cell = cells[Math.floor(Math.random() * cells.length)] ?? [Math.floor(cx), Math.floor(cz)]
+      return spawnAt(cell[0], cell[1], kind)
     }
     const removeFish = (f: Fish) => {
       f.mesh.removeFromParent()
@@ -299,7 +314,7 @@ export default definePlugin({
     const lineMat = new T.LineBasicMaterial({ color: '#f4f0e6', transparent: true, opacity: 0.85 })
     api.onDispose(() => (lineGeo.dispose(), lineMat.dispose(), mat.dispose()))
 
-    const endCast = (mood?: 'neutral' | 'joy' | 'sad') => {
+    const endCast = (mood?: 'neutral' | 'joy') => {
       if (!cast) return
       const actor = cast.actor
       cast.bobber.removeFromParent()
@@ -308,7 +323,6 @@ export default definePlugin({
       if (cast.fish && cast.fish.state !== 'flee') cast.fish.state = 'swim'
       cast = null
       if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
-      else if (mood === 'sad') faces()?.show(actor, 'sad', 1.2)
       else faces()?.show(actor, 'neutral', 0.15)
     }
     api.onDispose(() => endCast())
@@ -356,10 +370,11 @@ export default definePlugin({
         since: 0,
         nextNibble: 0,
         bit: false,
+        tugAt: 0,
         bobber,
         line,
         dip: 0,
-        helped: false,
+        hintAt: 0,
       }
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.35, 0.85)
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.95, 1.0, 0.14)
@@ -373,26 +388,26 @@ export default definePlugin({
       const c = cast
       if (!c) return false
       const at = { x: c.x, y: c.y, z: c.z }
-      if (c.fish && c.plan && c.fish.state === 'nibble') {
-        const result = judgeReel(c.since, c.plan.biteAt, cfg.biteWindow)
-        if (result === 'hit') {
-          const f = c.fish
-          removeFish(f)
-          c.fish = null
-          endCast('joy')
-          api.fx.burst('core:splash', at, { amount: 1.4 })
-          fx.ripple(at.x, at.y + 0.08, at.z, 1.8, 0.8)
-          fx.ripple(at.x, at.y + 0.08, at.z, 2.5, 1.05, 0.14)
-          api.render.shake(cfg.shake * 0.6, 0.25)
-          catalog().celebrate(c.actor, f.species.id, at)
-          return true
+      const does = reelDoes(!!c.fish, c.bit)
+      if (does === 'wait') {
+        // too soon: nothing lost, the fish goes on nibbling
+        if (c.t >= c.hintAt) {
+          c.hintAt = c.t + cfg.hintEvery
+          api.ui.toast('Ещё рано — подождите, пока поплавок нырнёт.')
         }
-        scare(c.fish)
-        api.ui.toast(result === 'early' ? 'Слишком рано — рыба уплыла…' : 'Сорвалась…')
-        endCast('sad')
+        return false
+      }
+      if (does === 'catch' && c.fish) {
+        const f = c.fish
+        removeFish(f)
+        c.fish = null
+        endCast('joy')
+        api.fx.burst('core:splash', at, { amount: 1.4 })
+        fx.ripple(at.x, at.y + 0.08, at.z, 1.8, 0.8)
+        fx.ripple(at.x, at.y + 0.08, at.z, 2.5, 1.05, 0.14)
+        api.render.shake(cfg.shake * 0.6, 0.25)
+        catalog().celebrate(c.actor, f.species.id, at)
         return true
-      } else if (c.fish) {
-        scare(c.fish)
       }
       endCast('neutral')
       return true
@@ -401,9 +416,10 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'fishing:reel',
+      inPlace: true,
       tool: '#core:rods',
       priority: 100,
-      label: () => (cast?.bit ? 'Подсечь!' : 'Вытянуть удочку'),
+      label: () => (cast?.bit ? 'Подсечь!' : cast?.fish ? 'Ждать поклёвки' : 'Вытянуть удочку'),
       sound: 'core:swing',
       when: (ctx) => !!cast && cast.actor === ctx.actor,
       run: () => reel(),
@@ -411,6 +427,7 @@ export default definePlugin({
     // Bait (crafted from shells): toss it in and a fish swims up.
     interactions.register({
       id: 'fishing:bait',
+      reach: cfg.castReach,
       tool: '#fishing:baits',
       block: '#core:liquid',
       priority: 15,
@@ -427,6 +444,7 @@ export default definePlugin({
     })
     interactions.register({
       id: 'fishing:cast',
+      reach: cfg.castReach,
       tool: '#core:rods',
       block: '#core:liquid',
       priority: 10,
@@ -502,10 +520,7 @@ export default definePlugin({
             const d = Math.hypot(f.x - c.x, f.z - c.z)
             if (d < bestD) ((best = f), (bestD = d))
           }
-          if (!best && !c.helped && c.t >= cfg.helpAfter) {
-            c.helped = true
-            if (Math.random() < cfg.helpChance) best = spawnNear(c.x, c.z, c.kind, cfg.noticeRadius)
-          }
+          if (!best && c.t >= cfg.helpAfter) best = spawnNear(c.x, c.z, c.kind, cfg.noticeRadius)
           if (best) {
             best.state = 'approach'
             c.fish = best
@@ -536,6 +551,7 @@ export default definePlugin({
           }
           if (!c.bit && c.since >= c.plan.biteAt) {
             c.bit = true
+            c.tugAt = c.since + cfg.tugEvery
             c.dip = 1
             f.bump = 1
             api.audio.play('fishing:bite', { at: { x: c.x, z: c.z } })
@@ -547,12 +563,13 @@ export default definePlugin({
             faces()?.show(c.actor, 'surprised', 1.0)
             api.render.shake(cfg.shake, 0.3)
           }
-          if (c.bit && judgeReel(c.since, c.plan.biteAt, cfg.biteWindow) === 'late') {
-            scare(f)
-            c.fish = null
-            endCast('sad')
-            api.ui.toast('Сорвалась…')
-            return
+          // it holds on until it is hooked, tugging at the line
+          if (c.bit && c.since >= c.tugAt) {
+            c.tugAt = c.since + cfg.tugEvery
+            f.bump = 1
+            fx.showMark(c.x, c.y + 1.15, c.z)
+            fx.ripple(c.x, c.y + 0.08, c.z, 1.5, 0.75)
+            api.audio.play('fishing:plop', { at: { x: c.x, z: c.z } })
           }
         }
 

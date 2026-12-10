@@ -60,6 +60,25 @@ describe('rounded island', () => {
     expect(high).toBeGreaterThan(0)
   })
 
+  it('keeps a dug hole open, alone or in a row', () => {
+    const dug = (x: number, y: number, z: number) => (y === 4 && ((x === 8 && z === 2) || (z === 14 && x >= 6 && x < 9)) ? 0 : land(x, y, z))
+    const m = meshChunkRound(chunk(0, dug)).opaque
+    for (const [hx, hz] of [
+      [8.5, 2.5],
+      [7.5, 14.5],
+    ] as const) {
+      let low = Infinity
+      let high = -Infinity
+      for (let i = 0; i < m.position.length; i += 3) {
+        if (Math.hypot(m.position[i]! - hx, m.position[i + 2]! - hz) > 0.25) continue
+        low = Math.min(low, m.position[i + 1]!)
+        high = Math.max(high, m.position[i + 1]!)
+      }
+      expect(low).toBeCloseTo(4, 0)
+      expect(high).toBeLessThan(4.6)
+    }
+  })
+
   it('meets the next chunk without a seam', () => {
     // vertices on the shared border of A (x ≈ 16) are vertices of B (x ≈ 0) too
     const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`

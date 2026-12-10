@@ -84,6 +84,8 @@ const Config = z.object({
   aside: z.number().min(0).max(0.8).default(0.36).meta({ step: 0.01 }),
   /** On a tall (portrait) screen the panel is a sheet at the bottom (theme.ts): the character is framed above this share of the height. */
   sheet: z.number().min(0).max(0.8).default(0.56).meta({ step: 0.01 }),
+  /** Seconds in the studio with nothing on screen before the atelier opens. */
+  openAfter: z.number().min(0.1).max(5).default(0.4).meta({ label: 'studio opens after (s)', step: 0.1 }),
   /** Seconds to glide into the close-up and back. */
   blend: z.number().min(0.05).max(3).default(0.8).meta({ step: 0.05 }),
   /** One press of a turn button turns the character this much (degrees); dragging: degrees per pixel. */
@@ -168,9 +170,23 @@ export default definePlugin({
       },
     }
     api.services.provide('wardrobe:atelier', atelier)
-    // into the studio: the atelier opens as soon as the veil lifts
-    api.events.on('interior:changed', ({ id }) => {
-      if (id === STUDIO && creating.value) setTimeout(() => api.ui.open('wardrobe:editor'), 400)
+    /** Said "that's me": on the way out of the studio. */
+    let leaving = false
+    /** Seconds in the studio with nothing on screen. */
+    let idle = 0
+    api.events.on('interior:changed', () => ((leaving = false), (idle = 0)))
+    // The studio is for one thing: whoever stands there with nothing open (come in, or back to a save
+    // made there — perhaps behind the title screen, where no window opens) is making their character.
+    api.systems.add({
+      id: 'studioDoor',
+      phase: 'render',
+      run: ({ dt }) => {
+        if (!studio.inside || leaving || api.ui.modalOpen.value || api.interiors.changing) return void (idle = 0)
+        if ((idle += dt) < cfg.openAfter) return
+        idle = 0
+        creating.value = true
+        api.ui.open('wardrobe:editor')
+      },
     })
     // A new island starts with the character: in the studio (the introduction), or right there.
     api.events.on('session:created', ({ intro }) => {
@@ -178,12 +194,7 @@ export default definePlugin({
       creating.value = true
       api.ui.open('wardrobe:editor')
     })
-    // saved while still in the studio (the tab was closed): back to the atelier
-    api.events.on('session:started', () => {
-      if (!studio.inside) return
-      creating.value = true
-      setTimeout(() => api.ui.open('wardrobe:editor'), 600)
-    })
+    api.events.on('session:started', () => void (leaving = false))
 
     api.ui.window({
       id: 'wardrobe:editor',
@@ -192,7 +203,7 @@ export default definePlugin({
       align: 'right',
       closeOnBackdrop: false,
       closable: () => !creating.value,
-      component: () => <Editor api={api} creating={creating} turn={turn} cfg={cfg} />,
+      component: () => <Editor api={api} creating={creating} turn={turn} cfg={cfg} finish={finish} />,
     })
 
     // --- the close-up: the camera comes in, the character turns to it ---------------------------------
@@ -223,13 +234,19 @@ export default definePlugin({
       open.value = false
       cam.cut(false, cfg.blend)
       api.ui.cinema.value = false
-      if (!creating.value) return
+    })
+    /** "That's me!": the character is made. (A window closed any other way — the title came up — is not that.) */
+    const finish = () => {
+      const made = creating.value
       creating.value = false
+      leaving = made && studio.inside
+      api.ui.close()
+      if (!made) return
       void api.save.saveNow()
       api.events.emit('wardrobe:created', {})
       const p = player(api)
       if (p && studio.inside) setTimeout(() => api.interiors.exit(p), 250)
-    })
+    }
     api.systems.add({
       id: 'closeup',
       phase: 'render',
@@ -292,7 +309,19 @@ function player(api: PluginApi): Entity | undefined {
 
 const same = (a: unknown, b: unknown) => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b)
 
-function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal<boolean>; turn: Signal<number>; cfg: { turnStep: number } }) {
+function Editor({
+  api,
+  creating,
+  turn,
+  cfg,
+  finish,
+}: {
+  api: PluginApi
+  creating: Signal<boolean>
+  turn: Signal<number>
+  cfg: { turnStep: number }
+  finish: () => void
+}) {
   const [, redraw] = useState(0)
   const [wanted, setPage] = useState<Page>('me')
   const p = player(api)
@@ -464,7 +493,7 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
             🎲
           </ui.Button>
         </div>
-        <ui.Button onClick={() => api.ui.close()}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>
+        <ui.Button onClick={finish}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>
       </div>
     </div>
   )

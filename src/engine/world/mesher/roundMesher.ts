@@ -52,6 +52,9 @@ export interface RoundInput {
 /** Reach (blocks) of a block's vote for the material of the ground around it. */
 const VOTE_RADIUS = 2
 
+/** How round a one-block hole or pillar is: this far (1 = half a cell) from its middle. */
+const THIN_RADIUS = 0.8
+
 /** Deepest water measured (blocks): deeper reads as this. */
 const MAX_DEPTH = 4
 
@@ -124,6 +127,36 @@ export function meshChunkRound(input: RoundInput): MeshOutput {
           if (!solidAt(at(x, y0 + y, z))) continue
           const i = idx(x * k + h, y * k + h, z * k + h)
           if (solid[i]! < r.keep) solid[i] = r.keep
+        }
+  }
+  // Thin things keep their shape: a hole dug, a channel one block wide, a block put down, a wall one
+  // thick would all be blurred away while one still bumps into them. Rounded: the corners follow the blur.
+  if (r.keep > 0) {
+    for (let z = 1; z < PZ - 1; z++)
+      for (let y = 0; y < LY; y++)
+        for (let x = 1; x < PX - 1; x++) {
+          const py = y0 + y
+          const b = at(x, py, z)
+          const block = solidAt(b)
+          if (!block && b !== 0) continue
+          // other than this cell (ground by a hole, air by a block) on the four sides
+          const west = solidAt(at(x - 1, py, z)) !== block
+          const east = solidAt(at(x + 1, py, z)) !== block
+          const north = solidAt(at(x, py, z - 1)) !== block
+          const south = solidAt(at(x, py, z + 1)) !== block
+          if (!(west && east) && !(north && south)) continue
+          for (let i = 0; i < k; i++)
+            for (let j = 0; j < k; j++) {
+              const u = ((i + 0.5) / k) * 2 - 1
+              const v = ((j + 0.5) / k) * 2 - 1
+              const du = (u < 0 ? west : east) ? u : 0
+              const dv = (v < 0 ? north : south) ? v : 0
+              if (Math.hypot(du, dv) > THIN_RADIUS) continue
+              for (let h = 0; h < k; h++) {
+                const n = idx(x * k + i, y * k + h, z * k + j)
+                if (block ? solid[n]! < r.keep : solid[n]! > 1 - r.keep) solid[n] = block ? r.keep : 1 - r.keep
+              }
+            }
         }
   }
   // how much land there is around (on water, `detail` carries it: ice grows from the banks)

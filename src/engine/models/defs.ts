@@ -130,6 +130,8 @@ export const ModelDefSchema = z.looseObject({
        * whose clips — and their roles, when `clips` is empty — this one plays; its own file has none.
        */
       clipsFrom: z.string().optional(),
+      /** The arm with something in the hand: turns of bones (as in `moves`) over standing, walking and running. */
+      hold: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
       /**
        * Hand-made moves, for what the file has no clip of: moments of it as turns of bones (degrees, the
        * names as three.js has them: `upper_armR`) from how they stand idle, about the character's axes: x to its

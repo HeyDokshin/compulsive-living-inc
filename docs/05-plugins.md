@@ -68,7 +68,7 @@ export default definePlugin({
 | сервис `faces:control` | `show(who, 'joy', сек)`, `mood`, `talk(who, on)`, `look(who, at)`, `ofLine(text)` — мимика (`neutral happy joy sad worried angry surprised sleepy love shy thinking wink`) |
 | сервис `cutscene:talk` | `conversation(windowId, () => собеседник)` — окно-разговор крупным планом; `line(text)`, `typing(on)`; `cheat(rotY)` — повернуть к камере |
 | `api.ui.slot('hud.bottomLeft', Component)` / `api.ui.window({ id, title, component })` / `api.ui.toast(text)` / `api.ui.notify(text, { icon })` | интерфейс на Preact (TSX): слоты HUD, окна, короткие сообщения, уведомления в телефон; компоненты `ui.Pill`, `ui.Button`, `ui.ItemSlot`, `ui.Grid`… из `@sdk` |
-| `api.registry('interactions').register({ id, tool, block, entity, when, run, label, button })` | ячейка матрицы взаимодействий; `button: 'secondary'` — вторая кнопка (F) |
+| `api.registry('interactions').register({ id, tool, block, entity, when, run, label, button })` | ячейка матрицы взаимодействий; `button: 'secondary'` — второстепенное (повернуть, забрать): кнопка действия одна, и если есть и главное, игрок выбирает; `inPlace` — клик делает с места, `reach` — издалека, `near` — только вплотную |
 | `api.interactions.at(actor, x, z)` → `find` / `perform` | что произойдёт / сделать действие в клетке |
 | `api.services.provide(name, impl)` / `get(name)` | API для других плагинов (тип — через `interface Services`) |
 | `api.audio.play(id, { at, volume, pitch })` | звук из реестра `sounds` (синтез или файл); `at` — тише вдали от камеры |
@@ -294,7 +294,7 @@ api.save.register({
 - Модели: `python3 tools/models/decor.py` (поделки), `tools/models/shop.py` (лавка, Тоша, открытка, краска, наживка), `tools/models/economy.py` (ящик).
 - **Слои поделок**: `layer: floor | rug | top | wall`, у столов `surface` (высота столешницы), `indoor` — только дома. Правила — чистый модуль `plugins/decor/layers.ts`.
 - **Дом** — реестры `house:levels` (модель, размер комнаты, `attic` — мансарда наверху, кредит) и `house:finishes` (обои и полы → блоки). На уровне с мансардой у правой стены лестница: шаг на нижнюю ступень — наверх (`house:attic`, свои обои и пол, стены ниже — `atticWallHeight`), люк в полу мансарды — вниз; под лестницей и люком блок `house:stairs`, на него мебель не ставится. Команда `house up`. Модели: `python3 tools/models/house.py`.
-- **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — `plugins/landscaping/terraform.ts`.
+- **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — мотыга (`#landscaping:mattocks`, у Тоши): действие поднимает ровную клетку, срывает уступ и снимает дорожку (снимает и набор дорожки в руках); правила — `plugins/landscaping/terraform.ts`. Лопата рельеф не меняет: только ямки на ровном месте.
 - **Сундук** — поделка `decor:chest` (плагин `storage`): у каждого свои ячейки (компонент `storage`). Хук `decor:canTake` не даёт унести непустой.
 - Команды: `shop`, `market`, `bells 5000`, `recipes [all | lesson]`, `decor [all]`.
 
@@ -379,7 +379,6 @@ face: { center: [4, 3.2], size: [7.6, 5.6], front: 7, erase: { e: 's', b: 's' },
 | `W A S D` / стрелки / левый стик | идти (камера следует за игроком) |
 | `Space` / `Pad1` | бежать |
 | `E` / `Enter` / `Pad0` | действие с клеткой перед персонажем (подсказка внизу экрана); срабатывает, когда отпускаешь, а пока держишь — персонаж крадётся (насекомые не замечают) |
-| `F` / `Pad2` | второе действие: повернуть поделку, забрать верстак, свет у двери дома, лопатой — насыпать / срыть землю, снять дорожку |
 | ЛКМ | дойти до клетки и сделать с ней действие (или просто дойти); новые клики подхватываются на ходу, путь идёт по прямым; если держать — персонаж крадётся за курсором; наведение показывает, что произойдёт |
 | `I` / `Tab` / `Pad3` | карманы |
 | `R` / `Pad5` (`Pad4` — назад) | сменить инструмент в руках |
