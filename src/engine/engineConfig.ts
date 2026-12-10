@@ -241,6 +241,12 @@ export const EngineConfigSchema = z.object({
           fabric: z.boolean().default(true),
           /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
           light: z.boolean().default(false),
+          /** Skinned characters: seconds one animation takes to blend into another… */
+          blend: z.number().min(0).max(1).default(0.2).meta({ label: 'animation blend (s)', step: 0.02 }),
+          /** …and their gait to catch up with a change of speed. */
+          gait: z.number().min(0).max(1).default(0.12).meta({ label: 'gait change (s)', step: 0.02 }),
+          /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
+          turn: z.number().min(0).max(1).default(0.07).meta({ label: 'turning (s)', step: 0.01 }),
           /** Fur shells close up (more = denser, softer fur; costs drawing time). */
           maxShells: z.number().int().min(2).max(32).default(14).meta({ label: 'fur shells', step: 1 }),
           /** Fur appears from this many screen pixels per voxel… */

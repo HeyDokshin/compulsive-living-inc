@@ -19,6 +19,86 @@
         stop: 'Sprint_and_Sudden_Stop',
         slowDown: 'Run_to_Walk_Transition_inplace',
       },
+      // what the file has no clips of, by hand (everyone on this skeleton moves so)
+      moves: {
+        // over the shoulder, down, a breath, back
+        chop: {
+          seconds: 0.72,
+          hit: 0.5,
+          keys: [
+            { at: 0.3, ease: 'out', crouch: 6, bones: { spine001: [-7, 0, 0], spine002: [-8, -14, 0], spine005: [8, 10, 0], upper_armR: [-140, 0, 14], forearmR: [-62, 0, 0], handR: [20, 0, 0], upper_armL: [-105, 0, -34], forearmL: [-45, 0, 0] } },
+            { at: 0.5, ease: 'in', crouch: 24, bones: { spine: [8, 0, 0], spine001: [14, 0, 0], spine002: [14, 14, 0], spine005: [-14, -8, 0], upper_armR: [-48, 0, 14], forearmR: [-8, 0, 0], handR: [85, 0, 0], upper_armL: [-52, 0, -26], forearmL: [-18, 0, 0] } },
+            { at: 0.64, ease: 'out', crouch: 20, bones: { spine: [7, 0, 0], spine001: [12, 0, 0], spine002: [12, 12, 0], spine005: [-12, -6, 0], upper_armR: [-52, 0, 14], forearmR: [-12, 0, 0], handR: [78, 0, 0], upper_armL: [-54, 0, -26], forearmL: [-20, 0, 0] } },
+          ],
+        },
+        // up, into the ground, scooped aside
+        dig: {
+          seconds: 0.86,
+          hit: 0.46,
+          keys: [
+            { at: 0.24, ease: 'out', crouch: 6, bones: { spine001: [-5, -10, 0], upper_armR: [-56, 0, 16], forearmR: [-42, 0, 0], handR: [76, 0, 0], upper_armL: [-58, 0, -24], forearmL: [-36, 0, 0] } },
+            { at: 0.46, ease: 'in', crouch: 34, bones: { spine: [10, 0, 0], spine001: [16, 0, 0], spine002: [14, 0, 0], spine005: [-16, 0, 0], upper_armR: [-56, 0, 16], forearmR: [-4, 0, 0], handR: [44, 0, 0], upper_armL: [-52, 0, -26], forearmL: [-12, 0, 0] } },
+            { at: 0.56, crouch: 32, bones: { spine: [10, 0, 0], spine001: [15, 0, 0], spine002: [13, 0, 0], spine005: [-15, 0, 0], upper_armR: [-56, 0, 16], forearmR: [-8, 0, 0], handR: [40, 0, 0], upper_armL: [-52, 0, -26], forearmL: [-16, 0, 0] } },
+            { at: 0.76, ease: 'out', crouch: 10, bones: { spine001: [2, 20, 0], spine002: [0, 14, 0], spine005: [-4, -16, 0], upper_armR: [-58, 0, 18], forearmR: [-30, 0, 0], handR: [48, 0, 0], upper_armL: [-62, 0, -20], forearmL: [-30, 0, 0] } },
+          ],
+        },
+        // down on the knees, both hands out, up again
+        pickup: { seconds: 0.66, hit: 0.46, keys: [
+          { at: 0.44, crouch: 48, bones: { spine: [14, 0, 0], spine001: [18, 0, 0], spine002: [16, 0, 0], spine005: [-12, 0, 0], upper_armR: [-72, 0, 12], forearmR: [-8, 0, 0], upper_armL: [-72, 0, -12], forearmL: [-8, 0, 0] } },
+          { at: 0.56, crouch: 46, bones: { spine: [13, 0, 0], spine001: [17, 0, 0], spine002: [15, 0, 0], spine005: [-10, 0, 0], upper_armR: [-70, 0, 16], forearmR: [-22, 0, 0], upper_armL: [-70, 0, -16], forearmL: [-22, 0, 0] } },
+        ] },
+        // the can tipped forward and held a moment
+        water: { seconds: 1, hit: 0.35, keys: [
+          { at: 0.35, crouch: 10, bones: { spine001: [8, 0, 0], spine002: [8, 0, 0], upper_armR: [-62, 0, 10], forearmR: [-16, 0, 0], handR: [26, 0, 0], upper_armL: [8, 0, 10] } },
+          { at: 0.7, crouch: 10, bones: { spine001: [8, 6, 0], spine002: [8, 6, 0], upper_armR: [-58, 0, 16], forearmR: [-16, 0, 0], handR: [32, 0, 0], upper_armL: [8, 0, 10] } },
+        ] },
+        // a net, a rod, anything else
+        swing: { seconds: 0.5, keys: [
+          { at: 0.28, ease: 'out', bones: { spine002: [-6, -12, 0], upper_armR: [-125, 0, 6], forearmR: [-40, 0, 0], upper_armL: [8, 0, 12] } },
+          { at: 0.55, ease: 'in', crouch: 14, bones: { spine001: [12, 0, 0], spine002: [8, 14, 0], upper_armR: [-58, 0, 12], forearmR: [-6, 0, 0], upper_armL: [16, 0, 10] } },
+        ] },
+        wave: { seconds: 1.1, keys: [
+          { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-12, 0, -125], forearmR: [0, 0, -38] } },
+          { at: 0.36, bones: { spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, 12] } },
+          { at: 0.52, bones: { spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, -38] } },
+          { at: 0.68, bones: { spine005: [0, 0, 6], upper_armR: [-12, 0, -125], forearmR: [0, 0, 12] } },
+          { at: 0.8, bones: { spine005: [0, 0, 5], upper_armR: [-12, 0, -120], forearmR: [0, 0, -30] } },
+        ] },
+        cheer: { seconds: 1, keys: [
+          { at: 0.16, crouch: 26, bones: { upper_armR: [20, 0, -8], upper_armL: [20, 0, 8] } },
+          { at: 0.36, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -145], upper_armL: [-20, 0, 145] } },
+          { at: 0.54, crouch: 18, bones: { spine002: [-4, 0, 0], spine005: [-6, 0, 0], upper_armR: [-20, 0, -120], upper_armL: [-20, 0, 120] } },
+          { at: 0.72, ease: 'out', bones: { spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -145], upper_armL: [-20, 0, 145] } },
+        ] },
+        nod: { seconds: 0.8, keys: [
+          { at: 0.2, bones: { spine004: [8, 0, 0], spine005: [12, 0, 0] } },
+          { at: 0.42, bones: { spine005: [-4, 0, 0] } },
+          { at: 0.64, bones: { spine004: [7, 0, 0], spine005: [10, 0, 0] } },
+        ] },
+        sad: { seconds: 1.5, keys: [
+          { at: 0.3, crouch: 8, bones: { spine001: [8, 0, 0], spine002: [8, 0, 0], spine004: [10, 0, 0], spine005: [16, 0, 0], upper_armR: [-14, 0, 8], upper_armL: [-14, 0, -8] } },
+          { at: 0.75, crouch: 8, bones: { spine001: [9, 0, 0], spine002: [8, 0, 0], spine004: [10, 6, 0], spine005: [18, 6, 0], upper_armR: [-14, 0, 8], upper_armL: [-14, 0, -8] } },
+        ] },
+        clap: { seconds: 1.1, keys: [
+          { at: 0.18, bones: { upper_armR: [-62, 0, 14], forearmR: [-30, 0, 4], upper_armL: [-62, 0, -14], forearmL: [-30, 0, -4] } },
+          { at: 0.3, ease: 'in', bones: { upper_armR: [-64, 0, 34], forearmR: [-30, 0, 10], upper_armL: [-64, 0, -34], forearmL: [-30, 0, -10] } },
+          { at: 0.42, bones: { upper_armR: [-62, 0, 14], forearmR: [-30, 0, 4], upper_armL: [-62, 0, -14], forearmL: [-30, 0, -4] } },
+          { at: 0.54, ease: 'in', bones: { upper_armR: [-64, 0, 34], forearmR: [-30, 0, 10], upper_armL: [-64, 0, -34], forearmL: [-30, 0, -10] } },
+          { at: 0.66, bones: { upper_armR: [-62, 0, 14], forearmR: [-30, 0, 4], upper_armL: [-62, 0, -14], forearmL: [-30, 0, -4] } },
+          { at: 0.78, ease: 'in', bones: { upper_armR: [-64, 0, 34], forearmR: [-30, 0, 10], upper_armL: [-64, 0, -34], forearmL: [-30, 0, -10] } },
+        ] },
+        present: { seconds: 2.4, keys: [
+          { at: 0.08, crouch: 22, bones: { upper_armR: [-30, 0, 4], upper_armL: [-30, 0, -4] } },
+          { at: 0.2, ease: 'out', bones: { spine002: [-6, 0, 0], spine005: [-12, 0, 0], upper_armR: [-160, 0, -12], upper_armL: [-160, 0, 12] } },
+          { at: 0.86, bones: { spine002: [-6, 0, 0], spine005: [-12, 0, 0], upper_armR: [-160, 0, -12], upper_armL: [-160, 0, 12] } },
+        ] },
+        row: { seconds: 4, keys: [
+          { at: 0.1, bones: { spine001: [14, 0, 0], upper_armR: [-70, 0, 0], upper_armL: [-70, 0, 0] } },
+          { at: 0.3, bones: { spine001: [-10, 0, 0], upper_armR: [-30, 0, 0], forearmR: [-50, 0, 0], upper_armL: [-30, 0, 0], forearmL: [-50, 0, 0] } },
+          { at: 0.55, bones: { spine001: [14, 0, 0], upper_armR: [-70, 0, 0], upper_armL: [-70, 0, 0] } },
+          { at: 0.75, bones: { spine001: [-10, 0, 0], upper_armR: [-30, 0, 0], forearmR: [-50, 0, 0], upper_armL: [-30, 0, 0], forearmL: [-50, 0, 0] } },
+        ] },
+      },
     },
   },
   // Other looks of the player (the atelier's ready-made ones), on the boy's skeleton: tools/models/rig_fit.py.

@@ -294,6 +294,9 @@ export class Renderer {
     const lookKey = JSON.stringify([look.round, look.fur, look.faces, look.fabric, look.maxShells, look.light, render.models])
     Object.assign(this.library.look, look)
     this.library.skinned.light = look.light
+    this.library.skinned.blending.blend = look.blend
+    this.library.skinned.blending.gait = look.gait
+    this.entityRenderer.turnTime = look.turn
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey

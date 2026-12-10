@@ -877,7 +877,7 @@ export default definePlugin({
               const ctx = api.interactions.at(npc, b.water.x, b.water.z)
               const def = api.interactions.perform(ctx)
               if (npc.inventory) npc.inventory.equipped = prevEq
-              if (def && npc.biped) npc.biped.action = { name: 'swing', t: 0 }
+              if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
               b.water = undefined
               b.wait = 2 + Math.random() * 3
               continue

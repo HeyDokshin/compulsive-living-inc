@@ -448,6 +448,48 @@ export default definePlugin({
       st.keysAt = performance.now()
       if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
     })
+    /** What the move being played will do, and in how many seconds. */
+    let pending: { id: string; x: number; z: number; button: 'primary' | 'secondary'; via: 'click' | 'key'; in: number } | null = null
+    api.systems.add({
+      id: 'useLands',
+      phase: 'preUpdate',
+      run: ({ dt }) => {
+        const p = pending
+        if (!p) return
+        // called off: another action took over, a window opened, a scene began
+        if (!player.biped?.action || api.ui.modalOpen.value || st.locks.size) return void (pending = null)
+        if ((p.in -= dt) > 0) return
+        pending = null
+        // the world may have changed meanwhile: only what was meant to happen does
+        const ctx = { ...api.interactions.at(player, p.x, p.z), button: p.button, via: p.via }
+        if (api.interactions.find(ctx)?.id === p.id) api.interactions.perform(ctx)
+      },
+    })
+    api.systems.add({
+      id: 'use',
+      phase: 'preUpdate',
+      const found = api.interactions.find(ctx)
+      const anim = found?.anim ?? (ctx.held ? api.registry('items').get(ctx.held)?.held?.anim : undefined) ?? 'swing'
+      const wait = found && anim !== 'none' && player.view ? (api.render.skinned(player.view)?.hit(anim) ?? 0) : 0
+      // a move with a moment of effect (the axe lands): it is done then, not as the move begins
+      if (found && wait > 0 && player.biped) {
+        player.biped.action = { name: anim as Exclude<typeof anim, 'none'>, t: 0 }
+        pending = { id: found.id, x, z, button, via, in: wait }
+        return
+      }
+      const def = api.interactions.perform(ctx)
+      if (def && player.biped && anim !== 'none') player.biped.action = { name: anim, t: 0 }
+    }
+
+    // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
+    // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
+    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], 'Действие')
+    let modalAt = -Infinity
+    api.input.on(useKey, () => {
+      // the press that closed a window (or answered it) is not a new action
+      st.keysAt = performance.now()
+      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
+    })
     api.systems.add({
       id: 'use',
       phase: 'preUpdate',

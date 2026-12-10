@@ -130,6 +130,29 @@ export const ModelDefSchema = z.looseObject({
        * whose clips — and their roles, when `clips` is empty — this one plays; its own file has none.
        */
       clipsFrom: z.string().optional(),
+      /**
+       * Hand-made moves, for what the file has no clip of: moments of it as turns of bones (degrees, the
+       * names as three.js has them: `upper_armR`) from how they stand idle, about the character's axes: x to its
+       * left (a hanging arm goes forward by minus), y up, z forward. It starts and ends standing.
+       */
+      moves: z
+        .record(
+          z.string(),
+          z.object({
+            seconds: z.number().positive(),
+            /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
+            hit: z.number().min(0).max(1).default(0),
+            keys: z.array(
+              z.object({
+                at: z.number().min(0).max(1),
+                ease: z.enum(['smooth', 'in', 'out', 'linear']).default('smooth'),
+                crouch: z.number().min(0).max(80).default(0),
+                bones: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).default({}),
+              }),
+            ),
+          }),
+        )
+        .optional(),
     })
     .optional(),
   /**

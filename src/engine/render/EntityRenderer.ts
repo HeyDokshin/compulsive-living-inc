@@ -16,6 +16,7 @@ import {
   type Scene,
   SkinnedMesh,
 } from 'three'
+import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
@@ -93,11 +94,14 @@ export class EntityRenderer {
   lift: (x: number, z: number) => number = () => 0
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
+  /** Seconds a character takes to turn. */
+  turnTime = 0
   focusZ = 0
 
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
+    const turning = follow(this.turnTime, ctx.dt)
     const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()
@@ -126,7 +130,10 @@ export class EntityRenderer {
       const view = e.view
       if (view) {
         view.position.set(x, y, z)
-        view.rotation.y = rotY
+        const was = view.userData.yaw as number | undefined
+        // characters turn rather than snap round (not when they have just appeared or been put elsewhere)
+        const turns = was !== undefined && view.visible && (view.userData.skinned || view.userData.rig)
+        view.userData.yaw = view.rotation.y = turns ? lerpAngle(was, rotY, turning) : rotY
         view.visible = visible
       }
       if (!visible) continue

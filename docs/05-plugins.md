@@ -100,7 +100,7 @@ export default definePlugin({
 | `ui.Dialogue` / `ui.Choices` / `voiceBlip(api, pitch)` | персонаж говорит: текст печатается, «голос», варианты ответа |
 | `api.render.setModel(entity, model)` | выдать или сменить модель сущности (не присваивайте `e.model` новой сущности напрямую — её не нарисуют) |
 | `api.render.rigModel(id)` / `api.render.shake(amplitude, seconds)` | риг как объект three.js (части — дочерние группы по имени, их можно вращать) / лёгкая тряска камеры |
-| `api.render.skinned(view)` | анимации скиннед-персонажа (`skin` у модели): `gait(speed)` — стойка / ходьба / бег по скорости, `loop(name, rate?)`, `once(name)` — роль из `skinned.clips` или имя клипа, `has`, `names`; null для других видов |
+| `api.render.skinned(view)` | анимации скиннед-персонажа (`skin` у модели): `gait(speed)` — стойка / ходьба / бег по скорости, `loop(name, rate?)`, `once(name)` — роль из `skinned.clips`, имя клипа или движение из `skinned.moves`, `seconds(name)` — длительность, `hit(name)` — миг срабатывания, `has`, `names`; null для других видов |
 | `api.onDispose(fn)` | своя очистка |
 
 **Всё, что зарегистрировано через `api`, удаляется автоматически**, когда плагин выгружается или перезагружается. Поэтому при сохранении файла плагин перезапускается вместе с зависимыми от него, а мир продолжает работать.

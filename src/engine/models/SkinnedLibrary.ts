@@ -3,7 +3,6 @@ import {
   Box3,
   Group,
   LoopOnce,
-  LoopRepeat,
   MeshLambertMaterial,
   SRGBColorSpace,
   Vector3,
@@ -24,6 +23,8 @@ import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
+import { approach, follow, gaitMix, smooth, type GaitMix } from './motion'
+import { buildMove } from './moves'
 import { clipRate, fitRootMotion, pinRootMotion } from './rootMotion'
 
 const log = createLogger('skinned')
@@ -33,11 +34,15 @@ export interface SkinnedAnim {
   /** Roles and clip names this character can play. */
   readonly names: readonly string[]
   has(name: string): boolean
-  /** Loop a clip (crossfading from what plays now); `rate` speeds it up or slows it down. */
-  loop(name: string, rate?: number, fade?: number): boolean
-  /** Play a clip once over the loop, then go back to the loop. */
-  once(name: string, rate?: number, fade?: number): boolean
-  /** Loop idle, walk or run (and how fast) for a biped moving at `speed` (1 = walking pace). */
+  /** How long a clip or move lasts (seconds); null if there is none. */
+  seconds(name: string): number | null
+  /** When a move takes effect (the axe lands, the fingers close), seconds from its start; 0 if it has no such moment. */
+  hit(name: string): number
+  /** Loop a clip (blending over from what plays now); `rate` speeds it up or slows it down. */
+  loop(name: string, rate?: number): boolean
+  /** Play a clip or a move once over the loop, then go back to the loop. */
+  once(name: string, rate?: number): boolean
+  /** Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). */
   gait(speed: number): void
   /** What loops now. */
   readonly looping: string | null
@@ -53,6 +58,16 @@ interface Template {
   roles: Record<string, string>
   walkPace: number
   runPace: number
+  /** Moves' moments of effect (seconds). */
+  hits: Record<string, number>
+}
+
+/** How animations blend (`render.characters` in the engine config), seconds. */
+export interface Blending {
+  /** One animation into another. */
+  blend: number
+  /** The gait catching up with a change of speed. */
+  gait: number
 }
 
 /**
@@ -64,6 +79,8 @@ export class SkinnedLibrary {
   private templates = new Map<string, Promise<Template | null>>()
   /** Draw characters from their lighter files (low graphics). */
   light = false
+  /** Shared by every character. */
+  readonly blending: Blending = { blend: 0.2, gait: 0.12 }
 
   constructor(private models: Registry<ModelDef>) {}
 
@@ -79,7 +96,7 @@ export class SkinnedLibrary {
   create(id: string): Object3D {
     const group = new Group()
     group.name = id
-    const anim = new Anim()
+    const anim = new Anim(this.blending)
     group.userData.skinned = anim
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
     void this.template(id, lighter).then((t) => {
@@ -146,7 +163,14 @@ export class SkinnedLibrary {
         clips = borrowClips(from, root)
         if (!Object.keys(roles).length) roles = from.roles
       }
-      return { scene, clips, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
+      const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
+      const hits: Record<string, number> = {}
+      const idle = clips.get(roles.idle ?? 'idle')
+      for (const [name, move] of Object.entries(moves)) {
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle))
+        hits[name] = move.hit * move.seconds
+      }
+      return { scene, clips, hits, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
     } catch (e) {
       log.error(`model "${id}":`, e)
       return null
@@ -214,92 +238,162 @@ function addHandSocket(body: Object3D, scale: number): void {
   flip.add(arm)
 }
 
+/** A clip in the mix: how much of it there is now and how much there should be. */
+interface Track {
+  action: AnimationAction
+  weight: number
+  target: number
+}
+
+/**
+ * Everything a character plays, mixed: loops (idle, walk and run by its speed, or one named loop) and
+ * a one-shot over them. Each clip's share only ever slides towards its target, so a change of mind
+ * halfway through a blend never jumps; the shares always add up to 1.
+ */
 class Anim implements SkinnedAnim {
   private mixer: AnimationMixer | null = null
-  private actions = new Map<string, AnimationAction>()
-  private roles: Record<string, string> = {}
-  private current: AnimationAction | null = null
-  private oneShot: AnimationAction | null = null
-  private wanted: { name: string; rate: number } | null = null
-  private walkPace = 1
-  private runPace = 1.8
-  looping: string | null = null
+  private t: Template | null = null
+  private tracks = new Map<string, Track>()
+  private loops: Track[] = []
+  private shots: Track[] = []
+  private shot: Track | null = null
+  /** The named loop; null: by the speed. */
+  private named: { name: string; rate: number } | null = null
+  private wantedSpeed = 0
+  private speed = 0
+  /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
+  private step = 0
+  private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
+  private started = false
   names: readonly string[] = []
+
+  constructor(private blending: Blending) {}
 
   bind(body: Object3D, t: Template): void {
     this.mixer = new AnimationMixer(body)
-    for (const [name, clip] of t.clips) this.actions.set(name, this.mixer.clipAction(clip))
-    this.roles = t.roles
-    this.walkPace = t.walkPace
-    this.runPace = t.runPace
-    this.names = [...Object.keys(t.roles), ...t.clips.keys()]
-    this.mixer.addEventListener('finished', (ev) => {
-      if (ev.action !== this.oneShot) return
-      this.oneShot = null
-      ev.action.fadeOut(0.25)
-      this.current?.reset().fadeIn(0.25).play()
-    })
-    const w = this.wanted
-    if (w) {
-      this.looping = null
-      this.loop(w.name, w.rate, 0)
-    }
+    this.t = t
+    this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
 
-  private action(name: string): AnimationAction | undefined {
-    return this.actions.get(this.roles[name] ?? name)
+  private clip(name: string): AnimationClip | undefined {
+    return this.t?.clips.get(this.t.roles[name] ?? name)
+  }
+
+  private track(name: string, list: Track[]): Track | undefined {
+    const clip = this.clip(name)
+    if (!clip || !this.mixer) return undefined
+    let tr = this.tracks.get(clip.name)
+    if (!tr) {
+      tr = { action: this.mixer.clipAction(clip), weight: 0, target: 0 }
+      tr.action.setEffectiveWeight(0)
+      this.tracks.set(clip.name, tr)
+    }
+    if (!list.includes(tr)) list.push(tr)
+    return tr
+  }
+
+  get looping(): string | null {
+    if (!this.mixer) return null
+    if (this.named) return this.named.name
+    const m = this.mix
+    return m.idle >= m.walk && m.idle >= m.run ? 'idle' : m.walk >= m.run ? 'walk' : 'run'
   }
 
   has(name: string): boolean {
-    return !!this.action(name)
+    return !!this.clip(name)
   }
 
-  loop(name: string, rate = 1, fade = 0.25): boolean {
-    if (!this.mixer) {
-      this.wanted = { name, rate }
-      return true
-    }
-    const a = this.action(name)
-    if (!a) return false
-    a.timeScale = rate
-    if (this.looping === name) return true
-    this.looping = name
-    a.setLoop(LoopRepeat, Infinity)
-    a.enabled = true
-    if (this.oneShot) {
-      // the loop comes back when the one-shot ends
-      this.current?.stop()
-      this.current = a
-      return true
-    }
-    a.reset().play()
-    if (this.current && this.current !== a && fade > 0) a.crossFadeFrom(this.current, fade, false)
-    else this.current?.stop()
-    this.current = a
+  seconds(name: string): number | null {
+    return this.clip(name)?.duration ?? null
+  }
+
+  hit(name: string): number {
+    return this.t?.hits[name] ?? 0
+  }
+
+  loop(name: string, rate = 1): boolean {
+    if (this.mixer && !this.has(name)) return false
+    if (this.named?.name === name) this.named.rate = rate
+    else this.named = { name, rate }
     return true
   }
 
   gait(speed: number): void {
-    if (speed < 0.05) this.loop('idle')
-    else if (speed > (this.walkPace + this.runPace) / 2 && this.has('run')) this.loop('run', clipRate(speed, this.runPace))
-    else this.loop('walk', clipRate(speed, this.walkPace))
+    this.named = null
+    this.wantedSpeed = speed
   }
 
-  once(name: string, rate = 1, fade = 0.2): boolean {
-    const a = this.mixer ? this.action(name) : undefined
-    if (!a) return false
-    a.timeScale = rate
-    a.setLoop(LoopOnce, 1)
+  once(name: string, rate = 1): boolean {
+    const tr = this.track(name, this.shots)
+    if (!tr) return false
+    if (this.shot && this.shot !== tr) this.shot.target = 0
+    this.shot = tr
+    tr.target = 1
+    const a = tr.action
+    a.reset().setLoop(LoopOnce, 1)
     a.clampWhenFinished = true
-    a.reset().play()
-    if (this.current && fade > 0) a.crossFadeFrom(this.current, fade, false)
-    this.oneShot = a
+    a.timeScale = rate
+    a.setEffectiveWeight(tr.weight).play()
     return true
   }
 
   update(dt: number): void {
-    this.mixer?.update(dt)
+    const mixer = this.mixer
+    const t = this.t
+    if (!mixer || !t) return
+    this.speed += (this.wantedSpeed - this.speed) * follow(this.blending.gait, dt)
+    for (const tr of this.loops) tr.target = 0
+    if (this.named) this.aim(this.named.name, 1, this.named.rate)
+    else {
+      const m = gaitMix(this.speed, t.walkPace, this.has('run') ? t.runPace : Infinity, this.mix)
+      this.aim('idle', m.idle, 1)
+      const walk = this.aim('walk', m.walk, 0)
+      const run = this.aim('run', m.run, 0)
+      // walking and running step together
+      const pace = m.walk + m.run
+      if (pace > 0) {
+        const w = walk ? (m.walk * clipRate(this.speed, t.walkPace)) / walk.action.getClip().duration : 0
+        const r = run ? (m.run * clipRate(this.speed, t.runPace)) / run.action.getClip().duration : 0
+        this.step = (this.step + ((w + r) / pace) * dt) % 1
+      }
+      if (walk) walk.action.time = this.step * walk.action.getClip().duration
+      if (run) run.action.time = this.step * run.action.getClip().duration
+    }
+
+    const slide = this.blending.blend > 0 ? dt / this.blending.blend : 1
+    let sum = 0
+    for (const tr of this.loops) sum += tr.weight = this.started ? approach(tr.weight, tr.target, slide) : tr.target
+    // the one-shot leaves in time to be gone as its clip ends
+    let over = 0
+    for (const tr of this.shots) {
+      const a = tr.action
+      if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
+      tr.weight = approach(tr.weight, tr.target, slide)
+      over += smooth(tr.weight)
+    }
+    const cover = Math.min(1, over)
+    for (const tr of this.loops) put(tr.action, sum > 0 ? (tr.weight / sum) * (1 - cover) : 0)
+    for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
+    this.started = true
+    mixer.update(dt)
   }
+
+  /** Set how much of a loop there should be. */
+  private aim(name: string, target: number, rate: number): Track | undefined {
+    const tr = this.track(name, this.loops)
+    if (!tr) return undefined
+    tr.target = target
+    tr.action.timeScale = rate
+    return tr
+  }
+}
+
+/** Give an action its share of the mix, starting it when it has any and stopping it when it has none (unless it is `due`). */
+function put(a: AnimationAction, weight: number, due = false): void {
+  if (weight > 0 || due) {
+    a.setEffectiveWeight(weight)
+    if (!a.isScheduled()) a.play()
+  } else if (a.isScheduled()) a.stop()
 }
 
 /** A skinned mesh among a view's meshes? (silhouettes must follow its skeleton) */

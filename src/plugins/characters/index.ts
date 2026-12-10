@@ -8,10 +8,23 @@
 import { definePlugin, z, type Entity } from '@sdk'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
-const ACTIONS = ['swing', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
+const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
 export type BipedAction = (typeof ACTIONS)[number]
 /** Seconds an action lasts. */
-const LASTS: Record<BipedAction, number> = { swing: 0.42, pickup: 0.5, wave: 1.1, cheer: 0.9, nod: 0.7, sad: 1.3, clap: 1, present: 2.4, row: 4 }
+const LASTS: Record<BipedAction, number> = {
+  swing: 0.42,
+  chop: 0.42,
+  dig: 0.42,
+  water: 0.42,
+  pickup: 0.5,
+  wave: 1.1,
+  cheer: 0.9,
+  nod: 0.7,
+  sad: 1.3,
+  clap: 1,
+  present: 2.4,
+  row: 4,
+}
 
 declare module '@sdk' {
   interface Components {
@@ -69,6 +82,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
+    api.placement.mark('biped', 'body')
     api.components.define(
       'biped',
       z.object({
@@ -118,9 +132,11 @@ export default definePlugin({
             clips.gait(b.speed)
             const act = b.action
             if (act) {
-              if (act.t === 0) clips.once(act.name)
+              const own = clips.seconds(act.name)
+              const lasts = act.duration ?? own ?? LASTS[act.name]
+              if (act.t === 0) clips.once(act.name, own ? own / lasts : 1)
               act.t += dt
-              if (act.t >= (act.duration ?? LASTS[act.name])) b.action = null
+              if (act.t >= lasts) b.action = null
             }
             continue
           }
@@ -189,7 +205,7 @@ export default definePlugin({
             act.t += dt
             const f = Math.min(1, act.t / dur)
             const arc = Math.sin(f * Math.PI)
-            if (act.name === 'swing' && p.armR) {
+            if ((act.name === 'swing' || act.name === 'chop' || act.name === 'dig' || act.name === 'water') && p.armR) {
               // raise the tool, then chop down and forward
               p.armR.obj.rotation.x = f < 0.35 ? -2.4 * (f / 0.35) : -2.4 + 3.2 * ((f - 0.35) / 0.65)
               if (f > 0.85) p.armR.obj.rotation.x *= 1 - (f - 0.85) / 0.15

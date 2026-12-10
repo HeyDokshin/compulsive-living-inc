@@ -48,8 +48,8 @@ export interface InteractionDef extends RegistryEntry {
   when?(ctx: InteractionContext): boolean
   /** Do it. Return false if nothing happened (the actor won't play the use animation). */
   run(ctx: InteractionContext): void | boolean
-  /** Animation hint for the actor: 'swing' (tools), 'pickup', 'none'. Default 'swing'. */
-  anim?: 'swing' | 'pickup' | 'none'
+  /** Animation hint for the actor: 'pickup', 'none', a tool's move… Default: the held item's `held.anim`, or 'swing'. */
+  anim?: 'swing' | 'chop' | 'dig' | 'water' | 'pickup' | 'none'
   /** Sound played at the target when it happens (`sounds` registry). */
   sound?: string
   /** Particle burst at the target (`particles` registry); `particleColor: 'block'` tints it like the target block. */
