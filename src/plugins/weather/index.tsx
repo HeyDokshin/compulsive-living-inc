@@ -3,11 +3,12 @@
  * permission asked) and an hourly forecast for it, asked for again every hour; without a network, or
  * if the player prefers, the island makes its own, hour by hour. Types are data
  * (content/weather/weather.types.json5). It changes the light, draws rain, snow, mist and lightning,
- * moves the plants, and tells other plugins (`weather:forecast`) what it is like and on which days it
+ * moves the plants, leaves puddles, fresh snow and rime on the ground, and tells other plugins (`weather:forecast`) what it is like and on which days it
  * rained — the garden counts that as watering.
  */
 import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
+import { groundAfter, type Ground, type HourSky } from './ground'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
 
 export interface WeatherDef extends RegistryEntry {
@@ -24,6 +25,8 @@ export interface WeatherDef extends RegistryEntry {
   mist: number
   lightning: boolean
   wind: number
+  /** Rime grows on the ground (0…1). */
+  frost: number
   waters: boolean
 }
 
@@ -38,6 +41,8 @@ export interface WeatherForecast {
   temperature(): number | null
   /** 0 = still … 1 = a strong wind. */
   wind(): number
+  /** What the last hours left on the ground (0…1 each): water, fresh snow, rime. Read it, don't keep it. */
+  ground(): Readonly<Ground>
 }
 
 declare module '@sdk' {
@@ -72,6 +77,7 @@ const TypeSchema = z.looseObject({
   mist: z.number().min(0).max(1).default(0),
   lightning: z.boolean().default(false),
   wind: z.number().min(0).max(1.5).default(0.25),
+  frost: z.number().min(0).max(1).default(0),
   waters: z.boolean().default(false),
 })
 
@@ -95,6 +101,23 @@ const Config = z.object({
   flashTo: z.number().min(1).max(240).default(24).meta({ label: 'flash to (s)', step: 1 }),
   /** Area around the camera where it rains (blocks). */
   radius: z.number().min(4).max(40).default(15).meta({ step: 1 }),
+  /** What weather leaves on the ground: per hour of plain rain or snow (see ground.ts). */
+  ground: z
+    .object({
+      /** How many of the last hours still show. */
+      hours: z.number().int().min(1).max(96).default(36).meta({ step: 1 }),
+      soak: z.number().min(0).max(8).default(1.4).meta({ label: 'gets wet', step: 0.1 }),
+      dry: z.number().min(0).max(4).default(0.22).meta({ label: 'dries', step: 0.02 }),
+      dryInSun: z.number().min(0).max(4).default(0.3).meta({ label: 'dries in sun', step: 0.02 }),
+      pile: z.number().min(0).max(4).default(0.4).meta({ label: 'snow piles up', step: 0.02 }),
+      melt: z.number().min(0).max(4).default(0.05).meta({ label: 'snow melts', step: 0.01 }),
+      meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),
+      rime: z.number().min(0).max(8).default(1.5).meta({ label: 'rime grows', step: 0.1 }),
+      thaw: z.number().min(0).max(8).default(0.6).meta({ label: 'rime thaws', step: 0.05 }),
+      /** The clock moved this far at once (minutes): a jump in time, the new weather is there at once. */
+      jump: z.number().min(5).max(600).default(45).meta({ label: 'time jump (min)', step: 5 }),
+    })
+    .prefault({}),
   /** Real weather: how the amounts of the forecast turn into drops, wind and light. */
   real: z
     .object({
@@ -140,6 +163,8 @@ interface Look {
   mist: number
   wind: number
 }
+
+const HOUR = 3_600_000
 
 const CALM: Look = { sun: 1, ambient: 1, tint: 0, rain: 0, snow: 0, mist: 0, wind: 0.2 }
 
@@ -238,10 +263,7 @@ export default definePlugin({
 
     // --- what it is like now ------------------------------------------------------------------------
     let moment: Moment | null = null
-    const own = (hour: number) => {
-      const now = api.time.now()
-      return weatherAt(all(), api.world.seed, now.dayIndex, hour, now.season)
-    }
+    const own = (hour: number, day = api.time.dayIndex) => weatherAt(all(), api.world.seed, day, hour, api.time.season)
     const choose = (): WeatherDef | undefined => {
       moment = null
       if (cfg.force) return types.get(cfg.force) ?? undefined
@@ -266,9 +288,46 @@ export default definePlugin({
     const tintGoal = new api.render.three.Color('#ffffff')
     let fresh = true
     const amount = (mm: number) => Math.min(cfg.real.most, cfg.real.least + mm * cfg.real.perMm)
+
+    // --- what the last hours left on the ground -----------------------------------------------------
+    const ground: Ground = { wet: 0, snow: 0, frost: 0 }
+    let hours: HourSky[] = []
+    let hoursKey = ''
+    /** The weather of an hour, `back` hours ago. */
+    const skyBack = (back: number): HourSky => {
+      const now = api.time.now()
+      const forced = cfg.force ? types.get(cfg.force) : undefined
+      const m = !forced && wanted() && live.hourly ? momentAt(live.hourly, now.ms - back * HOUR) : null
+      const at = Math.floor(now.hour) - back
+      const t = forced ?? (m ? typeFor(all(), m.code) : own(((at % 24) + 24) % 24, now.dayIndex + Math.floor(at / 24)))
+      if (!t) return { rain: 0, snow: 0, frost: 0, sun: 0 }
+      return {
+        rain: t.precipitation !== 'rain' ? 0 : m ? amount(m.rain) : t.intensity,
+        snow: t.precipitation !== 'snow' ? 0 : m ? amount(m.snow) : t.intensity,
+        frost: t.frost,
+        // the sun dries by day only
+        sun: Math.max(0, Math.sin(((((at % 24) + 24) % 24) + 0.5 - 6) * (Math.PI / 12))) * t.light.sun,
+      }
+    }
+    const lie = () => {
+      const now = api.time.now()
+      const key = `${api.world.seed} ${now.dayIndex} ${Math.floor(now.hour)} ${cfg.force} ${wanted() ? live.updatedAt : ''} ${cfg.ground.hours}`
+      if (key !== hoursKey) {
+        hoursKey = key
+        hours = Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
+      }
+      groundAfter(hours, now.hour % 1, cfg.ground, ground)
+    }
+
+    let checkedAt = 0
     const check = () => {
+      const ms = api.time.now().ms
+      // another date or hour was chosen: its weather doesn't creep in, it is simply there
+      if (Math.abs(ms - checkedAt) > cfg.ground.jump * 60_000) fresh = true
+      checkedAt = ms
       const def = choose()
       if (!def) return
+      lie()
       goal.sun = def.light.sun
       goal.ambient = def.light.ambient
       goal.tint = def.light.tint ? def.light.tintAmount : 0
@@ -305,6 +364,7 @@ export default definePlugin({
       live: () => !!moment,
       temperature: () => (moment ? moment.temp : null),
       wind: () => look.wind,
+      ground: () => ground,
     })
 
     let flash = 0
@@ -320,6 +380,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
+    const cover = { wet: 0, frost: 0, rain: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -345,6 +406,10 @@ export default definePlugin({
           thunderIn = 0.5 + Math.random() * 2.2
         }
         if (thunderIn > 0 && (thunderIn -= dt) <= 0) api.audio.play('weather:thunder', { volume: out ? 1 : 0.35 })
+        cover.wet = ground.wet * out
+        cover.frost = ground.frost * out
+        cover.rain = look.rain * out
+        api.render.setCover(cover)
         fx.update(dt, look, out)
       },
     })
@@ -355,7 +420,10 @@ export default definePlugin({
       checkIn = 0
       learn()
     })
-    api.onDispose(() => api.render.setWind(1))
+    api.onDispose(() => {
+      api.render.setWind(1)
+      api.render.setCover({ wet: 0, frost: 0, rain: 0 })
+    })
 
     api.ui.slot(
       'hud.topRight',
@@ -413,10 +481,11 @@ export default definePlugin({
           cfg.force = full
         }
         checkIn = 0
+        check()
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}`
+        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} · свежий снег ${ground.snow.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
       },
     })
   },

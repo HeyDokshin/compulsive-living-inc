@@ -25,7 +25,7 @@ const Config = z.object({
   ice: Month.default([0.85, 0.7, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.3]),
   litter: Month.default([0, 0, 0, 0.35, 0.15, 0, 0, 0, 0.15, 0.55, 0.65, 0.06]),
   falling: Month.default([0, 0, 0, 0.5, 0.3, 0, 0, 0, 0.3, 0.9, 1, 0.15]),
-  /** While it snows the snow lies thicker by up to this much. */
+  /** Fresh snow (what the last hours' snowing left, see the weather plugin) adds up to this much. */
   snowfall: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
   /** Colors of what lies about and falls: petals in spring, leaves the rest of the year. */
   petals: z.tuple([z.string(), z.string()]).default(['#ffc4d6', '#fff2f5']),
@@ -47,16 +47,14 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const falling = new Falling(api, cfg)
-    let snowing = 0
     let check = 0
     /** Cover now (0…1 each), worked out a few times a second: it changes over days. */
     const now = { snow: 0, ice: 0, litter: 0, falling: 0 }
     const work = () => {
       const d = api.time.now()
       const south = api.engineConfig.time.hemisphere === 'south'
-      const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
-      snowing = w?.precipitation === 'snow' ? w.intensity : 0
-      now.snow = Math.min(1, monthly(cfg.snow, d.month, d.day, south) + (monthly(cfg.snow, d.month, d.day, south) > 0 ? snowing * cfg.snowfall : 0))
+      const fresh = api.services.has('weather:forecast') ? api.services.get('weather:forecast').ground().snow : 0
+      now.snow = Math.min(1, monthly(cfg.snow, d.month, d.day, south) + fresh * cfg.snowfall)
       now.ice = monthly(cfg.ice, d.month, d.day, south)
       now.litter = monthly(cfg.litter, d.month, d.day, south)
       now.falling = monthly(cfg.falling, d.month, d.day, south)

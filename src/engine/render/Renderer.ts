@@ -37,6 +37,7 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
+import { puddleAt } from './puddles'
 import { snowLift, type SnowLook } from './snowCover'
 import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
@@ -355,6 +356,9 @@ export class Renderer {
     terrainUniforms.uSnowEdge.value = tr.snowEdge
     terrainUniforms.uSnowRimShadow.value = tr.snowRimShadow
     terrainUniforms.uSnowGlint.value = tr.snowGlint
+    terrainUniforms.uPuddles.value = tr.puddles
+    terrainUniforms.uSoaked.value = tr.soaked
+    terrainUniforms.uFrostWhite.value = tr.frost
     this.island.editFade = tr.editFade
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
@@ -619,6 +623,10 @@ export class Renderer {
     return snowLift(x, z, s)
   }
 
+  /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
+  readonly puddleAt = (x: number, z: number): number =>
+    this.groundLift(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value)
+
   /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
   private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
   private readonly pickHit = (x: number, y: number, z: number): boolean => {
@@ -860,6 +868,10 @@ export class Renderer {
       if (this.scene.background instanceof Color) this.scene.background.copy(st.background)
       else this.scene.background = st.background.clone()
       dir = st.dir
+      const sky = terrainUniforms.uPuddleSky.value
+      sky[0] = st.background.r
+      sky[1] = st.background.g
+      sky[2] = st.background.b
       this.skyLight(st)
     } else {
       const az = MathUtils.degToRad(light.sunAzimuth)

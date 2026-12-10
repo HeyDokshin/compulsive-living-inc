@@ -424,9 +424,9 @@ class MeadowView {
         .replace('#include <common>', '#include <common>\n' + VERTEX_DECLS + 'varying vec3 vMeadowColor;\nvarying float vMeadowTip;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX_BODY)
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vMeadowColor;\nvarying float vMeadowTip;')
+        .replace('#include <common>', '#include <common>\nuniform float uFrost;\nvarying vec3 vMeadowColor;\nvarying float vMeadowTip;')
         // the instance colour holds data (tint, a random number), not a colour: only our own colour applies
-        .replace('#include <color_fragment>', 'diffuseColor.rgb *= vMeadowColor;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= mix(vMeadowColor, vec3(0.9, 0.94, 1.0), uFrost * smoothstep(0.1, 0.9, vMeadowTip) * 0.75);')
         // both sides of a blade lit alike: keep the upward-leaning normal instead of flipping it on the back
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif')
         // warm backlit translucency on sunlit tips so grass & flowers read velvety, never dark spiky silhouettes

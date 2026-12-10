@@ -11,7 +11,7 @@
  */
 import { definePlugin, findPath, lineWalkable, signal, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
 import { boxHits, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
-import { SnowFootprints } from './footprints'
+import { Footprints } from './footprints'
 
 declare module '@sdk' {
   interface Components {
@@ -120,6 +120,18 @@ const Config = z.object({
   maxDrop: z.number().int().min(0).max(32).default(1).meta({ label: 'max drop', step: 1 }),
   gravity: z.number().min(1).max(80).default(32).meta({ step: 1 }),
   waterBlocks: z.boolean().default(true).meta({ label: 'water blocks walking' }),
+  /** Prints in the snow and wet ones after a puddle: how long they stay and fade (s), how many steps shoes stay wet. */
+  footprints: z
+    .object({
+      snowStay: z.number().min(1).max(600).default(32).meta({ label: 'snow print (s)', step: 1 }),
+      snowFade: z.number().min(0).max(600).default(6).meta({ label: 'snow print fades (s)', step: 1 }),
+      wetStay: z.number().min(1).max(600).default(16).meta({ label: 'wet print (s)', step: 1 }),
+      wetFade: z.number().min(0).max(600).default(12).meta({ label: 'wet print dries (s)', step: 1 }),
+      wetSteps: z.number().int().min(0).max(60).default(12).meta({ label: 'wet steps', step: 1 }),
+      /** Loudness of a splash when walking through a puddle. */
+      splash: z.number().min(0).max(1).default(0.45).meta({ label: 'puddle volume', step: 0.05 }),
+    })
+    .prefault({}),
   /** Footstep spacing in blocks (walking / running). */
   stride: z.number().min(0.3).max(3).default(0.9).meta({ step: 0.05 }),
   runStride: z.number().min(0.3).max(3).default(1.15).meta({ label: 'run stride', step: 0.05 }),
@@ -225,7 +237,7 @@ export default definePlugin({
       nearestStand(body, shape, rules, query, Math.max(api.world.sizeX, api.world.sizeZ), feet)
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
-    const footprints = new SnowFootprints(api)
+    const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
     api.systems.add({
@@ -338,12 +350,16 @@ export default definePlugin({
             printDist += hs * dt
             if (printDist >= cfg.stride * 0.52) {
               printDist = 0
-              footprints.step(t.x, t.y, t.z, t.rotY)
+              const puddle = footprints.step(t.x, t.y, t.z, t.rotY)
+              if (puddle > 0.5 && moved !== 'sneak') {
+                api.audio.play('core:puddle', { at: t, volume: moved === 'run' ? 1 : cfg.footprints.splash })
+                api.fx.burst('core:splash', { x: t.x, y: t.y + 0.05, z: t.z }, { amount: moved === 'run' ? 0.5 : 0.2, scale: 0.6 })
+              }
             }
             if (stepDist >= (moved === 'run' ? cfg.runStride : cfg.stride)) {
               stepDist = 0
               const under = api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z))
-              const sound = blocks.get(under)?.sounds?.step
+              const sound = api.render.groundLift(t.x, t.z) > 0.03 ? 'core:step_snow' : blocks.get(under)?.sounds?.step
               if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
               if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
             }
