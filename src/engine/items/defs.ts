@@ -25,11 +25,14 @@ export const ItemDefSchema = z.looseObject({
     })
     .optional(),
   /** How it sits in the hand: `grip` = voxel of the model held in the fist; `tilt` (radians) tips the
-   * top of the model forward (+) or back (−); `scale` multiplies the held size. */
+   * top of the model forward (+) or back (−); `turn` (radians) turns it about its own height; `scale` multiplies the held size;
+   * `use`: the tilt while one works with it (`anim`), if another. */
   held: z
     .object({
       grip: z.tuple([z.number(), z.number(), z.number()]).optional(),
       tilt: z.number().default(0),
+      turn: z.number().optional(),
+      use: z.number().optional(),
       scale: z.number().positive().default(1),
       /** How one moves using it, where the interaction doesn't say (default 'swing'). */
       anim: z.enum(['swing', 'chop', 'dig', 'water']).optional(),

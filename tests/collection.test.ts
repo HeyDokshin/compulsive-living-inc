@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeHours, describeMonths, hourOk, isAvailable, monthOk, pickByRarity, type Habitat } from '../src/plugins/collection/availability'
-import { judgeReel, planBite } from '../src/plugins/fishing/bite'
+import { planBite, reelDoes } from '../src/plugins/fishing/bite'
 import { WATER_POND, WATER_RIVER, waterKindAt } from '../src/plugins/terrain/gen'
 import { Blockers } from '../src/engine/world/Blockers'
 import { Entities } from '../src/engine/ecs/Entities'
@@ -79,11 +79,10 @@ describe('fishing bites', () => {
     }
   })
 
-  it('judges the reel: early, in the window, late', () => {
-    expect(judgeReel(2.9, 3, 0.8)).toBe('early')
-    expect(judgeReel(3, 3, 0.8)).toBe('hit')
-    expect(judgeReel(3.8, 3, 0.8)).toBe('hit')
-    expect(judgeReel(3.81, 3, 0.8)).toBe('late')
+  it('never loses a fish: early waits, a bite is caught, no fish reels in', () => {
+    expect(reelDoes(true, false)).toBe('wait')
+    expect(reelDoes(true, true)).toBe('catch')
+    expect(reelDoes(false, false)).toBe('in')
   })
 })
 

@@ -71,9 +71,16 @@ const Config = z.object({
   ]),
   shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
-  heldScale: z.number().min(0.2).max(3).default(1.4).meta({ label: 'held item scale', step: 0.05 }),
+  heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
+  /** Things that aren't tools and don't say how big they are held, times `heldScale`. */
+  smallScale: z.number().min(0.1).max(2).default(0.45).meta({ label: 'held small things', step: 0.05 }),
   /** A parcel in the hands, times `heldScale` (it is half a block wide at 1). */
   parcelScale: z.number().min(0.2).max(2).default(0.7).meta({ label: 'held parcel scale', step: 0.05 }),
+  /** Seconds a thing in the hand takes to turn (to work with it, to be shown). */
+  heldTurn: z.number().min(0.01).max(1).default(0.12).meta({ label: 'held turn (s)', step: 0.01 }),
+  /** Tilt that stands a thing upright in a raised hand: on a skinned character, on a rig. */
+  shownTilt: z.number().default(1.85).meta({ step: 0.05 }),
+  shownTiltRig: z.number().default(2.9).meta({ step: 0.05 }),
   /** Seconds between glints on items lying nearby (0 = none). */
   glintEvery: z.number().min(0.2).max(30).default(1.4).meta({ label: 'glint every (s)', step: 0.1 }),
 })
@@ -336,15 +343,28 @@ export default definePlugin({
 
     // --- held item in the hand -----------------------------------------------------------
     const holders = new WeakMap<object, { id: string | null; obj?: InstanceType<PluginApi['render']['three']['Object3D']> }>()
+    /** How the thing in someone's hand is tilted now: to work with it, shown to everyone, or carried. */
+    const tiltOf = (e: Entity, id: string): number => {
+      if (shownModel(id) === PARCEL) return 0
+      const held = items.get(id)?.held
+      const act = e.biped?.action?.name
+      const skinned = api.render.skinned(e.view!) !== null
+      if (act === 'present') return skinned ? cfg.shownTilt : cfg.shownTiltRig
+      if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
+      return held?.tilt ?? 0
+    }
     api.systems.add({
       id: 'heldModel',
       phase: 'render',
       priority: 600,
-      run: () => {
+      run: ({ dt }) => {
         for (const e of api.entities.world.with('inventory', 'view')) {
           const id = heldItem(e.inventory)
           const h = holders.get(e.view) ?? { id: null }
-          if (h.id === id && (h.obj || !id)) continue
+          if (h.id === id && (h.obj || !id)) {
+            if (h.obj && id) h.obj.rotation.x += (tiltOf(e, id) - h.obj.rotation.x) * (1 - Math.exp(-dt / cfg.heldTurn))
+            continue
+          }
           h.obj?.removeFromParent()
           h.obj = undefined
           h.id = id
@@ -354,15 +374,17 @@ export default definePlugin({
           if (!hand || !model) continue
           const T = api.render.three
           // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
-          const hold = model === PARCEL ? { tilt: 0, scale: cfg.parcelScale, grip: undefined } : items.get(id!)?.held
+          const hold = model === PARCEL ? { turn: 0, scale: cfg.parcelScale, grip: undefined } : items.get(id!)?.held
           const holder = new T.Group()
           holder.name = 'held'
           // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
           // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
           const rigScale = hand.parent?.parent?.scale.x ?? 1 / 12
-          const scale = ((1 / 16) * cfg.heldScale * (hold?.scale ?? 1)) / rigScale
+          const own = hold?.scale ?? 1
+          const size = own === 1 && !items.isTagged(id!, '#core:tools') ? cfg.smallScale : own
+          const scale = ((1 / 16) * cfg.heldScale * size) / rigScale
           holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
-          holder.rotation.x = hold?.tilt ?? 0
+          holder.rotation.set(tiltOf(e, id!), hold?.turn ?? 0, 0)
           const obj = api.render.voxelModel(model, { scale, palette: items.get(id!)?.palette })
           holder.add(obj)
           // Put the grip voxel in the fist (e.g. a shovel by the top of its handle).

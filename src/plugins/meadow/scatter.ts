@@ -126,7 +126,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
   const { sizeX, sizeZ } = g
   const at = (x: number, z: number) => x + z * sizeX
   const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ
-  const free = (i: number) => !g.blocked || g.blocked[i] !== 1
+  const free = (i: number) => !g.blocked || g.blocked[i] === 0
   const push = (k: Kind, x: number, y: number, z: number, turn: number, size: number, tint: number) => {
     const n = m.counts[k]!
     let a = m.items[k]!

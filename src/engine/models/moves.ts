@@ -12,26 +12,25 @@ const LEG = /^(thigh|shin|foot)([LR])$/
 /** What a degree of crouching turns each part of a leg by: the foot ends up flat, straight below. */
 const BEND: Record<string, number> = { thigh: -1, shin: 2, foot: -1 }
 
-/**
- * A clip of a hand-made move (`skinned.moves`) for one skeleton. Its bones turn from how they are in the
- * idle clip, about the character's own axes (x to its left, y up, z forward), so one description fits
- * every character whatever its bones' rest pose.
- */
-export function buildMove(name: string, def: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined): AnimationClip {
+export interface Standing {
+  bones: Bone[]
+  /** Each bone's own turn when standing (by name). */
+  stand: Map<string, Quaternion>
+  /** Where something points when standing, in the character's axes (a new quaternion). */
+  worldOf(o: Object3D | null): Quaternion
+}
+
+/** How a character's bones are as the idle clip starts. */
+export function standing(scene: Object3D, idle: AnimationClip | undefined): Standing {
   const stand = new Map<string, Quaternion>()
   const bones: Bone[] = []
   scene.traverse((o) => {
     if ((o as Bone).isBone) bones.push(o as Bone)
   })
-  let hips = root.position.clone()
   for (const b of bones) {
     const track = idle?.tracks.find((t) => t.name === `${b.name}.quaternion`)
     stand.set(b.name, track ? new Quaternion().fromArray(track.values) : b.quaternion.clone())
   }
-  const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
-  if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)
-
-  // where each bone points when standing, in the character's axes
   const pointing = new Map<Object3D, Quaternion>()
   const worldOf = (o: Object3D | null): Quaternion => {
     if (!o) return new Quaternion()
@@ -42,6 +41,43 @@ export function buildMove(name: string, def: MoveDef, scene: Object3D, root: Bon
     }
     return q.clone()
   }
+  return { bones, stand, worldOf }
+}
+
+/** Turns of some bones (degrees, about the character's axes) laid over whatever they are doing. */
+export interface Overlay {
+  bone: string
+  /** Multiplied after the bone's own turn. */
+  turn: Quaternion
+}
+
+/** The turns `bones` (degrees about the character's axes) as overlays of the bones' own. */
+export function overlays(scene: Object3D, pose: Standing, bones: Record<string, readonly [number, number, number]>): Overlay[] {
+  const out: Overlay[] = []
+  for (const [bone, [x, y, z]] of Object.entries(bones)) {
+    const o = scene.getObjectByName(bone)
+    if (!o) continue
+    const own = pose.worldOf(o)
+    const turn = own
+      .clone()
+      .invert()
+      .multiply(new Quaternion().setFromEuler(new Euler(x * RAD, y * RAD, z * RAD)))
+      .multiply(own)
+    out.push({ bone, turn })
+  }
+  return out
+}
+
+/**
+ * A clip of a hand-made move (`skinned.moves`) for one skeleton. Its bones turn from how they are in the
+ * idle clip, about the character's own axes (x to its left, y up, z forward), so one description fits
+ * every character whatever its bones' rest pose.
+ */
+export function buildMove(name: string, def: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined): AnimationClip {
+  const { bones, stand, worldOf } = standing(scene, idle)
+  let hips = root.position.clone()
+  const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
+  if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)
 
   const frames = Math.max(2, Math.round(def.seconds * FPS) + 1)
   const times = new Float32Array(frames)

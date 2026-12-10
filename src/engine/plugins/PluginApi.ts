@@ -360,6 +360,8 @@ export interface PluginApi {
     /** Context for the column (x, z) as seen by `actor`. */
     at(actor: Entity, x: number, z: number): InteractionContext
     find(ctx: InteractionContext): InteractionDef | null
+    /** All there is to do there with the one action button, main thing first (two: the player chooses). */
+    options(ctx: InteractionContext): InteractionDef[]
     perform(ctx: InteractionContext): InteractionDef | null
     label(def: InteractionDef, ctx: InteractionContext): string
     /** Item the actor holds (answered by the inventory plugin through the `interaction:held` hook). */

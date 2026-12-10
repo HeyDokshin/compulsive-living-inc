@@ -84,19 +84,18 @@ const Config = z.object({
   counterGap: z.number().min(0.5).max(5).default(1.6).meta({ step: 0.1 }),
   /** Seconds the kit scene waits in the shop for Тоша to be standing there (a slow first frame), then plays without her. */
   keeperWait: z.number().min(0).max(120).default(30).meta({ label: 'keeper wait (s)', step: 1 }),
-  /** The handover close-up: from in front of the player, turned aside a little, looking down over the counter. */
+  /** The handover close-up: the player turns to the camera, a little aside. */
   giveShot: z
     .object({
       yaw: z.number().default(18),
       pitch: z.number().default(22),
       zoom: z.number().default(6.5),
       height: z.number().default(0.85),
-      clip: z.number().default(0.4),
       stepBack: z.number().default(0.6),
       follow: z.number().default(2.4),
       blend: z.number().default(0.8),
     })
-    .default({ yaw: 18, pitch: 22, zoom: 6.5, height: 0.85, clip: 0.4, stepBack: 0.6, follow: 2.4, blend: 0.8 }),
+    .default({ yaw: 18, pitch: 22, zoom: 6.5, height: 0.85, stepBack: 0.6, follow: 2.4, blend: 0.8 }),
   giveSeconds: z.number().min(0.5).max(8).default(2.6).meta({ label: 'each gift (s)', step: 0.1 }),
   /** The marker over the stall: height over its roof, bobbing, color. */
   markerHeight: z.number().min(1).max(10).default(4.4).meta({ step: 0.1 }),
@@ -624,10 +623,10 @@ export default definePlugin({
       const inv = inventory()
       const items = api.registry('items')
       const kit = state.kit.slice()
-      // the camera comes round to the front of the player (the counter and Тоша cut away)
+      // the player turns from the counter to the camera
       if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').end()
       giving = p
-      // a step back from the counter, so the close-up can cut it away in front
+      // a step back from the counter
       const pt = p.transform
       if (pt) {
         const bx = pt.x - Math.sin(pt.rotY) * cfg.giveShot.stepBack
@@ -679,7 +678,7 @@ export default definePlugin({
       priority: 101, // after the conversation shot
       run: ({ dt }) => {
         const t = giving?.transform
-        if (!t) return
+        if (!t || !api.interiors.current) return
         const g = cfg.giveShot
         const k = 1 - Math.exp(-g.follow * dt)
         const step = Math.min(1, dt * 4)
@@ -687,12 +686,13 @@ export default definePlugin({
         t.z += (backTo.z - t.z) * step
         giveLook.set(t.x, t.y + g.height, t.z)
         cam.shot.target.lerp(giveLook, k)
-        // facing the camera means rotY = the view's yaw
-        const yaw = (t.rotY * 180) / Math.PI + g.yaw
+        // the player turns to the camera, which stays on the room's open side (a wall behind it would be in the picture)
+        const yaw = cam.targetYaw
+        const turn = ((yaw - g.yaw) * Math.PI) / 180 - t.rotY
+        t.rotY += Math.atan2(Math.sin(turn), Math.cos(turn)) * k
         cam.shot.yaw += (((((yaw - cam.shot.yaw) % 360) + 540) % 360) - 180) * k
         cam.shot.pitch += (g.pitch - cam.shot.pitch) * k
         cam.shot.zoom *= Math.pow(g.zoom / cam.shot.zoom, k)
-        cam.shot.clip = g.clip
       },
     })
     /** Everything still kept goes back to the pockets at once (skipped, or the command). */
@@ -707,13 +707,15 @@ export default definePlugin({
       if (!alive || state.stage !== 'shop' || api.interiors.current !== 'shop:room' || scenes().current.value) return
       const shop = api.services.has('shop:counter') ? api.services.get('shop:counter') : null
       const tosha = shop?.keeper() ?? undefined
-      // the room puts her behind the counter on its first frame, which a slow device draws late
+      // the room puts her in on its first frame, which a slow device draws late
       if (shop && !tosha && performance.now() - since < cfg.keeperWait * 1000) {
         setTimeout(() => void kitScene(since), 250)
         return
       }
-      // the player steps up to the counter, in front of her
-      const spots: Record<string, { x: number; z: number }> = tosha ? { counter: { x: tosha.position.x, z: tosha.position.z + cfg.counterGap } } : {}
+      // the player steps up to her, on the room's side of her (by the door the other side is the wall)
+      const room = api.interiors.area('shop:room')
+      const side = tosha && tosha.position.z > room.z + room.d / 2 ? -1 : 1
+      const spots: Record<string, { x: number; z: number }> = tosha ? { counter: { x: tosha.position.x, z: tosha.position.z + cfg.counterGap * side } } : {}
       const res = await scenes().play('onboarding:kit', { actors: tosha ? { tosha } : {}, spots, actions: { give } })
       if (!alive) return
       if (giving) {

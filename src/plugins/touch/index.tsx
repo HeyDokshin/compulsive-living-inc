@@ -30,7 +30,6 @@ const BUTTONS: Button[] = [
   { action: 'items:cycleTool', icon: '🛠️', title: 'Сменить инструмент', kind: 'tap', size: 'small', inDock: 'always' },
   { action: 'emotes:wheel', icon: '😊', title: 'Эмоции', kind: 'tap', size: 'small' },
   { action: 'engine:menu', icon: '☰', title: 'Меню', kind: 'tap', size: 'small' },
-  { action: 'player:useAlt', icon: '🔁', title: 'Второе действие', kind: 'hold', size: 'mid' },
   { action: 'player:run', icon: '🏃', title: 'Бежать', kind: 'toggle', size: 'mid' },
   { action: 'player:use', icon: '✋', title: 'Действие: держать — красться, отпустить — сделать', kind: 'hold', size: 'big' },
 ]

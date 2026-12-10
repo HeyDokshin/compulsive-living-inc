@@ -238,7 +238,7 @@ function readGround(api: PluginApi, cfg: Config, trimmed: ReadonlySet<number>, o
       const y = w.surfaceY(x, z)
       g.land[i] = y
       g.surface[i] = 0
-      g.blocked![i] = w.blockerAt(x, z) || trimmed.has(x * 65536 + z) ? 1 : 0
+      g.blocked![i] = w.blockerAt(x, z) ? 1 : trimmed.has(x * 65536 + z) ? 2 : 0
       g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
       let top = y
       while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++

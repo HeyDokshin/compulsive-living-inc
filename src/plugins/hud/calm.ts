@@ -28,7 +28,12 @@ export class Calm {
     return this.hushed
   }
 
-  /** Back to shown at once (a window opened, the layout changed). */
+  /** Something else is going on (a window, a scene, a tool at work): the wait for stillness begins again. */
+  stir(): void {
+    this.still = 0
+  }
+
+  /** Back to shown at once (the layout changed). */
   wake(): void {
     this.hushed = false
     this.moving = 0

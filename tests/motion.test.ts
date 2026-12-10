@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approach, crouchAt, gaitMix, turnAt, type MoveKey } from '../src/engine/models/motion'
+import { approach, crouchAt, gaitMix, steadyTurns, turnAt, type MoveKey } from '../src/engine/models/motion'
 
 const keys: MoveKey[] = [
   { at: 0.5, ease: 'linear', crouch: 40, bones: { arm: [-90, 0, 0] } },
@@ -41,5 +41,18 @@ describe('hand-made moves', () => {
     expect(turnAt(keys, 'arm', 0.5)[0]).toBeCloseTo(-90)
     expect(crouchAt(keys, 0.625)).toBeCloseTo(20)
     expect(turnAt(keys, 'leg', 0.5)).toEqual([0, 0, 0])
+  })
+})
+
+describe('the shake out of a standing pose', () => {
+  it('calms a trembling track, keeps it a turn and closes the loop', () => {
+    const times = Array.from({ length: 41 }, (_, i) => i / 20)
+    const values = times.flatMap((_, i) => [Math.sin((i % 2 ? 1 : -1) * 0.02), 0, 0, Math.cos(0.02)])
+    const out = steadyTurns(times, values, 0.2, true)
+    for (let i = 0; i < times.length; i++) {
+      expect(Math.abs(out[i * 4]!)).toBeLessThan(0.004)
+      expect(Math.hypot(...out.slice(i * 4, i * 4 + 4))).toBeCloseTo(1, 4)
+    }
+    for (let k = 0; k < 4; k++) expect(out[160 + k]).toBeCloseTo(out[k]!, 5)
   })
 })

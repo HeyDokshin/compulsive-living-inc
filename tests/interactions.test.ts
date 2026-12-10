@@ -34,6 +34,19 @@ const ctx = (over: Partial<InteractionContext> = {}): InteractionContext => ({
 })
 
 describe('interaction matrix', () => {
+  it('one button does everything: the only thing there is, or a choice of two', () => {
+    const { inter, add } = setup()
+    add({ id: 'take', block: 't:grass' })
+    const ids = (over: Partial<InteractionContext> = {}) => inter.options(ctx(over)).map((d) => d.id)
+    expect(ids()).toEqual(['t:take'])
+    add({ id: 'turn', block: 't:grass', button: 'secondary' })
+    expect(ids()).toEqual(['t:take', 't:turn'])
+    expect(ids({ block: 't:stone' })).toEqual([])
+    // an empty swing is nothing to choose from
+    add({ id: 'swing', tool: '#t:tools', idle: true, priority: 99 })
+    expect(ids({ held: 't:shovel' })).toEqual(['t:turn'])
+  })
+
   it('matches tool by id/tag/null/any and block by id/tag', () => {
     const { add, inter } = setup()
     add({ id: 'dig', tool: '#t:shovels', block: '#t:diggable', priority: 10 })

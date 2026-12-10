@@ -5,7 +5,7 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import type { Entity, PluginApi, ReadonlySignal, Services } from '@sdk'
-import { followSpot } from './levels'
+import { followSpot, giveWay } from './levels'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
@@ -33,6 +33,8 @@ export function setupShopRoom(
     keeperScale: number
     /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
     follow: { gap: number; speed: number }
+    /** How close two bodies come, and half the room one takes by the shelves (cells). */
+    body: { apart: number; radius: number }
     onCounter: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
@@ -172,6 +174,16 @@ export function setupShopRoom(
     const p = plan()
     return x > p.x0 && z > p.z0 && x < p.x0 + W - 1 && z < p.z0 + D - 1 && !blocked(x, z)
   }
+  /** Does a body fit with its middle there (clear of the shelves and the walls)? */
+  const room = (x: number, z: number) => {
+    const r = opts.body.radius
+    return (
+      free(Math.floor(x - r), Math.floor(z - r)) &&
+      free(Math.floor(x + r), Math.floor(z - r)) &&
+      free(Math.floor(x - r), Math.floor(z + r)) &&
+      free(Math.floor(x + r), Math.floor(z + r))
+    )
+  }
   const inScene = () => api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null
   api.systems.add({
     id: 'shopRoom',
@@ -204,7 +216,9 @@ export function setupShopRoom(
           const nx = keeper.position.x + (gx / far) * step
           const nz = keeper.position.z + (gz / far) * step
           // around the shelves, not through them
-          if (!blocked(Math.floor(nx), Math.floor(nz))) keeper.position.set(nx, FLOOR + 1 + Math.abs(Math.sin(time * 12)) * 0.04, nz)
+          if (room(nx, keeper.position.z)) keeper.position.x = nx
+          if (room(keeper.position.x, nz)) keeper.position.z = nz
+          keeper.position.y = FLOOR + 1 + Math.abs(Math.sin(time * 12)) * 0.04
         }
         const face = walking ? Math.atan2(gx, gz) : Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
@@ -221,6 +235,18 @@ export function setupShopRoom(
       const head = keeper.getObjectByName('head')
       if (body) body.scale.y = 1 + Math.sin(time * 2.6) * 0.025
       if (head) head.rotation.x = opts.talking() ? Math.sin(time * 10) * 0.09 + 0.04 : Math.sin(time * 0.8) * 0.03
+    },
+  })
+  // nobody walks through anybody: she steps aside, and where there's nowhere to step the player is held off
+  api.systems.add({
+    id: 'shopKeeperBody',
+    phase: 'postUpdate',
+    run: () => {
+      if (!keeper || !inside() || inScene()) return
+      for (const pl of players) {
+        if (!giveWay(keeper.position, pl.transform, opts.body.apart, room)) giveWay(pl.transform, keeper.position, opts.body.apart, room)
+        break
+      }
     },
   })
   const leave = () => {

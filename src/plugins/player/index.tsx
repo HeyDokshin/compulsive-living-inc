@@ -1,7 +1,8 @@
 /**
  * The player: camera-relative movement (keyboard or gamepad), voxel collision with auto-step,
  * no walking off cliffs or into water, smooth turning, camera follow, a soft cursor on the
- * cell in front of the player, and the "use" button that runs the interaction matrix there.
+ * cell in front of the player, and the one action (a click, or the use key) that runs the
+ * interaction matrix there: where there are two things to do, a small choice asks which.
  *
  * Three gaits: walking by default, running while the run key (Space) is held, sneaking while the
  * use key or the left mouse button is held — the use key then acts when it is let go. The gait
@@ -9,7 +10,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, findPath, lineWalkable, signal, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
 import { boxHits, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 import { Footprints } from './footprints'
 
@@ -481,7 +482,61 @@ export default definePlugin({
         if (api.interactions.find(ctx)?.id === p.id) api.interactions.perform(ctx)
       },
     })
-    const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary', via: 'click' | 'key' = 'key') => {
+    /** Two things to do with one cell: which? */
+    const choice = signal<{ x: number; z: number; via: 'click' | 'key'; options: Array<{ button: 'primary' | 'secondary'; label: string }> } | null>(null)
+    api.ui.window({
+      id: 'player:choice',
+      title: 'Что сделать?',
+      bare: true,
+      backdrop: 'clear',
+      align: 'bottom',
+      component: () => {
+        const c = choice.value
+        return (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '110px' }}>
+            {c?.options.map((o, i) => (
+              <ui.Button
+                key={o.button}
+                secondary={i > 0}
+                onClick={() => {
+                  api.ui.close()
+                  perform(c.x, c.z, o.button, c.via)
+                }}
+              >
+                {o.label}
+              </ui.Button>
+            ))}
+          </div>
+        )
+      },
+    })
+    /** The one action: what there is to do with the cell (a choice when there are two things). */
+    const act = (x: number, z: number, via: 'click' | 'key' = 'key') => {
+      if (api.ui.modalOpen.value || st.locks.size) return
+      const ctx = { ...api.interactions.at(player, x, z), via }
+      const options = api.interactions.options(ctx)
+      const first = options[0]
+      if (!first) return
+      // done where one stands, at once: not even a move still being played holds it up
+      if (first.inPlace) {
+        if (api.interactions.perform({ ...ctx, button: first.button ?? 'primary' }) && player.biped && first.anim !== 'none')
+          player.biped.action = { name: first.anim ?? 'swing', t: 0 }
+        return
+      }
+      if (player.biped?.action) return
+      if (options.length === 1) return perform(x, z, first.button ?? 'primary', via)
+      choice.value = {
+        x,
+        z,
+        via,
+        options: options.map((d) => {
+          const button = d.button ?? 'primary'
+          return { button, label: api.interactions.label(d, { ...ctx, button }) }
+        }),
+      }
+      api.ui.open('player:choice')
+    }
+    const perform = (x: number, z: number, button: 'primary' | 'secondary', via: 'click' | 'key') => {
       if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
       const ctx = { ...api.interactions.at(player, x, z), button, via }
       const found = api.interactions.find(ctx)
@@ -520,12 +575,6 @@ export default definePlugin({
         }
       },
     })
-    // The second action: rotate, take, put away… (shown next to the main one in the hint).
-    const altKey = api.input.action('useAlt', ['KeyF', 'Pad2'], 'Второе действие')
-    api.input.on(altKey, () => {
-      st.keysAt = performance.now()
-      act(cursor.front.x, cursor.front.z, 'secondary')
-    })
 
     // Click: walk next to the clicked cell and act on it (or just walk there).
     const standY = (x: number, z: number): number | null => {
@@ -545,13 +594,24 @@ export default definePlugin({
     /** Where the last click-walk went (holding the button walks on only when the cursor moves on). */
     let lastGoal: Cell | null = null
     /** Path to the cell (next to it when there is something to do there); keeps the current pace. */
-    const walkTo = (target: Cell): boolean => {
+    const walkTo = (target: Cell, clicked = false): boolean => {
       const t = player.transform!
       const start = { x: Math.floor(t.x), z: Math.floor(t.z) }
       // only something real to do there brings the player next to the cell (an empty swing doesn't)
-      const actsThere = !!api.interactions.find({ ...api.interactions.at(player, target.x, target.z), via: 'click' })
+      const def = api.interactions.options({ ...api.interactions.at(player, target.x, target.z), via: 'click' })[0]
+      const here = clicked && Math.abs(start.x - target.x) + Math.abs(start.z - target.z) <= 1
+      const actsThere = !!def && (!def.near || here)
+      const reach = def?.reach ?? 1
       const adjacent = (c: Cell) => Math.abs(c.x - target.x) + Math.abs(c.z - target.z) === 1
-      const isGoal = actsThere || standY(target.x, target.z) === null ? adjacent : (c: Cell) => c.x === target.x && c.z === target.z
+      const within = (c: Cell) => adjacent(c) || Math.hypot(c.x - target.x, c.z - target.z) <= reach
+      const isGoal =
+        actsThere && def.near
+          ? () => true
+          : actsThere && reach > 1
+            ? within
+            : actsThere || standY(target.x, target.z) === null
+              ? adjacent
+              : (c: Cell) => c.x === target.x && c.z === target.z
       const path = findPath(start, { canStep, isGoal, target, maxNodes: 5000 })
       if (!path) return false
       st.walk = { path, target, act: actsThere, stuckFor: 0 }
@@ -559,12 +619,20 @@ export default definePlugin({
       st.lookIn = 0 // straighten the new path right away
       return true
     }
+    /** Is a click there done from where one stands (a line reeled in)? */
+    const inPlace = (c: Cell) => !!api.interactions.find({ ...api.interactions.at(player, c.x, c.z), via: 'click' })?.inPlace
     api.input.on('player:click', () => {
       if (api.ui.modalOpen.value || st.locks.size) return
       st.clickHeld = true
       st.clickAt = performance.now()
+      // the line is out: any click, wherever it lands, is for it
+      if (inPlace(cursor.front)) {
+        st.clickHeld = false
+        st.walk = null
+        return act(cursor.front.x, cursor.front.z, 'click')
+      }
       const cell = pointed()
-      if (cell && !walkTo(cell)) api.audio.play('ui:close')
+      if (cell && !walkTo(cell, true)) api.audio.play('ui:close')
     })
     // Holding the button: sneak after the cursor, like dragging the character along.
     let repathIn = 0
@@ -578,6 +646,8 @@ export default definePlugin({
           return
         }
         if (performance.now() - st.clickAt < cfg.holdDelay * 1000 || (repathIn -= dt) > 0) return
+        // the button still held from the cast: no walking off with the line out
+        if (inPlace(cursor.front)) return void (st.clickHeld = false)
         const cell = pointed()
         // only a new cell under the cursor (the one reached is not acted on again)
         if (!cell || (lastGoal && lastGoal.x === cell.x && lastGoal.z === cell.z)) return
@@ -585,7 +655,7 @@ export default definePlugin({
         walkTo(cell)
       },
     })
-    api.events.on('player:arrived', ({ x, z }) => act(x, z, 'primary', 'click'))
+    api.events.on('player:arrived', ({ x, z }) => act(x, z, 'click'))
 
     const control: PlayerControl = {
       lock(reason, opts) {
@@ -619,6 +689,8 @@ export default definePlugin({
       },
     }
     api.services.provide('player:control', control)
+    // through a door: the path led to the place left behind
+    api.events.on('interior:changed', () => control.stop())
     // a new island or a load starts with free hands
     api.onDispose(() => {
       st.locks.clear()

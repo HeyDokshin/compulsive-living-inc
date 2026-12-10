@@ -31,6 +31,54 @@ export function gaitMix(speed: number, walkPace: number, runPace: number, out: G
   return out
 }
 
+/**
+ * The shake taken out of a track of turns (quaternions, four numbers a key): each key becomes the
+ * average of those within about `spread` seconds of it. Files keep turns coarsely (a bone jumps almost a
+ * degree from key to key), which on someone standing still reads as a tremor. A `loop` is averaged
+ * across its seam, so its last key is its first. Returns new values.
+ */
+export function steadyTurns(times: ArrayLike<number>, values: ArrayLike<number>, spread: number, loop: boolean): Float32Array {
+  const out = Float32Array.from(values)
+  const n = times.length
+  if (n < 3 || spread <= 0) return out
+  const period = times[n - 1]! - times[0]!
+  // a loop's last key is its first again
+  const count = loop ? n - 1 : n
+  const reach = Math.min(count >> 1, Math.ceil((spread * 2.5 * (n - 1)) / period))
+  for (let i = 0; i < count; i++) {
+    let x = 0
+    let y = 0
+    let z = 0
+    let w = 0
+    for (let k = -reach; k <= reach; k++) {
+      let j = i + k
+      let lap = 0
+      if (j < 0 || j >= count) {
+        if (!loop) continue
+        lap = j < 0 ? -1 : 1
+        j -= lap * count
+      }
+      const d = (times[j]! + lap * period - times[i]!) / spread
+      const o = j * 4
+      const p = i * 4
+      // q and −q are the same turn: added on the same side
+      const dot = values[o]! * values[p]! + values[o + 1]! * values[p + 1]! + values[o + 2]! * values[p + 2]! + values[o + 3]! * values[p + 3]!
+      const share = Math.exp(-0.5 * d * d) * (dot < 0 ? -1 : 1)
+      x += values[o]! * share
+      y += values[o + 1]! * share
+      z += values[o + 2]! * share
+      w += values[o + 3]! * share
+    }
+    const len = Math.hypot(x, y, z, w) || 1
+    out[i * 4] = x / len
+    out[i * 4 + 1] = y / len
+    out[i * 4 + 2] = z / len
+    out[i * 4 + 3] = w / len
+  }
+  if (loop) for (let c = 0; c < 4; c++) out[(n - 1) * 4 + c] = out[c]!
+  return out
+}
+
 export type Ease = 'smooth' | 'in' | 'out' | 'linear'
 export type Turn = readonly [number, number, number]
 

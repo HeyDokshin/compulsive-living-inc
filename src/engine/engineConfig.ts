@@ -250,6 +250,10 @@ export const EngineConfigSchema = z.object({
           blend: z.number().min(0).max(1).default(0.2).meta({ label: 'animation blend (s)', step: 0.02 }),
           /** …and their gait to catch up with a change of speed. */
           gait: z.number().min(0).max(1).default(0.12).meta({ label: 'gait change (s)', step: 0.02 }),
+          /** Standing: how fast the idle clip plays, how deep one breathes (degrees) and seconds a breath takes. */
+          idleRate: z.number().min(0).max(2).default(0.6).meta({ label: 'idle pace', step: 0.05 }),
+          breath: z.number().min(0).max(8).default(1.4).meta({ label: 'breath (°)', step: 0.1 }),
+          breathEvery: z.number().min(0.5).max(12).default(4).meta({ label: 'breath every (s)', step: 0.1 }),
           /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
           turn: z.number().min(0).max(1).default(0.07).meta({ label: 'turning (s)', step: 0.01 }),
           /** Fur shells close up (more = denser, softer fur; costs drawing time). */

@@ -28,10 +28,7 @@ export function planBite(rules: BiteRules, rand: () => number): BitePlan {
   return { nibbles, biteAt: t }
 }
 
-export type ReelResult = 'early' | 'hit' | 'late'
-
-/** Reeling at `t`: before the bite scares the fish, within `window` after it catches it. */
-export function judgeReel(t: number, biteAt: number, window: number): ReelResult {
-  if (t < biteAt) return 'early'
-  return t <= biteAt + window ? 'hit' : 'late'
+/** What reeling in does: the fish on the line is caught once it bites; one still nibbling is waited for; with none, the line comes in empty. */
+export function reelDoes(fish: boolean, bit: boolean): 'catch' | 'wait' | 'in' {
+  return !fish ? 'in' : bit ? 'catch' : 'wait'
 }

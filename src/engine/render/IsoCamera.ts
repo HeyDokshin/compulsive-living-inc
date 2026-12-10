@@ -51,6 +51,8 @@ export class IsoCamera {
    * focus is cut away, so trees and walls never hide the faces. Change it any time; `cut(on)` blends.
    */
   readonly shot = { target: new Vector3(), zoom: 4, pitch: 14, yaw: 45, clip: 6 }
+  /** Is what stands in front of a shot cut away? Not in a room: its own walls step aside, and a cut would slice the floor. */
+  cutsAway = true
   private shotGoal = 0
   private shotT = 0
   private shotSeconds = 1
@@ -144,8 +146,8 @@ export class IsoCamera {
     const dist = miniatureDistance(half, c.fov)
     this.look.copy(this.target)
     if (w > 0) this.look.lerp(s.target, w)
-    // in a shot, the near plane cuts away what stands between the camera and the focus
-    const near = Math.max(0.4, w > 0 ? Math.max(0.4, dist - s.clip) : dist * 0.08)
+    // in a shot outdoors, the near plane cuts away what stands between the camera and the focus
+    const near = Math.max(0.4, !this.cutsAway ? 0.4 : w > 0 ? dist - s.clip : dist * 0.08)
     const far = dist + 240
     const p = this.camera
     if (p.fov !== c.fov || p.aspect !== this.aspect || p.near !== near || p.far !== far) {

@@ -43,3 +43,28 @@ export function followSpot(player: Spot & { rotY: number }, free: (x: number, z:
   }
   return false
 }
+
+/**
+ * Two bodies that don't walk through each other: moves `a` away from `b` until they are `gap` apart
+ * (`room` says whether `a` fits at a spot; it slides along what's in the way). Returns whether they
+ * are apart now.
+ */
+export function giveWay(a: Spot, b: Spot, gap: number, room: (x: number, z: number) => boolean): boolean {
+  let dx = a.x - b.x
+  let dz = a.z - b.z
+  let d = Math.hypot(dx, dz)
+  if (d >= gap) return true
+  if (d < 1e-3) {
+    dx = 1
+    dz = 0
+    d = 1
+  }
+  const x = b.x + (dx / d) * gap
+  const z = b.z + (dz / d) * gap
+  if (room(x, z)) {
+    a.x = x
+    a.z = z
+  } else if (room(x, a.z)) a.x = x
+  else if (room(a.x, z)) a.z = z
+  return Math.hypot(a.x - b.x, a.z - b.z) >= gap - 1e-3
+}

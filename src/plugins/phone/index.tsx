@@ -3,8 +3,9 @@
  * longer shows — pockets, the map, milestones, tasks, the encyclopedia, prices, the wardrobe…
  * Apps are data (content/phone/phone.apps.json5): an app opens another plugin's window, or a
  * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
- * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits on the home screen;
- * the button counts the unread ones, and they are read once the phone is put away.
+ * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits behind the bell, on a
+ * screen of its own; the button and the bell count the unread ones, and they are read once that
+ * screen was looked at.
  */
 import { definePlugin, signal, ui, z, type RegistryEntry } from '@sdk'
 import { Phone, useStyle, type Screen } from './phone'
@@ -68,7 +69,6 @@ export default definePlugin({
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'phone:phone') return
       api.ui.peek.value = false
-      api.ui.readNotices()
     })
     // the phone itself, leaning in the top left corner in a glass frame
     api.ui.slot(

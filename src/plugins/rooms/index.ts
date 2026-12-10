@@ -190,7 +190,9 @@ export default definePlugin({
         rain += (wet - rain) * Math.min(1, dt * 0.8)
         const grey = w ? 1 - Math.min(0.6, (1 - w.light.sun) * 0.7) : 1
         tex.rain.offset.y = (tex.rain.offset.y + dt * 0.35) % 1
-        const yaw = api.render.camera.targetYaw
+        // the walls towards the camera are low: in a close-up, towards where that looks from
+        const cam = api.render.camera
+        const yaw = cam.shotWeight > 0 ? cam.viewYaw : cam.targetYaw
         for (const l of live) l.update(time, yaw, skyColor, lightColor, grey, night, rain, cfg)
       },
     })

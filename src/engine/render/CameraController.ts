@@ -78,7 +78,9 @@ export class CameraController {
   update(ctx: TickContext): void {
     const { iso, cfg } = this
     const fe = this.follow
-    const drift = this.insideRoom() ? null : this.cinematic
+    const indoors = this.insideRoom()
+    iso.cutsAway = !indoors
+    const drift = indoors ? null : this.cinematic
     iso.zoomOverride = drift ? drift.zoom : null
     if (drift) {
       const v = this.world.voxels

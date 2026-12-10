@@ -163,7 +163,7 @@ export default definePlugin({
       when: (ctx) => ctx.target?.decor?.piece === cfg.benchPiece,
       run: () => void api.ui.open('crafting:bench'),
     })
-    // The bench takes the main action, so taking it goes on the second one.
+    // The bench's main action is making things; taking it away is the lesser one (the player chooses).
     interactions.register({
       id: 'crafting:bench_take',
       entity: 'decor',
