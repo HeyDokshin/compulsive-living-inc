@@ -69,6 +69,15 @@ describe('terraforming', async () => {
     expect(terraformOp(12, 12, 12, lim)).toBe('raise')
     expect(terraformOp(13, 12, 12, lim)).toBe('lower')
   })
+  it('takes and puts a whole land level at once', async () => {
+    const { terraformStep } = await import('../src/plugins/landscaping/terraform')
+    expect(terraformStep(8, 8, 2)).toBe(2)
+    expect(terraformStep(10, 8, 2)).toBe(2)
+    expect(terraformStep(9, 8, 2)).toBe(1) // an odd block on the way
+    expect(terraformOp(10, 8, 10, { ...lim, minHeight: 7 }, 2)).toBe('lower') // a natural ledge
+    expect(terraformOp(8, 8, 8, { ...lim, minHeight: 7 }, 2)).toBe('raise')
+    expect(terraformOp(10, 10, 8, { ...lim, minHeight: 7 }, 2)).toBeNull() // two levels: too high
+  })
   it('keeps within the limits', () => {
     expect(terraformOp(14, 14, 12, lim)).toBeNull() // already +2
     expect(terraformOp(12, 11, 12, lim)).toBe('lower') // back down to the original is fine

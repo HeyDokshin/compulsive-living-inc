@@ -102,8 +102,8 @@ export function Grid({ columns, children }: { columns: number; children: Compone
 }
 
 /**
- * A character speaking: the text types itself out (click to show it all), `onBlip` is called every
- * couple of letters (play a voice note there), `onTyping` while it types (nod the speaker).
+ * A character speaking: the text types itself out (click to show it all), `onBlip` is called for
+ * every letter with its place and the whole text (pass them to `voiceBlip`), `onTyping` while it types (nod the speaker).
  * `children` — the answers — appear once the text is done.
  */
 export function Dialogue(props: {
@@ -111,7 +111,7 @@ export function Dialogue(props: {
   text: string
   /** Seconds per character. */
   typeSpeed?: number
-  onBlip?: () => void
+  onBlip?: (at: number, text: string) => void
   onTyping?: (typing: boolean) => void
   /** Each new line, as written (a leading `[joy]` tag included) — conversations show it on faces. */
   onLine?: (text: string) => void
@@ -133,7 +133,7 @@ export function Dialogue(props: {
     const timer = (timerRef.current = window.setInterval(() => {
       i++
       setShown(i)
-      if (i % 2 === 0 && /\p{L}/u.test(text[i - 1] ?? '')) props.onBlip?.()
+      if (/\p{L}/u.test(text[i - 1] ?? '')) props.onBlip?.(i - 1, text)
       if (i >= text.length) {
         window.clearInterval(timer)
         props.onTyping?.(false)

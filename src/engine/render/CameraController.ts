@@ -13,11 +13,15 @@ const ACTIONS = {
   down: 'camera:panDown',
   left: 'camera:panLeft',
   right: 'camera:panRight',
+  tiltUp: 'camera:tiltUp',
+  tiltDown: 'camera:tiltDown',
+  tiltDrag: 'camera:tiltDrag',
 }
 
 /**
  * Where the camera looks: chases a followed entity (with look-ahead), or pans freely with keys.
- * Z/X rotate in 90° steps, the wheel zooms.
+ * Z/X (or the right stick) rotate in 90° steps, PageUp/PageDown, the right stick or dragging with the
+ * right button tilt it up to the sky and back, the wheel zooms.
  */
 export class CameraController {
   /** Entity the camera follows (`api.render.follow`). */
@@ -30,6 +34,8 @@ export class CameraController {
   /** Rooms are small: the drift holds still inside one. */
   insideRoom: () => boolean = () => false
   private angle = 0
+  /** Where the pointer was on the last frame of a tilting drag; null: not dragging. */
+  private dragY: number | null = null
   /** Called after a wheel zoom (the debug panel shows the zoom value). */
   onZoom?: () => void
   private dir = new Vector3()
@@ -44,12 +50,16 @@ export class CameraController {
     private entities: Entities,
     private world: WorldService,
   ) {
-    input.define(ACTIONS.rotL, ['KeyZ', 'Pad6'], 'engine', 'Камера: повернуть влево')
-    input.define(ACTIONS.rotR, ['KeyX', 'Pad7'], 'engine', 'Камера: повернуть вправо')
+    input.define(ACTIONS.rotL, ['KeyZ', 'LookLeft'], 'engine', 'Камера: повернуть влево')
+    input.define(ACTIONS.rotR, ['KeyX', 'LookRight'], 'engine', 'Камера: повернуть вправо')
     input.define(ACTIONS.up, ['KeyW', 'ArrowUp'], 'engine')
     input.define(ACTIONS.down, ['KeyS', 'ArrowDown'], 'engine')
     input.define(ACTIONS.left, ['KeyA', 'ArrowLeft'], 'engine')
     input.define(ACTIONS.right, ['KeyD', 'ArrowRight'], 'engine')
+    input.define(ACTIONS.tiltUp, ['PageUp', 'LookUp'], 'engine', 'Камера: выше, к небу')
+    input.define(ACTIONS.tiltDown, ['PageDown', 'LookDown'], 'engine', 'Камера: ниже, к земле')
+    input.define(ACTIONS.tiltDrag, ['Mouse2'], 'engine')
+    iso.groundAt = (x, z) => world.surfaceY(x, z)
     // the camera is the director's during a shot (dialogue close-ups)
     input.on(ACTIONS.rotL, () => !this.cinematic && !iso.shotWeight && iso.rotate(-1))
     input.on(ACTIONS.rotR, () => !this.cinematic && !iso.shotWeight && iso.rotate(1))
@@ -75,11 +85,28 @@ export class CameraController {
     this.vel.set(0, 0, 0)
   }
 
+  private tilt(dt: number): void {
+    const { iso, cfg, input } = this
+    const stick = Math.abs(input.look.y) > Math.abs(input.look.x) ? -input.look.y : 0
+    const way = Number(input.isDown(ACTIONS.tiltUp)) - Number(input.isDown(ACTIONS.tiltDown)) + stick
+    if (way) iso.tiltBy(way * cfg.tiltSpeed * dt)
+    if (!input.isDown(ACTIONS.tiltDrag)) {
+      this.dragY = null
+      return
+    }
+    const y = input.pointer.y
+    if (this.dragY !== null && y !== this.dragY) iso.tiltBy((this.dragY - y) * cfg.tiltDrag)
+    this.dragY = y
+  }
+
   update(ctx: TickContext): void {
     const { iso, cfg } = this
     const fe = this.follow
     const indoors = this.insideRoom()
     iso.cutsAway = !indoors
+    iso.level = indoors || !!this.cinematic
+    if (!iso.level && !iso.shotWeight) this.tilt(ctx.dt)
+    else this.dragY = null
     const drift = indoors ? null : this.cinematic
     iso.zoomOverride = drift ? drift.zoom : null
     if (drift) {

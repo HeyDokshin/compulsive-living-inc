@@ -14,7 +14,7 @@ export const Config = z.object({
       oceanDepth: z.number().int().min(1).max(10).default(3).meta({ label: 'ocean depth', step: 1 }),
     })
     .prefault({}),
-  /** Land levels: the ground (level 1) and, where `count` is 2, raised land one block higher — never more. */
+  /** Land levels: the ground (level 1) and, where `count` is 2, raised land one `world.tier` higher. */
   tiers: z
     .object({
       count: z.number().int().min(1).max(2).default(2).meta({ step: 1 }),
@@ -22,6 +22,8 @@ export const Config = z.object({
       inlandBias: z.number().min(0).max(2).default(0.9).meta({ label: 'inland bias', step: 0.05 }),
       /** Raises or lowers all land: below 0 more of the island stays on the ground level. */
       offset: z.number().min(-1).max(1).default(-0.45).meta({ step: 0.05 }),
+      /** At least this share of the land is on the ground level, where raised land can't be walked onto (`world.tier` over a step). */
+      lowShare: z.number().min(0).max(1).default(0.62).meta({ label: 'low land share', step: 0.02 }),
       smoothing: z.number().int().min(0).max(6).default(2).meta({ step: 1 }),
     })
     .prefault({}),
@@ -118,9 +120,9 @@ export function seaBedY(sea: number, cfg: Config): number {
   return Math.max(1, sea - cfg.island.oceanDepth - 1)
 }
 
-/** Where one stands on a land level: the ground, or one block higher. The sea is level with the ground. */
-export function groundOfTier(ground: number, tier: number): number {
-  return ground + Math.min(1, Math.max(0, tier))
+/** Where one stands on a land level: the ground, or `height` blocks higher. The sea is level with the ground. */
+export function groundOfTier(ground: number, tier: number, height: number): number {
+  return ground + Math.min(1, Math.max(0, tier)) * height
 }
 
 export function shape(ctx: WorldGenContext, cfg: Config): void {
@@ -159,12 +161,14 @@ export function shape(ctx: WorldGenContext, cfg: Config): void {
   fillEnclosedWater(land, sizeX, sizeZ)
 
   // 4. Terraces: higher further inland, broken up by noise.
+  const rise = new Float32Array(n).fill(Infinity)
   for (let z = 0; z < sizeZ; z++) {
     for (let x = 0; x < sizeX; x++) {
       const i = ctx.index(x, z)
       if (land[i]) {
         const inland = Math.max(0, Math.min(1, 1 - r[i]! / threshold))
         const v = (tierNoise(x * cfg.tiers.scale, z * cfg.tiers.scale) * 0.5 + 0.5) * 0.8 + inland * cfg.tiers.inlandBias + cfg.tiers.offset
+        rise[i] = v
         tier[i] = Math.max(0, Math.min(tiers - 1, Math.floor(v * tiers)))
       } else {
         tier[i] = -1
@@ -176,6 +180,14 @@ export function shape(ctx: WorldGenContext, cfg: Config): void {
         ctx.waterMap[i] = ctx.sea
       }
     }
+  }
+
+  // Raised land one can't just walk onto: not more of it than leaves room for life below.
+  if (ctx.tier > cfg.paths.step) {
+    let area = 0
+    for (let i = 0; i < n; i++) if (land[i]) area++
+    const cut = quantile(rise, (cfg.tiers.lowShare * area) / n)
+    for (let i = 0; i < n; i++) if (land[i] && rise[i]! < cut) tier[i] = 0
   }
 
   // Majority filter: removes 1-block bumps and pits so cliffs form clean terraces.
@@ -204,7 +216,7 @@ export function shape(ctx: WorldGenContext, cfg: Config): void {
   for (let i = 0; i < n; i++) {
     if (!land[i]) continue
     area++
-    ctx.heightMap[i] = groundOfTier(ctx.ground, tier[i]!)
+    ctx.heightMap[i] = groundOfTier(ctx.ground, tier[i]!, ctx.tier)
   }
   ctx.data.terrain = {
     land,
@@ -346,7 +358,7 @@ export function rivers(ctx: WorldGenContext, cfg: Config): void {
       if (xi < 1 || zi < 1 || xi >= ctx.sizeX - 1 || zi >= ctx.sizeZ - 1) break
       const i = ctx.index(xi, zi)
       if (!t.land[i]) break
-      const ground = Math.min(prevGround, groundOfTier(ctx.ground, t.tier[i]!))
+      const ground = Math.min(prevGround, groundOfTier(ctx.ground, t.tier[i]!, ctx.tier))
       carve(ctx, xi, zi, r, ground)
       // Waterfall: where the river drops a terrace, stack water up to the level above.
       if (prevWater && ground < prevWater) ctx.waterMap[i] = Math.max(ctx.waterMap[i]!, prevWater)
@@ -384,7 +396,7 @@ export function ponds(ctx: WorldGenContext, cfg: Config): void {
       }
     }
     if (!flat) continue
-    carve(ctx, x, z, r, groundOfTier(ctx.ground, tier), WATER_POND)
+    carve(ctx, x, z, r, groundOfTier(ctx.ground, tier, ctx.tier), WATER_POND)
     made++
   }
 }
@@ -522,6 +534,8 @@ export function connect(ctx: WorldGenContext, cfg: Config): void {
   t.bridgesBuilt = 0
   const rng = ctx.rng('connect')
   const h = (i: number) => standHeight(ctx, i)
+  // raised land higher than a step is for ladders
+  const stairs = ctx.tier <= step
   const inside = (x: number, z: number) => x >= 1 && z >= 1 && x < sizeX - 1 && z < sizeZ - 1
 
   let regions = walkRegions(sizeX, sizeZ, h, step)
@@ -544,7 +558,7 @@ export function connect(ctx: WorldGenContext, cfg: Config): void {
       const ax = a % sizeX
       const az = (a / sizeX) | 0
       for (const [dx, dz] of NEIGHBOURS) {
-        if (tryBridge(ax, az, dx, dz) || tryStairs(ax, az, dx, dz)) {
+        if (tryBridge(ax, az, dx, dz) || (stairs && tryStairs(ax, az, dx, dz))) {
           done = true
           break
         }

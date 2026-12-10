@@ -36,6 +36,7 @@ import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
+import { MeshLibrary, type MeshModel } from './MeshLibrary'
 
 const log = createLogger('models')
 
@@ -80,6 +81,9 @@ export class ModelLibrary {
   /** Drawn faces alive in the scene (the faces plugin paints them). */
   private faceSlots = new Set<FaceSlot>()
 
+  /** Still glTF things (`mesh` on a model). */
+  private meshes: MeshLibrary
+  private meshModels = new Map<string, MeshModel>()
   /** Skinned glTF characters (`skin` on a rig's model). */
   readonly skinned: SkinnedLibrary
 
@@ -88,6 +92,7 @@ export class ModelLibrary {
     private rigs: Registry<RigDef>,
   ) {
     this.skinned = new SkinnedLibrary(models)
+    this.meshes = new MeshLibrary(models)
   }
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
@@ -101,6 +106,8 @@ export class ModelLibrary {
     this.ready.clear()
     this.geometries.clear()
     this.skinned.clear()
+    this.meshes.clear()
+    this.meshModels.clear()
   }
 
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
@@ -197,7 +204,7 @@ export class ModelLibrary {
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
         const castShadow = !TINY_NO_SHADOW_PARTS.has(part.name)
-        if (round) {
+        if (round && !def.mesh) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
           for (const o of this.roundPart(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) g.add(o)
           return
@@ -467,6 +474,16 @@ export class ModelLibrary {
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
+  /** A still glTF thing's geometry (world units, standing on its middle) and picture, for a plugin that draws it its own way. */
+  async meshParts(id: string): Promise<{ geometry: BufferGeometry; map: Texture | null } | null> {
+    const got = await this.getModel(id)
+    const own = this.meshModels.get(id)
+    if (!got || !own) return null
+    const [x, y, z] = got.def.pivot ?? defaultPivot(got.model)
+    const s = got.def.scale
+    return { geometry: own.geometry.clone().translate(-x, -y, -z).scale(s, s, s), map: own.map }
+  }
+
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
     const def = this.defOf(id)
     if (!def) {
@@ -486,10 +503,16 @@ export class ModelLibrary {
     if (!p) {
       p = (async () => {
         try {
+          if (def.mesh) {
+            const m = await this.meshes.load(def.mesh)
+            this.meshModels.set(id, m)
+            // no voxels: only how big it is
+            return { size: m.size, voxels: new Uint8Array(0), colors: [''] }
+          }
           if (def.layers) return parseLayers(def.layers, def.palette)
           if (def.sdf) return sdfToVoxelModel(def.sdf, def.palette)
           if (def.url) return parseVox(await (await fetch(def.url)).arrayBuffer())
-          throw new Error('needs `layers`, `sdf` or `url`')
+          throw new Error('needs `layers`, `sdf`, `mesh` or `url`')
         } catch (e) {
           log.error(`model "${id}":`, e)
           return null
@@ -563,7 +586,7 @@ export class ModelLibrary {
     baseGeo: BufferGeometry,
     baseKey: string,
   ): { geo: BufferGeometry; key: string } | undefined {
-    if (!this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    if (def.mesh || !this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     let lodGeo = this.geometries.get(lodKey)
     if (!lodGeo) {
@@ -590,6 +613,7 @@ export class ModelLibrary {
 
   /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */
   private materialOf(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern): Material {
+    if (def.mesh) return this.meshModels.get(id)?.material ?? this.material
     const fabric = this.fabricSlots(def, geo)
     const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
@@ -624,6 +648,13 @@ export class ModelLibrary {
     def: ModelDef,
     rigRound?: RigDef['round'],
   ) {
+    const own = def.mesh && this.meshModels.get(id)
+    if (own) {
+      const key = `${id}|mesh|${pivot.join(',')}`
+      let geo = this.geometries.get(key)
+      if (!geo) this.geometries.set(key, (geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])))
+      return { geo, key }
+    }
     // soft and round (low-poly: a sample per voxel) where the model or its rig asks for it
     const round = this.look.round ? (def.round ?? rigRound) : undefined
     const useSdf = this.look.round && !!def.sdf

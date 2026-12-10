@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxHits, canStand, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type WorldQuery } from '../src/plugins/player/physics'
+import { boxHits, canStand, easeOut, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type WorldQuery } from '../src/plugins/player/physics'
 
 /** Tiny world: ground height per column (solid below), optional water columns. */
 function world(heights: Record<string, number>, water = new Set<string>(), base = 1): WorldQuery {
@@ -16,6 +16,19 @@ const body = (x: number, y: number, z: number): Body => ({ x, y, z, vy: 0, groun
 function walk(b: Body, q: WorldQuery, dx: number, dz: number, ticks: number) {
   for (let i = 0; i < ticks; i++) moveBody(b, shape, rules, q, dx, dz, 0.05)
 }
+
+describe('round things in the way', () => {
+  it('ease the body out, a little at a time, and not into a wall', () => {
+    const b = body(0.7, 1, 0.5)
+    easeOut(b, shape, world({}), 0.5, 0.5, 0.6, 0.1)
+    expect(b.x).toBeCloseTo(0.8)
+    for (let i = 0; i < 10; i++) easeOut(b, shape, world({}), 0.5, 0.5, 0.6, 0.1)
+    expect(b.x).toBeCloseTo(1.1)
+    const walled = body(0.6, 1, 0.5)
+    for (let i = 0; i < 10; i++) easeOut(walled, shape, world({ '1,0': 3 }), 0.5, 0.5, 0.6, 0.1)
+    expect(walled.x + shape.radius).toBeLessThanOrEqual(1.001)
+  })
+})
 
 describe('player physics', () => {
   it('walks on flat ground and stays grounded', () => {

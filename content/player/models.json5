@@ -4,6 +4,8 @@
   {
     id: 'player:boy',
     skinned: {
+      // the file's steps are short for how briskly one walks here
+      stride: 1.55,
       height: 1.4,
       // low graphics: the same boy in ~7 k triangles and 512² textures
       light: 'player:boy_light',
@@ -58,6 +60,12 @@
         swing: { seconds: 0.5, keys: [
           { at: 0.28, ease: 'out', bones: { spine002: [-6, -12, 0], upper_armR: [-125, 0, 6], forearmR: [-40, 0, 0], upper_armL: [8, 0, 12] } },
           { at: 0.55, ease: 'in', crouch: 14, bones: { spine001: [12, 0, 0], spine002: [8, 14, 0], upper_armR: [-58, 0, 12], forearmR: [-6, 0, 0], upper_armL: [16, 0, 10] } },
+        ] },
+        // up a ladder, hand over hand (over and over)
+        climb: { seconds: 0.7, keys: [
+          { at: 0.05, bones: { spine001: [4, 0, 0], upper_armR: [-150, 0, 6], forearmR: [-20, 0, 0], upper_armL: [-95, 0, -6], forearmL: [-70, 0, 0], thighL: [-62, 0, 0], shinL: [78, 0, 0], thighR: [-8, 0, 0], shinR: [14, 0, 0] } },
+          { at: 0.5, bones: { spine001: [4, 0, 0], upper_armL: [-150, 0, -6], forearmL: [-20, 0, 0], upper_armR: [-95, 0, 6], forearmR: [-70, 0, 0], thighR: [-62, 0, 0], shinR: [78, 0, 0], thighL: [-8, 0, 0], shinL: [14, 0, 0] } },
+          { at: 0.95, bones: { spine001: [4, 0, 0], upper_armR: [-150, 0, 6], forearmR: [-20, 0, 0], upper_armL: [-95, 0, -6], forearmL: [-70, 0, 0], thighL: [-62, 0, 0], shinL: [78, 0, 0], thighR: [-8, 0, 0], shinR: [14, 0, 0] } },
         ] },
         wave: { seconds: 1.1, keys: [
           { at: 0.2, bones: { spine005: [0, 0, 5], upper_armR: [-12, 0, -125], forearmR: [0, 0, -38] } },

@@ -42,6 +42,15 @@ export const EngineConfigSchema = z.object({
       /** Vertical field of view (degrees) of the telephoto (miniature) perspective. */
       fov: z.number().min(12).max(40).default(22).meta({ label: 'FOV°', step: 1 }),
       pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
+      /** Tilted up all the way, the camera looks this little down (the sky shows), and the focus sinks this far down the picture (halves of it). */
+      minPitch: z.number().min(2).max(60).default(6).meta({ label: 'lowest pitch°', step: 0.5 }),
+      skyLift: z.number().min(0).max(0.9).default(0.5).meta({ label: 'sky lift', step: 0.05 }),
+      /** Tilting: degrees a second with keys or the stick, degrees a pixel dragging with the right button; how quickly it follows. */
+      tiltSpeed: z.number().min(5).max(180).default(50).meta({ label: 'tilt speed', step: 5 }),
+      tiltDrag: z.number().min(0.02).max(1).default(0.2).meta({ label: 'tilt drag', step: 0.02 }),
+      tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
+      /** Looking up, the camera keeps this far (blocks) above the ground. */
+      clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
       viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
@@ -432,6 +441,14 @@ export const EngineConfigSchema = z.object({
           frost: z.number().min(0).max(30).default(5).meta({ step: 0.5 }),
           /** Dark and light grains over it. */
           noise: z.number().min(0).max(0.5).default(0.16).meta({ step: 0.01 }),
+          /** A film of colour over it, and how thick: the labels on it stay readable. */
+          tint: z.string().default('#000000').meta({ color: true }),
+          tintAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'tint amount', step: 0.01 }),
+          /** The faint drawn pattern over it. */
+          pattern: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+          /** The fine dark line around, and the soft shadow under it. */
+          rim: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+          shadow: z.number().min(0).max(1).default(0).meta({ step: 0.01 }),
         })
         .prefault({}),
       ao: z
@@ -563,6 +580,8 @@ export const EngineConfigSchema = z.object({
     .object({
       /** Free cells around every building. */
       clearance: z.number().int().min(0).max(4).default(1).meta({ label: 'building clearance', step: 1 }),
+      /** The step one walks up or down (blocks): what is apart by more is not walked to. */
+      step: z.number().int().min(1).max(4).default(1).meta({ step: 1 }),
       /** Nothing is put within this many cells of a drop (lower ground or water). */
       edge: z.number().int().min(0).max(4).default(1).meta({ label: 'keep off edges', step: 1 }),
       /** No room with all the rules: they are let go in this order (never: being inside something else). */
@@ -619,6 +638,8 @@ export const WorldConfigSchema = z.object({
    * highest blocks, so blocks are built at most `levels - 1` high.
    */
   levels: z.number().int().min(2).max(16).default(5).meta({ step: 1 }),
+  /** How many blocks raised land stands over the ground (2: no climbing it without a ladder). Islands made before 0.50 have 1. */
+  tier: z.number().int().min(1).max(3).default(2).meta({ label: 'tier height', step: 1 }),
   /**
    * Y of the sea surface, if not level with the ground. Islands made before 0.16 stood one block above
    * the sea (their saves get `ground: 9, sea: 8`).

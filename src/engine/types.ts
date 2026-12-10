@@ -216,6 +216,13 @@ export interface GameHooks {
    * E.g. a dug hole blocks its column so characters walk around it.
    */
   'movement:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
+  /** May one get from the cell (ax, az) to the next one (bx, bz) though it is too high or too low to step (a ladder)? */
+  'movement:link': { value: boolean; ctx: { ax: number; az: number; bx: number; bz: number } }
+  /**
+   * The radius (blocks) of something round in the middle of the cell (x, y, z) that `movement:blocked`
+   * blocks (a hole): the player is eased out of the round instead of walking into the cell's corners. 0 — none.
+   */
+  'movement:round': { value: number; ctx: { x: number; y: number; z: number } }
   /**
    * May nothing be put down in the cell (x, y, z): furniture set out, an item dropped, a seed or a
    * sapling planted? E.g. weeds grow there (pulled up, the cell is free again). Walking is not affected.

@@ -17,20 +17,6 @@
     ],
   },
   // Apple
-  {
-    id: 'core:apple',
-    scale: 0.0625,
-    palette: {"f": "#f26d6d", "l": "#ff9e9e", "s": "#8a5a3c", "g": "#7cc96a"},
-    layers: [
-      ['......', '..ff..', '.ffff.', '.ffff.', '..ff..', '......'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ff..'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ff..'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ffl.'],
-      ['......', '.ffff.', '.ffff.', '.ffff.', '.fffl.', '......'],
-      ['......', '......', '..ff..', '..fs..', '......', '......'],
-      ['......', '......', '....g.', '...sgg', '......', '......'],
-    ],
-  },
   // Peach
   {
     id: 'core:peach',
@@ -47,20 +33,6 @@
     ],
   },
   // Orange
-  {
-    id: 'core:orange',
-    scale: 0.0625,
-    palette: {"f": "#ffa94d", "l": "#ffc98a", "s": "#8a5a3c", "g": "#7cc96a"},
-    layers: [
-      ['......', '..ff..', '.ffff.', '.ffff.', '..ff..', '......'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ff..'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ff..'],
-      ['..ff..', '.ffff.', 'ffffff', 'ffffff', '.ffff.', '..ffl.'],
-      ['......', '.ffff.', '.ffff.', '.ffff.', '.fffl.', '......'],
-      ['......', '......', '..ff..', '..fs..', '......', '......'],
-      ['......', '......', '....g.', '...sgg', '......', '......'],
-    ],
-  },
   // Scallop shell
   {
     id: 'core:shell',
@@ -129,24 +101,30 @@
       ['.....', '.kkk.', '.....'],
     ],
   },
-  // Mattock: a long handle, a broad blade one way and a pick the other (the land is shaped with it)
+  // The big shovel: a long ash handle and a broad square blade
   {
-    id: 'landscaping:mattock',
+    id: 'landscaping:big_shovel',
     scale: 0.0625,
-    palette: {"h": "#b98552", "m": "#b9c4cf", "k": "#f0b45a"},
+    palette: {"h": "#a8713f", "m": "#93a3b3", "e": "#d5dee6", "k": "#f0a24a"},
     sdf: {
       res: 1.8,
       shapes: [
-        { kind: 'capsule', key: 'h', a: [2.5, 0.6, 1.5], b: [2.5, 11.6, 1.5], r: 0.54, r2: 0.46 },
-        { kind: 'box', key: 'k', at: [2.5, 10.2, 1.5], r: [0.8, 0.85, 0.75], round: 0.3 },
-        // the broad blade, drooping
-        { kind: 'capsule', key: 'm', a: [3.0, 10.4, 1.5], b: [4.6, 9.8, 1.5], r: 0.5, k: 0.25 },
-        { kind: 'ellipsoid', key: 'm', at: [5.2, 9.2, 1.5], r: [0.5, 1.0, 1.2], k: 0.4 },
-        // the pick
-        { kind: 'cone', key: 'm', a: [2.0, 10.4, 1.5], b: [-0.6, 9.5, 1.5], ra: 0.55, rb: 0.14, k: 0.25 },
+        { kind: 'capsule', key: 'h', a: [2.5, 5.2, 1.5], b: [2.5, 13.2, 1.5], r: 0.58 },
+        { kind: 'capsule', key: 'm', a: [2.5, 4.4, 1.5], b: [2.5, 6.4, 1.5], r: 0.8, k: 0.2 },
+        // the broad blade and its bright edge
+        { kind: 'box', key: 'm', at: [2.5, 2.9, 1.5], r: [2.35, 2.0, 0.42], round: 0.35, k: 0.2 },
+        { kind: 'box', key: 'e', at: [2.5, 0.7, 1.5], r: [2.2, 0.5, 0.3], round: 0.22 },
+        // the handle grip
+        { kind: 'capsule', key: 'k', a: [1.0, 14.2, 1.5], b: [4.0, 14.2, 1.5], r: 0.55, k: 0.2 },
+        { kind: 'capsule', key: 'k', a: [2.5, 12.8, 1.5], b: [1.2, 14.0, 1.5], r: 0.4, k: 0.2 },
+        { kind: 'capsule', key: 'k', a: [2.5, 12.8, 1.5], b: [3.8, 14.0, 1.5], r: 0.4, k: 0.2 },
       ],
     },
     layers: [
+      ['.....', 'mmmmm', '.....'],
+      ['.....', 'mmmmm', '.....'],
+      ['.....', 'mmmmm', '.....'],
+      ['.....', 'mmmmm', '.....'],
       ['.....', '..h..', '.....'],
       ['.....', '..h..', '.....'],
       ['.....', '..h..', '.....'],
@@ -156,8 +134,7 @@
       ['.....', '..h..', '.....'],
       ['.....', '..h..', '.....'],
       ['.....', '..h..', '.....'],
-      ['.....', 'mmkmm', '.....'],
-      ['.....', '..k..', '.....'],
+      ['.....', '.kkk.', '.....'],
     ],
   },
   // Axe: warm wooden handle & softly bevelled rounded blade
@@ -273,4 +250,22 @@
       ['........', '..ddd...', '........', '........'],
     ],
   },
+  // Fruits (content/core/models/fruits.glb, made by tools/models/split_pack.py)
+  { id: 'core:apple', scale: 0.0625, mesh: { file: 'core:fruits', node: 'apple', size: 7 } },
+  { id: 'core:orange', scale: 0.0625, mesh: { file: 'core:fruits', node: 'orange', size: 7 } },
+  { id: 'core:banana', scale: 0.0625, mesh: { file: 'core:fruits', node: 'banana', size: 8 } },
+  { id: 'core:lemon', scale: 0.0625, mesh: { file: 'core:fruits', node: 'lemon', size: 7 } },
+  { id: 'core:cherry', scale: 0.0625, mesh: { file: 'core:fruits', node: 'cherry', size: 7 } },
+  { id: 'core:persimmon', scale: 0.0625, mesh: { file: 'core:fruits', node: 'persimmon', size: 7 } },
+  { id: 'core:grape', scale: 0.0625, mesh: { file: 'core:fruits', node: 'grape', size: 8 } },
+  { id: 'core:mango', scale: 0.0625, mesh: { file: 'core:fruits', node: 'mango', size: 8 } },
+  { id: 'core:coconut', scale: 0.0625, mesh: { file: 'core:fruits', node: 'coconut', size: 7 } },
+  { id: 'core:kiwi', scale: 0.0625, mesh: { file: 'core:fruits', node: 'kiwi', size: 7 } },
+  { id: 'core:pitaya', scale: 0.0625, mesh: { file: 'core:fruits', node: 'pitaya', size: 9 } },
+  { id: 'core:firefruit', scale: 0.0625, mesh: { file: 'core:fruits', node: 'firefruit', size: 9 } },
+  // Sticks off the ground (content/core/models/sticks.glb)
+  { id: 'core:stick', mesh: { file: 'core:sticks', node: 'fork', size: 10 } },
+  { id: 'core:stick_branch', mesh: { file: 'core:sticks', node: 'branch', size: 9 } },
+  { id: 'core:stick_log', mesh: { file: 'core:sticks', node: 'log', size: 7 } },
+  { id: 'core:stick_twig', mesh: { file: 'core:sticks', node: 'twig', size: 6 } },
 ]

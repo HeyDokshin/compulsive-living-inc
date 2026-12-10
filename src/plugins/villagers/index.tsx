@@ -869,7 +869,8 @@ export default definePlugin({
               const prevEq = npc.inventory?.equipped ?? null
               if (npc.inventory) npc.inventory.equipped = 0
               const ctx = api.interactions.at(npc, b.water.x, b.water.z)
-              const def = api.interactions.perform(ctx)
+              // (someone may have stepped in between: one doesn't water the neighbours)
+              const def = ctx.target?.biped ? null : api.interactions.perform(ctx)
               if (npc.inventory) npc.inventory.equipped = prevEq
               if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
               b.water = undefined
@@ -931,7 +932,7 @@ export default definePlugin({
       priority: 70,
       anim: 'none',
       label: (ctx) => `Поговорить: ${defs.get(ctx.target!.villager!.id)?.name ?? ''}`,
-      when: (ctx) => !brains.get(ctx.target!)?.asleep,
+      when: (ctx) => !!ctx.actor.player && !brains.get(ctx.target!)?.asleep,
       run: (ctx) => {
         talking.value = ctx.target!
         talkingTo = ctx.target!

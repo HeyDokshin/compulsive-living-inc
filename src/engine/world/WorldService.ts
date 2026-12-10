@@ -92,6 +92,11 @@ export class WorldService {
     return this.cfg.levels
   }
 
+  /** Blocks from one land level to the next. */
+  get tier(): number {
+    return this.cfg.tier
+  }
+
   /** Y of the sea surface (level with the ground on islands made since 0.16). */
   get sea(): number {
     return this.cfg.sea ?? this.cfg.ground
@@ -163,9 +168,9 @@ export class WorldService {
 
   private async run(): Promise<void> {
     this.signature = this.stepSignature()
-    const { seed, chunksX, chunksZ, height, ground, levels } = this.cfg
+    const { seed, chunksX, chunksZ, height, ground, levels, tier } = this.cfg
     const sea = this.sea
-    const report = await generateWorld(this.island, this.steps.all(), { seed, chunksX, chunksZ, height, ground, levels, sea }, (...a) => log.warn(...a))
+    const report = await generateWorld(this.island, this.steps.all(), { seed, chunksX, chunksZ, height, ground, levels, tier, sea }, (...a) => log.warn(...a))
     this.lastReport = report
     log.info(`generated ${this.island.sizeX}×${height}×${this.island.sizeZ} seed=${seed} in ${report.ms.toFixed(0)} ms (${report.steps.length} steps)`)
     if (!report.steps.length) log.warn('no worldgen steps registered — the world is empty')

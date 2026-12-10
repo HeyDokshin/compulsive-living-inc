@@ -19,7 +19,7 @@ const Config = z.object({
   /** Seconds of walking before the HUD steps aside. */
   hushAfter: z.number().min(0).max(5).default(0.15).meta({ label: 'hush after (s)', step: 0.05 }),
   /** Seconds of standing still before it comes back. */
-  wakeAfter: z.number().min(0).max(10).default(3.5).meta({ label: 'wake after (s)', step: 0.1 }),
+  wakeAfter: z.number().min(0).max(10).default(1).meta({ label: 'wake after (s)', step: 0.1 }),
   /** Blocks per second the player must move to count as walking. */
   walkSpeed: z.number().min(0).max(5).default(0.4).meta({ step: 0.05 }),
 })
@@ -27,6 +27,7 @@ const Config = z.object({
 export default definePlugin({
   id: 'hud',
   version: '0.1.0',
+  optionalDependsOn: ['phone'],
   description: 'Интерфейс: раскладка HUD (полная или минимальная), поворот камеры и снимок острова в доке',
 
   setup(api) {
@@ -35,7 +36,7 @@ export default definePlugin({
       id: OPTION,
       order: 5,
       label: 'Интерфейс',
-      hint: 'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается, когда вы постоите несколько секунд.',
+      hint: 'Полный — всё под рукой. Минимальный — на ходу экран свободен (остаётся только телефон с новыми уведомлениями), интерфейс возвращается, стоит вам на секунду остановиться.',
       choices: [
         ['comfortable', 'Полный'],
         ['minimal', 'Минимальный'],
@@ -103,36 +104,45 @@ export default definePlugin({
     }
     api.ui.slot(
       'hud.time',
-      () => (
-        <ui.DockButton title={`Повернуть камеру влево (${api.input.keyLabel('camera:rotateLeft')})`} place="turnl" onClick={() => press('camera:rotateLeft')}>
-          <img class="cl-icon cl-flip" src={turn} width={24} height={24} alt="" />
-        </ui.DockButton>
-      ),
+      () =>
+        api.input.device.value !== 'gamepad' && (
+          <ui.DockButton title={`Повернуть камеру влево (${api.input.keyLabel('camera:rotateLeft')})`} place="turnl" onClick={() => press('camera:rotateLeft')}>
+            <img class="cl-icon cl-flip" src={turn} width={24} height={24} alt="" />
+          </ui.DockButton>
+        ),
       { order: -10 },
     )
     api.ui.slot(
       'hud.time',
-      () => (
-        <ui.DockButton
-          title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`}
-          place="turnr"
-          onClick={() => press('camera:rotateRight')}
-        >
-          <img class="cl-icon" src={turn} width={24} height={24} alt="" />
-        </ui.DockButton>
-      ),
+      () =>
+        api.input.device.value !== 'gamepad' && (
+          <ui.DockButton
+            title={`Повернуть камеру вправо (${api.input.keyLabel('camera:rotateRight')})`}
+            place="turnr"
+            onClick={() => press('camera:rotateRight')}
+          >
+            <img class="cl-icon" src={turn} width={24} height={24} alt="" />
+          </ui.DockButton>
+        ),
       { order: 10 },
     )
     // the tool bar's first button: a picture of the island
     const photoMode = setupPhotoMode(api)
+    // …and an app on the phone (the only way there with a gamepad)
+    try {
+      api.registry('phone:apps').register({ id: 'hud:camera', name: 'Камера', icon: '📷', color: '#cfe0f5', order: 25, open: photoMode.open })
+    } catch {
+      api.log.info('no phone: no camera on it')
+    }
     api.ui.slot(
       'hud.dock',
-      () => (
-        <ui.DockButton title="Фоторежим" extra place="photo" onClick={() => photoMode.open()}>
-          <img class="cl-icon cl-icon-lg" src={camera} width={32} height={32} alt="" />
-          <img class="cl-icon cl-icon-sm" src={cameraSmall} width={24} height={24} alt="" />
-        </ui.DockButton>
-      ),
+      () =>
+        api.input.device.value !== 'gamepad' && (
+          <ui.DockButton title="Фоторежим" extra place="photo" onClick={() => photoMode.open()}>
+            <img class="cl-icon cl-icon-lg" src={camera} width={32} height={32} alt="" />
+            <img class="cl-icon cl-icon-sm" src={cameraSmall} width={24} height={24} alt="" />
+          </ui.DockButton>
+        ),
       { order: 0 },
     )
   },

@@ -87,7 +87,7 @@ export default definePlugin({
             stack: 10,
             model: s.model,
             palette: { p: hex, ...s.palette?.[color] },
-            tags: ['garden:flowers'],
+            tags: s.base.includes(color) ? ['garden:flowers', 'garden:wild'] : ['garden:flowers'],
             price: s.base.includes(color) ? 40 : 160,
             held: { grip: [2.5, 2, 2.5], tilt: 0, scale: 1 },
           })
@@ -249,6 +249,17 @@ export default definePlugin({
         api.fx.burst('core:sparkle', { x: t.x, y: t.y + 0.5, z: t.z }, { amount: 0.5 })
       },
     })
+    /** Out of the ground and into the pockets. */
+    const pickUp = (ctx: InteractionContext) => {
+      const e = ctx.target!
+      const s = species.get(e.flower!.species)
+      if (!s) return false
+      if (items().add(ctx.actor, flowerItem(s, e.flower!.color), 1) > 0) {
+        api.ui.toast('Карманы полны')
+        return false
+      }
+      api.entities.despawn(e)
+    }
     interactions.register({
       id: 'garden:pick',
       entity: 'flower',
@@ -257,17 +268,19 @@ export default definePlugin({
       sound: 'core:pickup',
       label: 'Сорвать',
       when: (ctx) => !ctx.held || !api.registry('items').isTagged(ctx.held, '#core:watering_cans'),
-      run: (ctx) => {
-        const e = ctx.target!
-        const s = species.get(e.flower!.species)
-        if (!s) return false
-        const id = flowerItem(s, e.flower!.color)
-        if (items().add(ctx.actor, id, 1) > 0) {
-          api.ui.toast('Карманы полны')
-          return false
-        }
-        api.entities.despawn(e)
-      },
+      run: pickUp,
+    })
+
+    interactions.register({
+      id: 'garden:dig_up',
+      tool: '#core:shovels',
+      entity: 'flower',
+      priority: 45,
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      label: 'Выкопать',
+      run: pickUp,
     })
 
     const plantable = (ctx: InteractionContext) => !ctx.entities.length && ctx.y >= 0 && soilAt(ctx.x, ctx.z) !== null

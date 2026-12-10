@@ -5,12 +5,12 @@
 {
   entries: [
     // Tools — one per slot, tagged #core:tools and with a kind tag for interactions.
-    { id: 'core:shovel', name: 'Лопата', description: 'Копать ямки и закапывать их обратно.', stack: 1, model: 'core:shovel', held: { anim: 'dig', grip: [2.5, 8.2, 1.5], tilt: 3.6, use: 0.35 }, tags: ['core:tools', 'core:shovels'], price: 200 },
+    { id: 'core:shovel', name: 'Лопата', description: 'Чистить снег, выкапывать кусты, цветы и саженцы. Землю копает большая лопата.', stack: 1, model: 'core:shovel', held: { anim: 'dig', grip: [2.5, 8.2, 1.5], tilt: 3.6, use: 0.35 }, tags: ['core:tools', 'core:shovels', 'core:diggers'], price: 200 },
     { id: 'core:axe', name: 'Топор', description: 'Рубить деревья и раскалывать камни.', stack: 1, model: 'core:axe', held: { anim: 'chop', grip: [2.5, 2.6, 1.5], tilt: 0.45, turn: -1.5708, use: -0.4 }, tags: ['core:tools', 'core:axes'], price: 200 },
     { id: 'core:net', name: 'Сачок', description: 'Ловить насекомых. Подходите медленно!', stack: 1, model: 'core:net', held: { grip: [3.5, 2, 1.5], tilt: 0.4, use: 0 }, tags: ['core:tools', 'core:nets'], price: 200 },
     { id: 'core:fishing_rod', name: 'Удочка', description: 'Забросьте в воду и подсекайте, когда поплавок нырнёт.', stack: 1, model: 'core:fishing_rod', held: { grip: [1.5, 2, 1.5], tilt: 0.6, turn: -1.5708, use: 0 }, tags: ['core:tools', 'core:rods'], price: 200 },
     { id: 'core:watering_can', name: 'Лейка', description: 'Поливать цветы.', stack: 1, model: 'core:watering_can', held: { anim: 'water', grip: [2.8, 4.1, 2], turn: -1.5708, use: -1 }, tags: ['core:tools', 'core:watering_cans'], price: 200 },
-    { id: 'landscaping:mattock', name: 'Мотыга землекопа', description: 'Менять рельеф: ровное место — насыпать, уступ перед вами — срыть, дорожку — снять.', stack: 1, model: 'landscaping:mattock', held: { anim: 'chop', grip: [2.5, 2.6, 1.5], tilt: 0.45, turn: -1.5708, use: -0.4 }, tags: ['core:tools', 'landscaping:mattocks', 'landscaping:path_tools'], price: 400 },
+    { id: 'landscaping:big_shovel', name: 'Большая лопата', description: 'Копать землю и менять рельеф: ямки, клады, насыпи и уступы. Дорожки тоже снимает.', stack: 1, model: 'landscaping:big_shovel', held: { anim: 'dig', grip: [2.5, 8.6, 1.5], tilt: 3.6, use: 0.35 }, tags: ['core:tools', 'core:big_shovels', 'core:diggers', 'landscaping:path_tools'], price: 400 },
 
     // Fruit
     { id: 'core:apple', name: 'Яблоко', stack: 10, model: 'core:apple', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 100 },
@@ -18,6 +18,17 @@
     { id: 'core:orange', name: 'Апельсин', stack: 10, model: 'core:orange', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 100 },
 
     // Materials and beach finds
+    { id: 'core:banana', name: 'Банан', stack: 10, model: 'core:banana', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 120 },
+    { id: 'core:lemon', name: 'Лимон', stack: 10, model: 'core:lemon', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 110 },
+    { id: 'core:cherry', name: 'Вишня', stack: 10, model: 'core:cherry', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 110 },
+    { id: 'core:persimmon', name: 'Хурма', stack: 10, model: 'core:persimmon', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 120 },
+    { id: 'core:grape', name: 'Виноград', stack: 10, model: 'core:grape', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 130 },
+    { id: 'core:mango', name: 'Манго', stack: 10, model: 'core:mango', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 180 },
+    { id: 'core:coconut', name: 'Кокос', stack: 10, model: 'core:coconut', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 180 },
+    { id: 'core:kiwi', name: 'Киви', stack: 10, model: 'core:kiwi', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 150 },
+    { id: 'core:pitaya', name: 'Питайя', stack: 10, model: 'core:pitaya', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 250 },
+    { id: 'core:firefruit', name: 'Жар-фрукт', stack: 10, model: 'core:firefruit', held: { grip: [3, 4, 3] }, tags: ['core:fruits'], price: 600 },
+    { id: 'core:stick', name: 'Палка', description: 'Лежала под деревом. На лестницу сгодится.', stack: 30, model: 'core:stick', held: { grip: [5, 1, 1.5] }, tags: ['core:materials'], price: 20 },
     { id: 'core:wood', name: 'Древесина', stack: 30, model: 'core:wood', held: { grip: [4, 2, 2] }, tags: ['core:materials'], price: 60 },
     { id: 'core:stone', name: 'Камешек', stack: 30, model: 'core:stone_item', held: { grip: [2.5, 2, 2.5] }, tags: ['core:materials'], price: 75 },
     { id: 'core:shell', name: 'Ракушка', description: 'Нашлась на пляже.', stack: 10, model: 'core:shell', held: { grip: [3.5, 1, 3] }, tags: ['core:beach_finds'], price: 60 },

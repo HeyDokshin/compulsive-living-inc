@@ -1,13 +1,13 @@
 /**
  * Landscaping: paths and terraforming.
  * - Path kits (content/landscaping/landscaping.paths.json5) pave a cell of grass, sand or soil; the
- *   action on a path, the same kit or the mattock in hand, lifts it and gives the kit back.
- * - The mattock (`#landscaping:mattocks`, sold by Тоша) shapes the land — the shovel only digs holes: a column standing higher than you is dug
- *   down, one level with you gets a block on top — up to the world's top level (4 blocks above the
+ *   action on a path, the same kit or the big shovel in hand, lifts it and gives the kit back.
+ * - The big shovel (`#core:big_shovels`, sold by Тоша) shapes the land (and digs holes, see tools): a column standing higher than you is dug
+ *   down, one level with you gets a step on top — up to the world's top level (4 blocks above the
  *   ground; the 5th level only holds things put on top), never below the ground level.
  */
 import { definePlugin, z, type RegistryEntry } from '@sdk'
-import { terraformOp } from './terraform'
+import { terraformOp, terraformStep } from './terraform'
 
 export interface PathDef extends RegistryEntry {
   name: string
@@ -42,7 +42,7 @@ let original: Int16Array | null = null
 export default definePlugin({
   id: 'landscaping',
   version: '0.1.0',
-  description: 'Дорожки и терраформинг мотыгой',
+  description: 'Дорожки и терраформинг большой лопатой',
   dependsOn: ['items', 'tools'],
 
   setup(api) {
@@ -150,11 +150,11 @@ export default definePlugin({
       const stand = ctx.y + 1
       // the top level only holds things put on top; the ground level is where the sea is
       const limits = { maxUp: cfg.maxUp, maxDown: cfg.maxDown, maxHeight: api.world.topY, minHeight: api.world.ground - 1 }
-      return terraformOp(stand, ctx.actor.transform?.y ?? stand, original[ctx.x + ctx.z * api.world.sizeX] ?? stand, limits)
+      return terraformOp(stand, ctx.actor.transform?.y ?? stand, original[ctx.x + ctx.z * api.world.sizeX] ?? stand, limits, api.world.tier)
     }
     interactions.register({
       id: 'landscaping:terraform_refuse',
-      tool: '#landscaping:mattocks',
+      tool: '#core:big_shovels',
       priority: -5,
       idle: true,
       label: 'Здесь не изменить',
@@ -171,28 +171,34 @@ export default definePlugin({
         api.ui.toast(text)
       },
     })
+    // on level ground there is a hole to dig as well (the main thing): raising is the other thing to do
+    const stepAt = (ctx: { actor: { transform?: { y: number } }; y: number }) => terraformStep(ctx.y + 1, ctx.actor.transform?.y ?? ctx.y + 1, api.world.tier)
+    const terraform = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({
-      id: 'landscaping:terraform',
-      tool: '#landscaping:mattocks',
+      ...terraform,
+      id: 'landscaping:raise',
+      button: 'secondary',
       priority: 20,
-      label: (ctx) => (opAt(ctx) === 'lower' ? 'Срыть' : 'Насыпать'),
-      sound: 'core:dig',
-      particles: 'core:clods',
-      particleColor: 'block',
-      when: (ctx) => opAt(ctx) !== null,
+      label: 'Насыпать',
+      when: (ctx) => opAt(ctx) === 'raise',
       run: (ctx) => {
-        const op = opAt(ctx)
-        if (op === 'raise') {
-          if (ctx.block === cfg.top) api.world.setBlock(ctx.x, ctx.y, ctx.z, cfg.under)
-          return api.world.setBlock(ctx.x, ctx.y + 1, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
-        }
-        if (op === 'lower') {
-          if (!api.world.setBlock(ctx.x, ctx.y, ctx.z, api.world.AIR)) return false
-          // the new top: grass where there was soil
-          if (api.world.getBlock(ctx.x, ctx.y - 1, ctx.z) === cfg.under && ctx.block === cfg.top) api.world.setBlock(ctx.x, ctx.y - 1, ctx.z, cfg.top)
-          return true
-        }
-        return false
+        const n = stepAt(ctx)
+        if (ctx.block === cfg.top) api.world.setBlock(ctx.x, ctx.y, ctx.z, cfg.under)
+        for (let i = 1; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, ctx.block === cfg.top ? cfg.under : ctx.block)
+        return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
+      },
+    })
+    interactions.register({
+      ...terraform,
+      id: 'landscaping:lower',
+      priority: 20,
+      label: 'Срыть',
+      when: (ctx) => opAt(ctx) === 'lower',
+      run: (ctx) => {
+        const n = stepAt(ctx)
+        for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
+        // the new top is like the old one
+        return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
       },
     })
   },

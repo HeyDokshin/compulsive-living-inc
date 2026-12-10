@@ -1,0 +1,7 @@
+// What comes out of the meadow with a shovel.
+{
+  entries: [
+    { id: 'meadow:bush', name: 'Куст', description: 'С комом земли на корнях. Посадите на любой лужайке.', stack: 10, model: 'meadow:bush', price: 30,
+      tags: ['meadow:bushes'], held: { grip: [3.5, 1, 3.5] } },
+  ],
+}

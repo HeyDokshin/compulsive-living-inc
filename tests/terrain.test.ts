@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
+import { mainland } from '../src/engine/world/siteRules'
 import { generateWorld, type WorldGenStep } from '../src/engine/world/WorldGen'
 import {
   Config,
@@ -25,7 +26,7 @@ const steps: WorldGenStep[] = [
   { id: 't:voxels', order: 400, run: (c) => voxels(c, cfg) },
 ]
 
-async function island(seed: number) {
+async function island(seed: number, tier = 2) {
   let data: TerrainData | undefined
   const world = new VoxelWorld()
   await generateWorld(world, [...steps, { id: 't:grab', order: 999, run: (c) => void (data = c.data.terrain as TerrainData) }], {
@@ -33,6 +34,7 @@ async function island(seed: number) {
     chunksX: 8,
     chunksZ: 8,
     height: 32,
+    tier,
   })
   return { world, data: data! }
 }
@@ -66,10 +68,10 @@ describe('terrain island', () => {
     expect(Math.max(...fractions) - Math.min(...fractions)).toBeLessThan(0.06)
   })
 
-  it('is fully walkable: stairs and bridges join every region (step 1)', async () => {
+  it('made before 0.50 (raised land one block high) is fully walkable: stairs and bridges join every region', async () => {
     const report: string[] = []
     for (const seed of [1, 2, 3, 42, 777, 12345, 99999, 2024]) {
-      const { world, data } = await island(seed)
+      const { world, data } = await island(seed, 1)
       report.push(`${seed}: regions=${data.regions} stairs=${data.stairsBuilt} bridges=${data.bridgesBuilt}`)
       expect(data.regions, report.join('\n')).toBe(1)
       // a bridge deck is a plank block whose top is the walkable height
@@ -79,7 +81,27 @@ describe('terrain island', () => {
     }
   })
 
-  it('has two land levels at most: the ground (level with the sea) and one block higher', async () => {
+  it('has one part to walk about big enough to live on, by the sea all round', async () => {
+    for (const seed of [1, 2, 3, 42, 777, 12345, 99999, 2024]) {
+      const { world, data } = await island(seed)
+      const stand = new Int16Array(128 * 128).fill(-1)
+      let land = 0
+      for (let i = 0; i < stand.length; i++) {
+        if (!data.land[i]) continue
+        land++
+        let y = 31
+        while (world.getId(i % 128, y, (i / 128) | 0) === 'air') y--
+        if (world.getId(i % 128, y, (i / 128) | 0) !== 'core:water') stand[i] = y + 1
+      }
+      const main = mainland({ sizeX: 128, sizeZ: 128, stand }, 1)
+      const cells = main.reduce((n, v) => n + v, 0)
+      expect(cells / land, `seed ${seed}`).toBeGreaterThan(0.45)
+      // all of it is on the ground level: nothing raised can be walked onto
+      main.forEach((v, i) => v && expect(stand[i]).toBe(8))
+    }
+  })
+
+  it('has two land levels at most: the ground (level with the sea) and two blocks higher', async () => {
     const ground = 8
     for (const seed of [1, 2, 3, 42, 777, 12345, 99999, 2024]) {
       const { world, data } = await island(seed)
@@ -101,7 +123,7 @@ describe('terrain island', () => {
             continue
           }
           expect(top, `land ${x},${z}`).toBeGreaterThanOrEqual(ground)
-          expect(top, `land ${x},${z}`).toBeLessThanOrEqual(ground + 1)
+          expect(top, `land ${x},${z}`).toBeLessThanOrEqual(ground + 2)
           if (data.river[i] || data.bridge![i]) continue
           if (top === ground) low++
           else high++

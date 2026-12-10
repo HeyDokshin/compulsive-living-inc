@@ -181,10 +181,12 @@ export default definePlugin({
     }
     const key = api.input.action('wheel', ['KeyT', 'Pad10'], 'Эмоции')
     api.input.on(key, () => {
-      if (!api.ui.modalOpen.value) api.ui.open('emotes:wheel')
+      if (api.ui.openId.value === 'emotes:wheel') api.ui.close()
+      else if (!api.ui.modalOpen.value) api.ui.open('emotes:wheel')
     })
     api.ui.window({
       id: 'emotes:wheel',
+      key,
       title: 'Эмоции',
       backdrop: 'clear',
       align: 'bottom',

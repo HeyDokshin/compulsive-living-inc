@@ -38,7 +38,7 @@ import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { puddleAt } from './puddles'
-import { snowLift, type SnowLook } from './snowCover'
+import { snowLift, snowUniforms, type SnowLook } from './snowCover'
 import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
@@ -51,7 +51,7 @@ import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
 import { GlassPass } from './GlassPass'
 import type { GlassView } from './glassShapes'
-import { collectGlass, liquidGlass } from '../ui/glass'
+import { collectGlass, glassLook, glassVars, liquidGlass } from '../ui/glass'
 import { FrameGovernor } from './frameGovernor'
 import { GpuStats } from './gpuStats'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
@@ -252,6 +252,7 @@ export class Renderer {
     gs.enabled = gi.enabled
     this.glass.apply(this.cfg.fx.glass)
     liquidGlass.value = this.cfg.fx.glass.enabled
+    glassLook.value = glassVars(this.cfg.fx.glass)
     gs.sky = gi.sky
     gs.bounce = gi.bounce
     gs.bias = gi.bias
@@ -502,6 +503,7 @@ export class Renderer {
     c.halfW = this.iso.halfWidth
     c.halfH = this.iso.halfHeight
     c.pitch = MathUtils.degToRad(this.iso.viewPitch)
+    c.dist = this.iso.viewDistance
     c.curvature = this.cfg.style.curvature
     c.margin = this.cfg.render.cullMargin
   }
@@ -524,6 +526,7 @@ export class Renderer {
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
+    this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.focusX = this.iso.target.x
     this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.render(ctx)
@@ -778,6 +781,33 @@ export class Renderer {
     u.uWearSize.value = [map.sizeX, map.sizeZ]
     u.uWearOn.value = 1
     this.updateWearLook()
+  }
+
+  private snowGoneTexture: DataTexture | null = null
+
+  /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
+  setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
+    const u = snowUniforms
+    this.snowGoneTexture?.dispose()
+    this.snowGoneTexture = null
+    u.uSnowGoneOn.value = map ? 1 : 0
+    this.snowLook.gone = null
+    u.uSnowGone.value = null
+    if (!map) return
+    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+    tex.magFilter = tex.minFilter = LinearFilter
+    tex.unpackAlignment = 1
+    tex.needsUpdate = true
+    this.snowGoneTexture = tex
+    u.uSnowGone.value = tex
+    const { originX, originZ } = this.island.world
+    u.uSnowGoneOrigin.value = [originX, originZ]
+    u.uSnowGoneSize.value = [map.sizeX, map.sizeZ]
+    this.snowLook.gone = { ...map, originX, originZ }
+  }
+
+  snowGoneChanged(): void {
+    if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
   }
 
   wearChanged(): void {

@@ -62,6 +62,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     },
     input: {
       stick: game.input.stick,
+      look: game.input.look,
       pointer: game.input.pointer,
       action: (name, keys, label) => {
         const id = ns(name)
@@ -110,6 +111,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      setSnowGone: (map) => game.renderer.setSnowGone(map),
+      snowGoneChanged: () => game.renderer.snowGoneChanged(),
       puddleAt: (x, z) => game.renderer.puddleAt(x, z),
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
@@ -128,6 +131,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         const [sx, , sz] = m.model.size
         return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
       },
+      meshParts: (id) => game.modelLibrary.meshParts(id),
       shake: (amplitude, seconds) => {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
@@ -193,6 +197,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       },
       get levels() {
         return game.world.levels
+      },
+      get tier() {
+        return game.world.tier
       },
       get topY() {
         return game.world.topY
@@ -278,6 +285,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       notices: game.ui.notices,
       readNotices: () => game.ui.readNotices(),
       modalOpen: game.ui.modalOpen,
+      openId: game.ui.openId,
       cinema: game.ui.cinema,
       peek: game.ui.peek,
       layout: game.ui.layout,

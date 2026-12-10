@@ -45,6 +45,10 @@ export const terrainUniforms = {
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: snowUniforms.uSnowDepth,
   uSnowEdge: snowUniforms.uSnowEdge,
+  uSnowGone: snowUniforms.uSnowGone,
+  uSnowGoneOn: snowUniforms.uSnowGoneOn,
+  uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
+  uSnowGoneSize: snowUniforms.uSnowGoneSize,
   uSnowRimShadow: { value: 0.36 },
   uSnowGlint: { value: 2.2 },
   /** How ragged borders between ground materials are (noise on the border, in shares). */

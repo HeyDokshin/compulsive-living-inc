@@ -36,6 +36,7 @@ export const LayoutSchema = z.looseObject({
     b: 'museum:carpet_bugs',
     c: 'museum:carpet_fossils',
     O: 'museum:carpet_fossils',
+    M: 'museum:carpet_fossils',
     D: 'museum:mat',
   }),
   blocks: z
@@ -79,6 +80,7 @@ export const LayoutSchema = z.looseObject({
         b: { material: 'museum:carpet', color: '#bddc9c' },
         c: { material: 'museum:carpet', color: '#eed8aa' },
         O: { material: 'museum:carpet', color: '#eed8aa' },
+        M: { material: 'museum:carpet', color: '#eed8aa' },
       }),
     })
     .prefault({}),
@@ -103,7 +105,7 @@ type HallConfig = z.infer<typeof HallConfig>
 
 interface Exhibit {
   obj: Obj
-  kind: 'fish' | 'bug' | 'fossil' | 'still'
+  kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'still'
   x: number
   y: number
   z: number
@@ -124,7 +126,7 @@ export interface Hall {
   /** The curator's rig, while the hall is built. */
   curator(): InstanceType<PluginApi['render']['three']['Object3D']> | null
   /** What is on display in a world cell, if it is a slot. */
-  slotAt(x: number, z: number): { kind: 'fish' | 'bug' | 'fossil'; species?: SpeciesDef } | null
+  slotAt(x: number, z: number): { kind: 'fish' | 'bug' | 'fossil' | 'mineral'; species?: SpeciesDef } | null
 }
 
 export function setupHall(
@@ -280,7 +282,7 @@ export function setupHall(
   let dirty = true
   let built = 0 // bumps on each rebuild: async model fits from an older rebuild are dropped
 
-  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil') => catalog().all(kind)
+  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil' | 'mineral') => catalog().all(kind)
   const fitModel = (id: string, fit: number, parent: Obj, at: { x: number; y: number; z: number }, rotY: number, gen: number): Obj => {
     const holder = new T.Group()
     holder.position.set(at.x, at.y, at.z)
@@ -328,7 +330,7 @@ export function setupHall(
       list.push({ x: wx(c), y, z: wz(c), rotY })
     }
     const waters: Cell[] = []
-    for (const kind of ['fish', 'bug', 'fossil'] as const) {
+    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
       const list = slotSpecies(kind)
       p.slots[kind].forEach((c, i) => {
         const s = list[i]
@@ -453,7 +455,7 @@ export function setupHall(
     const p = getPlan()
     if (!p) return null
     const l = local(x, z)
-    for (const kind of ['fish', 'bug', 'fossil'] as const) {
+    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
       const i = p.slots[kind].findIndex((c) => c.x === l.x && c.z === l.z)
       if (i < 0) continue
       const s = slotSpecies(kind)[i]

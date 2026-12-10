@@ -5,13 +5,13 @@ import { Hooks } from '../src/engine/events/Hooks'
 import { Registry } from '../src/engine/registry/Registry'
 import type { BlockDef, Entity, GameEvents, GameHooks, PrefabDef } from '../src/engine/types'
 import { Placement, type SiteSpec } from '../src/engine/world/Placement'
-import { faultAt, nearDrop, NO_GROUND, relaxSteps, ringSearch, Use, type SiteMap, type SiteRules } from '../src/engine/world/siteRules'
+import { faultAt, mainland, nearDrop, NO_GROUND, relaxSteps, ringSearch, Use, type SiteMap, type SiteRules } from '../src/engine/world/siteRules'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { generateWorld, type WorldGenStep } from '../src/engine/world/WorldGen'
 import { Config, connect, ponds, rivers, shape, surface, voxels } from '../src/plugins/terrain/gen'
 import { PlaceFinder } from '../src/plugins/lighthouse/places'
 
-const rules: SiteRules = { clearance: 1, edge: 1 }
+const rules: SiteRules = { clearance: 1, edge: 1, step: 1 }
 
 /** A map drawn in text: `.` ground, `^` a block higher, `~` water, `T` a thing, `B` a building, `P` someone, `w` a weed. */
 function draw(...rows: string[]): SiteMap {
@@ -102,6 +102,15 @@ describe('placement rules', () => {
   })
 })
 
+describe('the mainland', () => {
+  it('is the biggest part one can walk about', () => {
+    const m = draw('....~..', '....~..', '....~..')
+    for (let i = 0; i < 3; i++) m.stand[i * 7] = 10 // a wall two blocks high
+    expect([...mainland(m, 1)].join('')).toBe('0111000'.repeat(3))
+    expect([...mainland(m, 2)].join('')).toBe('1111000'.repeat(3))
+  })
+})
+
 // --- whole islands --------------------------------------------------------------------------------
 
 const cfg = Config.parse({})
@@ -144,6 +153,7 @@ async function settle(seed: number) {
   const build = (w: number, d: number, near: { x: number; z: number }, spec: SiteSpec = {}) => {
     const at = placement.find(near, { w, d, front: 1, ground: ['core:grass'], ...spec })
     expect(at).not.toBeNull()
+    expect(at!.y).toBe(8) // on the ground level
     entities.spawn({ transform: { x: at!.x + w / 2, y: at!.y, z: at!.z + d / 2, rotY: 0 }, blocker: { w, d, h: 4 } } as Entity)
     built.push({ x: at!.x, z: at!.z, w, d })
   }

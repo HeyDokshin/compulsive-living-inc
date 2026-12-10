@@ -29,8 +29,45 @@ export function fitRootMotion(values: ArrayLike<number>, from: number, to: reado
   return out
 }
 
-/** How fast to play a clip made at `pace` for an entity moving at `speed` (never frozen, never frantic). */
-export function clipRate(speed: number, pace: number): number {
-  if (pace <= 0) return 1
-  return Math.min(2.2, Math.max(0.45, speed / pace))
+/** A foot over one loop of a walk: how high it is and how far forward, per sample (evenly spaced). */
+export interface FootPath {
+  y: ArrayLike<number>
+  z: ArrayLike<number>
+}
+
+/**
+ * How far one loop of a walk (lasting `seconds`) carries its character, in the units of `feet`: a foot
+ * on the ground slides back under the body exactly as fast as the body should go forward. 0 if the
+ * feet never do.
+ */
+export function strideOf(feet: readonly FootPath[], seconds: number): number {
+  const speeds: number[] = []
+  for (const { y, z } of feet) {
+    const n = y.length
+    if (n < 3) continue
+    let low = Infinity
+    let high = -Infinity
+    for (let i = 0; i < n; i++) {
+      low = Math.min(low, y[i]!)
+      high = Math.max(high, y[i]!)
+    }
+    const ground = low + (high - low) * 0.15
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      if (y[i]! > ground || y[j]! > ground) continue
+      const back = ((z[i]! - z[j]!) * n) / seconds
+      if (back > 0) speeds.push(back)
+    }
+  }
+  if (!speeds.length) return 0
+  speeds.sort((a, b) => a - b)
+  return speeds[speeds.length >> 1]! * seconds
+}
+
+/**
+ * Steps (loops of the walk) a second for someone going `speed` blocks a second, `stride` blocks a
+ * loop: the feet stand still on the ground. `most` keeps the legs from a blur.
+ */
+export function cadence(speed: number, stride: number, most: number): number {
+  return stride > 0 ? Math.min(most, speed / stride) : 0
 }

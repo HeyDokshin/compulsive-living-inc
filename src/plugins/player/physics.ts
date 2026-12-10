@@ -78,6 +78,22 @@ export function groundUnderBox(q: WorldQuery, s: BodyShape, x: number, y: number
   return best
 }
 
+/**
+ * Ease the body out of something round (radius `gap` from (x, z) to the body's middle): at most `most`
+ * blocks at once, sliding along what is in the way. Nothing happens further off.
+ */
+export function easeOut(b: Body, s: BodyShape, q: WorldQuery, x: number, z: number, gap: number, most: number): void {
+  let dx = b.x - x
+  let dz = b.z - z
+  const d = Math.hypot(dx, dz)
+  if (d >= gap) return
+  if (d < 1e-3) ((dx = 1), (dz = 0))
+  else ((dx /= d), (dz /= d))
+  const by = Math.min(most, gap - d)
+  if (!boxHits(q, s, b.x + dx * by, b.y, b.z)) b.x += dx * by
+  if (!boxHits(q, s, b.x, b.y, b.z + dz * by)) b.z += dz * by
+}
+
 /** Could the body stand at this spot without dropping too far or wading into water? */
 export function canStand(q: WorldQuery, r: MoveRules, x: number, y: number, z: number): boolean {
   const g = groundBelow(q, x, y, z, r.maxDrop + 1)

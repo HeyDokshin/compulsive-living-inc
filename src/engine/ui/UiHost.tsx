@@ -7,7 +7,7 @@ import type { Dispose } from '../util/disposables'
 import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
-import { liquidGlass } from './glass'
+import { glassLook, liquidGlass } from './glass'
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
 export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
@@ -66,6 +66,8 @@ export interface WindowDef {
   pattern?: UiPattern
   /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
   closeOnBackdrop?: boolean
+  /** The action that opens it (its id): its gamepad button closes the window again. */
+  key?: string
   /** Show the × close button and allow Esc/B to close (default true; can be a function for dynamic flows). */
   closable?: boolean | (() => boolean)
 }
@@ -84,6 +86,9 @@ const NAV: Record<string, Dir> = {
   StickLeft: 'left',
   StickRight: 'right',
 }
+
+/** Gamepad buttons that get out of a window besides B: the left ones (LB, LT, the left stick). */
+const CLOSERS = new Set(['Pad4', 'Pad6', 'Pad10'])
 
 interface ToastEntry {
   key: number
@@ -122,6 +127,8 @@ export class UiHost {
   private counter = 0
   /** Called when Esc is pressed with no window open (the engine opens its menu). */
   onIdleEscape?: () => void
+  /** The keys of an action (the engine knows them). */
+  keysOf?: (action: string) => readonly string[]
   /** UI sound hook: 'ui:click', 'ui:open', 'ui:close', 'ui:pop'. */
   onSound?: (id: string) => void
   /** Window opened / closed (the engine turns these into events). */
@@ -158,7 +165,7 @@ export class UiHost {
       else focusFirst(area)
       return true
     }
-    if (code === 'Pad1') {
+    if (code === 'Pad1' || CLOSERS.has(code) || (code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
       this.back()
       return true
     }
@@ -170,7 +177,7 @@ export class UiHost {
       this.close()
       return true
     }
-    return code.startsWith('Pad') // nothing else of the pad gets through to the game
+    return /^(Pad|Look)/.test(code) // nothing else of the pad gets through to the game
   }
 
   /** Esc or B: out of the window, or the title's own way back. */
@@ -256,6 +263,10 @@ export class UiHost {
     effect(() => {
       if (liquidGlass.value) root.dataset.lglass = ''
       else delete root.dataset.lglass
+    })
+    effect(() => {
+      const look = glassLook.value
+      for (const name in look) document.documentElement.style.setProperty(name, look[name]!)
     })
     effect(() => {
       root.dataset.layout = this.layout.value

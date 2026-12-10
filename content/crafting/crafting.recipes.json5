@@ -15,6 +15,14 @@
     { id: 'crafting:birdhouse', piece: 'decor:birdhouse', ingredients: [{ item: 'core:wood', count: 3 }, { tag: '#core:fruits', count: 1 }], learned: 'card', cardPrice: 560 },
     { id: 'crafting:flower_pot', piece: 'decor:flower_pot', ingredients: [{ item: 'core:stone', count: 2 }, { tag: '#garden:flowers', count: 1 }], learned: 'card', cardPrice: 480 },
     { id: 'crafting:workbench', piece: 'decor:workbench', ingredients: [{ item: 'core:wood', count: 5 }, { item: 'nature:iron', count: 1 }], learned: 'card', cardPrice: 760 },
+    // up the ledges
+    { id: 'crafting:ladder_portable', item: 'ladder:portable', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'core:stick', count: 4 }], learned: 'start' },
+    { id: 'crafting:ladder_standing', item: 'ladder:standing', ingredients: [{ item: 'core:wood', count: 3 }, { item: 'core:stick', count: 4 }], learned: 'start' },
+    // of minerals
+    { id: 'crafting:amethyst_cluster', piece: 'minerals:amethyst_cluster', ingredients: [{ item: 'minerals:amethyst', count: 2 }, { item: 'core:stone', count: 4 }], learned: 'start' },
+    { id: 'crafting:rune_stone', piece: 'minerals:rune_stone', ingredients: [{ item: 'minerals:runestone', count: 1 }, { item: 'core:stone', count: 6 }], learned: 'start' },
+    { id: 'crafting:sun_lamp', piece: 'minerals:sun_lamp', ingredients: [{ item: 'minerals:sunstone', count: 1 }, { item: 'nature:iron', count: 2 }], learned: 'start' },
+    { id: 'crafting:opal_orb', piece: 'minerals:opal_orb', ingredients: [{ item: 'minerals:opal', count: 1 }, { item: 'core:wood', count: 2 }], learned: 'start' },
     // furniture
     { id: 'crafting:stool', piece: 'decor:stool', ingredients: [{ item: 'core:wood', count: 2 }], learned: 'start' },
     { id: 'crafting:table', piece: 'decor:table', ingredients: [{ item: 'core:wood', count: 6 }], learned: 'start' },

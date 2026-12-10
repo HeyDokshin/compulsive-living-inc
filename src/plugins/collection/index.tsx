@@ -1,5 +1,5 @@
 /**
- * Collections: fish, bugs and fossils. Species are data (content/collection/collection.species.json5);
+ * Collections: fish, bugs, fossils and minerals. Species are data (content/collection/collection.species.json5);
  * each one becomes an item and a page in the encyclopedia (B). Other plugins catch things through the
  * `collection:catalog` service: which species live in a place right now, a weighted pick, and
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
@@ -7,7 +7,10 @@
 import { definePlugin, signal, ui, useState, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
 import { describeHours, describeMonths, isAvailable, pickByRarity, type Conditions } from './availability'
 
-export type Kind = 'fish' | 'bug' | 'fossil'
+export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
+export const KINDS: readonly Kind[] = ['fish', 'bug', 'fossil', 'mineral']
+/** Caught alive: they have their places, months and hours. */
+const alive = (k: Kind) => k === 'fish' || k === 'bug'
 
 export interface SpeciesDef extends RegistryEntry {
   kind: Kind
@@ -64,7 +67,7 @@ const SpeciesSchema = z
   .looseObject({
     id: z.string(),
     tags: z.array(z.string()).optional(),
-    kind: z.enum(['fish', 'bug', 'fossil']),
+    kind: z.enum(['fish', 'bug', 'fossil', 'mineral']),
     name: z.string(),
     description: z.string().optional(),
     price: z.number().min(0).default(100),
@@ -88,9 +91,9 @@ const Config = z.object({
   jingle: z.boolean().default(true),
 })
 
-const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils' }
-const KIND_VERB: Record<Kind, string> = { fish: 'Поймана рыба', bug: 'Поймано насекомое', fossil: 'Окаменелость' }
-const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости' }
+const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils', mineral: 'collection:minerals' }
+const KIND_VERB: Record<Kind, string> = { fish: 'Поймана рыба', bug: 'Поймано насекомое', fossil: 'Окаменелость', mineral: 'Найден минерал' }
+const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости', mineral: 'Минералы' }
 const PLACE_NAMES: Record<string, string> = {
   river: 'река',
   pond: 'пруд',
@@ -129,7 +132,7 @@ export default definePlugin({
           stack: cfg.stack,
           model: s.model,
           price: s.price,
-          tags: [KIND_TAG[s.kind], ...(s.kind === 'fossil' ? [] : ['collection:critters'])],
+          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : [])],
           held: { tilt: 0, scale: 1 },
           ground: { lie: false },
         })
@@ -212,7 +215,7 @@ export default definePlugin({
     document.head.append(style)
     api.onDispose(() => style.remove())
     api.ui.window({ id: 'collection:book', title: 'Энциклопедия', component: () => <Book api={api} catalog={catalog} /> })
-    const key = api.input.action('book', ['KeyB', 'Pad8'], 'Энциклопедия')
+    const key = api.input.action('book', ['KeyB'], 'Энциклопедия')
     api.input.on(key, () => api.ui.toggle('collection:book'))
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
@@ -242,7 +245,7 @@ export default definePlugin({
     api.commands.register({
       name: 'catch',
       description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',
-      usage: '<id | fish | bug | fossil | all>',
+      usage: '<id | fish | bug | fossil | mineral | all>',
       run: ([what]) => {
         const actor = [...api.entities.world.with('player', 'transform')][0]
         if (!actor) throw new Error('no player')
@@ -250,7 +253,7 @@ export default definePlugin({
           for (const s of all()) record(s.id)
           return `записано: ${all().length}`
         }
-        const id = what === 'fish' || what === 'bug' || what === 'fossil' ? catalog.pick(what, undefined)?.id : what
+        const id = KINDS.includes(what as Kind) ? catalog.pick(what as Kind, undefined)?.id : what
         if (!id || !species.has(id)) throw new Error(`нет такого вида: ${what}`)
         catalog.celebrate(actor, id)
         return id
@@ -281,7 +284,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(560px, 86vw)' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        {(['fish', 'bug', 'fossil'] as const).map((k) => (
+        {KINDS.map((k) => (
           <ui.Button key={k} secondary={k !== kind} onClick={() => (setKind(k), setSelected(null))}>
             {KIND_TITLE[k]} {catalog.all(k).filter((s) => catalog.has(s.id)).length}/{catalog.all(k).length}
           </ui.Button>
@@ -307,13 +310,13 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
           <div>
             <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--ui-text)' }}>
               {sel.name}
-              {sel.kind !== 'fossil' && isAvailable(sel, c) ? (
+              {alive(sel.kind) && isAvailable(sel, c) ? (
                 <span style={{ color: 'var(--ui-accent)', fontSize: '12px', marginLeft: '8px' }}>● сейчас можно поймать</span>
               ) : null}
             </div>
             <div>{sel.description}</div>
             <div style={{ marginTop: '4px' }}>
-              {sel.kind !== 'fossil' && (
+              {alive(sel.kind) && (
                 <>
                   {sel.place.map((p) => PLACE_NAMES[p] ?? p).join(', ')} · {describeMonths(sel.months)} · {describeHours(sel.hours)}
                   {sel.weather === 'rain' ? ' · в дождь' : ''} ·{' '}

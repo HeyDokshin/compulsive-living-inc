@@ -96,7 +96,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
         speaker="Мира, смотрительница"
         text={text}
         typeSpeed={deps.typeSpeed}
-        onBlip={() => voiceBlip(api, deps.voicePitch)}
+        onBlip={(i, s) => voiceBlip(api, deps.voicePitch, i, s)}
         onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}
         onLine={(t) => scene?.line(t)}
       >

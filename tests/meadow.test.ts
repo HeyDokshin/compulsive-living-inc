@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { growMeadow, Kind, STRIDE, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import { cellsOf, growMeadow, Kind, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -221,5 +221,26 @@ describe('meadow shapes', async () => {
     }
     expect(same / pairs).toBeGreaterThan(0.7)
     each(m, Kind.Bloom, (x) => expect(x).toBeLessThan(20))
+  })
+
+  it('only what was taken is gone, the rest of the cell stays', () => {
+    const g = ground()
+    const full = growMeadow(g, 7, rules)
+    const cells = cellsOf(full, g.sizeX, g.sizeZ)
+    const i = cells.findIndex((c, n) => (c & Took.Stone) !== 0 && (c & Took.Grass) !== 0 && n % g.sizeX < 20)
+    expect(i).toBeGreaterThan(-1)
+    g.took = new Uint8Array(g.sizeX * g.sizeZ)
+    g.took[i] = Took.Stone
+    const after = cellsOf(growMeadow(g, 7, rules), g.sizeX, g.sizeZ)
+    expect(after[i]).toBe(cells[i]! & ~Took.Stone)
+    expect([...after].filter((c, n) => c !== cells[n])).toHaveLength(1)
+  })
+
+  it('a planted bush stands where it was put', () => {
+    const g = ground()
+    g.planted = new Uint8Array(g.sizeX * g.sizeZ)
+    const i = 5 + 30 * g.sizeX
+    g.planted[i] = 1
+    expect(cellsOf(growMeadow(g, 7, rules), g.sizeX, g.sizeZ)[i]! & Took.Bush).toBe(Took.Bush)
   })
 })

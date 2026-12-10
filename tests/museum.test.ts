@@ -21,6 +21,8 @@ describe('museum hall plan', () => {
     expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
     expect(plan.slots.fish.length).toBeGreaterThanOrEqual(count('fish'))
     expect(plan.slots.bug.length).toBeGreaterThanOrEqual(count('bug'))
+    const minerals = JSON5.parse(readFileSync(new URL('../content/minerals/collection.species.json5', import.meta.url), 'utf8')) as { entries: unknown[] }
+    expect(plan.slots.mineral.length).toBeGreaterThanOrEqual(minerals.entries.length)
     expect(plan.slots.fossil.length).toBeGreaterThanOrEqual(count('fossil'))
   })
 

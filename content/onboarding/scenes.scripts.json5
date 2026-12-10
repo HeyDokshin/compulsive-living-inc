@@ -1,5 +1,5 @@
 // The introduction's scenes (format: src/plugins/scenes/script.ts). Played by the `onboarding` plugin,
-// which casts them: kapa — Капа at the foot of the pier, osya — Ося in her boat, tosha — Тоша in the shop.
+// which casts them: kapa — Капа, osya — Ося in her boat, tosha — Тоша in the shop.
 // {player}, {island} and {key:<action>} are filled in; touch / pad say it differently on those devices.
 [
   {
@@ -26,7 +26,8 @@
       { label: 'hello' },
       { say: 'kapa', text: '[joy] Привет-привет! Как же хорошо, что ты здесь. Остров давно ждал нового жителя.' },
       { label: 'walk' },
-      { say: 'kapa', text: 'Ну что ж, сходи-ка с мостков ко мне, на берег. Поглядим, как ты ходишь.' },
+      { say: 'kapa', text: 'Ну что ж, пройдись-ка по берегу, разомни ноги с дороги. А потом возвращайся ко мне.' },
+      { task: 'scenes:walk', text: 'Пройдись по берегу' },
       {
         task: 'scenes:near',
         who: 'kapa',
@@ -41,6 +42,7 @@
         text: 'Подбери ракушку',
       },
       { say: 'kapa', text: '[joy] Первая находка! Ракушки, фрукты, рыбу и жуков берёт Тоша в лавке — за свистульки.' },
+      { act: 'osya', anim: 'nod' },
       { say: 'osya', text: 'Кстати о Тоше! {player}, твои вещи — лопату, удочку и прочее — я ещё утром к ней отвезла. Сундук в лодку не влез.' },
       { say: 'kapa', text: 'Вот и первое дело: забеги к Тоше в лавку. Я над ней флажок повесила — не промахнёшься.' },
       { say: 'osya', text: '[joy] А мне пора — ещё почту развозить. Если соскучишься по морю — я тут каждый день мимо плаваю!' },
@@ -57,12 +59,34 @@
     },
     steps: [
       { walk: 'player', to: 'counter' },
+      { act: 'tosha', anim: 'cheer' },
       { say: 'tosha', text: '[joy] А вот и ты! Ося меня предупредила: новый житель, вещи — на хранение до приезда.' },
       { say: 'tosha', text: 'Всё цело, всё на месте, я даже лейку протёрла. Держи!' },
       { run: 'give' },
-      { say: 'tosha', text: 'Лопатой копают и сажают, топором рубят деревья, сачком ловят жуков, удочкой — рыбу. А лейка — для цветов.' },
+      { say: 'tosha', text: 'Лопатой чистят снег да выкапывают кусты и цветы, топором рубят деревья, сачком ловят жуков, удочкой — рыбу. А лейка — для грядок.' },
       { say: 'tosha', text: 'Инструменты теперь у тебя внизу, а всё остальное — в карманах.' },
-      { say: 'tosha', text: 'Набредёшь на что-нибудь интересное — неси сюда, куплю. Ну, беги осваиваться!' },
+      { say: 'tosha', text: 'Набредёшь на что-нибудь интересное — неси сюда, куплю. А снаружи тебя Капа ждёт — домой проводит!' },
+      { act: 'tosha', anim: 'nod' },
+    ],
+  },
+  {
+    // outside the shop: Капа walks the player to their house (`lead` sets her off, she waits when they fall behind)
+    id: 'onboarding:home',
+    cast: {
+      kapa: { name: 'Капа', title: 'смотрительница острова', voice: 300, speed: 0.032 },
+    },
+    steps: [
+      { act: 'kapa', anim: 'wave' },
+      { say: 'kapa', text: '[joy] {player}! Ну как, Тоша всё отдала? Вот и славно.' },
+      { say: 'kapa', text: 'Тогда пойдём, покажу, где ты теперь живёшь. Не отставай — а отстанешь, подожду!' },
+      { run: 'lead' },
+      { task: 'onboarding:follow', who: 'kapa', text: 'Иди за Капой' },
+      { face: 'kapa', at: 'player' },
+      { act: 'kapa', anim: 'cheer' },
+      { say: 'kapa', text: '[joy] Пришли! Вот он, твой дом. Небольшой пока — но крыша целая, я проверяла.' },
+      { say: 'kapa', text: 'Дверь не заперта, рядом почтовый ящик. Обживайся!' },
+      { act: 'kapa', anim: 'wave' },
+      { wait: 0.6 },
     ],
   },
 ]

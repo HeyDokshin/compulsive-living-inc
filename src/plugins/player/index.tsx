@@ -11,7 +11,21 @@
  * cursor while the button is held.
  */
 import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
-import { boxHits, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import {
+  boxHits,
+  easeOut,
+  gaitOf,
+  moveBody,
+  nearestStand,
+  steer,
+  unstick,
+  type Body,
+  type Gait,
+  type MoveRules,
+  type SteerRules,
+  type WorldQuery,
+} from './physics'
+import { Pace } from './pace'
 import { Footprints } from './footprints'
 
 declare module '@sdk' {
@@ -23,6 +37,8 @@ declare module '@sdk' {
     'player:target': { x: number; y: number; z: number; block: string }
     /** A click-to-walk reached the clicked cell (and should act on it). */
     'player:arrived': { x: number; z: number }
+    /** A click-walk came to a `movement:link` (a ladder): whoever made it takes the player across. */
+    'player:link': { ax: number; az: number; bx: number; bz: number }
   }
   interface Services {
     'player:control': PlayerControl
@@ -34,9 +50,9 @@ export interface PlayerControl {
   /**
    * Take the controls away (keys, clicks, the use key) until the returned function is called; locks
    * from several plugins add up. `freeze`: no walking or falling either — the player is carried
-   * (set their transform yourself).
+   * (set their transform yourself). `keepWalk`: the walk under way goes on afterwards.
    */
-  lock(reason: string, opts?: { freeze?: boolean }): () => void
+  lock(reason: string, opts?: { freeze?: boolean; keepWalk?: boolean }): () => void
   /** Some lock is on (read in components: it is a signal). */
   readonly locked: boolean
   /** Walk to the cell (x, z) round obstacles, at a gait (default walk); false: no way there. Works while locked. */
@@ -113,10 +129,19 @@ const Config = z.object({
   radius: z.number().min(0.1).max(0.49).default(0.3).meta({ step: 0.01 }),
   height: z.number().min(0.5).max(3).default(1.3).meta({ step: 0.05 }),
   /** Found inside something solid: look this far (blocks) for a free spot, in rings this far apart. */
+  /** How fast one is eased out of a hole's edge (blocks a second). */
+  easeSpeed: z.number().min(0.2).max(10).default(2.5).meta({ label: 'ease out speed', step: 0.1 }),
   unstickRange: z.number().min(0.5).max(6).default(2.5).meta({ label: 'unstick range', step: 0.1 }),
   /** No free spot that close: the nearest free cell anywhere, looked for at most this often (s). */
   rescueEvery: z.number().min(0.1).max(10).default(1).meta({ label: 'rescue every (s)', step: 0.1 }),
   unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
+  /** The gamepad's pace button: taps this close together (s) run, held this long (s) walks slowly. */
+  pace: z
+    .object({
+      tapGap: z.number().min(0.1).max(2).default(0.55).meta({ label: 'tap gap (s)', step: 0.05 }),
+      hold: z.number().min(0.05).max(1).default(0.25).meta({ label: 'hold (s)', step: 0.05 }),
+    })
+    .prefault({}),
   step: z.number().int().min(0).max(3).default(1).meta({ label: 'step height', step: 1 }),
   maxDrop: z.number().int().min(0).max(32).default(1).meta({ label: 'max drop', step: 1 }),
   gravity: z.number().min(1).max(80).default(32).meta({ step: 1 }),
@@ -194,9 +219,13 @@ export default definePlugin({
       down: api.input.action('down', ['KeyS', 'ArrowDown', 'Pad13'], 'Идти вниз'),
       left: api.input.action('left', ['KeyA', 'ArrowLeft', 'Pad14'], 'Идти влево'),
       right: api.input.action('right', ['KeyD', 'ArrowRight', 'Pad15'], 'Идти вправо'),
-      run: api.input.action('run', ['Space', 'Pad1'], 'Бежать'),
+      run: api.input.action('run', ['Space'], 'Бежать'),
+      pace: api.input.action('pace', ['Pad0'], 'Бег (нажимать) и шаг (держать)'),
       click: api.input.action('click', ['Mouse0']),
     }
+
+    const pace = new Pace(cfg.pace)
+    api.input.on(keys.pace, () => pace.press(performance.now() / 1000))
 
     const blocks = api.registry('blocks')
     const liquidCache = new Map<string, boolean>()
@@ -208,6 +237,8 @@ export default definePlugin({
         blockedCtx.x = x
         blockedCtx.y = y
         blockedCtx.z = z
+        // a hole: level ground to a body, eased round its edge (`easeOut`)
+        if (api.hooks.run('movement:round', 0, blockedCtx) > 0) return false
         return api.hooks.run('movement:blocked', false, blockedCtx)
       },
       liquid: (x, y, z) => {
@@ -223,6 +254,24 @@ export default definePlugin({
     const shape = { radius: 0, height: 0 }
     const body: Body = { x: 0, y: 0, z: 0, vy: 0, grounded: false }
 
+    const linked = (ax: number, az: number, bx: number, bz: number) =>
+      Math.abs(ax - bx) + Math.abs(az - bz) === 1 && api.hooks.run('movement:link', false, { ax, az, bx, bz })
+    /** Out of holes and the like around the body, gently. */
+    const roundsAside = (b: Body, dt: number) => {
+      const cx = Math.floor(b.x)
+      const cz = Math.floor(b.z)
+      blockedCtx.y = Math.floor(b.y + 0.01)
+      for (let z = cz - 1; z <= cz + 1; z++)
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          blockedCtx.x = x
+          blockedCtx.z = z
+          const r = api.hooks.run('movement:round', 0, blockedCtx)
+          if (r <= 0) continue
+          const y = blockedCtx.y
+          easeOut(b, shape, query, x + 0.5, z + 0.5, r + shape.radius, cfg.easeSpeed * dt)
+          blockedCtx.y = y
+        }
+    }
     const dir = new api.render.three.Vector3()
     // Too deep inside something to step out (a house built there, a save from before): to the nearest
     // free cell — on the island at any height, in a room on the floor one is on.
@@ -273,7 +322,11 @@ export default definePlugin({
           if (mag > 1) ((r /= mag), (u /= mag))
           // Gait: run on its key; sneak while the use key or the left button is held; walk otherwise.
           const dragging = st.clickHeld && api.input.isDown(keys.click) && performance.now() - st.clickAt > cfg.holdDelay * 1000
-          const gait: Gait = st.walkGait ?? (api.input.isDown(keys.run) ? 'run' : st.useHeld || dragging ? 'sneak' : 'walk')
+          const gait: Gait =
+            st.walkGait ??
+            (api.input.isDown(keys.run)
+              ? 'run'
+              : (pace.gait(performance.now() / 1000, api.input.isDown(keys.pace)) ?? (st.useHeld || dragging ? 'sneak' : 'walk')))
           const speed = gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed
           let tx = 0
           let tz = 0
@@ -300,6 +353,12 @@ export default definePlugin({
               w.path.shift()
             }
             const next = w.path[0]
+            if (next && Math.abs(api.world.surfaceY(next.x, next.z) - t.y) > cfg.step + 0.1 && linked(Math.floor(t.x), Math.floor(t.z), next.x, next.z)) {
+              api.events.emit('player:link', { ax: Math.floor(t.x), az: Math.floor(t.z), bx: next.x, bz: next.z })
+              // nobody took the player across: no way on
+              if (!frozen(st)) st.walk = null
+              continue
+            }
             if (next) {
               const dx = next.x + 0.5 - t.x
               const dz = next.z + 0.5 - t.z
@@ -328,6 +387,7 @@ export default definePlugin({
           // something solid where the player stands (set down on them, grown there): step out first
           if (boxHits(query, shape, body.x, body.y, body.z) && !unstick(body, shape, rules, query, cfg.unstickRange, cfg.unstickStep)) rescue()
           moveBody(body, shape, rules, query, p.vx * dt, p.vz * dt, dt)
+          roundsAside(body, dt)
           // Velocity that actually happened (so walking into a wall doesn't keep the legs running).
           const realVx = (body.x - t.x) / dt
           const realVz = (body.z - t.z) / dt
@@ -554,7 +614,7 @@ export default definePlugin({
 
     // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
     // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
-    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], 'Действие')
+    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad1'], 'Действие')
     let modalAt = -Infinity
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
@@ -576,6 +636,28 @@ export default definePlugin({
       },
     })
 
+    // Pick up: what lies or grows in front, underfoot or right by — with whatever is in the hands.
+    const PICK_AROUND = [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const
+    const pickAt = (x: number, z: number): boolean => {
+      const ctx = { ...api.interactions.at(player, x, z), held: null, via: 'key' as const }
+      if (api.interactions.find({ ...ctx })?.anim !== 'pickup') return false
+      if (!api.interactions.perform(ctx)) return false
+      if (player.biped) player.biped.action = { name: 'pickup', t: 0 }
+      return true
+    }
+    api.input.on(api.input.action('pickUp', ['KeyF', 'Pad2'], 'Подобрать'), () => {
+      const t = player.transform
+      if (!t || api.ui.modalOpen.value || st.locks.size || player.biped?.action) return
+      if (pickAt(cursor.front.x, cursor.front.z)) return
+      for (const [dx, dz] of PICK_AROUND) if (pickAt(Math.floor(t.x) + dx, Math.floor(t.z) + dz)) return
+    })
+
     // Click: walk next to the clicked cell and act on it (or just walk there).
     const standY = (x: number, z: number): number | null => {
       const y = api.world.surfaceY(x, z)
@@ -591,6 +673,12 @@ export default definePlugin({
       return hb !== null && hb - ha <= cfg.step && ha - hb <= cfg.maxDrop
     }
     st.canStep = canStep
+    /** …or climb. */
+    const canGo = (a: Cell, b: Cell) => {
+      if (canStep(a, b)) return true
+      if (Math.abs(a.x - b.x) + Math.abs(a.z - b.z) !== 1 || standY(b.x, b.z) === null) return false
+      return api.hooks.run('movement:link', false, { ax: a.x, az: a.z, bx: b.x, bz: b.z })
+    }
     /** Where the last click-walk went (holding the button walks on only when the cursor moves on). */
     let lastGoal: Cell | null = null
     /** Path to the cell (next to it when there is something to do there); keeps the current pace. */
@@ -612,7 +700,7 @@ export default definePlugin({
             : actsThere || standY(target.x, target.z) === null
               ? adjacent
               : (c: Cell) => c.x === target.x && c.z === target.z
-      const path = findPath(start, { canStep, isGoal, target, maxNodes: 5000 })
+      const path = findPath(start, { canStep: canGo, isGoal, target, maxNodes: 5000 })
       if (!path) return false
       st.walk = { path, target, act: actsThere, stuckFor: 0 }
       lastGoal = target
@@ -663,7 +751,7 @@ export default definePlugin({
         st.lockCount.value = st.locks.size
         st.useHeld = false
         st.clickHeld = false
-        if (!st.walkGait) st.walk = null // the player's own walk ends; a scene's goes on
+        if (!st.walkGait && !opts?.keepWalk) st.walk = null // the player's own walk ends; a scene's goes on
         return () => {
           st.locks.delete(reason)
           st.lockCount.value = st.locks.size
@@ -714,7 +802,7 @@ function playerEntity(api: PluginApi): Entity | undefined {
 /** Nearest dry, open spot to the island center. */
 function placeAtSpawn(api: PluginApi, e: Entity): void {
   // the middle of the island, or the nearest place to it with room to stand
-  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 })
+  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { anywhere: true })
   if (!at) return
   const t = e.transform!
   t.x = at.x + 0.5

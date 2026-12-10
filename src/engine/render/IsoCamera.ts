@@ -1,6 +1,9 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 
+/** Looking up, the ground is checked at this many points between the focus and the camera. */
+const CLEAR_STEPS = 6
+
 /** Distance from target for a narrow-FOV perspective camera to frame `halfHeight` blocks above and below the focus. */
 export function miniatureDistance(halfHeight: number, fovDeg: number): number {
   const halfFov = MathUtils.degToRad(MathUtils.clamp(fovDeg, 8, 60)) * 0.5
@@ -68,6 +71,8 @@ export class IsoCamera {
   /** Yaw and pitch actually shown (degrees), with the shot blended in. */
   viewYaw = 45
   viewPitch = 30
+  /** How far the camera stands from what it looks at (blocks). */
+  viewDistance = 1
   /** Zoom shown right now, the shot included. */
   shownZoom = 1
 
@@ -75,6 +80,31 @@ export class IsoCamera {
   forwardXZ(): { x: number; z: number } {
     const yaw = MathUtils.degToRad(this.viewYaw)
     return { x: -Math.sin(yaw), z: -Math.cos(yaw) }
+  }
+
+  /** Tilted up from the usual pitch by this many degrees, to see the horizon and the sky. */
+  tilt = 0
+  /** No tilting here (a room). */
+  level = false
+  private tiltNow = 0
+  private floor = 0
+  /** Height of the ground at (x, z): looking up, the camera stays above it. */
+  groundAt?: (x: number, z: number) => number
+
+  tiltBy(degrees: number): void {
+    this.tilt = MathUtils.clamp(this.tilt + degrees, 0, Math.max(0, this.cfg.pitch - this.cfg.minPitch))
+  }
+
+  /** The lowest pitch (radians) at which nothing of the ground comes between the camera and `look`. */
+  private clearPitch(yaw: number, dist: number): number {
+    if (!this.groundAt) return 0
+    let need = 0
+    for (let i = 1; i <= CLEAR_STEPS; i++) {
+      const d = (dist * i) / CLEAR_STEPS
+      const rise = this.groundAt(this.look.x + Math.sin(yaw) * d, this.look.z + Math.cos(yaw) * d) + this.cfg.clearance - this.look.y
+      if (rise > 0) need = Math.max(need, Math.atan2(rise, d))
+    }
+    return need
   }
 
   rotate(steps: number): void {
@@ -135,16 +165,25 @@ export class IsoCamera {
     const s = this.shot
     const shown = w > 0 ? this.zoomNow * Math.pow(s.zoom / this.zoomNow, w) : this.zoomNow
     this.viewYaw = this.yaw + w * (((((s.yaw - this.yaw) % 360) + 540) % 360) - 180)
-    this.viewPitch = c.pitch + (s.pitch - c.pitch) * w
+    this.tiltNow += ((this.level ? 0 : this.tilt) - this.tiltNow) * (1 - Math.exp(-c.tiltSmoothing * dt))
+    const base = Math.max(c.minPitch, c.pitch - this.tiltNow)
     this.shownZoom = shown
     const half = c.viewSize / 2 / shown
     this.halfHeight = half
     this.halfWidth = half * this.aspect
 
     const yaw = MathUtils.degToRad(this.viewYaw)
-    const pitch = MathUtils.degToRad(this.viewPitch)
     const dist = miniatureDistance(half, c.fov)
+    this.viewDistance = dist
     this.look.copy(this.target)
+    // tilted up: the focus sinks in the picture, the sky comes in over it; hills don't get in between
+    const up = c.pitch > c.minPitch ? this.tiltNow / (c.pitch - c.minPitch) : 0
+    this.look.y += up * up * half * c.skyLift
+    const floor = this.tiltNow > 0.5 ? Math.min(c.pitch, MathUtils.radToDeg(this.clearPitch(yaw, dist))) : 0
+    this.floor += (floor - this.floor) * (1 - Math.exp(-c.tiltSmoothing * dt))
+    const usual = Math.max(base, this.floor)
+    this.viewPitch = usual + (s.pitch - usual) * w
+    const pitch = MathUtils.degToRad(this.viewPitch)
     if (w > 0) this.look.lerp(s.target, w)
     // in a shot outdoors, the near plane cuts away what stands between the camera and the focus
     const near = Math.max(0.4, !this.cutsAway ? 0.4 : w > 0 ? dist - s.clip : dist * 0.08)

@@ -33,6 +33,12 @@ const NAMES: Record<string, string> = {
   Mouse0: 'ЛКМ',
   Mouse1: 'СКМ',
   Mouse2: 'ПКМ',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
+  LookLeft: 'R←',
+  LookRight: 'R→',
+  LookUp: 'R↑',
+  LookDown: 'R↓',
 }
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', '✚↑', '✚↓', '✚←', '✚→']
 
@@ -44,7 +50,7 @@ export function keyName(code: string): string {
 
 export type Device = 'keyboard' | 'gamepad' | 'touch'
 
-export const isPadCode = (code: string): boolean => /^(Pad|Stick)/.test(code)
+export const isPadCode = (code: string): boolean => /^(Pad|Stick|Look)/.test(code)
 
 /** The key to show for an action: one of the device in use, else the first there is. */
 export function shownKey(codes: readonly string[], device: Device): string | undefined {

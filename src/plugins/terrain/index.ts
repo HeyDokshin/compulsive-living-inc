@@ -1,5 +1,5 @@
 /**
- * Island generator: flat island with raised land one block high → rivers with waterfalls → ponds → beaches → voxels.
+ * Island generator: flat island with raised land (`world.tier` blocks high) → rivers with waterfalls → ponds → beaches → voxels.
  * Every step is an entry in the `worldgen` registry, so other plugins can add steps between these
  * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.

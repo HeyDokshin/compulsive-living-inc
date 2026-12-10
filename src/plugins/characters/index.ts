@@ -8,7 +8,7 @@
 import { definePlugin, z, type Entity } from '@sdk'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
-const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
+const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
 export type BipedAction = (typeof ACTIONS)[number]
 /** Seconds an action lasts. */
 const LASTS: Record<BipedAction, number> = {
@@ -24,6 +24,7 @@ const LASTS: Record<BipedAction, number> = {
   clap: 1,
   present: 2.4,
   row: 4,
+  climb: 0.7,
 }
 
 declare module '@sdk' {
@@ -39,6 +40,10 @@ declare module '@sdk' {
 }
 
 const Config = z.object({
+  /** Anything faster over the ground (blocks/s) is being put somewhere else, not walking. */
+  topSpeed: z.number().min(1).max(60).default(12).meta({ label: 'top speed', step: 1 }),
+  /** How much of each frame goes into how fast one is found to go (1: just the last one). */
+  paceSmoothing: z.number().min(0.02).max(1).default(0.2).meta({ label: 'pace smoothing', step: 0.02 }),
   stride: z.number().min(1).max(30).default(11).meta({ label: 'steps per unit speed', step: 0.5 }),
   legSwing: z.number().min(0).max(1.5).default(0.75).meta({ label: 'leg swing (rad)', step: 0.05 }),
   armSwing: z.number().min(0).max(1.5).default(0.6).meta({ label: 'arm swing (rad)', step: 0.05 }),
@@ -117,6 +122,22 @@ export default definePlugin({
       return p
     }
 
+    // how fast each really goes over the ground: its steps keep to it (as drawn, so it is smooth)
+    const went = new WeakMap<object, { x: number; z: number; far: number; time: number }>()
+    const groundSpeed = (view: NonNullable<Entity['view']>, dt: number): number | undefined => {
+      const { x, z } = view.position
+      let w = went.get(view)
+      if (!w) went.set(view, (w = { x, z, far: 0, time: 0 }))
+      // over a few frames: they are not all as long as each other
+      w.far += (Math.hypot(x - w.x, z - w.z) - w.far) * cfg.paceSmoothing
+      w.time += (dt - w.time) * cfg.paceSmoothing
+      const speed = w.time > 0 ? w.far / w.time : 0
+      w.x = x
+      w.z = z
+      // put somewhere else, or walking on the spot
+      return speed > cfg.topSpeed || speed < 0.02 ? undefined : speed
+    }
+
     let time = 0
     api.systems.add({
       id: 'biped',
@@ -129,7 +150,7 @@ export default definePlugin({
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.skinned(e.view)
           if (clips) {
-            clips.gait(b.speed)
+            clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
             const act = b.action
             if (act) {
               const own = clips.seconds(act.name)

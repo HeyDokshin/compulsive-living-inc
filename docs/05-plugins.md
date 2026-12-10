@@ -214,7 +214,7 @@ api.registry('interactions').register({
 
 У взаимодействия могут быть эффекты прямо в данных: `sound: 'core:dig'`, `particles: 'core:clods'`, `particleColor: 'block'` (частицы цвета блока).
 
-Препятствия без блоков: хук `movement:blocked` (`(blocked, { x, y, z }) => boolean`) — так ямки от лопаты нужно обходить.
+Препятствия без блоков: хук `movement:blocked` (`(blocked, { x, y, z }) => boolean`) — так ямки от большой лопаты нужно обходить; `movement:round` отвечает радиусом круглой ямы (игрока мягко отводит от края, а не от углов клетки), `movement:link` разрешает шаг через слишком высокий уступ (лестница).
 Иконки предметов рисуются из модели: изометрией или плоским диагональным спрайтом (для высоких тонких вещей вроде инструментов; задаётся `icon.style`).
 
 Как предмет держится в руке и лежит на земле — тоже данные: `held: { grip: [x, y, z], tilt, scale }` (воксель модели в кулаке и наклон вперёд/назад), `ground: { lie: true }` (лечь; по умолчанию ложатся высокие тонкие предметы).
@@ -261,7 +261,9 @@ api.save.register({
 - **Сценки** (`scenes`) — сценарии в реестре `scenes:scripts` (`content/<пакет>/scenes.scripts.json5`): `{ id, cast: { kapa: { name, title, voice, speed } }, steps }`. Шаг делает одно: `say` + `text` (реплика; `touch` / `pad` — другой текст на этих устройствах; `ask` — ответы с `goto`), `task` (задание «сделай сам» с карточкой: `text`, `keys`, `who`), `walk` + `to`, `face` + `at`, `emote` + `id`, `act` + `anim`, `wait`, `run` (действие плагина, сценка ждёт его), `label` / `goto`; `devices` — только на этих устройствах. В тексте: `{player}`, `{island}`, `{key:<действие>}` (клавиша, как у игрока сейчас), в начале — тег лица `[joy]`. Сервис `scenes:play`: `play(id, { actors, spots, actions, tasks, vars, skippable })` → `{ skipped }`, `current`, `skip()`. Общие задания — реестр `scenes:tasks` (`scenes:walk`, `near`, `run`, `sneak`, `turn`, `zoom`). Команда `scene <id> | skip | list`.
 - **Управление игроком из сценария** — сервис `player:control`: `lock(reason, { freeze })` → снять, `walkTo(x, z, { gait })`, `walking`, `stop()`. С `freeze` игрок не ходит и не падает — его везут (лодка).
 - **Ателье** (`wardrobe`) — студия-комната `wardrobe:studio` и сервис `wardrobe:atelier.create()`; лицо персонажа — `model.face` (`eyeColor`, `eyeGap`, `eyeY`, `eyeSize`, `lids`, `blush`, `brows`, `mouth`, `mouthY`, `mouthWide`, `mouthColor`) поверх стиля лица модели; варианты — `kind: 'face'` и готовые образы `kind: 'look'` в `wardrobe:options`. Событие `wardrobe:created`.
-- **Знакомство** (`onboarding`) — этапы `create → arrive → shop → done` хранятся с островом; стартовый набор лежит у Тоши до сценки `onboarding:kit`. Пристань ищется чистой функцией (`landing.ts`), путь лодки и камера — `arrival.ts` (ключи кадра в конфиге `shot`). Пока знакомство идёт, утренняя карточка ждёт (хук `daily:wait`). Новый остров без вступления — `title.create({ …, intro: false })`. Команда `intro` · `intro skip` · `intro ride` · `intro shop`.
+- **Знакомство** (`onboarding`) — этапы `create → arrive → shop → home → done` хранятся с островом; стартовый набор лежит у Тоши до сценки `onboarding:kit`. Пристань ищется чистой функцией (`landing.ts`), путь лодки и камера — `arrival.ts` (ключи кадра в конфиге `shot`). Пока знакомство идёт, утренняя карточка ждёт (хук `daily:wait`). Новый остров без вступления — `title.create({ …, intro: false })`. После лавки Капа ждёт снаружи и провожает до дома (`onboarding:home`): отстал — ждёт, за экраном на неё указывает стрелка. Команда `intro` · `intro skip` · `intro ride` · `intro shop` · `intro home`.
+- **Герои истории** (`visitors`) — Капа, Ося и Мира на острове, пока нужны. Сервис `visitors:people`: `put`, `come` (подойти к игроку), `lead` (вести за собой), `release`, `dismiss`. Роли в сценках без исполнителя закрывает реестр `scenes:actors` (`role`, `come()`): кто говорит, тот сначала приходит.
+- **Голоса** (`voices`) — настройка «Голоса: речь / звуки / выключены». `voiceBlip(api, pitch, i, text)` из SDK в `onBlip` любого `ui.Dialogue`; слоги считает чистый модуль `babble.ts`, звук синтезируется.
 
 ## Время, погода, природа
 
@@ -294,7 +296,10 @@ api.save.register({
 - Модели: `python3 tools/models/decor.py` (поделки), `tools/models/shop.py` (лавка, Тоша, открытка, краска, наживка), `tools/models/economy.py` (ящик).
 - **Слои поделок**: `layer: floor | rug | top | wall`, у столов `surface` (высота столешницы), `indoor` — только дома. Правила — чистый модуль `plugins/decor/layers.ts`.
 - **Дом** — реестры `house:levels` (модель, размер комнаты, `attic` — мансарда наверху, кредит) и `house:finishes` (обои и полы → блоки). На уровне с мансардой у правой стены лестница: шаг на нижнюю ступень — наверх (`house:attic`, свои обои и пол, стены ниже — `atticWallHeight`), люк в полу мансарды — вниз; под лестницей и люком блок `house:stairs`, на него мебель не ставится. Команда `house up`. Модели: `python3 tools/models/house.py`.
-- **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — мотыга (`#landscaping:mattocks`, у Тоши): действие поднимает ровную клетку, срывает уступ и снимает дорожку (снимает и набор дорожки в руках); правила — `plugins/landscaping/terraform.ts`. Лопата рельеф не меняет: только ямки на ровном месте.
+- **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — большая лопата (`landscaping:big_shovel`, у Тоши): копает ямки и клады, поднимает ровную клетку, срывает уступ и снимает дорожку; правила — `plugins/landscaping/terraform.ts`. Обычная лопата чистит снег (плагин `snow`) и выкапывает кусты и цветы.
+- **Возвышенности и лестницы** — ярус острова 2 блока (`world.tier`; у островов до формата сейва 3 — 1 блок), запрыгнуть нельзя. Постройки и люди ставятся только на связной суше (`mainland` в `siteRules.ts`). Лестницы — плагин `ladder`: переносная в руках и стационарная у уступа.
+- **Минералы** — плагин `minerals`: редкая находка при ударе по камню (`nature:rock_hit`), раздел в энциклопедии и музее.
+- **Обычные сетки** — `mesh: { file, node, size }` в модели (`MeshLibrary.ts`); наборы режет `tools/models/split_pack.py` по `packs.json`.
 - **Сундук** — поделка `decor:chest` (плагин `storage`): у каждого свои ячейки (компонент `storage`). Хук `decor:canTake` не даёт унести непустой.
 - Команды: `shop`, `market`, `bells 5000`, `recipes [all | lesson]`, `decor [all]`.
 

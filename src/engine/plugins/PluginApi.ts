@@ -94,6 +94,8 @@ export interface PluginApi {
     consumeWheel(): number
     /** Left stick of the first gamepad (x right, y down), deadzone applied. Live object. */
     readonly stick: { readonly x: number; readonly y: number }
+    /** Right stick, likewise. Live object. */
+    readonly look: { readonly x: number; readonly y: number }
     /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. A finger on a touch screen moves it too. */
     readonly pointer: { readonly x: number; readonly y: number; readonly inside: boolean; readonly movedAt: number }
     /** What the player plays with now: 'keyboard' (and mouse), 'gamepad' or 'touch'. */
@@ -142,6 +144,9 @@ export interface PluginApi {
     ): THREE.Object3D
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
+    /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
+     * (dispose the geometry; the picture is shared). Null for other models. */
+    meshParts(id: string): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
@@ -167,6 +172,12 @@ export interface PluginApi {
     setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string }): void
     /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
     wearChanged(): void
+    /**
+     * Where the snow has been shovelled off: one byte per island column (x + z · sizeX, 255 = bare).
+     * Keep the array and call `snowGoneChanged()` after changing it; `null` — nowhere.
+     */
+    setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void
+    snowGoneChanged(): void
     /**
      * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
      * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
@@ -227,8 +238,10 @@ export interface PluginApi {
     readonly seed: number
     /** Y a walker stands at on the lowest land (level 1); the sea surface is level with it. Buildings go here. */
     readonly ground: number
-    /** Levels one can stand on from the ground up (level 1 = `ground`). Natural land is at most one block higher. */
+    /** Levels one can stand on from the ground up (level 1 = `ground`). Natural land is at most one `tier` higher. */
     readonly levels: number
+    /** Blocks from the ground to raised land: 2 (a ladder is needed), 1 on islands made before 0.50. */
+    readonly tier: number
     /** Y one stands at on the top level, which only holds things put on top: blocks go no higher than `topY - 1`. */
     readonly topY: number
     /** Y of the sea surface: level with `ground`, except on islands made before 0.16 (one block lower). */
@@ -341,6 +354,8 @@ export interface PluginApi {
     readNotices(): void
     /** True while a modal window is open — pause gameplay input. */
     readonly modalOpen: ReadonlySignal<boolean>
+    /** The window open now (its id), if any. */
+    readonly openId: ReadonlySignal<string | null>
     /** Cut-scene mode: set true and the HUD fades out (windows and the 'screen' slot stay). */
     readonly cinema: Signal<boolean>
     /** Show every quiet part of the HUD (`ui.Quiet`) — e.g. while the phone is out. */

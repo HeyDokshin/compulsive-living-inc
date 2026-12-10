@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approach, crouchAt, gaitMix, steadyTurns, turnAt, type MoveKey } from '../src/engine/models/motion'
+import { approach, crouchAt, gaitMix, steadyTurns, stretchTurns, turnAt, type MoveKey } from '../src/engine/models/motion'
 
 const keys: MoveKey[] = [
   { at: 0.5, ease: 'linear', crouch: 40, bones: { arm: [-90, 0, 0] } },
@@ -54,5 +54,15 @@ describe('the shake out of a standing pose', () => {
       expect(Math.hypot(...out.slice(i * 4, i * 4 + 4))).toBeCloseTo(1, 4)
     }
     for (let k = 0; k < 4; k++) expect(out[160 + k]).toBeCloseTo(out[k]!, 5)
+  })
+})
+
+describe('longer steps', () => {
+  it('swing as many times further about the same middle', () => {
+    const turn = (deg: number) => [Math.sin((deg * Math.PI) / 360), 0, 0, Math.cos((deg * Math.PI) / 360)]
+    const out = stretchTurns([...turn(-10), ...turn(30), ...turn(-10), ...turn(30)], 1.5)
+    const degrees = [0, 1].map((i) => (Math.atan2(out[i * 4]!, out[i * 4 + 3]!) * 360) / Math.PI)
+    expect(degrees[0]).toBeCloseTo(-20, 3)
+    expect(degrees[1]).toBeCloseTo(40, 3)
   })
 })

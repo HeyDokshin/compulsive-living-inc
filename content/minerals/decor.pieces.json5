@@ -1,0 +1,9 @@
+// Made of minerals (see content/decor/decor.pieces.json5 for the format).
+{
+  entries: [
+    { id: 'minerals:amethyst_cluster', name: 'Аметистовая горка', description: 'Друза в саду. Блестит на солнце.', model: 'minerals:amethyst_big', price: 1800, blocker: true, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'minerals:rune_stone', name: 'Рунный камень', description: 'Вечером знаки на нём светятся.', model: 'minerals:runestone_big', price: 4200, blocker: true, glow: { color: '#7fd8ff', size: 2.2, y: 0.7 }, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'minerals:sun_lamp', name: 'Солнечный светильник', description: 'Камень копит свет днём и отдаёт ночью.', model: 'minerals:sunstone_big', price: 2200, blocker: false, layer: 'top', glow: { color: '#ffc860', size: 2, y: 0.4 }, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'minerals:opal_orb', name: 'Опал на память', description: 'Красиво смотрится на столе.', model: 'minerals:opal_big', price: 1900, blocker: false, layer: 'top', variants: [{ id: 'default', name: '', palette: {} }] },
+  ],
+}

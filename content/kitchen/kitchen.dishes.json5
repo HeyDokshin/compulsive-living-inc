@@ -48,7 +48,7 @@
     { id: 'kitchen:fruit_tart', short: 'fruit_tart', kind: 'dish', ware: 'pie', f: '#ffb38a', F: '#e8b06a', learn: 'villager', seasons: ['summer', 'autumn'], price: 560,
       ingredients: [{ tag: '#core:fruits', count: 2 }, { item: 'farm:wheat', count: 2 }] },
     { id: 'kitchen:strawberry_smoothie', short: 'strawberry_smoothie', kind: 'drink', ware: 'cup', f: '#f48aa0', F: '#f48aa0', learn: 'villager', seasons: ['spring', 'summer'], price: 340,
-      ingredients: [{ item: 'farm:strawberry', count: 2 }, { tag: '#core:fruits', count: 1 }] },
+      ingredients: [{ item: 'farm:strawberry', count: 2 }, { item: 'farm:watermelon', count: 1 }] },
     { id: 'kitchen:vegetable_stew', short: 'vegetable_stew', kind: 'dish', ware: 'bowl', f: '#d9984e', F: '#f48a3a', learn: 'villager', seasons: ['autumn', 'winter'], price: 520,
       ingredients: [{ item: 'farm:carrot', count: 1 }, { item: 'farm:potato', count: 1 }, { item: 'farm:cabbage', count: 1 }] },
 

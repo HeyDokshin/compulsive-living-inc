@@ -112,7 +112,7 @@ describe('kitchen and garden texts', () => {
 
   it('cooks from the garden: 24 dishes, every crop used, every recipe learnable', () => {
     expect(dishes).toHaveLength(24)
-    expect(crops).toHaveLength(10)
+    expect(crops).toHaveLength(11)
     const used = new Set(dishes.flatMap((d) => (d.ingredients as Array<{ item?: string }>).map((i) => i.item)))
     for (const c of crops) expect(used.has(`farm:${String(c.short)}`), String(c.id)).toBe(true)
     const taught = new Set(read('content/kitchen/kitchen.errands.json5').map((e) => (e.reward as { recipe?: string }).recipe))

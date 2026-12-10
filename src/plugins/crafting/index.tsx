@@ -73,7 +73,7 @@ export default definePlugin({
   description: 'Крафт: верстак, рецепты и открытки с рецептами, перекраска поделок',
   dependsOn: ['items', 'decor'],
   // placed after the museum, the shop and the sell box so the workbench doesn't take their spots
-  optionalDependsOn: ['museum', 'economy', 'shop', 'daily', 'onboarding', 'scenes'],
+  optionalDependsOn: ['museum', 'economy', 'shop', 'daily', 'onboarding', 'scenes', 'visitors'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -224,6 +224,10 @@ export default definePlugin({
       await s.play(LESSON, {
         actors: { bench },
         actions: {
+          lead: () => {
+            const t = bench.transform
+            if (t && api.services.has('visitors:people')) api.services.get('visitors:people').lead('kapa', { x: Math.floor(t.x), z: Math.floor(t.z) }, 1.5)
+          },
           card: () => {
             const inv = inventory()
             if (!book.knows(cfg.lessonRecipe) && !inv.count(p, card)) inv.add(p, card, 1, { fresh: true })

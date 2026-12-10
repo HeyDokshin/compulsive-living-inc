@@ -20,6 +20,8 @@ export interface PhoneApp extends RegistryEntry {
   window?: string
   /** Or a screen of the phone. */
   screen?: Screen
+  /** Or something a plugin does (apps registered from code): the phone is put away first. */
+  open?: () => void
 }
 
 declare module '@sdk' {
@@ -27,6 +29,8 @@ declare module '@sdk' {
     'phone:apps': PhoneApp
   }
 }
+
+const WINDOW = 'phone:phone'
 
 const AppSchema = z.object({
   id: z.string(),
@@ -36,6 +40,7 @@ const AppSchema = z.object({
   order: z.number().default(100),
   window: z.string().optional(),
   screen: z.enum(['milestones']).optional(),
+  open: z.custom<() => void>((f) => typeof f === 'function').optional(),
 })
 
 export default definePlugin({
@@ -47,17 +52,18 @@ export default definePlugin({
     useStyle()
     const apps = api.createRegistry<PhoneApp>('phone:apps', AppSchema as never)
     const screen = signal<Screen>('home')
-    const key = api.input.action('open', ['KeyQ', 'Pad8'], 'Телефон')
+    const key = api.input.action('open', ['KeyQ', 'Pad6'], 'Телефон')
     const open = () => {
       screen.value = 'home'
-      api.ui.open('phone:phone')
+      api.ui.open(WINDOW)
     }
     api.input.on(key, () => {
-      if (api.ui.modalOpen.value) return
-      open()
+      if (api.ui.openId.value === WINDOW) return api.ui.close()
+      if (!api.ui.modalOpen.value) open()
     })
     api.ui.window({
-      id: 'phone:phone',
+      id: WINDOW,
+      key,
       title: 'Телефон',
       bare: true,
       align: 'left',
@@ -65,9 +71,9 @@ export default definePlugin({
       component: () => <Phone api={api} apps={apps} screen={screen} />,
     })
     // the HUD shows its quiet parts while the phone is out
-    api.events.on('ui:opened', ({ id }) => void (api.ui.peek.value = id === 'phone:phone'))
+    api.events.on('ui:opened', ({ id }) => void (api.ui.peek.value = id === WINDOW))
     api.events.on('ui:closed', ({ id }) => {
-      if (id !== 'phone:phone') return
+      if (id !== WINDOW) return
       api.ui.peek.value = false
     })
     // the phone itself, leaning in the top left corner in a glass frame

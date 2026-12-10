@@ -26,10 +26,10 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   --ui-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
   --ui-glass: rgba(255, 255, 255, .26);
-  --ui-glass-dim: rgba(24, 34, 40, .46);
+  --ui-glass-dim: var(--lg-film-dim, rgba(0, 0, 0, .46));
   --ui-glass-btn: rgba(20, 28, 34, .26);
   --ui-glass-on: rgba(20, 28, 34, .52);
-  --ui-glass-blur: blur(16px) saturate(1.5);
+  --ui-glass-blur: blur(calc(var(--lg-frost, 5px) * 3)) saturate(1.5);
   --ui-glass-edge: inset 0 1.5px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(255, 255, 255, .18), 0 12px 30px rgba(30, 38, 60, .2);
   --ui-glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 52%);
   --ui-glass-text: 0 1px 2px rgba(20, 26, 42, .46);
@@ -101,11 +101,11 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 
 /* liquid glass, as drawn in the design: the lens itself is the renderer's (\`ui.useGlass\`); over it a
    faint pattern and a dark film, a fine dark line around. Without the renderer's glass, a frosted backdrop. */
-.cl-lg { position: relative; isolation: isolate; color: #fff; background: rgba(0, 0, 0, .16); box-shadow: 0 0 0 1px rgba(0, 0, 0, .32);
+.cl-lg { position: relative; isolation: isolate; color: #fff; background: var(--lg-film, rgba(0, 0, 0, .16)); box-shadow: 0 0 0 1px var(--lg-rim, rgba(0, 0, 0, .32)), 0 10px 26px var(--lg-shadow, transparent);
   font-family: var(--ui-font); font-weight: 800; --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .66); }
 .cl-lg::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background: var(--lg-pat, url("${glassPattern}") 0 0 / 166px 166px); opacity: var(--lg-pat-alpha, .2); }
-.cl-ui:not([data-lglass]) .cl-lg { -webkit-backdrop-filter: blur(5px) saturate(1.3); backdrop-filter: blur(5px) saturate(1.3); }
+  background: var(--lg-pat, url("${glassPattern}") 0 0 / 166px 166px); opacity: calc(var(--lg-pattern, .2) * var(--lg-pat-k, 1)); }
+.cl-ui:not([data-lglass]) .cl-lg { -webkit-backdrop-filter: blur(var(--lg-frost, 5px)) saturate(1.3); backdrop-filter: blur(var(--lg-frost, 5px)) saturate(1.3); }
 
 /* glass: a frosted layer under the content (text stays crisp), slowly drifting light pattern over it */
 .cl-glass { position: relative; isolation: isolate; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .8); }
@@ -147,7 +147,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-icon-sm { display: none; }
 /* the calendar: the date, the sign and the moon, the week */
 .cl-date-card { width: 420px; max-width: calc(100vw - 32px); padding: 24px 32px; border-radius: 32px; display: flex; flex-direction: column; align-items: center; gap: 12px;
-  text-align: center; --lg-pat: url("${calendarPattern}") 0 0 / 320px 320px; --lg-pat-alpha: .08; transition: opacity .5s ease, transform .5s ease; }
+  text-align: center; --lg-pat: url("${calendarPattern}") 0 0 / 320px 320px; --lg-pat-k: .4; transition: opacity .5s ease, transform .5s ease; }
 .cl-date-title { font-size: 32px; line-height: 1.1; white-space: nowrap; }
 .cl-date-sub { font-size: 24px; color: rgba(255, 255, 255, .66); white-space: nowrap; }
 .cl-date-week { display: flex; gap: 8px; }

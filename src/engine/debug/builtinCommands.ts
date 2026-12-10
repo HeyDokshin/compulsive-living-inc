@@ -254,6 +254,22 @@ export function builtinCommands(game: Game): Cmd[] {
       },
     },
     {
+      name: 'day',
+      description: 'Следующий день, 7:00: day · day next · day 3 (через три дня)',
+      usage: '[next | N]',
+      run: ([a]) => {
+        const days = !a || a === 'next' ? 1 : Number(a)
+        if (!Number.isInteger(days) || days < 1) throw new Error('формат: day, day next или day 3')
+        const at = new Date(game.time.nowMs())
+        const morning = new Date(at)
+        morning.setDate(at.getDate() + days)
+        morning.setHours(7, 0, 0, 0)
+        game.time.shift(morning.getTime() - at.getTime())
+        const g = game.time.now()
+        return `${formatDate(g)} ${formatTime(g)} · день ${g.dayIndex}`
+      },
+    },
+    {
       name: 'atlas',
       description: 'Показать/скрыть текстурный атлас блоков',
       run: () => {

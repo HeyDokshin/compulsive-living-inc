@@ -1,6 +1,6 @@
 /**
  * What tools do — entries of the interaction matrix (tool × target → effect).
- * The shovel really digs and fills holes; trees, rocks and flowers add their own actions in the
+ * The big shovel digs holes, either shovel fills them; trees, rocks and flowers add their own actions in the
  * nature and garden plugins, fishing and bugs in theirs; here are the fallbacks (a swing, a note). Adding a tool action is one
  * `interactions.register(...)` call, from any plugin.
  */
@@ -9,6 +9,8 @@ import { definePlugin, z, type Entity } from '@sdk'
 const Config = z.object({
   /** The ground dug is this close (blocks) to the level one stands on. */
   digLevel: z.number().min(0.1).max(2).default(0.5).meta({ label: 'dig level', step: 0.1 }),
+  /** How big round a hole is to one walking by (radius, blocks). */
+  holeRadius: z.number().min(0.1).max(0.5).default(0.38).meta({ label: 'hole radius', step: 0.02 }),
   /** Tool notes are shown at most once per this many seconds. */
   noteCooldown: z.number().min(0).max(30).default(2.5).meta({ label: 'note cooldown (s)', step: 0.5 }),
 })
@@ -29,7 +31,7 @@ interface Hole {
 export default definePlugin({
   id: 'tools',
   version: '0.1.0',
-  description: 'Действия инструментов: лопата копает, запасные действия для остальных',
+  description: 'Действия инструментов: большая лопата копает, запасные действия для остальных',
   dependsOn: ['items'],
 
   setup(api) {
@@ -43,6 +45,11 @@ export default definePlugin({
       if (blocked) return blocked
       const h = holes.get(key(x, z))
       return !!h && (y === h.y || y === h.y + 1)
+    })
+    api.hooks.tap('movement:round', (r, { x, y, z }) => {
+      if (!holes.size) return r
+      const h = holes.get(key(x, z))
+      return h && y === h.y + 1 ? cfg.holeRadius : r
     })
     api.save.register<Array<[string, Hole]>>({
       version: 1,
@@ -65,7 +72,7 @@ export default definePlugin({
     const blocks = api.registry('blocks')
     interactions.register({
       id: 'tools:fill_hole',
-      tool: '#core:shovels',
+      tool: '#core:diggers',
       priority: 20,
       label: 'Закопать',
       sound: 'core:dig',
@@ -89,10 +96,10 @@ export default definePlugin({
       AROUND.every(([dx, dz]) => api.world.isSolid(ctx.x + dx, ctx.y, ctx.z + dz) || holes.has(key(ctx.x + dx, ctx.z + dz)))
     interactions.register({
       id: 'tools:dig',
-      tool: '#core:shovels',
+      tool: '#core:big_shovels',
       block: '#core:diggable',
       priority: 10,
-      label: 'Копать',
+      label: 'Выкопать ямку',
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -108,7 +115,7 @@ export default definePlugin({
     // Friendly shovel refusal feedback (A4 + A7): explains why a cell can't be dug with a soft thud & dust puff
     interactions.register({
       id: 'tools:shovel_refuse',
-      tool: '#core:shovels',
+      tool: '#core:diggers',
       priority: -5,
       label: 'Нельзя копать',
       idle: true,
@@ -117,6 +124,8 @@ export default definePlugin({
       run: (ctx) => {
         if (ctx.entities.length) note('Мешает дерево или предмет.')
         else if (ctx.y < 1 || holes.has(key(ctx.x, ctx.z))) note('Ниже копать нельзя.')
+        else if (api.registry('items').isTagged(ctx.held ?? '', '#core:shovels') && blocks.isTagged(ctx.block, '#core:diggable'))
+          note('Землю копают большой лопатой.')
         else if (blocks.isTagged(ctx.block, '#core:diggable')) note('У самого края не копается: отойдите на ровное место.')
         else note('Здесь слишком твёрдо для лопаты.')
       },
@@ -152,7 +161,7 @@ export default definePlugin({
           return
         }
         const held = api.services.has('items:inventory') ? api.services.get('items:inventory').held(player) : null
-        if (!held || !api.registry('items').isTagged(held, '#core:shovels')) {
+        if (!held || !api.registry('items').isTagged(held, '#core:diggers')) {
           ghostMesh.visible = false
           return
         }

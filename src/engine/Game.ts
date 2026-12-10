@@ -232,6 +232,7 @@ export class Game {
 
     this.ui.mount(document.body)
     this.ui.onSound = (id) => this.sounds.has(id) && this.audio.play(id)
+    this.ui.keysOf = (action) => this.input.keysOf(action)
     this.input.capture = (code) => this.ui.navigate(code)
     // fingers on the screen: bigger buttons and windows
     effect(() => void (this.ui.touch.value = this.input.device.value === 'touch'))

@@ -76,8 +76,14 @@ export function definePlugin(def: Plugin): Plugin {
   return def
 }
 
-/** One syllable of a character's babble (call it from `ui.Dialogue`'s `onBlip`). */
-export function voiceBlip(api: PluginApi, pitch: number): void {
+/**
+ * A character's voice at a letter of their line (call it from `ui.Dialogue`'s `onBlip`): the syllable
+ * it starts, a plain note or nothing, as the player has it in the settings (the `voices` plugin).
+ * Without a line — one short sound.
+ */
+export function voiceBlip(api: PluginApi, pitch: number, at = 1, text = ''): void {
+  if (api.services.has('voices:say')) return api.services.get('voices:say').letter(pitch, at, text)
+  if (at % 2 === 0) return
   api.audio.note({ wave: 'triangle', freq: pitch * (0.85 + Math.random() * 0.35), duration: 0.045, gain: 0.05, attack: 0.004, bus: 'ui' })
 }
 
