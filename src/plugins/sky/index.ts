@@ -19,8 +19,12 @@ declare module '@sdk' {
   }
 }
 
-registerStrings('ru', { 'sky.shower': 'Сегодня ночью звездопад — если тучи не помешают.' })
-registerStrings('en', { 'sky.shower': 'Shooting stars tonight, if the clouds let us see them.' })
+registerStrings('ru', {
+  'sky.shower': 'Сегодня ночью звездопад — если тучи не помешают.',
+})
+registerStrings('en', {
+  'sky.shower': 'Shooting stars tonight, if the clouds let us see them.',
+})
 
 const Day = z.tuple([z.number().int().min(1).max(12), z.number().int().min(1).max(31)])
 const ShowerSchema = z.looseObject({
