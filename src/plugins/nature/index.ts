@@ -44,10 +44,10 @@ declare module '@sdk' {
 }
 
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#ffeef3', d: '#d9a4b4', h: '#ffffff' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478' },
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868' },
-  winter: { l: '#f4f8fd', d: '#9ab49e', h: '#ffffff' },
+  winter: { l: '#dfe9f6', d: '#8fa996', h: '#f1f6fd' },
 }
 
 const Config = z.object({
@@ -56,6 +56,13 @@ const Config = z.object({
   oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'oak share', step: 0.05 }),
   /** Of the fruit trees, how many bear a non-native fruit. */
   foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
+  /** How thick a trunk and a rock are to one walking past (blocks from the middle). */
+  girth: z
+    .object({
+      trunk: z.number().min(0.05).max(0.49).default(0.26).meta({ step: 0.01 }),
+      rock: z.number().min(0.05).max(0.49).default(0.42).meta({ step: 0.01 }),
+    })
+    .prefault({}),
   rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
   /** Size of grown trees: world units per voxel of the tree rig (1/12 = character scale). */
   /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
@@ -134,6 +141,11 @@ export default definePlugin({
         return !!api.world.blockerAt(x!, z!)
       },
     }
+    api.hooks.tap('movement:round', (r, { x, z }) => {
+      if (r) return r
+      const e = api.world.blockerAt(x, z)
+      return e?.tree ? cfg.girth.trunk : e?.rock ? cfg.girth.rock : r
+    })
     const cellKey = (x: number, z: number) => `${x},${z}`
 
     // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch

@@ -1,4 +1,13 @@
-/** Terraforming rules (pure, tested in tests/house.test.ts). */
+/**
+ * What the big shovel may do with a cell (pure, tested in tests/terraform.test.ts): the one place its rules are.
+ *
+ * Three modes, chosen by the player: a hole, a step of land on top, a step of land off. The answer
+ * is a job, or why there is none. One can't lock oneself in: land that was put on can always be
+ * taken off again from beside it.
+ */
+
+export const SHOVEL_MODES = ['hole', 'raise', 'lower'] as const
+export type ShovelMode = (typeof SHOVEL_MODES)[number]
 
 export interface TerraformLimits {
   /** How far above / below its original height a column may go. */
@@ -8,25 +17,67 @@ export interface TerraformLimits {
   maxHeight: number
   /** Never this low or lower (keeps the ground level). */
   minHeight: number
+  /** Blocks in a step of land. */
+  tier: number
 }
 
-/** How many blocks of a column the big shovel takes or puts at once: a whole `tier`, or what's missing to the actor's level. */
-export function terraformStep(stand: number, actorY: number, tier: number): number {
-  const off = Math.abs(stand - Math.round(actorY))
+/** The cell, as the shovel finds it. */
+export interface Spot {
+  /** Where one would stand on it (top solid + 1), and that height on the freshly generated island. */
+  stand: number
+  original: number
+  /** The level the one with the shovel stands at. */
+  feet: number
+  /** What's on top: earth that can be dug, a path laid over it, water, or something too hard. */
+  ground: 'soil' | 'path' | 'water' | 'hard'
+  /** Something (or someone else) is there; the digger is. */
+  thing: boolean
+  self: boolean
+  /** A hole has been dug there. */
+  hole: boolean
+  /** There is ground all around it, as high as its own. */
+  level: boolean
+  /** The level of the highest hole, and of the highest water, right next to it (top solid + 1; 0: none). */
+  holeBy: number
+  waterBy: number
+}
+
+export type Job = { op: 'fill' | 'hole' | 'raise' | 'lower'; step: number }
+/** Why nothing can be done there. */
+export type Refusal = 'path' | 'water' | 'hard' | 'thing' | 'self' | 'uneven' | 'edge' | 'reach' | 'high' | 'low' | 'hole'
+
+export const isJob = (p: Job | Refusal): p is Job => typeof p !== 'string'
+
+/** How many blocks of a column are taken or put at once: a whole step of land, or what's missing to the level one stands on. */
+function stepTo(stand: number, feet: number, tier: number): number {
+  const off = Math.abs(stand - feet)
   return off ? Math.min(tier, off) : tier
 }
 
-/**
- * What the big shovel does to a column: a column standing higher than you is dug down ("lower"); one
- * level with you or lower gets a step on top ("raise"). `stand` = where one would stand on the column
- * (top solid + 1), `original` = that height on the freshly generated island, `tier` = blocks a step.
- */
-export function terraformOp(stand: number, actorY: number, original: number, lim: TerraformLimits, tier = 1): 'raise' | 'lower' | null {
-  const step = terraformStep(stand, actorY, tier)
-  if (stand > Math.round(actorY)) {
-    const after = stand - step
-    return after >= original - Math.max(lim.maxDown, tier) && after > lim.minHeight ? 'lower' : null
+export function shovelJob(mode: ShovelMode, s: Spot, lim: TerraformLimits): Job | Refusal {
+  if (s.hole) return s.thing ? 'thing' : { op: 'fill', step: 1 }
+  if (s.ground !== 'soil') return s.ground
+  if (s.self) return 'self'
+  if (s.thing) return 'thing'
+  const feet = Math.round(s.feet)
+  if (mode === 'hole') {
+    // a hole is a hole, not landscaping: on the level one stands on, never a bite out of a ledge
+    // or a channel for the water to come in
+    if (feet !== s.stand) return 'uneven'
+    if (s.waterBy >= s.stand) return 'water'
+    return s.level ? { op: 'hole', step: 1 } : 'edge'
   }
-  const after = stand + step
-  return after <= original + lim.maxUp && after <= lim.maxHeight ? 'raise' : null
+  if (mode === 'raise') {
+    if (s.stand > feet) return 'reach'
+    const step = Math.min(stepTo(s.stand, feet, lim.tier), s.original + lim.maxUp - s.stand, lim.maxHeight - s.stand)
+    return step > 0 ? { op: 'raise', step } : 'high'
+  }
+  // off a higher column down to one's own level; off one's own level, a step down
+  const floor = Math.max(s.original - Math.max(lim.maxDown, lim.tier), lim.minHeight + 1)
+  const step = Math.min(s.stand > feet ? stepTo(s.stand, feet, lim.tier) : lim.tier, s.stand - floor)
+  if (step <= 0) return 'low'
+  const after = s.stand - step
+  if (s.holeBy > after) return 'hole'
+  if (s.waterBy > after) return 'water'
+  return { op: 'lower', step }
 }

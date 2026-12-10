@@ -203,7 +203,7 @@ export default definePlugin({
             const tr = t.transform!
             tr.x = nx
             tr.z = nz
-            tr.y = api.world.surfaceY(Math.floor(nx), Math.floor(nz))
+            tr.y = api.walk.floorAt(nx, nz)
             if (d > 0.05) tr.rotY = turnTo(tr.rotY, rot, dt)
             if (t.biped) t.biped.speed = d > cfg.arrive ? w.speed / cfg.bipedPace : 0
           }

@@ -108,9 +108,10 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
       },
-      setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, on: game.blocks.resolve(look.on).map((b) => b.id) }),
+      setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
       setSnowGone: (map) => game.renderer.setSnowGone(map),
       snowGoneChanged: () => game.renderer.snowGoneChanged(),
       puddleAt: (x, z) => game.renderer.puddleAt(x, z),
@@ -160,7 +161,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       },
       blockSurface: (blockId, rects, y, opts) => {
         const block = game.blocks.get(blockId)
-        const mesh = game.renderer.createBlockSurface(blockId, rects, y, opts?.transparent ?? !!block?.transparent, opts?.cull)
+        const mesh = game.renderer.createBlockSurface(blockId, rects, y, opts?.transparent ?? !!block?.transparent, opts?.cull, opts?.depth)
         game.renderer.scene.add(mesh)
         track(() => {
           mesh.removeFromParent()
@@ -220,6 +221,12 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       get voxels() {
         return game.world.voxels
       },
+    },
+    walk: {
+      stand: (x, z) => game.walk.stand(x, z),
+      floorAt: (x, z) => game.walk.floorAt(x, z),
+      path: (from, spec) => game.walk.path(from, spec),
+      walker: (rules) => game.walk.walker(rules),
     },
     placement: {
       fits: (x, z, spec) => game.placement.fits(x, z, spec),

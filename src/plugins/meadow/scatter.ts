@@ -122,6 +122,8 @@ export function patch(x: number, z: number, seed: number): number {
 
 /** How far in from a side where the ground drops away (or water starts) things keep. */
 const EDGE = 0.28
+/** …unless it is a straight edge, no corner of it cut round: there the grass goes nearly to the brink. */
+const BRINK = 0.1
 /** …and from any side at all. */
 const INSET = 0.04
 const MAX_PER_CELL = 8
@@ -161,10 +163,15 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       const j = at(nx, nz)
       return g.land[j]! < h || g.top[j] === Top.Water
     }
-    box[0] = x + (low(x - 1, z) ? EDGE : INSET)
-    box[1] = x + 1 - (low(x + 1, z) ? EDGE : INSET)
-    box[2] = z + (low(x, z - 1) ? EDGE : INSET)
-    box[3] = z + 1 - (low(x, z + 1) ? EDGE : INSET)
+    const w = low(x - 1, z)
+    const e = low(x + 1, z)
+    const n = low(x, z - 1)
+    const s = low(x, z + 1)
+    const edge = (w || e) && (n || s) ? EDGE : BRINK
+    box[0] = x + (w ? edge : INSET)
+    box[1] = x + 1 - (e ? edge : INSET)
+    box[2] = z + (n ? edge : INSET)
+    box[3] = z + 1 - (s ? edge : INSET)
   }
   const nearLand = (x: number, z: number, reach: number) => {
     for (let dz = -reach; dz <= reach; dz++)

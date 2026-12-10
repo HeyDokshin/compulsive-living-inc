@@ -118,7 +118,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 /* HUD pills & task card use tinted frosted glass so labels ("Закопать", "Трава") stay crisp on white snow and bright sand */
 .cl-slot .cl-pill, .cl-task-card { --glass-bg: var(--ui-glass-dim); }
 .cl-slot .cl-pill { filter: none; color: #fff; text-shadow: var(--ui-glass-text); --ui-text: #fff; --ui-text-soft: rgba(255, 255, 255, .82); }
-.cl-glass .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
+.cl-glass .cl-key, .cl-modes .cl-key, .cl-slot .cl-pill .cl-key { background: rgba(255, 255, 255, .22); border-color: rgba(255, 255, 255, .42); color: #fff; text-shadow: none; }
 
 .cl-dock-btn { flex: none; display: grid; place-items: center; border: 0; border-radius: 999px; color: #fff; cursor: pointer; pointer-events: auto;
   transition: transform .16s cubic-bezier(.3, 1.4, .5, 1); }
@@ -138,7 +138,12 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-dock-btn.tool[aria-pressed='true'] { padding: 4px; border: 4px solid rgba(255, 255, 255, .5);
   background: linear-gradient(180deg, rgba(0, 0, 0, .44), rgba(102, 102, 102, .44)); box-shadow: 0 0 0 2px rgba(255, 255, 255, .24); }
 .cl-dock-btn.tool img { display: block; width: 44px; height: 44px; }
-.cl-dock-btn:focus-visible, .cl-clock:focus-visible, .cl-minimap:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
+.cl-modes { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; pointer-events: auto; }
+.cl-modes button { border: 0; border-radius: 999px; padding: 9px 14px; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.cl-modes button[aria-pressed='true'] { background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset; }
+.cl-modes .cl-key { margin: 0 8px 0 4px; }
+.cl-ui[data-touch] .cl-modes .cl-key { display: none; }
+.cl-modes button:focus-visible, .cl-dock-btn:focus-visible, .cl-clock:focus-visible, .cl-minimap:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
 
 /* the clock: a glass pill — under the map (big screens), at the top right (phones); a tap shows the calendar */
 .cl-clock { border: 0; cursor: pointer; border-radius: 999px; padding: 12px 24px; font: 800 24px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; }

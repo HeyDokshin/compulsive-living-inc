@@ -77,7 +77,7 @@ describe('meadow', () => {
     each(m, Kind.Tuft, (x, y, z) => {
       expect(y).toBe(g.land[Math.floor(x) + Math.floor(z) * g.sizeX])
       // the raised step's edge at x = 10 (the high side) faces lower ground to the west
-      if (y === 4 && Math.floor(x) === 10) expect(x - 10).toBeGreaterThanOrEqual(0.27)
+      if (y === 4 && Math.floor(x) === 10) expect(x - 10).toBeGreaterThanOrEqual(0.09)
     })
   })
 

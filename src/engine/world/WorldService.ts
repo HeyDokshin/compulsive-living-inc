@@ -21,7 +21,7 @@ export class WorldService {
   private active: VoxelWorld = this.island
   lastReport?: GenerateReport
   private running: Promise<void> = Promise.resolve()
-  /** Flags per palette number (SOLID | FURNITURE, 255 unknown yet); reset when blocks change */
+  /** Flags per palette number (SOLID | FURNITURE | LIQUID, 255 unknown yet); reset when blocks change */
   private flags = new Uint8Array(0)
   private signature = ''
   private regenTimer?: ReturnType<typeof setTimeout>
@@ -132,6 +132,10 @@ export class WorldService {
     return (this.flagsAt(x, y, z) & FURNITURE) !== 0
   }
 
+  isLiquid(x: number, y: number, z: number): boolean {
+    return (this.flagsAt(x, y, z) & LIQUID) !== 0
+  }
+
   private flagsAt(x: number, y: number, z: number): number {
     const n = this.voxels.get(x, y, z)
     if (n === 0) return 0
@@ -144,7 +148,7 @@ export class WorldService {
     let v = this.flags[n]!
     if (v === 255) {
       const b = this.blocks.get(this.voxels.palette.id(n))
-      v = ((b?.solid ?? true) ? SOLID : 0) | (b?.furniture ? FURNITURE : 0)
+      v = ((b?.solid ?? true) ? SOLID : 0) | (b?.furniture ? FURNITURE : 0) | (b && this.blocks.isTagged(b.id, '#core:liquid') ? LIQUID : 0)
       this.flags[n] = v
     }
     return v
@@ -180,6 +184,7 @@ export class WorldService {
 
 const SOLID = 1
 const FURNITURE = 2
+const LIQUID = 4
 
 const fnIds = new WeakMap<Function, number>()
 let nextFnId = 1

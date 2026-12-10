@@ -23,6 +23,7 @@ export interface PieceDef extends RegistryEntry {
   price: number
   stack: number
   blocker: boolean
+  round?: number
   /** floor (furniture) · rug · top (on a table) · wall (hangs on a wall, indoors). */
   layer: Layer
   /** Tables: height of the top other pieces stand on (blocks). */
@@ -91,6 +92,8 @@ const PieceSchema = z.looseObject({
   price: z.number().int().min(0).default(100),
   stack: z.number().int().min(1).default(1),
   blocker: z.boolean().default(true),
+  /** Something round on its spot (a post, a pot): one walks past its sides, this far from its middle. */
+  round: z.number().min(0.05).max(0.49).optional(),
   layer: z.enum(['floor', 'rug', 'top', 'wall']).default('floor'),
   surface: z.number().min(0).max(2).default(0),
   indoor: z.boolean().default(false),
@@ -304,7 +307,9 @@ export default definePlugin({
         decor: { piece: piece.id, variant: variant.id, ...(pattern ? { pattern: pattern.id } : {}) },
         ...(piece.layer === 'floor' ? { blobShadow: { radius: 0.42, opacity: 0.18 } } : {}),
         // wall pieces are found through the blocker index (the wall is the cell's top, not them)
-        ...((piece.blocker && piece.layer === 'floor') || piece.layer === 'wall' ? { blocker: { w: 1, d: 1, h: piece.layer === 'wall' ? 1 : 2 } } : {}),
+        ...((piece.blocker && piece.layer === 'floor') || piece.layer === 'wall'
+          ? { blocker: { w: 1, d: 1, h: piece.layer === 'wall' ? 1 : 2, ...(piece.round ? { round: piece.round } : {}) } }
+          : {}),
       })
       look(e)
       return e

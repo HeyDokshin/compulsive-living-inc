@@ -31,6 +31,8 @@ export const Config = z.object({
     .object({
       count: z.number().int().min(0).max(6).default(2).meta({ step: 1 }),
       width: z.number().int().min(1).max(6).default(2).meta({ step: 1 }),
+      /** Raised land this close to a river's bank is level with it (blocks). */
+      valley: z.number().min(0).max(8).default(3).meta({ step: 0.5 }),
       meander: z.number().min(0).max(2).default(0.9).meta({ step: 0.05 }),
     })
     .prefault({}),
@@ -321,18 +323,33 @@ export function carve(ctx: WorldGenContext, x: number, z: number, r: number, gro
   }
 }
 
+/** Take raised land within `r` of (x, z) down to the ground. */
+function lower(ctx: WorldGenContext, x: number, z: number, r: number): void {
+  const t = td(ctx)
+  const ri = Math.ceil(r)
+  for (let dz = -ri; dz <= ri; dz++)
+    for (let dx = -ri; dx <= ri; dx++) {
+      if (dx * dx + dz * dz > r * r) continue
+      const px = x + dx
+      const pz = z + dz
+      if (px < 0 || pz < 0 || px >= ctx.sizeX || pz >= ctx.sizeZ) continue
+      const i = ctx.index(px, pz)
+      if (!t.land[i] || t.tier[i]! <= 0) continue
+      t.tier[i] = 0
+      ctx.heightMap[i] = ctx.ground
+    }
+}
+
 export function rivers(ctx: WorldGenContext, cfg: Config): void {
   const t = td(ctx)
   const rng = ctx.rng('rivers')
   const meander = ctx.noise('meander')
   const cx = ctx.sizeX / 2
   const cz = ctx.sizeZ / 2
-  let maxTier = 0
-  for (const v of t.tier) if (v > maxTier) maxTier = v
   const r = cfg.rivers.width / 2
 
   for (let k = 0; k < cfg.rivers.count; k++) {
-    // Start somewhere in the highlands, away from the exact center.
+    // Start somewhere low inland, away from the exact center.
     let sx = cx
     let sz = cz
     for (let tries = 0; tries < 200; tries++) {
@@ -340,7 +357,7 @@ export function rivers(ctx: WorldGenContext, cfg: Config): void {
       const d = (0.08 + rng() * 0.25) * Math.min(ctx.sizeX, ctx.sizeZ)
       const x = Math.floor(cx + Math.cos(a) * d)
       const z = Math.floor(cz + Math.sin(a) * d)
-      if (t.tier[ctx.index(x, z)] === maxTier) {
+      if (t.tier[ctx.index(x, z)] === 0) {
         sx = x
         sz = z
         break
@@ -350,20 +367,15 @@ export function rivers(ctx: WorldGenContext, cfg: Config): void {
     let x = sx
     let z = sz
     let heading = Math.atan2(sz - cz, sx - cx) + (rng() - 0.5)
-    let prevGround = Infinity
-    let prevWater = 0
     for (let step = 0; step < ctx.sizeX * 3; step++) {
       const xi = Math.round(x)
       const zi = Math.round(z)
       if (xi < 1 || zi < 1 || xi >= ctx.sizeX - 1 || zi >= ctx.sizeZ - 1) break
       const i = ctx.index(xi, zi)
       if (!t.land[i]) break
-      const ground = Math.min(prevGround, groundOfTier(ctx.ground, t.tier[i]!, ctx.tier))
-      carve(ctx, xi, zi, r, ground)
-      // Waterfall: where the river drops a terrace, stack water up to the level above.
-      if (prevWater && ground < prevWater) ctx.waterMap[i] = Math.max(ctx.waterMap[i]!, prevWater)
-      prevGround = ground
-      prevWater = ground
+      // It runs level with the ground all the way: where it meets a terrace it has cut a valley into it.
+      lower(ctx, xi, zi, r + cfg.rivers.valley)
+      carve(ctx, xi, zi, r, ctx.ground)
       const outward = Math.atan2(z - cz, x - cx)
       heading = outward + meander(x * 0.05 + k * 31.7, z * 0.05) * cfg.rivers.meander
       x += Math.cos(heading)

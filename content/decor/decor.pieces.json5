@@ -1,6 +1,6 @@
 // Things you can put anywhere on the island. Each variant becomes an item: decor:<piece>_<variant>
 // (tagged #decor:pieces). `palette` recolors the model ('p' = the paint, 'P' its shade).
-//   blocker  characters walk around it        glow  a soft light after dark { color, size, y, flicker }
+//   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker }
 //   layer    floor (furniture) · rug (under furniture) · top (on a table) · wall (hangs on a wall, indoors)
 //   surface  tables: height of the top in blocks       indoor  only inside your house
 {
@@ -24,7 +24,7 @@
       ],
     },
     {
-      id: 'decor:sign', name: 'Табличка', description: 'Указатель. Куда — решать вам.', model: 'decor:sign', price: 120, blocker: true,
+      id: 'decor:sign', name: 'Табличка', description: 'Указатель. Куда — решать вам.', model: 'decor:sign', price: 120, blocker: true, round: 0.25,
       variants: [
         { id: 'natural', name: 'деревянная', palette: { p: '#e2b27f' } },
         { id: 'white', name: 'белая', palette: { p: '#f6f1e8' } },
@@ -40,7 +40,7 @@
       ],
     },
     {
-      id: 'decor:lamp', name: 'Фонарь', description: 'Светит по вечерам.', model: 'decor:lamp', price: 900, blocker: true,
+      id: 'decor:lamp', name: 'Фонарь', description: 'Светит по вечерам.', model: 'decor:lamp', price: 900, blocker: true, round: 0.22,
       glow: { color: '#ffe9a8', size: 2.2, y: 1.5 },
       variants: [
         { id: 'black', name: 'чёрный', palette: { p: '#4a4a52' } },
@@ -49,13 +49,13 @@
       ],
     },
     {
-      id: 'decor:bonfire', name: 'Костёр', description: 'Тёплый и уютный. Особенно ночью.', model: 'decor:bonfire', price: 600, blocker: true,
+      id: 'decor:bonfire', name: 'Костёр', description: 'Тёплый и уютный. Особенно ночью.', model: 'decor:bonfire', price: 600, blocker: true, round: 0.42,
       glow: { color: '#ffb86a', size: 2.8, y: 0.5, flicker: true },
       sound: { id: 'decor:crackle', every: 0.6, jitter: 0.45 },
       variants: [{ id: 'default', name: '', palette: {} }],
     },
     {
-      id: 'decor:birdhouse', name: 'Скворечник', description: 'Вдруг кто-нибудь поселится.', model: 'decor:birdhouse', price: 480, blocker: true,
+      id: 'decor:birdhouse', name: 'Скворечник', description: 'Вдруг кто-нибудь поселится.', model: 'decor:birdhouse', price: 480, blocker: true, round: 0.24,
       variants: [
         { id: 'red', name: 'красный', palette: { p: '#e8645a' } },
         { id: 'blue', name: 'синий', palette: { p: '#6aa0d8' } },
@@ -63,7 +63,7 @@
       ],
     },
     {
-      id: 'decor:flower_pot', name: 'Цветочный горшок', description: 'Цветок, который не надо поливать.', model: 'decor:flower_pot', price: 300, blocker: true,
+      id: 'decor:flower_pot', name: 'Цветочный горшок', description: 'Цветок, который не надо поливать.', model: 'decor:flower_pot', price: 300, blocker: true, round: 0.32,
       variants: [
         { id: 'clay', name: 'глиняный', palette: { p: '#e08a5a' } },
         { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },

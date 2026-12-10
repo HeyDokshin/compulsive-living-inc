@@ -4,7 +4,7 @@
 {
   entries: [
     {
-      id: 'core:grass', name: 'Трава', color: '#8ec25b',
+      id: 'core:grass', name: 'Трава', color: '#93c053',
       textures: { top: 'core:grass_top', side: 'core:grass_side', bottom: 'core:dirt' },
       tint: true,
       sounds: { step: 'core:step_grass', dig: 'core:dig' },

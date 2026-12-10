@@ -62,39 +62,6 @@ describe('decor layers', () => {
   })
 })
 
-describe('terraforming', async () => {
-  const { terraformOp } = await import('../src/plugins/landscaping/terraform')
-  const lim = { maxUp: 2, maxDown: 1, maxHeight: 20, minHeight: 8 }
-  it('raises what is level with you and lowers what stands above', () => {
-    expect(terraformOp(12, 12, 12, lim)).toBe('raise')
-    expect(terraformOp(13, 12, 12, lim)).toBe('lower')
-  })
-  it('takes and puts a whole land level at once', async () => {
-    const { terraformStep } = await import('../src/plugins/landscaping/terraform')
-    expect(terraformStep(8, 8, 2)).toBe(2)
-    expect(terraformStep(10, 8, 2)).toBe(2)
-    expect(terraformStep(9, 8, 2)).toBe(1) // an odd block on the way
-    expect(terraformOp(10, 8, 10, { ...lim, minHeight: 7 }, 2)).toBe('lower') // a natural ledge
-    expect(terraformOp(8, 8, 8, { ...lim, minHeight: 7 }, 2)).toBe('raise')
-    expect(terraformOp(10, 10, 8, { ...lim, minHeight: 7 }, 2)).toBeNull() // two levels: too high
-  })
-  it('keeps within the limits', () => {
-    expect(terraformOp(14, 14, 12, lim)).toBeNull() // already +2
-    expect(terraformOp(12, 11, 12, lim)).toBe('lower') // back down to the original is fine
-    expect(terraformOp(11, 10, 12, lim)).toBeNull() // −1 already
-    expect(terraformOp(9, 8, 9, lim)).toBeNull() // the sea level stays
-  })
-  it('builds at most 4 blocks above the ground: the 5th level only holds things put on top', () => {
-    // ground 8 (level 1), top level 12 (level 5)
-    const world = { maxUp: 4, maxDown: 1, maxHeight: 12, minHeight: 7 }
-    expect(terraformOp(8, 8, 8, world)).toBe('raise') // 1st block
-    expect(terraformOp(11, 11, 8, world)).toBe('raise') // 4th block: one now stands on level 5
-    expect(terraformOp(12, 12, 8, world)).toBeNull() // a 5th block: no
-    expect(terraformOp(9, 8, 9, world)).toBe('lower') // raised land back to the ground
-    expect(terraformOp(8, 7, 8, world)).toBeNull() // never below the ground level
-  })
-})
-
 describe('a bigger room', () => {
   it('takes pictures out with the walls', () => {
     const a = planRoom(8, 8)

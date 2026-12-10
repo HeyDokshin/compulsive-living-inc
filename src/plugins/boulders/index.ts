@@ -15,6 +15,10 @@ const Config = z.object({
   raisedBank: z.number().min(0).max(1).default(0.62).meta({ label: 'raised bank', step: 0.01 }),
   shore: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
   beach: z.number().min(0).max(1).default(0.06).meta({ step: 0.01 }),
+  /** Rocky stretches of the beaches: their share, the chance there and the size. */
+  rocky: z.number().min(0).max(1).default(0.38).meta({ label: 'rocky beaches', step: 0.02 }),
+  rockyChance: z.number().min(0).max(1).default(0.75).meta({ label: 'rocks there', step: 0.05 }),
+  rockyScale: z.number().min(0.1).max(2).default(1.05).meta({ label: 'their scale', step: 0.05 }),
   /** At the foot of cliffs at least `cliffHeight` blocks high (too high to climb). */
   cliff: z.number().min(0).max(1).default(0.55).meta({ step: 0.01 }),
   cliffHeight: z.number().int().min(2).max(8).default(2).meta({ label: 'cliff height', step: 1 }),
@@ -24,7 +28,9 @@ const Config = z.object({
   beachScale: z.number().min(0.1).max(1).default(0.4).meta({ label: 'beach scale', step: 0.05 }),
   /** How far a rock may reach over ground one walks on (blocks). */
   overhang: z.number().min(0).max(1).default(0.22).meta({ step: 0.02 }),
-  sizeJitter: z.number().min(0).max(1).default(0.3).meta({ label: 'size jitter', step: 0.05 }),
+  /** How far a rock at the foot of a cliff comes out over the ground below (its bank leans out too). */
+  cliffOut: z.number().min(0).max(1).default(0.62).meta({ label: 'cliff out', step: 0.02 }),
+  sizeJitter: z.number().min(0).max(1).default(0.45).meta({ label: 'size jitter', step: 0.05 }),
   companion: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
   clusterScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'cluster scale', step: 0.01 }),
   clustering: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
@@ -198,7 +204,9 @@ class BouldersView {
             float pulse = fract(uTime * 0.28 + vFoamPhase * 0.13);
             float inner = smoothstep(0.24, 0.30, r + wave) * (1.0 - smoothstep(0.35, 0.43, r + wave));
             float ripple = smoothstep(0.27 + pulse * 0.14, 0.31 + pulse * 0.14, r + wave) * (1.0 - smoothstep(0.32 + pulse * 0.14, 0.38 + pulse * 0.14, r + wave)) * (1.0 - pulse) * 0.65;
-            float alpha = clamp(inner * 0.72 + ripple, 0.0, 0.82) * (1.0 - smoothstep(0.45, 0.85, uRockSnow));
+            // broken up into tongues: lace, not a ring
+            float tongues = smoothstep(-0.3, 1.1, sin(ang * 7.0 + vFoamPhase + uTime * 0.4) + sin(ang * 13.0 - vFoamPhase - uTime * 0.6 + r * 30.0) * 0.7);
+            float alpha = clamp((inner * 0.6 + ripple) * tongues, 0.0, 0.8) * (1.0 - smoothstep(0.45, 0.85, uRockSnow));
             if (alpha < 0.02) discard;
             diffuseColor.a *= alpha;
           }`,

@@ -16,7 +16,7 @@ import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
   /** Tufts per lawn cell where it is thickest; patches (per block) and how much the thin parts thin out. */
-  tufts: z.number().min(0).max(8).default(3).meta({ step: 0.1 }),
+  tufts: z.number().min(0).max(8).default(4.2).meta({ step: 0.1 }),
   patchScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'patch scale', step: 0.01 }),
   patchiness: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
@@ -40,9 +40,9 @@ const Config = z.object({
   fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
   fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),
   /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
-  grassRoot: color().default('#7bb24a'),
+  grassRoot: color().default('#88aa4a'),
   grassTip: z
-    .object({ spring: color().default('#b4d966'), summer: color().default('#a2cc58'), autumn: color().default('#d6b458'), winter: color().default('#98ba56') })
+    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#a3b655') })
     .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
@@ -54,9 +54,9 @@ const Config = z.object({
   /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
   bushes: z
     .object({
-      edge: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
-      near: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
-      field: z.number().min(0).max(0.2).default(0.012).meta({ step: 0.002 }),
+      edge: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
+      near: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
+      field: z.number().min(0).max(0.2).default(0.03).meta({ step: 0.002 }),
       root: color().default('#508236'),
       tip: color().default('#8fc056'),
       /** Some lean to this (flowering, or yellower). */
@@ -69,8 +69,8 @@ const Config = z.object({
   /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
   blooms: z
     .object({
-      share: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
-      per: z.number().min(0).max(5).default(1.1).meta({ step: 0.1 }),
+      share: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+      per: z.number().min(0).max(5).default(1.7).meta({ step: 0.1 }),
       mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
       height: z.number().min(0.05).max(0.8).default(0.22).meta({ step: 0.01 }),
       stem: color().default('#6ca444'),
@@ -186,7 +186,7 @@ export default definePlugin({
       z < ground.sizeZ &&
       (cells[x + z * ground.sizeX]! & what) !== 0 &&
       !api.world.blockerAt(x, z) &&
-      api.render.groundLift(x + 0.5, z + 0.5) <= cfg.underSnow
+      api.render.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
     /** Into the pockets; false (with a word about it) if they are full. */
     const pocket = (actor: Entity, id: string): boolean => {
       if (!api.services.has('items:inventory') || !api.registry('items').has(id)) return true
@@ -763,7 +763,9 @@ class MeadowView {
         const b = which(i)
         const mesh = meshes[b]!
         q.setFromAxisAngle(up, a[o + 3]!)
-        mat.compose(p.set(a[o]!, a[o + 1]!, a[o + 2]!), q, s.setScalar(a[o + 4]!))
+        // (on the land's soft swells; what the snow adds is not its ground)
+        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.groundLift(a[o]!, a[o + 2]!) - this.api.render.snowDepth(a[o]!, a[o + 2]!)
+        mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(a[o + 4]!))
         mesh.setMatrixAt(per[b]!, mat)
         // r: tint, g: a steady random number (which ones the snow hides first)
         const r = (Math.sin(a[o]! * 12.9898 + a[o + 2]! * 78.233) * 43758.5453) % 1
@@ -806,7 +808,7 @@ class MeadowView {
       q.setFromAxisAngle(up, t.rotY)
       const r = Math.abs((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1)
       const mesh = meshes[Math.min(meshes.length - 1, Math.floor(r * meshes.length))]!
-      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y, t.z), q, s))
+      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y + this.api.render.groundLift(t.x, t.z) - this.api.render.snowDepth(t.x, t.z), t.z), q, s))
       mesh.setColorAt(mesh.count++, tint.setRGB(0.3 + r * 0.4, r, 0))
     }
     for (const mesh of meshes) {

@@ -1,0 +1,399 @@
+/**
+ * Landscaping: paths and the shape of the land.
+ * - Path kits (content/landscaping/landscaping.paths.json5) pave a cell of grass, sand or soil; the
+ *   action on a path, the same kit or the big shovel in hand, lifts it and gives the kit back.
+ * - The big shovel (`#core:big_shovels`, sold by Тоша) does what it is set to: digs holes, puts land on or takes it
+ *   off (`terraform.ts` has the rules). What it is about to do is drawn on the cell; where it can't, red and why.
+ */
+import { definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
+import { createPreview, type PreviewShape } from './preview'
+import { isJob, SHOVEL_MODES, shovelJob, type Refusal, type ShovelMode, type Spot } from './terraform'
+
+export interface PathDef extends RegistryEntry {
+  name: string
+  block: string
+  price: number
+}
+
+declare module '@sdk' {
+  interface Registries {
+    'landscaping:paths': PathDef
+  }
+}
+
+const Config = z.object({
+  /** Blocks a path can replace. */
+  pavable: z.array(z.string()).default(['core:grass', 'core:sand', 'core:dirt']),
+  pathStack: z.number().int().min(1).max(99).default(30).meta({ label: 'path stack', step: 1 }),
+  /** Blocks on top of the island as made (the world's levels cap it: at most 4 above the ground). */
+  maxUp: z.number().int().min(0).max(8).default(4).meta({ label: 'raise up to', step: 1 }),
+  maxDown: z.number().int().min(0).max(8).default(1).meta({ label: 'dig down to', step: 1 }),
+  /** Raised ground: grass on top, soil under it. */
+  top: z.string().default('core:grass'),
+  under: z.string().default('core:dirt'),
+  /** What the shovel is about to do, drawn on the cell. */
+  preview: z
+    .object({
+      put: z.string().default('#7fd4a8').meta({ format: 'color' }),
+      take: z.string().default('#f5b855').meta({ format: 'color' }),
+      no: z.string().default('#e5604d').meta({ format: 'color' }),
+      opacity: z.number().min(0.05).max(0.6).default(0.26).meta({ step: 0.01 }),
+      rim: z.number().min(0.02).max(0.2).default(0.06).meta({ step: 0.01 }),
+      /** Looked at again this often (s), and why not is said after pointing there this long (s). */
+      every: z.number().min(0.02).max(1).default(0.1).meta({ step: 0.01 }),
+      hintAfter: z.number().min(0).max(3).default(0.5).meta({ step: 0.1 }),
+    })
+    .prefault({}),
+})
+
+const MODE_NAMES: Record<ShovelMode, string> = { hole: 'Ямка', raise: 'Насыпать', lower: 'Срыть' }
+/** Why the shovel can't. */
+const REFUSALS: Record<Refusal, string> = {
+  path: 'Сначала снимите дорожку',
+  water: 'Здесь вода',
+  hard: 'Здесь слишком твёрдо',
+  thing: 'Здесь что-то стоит',
+  self: 'Вы сами тут стоите',
+  uneven: 'Ямку копают там, где стоят: на том же уровне',
+  edge: 'У самого края ямку не выкопать',
+  reach: 'Не достать: насыпают вровень с собой или ниже',
+  high: 'Выше насыпать нельзя',
+  low: 'Ниже срыть нельзя',
+  hole: 'Рядом ямка: сначала закопайте её',
+}
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
+
+/**
+ * Heights of the island as generated: terraforming stays within a few blocks of them. Outside the
+ * plugin: it outlives a reload of it (content edited in the game doesn't generate the island again).
+ */
+let original: Int16Array | null = null
+
+export default definePlugin({
+  id: 'landscaping',
+  version: '0.1.0',
+  description: 'Дорожки и большая лопата: ямки, насыпи, уступы',
+  dependsOn: ['items', 'tools'],
+
+  setup(api) {
+    const cfg = api.config.define(Config)
+    const paths = api.createRegistry<PathDef>(
+      'landscaping:paths',
+      z.looseObject({ id: z.string(), name: z.string(), block: z.string(), price: z.number().int().min(0).default(50) }) as never,
+    )
+    const inventory = () => api.services.get('items:inventory')
+    /** The paths by their blocks. */
+    let laid: Map<string, PathDef> | null = null
+    paths.onChange(() => (laid = null))
+    const byBlock = () => (laid ??= new Map(paths.all().map((p) => [p.block, p])))
+
+    const registerItems = () => {
+      const items = api.registry('items')
+      for (const p of paths.all()) {
+        if (items.has(p.id)) continue
+        items.register({
+          id: p.id,
+          name: p.name,
+          description: 'Проложите дорожку: действие на траве, песке или земле.',
+          stack: cfg.pathStack,
+          price: p.price,
+          icon: { block: p.block },
+          tags: ['landscaping:paths', 'landscaping:path_tools'],
+        })
+      }
+    }
+    api.events.on('content:loaded', registerItems)
+    registerItems()
+
+    // What each paved cell was before (to give it back), saved with the island.
+    const under = new Map<string, string>()
+    const key = (x: number, z: number) => `${x},${z}`
+    /** What the big shovel is set to. */
+    const mode = signal<ShovelMode>('hole')
+    interface Saved {
+      under: Array<[string, string]>
+      mode: ShovelMode
+    }
+    api.save.register<Saved>({
+      version: 2,
+      save: () => ({ under: [...under], mode: mode.value }),
+      load: (d) => {
+        under.clear()
+        for (const [k, v] of d.under) under.set(k, v)
+        mode.value = SHOVEL_MODES.includes(d.mode) ? d.mode : 'hole'
+      },
+      migrate: (d) => ({ under: d as Saved['under'], mode: 'hole' }),
+    })
+    api.events.on('world:generated', () => {
+      const sx = api.world.sizeX
+      original = new Int16Array(sx * api.world.sizeZ)
+      for (let z = 0; z < api.world.sizeZ; z++) for (let x = 0; x < sx; x++) original[x + z * sx] = api.world.surfaceY(x, z)
+      under.clear()
+    })
+
+    const outdoors = () => !api.interiors.current
+
+    const interactions = api.registry('interactions')
+    interactions.register({
+      id: 'landscaping:pave',
+      tool: '#landscaping:paths',
+      priority: 25,
+      label: 'Проложить дорожку',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      when: (ctx) => {
+        const p = paths.get(ctx.held ?? '')
+        if (!p || !outdoors() || ctx.block === p.block) return false
+        const paved = byBlock().has(ctx.block)
+        return (paved || cfg.pavable.includes(ctx.block)) && api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR && !api.world.blockerAt(ctx.x, ctx.z)
+      },
+      run: (ctx) => {
+        const p = paths.get(ctx.held!)!
+        if (inventory().remove(ctx.actor, p.id, 1) < 1) return false
+        const prev = byBlock().get(ctx.block)
+        if (prev) {
+          // repaving gives the old kit back
+          if (inventory().add(ctx.actor, prev.id, 1, { quiet: true }) > 0) inventory().spawnDrop(prev.id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
+        } else under.set(key(ctx.x, ctx.z), ctx.block)
+        api.world.setBlock(ctx.x, ctx.y, ctx.z, p.block)
+      },
+    })
+    interactions.register({
+      id: 'landscaping:unpave',
+      tool: '#landscaping:path_tools',
+      button: 'secondary',
+      priority: 30,
+      label: 'Снять дорожку',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      when: (ctx) => outdoors() && byBlock().has(ctx.block),
+      run: (ctx) => {
+        const p = byBlock().get(ctx.block)!
+        if (inventory().add(ctx.actor, p.id, 1, { quiet: true }) > 0) {
+          api.ui.toast('Карманы полны')
+          return false
+        }
+        api.world.setBlock(ctx.x, ctx.y, ctx.z, under.get(key(ctx.x, ctx.z)) ?? cfg.top)
+        under.delete(key(ctx.x, ctx.z))
+      },
+    })
+
+    // --- the big shovel -----------------------------------------------------------------------
+    const holes = api.services.get('tools:holes')
+    const blocks = api.registry('blocks')
+    const spot: Spot = {
+      stand: 0,
+      original: 0,
+      feet: 0,
+      ground: 'soil',
+      thing: false,
+      self: false,
+      hole: false,
+      level: true,
+      holeBy: 0,
+      waterBy: 0,
+    }
+    const wet = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
+    /** What the shovel would do there, or why it wouldn't. */
+    const jobAt = (ctx: InteractionContext) => {
+      if (!outdoors() || !original) return 'hard'
+      const { x, y, z } = ctx
+      const t = ctx.actor.transform
+      const s = spot
+      s.stand = y + 1
+      s.original = original[x + z * api.world.sizeX] ?? s.stand
+      s.feet = t?.y ?? s.stand
+      s.hole = !!holes.at(x, z)
+      s.ground = cfg.pavable.includes(ctx.block) ? 'soil' : byBlock().has(ctx.block) ? 'path' : wet(x, y, z) ? 'water' : 'hard'
+      s.self = !!t && Math.floor(t.x) === x && Math.floor(t.z) === z
+      s.thing = ctx.entities.length > 0 || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
+      s.level = true
+      s.holeBy = s.waterBy = 0
+      for (const [dx, dz] of AROUND) {
+        const hole = holes.at(x + dx, z + dz)
+        if (hole) s.holeBy = Math.max(s.holeBy, hole.y + 1)
+        else if (!api.world.isSolid(x + dx, y, z + dz)) s.level = false
+        for (let wy = s.stand + 1; wy >= s.stand - api.world.tier; wy--)
+          if (wet(x + dx, wy, z + dz)) {
+            s.waterBy = Math.max(s.waterBy, wy + 1)
+            break
+          }
+      }
+      // the top level only holds things put on top; the ground level is where the sea is
+      const limits = { maxUp: cfg.maxUp, maxDown: cfg.maxDown, maxHeight: api.world.topY, minHeight: api.world.ground - 1, tier: api.world.tier }
+      return shovelJob(mode.value, s, limits)
+    }
+    const does = (op: 'hole' | 'raise' | 'lower') => (ctx: InteractionContext) => {
+      const job = jobAt(ctx)
+      return isJob(job) && job.op === op
+    }
+    const stepOf = (ctx: InteractionContext) => {
+      const job = jobAt(ctx)
+      return isJob(job) ? job.step : 0
+    }
+    const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
+    interactions.register({
+      ...shovel,
+      id: 'landscaping:hole',
+      priority: 10,
+      label: 'Выкопать ямку',
+      when: does('hole'),
+      run: (ctx) => holes.dig(ctx.x, ctx.y, ctx.z),
+    })
+    interactions.register({
+      ...shovel,
+      id: 'landscaping:raise',
+      priority: 20,
+      label: 'Насыпать',
+      when: does('raise'),
+      run: (ctx) => {
+        const n = stepOf(ctx)
+        const soil = ctx.block === cfg.top ? cfg.under : ctx.block
+        for (let i = 0; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, soil)
+        return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
+      },
+    })
+    interactions.register({
+      ...shovel,
+      id: 'landscaping:lower',
+      priority: 20,
+      label: 'Срыть',
+      when: does('lower'),
+      run: (ctx) => {
+        const n = stepOf(ctx)
+        for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
+        // the new top is like the old one
+        return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
+      },
+    })
+    interactions.register({
+      id: 'landscaping:shovel_refuse',
+      tool: '#core:big_shovels',
+      priority: -5,
+      idle: true,
+      label: (ctx) => {
+        const job = jobAt(ctx)
+        return isJob(job) ? '' : REFUSALS[job]
+      },
+      sound: 'ui:close',
+      particles: 'core:dust',
+      run: (ctx) => {
+        const job = jobAt(ctx)
+        if (!isJob(job)) api.ui.toast(`${REFUSALS[job]}.`)
+      },
+    })
+
+    // --- its modes ----------------------------------------------------------------------------
+    const players = api.entities.world.with('player', 'transform')
+    const isHeld = (tag: string) => {
+      const player = players.first
+      const held = player && inventory().held(player)
+      return !!held && api.registry('items').isTagged(held, tag)
+    }
+    const setMode = (m: ShovelMode) => {
+      if (mode.value === m) return
+      mode.value = m
+      api.audio.play('ui:click')
+      lookIn = 0
+    }
+    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], 'Лопата: ямка, насыпать, срыть')
+    api.input.on(modeKey, () => {
+      if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(SHOVEL_MODES[(SHOVEL_MODES.indexOf(mode.value) + 1) % SHOVEL_MODES.length]!)
+    })
+    const showModes = signal(false)
+    const modes = SHOVEL_MODES.map((id) => ({ id, label: MODE_NAMES[id] }))
+    /** Why it can't there: said when one points there for a while. */
+    const why = signal<string | null>(null)
+    api.ui.slot(
+      'hud.bottomRight',
+      () =>
+        showModes.value ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+            {why.value ? <ui.Pill>{why.value}</ui.Pill> : null}
+            <ui.Modes items={modes} value={mode.value} onPick={(id) => setMode(id as ShovelMode)} hint={api.input.keyLabel(modeKey)} />
+          </div>
+        ) : null,
+      { order: -10 },
+    )
+
+    // --- what it is about to do ---------------------------------------------------------------
+    const preview = createPreview(api, cfg.preview)
+    api.onDispose(() => preview.dispose())
+    let target: { x: number; z: number } | null = null
+    let lookIn = 0
+    let pointedFor = 0
+    let reason: string | null = null
+    const shape: PreviewShape = { x: 0, z: 0, y: 0, h: 0, as: 'no' }
+    api.events.on('player:target', ({ x, z }) => {
+      target = { x, z }
+      pointedFor = 0
+      lookIn = 0
+    })
+    /** Draw what would be done at the target; returns why nothing can be. */
+    const look = (): string | null => {
+      const ctx = api.interactions.at(players.first!, target!.x, target!.z)
+      const def = api.interactions.options(ctx)[0]
+      shape.x = ctx.x
+      shape.z = ctx.z
+      shape.y = ctx.y + 1
+      shape.h = 0
+      if (!def) {
+        preview.hide()
+        return null
+      }
+      if (def.idle) {
+        shape.as = 'no'
+        preview.show(shape)
+        return api.interactions.label(def, ctx)
+      }
+      if (def.id === 'tools:fill_hole') {
+        shape.as = 'put'
+        shape.y = holes.at(ctx.x, ctx.z)?.y ?? ctx.y + 1
+        shape.h = 1
+      } else if (def.id === 'landscaping:hole') shape.as = 'take'
+      else if (def.id === 'landscaping:raise') {
+        shape.as = 'put'
+        shape.h = stepOf(ctx)
+      } else if (def.id === 'landscaping:lower') {
+        shape.as = 'take'
+        shape.h = stepOf(ctx)
+        shape.y -= shape.h
+      } else {
+        // something else altogether (a path lifted, a find dug up)
+        preview.hide()
+        return null
+      }
+      preview.show(shape)
+      return null
+    }
+    api.systems.add({
+      id: 'preview',
+      outdoors: true,
+      phase: 'render',
+      run: ({ dt }) => {
+        const free = !api.ui.modalOpen.value && !api.ui.cinema.value && outdoors()
+        const big = free && isHeld('#core:big_shovels')
+        if (showModes.value !== big) showModes.value = big
+        if (!target || !free || !(big || isHeld('#core:diggers'))) {
+          preview.hide()
+          if (why.value) why.value = null
+          return
+        }
+        pointedFor += dt
+        if ((lookIn -= dt) <= 0) {
+          lookIn = cfg.preview.every
+          reason = look()
+        }
+        const say = reason && pointedFor >= cfg.preview.hintAfter ? reason : null
+        if (why.value !== say) why.value = say
+      },
+    })
+  },
+})

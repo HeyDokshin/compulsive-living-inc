@@ -30,6 +30,7 @@ import { withGlow } from '../render/glow'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
+import { addLeaves } from './leaves'
 import { buildSdfGeometry, sdfToVoxelModel } from './sdfBody'
 import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { addShutters } from './shutters'
@@ -590,8 +591,10 @@ export class ModelLibrary {
     const lodKey = `${baseKey}|lod`
     let lodGeo = this.geometries.get(lodKey)
     if (!lodGeo) {
-      if (def.sdf && (def.sdf.res ?? 2.2) >= 1.7) {
-        const data = buildSdfGeometry(def.sdf, def.palette, pivot, Math.max(1.0, (def.sdf.res ?? 2.2) * 0.52))
+      if (def.sdf) {
+        // (its layers are only a stand-in: the coarse one comes from its shapes too)
+        const res = def.sdf.res ?? 2.2
+        const data = buildSdfGeometry(def.sdf, def.palette, pivot, res >= 1.7 ? Math.max(1, res * 0.52) : res * 0.65)
         if (def.softNormals) softenNormals(data, def.softNormals)
         lodGeo = toGeometry(data, resolveColors(model, def, palette))
         this.setFabric(lodGeo, data.colorIndex, model, def)
@@ -665,6 +668,7 @@ export class ModelLibrary {
     if (!geo && useSdf) {
       const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
       if (def.softNormals) softenNormals(data, def.softNormals)
+      if (def.leaves) addLeaves(data, def.leaves)
       geo = toGeometry(data, resolveColors(model, def, palette))
       const chars = Object.keys(def.palette)
       const gloss = data.colorIndex.map((ci) => def.gloss?.[chars[ci - 1] ?? ''] ?? 0.12)

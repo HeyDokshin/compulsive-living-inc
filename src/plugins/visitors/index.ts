@@ -7,7 +7,7 @@
  *
  * Entities tagged `visitor` are not kept: they are cleared away when an island is loaded.
  */
-import { definePlugin, findPath, ringSearch, z, type Cell, type Entity } from '@sdk'
+import { definePlugin, ringSearch, z, type Cell, type Entity } from '@sdk'
 
 export interface Visitors {
   /** The one who is about now, if any. */
@@ -108,8 +108,6 @@ export default definePlugin({
       for (const e of players) return e
       return undefined
     }
-    const blocks = api.registry('blocks')
-    const liquid = (x: number, y: number, zz: number) => blocks.isTagged(api.world.getBlock(x, y, zz), '#core:liquid')
 
     const get = (id: string): Entity | undefined => {
       const e = about.get(id)
@@ -159,26 +157,21 @@ export default definePlugin({
     }
 
     // --- the ground they walk on -------------------------------------------------------------------
-    const standY = (x: number, zz: number): number | null => {
-      if (x < 1 || zz < 1 || x >= api.world.sizeX - 1 || zz >= api.world.sizeZ - 1) return null
-      if (!api.interiors.current && api.interiors.roomAt(x + 0.5, zz + 0.5)) return null
-      const y = api.world.surfaceY(x, zz)
-      if (y <= 0 || liquid(x, y - 1, zz) || liquid(x, y, zz) || api.world.blockerAt(x, zz)) return null
-      if (api.world.isSolid(x, y, zz) || api.world.isSolid(x, y + 1, zz)) return null
-      return api.hooks.run('movement:blocked', false, { x, y, z: zz }) ? null : y
-    }
+    /** Not out at the rim of the world, nor into a room from outside. */
+    const off = (x: number, zz: number) =>
+      x < 1 || zz < 1 || x >= api.world.sizeX - 1 || zz >= api.world.sizeZ - 1 || (!api.interiors.current && !!api.interiors.roomAt(x + 0.5, zz + 0.5))
+    const standY = (x: number, zz: number): number | null => (off(x, zz) ? null : api.walk.stand(x, zz))
     const canStep = (a: Cell, b: Cell) => {
-      const ya = standY(a.x, a.z) ?? api.world.surfaceY(a.x, a.z)
       const yb = standY(b.x, b.z)
-      return yb !== null && Math.abs(yb - ya) <= 1
+      return yb !== null && Math.abs(yb - api.world.surfaceY(a.x, a.z)) <= 1
     }
     const cellOf = (t: { x: number; z: number }): Cell => ({ x: Math.floor(t.x), z: Math.floor(t.z) })
     const walk = (id: string, to: Cell, opts: { speed: number; lead: boolean; near: number }): Promise<void> | null => {
       const e = get(id)
       if (!e?.transform) return null
       stopWalk(id)
-      const isGoal = (c: Cell) => Math.hypot(c.x - to.x, c.z - to.z) <= opts.near
-      const path = findPath(cellOf(e.transform), { canStep, isGoal, target: to, maxNodes: cfg.pathNodes })
+      const goal = (x: number, zz: number) => Math.hypot(x - to.x, zz - to.z) <= opts.near
+      const path = api.walk.path(cellOf(e.transform), { to, goal, avoid: off, maxNodes: cfg.pathNodes })
       if (!path) return null
       return new Promise((done) => {
         walks.set(id, { path, speed: opts.speed, lead: opts.lead, waiting: false, callIn: cfg.callEvery, done })
@@ -317,7 +310,7 @@ export default definePlugin({
             t.z += (dz / dist) * step
             turn(e, Math.atan2(dx, dz), dt)
           }
-          t.y += (api.world.surfaceY(Math.floor(t.x), Math.floor(t.z)) - t.y) * Math.min(1, dt * 12)
+          t.y += (api.walk.floorAt(t.x, t.z) - t.y) * Math.min(1, dt * 12)
           if (e.biped) e.biped.speed = w.speed / cfg.bipedPace
         }
       },

@@ -243,5 +243,20 @@ export function DockButton(props: {
   )
 }
 
+/** A few ways to use one thing, side by side in a glass pill: the one chosen is lit. `hint`: the key that goes round them. */
+export function Modes(props: { items: ReadonlyArray<{ id: string; label: string }>; value: string; onPick: (id: string) => void; hint?: string }) {
+  const glass = useGlass()
+  return (
+    <div class="cl-modes cl-lg" ref={glass} role="group">
+      {props.items.map((m) => (
+        <button key={m.id} type="button" aria-pressed={m.id === props.value} onClick={() => props.onPick(m.id)}>
+          {m.label}
+        </button>
+      ))}
+      {props.hint ? <Key>{props.hint}</Key> : null}
+    </div>
+  )
+}
+
 /** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
 export { useGlass }

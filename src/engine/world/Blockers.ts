@@ -6,10 +6,12 @@ const cellKey = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768)
 
 /**
  * Index of entities that block walking (`blocker` component: footprint w × d cells around the
- * entity, h cells tall). Trees, rocks, buildings… The engine answers `movement:blocked` from it.
+ * entity, h cells tall; a `round` one only a circle in the middle of its cell). Trees, rocks,
+ * buildings… The engine answers `movement:blocked` and `movement:round` from it.
  */
 export class Blockers {
-  private cells = new Map<number, { y: number; h: number; entity: Entity }>()
+  /** What stands in each cell, the latest first. */
+  private cells = new Map<number, Array<{ y: number; h: number; round: number; entity: Entity }>>()
   private owned = new WeakMap<Entity, number[]>()
 
   constructor(entities: Entities) {
@@ -32,13 +34,28 @@ export class Blockers {
   }
 
   at(x: number, z: number): Entity | undefined {
-    return this.cells.get(cellKey(x, z))?.entity
+    return this.cells.get(cellKey(x, z))?.[0]!.entity
   }
 
   /** Is (x, y, z) inside a blocker (from just under its base to its height)? */
   isBlocked(x: number, y: number, z: number): boolean {
-    const c = this.cells.get(cellKey(x, z))
-    return !!c && y >= c.y - 1 && y <= c.y + c.h
+    const all = this.cells.get(cellKey(x, z))
+    if (!all) return false
+    for (const c of all) if (y >= c.y - 1 && y <= c.y + c.h) return true
+    return false
+  }
+
+  /** The radius of what stands in the cell, if it is all round (0 otherwise). */
+  roundAt(x: number, y: number, z: number): number {
+    const all = this.cells.get(cellKey(x, z))
+    let r = 0
+    if (all)
+      for (const c of all) {
+        if (y < c.y - 1 || y > c.y + c.h) continue
+        if (!c.round) return 0
+        r = Math.max(r, c.round)
+      }
+    return r
   }
 
   /** Re-index one entity after it moved or changed size. */
@@ -51,12 +68,23 @@ export class Blockers {
     const keys = Blockers.footprint(e).map(([x, z]) => cellKey(x, z))
     const y = Math.round(e.transform!.y)
     const h = e.blocker?.h ?? 3
-    for (const k of keys) this.cells.set(k, { y, h, entity: e })
+    const round = e.blocker?.round ?? 0
+    for (const k of keys) {
+      const all = this.cells.get(k)
+      if (all) all.unshift({ y, h, round, entity: e })
+      else this.cells.set(k, [{ y, h, round, entity: e }])
+    }
     this.owned.set(e, keys)
   }
 
   private remove(e: Entity): void {
-    for (const k of this.owned.get(e) ?? []) if (this.cells.get(k)?.entity === e) this.cells.delete(k)
+    for (const k of this.owned.get(e) ?? []) {
+      const all = this.cells.get(k)
+      const i = all?.findIndex((c) => c.entity === e) ?? -1
+      if (i < 0) continue
+      all!.splice(i, 1)
+      if (!all!.length) this.cells.delete(k)
+    }
     this.owned.delete(e)
   }
 }

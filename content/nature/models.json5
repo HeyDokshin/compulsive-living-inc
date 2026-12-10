@@ -75,6 +75,7 @@
     fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 3.2, strength: 0.52, always: true },
     // gentle spherical normal pull keeps soft storybook lighting while preserving crisp puffy dome silhouettes
     softNormals: 0.42,
+    leaves: { count: 560, size: 1.7, stand: 0.6 },
     layers: [['ll', 'dd']],
   },
   // Plump glossy SDF peach hanging on the tree

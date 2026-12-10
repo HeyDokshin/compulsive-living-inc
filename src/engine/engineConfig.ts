@@ -21,8 +21,6 @@ export const EngineConfigSchema = z.object({
       mesh: z
         .object({
           subdiv: z.number().int().min(1).max(5).default(3).meta({ step: 2 }),
-          smoothAcross: z.number().int().min(0).max(6).default(1).meta({ label: 'round edges', step: 1 }),
-          keep: z.number().min(0).max(1).default(0.9).meta({ label: 'keep thin blocks', step: 0.01 }),
           ao: z.number().min(0).max(1).default(0.5).meta({ label: 'crease shade', step: 0.05 }),
         })
         .prefault({}),
@@ -133,18 +131,28 @@ export const EngineConfigSchema = z.object({
           style: z.enum(['round', 'blocks']).default('round'),
           /** Fine samples per block (odd). */
           subdiv: z.number().int().min(1).max(5).default(3).meta({ step: 2 }),
-          /** How round outlines get (blur passes across). */
-          smoothAcross: z.number().int().min(0).max(10).default(6).meta({ label: 'round outlines', step: 1 }),
-          /** How soft edges get (blur passes up and down; more turns steps into slopes). */
-          smoothUp: z.number().int().min(0).max(3).default(0).meta({ label: 'soft edges', step: 1 }),
-          /** Terraces as steps with a bevelled lip (normals from the surface's faces) rather than soft slopes of light. */
-          bevel: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          /** A terrace's grassy edge: how far it bends down and how wide the bend is (blocks). */
+          edgeBend: z.number().min(0).max(0.4).default(0.3).meta({ label: 'edge bend', step: 0.01 }),
+          edgeWidth: z.number().min(0.05).max(0.5).default(0.5).meta({ label: 'edge width', step: 0.01 }),
+          /** Light along it: the edge of a terrace shows from behind too. */
+          edgeLight: z.number().min(0).max(1).default(0.3).meta({ label: 'edge light', step: 0.02 }),
+          /** Its bank leans out this much per block down, and its foot spreads this far over the ground below. */
+          bankLean: z.number().min(0).max(0.3).default(0.17).meta({ label: 'bank lean', step: 0.01 }),
+          bankFoot: z.number().min(0).max(0.3).default(0.16).meta({ label: 'bank foot', step: 0.01 }),
+          /** How far down a bank the turf hangs: a share of its height, at most so many blocks. */
+          turf: z.number().min(0).max(1).default(0.68).meta({ step: 0.02 }),
+          turfMax: z.number().min(0).max(4).default(1.45).meta({ label: 'turf at most', step: 0.05 }),
+          /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
+          shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
+          shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
+          /** Soft swells of the open ground: how high (blocks) and how many per block across. */
+          swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
+          swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),
           /**
            * The cursor picks the block under the drawn ground (a ray against the smooth surface)
            * rather than the first block the ray enters: at rounded edges these differ.
            */
           smoothPick: z.boolean().default(true).meta({ label: 'pick on the drawn ground' }),
-          keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
           /** How far borders between ground materials wander off the block grid (blocks), and how fast they wiggle. */
@@ -167,7 +175,7 @@ export const EngineConfigSchema = z.object({
            * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
            * below in earthy layers with pebbles, embossed so the low sun rakes across them.
            */
-          lip: z.number().min(0).max(1).default(0.22).meta({ label: 'lip light', step: 0.01 }),
+          lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
           underLip: z.number().min(0).max(1).default(0.32).meta({ label: 'shade under lip', step: 0.01 }),
           strata: z.number().min(0).max(1).default(0.4).meta({ label: 'cliff layers', step: 0.01 }),
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
@@ -188,8 +196,6 @@ export const EngineConfigSchema = z.object({
           /** Patches of other ground materials (texture `variants`): their size (per block, smaller = larger) and tint. */
           varietyScale: z.number().min(0.005).max(0.5).default(0.06).meta({ label: 'patch scale', step: 0.005 }),
           varietyTint: z.number().min(0).max(1).default(1).meta({ label: 'patch tint', step: 0.05 }),
-          /** Seconds an edited piece of ground takes to dissolve into its new shape (0 = at once). */
-          editFade: z.number().min(0).max(2).default(0.4).meta({ label: 'edit fade (s)', step: 0.05 }),
         })
         .prefault({}),
       /** How things are built from their voxel models (furniture, tools, exhibits, buildings). */
@@ -298,8 +304,8 @@ export const EngineConfigSchema = z.object({
         .object({
           strength: z.number().min(0).max(1).default(1).meta({ step: 0.01 }),
           scale: z.number().min(0.005).max(0.5).default(0.09).meta({ label: 'patch scale', step: 0.005 }),
-          sunny: z.string().default('#fff1a0').meta({ color: true }),
-          shady: z.string().default('#8fd2bf').meta({ color: true }),
+          sunny: z.string().default('#ffeaa0').meta({ color: true }),
+          shady: z.string().default('#b7d3a0').meta({ color: true }),
         })
         .prefault({}),
     })
@@ -311,7 +317,7 @@ export const EngineConfigSchema = z.object({
       timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
       maxElevation: z.number().min(10).max(90).default(38).meta({ label: 'max sun elevation°', step: 1 }),
       /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
-      minElevation: z.number().min(1).max(45).default(16).meta({ label: 'min sun elevation°', step: 0.5 }),
+      minElevation: z.number().min(1).max(45).default(26).meta({ label: 'min sun elevation°', step: 0.5 }),
       keys: z
         .array(
           z.object({

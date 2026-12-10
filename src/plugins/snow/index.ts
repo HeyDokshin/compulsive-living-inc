@@ -59,7 +59,7 @@ export default definePlugin({
       api.render.snowGoneChanged()
     })
 
-    const deep = (x: number, z: number) => api.interiors.outdoors && api.render.groundLift(x + 0.5, z + 0.5) >= cfg.least
+    const deep = (x: number, z: number) => api.interiors.outdoors && api.render.snowDepth(x + 0.5, z + 0.5) >= cfg.least
     api.registry('interactions').register({
       id: 'snow:clear',
       tool: '#core:shovels',

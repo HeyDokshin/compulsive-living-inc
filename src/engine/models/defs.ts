@@ -65,6 +65,14 @@ export const ModelDefSchema = z.looseObject({
   sdf: SdfDefSchema.optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
+  /** SDF models: leaves (or petals) sticking out all over (see leaves.ts): sprigs, a leaf's length in voxels, how much they stand up. */
+  leaves: z
+    .object({
+      count: z.number().int().min(1).max(2000),
+      size: z.number().min(0.1).max(4).default(1),
+      stand: z.number().min(0).max(1).default(0.45),
+    })
+    .optional(),
   /**
    * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
    * (furniture, crates, buildings), softly rounded for round ones with many small boxes (pots, vases,

@@ -7,7 +7,7 @@ import { Blockers } from '../src/engine/world/Blockers'
 import { fromCorner, Interiors, legacyCorners, originOf, ROOM_STRIDE, roomChunks, ROOMS_FROM } from '../src/engine/world/Interiors'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { WorldService } from '../src/engine/world/WorldService'
-import { moveBody } from '../src/plugins/player/physics'
+import { Walking } from '../src/engine/world/land/walk'
 import type { BlockDef, GameEvents, GameHooks, PrefabDef } from '../src/engine/types'
 import type { WorldGenStep } from '../src/engine/world/WorldGen'
 
@@ -146,16 +146,16 @@ describe('furniture', () => {
     expect(w.isSolid(4, 1, 4) && w.isFurniture(4, 1, 4)).toBe(true)
     expect(w.isFurniture(6, 1, 4)).toBe(false)
     // the engine's answer to `movement:blocked`: the cell on top of furniture is taken
-    const q = { solid: (x: number, y: number, z: number) => w.isSolid(x, y, z) || w.isFurniture(x, y - 1, z), liquid: () => false }
-    const rules = { step: 1, maxDrop: 1, gravity: 30, waterBlocks: true }
-    const body = { x: 3.5, y: 1, z: 4.5, vy: 0, grounded: true }
-    for (let i = 0; i < 20; i++) moveBody(body, { radius: 0.3, height: 1.6 }, rules, q, 0.1, 0, 1 / 60)
-    expect(body.y).toBe(1) // walked up to the table, not onto it
+    const ground = { top: (x: number, z: number) => w.surfaceY(x, z), thing: (x: number, z: number, y: number) => (w.isFurniture(x, y - 1, z) ? 0 : -1) }
+    const walk = new Walking(ground, { radius: 0.3, step: 1, drop: 1 })
+    const body = { x: 3.5, y: 1, z: 4.5 }
+    for (let i = 0; i < 20; i++) walk.move(body, 0.1, 0)
+    // walked up to the table, not onto it
     expect(body.x).toBeLessThan(3.75)
     // the same step of ground is climbed as before
-    const hill = { x: 5.5, y: 1, z: 4.5, vy: 0, grounded: true }
-    for (let i = 0; i < 10; i++) moveBody(hill, { radius: 0.3, height: 1.6 }, rules, q, 0.1, 0, 1 / 60)
-    expect(hill.y).toBe(2)
+    const hill = { x: 5.5, y: 1, z: 4.5 }
+    for (let i = 0; i < 10; i++) walk.move(hill, 0.1, 0)
+    expect(walk.floorAt(hill.x, hill.z)).toBe(2)
   })
 })
 

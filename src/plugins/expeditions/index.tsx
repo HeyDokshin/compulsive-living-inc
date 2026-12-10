@@ -254,8 +254,8 @@ export default definePlugin({
           for (let y = g - 3; y < g; y++) w.setBlock(x, y, z, 'core:water')
         }
       for (const tile of seaAround(b, cfg.seaFar, 32)) {
-        backdrop.push(api.render.blockSurface('core:sand', [tile], g - 3, { cull: true }))
-        backdrop.push(api.render.blockSurface('core:water', [tile], g - 0.125, { cull: true }))
+        backdrop.push(api.render.blockSurface('core:sand', [tile], g - 3, { cull: true, depth: 3 }))
+        backdrop.push(api.render.blockSurface('core:water', [tile], g - 0.125, { cull: true, depth: 3 }))
       }
       // the sea floor two blocks down, the land up to its height, the passage's roof
       for (let z = 0; z < l.d; z++)

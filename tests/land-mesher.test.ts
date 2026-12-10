@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { meshChunkRound, type RoundInput } from '../src/engine/world/mesher/roundMesher'
+import { LAND_PAD, meshLand, type LandInput } from '../src/engine/world/land/landMesher'
 
 const GRASS = 1
 const WATER = 2
@@ -13,17 +13,17 @@ const table = {
   detailTop: new Int16Array([-1, 0, -1, 2]),
   detailSide: new Int16Array([-1, 1, -1, 2]),
 }
-const round = { subdiv: 3, smoothAcross: 6, smoothUp: 0, keep: 0.62, ao: 0.4 }
+const land0 = { subdiv: 3, lip: 0.16, lipWidth: 0.4, lean: 0.09, foot: 0.16, turf: 0.6, turfMax: 1.3, shoreDrop: 0.3, shoreLean: 0.75, ao: 0.4 }
 const H = 12
-const PAD = 3
+const PAD = LAND_PAD
 
 /** A chunk of a world given by a block function over world coordinates. */
-function chunk(cx: number, block: (x: number, y: number, z: number) => number, r: RoundInput['round'] = round): RoundInput {
+function chunk(cx: number, block: (x: number, y: number, z: number) => number, r: LandInput['land'] = land0): LandInput {
   const PX = 16 + PAD * 2
   const vol = new Uint16Array(PX * PX * (H + 2))
   for (let y = 0; y < H; y++)
     for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = block(cx * 16 + x, y, z)
-  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, round: r, origin: [cx * 16, 0] }
+  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, land: r, origin: [cx * 16, 0] }
 }
 
 // ground up to y 4 (stands at 5), a 6×6 plateau one higher across the chunk border at x 16, a single block
@@ -34,9 +34,9 @@ const land = (x: number, y: number, z: number) => {
   return 0
 }
 
-describe('rounded island', () => {
-  const a = meshChunkRound(chunk(0, land)).opaque
-  const b = meshChunkRound(chunk(1, land)).opaque
+describe('the land', () => {
+  const a = meshLand(chunk(0, land)).opaque
+  const b = meshLand(chunk(1, land)).opaque
 
   it('keeps plateaus flat on top and rounds their outline', () => {
     const tops: number[] = []
@@ -62,7 +62,7 @@ describe('rounded island', () => {
 
   it('keeps a dug hole open, alone or in a row', () => {
     const dug = (x: number, y: number, z: number) => (y === 4 && ((x === 8 && z === 2) || (z === 14 && x >= 6 && x < 9)) ? 0 : land(x, y, z))
-    const m = meshChunkRound(chunk(0, dug)).opaque
+    const m = meshLand(chunk(0, dug)).opaque
     for (const [hx, hz] of [
       [8.5, 2.5],
       [7.5, 14.5],
@@ -105,8 +105,10 @@ describe('rounded island', () => {
         top++
         expect(a.detail![v]).toBe(0)
         expect(a.color[v * 3 + 1]).toBeGreaterThan(a.color[v * 3]!) // green
-      } else if (a.normal[v * 3 + 1]! < 0.5) {
-        expect(a.detail![v]).toBe(1)
+      } else if (a.bank![v] === 1) {
+        // the turf hangs over the bare side
+        expect(a.detail![v]).toBe(0)
+        expect(a.mat2![v * 2]).toBe(1)
       }
     }
     // walls stand up: many triangles face sideways
@@ -123,7 +125,7 @@ describe('rounded island', () => {
 
   it('draws water where it meets air, not inside the bed', () => {
     const pond = (x: number, y: number, z: number) => (y <= 3 ? GRASS : y === 4 && (x < 6 || x > 10 || z < 6 || z > 10) ? GRASS : y === 4 ? WATER : 0)
-    const out = meshChunkRound(chunk(0, pond))
+    const out = meshLand(chunk(0, pond))
     const w = out.transparent
     expect(w.index.length).toBeGreaterThan(0)
     for (let v = 0; v < w.position.length / 3; v++) {
@@ -133,10 +135,10 @@ describe('rounded island', () => {
   })
 
   describe('borders between materials', () => {
-    const organic = { ...round, edgeWarp: 0.45, edgeScale: 0.35 }
+    const organic = { ...land0, edgeWarp: 0.45, edgeScale: 0.35 }
     // a lawn and a beach, the border a straight line along x = 24 (inside chunk 1)
     const beach = (x: number, y: number) => (y <= 4 ? (x >= 24 ? SAND : GRASS) : 0)
-    const m = meshChunkRound(chunk(1, beach, organic)).opaque
+    const m = meshLand(chunk(1, beach, organic)).opaque
     /** Which material a top vertex shows (as the shader decides, without the fine noise). */
     const shows = (v: number) => {
       const lo = m.detail![v]!
@@ -165,8 +167,8 @@ describe('rounded island', () => {
         const slot = shows(v)
         if (x < 21) expect(slot).toBe(0) // grass
         if (x > 27) expect(slot).toBe(2) // sand
-        if (x > 24.3 && slot === 0) grassOnSand++
-        if (x < 23.7 && slot === 2) sandOnGrass++
+        if (x > 24.1 && slot === 0) grassOnSand++
+        if (x < 23.9 && slot === 2) sandOnGrass++
       }
       // tongues both ways: not a ruler line on the cells
       expect(grassOnSand).toBeGreaterThan(0)
@@ -174,11 +176,11 @@ describe('rounded island', () => {
     })
 
     it('draws the same borders every time and across chunk borders', () => {
-      const again = meshChunkRound(chunk(1, beach, organic)).opaque
+      const again = meshLand(chunk(1, beach, organic)).opaque
       expect([...again.mat2!]).toEqual([...m.mat2!])
       expect([...again.color2!]).toEqual([...m.color2!])
       // chunk 2 shares the border x = 32 with chunk 1: the same pair and share there
-      const next = meshChunkRound(chunk(2, beach, organic)).opaque
+      const next = meshLand(chunk(2, beach, organic)).opaque
       const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`
       const there = new Map<string, number>()
       for (let v = 0; v < next.position.length / 3; v++) there.set(key(next.position[v * 3]! + 16, next.position[v * 3 + 1]!, next.position[v * 3 + 2]!), v)
@@ -206,7 +208,7 @@ describe('water depth and wet shores', () => {
     if (y <= 3) return WATER
     return 0
   }
-  const out = meshChunkRound(chunk(0, pond))
+  const out = meshLand(chunk(0, pond))
 
   it('tells the water how deep it is over its bed', () => {
     const w = out.transparent
@@ -244,58 +246,44 @@ describe('water depth and wet shores', () => {
   })
 })
 
-describe('bevelled terraces', () => {
-  // a straight step one block high along x = 8 (world), far from the plateau's corners
-  const step = (x: number, y: number) => (y <= 4 || (y === 5 && x < 8) ? GRASS : 0)
-  /** Normals' y of the step's vertices (at z ≈ 8) by x, and their colours' green share. */
-  const profile = (bevel: number) => {
-    const m = meshChunkRound(chunk(0, step, { ...round, bevel })).opaque
-    const wall: number[] = []
-    const seams: number[] = []
-    for (let v = 0; v < m.position.length / 3; v++) {
-      const x = m.position[v * 3]!
-      const y = m.position[v * 3 + 1]!
-      if (Math.abs(m.position[v * 3 + 2]! - 8) > 0.4) continue
-      if (Math.abs(x - 8) < 0.05 && y > 5.2 && y < 5.8) wall.push(m.normal[v * 3 + 1]!)
-      if (Math.abs(x - 8) > 1.5) seams.push(m.normal[v * 3 + 1]!)
-    }
-    return { wall: Math.max(...wall), flat: Math.min(...seams) }
-  }
+describe('terraces', () => {
+  // a straight step two blocks high along x = 8 (world), into chunk 1 along z = 8 in the second
+  const step = (x: number, y: number) => (y <= 4 || (y <= 6 && x < 8) ? GRASS : 0)
+  const m = meshLand(chunk(0, step)).opaque
+  const rows = [...Array(m.position.length / 3).keys()].filter((v) => m.bank![v] === 1 && Math.abs(m.position[v * 3 + 2]! - 8) < 0.4)
 
-  it('turns the wall of a step sideways; flat ground stays flat', () => {
-    const soft = profile(0)
-    const crisp = profile(0.85)
-    expect(soft.wall).toBeGreaterThan(0.5)
-    expect(crisp.wall).toBeLessThan(0.35)
-    expect(crisp.flat).toBeGreaterThan(0.98)
-  })
-
-  it('gives the wall its side colour', () => {
-    const m = meshChunkRound(chunk(0, step, { ...round, bevel: 0.85 })).opaque
-    for (let v = 0; v < m.position.length / 3; v++) {
-      const x = m.position[v * 3]!
-      const y = m.position[v * 3 + 1]!
-      if (Math.abs(x - 8) > 0.05 || y < 5.2 || y > 5.8) continue
-      // side colour (0.7, 0.5, 0.3) rather than top (0.4, 0.8, 0.3): more red than green
-      expect(m.color[v * 3]!).toBeGreaterThan(m.color[v * 3 + 1]!)
+  it('lean out from their edge, never far', () => {
+    expect(rows.length).toBeGreaterThan(0)
+    for (const v of rows) {
+      expect(m.position[v * 3]!).toBeGreaterThan(7.99)
+      expect(m.position[v * 3]!).toBeLessThan(8.43)
+      expect(m.normal[v * 3 + 1]!).toBeLessThan(0.75)
     }
   })
 
-  it('shades the same across a chunk border (normals see the faces next door)', () => {
-    // a step along z = 8 that runs from chunk 0 into chunk 1
+  it('are turf above and bare earth below', () => {
+    const high = rows.filter((v) => m.position[v * 3 + 1]! > 6.5)
+    const low = rows.filter((v) => m.position[v * 3 + 1]! < 5.3)
+    expect(high.length).toBeGreaterThan(0)
+    expect(low.length).toBeGreaterThan(0)
+    for (const v of high) expect(m.mat2![v * 2 + 1]!).toBeLessThan(0.5)
+    for (const v of low) expect(m.mat2![v * 2 + 1]!).toBeGreaterThan(0.5)
+  })
+
+  it('run the swells of the ground through, the same either side of a chunk border', () => {
     const stepZ = (_x: number, y: number, z: number) => (y <= 4 || (y === 5 && z < 8) ? GRASS : 0)
-    const a = meshChunkRound(chunk(0, stepZ, { ...round, bevel: 0.85 })).opaque
-    const b = meshChunkRound(chunk(1, stepZ, { ...round, bevel: 0.85 })).opaque
-    const at = (m: typeof a, x: number) => {
-      let best = -1
-      let bestD = Infinity
-      for (let v = 0; v < m.position.length / 3; v++) {
-        const d = Math.abs(m.position[v * 3]! - x) + Math.abs(m.position[v * 3 + 2]! - 8) + Math.abs(m.position[v * 3 + 1]! - 5.5)
-        if (d < bestD) ((bestD = d), (best = v))
-      }
-      return m.normal[best * 3 + 1]!
+    const wavy = { ...land0, swell: 0.1, swellScale: 0.3 }
+    const a = meshLand(chunk(0, stepZ, wavy)).opaque
+    const b = meshLand(chunk(1, stepZ, wavy)).opaque
+    const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`
+    const there = new Set<string>()
+    for (let v = 0; v < b.position.length; v += 3) there.add(key(b.position[v]! + 16, b.position[v + 1]!, b.position[v + 2]!))
+    let edge = 0
+    for (let v = 0; v < a.position.length; v += 3) {
+      if (a.position[v]! < 16.1) continue
+      edge++
+      expect(there.has(key(a.position[v]!, a.position[v + 1]!, a.position[v + 2]!))).toBe(true)
     }
-    // the last wall vertex of chunk 0 and the first of chunk 1 (local x 15.8 and -0.2 ≈ the same line)
-    expect(Math.abs(at(a, 15.83) - at(b, -0.17))).toBeLessThan(0.05)
+    expect(edge).toBeGreaterThan(10)
   })
 })

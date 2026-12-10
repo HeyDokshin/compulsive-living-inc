@@ -1,3 +1,6 @@
+import type { Cell } from '../world/path'
+import type { PathSpec } from '../world/WalkService'
+import type { Walking, WalkRules } from '../world/land/walk'
 import type { ZodType } from 'zod'
 import type * as THREE from 'three'
 import type { World } from 'miniplex'
@@ -169,7 +172,7 @@ export interface PluginApi {
      * `block` (its colour and close-up material), with a ragged edge where the wear passes about half.
      * Keep the array and call `wearChanged()` after changing it; `null` removes the wear.
      */
-    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string }): void
+    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string; color?: string }): void
     /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
     wearChanged(): void
     /**
@@ -179,11 +182,13 @@ export interface PluginApi {
     setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void
     snowGoneChanged(): void
     /**
-     * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
-     * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
+     * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
+     * ground's soft swells and the snow's slabs in winter (0 in rooms). Entities are drawn on it already; markers and
      * things a plugin draws itself on the ground add it.
      */
     groundLift(x: number, z: number): number
+    /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
+    snowDepth(x: number, z: number): number
     /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
@@ -222,9 +227,10 @@ export interface PluginApi {
     /**
      * Flat surfaces textured like a block's top; follows atlas changes. Rects are [x0, z0, x1, z1]
      * or [x0, z0, x1, z1, cellSize] — split big areas into cells so world curvature bends them.
+     * Water and its bed: `depth`, how deep it is (blocks), for their colour.
      * Added to the scene and removed on unload.
      */
-    blockSurface(blockId: string, rects: SurfaceRect[], y: number, opts?: { transparent?: boolean; cull?: boolean }): THREE.Mesh
+    blockSurface(blockId: string, rects: SurfaceRect[], y: number, opts?: { transparent?: boolean; cull?: boolean; depth?: number }): THREE.Mesh
   }
 
   /** The voxel island. Coordinates are block units; a block occupies [x, x+1). */
@@ -269,6 +275,21 @@ export interface PluginApi {
     regenerateSoon(): void
     /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
     readonly voxels: VoxelWorld
+  }
+
+  /**
+   * Walking on the land of the world being played (the island, a room): one set of rules for the
+   * player, villagers and scenes, along the land's outline as it is drawn.
+   */
+  walk: {
+    /** The height one stands at in a cell; null in water, or where something stands. */
+    stand(x: number, z: number): number | null
+    /** The height walked at, at a point: the ground's steps where they are drawn. */
+    floorAt(x: number, z: number): number
+    /** The way from a cell (left out) to a cell (or any that will do), round whatever is in the way; null — none. */
+    path(from: Cell, spec: PathSpec): Cell[] | null
+    /** A body of these measures, to be moved against the land and what stands on it (`rules` may change later). */
+    walker(rules: WalkRules): Walking
   }
 
   /**

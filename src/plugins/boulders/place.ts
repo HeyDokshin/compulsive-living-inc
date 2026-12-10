@@ -27,6 +27,10 @@ export interface BoulderRules {
   raisedBank: number
   shore: number
   beach: number
+  /** Rocky stretches of the beaches: their share (0…1), the chance there, and their size (a share of `size`). */
+  rocky: number
+  rockyChance: number
+  rockyScale: number
   /** Chance of a rock per cliff cell side (cliffs at least `cliffHeight` blocks high). */
   cliff: number
   cliffHeight: number
@@ -36,6 +40,8 @@ export interface BoulderRules {
   beachScale: number
   /** How far a rock may reach over ground one walks on (blocks): nobody should stand inside one. */
   overhang: number
+  /** The same at the foot of a cliff. */
+  cliffOut: number
   /** How much sizes vary (0…1). */
   sizeJitter: number
   /** Chance of a smaller second rock beside one. */
@@ -99,7 +105,7 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
   const { sizeX, sizeZ } = g
   const blocked = (i: number) => !!g.blocked && g.blocked[i] === 1
   /** Does a rock there reach too far over a cell one can stand in, or at all into something standing? */
-  const over = (cx: number, y: number, cz: number, size: number): boolean => {
+  const over = (cx: number, y: number, cz: number, size: number, out: number): boolean => {
     const half = size / 2
     for (let z = Math.floor(cz - half); z <= Math.floor(cz + half); z++)
       for (let x = Math.floor(cx - half); x <= Math.floor(cx + half); x++) {
@@ -111,7 +117,7 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
         // how deep the rock's outline goes into the cell
         const gapX = Math.max(0, x - cx, cx - x - 1)
         const gapZ = Math.max(0, z - cz, cz - z - 1)
-        if (half - Math.hypot(gapX, gapZ) > (solid ? 0 : r.overhang) + 1e-6) return true
+        if (half - Math.hypot(gapX, gapZ) > (solid ? 0 : out) + 1e-6) return true
       }
     return false
   }
@@ -139,8 +145,9 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
             chance = r.raisedBank
             size = r.size
           } else if (g.sand[j] === 1) {
-            chance = r.beach
-            size = r.size * r.beachScale
+            const rocky = r.rocky > 0 && noise(x * r.clusterScale + 31, z * r.clusterScale - 17, seed) > 1 - r.rocky
+            chance = rocky ? r.rockyChance : r.beach
+            size = r.size * (rocky ? r.rockyScale : r.beachScale)
           } else {
             chance = r.shore
             size = r.size * r.shoreScale
@@ -161,11 +168,12 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
         // on the cell's side towards the land, wandering along it: in the water a little off the bank
         // (over the bank's rounded lip only), at a cliff sunk into its face (the ground below stays free)
         const along = (cellHash(x, z, s + 16, seed) - 0.5) * 0.7
-        const off = wet ? Math.min(0.5 - size * 0.22, 0.5 - size / 2 + r.overhang) : Math.max(0.5 + size * 0.12, 0.5 + size / 2 - r.overhang)
+        const off = wet ? Math.min(0.5 - size * 0.22, 0.5 - size / 2 + r.overhang) : Math.max(0.5 + size * 0.12, 0.5 + size / 2 - r.cliffOut)
+        const reach = wet ? r.overhang : r.cliffOut
         const cx = x + 0.5 + dx * off + dz * along
         const cz = z + 0.5 + dz * off + dx * along
         // round a corner of the bank it may still come over someone's ground, or something standing there
-        if (over(cx, y, cz, size)) continue
+        if (over(cx, y, cz, size, reach)) continue
         out.push(rock(cx, y, cz, size, x, z, s, seed, r.shapes))
         if (cellHash(x, z, s + 24, seed) < r.companion) {
           // a cluster: 1–2 smaller companion stones nestled beside the main boulder
@@ -173,12 +181,12 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
           const side = cellHash(x, z, s + 32, seed) < 0.5 ? -1 : 1
           const bx = cx - dx * size * 0.34 + dz * side * size * 0.52
           const bz = cz - dz * size * 0.34 + dx * side * size * 0.52
-          if (!over(bx, y, bz, k)) out.push(rock(bx, y - size * 0.06, bz, k, x, z, s + 40, seed, r.shapes))
+          if (!over(bx, y, bz, k, reach)) out.push(rock(bx, y - size * 0.06, bz, k, x, z, s + 40, seed, r.shapes))
           if (cellHash(x, z, s + 36, seed) < r.companion * 0.85) {
             const k2 = size * 0.34
             const ex = cx - dx * size * 0.28 - dz * side * size * 0.44
             const ez = cz - dz * size * 0.28 - dx * side * size * 0.44
-            if (!over(ex, y, ez, k2)) out.push(rock(ex, y - size * 0.1, ez, k2, x, z, s + 44, seed, r.shapes))
+            if (!over(ex, y, ez, k2, reach)) out.push(rock(ex, y - size * 0.1, ez, k2, x, z, s + 44, seed, r.shapes))
           }
         }
       }
