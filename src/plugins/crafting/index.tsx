@@ -250,12 +250,14 @@ export default definePlugin({
     }
     api.events.on('onboarding:stage', ({ stage }) => stage === 'done' && later())
     api.events.on('interior:changed', ({ id }) => id === null && !api.time.claimed(LESSON) && later())
-    api.events.on('session:started', () => {
+    api.events.on('session:started', ({ loaded }) => {
       lessonOn = false
       if (!api.save.hasData) before = false
       if (before) api.time.claim(LESSON)
-      if (!api.time.claimed(LESSON)) later()
+      // a new island is saved before its first day begins: on a slow device the lesson would get in first
+      if (loaded && !api.time.claimed(LESSON)) later()
     })
+    api.events.on('session:created', () => !api.time.claimed(LESSON) && later())
     api.onDispose(() => clearTimeout(lessonTimer))
 
     api.commands.register({

@@ -12,7 +12,7 @@ import { gameUrl } from './walk'
 const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
 
 type G = {
-  title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
+  title: { visible: { value: boolean }; create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number; w: number; d: number } }
@@ -68,7 +68,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
 
   await offline(page)
   await page.goto(gameUrl(false)) // the day's summary after the kit is part of the first day
-  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
+  // the title is up: an island asked for before that would end up behind it
+  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.title?.visible?.value, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
 
   // the atelier, in its studio; the kit is not in the pockets
