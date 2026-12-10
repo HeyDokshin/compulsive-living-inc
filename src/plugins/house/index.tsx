@@ -374,23 +374,6 @@ export default definePlugin({
 
     // --- outside: the house and the mailbox --------------------------------------------------------
     const homes = () => [...api.entities.world.with('home', 'transform')]
-    const grass = (x: number, zz: number) => {
-      const y = api.world.surfaceY(x, zz)
-      return y === api.world.ground && api.world.getBlock(x, y - 1, zz) === 'core:grass' && api.world.getBlock(x, y, zz) === api.world.AIR ? y : null
-    }
-    const plotAt = (x0: number, z0: number): number | null => {
-      const base = grass(x0, z0)
-      if (base === null) return null
-      for (let dz = 0; dz < cfg.size + cfg.frontRows; dz++)
-        for (let dx = 0; dx < cfg.size + 1; dx++) {
-          const y = grass(x0 + dx, z0 + dz)
-          if (y === null || y !== base || api.world.blockerAt(x0 + dx, z0 + dz)) return null
-        }
-      const r = cfg.clearance
-      for (let dz = -r; dz < cfg.size + cfg.frontRows + r; dz++)
-        for (let dx = -r; dx < cfg.size + 1 + r; dx++) if ((api.world.blockerAt(x0 + dx, z0 + dz)?.blocker?.w ?? 1) > 1) return null
-      return base
-    }
     const houseModel = () => ({
       shape: 'voxel' as const,
       ref: levelDef()?.model ?? 'house:house_1',
@@ -399,46 +382,35 @@ export default definePlugin({
       anchor: 'bottom' as const,
     })
     const placeHouse = () => {
-      const cx = Math.floor(api.world.sizeX / 2 - cfg.size / 2)
-      const cz = Math.floor(api.world.sizeZ / 2 - cfg.size / 2)
-      for (let r = 4; r < api.world.sizeX / 2; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x0 = cx + dx
-            const z0 = cz + dz
-            const y = plotAt(x0, z0)
-            if (y === null) continue
-            for (const e of [...api.entities.world.with('transform')]) {
-              const ex = Math.floor(e.transform.x)
-              const ez = Math.floor(e.transform.z)
-              if (ex >= x0 && ex <= x0 + cfg.size && ez >= z0 && ez < z0 + cfg.size + cfg.frontRows && !e.inventory) api.entities.despawn(e)
-            }
-            const home = api.entities.spawn({
-              name: 'Мой дом',
-              transform: { x: x0 + cfg.size / 2, y, z: z0 + cfg.size / 2, rotY: 0 },
-              model: houseModel(),
-              blocker: { w: cfg.size, d: cfg.size, h: 5 },
-              home: {},
-            })
-            api.entities.spawn({
-              name: 'Почтовый ящик',
-              transform: { x: x0 + cfg.size + 0.5, y, z: z0 + cfg.size + 0.5, rotY: 0 },
-              model: {
-                shape: 'voxel',
-                ref: 'house:mailbox',
-                size: [1, 1, 1],
-                color: '#6aa0d8',
-                anchor: 'bottom',
-              },
-              blocker: { w: 1, d: 1, h: 2 },
-              blobShadow: { radius: 0.3, opacity: 0.2 },
-              mailbox: {},
-            })
-            return home
-          }
-      return null
+      // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
+      const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.size / 2, z: api.world.sizeZ / 2 - cfg.size / 2 }, spec, 4)
+      if (!plot) return null
+      api.placement.clear(plot, spec)
+      const home = api.entities.spawn({
+        name: 'Мой дом',
+        transform: { x: plot.x + cfg.size / 2, y: plot.y, z: plot.z + cfg.size / 2, rotY: 0 },
+        model: houseModel(),
+        blocker: { w: cfg.size, d: cfg.size, h: 5 },
+        home: {},
+      })
+      api.entities.spawn({
+        name: 'Почтовый ящик',
+        transform: { x: plot.x + cfg.size + 1.5, y: plot.y, z: plot.z + cfg.size + 0.5, rotY: 0 },
+        model: {
+          shape: 'voxel',
+          ref: 'house:mailbox',
+          size: [1, 1, 1],
+          color: '#6aa0d8',
+          anchor: 'bottom',
+        },
+        blocker: { w: 1, d: 1, h: 2 },
+        blobShadow: { radius: 0.3, opacity: 0.2 },
+        mailbox: {},
+      })
+      return home
     }
+    api.placement.mark('mailbox', 'building')
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
     })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxHits, canStand, gaitOf, moveBody, steer, unstick, type Body, type WorldQuery } from '../src/plugins/player/physics'
+import { boxHits, canStand, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type WorldQuery } from '../src/plugins/player/physics'
 
 /** Tiny world: ground height per column (solid below), optional water columns. */
 function world(heights: Record<string, number>, water = new Set<string>(), base = 1): WorldQuery {
@@ -106,6 +106,22 @@ describe('getting out of things', () => {
     const b = body(0.5, 1, 0.5)
     expect(unstick(b, shape, rules, walled, 1, 0.2)).toBe(false)
     expect(b.x).toBe(0.5)
+  })
+
+  it('too deep to step out: goes to the nearest free cell one can walk away from', () => {
+    // a 9 × 9 house built over the player, with a courtyard one cell big beside its wall
+    const ground = world({})
+    const house = (x: number, z: number) => x >= -4 && x <= 4 && z >= -4 && z <= 4 && !(x === 1 && z === 0)
+    const q: WorldQuery = { solid: (x, y, z) => (house(x, z) && y < 5) || ground.solid(x, y, z), liquid: ground.liquid }
+    const b = body(0.2, 1, 0.5)
+    expect(unstick(b, shape, rules, { ...q, solid: (x, y, z) => house(x, z) || q.solid(x, y, z) || (x === 1 && z === 0) }, 2.5, 0.2)).toBe(false)
+    expect(nearestStand(b, shape, rules, q, 20, (x, z) => (house(x, z) ? -1 : 1))).toBe(true)
+    expect(boxHits(q, shape, b.x, b.y, b.z)).toBe(false)
+    expect(Math.max(Math.abs(b.x - 0.5), Math.abs(b.z - 0.5))).toBe(5)
+    // nowhere at all: stays
+    const c = body(0.5, 1, 0.5)
+    expect(nearestStand(c, shape, rules, q, 3, () => -1)).toBe(false)
+    expect(c.x).toBe(0.5)
   })
 })
 

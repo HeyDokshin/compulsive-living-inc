@@ -464,8 +464,11 @@ function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): 
       if (nearWater) spots.push([x, y, z])
     }
   }
-  for (let i = 0; i < cfg.shells && spots.length; i++) {
+  for (let left = cfg.shells; left > 0 && spots.length;) {
     const [x, y, z] = spots.splice(Math.floor(rand() * spots.length), 1)[0]!
+    // shells are washed up by the water: the one thing that belongs at its edge
+    if (api.placement.fits(x, z, { shore: true }) === null) continue
+    left--
     service.spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
   }
 }

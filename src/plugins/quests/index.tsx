@@ -296,29 +296,20 @@ export default definePlugin({
 
     // --- the island board ------------------------------------------------------------------------------
     const boards = () => [...api.entities.world.with('questBoard', 'transform')]
+    api.placement.mark('questBoard', 'building')
     const placeBoard = () => {
-      if (!api.services.has('decor:pieces')) return null
-      const decor = api.services.get('decor:pieces')
-      const cx = Math.floor(api.world.sizeX / 2) + cfg.boardX
-      const cz = Math.floor(api.world.sizeZ / 2) + cfg.boardZ
-      for (let r = 0; r < 30; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x = cx + dx
-            const z = cz + dz
-            const y = decor.freeCell(x, z)
-            if (y === null || decor.freeCell(x, z + 1) === null || decor.freeCell(x, z - 1) === null) continue
-            return api.entities.spawn({
-              name: 'Доска острова',
-              transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 },
-              model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
-              blocker: { w: 1, d: 1, h: 2 },
-              blobShadow: { radius: 0.5, opacity: 0.2 },
-              questBoard: {},
-            })
-          }
-      return null
+      const spec = { building: true, ground: ['#core:ground'] }
+      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
+      if (!at) return null
+      api.placement.clear(at, spec)
+      return api.entities.spawn({
+        name: 'Доска острова',
+        transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
+        model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
+        blocker: { w: 1, d: 1, h: 2 },
+        blobShadow: { radius: 0.5, opacity: 0.2 },
+        questBoard: {},
+      })
     }
     api.events.on('session:started', () => {
       if (!boards().length && !placeBoard()) api.log.warn('no place for the island board')
@@ -393,31 +384,18 @@ export default definePlugin({
     })
     const build = (p: ProjectDef): boolean => (p.build === 'fountain' ? buildFountain() : buildPier())
     const buildFountain = () => {
-      const cx = Math.floor(api.world.sizeX / 2)
-      const cz = Math.floor(api.world.sizeZ / 2) + 6
-      const decor = api.services.has('decor:pieces') ? api.services.get('decor:pieces') : null
-      const free = (x: number, z: number, y: number) => (decor ? decor.freeCell(x, z) === y : api.world.surfaceY(x, z) === y)
-      for (let r = 0; r < 30; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x0 = cx + dx
-            const z0 = cz + dz
-            const y = decor?.freeCell(x0, z0) ?? null
-            if (y === null) continue
-            let ok = true
-            for (let k = 0; k < 9 && ok; k++) ok = free(x0 + (k % 3), z0 + Math.floor(k / 3), y)
-            if (!ok) continue
-            api.entities.spawn({
-              name: 'Фонтан',
-              transform: { x: x0 + 1.5, y, z: z0 + 1.5, rotY: 0 },
-              model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
-              blocker: { w: 3, d: 3, h: 2 },
-              fountain: {},
-            })
-            return true
-          }
-      return false
+      const spec = { w: 3, d: 3, ground: ['#core:ground'] }
+      const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2), z: Math.floor(api.world.sizeZ / 2) + 6 }, spec)
+      if (!at) return false
+      api.placement.clear(at, spec)
+      api.entities.spawn({
+        name: 'Фонтан',
+        transform: { x: at.x + 1.5, y: at.y, z: at.z + 1.5, rotY: 0 },
+        model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
+        blocker: { w: 3, d: 3, h: 2 },
+        fountain: {},
+      })
+      return true
     }
     const buildPier = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
@@ -435,8 +413,8 @@ export default definePlugin({
             [0, 1],
             [0, -1],
           ] as const) {
-            // straight out to sea, two cells wide
-            let ok = true
+            // straight out to sea, two cells wide, from beach nothing stands on
+            let ok = !api.world.blockerAt(x, z) && !api.world.blockerAt(x + dz, z + dx)
             for (let k = 1; k <= cfg.pierLength && ok; k++)
               ok = water.kindAt(x + dx * k, z + dz * k) === 'sea' && water.kindAt(x + dx * k + dz, z + dz * k + dx) === 'sea'
             const d = Math.hypot(x - cx, z - cz)

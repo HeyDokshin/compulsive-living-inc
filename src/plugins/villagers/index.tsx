@@ -5,7 +5,7 @@
  * things, become friends (5 hearts → a photo), move in every few days and sometimes think about
  * moving away.
  */
-import { definePlugin, findPath, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, findPath, ringSearch, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { setupHomes } from './homes'
 import { activityAt, fill, hearts, lettersDue, MAX_POINTS, pickLine, type LetterTopic, type LineDef } from './talk'
@@ -113,6 +113,9 @@ declare module '@sdk' {
 
 const Config = z.object({
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
+  /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
+  homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
+  homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
   maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
@@ -316,49 +319,38 @@ export default definePlugin({
     }
     const door = (home: Entity) => ({ x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z) + 2 })
 
-    const grass = (x: number, zz: number) => {
-      const y = api.world.surfaceY(x, zz)
-      return y === api.world.ground && api.world.getBlock(x, y - 1, zz) === 'core:grass' && api.world.getBlock(x, y, zz) === api.world.AIR ? y : null
-    }
     /** A flat 3 × 3 plot with a free row in front, away from other buildings and homes. */
-    const plotAt = (x0: number, z0: number): number | null => {
-      const base = grass(x0, z0)
-      if (base === null) return null
-      for (let dz = 0; dz < 4; dz++)
-        for (let dx = 0; dx < 3; dx++) {
-          const y = grass(x0 + dx, z0 + dz)
-          if (y === null || y !== base || api.world.blockerAt(x0 + dx, z0 + dz)) return null
-        }
-      for (let dz = -3; dz < 7; dz++) for (let dx = -3; dx < 6; dx++) if ((api.world.blockerAt(x0 + dx, z0 + dz)?.blocker?.w ?? 1) > 1) return null
-      for (const h of homes) if (Math.hypot(h.transform.x - (x0 + 1.5), h.transform.z - (z0 + 1.5)) < 8) return null
-      return base
-    }
     const placeHome = (v: VillagerDef): Entity | null => {
       const cx = Math.floor(api.world.sizeX / 2)
       const cz = Math.floor(api.world.sizeZ / 2)
-      let seed = (api.world.seed ^ Math.imul(v.id.length * 977 + v.id.charCodeAt(v.id.length - 1), 0x9e3779b1)) >>> 0
-      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-      for (let tries = 0; tries < 900; tries++) {
-        const a = rand() * Math.PI * 2
-        const d = 10 + rand() * 34
-        const x0 = Math.floor(cx + Math.cos(a) * d)
-        const z0 = Math.floor(cz + Math.sin(a) * d)
-        const y = plotAt(x0, z0)
-        if (y === null) continue
-        for (const e of [...api.entities.world.with('transform')]) {
-          const ex = Math.floor(e.transform.x)
-          const ez = Math.floor(e.transform.z)
-          if (ex >= x0 && ex < x0 + 3 && ez >= z0 && ez < z0 + 4 && !e.inventory) api.entities.despawn(e)
+      const spec = { w: 3, d: 3, front: 1, ground: ['core:grass'], level: api.world.ground, apart: cfg.homeClearance }
+      const first = (api.world.seed ^ Math.imul(v.id.length * 977 + v.id.charCodeAt(v.id.length - 1), 0x9e3779b1)) >>> 0
+      const plot = api.placement.relax((fits) => {
+        const ok = (x: number, z: number) => {
+          for (const h of homes) if (Math.hypot(h.transform.x - (x + 1.5), h.transform.z - (z + 1.5)) < cfg.homeSpacing) return false
+          return fits(x, z, spec) !== null
         }
-        return api.entities.spawn({
-          name: `Дом: ${v.name}`,
-          transform: { x: x0 + 1.5, y, z: z0 + 1.5, rotY: 0 },
-          model: { shape: 'voxel', ref: 'villagers:house', palette: v.house, size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
-          blocker: { w: 3, d: 3, h: 4 },
-          villagerHome: { id: v.id },
-        })
-      }
-      return null
+        // somewhere around the middle of the island; on a crowded one, wherever there is room
+        let seed = first
+        const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+        for (let tries = 0; tries < 900; tries++) {
+          const a = rand() * Math.PI * 2
+          const d = 10 + rand() * 34
+          const x = Math.floor(cx + Math.cos(a) * d)
+          const z = Math.floor(cz + Math.sin(a) * d)
+          if (ok(x, z)) return { x, z }
+        }
+        return ringSearch(cx, cz, 10, Math.max(cx, cz), ok)
+      })
+      if (!plot) return null
+      api.placement.clear(plot, spec)
+      return api.entities.spawn({
+        name: `Дом: ${v.name}`,
+        transform: { x: plot.x + 1.5, y: api.world.ground, z: plot.z + 1.5, rotY: 0 },
+        model: { shape: 'voxel', ref: 'villagers:house', palette: v.house, size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
+        blocker: { w: 3, d: 3, h: 4 },
+        villagerHome: { id: v.id },
+      })
     }
     const FUR_KEYS = ['s', 'S', 'd', 'n', 'i', 'w', 'y'] as const
     /** Compose a villager's modular rig parts, palette & hand prop for a given outfit id. */
@@ -401,12 +393,14 @@ export default definePlugin({
     }
 
     const spawnBody = (v: VillagerDef, home: Entity) => {
-      const d = door(home)
+      // on the doorstep, or as near to it as there is room to stand
+      const step = door(home)
+      const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: api.world.surfaceY(step.x, step.z) }
       const s = v.scale ?? 1
       const { parts, palette, prop, skin } = dressOf(v, resident(v.id)?.outfit)
       return api.entities.spawn({
         name: v.name,
-        transform: { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5, rotY: 0 },
+        transform: { x: d.x + 0.5, y: d.y, z: d.z + 0.5, rotY: 0 },
         model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
         blobShadow: { radius: 0.38 * s, opacity: 0.34 },

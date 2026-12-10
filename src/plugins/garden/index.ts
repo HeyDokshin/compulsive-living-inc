@@ -145,6 +145,9 @@ export default definePlugin({
       return y
     }
 
+    /** Where a flower comes up by itself: free soil, off the edges and out of the buildings' way. */
+    const wildAt = (x: number, z: number): number | null => (api.placement.fits(x, z) === null ? null : soilAt(x, z))
+
     // --- wild patches on a new island ---------------------------------------------------------
     const spawnWild = () => {
       const w = api.world
@@ -155,14 +158,14 @@ export default definePlugin({
       for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {
         const cx = 6 + Math.floor(rand() * (w.sizeX - 12))
         const cz = 6 + Math.floor(rand() * (w.sizeZ - 12))
-        if (soilAt(cx, cz) === null) continue
+        if (wildAt(cx, cz) === null) continue
         const s = all[p % all.length]!
         const color = s.base[Math.floor(rand() * s.base.length)]!
         let n = 0
         for (let k = 0; k < 14 && n < 5; k++) {
           const x = cx + Math.floor(rand() * 5) - 2
           const z = cz + Math.floor(rand() * 5) - 2
-          const y = soilAt(x, z)
+          const y = wildAt(x, z)
           if (y === null) continue
           spawnFlower(s.id, rand() < 0.75 ? color : s.base[Math.floor(rand() * s.base.length)]!, x, y, z)
           n++
@@ -216,7 +219,7 @@ export default definePlugin({
         if (!partners.length || !spots.length || !s) continue
         const partner = partners[Math.floor(Math.random() * partners.length)]!
         for (const [x, z] of spots.sort(() => Math.random() - 0.5)) {
-          const y = soilAt(x, z)
+          const y = wildAt(x, z)
           if (y === null) continue
           const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, Math.random)
           at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z))

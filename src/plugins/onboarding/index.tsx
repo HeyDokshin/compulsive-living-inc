@@ -216,7 +216,7 @@ export default definePlugin({
       // a sign at the foot of the pier, on the beach beside it
       const sx = l.x - l.dz
       const sz = l.z - l.dx
-      if (cellOf(sx, sz) === 'sand')
+      if (cellOf(sx, sz) === 'sand' && api.placement.fits(sx, sz, { shore: true }) !== null)
         api.entities.spawn({
           name: 'Табличка у причала',
           transform: { x: sx + 0.5, y: api.world.surfaceY(sx, sz), z: sz + 0.5, rotY: Math.atan2(-l.dx, -l.dz) },
@@ -510,7 +510,7 @@ export default definePlugin({
             const z = Math.floor(kapa.z) + dz
             const y = api.world.surfaceY(x, z)
             if (y <= 0 || liquid(x, y, z) || liquid(x, y - 1, z) || api.world.blockerAt(x, z) || Math.abs(y - kapa.y) > 0.5) continue
-            if (api.world.getBlock(x, y - 1, z) === 'core:planks') continue
+            if (api.world.getBlock(x, y - 1, z) === 'core:planks' || api.placement.fits(x, z, { shore: true }) === null) continue
             inventory().spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
             api.fx.burst('core:splash', { x: x + 0.5, y: y + 0.2, z: z + 0.5 }, { amount: 0.5, scale: 0.7 })
             return
@@ -528,7 +528,8 @@ export default definePlugin({
         const fz = Math.round(Math.cos(t.rotY) * 2)
         const x = Math.floor(t.x) + fx
         const z = Math.floor(t.z) + fz
-        kapa = spawnCast('kapa', { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: Math.atan2(-fx, -fz) })
+        const at = api.placement.find({ x, z }, { anywhere: true }) ?? { x, z, y: api.world.surfaceY(x, z) }
+        kapa = spawnCast('kapa', { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: Math.atan2(-fx, -fz) })
       }
       const osya = actor('osya')
       const res = await scenes().play('onboarding:welcome', {

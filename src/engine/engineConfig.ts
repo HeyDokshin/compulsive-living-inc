@@ -549,6 +549,17 @@ export const EngineConfigSchema = z.object({
       buildingCells: z.number().int().min(1).max(64).default(6).meta({ step: 1 }),
     })
     .prefault({}),
+  /** Where things may be put on the island (see `world/siteRules.ts`). */
+  placement: z
+    .object({
+      /** Free cells around every building. */
+      clearance: z.number().int().min(0).max(4).default(1).meta({ label: 'building clearance', step: 1 }),
+      /** Nothing is put within this many cells of a drop (lower ground or water). */
+      edge: z.number().int().min(0).max(4).default(1).meta({ label: 'keep off edges', step: 1 }),
+      /** No room with all the rules: they are let go in this order (never: being inside something else). */
+      relax: z.array(z.enum(['edge', 'clearance'])).default(['edge', 'clearance']),
+    })
+    .prefault({}),
   mods: z
     .object({
       /** A mod may unpack to this much. */

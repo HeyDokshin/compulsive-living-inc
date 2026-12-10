@@ -11,6 +11,7 @@ const rules: BoulderRules = {
   size: 1.1,
   shoreScale: 0.8,
   beachScale: 0.4,
+  overhang: 0.22,
   sizeJitter: 0.3,
   companion: 0.3,
   clusterScale: 0.12,
@@ -61,6 +62,21 @@ describe('boulders', () => {
     expect(north).toBeGreaterThan(south)
     // beach pebbles are small
     for (const r of rocks) if (r.x < 13 && r.z >= 33) expect(r.size).toBeLessThan(0.75)
+  })
+
+  it('never reaches far over ground one walks on', () => {
+    let cliff = 0
+    for (const r of rocks) {
+      if (r.x > 30) cliff++
+      for (let z = Math.floor(r.z - 1); z <= r.z + 1; z++)
+        for (let x = Math.floor(r.x - 1); x <= r.x + 1; x++) {
+          const i = x + z * g.sizeX
+          if (x < 0 || z < 0 || x >= g.sizeX || z >= g.sizeZ || g.water[i]! > 0 || g.land[i]! >= 12) continue
+          const gap = Math.hypot(Math.max(0, x - r.x, r.x - x - 1), Math.max(0, z - r.z, r.z - z - 1))
+          expect(r.size / 2 - gap).toBeLessThanOrEqual(rules.overhang + 1e-5)
+        }
+    }
+    expect(cliff).toBeGreaterThan(4) // the cliffs keep theirs
   })
 
   it('gives the same rocks for the same world and seed, others for another seed', () => {

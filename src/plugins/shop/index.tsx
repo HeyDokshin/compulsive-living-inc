@@ -230,49 +230,18 @@ export default definePlugin({
 
     // --- the stall -----------------------------------------------------------------------------
     const stalls = () => [...api.entities.world.with('shopStall', 'transform')]
-    const grass = (x: number, z: number) => {
-      const y = api.world.surfaceY(x, z)
-      return y === api.world.ground && api.world.getBlock(x, y - 1, z) === 'core:grass' && api.world.getBlock(x, y, z) === api.world.AIR ? y : null
-    }
-    const plotAt = (x0: number, z0: number): number | null => {
-      const base = grass(x0, z0)
-      if (base === null) return null
-      for (let dz = 0; dz < cfg.depth + cfg.frontRows; dz++)
-        for (let dx = 0; dx < cfg.width; dx++) {
-          const y = grass(x0 + dx, z0 + dz)
-          if (y === null || y !== base || api.world.blockerAt(x0 + dx, z0 + dz)) return null
-        }
-      const r = cfg.clearance
-      for (let dz = -r; dz < cfg.depth + cfg.frontRows + r; dz++)
-        for (let dx = -r; dx < cfg.width + r; dx++) if ((api.world.blockerAt(x0 + dx, z0 + dz)?.blocker?.w ?? 1) > 1) return null
-      return base
-    }
     const placeStall = () => {
-      const cx = Math.floor(api.world.sizeX / 2 - cfg.width / 2)
-      const cz = Math.floor(api.world.sizeZ / 2 - cfg.depth / 2)
-      for (let r = 2; r < api.world.sizeX / 2; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x0 = cx + dx
-            const z0 = cz + dz
-            const y = plotAt(x0, z0)
-            if (y === null) continue
-            // clear small things (flowers, items) off the plot
-            for (const e of [...api.entities.world.with('transform')]) {
-              const ex = Math.floor(e.transform.x)
-              const ez = Math.floor(e.transform.z)
-              if (ex >= x0 && ex < x0 + cfg.width && ez >= z0 && ez < z0 + cfg.depth + cfg.frontRows && !e.inventory) api.entities.despawn(e)
-            }
-            return api.entities.spawn({
-              name: 'Лавка Тоши',
-              transform: { x: x0 + cfg.width / 2, y, z: z0 + cfg.depth / 2, rotY: 0 },
-              model: { shape: 'voxel', ref: 'shop:stall', size: [cfg.width, 3, cfg.depth], color: '#d9a56c', anchor: 'bottom' },
-              blocker: { w: cfg.width, d: cfg.depth, h: 3 },
-              shopStall: {},
-            })
-          }
-      return null
+      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
+      if (!plot) return null
+      api.placement.clear(plot, spec)
+      return api.entities.spawn({
+        name: 'Лавка Тоши',
+        transform: { x: plot.x + cfg.width / 2, y: plot.y, z: plot.z + cfg.depth / 2, rotY: 0 },
+        model: { shape: 'voxel', ref: 'shop:stall', size: [cfg.width, 3, cfg.depth], color: '#d9a56c', anchor: 'bottom' },
+        blocker: { w: cfg.width, d: cfg.depth, h: 3 },
+        shopStall: {},
+      })
     }
     api.events.on('session:started', () => {
       roll()

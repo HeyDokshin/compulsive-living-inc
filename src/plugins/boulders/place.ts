@@ -34,6 +34,8 @@ export interface BoulderRules {
   size: number
   shoreScale: number
   beachScale: number
+  /** How far a rock may reach over ground one walks on (blocks): nobody should stand inside one. */
+  overhang: number
   /** How much sizes vary (0…1). */
   sizeJitter: number
   /** Chance of a smaller second rock beside one. */
@@ -96,6 +98,23 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
   out.length = 0
   const { sizeX, sizeZ } = g
   const blocked = (i: number) => !!g.blocked && g.blocked[i] === 1
+  /** Does a rock there reach too far over a cell one can stand in, or at all into something standing? */
+  const over = (cx: number, y: number, cz: number, size: number): boolean => {
+    const half = size / 2
+    for (let z = Math.floor(cz - half); z <= Math.floor(cz + half); z++)
+      for (let x = Math.floor(cx - half); x <= Math.floor(cx + half); x++) {
+        if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) continue
+        const i = x + z * sizeX
+        const solid = blocked(i)
+        // ground a cliff higher is the rock the stone leans on
+        if (!solid && (g.water[i]! > 0 || g.land[i]! - y >= r.cliffHeight)) continue
+        // how deep the rock's outline goes into the cell
+        const gapX = Math.max(0, x - cx, cx - x - 1)
+        const gapZ = Math.max(0, z - cz, cz - z - 1)
+        if (half - Math.hypot(gapX, gapZ) > (solid ? 0 : r.overhang) + 1e-6) return true
+      }
+    return false
+  }
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {
       const i = x + z * sizeX
@@ -142,42 +161,24 @@ export function placeBoulders(g: Ground, seed: number, r: BoulderRules, out: Roc
         // on the cell's side towards the land, wandering along it: in the water a little off the bank
         // (over the bank's rounded lip only), at a cliff sunk into its face (the ground below stays free)
         const along = (cellHash(x, z, s + 16, seed) - 0.5) * 0.7
-        const off = wet ? 0.5 - size * 0.22 : 0.5 + size * 0.12
+        const off = wet ? Math.min(0.5 - size * 0.22, 0.5 - size / 2 + r.overhang) : Math.max(0.5 + size * 0.12, 0.5 + size / 2 - r.overhang)
         const cx = x + 0.5 + dx * off + dz * along
         const cz = z + 0.5 + dz * off + dx * along
+        // round a corner of the bank it may still come over someone's ground, or something standing there
+        if (over(cx, y, cz, size)) continue
         out.push(rock(cx, y, cz, size, x, z, s, seed, r.shapes))
         if (cellHash(x, z, s + 24, seed) < r.companion) {
           // a cluster: 1–2 smaller companion stones nestled beside the main boulder
           const k = size * 0.52
           const side = cellHash(x, z, s + 32, seed) < 0.5 ? -1 : 1
-          out.push(
-            rock(
-              cx - dx * size * 0.34 + dz * side * size * 0.52,
-              y - size * 0.06,
-              cz - dz * size * 0.34 + dx * side * size * 0.52,
-              k,
-              x,
-              z,
-              s + 40,
-              seed,
-              r.shapes,
-            ),
-          )
+          const bx = cx - dx * size * 0.34 + dz * side * size * 0.52
+          const bz = cz - dz * size * 0.34 + dx * side * size * 0.52
+          if (!over(bx, y, bz, k)) out.push(rock(bx, y - size * 0.06, bz, k, x, z, s + 40, seed, r.shapes))
           if (cellHash(x, z, s + 36, seed) < r.companion * 0.85) {
             const k2 = size * 0.34
-            out.push(
-              rock(
-                cx - dx * size * 0.28 - dz * side * size * 0.44,
-                y - size * 0.1,
-                cz - dz * size * 0.28 - dx * side * size * 0.44,
-                k2,
-                x,
-                z,
-                s + 44,
-                seed,
-                r.shapes,
-              ),
-            )
+            const ex = cx - dx * size * 0.28 - dz * side * size * 0.44
+            const ez = cz - dz * size * 0.28 - dx * side * size * 0.44
+            if (!over(ex, y, ez, k2)) out.push(rock(ex, y - size * 0.1, ez, k2, x, z, s + 44, seed, r.shapes))
           }
         }
       }

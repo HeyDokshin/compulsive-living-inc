@@ -209,6 +209,13 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.world.voxels
       },
     },
+    placement: {
+      fits: (x, z, spec) => game.placement.fits(x, z, spec),
+      find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
+      relax: (attempt) => game.placement.relax(attempt),
+      clear: (site, spec) => game.placement.clear(site, spec),
+      mark: (component, as) => void track(game.placement.mark(component, as)),
+    },
     textures: {
       pattern: (name: string, fn: PatternFn) => {
         const patterns = game.renderer.atlas.patterns

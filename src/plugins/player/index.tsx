@@ -10,7 +10,7 @@
  * cursor while the button is held.
  */
 import { definePlugin, findPath, lineWalkable, signal, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
-import { boxHits, gaitOf, moveBody, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import { boxHits, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
 import { SnowFootprints } from './footprints'
 
 declare module '@sdk' {
@@ -113,6 +113,8 @@ const Config = z.object({
   height: z.number().min(0.5).max(3).default(1.3).meta({ step: 0.05 }),
   /** Found inside something solid: look this far (blocks) for a free spot, in rings this far apart. */
   unstickRange: z.number().min(0.5).max(6).default(2.5).meta({ label: 'unstick range', step: 0.1 }),
+  /** No free spot that close: the nearest free cell anywhere, looked for at most this often (s). */
+  rescueEvery: z.number().min(0.1).max(10).default(1).meta({ label: 'rescue every (s)', step: 0.1 }),
   unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
   step: z.number().int().min(0).max(3).default(1).meta({ label: 'step height', step: 1 }),
   maxDrop: z.number().int().min(0).max(32).default(1).meta({ label: 'max drop', step: 1 }),
@@ -162,6 +164,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
+    api.placement.mark('player', 'body')
     api.components.define(
       'player',
       z.object({
@@ -208,6 +211,19 @@ export default definePlugin({
     const body: Body = { x: 0, y: 0, z: 0, vy: 0, grounded: false }
 
     const dir = new api.render.three.Vector3()
+    // Too deep inside something to step out (a house built there, a save from before): to the nearest
+    // free cell — on the island at any height, in a room on the floor one is on.
+    const feet = (x: number, z: number) => {
+      const y = api.world.surfaceY(x, z)
+      return api.interiors.current && Math.abs(y - body.y) > cfg.step ? -1 : y
+    }
+    let rescueAt = 0
+    const rescue = () => {
+      const now = performance.now()
+      if (now < rescueAt) return // nothing free anywhere the last time: no search every tick
+      rescueAt = now + cfg.rescueEvery * 1000
+      nearestStand(body, shape, rules, query, Math.max(api.world.sizeX, api.world.sizeZ), feet)
+    }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     const footprints = new SnowFootprints(api)
     let stepDist = 0
@@ -297,7 +313,7 @@ export default definePlugin({
           body.vy = p.vy
           body.grounded = p.grounded
           // something solid where the player stands (set down on them, grown there): step out first
-          unstick(body, shape, rules, query, cfg.unstickRange, cfg.unstickStep)
+          if (boxHits(query, shape, body.x, body.y, body.z) && !unstick(body, shape, rules, query, cfg.unstickRange, cfg.unstickStep)) rescue()
           moveBody(body, shape, rules, query, p.vx * dt, p.vz * dt, dt)
           // Velocity that actually happened (so walking into a wall doesn't keep the legs running).
           const realVx = (body.x - t.x) / dt
@@ -351,7 +367,7 @@ export default definePlugin({
       run: ([a, b]) => {
         const e = playerEntity(api)
         if (!e) throw new Error('no player')
-        if (a === 'spawn') placeAtSpawn(api, e, query)
+        if (a === 'spawn') placeAtSpawn(api, e)
         else {
           const x = Number(a)
           const z = Number(b)
@@ -383,7 +399,7 @@ export default definePlugin({
     let e = playerEntity(api)
     if (!e) {
       e = api.entities.spawn('player:player', { transform: { x: 0, y: 0, z: 0, rotY: Math.PI / 4 } })
-      placeAtSpawn(api, e, query)
+      placeAtSpawn(api, e)
     }
     const player = e
     // a body the prefab gained after this save was made (a skinned character) is put on; the look of the
@@ -394,7 +410,7 @@ export default definePlugin({
       api.render.refreshView(player)
     }
     api.render.follow(player)
-    api.events.on('world:generated', () => placeAtSpawn(api, player, query))
+    api.events.on('world:generated', () => placeAtSpawn(api, player))
 
     const cursor = new Cursor(api, cfg)
     const st = stateOf(api)
@@ -432,22 +448,6 @@ export default definePlugin({
       },
     })
 
-    const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary', via: 'click' | 'key' = 'key') => {
-      if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
-      const ctx = { ...api.interactions.at(player, x, z), button, via }
-      const def = api.interactions.perform(ctx)
-      if (def && player.biped && def.anim !== 'none') player.biped.action = { name: def.anim ?? 'swing', t: 0 }
-    }
-
-    // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
-    // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
-    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], 'Действие')
-    let modalAt = -Infinity
-    api.input.on(useKey, () => {
-      // the press that closed a window (or answered it) is not a new action
-      st.keysAt = performance.now()
-      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
-    })
     /** What the move being played will do, and in how many seconds. */
     let pending: { id: string; x: number; z: number; button: 'primary' | 'secondary'; via: 'click' | 'key'; in: number } | null = null
     api.systems.add({
@@ -465,9 +465,9 @@ export default definePlugin({
         if (api.interactions.find(ctx)?.id === p.id) api.interactions.perform(ctx)
       },
     })
-    api.systems.add({
-      id: 'use',
-      phase: 'preUpdate',
+    const act = (x: number, z: number, button: 'primary' | 'secondary' = 'primary', via: 'click' | 'key' = 'key') => {
+      if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
+      const ctx = { ...api.interactions.at(player, x, z), button, via }
       const found = api.interactions.find(ctx)
       const anim = found?.anim ?? (ctx.held ? api.registry('items').get(ctx.held)?.held?.anim : undefined) ?? 'swing'
       const wait = found && anim !== 'none' && player.view ? (api.render.skinned(player.view)?.hit(anim) ?? 0) : 0
@@ -624,27 +624,15 @@ function playerEntity(api: PluginApi): Entity | undefined {
 }
 
 /** Nearest dry, open spot to the island center. */
-function placeAtSpawn(api: PluginApi, e: Entity, q: WorldQuery): void {
-  const w = api.world
-  const cx = Math.floor(w.sizeX / 2)
-  const cz = Math.floor(w.sizeZ / 2)
-  for (let r = 0; r < Math.max(w.sizeX, w.sizeZ) / 2; r++) {
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-        const x = cx + dx
-        const z = cz + dz
-        const y = w.surfaceY(x, z)
-        if (y <= 0 || q.liquid(x, y - 1, z) || q.liquid(x, y, z) || q.solid(x, y + 1, z)) continue
-        const t = e.transform!
-        t.x = x + 0.5
-        t.y = y
-        t.z = z + 0.5
-        if (e.player) e.player.vx = e.player.vz = e.player.vy = 0
-        return
-      }
-    }
-  }
+function placeAtSpawn(api: PluginApi, e: Entity): void {
+  // the middle of the island, or the nearest place to it with room to stand
+  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 })
+  if (!at) return
+  const t = e.transform!
+  t.x = at.x + 0.5
+  t.y = at.y
+  t.z = at.z + 0.5
+  if (e.player) e.player.vx = e.player.vz = e.player.vy = 0
 }
 
 type Three = PluginApi['render']['three']

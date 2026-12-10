@@ -3,7 +3,20 @@
  * While one is on, a guest (content/events/events.guests.json5) stands on the plaza with a small
  * shop of their own, and decor goes up around them. When it's over, they pack up.
  */
-import { definePlugin, signal, ui, useState, voiceBlip, z, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import {
+  definePlugin,
+  ringSearch,
+  signal,
+  ui,
+  useState,
+  voiceBlip,
+  z,
+  type Entity,
+  type PluginApi,
+  type RegistryEntry,
+  type RegistryView,
+  type Signal,
+} from '@sdk'
 import { isOn, type When } from './calendar'
 
 export interface EventDef extends RegistryEntry, When {
@@ -46,6 +59,8 @@ const Config = z.object({
   force: z.string().default(''),
   /** Where the guest stands: this far south of the island middle (cells). */
   plazaOffset: z.number().int().min(0).max(30).default(8).meta({ label: 'plaza offset', step: 1 }),
+  /** …or as near to it as there is room, at most this far. */
+  plazaRange: z.number().int().min(1).max(60).default(24).meta({ label: 'plaza range', step: 1 }),
 })
 
 export default definePlugin({
@@ -110,31 +125,33 @@ export default definePlugin({
       const decor = api.services.get('decor:pieces')
       const cx = Math.floor(api.world.sizeX / 2)
       const cz = Math.floor(api.world.sizeZ / 2) + cfg.plazaOffset
-      for (let r = 0; r < 25; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x = cx + dx
-            const z = cz + dz
-            const y = decor.freeCell(x, z)
-            // room for the guest, the decor around and a free cell in front to talk from
-            if (y === null || decor.freeCell(x, z + 1) === null || !ev.decor.every((d) => decor.freeCell(x + d.dx, z + d.dz) !== null)) continue
-            api.entities.spawn({
-              name: g.name,
-              transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 },
-              model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
-              biped: { speed: 0 },
-              blobShadow: { radius: 0.34, opacity: 0.3 },
-              blocker: { w: 1, d: 1, h: 2 },
-              guest: { id: g.id, event: ev.id },
-            })
-            for (const d of ev.decor) {
-              const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
-              if (e) api.entities.world.addComponent(e, 'eventDecor', { event: ev.id })
-            }
-            api.events.emit('events:started', { id: ev.id })
-            return
-          }
+      const ground = ['#core:ground']
+      // room for the guest, the decor around and a free cell in front to talk from
+      const at = api.placement.relax((fits) =>
+        ringSearch(
+          cx,
+          cz,
+          0,
+          cfg.plazaRange,
+          (x, z) => fits(x, z, { front: 1, ground }) !== null && ev.decor.every((d) => fits(x + d.dx, z + d.dz, { ground }) !== null),
+        ),
+      )
+      if (!at) return
+      const { x, z } = at
+      api.entities.spawn({
+        name: g.name,
+        transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
+        model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        biped: { speed: 0 },
+        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blocker: { w: 1, d: 1, h: 2 },
+        guest: { id: g.id, event: ev.id },
+      })
+      for (const d of ev.decor) {
+        const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
+        if (e) api.entities.world.addComponent(e, 'eventDecor', { event: ev.id })
+      }
+      api.events.emit('events:started', { id: ev.id })
     }
     // Keep the plaza in step with the calendar and the clock (checked every few seconds).
     let checkIn = 0

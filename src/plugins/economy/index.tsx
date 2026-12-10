@@ -158,40 +158,21 @@ export default definePlugin({
 
     // --- the sell box -------------------------------------------------------------------------
     const boxes = () => [...api.entities.world.with('sellBox', 'transform')]
-    const free = (x: number, z: number, y: number) => {
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++) {
-          const cy = api.world.surfaceY(x + dx, z + dz)
-          if (cy !== y || api.world.getBlock(x + dx, cy - 1, z + dz) !== 'core:grass' || api.world.blockerAt(x + dx, z + dz)) return false
-        }
-      // not right next to a big building (its door and steps)
-      const r = cfg.clearance
-      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((api.world.blockerAt(x + dx, z + dz)?.blocker?.w ?? 1) > 1) return false
-      for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
-      return true
-    }
+    api.placement.mark('sellBox', 'building')
     const placeBox = (): Entity | null => {
-      const cx = Math.floor(api.world.sizeX / 2)
-      const cz = Math.floor(api.world.sizeZ / 2)
-      for (let r = 2; r < api.world.sizeX / 2; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x = cx + dx
-            const z = cz + dz
-            const y = api.world.surfaceY(x, z)
-            if (y === api.world.ground && free(x, z, y)) {
-              return api.entities.spawn({
-                name: 'Ящик для продажи',
-                transform: { x: x + 0.5, y, z: z + 0.5, rotY: 0 },
-                model: { shape: 'voxel', ref: 'economy:sell_box', size: [1, 1, 1], color: '#d9a56c', anchor: 'bottom' },
-                blocker: { w: 1, d: 1, h: 2 },
-                blobShadow: { radius: 0.5, opacity: 0.25 },
-                sellBox: {},
-              })
-            }
-          }
-      return null
+      // a free ring around it, and not right next to a big building (its door and steps)
+      const spec = { building: true, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, spec, 2)
+      if (!at) return null
+      api.placement.clear(at, spec)
+      return api.entities.spawn({
+        name: 'Ящик для продажи',
+        transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
+        model: { shape: 'voxel', ref: 'economy:sell_box', size: [1, 1, 1], color: '#d9a56c', anchor: 'bottom' },
+        blocker: { w: 1, d: 1, h: 2 },
+        blobShadow: { radius: 0.5, opacity: 0.25 },
+        sellBox: {},
+      })
     }
     api.events.on('session:started', () => {
       if (!api.save.hasData) bells.value = cfg.startBells

@@ -98,57 +98,16 @@ export default definePlugin({
       for (const e of api.entities.world.with('museum', 'transform')) return e
       return undefined
     }
-    /** Grass on the ground level (buildings never go on raised land). */
-    const grassTop = (x: number, z: number): number | null => {
-      const y = api.world.surfaceY(x, z)
-      if (y !== api.world.ground || api.world.getBlock(x, y - 1, z) !== 'core:grass' || api.world.getBlock(x, y, z) !== api.world.AIR) return null
-      return y
-    }
-    /** Can a 5×5 plot (+ rows in front) go at x0, z0? Returns the ground height. */
-    const plotAt = (x0: number, z0: number): number | null => {
-      const base = grassTop(x0, z0)
-      if (base === null) return null
-      for (let dz = 0; dz < cfg.depth + cfg.frontRows; dz++) {
-        for (let dx = 0; dx < cfg.width; dx++) {
-          // the building and the rows in front all stand on the ground level
-          if (grassTop(x0 + dx, z0 + dz) === null) return null
-        }
-      }
-      return base
-    }
-    const findPlot = (): { x0: number; z0: number; y: number } | null => {
-      const cx = Math.floor(api.world.sizeX / 2 - cfg.width / 2)
-      const cz = Math.floor(api.world.sizeZ / 2 - cfg.depth / 2)
-      const maxR = Math.max(api.world.sizeX, api.world.sizeZ) / 2
-      for (let r = 0; r < maxR; r++) {
-        for (let dz = -r; dz <= r; dz++) {
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue // ring by ring, nearest first
-            const y = plotAt(cx + dx, cz + dz)
-            if (y !== null) return { x0: cx + dx, z0: cz + dz, y }
-          }
-        }
-      }
-      return null
-    }
     const place = () => {
-      const plot = findPlot()
+      // on the ground level only: buildings never go on raised land
+      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground }
+      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec)
       if (!plot) {
         api.log.warn('no flat plot for the museum on this island')
         return null
       }
-      const { x0, z0, y } = plot
-      const inside = (x: number, z: number) => x >= x0 && x < x0 + cfg.width && z >= z0 && z < z0 + cfg.depth + cfg.frontRows
-      for (const e of [...api.entities.world.with('transform')]) {
-        if (!inside(Math.floor(e.transform.x), Math.floor(e.transform.z))) continue
-        if (e.inventory || e.player) {
-          // someone stands there: step out in front of the door
-          e.transform.x = x0 + cfg.width / 2
-          e.transform.z = z0 + cfg.depth + cfg.frontRows - 0.5
-          continue
-        }
-        api.entities.despawn(e)
-      }
+      api.placement.clear(plot, spec)
+      const { x: x0, z: z0, y } = plot
       return api.entities.spawn({
         name: 'Музей',
         transform: { x: x0 + cfg.width / 2, y, z: z0 + cfg.depth / 2, rotY: 0 },

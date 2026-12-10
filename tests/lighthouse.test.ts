@@ -116,6 +116,16 @@ describe('lighthouse places', () => {
     expect(f.rank('meadow')).toEqual([]) // no flowers on this island
   })
 
+  it('keeps that far off the water', () => {
+    const m = island()
+    const wet = (x: number, z: number) => m.water(x, z) !== null
+    const beside = (x: number, z: number) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => wet(x + dx, z + dz)))
+    const two = new PlaceFinder(m, 7, 2)
+    for (const kind of ['pond', 'river'] as const) expect(two.rank(kind).some((p) => !beside(p.x, p.z))).toBe(true)
+    const cape = two.rank('cape').find((p) => !beside(p.x, p.z))!
+    expect(Math.hypot(cape.x - 20, cape.z - 20)).toBeGreaterThan(10)
+  })
+
   it('picks places apart, falling back when a kind is missing', () => {
     const got = f.pick(
       [

@@ -87,7 +87,9 @@ export default definePlugin({
       planted.clear()
       for (const p of tufts) planted.add(cell(p.x, p.z))
       for (const p of flowers) planted.add(cell(p.x, p.z))
-      view.build(tufts, flowers)
+      // kept, but not drawn, where a building or a rock stands
+      const open = (p: Plant) => !api.world.blockerAt(Math.floor(p.x), Math.floor(p.z))
+      view.build(tufts.filter(open), flowers.filter(open))
     }
     let dirty = false
     api.systems.add({
@@ -101,6 +103,12 @@ export default definePlugin({
       },
     })
     api.events.on('world:generated', rebuild)
+    const soon = () => void (dirty = true)
+    api.events.on('session:started', soon)
+    const solid = api.entities.world.with('blocker', 'transform')
+    const offAdd = solid.onEntityAdded.subscribe(soon)
+    const offRemove = solid.onEntityRemoved.subscribe(soon)
+    api.onDispose(() => (offAdd(), offRemove()))
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
     // under the snow: flowers go first, grass thins out
     api.events.on('seasons:cover', ({ snow }) => view.cover(snow))
