@@ -1,5 +1,4 @@
 import {
-  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -7,31 +6,22 @@ import {
   Group,
   LineBasicMaterial,
   LineSegments,
-  FrontSide,
   type Material,
   Mesh,
   type MeshLambertMaterial,
   type MeshStandardMaterial,
-  Ray,
-  Vector3,
 } from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
-import type { SurfaceHit, Vec3 } from '../world/pick'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { MesherPool } from '../world/mesher/MesherPool'
 import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
-import type { RoundParams } from '../world/mesher/roundMesher'
+import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
-import { createTerrainMaterial, createWaterMaterial, terrainUniforms } from './terrainMaterial'
+import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
 import { createVoxelMaterial } from './voxelMaterial'
 
 interface ChunkMeshes {
   opaque?: Mesh
   transparent?: Mesh
-  /** The ground shape being dissolved away (the new one in `opaque` dissolves in) and when it began. */
-  fading?: Mesh
-  fadeStart?: number
-  progress?: number
 }
 
 /** Keeps one opaque + one transparent mesh per chunk in sync with the world, meshing in workers. */
@@ -42,14 +32,8 @@ export class ChunkRenderer {
   /** The rounded island's ground and water (style 'round'). */
   readonly roundMaterial: MeshLambertMaterial = createTerrainMaterial()
   readonly roundWaterMaterial: MeshStandardMaterial = createWaterMaterial()
-  private readonly dissolveIn = createTerrainMaterial('in')
-  private readonly dissolveOut = createTerrainMaterial('out')
-  /** Seconds edited ground takes to dissolve into its new shape (0 = at once). */
-  editFade = 0.4
-  /** Chunks whose ground is dissolving. */
-  private fades = new Set<ChunkMeshes>()
   /** Rounded island (no pixel textures) when set; blocks otherwise. Change → call reset(). */
-  round: RoundParams | null = null
+  round: LandParams | null = null
   aoCurve: [number, number, number, number] = [0.5, 0.68, 0.84, 1]
   /** See MeshInput.maxMerge. Change → call remeshAll(). */
   maxMerge = Infinity
@@ -126,8 +110,8 @@ export class ChunkRenderer {
       const table = this.atlas.table
       const tint = this.tint ? { ...this.tint, origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16] as [number, number] } : undefined
       const round = this.round
-      // blocks of the neighbours the blur and the normals read (and that make them remesh when edited)
-      const pad = round ? Math.ceil((round.smoothAcross + 2) / round.subdiv) + 1 : 1
+      // blocks of the neighbours the land reads (and that make them remesh when edited)
+      const pad = round ? LAND_PAD : 1
       world.neighbourReach = pad
       this.pool
         .mesh(
@@ -139,7 +123,7 @@ export class ChunkRenderer {
                 sy: world.height,
                 sz: 16,
                 pad,
-                round,
+                land: round,
                 tint,
                 origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16],
                 table: {
@@ -169,25 +153,7 @@ export class ChunkRenderer {
           this.inFlight.delete(ci)
           const c = world.chunks[ci]!
           const meshes = this.meshes.get(ci) ?? {}
-          const old = meshes.opaque
-          if (this.round && this.editFade > 0 && old?.visible && out.opaque.index.length) {
-            // the old shape stays to dissolve away under the new one
-            this.endFade(meshes)
-            old.material = this.dissolveOut
-            meshes.fading = old
-            meshes.fadeStart = performance.now()
-            meshes.progress = 0
-            meshes.opaque = this.replace(undefined, out.opaque, this.dissolveIn, c.cx, c.cz)
-            meshes.opaque!.castShadow = true
-            meshes.opaque!.onBeforeRender = this.setDissolve
-            old.onBeforeRender = this.setDissolve
-            old.userData.fade = meshes
-            meshes.opaque!.userData.fade = meshes
-            this.fades.add(meshes)
-          } else {
-            this.endFade(meshes)
-            meshes.opaque = this.replace(meshes.opaque, out.opaque, this.ground, c.cx, c.cz)
-          }
+          meshes.opaque = this.replace(meshes.opaque, out.opaque, this.ground, c.cx, c.cz)
           meshes.transparent = this.replace(meshes.transparent, out.transparent, this.water, c.cx, c.cz)
           this.meshes.set(ci, meshes)
           this.meshedCount++
@@ -203,31 +169,8 @@ export class ChunkRenderer {
     }
   }
 
-  /** Before a dissolving mesh is drawn: its progress into the shared uniform. */
-  private setDissolve = setDissolve
-
-  /** Done dissolving (or interrupted): drop the old shape, the new one becomes plain ground. */
-  private endFade(m: ChunkMeshes): void {
-    if (!m.fading) return
-    m.fading.removeFromParent()
-    m.fading.geometry.dispose()
-    m.fading = undefined
-    if (m.opaque) {
-      m.opaque.material = this.ground
-      m.opaque.onBeforeRender = noop
-    }
-    this.fades.delete(m)
-  }
-
   /** Every frame: show the chunks that are allowed and in the picture. */
   cull(): void {
-    if (this.fades.size) {
-      const now = performance.now()
-      for (const m of this.fades) {
-        m.progress = (now - m.fadeStart!) / (this.editFade * 1000)
-        if (m.progress >= 1) this.endFade(m)
-      }
-    }
     const half = this.world.height / 2
     const r = Math.hypot(8, half, 8)
     for (const [ci, m] of this.meshes) {
@@ -235,70 +178,9 @@ export class ChunkRenderer {
       if (!c) continue
       const v = this.isVisible(c.cx, c.cz) && this.inView(this.world.originX + c.cx * 16 + 8, half, this.world.originZ + c.cz * 16 + 8, r)
       if (m.opaque) m.opaque.visible = v
-      if (m.fading) m.fading.visible = v
       if (m.transparent) m.transparent.visible = v
     }
   }
-
-  /**
-   * Where a ray (world space, before the world's curve) meets the drawn rounded ground first, within
-   * `far`: null in the blocks style or when it misses. Each chunk's ground gets its bounding volume
-   * hierarchy the first time a ray reaches it (a few milliseconds, once per meshing).
-   */
-  raycastGround(o: Vec3, d: Vec3, far: number): SurfaceHit | null {
-    if (!this.round) return null
-    const ray = this.ray
-    // a chunk's ground, in its own space (a little bigger: the snow and the rounding may stick out)
-    const box = this.box
-    box.min.set(-1, -1, -1)
-    box.max.set(17, this.world.height + 1, 17)
-    // the chunks the ray passes, nearest first: one is built only when the ray gets that far
-    const near = this.near
-    near.length = 0
-    for (const m of this.meshes.values()) {
-      const mesh = m.opaque
-      if (!mesh?.visible) continue
-      const at = mesh.position
-      ray.origin.set(o.x - at.x, o.y - at.y, o.z - at.z)
-      ray.direction.set(d.x, d.y, d.z)
-      if (!ray.intersectBox(box, this.entry)) continue
-      mesh.userData.pickEntry = this.entry.distanceTo(ray.origin)
-      near.push(mesh)
-    }
-    near.sort(byEntry)
-    let best: SurfaceHit | null = null
-    let reach = far
-    for (const mesh of near) {
-      if (mesh.userData.pickEntry > reach) break
-      const at = mesh.position
-      ray.origin.set(o.x - at.x, o.y - at.y, o.z - at.z)
-      ray.direction.set(d.x, d.y, d.z)
-      let bvh = this.bvhs.get(mesh.geometry)
-      if (!bvh) {
-        // indirect: the geometry's index stays as the GPU has it
-        bvh = new MeshBVH(mesh.geometry, { indirect: true })
-        this.bvhs.set(mesh.geometry, bvh)
-      }
-      const hit = bvh.raycastFirst(ray, FrontSide, 0, reach)
-      if (!hit?.face) continue
-      reach = hit.distance
-      const n = hit.face.normal
-      best = {
-        t: hit.distance,
-        point: { x: hit.point.x + at.x, y: hit.point.y + at.y, z: hit.point.z + at.z },
-        normal: { x: n.x, y: n.y, z: n.z },
-      }
-    }
-    near.length = 0
-    return best
-  }
-
-  private readonly ray = new Ray()
-  private readonly box = new Box3()
-  private readonly entry = new Vector3()
-  private readonly near: Mesh[] = []
-  /** Each ground mesh's hierarchy for picking (gone with the geometry). */
-  private readonly bvhs = new WeakMap<BufferGeometry, MeshBVH>()
 
   get pending(): number {
     return this.world.dirty.size + this.inFlight.size
@@ -339,8 +221,6 @@ export class ChunkRenderer {
     this.transparentMaterial.dispose()
     this.roundMaterial.dispose()
     this.roundWaterMaterial.dispose()
-    this.dissolveIn.dispose()
-    this.dissolveOut.dispose()
     this.setBorders(false)
   }
 
@@ -358,6 +238,7 @@ export class ChunkRenderer {
     if (buf.detail?.length) geo.setAttribute('detail', new BufferAttribute(buf.detail, 1))
     if (buf.wetness?.length) geo.setAttribute('wetness', new BufferAttribute(buf.wetness, 2))
     if (buf.color2?.length) geo.setAttribute('color2', new BufferAttribute(buf.color2, 3))
+    if (buf.bank?.length) geo.setAttribute('bank', new BufferAttribute(buf.bank, 1))
     if (buf.mat2?.length) geo.setAttribute('groundPair', new BufferAttribute(buf.mat2, 2))
     geo.setAttribute('color', new BufferAttribute(buf.color, 3))
     geo.setIndex(new BufferAttribute(buf.index, 1))
@@ -375,22 +256,12 @@ export class ChunkRenderer {
   }
 
   private disposeChunk(m: ChunkMeshes): void {
-    this.endFade(m)
     for (const mesh of [m.opaque, m.transparent]) {
       if (!mesh) continue
       mesh.removeFromParent()
       mesh.geometry.dispose()
     }
   }
-}
-
-const noop = () => {}
-const byEntry = (a: Mesh, b: Mesh) => a.userData.pickEntry - b.userData.pickEntry
-
-function setDissolve(this: Mesh, _r: unknown, _s: unknown, _c: unknown, _g: unknown, material: Material): void {
-  terrainUniforms.uDissolve.value = Math.min(1, (this.userData.fade as ChunkMeshes).progress ?? 1)
-  // uniforms of a material are sent once per frame unless asked; each dissolving chunk has its own progress
-  ;(material as Material & { uniformsNeedUpdate: boolean }).uniformsNeedUpdate = true
 }
 
 /**

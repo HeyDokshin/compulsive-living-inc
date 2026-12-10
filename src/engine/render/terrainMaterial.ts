@@ -30,8 +30,6 @@ export const terrainUniforms = {
   /** Linear colors of the water (deep and shallow parts of the swell). */
   uWaterDeep: { value: [0.09, 0.42, 0.62] as [number, number, number] },
   uWaterShallow: { value: [0.3, 0.75, 0.82] as [number, number, number] },
-  /** Progress (0…1) of the dissolve being drawn; set per mesh just before it is drawn. */
-  uDissolve: { value: 0 },
   /** Per detail slot: first variant slot and how many (see DetailPlan). */
   uVariants: { value: new Float32Array(MAX_SLOTS * 2) as Float32Array<ArrayBufferLike> },
   /** Per variant slot: tint (linear rgb) and share of the ground. */
@@ -41,10 +39,14 @@ export const terrainUniforms = {
   uVarietyTint: { value: 1 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: snowUniforms.uSnow,
-  uSnowColor: { value: [0.97, 0.985, 1.0] as [number, number, number] },
+  uSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: snowUniforms.uSnowDepth,
   uSnowEdge: snowUniforms.uSnowEdge,
+  uSnowGone: snowUniforms.uSnowGone,
+  uSnowGoneOn: snowUniforms.uSnowGoneOn,
+  uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
+  uSnowGoneSize: snowUniforms.uSnowGoneSize,
   uSnowRimShadow: { value: 0.36 },
   uSnowGlint: { value: 2.2 },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
@@ -109,13 +111,6 @@ export const waterUniforms = {
   uWaveStrength: { value: 0.35 },
 }
 
-/**
- * Edited ground does not jump: the new shape dissolves in pixel by pixel while the old one dissolves
- * out over the very same pixels (one screen-space noise, complementary thresholds), so the surface
- * is never doubled or holed.
- */
-export type Dissolve = 'in' | 'out'
-
 /** Noise and the snow's drifts, shared with snowCover.ts and style.ts. */
 const NOISE = SNOW_NOISE_GLSL
 
@@ -167,6 +162,7 @@ uniform float uBedTint;
 uniform vec3 uWaterShallow;
 uniform float uIce;
 varying vec2 vWet;
+varying float vBank;
 varying float vDetail;
 varying vec3 vColor2;
 varying vec2 vMat2;
@@ -199,22 +195,14 @@ vec3 detailTri(float slot, vec3 p, vec3 w) {
 }
 `
 
-export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial {
+export function createTerrainMaterial(): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
-  const cut = dissolve
-    ? `{
-        // interleaved gradient noise: even, and exact on every GPU (no sin() precision games)
-        float h = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
-        if (${dissolve === 'in' ? 'h >= uDissolve' : 'h < uDissolve'}) discard;
-      }
-`
-    : ''
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms, { uTime: styleUniforms.uTime, uFrost: styleUniforms.uFrost })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
+        '#include <common>\nattribute float detail;\nattribute vec3 color2;\nattribute vec2 groundPair;\nattribute vec2 wetness;\nattribute float bank;\nvarying float vBank;\nvarying vec2 vWet;\nvarying float vDetail;\nvarying vec3 vColor2;\nvarying vec2 vMat2;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
           NOISE,
       )
       .replace(
@@ -223,8 +211,9 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         // winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal
         float snowLift = 0.0;
         if (uSnow > 0.0 && uSnowDepth > 0.0) {
-          float up = smoothstep(0.3, 0.75, normal.y);
-          if (up > 0.0) {
+          // (thinner towards the water, none by it)
+          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.0, 0.3, wetness.y));
+          if (up > 0.0 && wetness.x <= 0.0) {
             vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;
             float d = uSnowDepth * min(1.0, uSnow * 1.5) * up;
             snowLift = d * snowSlab(xz);
@@ -237,15 +226,17 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
+        '#include <begin_vertex>\ntransformed.y += snowLift;\nvWet = wetness;\nvBank = bank;\nvDetail = detail;\nvColor2 = color2;\nvMat2 = groundPair;\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWNormal = normal;',
       )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uDissolve;\n' + DECLS)
+      .replace('#include <common>', '#include <common>\n' + DECLS)
       .replace(
         '#include <color_fragment>',
-        `${cut}
+        `
       // a border between two materials, drawn per pixel where their shares meet, ragged with noise
       float edge = vMat2.y + ((vNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (vNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
+      // the turf hangs over a bank in tongues and blades
+      edge += vBank * ((vNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (vNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
       float second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second);
@@ -276,7 +267,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         // worn ground: trails where people walk, their edge ragged, grass tongues left in the middle
         vec3 wn = normalize(vWNormal);
         float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
-        float wr = (vNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.3 + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.16 + (vNoise(vWPos.xz * 13.0) - 0.5) * 0.08;
+        float wr = (vNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.24 + (vNoise(vWPos.xz * 13.0) - 0.5) * 0.08;
         float worn = smoothstep(0.44, 0.52, wv + wr) * smoothstep(0.55, 0.85, wn.y);
         if (worn > 0.0) {
           vec3 dirt = uWearColor * (0.92 + 0.16 * vNoise(vWPos.xz * 0.7));
@@ -299,9 +290,9 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         // terraces (one block high: their tops lie on whole heights): a bevelled lip catching the
         // light, shade just under it, and the cliff below in earthy layers with a few pebbles
         vec3 tn = normalize(vWNormal);
-        float cliff = 1.0 - smoothstep(0.2, 0.55, tn.y);
+        // (only where the bank is bare: the turf hanging over it stays grass)
+        float cliff = (1.0 - smoothstep(0.2, 0.55, tn.y)) * mix(1.0, second, vBank);
         float lip = smoothstep(0.3, 0.55, tn.y) * (1.0 - smoothstep(0.8, 0.96, tn.y));
-        float h = fract(vWPos.y - 0.001);
         // along the face: whichever of x and z it runs along
         float along = abs(tn.x) > abs(tn.z) ? vWPos.z : vWPos.x;
         float wob = (vNoise(vec2(along * 0.9, vWPos.y * 0.5) + 4.1) - 0.5) * 0.12;
@@ -310,7 +301,8 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         vec2 pcell = floor(pc);
         float ph = vHash(pcell + 0.71);
         float pebble = step(1.0 - 0.18 * uPebbles, ph) * (1.0 - smoothstep(0.18, 0.36, length(fract(pc) - 0.5 + (vec2(vHash(pcell + 3.1), vHash(pcell + 5.9)) - 0.5) * 0.3)));
-        float under = cliff * smoothstep(0.55, 0.92, h) * (1.0 - smoothstep(0.96, 1.0, h));
+        // the fringe of the turf shades the earth right under it
+        float under = vBank * smoothstep(0.5, 0.56, edge) * (1.0 - smoothstep(0.56, 0.95, edge));
         // steep banks & dug pit walls shift toward warm layered earth/clay instead of stretching top sand/grass
         vec3 strataCol = mix(diffuseColor.rgb, vec3(0.42, 0.31, 0.21) * (0.88 + 0.24 * layers), cliff * 0.48);
         diffuseColor.rgb = strataCol;
@@ -392,9 +384,9 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor * 0.94, clamp(f, 0.0, 1.0) * uFrostWhite);
       }
       float snowFactor = 0.0;
-      if (uSnow > 0.0) {
+      if (uSnow > 0.0 && vWet.x < 0.02) {
         // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
-        float up = smoothstep(0.28, 0.68, normalize(vWNormal).y);
+        float up = smoothstep(0.28, 0.68, normalize(vWNormal).y) * (1.0 - smoothstep(0.08, 0.24, vWet.y));
         float drift = snowDrift(vWPos.xz);
         float e = snowLine();
         float s = up * smoothstep(e - 0.012, e + 0.01, drift);
@@ -414,7 +406,8 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
           glint = step(0.986, g) * smoothstep(0.88, 1.0, tw) * thick;
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
-        groundRelief = mix(groundRelief, 0.5, s);
+        // soft drifts on it, for the low sun to find
+        groundRelief = mix(groundRelief, (vNoise(vWPos.xz * 0.7) + vNoise(vWPos.xz * 1.9 + 3.0) * 0.35) * 2.2, s);
         snowFactor = s;
         puddle *= 1.0 - s;
       }`,
@@ -424,7 +417,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
         `#include <lights_fragment_end>
       // snow bounces sky light softly into its own shadows: crisp cool sky-blue instead of dark grey
       if (snowFactor > 0.0) {
-        reflectedLight.indirectDiffuse += vec3(0.11, 0.15, 0.22) * snowFactor * diffuseColor.rgb;
+        reflectedLight.indirectDiffuse += vec3(0.1, 0.12, 0.17) * snowFactor * diffuseColor.rgb;
       }
       // a puddle mirrors the sky itself, however dim the light that falls on it
       if (puddle > 0.0) reflectedLight.indirectDiffuse += uPuddleSky * (puddle * 0.16);
@@ -456,7 +449,7 @@ export function createTerrainMaterial(dissolve?: Dissolve): MeshLambertMaterial 
       }`,
       )
   }
-  mat.customProgramCacheKey = () => 'terrain-round' + (dissolve ?? '')
+  mat.customProgramCacheKey = () => 'terrain-round'
   return stylize(mat)
 }
 
@@ -528,17 +521,26 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float frothB = wNoise(fq * 8.4 - vec2(t * 0.31, t * 0.22) + 4.2);
           // lacy web breakup: frothy pockets rather than solid paint
           float lace = smoothstep(0.36, 0.72, frothA * 0.62 + frothB * 0.38);
-          float shoreD = min(vDepth, (1.0 - smoothstep(0.28, 0.66, vShore)) * uFoamWidth * 2.8);
+          float shoreD = min(vDepth, (1.0 - smoothstep(0.2, 0.52, vShore)) * uFoamWidth * 3.2);
           // uneven ragged edge that ebbs and swells slowly with the tide
           float tide = sin(t * 1.15 + wNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
           float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
           // secondary lapping wavelets further out, broken into arcs
-          float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 2.6, shoreD);
+          float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 4.2, shoreD);
           float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + wNoise(q * 0.6) * 0.9)) * near;
           float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
-          foam = clamp(edgeMask * (0.25 + 0.85 * lace) + waveBand * outerLace * 0.85, 0.0, 1.0) * uFoam * top;
-          // falls and banks: a lighter, foamy face
-          foam = max(foam, (1.0 - smoothstep(0.3, 0.8, vWNormal.y)) * 0.38);
+          foam = clamp(edgeMask * (0.06 + 0.94 * lace) + waveBand * outerLace * 0.95, 0.0, 1.0) * uFoam * top * (1.0 - smoothstep(0.54, 0.64, vShore));
+          // thin as glass where it runs out over the sand
+          alpha *= 1.0 - 0.9 * smoothstep(0.46, 0.64, vShore) * top;
+          // falls: white water running down in strands
+          float fall = 1.0 - smoothstep(0.3, 0.75, vWNormal.y);
+          if (fall > 0.0) {
+            float side = abs(vWNormal.x) > abs(vWNormal.z) ? q.y : q.x;
+            float strand = wNoise(vec2(side * 5.0, vWPos.y * 1.1 + t * 2.6)) * 0.6 + wNoise(vec2(side * 13.0 + 4.0, vWPos.y * 2.2 + t * 4.2)) * 0.4;
+            col = mix(col, uWaterShallow, fall);
+            foam = max(foam, fall * smoothstep(0.42, 0.78, strand) * 0.5);
+            alpha = max(alpha, fall * 0.9);
+          }
           col = mix(col, uFoamColor, foam);
           alpha = mix(alpha, 0.92, foam);
           // subtle Fresnel brightening toward sky-turquoise at shallow viewing angles

@@ -66,7 +66,12 @@ export const ModelSchema = z.object({
 export type ModelSpec = z.infer<typeof ModelSchema>
 
 export const SilhouetteSchema = z.object({ color: z.string().default('#ffffff'), opacity: z.number().min(0).max(1).default(0.45) })
-export const BlockerSchema = z.object({ w: z.number().int().min(1).default(1), d: z.number().int().min(1).default(1), h: z.number().int().min(1).default(3) })
+export const BlockerSchema = z.object({
+  w: z.number().int().min(1).default(1),
+  d: z.number().int().min(1).default(1),
+  h: z.number().int().min(1).default(3),
+  round: z.number().min(0.05).max(0.49).optional(),
+})
 export const BlobShadowSchema = z.object({ radius: z.number().positive().default(0.4), opacity: z.number().min(0).max(1).default(0.35) })
 
 export interface Components {
@@ -84,7 +89,7 @@ export interface Components {
   /** Soft round shadow on the ground under the entity. */
   blobShadow?: { radius: number; opacity: number }
   /** Characters walk around it: footprint w × d cells centered on the entity, h cells tall. */
-  blocker?: { w?: number; d?: number; h?: number }
+  blocker?: { w?: number; d?: number; h?: number; round?: number }
 }
 
 export type Entity = Components
@@ -216,6 +221,13 @@ export interface GameHooks {
    * E.g. a dug hole blocks its column so characters walk around it.
    */
   'movement:blocked': { value: boolean; ctx: { x: number; y: number; z: number } }
+  /** May one get from the cell (ax, az) to the next one (bx, bz) though it is too high or too low to step (a ladder)? */
+  'movement:link': { value: boolean; ctx: { ax: number; az: number; bx: number; bz: number } }
+  /**
+   * The radius (blocks) of what `movement:blocked` finds in the cell (x, y, z), when it is something round
+   * in its middle (a trunk, a hole) rather than as big as the cell (0): one walks past its sides.
+   */
+  'movement:round': { value: number; ctx: { x: number; y: number; z: number } }
   /**
    * May nothing be put down in the cell (x, y, z): furniture set out, an item dropped, a seed or a
    * sapling planted? E.g. weeds grow there (pulled up, the cell is free again). Walking is not affected.

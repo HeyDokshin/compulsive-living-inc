@@ -38,7 +38,7 @@ import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { puddleAt } from './puddles'
-import { snowLift, type SnowLook } from './snowCover'
+import { snowLift, snowUniforms, type SnowLook } from './snowCover'
 import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
@@ -51,7 +51,7 @@ import { PostFX } from './PostFX'
 import { HdrFX } from './HdrFX'
 import { GlassPass } from './GlassPass'
 import type { GlassView } from './glassShapes'
-import { collectGlass, liquidGlass } from '../ui/glass'
+import { collectGlass, glassLook, glassVars, liquidGlass } from '../ui/glass'
 import { FrameGovernor } from './frameGovernor'
 import { GpuStats } from './gpuStats'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
@@ -61,6 +61,9 @@ import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
+import { castLand } from '../world/land/cast'
+import type { LandParams } from '../world/land/landMesher'
+import { swellAt } from '../world/land/swell'
 import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
@@ -235,9 +238,8 @@ export class Renderer {
     }
     const room = new ChunkRenderer(world, this.atlas, this.mesher)
     const m = this.cfg.interior.mesh
-    room.round = { subdiv: m.subdiv, smoothAcross: m.smoothAcross, smoothUp: 0, keep: m.keep, ao: m.ao }
+    room.round = roomLand(m)
     room.aoCurve = this.island.aoCurve
-    room.editFade = this.island.editFade
     room.inView = this.inViewFn
     this.scene.add(room.group)
     this.active = room
@@ -252,6 +254,7 @@ export class Renderer {
     gs.enabled = gi.enabled
     this.glass.apply(this.cfg.fx.glass)
     liquidGlass.value = this.cfg.fx.glass.enabled
+    glassLook.value = glassVars(this.cfg.fx.glass)
     gs.sky = gi.sky
     gs.bounce = gi.bounce
     gs.bias = gi.bias
@@ -321,12 +324,19 @@ export class Renderer {
       tr.style === 'round'
         ? {
             subdiv: tr.subdiv,
-            smoothAcross: tr.smoothAcross,
-            smoothUp: tr.smoothUp,
-            keep: tr.keep,
+            lip: tr.edgeBend,
+            lipWidth: tr.edgeWidth,
+            rim: tr.edgeLight,
+            lean: tr.bankLean,
+            foot: tr.bankFoot,
+            turf: tr.turf,
+            turfMax: tr.turfMax,
+            shoreDrop: tr.shoreDrop,
+            shoreLean: tr.shoreLean,
+            swell: tr.swell,
+            swellScale: tr.swellScale,
             ao: tr.ao,
             edgeWarp: tr.edgeWarp,
-            bevel: tr.bevel,
             edgeScale: tr.edgeScale,
           }
         : null
@@ -362,7 +372,6 @@ export class Renderer {
     terrainUniforms.uPuddles.value = tr.puddles
     terrainUniforms.uSoaked.value = tr.soaked
     terrainUniforms.uFrostWhite.value = tr.frost
-    this.island.editFade = tr.editFade
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
     this.island.waterOpacity = render.waterOpacity
@@ -502,6 +511,7 @@ export class Renderer {
     c.halfW = this.iso.halfWidth
     c.halfH = this.iso.halfHeight
     c.pitch = MathUtils.degToRad(this.iso.viewPitch)
+    c.dist = this.iso.viewDistance
     c.curvature = this.cfg.style.curvature
     c.margin = this.cfg.render.cullMargin
   }
@@ -524,6 +534,7 @@ export class Renderer {
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
     this.updateCull()
+    this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.focusX = this.iso.target.x
     this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.render(ctx)
@@ -621,10 +632,16 @@ export class Renderer {
   /** The voxel under a screen point (client pixels), corrected for world curvature. */
   private snowLook: SnowLook = { snow: 0, depth: 0, edge: 0.05 }
   /**
-   * How far the drawn ground lies above the blocks' tops at world (x, z): the snow's slabs on the
+   * How far the drawn ground lies above the blocks' tops at world (x, z): its swells and the snow's slabs on the
    * island (0 in rooms, with flat blocks, and without snow). Things stand on it, the marker lies on it.
    */
   readonly groundLift = (x: number, z: number): number => {
+    if (this.world !== this.island.world || !this.island.round) return 0
+    const tr = this.cfg.render.terrain
+    return this.snowDepthAt(x, z) + swellAt(x, z, tr.swell, tr.swellScale)
+  }
+  /** How deep the snow lies at world (x, z) (blocks). */
+  readonly snowDepthAt = (x: number, z: number): number => {
     if (this.world !== this.island.world || !this.island.round) return 0
     const s = this.snowLook
     s.snow = terrainUniforms.uSnow.value
@@ -635,12 +652,20 @@ export class Renderer {
 
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
   readonly puddleAt = (x: number, z: number): number =>
-    this.groundLift(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value)
+    this.snowDepthAt(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value)
 
   /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
   private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
   private readonly pickHit = (x: number, y: number, z: number): boolean => {
     if (this.world.get(x, y, z) === 0) return false
+    for (const skip of this.pickSkips) if (skip(x, y, z)) return false
+    return true
+  }
+
+  /** The blocks drawn as land (`landMesher`). */
+  private readonly landHit = (x: number, y: number, z: number): boolean => {
+    const b = this.world.get(x, y, z)
+    if (b === 0 || this.atlas.table.kind[b] === 0 || this.atlas.table.liquid?.[b] === 1) return false
     for (const skip of this.pickSkips) if (skip(x, y, z)) return false
     return true
   }
@@ -663,17 +688,17 @@ export class Renderer {
     const d = this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize()
     const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
-    if (!this.cfg.render.terrain.smoothPick) return voxel
-    const chunks = this.active
+    if (!this.cfg.render.terrain.smoothPick || !this.active.round) return voxel
     const ground = castCurved(
       o,
       d,
       (from) => {
-        let h = chunks.raycastGround(from, d, PICK_REACH)
-        // snow is drawn raised over the meshed ground: meet the raised surface (as the curve is met)
+        const top = this.world.height
+        let h = castLand(from, d, this.landHit, top, PICK_REACH)
+        // the ground swells, and snow lies on it: meet the raised surface (as the curve is met)
         const lift = h ? this.groundLift(h.point.x, h.point.z) : 0
-        if (lift > 0) h = chunks.raycastGround({ x: from.x, y: from.y - lift, z: from.z }, d, PICK_REACH) ?? h
-        return h && cellUnderSurface(h, d, this.pickHit)
+        if (lift > 0) h = castLand({ x: from.x, y: from.y - lift, z: from.z }, d, this.landHit, top, PICK_REACH) ?? h
+        return h && cellUnderSurface(h, d, this.landHit)
       },
       curve,
     )
@@ -691,7 +716,7 @@ export class Renderer {
    * Flat surfaces textured like a block's top face (e.g. the endless sea around the island).
    * Rects are [x0, z0, x1, z1] in world units. Kept in sync with atlas rebuilds.
    */
-  createBlockSurface(blockId: string, rects: SurfaceRect[], y: number, transparent: boolean, cull = false): Mesh {
+  createBlockSurface(blockId: string, rects: SurfaceRect[], y: number, transparent: boolean, cull = false, depth = 0): Mesh {
     const pos: number[] = []
     const uv: number[] = []
     const idx: number[] = []
@@ -726,6 +751,14 @@ export class Renderer {
     geo.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3))
     geo.setAttribute('tile', new BufferAttribute(new Float32Array(n * 4), 4))
     geo.setAttribute('detail', new BufferAttribute(new Float32Array(n).fill(-1), 1))
+    // how deep the water is (over the bed, or of the surface): its colour goes by it
+    geo.setAttribute(
+      'wetness',
+      new BufferAttribute(
+        new Float32Array(n * 2).map((_, i) => (i % 2 ? 0 : depth)),
+        2,
+      ),
+    )
     geo.setIndex(idx)
     const mesh = new Mesh(geo, transparent ? this.island.water : this.island.ground)
     mesh.receiveShadow = true
@@ -749,10 +782,10 @@ export class Renderer {
   }
 
   private wearTexture: DataTexture | null = null
-  private wearLook: { block: string; on: string[] } = { block: 'core:dirt', on: [] }
+  private wearLook: { block: string; on: string[]; color?: string } = { block: 'core:dirt', on: [] }
 
   /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
-  setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string[] }): void {
+  setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string[]; color?: string }): void {
     const u = terrainUniforms
     if (look) this.wearLook = look
     if (!map) {
@@ -780,6 +813,33 @@ export class Renderer {
     this.updateWearLook()
   }
 
+  private snowGoneTexture: DataTexture | null = null
+
+  /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
+  setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
+    const u = snowUniforms
+    this.snowGoneTexture?.dispose()
+    this.snowGoneTexture = null
+    u.uSnowGoneOn.value = map ? 1 : 0
+    this.snowLook.gone = null
+    u.uSnowGone.value = null
+    if (!map) return
+    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+    tex.magFilter = tex.minFilter = LinearFilter
+    tex.unpackAlignment = 1
+    tex.needsUpdate = true
+    this.snowGoneTexture = tex
+    u.uSnowGone.value = tex
+    const { originX, originZ } = this.island.world
+    u.uSnowGoneOrigin.value = [originX, originZ]
+    u.uSnowGoneSize.value = [map.sizeX, map.sizeZ]
+    this.snowLook.gone = { ...map, originX, originZ }
+  }
+
+  snowGoneChanged(): void {
+    if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
+  }
+
   wearChanged(): void {
     if (this.wearTexture) this.wearTexture.needsUpdate = true
   }
@@ -795,6 +855,7 @@ export class Renderer {
     if (num !== undefined && table.topColor && num * 3 + 2 < table.topColor.length) {
       u.uWearColor.value = [table.topColor[num * 3]!, table.topColor[num * 3 + 1]!, table.topColor[num * 3 + 2]!]
       u.uWearSlot.value = table.detailTop?.[num] ?? -1
+      if (this.wearLook.color) u.uWearColor.value = new Color(this.wearLook.color).toArray() as [number, number, number]
     }
     for (const id of this.wearLook.on) {
       const b = this.palette.peek(id)
@@ -1122,6 +1183,11 @@ export class Renderer {
 }
 
 /** A coarse fingerprint of the sky's look: the reflection is redrawn only when it changes visibly. */
+/** A room's floor: crisp and level, its outline as straight as its walls. */
+function roomLand(m: { subdiv: number; ao: number }): LandParams {
+  return { subdiv: m.subdiv, lip: 0.02, lipWidth: 0.2, lean: 0, foot: 0, turf: 0, turfMax: 0, shoreDrop: 0, shoreLean: 0, ao: m.ao }
+}
+
 function skyKey(l: SkyLook): string {
   const q = (v: number) => Math.round(v * 64)
   let s = ''

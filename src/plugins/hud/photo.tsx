@@ -58,6 +58,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     canvas.style.filter = !active.value || !f || f.css === 'none' ? '' : f.css
   }
 
+  let unlock: (() => void) | null = null
   const open = () => {
     if (active.value) return
     const cam = api.render.camera
@@ -68,6 +69,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     cam.shot.clip = 0
     cam.cut(true, 0.35)
     active.value = true
+    unlock = api.services.has('player:control') ? api.services.get('player:control').lock('photo') : null
     api.ui.cinema.value = true
     syncCanvasFilter(filterId.value)
   }
@@ -75,6 +77,8 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   const close = () => {
     if (!active.value) return
     active.value = false
+    unlock?.()
+    unlock = null
     api.render.camera.cut(false, 0.35)
     api.ui.cinema.value = false
     const canvas = getCanvas()
@@ -150,6 +154,23 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
       void snap()
     }
   }
+  // With a gamepad: either stick turns and tilts, the d-pad zooms, A takes the picture, B leaves
+  const zoomIn = api.input.action('photoCloser', ['Pad12'])
+  const zoomOut = api.input.action('photoFurther', ['Pad13'])
+  api.input.on(api.input.action('photoSnap', ['Pad0']), () => active.value && void snap())
+  api.input.on(api.input.action('photoExit', ['Pad1']), close)
+  api.systems.add({
+    id: 'photo_pad',
+    phase: 'render',
+    run: ({ dt }) => {
+      if (!active.value) return
+      const { stick, look } = api.input
+      const zoom = Number(api.input.isDown(zoomIn)) - Number(api.input.isDown(zoomOut))
+      const x = stick.x + look.x
+      const y = stick.y + look.y
+      if (x || y || zoom) adjust(x * 90 * dt, y * 40 * dt, Math.exp(zoom * dt))
+    },
+  })
   if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown, true)
   api.onDispose(() => {
     if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown, true)

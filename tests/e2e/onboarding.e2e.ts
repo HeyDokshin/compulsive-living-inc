@@ -1,6 +1,7 @@
 /**
  * The first day as a new player takes it: the atelier in its studio, out onto Ося's boat (skipped
- * to the pier), Капа's welcome, the marker to the shop, and Тоша handing the starting kit over.
+ * to the pier), Капа's welcome, the marker to the shop, Тоша handing the starting kit over, and Капа
+ * waiting outside to walk the player home.
  * The pockets are empty until then and full after; no errors on the way; a reload in the middle
  * picks up where it was.
  */
@@ -130,19 +131,20 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   const kit = await pockets(page)
   for (const id of ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']) expect(kit).toContain(id)
   await expect(page.locator('.cl-intro-hint')).toHaveCount(0)
-  expect(await page.evaluate(() => [...game.entities.world.with('introActor')].length)).toBe(0)
 
   // and out of the shop on foot, through its door (the shop's plan: a 12 × 10 room in the middle of its area)
-  // (the first day's morning comes once the kit is handed over: Kapa tells it, skipped like any scene)
-  await playing(page, 'daily:morning')
-  await run(page, 'scene skip')
-  await playing(page, null)
   const walking = await page.evaluate(() => {
     const a = game.interiors.area('shop:room')
     return game.services.get('player:control').walkTo!(a.x + Math.floor((a.w - 12) / 2) + 6, a.z + Math.floor((a.d - 10) / 2) + 9)
   })
   expect(walking).toBe(true)
   await at(page, null)
+
+  // outside Капа comes up to walk the player home; skipped, the island is theirs, and Ося has sailed off
+  await playing(page, 'onboarding:home')
+  await run(page, 'scene skip')
+  await page.waitForFunction(() => (game.services.get('onboarding:stage') as { value?: string }).value === 'done', null, { timeout: WAIT })
+  await page.waitForFunction(() => [...game.entities.world.with('introActor')].length === 0, null, { timeout: WAIT })
 
   expect(errors).toEqual([])
 })

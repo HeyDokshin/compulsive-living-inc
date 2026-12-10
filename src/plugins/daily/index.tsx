@@ -1,7 +1,8 @@
 /**
- * The morning narrator: the first time you play on a new day — after midnight, after loading, or
- * when the date was moved either way — Капа tells what today brings in a short, skippable scene
- * (`daily:morning`, content/daily): weather, who can be caught, dig spots, the museum, the wallet.
+ * The morning: the first time you play on a new day — after midnight, after loading, or when the
+ * date was moved either way — Капа comes up and tells what today brings in a short, skippable scene
+ * (`daily:morning`, content/daily; indoors, where she can't come, the day's card opens instead).
+ * Not on an island's first day: one has only just arrived. She tells: weather, who can be caught, dig spots, the museum, the wallet.
  * It plays after the day has started, so the calendar, weather, events and daily tasks are already
  * those of the new date. Without the `scenes` plugin the old card shows instead. Each line comes
  * from the plugin that knows it, through the `daily:sections` registry:
@@ -100,7 +101,8 @@ export default definePlugin({
       lastDay = api.time.dayIndex
       lines.value = collect()
       const scenes = api.services.has('scenes:play') ? api.services.get('scenes:play') : null
-      if (scenes && api.registry('scenes:scripts').has(SCRIPT)) void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
+      if (scenes && api.interiors.current === null && api.registry('scenes:scripts').has(SCRIPT))
+        void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
       else api.ui.open('daily:summary')
     }
     api.ui.window({ id: 'daily:summary', title: t('daily.title'), component: () => <Card api={api} lines={lines} /> })
@@ -108,6 +110,11 @@ export default definePlugin({
     // not in automated tests: the card would stand in front of everything they look at (`daily` opens it)
     api.events.on('session:started', () => {
       if (cfg.enabled && !api.testing && lastDay !== api.time.dayIndex) openIn = cfg.delay
+    })
+    // the first day: one has only just sailed in, there is nothing to tell yet
+    api.events.on('session:created', () => {
+      lastDay = api.time.dayIndex
+      openIn = -1
     })
     // A new day while playing: midnight, or the date moved (not the catch-up of the days in between).
     api.events.on('time:day', ({ catchUp }) => {

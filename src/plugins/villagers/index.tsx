@@ -5,7 +5,7 @@
  * things, become friends (5 hearts → a photo), move in every few days and sometimes think about
  * moving away.
  */
-import { definePlugin, findPath, ringSearch, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, ringSearch, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { setupHomes } from './homes'
 import { activityAt, fill, hearts, lettersDue, MAX_POINTS, pickLine, type LetterTopic, type LineDef } from './talk'
@@ -603,27 +603,15 @@ export default definePlugin({
     // --- walking and the daily routine ------------------------------------------------------------
     const brains = new Map<Entity, Brain>()
     const blocks = api.registry('blocks')
-    const liquid = (x: number, y: number, zz: number) => blocks.isTagged(api.world.getBlock(x, y, zz), '#core:liquid')
-    const standY = (x: number, zz: number): number | null => {
-      if (x < 1 || zz < 1 || x >= api.world.sizeX - 1 || zz >= api.world.sizeZ - 1) return null
-      if (api.interiors.roomAt(x + 0.5, zz + 0.5)) return null
-      const y = api.world.surfaceY(x, zz)
-      if (y <= 0 || liquid(x, y - 1, zz) || liquid(x, y, zz)) return null
-      if (api.world.isSolid(x, y, zz) || api.world.isSolid(x, y + 1, zz)) return null
-      if (api.hooks.run('movement:blocked', false, { x, y, z: zz })) return null
-      return y
-    }
-    const canStep = (a: Cell, b: Cell) => {
-      const ya = standY(a.x, a.z) ?? api.world.surfaceY(a.x, a.z)
-      const yb = standY(b.x, b.z)
-      return yb !== null && Math.abs(yb - ya) <= 1
-    }
+    /** Not out at the rim of the world, nor into a room. */
+    const off = (x: number, zz: number) => x < 1 || zz < 1 || x >= api.world.sizeX - 1 || zz >= api.world.sizeZ - 1 || !!api.interiors.roomAt(x + 0.5, zz + 0.5)
+    const standY = (x: number, zz: number): number | null => (off(x, zz) ? null : api.walk.stand(x, zz))
     let searchesThisTick = 0
     const pathTo = (from: Entity, goal: Cell, near = false): Cell[] | null => {
       if (searchesThisTick++ > 0) return null // one search per tick across all villagers
       const start = { x: Math.floor(from.transform!.x), z: Math.floor(from.transform!.z) }
-      const adjacent = (c: Cell) => Math.abs(c.x - goal.x) <= 1 && Math.abs(c.z - goal.z) <= 1 && (c.x !== goal.x || c.z !== goal.z)
-      return findPath(start, { canStep, isGoal: near ? adjacent : (c) => c.x === goal.x && c.z === goal.z, target: goal, maxNodes: cfg.pathNodes })
+      const adjacent = (x: number, zz: number) => Math.abs(x - goal.x) <= 1 && Math.abs(zz - goal.z) <= 1 && (x !== goal.x || zz !== goal.z)
+      return api.walk.path(start, { to: goal, goal: near ? adjacent : undefined, avoid: off, maxNodes: cfg.pathNodes })
     }
     const randomNear = (cx: number, cz: number, r: number): Cell | null => {
       for (let i = 0; i < 12; i++) {
@@ -869,7 +857,8 @@ export default definePlugin({
               const prevEq = npc.inventory?.equipped ?? null
               if (npc.inventory) npc.inventory.equipped = 0
               const ctx = api.interactions.at(npc, b.water.x, b.water.z)
-              const def = api.interactions.perform(ctx)
+              // (someone may have stepped in between: one doesn't water the neighbours)
+              const def = ctx.target?.biped ? null : api.interactions.perform(ctx)
               if (npc.inventory) npc.inventory.equipped = prevEq
               if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
               b.water = undefined
@@ -908,7 +897,7 @@ export default definePlugin({
           const want = Math.atan2(dx, dz)
           const turn = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
           t.rotY += turn * Math.min(1, dt * 10)
-          const gy = api.world.surfaceY(t.x, t.z)
+          const gy = api.walk.floorAt(t.x, t.z)
           t.y += (gy - t.y) * Math.min(1, dt * 12)
           npc.biped!.speed = cfg.walkSpeed / 3.1
           if ((b.steps += step) >= cfg.stride) {
@@ -931,7 +920,7 @@ export default definePlugin({
       priority: 70,
       anim: 'none',
       label: (ctx) => `Поговорить: ${defs.get(ctx.target!.villager!.id)?.name ?? ''}`,
-      when: (ctx) => !brains.get(ctx.target!)?.asleep,
+      when: (ctx) => !!ctx.actor.player && !brains.get(ctx.target!)?.asleep,
       run: (ctx) => {
         talking.value = ctx.target!
         talkingTo = ctx.target!

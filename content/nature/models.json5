@@ -75,23 +75,8 @@
     fabric: { keys: { l: 'core:leaves', d: 'core:leaves', h: 'core:leaves' }, tile: 3.2, strength: 0.52, always: true },
     // gentle spherical normal pull keeps soft storybook lighting while preserving crisp puffy dome silhouettes
     softNormals: 0.42,
+    leaves: { count: 560, size: 1.7, stand: 0.6 },
     layers: [['ll', 'dd']],
-  },
-  // Plump glossy SDF apple hanging on the tree
-  {
-    id: 'nature:fruit_apple',
-    palette: { f: '#ef6a6a', l: '#ff9e9e', s: '#7cc96a' },
-    round: { subdiv: 2, smooth: 2, iso: 0.45 },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 'f', at: [1.5, 1.4, 1.5], r: [1.35, 1.25, 1.35] },
-        { kind: 'ellipsoid', key: 'l', at: [1.9, 1.9, 2.1], r: [0.55, 0.5, 0.55], k: 0.25 },
-        { kind: 'capsule', key: 's', a: [1.5, 2.4, 1.5], b: [2.1, 3.2, 1.6], r: 0.35, k: 0.12 },
-      ],
-    },
-    gloss: { f: 0.58, l: 0.72, s: 0.14 },
-    layers: [['ff']],
   },
   // Plump glossy SDF peach hanging on the tree
   {
@@ -107,22 +92,6 @@
       ],
     },
     gloss: { f: 0.35, l: 0.45, s: 0.14 },
-    layers: [['ff']],
-  },
-  // Plump glossy SDF orange hanging on the tree
-  {
-    id: 'nature:fruit_orange',
-    palette: { f: '#ffa94d', l: '#ffc98a', s: '#7cc96a' },
-    round: { subdiv: 2, smooth: 2, iso: 0.45 },
-    sdf: {
-      res: 2.2,
-      shapes: [
-        { kind: 'ellipsoid', key: 'f', at: [1.5, 1.4, 1.5], r: [1.35, 1.32, 1.35] },
-        { kind: 'ellipsoid', key: 'l', at: [1.9, 1.9, 2.1], r: [0.55, 0.5, 0.55], k: 0.25 },
-        { kind: 'capsule', key: 's', a: [1.5, 2.45, 1.5], b: [2.1, 3.2, 1.6], r: 0.35, k: 0.12 },
-      ],
-    },
-    gloss: { f: 0.55, l: 0.68, s: 0.14 },
     layers: [['ff']],
   },
   // Empty model (hidden rig parts)
@@ -197,4 +166,17 @@
       ['....', '.ii.', '.ih.', '....'],
     ],
   },
+  // Fruits on the tree
+  { id: 'nature:fruit_apple', mesh: { file: 'core:fruits', node: 'apple', size: 3.4 } },
+  { id: 'nature:fruit_orange', mesh: { file: 'core:fruits', node: 'orange', size: 3.4 } },
+  { id: 'nature:fruit_banana', mesh: { file: 'core:fruits', node: 'banana', size: 3.4 } },
+  { id: 'nature:fruit_lemon', mesh: { file: 'core:fruits', node: 'lemon', size: 3.4 } },
+  { id: 'nature:fruit_cherry', mesh: { file: 'core:fruits', node: 'cherry', size: 3.4 } },
+  { id: 'nature:fruit_persimmon', mesh: { file: 'core:fruits', node: 'persimmon', size: 3.4 } },
+  { id: 'nature:fruit_grape', mesh: { file: 'core:fruits', node: 'grape', size: 3.4 } },
+  { id: 'nature:fruit_mango', mesh: { file: 'core:fruits', node: 'mango', size: 3.4 } },
+  { id: 'nature:fruit_coconut', mesh: { file: 'core:fruits', node: 'coconut', size: 3.4 } },
+  { id: 'nature:fruit_kiwi', mesh: { file: 'core:fruits', node: 'kiwi', size: 3.4 } },
+  { id: 'nature:fruit_pitaya', mesh: { file: 'core:fruits', node: 'pitaya', size: 3.4 } },
+  { id: 'nature:fruit_firefruit', mesh: { file: 'core:fruits', node: 'firefruit', size: 3.4 } },
 ]

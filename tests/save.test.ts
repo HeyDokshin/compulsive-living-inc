@@ -178,7 +178,15 @@ describe('SaveService', () => {
 
   it('keeps islands from before world levels one block above the sea', () => {
     const old = { format: 1, world: { config: { seed: 5 } } } as unknown as SaveData
-    expect(migrateSave(old).world.config).toEqual({ ground: 9, sea: 8, seed: 5 })
+    expect(migrateSave(old).world.config).toEqual({ tier: 1, ground: 9, sea: 8, seed: 5 })
+    // the mattock is the big shovel now, wherever it lies
+    const bag = {
+      format: 2,
+      world: { config: {} },
+      entities: [{ components: { inventory: [{ id: 'landscaping:mattock', count: 1 }] } }],
+      plugins: {},
+    } as unknown as SaveData
+    expect(migrateSave(bag).entities).toEqual([{ components: { inventory: [{ id: 'landscaping:big_shovel', count: 1 }] } }])
     expect(migrateSave(old).format).toBe(SAVE_FORMAT)
   })
 })

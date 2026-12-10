@@ -4,18 +4,19 @@
  * in the weather's wind and parting around whoever walks through. The grass takes the season's
  * colours, hides under the snow, and shrinks into the ground's colour as the camera pulls back.
  *
- * Nothing is saved: the meadow follows from the world (`scatter.ts`, a hash per cell and the seed).
+ * The meadow follows from the world (`scatter.ts`, a hash per cell and the seed): only what was taken
+ * from it (grass, pebbles, bushes and flowers dug up) and the bushes planted are saved.
  * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
-import { definePlugin, z, type PluginApi, type Season } from '@sdk'
-import { growMeadow, Kind, KINDS, STRIDE, Top, type Meadow, type MeadowGround } from './scatter'
+import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
+import { cellsOf, growMeadow, hash, Kind, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
 import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, weedShape, type Shape } from './shapes'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
   /** Tufts per lawn cell where it is thickest; patches (per block) and how much the thin parts thin out. */
-  tufts: z.number().min(0).max(8).default(3).meta({ step: 0.1 }),
+  tufts: z.number().min(0).max(8).default(4.2).meta({ step: 0.1 }),
   patchScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'patch scale', step: 0.01 }),
   patchiness: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
@@ -39,9 +40,9 @@ const Config = z.object({
   fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
   fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),
   /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
-  grassRoot: color().default('#7bb24a'),
+  grassRoot: color().default('#88aa4a'),
   grassTip: z
-    .object({ spring: color().default('#b4d966'), summer: color().default('#a2cc58'), autumn: color().default('#d6b458'), winter: color().default('#98ba56') })
+    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#a3b655') })
     .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
@@ -53,26 +54,30 @@ const Config = z.object({
   /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
   bushes: z
     .object({
-      edge: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
-      near: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
-      field: z.number().min(0).max(0.2).default(0.012).meta({ step: 0.002 }),
+      edge: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
+      near: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
+      field: z.number().min(0).max(0.2).default(0.03).meta({ step: 0.002 }),
       root: color().default('#508236'),
       tip: color().default('#8fc056'),
       /** Some lean to this (flowering, or yellower). */
       alt: color().default('#b7cf68'),
       sway: z.number().min(0).max(0.3).default(0.025).meta({ step: 0.005 }),
+      /** Models they look like (`mesh` ones; one each by chance). Empty: the drawn shape. */
+      models: z.array(z.string()).default(['meadow:shrub', 'meadow:shrub_small', 'meadow:hosta', 'meadow:rosette']),
     })
     .prefault({}),
   /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
   blooms: z
     .object({
-      share: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
-      per: z.number().min(0).max(5).default(2.4).meta({ step: 0.1 }),
+      share: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+      per: z.number().min(0).max(5).default(1.7).meta({ step: 0.1 }),
       mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
       height: z.number().min(0.05).max(0.8).default(0.22).meta({ step: 0.01 }),
       stem: color().default('#6ca444'),
       leaf: color().default('#95ca64'),
       colors: z.array(color()).length(4).default(['#fcf8ee', '#ffd96a', '#f5a8c2', '#bfb0f2']),
+      /** Models, in place of the four colours. */
+      models: z.array(z.string()).default(['meadow:primrose', 'meadow:buttercup', 'meadow:zinnia', 'meadow:lavender']),
     })
     .prefault({}),
   /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
@@ -85,6 +90,7 @@ const Config = z.object({
       autumn: color().default('#bfa654'),
       head: color().default('#f5f0e2'),
       sway: z.number().min(0).max(0.3).default(0.04).meta({ step: 0.005 }),
+      models: z.array(z.string()).default(['meadow:weed', 'meadow:weed_dark']),
     })
     .prefault({}),
   /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
@@ -92,6 +98,13 @@ const Config = z.object({
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('core:sand'),
+  /** What lies or grows there becomes: a pebble, a shell, a bush dug up, flowers dug up (one of these). */
+  stoneItem: z.string().default('core:stone'),
+  shellItem: z.string().default('core:shell'),
+  bushItem: z.string().default('meadow:bush'),
+  flowerItems: z.string().default('#garden:wild'),
+  /** Snow deeper than this (blocks) hides what lies on the ground. */
+  underSnow: z.number().min(0).max(1).default(0.03).meta({ label: 'hidden under snow', step: 0.01 }),
 })
 type Config = z.infer<typeof Config>
 
@@ -104,21 +117,28 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const view = new MeadowView(api, cfg)
-    const blocks = api.registry('blocks')
-    const trimmed = new Set<number>()
+    const view = new MeadowView(api, cfg, () => soon())
+    /** Cell → what was taken there (`Took` flags), and where bushes were planted. */
+    const took = new Map<number, number>()
+    const planted = new Set<number>()
+    let cells: Uint8Array | undefined
+    const shells = new Set<number>()
     const cellKey = (x: number, z: number) => x * 65536 + z
     let meadow: Meadow | undefined
     let ground: MeadowGround | undefined
     let dirty = true
     let density = -1
 
-    api.save.register<{ trimmed: number[] }>({
-      version: 1,
-      save: () => ({ trimmed: [...trimmed] }),
+    api.save.register<{ took: Array<[number, number]>; planted: number[] }>({
+      version: 2,
+      save: () => ({ took: [...took], planted: [...planted] }),
+      // v1: cells bared of everything that grew there
+      migrate: (d) => ({ took: ((d as { trimmed?: number[] }).trimmed ?? []).map((k) => [k, Took.All] as [number, number]), planted: [] }),
       load: (d) => {
-        trimmed.clear()
-        for (const k of d.trimmed ?? []) trimmed.add(k)
+        took.clear()
+        for (const [k, flags] of d.took) took.set(k, flags)
+        planted.clear()
+        for (const k of d.planted) planted.add(k)
         dirty = true
       },
     })
@@ -126,7 +146,7 @@ export default definePlugin({
     const rebuild = () => {
       dirty = false
       density = api.render.vegetationDensity
-      ground = readGround(api, cfg, trimmed, ground)
+      ground = readGround(api, cfg, took, planted, ground)
       meadow = growMeadow(
         ground,
         api.world.seed,
@@ -142,7 +162,37 @@ export default definePlugin({
         },
         meadow,
       )
+      cells = cellsOf(meadow, ground.sizeX, ground.sizeZ, cells)
+      shells.clear()
+      const lying = meadow.items[Kind.Shell]!
+      for (let i = 0; i < meadow.counts[Kind.Shell]!; i++) shells.add(cellKey(Math.floor(lying[i * STRIDE]!), Math.floor(lying[i * STRIDE + 2]!)))
       view.build(meadow)
+    }
+    const take = (x: number, z: number, what: number) => {
+      const k = cellKey(x, z)
+      took.set(k, (took.get(k) ?? 0) | what)
+      if (what & Took.Bush) planted.delete(k)
+      dirty = true
+    }
+    /** Is there any of it to take in that cell (outdoors, not under snow or a building)? */
+    const grows = (x: number, z: number, what: number) =>
+      !dirty &&
+      !api.interiors.current &&
+      !!cells &&
+      !!ground &&
+      x >= 0 &&
+      z >= 0 &&
+      x < ground.sizeX &&
+      z < ground.sizeZ &&
+      (cells[x + z * ground.sizeX]! & what) !== 0 &&
+      !api.world.blockerAt(x, z) &&
+      api.render.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
+    /** Into the pockets; false (with a word about it) if they are full. */
+    const pocket = (actor: Entity, id: string): boolean => {
+      if (!api.services.has('items:inventory') || !api.registry('items').has(id)) return true
+      if (api.services.get('items:inventory').add(actor, id, 1) === 0) return true
+      api.ui.toast('Карманы полны')
+      return false
     }
     api.systems.add({
       id: 'grow',
@@ -155,7 +205,8 @@ export default definePlugin({
     })
     const soon = () => void (dirty = true)
     api.events.on('world:generated', () => {
-      trimmed.clear()
+      took.clear()
+      planted.clear()
       soon()
     })
     api.events.on('session:started', soon)
@@ -172,32 +223,84 @@ export default definePlugin({
       sound: 'weeds:pull',
       particles: 'weeds:pull',
       label: 'Выдернуть траву',
-      when: (ctx) => {
-        if (api.interiors.current) return false
-        if (trimmed.has(cellKey(ctx.x, ctx.z))) return false
-        if (api.world.blockerAt(ctx.x, ctx.z)) return false
-        if (api.render.groundLift(ctx.x + 0.5, ctx.z + 0.5) > 0.03) return false
-        return blocks.isTagged(ctx.block, cfg.lawn)
-      },
+      when: (ctx) => grows(ctx.x, ctx.z, Took.Grass),
       run: (ctx) => {
-        if (api.services.has('items:inventory')) {
-          const inv = api.services.get('items:inventory')
-          const itemId = api.registry('items').has('weeds:weeds') ? 'weeds:weeds' : null
-          // inv.add() returns the leftover count that did NOT fit (0 = added cleanly)
-          if (itemId && inv.add(ctx.actor, itemId, 1) > 0) {
-            api.ui.toast('Карманы полны')
-            return false
-          }
-        }
-        trimmed.add(cellKey(ctx.x, ctx.z))
+        if (!pocket(ctx.actor, 'weeds:weeds')) return false
+        take(ctx.x, ctx.z, Took.Grass)
+      },
+    })
+    const isShell = (ctx: InteractionContext) => shells.has(cellKey(ctx.x, ctx.z))
+    api.registry('interactions').register({
+      id: 'meadow:pick_stone',
+      tool: null,
+      priority: 27,
+      anim: 'pickup',
+      sound: 'core:pickup',
+      label: (ctx) => (isShell(ctx) ? 'Поднять ракушку' : 'Поднять камешек'),
+      when: (ctx) => grows(ctx.x, ctx.z, Took.Stone),
+      run: (ctx) => {
+        if (!pocket(ctx.actor, isShell(ctx) ? cfg.shellItem : cfg.stoneItem)) return false
+        take(ctx.x, ctx.z, Took.Stone)
+      },
+    })
+    api.registry('interactions').register({
+      id: 'meadow:dig_bush',
+      tool: '#core:shovels',
+      priority: 30,
+      label: 'Выкопать куст',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      when: (ctx) => !ctx.entities.length && grows(ctx.x, ctx.z, Took.Bush),
+      run: (ctx) => {
+        if (!pocket(ctx.actor, cfg.bushItem)) return false
+        take(ctx.x, ctx.z, Took.Bush)
+      },
+    })
+    api.registry('interactions').register({
+      id: 'meadow:dig_bloom',
+      tool: '#core:shovels',
+      priority: 28,
+      label: 'Выкопать цветы',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      when: (ctx) => !ctx.entities.length && grows(ctx.x, ctx.z, Took.Bloom),
+      run: (ctx) => {
+        // a bed flower of whatever grew there (which one follows from the cell)
+        const flowers = api.registry('items').resolve(cfg.flowerItems)
+        const id = flowers[Math.floor(hash(ctx.x, ctx.z, 170, api.world.seed) * flowers.length)]?.id
+        if (id && !pocket(ctx.actor, id)) return false
+        take(ctx.x, ctx.z, Took.Bloom)
+      },
+    })
+    api.registry('interactions').register({
+      id: 'meadow:plant_bush',
+      tool: '#meadow:bushes',
+      block: cfg.lawn,
+      priority: 26,
+      label: 'Посадить куст',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      particleColor: 'block',
+      when: (ctx) =>
+        !api.interiors.current &&
+        !ctx.entities.length &&
+        !planted.has(cellKey(ctx.x, ctx.z)) &&
+        !grows(ctx.x, ctx.z, Took.Bush) &&
+        !api.world.blockerAt(ctx.x, ctx.z) &&
+        !api.hooks.run('place:blocked', false, { x: ctx.x, y: ctx.y + 1, z: ctx.z }) &&
+        api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR,
+      run: (ctx) => {
+        if (api.services.get('items:inventory').remove(ctx.actor, ctx.held!, 1) !== 1) return false
+        planted.add(cellKey(ctx.x, ctx.z))
         dirty = true
       },
     })
     // Pulling a weed entity also clears any meadow grass tufts on that same cell
     api.events.on('interaction:performed', ({ id, ctx }) => {
       if (id !== 'weeds:pull') return
-      trimmed.add(cellKey(ctx.x, ctx.z))
-      dirty = true
+      take(ctx.x, ctx.z, Took.Grass)
     })
     api.config.onChange(() => {
       view.reshape()
@@ -219,14 +322,24 @@ export default definePlugin({
 })
 
 /** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
-function readGround(api: PluginApi, cfg: Config, trimmed: ReadonlySet<number>, out?: MeadowGround): MeadowGround {
+function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, number>, planted: ReadonlySet<number>, out?: MeadowGround): MeadowGround {
   const w = api.world
   const { sizeX, sizeZ } = w
   const n = sizeX * sizeZ
   const g: MeadowGround =
     out && out.sizeX === sizeX && out.sizeZ === sizeZ
       ? out
-      : { sizeX, sizeZ, land: new Int16Array(n), top: new Uint8Array(n), surface: new Int16Array(n), blocked: new Uint8Array(n), worn: new Uint8Array(n) }
+      : {
+          sizeX,
+          sizeZ,
+          land: new Int16Array(n),
+          top: new Uint8Array(n),
+          surface: new Int16Array(n),
+          blocked: new Uint8Array(n),
+          took: new Uint8Array(n),
+          planted: new Uint8Array(n),
+          worn: new Uint8Array(n),
+        }
   const trails = api.services.has('trails:wear') ? api.services.get('trails:wear') : null
   const blocks = api.registry('blocks')
   const liquid = new Set(blocks.resolve('#core:liquid').map((b) => b.id))
@@ -238,7 +351,9 @@ function readGround(api: PluginApi, cfg: Config, trimmed: ReadonlySet<number>, o
       const y = w.surfaceY(x, z)
       g.land[i] = y
       g.surface[i] = 0
-      g.blocked![i] = w.blockerAt(x, z) ? 1 : trimmed.has(x * 65536 + z) ? 2 : 0
+      g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
+      g.took![i] = took.get(x * 65536 + z) ?? 0
+      g.planted![i] = planted.has(x * 65536 + z) ? 1 : 0
       g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
       let top = y
       while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++
@@ -259,6 +374,13 @@ type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 type Material = InstanceType<THREE['MeshLambertMaterial']>
 type Vec3 = InstanceType<THREE['Vector3']>
 type Color = InstanceType<THREE['Color']>
+type Texture = InstanceType<THREE['Texture']>
+
+/** One way a kind of plant looks: its shape and what it is drawn with. */
+interface Variant {
+  geo: Geometry
+  mat: Material
+}
 
 /** Walkers the grass parts around (the nearest to the camera's focus). */
 const PUSHERS = 8
@@ -348,13 +470,19 @@ class MeadowView {
   private weedLook: KindLook
   private weedMat: Material
   private weedGeo: Geometry | null = null
-  private weedMesh: InstancedMesh | null = null
+  private weedMeshes: InstancedMesh[] = []
+  /** Plants drawn from models (`models` in the config), once they are loaded. */
+  private packs = new Map<Kind | 'weed', Variant[]>()
+  private packLooks = new Map<Kind | 'weed', KindLook>()
+  private packKey = ''
   private weedsDirty = true
   private weeds
 
   constructor(
     private api: PluginApi,
     private cfg: Config,
+    /** The plants look different now: build them again. */
+    private changed: () => void,
   ) {
     this.T = api.render.three
     this.seasonNow = api.time.season
@@ -394,14 +522,15 @@ class MeadowView {
       this.clearWeeds()
       for (const g of this.geometries) g.dispose()
       for (const m of this.materials) m.dispose()
+      this.clearPacks()
       this.weedGeo?.dispose()
       this.weedMat.dispose()
     })
   }
 
-  private material(look: KindLook, hideUnderSnow: boolean): Material {
+  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null): Material {
     const T = this.T
-    const mat = new T.MeshLambertMaterial({ side: T.DoubleSide })
+    const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
     const own = {
       uRoot: { value: look.root },
       uTip: { value: look.tip },
@@ -463,6 +592,86 @@ class MeadowView {
     this.weedGeo = this.geometry(weedShape(c.weeds.height, c.weeds.stalks))
     this.weedsDirty = true
     this.season(this.seasonNow)
+    this.loadPacks()
+  }
+
+  /** The models plants look like, if the config's lists changed. */
+  private loadPacks(): void {
+    const c = this.cfg
+    const lists: Array<[Kind | 'weed', string[]]> = [
+      [Kind.Bush, c.bushes.models],
+      [Kind.Bloom, c.blooms.models],
+      ['weed', c.weeds.models],
+    ]
+    const key = JSON.stringify(lists)
+    if (key === this.packKey) return
+    this.packKey = key
+    const models = this.api.registry('models')
+    void Promise.all(
+      lists.map(async ([k, ids]) => [k, await Promise.all(ids.filter((id) => models.has(id)).map((id) => this.api.render.meshParts(id)))] as const),
+    ).then((all) => {
+      if (key !== this.packKey) return
+      this.clear()
+      this.clearWeeds()
+      this.clearPacks()
+      for (const [k, parts] of all) {
+        const look = {
+          root: new this.T.Color(1, 1, 1),
+          tip: new this.T.Color(1, 1, 1),
+          alt: new this.T.Color(1, 1, 1),
+          heads: [],
+          altAmount: 0,
+          sway: 0,
+        } as KindLook
+        for (let i = 0; i < 4; i++) look.heads.push(new this.T.Color(1, 1, 1))
+        this.packLooks.set(k, look)
+        const variants: Variant[] = []
+        // the things of a pack share a picture: one material for them
+        const mats = new Map<Texture | null, Material>()
+        for (const p of parts) {
+          if (!p) continue
+          let mat = mats.get(p.map)
+          if (!mat) mats.set(p.map, (mat = this.material(look, true, p.map)))
+          variants.push({ geo: this.plant(p.geometry), mat })
+        }
+        if (variants.length) this.packs.set(k, variants)
+      }
+      this.season(this.seasonNow)
+      this.weedsDirty = true
+      this.changed()
+    })
+  }
+
+  /** A model as a plant: the higher a point, the more it sways. */
+  private plant(g: Geometry): Geometry {
+    g.computeBoundingBox()
+    const top = Math.max(0.01, g.boundingBox!.max.y)
+    const at = g.getAttribute('position')
+    const up = g.getAttribute('normal')
+    const bend = new Float32Array(at.count)
+    for (let i = 0; i < at.count; i++) {
+      bend[i] = Math.max(0, at.getY(i) / top)
+      // lean the normals up: leaves are lit softly, as the rest of the lawn
+      if (up) up.setY(i, up.getY(i) + 0.8)
+    }
+    if (up) g.normalizeNormals()
+    g.setAttribute('bend', new this.T.BufferAttribute(bend, 1))
+    g.setAttribute('shade', new this.T.BufferAttribute(bend, 1))
+    return g
+  }
+
+  private clearPacks(): void {
+    for (const list of this.packs.values())
+      for (const v of list) {
+        v.geo.dispose()
+        v.mat.dispose()
+      }
+    this.packs.clear()
+    this.packLooks.clear()
+  }
+
+  private variants(k: Kind): Variant[] {
+    return this.packs.get(k) ?? [{ geo: this.geometries[k]!, mat: this.materials[k]! }]
   }
 
   private geometry(s: Shape): Geometry {
@@ -505,6 +714,12 @@ class MeadowView {
     w.alt.copy(w.tip)
     for (const h of w.heads) h.set(wc.head)
     w.sway = wc.sway
+    // models have their own colours; in autumn some of the greens turn
+    for (const [k, l] of this.packLooks) {
+      l.alt.set(k !== Kind.Bloom && s === 'autumn' ? c.grassTip.autumn : '#ffffff')
+      l.altAmount = 0.8
+      l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : c.sway * 0.8
+    }
   }
 
   /** Snow on the ground (0…1): that share of the plants is under it. */
@@ -530,21 +745,27 @@ class MeadowView {
       const a = m.items[k]!
       // split dense meadow layers into 16×16 culled regions so off-screen flora is skipped completely
       const split = k === Kind.Tuft || k === Kind.Bloom || k === Kind.Clover || k === Kind.Bush || k === Kind.Reed
-      const buckets = split ? rx * rz : 1
+      const variants = this.variants(k)
+      const nv = variants.length
+      const buckets = (split ? rx * rz : 1) * nv
       const per = new Int32Array(buckets)
       const which = (i: number) =>
-        split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0
+        (split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0) * nv +
+        // which model: by the tint (a flower patch is mostly of one kind)
+        Math.min(nv - 1, Math.floor(a[i * STRIDE + 5]! * nv))
       for (let i = 0; i < n; i++) per[which(i)]!++
       const meshes: InstancedMesh[] = []
       for (let b = 0; b < buckets; b++)
-        meshes.push(per[b]! ? new T.InstancedMesh(this.geometries[k]!, this.materials[k]!, per[b]!) : (null as unknown as InstancedMesh))
+        meshes.push(per[b]! ? new T.InstancedMesh(variants[b % nv]!.geo, variants[b % nv]!.mat, per[b]!) : (null as unknown as InstancedMesh))
       per.fill(0)
       for (let i = 0; i < n; i++) {
         const o = i * STRIDE
         const b = which(i)
         const mesh = meshes[b]!
         q.setFromAxisAngle(up, a[o + 3]!)
-        mat.compose(p.set(a[o]!, a[o + 1]!, a[o + 2]!), q, s.setScalar(a[o + 4]!))
+        // (on the land's soft swells; what the snow adds is not its ground)
+        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.groundLift(a[o]!, a[o + 2]!) - this.api.render.snowDepth(a[o]!, a[o + 2]!)
+        mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(a[o + 4]!))
         mesh.setMatrixAt(per[b]!, mat)
         // r: tint, g: a steady random number (which ones the snow hides first)
         const r = (Math.sin(a[o]! * 12.9898 + a[o + 2]! * 78.233) * 43758.5453) % 1
@@ -573,35 +794,43 @@ class MeadowView {
     const n = this.weeds.entities.length
     if (!n || !this.weedGeo) return
     const T = this.T
-    const mesh = new T.InstancedMesh(this.weedGeo, this.weedMat, n)
+    const variants = this.packs.get('weed') ?? [{ geo: this.weedGeo, mat: this.weedMat }]
+    const meshes = variants.map((v) => new T.InstancedMesh(v.geo, v.mat, n))
+    for (const mesh of meshes) mesh.count = 0
     const mat = new T.Matrix4()
     const q = new T.Quaternion()
     const up = new T.Vector3(0, 1, 0)
     const p = new T.Vector3()
     const s = new T.Vector3(1, 1, 1)
     const tint = new T.Color()
-    let i = 0
     for (const e of this.weeds) {
       const t = e.transform
       q.setFromAxisAngle(up, t.rotY)
-      mesh.setMatrixAt(i, mat.compose(p.set(t.x, t.y, t.z), q, s))
       const r = Math.abs((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1)
-      mesh.setColorAt(i++, tint.setRGB(0.3 + r * 0.4, r, 0))
+      const mesh = meshes[Math.min(meshes.length - 1, Math.floor(r * meshes.length))]!
+      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y + this.api.render.groundLift(t.x, t.z) - this.api.render.snowDepth(t.x, t.z), t.z), q, s))
+      mesh.setColorAt(mesh.count++, tint.setRGB(0.3 + r * 0.4, r, 0))
     }
-    mesh.computeBoundingSphere()
-    if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway, and the world's curve
-    mesh.frustumCulled = false
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    mesh.visible = this.visible && !this.api.interiors.current
-    this.api.render.add(mesh)
-    this.weedMesh = mesh
+    for (const mesh of meshes) {
+      if (!mesh.count) {
+        mesh.dispose()
+        continue
+      }
+      mesh.frustumCulled = false
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      mesh.visible = this.visible && !this.api.interiors.current
+      this.api.render.add(mesh)
+      this.weedMeshes.push(mesh)
+    }
   }
 
   private clearWeeds(): void {
-    this.weedMesh?.removeFromParent()
-    this.weedMesh?.dispose()
-    this.weedMesh = null
+    for (const m of this.weedMeshes) {
+      m.removeFromParent()
+      m.dispose()
+    }
+    this.weedMeshes.length = 0
   }
 
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
@@ -640,7 +869,7 @@ class MeadowView {
   setVisible(v: boolean): void {
     this.visible = v
     for (const m of this.meshes) m.visible = v
-    if (this.weedMesh) this.weedMesh.visible = v
+    for (const m of this.weedMeshes) m.visible = v
   }
 
   private clear(): void {

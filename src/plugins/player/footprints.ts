@@ -224,9 +224,10 @@ export class Footprints {
     const fz = z - Math.sin(rotY) * FOOT_OFFSET * this.side
     const lift = this.api.render.groundLift(fx, fz)
     const puddle = this.api.render.puddleAt(fx, fz)
-    const left = this.shoes.step(puddle, lift > 0.002, this.cfg.wetSteps)
-    if (lift > 0.002) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1)
-    else if (left > 0) this.wet.add(fx, y + ABOVE, fz, rotY, left)
+    const snowy = this.api.render.snowDepth(fx, fz) > 0.002
+    const left = this.shoes.step(puddle, snowy, this.cfg.wetSteps)
+    if (snowy) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1)
+    else if (left > 0) this.wet.add(fx, y + lift + ABOVE, fz, rotY, left)
     return puddle
   }
 

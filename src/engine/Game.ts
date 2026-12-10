@@ -56,6 +56,7 @@ import { TimeService, migrateSavedTime, type SavedTime } from './time/TimeServic
 import { ClockPill, DateCard } from './time/Clock'
 import { Placement } from './world/Placement'
 import { Blockers } from './world/Blockers'
+import { WalkService } from './world/WalkService'
 import { fromCorner, Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from './world/Interiors'
 import { VoxelWorld } from './world/VoxelWorld'
 import { isPlainObject, type PlainObject } from './util/objects'
@@ -136,6 +137,7 @@ export class Game {
   readonly title: Title
   readonly time: TimeService
   readonly blockers: Blockers
+  readonly walk: WalkService
   readonly placement: Placement
   readonly interiors: Interiors
   readonly plugins: PluginManager<PluginApi>
@@ -211,6 +213,8 @@ export class Game {
     // Engine-level answer: entities with a `blocker` footprint are walked around, and so is furniture
     // (the space on a table is for things, not for feet).
     this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
+    this.hooks.tap('movement:round', (r, { x, y, z }) => r || this.blockers.roundAt(x, y, z), { priority: -100 })
+    this.walk = new WalkService(this.world, this.hooks)
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register(
       'engine:time',
@@ -232,6 +236,7 @@ export class Game {
 
     this.ui.mount(document.body)
     this.ui.onSound = (id) => this.sounds.has(id) && this.audio.play(id)
+    this.ui.keysOf = (action) => this.input.keysOf(action)
     this.input.capture = (code) => this.ui.navigate(code)
     // fingers on the screen: bigger buttons and windows
     effect(() => void (this.ui.touch.value = this.input.device.value === 'touch'))

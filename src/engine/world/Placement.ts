@@ -3,7 +3,7 @@ import type { BlockDef, Entity, GameHooks } from '../types'
 import type { Hooks } from '../events/Hooks'
 import type { Registry } from '../registry/Registry'
 import { Blockers } from './Blockers'
-import { faultAt, isBuilding, NO_GROUND, relaxSteps, ringSearch, Use, type Relaxable, type SiteRules, type SiteShape } from './siteRules'
+import { faultAt, isBuilding, mainland, NO_GROUND, relaxSteps, ringSearch, Use, type Relaxable, type SiteRules, type SiteShape } from './siteRules'
 import type { VoxelWorld } from './VoxelWorld'
 
 /** What to find a place for. */
@@ -40,6 +40,8 @@ const ANY: SiteSpec = {}
  */
 export class Placement {
   private map = { sizeX: 0, sizeZ: 0, stand: new Int16Array(0), top: new Uint16Array(0), use: new Uint8Array(0) }
+  /** Where one can walk to from most of the island. */
+  private reach: Uint8Array = new Uint8Array(0)
   private chunks: unknown = null
   private version = -1
   private marks = new Map<string, SiteMark>()
@@ -95,11 +97,19 @@ export class Placement {
    */
   relax<T>(attempt: (fits: Fits) => T | null): T | null {
     this.survey()
-    for (const relaxed of relaxSteps(this.rules().relax)) {
-      const got = attempt((x, z, spec = ANY) => this.ask(x, z, spec, relaxed))
-      if (got !== null) return got
-    }
+    const steps = relaxSteps(this.rules().relax)
+    for (const anywhere of [false, true])
+      for (const relaxed of steps) {
+        const got = attempt((x, z, spec = ANY) => (anywhere || this.reachable(x, z, spec) ? this.ask(x, z, spec, relaxed) : null))
+        if (got !== null) return got
+      }
     return null
+  }
+
+  /** Buildings and people are to be walked to. */
+  private reachable(x: number, z: number, spec: SiteSpec): boolean {
+    if (!isBuilding(spec) && !spec.anywhere) return true
+    return this.reach[x + z * this.map.sizeX] === 1
   }
 
   /** Take the wild things (weeds…) off a plot about to be built on, and out of its ring. */
@@ -199,6 +209,7 @@ export class Placement {
         m.stand[i] = y < 0 || v.get(x, y + 1, z) !== 0 ? NO_GROUND : y + 1
         m.top[i] = y < 0 ? 0 : v.get(x, y, z)
       }
+    this.reach = mainland(m, this.rules().step)
   }
 
   private isSolid(num: number): boolean {

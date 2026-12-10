@@ -9,7 +9,8 @@
  *    the water).
  *
  * A place that must be found anyway (a small island) is looked for again with rules let go one by
- * one, in the order of `relax`. Never let go: the ground under the thing, and not being inside
+ * one, in the order of `relax`. Buildings and people go where one can walk to (the mainland): that
+ * is let go last of all. Never let go: the ground under the thing, and not being inside
  * something else.
  */
 
@@ -45,6 +46,8 @@ export interface SiteRules {
   clearance: number
   /** Cells kept between a thing and a drop. */
   edge: number
+  /** How high a step one walks up or down (blocks). */
+  step: number
 }
 
 export interface SiteShape {
@@ -136,6 +139,40 @@ export function faultAt(
         if (o !== NO_GROUND && !ringCell(x, o, z)) return 'crowded'
       }
   return null
+}
+
+/**
+ * The cells one can walk between — the biggest such part of the island: neighbours at most `step`
+ * apart in height. 1 per cell of it.
+ */
+export function mainland(m: Pick<SiteMap, 'sizeX' | 'sizeZ' | 'stand'>, step: number): Uint8Array {
+  const n = m.sizeX * m.sizeZ
+  const label = new Int32Array(n)
+  const queue = new Int32Array(n)
+  let best = 0
+  let most = 0
+  let next = 0
+  for (let i = 0; i < n; i++) {
+    if (label[i] || m.stand[i] === NO_GROUND) continue
+    label[i] = ++next
+    queue[0] = i
+    let tail = 1
+    for (let head = 0; head < tail; head++) {
+      const c = queue[head]!
+      const x = c % m.sizeX
+      for (let k = 0; k < 4; k++) {
+        if ((k === 0 && x === m.sizeX - 1) || (k === 1 && x === 0)) continue
+        const o = k === 0 ? c + 1 : k === 1 ? c - 1 : k === 2 ? c + m.sizeX : c - m.sizeX
+        if (o < 0 || o >= n || label[o] || m.stand[o] === NO_GROUND || Math.abs(m.stand[o]! - m.stand[c]!) > step) continue
+        label[o] = next
+        queue[tail++] = o
+      }
+    }
+    if (tail > most) [most, best] = [tail, next]
+  }
+  const out = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (best && label[i] === best) out[i] = 1
+  return out
 }
 
 /** Is (x, z) within `r` cells of lower ground (or water)? `height` is negative where there's no ground. */

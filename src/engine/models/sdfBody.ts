@@ -348,7 +348,7 @@ export function buildSdfGeometry(def: SdfDef, palette: Record<string, string>, p
   }
   if (!Number.isFinite(x0)) return empty
 
-  const res = Math.max(0.8, resOverride ?? def.res ?? 2.2)
+  const res = Math.max(0.5, resOverride ?? def.res ?? 2.2)
   const pad = Math.max(def.pad ?? 0.8, 1.5 / res)
   x0 -= pad
   y0 -= pad

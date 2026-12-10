@@ -94,6 +94,8 @@ export class EntityRenderer {
   lift: (x: number, z: number) => number = () => 0
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
+  /** Characters show through what hides them (not while the camera films a scene). */
+  ghosts = true
   /** Seconds a character takes to turn. */
   turnTime = 0
   focusZ = 0
@@ -102,6 +104,7 @@ export class EntityRenderer {
     this.frame++
     const a = ctx.alpha
     const turning = follow(this.turnTime, ctx.dt)
+    for (const m of this.silhouetteMaterials.values()) m.visible = this.ghosts
     const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()

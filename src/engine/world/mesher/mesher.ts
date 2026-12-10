@@ -23,7 +23,7 @@ export interface BlockTable {
   liquid?: Uint8Array
   /** 1 = top faces get soft color patches (see MeshInput.tint). Optional. */
   tint?: Uint8Array
-  /** Rounded island (roundMesher): color of a block's top and sides, rgb per block number. */
+  /** Rounded island (landMesher): color of a block's top and sides, rgb per block number. */
   topColor?: Float32Array
   sideColor?: Float32Array
   /** Rounded island: detail material slot of a block's top and sides (-1 = none). */
@@ -83,6 +83,8 @@ export interface MeshBuffers {
    * depth under water (0 if dry) and how close water is just below (0…1, wet ground at the edge).
    */
   wetness?: Float32Array
+  /** Rounded ground: 1 on the banks of terraces (their `color` the turf hanging over, `color2` the bare side). */
+  bank?: Float32Array
   index: Uint32Array
 }
 

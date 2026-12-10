@@ -11,6 +11,7 @@
     { id: 'farm:tomato', short: 'tomato', seasons: ['summer'], stageDays: [1, 2, 2], thirst: 0, regrow: 2, yield: [2, 3], price: 70 },
     { id: 'farm:corn', short: 'corn', seasons: ['summer'], stageDays: [2, 2, 3], thirst: 1, yield: [2, 3], price: 80 },
     { id: 'farm:wheat', short: 'wheat', seasons: ['summer', 'autumn'], stageDays: [1, 2, 2], thirst: 2, yield: [3, 5], price: 40 },
+    { id: 'farm:watermelon', short: 'watermelon', seasons: ['summer'], stageDays: [2, 3, 3], thirst: 0, yield: [1, 2], price: 170 },
     { id: 'farm:pumpkin', short: 'pumpkin', seasons: ['autumn'], stageDays: [2, 3, 3], thirst: 1, yield: [1, 2], price: 180 },
     { id: 'farm:cabbage', short: 'cabbage', seasons: ['autumn', 'winter'], stageDays: [2, 2, 2], thirst: 1, yield: [1, 2], price: 120 },
     { id: 'farm:turnip', short: 'turnip', seasons: ['winter'], stageDays: [1, 2, 2], thirst: 2, yield: [2, 3], price: 90 },

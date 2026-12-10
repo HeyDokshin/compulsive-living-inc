@@ -19,6 +19,8 @@ export interface WorldGenContext {
   ground: number
   /** Levels from the ground up (see `api.world.levels`); natural land uses the first two at most. */
   levels: number
+  /** Blocks from the ground to raised land (see `api.world.tier`). */
+  tier: number
   /** Y of the sea surface: `ground`, except on islands made before 0.16 (one below). */
   sea: number
   world: VoxelWorld
@@ -57,6 +59,7 @@ export interface GenerateOptions {
   /** Defaults to the world config defaults. */
   ground?: number
   levels?: number
+  tier?: number
   /** Defaults to `ground`. */
   sea?: number
 }
@@ -92,6 +95,7 @@ export async function generateWorld(
     height: opts.height,
     ground: opts.ground ?? WORLD_DEFAULTS.ground,
     levels: opts.levels ?? WORLD_DEFAULTS.levels,
+    tier: opts.tier ?? WORLD_DEFAULTS.tier,
     sea: opts.sea ?? opts.ground ?? WORLD_DEFAULTS.ground,
     world,
     heightMap: new Int16Array(sizeX * sizeZ),

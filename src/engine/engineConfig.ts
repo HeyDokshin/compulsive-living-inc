@@ -21,8 +21,6 @@ export const EngineConfigSchema = z.object({
       mesh: z
         .object({
           subdiv: z.number().int().min(1).max(5).default(3).meta({ step: 2 }),
-          smoothAcross: z.number().int().min(0).max(6).default(1).meta({ label: 'round edges', step: 1 }),
-          keep: z.number().min(0).max(1).default(0.9).meta({ label: 'keep thin blocks', step: 0.01 }),
           ao: z.number().min(0).max(1).default(0.5).meta({ label: 'crease shade', step: 0.05 }),
         })
         .prefault({}),
@@ -42,6 +40,15 @@ export const EngineConfigSchema = z.object({
       /** Vertical field of view (degrees) of the telephoto (miniature) perspective. */
       fov: z.number().min(12).max(40).default(22).meta({ label: 'FOV°', step: 1 }),
       pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
+      /** Tilted up all the way, the camera looks this little down (the sky shows), and the focus sinks this far down the picture (halves of it). */
+      minPitch: z.number().min(2).max(60).default(6).meta({ label: 'lowest pitch°', step: 0.5 }),
+      skyLift: z.number().min(0).max(0.9).default(0.5).meta({ label: 'sky lift', step: 0.05 }),
+      /** Tilting: degrees a second with keys or the stick, degrees a pixel dragging with the right button; how quickly it follows. */
+      tiltSpeed: z.number().min(5).max(180).default(50).meta({ label: 'tilt speed', step: 5 }),
+      tiltDrag: z.number().min(0.02).max(1).default(0.2).meta({ label: 'tilt drag', step: 0.02 }),
+      tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
+      /** Looking up, the camera keeps this far (blocks) above the ground. */
+      clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
       /** Strength of camera shakes (bites, thuds); 0 turns them off. */
       shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
       viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
@@ -124,18 +131,28 @@ export const EngineConfigSchema = z.object({
           style: z.enum(['round', 'blocks']).default('round'),
           /** Fine samples per block (odd). */
           subdiv: z.number().int().min(1).max(5).default(3).meta({ step: 2 }),
-          /** How round outlines get (blur passes across). */
-          smoothAcross: z.number().int().min(0).max(10).default(6).meta({ label: 'round outlines', step: 1 }),
-          /** How soft edges get (blur passes up and down; more turns steps into slopes). */
-          smoothUp: z.number().int().min(0).max(3).default(0).meta({ label: 'soft edges', step: 1 }),
-          /** Terraces as steps with a bevelled lip (normals from the surface's faces) rather than soft slopes of light. */
-          bevel: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          /** A terrace's grassy edge: how far it bends down and how wide the bend is (blocks). */
+          edgeBend: z.number().min(0).max(0.4).default(0.3).meta({ label: 'edge bend', step: 0.01 }),
+          edgeWidth: z.number().min(0.05).max(0.5).default(0.5).meta({ label: 'edge width', step: 0.01 }),
+          /** Light along it: the edge of a terrace shows from behind too. */
+          edgeLight: z.number().min(0).max(1).default(0.3).meta({ label: 'edge light', step: 0.02 }),
+          /** Its bank leans out this much per block down, and its foot spreads this far over the ground below. */
+          bankLean: z.number().min(0).max(0.3).default(0.17).meta({ label: 'bank lean', step: 0.01 }),
+          bankFoot: z.number().min(0).max(0.3).default(0.16).meta({ label: 'bank foot', step: 0.01 }),
+          /** How far down a bank the turf hangs: a share of its height, at most so many blocks. */
+          turf: z.number().min(0).max(1).default(0.68).meta({ step: 0.02 }),
+          turfMax: z.number().min(0).max(4).default(1.45).meta({ label: 'turf at most', step: 0.05 }),
+          /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
+          shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
+          shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
+          /** Soft swells of the open ground: how high (blocks) and how many per block across. */
+          swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
+          swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),
           /**
            * The cursor picks the block under the drawn ground (a ray against the smooth surface)
            * rather than the first block the ray enters: at rounded edges these differ.
            */
           smoothPick: z.boolean().default(true).meta({ label: 'pick on the drawn ground' }),
-          keep: z.number().min(0).max(1).default(0.62).meta({ label: 'keep thin blocks', step: 0.01 }),
           /** Shade in creases. */
           ao: z.number().min(0).max(1).default(0.45).meta({ label: 'crease shade', step: 0.05 }),
           /** How far borders between ground materials wander off the block grid (blocks), and how fast they wiggle. */
@@ -158,7 +175,7 @@ export const EngineConfigSchema = z.object({
            * Terrace edges: the rounded lip catches light (a bevel), a band of shade under it, the cliff
            * below in earthy layers with pebbles, embossed so the low sun rakes across them.
            */
-          lip: z.number().min(0).max(1).default(0.22).meta({ label: 'lip light', step: 0.01 }),
+          lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
           underLip: z.number().min(0).max(1).default(0.32).meta({ label: 'shade under lip', step: 0.01 }),
           strata: z.number().min(0).max(1).default(0.4).meta({ label: 'cliff layers', step: 0.01 }),
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
@@ -179,8 +196,6 @@ export const EngineConfigSchema = z.object({
           /** Patches of other ground materials (texture `variants`): their size (per block, smaller = larger) and tint. */
           varietyScale: z.number().min(0.005).max(0.5).default(0.06).meta({ label: 'patch scale', step: 0.005 }),
           varietyTint: z.number().min(0).max(1).default(1).meta({ label: 'patch tint', step: 0.05 }),
-          /** Seconds an edited piece of ground takes to dissolve into its new shape (0 = at once). */
-          editFade: z.number().min(0).max(2).default(0.4).meta({ label: 'edit fade (s)', step: 0.05 }),
         })
         .prefault({}),
       /** How things are built from their voxel models (furniture, tools, exhibits, buildings). */
@@ -289,8 +304,8 @@ export const EngineConfigSchema = z.object({
         .object({
           strength: z.number().min(0).max(1).default(1).meta({ step: 0.01 }),
           scale: z.number().min(0.005).max(0.5).default(0.09).meta({ label: 'patch scale', step: 0.005 }),
-          sunny: z.string().default('#fff1a0').meta({ color: true }),
-          shady: z.string().default('#8fd2bf').meta({ color: true }),
+          sunny: z.string().default('#ffeaa0').meta({ color: true }),
+          shady: z.string().default('#b7d3a0').meta({ color: true }),
         })
         .prefault({}),
     })
@@ -302,7 +317,7 @@ export const EngineConfigSchema = z.object({
       timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
       maxElevation: z.number().min(10).max(90).default(38).meta({ label: 'max sun elevation°', step: 1 }),
       /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
-      minElevation: z.number().min(1).max(45).default(16).meta({ label: 'min sun elevation°', step: 0.5 }),
+      minElevation: z.number().min(1).max(45).default(26).meta({ label: 'min sun elevation°', step: 0.5 }),
       keys: z
         .array(
           z.object({
@@ -432,6 +447,14 @@ export const EngineConfigSchema = z.object({
           frost: z.number().min(0).max(30).default(5).meta({ step: 0.5 }),
           /** Dark and light grains over it. */
           noise: z.number().min(0).max(0.5).default(0.16).meta({ step: 0.01 }),
+          /** A film of colour over it, and how thick: the labels on it stay readable. */
+          tint: z.string().default('#000000').meta({ color: true }),
+          tintAmount: z.number().min(0).max(1).default(0.16).meta({ label: 'tint amount', step: 0.01 }),
+          /** The faint drawn pattern over it. */
+          pattern: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+          /** The fine dark line around, and the soft shadow under it. */
+          rim: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),
+          shadow: z.number().min(0).max(1).default(0).meta({ step: 0.01 }),
         })
         .prefault({}),
       ao: z
@@ -563,6 +586,8 @@ export const EngineConfigSchema = z.object({
     .object({
       /** Free cells around every building. */
       clearance: z.number().int().min(0).max(4).default(1).meta({ label: 'building clearance', step: 1 }),
+      /** The step one walks up or down (blocks): what is apart by more is not walked to. */
+      step: z.number().int().min(1).max(4).default(1).meta({ step: 1 }),
       /** Nothing is put within this many cells of a drop (lower ground or water). */
       edge: z.number().int().min(0).max(4).default(1).meta({ label: 'keep off edges', step: 1 }),
       /** No room with all the rules: they are let go in this order (never: being inside something else). */
@@ -619,6 +644,8 @@ export const WorldConfigSchema = z.object({
    * highest blocks, so blocks are built at most `levels - 1` high.
    */
   levels: z.number().int().min(2).max(16).default(5).meta({ step: 1 }),
+  /** How many blocks raised land stands over the ground (2: no climbing it without a ladder). Islands made before 0.50 have 1. */
+  tier: z.number().int().min(1).max(3).default(2).meta({ label: 'tier height', step: 1 }),
   /**
    * Y of the sea surface, if not level with the ground. Islands made before 0.16 stood one block above
    * the sea (their saves get `ground: 9, sea: 8`).

@@ -9,6 +9,8 @@ import { DEFAULT_RULES, chop, liveDay, newTree, shake, type GrowthRules, type Tr
 export interface TreeKind extends RegistryEntry {
   name: string
   fruitItem?: string
+  /** Never the fruit an island is full of: a rare tree here and there. */
+  exotic: boolean
   fruitModel?: string
   sapling?: string
   /** Canopy palette per season (chars l, d, h). */
@@ -20,6 +22,7 @@ const TreeSchema = z.looseObject({
   id: z.string(),
   name: z.string(),
   fruitItem: z.string().optional(),
+  exotic: z.boolean().default(false),
   fruitModel: z.string().optional(),
   sapling: z.string().optional(),
   seasons: z.object({ spring: Canopy, summer: Canopy, autumn: Canopy, winter: Canopy }).optional(),
@@ -31,16 +34,20 @@ declare module '@sdk' {
     rock?: { hits: number; day: number }
     digSpot?: Record<string, never>
   }
+  interface GameEvents {
+    /** A blow of a shovel or an axe broke something off a rock (`at`: where it landed). */
+    'nature:rock_hit': { actor: Entity; at: { x: number; y: number; z: number } }
+  }
   interface Registries {
     'nature:trees': TreeKind
   }
 }
 
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#ffeef3', d: '#d9a4b4', h: '#ffffff' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478' },
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868' },
-  winter: { l: '#f4f8fd', d: '#9ab49e', h: '#ffffff' },
+  winter: { l: '#dfe9f6', d: '#8fa996', h: '#f1f6fd' },
 }
 
 const Config = z.object({
@@ -49,6 +56,13 @@ const Config = z.object({
   oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'oak share', step: 0.05 }),
   /** Of the fruit trees, how many bear a non-native fruit. */
   foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
+  /** How thick a trunk and a rock are to one walking past (blocks from the middle). */
+  girth: z
+    .object({
+      trunk: z.number().min(0.05).max(0.49).default(0.26).meta({ step: 0.01 }),
+      rock: z.number().min(0.05).max(0.49).default(0.42).meta({ step: 0.01 }),
+    })
+    .prefault({}),
   rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
   /** Size of grown trees: world units per voxel of the tree rig (1/12 = character scale). */
   /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
@@ -67,6 +81,16 @@ const Config = z.object({
     .max(0.2)
     .default(1 / 9)
     .meta({ label: 'tree scale', step: 0.005 }),
+  /** Sticks lying under the trees: so many more every morning, and no more than `max` at a time. */
+  sticks: z
+    .object({
+      perDay: z.number().int().min(0).max(40).default(7).meta({ step: 1 }),
+      max: z.number().int().min(0).max(80).default(14).meta({ step: 1 }),
+      item: z.string().default('core:stick'),
+      /** What each may look like. */
+      models: z.array(z.string()).default(['core:stick', 'core:stick_branch', 'core:stick_log', 'core:stick_twig']),
+    })
+    .prefault({}),
   digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
   daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
@@ -117,6 +141,11 @@ export default definePlugin({
         return !!api.world.blockerAt(x!, z!)
       },
     }
+    api.hooks.tap('movement:round', (r, { x, z }) => {
+      if (r) return r
+      const e = api.world.blockerAt(x, z)
+      return e?.tree ? cfg.girth.trunk : e?.rock ? cfg.girth.rock : r
+    })
     const cellKey = (x: number, z: number) => `${x},${z}`
 
     // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
@@ -200,7 +229,8 @@ export default definePlugin({
         const rng = ctx.rng('nature')
         const grove = ctx.noise('groves')
         const fruitKinds = kinds.all().filter((k) => k.fruitItem)
-        const native = fruitKinds.length ? fruitKinds[Math.floor(rng() * fruitKinds.length)]!.id : undefined
+        const local = fruitKinds.filter((k) => !k.exotic)
+        const native = local.length ? local[Math.floor(rng() * local.length)]!.id : undefined
         const oak = kinds.all().find((k) => !k.fruitItem)?.id
         const edge = api.engineConfig.placement.edge
         const stand = (x: number, z: number) => {
@@ -296,17 +326,37 @@ export default definePlugin({
       }
     }
 
+    // Sticks: windfall under the trees, every morning.
+    const dropSticks = () => {
+      if (api.interiors.current) return
+      const c = cfg.sticks
+      let lying = 0
+      for (const e of api.entities.world.with('item')) if (e.item.id === c.item) lying++
+      const trees = [...api.entities.world.with('tree', 'transform')]
+      for (let n = Math.min(c.perDay, c.max - lying); n > 0 && trees.length; n--) {
+        const tree = trees.splice(Math.floor(Math.random() * trees.length), 1)[0]!
+        const at = freeCellsAround(api, tree, blocked, 1)[0]
+        if (!at) continue
+        const e = items().spawnDrop(c.item, 1, at.x + 0.5, at.y, at.z + 0.5)
+        if (e.model && c.models.length) e.model.ref = c.models[Math.floor(Math.random() * c.models.length)]!
+      }
+    }
+
     api.save.register<{ seeded: boolean }>({ version: 1, save: () => ({ seeded: true }), load: () => undefined })
     let live = false
     api.events.on('session:started', () => {
       live = true
       // New island, or an older save from before this plugin existed: plant it now.
-      if (!api.save.hasData && ![...api.entities.world.with('tree')].length) spawnPlanned()
+      if (!api.save.hasData && ![...api.entities.world.with('tree')].length) {
+        spawnPlanned()
+        dropSticks()
+      }
     })
     api.events.on('world:generated', () => {
       if (!live) return // first generation of a session: handled on session:started
       despawnAll()
       spawnPlanned()
+      dropSticks()
     })
 
     // --- days ----------------------------------------------------------------------------------
@@ -321,7 +371,10 @@ export default definePlugin({
         e.rock.hits = 0
         e.rock.day = dayIndex
       }
-      if (!catchUp && api.time.claim(`nature:dig:${dayIndex}`)) spawnDigSpots()
+      if (!catchUp && api.time.claim(`nature:dig:${dayIndex}`)) {
+        spawnDigSpots()
+        dropSticks()
+      }
     })
 
     // --- interactions ----------------------------------------------------------------------------
@@ -463,13 +516,14 @@ export default definePlugin({
         }
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
+        api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
         items().spawnDrop(Math.random() < 0.2 ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
       },
     })
 
     interactions.register({
       id: 'nature:dig_spot',
-      tool: '#core:shovels',
+      tool: '#core:big_shovels',
       entity: 'digSpot',
       priority: 60,
       label: 'Раскопать',

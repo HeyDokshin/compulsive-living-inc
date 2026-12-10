@@ -177,7 +177,7 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
 function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneApp>; screen: { value: Screen } }) {
   const list = apps
     .all()
-    .filter((a) => a.screen || (a.window && api.ui.hasWindow(a.window)))
+    .filter((a) => a.open || a.screen || (a.window && api.ui.hasWindow(a.window)))
     .sort((a, b) => a.order - b.order)
   return (
     <>
@@ -188,7 +188,10 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
             key={a.id}
             class="cl-phone-app"
             onClick={() => {
-              if (a.screen) screen.value = a.screen
+              if (a.open) {
+                api.ui.close()
+                a.open()
+              } else if (a.screen) screen.value = a.screen
               else if (a.window) api.ui.open(a.window)
             }}
           >

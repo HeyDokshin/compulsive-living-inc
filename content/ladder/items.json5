@@ -1,0 +1,7 @@
+// Ladders (the `ladder` plugin): made at the workbench.
+{
+  entries: [
+    { id: 'ladder:portable', name: 'Переносная лестница', description: 'Подойдите к уступу с лестницей в руках и нажмите действие — вверх или вниз.', stack: 1, model: 'ladder:portable', held: { grip: [6, 16, 2], tilt: 0.1, scale: 0.55 }, tags: ['core:tools', 'ladder:portable'], price: 300 },
+    { id: 'ladder:standing', name: 'Приставная лестница', description: 'Ставится к уступу и остаётся там: дальше поднимайтесь по ней сколько угодно.', stack: 5, model: 'ladder:standing', held: { grip: [6, 16, 2], tilt: 0.1, scale: 0.55 }, tags: ['ladder:standing'], price: 260 },
+  ],
+}

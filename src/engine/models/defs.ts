@@ -56,10 +56,23 @@ export const ModelDefSchema = z.looseObject({
   pivot: Vec3.optional(),
   /** Draw smooth and rounded instead of blocky (trees, rocks, bushes). */
   round: RoundSchema.optional(),
+  /**
+   * A still thing from a glTF file (content/<pack>/models/<file>.glb, model id `file`): its `node`, drawn
+   * so its longest side is `size` voxels. A file holds a whole pack; see tools/models/split_pack.py.
+   */
+  mesh: z.object({ file: z.string(), node: z.string(), size: z.number().positive().default(8) }).optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */
   softNormals: z.number().min(0).max(1).optional(),
+  /** SDF models: leaves (or petals) sticking out all over (see leaves.ts): sprigs, a leaf's length in voxels, how much they stand up. */
+  leaves: z
+    .object({
+      count: z.number().int().min(1).max(2000),
+      size: z.number().min(0.1).max(4).default(1),
+      stand: z.number().min(0).max(1).default(0.45),
+    })
+    .optional(),
   /**
    * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
    * (furniture, crates, buildings), softly rounded for round ones with many small boxes (pots, vases,
@@ -123,6 +136,8 @@ export const ModelDefSchema = z.looseObject({
       walkPace: z.number().positive().default(1),
       /** Gait the run clip matches; past halfway from walking to it the character runs. */
       runPace: z.number().positive().default(1.8),
+      /** How far the legs swing in the walk and the run, against the file's (1): longer steps for a brisk game. */
+      stride: z.number().min(0.5).max(3).default(1),
       /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
       light: z.string().optional(),
       /**

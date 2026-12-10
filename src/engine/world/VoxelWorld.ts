@@ -103,14 +103,14 @@ export class VoxelWorld {
     const c = this.chunks[ci]!
     const i = (x & 15) + (z & 15) * 16 + y * 256
     if (c.data[i] === num) return false
+    const was = c.data[i]!
     c.data[i] = num
     c.version++
     this.dirty.add(ci)
-    // Faces, ambient occlusion and the rounded surface of neighbours (which reads 2 blocks into this
-    // chunk) depend on this block.
+    // Faces, ambient occlusion and the rounded surface of neighbours depend on this block.
     const lx = x & 15
     const lz = z & 15
-    const reach = this.neighbourReach
+    const reach = this.reachOf(wx, y, wz, num, was)
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (!dx && !dz) continue
@@ -120,6 +120,21 @@ export class VoxelWorld {
       }
     }
     return true
+  }
+
+  /**
+   * How far (blocks) a change shows: a block dug out of its like, or put back among it, only moves
+   * the ground's edge; where materials meet, their border shifts further off.
+   */
+  private reachOf(x: number, y: number, z: number, num: number, was: number): number {
+    if (num !== 0 && was !== 0) return this.neighbourReach
+    const b = num || was
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const o = this.get(x + dx, y, z + dz)
+        if (o !== 0 && o !== b) return this.neighbourReach
+      }
+    return Math.min(1, this.neighbourReach)
   }
 
   getId(x: number, y: number, z: number): string {

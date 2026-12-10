@@ -21,7 +21,7 @@ export class WorldService {
   private active: VoxelWorld = this.island
   lastReport?: GenerateReport
   private running: Promise<void> = Promise.resolve()
-  /** Flags per palette number (SOLID | FURNITURE, 255 unknown yet); reset when blocks change */
+  /** Flags per palette number (SOLID | FURNITURE | LIQUID, 255 unknown yet); reset when blocks change */
   private flags = new Uint8Array(0)
   private signature = ''
   private regenTimer?: ReturnType<typeof setTimeout>
@@ -92,6 +92,11 @@ export class WorldService {
     return this.cfg.levels
   }
 
+  /** Blocks from one land level to the next. */
+  get tier(): number {
+    return this.cfg.tier
+  }
+
   /** Y of the sea surface (level with the ground on islands made since 0.16). */
   get sea(): number {
     return this.cfg.sea ?? this.cfg.ground
@@ -127,6 +132,10 @@ export class WorldService {
     return (this.flagsAt(x, y, z) & FURNITURE) !== 0
   }
 
+  isLiquid(x: number, y: number, z: number): boolean {
+    return (this.flagsAt(x, y, z) & LIQUID) !== 0
+  }
+
   private flagsAt(x: number, y: number, z: number): number {
     const n = this.voxels.get(x, y, z)
     if (n === 0) return 0
@@ -139,7 +148,7 @@ export class WorldService {
     let v = this.flags[n]!
     if (v === 255) {
       const b = this.blocks.get(this.voxels.palette.id(n))
-      v = ((b?.solid ?? true) ? SOLID : 0) | (b?.furniture ? FURNITURE : 0)
+      v = ((b?.solid ?? true) ? SOLID : 0) | (b?.furniture ? FURNITURE : 0) | (b && this.blocks.isTagged(b.id, '#core:liquid') ? LIQUID : 0)
       this.flags[n] = v
     }
     return v
@@ -163,9 +172,9 @@ export class WorldService {
 
   private async run(): Promise<void> {
     this.signature = this.stepSignature()
-    const { seed, chunksX, chunksZ, height, ground, levels } = this.cfg
+    const { seed, chunksX, chunksZ, height, ground, levels, tier } = this.cfg
     const sea = this.sea
-    const report = await generateWorld(this.island, this.steps.all(), { seed, chunksX, chunksZ, height, ground, levels, sea }, (...a) => log.warn(...a))
+    const report = await generateWorld(this.island, this.steps.all(), { seed, chunksX, chunksZ, height, ground, levels, tier, sea }, (...a) => log.warn(...a))
     this.lastReport = report
     log.info(`generated ${this.island.sizeX}×${height}×${this.island.sizeZ} seed=${seed} in ${report.ms.toFixed(0)} ms (${report.steps.length} steps)`)
     if (!report.steps.length) log.warn('no worldgen steps registered — the world is empty')
@@ -175,6 +184,7 @@ export class WorldService {
 
 const SOLID = 1
 const FURNITURE = 2
+const LIQUID = 4
 
 const fnIds = new WeakMap<Function, number>()
 let nextFnId = 1

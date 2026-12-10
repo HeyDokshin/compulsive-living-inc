@@ -1,5 +1,5 @@
 /**
- * Island generator: flat island with raised land one block high → rivers with waterfalls → ponds → beaches → voxels.
+ * Island generator: flat island with raised land (`world.tier` blocks high) → rivers with waterfalls → ponds → beaches → voxels.
  * Every step is an entry in the `worldgen` registry, so other plugins can add steps between these
  * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
@@ -85,10 +85,14 @@ export default definePlugin({
         ...seaRing(sx, sz, 64, 160, 4),
         ...seaRing(sx, sz, 160, 480, 16),
       ]
+      const depth = api.world.sea - seaBedY(api.world.sea, cfg)
+      // the island's own ground and water are sampled in the middles of fine cells: it lies that half a cell off
+      const off = 0.5 / api.engineConfig.render.terrain.subdiv
       // in tiles, so only the sea in the picture is drawn
-      for (const tile of tileRects(rings, cfg.seaTile)) {
-        sea.push(api.render.blockSurface(cfg.blocks.sand, [tile], seaBedY(api.world.sea, cfg), { cull: true }))
-        sea.push(api.render.blockSurface(cfg.blocks.water, [tile], api.world.sea - 0.125, { cull: true }))
+      for (const [x0, z0, x1, z1, cell] of tileRects(rings, cfg.seaTile)) {
+        const tile: SurfaceRect = [x0 + off, z0 + off, x1 + off, z1 + off, cell ?? 1]
+        sea.push(api.render.blockSurface(cfg.blocks.sand, [tile], seaBedY(api.world.sea, cfg), { cull: true, depth }))
+        sea.push(api.render.blockSurface(cfg.blocks.water, [tile], api.world.sea - 0.125, { cull: true, depth }))
       }
       showSea()
     }

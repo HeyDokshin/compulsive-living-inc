@@ -26,7 +26,7 @@ declare module '@sdk' {
 
 const Config = z.object({
   /** How wide the laid trails are (blocks, across the middle), and how much cheaper an existing trail is to follow (0…1). */
-  width: z.number().min(0.3).max(3).default(1.05).meta({ step: 0.05 }),
+  width: z.number().min(0.3).max(3).default(1.5).meta({ step: 0.05 }),
   reuse: z.number().min(0.1).max(1).default(0.45).meta({ step: 0.05 }),
   /** How much the trails avoid climbing a terrace (extra cost per step) and sand, and how much they wander. */
   climb: z.number().min(0).max(20).default(4).meta({ step: 0.5 }),
@@ -44,6 +44,8 @@ const Config = z.object({
   /** Ground that wears (a tag) and what it turns into (a block). */
   on: z.string().default('#core:flora_soil'),
   bare: z.string().default('core:dirt'),
+  /** The bare ground's colour (empty: the block's). */
+  color: z.string().default('#ead6b0').meta({ color: true }),
   /** Bridges and piers: their deck block (trails lead to both ends). */
   deck: z.string().default('core:planks'),
 })
@@ -76,7 +78,7 @@ export default definePlugin({
     let sinceUpload = 0
     let sinceTold = 0
 
-    const look = () => ({ block: cfg.bare, on: cfg.on })
+    const look = () => ({ block: cfg.bare, on: cfg.on, color: cfg.color || undefined })
     const show = () => {
       if (grid) api.render.setWear({ sizeX: grid.sizeX, sizeZ: grid.sizeZ, data: grid.data }, look())
     }

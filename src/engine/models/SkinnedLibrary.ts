@@ -24,9 +24,9 @@ import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
-import { approach, follow, gaitMix, smooth, steadyTurns, type GaitMix } from './motion'
+import { approach, follow, gaitMix, smooth, steadyTurns, stretchTurns, type GaitMix } from './motion'
 import { buildMove, overlays, standing, type Overlay } from './moves'
-import { clipRate, fitRootMotion, pinRootMotion } from './rootMotion'
+import { cadence, fitRootMotion, pinRootMotion, strideOf } from './rootMotion'
 
 const log = createLogger('skinned')
 
@@ -43,8 +43,11 @@ export interface SkinnedAnim {
   loop(name: string, rate?: number): boolean
   /** Play a clip or a move once over the loop, then go back to the loop. */
   once(name: string, rate?: number): boolean
-  /** Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). */
-  gait(speed: number): void
+  /**
+   * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
+   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
+   */
+  gait(speed: number, ground?: number): void
   /** What loops now. */
   readonly looping: string | null
   /** Advance the animation (called by the renderer for drawn characters). */
@@ -59,6 +62,9 @@ interface Template {
   roles: Record<string, string>
   walkPace: number
   runPace: number
+  /** How far a loop of the walk and of the run carries this character (blocks). */
+  walkStride: number
+  runStride: number
   /** Moves' moments of effect (seconds). */
   hits: Record<string, number>
   /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
@@ -67,6 +73,9 @@ interface Template {
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
 }
+
+/** The legs go at most this many times faster than their clip. */
+const MOST_HASTE = 3.6
 
 /** Seconds of averaging that take the tremor out of a file's clips: standing still (slow), and the rest. */
 const STEADY_IDLE = 0.45
@@ -176,6 +185,8 @@ export class SkinnedLibrary {
         for (const track of clip.tracks)
           if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops.includes(clip.name))
       }
+      for (const name of loops.slice(1))
+        for (const track of clips.get(name)?.tracks ?? []) if (THIGH.test(track.name)) track.values = stretchTurns(track.values, k.stride)
       if (k.clipsFrom) {
         const lender = this.models.get(k.clipsFrom)?.skinned
         const from = await this.template(k.clipsFrom, file ? lender?.light : undefined)
@@ -196,7 +207,10 @@ export class SkinnedLibrary {
       const breath = overlays(scene, pose, BREATH)
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
       const grip = handTurn(scene, pose.stand, hold)
-      return { scene, clips, hits, hold, breath, grip, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
+      const scale = k.height / Math.max(0.01, size.y)
+      const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
+      const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
+      return { scene, clips, hits, hold, breath, grip, scale, roles, walkPace: k.walkPace, runPace: k.runPace, walkStride, runStride }
     } catch (e) {
       log.error(`model "${id}":`, e)
       return null
@@ -226,6 +240,37 @@ function borrowClips(from: Template, root: Bone | null): Map<string, AnimationCl
     out.set(name, new AnimationClip(name, clip.duration, tracks))
   }
   return out
+}
+
+/** The bones that swing the legs. */
+const THIGH = /^(thigh[LR]|(mixamorig)?(Left|Right)UpLeg)\.quaternion$/
+const FEET = [
+  ['footL', 'footR'],
+  ['LeftFoot', 'RightFoot'],
+  ['mixamorigLeftFoot', 'mixamorigRightFoot'],
+]
+const FOOT_SAMPLES = 48
+/** How far a loop of `clip` carries its character (the file's units), from how the feet move. */
+function measureStride(scene: Object3D, clip: AnimationClip | undefined): number {
+  if (!clip) return 0
+  const body = cloneSkinned(scene)
+  const pair = FEET.find((names) => names.every((n) => body.getObjectByName(n)))
+  if (!pair) return 0
+  const mixer = new AnimationMixer(body)
+  mixer.clipAction(clip).play()
+  const at = new Vector3()
+  const paths = pair.map((name) => ({ bone: body.getObjectByName(name)!, y: new Float32Array(FOOT_SAMPLES), z: new Float32Array(FOOT_SAMPLES) }))
+  for (let i = 0; i < FOOT_SAMPLES; i++) {
+    mixer.setTime((i / FOOT_SAMPLES) * clip.duration)
+    body.updateMatrixWorld(true)
+    for (const p of paths) {
+      p.bone.getWorldPosition(at)
+      p.y[i] = at.y
+      p.z[i] = at.z
+    }
+  }
+  mixer.stopAllAction()
+  return strideOf(paths, clip.duration)
 }
 
 /** The topmost bone (its parent isn't a bone): the one carrying the root motion. */
@@ -328,6 +373,8 @@ class Anim implements SkinnedAnim {
   private named: { name: string; rate: number } | null = null
   private wantedSpeed = 0
   private speed = 0
+  private wantedGround: number | undefined
+  private ground = 0
   /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
   private step = 0
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
@@ -394,8 +441,9 @@ class Anim implements SkinnedAnim {
     return true
   }
 
-  gait(speed: number): void {
+  gait(speed: number, ground?: number): void {
     this.named = null
+    this.wantedGround = ground
     this.wantedSpeed = speed
   }
 
@@ -428,10 +476,17 @@ class Anim implements SkinnedAnim {
       // walking and running step together
       const pace = m.walk + m.run
       if (pace > 0) {
-        const w = walk ? (m.walk * clipRate(this.speed, t.walkPace)) / walk.action.getClip().duration : 0
-        const r = run ? (m.run * clipRate(this.speed, t.runPace)) / run.action.getClip().duration : 0
-        this.step = (this.step + ((w + r) / pace) * dt) % 1
-      }
+        const wLasts = walk?.action.getClip().duration ?? 1
+        const rLasts = run?.action.getClip().duration ?? wLasts
+        // a loop covers this much ground (standing mixed in shortens the steps), at most this often
+        const stride = m.walk * t.walkStride + m.run * t.runStride
+        const most = (MOST_HASTE * (m.walk / wLasts + m.run / rLasts)) / pace
+        const at = (m.walk * t.walkStride) / wLasts + (m.run * t.runStride) / rLasts
+        // walking on the spot (against a wall, in the mirror): as fast as the clip was made for
+        const own = this.wantedGround === undefined ? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1) : this.wantedGround
+        this.ground += (own - this.ground) * follow(this.blending.gait, dt)
+        this.step = (this.step + cadence(this.ground, stride, most) * dt) % 1
+      } else this.ground = 0
       if (walk) walk.action.time = this.step * walk.action.getClip().duration
       if (run) run.action.time = this.step * run.action.getClip().duration
     }

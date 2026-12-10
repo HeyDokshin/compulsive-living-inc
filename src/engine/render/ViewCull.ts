@@ -17,6 +17,8 @@ export interface CullView {
   /** Camera pitch (radians). */
   pitch: number
   curvature: number
+  /** How far the camera stands from the focus: far things look smaller, so more of them fit. */
+  dist?: number
   /** Extra world units around the picture (shadows of things just outside it). */
   margin: number
 }
@@ -28,10 +30,12 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
   const fwd = dx * v.fx + dz * v.fz
   const right = dx * -v.fz + dz * v.fx
   const pad = r + v.margin
-  if (Math.abs(right) > v.halfW + pad) return false
   const drop = v.curvature * fwd * fwd
+  const deep = fwd * Math.cos(v.pitch) - (y - v.y - drop) * Math.sin(v.pitch)
+  const wider = v.dist && deep > 0 ? 1 + deep / v.dist : 1
+  if (Math.abs(right) > v.halfW * wider + pad) return false
   const up = fwd * Math.sin(v.pitch) + (y - v.y - drop) * Math.cos(v.pitch)
-  return Math.abs(up) <= v.halfH + pad
+  return Math.abs(up) <= v.halfH * wider + pad
 }
 
 /** Half width of the square the shadow map must cover: what the picture shows on the ground, plus `margin`. */

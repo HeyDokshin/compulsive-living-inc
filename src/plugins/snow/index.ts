@@ -1,0 +1,88 @@
+/**
+ * Snow to shovel: with the shovel in hand a cell of it is cleared, and stays clear until more falls.
+ * Under snow the ground can't be dug: the big shovel asks to clear it first. What is cleared is a map
+ * of the island (a byte a column) the engine draws the snow by; saved with the island.
+ */
+import { definePlugin, z, type InteractionDef } from '@sdk'
+
+const Config = z.object({
+  /** Snow thinner than this (blocks) is nothing to shovel. */
+  least: z.number().min(0).max(1).default(0.08).meta({ label: 'least snow', step: 0.01 }),
+  /** New snow: a rise of the cover by this much buries what was cleared. */
+  bury: z.number().min(0.01).max(1).default(0.25).meta({ label: 'buried by', step: 0.01 }),
+})
+
+const BARE = 255
+
+export default definePlugin({
+  id: 'snow',
+  version: '0.1.0',
+  description: 'Снег: расчищать лопатой, чтобы копать под ним',
+  dependsOn: ['items', 'tools'],
+  optionalDependsOn: ['seasons'],
+
+  setup(api) {
+    const cfg = api.config.define(Config)
+    let gone = new Uint8Array(0)
+
+    const fresh = () => {
+      const { sizeX, sizeZ } = api.world
+      gone = new Uint8Array(sizeX * sizeZ)
+      api.render.setSnowGone({ sizeX, sizeZ, data: gone })
+    }
+    api.events.on('world:generated', fresh)
+    if (api.world.sizeX) fresh()
+    api.onDispose(() => api.render.setSnowGone(null))
+
+    api.save.register<number[][]>({
+      version: 1,
+      save: () => {
+        const out: number[][] = []
+        gone.forEach((v, i) => v && out.push([i, v]))
+        return out
+      },
+      load: (data) => {
+        gone.fill(0)
+        for (const [i, v] of data) if (i! < gone.length) gone[i!] = v!
+        api.render.snowGoneChanged()
+      },
+    })
+
+    // New snow fills what was cleared; when it all melts there is nothing left to remember.
+    let lay: number | null = null
+    api.events.on('seasons:cover', ({ snow }) => {
+      const more = lay === null ? 0 : snow - lay
+      lay = snow
+      if (snow > 0 && more <= 0) return
+      const by = snow > 0 ? Math.ceil((more / cfg.bury) * BARE) : BARE
+      for (let i = 0; i < gone.length; i++) gone[i] = Math.max(0, gone[i]! - by)
+      api.render.snowGoneChanged()
+    })
+
+    const deep = (x: number, z: number) => api.interiors.outdoors && api.render.snowDepth(x + 0.5, z + 0.5) >= cfg.least
+    api.registry('interactions').register({
+      id: 'snow:clear',
+      tool: '#core:shovels',
+      priority: 35,
+      label: 'Расчистить снег',
+      sound: 'core:dig',
+      particles: 'core:dust',
+      when: (ctx) => deep(ctx.x, ctx.z),
+      run: (ctx) => {
+        gone[ctx.x + ctx.z * api.world.sizeX] = BARE
+        api.render.snowGoneChanged()
+      },
+    })
+    // the big shovel on snow: nothing but a word about it
+    const first: InteractionDef = {
+      id: 'snow:first',
+      label: 'Сначала расчистите снег',
+      idle: true,
+      run: () => api.ui.toast('Под снегом не копается: расчистите его обычной лопатой.'),
+    }
+    api.hooks.tap('interaction:resolve', (found, ctx) => {
+      if (!found || !ctx.held || !api.registry('items').isTagged(ctx.held, '#core:big_shovels') || !deep(ctx.x, ctx.z)) return found
+      return ctx.button === 'secondary' ? null : first
+    })
+  },
+})

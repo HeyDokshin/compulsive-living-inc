@@ -1,55 +1,15 @@
-import { BufferAttribute, BufferGeometry, FrontSide, Ray } from 'three'
-import { MeshBVH } from 'three-mesh-bvh'
 import { describe, expect, it } from 'vitest'
-import { meshChunkRound } from '../src/engine/world/mesher/roundMesher'
+import { castLand } from '../src/engine/world/land/cast'
 import { castCurved, cellUnderSurface, nearestPick, raycastVoxels, type Vec3 } from '../src/engine/world/pick'
 
-const GRASS = 1
-const table = {
-  kind: new Uint8Array([0, 1]),
-  tiles: new Float32Array(24),
-  liquid: new Uint8Array([0, 0]),
-  topColor: new Float32Array([0, 0, 0, 0.4, 0.8, 0.3]),
-  sideColor: new Float32Array([0, 0, 0, 0.7, 0.5, 0.3]),
-  detailTop: new Int16Array([-1, 0]),
-  detailSide: new Int16Array([-1, 1]),
-}
 const H = 12
-const PAD = 3
 // ground up to y 4 (stands at 5), a 6 × 6 plateau one higher at x 5…10, z 5…10
 const solid = (x: number, y: number, z: number) => y >= 0 && (y <= 4 || (y === 5 && x >= 5 && x < 11 && z >= 5 && z < 11))
 
-/** The rounded ground of one chunk as the game draws it, and its hierarchy. */
-function ground(): MeshBVH {
-  const PX = 16 + PAD * 2
-  const vol = new Uint16Array(PX * PX * (H + 2))
-  for (let y = 0; y < H; y++)
-    for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = solid(x, y, z) ? GRASS : 0
-  const m = meshChunkRound({
-    vol,
-    sx: 16,
-    sy: H,
-    sz: 16,
-    pad: PAD,
-    table,
-    round: { subdiv: 3, smoothAcross: 6, smoothUp: 0, keep: 0.62, ao: 0.4, bevel: 0.85 },
-    origin: [0, 0],
-  }).opaque
-  const geo = new BufferGeometry()
-  geo.setAttribute('position', new BufferAttribute(m.position, 3))
-  geo.setIndex(new BufferAttribute(m.index, 1))
-  return new MeshBVH(geo, { indirect: true })
-}
-
 describe('picking on the drawn ground', () => {
-  const bvh = ground()
-  const ray = new Ray()
   const cast = (o: Vec3, d: Vec3) => {
-    ray.origin.set(o.x, o.y, o.z)
-    ray.direction.set(d.x, d.y, d.z)
-    const h = bvh.raycastFirst(ray, FrontSide)
-    if (!h?.face) return null
-    return cellUnderSurface({ t: h.distance, point: h.point, normal: h.face.normal }, d, solid)
+    const h = castLand(o, d, solid, H, 100)
+    return h && cellUnderSurface(h, d, solid)
   }
   const down = { x: 0, y: -1, z: 0 }
 

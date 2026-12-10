@@ -48,7 +48,36 @@ export function snowDrift(x: number, z: number): number {
   return patch(x * 0.17 + 3.7, z * 0.17 + 3.7) * 0.72 + patch(x * 0.48, z * 0.48) * 0.28
 }
 
+/** Where the snow has been shovelled off: one byte per column of the island. */
+export interface SnowGone {
+  data: Uint8Array
+  sizeX: number
+  sizeZ: number
+  /** World x, z of its first column. */
+  originX: number
+  originZ: number
+}
+
+/** How much of the snow is gone at (x, z), 0…1: the map smoothed between the columns (mirrors `snowGone` in GLSL). */
+export function goneAt(m: SnowGone, x: number, z: number): number {
+  const u = x - m.originX - 0.5
+  const v = z - m.originZ - 0.5
+  const ix = Math.floor(u)
+  const iz = Math.floor(v)
+  const fx = u - ix
+  const fz = v - iz
+  const x0 = Math.min(m.sizeX - 1, Math.max(0, ix))
+  const x1 = Math.min(m.sizeX - 1, Math.max(0, ix + 1))
+  const z0 = Math.min(m.sizeZ - 1, Math.max(0, iz)) * m.sizeX
+  const z1 = Math.min(m.sizeZ - 1, Math.max(0, iz + 1)) * m.sizeX
+  const a = m.data[x0 + z0]! * (1 - fx) + m.data[x1 + z0]! * fx
+  const b = m.data[x0 + z1]! * (1 - fx) + m.data[x1 + z1]! * fx
+  return smoothstep(0.35, 0.65, (a * (1 - fz) + b * fz) / 255)
+}
+
 export interface SnowLook {
+  /** Shovelled off here and there. */
+  gone?: SnowGone | null
   /** Cover 0…1 (the season's `snow`). */
   snow: number
   /** Thickness of a full slab (blocks). */
@@ -61,7 +90,7 @@ export interface SnowLook {
 export function snowLift(x: number, z: number, s: SnowLook): number {
   if (s.snow <= 0 || s.depth <= 0) return 0
   const line = 1 - s.snow * 1.15
-  return s.depth * Math.min(1, s.snow * 1.5) * smoothstep(line, line + s.edge, snowDrift(x, z))
+  return s.depth * Math.min(1, s.snow * 1.5) * smoothstep(line, line + s.edge, snowDrift(x, z) - (s.gone ? goneAt(s.gone, x, z) * 2 : 0))
 }
 
 /** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
@@ -69,6 +98,11 @@ export const snowUniforms = {
   uSnow: { value: 0 },
   uSnowDepth: { value: 0.3 },
   uSnowEdge: { value: 0.048 },
+  /** Where it has been shovelled off: a texture (one texel a column), the island's corner and size; off when 0. */
+  uSnowGone: { value: null as unknown },
+  uSnowGoneOn: { value: 0 },
+  uSnowGoneOrigin: { value: [0, 0] as [number, number] },
+  uSnowGoneSize: { value: [1, 1] as [number, number] },
 }
 
 /** GLSL mirror of `hash12` / `noise2` / `patch` / `snowDrift` / `snowSlab`, shared by terrain and foliage shaders. */
@@ -76,6 +110,10 @@ export const SNOW_NOISE_GLSL = `
 uniform float uSnow;
 uniform float uSnowDepth;
 uniform float uSnowEdge;
+uniform sampler2D uSnowGone;
+uniform float uSnowGoneOn;
+uniform vec2 uSnowGoneOrigin;
+uniform vec2 uSnowGoneSize;
 float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -83,8 +121,10 @@ float vNoise(vec2 p) {
 }
 /** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
 float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
+/** Shovelled off: 1. */
+float snowGone(vec2 xz) { return uSnowGoneOn < 0.5 ? 0.0 : smoothstep(0.35, 0.65, textureLod(uSnowGone, (xz - uSnowGoneOrigin) / uSnowGoneSize, 0.0).r); }
 /** Snow settles in broad organic pillowy drifts: where the drift is above snowLine(), there is snow. */
-float snowDrift(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
+float snowDrift(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28 - snowGone(xz) * 2.0; }
 float snowLine() { return 1.0 - uSnow * 1.15; }
 /** 0…1 of the full depth: a sculpted slab with a rounded rim. */
 float snowSlab(vec2 xz) { float e = snowLine(); return smoothstep(e, e + uSnowEdge, snowDrift(xz)); }

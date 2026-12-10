@@ -61,8 +61,16 @@ export interface Scenes {
   skip(): void
 }
 
+/** Someone who comes when a scene has a part for them and nobody plays it. */
+export interface SceneActorEntry extends RegistryEntry {
+  /** The cast key they answer to. */
+  role: string
+  come(): Promise<Target | null>
+}
+
 declare module '@sdk' {
   interface Registries {
+    'scenes:actors': SceneActorEntry
     'scenes:scripts': Script
     'scenes:tasks': SceneTaskEntry
   }
@@ -87,6 +95,10 @@ const Config = z.object({
   arrive: z.number().min(0.02).max(1).default(0.08).meta({ step: 0.01 }),
   /** Walking up to someone stops this far from them (blocks), not on top of them: room to talk. */
   standOff: z.number().min(0.6).max(4).default(1.35).meta({ label: 'stand off', step: 0.05 }),
+  /** A rig's gesture: how long (s), how high a hop (blocks), how deep a bow (radians). */
+  gestureSeconds: z.number().min(0.1).max(5).default(0.9).meta({ label: 'gesture (s)', step: 0.05 }),
+  gestureHop: z.number().min(0).max(1).default(0.14).meta({ label: 'gesture hop', step: 0.01 }),
+  gestureTilt: z.number().min(0).max(1).default(0.16).meta({ label: 'gesture bow', step: 0.01 }),
   /** Seconds a done task waits before the scene goes on (the player sees it worked). */
   taskPause: z.number().min(0).max(3).default(0.6).meta({ label: 'pause after a task (s)', step: 0.05 }),
   /** Tasks: blocks walked, seconds running or sneaking, zoom change, distance that counts as "next to". */
@@ -122,6 +134,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const scripts = api.createRegistry<Script>('scenes:scripts', ScriptSchema as never)
     const tasks = api.createRegistry<SceneTaskEntry>('scenes:tasks')
+    const comers = api.createRegistry<SceneActorEntry>('scenes:actors')
     scripts.onChange(() => {
       for (const s of scripts.all()) for (const p of checkScript(s)) api.log.warn(`scene ${s.id}: ${p}`)
     })
@@ -190,7 +203,7 @@ export default definePlugin({
             const tr = t.transform!
             tr.x = nx
             tr.z = nz
-            tr.y = api.world.surfaceY(Math.floor(nx), Math.floor(nz))
+            tr.y = api.walk.floorAt(nx, nz)
             if (d > 0.05) tr.rotY = turnTo(tr.rotY, rot, dt)
             if (t.biped) t.biped.speed = d > cfg.arrive ? w.speed / cfg.bipedPace : 0
           }
@@ -200,6 +213,33 @@ export default definePlugin({
           if (w.until(dt)) {
             waits.delete(w)
             w.done()
+          }
+        }
+      },
+    })
+
+    // --- gestures of someone who is only a rig (the shopkeeper): the whole of them moves --------------
+    const gestures = new Map<Obj, { anim: string; t: number; y: number; tilt: number }>()
+    api.systems.add({
+      id: 'gesture',
+      phase: 'render',
+      priority: 600, // after whoever else moves them
+      run: ({ dt }) => {
+        for (const [o, g] of gestures) {
+          // what the last frame added is taken off first
+          o.position.y -= g.y
+          o.rotation.x -= g.tilt
+          g.t += dt
+          const f = Math.min(1, g.t / cfg.gestureSeconds)
+          const arc = Math.sin(f * Math.PI)
+          g.y = g.anim === 'nod' || g.anim === 'sad' ? 0 : Math.abs(Math.sin(f * Math.PI * 2)) * cfg.gestureHop * arc
+          g.tilt = (g.anim === 'nod' ? Math.abs(Math.sin(f * Math.PI * 2)) : arc) * cfg.gestureTilt
+          o.position.y += g.y
+          o.rotation.x += g.tilt
+          if (f >= 1) {
+            o.position.y -= g.y
+            o.rotation.x -= g.tilt
+            gestures.delete(o)
           }
         }
       },
@@ -226,6 +266,22 @@ export default definePlugin({
       api.ui.cinema.value = true
       const runner = new SceneRunner(script.steps)
       try {
+        // nobody is a voice out of nowhere: who has lines and isn't here comes first
+        for (const key of Object.keys(script.cast)) {
+          const comer = comers.all().find((c) => c.role === key)
+          if (actors[key] || !comer || !script.steps.some((s) => s.say === key)) continue
+          let came = false
+          let who: Target | null = null
+          void comer
+            .come()
+            .catch(() => null)
+            .then((t) => {
+              who = t
+              came = true
+            })
+          await waitUntil(() => came)
+          if (who) actors[key] = who
+        }
         while (!runner.done && !wasSkipped()) {
           const s = runner.step!
           if (!forDevice(s, api.input.device.value)) {
@@ -248,6 +304,7 @@ export default definePlugin({
               unlock()
               await task(id, s, actors, opts.tasks?.[s.task!] ?? tasks.get(s.task!), pl)
               if (wasSkipped()) break // skipped (or the plugins are reloading): nothing to lock again
+              control().stop() // wherever they were still walking to
               unlock = control().lock(`scenes:${id}`)
               api.ui.cinema.value = true
               runner.next()
@@ -278,7 +335,8 @@ export default definePlugin({
             }
             case 'act': {
               const who = actors[s.act!]
-              if (who && !isObj(who) && who.biped) who.biped.action = { name: s.anim as never, t: 0 }
+              if (who && isObj(who)) gestures.set(who, { anim: s.anim!, t: 0, y: 0, tilt: 0 })
+              else if (who && !isObj(who) && who.biped) who.biped.action = { name: s.anim as never, t: 0 }
               runner.next()
               break
             }
@@ -577,7 +635,7 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
         speaker={line.speaker}
         text={line.text}
         typeSpeed={line.cast.speed}
-        onBlip={() => voiceBlip(api, line.cast.voice)}
+        onBlip={(i, s) => voiceBlip(api, line.cast.voice, i, s)}
         onTyping={(on) => (onTyping(on), scene?.typing(on))}
         onLine={(t) => scene?.line(t)}
       >

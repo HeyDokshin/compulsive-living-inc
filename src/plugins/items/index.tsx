@@ -308,17 +308,24 @@ export default definePlugin({
 
     // --- UI -------------------------------------------------------------------------------
     const selected = signal<number | null>(null)
-    api.ui.window({ id: 'items:pockets', title: 'Карманы', component: () => <Pockets api={api} service={service} owner={owner} selected={selected} /> })
+    api.ui.window({
+      id: 'items:pockets',
+      key: pocketsKey,
+      title: 'Карманы',
+      component: () => <Pockets api={api} service={service} owner={owner} selected={selected} />,
+    })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
     api.ui.slot('hud.dock', () => <DockTools api={api} service={service} owner={owner} />, { order: 10 })
     api.ui.slot(
       'hud.dock',
-      () => (
-        <ui.DockButton title={`Карманы (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={() => api.ui.toggle('items:pockets')}>
-          <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
-          <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
-        </ui.DockButton>
-      ),
+      // (a gamepad has a button of its own for it)
+      () =>
+        api.input.device.value === 'gamepad' ? null : (
+          <ui.DockButton title={`Карманы (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={() => api.ui.toggle('items:pockets')}>
+            <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
+            <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
+          </ui.DockButton>
+        ),
       { order: 30 },
     )
 

@@ -1,0 +1,23 @@
+// Minerals: now and then one comes out of a rock you hit. See content/collection/collection.species.json5.
+{
+  entries: [
+    { id: 'minerals:agate', kind: 'mineral', name: 'Полосатый агат', description: 'Слои песка и времени, один на другой.', price: 300, rarity: 1 },
+    { id: 'minerals:moonstone', kind: 'mineral', name: 'Лунный камень', description: 'Светлый и тёплый, хотя и с луны.', price: 320, rarity: 1 },
+    { id: 'minerals:lazurite', kind: 'mineral', name: 'Лазурит', description: 'Синий, с белыми прожилками — как море с высоты.', price: 360, rarity: 1 },
+    { id: 'minerals:nugget', kind: 'mineral', name: 'Золотая жила', description: 'Камень, в котором поблёскивает золото.', price: 700, rarity: 2 },
+    { id: 'minerals:aquamarine', kind: 'mineral', name: 'Аквамарин', description: 'Внутри будто плещется вода.', price: 520, rarity: 2 },
+    { id: 'minerals:amethyst', kind: 'mineral', name: 'Друза аметиста', description: 'Фиолетовые кристаллы растут пучком.', price: 600, rarity: 2 },
+    { id: 'minerals:icequartz', kind: 'mineral', name: 'Ледяной кварц', description: 'Холодный даже летом.', price: 480, rarity: 2 },
+    { id: 'minerals:obsidian', kind: 'mineral', name: 'Обсидиан', description: 'Застывшая лава, чёрная и гладкая.', price: 560, rarity: 2 },
+    { id: 'minerals:sapphire', kind: 'mineral', name: 'Звёздный сапфир', description: 'Если повернуть — по нему пробегают искры.', price: 1100, rarity: 3 },
+    { id: 'minerals:emerald', kind: 'mineral', name: 'Изумруд', description: 'Зелёный, как остров в июне.', price: 1300, rarity: 3 },
+    { id: 'minerals:sunstone', kind: 'mineral', name: 'Солнечный камень', description: 'Светится изнутри, словно полдень.', price: 1200, rarity: 3 },
+    { id: 'minerals:opal', kind: 'mineral', name: 'Опал', description: 'Переливается всеми цветами сразу.', price: 1250, rarity: 3 },
+    { id: 'minerals:magmatite', kind: 'mineral', name: 'Магматит', description: 'По трещинам всё ещё бежит огонь.', price: 1400, rarity: 3 },
+    { id: 'minerals:gearstone', kind: 'mineral', name: 'Шестерёночник', description: 'Откуда в камне шестерёнки?', price: 1600, rarity: 4 },
+    { id: 'minerals:eyestone', kind: 'mineral', name: 'Зрячий камень', description: 'Кажется, он на вас смотрит.', price: 1800, rarity: 4 },
+    { id: 'minerals:diamond', kind: 'mineral', name: 'Алмаз в породе', description: 'Его бы огранить… или оставить как есть.', price: 2600, rarity: 4 },
+    { id: 'minerals:runestone', kind: 'mineral', name: 'Рунический камень', description: 'Знаки светятся. Прочесть их пока некому.', price: 3000, rarity: 5 },
+    { id: 'minerals:prism', kind: 'mineral', name: 'Радужная призма', description: 'Самый редкий камень острова.', price: 3800, rarity: 5 },
+  ],
+}

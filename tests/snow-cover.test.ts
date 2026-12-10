@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hash12, noise2, snowDrift, snowLift } from '../src/engine/render/snowCover'
+import { goneAt, hash12, noise2, snowDrift, snowLift } from '../src/engine/render/snowCover'
 
 describe('snow slabs on the CPU', () => {
   const look = (snow: number) => ({ snow, depth: 0.3, edge: 0.05 })
@@ -49,5 +49,15 @@ describe('snow slabs on the CPU', () => {
     expect(worst).toBeLessThan(0.05)
     // and the drift itself is continuous
     expect(Math.abs(snowDrift(10.001, 3) - snowDrift(10, 3))).toBeLessThan(0.01)
+  })
+
+  it('is gone where it was shovelled, and only there', () => {
+    const gone = { data: new Uint8Array(9), sizeX: 3, sizeZ: 3, originX: 10, originZ: 20 }
+    gone.data[4] = 255
+    expect(goneAt(gone, 11.5, 21.5)).toBe(1)
+    expect(goneAt(gone, 10.5, 21.5)).toBe(0)
+    expect(snowLift(11.5, 21.5, look(1))).toBeGreaterThan(0)
+    expect(snowLift(11.5, 21.5, { ...look(1), gone })).toBe(0)
+    expect(snowLift(12.5, 22.5, { ...look(1), gone })).toBe(snowLift(12.5, 22.5, look(1)))
   })
 })

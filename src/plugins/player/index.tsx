@@ -10,8 +10,9 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, findPath, lineWalkable, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal } from '@sdk'
-import { boxHits, gaitOf, moveBody, nearestStand, steer, unstick, type Body, type Gait, type MoveRules, type SteerRules, type WorldQuery } from './physics'
+import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type WalkRules } from '@sdk'
+import { gaitOf, steer, type Gait, type SteerRules } from './physics'
+import { Pace } from './pace'
 import { Footprints } from './footprints'
 
 declare module '@sdk' {
@@ -23,6 +24,8 @@ declare module '@sdk' {
     'player:target': { x: number; y: number; z: number; block: string }
     /** A click-to-walk reached the clicked cell (and should act on it). */
     'player:arrived': { x: number; z: number }
+    /** A click-walk came to a `movement:link` (a ladder): whoever made it takes the player across. */
+    'player:link': { ax: number; az: number; bx: number; bz: number }
   }
   interface Services {
     'player:control': PlayerControl
@@ -34,9 +37,9 @@ export interface PlayerControl {
   /**
    * Take the controls away (keys, clicks, the use key) until the returned function is called; locks
    * from several plugins add up. `freeze`: no walking or falling either — the player is carried
-   * (set their transform yourself).
+   * (set their transform yourself). `keepWalk`: the walk under way goes on afterwards.
    */
-  lock(reason: string, opts?: { freeze?: boolean }): () => void
+  lock(reason: string, opts?: { freeze?: boolean; keepWalk?: boolean }): () => void
   /** Some lock is on (read in components: it is a signal). */
   readonly locked: boolean
   /** Walk to the cell (x, z) round obstacles, at a gait (default walk); false: no way there. Works while locked. */
@@ -67,8 +70,6 @@ interface Shared {
   lookIn: number
   /** performance.now() of the last movement key, stick or action key (the marker is for them, not the mouse). */
   keysAt: number
-  /** Step rule between columns for click-to-walk (set in start). */
-  canStep: ((a: Cell, b: Cell) => boolean) | null
   /** Who took the controls away, and whether one of them carries the player. */
   locks: Map<string, { freeze: boolean }>
   lockCount: Signal<number>
@@ -88,7 +89,6 @@ const stateOf = (api: PluginApi) => {
         clickAt: 0,
         lookIn: 0,
         keysAt: -Infinity,
-        canStep: null,
         locks: new Map(),
         lockCount: signal(0),
         walkGait: null,
@@ -111,16 +111,23 @@ const Config = z.object({
   /** How quickly the body turns to face where it goes. */
   turnSpeed: z.number().min(1).max(40).default(10).meta({ label: 'turn speed', step: 0.5 }),
   radius: z.number().min(0.1).max(0.49).default(0.3).meta({ step: 0.01 }),
-  height: z.number().min(0.5).max(3).default(1.3).meta({ step: 0.05 }),
   /** Found inside something solid: look this far (blocks) for a free spot, in rings this far apart. */
   unstickRange: z.number().min(0.5).max(6).default(2.5).meta({ label: 'unstick range', step: 0.1 }),
   /** No free spot that close: the nearest free cell anywhere, looked for at most this often (s). */
   rescueEvery: z.number().min(0.1).max(10).default(1).meta({ label: 'rescue every (s)', step: 0.1 }),
   unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
+  /** The gamepad's pace button: taps this close together (s) run, held this long (s) walks slowly. */
+  pace: z
+    .object({
+      tapGap: z.number().min(0.1).max(2).default(0.55).meta({ label: 'tap gap (s)', step: 0.05 }),
+      hold: z.number().min(0.05).max(1).default(0.25).meta({ label: 'hold (s)', step: 0.05 }),
+    })
+    .prefault({}),
   step: z.number().int().min(0).max(3).default(1).meta({ label: 'step height', step: 1 }),
   maxDrop: z.number().int().min(0).max(32).default(1).meta({ label: 'max drop', step: 1 }),
   gravity: z.number().min(1).max(80).default(32).meta({ step: 1 }),
-  waterBlocks: z.boolean().default(true).meta({ label: 'water blocks walking' }),
+  /** How fast a step up or down is taken (blocks a second). */
+  climbSpeed: z.number().min(1).max(40).default(9).meta({ label: 'climb speed', step: 0.5 }),
   /** Prints in the snow and wet ones after a puddle: how long they stay and fade (s), how many steps shoes stay wet. */
   footprints: z
     .object({
@@ -144,6 +151,8 @@ const Config = z.object({
   repathEvery: z.number().min(0.02).max(1).default(0.12).meta({ label: 'repath every (s)', step: 0.01 }),
   /** Corners of the click path are cut this often (s): it goes in straight lines where it can. */
   lookEvery: z.number().min(0.02).max(1).default(0.08).meta({ label: 'look ahead every (s)', step: 0.01 }),
+  /** Cells a click path looks at before it gives up. */
+  pathNodes: z.number().int().min(100).max(100000).default(20000).meta({ label: 'path nodes', step: 100 }),
   /** A waypoint on the way counts as passed this close (blocks). */
   cornerRadius: z.number().min(0.05).max(1).default(0.45).meta({ label: 'corner radius', step: 0.05 }),
   /** Slows down this far before the end of a click path (blocks). */
@@ -194,48 +203,50 @@ export default definePlugin({
       down: api.input.action('down', ['KeyS', 'ArrowDown', 'Pad13'], 'Идти вниз'),
       left: api.input.action('left', ['KeyA', 'ArrowLeft', 'Pad14'], 'Идти влево'),
       right: api.input.action('right', ['KeyD', 'ArrowRight', 'Pad15'], 'Идти вправо'),
-      run: api.input.action('run', ['Space', 'Pad1'], 'Бежать'),
+      run: api.input.action('run', ['Space'], 'Бежать'),
+      pace: api.input.action('pace', ['Pad0'], 'Бег (нажимать) и шаг (держать)'),
       click: api.input.action('click', ['Mouse0']),
     }
 
-    const blocks = api.registry('blocks')
-    const liquidCache = new Map<string, boolean>()
-    api.registry('blocks').onChange(() => liquidCache.clear())
-    const blockedCtx = { x: 0, y: 0, z: 0 }
-    const query: WorldQuery = {
-      solid: (x, y, z) => {
-        if (api.world.isSolid(x, y, z)) return true
-        blockedCtx.x = x
-        blockedCtx.y = y
-        blockedCtx.z = z
-        return api.hooks.run('movement:blocked', false, blockedCtx)
-      },
-      liquid: (x, y, z) => {
-        const id = api.world.getBlock(x, y, z)
-        let v = liquidCache.get(id)
-        if (v === undefined) liquidCache.set(id, (v = blocks.isTagged(id, '#core:liquid')))
-        return v
-      },
-    }
-    // Reused every tick (no garbage in the hot path).
-    const rules: MoveRules = { step: 0, maxDrop: 0, gravity: 0, waterBlocks: true }
-    const steering: SteerRules = { acceleration: 0, deceleration: 0, turnRate: 0 }
-    const shape = { radius: 0, height: 0 }
-    const body: Body = { x: 0, y: 0, z: 0, vy: 0, grounded: false }
+    const pace = new Pace(cfg.pace)
+    api.input.on(keys.pace, () => pace.press(performance.now() / 1000))
 
+    const blocks = api.registry('blocks')
+    // Reused every tick (no garbage in the hot path).
+    const rules: WalkRules = { radius: 0, step: 0, drop: 0 }
+    const walker = api.walk.walker(rules)
+    const steering: SteerRules = { acceleration: 0, deceleration: 0, turnRate: 0 }
+    const body = { x: 0, y: 0, z: 0 }
+
+    const linked = (ax: number, az: number, bx: number, bz: number) =>
+      Math.abs(ax - bx) + Math.abs(az - bz) === 1 && api.hooks.run('movement:link', false, { ax, az, bx, bz })
     const dir = new api.render.three.Vector3()
     // Too deep inside something to step out (a house built there, a save from before): to the nearest
     // free cell — on the island at any height, in a room on the floor one is on.
-    const feet = (x: number, z: number) => {
-      const y = api.world.surfaceY(x, z)
-      return api.interiors.current && Math.abs(y - body.y) > cfg.step ? -1 : y
-    }
+    const sameFloor = (_x: number, _z: number, y: number) => !api.interiors.current || Math.abs(y - body.y) <= cfg.step
     let rescueAt = 0
     const rescue = () => {
       const now = performance.now()
       if (now < rescueAt) return // nothing free anywhere the last time: no search every tick
       rescueAt = now + cfg.rescueEvery * 1000
-      nearestStand(body, shape, rules, query, Math.max(api.world.sizeX, api.world.sizeZ), feet)
+      walker.rescue(body, Math.max(api.world.sizeX, api.world.sizeZ), sameFloor)
+    }
+    /** Feet on the ground: up and down its steps, or falling to it. */
+    const settle = (p: NonNullable<Entity['player']>, dt: number) => {
+      const floor = walker.floorAt(body.x, body.z)
+      const gap = floor - body.y
+      if (Math.abs(gap) <= cfg.step + 0.1) {
+        const most = cfg.climbSpeed * dt
+        body.y += Math.max(-most, Math.min(most, gap))
+        p.vy = 0
+        p.grounded = true
+        return
+      }
+      p.vy -= cfg.gravity * dt
+      const y = body.y + p.vy * dt
+      p.grounded = y <= floor
+      if (p.grounded) p.vy = 0
+      body.y = Math.max(floor, y)
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     const footprints = new Footprints(api, cfg.footprints)
@@ -246,14 +257,11 @@ export default definePlugin({
       phase: 'update',
       run: ({ dt }) => {
         rules.step = cfg.step
-        rules.maxDrop = cfg.maxDrop
-        rules.gravity = cfg.gravity
-        rules.waterBlocks = cfg.waterBlocks
+        rules.drop = cfg.maxDrop
+        rules.radius = cfg.radius
         steering.acceleration = cfg.acceleration
         steering.deceleration = cfg.deceleration
         steering.turnRate = cfg.steerRate
-        shape.radius = cfg.radius
-        shape.height = cfg.height
         const st = stateOf(api)
         for (const e of api.entities.world.with('player', 'transform')) {
           const p = e.player
@@ -273,7 +281,11 @@ export default definePlugin({
           if (mag > 1) ((r /= mag), (u /= mag))
           // Gait: run on its key; sneak while the use key or the left button is held; walk otherwise.
           const dragging = st.clickHeld && api.input.isDown(keys.click) && performance.now() - st.clickAt > cfg.holdDelay * 1000
-          const gait: Gait = st.walkGait ?? (api.input.isDown(keys.run) ? 'run' : st.useHeld || dragging ? 'sneak' : 'walk')
+          const gait: Gait =
+            st.walkGait ??
+            (api.input.isDown(keys.run)
+              ? 'run'
+              : (pace.gait(performance.now() / 1000, api.input.isDown(keys.pace)) ?? (st.useHeld || dragging ? 'sneak' : 'walk')))
           const speed = gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed
           let tx = 0
           let tz = 0
@@ -288,9 +300,9 @@ export default definePlugin({
           } else if (st.walk && !busy) {
             const w = st.walk
             // Cut corners: skip a waypoint when the next one is in a straight, walkable line.
-            if ((st.lookIn -= dt) <= 0 && st.canStep) {
+            if ((st.lookIn -= dt) <= 0) {
               st.lookIn = cfg.lookEvery
-              while (w.path.length > 1 && lineWalkable(t.x, t.z, w.path[1]!.x + 0.5, w.path[1]!.z + 0.5, cfg.radius, st.canStep)) w.path.shift()
+              while (w.path.length > 1 && walker.straight(t.x, t.z, w.path[1]!.x + 0.5, w.path[1]!.z + 0.5)) w.path.shift()
             }
             // Drop passed waypoints: corners loosely (no slowing down on the way), the end exactly.
             while (w.path.length) {
@@ -300,6 +312,12 @@ export default definePlugin({
               w.path.shift()
             }
             const next = w.path[0]
+            if (next && Math.abs(api.world.surfaceY(next.x, next.z) - t.y) > cfg.step + 0.1 && linked(Math.floor(t.x), Math.floor(t.z), next.x, next.z)) {
+              api.events.emit('player:link', { ax: Math.floor(t.x), az: Math.floor(t.z), bx: next.x, bz: next.z })
+              // nobody took the player across: no way on
+              if (!frozen(st)) st.walk = null
+              continue
+            }
             if (next) {
               const dx = next.x + 0.5 - t.x
               const dz = next.z + 0.5 - t.z
@@ -323,19 +341,16 @@ export default definePlugin({
           body.x = t.x
           body.y = t.y
           body.z = t.z
-          body.vy = p.vy
-          body.grounded = p.grounded
-          // something solid where the player stands (set down on them, grown there): step out first
-          if (boxHits(query, shape, body.x, body.y, body.z) && !unstick(body, shape, rules, query, cfg.unstickRange, cfg.unstickStep)) rescue()
-          moveBody(body, shape, rules, query, p.vx * dt, p.vz * dt, dt)
+          // something where the player stands (set down on them, grown there): step out first
+          if (walker.inside(body.x, body.z) >= cfg.radius && !walker.clear(body, cfg.unstickRange, cfg.unstickStep)) rescue()
+          walker.move(body, p.vx * dt, p.vz * dt)
+          settle(p, dt)
           // Velocity that actually happened (so walking into a wall doesn't keep the legs running).
           const realVx = (body.x - t.x) / dt
           const realVz = (body.z - t.z) / dt
           t.x = body.x
           t.y = body.y
           t.z = body.z
-          p.vy = body.vy
-          p.grounded = body.grounded
 
           const hs = Math.hypot(realVx, realVz)
           const moved = gaitOf(hs, cfg.sneakSpeed, cfg.walkSpeed)
@@ -360,7 +375,7 @@ export default definePlugin({
             if (stepDist >= (moved === 'run' ? cfg.runStride : cfg.stride)) {
               stepDist = 0
               const under = api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z))
-              const sound = api.render.groundLift(t.x, t.z) > 0.03 ? 'core:step_snow' : blocks.get(under)?.sounds?.step
+              const sound = api.render.snowDepth(t.x, t.z) > 0.03 ? 'core:step_snow' : blocks.get(under)?.sounds?.step
               if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
               if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
             }
@@ -401,17 +416,6 @@ export default definePlugin({
 
   start(api) {
     const cfg = api.config.define(Config)
-    const blockedCtx = { x: 0, y: 0, z: 0 }
-    const query: WorldQuery = {
-      solid: (x, y, z) => {
-        if (api.world.isSolid(x, y, z)) return true
-        blockedCtx.x = x
-        blockedCtx.y = y
-        blockedCtx.z = z
-        return api.hooks.run('movement:blocked', false, blockedCtx)
-      },
-      liquid: (x, y, z) => api.registry('blocks').isTagged(api.world.getBlock(x, y, z), '#core:liquid'),
-    }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
     let e = playerEntity(api)
     if (!e) {
@@ -447,6 +451,8 @@ export default definePlugin({
       }
       return pickCell
     }
+    // the ground changed under the cursor: look again
+    api.events.on('world:blockChanged', () => (pickKey = ''))
     // Mouse hover: show the hovered cell for a while after the mouse moves.
     const hovered = (): Cell | null => {
       if (api.ui.modalOpen.value || st.locks.size || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
@@ -554,7 +560,7 @@ export default definePlugin({
 
     // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
     // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
-    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad0'], 'Действие')
+    const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad1'], 'Действие')
     let modalAt = -Infinity
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
@@ -576,45 +582,59 @@ export default definePlugin({
       },
     })
 
+    // Pick up: what lies or grows in front, underfoot or right by — with whatever is in the hands.
+    const PICK_AROUND = [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const
+    const pickAt = (x: number, z: number): boolean => {
+      const ctx = { ...api.interactions.at(player, x, z), held: null, via: 'key' as const }
+      if (api.interactions.find({ ...ctx })?.anim !== 'pickup') return false
+      if (!api.interactions.perform(ctx)) return false
+      if (player.biped) player.biped.action = { name: 'pickup', t: 0 }
+      return true
+    }
+    api.input.on(api.input.action('pickUp', ['KeyF', 'Pad2'], 'Подобрать'), () => {
+      const t = player.transform
+      if (!t || api.ui.modalOpen.value || st.locks.size || player.biped?.action) return
+      if (pickAt(cursor.front.x, cursor.front.z)) return
+      for (const [dx, dz] of PICK_AROUND) if (pickAt(Math.floor(t.x) + dx, Math.floor(t.z) + dz)) return
+    })
+
     // Click: walk next to the clicked cell and act on it (or just walk there).
-    const standY = (x: number, z: number): number | null => {
-      const y = api.world.surfaceY(x, z)
-      if (y <= 0 || query.liquid(x, y - 1, z) || query.liquid(x, y, z)) return null
-      if (query.solid(x, y, z) || query.solid(x, y + 1, z)) return null
-      // Respect physical body radius & furniture/blockers so click-to-walk never squeezes into half-cell gaps (A6)
-      if (boxHits(query, { radius: cfg.radius, height: cfg.height }, x + 0.5, y, z + 0.5)) return null
-      return y
-    }
-    const canStep = (a: Cell, b: Cell) => {
-      const ha = standY(a.x, a.z) ?? Math.round(player.transform!.y)
-      const hb = standY(b.x, b.z)
-      return hb !== null && hb - ha <= cfg.step && ha - hb <= cfg.maxDrop
-    }
-    st.canStep = canStep
     /** Where the last click-walk went (holding the button walks on only when the cursor moves on). */
     let lastGoal: Cell | null = null
     /** Path to the cell (next to it when there is something to do there); keeps the current pace. */
-    const walkTo = (target: Cell, clicked = false): boolean => {
+    const walkTo = (target: Cell, clicked = false, near = clicked, scene = false): boolean => {
       const t = player.transform!
       const start = { x: Math.floor(t.x), z: Math.floor(t.z) }
       // only something real to do there brings the player next to the cell (an empty swing doesn't)
-      const def = api.interactions.options({ ...api.interactions.at(player, target.x, target.z), via: 'click' })[0]
+      // (a scene walks up to what is there, whatever is in the hands)
+      const there = api.interactions.at(player, target.x, target.z)
+      const def = scene && !there.entities.length ? undefined : api.interactions.options({ ...there, via: 'click' })[0]
       const here = clicked && Math.abs(start.x - target.x) + Math.abs(start.z - target.z) <= 1
       const actsThere = !!def && (!def.near || here)
       const reach = def?.reach ?? 1
-      const adjacent = (c: Cell) => Math.abs(c.x - target.x) + Math.abs(c.z - target.z) === 1
-      const within = (c: Cell) => adjacent(c) || Math.hypot(c.x - target.x, c.z - target.z) <= reach
+      const adjacent = (x: number, z: number) => Math.abs(x - target.x) + Math.abs(z - target.z) === 1
+      const within = (x: number, z: number) => adjacent(x, z) || Math.hypot(x - target.x, z - target.z) <= reach
       const isGoal =
         actsThere && def.near
           ? () => true
           : actsThere && reach > 1
             ? within
-            : actsThere || standY(target.x, target.z) === null
+            : actsThere || api.walk.stand(target.x, target.z) === null
               ? adjacent
-              : (c: Cell) => c.x === target.x && c.z === target.z
-      const path = findPath(start, { canStep, isGoal, target, maxNodes: 5000 })
+              : (x: number, z: number) => x === target.x && z === target.z
+      const spec = { to: target, goal: isGoal, step: cfg.step, drop: cfg.maxDrop, links: true, maxNodes: cfg.pathNodes }
+      // no way there: as near as one gets, when it is the player who points there
+      const path = api.walk.path(start, { ...spec, nearest: near })
       if (!path) return false
-      st.walk = { path, target, act: actsThere, stuckFor: 0 }
+      const end = path.at(-1) ?? start
+      const short = !isGoal(end.x, end.z)
+      st.walk = { path, target, act: actsThere && !short, stuckFor: 0 }
       lastGoal = target
       st.lookIn = 0 // straighten the new path right away
       return true
@@ -652,7 +672,7 @@ export default definePlugin({
         // only a new cell under the cursor (the one reached is not acted on again)
         if (!cell || (lastGoal && lastGoal.x === cell.x && lastGoal.z === cell.z)) return
         repathIn = cfg.repathEvery
-        walkTo(cell)
+        walkTo(cell, false, true)
       },
     })
     api.events.on('player:arrived', ({ x, z }) => act(x, z, 'click'))
@@ -663,7 +683,7 @@ export default definePlugin({
         st.lockCount.value = st.locks.size
         st.useHeld = false
         st.clickHeld = false
-        if (!st.walkGait) st.walk = null // the player's own walk ends; a scene's goes on
+        if (!st.walkGait && !opts?.keepWalk) st.walk = null // the player's own walk ends; a scene's goes on
         return () => {
           st.locks.delete(reason)
           st.lockCount.value = st.locks.size
@@ -673,7 +693,7 @@ export default definePlugin({
         return st.lockCount.value > 0
       },
       walkTo(x, z, opts) {
-        const ok = walkTo({ x, z })
+        const ok = walkTo({ x, z }, false, false, true)
         if (ok) {
           st.walk!.act = false
           st.walkGait = opts?.gait ?? 'walk'
@@ -714,7 +734,7 @@ function playerEntity(api: PluginApi): Entity | undefined {
 /** Nearest dry, open spot to the island center. */
 function placeAtSpawn(api: PluginApi, e: Entity): void {
   // the middle of the island, or the nearest place to it with room to stand
-  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 })
+  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { anywhere: true })
   if (!at) return
   const t = e.transform!
   t.x = at.x + 0.5

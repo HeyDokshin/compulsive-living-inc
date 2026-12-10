@@ -1,0 +1,16 @@
+// Things of the meadow (drawn as text, see content/core/models.json5 for the format). Scale 1/16.
+[
+  // Plants of the meadow (content/meadow/models/plants.glb, made by tools/models/split_pack.py); size: voxels, 12 a block
+  { id: 'meadow:shrub', mesh: { file: 'meadow:plants', node: 'bush', size: 11 } },
+  { id: 'meadow:shrub_small', mesh: { file: 'meadow:plants', node: 'bush_small', size: 9 } },
+  { id: 'meadow:hosta', mesh: { file: 'meadow:plants', node: 'leafy', size: 10 } },
+  { id: 'meadow:rosette', mesh: { file: 'meadow:plants', node: 'rosette', size: 11 } },
+  { id: 'meadow:weed', mesh: { file: 'meadow:plants', node: 'aloe', size: 6 } },
+  { id: 'meadow:weed_dark', mesh: { file: 'meadow:plants', node: 'darkfern', size: 8 } },
+  { id: 'meadow:primrose', mesh: { file: 'meadow:plants', node: 'primrose', size: 6 } },
+  { id: 'meadow:buttercup', mesh: { file: 'meadow:plants', node: 'buttercup', size: 6 } },
+  { id: 'meadow:zinnia', mesh: { file: 'meadow:plants', node: 'zinnia', size: 6 } },
+  { id: 'meadow:lavender', mesh: { file: 'meadow:plants', node: 'lavender', size: 7 } },
+  // A bush dug up
+  { id: 'meadow:bush', mesh: { file: 'meadow:plants', node: 'bush', size: 8 } },
+]

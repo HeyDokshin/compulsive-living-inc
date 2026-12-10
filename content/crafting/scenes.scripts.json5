@@ -1,6 +1,6 @@
 // The crafting lesson (format: src/plugins/scenes/script.ts). Played by the `crafting` plugin once the
 // introduction is over: Капа gives the workbench, shows how to learn a recipe card and make a thing.
-// Cast: bench — the workbench just set down. Runs: card (a recipe card and the things for it), done.
+// Cast: bench — the workbench just set down; Капа comes by herself. Runs: lead (Капа walks to the bench), card (a recipe card and the things for it), done.
 [
   {
     id: 'crafting:lesson',
@@ -8,8 +8,10 @@
       kapa: { name: 'Капа', title: 'смотрительница острова', voice: 300, speed: 0.032 },
     },
     steps: [
-      { say: 'kapa', text: '[joy] {player}, с новосельем! Подарок от всего острова — верстак. Я его рядом с тобой поставила.' },
-      { say: 'kapa', text: 'На верстаке мастерят мебель, заборчики, фонари — всё для дома и острова. Подойди-ка к нему.' },
+      { act: 'kapa', anim: 'wave' },
+      { say: 'kapa', text: '[joy] {player}, с новосельем! Подарок от всего острова — верстак. Он уже стоит неподалёку — пойдём, покажу.' },
+      { say: 'kapa', text: 'На верстаке мастерят мебель, заборчики, фонари — всё для дома и острова. Иди-ка за мной.' },
+      { run: 'lead' },
       { task: 'scenes:near', who: 'bench', text: 'Подойди к верстаку' },
       { run: 'card' },
       { say: 'kapa', text: 'Держи открытку с рецептом костра. И дров с камешками на него — я захватила.' },
@@ -20,8 +22,10 @@
       },
       { task: 'crafting:learn', text: 'Выучи рецепт с открытки', keys: ['player:use'] },
       { say: 'kapa', text: '[joy] Запомнил! Теперь открой верстак. В рецепте видно, что получится и чего сколько нужно; хватает всего — можно мастерить.' },
+      { act: 'kapa', anim: 'nod' },
       { task: 'crafting:make', text: 'Смастери костёр на верстаке', keys: ['player:use'] },
       { say: 'kapa', text: '[joy] Вот это мастер! Новые открытки бывают у Тоши в лавке, у соседей — а иногда их выносит волной в бутылке.' },
+      { act: 'kapa', anim: 'clap' },
       { act: 'player', anim: 'cheer' },
       { run: 'done' },
     ],

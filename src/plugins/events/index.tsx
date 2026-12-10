@@ -128,13 +128,11 @@ export default definePlugin({
       const ground = ['#core:ground']
       // room for the guest, the decor around and a free cell in front to talk from
       const at = api.placement.relax((fits) =>
-        ringSearch(
-          cx,
-          cz,
-          0,
-          cfg.plazaRange,
-          (x, z) => fits(x, z, { front: 1, ground }) !== null && ev.decor.every((d) => fits(x + d.dx, z + d.dz, { ground }) !== null),
-        ),
+        ringSearch(cx, cz, 0, cfg.plazaRange, (x, z) => {
+          // where one can walk to, all of it on one level
+          const level = fits(x, z, { front: 1, ground, anywhere: true })
+          return level !== null && ev.decor.every((d) => fits(x + d.dx, z + d.dz, { ground, level }) !== null)
+        }),
       )
       if (!at) return
       const { x, z } = at
@@ -297,7 +295,7 @@ function GuestTalk({
         speaker={`${g.name}, ${g.animal} · ${ev.name}`}
         text={text}
         typeSpeed={g.speed}
-        onBlip={() => voiceBlip(api, g.voice)}
+        onBlip={(i, s) => voiceBlip(api, g.voice, i, s)}
         onTyping={(on) => scene?.typing(on)}
         onLine={(t) => scene?.line(t)}
       >

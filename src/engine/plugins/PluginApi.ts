@@ -1,3 +1,6 @@
+import type { Cell } from '../world/path'
+import type { PathSpec } from '../world/WalkService'
+import type { Walking, WalkRules } from '../world/land/walk'
 import type { ZodType } from 'zod'
 import type * as THREE from 'three'
 import type { World } from 'miniplex'
@@ -94,6 +97,8 @@ export interface PluginApi {
     consumeWheel(): number
     /** Left stick of the first gamepad (x right, y down), deadzone applied. Live object. */
     readonly stick: { readonly x: number; readonly y: number }
+    /** Right stick, likewise. Live object. */
+    readonly look: { readonly x: number; readonly y: number }
     /** Mouse over the canvas: client pixels, `inside`, `movedAt` (performance.now()). Live object. A finger on a touch screen moves it too. */
     readonly pointer: { readonly x: number; readonly y: number; readonly inside: boolean; readonly movedAt: number }
     /** What the player plays with now: 'keyboard' (and mouse), 'gamepad' or 'touch'. */
@@ -142,6 +147,9 @@ export interface PluginApi {
     ): THREE.Object3D
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
+    /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
+     * (dispose the geometry; the picture is shared). Null for other models. */
+    meshParts(id: string): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
@@ -164,15 +172,23 @@ export interface PluginApi {
      * `block` (its colour and close-up material), with a ragged edge where the wear passes about half.
      * Keep the array and call `wearChanged()` after changing it; `null` removes the wear.
      */
-    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string }): void
+    setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string; color?: string }): void
     /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
     wearChanged(): void
     /**
-     * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the snow's
-     * slabs on the island in winter (0 otherwise). Entities are drawn on it already; markers and
+     * Where the snow has been shovelled off: one byte per island column (x + z · sizeX, 255 = bare).
+     * Keep the array and call `snowGoneChanged()` after changing it; `null` — nowhere.
+     */
+    setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void
+    snowGoneChanged(): void
+    /**
+     * How far the drawn ground lies above the blocks' tops at world (x, z), in blocks: the
+     * ground's soft swells and the snow's slabs in winter (0 in rooms). Entities are drawn on it already; markers and
      * things a plugin draws itself on the ground add it.
      */
     groundLift(x: number, z: number): number
+    /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
+    snowDepth(x: number, z: number): number
     /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
@@ -211,9 +227,10 @@ export interface PluginApi {
     /**
      * Flat surfaces textured like a block's top; follows atlas changes. Rects are [x0, z0, x1, z1]
      * or [x0, z0, x1, z1, cellSize] — split big areas into cells so world curvature bends them.
+     * Water and its bed: `depth`, how deep it is (blocks), for their colour.
      * Added to the scene and removed on unload.
      */
-    blockSurface(blockId: string, rects: SurfaceRect[], y: number, opts?: { transparent?: boolean; cull?: boolean }): THREE.Mesh
+    blockSurface(blockId: string, rects: SurfaceRect[], y: number, opts?: { transparent?: boolean; cull?: boolean; depth?: number }): THREE.Mesh
   }
 
   /** The voxel island. Coordinates are block units; a block occupies [x, x+1). */
@@ -227,8 +244,10 @@ export interface PluginApi {
     readonly seed: number
     /** Y a walker stands at on the lowest land (level 1); the sea surface is level with it. Buildings go here. */
     readonly ground: number
-    /** Levels one can stand on from the ground up (level 1 = `ground`). Natural land is at most one block higher. */
+    /** Levels one can stand on from the ground up (level 1 = `ground`). Natural land is at most one `tier` higher. */
     readonly levels: number
+    /** Blocks from the ground to raised land: 2 (a ladder is needed), 1 on islands made before 0.50. */
+    readonly tier: number
     /** Y one stands at on the top level, which only holds things put on top: blocks go no higher than `topY - 1`. */
     readonly topY: number
     /** Y of the sea surface: level with `ground`, except on islands made before 0.16 (one block lower). */
@@ -256,6 +275,21 @@ export interface PluginApi {
     regenerateSoon(): void
     /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
     readonly voxels: VoxelWorld
+  }
+
+  /**
+   * Walking on the land of the world being played (the island, a room): one set of rules for the
+   * player, villagers and scenes, along the land's outline as it is drawn.
+   */
+  walk: {
+    /** The height one stands at in a cell; null in water, or where something stands. */
+    stand(x: number, z: number): number | null
+    /** The height walked at, at a point: the ground's steps where they are drawn. */
+    floorAt(x: number, z: number): number
+    /** The way from a cell (left out) to a cell (or any that will do), round whatever is in the way; null — none. */
+    path(from: Cell, spec: PathSpec): Cell[] | null
+    /** A body of these measures, to be moved against the land and what stands on it (`rules` may change later). */
+    walker(rules: WalkRules): Walking
   }
 
   /**
@@ -341,6 +375,8 @@ export interface PluginApi {
     readNotices(): void
     /** True while a modal window is open — pause gameplay input. */
     readonly modalOpen: ReadonlySignal<boolean>
+    /** The window open now (its id), if any. */
+    readonly openId: ReadonlySignal<string | null>
     /** Cut-scene mode: set true and the HUD fades out (windows and the 'screen' slot stay). */
     readonly cinema: Signal<boolean>
     /** Show every quiet part of the HUD (`ui.Quiet`) — e.g. while the phone is out. */

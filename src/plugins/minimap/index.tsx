@@ -261,8 +261,14 @@ export default definePlugin({
       )
     }
     api.ui.slot('hud.bottomLeft', () => outside.value && <HudMap />, { order: 10 })
+    const key = api.input.action('map', ['KeyM', 'Pad8'], 'Карта')
+    api.input.on(key, () => {
+      if (api.ui.openId.value === 'minimap:full') api.ui.close()
+      else if (!api.ui.modalOpen.value) api.ui.open('minimap:full')
+    })
     api.ui.window({
       id: 'minimap:full',
+      key,
       title: 'Карта острова',
       component: () => (
         <div style={{ borderRadius: '28px', overflow: 'hidden', boxShadow: 'inset 0 0 0 4px #fffaf0' }}>

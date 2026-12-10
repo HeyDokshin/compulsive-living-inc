@@ -79,6 +79,58 @@ export function steadyTurns(times: ArrayLike<number>, values: ArrayLike<number>,
   return out
 }
 
+/**
+ * A swinging bone's turns (quaternions, four numbers a key) swung `by` times as far about their
+ * middle: longer steps out of a short-stepping walk. Returns new values.
+ */
+export function stretchTurns(values: ArrayLike<number>, by: number): Float32Array {
+  const out = Float32Array.from(values)
+  const n = values.length
+  // the middle: the average turn (all added on the first one's side)
+  let mx = 0
+  let my = 0
+  let mz = 0
+  let mw = 0
+  for (let o = 0; o + 3 < n; o += 4) {
+    const side = values[o]! * values[0]! + values[o + 1]! * values[1]! + values[o + 2]! * values[2]! + values[o + 3]! * values[3]! < 0 ? -1 : 1
+    mx += values[o]! * side
+    my += values[o + 1]! * side
+    mz += values[o + 2]! * side
+    mw += values[o + 3]! * side
+  }
+  const len = Math.hypot(mx, my, mz, mw)
+  if (!len || by === 1) return out
+  mx /= len
+  my /= len
+  mz /= len
+  mw /= len
+  for (let o = 0; o + 3 < n; o += 4) {
+    const x = values[o]!
+    const y = values[o + 1]!
+    const z = values[o + 2]!
+    const w = values[o + 3]!
+    // from the middle to this key (middle⁻¹ · key), the short way round
+    let dx = mw * x - mx * w - my * z + mz * y
+    let dy = mw * y + mx * z - my * w - mz * x
+    let dz = mw * z - mx * y + my * x - mz * w
+    let dw = mw * w + mx * x + my * y + mz * z
+    if (dw < 0) ((dx = -dx), (dy = -dy), (dz = -dz), (dw = -dw))
+    const sin = Math.hypot(dx, dy, dz)
+    if (sin < 1e-6) continue
+    const half = Math.atan2(sin, dw) * by
+    const k = Math.sin(half) / sin
+    dx *= k
+    dy *= k
+    dz *= k
+    dw = Math.cos(half)
+    out[o] = mw * dx + mx * dw + my * dz - mz * dy
+    out[o + 1] = mw * dy - mx * dz + my * dw + mz * dx
+    out[o + 2] = mw * dz + mx * dy - my * dx + mz * dw
+    out[o + 3] = mw * dw - mx * dx - my * dy - mz * dz
+  }
+  return out
+}
+
 export type Ease = 'smooth' | 'in' | 'out' | 'linear'
 export type Turn = readonly [number, number, number]
 

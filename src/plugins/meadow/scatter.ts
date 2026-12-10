@@ -28,9 +28,16 @@ export interface MeadowGround {
   surface: Int16Array
   /** Per column: 1 where nothing may grow (paths, buildings, things standing there). */
   blocked?: Uint8Array
+  /** Per column: what was taken from there (`Took` flags): it doesn't grow back. */
+  took?: Uint8Array
+  /** Per column: 1 where a bush was planted. */
+  planted?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
   worn?: Uint8Array
 }
+
+/** What can be taken out of a cell of the meadow. */
+export const Took = { Grass: 1, Stone: 2, Bush: 4, Bloom: 8, All: 15 } as const
 
 export interface MeadowRules {
   /** Tufts per lawn cell at the thickest (before `density`). */
@@ -115,6 +122,8 @@ export function patch(x: number, z: number, seed: number): number {
 
 /** How far in from a side where the ground drops away (or water starts) things keep. */
 const EDGE = 0.28
+/** …unless it is a straight edge, no corner of it cut round: there the grass goes nearly to the brink. */
+const BRINK = 0.1
 /** …and from any side at all. */
 const INSET = 0.04
 const MAX_PER_CELL = 8
@@ -154,10 +163,15 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       const j = at(nx, nz)
       return g.land[j]! < h || g.top[j] === Top.Water
     }
-    box[0] = x + (low(x - 1, z) ? EDGE : INSET)
-    box[1] = x + 1 - (low(x + 1, z) ? EDGE : INSET)
-    box[2] = z + (low(x, z - 1) ? EDGE : INSET)
-    box[3] = z + 1 - (low(x, z + 1) ? EDGE : INSET)
+    const w = low(x - 1, z)
+    const e = low(x + 1, z)
+    const n = low(x, z - 1)
+    const s = low(x, z + 1)
+    const edge = (w || e) && (n || s) ? EDGE : BRINK
+    box[0] = x + (w ? edge : INSET)
+    box[1] = x + 1 - (e ? edge : INSET)
+    box[2] = z + (n ? edge : INSET)
+    box[3] = z + 1 - (s ? edge : INSET)
   }
   const nearLand = (x: number, z: number, reach: number) => {
     for (let dz = -reach; dz <= reach; dz++)
@@ -174,6 +188,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       const i = at(x, z)
       if (!free(i)) continue
       const top = g.top[i]
+      const took = g.took ? g.took[i]! : 0
       const y = g.land[i]!
       if (top === Top.Lawn) {
         span(x, z)
@@ -191,6 +206,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         let n = Math.floor(want)
         if (hash(x, z, 1, seed) < want - n) n++
         n = Math.min(n, MAX_PER_CELL)
+        if (took & Took.Grass) n = 0
         for (let k = 0; k < n; k++) {
           const u = hash(x, z, 10 + k, seed)
           const v = hash(x, z, 20 + k, seed)
@@ -205,7 +221,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           )
         }
         // clover in clumps where the patches are lush
-        if (hash(x, z, 2, seed) < r.clover * r.density * p * 2 * trodden) {
+        if (!(took & Took.Grass) && hash(x, z, 2, seed) < r.clover * r.density * p * 2 * trodden) {
           push(
             Kind.Clover,
             mid(box, 0, hash(x, z, 3, seed)),
@@ -222,7 +238,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           (inside(x + 1, z) && g.top[at(x + 1, z)] === Top.Sand) ||
           (inside(x, z - 1) && g.top[at(x, z - 1)] === Top.Sand) ||
           (inside(x, z + 1) && g.top[at(x, z + 1)] === Top.Sand)
-        if (hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0))) {
+        if (!(took & Took.Stone) && hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0))) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 9, seed)),
@@ -248,7 +264,9 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           }
           const wall = wallX !== 0 || wallZ !== 0
           const chance = (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
-          if (chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
+          if (g.planted && g.planted[i]) {
+            push(Kind.Bush, x + 0.5, y, z + 0.5, hash(x, z, 93, seed) * 6.283, 0.8 + 0.4 * hash(x, z, 94, seed), hash(x, z, 95, seed))
+          } else if (!(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
             push(
               Kind.Bush,
               x + 0.5 + wallX * 0.22 + (hash(x, z, 91, seed) - 0.5) * 0.3,
@@ -261,7 +279,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           }
           // wildflowers in patches, each patch mostly one or two colours
           const share = r.bloomShare ?? 0
-          if (share > 0) {
+          if (share > 0 && !(took & Took.Bloom)) {
             const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
             const inPatch = (bp - (1 - share)) / Math.max(0.05, share)
             if (inPatch > 0) {
@@ -287,7 +305,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         }
       } else if (top === Top.Sand) {
         span(x, z)
-        if (hash(x, z, 60, seed) < r.shells * r.density) {
+        if (!(took & Took.Stone) && hash(x, z, 60, seed) < r.shells * r.density) {
           push(
             Kind.Shell,
             mid(box, 0, hash(x, z, 61, seed)),
@@ -298,7 +316,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 65, seed),
           )
         }
-        if (hash(x, z, 66, seed) < r.pebbles * r.density * 1.5) {
+        if (!(took & Took.Stone) && hash(x, z, 66, seed) < r.pebbles * r.density * 1.5) {
           push(
             Kind.Pebble,
             mid(box, 0, hash(x, z, 67, seed)),
@@ -345,5 +363,24 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
     }
   return m
 }
+
+/** What stands in each cell (`Took` flags; a shell counts as a stone), so it can be taken. Reuses `out` when it fits. */
+export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, out?: Uint8Array): Uint8Array {
+  const n = sizeX * sizeZ
+  const cells = out && out.length === n ? out.fill(0) : new Uint8Array(n)
+  for (let k = 0; k < KINDS; k++) {
+    const flag = FLAG[k]!
+    if (!flag) continue
+    const a = m.items[k]!
+    for (let i = 0; i < m.counts[k]!; i++) {
+      const x = Math.floor(a[i * STRIDE]!)
+      const z = Math.floor(a[i * STRIDE + 2]!)
+      if (x >= 0 && z >= 0 && x < sizeX && z < sizeZ) cells[x + z * sizeX]! |= flag
+    }
+  }
+  return cells
+}
+/** Per `Kind`. */
+const FLAG = [Took.Grass, Took.Grass, Took.Stone, Took.Stone, 0, 0, Took.Bush, Took.Bloom]
 
 const mid = (box: number[], o: number, t: number) => box[o]! + (box[o + 1]! - box[o]!) * (0.15 + 0.7 * t)

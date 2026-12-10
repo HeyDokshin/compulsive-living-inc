@@ -61,6 +61,8 @@ export class Input {
   readonly pointer = { x: 0, y: 0, inside: false, movedAt: -Infinity }
   /** Left stick of the first gamepad, deadzone applied (x right, y down). */
   readonly stick = { x: 0, y: 0 }
+  /** Right stick, likewise. Pushed sideways it is also a press of `LookLeft` / `LookRight`. */
+  readonly look = { x: 0, y: 0 }
   deadzone = 0.22
 
   /** Bumps when bindings or the device in use change (key caps on screen follow). */
@@ -207,8 +209,8 @@ export class Input {
     this.held.clear()
     this.heldPressed.clear()
     this.padDown.clear()
-    this.stick.x = 0
-    this.stick.y = 0
+    this.stick.x = this.stick.y = 0
+    this.look.x = this.look.y = 0
   }
 
   /**
@@ -218,16 +220,12 @@ export class Input {
   pollGamepad(): void {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
     const pad = [...pads].find((p) => p?.connected)
-    this.stick.x = this.stick.y = 0
+    this.stick.x = this.stick.y = this.look.x = this.look.y = 0
     const now = new Set<string>()
     if (pad) {
-      const [ax = 0, ay = 0] = pad.axes
-      const mag = Math.hypot(ax, ay)
-      if (mag > this.deadzone) {
-        const k = Math.min(1, (mag - this.deadzone) / (1 - this.deadzone)) / mag
-        this.stick.x = ax * k
-        this.stick.y = ay * k
-      }
+      const [ax = 0, ay = 0, bx = 0, by = 0] = pad.axes
+      this.readStick(this.stick, ax, ay)
+      this.readStick(this.look, bx, by)
       pad.buttons.forEach((b, i) => b.pressed && now.add(`Pad${i}`))
     }
     // The stick also works as a d-pad in menus: one press each time it is pushed.
@@ -235,9 +233,19 @@ export class Input {
     if (this.stick.x < -0.6) now.add('StickLeft')
     if (this.stick.y > 0.6) now.add('StickDown')
     if (this.stick.y < -0.6) now.add('StickUp')
+    // The right one as two buttons (mostly sideways: up and down tilt the camera).
+    if (Math.abs(this.look.x) > 0.6 && Math.abs(this.look.x) > Math.abs(this.look.y)) now.add(this.look.x > 0 ? 'LookRight' : 'LookLeft')
     for (const code of now) if (!this.padDown.has(code)) this.pressFn?.(code)
     for (const code of this.padDown) if (!now.has(code)) this.down.delete(code)
     this.padDown = now
+  }
+
+  private readStick(out: { x: number; y: number }, x: number, y: number): void {
+    const mag = Math.hypot(x, y)
+    if (mag <= this.deadzone) return
+    const k = Math.min(1, (mag - this.deadzone) / (1 - this.deadzone)) / mag
+    out.x = x * k
+    out.y = y * k
   }
 
   attach(target: HTMLElement): void {
@@ -320,8 +328,8 @@ export class Input {
     const padLost = () => {
       for (const code of this.padDown) this.down.delete(code)
       this.padDown.clear()
-      this.stick.x = 0
-      this.stick.y = 0
+      this.stick.x = this.stick.y = 0
+      this.look.x = this.look.y = 0
     }
     const mm = (e: MouseEvent) => {
       this.pointer.x = e.clientX
@@ -330,6 +338,9 @@ export class Input {
       this.pointer.movedAt = performance.now()
     }
     const ml = () => (this.pointer.inside = false)
+    // the right button is the camera's: no browser menu over the picture
+    const cm = (e: Event) => e.preventDefault()
+    target.addEventListener('contextmenu', cm)
     target.addEventListener('mousemove', mm)
     target.addEventListener('mouseleave', ml)
     window.addEventListener('keydown', kd)
@@ -345,6 +356,7 @@ export class Input {
     target.addEventListener('pointerup', pu)
     target.addEventListener('pointercancel', pu)
     this.detach = () => {
+      target.removeEventListener('contextmenu', cm)
       target.removeEventListener('pointerdown', pd)
       target.removeEventListener('pointermove', pm)
       target.removeEventListener('pointerup', pu)

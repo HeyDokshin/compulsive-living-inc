@@ -5,6 +5,17 @@
   { id: 'nature:apple', name: 'Яблоня', fruitItem: 'core:apple', fruitModel: 'nature:fruit_apple', sapling: 'nature:sapling_apple' },
   { id: 'nature:peach', name: 'Персик', fruitItem: 'core:peach', fruitModel: 'nature:fruit_peach', sapling: 'nature:sapling_peach' },
   { id: 'nature:orange', name: 'Апельсин', fruitItem: 'core:orange', fruitModel: 'nature:fruit_orange', sapling: 'nature:sapling_orange' },
+  // exotic: never the island's own fruit, only a rare tree here and there
+  { id: 'nature:banana', name: 'Банан', fruitItem: 'core:banana', fruitModel: 'nature:fruit_banana', sapling: 'nature:sapling_banana', exotic: true },
+  { id: 'nature:lemon', name: 'Лимон', fruitItem: 'core:lemon', fruitModel: 'nature:fruit_lemon', sapling: 'nature:sapling_lemon' },
+  { id: 'nature:cherry', name: 'Вишня', fruitItem: 'core:cherry', fruitModel: 'nature:fruit_cherry', sapling: 'nature:sapling_cherry' },
+  { id: 'nature:persimmon', name: 'Хурма', fruitItem: 'core:persimmon', fruitModel: 'nature:fruit_persimmon', sapling: 'nature:sapling_persimmon' },
+  { id: 'nature:grape', name: 'Виноградное дерево', fruitItem: 'core:grape', fruitModel: 'nature:fruit_grape', sapling: 'nature:sapling_grape' },
+  { id: 'nature:mango', name: 'Манговое дерево', fruitItem: 'core:mango', fruitModel: 'nature:fruit_mango', sapling: 'nature:sapling_mango', exotic: true },
+  { id: 'nature:coconut', name: 'Кокосовое дерево', fruitItem: 'core:coconut', fruitModel: 'nature:fruit_coconut', sapling: 'nature:sapling_coconut', exotic: true },
+  { id: 'nature:kiwi', name: 'Киви', fruitItem: 'core:kiwi', fruitModel: 'nature:fruit_kiwi', sapling: 'nature:sapling_kiwi', exotic: true },
+  { id: 'nature:pitaya', name: 'Питайя', fruitItem: 'core:pitaya', fruitModel: 'nature:fruit_pitaya', sapling: 'nature:sapling_pitaya', exotic: true },
+  { id: 'nature:firefruit', name: 'Жар-дерево', fruitItem: 'core:firefruit', fruitModel: 'nature:fruit_firefruit', sapling: 'nature:sapling_firefruit', exotic: true },
   { id: 'nature:oak', name: 'Дуб', sapling: 'nature:sapling_oak',
     seasons: {
       spring: { l: '#7db856', d: '#578c3d', h: '#a2d476' },

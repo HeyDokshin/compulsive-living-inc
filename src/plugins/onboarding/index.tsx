@@ -4,21 +4,22 @@
  * exactly in the usual view — where Капа meets them and shows how to walk, run, sneak, turn and
  * zoom the view and pick things up (the scene `onboarding:welcome`). Their things wait in the shop:
  * a marker over the stall shows the way, and inside Тоша hands them over one by one
- * (`onboarding:kit`). Every part can be skipped; old islands are simply done.
+ * (`onboarding:kit`). Outside Капа waits and walks them home (`onboarding:home`), stopping when they
+ * fall behind. Every part can be skipped; old islands are simply done.
  *
- * Stages are saved: create → arrive → shop → done. The starting kit is taken out of the pockets on
- * a new island and kept here until Тоша gives it back. Капа and Ося are entities only for a while:
- * they are tagged `introActor` and cleared away when an island is loaded.
+ * Stages are saved: create → arrive → shop → home → done. The starting kit is taken out of the pockets on
+ * a new island and kept here until Тоша gives it back. Капа is one of the `visitors`; Ося
+ * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
 import { definePlugin, signal, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
 import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
 import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
 
-export type Stage = 'create' | 'arrive' | 'shop' | 'done'
+export type Stage = 'create' | 'arrive' | 'shop' | 'home' | 'done'
 
 declare module '@sdk' {
   interface Components {
-    /** Someone of the introduction (Капа, Ося): cleared away when an island is loaded. */
+    /** Someone of the introduction (Ося): cleared away when an island is loaded. */
     introActor?: { role: string }
   }
   interface Services {
@@ -70,6 +71,20 @@ const Config = z.object({
       stern: z.number().default(-0.95),
     })
     .default({ model: 'onboarding:boat', deck: 0.375, draft: 0.22, length: 3, bow: 0.85, stern: -0.95 }),
+  /** Ося's oars: how far apart, how high and how far ahead of her the rowlocks are, the oars' length (blocks), their swing (radians). */
+  oars: z
+    .object({
+      apart: z.number().default(0.66),
+      height: z.number().default(0.66),
+      ahead: z.number().default(0.5),
+      length: z.number().default(1.7),
+      inboard: z.number().default(0.42),
+      sweep: z.number().default(0.5),
+      dip: z.number().default(0.28),
+      lift: z.number().default(0.16),
+      color: z.string().default('#d9a56c'),
+    })
+    .default({ apart: 0.66, height: 0.66, ahead: 0.5, length: 1.7, inboard: 0.42, sweep: 0.5, dip: 0.28, lift: 0.16, color: '#d9a56c' }),
   hopSeconds: z.number().min(0.1).max(2).default(0.55).meta({ label: 'hop ashore (s)', step: 0.05 }),
   hopHeight: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
   /** Ося leaving: seconds, and the share of them spent turning round. */
@@ -77,9 +92,14 @@ const Config = z.object({
   departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
   /** Seconds between wake splashes behind the moving boat. */
   wakeEvery: z.number().min(0.05).max(2).default(0.22).meta({ step: 0.01 }),
-  /** Капа goes about her business once she is out of sight and this far away (blocks). */
-  leaveDistance: z.number().min(4).max(60).default(14).meta({ step: 1 }),
-  /** Each thing Тоша hands over shows this long (the use key goes on sooner). */
+  /** On the way in: the newcomer looks round (radians, turns a ride), and waves to the shore from here on. */
+  lookRound: z.number().min(0).max(2).default(0.7).meta({ label: 'look round (rad)', step: 0.05 }),
+  lookTurns: z.number().min(0).max(10).default(2.5).meta({ label: 'look round (times)', step: 0.5 }),
+  waveFrom: z.number().min(0).max(1).default(0.6).meta({ label: 'wave from', step: 0.01 }),
+  waveEvery: z.number().min(0.5).max(20).default(3).meta({ label: 'wave every (s)', step: 0.1 }),
+  /** Home: the walk is over with the player this near Капа (blocks); seconds outdoors before she comes up. */
+  homeNear: z.number().min(1).max(8).default(2.6).meta({ label: 'home near', step: 0.1 }),
+  homeDelay: z.number().min(0).max(10).default(0.8).meta({ label: 'home delay (s)', step: 0.1 }),
   /** Where the player stands to be handed the kit: this far in front of Тоша (blocks). */
   counterGap: z.number().min(0.5).max(5).default(1.6).meta({ step: 0.1 }),
   /** Seconds the kit scene waits in the shop for Тоша to be standing there (a slow first frame), then plays without her. */
@@ -96,13 +116,16 @@ const Config = z.object({
       blend: z.number().default(0.8),
     })
     .default({ yaw: 18, pitch: 22, zoom: 6.5, height: 0.85, stepBack: 0.6, follow: 2.4, blend: 0.8 }),
+  /** Each thing Тоша hands over shows this long (the use key goes on sooner). */
   giveSeconds: z.number().min(0.5).max(8).default(2.6).meta({ label: 'each gift (s)', step: 0.1 }),
   /** The marker over the stall: height over its roof, bobbing, color. */
   markerHeight: z.number().min(1).max(10).default(4.4).meta({ step: 0.1 }),
+  /** …and over Капа walking home: height over her feet, size. */
+  leadHeight: z.number().min(0.5).max(6).default(2.3).meta({ label: 'marker over Kapa', step: 0.1 }),
+  leadScale: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
   markerBob: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
   markerColor: z.string().default('#ff8fa8').meta({ color: true }),
-  cast: z.object({ kapa: CastSchema, osya: CastSchema }).default({
-    kapa: { name: 'Капа', head: 'onboarding:head_capybara', colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' } },
+  cast: z.object({ osya: CastSchema }).default({
     osya: { name: 'Ося', head: 'onboarding:head_otter', colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' } },
   }),
 })
@@ -110,13 +133,16 @@ type Config = z.infer<typeof Config>
 
 const KitSchema = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
 const SavedSchema = z.object({
-  stage: z.enum(['create', 'arrive', 'shop', 'done']),
+  stage: z.enum(['create', 'arrive', 'shop', 'home', 'done']),
   kit: KitSchema,
   landing: z.object({ x: z.number(), z: z.number(), dx: z.number(), dz: z.number(), length: z.number() }).nullable(),
 })
 type Saved = z.infer<typeof SavedSchema>
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+
+/** The rowing animation's pace (radians a second): the oars keep to it. */
+const OAR_BEAT = 3.2
 
 /** What the ride is doing right now. */
 interface RideState {
@@ -135,7 +161,7 @@ export default definePlugin({
   id: 'onboarding',
   version: '0.1.0',
   description: 'Первый день: ателье, лодка к острову, встреча с Капой, вещи у Тоши',
-  dependsOn: ['player', 'scenes', 'items'],
+  dependsOn: ['player', 'scenes', 'items', 'visitors'],
   optionalDependsOn: ['wardrobe', 'shop', 'cutscene', 'terrain'],
 
   setup(api) {
@@ -175,10 +201,12 @@ export default definePlugin({
     const inventory = () => api.services.get('items:inventory')
     const control = () => api.services.get('player:control')
     const scenes = () => api.services.get('scenes:play')
-    /** Капа and Ося while they are about (looked up every frame: kept at hand). */
-    const cast: Record<string, Entity | undefined> = {}
+    const visitors = () => api.services.get('visitors:people')
+    /** Ося while she is about (looked up every frame: kept at hand). */
+    let osyaE: Entity | undefined
     const actor = (role: 'kapa' | 'osya'): Entity | undefined => {
-      const e = cast[role]
+      if (role === 'kapa') return visitors().get('kapa')
+      const e = osyaE
       return e && api.entities.world.has(e) ? e : undefined
     }
     const blocks = api.registry('blocks')
@@ -239,10 +267,36 @@ export default definePlugin({
     boat.name = 'onboarding:boat'
     boat.visible = false
     let hull: Obj | null = null
+    const oars: Array<{ oar: Obj; side: number }> = []
+    /** The oars go with Ося's arms; at rest they lie level. */
+    const pull = () => {
+      const act = actor('osya')?.biped?.action
+      const rowing = act?.name === 'row'
+      const beat = rowing ? act.t * OAR_BEAT : 0
+      for (const { oar, side } of oars) {
+        oar.rotation.y = rowing ? side * Math.sin(beat) * cfg.oars.sweep : 0
+        oar.rotation.z = -side * (rowing ? cfg.oars.dip + Math.cos(beat) * cfg.oars.lift : 0.05)
+      }
+    }
     const showBoat = (on: boolean) => {
       if (on && !hull) {
         hull = api.render.voxelModel(cfg.boat.model, { shadow: true })
         boat.add(hull)
+        // Ося's oars, in the rowlocks either side of her (the blade end out over the water)
+        const o = cfg.oars
+        const wood = api.render.stylize(new T.MeshLambertMaterial({ color: o.color }))
+        for (const side of [1, -1]) {
+          const oar = new T.Group()
+          oar.position.set(side * o.apart, o.height, cfg.boat.stern + o.ahead)
+          const shaft = new T.Mesh(new T.BoxGeometry(o.length, 0.07, 0.07), wood)
+          shaft.position.x = side * (o.length / 2 - o.inboard)
+          const blade = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.05), wood)
+          blade.position.x = side * (o.length - o.inboard)
+          shaft.castShadow = blade.castShadow = true
+          oar.add(shaft, blade)
+          boat.add(oar)
+          oars.push({ oar, side })
+        }
       }
       boat.visible = on
     }
@@ -292,20 +346,20 @@ export default definePlugin({
       }
     }
 
-    const spawnCast = (role: 'kapa' | 'osya', at: { x: number; y: number; z: number; rotY: number }) => {
-      const c = cfg.cast[role]
-      return (cast[role] = api.entities.spawn({
+    const spawnOsya = (at: { x: number; y: number; z: number; rotY: number }) => {
+      const c = cfg.cast.osya
+      return (osyaE = api.entities.spawn({
         name: c.name,
         transform: { ...at },
         model: { shape: 'rig', ref: 'core:chibi', palette: c.colors, parts: { head: c.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
-        ...(role === 'kapa' ? { blobShadow: { radius: 0.34, opacity: 0.3 } } : {}),
-        introActor: { role },
+        introActor: { role: 'osya' },
       }))
     }
     const clearCast = () => {
       for (const e of [...api.entities.world.with('introActor')]) api.entities.despawn(e)
-      cast.kapa = cast.osya = undefined
+      osyaE = undefined
+      visitors().dismiss('kapa')
     }
 
     // --- the ride in --------------------------------------------------------------------------------------
@@ -357,10 +411,11 @@ export default definePlugin({
       showBoat(true)
       placeBoat(pose, level)
       carry(p, pose, cfg.boat.bow, level)
-      const osya = spawnCast('osya', { x: pose.x, y: level, z: pose.z, rotY: pose.heading })
+      const osya = spawnOsya({ x: pose.x, y: level, z: pose.z, rotY: pose.heading })
       carry(osya, pose, cfg.boat.stern, level, true)
       const kapaAt = pierPoint(l, -0.35)
-      spawnCast('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) })
+      visitors().put('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) }, { stay: true })
+      waveIn = 0
       cam.target.set(pose.x, level, pose.z)
       land.set(pierPoint(l, 0).x, deckY, pierPoint(l, 0).z)
       shotFor(0)
@@ -410,6 +465,22 @@ export default definePlugin({
       void welcome()
     }
 
+    /** The newcomer on the way in: looks round at the sea, then waves to Капа, who waves back. */
+    let waveIn = 0
+    const aboard = (p: Entity | undefined, u: number, dt: number) => {
+      if (!p?.transform) return
+      if (u < cfg.waveFrom) {
+        const calm = Math.min(1, (cfg.waveFrom - u) / 0.1)
+        p.transform.rotY += Math.sin((u / cfg.waveFrom) * cfg.lookTurns * Math.PI * 2) * cfg.lookRound * calm
+        return
+      }
+      if ((waveIn -= dt) > 0) return
+      waveIn = cfg.waveEvery
+      if (p.biped) p.biped.action = { name: 'wave', t: 0 }
+      const kapa = actor('kapa')
+      if (kapa?.biped) kapa.biped.action = { name: u > 0.9 ? 'cheer' : 'wave', t: 0 }
+    }
+
     api.systems.add({
       id: 'ride',
       phase: 'update',
@@ -427,6 +498,7 @@ export default definePlugin({
           carry(osya, pose, cfg.boat.stern, r.level, true)
           row(osya)
           if (p?.biped) p.biped.speed = 0
+          aboard(p, u, dt)
           const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
           if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || 'Остров' : null
           if (r.t >= cfg.rideSeconds) docked()
@@ -454,6 +526,7 @@ export default definePlugin({
       run: ({ dt, alpha }) => {
         if (!boat.visible) return
         waveTime += dt
+        pull()
         if (ride) {
           const u = (ride.phase === 'ride' ? ride.prevT + (ride.t - ride.prevT) * alpha : cfg.rideSeconds) / cfg.rideSeconds
           boatAt(ride.ride, u, pose)
@@ -528,8 +601,9 @@ export default definePlugin({
         const x = Math.floor(t.x) + fx
         const z = Math.floor(t.z) + fz
         const at = api.placement.find({ x, z }, { anywhere: true }) ?? { x, z, y: api.world.surfaceY(x, z) }
-        kapa = spawnCast('kapa', { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: Math.atan2(-fx, -fz) })
+        kapa = visitors().put('kapa', { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: Math.atan2(-fx, -fz) }, { stay: true })
       }
+      if (!kapa) return
       const osya = actor('osya')
       const res = await scenes().play('onboarding:welcome', {
         actors: { kapa, ...(osya ? { osya } : {}) },
@@ -539,6 +613,7 @@ export default definePlugin({
       if (!alive) return // the plugins are reloading (an island loads): nothing more to do here
       // skipped halfway: Ося still sails off
       if (res.skipped && actor('osya') && !leaving) sailAway()
+      visitors().release('kapa')
       homeView()
       if (state.stage === 'arrive') setStage('shop')
       void api.save.saveNow()
@@ -567,16 +642,21 @@ export default definePlugin({
       id: 'marker',
       phase: 'render',
       run: ({ dt }) => {
-        const s = stall()
-        const on = stage.value === 'shop' && !!s && api.interiors.current === null && !scenes().current.value
-        if (shopHint.value !== on) shopHint.value = on
+        // over the stall, or over Капа leading the way home
+        const toShop = stage.value === 'shop' && !scenes().current.value
+        const s = toShop ? stall() : leading ? actor('kapa') : undefined
+        const hinted = toShop && !!s && api.interiors.current === null
+        if (shopHint.value !== hinted) shopHint.value = hinted
+        const on = !!s && api.interiors.current === null
         marker.visible = on
         if (!on || !s?.transform) {
           if (edge) edge.style.opacity = '0'
           return
         }
         markerTime += dt
-        marker.position.set(s.transform.x, s.transform.y + cfg.markerHeight + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
+        const above = toShop ? cfg.markerHeight : cfg.leadHeight
+        marker.scale.setScalar(toShop ? 1 : cfg.leadScale)
+        marker.position.set(s.transform.x, s.transform.y + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
         marker.rotation.y = markerTime * 1.6
         // off screen: an arrow at the edge points the way
         if (!edge) return
@@ -590,24 +670,6 @@ export default definePlugin({
         edge.style.left = `${(ex * 0.5 + 0.5) * 100}%`
         edge.style.top = `${(-ey * 0.5 + 0.5) * 100}%`
         edge.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(-ey, ex)}rad)`
-      },
-    })
-
-    // Капа goes about her business once the player is away and she is out of sight
-    let away = 0
-    api.systems.add({
-      id: 'leave',
-      phase: 'render',
-      run: ({ dt }) => {
-        if ((away -= dt) > 0 || ride || scenes().current.value) return
-        away = 0.5
-        const kapa = actor('kapa')
-        const p = player()?.transform
-        if (!kapa?.transform || !p || stage.value === 'arrive') return
-        if (Math.hypot(kapa.transform.x - p.x, kapa.transform.z - p.z) < cfg.leaveDistance) return
-        ndc.set(kapa.transform.x, kapa.transform.y + 0.6, kapa.transform.z).project(cam.camera)
-        if (Math.abs(ndc.x) < 1.1 && Math.abs(ndc.y) < 1.1) return
-        api.entities.despawn(kapa)
       },
     })
 
@@ -724,12 +786,55 @@ export default definePlugin({
       }
       gift.value = null
       if (res.skipped || state.kit.length) giveAll()
-      finish()
+      setStage('home')
+      void api.save.saveNow()
     }
+
+    // --- home: Капа walks the player there -----------------------------------------------------------------
+    /** The cell before the house's door. */
+    const doorstep = (): { x: number; z: number } | null => {
+      for (const e of api.entities.world.with('home', 'transform')) {
+        return { x: Math.floor(e.transform.x), z: Math.floor(e.transform.z + (e.blocker?.d ?? 0) / 2 + 0.5) }
+      }
+      return null
+    }
+    let escorting = false
+    /** Капа walks ahead and the player follows. */
+    let leading = false
+    const escort = async () => {
+      const p = player()
+      if (!alive || escorting || !p?.transform || state.stage !== 'home' || api.interiors.current !== null || scenes().current.value) return
+      escorting = true
+      try {
+        const door = doorstep()
+        const kapa = door && (await visitors().come('kapa'))
+        if (!alive || state.stage !== 'home') return
+        if (!door || !kapa) return finish() // no house (a mod took it away), or nowhere to walk
+        await scenes().play('onboarding:home', {
+          actors: { kapa },
+          actions: { lead: () => void (leading = visitors().lead('kapa', door)) },
+          tasks: {
+            'onboarding:follow': {
+              check: ({ player: pl }) =>
+                visitors().there('kapa') && Math.hypot(pl.transform!.x - kapa.transform!.x, pl.transform!.z - kapa.transform!.z) <= cfg.homeNear,
+            },
+          },
+        })
+        if (alive && state.stage === 'home') finish()
+      } finally {
+        escorting = leading = false
+      }
+    }
+    api.events.on('scenes:taskDone', ({ task }) => {
+      if (task === 'onboarding:follow') leading = false
+    })
+    const escortSoon = () => setTimeout(() => void escort(), cfg.homeDelay * 1000)
+
     const finish = () => {
       giveAll()
       setStage('done')
-      clearCast()
+      visitors().release('kapa')
+      for (const e of [...api.entities.world.with('introActor')]) if (!leaving) api.entities.despawn(e)
       if (!leaving) showBoat(false)
       api.audio.play('onboarding:welcome')
       api.ui.toast(`🏝️ Остров «${api.session.name || 'Остров'}» — твой дом. Хорошего первого дня! ✿`, { ms: 5200 })
@@ -769,6 +874,7 @@ export default definePlugin({
     }
     api.events.on('interior:changed', ({ id }) => {
       if (id === null) comeIn()
+      if (id === null && state.stage === 'home') escortSoon()
       // into the shop with the kit waiting
       if (id === 'shop:room' && state.stage === 'shop') setTimeout(() => alive && void kitScene(), 700)
     })
@@ -779,6 +885,7 @@ export default definePlugin({
       // the tab was closed on the way: the boat comes in again
       // (once: the ride may have started, or even ended, on the way back outdoors meanwhile)
       if (state.stage === 'arrive') setTimeout(comeIn, 300)
+      if (state.stage === 'home') escortSoon()
       if (state.stage === 'shop' && api.interiors.current === 'shop:room') setTimeout(() => alive && void kitScene(), 900)
     })
 
@@ -795,8 +902,9 @@ export default definePlugin({
 
     api.commands.register({
       name: 'intro',
-      description: 'Знакомство с островом: intro — где мы; intro skip — пропустить всё; intro ride — заново приплыть; intro shop — вещи у Тоши',
-      usage: '[skip | ride | shop]',
+      description:
+        'Знакомство с островом: intro — где мы; intro skip — пропустить всё; intro ride — заново приплыть; intro shop — вещи у Тоши; intro home — Капа проводит домой',
+      usage: '[skip | ride | shop | home]',
       run: ([a]) => {
         if (a === 'skip') {
           scenes().skip()
@@ -809,6 +917,11 @@ export default definePlugin({
           setStage('arrive')
           startArrival()
           return state.landing ? 'плывём' : 'нет места для причала — встреча на месте'
+        }
+        if (a === 'home') {
+          setStage('home')
+          escortSoon()
+          return 'Капа идёт'
         }
         if (a === 'shop') {
           setStage('shop')

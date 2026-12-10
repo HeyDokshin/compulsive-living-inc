@@ -133,5 +133,20 @@
     "bodyX": 0.32,
     "spread": 10,
     "midY": 0.02
+  },
+  "kapa": {
+    "src": "incoming/Meshy_AI_Little_Peach_Capybara_20261210_texture_remesh_tri.glb",
+    "hip": 0.42,
+    "neck": 1.05,
+    "armZ": 0.92,
+    "armY": 0.07,
+    "shoulder": 0.28,
+    "wrist": 0.62,
+    "leg": 0.15,
+    "legR": 0.17,
+    "armR": 0.13,
+    "bodyX": 0.39,
+    "spread": 12,
+    "midY": 0.08
   }
 }

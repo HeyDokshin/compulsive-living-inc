@@ -50,6 +50,7 @@ const HALLS = [
   { kind: 'fish', title: 'Рыбы', icon: '🐟' },
   { kind: 'bug', title: 'Насекомые', icon: '🦋' },
   { kind: 'fossil', title: 'Окаменелости', icon: '🦴' },
+  { kind: 'mineral', title: 'Минералы', icon: '💎' },
 ] as const
 
 export default definePlugin({
