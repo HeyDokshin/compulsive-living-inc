@@ -111,6 +111,51 @@ export const ModelDefSchema = z.looseObject({
   /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
   gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**
+   * A skinned character from a glTF file (`url`; `content/<pack>/models/<name>.glb` is registered
+   * by itself): drawn `height` world units tall, its animations named by role (`idle`, `walk`, `run`…
+   * → the clip's name in the file). Shown instead of a rig where an entity's model has `skin`.
+   */
+  skinned: z
+    .object({
+      height: z.number().positive().default(1.4),
+      clips: z.record(z.string(), z.string()).default({}),
+      /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
+      walkPace: z.number().positive().default(1),
+      /** Gait the run clip matches; past halfway from walking to it the character runs. */
+      runPace: z.number().positive().default(1.8),
+      /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
+      light: z.string().optional(),
+      /**
+       * Another skinned model on the same skeleton (bones named and turned alike, proportions its own)
+       * whose clips — and their roles, when `clips` is empty — this one plays; its own file has none.
+       */
+      clipsFrom: z.string().optional(),
+      /**
+       * Hand-made moves, for what the file has no clip of: moments of it as turns of bones (degrees, the
+       * names as three.js has them: `upper_armR`) from how they stand idle, about the character's axes: x to its
+       * left (a hanging arm goes forward by minus), y up, z forward. It starts and ends standing.
+       */
+      moves: z
+        .record(
+          z.string(),
+          z.object({
+            seconds: z.number().positive(),
+            /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
+            hit: z.number().min(0).max(1).default(0),
+            keys: z.array(
+              z.object({
+                at: z.number().min(0).max(1),
+                ease: z.enum(['smooth', 'in', 'out', 'linear']).default('smooth'),
+                crouch: z.number().min(0).max(80).default(0),
+                bones: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).default({}),
+              }),
+            ),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
+  /**
    * Shutters beside every window: glass characters, the frame round them (skipped), the shutters'
    * palette character (one of the model's — e.g. the door's, so recoloured houses keep them matching —
    * or a new one with `color`), the width of one (voxels). Laid flat on the outside wall.

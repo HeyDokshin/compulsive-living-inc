@@ -12,11 +12,13 @@ import type { InteractionContext, InteractionDef } from '../interact/Interaction
 import type { SaverDef } from '../save/SaveService'
 import type { LoopHandle, LoopOptions, NoteOptions, PlayOptions } from '../audio/Audio'
 import type { BurstOptions } from '../fx/Particles'
+import type { Fits, Site, SiteMark, SiteSpec } from '../world/Placement'
 import type { VoxelHit } from '../world/pick'
 import type { GameDate, Season } from '../time/calendar'
 import type { Dispose } from '../util/disposables'
 import type { Logger } from '../util/log'
 import type { IsoCamera } from '../render/IsoCamera'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { EngineConfig } from '../engineConfig'
 import type { ModInfo } from '../mods/ModManager'
 import type { FaceSlot } from '../models/ModelLibrary'
@@ -129,6 +131,9 @@ export interface PluginApi {
       places: ReadonlyArray<{ x: number; y: number; z: number; rotY?: number; scale?: number }>,
       opts?: { palette?: Record<string, string> },
     ): THREE.Object3D
+    /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
+     * (or while the file loads: then the clips it is asked for start once it is there). */
+    skinned(view: THREE.Object3D): SkinnedAnim | null
     /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
      * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
     rigModel(
@@ -236,6 +241,28 @@ export interface PluginApi {
     regenerateSoon(): void
     /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
     readonly voxels: VoxelWorld
+  }
+
+  /**
+   * Where things may be put on the island: whatever spawns or generates something asks here first.
+   * Nothing inside anything else; a free ring around buildings; nothing next to a drop or water
+   * (numbers: `placement` of config/engine.json5). Works on the island even from inside a room.
+   * What the player puts down by hand doesn't go through it.
+   */
+  placement: {
+    /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
+    fits(x: number, z: number, spec?: SiteSpec): number | null
+    /** The nearest place to a cell (looking `from`…`to` cells away); if there is none — with the rules let go one by one. */
+    find(near: { x: number; z: number }, spec?: SiteSpec, from?: number, to?: number): Site | null
+    /**
+     * Look for a place in your own way: `attempt` gets a `fits` with all the rules and, while it
+     * returns null, again with rules let go one by one. Spawn only after it found something.
+     */
+    relax<T>(attempt: (fits: Fits) => T | null): T | null
+    /** Take the wild things (weeds…) off a plot about to be built on. */
+    clear(site: { x: number; z: number }, spec: SiteSpec): void
+    /** What entities with this component are: one-cell buildings, wild things, walking bodies. */
+    mark(component: keyof Components & string, as: SiteMark): void
   }
 
   textures: {

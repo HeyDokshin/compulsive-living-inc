@@ -285,38 +285,39 @@ export default definePlugin({
         flower: (x, z) => flowers.has(z * w.sizeX + x),
       }
     }
-    const decor = () => (api.services.has('decor:pieces') ? api.services.get('decor:pieces') : null)
-    const freeAt = (x: number, z: number): number | null => {
-      const d = decor()
-      if (d) return d.freeCell(x, z)
-      const y = api.world.surfaceY(x, z)
-      return y > 0 && !api.world.blockerAt(x, z) ? y : null
-    }
     let finder: PlaceFinder | null = null
-    const placeFinder = () => (finder ??= new PlaceFinder(islandMap(), api.world.seed | 0))
+    const placeFinder = () => (finder ??= new PlaceFinder(islandMap(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))
     api.events.on('world:generated', () => (finder = null))
 
     const siteLighthouse = (): Cell | null => {
-      for (const p of placeFinder().rank('cape')) {
-        const y = freeAt(p.x, p.z)
-        if (y === null) continue
-        let ok = true
-        for (let k = 0; k < 9 && ok; k++) ok = freeAt(p.x - 1 + (k % 3), p.z - 1 + Math.floor(k / 3)) === y
-        if (ok) return { x: p.x, y, z: p.z }
-      }
-      return null
+      const spec = { w: 3, d: 3, front: 1, ground: ['#core:ground'] }
+      const cell = api.placement.relax<Cell>((fits) => {
+        for (const p of placeFinder().rank('cape')) {
+          const y = fits(p.x - 1, p.z - 1, spec)
+          if (y !== null) return { x: p.x, y, z: p.z }
+        }
+        return null
+      })
+      if (cell) api.placement.clear({ x: cell.x - 1, z: cell.z - 1 }, spec)
+      return cell
     }
     const siteFinds = (): Record<string, Cell> => {
       const s = state.value.sites
       const wishes = finds.all().filter((f) => !s.finds[f.id])
       const avoid = [{ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, ...Object.values(s.finds)]
       if (s.lighthouse) avoid.push(s.lighthouse)
-      const got = placeFinder().pick(
-        wishes.map((f) => ({ id: f.id, kind: f.kind })),
-        { spacing: cfg.spacing, avoid, fits: (x, z) => freeAt(x, z) !== null },
-      )
-      const out: Record<string, Cell> = {}
-      for (const [id, p] of Object.entries(got)) out[id] = { x: p.x, y: freeAt(p.x, p.z) ?? api.world.surfaceY(p.x, p.z), z: p.z }
+      const ground = ['#core:ground']
+      let out: Record<string, Cell> = {}
+      // an island too small for all of them gets as many as fit
+      api.placement.relax((fits) => {
+        out = {}
+        const got = placeFinder().pick(
+          wishes.map((f) => ({ id: f.id, kind: f.kind })),
+          { spacing: cfg.spacing, avoid, fits: (x, z) => fits(x, z, { ground }) !== null },
+        )
+        for (const [id, p] of Object.entries(got)) out[id] = { x: p.x, y: fits(p.x, p.z, { ground })!, z: p.z }
+        return Object.keys(out).length === wishes.length ? out : null
+      })
       return out
     }
 

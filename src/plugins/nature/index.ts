@@ -3,7 +3,7 @@
  * grow over days), rocks to hit for stone and iron, daily dig spots with fossils. Trees change color
  * with the seasons. Everything advances on `time:day`, including days missed while away.
  */
-import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
 import { DEFAULT_RULES, chop, liveDay, newTree, shake, type GrowthRules, type TreeState } from './growth'
 
 export interface TreeKind extends RegistryEntry {
@@ -202,6 +202,11 @@ export default definePlugin({
         const fruitKinds = kinds.all().filter((k) => k.fruitItem)
         const native = fruitKinds.length ? fruitKinds[Math.floor(rng() * fruitKinds.length)]!.id : undefined
         const oak = kinds.all().find((k) => !k.fruitItem)?.id
+        const edge = api.engineConfig.placement.edge
+        const stand = (x: number, z: number) => {
+          const i = ctx.index(x, z)
+          return ctx.waterMap[i]! > ctx.heightMap[i]! ? -1 : ctx.heightMap[i]!
+        }
         const ok = (i: number, x: number, z: number) =>
           x > 2 &&
           z > 2 &&
@@ -211,7 +216,8 @@ export default definePlugin({
           !t?.river[i] &&
           !t?.stairs?.[i] &&
           !t?.bridge?.[i] &&
-          ctx.waterMap[i]! <= ctx.heightMap[i]!
+          ctx.waterMap[i]! <= ctx.heightMap[i]! &&
+          !nearDrop(stand, x, z, edge)
         const taken = new Set<string>()
         const free = (x: number, z: number, r: number) => {
           for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (taken.has(`${x + dx},${z + dz}`)) return false
@@ -251,11 +257,9 @@ export default definePlugin({
     }
     const spawnPlanned = () => {
       const today = api.time.dayIndex
-      // Heights come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number) => {
-        const y = api.world.surfaceY(x, z)
-        return y > 0 && api.world.getBlock(x, y - 1, z) === 'core:grass' && api.world.getBlock(x, y, z) === api.world.AIR ? y : null
-      }
+      // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
+      // come from the actual world (a loaded island may differ from a fresh generation).
+      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['core:grass'] })
       for (const p of planned.trees) {
         const kind = kinds.get(p.kind)
         const y = ground(p.x, p.z)
@@ -275,6 +279,7 @@ export default definePlugin({
     }
 
     // Dig spots: a few new ones every day, on grass or sand, deterministic per island and day.
+    api.placement.mark('digSpot', 'wild')
     const spawnDigSpots = () => {
       for (const e of [...api.entities.world.with('digSpot')]) api.entities.despawn(e)
       const w = api.world
@@ -284,10 +289,8 @@ export default definePlugin({
       for (let tries = 0; tries < 2000 && placed < cfg.digSpots; tries++) {
         const x = 3 + Math.floor(rand() * (w.sizeX - 6))
         const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
-        const y = w.surfaceY(x, z)
-        const top = w.getBlock(x, y - 1, z)
-        if (y <= 0 || (top !== 'core:grass' && top !== 'core:sand') || w.getBlock(x, y, z) !== w.AIR) continue
-        if (blocked.has(cellKey(x, z)) || entitiesAt(api, x, z).length) continue
+        const y = api.placement.fits(x, z, { ground: ['core:grass', 'core:sand'] })
+        if (y === null) continue
         api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
         placed++
       }

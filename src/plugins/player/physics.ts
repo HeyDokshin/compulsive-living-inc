@@ -4,6 +4,8 @@
  * `maxDrop`, and don't walk into water when `waterBlocks` is on.
  */
 
+import { ringSearch } from '@sdk'
+
 export interface Body {
   x: number
   y: number
@@ -113,6 +115,33 @@ export function unstick(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, rang
     }
   }
   return false
+}
+
+/**
+ * The nearest cell's middle the body can stand on and walk away from, in square rings around it, up
+ * to `range` cells away: the last resort for a body stuck too deep to step out (`unstick`). `feet`
+ * says where one stands in a column; a negative height — nowhere.
+ */
+export function nearestStand(b: Body, s: BodyShape, r: MoveRules, q: WorldQuery, range: number, feet: (x: number, z: number) => number): boolean {
+  const free = (x: number, z: number): number => {
+    const y = feet(x, z)
+    return y > 0 && !boxHits(q, s, x + 0.5, y, z + 0.5) && canStand(q, r, x + 0.5, y, z + 0.5) ? y : -1
+  }
+  const c = ringSearch(Math.floor(b.x), Math.floor(b.z), 0, range, (x, z) => {
+    const y = free(x, z)
+    if (y < 0) return false
+    for (let i = 0; i < 4; i++) {
+      const n = free(x + (i === 0 ? 1 : i === 1 ? -1 : 0), z + (i === 2 ? 1 : i === 3 ? -1 : 0))
+      if (n >= 0 && Math.abs(n - y) <= r.step) return true
+    }
+    return false
+  })
+  if (!c) return false
+  b.x = c.x + 0.5
+  b.y = feet(c.x, c.z)
+  b.z = c.z + 0.5
+  b.vy = 0
+  return true
 }
 
 /** Single-axis horizontal step with auto-step onto higher blocks. Zero allocations. */

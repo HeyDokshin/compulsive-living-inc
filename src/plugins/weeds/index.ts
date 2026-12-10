@@ -61,16 +61,8 @@ export default definePlugin({
     api.hooks.tap('place:blocked', (b, { x, y, z }) => b || !!weedAt(x, y, z))
 
     // --- growing ---------------------------------------------------------------------------------
-    const canGrow = (x: number, z: number) => {
-      const w = api.world
-      const y = w.surfaceY(x, z)
-      if (y <= 0 || !blocks.isTagged(w.getBlock(x, y - 1, z), cfg.growsOn)) return false
-      if (w.getBlock(x, y, z) !== w.AIR || w.getBlock(x, y + 1, z) !== w.AIR) return false
-      if (w.blockerAt(x, z) || api.hooks.run('movement:blocked', false, { x, y, z })) return false
-      if (byCell.has(key(x, z))) return false
-      for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
-      return true
-    }
+    api.placement.mark('weed', 'wild')
+    const canGrow = (x: number, z: number) => api.placement.fits(x, z, { ground: [cfg.growsOn] }) !== null
     const grow = (count: number, day: number) => {
       if (count <= 0) return
       const w = api.world

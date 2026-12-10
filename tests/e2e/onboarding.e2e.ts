@@ -12,7 +12,7 @@ import { gameUrl } from './walk'
 const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
 
 type G = {
-  title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
+  title: { visible: { value: boolean }; create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number; w: number; d: number } }
@@ -68,7 +68,8 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
 
   await offline(page)
   await page.goto(gameUrl(false)) // the day's summary after the kit is part of the first day
-  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
+  // the title is up: an island asked for before that would end up behind it
+  await page.waitForFunction(() => typeof game !== 'undefined' && !!game.title?.visible?.value, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Первый день', player: 'Тест', seed: 4242 }))
 
   // the atelier, in its studio; the kit is not in the pockets
@@ -81,7 +82,24 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   // on the boat: skip the ride, Капа's welcome starts at the pier. Real clicks (not dispatched events):
   // nothing on screen may catch them first — the HUD, faded out for the scene, once did
   await at(page, null)
-  await page.locator('.cl-intro-skip').click({ timeout: WAIT })
+  await page
+    .locator('.cl-intro-skip')
+    .click({ timeout: WAIT })
+    .catch(async (e: Error) => {
+      const state = await page
+        .evaluate(() => {
+          const s = game.services as unknown as { get(name: string): { value: unknown } & (() => unknown) }
+          return {
+            stage: s.get('onboarding:stage').value,
+            pier: s.get('onboarding:pier')(),
+            place: game.interiors.current,
+            scene: game.services.get('scenes:play').current!.value,
+            actors: [...game.entities.world.with('introActor')].map((a) => a.introActor!.role),
+          }
+        })
+        .catch(String)
+      throw new Error(`no boat ride: ${JSON.stringify(state)}; page errors: ${errors.join(' | ') || 'none'}\n${e.message}`)
+    })
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
   await shot('welcome')

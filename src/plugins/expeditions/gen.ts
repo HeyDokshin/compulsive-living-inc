@@ -9,6 +9,8 @@
  *   spring — a round garden around a spring pond, a raised ring of terraces
  */
 
+import { nearDrop } from '@sdk'
+
 export type Shape = 'caves' | 'cape' | 'spring'
 
 /** What a column is: its top and how high the land stands (0 = at the waterline). */
@@ -202,7 +204,11 @@ export function layout(shape: Shape, seed: number, w: number, d: number): Layout
     }
   // in a fixed but shuffled order, so the first few of a list are spread out
   const order = (list: Pt[], salt: number) => list.sort((a, b) => hash01(seed, a.x, a.z, salt) - hash01(seed, b.x, b.z, salt))
-  return { w, d, top, height, roof, dock, shore, goal, water: order(water, 7), land: order(land, 8) }
+  // things keep off the edges: cells beside a drop or the water come last, for when there's no other room
+  const dry = (x: number, z: number) => (wet(x, z) ? -1 : height[at(x, z)]!)
+  const beside = (p: Pt) => nearDrop(dry, p.x, p.z, 1)
+  const mixed = order(land, 8)
+  return { w, d, top, height, roof, dock, shore, goal, water: order(water, 7), land: [...mixed.filter((p) => !beside(p)), ...mixed.filter(beside)] }
 }
 
 /** Up to `n` spots from `list`, at least `gap` cells apart from each other and from `taken`. */

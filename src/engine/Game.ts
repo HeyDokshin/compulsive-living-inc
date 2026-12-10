@@ -54,6 +54,7 @@ import { BlockSchema, PrefabSchema, type BlockDef, type CommandDef, type Entity,
 import { createLogger } from './util/log'
 import { TimeService, migrateSavedTime, type SavedTime } from './time/TimeService'
 import { ClockPill, DateCard } from './time/Clock'
+import { Placement } from './world/Placement'
 import { Blockers } from './world/Blockers'
 import { fromCorner, Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from './world/Interiors'
 import { VoxelWorld } from './world/VoxelWorld'
@@ -135,6 +136,7 @@ export class Game {
   readonly title: Title
   readonly time: TimeService
   readonly blockers: Blockers
+  readonly placement: Placement
   readonly interiors: Interiors
   readonly plugins: PluginManager<PluginApi>
   readonly mods: ModManager
@@ -198,6 +200,14 @@ export class Game {
     this.title = new Title(this)
     this.time = new TimeService(this.engineConfig.time, this.events)
     this.blockers = new Blockers(this.entities)
+    this.placement = new Placement(
+      this.world.island,
+      this.blocks,
+      this.entities,
+      this.hooks,
+      () => this.engineConfig.placement,
+      () => this.interiors.back,
+    )
     // Engine-level answer: entities with a `blocker` footprint are walked around, and so is furniture
     // (the space on a table is for things, not for feet).
     this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })

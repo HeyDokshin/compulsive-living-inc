@@ -9,6 +9,8 @@
       model: {
         shape: 'rig',
         ref: 'core:chibi',
+        // drawn as this skinned character; the rig's parts (the wardrobe's look) wait underneath
+        skin: 'player:boy',
         palette: { h: '#523426', s: '#fad6be', t: '#88bce8', p: '#7f5435', o: '#4e382e', a: '#c8ab86', c: '#f6efe4' },
       },
       silhouette: { color: '#fff6fb', opacity: 0.5 },

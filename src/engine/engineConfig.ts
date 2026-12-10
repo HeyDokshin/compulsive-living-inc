@@ -239,6 +239,14 @@ export const EngineConfigSchema = z.object({
           faces: z.boolean().default(true),
           /** Weave of clothes close up (knit, denim…): procedural materials on characters. */
           fabric: z.boolean().default(true),
+          /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
+          light: z.boolean().default(false),
+          /** Skinned characters: seconds one animation takes to blend into another… */
+          blend: z.number().min(0).max(1).default(0.2).meta({ label: 'animation blend (s)', step: 0.02 }),
+          /** …and their gait to catch up with a change of speed. */
+          gait: z.number().min(0).max(1).default(0.12).meta({ label: 'gait change (s)', step: 0.02 }),
+          /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
+          turn: z.number().min(0).max(1).default(0.07).meta({ label: 'turning (s)', step: 0.01 }),
           /** Fur shells close up (more = denser, softer fur; costs drawing time). */
           maxShells: z.number().int().min(2).max(32).default(14).meta({ label: 'fur shells', step: 1 }),
           /** Fur appears from this many screen pixels per voxel… */
@@ -539,6 +547,17 @@ export const EngineConfigSchema = z.object({
       village: z.boolean().default(true),
       /** Things standing on at least this many cells count as buildings. */
       buildingCells: z.number().int().min(1).max(64).default(6).meta({ step: 1 }),
+    })
+    .prefault({}),
+  /** Where things may be put on the island (see `world/siteRules.ts`). */
+  placement: z
+    .object({
+      /** Free cells around every building. */
+      clearance: z.number().int().min(0).max(4).default(1).meta({ label: 'building clearance', step: 1 }),
+      /** Nothing is put within this many cells of a drop (lower ground or water). */
+      edge: z.number().int().min(0).max(4).default(1).meta({ label: 'keep off edges', step: 1 }),
+      /** No room with all the rules: they are let go in this order (never: being inside something else). */
+      relax: z.array(z.enum(['edge', 'clearance'])).default(['edge', 'clearance']),
     })
     .prefault({}),
   mods: z

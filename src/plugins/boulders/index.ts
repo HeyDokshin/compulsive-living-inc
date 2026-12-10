@@ -22,6 +22,8 @@ const Config = z.object({
   size: z.number().min(0.2).max(3).default(1.15).meta({ step: 0.05 }),
   shoreScale: z.number().min(0.1).max(1).default(0.85).meta({ label: 'shore scale', step: 0.05 }),
   beachScale: z.number().min(0.1).max(1).default(0.4).meta({ label: 'beach scale', step: 0.05 }),
+  /** How far a rock may reach over ground one walks on (blocks). */
+  overhang: z.number().min(0).max(1).default(0.22).meta({ step: 0.02 }),
   sizeJitter: z.number().min(0).max(1).default(0.3).meta({ label: 'size jitter', step: 0.05 }),
   companion: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
   clusterScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'cluster scale', step: 0.01 }),

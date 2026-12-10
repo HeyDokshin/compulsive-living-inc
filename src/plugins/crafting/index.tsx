@@ -191,19 +191,8 @@ export default definePlugin({
     }
     /** A free spot for the bench, nearest to (cx, cz) going outwards from `from` cells away. */
     const placeBench = (cx = Math.floor(api.world.sizeX / 2), cz = Math.floor(api.world.sizeZ / 2), from = 3) => {
-      const ok = (x: number, z: number) => {
-        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (decor().freeCell(x + dx, z + dz) === null) return false
-        const r = cfg.clearance
-        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((api.world.blockerAt(x + dx, z + dz)?.blocker?.w ?? 1) > 1) return false
-        return true
-      }
-      for (let r = from; r < api.world.sizeX / 2; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !ok(cx + dx, cz + dz)) continue
-            return decor().place(cfg.benchPiece, 'natural', cx + dx, cz + dz, 0)
-          }
-      return null
+      const at = api.placement.find({ x: cx, z: cz }, { building: true, ground: ['#core:ground'], apart: cfg.clearance }, from)
+      return at && decor().place(cfg.benchPiece, 'natural', at.x, at.z, 0)
     }
     const LESSON = 'crafting:lesson'
     const intro = () => (api.services.has('onboarding:stage') ? api.services.get('onboarding:stage').value : 'done')
@@ -261,12 +250,14 @@ export default definePlugin({
     }
     api.events.on('onboarding:stage', ({ stage }) => stage === 'done' && later())
     api.events.on('interior:changed', ({ id }) => id === null && !api.time.claimed(LESSON) && later())
-    api.events.on('session:started', () => {
+    api.events.on('session:started', ({ loaded }) => {
       lessonOn = false
       if (!api.save.hasData) before = false
       if (before) api.time.claim(LESSON)
-      if (!api.time.claimed(LESSON)) later()
+      // a new island is saved before its first day begins: on a slow device the lesson would get in first
+      if (loaded && !api.time.claimed(LESSON)) later()
     })
+    api.events.on('session:created', () => !api.time.claimed(LESSON) && later())
     api.onDispose(() => clearTimeout(lessonTimer))
 
     api.commands.register({

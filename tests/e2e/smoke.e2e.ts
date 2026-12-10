@@ -12,6 +12,7 @@ type Smoke = Omit<G, 'entities'> & {
   events: { on(name: string, fn: (e: { id: string; ctx?: { actor?: { player?: unknown } } }) => void): unknown }
   services: { get(name: string): { walkTo?(x: number, z: number): boolean; walking?: boolean; held?(a: unknown): string | null } }
   entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number }; biped?: { action?: unknown } }> } }
+  time: { claim(key: string): boolean }
 }
 declare const game: Smoke
 
@@ -28,6 +29,9 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 120_000 })
   await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
+  // the crafting lesson (Капа's scene a few seconds into the first day) is had: on a slow machine it
+  // would come up before the dig and take the key
+  await page.evaluate(() => game.time.claim('crafting:lesson'))
   await settled(page, null)
   await run(page, 'time 11:00')
 

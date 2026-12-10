@@ -17,11 +17,14 @@ test.setTimeout(900_000)
  * 0.34 (bushes, wildflowers, motes; 1280 × 720): Low — island 90 / 360 k; Ultra — island 216 / 1309 k.
  * 0.46 (the perspective camera everywhere, the liquid glass, the lighthouse): Low — island 121–131
  * calls on CI between runs (where the residents stand), so 150.
+ * 0.47 (the player a skinned 30 k-triangle character; on Low its 7 k file): Ultra — house 104 / 277 k,
+ * the body drawn some 9 times (the picture, its silhouette, the sun's shadow and the lamp's six
+ * shadow faces), so 320 k; Low — house 46 / 16 k.
  * Raise on purpose, with a reason.
  */
 const BUDGETS = {
   low: { island: { calls: 150, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
-  ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 120_000 } },
+  ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 320_000 } },
 } as const
 
 for (const [level, budget] of Object.entries(BUDGETS)) {

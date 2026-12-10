@@ -1,0 +1,215 @@
+import type { Entities } from '../ecs/Entities'
+import type { BlockDef, Entity, GameHooks } from '../types'
+import type { Hooks } from '../events/Hooks'
+import type { Registry } from '../registry/Registry'
+import { Blockers } from './Blockers'
+import { faultAt, isBuilding, NO_GROUND, relaxSteps, ringSearch, Use, type Relaxable, type SiteRules, type SiteShape } from './siteRules'
+import type { VoxelWorld } from './VoxelWorld'
+
+/** What to find a place for. */
+export interface SiteSpec extends SiteShape {
+  /** Top blocks it may stand on: block ids and `#tags` (any ground by default). */
+  ground?: readonly string[]
+}
+
+export interface Site {
+  /** The back left cell, and the height it stands at. */
+  x: number
+  z: number
+  y: number
+}
+
+/**
+ * What a component makes of its entities: `building` — a one-cell thing with a ring of its own
+ * (bigger blockers are buildings anyway), `wild` — in nobody's way (weeds): a building takes its
+ * place, `body` — someone who walks.
+ */
+export type SiteMark = 'building' | 'wild' | 'body'
+
+/** The height a thing would stand at in a cell, or null if it can't go there. */
+export type Fits = (x: number, z: number, spec?: SiteSpec) => number | null
+
+/** How far around its middle a body reaches into neighbouring cells (blocks). */
+const BODY = 0.3
+const ANY: SiteSpec = {}
+
+/**
+ * The placement rules (`siteRules.ts`) against the island as it is now: its ground and everything on
+ * it. Every question looks at the entities again (a few hundred at most); the ground is only read
+ * again after it changed. Always the island, also while the player is in a room.
+ */
+export class Placement {
+  private map = { sizeX: 0, sizeZ: 0, stand: new Int16Array(0), top: new Uint16Array(0), use: new Uint8Array(0) }
+  private chunks: unknown = null
+  private version = -1
+  private marks = new Map<string, SiteMark>()
+  /** Solid per palette number (255 unknown yet). */
+  private solid = new Uint8Array(0)
+  /** Which palette numbers a `ground` list matches. */
+  private grounds = new Map<string, Map<number, boolean>>()
+  private cellCtx = { x: 0, y: 0, z: 0 }
+
+  constructor(
+    private island: VoxelWorld,
+    private blocks: Registry<BlockDef>,
+    private entities: Entities,
+    private hooks: Hooks<GameHooks>,
+    private rules: () => SiteRules & { relax: readonly Relaxable[] },
+    /** Where the player comes back to when they leave the room they are in. */
+    private back: () => { x: number; z: number } | null,
+  ) {
+    blocks.onChange(() => {
+      this.solid = new Uint8Array(0)
+      this.grounds.clear()
+      this.version = -1
+    })
+  }
+
+  /** Say what entities with a component are (see `SiteMark`). Returns the undo. */
+  mark(component: string, as: SiteMark): () => void {
+    this.marks.set(component, as)
+    return () => void this.marks.delete(component)
+  }
+
+  /** The height a thing would stand at with its back left cell at (x, z), or null if it can't go there. */
+  fits(x: number, z: number, spec: SiteSpec = ANY): number | null {
+    this.survey()
+    return this.ask(x, z, spec, [])
+  }
+
+  /**
+   * The nearest place to a cell, looking in rings from `from` to `to` cells away; if there is none,
+   * with the rules let go one by one (`relax`).
+   */
+  find(near: { x: number; z: number }, spec: SiteSpec = ANY, from = 0, to = Math.max(this.island.sizeX, this.island.sizeZ)): Site | null {
+    return this.relax((fits) => {
+      const c = ringSearch(Math.floor(near.x), Math.floor(near.z), from, to, (x, z) => fits(x, z, spec) !== null)
+      return c && { x: c.x, z: c.z, y: fits(c.x, c.z, spec)! }
+    })
+  }
+
+  /**
+   * Look for a place in one's own way: `attempt` gets a `fits` with all the rules; as long as it
+   * returns null, it is asked again with rules let go one by one. The island is looked at once,
+   * before the first try: put nothing on it until a place is found.
+   */
+  relax<T>(attempt: (fits: Fits) => T | null): T | null {
+    this.survey()
+    for (const relaxed of relaxSteps(this.rules().relax)) {
+      const got = attempt((x, z, spec = ANY) => this.ask(x, z, spec, relaxed))
+      if (got !== null) return got
+    }
+    return null
+  }
+
+  /** Take the wild things (weeds…) off a plot about to be built on, and out of its ring. */
+  clear(site: { x: number; z: number }, spec: SiteShape): void {
+    const r = isBuilding(spec) ? this.rules().clearance : 0
+    const x1 = site.x + (spec.w ?? 1) + r
+    const z1 = site.z + (spec.d ?? 1) + (spec.front ?? 0) + r
+    for (const e of [...this.entities.world.with('transform')]) {
+      const { x, z } = e.transform
+      if (x >= site.x - r && x < x1 && z >= site.z - r && z < z1 && this.markOf(e) === 'wild') this.entities.despawn(e)
+    }
+  }
+
+  private ask(x: number, z: number, spec: SiteSpec, relaxed: readonly Relaxable[]): number | null {
+    const test = (cx: number, cy: number, cz: number) => this.onGround(cx, cz, spec.ground) && this.open(cx, cy, cz)
+    return faultAt(this.map, x, z, spec, this.rules(), relaxed, test, this.open) === null ? this.map.stand[x + z * this.map.sizeX]! : null
+  }
+
+  /** Nothing in the way of feet there: no hole, no furniture… */
+  private open = (x: number, y: number, z: number): boolean => {
+    const c = this.cellCtx
+    c.x = x
+    c.y = y
+    c.z = z
+    return !this.hooks.run('movement:blocked', false, c)
+  }
+
+  private onGround(x: number, z: number, ground: readonly string[] | undefined): boolean {
+    if (!ground) return true
+    const key = ground.join()
+    let known = this.grounds.get(key)
+    if (!known) this.grounds.set(key, (known = new Map()))
+    const num = this.map.top[x + z * this.map.sizeX]!
+    let ok = known.get(num)
+    if (ok === undefined) {
+      const id = this.island.palette.id(num)
+      known.set(num, (ok = ground.some((g) => (g.startsWith('#') ? this.blocks.isTagged(id, g) : g === id))))
+    }
+    return ok
+  }
+
+  private markOf(e: Entity): SiteMark | undefined {
+    for (const [c, as] of this.marks) if (c in e) return as
+    return undefined
+  }
+
+  /** Bring the map up to date with the island. */
+  private survey(): void {
+    const v = this.island
+    let version = 0
+    for (const c of v.chunks) version += c.version
+    if (this.chunks !== v.chunks || this.version !== version) this.readGround()
+    this.chunks = v.chunks
+    this.version = version
+    this.map.use.fill(0)
+    for (const e of this.entities.world.with('transform')) {
+      const { x, z } = e.transform
+      const mark = this.markOf(e)
+      if (e.blocker) {
+        const flags = mark === 'building' || (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1 ? Use.Thing | Use.Building : Use.Thing
+        for (const [cx, cz] of Blockers.footprint(e)) this.use(cx, cz, flags)
+      } else if (mark === 'body') this.body(x, z)
+      else this.use(Math.floor(x), Math.floor(z), mark === 'wild' ? Use.Wild : Use.Thing)
+    }
+    const back = this.back()
+    if (back) this.body(back.x, back.z)
+  }
+
+  /** A body stands in every cell it reaches into. */
+  private body(x: number, z: number): void {
+    for (let cz = Math.floor(z - BODY); cz <= Math.floor(z + BODY); cz++)
+      for (let cx = Math.floor(x - BODY); cx <= Math.floor(x + BODY); cx++) this.use(cx, cz, Use.Body)
+  }
+
+  private use(x: number, z: number, flags: number): void {
+    const m = this.map
+    if (x >= 0 && z >= 0 && x < m.sizeX && z < m.sizeZ) m.use[x + z * m.sizeX]! |= flags
+  }
+
+  private readGround(): void {
+    const v = this.island
+    const n = v.sizeX * v.sizeZ
+    if (this.map.use.length !== n) {
+      this.map.stand = new Int16Array(n)
+      this.map.top = new Uint16Array(n)
+      this.map.use = new Uint8Array(n)
+    }
+    const m = this.map
+    m.sizeX = v.sizeX
+    m.sizeZ = v.sizeZ
+    for (let z = 0; z < m.sizeZ; z++)
+      for (let x = 0; x < m.sizeX; x++) {
+        const i = x + z * m.sizeX
+        let y = v.height - 1
+        while (y >= 0 && !this.isSolid(v.get(x, y, z))) y--
+        // something that isn't solid on top of the ground (water, above all): not a place to stand
+        m.stand[i] = y < 0 || v.get(x, y + 1, z) !== 0 ? NO_GROUND : y + 1
+        m.top[i] = y < 0 ? 0 : v.get(x, y, z)
+      }
+  }
+
+  private isSolid(num: number): boolean {
+    if (num === 0) return false
+    if (num >= this.solid.length) {
+      const grown = new Uint8Array(Math.max(this.island.palette.size, num + 1)).fill(255)
+      grown.set(this.solid)
+      this.solid = grown
+    }
+    let k = this.solid[num]!
+    if (k === 255) this.solid[num] = k = (this.blocks.get(this.island.palette.id(num))?.solid ?? true) ? 1 : 0
+    return k === 1
+  }
+}

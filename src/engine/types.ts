@@ -47,6 +47,8 @@ export const ModelSchema = z.object({
   palette: z.record(z.string(), z.string()).optional(),
   /** Rig only: swap the model of named parts, e.g. `{ head: 'core:chibi_head_bob' }` (hairstyles, hats…). */
   parts: z.record(z.string(), z.string()).optional(),
+  /** Rig only: draw this skinned glTF character (a `models` entry with `skinned`) instead of the rig's parts. */
+  skin: z.string().optional(),
   /** Rig only: the drawn face's style over the head's own (`eyeSize`, `eyeGap`, `eyeColor`, `brows`, `blush`, `mouthWide`…). */
   face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   /** Voxel models that just stand there (flowers, furniture): drawn together, with no `view` of their own. */

@@ -10,6 +10,7 @@ import { AIR } from '../world/BlockPalette'
 import { cellContext } from '../interact/cellContext'
 import { DisposableStack } from '../util/disposables'
 import { createLogger } from '../util/log'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { PluginApi } from './PluginApi'
 import type { PluginScope } from './PluginManager'
 
@@ -88,6 +89,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       camera: game.renderer.iso,
       stylize: (material, opts) => game.renderer.stylize(material, opts),
       voxelModel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
+      skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
       instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
       setCover: (c) => {
         const u = terrainUniforms
@@ -206,6 +208,13 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       get voxels() {
         return game.world.voxels
       },
+    },
+    placement: {
+      fits: (x, z, spec) => game.placement.fits(x, z, spec),
+      find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
+      relax: (attempt) => game.placement.relax(attempt),
+      clear: (site, spec) => game.placement.clear(site, spec),
+      mark: (component, as) => void track(game.placement.mark(component, as)),
     },
     textures: {
       pattern: (name: string, fn: PatternFn) => {

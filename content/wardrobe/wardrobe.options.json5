@@ -147,6 +147,7 @@
   {
     id: 'wardrobe:look_hero',
     kind: 'look',
+    skin: 'player:boy',
     name: 'Путешественник',
     parts: {
       head: 'core:chibi_head',
@@ -191,6 +192,7 @@
   {
     id: 'wardrobe:look_gardener',
     kind: 'look',
+    skin: 'player:maggie',
     name: 'Пекарь-мастерица',
     parts: {
       head: 'wardrobe:head_topbun',
@@ -213,6 +215,7 @@
   {
     id: 'wardrobe:look_sailor',
     kind: 'look',
+    skin: 'player:sailor',
     name: 'Моряк в дождевике',
     parts: {
       head: 'core:chibi_head_fringe',
@@ -235,6 +238,7 @@
   {
     id: 'wardrobe:look_sunny',
     kind: 'look',
+    skin: 'player:curly',
     name: 'Садовница',
     parts: {
       head: 'core:chibi_head_buns',

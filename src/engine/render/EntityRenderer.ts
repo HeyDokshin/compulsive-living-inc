@@ -14,9 +14,12 @@ import {
   SRGBColorSpace,
   type Object3D,
   type Scene,
+  SkinnedMesh,
 } from 'three'
+import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
@@ -91,11 +94,14 @@ export class EntityRenderer {
   lift: (x: number, z: number) => number = () => 0
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
+  /** Seconds a character takes to turn. */
+  turnTime = 0
   focusZ = 0
 
   render(ctx: TickContext): void {
     this.frame++
     const a = ctx.alpha
+    const turning = follow(this.turnTime, ctx.dt)
     const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()
@@ -124,10 +130,14 @@ export class EntityRenderer {
       const view = e.view
       if (view) {
         view.position.set(x, y, z)
-        view.rotation.y = rotY
+        const was = view.userData.yaw as number | undefined
+        // characters turn rather than snap round (not when they have just appeared or been put elsewhere)
+        const turns = was !== undefined && view.visible && (view.userData.skinned || view.userData.rig)
+        view.userData.yaw = view.rotation.y = turns ? lerpAngle(was, rotY, turning) : rotY
         view.visible = visible
       }
       if (!visible) continue
+      ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) this.batches.place(spec, x, y, z, rotY, tilt, dist)
@@ -226,6 +236,7 @@ export class EntityRenderer {
 
   create(spec: ModelSpec): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, spec)
+    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) return this.library.skinned.create(spec.skin)
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
     const [w, h, d] = spec.size
     const gKey = `${w}x${h}x${d}:${spec.anchor}`
@@ -273,7 +284,13 @@ export class EntityRenderer {
     for (const m of meshes) {
       this.silhouetted.add(m)
       m.material = this.stencilWriter(m.material as Material)
-      const ghost = new Mesh(m.geometry, mat)
+      // a skinned mesh's ghost bends with the same skeleton
+      let ghost: Mesh
+      if (isSkinned(m)) {
+        const skinned = new SkinnedMesh(m.geometry, mat)
+        skinned.bind(m.skeleton, m.bindMatrix)
+        ghost = skinned
+      } else ghost = new Mesh(m.geometry, mat)
       ghost.userData.silhouette = true
       ghost.renderOrder = 10
       m.add(ghost)

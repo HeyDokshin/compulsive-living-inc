@@ -31,6 +31,8 @@ export const ItemDefSchema = z.looseObject({
       grip: z.tuple([z.number(), z.number(), z.number()]).optional(),
       tilt: z.number().default(0),
       scale: z.number().positive().default(1),
+      /** How one moves using it, where the interaction doesn't say (default 'swing'). */
+      anim: z.enum(['swing', 'chop', 'dig', 'water']).optional(),
     })
     .optional(),
   /** On the ground: `lie` lays the model down (default: yes for tall, thin models like tools);

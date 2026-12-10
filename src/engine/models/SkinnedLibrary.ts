@@ -1,0 +1,400 @@
+import {
+  AnimationMixer,
+  Box3,
+  Group,
+  LoopOnce,
+  MeshLambertMaterial,
+  SRGBColorSpace,
+  Vector3,
+  AnimationClip,
+  VectorKeyframeTrack,
+  type AnimationAction,
+  type Bone,
+  type Material,
+  type Mesh,
+  type MeshStandardMaterial,
+  type Object3D,
+  type SkinnedMesh,
+} from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import type { Registry } from '../registry/Registry'
+import { stylize } from '../render/style'
+import { createLogger } from '../util/log'
+import type { ModelDef } from './defs'
+import { approach, follow, gaitMix, smooth, type GaitMix } from './motion'
+import { buildMove } from './moves'
+import { clipRate, fitRootMotion, pinRootMotion } from './rootMotion'
+
+const log = createLogger('skinned')
+
+/** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
+export interface SkinnedAnim {
+  /** Roles and clip names this character can play. */
+  readonly names: readonly string[]
+  has(name: string): boolean
+  /** How long a clip or move lasts (seconds); null if there is none. */
+  seconds(name: string): number | null
+  /** When a move takes effect (the axe lands, the fingers close), seconds from its start; 0 if it has no such moment. */
+  hit(name: string): number
+  /** Loop a clip (blending over from what plays now); `rate` speeds it up or slows it down. */
+  loop(name: string, rate?: number): boolean
+  /** Play a clip or a move once over the loop, then go back to the loop. */
+  once(name: string, rate?: number): boolean
+  /** Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). */
+  gait(speed: number): void
+  /** What loops now. */
+  readonly looping: string | null
+  /** Advance the animation (called by the renderer for drawn characters). */
+  update(dt: number): void
+}
+
+interface Template {
+  scene: Object3D
+  clips: Map<string, AnimationClip>
+  /** Scale bringing the file's model to `height` world units. */
+  scale: number
+  roles: Record<string, string>
+  walkPace: number
+  runPace: number
+  /** Moves' moments of effect (seconds). */
+  hits: Record<string, number>
+}
+
+/** How animations blend (`render.characters` in the engine config), seconds. */
+export interface Blending {
+  /** One animation into another. */
+  blend: number
+  /** The gait catching up with a change of speed. */
+  gait: number
+}
+
+/**
+ * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, shared geometry,
+ * materials and clips), the clips' root motion pinned (the entity moves, not the animation).
+ * The file loads asynchronously; the view is an empty group until it is ready.
+ */
+export class SkinnedLibrary {
+  private templates = new Map<string, Promise<Template | null>>()
+  /** Draw characters from their lighter files (low graphics). */
+  light = false
+  /** Shared by every character. */
+  readonly blending: Blending = { blend: 0.2, gait: 0.12 }
+
+  constructor(private models: Registry<ModelDef>) {}
+
+  clear(): void {
+    this.templates.clear()
+  }
+
+  /** Does this id name a skinned model? */
+  has(id: string): boolean {
+    return !!this.models.get(id)?.skinned
+  }
+
+  create(id: string): Object3D {
+    const group = new Group()
+    group.name = id
+    const anim = new Anim(this.blending)
+    group.userData.skinned = anim
+    const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
+    void this.template(id, lighter).then((t) => {
+      if (!t) return
+      const body = cloneSkinned(t.scene)
+      body.scale.setScalar(t.scale)
+      body.traverse((o) => {
+        if ((o as Mesh).isMesh) {
+          o.castShadow = true
+          o.receiveShadow = true
+          // the skeleton moves the mesh past its bind-pose bounds: never culled by those
+          o.frustumCulled = false
+        }
+      })
+      addHandSocket(body, t.scale)
+      group.add(body)
+      anim.bind(body, t)
+    })
+    return group
+  }
+
+  /** The character `id`, from the file of model `file` (its lighter one) or its own. */
+  private template(id: string, file?: string): Promise<Template | null> {
+    const key = file ? `${id}|${file}` : id
+    let p = this.templates.get(key)
+    if (!p) {
+      p = this.load(id, file)
+      this.templates.set(key, p)
+    }
+    return p
+  }
+
+  private async load(id: string, file?: string): Promise<Template | null> {
+    const def = this.models.get(id)
+    try {
+      const url = file ? this.models.get(file)?.url : def?.url
+      if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
+      const data = await (await fetch(url)).arrayBuffer()
+      // files come compressed (EXT_meshopt_compression: the decoder's wasm is inline, fine over file://)
+      const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
+      const scene = gltf.scene
+      scene.updateMatrixWorld(true)
+      const size = new Box3().setFromObject(scene).getSize(new Vector3())
+      const root = rootBone(scene)
+      let clips = new Map<string, AnimationClip>()
+      for (const clip of gltf.animations) {
+        if (root) {
+          for (const track of clip.tracks) {
+            if (track.name === `${root.name}.position`) pinRootMotion(track.values)
+          }
+        }
+        clips.set(clip.name, clip)
+      }
+      scene.traverse((o) => {
+        const m = o as Mesh
+        if (m.isMesh) m.material = plain(m.material as MeshStandardMaterial)
+      })
+      const k = def.skinned
+      let roles = k.clips
+      if (k.clipsFrom) {
+        const lender = this.models.get(k.clipsFrom)?.skinned
+        const from = await this.template(k.clipsFrom, file ? lender?.light : undefined)
+        if (!from) throw new Error(`no clips of "${k.clipsFrom}"`)
+        clips = borrowClips(from, root)
+        if (!Object.keys(roles).length) roles = from.roles
+      }
+      const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
+      const hits: Record<string, number> = {}
+      const idle = clips.get(roles.idle ?? 'idle')
+      for (const [name, move] of Object.entries(moves)) {
+        if (root) clips.set(name, buildMove(name, move, scene, root, idle))
+        hits[name] = move.hit * move.seconds
+      }
+      return { scene, clips, hits, scale: k.height / Math.max(0.01, size.y), roles, walkPace: k.walkPace, runPace: k.runPace }
+    } catch (e) {
+      log.error(`model "${id}":`, e)
+      return null
+    }
+  }
+}
+
+/** The file's PBR material as the game's own soft Lambert (the same light and grading as everything else). */
+function plain(src: MeshStandardMaterial): Material {
+  if (src.map) src.map.colorSpace = SRGBColorSpace
+  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color })
+  src.dispose()
+  return stylize(m)
+}
+
+/** Another character's clips for this one's skeleton: the same turns of the bones, its own proportions. */
+function borrowClips(from: Template, root: Bone | null): Map<string, AnimationClip> {
+  const hips = rootBone(from.scene)
+  const out = new Map<string, AnimationClip>()
+  for (const [name, clip] of from.clips) {
+    const tracks = []
+    for (const t of clip.tracks) {
+      if (t.name.endsWith('.quaternion')) tracks.push(t)
+      else if (root && hips && t.name === `${hips.name}.position`)
+        tracks.push(new VectorKeyframeTrack(`${root.name}.position`, t.times, fitRootMotion(t.values, hips.position.y, root.position.toArray())))
+    }
+    out.set(name, new AnimationClip(name, clip.duration, tracks))
+  }
+  return out
+}
+
+/** The topmost bone (its parent isn't a bone): the one carrying the root motion. */
+function rootBone(scene: Object3D): Bone | null {
+  let found: Bone | null = null
+  scene.traverse((o) => {
+    if (!found && (o as Bone).isBone && !(o.parent as Bone | null)?.isBone) found = o as Bone
+  })
+  return found
+}
+
+const HAND_NAMES = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
+
+/**
+ * Held items hang off a part named `armR` in rig voxel units (1/12 of a block): give the right hand
+ * such a part, so tools sit in the fist of a skinned character as they do on a rig.
+ */
+function addHandSocket(body: Object3D, scale: number): void {
+  // three.js drops dots and colons from node names: Blender's `hand.R` is `handR`, Mixamo's `mixamorig:RightHand` is `mixamorigRightHand`
+  const hand = HAND_NAMES.map((n) => body.getObjectByName(n)).find((o) => !!o)
+  if (!hand) return
+  const unscale = new Group()
+  unscale.scale.setScalar(1 / scale)
+  const rigScale = new Group()
+  rigScale.scale.setScalar(1 / 12)
+  const flip = new Group()
+  // the bone points along +y to the fingers; a rig arm hangs along -y to its fist
+  flip.rotation.z = Math.PI
+  const arm = new Group()
+  arm.name = 'armR'
+  // the held item sits 3.4 voxels down the arm: put the fist on the palm
+  arm.position.set(0, 3.0, -0.4)
+  hand.add(unscale)
+  unscale.add(rigScale)
+  rigScale.add(flip)
+  flip.add(arm)
+}
+
+/** A clip in the mix: how much of it there is now and how much there should be. */
+interface Track {
+  action: AnimationAction
+  weight: number
+  target: number
+}
+
+/**
+ * Everything a character plays, mixed: loops (idle, walk and run by its speed, or one named loop) and
+ * a one-shot over them. Each clip's share only ever slides towards its target, so a change of mind
+ * halfway through a blend never jumps; the shares always add up to 1.
+ */
+class Anim implements SkinnedAnim {
+  private mixer: AnimationMixer | null = null
+  private t: Template | null = null
+  private tracks = new Map<string, Track>()
+  private loops: Track[] = []
+  private shots: Track[] = []
+  private shot: Track | null = null
+  /** The named loop; null: by the speed. */
+  private named: { name: string; rate: number } | null = null
+  private wantedSpeed = 0
+  private speed = 0
+  /** Where in the step walking and running are (0…1): one for both, so the feet agree. */
+  private step = 0
+  private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
+  private started = false
+  names: readonly string[] = []
+
+  constructor(private blending: Blending) {}
+
+  bind(body: Object3D, t: Template): void {
+    this.mixer = new AnimationMixer(body)
+    this.t = t
+    this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
+  }
+
+  private clip(name: string): AnimationClip | undefined {
+    return this.t?.clips.get(this.t.roles[name] ?? name)
+  }
+
+  private track(name: string, list: Track[]): Track | undefined {
+    const clip = this.clip(name)
+    if (!clip || !this.mixer) return undefined
+    let tr = this.tracks.get(clip.name)
+    if (!tr) {
+      tr = { action: this.mixer.clipAction(clip), weight: 0, target: 0 }
+      tr.action.setEffectiveWeight(0)
+      this.tracks.set(clip.name, tr)
+    }
+    if (!list.includes(tr)) list.push(tr)
+    return tr
+  }
+
+  get looping(): string | null {
+    if (!this.mixer) return null
+    if (this.named) return this.named.name
+    const m = this.mix
+    return m.idle >= m.walk && m.idle >= m.run ? 'idle' : m.walk >= m.run ? 'walk' : 'run'
+  }
+
+  has(name: string): boolean {
+    return !!this.clip(name)
+  }
+
+  seconds(name: string): number | null {
+    return this.clip(name)?.duration ?? null
+  }
+
+  hit(name: string): number {
+    return this.t?.hits[name] ?? 0
+  }
+
+  loop(name: string, rate = 1): boolean {
+    if (this.mixer && !this.has(name)) return false
+    if (this.named?.name === name) this.named.rate = rate
+    else this.named = { name, rate }
+    return true
+  }
+
+  gait(speed: number): void {
+    this.named = null
+    this.wantedSpeed = speed
+  }
+
+  once(name: string, rate = 1): boolean {
+    const tr = this.track(name, this.shots)
+    if (!tr) return false
+    if (this.shot && this.shot !== tr) this.shot.target = 0
+    this.shot = tr
+    tr.target = 1
+    const a = tr.action
+    a.reset().setLoop(LoopOnce, 1)
+    a.clampWhenFinished = true
+    a.timeScale = rate
+    a.setEffectiveWeight(tr.weight).play()
+    return true
+  }
+
+  update(dt: number): void {
+    const mixer = this.mixer
+    const t = this.t
+    if (!mixer || !t) return
+    this.speed += (this.wantedSpeed - this.speed) * follow(this.blending.gait, dt)
+    for (const tr of this.loops) tr.target = 0
+    if (this.named) this.aim(this.named.name, 1, this.named.rate)
+    else {
+      const m = gaitMix(this.speed, t.walkPace, this.has('run') ? t.runPace : Infinity, this.mix)
+      this.aim('idle', m.idle, 1)
+      const walk = this.aim('walk', m.walk, 0)
+      const run = this.aim('run', m.run, 0)
+      // walking and running step together
+      const pace = m.walk + m.run
+      if (pace > 0) {
+        const w = walk ? (m.walk * clipRate(this.speed, t.walkPace)) / walk.action.getClip().duration : 0
+        const r = run ? (m.run * clipRate(this.speed, t.runPace)) / run.action.getClip().duration : 0
+        this.step = (this.step + ((w + r) / pace) * dt) % 1
+      }
+      if (walk) walk.action.time = this.step * walk.action.getClip().duration
+      if (run) run.action.time = this.step * run.action.getClip().duration
+    }
+
+    const slide = this.blending.blend > 0 ? dt / this.blending.blend : 1
+    let sum = 0
+    for (const tr of this.loops) sum += tr.weight = this.started ? approach(tr.weight, tr.target, slide) : tr.target
+    // the one-shot leaves in time to be gone as its clip ends
+    let over = 0
+    for (const tr of this.shots) {
+      const a = tr.action
+      if (a.getClip().duration - a.time <= this.blending.blend * a.timeScale) tr.target = 0
+      tr.weight = approach(tr.weight, tr.target, slide)
+      over += smooth(tr.weight)
+    }
+    const cover = Math.min(1, over)
+    for (const tr of this.loops) put(tr.action, sum > 0 ? (tr.weight / sum) * (1 - cover) : 0)
+    for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
+    this.started = true
+    mixer.update(dt)
+  }
+
+  /** Set how much of a loop there should be. */
+  private aim(name: string, target: number, rate: number): Track | undefined {
+    const tr = this.track(name, this.loops)
+    if (!tr) return undefined
+    tr.target = target
+    tr.action.timeScale = rate
+    return tr
+  }
+}
+
+/** Give an action its share of the mix, starting it when it has any and stopping it when it has none (unless it is `due`). */
+function put(a: AnimationAction, weight: number, due = false): void {
+  if (weight > 0 || due) {
+    a.setEffectiveWeight(weight)
+    if (!a.isScheduled()) a.play()
+  } else if (a.isScheduled()) a.stop()
+}
+
+/** A skinned mesh among a view's meshes? (silhouettes must follow its skeleton) */
+export const isSkinned = (m: Mesh): m is SkinnedMesh => (m as SkinnedMesh).isSkinnedMesh === true

@@ -14,10 +14,11 @@ export const configFiles = import.meta.glob<string>('/config/*.json5', {
   eager: true,
 })
 
-/** Binary assets as URLs: texture PNGs and MagicaVoxel models. */
+/** Binary assets as URLs: texture PNGs, MagicaVoxel models and skinned glTF characters. */
 export const assetFiles = {
   ...import.meta.glob<string>('/content/**/textures/**/*.png', { query: '?url', import: 'default', eager: true }),
   ...import.meta.glob<string>('/content/**/models/**/*.vox', { query: '?url', import: 'default', eager: true }),
+  ...import.meta.glob<string>('/content/**/models/**/*.glb', { query: '?url', import: 'default', eager: true }),
 }
 
 /** Mods of the mods/ folder: everything readable as text (code too — it runs like an installed mod's) and assets as URLs. */

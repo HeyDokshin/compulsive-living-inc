@@ -1,16 +1,30 @@
 /**
  * Procedural animation for two-legged rigs (player now, villagers later).
- * Any entity with a rig view and a `biped` component walks, swings its arms and breathes.
+ * Any entity with a rig view and a `biped` component walks, swings its arms and breathes; a skinned
+ * glTF character (`skin`) plays its own idle / walk / run clips and the actions it has clips for.
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
 import { definePlugin, z, type Entity } from '@sdk'
 import { angleDelta, stepSpring, type SpringState } from './spring'
 
-const ACTIONS = ['swing', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
+const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row'] as const
 export type BipedAction = (typeof ACTIONS)[number]
 /** Seconds an action lasts. */
-const LASTS: Record<BipedAction, number> = { swing: 0.42, pickup: 0.5, wave: 1.1, cheer: 0.9, nod: 0.7, sad: 1.3, clap: 1, present: 2.4, row: 4 }
+const LASTS: Record<BipedAction, number> = {
+  swing: 0.42,
+  chop: 0.42,
+  dig: 0.42,
+  water: 0.42,
+  pickup: 0.5,
+  wave: 1.1,
+  cheer: 0.9,
+  nod: 0.7,
+  sad: 1.3,
+  clap: 1,
+  present: 2.4,
+  row: 4,
+}
 
 declare module '@sdk' {
   interface Components {
@@ -68,6 +82,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
+    api.placement.mark('biped', 'body')
     api.components.define(
       'biped',
       z.object({
@@ -111,6 +126,20 @@ export default definePlugin({
         time += dt
         for (const e of api.entities.world.with('biped', 'view')) {
           const b = e.biped
+          // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
+          const clips = api.render.skinned(e.view)
+          if (clips) {
+            clips.gait(b.speed)
+            const act = b.action
+            if (act) {
+              const own = clips.seconds(act.name)
+              const lasts = act.duration ?? own ?? LASTS[act.name]
+              if (act.t === 0) clips.once(act.name, own ? own / lasts : 1)
+              act.t += dt
+              if (act.t >= lasts) b.action = null
+            }
+            continue
+          }
           const moving = Math.min(1.5, Math.max(0, b.speed))
           b.blend = (b.blend ?? 0) + ((moving > 0.05 ? 1 : 0) - (b.blend ?? 0)) * Math.min(1, cfg.blendSpeed * dt)
           b.phase = ((b.phase ?? 0) + dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)
@@ -176,7 +205,7 @@ export default definePlugin({
             act.t += dt
             const f = Math.min(1, act.t / dur)
             const arc = Math.sin(f * Math.PI)
-            if (act.name === 'swing' && p.armR) {
+            if ((act.name === 'swing' || act.name === 'chop' || act.name === 'dig' || act.name === 'water') && p.armR) {
               // raise the tool, then chop down and forward
               p.armR.obj.rotation.x = f < 0.35 ? -2.4 * (f / 0.35) : -2.4 + 3.2 * ((f - 0.35) / 0.65)
               if (f > 0.85) p.armR.obj.rotation.x *= 1 - (f - 0.85) / 0.15

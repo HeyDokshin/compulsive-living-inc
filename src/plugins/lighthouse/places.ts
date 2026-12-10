@@ -81,6 +81,8 @@ export class PlaceFinder {
   constructor(
     private map: IslandMap,
     private seed = 0,
+    /** Cells to the water or the drop a place is beside (things keep off the very edge). */
+    private off = 1,
   ) {
     const { sizeX: sx, sizeZ: sz } = map
     this.sea = new Area(sx, sz, (x, z) => map.water(x, z) === 'sea')
@@ -115,7 +117,7 @@ export class PlaceFinder {
     switch (kind) {
       case 'cape': {
         // a point of land with the sea on many sides, near the water
-        if (this.sea.count(x, z, 2) === 0) return -Infinity
+        if (this.sea.count(x, z, this.off + 1) === 0) return -Infinity
         return this.sea.count(x, z, 7) / 225 + away * 0.2 + j
       }
       case 'shore':
@@ -126,20 +128,20 @@ export class PlaceFinder {
         return r && s ? Math.min(r, s) / 10 + j : -Infinity
       }
       case 'river':
-        return this.river.count(x, z, 1) && !this.sea.count(x, z, 5) ? this.river.count(x, z, 2) / 10 + j : -Infinity
+        return this.river.count(x, z, this.off) && !this.sea.count(x, z, 5) ? this.river.count(x, z, 2) / 10 + j : -Infinity
       case 'pond':
-        return this.pond.count(x, z, 1) ? this.pond.count(x, z, 3) / 20 + j : -Infinity
+        return this.pond.count(x, z, this.off) ? this.pond.count(x, z, 3) / 20 + j : -Infinity
       case 'falls': {
         // by a river where the land steps down: water falls there
-        if (!this.river.count(x, z, 1)) return -Infinity
-        const drop = this.drop(x, z, 2)
+        if (!this.river.count(x, z, this.off)) return -Infinity
+        const drop = this.drop(x, z, this.off + 1)
         return drop > 0 ? drop + j : -Infinity
       }
       case 'peak':
         // high, with room around: the top of a hill rather than one tall block
         return h + this.landA.count(x, z, 2) / 25 + j
       case 'cliff': {
-        const drop = this.drop(x, z, 1)
+        const drop = this.drop(x, z, this.off)
         return drop > 0 && !this.sea.count(x, z, 1) ? drop + away * 0.5 + j : -Infinity
       }
       case 'grove':
