@@ -14,9 +14,11 @@ import {
   SRGBColorSpace,
   type Object3D,
   type Scene,
+  SkinnedMesh,
 } from 'three'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
@@ -128,6 +130,7 @@ export class EntityRenderer {
         view.visible = visible
       }
       if (!visible) continue
+      ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) this.batches.place(spec, x, y, z, rotY, tilt, dist)
@@ -226,6 +229,7 @@ export class EntityRenderer {
 
   create(spec: ModelSpec): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, spec)
+    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) return this.library.skinned.create(spec.skin)
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
     const [w, h, d] = spec.size
     const gKey = `${w}x${h}x${d}:${spec.anchor}`
@@ -273,7 +277,13 @@ export class EntityRenderer {
     for (const m of meshes) {
       this.silhouetted.add(m)
       m.material = this.stencilWriter(m.material as Material)
-      const ghost = new Mesh(m.geometry, mat)
+      // a skinned mesh's ghost bends with the same skeleton
+      let ghost: Mesh
+      if (isSkinned(m)) {
+        const skinned = new SkinnedMesh(m.geometry, mat)
+        skinned.bind(m.skeleton, m.bindMatrix)
+        ghost = skinned
+      } else ghost = new Mesh(m.geometry, mat)
       ghost.userData.silhouette = true
       ghost.renderOrder = 10
       m.add(ghost)

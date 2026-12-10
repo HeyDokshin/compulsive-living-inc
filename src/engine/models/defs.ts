@@ -111,6 +111,28 @@ export const ModelDefSchema = z.looseObject({
   /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
   gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**
+   * A skinned character from a glTF file (`url`; `content/<pack>/models/<name>.glb` is registered
+   * by itself): drawn `height` world units tall, its animations named by role (`idle`, `walk`, `run`…
+   * → the clip's name in the file). Shown instead of a rig where an entity's model has `skin`.
+   */
+  skinned: z
+    .object({
+      height: z.number().positive().default(1.4),
+      clips: z.record(z.string(), z.string()).default({}),
+      /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
+      walkPace: z.number().positive().default(1),
+      /** Gait the run clip matches; past halfway from walking to it the character runs. */
+      runPace: z.number().positive().default(1.8),
+      /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
+      light: z.string().optional(),
+      /**
+       * Another skinned model on the same skeleton (bones named and turned alike, proportions its own)
+       * whose clips — and their roles, when `clips` is empty — this one plays; its own file has none.
+       */
+      clipsFrom: z.string().optional(),
+    })
+    .optional(),
+  /**
    * Shutters beside every window: glass characters, the frame round them (skipped), the shutters'
    * palette character (one of the model's — e.g. the door's, so recoloured houses keep them matching —
    * or a new one with `color`), the width of one (voxels). Laid flat on the outside wall.

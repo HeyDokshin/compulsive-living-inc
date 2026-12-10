@@ -94,6 +94,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
+    'render.characters.light': false,
     'render.detail.max': 256,
   },
   high: {
@@ -125,6 +126,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fur': true,
     'render.characters.maxShells': 14,
     'render.characters.fabric': true,
+    'render.characters.light': false,
     'render.detail.max': 256,
   },
   // HDR at phone cost: AO at half resolution, tilt-shift instead of depth of field. Fur thinner (fewer shells), block close-ups up to 128 texels.
@@ -157,6 +159,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fur': true,
     'render.characters.maxShells': 8,
     'render.characters.fabric': true,
+    'render.characters.light': false,
     'render.detail.max': 128,
   },
   // No shadows or post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
@@ -191,6 +194,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fur': false,
     'render.characters.maxShells': 6,
     'render.characters.fabric': false,
+    'render.characters.light': true,
     'render.detail.max': 64,
   },
 }

@@ -1,6 +1,7 @@
 /**
  * Procedural animation for two-legged rigs (player now, villagers later).
- * Any entity with a rig view and a `biped` component walks, swings its arms and breathes.
+ * Any entity with a rig view and a `biped` component walks, swings its arms and breathes; a skinned
+ * glTF character (`skin`) plays its own idle / walk / run clips and the actions it has clips for.
  * Gameplay code only sets `biped.speed` (0 = idle, 1 = walking pace, >1 = running) and starts
  * one-shot actions with `biped.action = { name: 'swing' | 'pickup', t: 0 }`.
  */
@@ -111,6 +112,18 @@ export default definePlugin({
         time += dt
         for (const e of api.entities.world.with('biped', 'view')) {
           const b = e.biped
+          // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
+          const clips = api.render.skinned(e.view)
+          if (clips) {
+            clips.gait(b.speed)
+            const act = b.action
+            if (act) {
+              if (act.t === 0) clips.once(act.name)
+              act.t += dt
+              if (act.t >= (act.duration ?? LASTS[act.name])) b.action = null
+            }
+            continue
+          }
           const moving = Math.min(1.5, Math.max(0, b.speed))
           b.blend = (b.blend ?? 0) + ((moving > 0.05 ? 1 : 0) - (b.blend ?? 0)) * Math.min(1, cfg.blendSpeed * dt)
           b.phase = ((b.phase ?? 0) + dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)

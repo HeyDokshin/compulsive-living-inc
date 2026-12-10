@@ -291,8 +291,9 @@ export class Renderer {
 
     // Character look: rebuild every view when it changes.
     const look = render.characters
-    const lookKey = JSON.stringify([look.round, look.fur, look.faces, look.fabric, look.maxShells, render.models])
+    const lookKey = JSON.stringify([look.round, look.fur, look.faces, look.fabric, look.maxShells, look.light, render.models])
     Object.assign(this.library.look, look)
+    this.library.skinned.light = look.light
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey

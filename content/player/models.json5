@@ -1,0 +1,28 @@
+// The player's body: a skinned character (content/player/models/boy.glb — 30 k triangles, 1024²
+// textures — and boy_light.glb, made from a generated model by tools/models/rig_fit.py). Clip roles → the clips' names in the file.
+[
+  {
+    id: 'player:boy',
+    skinned: {
+      height: 1.4,
+      // low graphics: the same boy in ~7 k triangles and 512² textures
+      light: 'player:boy_light',
+      clips: {
+        idle: 'Idle_12',
+        walk: 'Walking',
+        run: 'Running',
+        turnLeft: 'Idle_Turn_Left',
+        turnRight: 'Idle_Turn_Right',
+        sit: 'Stand_to_Sit_Transition_M',
+        door: 'open_door_1',
+        look: 'Walk_Slowly_and_Look_Around',
+        stop: 'Sprint_and_Sudden_Stop',
+        slowDown: 'Run_to_Walk_Transition_inplace',
+      },
+    },
+  },
+  // Other looks of the player (the atelier's ready-made ones), on the boy's skeleton: tools/models/rig_fit.py.
+  { id: 'player:maggie', skinned: { height: 1.45, light: 'player:maggie_light', clipsFrom: 'player:boy' } },
+  { id: 'player:sailor', skinned: { height: 1.48, light: 'player:sailor_light', clipsFrom: 'player:boy' } },
+  { id: 'player:curly', skinned: { height: 1.42, light: 'player:curly_light', clipsFrom: 'player:boy' } },
+]

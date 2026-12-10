@@ -17,6 +17,7 @@ import type { GameDate, Season } from '../time/calendar'
 import type { Dispose } from '../util/disposables'
 import type { Logger } from '../util/log'
 import type { IsoCamera } from '../render/IsoCamera'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { EngineConfig } from '../engineConfig'
 import type { ModInfo } from '../mods/ModManager'
 import type { FaceSlot } from '../models/ModelLibrary'
@@ -129,6 +130,9 @@ export interface PluginApi {
       places: ReadonlyArray<{ x: number; y: number; z: number; rotY?: number; scale?: number }>,
       opts?: { palette?: Record<string, string> },
     ): THREE.Object3D
+    /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
+     * (or while the file loads: then the clips it is asked for start once it is there). */
+    skinned(view: THREE.Object3D): SkinnedAnim | null
     /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
      * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
     rigModel(

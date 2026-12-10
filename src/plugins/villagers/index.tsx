@@ -45,6 +45,8 @@ export interface VillagerDef extends RegistryEntry {
   outfit?: string
   /** Innate species body parts (tail, quills, paws, talons, wings, chest fur). */
   anatomy?: Record<string, string>
+  /** Skinned model drawn instead of the rig while they wear their own outfit. */
+  skin?: string
   /** Optional override for held hand prop. */
   prop?: string
   personality: string
@@ -231,6 +233,7 @@ export default definePlugin({
         scale: z.number().min(0.75).max(1.25).default(1),
         outfit: z.string().optional(),
         anatomy: z.record(z.string(), z.string()).optional(),
+        skin: z.string().optional(),
         prop: z.string().optional(),
         personality: z.string(),
         phrase: z.string(),
@@ -383,12 +386,13 @@ export default definePlugin({
         for (const k of FUR_KEYS) if (v.colors[k]) palette[k] = v.colors[k]!
       }
       const prop = swapped ? out?.prop : (v.prop ?? out?.prop)
-      return { parts, palette, prop }
+      // the skinned body has its own clothes modelled on: another outfit is worn by the rig
+      return { parts, palette, prop, skin: swapped ? undefined : v.skin }
     }
 
     const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
-      const { parts, palette, prop } = dressOf(v, outfitId)
-      if (npc.model) npc.model = { ...npc.model, parts, palette }
+      const { parts, palette, prop, skin } = dressOf(v, outfitId)
+      if (npc.model) npc.model = { ...npc.model, parts, palette, skin }
       if (npc.inventory) {
         npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
         npc.inventory.equipped = prop ? 1 : null
@@ -399,11 +403,11 @@ export default definePlugin({
     const spawnBody = (v: VillagerDef, home: Entity) => {
       const d = door(home)
       const s = v.scale ?? 1
-      const { parts, palette, prop } = dressOf(v, resident(v.id)?.outfit)
+      const { parts, palette, prop, skin } = dressOf(v, resident(v.id)?.outfit)
       return api.entities.spawn({
         name: v.name,
         transform: { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
         biped: { speed: 0 },
         blobShadow: { radius: 0.38 * s, opacity: 0.34 },
         villager: { id: v.id },
@@ -536,6 +540,8 @@ export default definePlugin({
       touch()
       api.events.emit('villagers:movedOut', { id })
     }
+    /** Those with a skinned model before the rest (a stable sort: otherwise the order stays). */
+    const skinnedFirst = (list: VillagerDef[]) => list.sort((a, b) => Number(!!b.skin) - Number(!!a.skin))
     const newcomers = () => defs.all().filter((v) => !resident(v.id))
 
     api.events.on('session:started', () => {
@@ -549,7 +555,7 @@ export default definePlugin({
           const j = Math.floor(rand() * (i + 1))
           ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
         }
-        for (const v of pool.slice(0, cfg.startResidents)) moveIn(v, true)
+        for (const v of skinnedFirst(pool).slice(0, cfg.startResidents)) moveIn(v, true)
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
       }
@@ -558,7 +564,16 @@ export default definePlugin({
         const v = defs.get(id)
         if (!v) continue
         const home = homeOf(id) ?? placeHome(v)
-        if (home && !npcOf(id)) spawnBody(v, home)
+        const npc = npcOf(id)
+        if (home && !npc) spawnBody(v, home)
+        // a body from a save made before they had a skinned model (or after it is gone)
+        else if (npc?.model) {
+          const { skin } = dressOf(v, resident(id)?.outfit)
+          if (npc.model.skin !== skin) {
+            npc.model = { ...npc.model, skin }
+            api.render.refreshView(npc)
+          }
+        }
       }
       brains.clear()
     })
@@ -575,7 +590,10 @@ export default definePlugin({
       morningPost()
       const living = Object.entries(st.residents)
       if (living.length < cfg.maxResidents && st.nextArrival >= 0 && dayIndex >= st.nextArrival) {
-        const v = newcomers()[Math.floor(Math.random() * newcomers().length)]
+        const all = newcomers()
+        const skinned = all.filter((v) => v.skin)
+        const from = skinned.length ? skinned : all
+        const v = from[Math.floor(Math.random() * from.length)]
         if (v) moveIn(v)
         st.nextArrival = dayIndex + cfg.arrivalEvery
       }
@@ -1093,7 +1111,7 @@ export default definePlugin({
           const x = px + slot * step
           const y = api.world.surfaceY(x, pz)
           const s = v.scale ?? 1
-          const { parts, palette, prop } = dressOf(v, resident(v.id)?.outfit)
+          const { parts, palette, prop, skin } = dressOf(v, resident(v.id)?.outfit)
           lineupProps.push(
             api.entities.spawn({
               name: v.name,
@@ -1104,6 +1122,7 @@ export default definePlugin({
                 scale: s / 12,
                 palette,
                 parts,
+                skin,
                 size: [1, 1, 1],
                 color: '#fff',
                 anchor: 'bottom',

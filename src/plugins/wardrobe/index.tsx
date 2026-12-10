@@ -31,6 +31,8 @@ interface WardrobeOption extends RegistryEntry {
   parts?: Record<string, string>
   palette?: Record<string, string>
   face?: FaceStyle
+  /** look: a skinned model worn instead of the rig; '' = the rig, dressed by its parts */
+  skin?: string
 }
 
 export interface Atelier {
@@ -70,6 +72,7 @@ const OptionSchema = z.looseObject({
   parts: z.record(z.string(), z.string()).optional(),
   palette: z.record(z.string(), z.string()).optional(),
   face: Face.optional(),
+  skin: z.string().optional(),
 })
 
 const Config = z.object({
@@ -291,14 +294,18 @@ const same = (a: unknown, b: unknown) => (typeof a === 'string' && typeof b === 
 
 function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal<boolean>; turn: Signal<number>; cfg: { turnStep: number } }) {
   const [, redraw] = useState(0)
-  const [page, setPage] = useState<Page>('me')
+  const [wanted, setPage] = useState<Page>('me')
   const p = player(api)
   if (!p?.model) return <div>Персонаж не найден.</div>
+  // a skinned model comes with its own hair, face and clothes
+  const pages = p.model.skin ? PAGES.slice(0, 1) : PAGES
+  const page = p.model.skin ? 'me' : wanted
   const options = api.registry('wardrobe:options').all()
   const styles = options.filter((o) => o.kind === 'style' && o.part === 'head' && o.model)
   const slotStyles = (slot: string) => options.filter((o) => o.kind === 'style' && o.slot === slot && o.parts)
   const slotActive = (o: WardrobeOption) => Object.entries(o.parts ?? {}).every(([k, v]) => (parts[k] ?? SLOT_DEFAULTS[k] ?? 'none') === v)
   const swatches = (ch: string) => options.filter((o) => o.kind === 'color' && o.channel === ch && o.color)
+  const looks = options.filter((o) => o.kind === 'look')
   const palette = p.model.palette ?? {}
   const parts = p.model.parts ?? {}
   const face = p.model.face ?? {}
@@ -308,12 +315,12 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
     if (api.services.has('faces:control')) api.services.get('faces:control').show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
     if (big && p.biped && !p.biped.action) p.biped.action = { name: 'cheer', t: 0 }
   }
-  const apply = (change: { palette?: Record<string, string>; parts?: Record<string, string>; face?: FaceStyle }, big = false) => {
+  const apply = (change: { palette?: Record<string, string>; parts?: Record<string, string>; face?: FaceStyle; skin?: string }, big = false) => {
     const pal = { ...palette, ...change.palette }
     const f = { ...face, ...change.face }
     // the drawn eyes follow the eye color
     if (change.palette?.e) f.eyeColor = change.palette.e
-    p.model = { ...p.model!, palette: pal, parts: { ...parts, ...change.parts }, face: f }
+    p.model = { ...p.model!, palette: pal, parts: { ...parts, ...change.parts }, face: f, skin: change.skin ?? p.model!.skin }
     api.render.refreshView(p)
     api.audio.play('ui:click')
     react(big)
@@ -322,7 +329,14 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
 
   const pick = <T,>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)]
   const randomize = () => {
-    const look: { palette: Record<string, string>; parts: Record<string, string>; face: FaceStyle } = { palette: {}, parts: {}, face: {} }
+    const look: { palette: Record<string, string>; parts: Record<string, string>; face: FaceStyle; skin: string } = {
+      skin: pick(looks)?.skin ?? '',
+      palette: {},
+      parts: {},
+      face: {},
+    }
+    // a ready-made body is complete as it is
+    if (look.skin) return apply({ skin: look.skin }, true)
     const style = pick(styles)
     if (style) look.parts[style.part!] = style.model!
     for (const sl of ['hat', 'glasses', 'facial', 'top', 'outer', 'neck', 'bag', 'shoes']) {
@@ -364,7 +378,6 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
     </Section>
   )
   const faceOn = (o: WardrobeOption) => Object.entries(o.style ?? {}).every(([k, v]) => same(face[k] ?? FACE_DEFAULTS[k], v))
-  const looks = options.filter((o) => o.kind === 'look')
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(360px, 86vw)' }}>
@@ -372,7 +385,7 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
         <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Скоро лодка отвезёт тебя на остров «{api.session.name}». Но сначала — кто туда поплывёт?</div>
       )}
       <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-        {PAGES.map(([id, label]) => (
+        {pages.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
             {label}
           </button>
@@ -394,9 +407,10 @@ function Editor({ api, creating, turn, cfg }: { api: PluginApi; creating: Signal
               chips(
                 'Готовые образы',
                 looks,
-                () => false,
-                (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face } }, true),
+                (o) => !!o.skin && o.skin === p.model!.skin,
+                (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }, true),
               )}
+            {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Профессору можно сменить причёску, лицо и одежду.</div>}
           </>
         )}
         {page === 'hair' && (

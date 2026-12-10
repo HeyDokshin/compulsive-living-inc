@@ -1,14 +1,17 @@
 // Who can live on the island.
 // - head / anatomy: innate species body parts (tail, quills, paws, talons, wings, chest fur).
 // - outfit: default modular outfit from `villagers:outfits` (every piece is separate; swappable via `villagers outfit <id> <outfit>`).
+// - skin: a skinned model (`content/villagers/models/*.glb`) drawn instead of the rig while they wear their own outfit;
+//   the parts and colors below are for the other outfits.
 // - colors: fur colors (s, S, d, n, i, w, y) + optional signature clothing color tweaks (t, u, a, p, o, b).
 {
   entries: [
-    // 1. Ponchik (Bear/Otter Lantern Keeper — Concept 07 right!)
+    // 1. Ponchik (Otter Lantern Keeper — Concept 07 right!)
     {
       id: 'villagers:ponchik',
+      skin: 'villagers:ponchik',
       name: 'Пончик',
-      animal: 'медвежонок',
+      animal: 'выдрёнок',
       head: 'villagers:head_bear',
       scale: 1.08,
       outfit: 'villagers:outfit_lantern',
@@ -23,6 +26,7 @@
     // 2. Iriska (Fox Postman — Concept 07 second from left!)
     {
       id: 'villagers:iriska',
+      skin: 'villagers:iriska',
       name: 'Ириска',
       she: true,
       animal: 'лисичка',
@@ -147,6 +151,7 @@
     // 9. Kolyuchka (Hedgehog Baker — Concept 07 center!)
     {
       id: 'villagers:kolyuchka',
+      skin: 'villagers:kolyuchka',
       name: 'Колючка',
       she: true,
       animal: 'ёжик',
@@ -167,11 +172,12 @@
       colors: { s: '#dfb995', S: '#f5e2c8', w: '#6e503c', d: '#dfb995', n: '#4e3326', t: '#c95c36', u: '#f3ead8', c: '#f9f5ec' },
       house: { q: '#a8c89a', R: '#88a87a', d: '#7a5a44' },
     },
-    // 10. Bublik (Raccoon / Badger Scholar in Tweed Coat & Vest — Concept 07 far left!)
+    // 10. Bublik (Badger Scholar in Tweed Coat & Vest — Concept 07 far left!)
     {
       id: 'villagers:bublik',
+      skin: 'villagers:bublik',
       name: 'Бублик',
-      animal: 'енот',
+      animal: 'барсук',
       head: 'villagers:head_raccoon',
       scale: 1.07,
       outfit: 'villagers:outfit_scholar',

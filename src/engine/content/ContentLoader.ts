@@ -103,12 +103,12 @@ export class ContentLoader {
     }
   }
 
-  /** `content/<pack>/models/<name>.vox` becomes model `<pack>:<name>` (unless defined in JSON). */
+  /** `content/<pack>/models/<name>.vox` (or `.glb`) becomes model `<pack>:<name>`; defined in JSON, it gets the file's `url`. */
   private loadVoxModels(only?: string): void {
     if (!this.registries.has('models')) return
     const models = this.registries.get<RegistryEntry & { url?: string }>('models')
     for (const [path, url] of Object.entries(this.assets)) {
-      const m = /content\/([a-z0-9_-]+)\/models\/([a-z0-9_/-]+)\.vox$/.exec(path)
+      const m = /content\/([a-z0-9_-]+)\/models\/([a-z0-9_/-]+)\.(?:vox|glb)$/.exec(path)
       if (!m) continue
       const [, pack, name] = m
       if (only && pack !== only) continue

@@ -35,6 +35,7 @@ import { buildSmoothGeometry, softenNormals } from './smoothMesh'
 import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
+import { SkinnedLibrary } from './SkinnedLibrary'
 
 const log = createLogger('models')
 
@@ -79,10 +80,15 @@ export class ModelLibrary {
   /** Drawn faces alive in the scene (the faces plugin paints them). */
   private faceSlots = new Set<FaceSlot>()
 
+  /** Skinned glTF characters (`skin` on a rig's model). */
+  readonly skinned: SkinnedLibrary
+
   constructor(
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
-  ) {}
+  ) {
+    this.skinned = new SkinnedLibrary(models)
+  }
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   clear(): void {
@@ -94,6 +100,7 @@ export class ModelLibrary {
     this.parsed.clear()
     this.ready.clear()
     this.geometries.clear()
+    this.skinned.clear()
   }
 
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
