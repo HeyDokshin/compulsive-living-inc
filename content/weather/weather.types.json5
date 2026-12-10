@@ -2,18 +2,18 @@
 // own: every hour, by the season's weight, more at the times of day in `hours` ([from, to, times]).
 // light: multipliers for sun and ambient light, plus a tint mixed into the sky. precipitation: none |
 // rain | snow, with its `intensity`. waters: counts as watering the flowers. mist 0–1, lightning, wind 0–1.
-// frost 0–1: rime grows on the ground and the grass.
+// frost 0–1: rime grows on the ground and the grass. clouds 0–1: how much the shadows of passing clouds cover.
 [
-  { id: 'weather:clear', name: 'Ясно', icon: '☀️', night: { name: 'Ясная ночь', icon: '🌙' }, codes: [0], wind: 0.15,
+  { id: 'weather:clear', name: 'Ясно', icon: '☀️', night: { name: 'Ясная ночь', icon: '🌙' }, codes: [0], wind: 0.15, clouds: 0.25,
     weights: { spring: 4, summer: 6, autumn: 2.5, winter: 2.5 }, hours: [[21, 5, 1.4]],
     light: { sun: 1, ambient: 1 } },
-  { id: 'weather:fair', name: 'Малооблачно', icon: '🌤️', night: { name: 'Малооблачно', icon: '🌙' }, codes: [1, 2], wind: 0.25,
+  { id: 'weather:fair', name: 'Малооблачно', icon: '🌤️', night: { name: 'Малооблачно', icon: '🌙' }, codes: [1, 2], wind: 0.25, clouds: 0.75,
     weights: { spring: 3, summer: 4, autumn: 2, winter: 2 }, hours: [[10, 18, 1.5]],
     light: { sun: 0.8, ambient: 1.02, tint: '#e9eff6', tintAmount: 0.08 } },
-  { id: 'weather:cloudy', name: 'Облачно', icon: '☁️', codes: [3], wind: 0.3,
+  { id: 'weather:cloudy', name: 'Облачно', icon: '☁️', codes: [3], wind: 0.3, clouds: 1,
     weights: { spring: 2.5, summer: 1.5, autumn: 3, winter: 3 },
     light: { sun: 0.45, ambient: 1.05, tint: '#e3e9f2', tintAmount: 0.18 } },
-  { id: 'weather:windy', name: 'Ветрено', icon: '🍃', codes: [], wind: 0.9,
+  { id: 'weather:windy', name: 'Ветрено', icon: '🍃', codes: [], wind: 0.9, clouds: 0.8,
     weights: { spring: 0.8, summer: 0.4, autumn: 1, winter: 0.6 }, hours: [[11, 19, 1.8]],
     light: { sun: 0.7, ambient: 1.02, tint: '#e3e9f2', tintAmount: 0.1 } },
   { id: 'weather:fog', name: 'Туман', icon: '🌫️', codes: [45], wind: 0.05, mist: 1,

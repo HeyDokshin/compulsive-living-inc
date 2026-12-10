@@ -508,6 +508,8 @@ export class Renderer {
     return { calls: this.lastFrame.calls, triangles: this.lastFrame.triangles }
   }
   private lastFrame = { calls: 0, triangles: 0 }
+  /** How dark the shadows of passing clouds on the island are (0…1). */
+  clouds = 0
 
   render(ctx: TickContext): void {
     const renderStart = performance.now()
@@ -544,6 +546,10 @@ export class Renderer {
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     const onIsland = this.active === this.island
     if (onIsland) this.gi.update(ctx.dt, this.sunDir, this.giSettings)
+    const at = giUniforms.uCloudAt.value
+    const drift = ctx.dt * styleUniforms.uWind.value
+    at.set(at.x + drift, at.y + drift * 0.35)
+    giUniforms.uClouds.value = onIsland ? this.clouds : 0
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
@@ -570,6 +576,7 @@ export class Renderer {
     this.lastFrame.calls = info.calls
     this.lastFrame.triangles = info.triangles
     giUniforms.uGIOn.value = 0
+    giUniforms.uClouds.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {
       const wanted = this.pictures.splice(0)

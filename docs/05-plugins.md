@@ -80,7 +80,7 @@ export default definePlugin({
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |
 | слот `menu` | кнопка в Esc-меню (`api.ui.slot('menu', …)`) |
 | `api.render.setWind(strength)` | как сильно качаются растения (1 — лёгкий ветерок) |
-| `api.render.setCover({ snow?, ice?, litter?, litterColors?, stars?, wet?, rain?, frost? })` | что лежит на острове (0…1): снег на всём, что смотрит вверх, лёд от берегов, листья или лепестки двух цветов; звёзды в воде; мокрая земля с лужами, дождь по ним, иней |
+| `api.render.setCover({ snow?, ice?, litter?, litterColors?, stars?, wet?, rain?, frost?, clouds? })` | что лежит на острове (0…1): снег на всём, что смотрит вверх, лёд от берегов, листья или лепестки двух цветов; звёзды в воде; мокрая земля с лужами, дождь по ним, иней |
 | `api.render.puddleAt(x, z)` | сколько воды стоит в этой точке ровной земли (0…1; под снегом — 0) |
 | `api.session` | имя острова и игрока (`name`, `player`), `rename(...)`; событие `session:created` — новый остров показан, пора создавать персонажа |
 | `api.save.hasData` | в сейве есть данные этого плагина (нет — новый остров или плагин появился позже: пора засеять) |
@@ -266,7 +266,10 @@ api.save.register({
 ## Время, погода, природа
 
 - **Время** идёт по часам устройства: за ночь деревья отрастят фрукты. Для тестов: `time 6:00`, `time +2d`, `time mode scaled` (быстрые сутки).
-- **Погода** — реестр `weather:types`: `codes` (коды WMO для настоящей погоды), веса по сезонам и часам для своей (`weights`, `hours`), свет, осадки с `intensity`, `mist`, `lightning`, `wind`, `frost` (иней на земле и траве). Настоящую погоду берёт `plugins/weather/live.ts` (место по IP, округлённое до `real.placeStep`, хранится только в браузере), числа и адреса — в конфиге `weather.real`. `weather` показывает день по часам, `weather rain` фиксирует погоду, `weather auto` возвращает прогноз. Сервис `weather:forecast`: `current()`, `rainedOn(day)`, `live()`, `temperature()`, `wind()`, `ground()`. Последнее — что погода оставила на земле (`wet`, `snow`, `frost`): чистый `plugins/weather/ground.ts` считает это из последних часов (`weather.ground`), поэтому в сейве ничего нет, а загрузка и возврат на ту же дату дают ту же землю.
+- **Небо** — реестр `sky:showers` (`content/sky`): `{ from: [месяц, день], to, rate }` — ежегодные звездопады, `rate` звёзд в минуту; событие `sky:meteor`; команда `sky`.
+- **Свет сезонов** — `seasons:looks` (`content/seasons`): `{ season, sun, ambient, sunTint, skyTint, airTint, amount }`.
+- **Голоса природы** — `ambience:calls`: `{ kind: birds | crickets, sounds, every: [от, до] сек, hours, seasons: { spring: 1, … }, volume, near, dry }`.
+- **Погода** — реестр `weather:types`: `clouds` (0…1, тени облаков), `codes` (коды WMO для настоящей погоды), веса по сезонам и часам для своей (`weights`, `hours`), свет, осадки с `intensity`, `mist`, `lightning`, `wind`, `frost` (иней на земле и траве). Настоящую погоду берёт `plugins/weather/live.ts` (место по IP, округлённое до `real.placeStep`, хранится только в браузере), числа и адреса — в конфиге `weather.real`. `weather` показывает день по часам, `weather rain` фиксирует погоду, `weather auto` возвращает прогноз. Сервис `weather:forecast`: `current()`, `rainedOn(day)`, `live()`, `temperature()`, `wind()`, `ground()`. Последнее — что погода оставила на земле (`wet`, `snow`, `frost`): чистый `plugins/weather/ground.ts` считает это из последних часов (`weather.ground`), поэтому в сейве ничего нет, а загрузка и возврат на ту же дату дают ту же землю.
 - **Настройки плагина** — реестр `options`: `{ id, label, choices, default, hint }`, значение — `api.options.get(id)`; показываются в «Настройки → Остров» и хранятся на устройстве, не в сейве.
 - **Деревья** — реестр `nature:trees` (фрукт, модель фрукта на ветках, саженец, цвета кроны по сезонам). Логика роста — чистая функция `plugins/nature/growth.ts`. Команда `trees`.
 - **Цветы** — реестр `garden:species` (цвета, базовые цвета, правила скрещивания). Предметы «вид × цвет» и семена создаются из этих данных. Команда `flowers`.
