@@ -81,7 +81,24 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   // on the boat: skip the ride, Капа's welcome starts at the pier. Real clicks (not dispatched events):
   // nothing on screen may catch them first — the HUD, faded out for the scene, once did
   await at(page, null)
-  await page.locator('.cl-intro-skip').click({ timeout: WAIT })
+  await page
+    .locator('.cl-intro-skip')
+    .click({ timeout: WAIT })
+    .catch(async (e: Error) => {
+      const state = await page
+        .evaluate(() => {
+          const s = game.services as unknown as { get(name: string): { value: unknown } & (() => unknown) }
+          return {
+            stage: s.get('onboarding:stage').value,
+            pier: s.get('onboarding:pier')(),
+            place: game.interiors.current,
+            scene: game.services.get('scenes:play').current!.value,
+            actors: [...game.entities.world.with('introActor')].map((a) => a.introActor!.role),
+          }
+        })
+        .catch(String)
+      throw new Error(`no boat ride: ${JSON.stringify(state)}; page errors: ${errors.join(' | ') || 'none'}\n${e.message}`)
+    })
   await playing(page, 'onboarding:welcome')
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
   await shot('welcome')
