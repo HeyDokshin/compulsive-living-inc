@@ -193,6 +193,10 @@ export interface PluginApi {
     groundLift(x: number, z: number): number
     /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
     snowDepth(x: number, z: number): number
+    /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */
+    snowBuries(x: number, z: number): boolean
+    /** Goes up when the snow comes to lie differently: ask `snowBuries` again. */
+    readonly snowVersion: number
     /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */

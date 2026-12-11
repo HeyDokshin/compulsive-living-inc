@@ -117,6 +117,18 @@ export function snowLift(x: number, z: number, s: SnowLook): number {
   return s.depth * Math.min(1, s.snow * 1.5) * slab * (1 - smoothstep(SLAB_FROM, SLAB_END, gone))
 }
 
+/** Plants sink into the snow over this share of its rim (see style.ts: `hideUnderSnow`). */
+export const SINK = 0.6
+/** The GPU's noise may differ from ours by this much: plants that close to the edge still count as seen. */
+const BURIED_MARGIN = 0.02
+
+/** Is a plant at (x, z) wholly under the snow, so that it need not be drawn? Mirrors `hideUnderSnow` in style.ts. */
+export function snowBuries(x: number, z: number, s: SnowLook): boolean {
+  if (s.snow <= 0) return false
+  const bare = s.gone ? goneAt(s.gone, x, z) * 2 : 0
+  return snowDrift(x, z) - bare >= 1 - s.snow * 1.15 + s.edge * SINK + BURIED_MARGIN
+}
+
 /** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
 export const snowUniforms = {
   uSnow: { value: 0 },

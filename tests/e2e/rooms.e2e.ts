@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, skipLesson, WAIT, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -50,6 +50,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   await settled(page, null)
   await run(page, 'time 11:00')
+  await skipLesson(page)
 
   // what content asks for exists once every plugin has added its items (rare shop goods, recipe parts)
   const missing = await page.evaluate(() => {

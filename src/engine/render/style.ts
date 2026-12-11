@@ -1,6 +1,6 @@
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
-import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
+import { SINK, SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { withWeather } from './surfaceWeather'
 
 /**
@@ -67,7 +67,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
           vec2 snowXZ = (modelMatrix * vec4(snowBase, 1.0)).xz;
           float sLine = snowLine();
           // plants sink as the snow gets deeper: their tips still stand out of its thin rim
-          float sKeep = 1.0 - smoothstep(sLine, sLine + uSnowEdge * 0.6, snowDrift(snowXZ));
+          float sKeep = 1.0 - smoothstep(sLine, sLine + uSnowEdge * ${SINK}, snowDrift(snowXZ));
           transformed *= sKeep;
         }`,
       )

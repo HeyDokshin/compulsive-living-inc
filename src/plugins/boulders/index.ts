@@ -37,6 +37,8 @@ const Config = z.object({
   /** Stone shapes, and how each is made. */
   shapes: z.number().int().min(1).max(8).default(5).meta({ step: 1 }),
   detail: z.number().int().min(1).max(4).default(2).meta({ step: 1 }),
+  /** Rocks smaller than this (blocks across) are made one step simpler: nobody sees the difference. */
+  plain: z.number().min(0).max(3).default(0.7).meta({ label: 'plain below', step: 0.05 }),
   lumps: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
   chips: z.number().int().min(0).max(12).default(7).meta({ step: 1 }),
   squat: z.number().min(0.3).max(1.2).default(0.95).meta({ step: 0.02 }),
@@ -49,6 +51,8 @@ const Config = z.object({
   /** Top blocks that make a beach. */
   beachBlocks: z.string().default('core:sand'),
   castShadow: z.boolean().default(true),
+  /** Side (blocks) of the pieces the island's rocks are drawn in: those off screen are skipped. */
+  region: z.number().int().min(8).max(128).default(24).meta({ step: 8 }),
 })
 type Config = z.infer<typeof Config>
 
@@ -122,10 +126,11 @@ function readGround(api: PluginApi, cfg: Config): Ground {
 
 type THREE = PluginApi['render']['three']
 type InstancedMesh = InstanceType<THREE['InstancedMesh']>
+type Mesh = InstanceType<THREE['Mesh']>
 type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 
 class BouldersView {
-  private meshes: InstancedMesh[] = []
+  private meshes: Mesh[] = []
   private foamMesh: InstancedMesh | null = null
   private foamGeo: Geometry
   private foamMat: InstanceType<THREE['MeshBasicMaterial']>
@@ -141,10 +146,10 @@ class BouldersView {
     this.T = api.render.three
     const mat = new this.T.MeshLambertMaterial({ vertexColors: true })
     mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;').replace(
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 local;\nvarying vec3 vRockPos;').replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-          vRockPos = position;`,
+          vRockPos = local;`,
       )
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;').replace(
         '#include <color_fragment>',
@@ -218,8 +223,11 @@ class BouldersView {
     const moss = new T.Color(this.cfg.moss)
     const c = new T.Color()
     this.geometries = []
-    for (let s = 0; s < this.cfg.shapes; s++) {
-      const m = rockShape(s, { detail: this.cfg.detail, lumps: this.cfg.lumps, chips: this.cfg.chips, squat: this.cfg.squat })
+    // each shape twice: as it is, then simpler (for small rocks)
+    for (let i = 0; i < this.cfg.shapes * 2; i++) {
+      const s = i % this.cfg.shapes
+      const detail = i < this.cfg.shapes ? this.cfg.detail : Math.max(1, this.cfg.detail - 1)
+      const m = rockShape(s, { detail, lumps: this.cfg.lumps, chips: this.cfg.chips, squat: this.cfg.squat })
       const color = new Float32Array(m.shade.length * 3)
       for (let v = 0; v < m.shade.length; v++) {
         c.copy(dark).lerp(light, m.shade[v]!)
@@ -241,6 +249,11 @@ class BouldersView {
     }
   }
 
+  /** The stone a rock is made from. */
+  private stone(r: RockSite): Geometry | undefined {
+    return this.geometries[r.shape + (r.size < this.cfg.plain ? this.cfg.shapes : 0)]
+  }
+
   build(rocks: RockSite[], ground: Ground): void {
     this.clear()
     const T = this.T
@@ -249,21 +262,63 @@ class BouldersView {
     const e = new T.Euler()
     const p = new T.Vector3()
     const sc = new T.Vector3()
-    const tone = new T.Color()
-    for (let s = 0; s < this.geometries.length; s++) {
-      const mine = rocks.filter((r) => r.shape === s)
-      if (!mine.length) continue
-      const mesh = new T.InstancedMesh(this.geometries[s]!, this.material, mine.length)
-      mine.forEach((r, i) => {
+    // the rocks of one piece of the island make one mesh, whatever their shapes: few draw calls, and what is
+    // out of the picture (or of the sun's) is skipped
+    const pieces = new Map<number, RockSite[]>()
+    for (const r of rocks) {
+      if (!this.stone(r)) continue
+      const key = Math.floor(r.x / this.cfg.region) + Math.floor(r.z / this.cfg.region) * 4096
+      const list = pieces.get(key)
+      if (list) list.push(r)
+      else pieces.set(key, [r])
+    }
+    const v = new T.Vector3()
+    for (const mine of pieces.values()) {
+      let nv = 0
+      let ni = 0
+      for (const r of mine) {
+        const g = this.stone(r)!
+        nv += g.getAttribute('position').count
+        ni += g.index!.count
+      }
+      const position = new Float32Array(nv * 3)
+      const normal = new Float32Array(nv * 3)
+      const color = new Float32Array(nv * 3)
+      const local = new Float32Array(nv * 3)
+      const index = new Uint32Array(ni)
+      let at = 0
+      let ai = 0
+      for (const r of mine) {
+        const g = this.stone(r)!
+        const gp = g.getAttribute('position')
+        const gn = g.getAttribute('normal')
+        const gc = g.getAttribute('color')
         q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
         m.compose(p.set(r.x, r.y, r.z), q, sc.setScalar(r.size))
-        mesh.setMatrixAt(i, m)
         const k = 1 + (r.tone - 0.5) * 2 * this.cfg.toneJitter
-        mesh.setColorAt(i, tone.setRGB(k, k, k))
-      })
+        for (let i = 0; i < gp.count; i++) {
+          const o = (at + i) * 3
+          v.fromBufferAttribute(gp, i).toArray(local, o)
+          v.applyMatrix4(m).toArray(position, o)
+          v.fromBufferAttribute(gn, i).applyQuaternion(q).toArray(normal, o)
+          color[o] = gc.getX(i) * k
+          color[o + 1] = gc.getY(i) * k
+          color[o + 2] = gc.getZ(i) * k
+        }
+        for (let i = 0; i < g.index!.count; i++) index[ai++] = g.index!.getX(i) + at
+        at += gp.count
+      }
+      const geo: Geometry = new T.BufferGeometry()
+      geo.setAttribute('position', new T.BufferAttribute(position, 3))
+      geo.setAttribute('normal', new T.BufferAttribute(normal, 3))
+      geo.setAttribute('color', new T.BufferAttribute(color, 3))
+      geo.setAttribute('local', new T.BufferAttribute(local, 3))
+      geo.setIndex(new T.BufferAttribute(index, 1))
+      geo.computeBoundingSphere()
+      geo.boundingSphere!.radius += 2 // (the world's curve)
+      const mesh = new T.Mesh(geo, this.material)
       mesh.castShadow = this.cfg.castShadow
       mesh.receiveShadow = true
-      mesh.frustumCulled = false
       mesh.visible = !this.api.interiors.current
       this.api.render.add(mesh)
       this.meshes.push(mesh)
@@ -304,7 +359,7 @@ class BouldersView {
   private clear(): void {
     for (const m of this.meshes) {
       m.removeFromParent()
-      m.dispose()
+      m.geometry.dispose()
     }
     this.meshes = []
     if (this.foamMesh) {

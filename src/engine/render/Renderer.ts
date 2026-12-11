@@ -38,7 +38,7 @@ import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { puddleAt } from './puddles'
-import { snowLift, snowUniforms, type SnowLook } from './snowCover'
+import { snowBuries, snowLift, snowUniforms, type SnowLook } from './snowCover'
 import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
@@ -658,6 +658,29 @@ export class Renderer {
     s.edge = terrainUniforms.uSnowEdge.value
     return snowLift(x, z, s)
   }
+  /** Is a plant at world (x, z) wholly under the snow (see `snowBuries`)? */
+  readonly snowBuriesAt = (x: number, z: number): boolean => {
+    const s = this.snowLook
+    s.snow = terrainUniforms.uSnow.value
+    s.edge = terrainUniforms.uSnowEdge.value
+    return snowBuries(x, z, s)
+  }
+  private snowGoneCount = 0
+  private snowSeen = { snow: -1, edge: -1, gone: -1 }
+  private snowCount = 0
+  /** Goes up when the snow lies differently than it did (more of it, less, or shovelled). */
+  get snowVersion(): number {
+    const seen = this.snowSeen
+    const snow = terrainUniforms.uSnow.value
+    const edge = terrainUniforms.uSnowEdge.value
+    if (seen.snow !== snow || seen.edge !== edge || seen.gone !== this.snowGoneCount) {
+      seen.snow = snow
+      seen.edge = edge
+      seen.gone = this.snowGoneCount
+      this.snowCount++
+    }
+    return this.snowCount
+  }
 
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
   readonly puddleAt = (x: number, z: number): number =>
@@ -827,6 +850,7 @@ export class Renderer {
   /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
   setSnowGone(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
     const u = snowUniforms
+    this.snowGoneCount++
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null
     u.uSnowGoneOn.value = map ? 1 : 0
@@ -846,6 +870,7 @@ export class Renderer {
   }
 
   snowGoneChanged(): void {
+    this.snowGoneCount++
     if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
   }
 

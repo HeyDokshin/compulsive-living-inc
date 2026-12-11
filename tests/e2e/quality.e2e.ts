@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
 
 declare const game: G
 test.setTimeout(900_000)
@@ -44,6 +44,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
     await settled(page, null)
     await run(page, 'time 11:00')
+    await skipLesson(page)
 
     const island = await frame(page, `${browserName} ${level} island`)
     info.annotations.push({ type: `${level} island frame`, description: JSON.stringify(island) })
