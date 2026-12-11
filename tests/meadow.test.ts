@@ -269,7 +269,7 @@ describe('how the lawn grows', async () => {
     const days = (season: 'spring' | 'autumn' | 'winter', rained: boolean) => {
       const growing = new Map([[7, 0]])
       let n = 0
-      while (growing.size && n < 50) grow(growing, dayGrowth(g, season, rained)), n++
+      while (growing.size && n < 50) (grow(growing, dayGrowth(g, season, rained)), n++)
       return n
     }
     expect(days('spring', false)).toBe(3)
@@ -321,10 +321,28 @@ describe('how the lawn grows', async () => {
   })
 
   it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {
-    expect(migrateMeadow({ took: [[1, Took.Grass], [2, Took.Grass | Took.Stone], [3, Took.Bush]], planted: [9] }, 2)).toEqual({
-      took: [[2, Took.Stone], [3, Took.Bush]],
+    expect(
+      migrateMeadow(
+        {
+          took: [
+            [1, Took.Grass],
+            [2, Took.Grass | Took.Stone],
+            [3, Took.Bush],
+          ],
+          planted: [9],
+        },
+        2,
+      ),
+    ).toEqual({
+      took: [
+        [2, Took.Stone],
+        [3, Took.Bush],
+      ],
       planted: [9],
-      growing: [[1, 0], [2, 0]],
+      growing: [
+        [1, 0],
+        [2, 0],
+      ],
     })
     expect(migrateMeadow({ trimmed: [5] }, 1)).toEqual({ took: [[5, Took.All & ~Took.Grass]], planted: [], growing: [[5, 0]] })
   })

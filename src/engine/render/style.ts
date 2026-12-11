@@ -87,7 +87,10 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
     Object.assign(shader.uniforms, styleUniforms)
     if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms)
     if (rooted) Object.assign(shader.uniforms, wearUniforms, puddleUniforms)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS + (hideUnderSnow || rooted ? SNOW_NOISE_GLSL : '') + (rooted ? PUDDLE_GLSL + ROOTED_DECLS : ''))
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\n' + DECLS + (hideUnderSnow || rooted ? SNOW_NOISE_GLSL : '') + (rooted ? PUDDLE_GLSL + ROOTED_DECLS : ''),
+    )
     if (hideUnderSnow) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',

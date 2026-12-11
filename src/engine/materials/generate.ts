@@ -624,7 +624,11 @@ export function renderSurface(def: MaterialDef, size: number): Surface {
       const dy = (height[mod(y + 1, size) * size + x]! - height[mod(y - 1, size) * size + x]!) * slope * 0.5 * def.shading
       const nl = Math.hypot(dx, dy, 1)
       const around =
-        (height[y * size + mod(x - reach, size)]! + height[y * size + mod(x + reach, size)]! + height[mod(y - reach, size) * size + x]! + height[mod(y + reach, size) * size + x]!) / 4
+        (height[y * size + mod(x - reach, size)]! +
+          height[y * size + mod(x + reach, size)]! +
+          height[mod(y - reach, size) * size + x]! +
+          height[mod(y + reach, size) * size + x]!) /
+        4
       normal[o] = 128 - (dx / nl) * 127
       normal[o + 1] = 128 - (dy / nl) * 127
       normal[o + 2] = 255 * (1 - clamp01((around - height[k]!) * def.occlusion))

@@ -171,15 +171,19 @@ class BouldersView {
     this.T = api.render.three
     const mat = new this.T.MeshLambertMaterial({ vertexColors: true })
     mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 local;\nattribute float above;\nvarying vec3 vRockPos;\nvarying float vAbove;').replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 local;\nattribute float above;\nvarying vec3 vRockPos;\nvarying float vAbove;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
           vRockPos = local;
           vAbove = above;`,
-      )
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;\nvarying float vAbove;\n' + ROCK_NOISE).replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+        )
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;\nvarying float vAbove;\n' + ROCK_NOISE)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
         {
           // the stone: cloudy, finely grained, cracked along a few wandering lines
           float cloud = rNoise(vRockPos * 3.0);
@@ -198,9 +202,10 @@ class BouldersView {
           diffuseColor.rgb *= 1.0 - 0.42 * wetBand;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.05), 0.5 * (1.0 - smoothstep(-0.02, 0.08, vAbove + (grain - 0.5) * 0.1)));
         }`,
-      ).replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
         {
           vec2 dh = vec2(dFdx(rockHeight), dFdy(rockHeight)) * ${ROCK_BUMP.toFixed(2)};
           vec3 sx = dFdx(-vViewPosition);
@@ -210,7 +215,7 @@ class BouldersView {
           float det = dot(sx, r1) * faceDirection;
           normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }`,
-      )
+        )
     }
     mat.customProgramCacheKey = () => 'boulders'
     this.material = api.render.stylize(mat, { weather: true })
@@ -219,9 +224,11 @@ class BouldersView {
     const fmat = new this.T.MeshBasicMaterial({ color: '#f6fcff', transparent: true, depthWrite: false, side: this.T.DoubleSide })
     fmat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms)
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;').replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
           vFoamUv = uv;
           #ifdef USE_INSTANCING
             vFoamPhase = instanceMatrix[3][0] * 1.7 + instanceMatrix[3][2] * 2.3;
@@ -232,9 +239,13 @@ class BouldersView {
           #ifdef USE_INSTANCING
             vFoamSize = length(instanceMatrix[0].xyz);
           #endif`,
-      )
+        )
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;\nuniform float uRockSnow;\nuniform float uTime;\n' + FOAM_NOISE)
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;\nuniform float uRockSnow;\nuniform float uTime;\n' +
+            FOAM_NOISE,
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>

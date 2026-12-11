@@ -88,7 +88,12 @@ export class BlockAtlas {
   private building = 0
   private textureDefs: (id: string) => TextureDef | undefined = () => undefined
   /** Materials the rounded island shows close up, by detail slot (see roundColors). */
-  detail: DetailPlan = { materials: [], variants: new Float32Array(MAX_DETAIL_SLOTS * 2), looks: new Float32Array(MAX_DETAIL_SLOTS * 4), soaks: new Float32Array(MAX_DETAIL_SLOTS) }
+  detail: DetailPlan = {
+    materials: [],
+    variants: new Float32Array(MAX_DETAIL_SLOTS * 2),
+    looks: new Float32Array(MAX_DETAIL_SLOTS * 4),
+    soaks: new Float32Array(MAX_DETAIL_SLOTS),
+  }
 
   constructor() {
     this.canvas = document.createElement('canvas')

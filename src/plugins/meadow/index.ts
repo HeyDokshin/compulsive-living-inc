@@ -15,7 +15,20 @@
 import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
 import { cellsOf, growMeadow, hash, Kind, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
-import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, plumeShape, reedShape, shellShape, tuftShape, turfShape, weedShape, type Shape } from './shapes'
+import {
+  bloomShape,
+  bushShape,
+  cloverShape,
+  lilyShape,
+  pebbleShape,
+  plumeShape,
+  reedShape,
+  shellShape,
+  tuftShape,
+  turfShape,
+  weedShape,
+  type Shape,
+} from './shapes'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -401,7 +414,14 @@ export function migrateMeadow(data: unknown, from: number): MeadowSave {
 }
 
 /** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
-function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, number>, planted: ReadonlySet<number>, growing: Growing, out?: MeadowGround): MeadowGround {
+function readGround(
+  api: PluginApi,
+  cfg: Config,
+  took: ReadonlyMap<number, number>,
+  planted: ReadonlySet<number>,
+  growing: Growing,
+  out?: MeadowGround,
+): MeadowGround {
   const w = api.world
   const { sizeX, sizeZ } = w
   const n = sizeX * sizeZ

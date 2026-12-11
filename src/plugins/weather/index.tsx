@@ -622,14 +622,16 @@ class Crowns {
     const mat = new T.MeshBasicMaterial({ color: '#dce9f2', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide })
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uNow = this.now
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 out2;\nattribute float born;\nuniform float uNow;').replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 out2;\nattribute float born;\nuniform float uNow;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
         float life = (uNow - born) / ${CROWN_LIFE.toFixed(2)};
         transformed *= life < 1.0 ? 1.0 - life * life : 0.0;
         transformed.xz += out2 * 0.13 * life * step(life, 1.0);
         transformed.y += 0.42 * life * (1.0 - life) * step(life, 1.0);`,
-      )
+        )
     }
     mat.customProgramCacheKey = () => 'rain-crowns'
     this.mesh = api.render.add(new T.InstancedMesh(geo, api.render.stylize(mat), CROWNS))

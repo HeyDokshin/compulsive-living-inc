@@ -252,7 +252,15 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         }
         if (r.turf && grown > 0 && level && bare < 0.9) {
           const lush = 0.75 + 0.5 * p
-          push(Kind.Turf, x + 0.5, y, z + 0.5, Math.floor(hash(x, z, 180, seed) * 4) * (Math.PI / 2), r.turf * lush * height, patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed))
+          push(
+            Kind.Turf,
+            x + 0.5,
+            y,
+            z + 0.5,
+            Math.floor(hash(x, z, 180, seed) * 4) * (Math.PI / 2),
+            r.turf * lush * height,
+            patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
+          )
         }
         // where it is let be it goes to seed, in the taller patches first
         if (r.plumes && grown >= 1 && bare < 0.1 && hash(x, z, 181, seed) < r.plumes * Math.max(0, tall - 0.6) * r.density) {

@@ -311,7 +311,14 @@ class FloraView {
       [0.014, 0],
       [0, 0.014],
     ] as const)
-      tris.push({ at: [[-dx, 0, -dz], [dx, 0, dz], [0, STEM + 0.01, 0]], colors: [dark, dark, c] })
+      tris.push({
+        at: [
+          [-dx, 0, -dz],
+          [dx, 0, dz],
+          [0, STEM + 0.01, 0],
+        ],
+        colors: [dark, dark, c],
+      })
     for (const [a, long] of [
       [0.4, 0.2],
       [3.3, 0.16],
@@ -340,7 +347,14 @@ class FloraView {
         Math.sin(a) * along + Math.cos(a) * across,
       ]
       const root = point(0.02, 0, 0.005)
-      const rim = [point(0.06, 0.045, 0.02), point(0.11, 0.052, 0.034), point(0.145, 0.026, 0.044), point(0.145, -0.026, 0.044), point(0.11, -0.052, 0.034), point(0.06, -0.045, 0.02)]
+      const rim = [
+        point(0.06, 0.045, 0.02),
+        point(0.11, 0.052, 0.034),
+        point(0.145, 0.026, 0.044),
+        point(0.145, -0.026, 0.044),
+        point(0.11, -0.052, 0.034),
+        point(0.06, -0.045, 0.02),
+      ]
       for (let k = 0; k + 1 < rim.length; k++) tris.push({ at: [root, rim[k]!, rim[k + 1]!], colors: ['#c9bdb4', '#ffffff', '#ffffff'] })
     }
     const top: [number, number, number] = [0, STEM + 0.045, 0]

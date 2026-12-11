@@ -120,7 +120,14 @@ describe('materials as surfaces', () => {
     id: 'test:grass',
     layers: [
       { kind: 'fill', colors: ['#406020'] },
-      { kind: 'blades', colors: ['#305018', '#90c060'], scale: 6, relief: 1, params: { length: 2, width: 0.4 }, mask: { kind: 'blades', scale: 6, threshold: 0.1, softness: 0.05, params: { length: 2, width: 0.4 }, seed: 1 } },
+      {
+        kind: 'blades',
+        colors: ['#305018', '#90c060'],
+        scale: 6,
+        relief: 1,
+        params: { length: 2, width: 0.4 },
+        mask: { kind: 'blades', scale: 6, threshold: 0.1, softness: 0.05, params: { length: 2, width: 0.4 }, seed: 1 },
+      },
     ],
   })
   const size = 64

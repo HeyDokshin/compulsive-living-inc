@@ -255,7 +255,8 @@ describe('water depth and wet shores', () => {
       for (let v = 0; v < g.position.length / 3; v++) {
         const x = g.position[v * 3]! + cx * 16
         // (flat tops only: the heights of slopes differ)
-        if (g.normal[v * 3 + 1]! > 0.5) at.set(`${x.toFixed(2)},${g.position[v * 3 + 1]!.toFixed(2)},${g.position[v * 3 + 2]!.toFixed(2)}`, g.wetness![v * 2 + 1]!)
+        if (g.normal[v * 3 + 1]! > 0.5)
+          at.set(`${x.toFixed(2)},${g.position[v * 3 + 1]!.toFixed(2)},${g.position[v * 3 + 2]!.toFixed(2)}`, g.wetness![v * 2 + 1]!)
       }
       return at
     }

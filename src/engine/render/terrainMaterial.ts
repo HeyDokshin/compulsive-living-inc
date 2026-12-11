@@ -174,18 +174,9 @@ export function createTerrainMaterial(): MeshLambertMaterial {
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + GROUND_DECLS)
-      .replace(
-        '#include <color_fragment>',
-        `${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`,
-      )
-      .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>${GROUND_LIGHTS}`,
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>${GROUND_NORMALS}`,
-      )
+      .replace('#include <color_fragment>', `${GROUND_BLEND}${GROUND_CLIFF}${GROUND_LITTER}${GROUND_SHORE}${GROUND_PUDDLES}${GROUND_FROST}${GROUND_SNOW}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>${GROUND_LIGHTS}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${GROUND_NORMALS}`)
   }
   mat.customProgramCacheKey = () => 'terrain-round'
   return stylize(mat)
