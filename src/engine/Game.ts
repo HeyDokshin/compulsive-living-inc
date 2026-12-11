@@ -45,7 +45,7 @@ import { Options, type OptionDef } from './session/options'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
-import { applyUserSettings, deviceInfo, loadUserSettings, lowerQuality, resolveQuality, updateUserSettings } from './session/settings'
+import { applyUserSettings, autoFloor, deviceInfo, loadUserSettings, lowerQuality, resolveQuality, updateUserSettings } from './session/settings'
 import { Audio } from './audio/Audio'
 import { SoundDefSchema, type SoundDef } from './audio/defs'
 import { Particles } from './fx/Particles'
@@ -429,8 +429,10 @@ export class Game {
     this.renderer.onTooSlow = () => {
       const s = loadUserSettings()
       if (s.quality !== 'auto') return
-      const lower = lowerQuality(resolveQuality(s, deviceInfo(this)))
-      if (!lower) return
+      const device = deviceInfo(this)
+      const now = resolveQuality(s, device)
+      const lower = lowerQuality(now)
+      if (!lower || now === autoFloor(device)) return
       log.info(`frames run late: quality down to ${lower}`)
       updateUserSettings(this, { autoQuality: lower })
     }

@@ -11,6 +11,11 @@
     { wave: 'triangle', freq: 190, freqEnd: 120, duration: 0.12, gain: 0.3 },
     { wave: 'noise', duration: 0.04, gain: 0.16, filter: { type: 'bandpass', freq: 2200, q: 1.2 } },
   ] },
+  { id: 'nature:fell', volume: 0.9, pitchJitter: 0.06, layers: [
+    { wave: 'triangle', freq: 150, freqEnd: 60, duration: 0.35, gain: 0.3 },
+    { wave: 'noise', duration: 0.7, attack: 0.05, gain: 0.2, filter: { type: 'lowpass', freq: 1600, freqEnd: 400 } },
+    { wave: 'sine', delay: 0.45, freq: 90, freqEnd: 45, duration: 0.25, gain: 0.35 },
+  ] },
   { id: 'nature:rock_hit', volume: 0.8, pitchJitter: 0.1, layers: [
     { wave: 'sine', freq: 950, freqEnd: 720, duration: 0.09, gain: 0.18 },
     { wave: 'noise', duration: 0.05, gain: 0.14, filter: { type: 'highpass', freq: 2000 } },

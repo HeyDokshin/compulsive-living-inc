@@ -106,7 +106,7 @@ const Config = z.object({
   /** Holding the use key or the left mouse button: bugs don't notice. */
   sneakSpeed: z.number().min(0.2).max(6).default(1.2).meta({ label: 'sneak speed', step: 0.1 }),
   walkSpeed: z.number().min(0.5).max(12).default(2.4).meta({ label: 'walk speed', step: 0.1 }),
-  runSpeed: z.number().min(0.5).max(20).default(4.4).meta({ label: 'run speed', step: 0.1 }),
+  runSpeed: z.number().min(0.5).max(20).default(3.3).meta({ label: 'run speed', step: 0.1 }),
   /** How quickly the character reaches its speed (gentle start). */
   acceleration: z.number().min(1).max(60).default(6).meta({ step: 0.5 }),
   /** How quickly the character slows down when you let go. */
@@ -261,6 +261,7 @@ export default definePlugin({
       body.y = Math.max(floor, y)
     }
     // Reuse the player restored from a save (or kept across a hot reload); otherwise create one.
+    const speedCtx: { entity: Entity; gait: Gait } = { entity: {}, gait: 'walk' }
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
@@ -299,7 +300,9 @@ export default definePlugin({
             (api.input.isDown(keys.run) || st.clickRun
               ? 'run'
               : (pace.gait(performance.now() / 1000, api.input.isDown(keys.pace)) ?? (st.useHeld || dragging ? 'sneak' : 'walk')))
-          const speed = gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed
+          speedCtx.entity = e
+          speedCtx.gait = gait
+          const speed = api.hooks.run('movement:speed', gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed, speedCtx)
           let tx = 0
           let tz = 0
           if (mag > 0.01) {

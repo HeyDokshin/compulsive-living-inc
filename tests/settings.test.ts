@@ -60,6 +60,9 @@ describe('auto quality', () => {
   })
   it("keeps what it settled on, and the player's own choice over it", () => {
     expect(resolveQuality({ quality: 'auto', autoQuality: 'medium' }, gpu)).toBe('medium')
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'low' }, gpu)).toBe('medium') // a computer keeps its shadows
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'low' }, { ...gpu, touch: true })).toBe('low')
+    expect(resolveQuality({ quality: 'low' }, gpu)).toBe('low')
     expect(resolveQuality({ quality: 'ultra', autoQuality: 'low' }, { ...gpu, software: true })).toBe('ultra')
   })
   it('steps down one level at a time, stopping at low', () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { chooseSpots, growToday } from '../src/plugins/weeds/spots'
 
@@ -29,5 +30,14 @@ describe('weeds', () => {
     expect(growToday(0, 6, 40)).toBe(6)
     expect(growToday(37, 6, 40)).toBe(3)
     expect(growToday(45, 6, 40)).toBe(0)
+  })
+})
+
+describe('weeds and things lying in them', () => {
+  const priority = (file: string, id: string) => Number(new RegExp(`id: '${id}',[^}]*?priority: (-?\\d+)`).exec(readFileSync(file, 'utf8'))?.[1])
+  it('the weed is pulled first, then what lies there is picked up', () => {
+    const pickup = priority('src/plugins/items/index.tsx', 'items:pickup')
+    expect(pickup).toBeGreaterThan(0)
+    expect(priority('src/plugins/weeds/index.ts', 'weeds:pull')).toBeGreaterThan(pickup)
   })
 })

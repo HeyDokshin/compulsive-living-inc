@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DEFAULT_LIGHT_KEYS } from './render/dayCycle'
+import { TREE_LOD_DISTANCE } from './render/lod'
 
 /** Engine settings — tune live in the debug panel, persisted to config/engine.json5. */
 export const EngineConfigSchema = z.object({
@@ -224,6 +225,8 @@ export const EngineConfigSchema = z.object({
           merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
         })
         .prefault({}),
+      /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
+      lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
       vegetation: z
         .object({

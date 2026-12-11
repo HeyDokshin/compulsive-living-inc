@@ -13,6 +13,8 @@ export interface TreeState {
   /** Wood taken today, and which day that counter belongs to. */
   wood: number
   woodDay: number
+  /** Blows towards felling it, today (same day as the wood). */
+  cuts?: number
 }
 
 export interface GrowthRules {
@@ -53,7 +55,7 @@ export function liveDay(t: TreeState, day: number, bearsFruit: boolean, rules = 
   }
   // a new date only: going back to a day already lived doesn't grow the wood back
   if (day > t.woodDay) {
-    t.wood = 0
+    t.wood = t.cuts = 0
     t.woodDay = day
   }
   return changed
@@ -72,10 +74,21 @@ export function shake(t: TreeState, today: number, rules = DEFAULT_RULES): numbe
 export function chop(t: TreeState, today: number, rules = DEFAULT_RULES): boolean {
   if (t.stage < 2) return false
   if (today > t.woodDay) {
-    t.wood = 0
+    t.wood = t.cuts = 0
     t.woodDay = today
   }
   if (t.wood >= rules.woodPerDay) return false
   t.wood++
   return true
+}
+
+/** A blow of someone strong enough to fell it: true on the one it falls at (`blows` in a day). */
+export function cut(t: TreeState, today: number, blows: number): boolean {
+  if (t.stage < 2) return false
+  if (today > t.woodDay) {
+    t.wood = t.cuts = 0
+    t.woodDay = today
+  }
+  t.cuts = (t.cuts ?? 0) + 1
+  return t.cuts >= blows
 }

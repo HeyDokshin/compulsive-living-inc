@@ -4,7 +4,8 @@
  * with the seasons. Everything advances on `time:day`, including days missed while away.
  */
 import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
-import { DEFAULT_RULES, chop, liveDay, newTree, shake, type GrowthRules, type TreeState } from './growth'
+import { DEFAULT_RULES, chop, cut, liveDay, newTree, shake, type GrowthRules, type TreeState } from './growth'
+import { cellRandom, lookAt, pickWeighted } from './looks'
 
 export interface TreeKind extends RegistryEntry {
   name: string
@@ -13,6 +14,10 @@ export interface TreeKind extends RegistryEntry {
   exotic: boolean
   fruitModel?: string
   sapling?: string
+  /** Rigs it may look like (one by where it stands). */
+  looks: string[]
+  /** How often it grows wild, beside the other kinds without fruit (0 = never by itself). */
+  weight: number
   /** Canopy palette per season (chars l, d, h). */
   seasons?: Partial<Record<Season, Record<string, string>>>
 }
@@ -25,6 +30,8 @@ const TreeSchema = z.looseObject({
   exotic: z.boolean().default(false),
   fruitModel: z.string().optional(),
   sapling: z.string().optional(),
+  looks: z.array(z.string()).default([]),
+  weight: z.number().min(0).default(0),
   seasons: z.object({ spring: Canopy, summer: Canopy, autumn: Canopy, winter: Canopy }).optional(),
 })
 
@@ -33,6 +40,8 @@ declare module '@sdk' {
     tree?: TreeState
     rock?: { hits: number; day: number }
     digSpot?: Record<string, never>
+    /** What a felled tree leaves. */
+    stump?: Record<string, never>
   }
   interface GameEvents {
     /** A blow of a shovel or an axe broke something off a rock (`at`: where it landed). */
@@ -43,18 +52,19 @@ declare module '@sdk' {
   }
 }
 
+// l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3' },
-  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478' },
-  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6' },
+  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3' },
+  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78' },
+  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3' },
 }
 
 const Config = z.object({
   trees: z.number().int().min(0).max(300).default(48).meta({ step: 1 }),
-  /** Share of oaks (no fruit); the rest are mostly the island's native fruit. */
-  oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'oak share', step: 0.05 }),
+  /** Share of wild trees (no fruit); the rest are mostly the island's native fruit. */
+  oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'wild share', step: 0.05 }),
   /** Of the fruit trees, how many bear a non-native fruit. */
   foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
   /** How thick a trunk and a rock are to one walking past (blocks from the middle). */
@@ -96,6 +106,13 @@ const Config = z.object({
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
   daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
   fruitDays: z.number().int().min(1).max(30).default(DEFAULT_RULES.fruitDays).meta({ label: 'days to regrow fruit', step: 1 }),
+  /** Felling a tree: so many blows of an axe by someone who has eaten (`energy`), so many portions spent. */
+  fell: z
+    .object({
+      blows: z.number().int().min(1).max(20).default(3).meta({ step: 1 }),
+      cost: z.number().int().min(0).max(10).default(1).meta({ step: 1 }),
+    })
+    .prefault({}),
   woodPerDay: z.number().int().min(1).max(20).default(DEFAULT_RULES.woodPerDay).meta({ label: 'wood per tree per day', step: 1 }),
 })
 type Config = z.infer<typeof Config>
@@ -130,10 +147,12 @@ export default definePlugin({
         growDay: z.number(),
         wood: z.number().int(),
         woodDay: z.number(),
+        cuts: z.number().int().optional(),
       }),
     )
     api.components.define('rock', z.object({ hits: z.number().int(), day: z.number() }))
     api.components.define('digSpot', obj)
+    api.components.define('stump', obj)
 
     // Trees and rocks carry a `blocker` component: the engine makes characters walk around them.
     const blocked = {
@@ -145,7 +164,7 @@ export default definePlugin({
     api.hooks.tap('movement:round', (r, { x, z }) => {
       if (r) return r
       const e = api.world.blockerAt(x, z)
-      return e?.tree ? cfg.girth.trunk : e?.rock ? cfg.girth.rock : r
+      return e?.tree || e?.stump ? cfg.girth.trunk : e?.rock ? cfg.girth.rock : r
     })
     const cellKey = (x: number, z: number) => `${x},${z}`
 
@@ -157,17 +176,18 @@ export default definePlugin({
     let seasonOverride: Season | undefined
     const updateTree = (e: Entity) => {
       const t = e.tree!
+      const at = e.transform
       const kind = kinds.get(t.kind)
       const season = seasonOverride ?? api.time.season
       const palette = { ...SEASON_CANOPY[season], ...kind?.seasons?.[season] }
       const fruit = kind?.fruitModel ?? 'nature:none'
-      const show = (n: number) => (t.fruit >= n && season !== 'winter' ? fruit : 'nature:none')
+      const show = (n: number) => (t.fruit >= n ? fruit : 'nature:none')
       e.model =
         t.stage === 0
-          ? { shape: 'rig', ref: 'nature:sapling', size: [1, 1, 1], color: '#ccc', anchor: 'bottom', instanced: true }
+          ? { shape: 'rig', ref: 'nature:sapling', size: [1, 1, 1], color: '#ccc', anchor: 'bottom', palette, instanced: true }
           : {
               shape: 'rig',
-              ref: 'nature:tree',
+              ref: (at && kind && lookAt(kind.looks, Math.floor(at.x), Math.floor(at.z))) || 'nature:tree',
               size: [1, 1, 1],
               color: '#ccc',
               anchor: 'bottom',
@@ -219,6 +239,9 @@ export default definePlugin({
       },
     })
 
+    /** Kinds that grow by themselves and bear nothing. */
+    const wildKinds = () => kinds.all().filter((k) => !k.fruitItem && k.weight > 0)
+
     // --- world generation ---------------------------------------------------------------------
     let planned: Planned = { trees: [], rocks: [] }
     api.registry('worldgen').register({
@@ -232,7 +255,7 @@ export default definePlugin({
         const fruitKinds = kinds.all().filter((k) => k.fruitItem)
         const local = fruitKinds.filter((k) => !k.exotic)
         const native = local.length ? local[Math.floor(rng() * local.length)]!.id : undefined
-        const oak = kinds.all().find((k) => !k.fruitItem)?.id
+        const wild = wildKinds()
         const edge = api.engineConfig.placement.edge
         const stand = (x: number, z: number) => {
           const i = ctx.index(x, z)
@@ -263,7 +286,7 @@ export default definePlugin({
           if (grove(x * 0.06, z * 0.06) < -0.15 && rng() < 0.85) continue // trees grow in groves
           taken.add(`${x},${z}`)
           const r = rng()
-          let kind = oak ?? native
+          let kind = pickWeighted(wild, rng())?.id ?? native
           if (native && r > cfg.oakShare) kind = rng() < cfg.foreignShare ? fruitKinds[Math.floor(rng() * fruitKinds.length)]!.id : native
           if (kind) trees.push({ x, y: ctx.heightMap[i]!, z, kind })
         }
@@ -284,7 +307,7 @@ export default definePlugin({
     })
 
     const despawnAll = () => {
-      for (const c of ['tree', 'rock', 'digSpot'] as const) for (const e of [...api.entities.world.with(c)]) api.entities.despawn(e)
+      for (const c of ['tree', 'rock', 'digSpot', 'stump'] as const) for (const e of [...api.entities.world.with(c)]) api.entities.despawn(e)
     }
     const spawnPlanned = () => {
       const today = api.time.dayIndex
@@ -343,10 +366,29 @@ export default definePlugin({
       }
     }
 
-    api.save.register<{ seeded: boolean }>({ version: 1, save: () => ({ seeded: true }), load: () => undefined })
+    // version 1 knew one wild kind only (the first one): some of its trees become the others
+    let oneKind = false
+    api.save.register<{ seeded: boolean; oneKind?: boolean }>({
+      version: 2,
+      save: () => ({ seeded: true }),
+      load: (d) => void (oneKind = !!d.oneKind),
+      migrate: (d) => ({ ...(d as { seeded: boolean }), oneKind: true }),
+    })
+    const mixWild = () => {
+      const wild = wildKinds()
+      for (const e of api.entities.world.with('tree', 'transform')) {
+        if (e.tree.kind !== wild[0]?.id) continue
+        const x = Math.floor(e.transform.x)
+        const z = Math.floor(e.transform.z)
+        e.tree.kind = pickWeighted(wild, cellRandom(x, z, 1))!.id
+        updateTree(e)
+      }
+    }
     let live = false
     api.events.on('session:started', () => {
       live = true
+      if (oneKind) mixWild()
+      oneKind = false
       // New island, or an older save from before this plugin existed: plant it now.
       if (!api.save.hasData && ![...api.entities.world.with('tree')].length) {
         spawnPlanned()
@@ -429,14 +471,52 @@ export default definePlugin({
       particles: 'nature:chips',
       run: (ctx) => {
         const e = ctx.target!
+        const today = api.time.dayIndex
         startWobble(e)
-        if (!chop(e.tree!, api.time.dayIndex, rules())) {
-          api.ui.toast('Сегодня это дерево уже отдало всю древесину')
+        const gave = chop(e.tree!, today, rules())
+        if (gave) {
+          const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
+          items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        }
+        // one who has eaten brings it down; hungry, one only gathers its wood
+        const meter = api.services.has('energy:meter') ? api.services.get('energy:meter') : null
+        if (!meter || meter.eaten(ctx.actor) < cfg.fell.cost) {
+          if (!gave) api.ui.toast('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить')
           return
         }
-        const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
-        items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        if (cut(e.tree!, today, cfg.fell.blows)) {
+          meter.spend(ctx.actor, cfg.fell.cost)
+          fell(e, ctx.actor)
+        }
       },
+    })
+    /** Down it comes: what hung on it lies about, a stump is left. */
+    const fell = (e: Entity, by: Entity) => {
+      const t = { ...e.transform! }
+      const kind = kinds.get(e.tree!.kind)
+      const n = shake(e.tree!, api.time.dayIndex, rules())
+      leaves(e)
+      api.audio.play('nature:fell', { at: t })
+      const cells = n ? freeCellsAround(api, e, blocked, n) : []
+      wobble.delete(e)
+      api.entities.despawn(e)
+      api.entities.spawn('nature:stump', { transform: t })
+      const fruit = kind?.fruitItem
+      if (!fruit) return
+      for (let i = 0; i < n; i++) {
+        const at = cells.length ? cells[i % cells.length]! : feet(by)
+        items().spawnDrop(fruit, 1, at.x + 0.5, at.y, at.z + 0.5)
+      }
+    }
+    interactions.register({
+      id: 'nature:dig_stump',
+      tool: '#core:shovels',
+      entity: 'stump',
+      priority: 40,
+      label: 'Выкопать пень',
+      sound: 'core:dig',
+      particles: 'core:clods',
+      run: (ctx) => api.entities.despawn(ctx.target!),
     })
     interactions.register({
       id: 'nature:dig_up',

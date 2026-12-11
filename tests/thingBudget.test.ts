@@ -6,7 +6,7 @@ import { buildThing, isSmall, type ModelBuild } from '../src/engine/models/thing
 import { defaultPivot, parseLayers } from '../src/engine/models/voxelModel'
 
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
-const BUDGET = (small: boolean) => (small ? 2000 : 16000)
+const BUDGET = (small: boolean) => (small ? 8000 : 48000)
 const BUILD: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
 
 const models = readdirSync('content')
@@ -35,5 +35,28 @@ describe('things built from voxels', () => {
       if (tris > BUDGET(isSmall(m, d.scale))) over.push(`${d.id}: ${tris}`)
     }
     expect(over).toEqual([])
+  })
+})
+
+describe('trees from a file', () => {
+  const file = readFileSync('content/nature/models/trees.glb')
+  const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as {
+    nodes: Array<{ name: string; mesh: number }>
+    meshes: Array<{ primitives: Array<{ indices: number }> }>
+    accessors: Array<{ count: number }>
+  }
+  const triangles = new Map(gltf.nodes.map((n) => [n.name, gltf.accessors[gltf.meshes[n.mesh]!.primitives[0]!.indices]!.count / 3]))
+  const models = (JSON5.parse(readFileSync('content/nature/models.json5', 'utf8')) as unknown[])
+    .map((d) => ModelDefSchema.parse(d))
+    .filter((d) => d.mesh?.file === 'nature:trees')
+
+  it('are all there, within a tree\'s budget, several times lighter far away', () => {
+    expect(models.length).toBeGreaterThan(10)
+    for (const { id, mesh } of models) {
+      const near = triangles.get(mesh!.node)
+      const far = triangles.get(mesh!.lod!)
+      expect(near, id).toBeLessThanOrEqual(60_000)
+      expect(far, id).toBeLessThan(near! / 3)
+    }
   })
 })

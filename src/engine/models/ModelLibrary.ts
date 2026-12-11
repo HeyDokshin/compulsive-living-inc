@@ -38,7 +38,7 @@ import { addShutters } from './shutters'
 import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryData, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
-import { MeshLibrary, type MeshModel } from './MeshLibrary'
+import { leafMaterial, MeshLibrary, type MeshModel } from './MeshLibrary'
 
 const log = createLogger('models')
 
@@ -564,8 +564,10 @@ export class ModelLibrary {
       const { geo, key } = this.geometry(id, model, pivot, palette, def)
       if (!geo.index!.count) return
       const fullKey = pattern ? `${key}|${JSON.stringify(pattern)}` : key
-      const lod = this.lodGeometry(model, pivot, palette, def, undefined, geo, fullKey)
-      cb(geo, def.scale, fullKey, this.materialOf(id, def, geo, pattern), lod)
+      const lod = this.lodGeometry(id, model, pivot, palette, def, undefined, geo, fullKey)
+      const look = leafKey(def, palette)
+      if (look && lod) lod.key += look
+      cb(geo, def.scale, fullKey + look, this.materialOf(id, def, geo, pattern, palette), lod)
     })
   }
 
@@ -596,14 +598,18 @@ export class ModelLibrary {
       this.withModel(modelId, (model, def) => {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
         if (!geo.index!.count) return
-        const lod = this.lodGeometry(model, part.pivot, opts.palette, def, rig.round, geo, key)
-        cb(geo, scale, key, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], this.materialOf(modelId, def, geo), where, lod)
+        const lod = this.lodGeometry(modelId, model, part.pivot, opts.palette, def, rig.round, geo, key)
+        const look = leafKey(def, opts.palette)
+        if (look && lod) lod.key += look
+        const material = this.materialOf(modelId, def, geo, undefined, opts.palette)
+        cb(geo, scale, key + look, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], material, where, lod)
       })
     }
   }
 
   /** Build a coarse distance-LOD proxy (~4–5× fewer triangles) for high-poly instanced smooth/SDF models (E7). */
   private lodGeometry(
+    id: string,
     model: VoxelModel,
     pivot: [number, number, number],
     palette: Record<string, string> | undefined,
@@ -612,7 +618,15 @@ export class ModelLibrary {
     baseGeo: BufferGeometry,
     baseKey: string,
   ): { geo: BufferGeometry; key: string } | undefined {
-    if (def.mesh || !this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    if (def.mesh) {
+      const far = this.meshModels.get(id)?.lod
+      if (!far) return undefined
+      const key = `${baseKey}|lod`
+      let geo = this.geometries.get(key)
+      if (!geo) this.geometries.set(key, (geo = far.clone().translate(-pivot[0], -pivot[1], -pivot[2])))
+      return { geo, key }
+    }
+    if (!this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
     let lodGeo = this.geometries.get(lodKey)
     if (!lodGeo) {
@@ -640,8 +654,19 @@ export class ModelLibrary {
   }
 
   /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */
-  private materialOf(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern): Material {
-    if (def.mesh) return this.meshModels.get(id)?.material ?? this.material
+  private materialOf(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern, palette?: Record<string, string>): Material {
+    if (def.mesh) {
+      const own = this.meshModels.get(id)
+      const look = leafKey(def, palette)
+      if (!own || !look) return own?.material ?? this.material
+      const key = id + look
+      let m = this.fabricMaterials.get(key)
+      if (!m) {
+        const l = palette!.l!
+        this.fabricMaterials.set(key, (m = leafMaterial(own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
+      }
+      return m
+    }
     const fabric = this.fabricSlots(def, geo)
     const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
@@ -759,11 +784,16 @@ export class ModelLibrary {
   ): Mesh | null {
     const { geo } = this.geometry(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
-    const mesh = new Mesh(geo, this.materialOf(id, def, geo, pattern))
+    const mesh = new Mesh(geo, this.materialOf(id, def, geo, pattern, palette))
     mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
     mesh.receiveShadow = true
     return mesh
   }
+}
+
+/** What tells a tree in these leaves from the same one in others ('' where leaves keep the picture's colours). */
+function leafKey(def: ModelDef, palette?: Record<string, string>): string {
+  return def.mesh?.leaf && palette?.l ? `|leaf:${palette.l},${palette.tint ?? ''}` : ''
 }
 
 /** A rare pattern over a model (see ModelSpec.pattern). */
