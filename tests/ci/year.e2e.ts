@@ -5,6 +5,7 @@
  * - going back and forward again over days already lived pays nothing twice (the morning post,
  *   checked with a letter every morning, keeps its count; the island's one-time claims don't repeat);
  * - the save stays a sensible size and no plugin throws.
+ * The picture isn't drawn (the other walks look at it): a software GPU would take nearly all of the time.
  */
 import { expect, test } from '@playwright/test'
 import { offline } from '../e2e/offline'
@@ -40,6 +41,14 @@ test('a year of days, back and forth, saves and loads', async ({ page, browserNa
   await page.waitForFunction(() => typeof game !== 'undefined' && !!game.sessions, null, { timeout: 180_000 })
   await page.evaluate(() => game.title.create({ name: 'Год', player: 'Тест', seed: 21, intro: false }))
   await settled(page, null)
+  // the island has come up and been drawn: from here only its days matter (every system still runs each frame)
+  const still = await page.evaluate(() => {
+    const gl = Object.values(game.renderer as object).find((v) => (v as { isWebGLRenderer?: boolean } | null)?.isWebGLRenderer) as
+      { render(): void } | undefined
+    if (gl) gl.render = () => {}
+    return !!gl
+  })
+  expect(still, 'the WebGL renderer is found').toBe(true)
   // a letter from a neighbour every morning: the post shows at once if a morning pays twice.
   // Neighbours write to friends they've met (two hearts and more): everyone is one from the start.
   await page.evaluate(async () => {
