@@ -65,6 +65,8 @@ const BANK_OUT = 0.42
 const RUN_UP = 1
 /** The ground is dry this far above the water (blocks). */
 const DRY = 0.7
+/** Water shallower than this (blocks) thins out to nothing. */
+const FILM = 0.22
 /** Shores' edges bend over this far (blocks). */
 const SHORE_WIDTH = 0.48
 
@@ -253,26 +255,27 @@ export function meshLand(input: LandInput): MeshOutput {
   const wet = { under: 0, near: 0 }
   /**
    * How deep under water a point is (negative: how far above it, so that between two points it passes 0
-   * right at the waterline), and how close the water is (½ at it and under it).
+   * right at the waterline), and how close the water is (½ at it and under it): the share of water in
+   * the three blocks round, so a staircase of cells reads as one soft line.
    */
   const wetAt = (px: number, h: number, pz: number): void => {
     wet.under = -DRY
     wet.near = 0
     const cx = Math.floor(px)
     const cz = Math.floor(pz)
-    for (let z = cz - 1; z <= cz + 1; z++)
-      for (let x = cx - 1; x <= cx + 1; x++) {
+    for (let z = cz - 2; z <= cz + 2; z++)
+      for (let x = cx - 2; x <= cx + 2; x++) {
         if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
+        // how much of the cell lies within a block and a half
+        const w = Math.max(0, Math.min(1, 2 - Math.abs(x + 0.5 - px))) * Math.max(0, Math.min(1, 2 - Math.abs(z + 0.5 - pz)))
+        if (w <= 0) continue
         const i = x + pad + (z + pad) * PX
         const s = surfOf[i]!
         if (!(h >= bedOf[i]! - 0.01) || h > s + DRY) continue
-        wet.under = Math.max(wet.under, s - h)
-        if (h >= s) {
-          const d = Math.hypot(Math.max(x - px, 0, px - x - 1), Math.max(z - pz, 0, pz - z - 1))
-          wet.near = Math.max(wet.near, 0.5 * (1 - d) * (1 - Math.max(0, h - s - 0.15) / 0.55))
-        }
+        if (Math.abs(x - cx) <= 1 && Math.abs(z - cz) <= 1) wet.under = Math.max(wet.under, s - h)
+        wet.near += (w / 9) * (1 - Math.max(0, h - s - 0.15) / 0.55)
       }
-    if (wet.under > 0) wet.near = 0.5
+    wet.near = wet.under > 0 ? 0.5 : Math.min(0.5, wet.near)
   }
 
   const push = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
@@ -630,7 +633,13 @@ export function meshLand(input: LandInput): MeshOutput {
       const shore = around(x, z, landAt)
       water.position.push(x, h, z)
       water.normal.push(nx, ny, nz)
-      water.color.push(1, 1, 1)
+      // how far the water stands over the ground drawn at its edge: it thins out to nothing right where
+      // the sand comes through (the land's own outline and bend, see `bend`)
+      const d = measure(masks, x, z).d
+      const t = Math.max(0, 1 - d / SHORE_WIDTH)
+      const over =
+        p.shoreDrop - LIQUID_INSET + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / Math.max(0.1, p.shoreLean)) - swellAt(ox + x, oz + z, swell, swellScale)
+      water.color.push(Math.max(0, Math.min(1, over / FILM)), 1, 1)
       water.detail.push(shore)
       // the bed runs up to the shore: shallower the more land is round about
       water.wetness.push(Math.max(0.02, around(x, z, depthAt) * (1 - Math.min(1, shore * 1.7))), shore)

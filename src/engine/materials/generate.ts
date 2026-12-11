@@ -191,6 +191,37 @@ export function pattern(a: PatternArgs, u0: number, v0: number, res: number): nu
       const dome = q < 1 ? Math.sqrt(1 - q * q) : 0
       return Math.min(1, dome * 2.5) * (0.45 + 0.55 * c.id)
     }
+    case 'blades': {
+      // short tapered strokes lying every way (grass, straw): those on top hide the ones below
+      const reach = Math.max(1, Math.ceil(p.length ?? 1.4))
+      const x = u * n
+      const y = v * n
+      const cx = Math.floor(x)
+      const cy = Math.floor(y)
+      let top = -1
+      let out = 0
+      for (let gy = cy - reach; gy <= cy + reach; gy++)
+        for (let gx = cx - reach; gx <= cx + reach; gx++) {
+          const wx = mod(gx, n)
+          const wy = mod(gy, n)
+          const rank = hash2(wx, wy, a.seed)
+          if (rank <= top || rank > (p.fill ?? 1)) continue
+          const turn = ((p.angle ?? 0) + (hash2(wx, wy, a.seed + 13) - 0.5) * (p.spread ?? 1)) * Math.PI * 2
+          const long = (p.length ?? 1.4) * (0.6 + 0.4 * hash2(wx, wy, a.seed + 29))
+          const dx = x - gx - hash2(wx, wy, a.seed + 41)
+          const dy = y - gy - hash2(wx, wy, a.seed + 53)
+          const t = (dx * Math.cos(turn) + dy * Math.sin(turn)) / long
+          if (t < 0 || t > 1) continue
+          // bent to one side, thinning to its tip
+          const side = dy * Math.cos(turn) - dx * Math.sin(turn) - (hash2(wx, wy, a.seed + 67) - 0.5) * (p.bend ?? 0.5) * t * t
+          const half = ((p.width ?? 0.22) / 2) * (1 - t * t * 0.85)
+          if (Math.abs(side) > half) continue
+          top = rank
+          // darker at its root, lighter to the tip, a crease along the middle
+          out = (0.3 + 0.7 * t) * (0.62 + 0.38 * hash2(wx, wy, a.seed + 83)) * (1 - 0.22 * (side > 0 ? 1 : 0))
+        }
+      return 0.5 + (out - 0.5) * fineness(n * 1.5, res)
+    }
     case 'strata': {
       // horizontal layers of rock, wavy, each band its own shade
       const bands = Math.max(1, Math.round(p.bands ?? n))
@@ -437,13 +468,9 @@ interface PreparedLayer {
 
 // ---------- the renderer ------------------------------------------------------------------------
 
-/**
- * Render a material into `size`×`size` RGBA pixels (row 0 = top). Seamless when tiled.
- * `out` is reused when given and large enough.
- */
-export function renderMaterial(def: MaterialDef, size: number, out?: Uint8ClampedArray): Uint8ClampedArray {
+/** A material's layers laid over each other: its colors (sRGB 0…1) and height, not lit yet. */
+function layerUp(def: MaterialDef, size: number): { r: Float32Array; g: Float32Array; b: Float32Array; height: Float32Array } {
   const n = size * size
-  const pixels = out && out.length >= n * 4 ? out : new Uint8ClampedArray(n * 4)
   const layers: PreparedLayer[] = def.layers.map((l) => ({ def: l, ramp: l.colors.map(parseHex), mask: l.mask }))
   const r = new Float32Array(n)
   const g = new Float32Array(n)
@@ -502,6 +529,17 @@ export function renderMaterial(def: MaterialDef, size: number, out?: Uint8Clampe
     }
   }
 
+  return { r, g, b, height }
+}
+
+/**
+ * Render a material into `size`×`size` RGBA pixels (row 0 = top). Seamless when tiled.
+ * `out` is reused when given and large enough.
+ */
+export function renderMaterial(def: MaterialDef, size: number, out?: Uint8ClampedArray): Uint8ClampedArray {
+  const n = size * size
+  const pixels = out && out.length >= n * 4 ? out : new Uint8ClampedArray(n * 4)
+  const { r, g, b, height } = layerUp(def, size)
   // Bake light and shade from the relief: light from the top left, soft occlusion in the grooves.
   const shading = def.shading
   const occl = def.occlusion
@@ -544,4 +582,57 @@ export function renderMaterial(def: MaterialDef, size: number, out?: Uint8Clampe
     }
   }
   return pixels
+}
+
+/** A material as a surface for the game to light: see `renderSurface`. */
+export interface Surface {
+  /** How its color differs from its average (128 = as the average), and its height (around 128). */
+  color: Uint8ClampedArray<ArrayBuffer>
+  /** Its normal (x, y around 128) and how open it is (blue: 255, darker in grooves). */
+  normal: Uint8ClampedArray<ArrayBuffer>
+}
+
+/** Render a material unlit, `size`×`size` (row 0 first): the ground gives it its own color and the sun its light. */
+export function renderSurface(def: MaterialDef, size: number): Surface {
+  const n = size * size
+  const { r, g, b, height } = layerUp(def, size)
+  const color = new Uint8ClampedArray(n * 4)
+  const normal = new Uint8ClampedArray(n * 4)
+  const mean = [0, 0, 0, 0]
+  for (let i = 0; i < n; i++) {
+    mean[0]! += r[i]! / n
+    mean[1]! += g[i]! / n
+    mean[2]! += b[i]! / n
+    mean[3]! += height[i]! / n
+  }
+  let spread = 0
+  for (let i = 0; i < n; i++) spread += (height[i]! - mean[3]!) ** 2 / n
+  // two deviations either way fill the range
+  spread = Math.max(1e-4, Math.sqrt(spread) * 4)
+  const dev = (v: number, m: number) => (128 * v) / Math.max(0.02, m)
+  const slope = size / 24
+  const reach = Math.max(1, Math.round(size / 48))
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const k = y * size + x
+      const o = k * 4
+      color[o] = dev(r[k]!, mean[0]!)
+      color[o + 1] = dev(g[k]!, mean[1]!)
+      color[o + 2] = dev(b[k]!, mean[2]!)
+      color[o + 3] = 128 + ((height[k]! - mean[3]!) / spread) * 255
+      const dx = (height[y * size + mod(x + 1, size)]! - height[y * size + mod(x - 1, size)]!) * slope * 0.5 * def.shading
+      const dy = (height[mod(y + 1, size) * size + x]! - height[mod(y - 1, size) * size + x]!) * slope * 0.5 * def.shading
+      const nl = Math.hypot(dx, dy, 1)
+      const around =
+        (height[y * size + mod(x - reach, size)]! +
+          height[y * size + mod(x + reach, size)]! +
+          height[mod(y - reach, size) * size + x]! +
+          height[mod(y + reach, size) * size + x]!) /
+        4
+      normal[o] = 128 - (dx / nl) * 127
+      normal[o + 1] = 128 - (dy / nl) * 127
+      normal[o + 2] = 255 * (1 - clamp01((around - height[k]!) * def.occlusion))
+      normal[o + 3] = 255
+    }
+  return { color, normal }
 }

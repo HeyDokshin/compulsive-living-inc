@@ -4,14 +4,31 @@
  * in the weather's wind and parting around whoever walks through. The grass takes the season's
  * colours, hides under the snow, and shrinks into the ground's colour as the camera pulls back.
  *
+ * Grass pulled up grows back over the days, and the lawns stand taller and go to seed with the year
+ * (`growth.ts`).
+ *
  * The meadow follows from the world (`scatter.ts`, a hash per cell and the seed): only what was taken
- * from it (grass, pebbles, bushes and flowers dug up) and the bushes planted are saved.
+ * from it (pebbles, bushes and flowers dug up; grass still growing back) and the bushes planted are saved.
  * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
 import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
 import { cellsOf, growMeadow, hash, Kind, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
-import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, tuftShape, weedShape, type Shape } from './shapes'
+import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
+import {
+  bloomShape,
+  bushShape,
+  cloverShape,
+  lilyShape,
+  pebbleShape,
+  plumeShape,
+  reedShape,
+  shellShape,
+  tuftShape,
+  turfShape,
+  weedShape,
+  type Shape,
+} from './shapes'
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -95,6 +112,40 @@ const Config = z.object({
       models: z.array(z.string()).default(['meadow:weed', 'meadow:weed_dark']),
     })
     .prefault({}),
+  /** Short grass all over the lawns: blades per cell at full vegetation (none at the lowest), their height, and through the year (a share of it, in the middle of each month). */
+  turf: z
+    .object({
+      blades: z.number().int().min(0).max(64).default(24).meta({ step: 1 }),
+      /** Vegetation density up to which there is none, and from which there is all of it. */
+      from: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+      full: z.number().min(0).max(2).default(1.25).meta({ step: 0.05 }),
+      height: z.number().min(0.02).max(0.6).default(0.16).meta({ step: 0.01 }),
+      year: z.array(z.number().min(0).max(2)).length(12).default([0.5, 0.5, 0.65, 0.85, 1, 1.1, 1.15, 1.1, 1, 0.85, 0.7, 0.55]),
+    })
+    .prefault({}),
+  /** Grass gone to seed: the share of the lawn (in the middle of each month), its height and the colour of its heads. */
+  plumes: z
+    .object({
+      year: z.array(z.number().min(0).max(1)).length(12).default([0, 0, 0.01, 0.06, 0.14, 0.24, 0.32, 0.36, 0.3, 0.2, 0.1, 0.02]),
+      height: z.number().min(0.1).max(1.5).default(0.52).meta({ step: 0.02 }),
+      head: color().default('#d8c48a'),
+    })
+    .prefault({}),
+  /** Grass pulled up comes back: how much of it a day by season, how many times faster after rain, and how long new blades take to rise in the morning (seconds). */
+  growth: z
+    .object({
+      perDay: z
+        .object({
+          spring: z.number().min(0).max(1).default(0.34),
+          summer: z.number().min(0).max(1).default(0.25),
+          autumn: z.number().min(0).max(1).default(0.17),
+          winter: z.number().min(0).max(1).default(0),
+        })
+        .prefault({}),
+      rain: z.number().min(1).max(4).default(1.6).meta({ step: 0.1 }),
+      rise: z.number().min(0).max(120).default(20).meta({ step: 1 }),
+    })
+    .prefault({}),
   /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
   region: z.number().int().min(8).max(128).default(16).meta({ step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
@@ -115,7 +166,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Живой луг: трава, клевер, камешки, ракушки, тростник и кувшинки',
   dependsOn: ['terrain'],
-  optionalDependsOn: ['seasons', 'trails', 'items', 'weeds'],
+  optionalDependsOn: ['seasons', 'trails', 'items', 'weeds', 'weather'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -123,6 +174,9 @@ export default definePlugin({
     /** Cell → what was taken there (`Took` flags), and where bushes were planted. */
     const took = new Map<number, number>()
     const planted = new Set<number>()
+    const growing: Growing = new Map()
+    /** Cells whose grass grew last night, and what share of its height that was. */
+    const fresh = new Map<number, number>()
     let cells: Uint8Array | undefined
     const shells = new Set<number>()
     const cellKey = (x: number, z: number) => x * 65536 + z
@@ -131,12 +185,13 @@ export default definePlugin({
     let dirty = true
     let density = -1
 
-    api.save.register<{ took: Array<[number, number]>; planted: number[] }>({
-      version: 2,
-      save: () => ({ took: [...took], planted: [...planted] }),
-      // v1: cells bared of everything that grew there
-      migrate: (d) => ({ took: ((d as { trimmed?: number[] }).trimmed ?? []).map((k) => [k, Took.All] as [number, number]), planted: [] }),
+    api.save.register<MeadowSave>({
+      version: 3,
+      save: () => ({ took: [...took], planted: [...planted], growing: [...growing].map(([k, v]) => [k, Math.round(v * 1000) / 1000]) }),
+      migrate: migrateMeadow,
       load: (d) => {
+        growing.clear()
+        for (const [k, v] of d.growing) growing.set(k, v)
         took.clear()
         for (const [k, flags] of d.took) took.set(k, flags)
         planted.clear()
@@ -148,7 +203,9 @@ export default definePlugin({
     const rebuild = () => {
       dirty = false
       density = api.render.vegetationDensity
-      ground = readGround(api, cfg, took, planted, ground)
+      ground = readGround(api, cfg, took, planted, growing, ground)
+      const date = api.time.now()
+      view.turf(density)
       meadow = growMeadow(
         ground,
         api.world.seed,
@@ -161,6 +218,8 @@ export default definePlugin({
           bloomShare: cfg.blooms.share,
           bloomPer: cfg.blooms.per,
           bloomMix: cfg.blooms.mix,
+          turf: view.turfBlades > 0 ? throughYear(cfg.turf.year, date.month, date.day) : 0,
+          plumes: throughYear(cfg.plumes.year, date.month, date.day),
         },
         meadow,
       )
@@ -168,11 +227,13 @@ export default definePlugin({
       shells.clear()
       const lying = meadow.items[Kind.Shell]!
       for (let i = 0; i < meadow.counts[Kind.Shell]!; i++) shells.add(cellKey(Math.floor(lying[i * STRIDE]!), Math.floor(lying[i * STRIDE + 2]!)))
-      view.build(meadow)
+      view.build(meadow, fresh)
     }
     const take = (x: number, z: number, what: number) => {
       const k = cellKey(x, z)
-      took.set(k, (took.get(k) ?? 0) | what)
+      if (what & Took.Grass) growing.set(k, 0)
+      const rest = what & ~Took.Grass
+      if (rest) took.set(k, (took.get(k) ?? 0) | rest)
       if (what & Took.Bush) planted.delete(k)
       dirty = true
     }
@@ -200,18 +261,30 @@ export default definePlugin({
       id: 'grow',
       outdoors: true, // the island's meadow: worked out when one is on the island
       phase: 'render',
-      run: () => {
+      run: ({ dt }) => {
         if (dirty || density !== api.render.vegetationDensity) rebuild()
-        view.frame()
+        view.frame(dt)
       },
     })
     const soon = () => void (dirty = true)
     api.events.on('world:generated', () => {
       took.clear()
       planted.clear()
+      growing.clear()
       soon()
     })
     api.events.on('session:started', soon)
+    // the grass grows overnight (also the nights one was away; a date set back takes nothing)
+    api.events.on('time:day', ({ dayIndex, date, back }) => {
+      soon()
+      if (back) return
+      const rained = api.services.has('weather:forecast') && api.services.get('weather:forecast').rainedOn(dayIndex - 1)
+      fresh.clear()
+      for (const [k, v] of growing) fresh.set(k, v)
+      grow(growing, dayGrowth(cfg.growth, date.season, rained))
+      for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
+      view.morning()
+    })
     api.events.on('world:blockChanged', soon)
     api.events.on('trails:changed', soon)
 
@@ -317,14 +390,38 @@ export default definePlugin({
       description: 'Сколько на лугу пучков травы, клевера, камешков, ракушек, тростника и кувшинок',
       run: () =>
         meadow
-          ? `tufts ${meadow.counts[Kind.Tuft]}, clover ${meadow.counts[Kind.Clover]}, pebbles ${meadow.counts[Kind.Pebble]}, shells ${meadow.counts[Kind.Shell]}, reeds ${meadow.counts[Kind.Reed]}, lilies ${meadow.counts[Kind.Lily]}`
+          ? `tufts ${meadow.counts[Kind.Tuft]}, clover ${meadow.counts[Kind.Clover]}, pebbles ${meadow.counts[Kind.Pebble]}, shells ${meadow.counts[Kind.Shell]}, reeds ${meadow.counts[Kind.Reed]}, lilies ${meadow.counts[Kind.Lily]}, turf ${meadow.counts[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${meadow.counts[Kind.Plume]}, growing back ${growing.size}`
           : 'no meadow yet',
     })
   },
 })
 
+interface MeadowSave {
+  took: Array<[number, number]>
+  planted: number[]
+  growing: Array<[number, number]>
+}
+
+/** v1: cells bared of everything that grew there; v2: pulled grass stayed away for good — now it starts to grow back. */
+export function migrateMeadow(data: unknown, from: number): MeadowSave {
+  const d = data as { trimmed?: number[]; took?: Array<[number, number]>; planted?: number[] }
+  const took = from < 2 ? (d.trimmed ?? []).map((k) => [k, Took.All] as [number, number]) : (d.took ?? [])
+  return {
+    took: took.map(([k, flags]) => [k, flags & ~Took.Grass] as [number, number]).filter(([, flags]) => flags !== 0),
+    planted: d.planted ?? [],
+    growing: took.filter(([, flags]) => flags & Took.Grass).map(([k]) => [k, 0]),
+  }
+}
+
 /** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
-function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, number>, planted: ReadonlySet<number>, out?: MeadowGround): MeadowGround {
+function readGround(
+  api: PluginApi,
+  cfg: Config,
+  took: ReadonlyMap<number, number>,
+  planted: ReadonlySet<number>,
+  growing: Growing,
+  out?: MeadowGround,
+): MeadowGround {
   const w = api.world
   const { sizeX, sizeZ } = w
   const n = sizeX * sizeZ
@@ -340,6 +437,7 @@ function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, numbe
           blocked: new Uint8Array(n),
           took: new Uint8Array(n),
           planted: new Uint8Array(n),
+          grown: new Uint8Array(n),
           worn: new Uint8Array(n),
         }
   const trails = api.services.has('trails:wear') ? api.services.get('trails:wear') : null
@@ -355,6 +453,7 @@ function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, numbe
       g.surface[i] = 0
       g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
       g.took![i] = took.get(x * 65536 + z) ?? 0
+      g.grown![i] = Math.round((growing.get(x * 65536 + z) ?? 1) * 255)
       g.planted![i] = planted.has(x * 65536 + z) ? 1 : 0
       g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
       let top = y
@@ -407,6 +506,7 @@ uniform float uAltAmount;
 uniform float uSwayAmp;
 uniform float uGrow;
 uniform float uBuried;
+uniform float uRise;
 uniform vec4 uPush[${PUSHERS}];
 `
 
@@ -420,8 +520,16 @@ const VERTEX_BODY = `
   vec3 base = instanceMatrix[3].xyz;
   // far view sinks grass into the ground; snow hiding is handled spatially by stylize({ hideUnderSnow })
   float grow = uGrow;
+  #ifdef MEADOW_TURF
+    // (a whole cell of it: how tall is its own number)
+    grow *= inst.g;
+  #endif
+  // what grew overnight rises in the morning
+  grow *= 1.0 - inst.b * (1.0 - uRise);
   transformed.y *= grow;
+  #ifndef MEADOW_TURF
   transformed.xz *= mix(1.0, grow, 0.5);
+  #endif
   vec3 off = vec3(0.0);
   float b2 = bend * bend;
   // wind: a sway and slow gusts rolling across
@@ -477,6 +585,7 @@ class MeadowView {
   private shared = {
     uGrow: { value: 1 },
     uBuried: { value: 0 },
+    uRise: { value: 1 },
     uPush: { value: new Float32Array(PUSHERS * 4) },
   }
   private seasonNow: Season
@@ -514,7 +623,7 @@ class MeadowView {
       }
       this.looks.push(look)
       const hideUnderSnow = this.sinks(k)
-      this.materials.push(this.material(look, hideUnderSnow, null, k === Kind.Bush))
+      this.materials.push(this.material(look, hideUnderSnow, null, k === Kind.Bush, k === Kind.Turf))
     }
     this.weedLook = {
       root: new this.T.Color(),
@@ -542,9 +651,10 @@ class MeadowView {
     })
   }
 
-  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false): Material {
+  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false, turf = false): Material {
     const T = this.T
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
+    if (turf) mat.defines = { ...mat.defines, MEADOW_TURF: '' }
     const own = {
       uRoot: { value: look.root },
       uTip: { value: look.tip },
@@ -584,7 +694,7 @@ class MeadowView {
         )
     }
     mat.customProgramCacheKey = () => (hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow, weather })
+    return this.api.render.stylize(mat, { hideUnderSnow, weather, rooted: turf })
   }
 
   /** Make the shapes and colours again (their settings changed). */
@@ -600,6 +710,8 @@ class MeadowView {
       lilyShape(),
       bushShape(),
       bloomShape(c.blooms.height),
+      turfShape(Math.max(1, this.turfBlades), c.turf.height),
+      plumeShape(c.plumes.height),
     ]
     this.geometries = shapes.map((s) => this.geometry(s))
     this.weedGeo?.dispose()
@@ -694,6 +806,7 @@ class MeadowView {
     g.setAttribute('normal', new this.T.BufferAttribute(s.normal, 3))
     g.setAttribute('bend', new this.T.BufferAttribute(s.bend, 1))
     g.setAttribute('shade', new this.T.BufferAttribute(s.shade, 1))
+    if (s.root) g.setAttribute('root', new this.T.BufferAttribute(s.root, 2))
     g.setIndex(new this.T.BufferAttribute(s.index, 1))
     return g
   }
@@ -712,6 +825,8 @@ class MeadowView {
       l.sway = sway
     }
     set(Kind.Tuft, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway)
+    set(Kind.Turf, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway * 0.5)
+    set(Kind.Plume, c.grassRoot, c.grassDry, c.grassDry, 0, c.sway * 1.3, c.plumes.head)
     set(Kind.Clover, c.cloverColors.root, c.cloverColors.tip, c.cloverColors.tip, 0, c.sway * 0.5)
     set(Kind.Pebble, c.stone.root, c.stone.tip)
     set(Kind.Shell, c.shell.root, c.shell.tip)
@@ -736,12 +851,30 @@ class MeadowView {
     }
   }
 
+  /** Blades of turf per cell. */
+  turfBlades = 0
+  /** Turf for that much vegetation (the quality level's). */
+  turf(density: number): void {
+    const { blades, from, full } = this.cfg.turf
+    const n = Math.round(blades * Math.min(1, Math.max(0, (density - from) / Math.max(0.01, full - from))))
+    if (n === this.turfBlades) return
+    this.turfBlades = n
+    this.geometries[Kind.Turf]!.dispose()
+    this.geometries[Kind.Turf] = this.geometry(turfShape(Math.max(1, n), this.cfg.turf.height))
+  }
+
+  /** A new day: what grew overnight starts to rise. */
+  morning(): void {
+    this.shared.uRise.value = 0
+  }
+
   /** Snow on the ground (0…1): that share of the plants is under it. */
   snow(amount: number): void {
     this.shared.uBuried.value = Math.min(1, amount * 1.3)
   }
 
-  build(m: Meadow): void {
+  /** `fresh`: cells (as `cellKey`) whose grass grew overnight, and what share of its height is new. */
+  build(m: Meadow, fresh: ReadonlyMap<number, number>): void {
     this.clear()
     const T = this.T
     const mat = new T.Matrix4()
@@ -758,7 +891,7 @@ class MeadowView {
       if (!n) continue
       const a = m.items[k]!
       // split dense meadow layers into 16×16 culled regions so off-screen flora is skipped completely
-      const split = k === Kind.Tuft || k === Kind.Bloom || k === Kind.Clover || k === Kind.Bush || k === Kind.Reed
+      const split = k === Kind.Tuft || k === Kind.Bloom || k === Kind.Clover || k === Kind.Bush || k === Kind.Reed || k === Kind.Turf || k === Kind.Plume
       const variants = this.variants(k)
       const nv = variants.length
       const buckets = (split ? rx * rz : 1) * nv
@@ -779,11 +912,13 @@ class MeadowView {
         q.setFromAxisAngle(up, a[o + 3]!)
         // (on the land's soft swells; what the snow adds is not its ground)
         const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.groundLift(a[o]!, a[o + 2]!) - this.api.render.snowDepth(a[o]!, a[o + 2]!)
-        mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(a[o + 4]!))
+        mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(k === Kind.Turf ? 1 : a[o + 4]!))
         mesh.setMatrixAt(per[b]!, mat)
         // r: tint, g: a steady random number (which ones the snow hides first)
         const r = (Math.sin(a[o]! * 12.9898 + a[o + 2]! * 78.233) * 43758.5453) % 1
-        mesh.setColorAt(per[b]!, tint.setRGB(a[o + 5]!, Math.abs(r), 0))
+        // (of turf: how tall it is); b: how much of it is this morning's growth
+        const rose = k === Kind.Tuft || k === Kind.Turf ? (fresh.get(Math.floor(a[o]!) * 65536 + Math.floor(a[o + 2]!)) ?? 0) : 0
+        mesh.setColorAt(per[b]!, tint.setRGB(a[o + 5]!, k === Kind.Turf ? a[o + 4]! : Math.abs(r), rose))
         per[b]!++
       }
       for (const mesh of meshes) {
@@ -900,9 +1035,11 @@ class MeadowView {
   }
 
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
-  frame(): void {
+  frame(dt: number): void {
     if (this.weedsDirty) this.buildWeeds()
     this.underSnow()
+    const rise = this.shared.uRise
+    if (rise.value < 1) rise.value = this.cfg.growth.rise > 0 ? Math.min(1, rise.value + dt / this.cfg.growth.rise) : 1
     const c = this.cfg
     const ppb = this.api.render.pixelsPerBlock
     this.shared.uGrow.value = c.fadeIn > c.fadeOut ? Math.min(1, Math.max(0, (ppb - c.fadeOut) / (c.fadeIn - c.fadeOut))) : 1

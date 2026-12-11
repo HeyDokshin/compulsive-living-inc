@@ -115,6 +115,11 @@ export class PostFX {
     this.grade.uniforms.aspect!.value.set(width / Math.max(1, Math.max(width, height)), height / Math.max(1, Math.max(width, height)))
   }
 
+  /** How strong the colours are (a share of the style's saturation): an overcast sky mutes them. */
+  mute(strength: number, style: EngineConfig['style']): void {
+    this.grade.uniforms.saturation!.value = style.saturation * strength
+  }
+
   apply(style: EngineConfig['style']): void {
     const g = this.grade.uniforms
     g.saturation!.value = style.saturation

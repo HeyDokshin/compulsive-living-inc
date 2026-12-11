@@ -427,6 +427,12 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft { left: max(18px, env(safe-area-inset-left)); }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { right: max(18px, env(safe-area-inset-right)); }
 /* a narrower screen: a tighter tool bar, a smaller calendar */
+@media (max-width: 1080px) {
+  /* the clock and the turn buttons are wider than the map here: they stand from the edge, the tool bar clear of them */
+  .cl-slot-hud\\.time { left: 12px; transform: none; gap: 4px; }
+  .cl-slot-hud\\.time .cl-dock-btn { padding: 8px; }
+  .cl-slot-hud\\.time .cl-clock-corner { padding: 8px 14px; font-size: 20px; }
+}
 @media (max-width: 1020px) {
   .cl-slot-hud\\.dock { gap: 12px; }
   .cl-dock-btn.small { padding: 18px; }

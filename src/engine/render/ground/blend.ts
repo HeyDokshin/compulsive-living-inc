@@ -1,0 +1,96 @@
+/**
+ * What the ground is made of at a spot: two materials meeting along a border that follows their
+ * heights (blades over sand, stones out of earth), patches of others, trails worn into it, broad
+ * damper and drier stretches, fallen leaves. Leaves `detailSlot`, `groundRelief`, `groundBump`, `bare`.
+ */
+export const GROUND_BLEND = `
+      // on a bank, and how far down it (blocks)
+      float onBank = min(vBank, 1.0);
+      float down = vBank - 1.0;
+      // seen from three sides, from a side only where it faces that way at all
+      vec3 triW = pow(abs(normalize(vWNormal)), vec3(6.0));
+      triW = max(triW / (triW.x + triW.y + triW.z) - 0.04, 0.0);
+      triW /= triW.x + triW.y + triW.z;
+      vec3 triP = vWPos * uDetailScale;
+      groundDx = dFdx(triP) * uDetailSharp;
+      groundDy = dFdy(triP) * uDetailSharp;
+      // a border between two materials, drawn per pixel where their shares meet, ragged with noise
+      float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
+      // the turf hangs over a bank in tongues and blades
+      edge += onBank * ((tNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (tNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
+      float edgeW = max(fwidth(edge) * 0.75, 0.002);
+      float reach = 0.55 * uEdgeHeight + edgeW;
+      Ground ground;
+      float second;
+      if (edge < 0.5 - reach) {
+        second = 0.0;
+        ground = groundAt(vDetail, triP, triW);
+      } else if (edge > 0.5 + reach) {
+        second = 1.0;
+        ground = groundAt(vMat2.x, triP, triW);
+      } else {
+        // whichever stands higher wins: a narrow border along the shapes of both
+        Ground g1 = groundAt(vDetail, triP, triW);
+        Ground g2 = groundAt(vMat2.x, triP, triW);
+        edge += (g2.h - g1.h) * uEdgeHeight;
+        second = smoothstep(0.46 - edgeW, 0.54 + edgeW, edge);
+        ground = mixGround(g1, g2, second);
+        // a little shade where one lies over the other
+        ground.ao *= 1.0 - 0.22 * uEdgeHeight * (1.0 - abs(second * 2.0 - 1.0));
+      }
+      diffuseColor.rgb *= mix(vColor.rgb, vColor2, second) * ground.col;
+      float detailSlot = second > 0.5 ? vMat2.x : vDetail;
+      float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
+      if (uMacro > 0.0) {
+        // broad stretches: damp and deep here, sunburnt and pale there
+        float wide = tPatch(vWPos.xz * 0.037 + 3.7) * 0.65 + tNoise(vWPos.xz * 0.16 + 8.0) * 0.35;
+        vec3 tone = mix(vec3(0.83, 0.9, 0.9), vec3(1.13, 1.05, 0.88), smoothstep(0.25, 0.75, wide));
+        diffuseColor.rgb *= mix(vec3(1.0), tone, uMacro * mix(0.45, 1.0, lawn));
+      }
+      float bare = 0.0;
+      if (uWearOn > 0.5 && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
+        // worn ground: trails where people walk, their edge ragged, grass tongues left in the middle
+        vec3 wn = normalize(vWNormal);
+        float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
+        float wr = (tNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.24;
+        float trail = wv + wr;
+        if (trail > 0.28) {
+          Ground dirt = groundOf(uWearSlot, triP, triW);
+          // the earth shows between the blades first, the last of them stand up out of it
+          trail += (dirt.h - ground.h) * uEdgeHeight * 0.75;
+          float worn = smoothstep(0.44, 0.54, trail) * mix(smoothstep(0.55, 0.85, wn.y), spill(down, uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0)), onBank);
+          // the grass at the trail's rim is trodden darker
+          float rim = smoothstep(0.3, 0.44, trail) * (1.0 - worn);
+          diffuseColor.rgb *= 1.0 - rim * 0.18;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uWearColor * (0.9 + 0.2 * tNoise(vWPos.xz * 0.7)) * dirt.col, worn);
+          ground = mixGround(ground, dirt, worn);
+          ground.ao *= 1.0 - 0.35 * worn * (1.0 - smoothstep(0.54, 0.66, trail));
+          bare = worn;
+        }
+      }
+      float groundRelief = ground.h;
+      vec3 groundBump = ground.bump;
+      // relief that isn't in the materials' pictures (snow, the layers of a bank)
+      float drawnRelief = uDetailNormalsOn > 0.5 ? 0.0 : ground.h;
+`
+
+/** Fallen leaves or petals. */
+export const GROUND_LITTER = `
+      if (uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
+        // organic fallen leaves or petals in clustered drifts on lawns/soil (never confetti on sand beaches)
+        float up = smoothstep(0.58, 0.86, normalize(vWNormal).y);
+        float cluster = tPatch(vWPos.xz * 0.22 + 9.1);
+        vec2 lp = vWPos.xz * 4.2 + vec2(tNoise(vWPos.xz * 1.7), tNoise(vWPos.xz * 1.7 + 4.3)) * 0.55;
+        vec2 lc = floor(lp);
+        vec2 lf = fract(lp) - 0.5;
+        float lh = vHash(lc + 2.3);
+        vec2 loff = (vec2(vHash(lc + 7.1), vHash(lc + 13.7)) - 0.5) * 0.45;
+        float la = lh * 6.2831;
+        vec2 lr = mat2(cos(la), -sin(la), sin(la), cos(la)) * (lf - loff);
+        float leafShape = 1.0 - smoothstep(0.12, 0.24, length(lr * vec2(1.0, 1.85)));
+        float chance = step(1.0 - uLitter * (0.08 + 0.34 * cluster * cluster), lh);
+        float l = up * leafShape * chance;
+        vec3 leafCol = mix(uLitterA, uLitterB, vHash(lc + 19.4)) * (0.85 + 0.25 * vHash(lc + 29.1));
+        diffuseColor.rgb = mix(diffuseColor.rgb, leafCol, l * 0.82);
+      }
+`

@@ -1,70 +1,90 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat } from 'three'
+import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three'
 import type { MaterialService } from '../materials/MaterialService'
 import type { DetailPlan } from './BlockAtlas'
 import { terrainUniforms } from './terrainMaterial'
 
-const COLS = 4
+/** What the weather makes of any ground: mud where water stands, the crust of lying snow. */
+const MUD_TAG = '#core:ground_mud'
+const SNOW_TAG = '#core:ground_snow'
+
+/** How the ground's materials are drawn: texels of a tile, the most anisotropy the GPU takes, with their own normals. */
+export interface DetailLook {
+  size: number
+  anisotropy: number
+  normals: boolean
+}
 
 /**
- * The rounded island's detail atlas: each material a block texture names (grass, rock, sand…) as a
- * grey tile around 0.5 (its light and shade, normalized), laid out in a grid. Mipmaps make the
- * detail fade with distance by themselves — no pixels, no popping.
+ * The rounded island's materials (grass, rock, sand…), a layer each: how their color differs from
+ * their average (the ground's own color tints it) with their height, and their normals with the
+ * shade in their grooves. Mipmaps make the detail fade with distance by themselves.
  */
 export class TerrainDetail {
   private token = 0
-  private texture: DataTexture | null = null
-  private last: { plan: DetailPlan; size: number } | null = null
+  private color: DataArrayTexture | null = null
+  private normal: DataArrayTexture | null = null
+  private last: { plan: DetailPlan; look: DetailLook } | null = null
 
-  constructor(private materials: MaterialService) {}
-
-  /** Rebuild at another tile size (same materials). */
-  resize(size: number, anisotropy?: number): void {
-    if (this.last && this.last.size !== size) void this.build(this.last.plan, size, anisotropy)
+  constructor(private materials: MaterialService) {
+    // until the pictures are drawn the ground keeps its plain color
+    terrainUniforms.uDetailAtlas.value = terrainUniforms.uDetailNormals.value = layered(new Uint8Array(4).fill(128), 1, 1, 1)
   }
 
-  /** Texels of one tile; `anisotropy` the most the GPU takes. */
-  async build(plan: DetailPlan, SIZE: number, anisotropy = 8): Promise<void> {
-    this.last = { plan, size: SIZE }
-    const ids = plan.materials
+  /** Draw the same materials anew if they should look otherwise now. */
+  restyle(look: DetailLook): void {
+    if (this.last && (this.last.look.size !== look.size || this.last.look.normals !== look.normals)) void this.build(this.last.plan, look)
+  }
+
+  async build(plan: DetailPlan, look: DetailLook): Promise<void> {
+    this.last = { plan, look }
+    const { size } = look
     const token = ++this.token
-    const rows = Math.max(1, Math.ceil(ids.length / COLS))
-    const W = COLS * SIZE
-    const H = rows * SIZE
-    const data = new Uint8Array(W * H * 4).fill(128)
-    for (let i = 3; i < data.length; i += 4) data[i] = 255
+    const ids = [...plan.materials]
+    const slotOf = (tag: string): number => {
+      const id = this.materials.tagged(tag)
+      return id === undefined ? -1 : ids.push(id) - 1
+    }
+    const mud = slotOf(MUD_TAG)
+    const crust = slotOf(SNOW_TAG)
+    const layers = Math.max(1, ids.length)
+    const bytes = size * size * 4
+    const color = new Uint8Array(bytes * layers).fill(128)
+    const normal = look.normals ? new Uint8Array(bytes * layers) : null
+    if (normal) for (let i = 0; i < normal.length; i += 4) normal.set([128, 128, 255, 255], i)
     await Promise.all(
       ids.map(async (id, slot) => {
         if (!this.materials.has(id)) return
-        const px = await this.materials.render(id, SIZE)
+        const px = await this.materials.surface(id, size)
         if (!px || token !== this.token) return
-        let mean = 0
-        const n = SIZE * SIZE
-        for (let i = 0; i < n; i++) mean += px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114
-        mean = Math.max(1, mean / n)
-        const ox = (slot % COLS) * SIZE
-        const oy = Math.floor(slot / COLS) * SIZE
-        for (let y = 0; y < SIZE; y++)
-          for (let x = 0; x < SIZE; x++) {
-            const s = (y * SIZE + x) * 4
-            const lum = px[s]! * 0.299 + px[s + 1]! * 0.587 + px[s + 2]! * 0.114
-            const v = Math.min(255, Math.round((128 * lum) / mean))
-            const o = ((oy + y) * W + ox + x) * 4
-            data[o] = data[o + 1] = data[o + 2] = v
-          }
+        color.set(px.color, slot * bytes)
+        normal?.set(px.normal, slot * bytes)
       }),
     )
     if (token !== this.token) return
-    const tex = new DataTexture(data, W, H, RGBAFormat)
-    tex.magFilter = LinearFilter
-    tex.minFilter = LinearMipmapLinearFilter
-    tex.generateMipmaps = true
-    tex.anisotropy = anisotropy
-    tex.needsUpdate = true
-    this.texture?.dispose()
-    this.texture = tex
-    terrainUniforms.uDetailAtlas.value = tex
-    terrainUniforms.uDetailGrid.value = [COLS, rows]
-    terrainUniforms.uVariants.value = plan.variants
-    terrainUniforms.uVariantLooks.value = plan.looks
+    this.color?.dispose()
+    this.normal?.dispose()
+    this.color = layered(color, size, layers, look.anisotropy)
+    this.normal = normal && layered(normal, size, layers, look.anisotropy)
+    const u = terrainUniforms
+    u.uDetailAtlas.value = this.color
+    u.uDetailNormals.value = this.normal ?? this.color
+    u.uDetailNormalsOn.value = this.normal ? 1 : 0
+    u.uVariants.value = plan.variants
+    u.uVariantLooks.value = plan.looks
+    u.uSoaks.value = plan.soaks
+    u.uMudSlot.value = mud
+    u.uCrustSlot.value = crust
   }
+}
+
+function layered(data: Uint8Array<ArrayBuffer>, size: number, layers: number, anisotropy: number): DataArrayTexture {
+  const tex = new DataArrayTexture(data, size, size, layers)
+  tex.format = RGBAFormat
+  tex.wrapS = tex.wrapT = RepeatWrapping
+  tex.magFilter = LinearFilter
+  tex.minFilter = LinearMipmapLinearFilter
+  tex.generateMipmaps = true
+  tex.anisotropy = anisotropy
+  tex.needsUpdate = true
+  return tex
 }

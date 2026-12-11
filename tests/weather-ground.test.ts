@@ -91,3 +91,16 @@ describe('puddles', () => {
       }
   })
 })
+
+describe('ground that soaks', () => {
+  it('keeps fewer puddles the more it drinks, and none when it drinks all', () => {
+    const pooled = (soaks: number) => {
+      let n = 0
+      for (let x = 0; x < 60; x++) for (let z = 0; z < 60; z++) n += puddleAt(x * 0.5, z * 0.5, 1, 0.4, soaks)
+      return n
+    }
+    expect(pooled(0.14)).toBeGreaterThan(0)
+    expect(pooled(0.14)).toBeLessThan(pooled(0))
+    expect(pooled(1)).toBe(0)
+  })
+})

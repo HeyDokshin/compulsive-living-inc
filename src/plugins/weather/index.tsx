@@ -91,6 +91,8 @@ const Config = z.object({
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
   rainDrops: z.number().int().min(0).max(4000).default(1300).meta({ label: 'rain drops', step: 50 }),
   snowFlakes: z.number().int().min(0).max(4000).default(700).meta({ label: 'snow flakes', step: 50 }),
+  /** Crowns of drops bursting on the ground, a second in a plain rain. */
+  crowns: z.number().min(0).max(1000).default(260).meta({ label: 'splash crowns', step: 10 }),
   rainVolume: z.number().min(0).max(1).default(0.28).meta({ label: 'rain volume', step: 0.01 }),
   /** Rain heard from inside a room: on the roof, duller (Hz the hiss is cut at) and this loud. */
   rainIndoors: z.number().min(0).max(1).default(0.45).meta({ label: 'rain indoors', step: 0.01 }),
@@ -391,7 +393,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, frost: 0, rain: 0 }
+    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -420,6 +422,8 @@ export default definePlugin({
         cover.wet = ground.wet * out
         cover.frost = ground.frost * out
         cover.rain = look.rain * out
+        // (half the sun hidden: as grey as it gets)
+        cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         api.render.setCover(cover)
         fx.update(dt, look, out)
       },
@@ -433,7 +437,7 @@ export default definePlugin({
     })
     api.onDispose(() => {
       api.render.setWind(1)
-      api.render.setCover({ wet: 0, frost: 0, rain: 0 })
+      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0 })
     })
 
     api.ui.slot(
@@ -527,6 +531,7 @@ class Precipitation {
   private rain: Field
   private snow: Field
   private mist: Mist
+  private crowns: Crowns
   private rainSound: LoopHandle | null = null
   private windSound: LoopHandle | null = null
   private soundIn = 0
@@ -541,6 +546,7 @@ class Precipitation {
     this.rain = new Field(api, new T.BoxGeometry(0.011, 0.5, 0.011), '#dbe8f4', 0.34, 4000)
     this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
+    this.crowns = new Crowns(api)
     api.onDispose(() => {
       this.rainSound?.stop()
       this.windSound?.stop()
@@ -568,7 +574,8 @@ class Precipitation {
       this.windSound?.setGain(this.cfg.windVolume * Math.max(0, look.wind - 0.35) * heard * (0.7 + 0.3 * Math.sin(this.time * 0.9)), 1)
       this.windSound?.setFilter(340 + 260 * gust, 1)
     }
-    // little splashes on the ground near the player
+    // drops burst on the ground all round, a few kick up more
+    this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
       this.splashIn = 0.06 / rain
@@ -579,6 +586,88 @@ class Precipitation {
     }
   }
 }
+
+/** Little crowns of water where drops hit the ground: one draw, each reused when it is over. */
+class Crowns {
+  private readonly mesh: InstanceType<Three['InstancedMesh']>
+  private readonly born: InstanceType<Three['InstancedBufferAttribute']>
+  private readonly m: InstanceType<Three['Matrix4']>
+  private readonly now = { value: 0 }
+  private next = 0
+  private owed = 0
+
+  constructor(private api: PluginApi) {
+    const T = api.render.three
+    this.m = new T.Matrix4()
+    // droplets thrown out in a ring, each a tiny triangle; `out` says which way it flies
+    const pos: number[] = []
+    const out: number[] = []
+    for (let i = 0; i < CROWN_DROPS; i++) {
+      const a = (i / CROWN_DROPS) * Math.PI * 2
+      for (const [x, y] of [
+        [-0.016, 0],
+        [0.016, 0],
+        [0, 0.05],
+      ] as const) {
+        pos.push(-Math.sin(a) * x, y, Math.cos(a) * x)
+        out.push(Math.cos(a), Math.sin(a))
+      }
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('out2', new T.Float32BufferAttribute(out, 2))
+    this.born = new T.InstancedBufferAttribute(new Float32Array(CROWNS).fill(-9), 1)
+    this.born.setUsage(T.DynamicDrawUsage)
+    geo.setAttribute('born', this.born)
+    const mat = new T.MeshBasicMaterial({ color: '#dce9f2', transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide })
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNow = this.now
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 out2;\nattribute float born;\nuniform float uNow;')
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+        float life = (uNow - born) / ${CROWN_LIFE.toFixed(2)};
+        transformed *= life < 1.0 ? 1.0 - life * life : 0.0;
+        transformed.xz += out2 * 0.13 * life * step(life, 1.0);
+        transformed.y += 0.42 * life * (1.0 - life) * step(life, 1.0);`,
+        )
+    }
+    mat.customProgramCacheKey = () => 'rain-crowns'
+    this.mesh = api.render.add(new T.InstancedMesh(geo, api.render.stylize(mat), CROWNS))
+    this.mesh.frustumCulled = false
+    this.mesh.visible = false
+    api.onDispose(() => {
+      geo.dispose()
+      mat.dispose()
+    })
+  }
+
+  /** `rate` of them a second, within `r` of `c`. */
+  update(dt: number, rate: number, c: { x: number; z: number }, r: number): void {
+    this.now.value += dt
+    this.mesh.visible = rate > 1
+    if (!this.mesh.visible) return
+    this.owed = Math.min(CROWNS, this.owed + rate * dt)
+    const w = this.api.world
+    for (; this.owed >= 1; this.owed--) {
+      const x = c.x + (Math.random() * 2 - 1) * r
+      const z = c.z + (Math.random() * 2 - 1) * r
+      // (not into open water: it draws its own rings)
+      const y = w.surfaceY(x, z)
+      if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) continue
+      const i = this.next
+      this.next = (i + 1) % CROWNS
+      this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
+      this.born.setX(i, this.now.value)
+    }
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.born.needsUpdate = true
+  }
+}
+const CROWNS = 160
+const CROWN_DROPS = 7
+const CROWN_LIFE = 0.34
 
 /** Soft white wisps drifting low over the ground around the camera. */
 class Mist {
@@ -627,6 +716,9 @@ const COUNT = 18
 const REACH = 16
 const wrap = (v: number, around: number) => around + ((((v - around + REACH) % (REACH * 2)) + REACH * 2) % (REACH * 2)) - REACH
 
+/** Drops nearer to the eye than this (blocks) are drawn no bigger. */
+const NEAR_DROPS = 11
+
 class Field {
   private mesh: InstanceType<Three['InstancedMesh']>
   private pos: Float32Array
@@ -643,7 +735,17 @@ class Field {
     private varyScale = false,
   ) {
     const T = api.render.three
-    const mat = api.render.stylize(new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }))
+    const basic = new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+    // close to the eye a drop stays as thin as the others: no thick bars across the picture
+    basic.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        transformed *= clamp(-(modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z / ${NEAR_DROPS.toFixed(1)}, 0.0, 1.0);`,
+      )
+    }
+    basic.customProgramCacheKey = () => 'falling'
+    const mat = api.render.stylize(basic)
     this.mesh = api.render.add(new T.InstancedMesh(geo, mat, max))
     this.mesh.count = 0
     this.mesh.frustumCulled = false

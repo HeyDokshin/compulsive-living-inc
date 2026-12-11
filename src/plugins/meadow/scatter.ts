@@ -9,6 +9,8 @@
  * so nothing floats. Pure: no three.js, tested in Vitest.
  */
 
+import { tallness, thickness } from './growth'
+
 /** What tops each column. */
 export const enum Top {
   None = 0,
@@ -30,6 +32,8 @@ export interface MeadowGround {
   blocked?: Uint8Array
   /** Per column: what was taken from there (`Took` flags): it doesn't grow back. */
   took?: Uint8Array
+  /** Per column: how far pulled-up grass has grown back (0 = bare … 255 = all of it). */
+  grown?: Uint8Array
   /** Per column: 1 where a bush was planted. */
   planted?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
@@ -73,6 +77,10 @@ export interface MeadowRules {
   bloomShare?: number
   bloomPer?: number
   bloomMix?: number
+  /** Short grass all over the lawns (`Kind.Turf`): how tall it stands (a share of its height; 0 = none). */
+  turf?: number
+  /** The share of lawn cells whose grass has gone to seed. */
+  plumes?: number
 }
 
 /** One thing that grows or lies there: kinds are drawn one mesh each. */
@@ -85,8 +93,12 @@ export const enum Kind {
   Lily = 5,
   Bush = 6,
   Bloom = 7,
+  /** A whole cell of short grass (`size` is its height: the mesh covers the cell). */
+  Turf = 8,
+  /** Tall grass with seed heads. */
+  Plume = 9,
 }
-export const KINDS = 8
+export const KINDS = 10
 
 /**
  * Per kind, 6 numbers per item: x, y, z (where its base stands), turn (radians), size (1 = usual),
@@ -157,6 +169,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
   }
   // the part of a cell things may stand on: in from the sides where the ground drops or water starts
   const box = [0, 0, 0, 0]
+  /** Does the ground keep its height (and stay dry) on all sides of the cell? */
+  let level = true
   const span = (x: number, z: number) => {
     const i = at(x, z)
     const h = g.land[i]!
@@ -169,6 +183,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
     const e = low(x + 1, z)
     const n = low(x, z - 1)
     const s = low(x, z + 1)
+    level = !(w || e || n || s)
     const edge = (w || e) && (n || s) ? EDGE : BRINK
     box[0] = x + (w ? edge : INSET)
     box[1] = x + 1 - (e ? edge : INSET)
@@ -218,7 +233,10 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         let n = Math.floor(want)
         if (hash(x, z, 1, seed) < want - n) n++
         n = Math.min(n, MAX_PER_CELL)
-        if (took & Took.Grass) n = 0
+        // what was pulled up comes back: few and short at first
+        const grown = took & Took.Grass ? 0 : (g.grown ? g.grown[i]! : 255) / 255
+        n = Math.round(n * thickness(grown))
+        const height = tallness(grown)
         for (let k = 0; k < n; k++) {
           const u = hash(x, z, 10 + k, seed)
           const v = hash(x, z, 20 + k, seed)
@@ -228,12 +246,36 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             y,
             box[2]! + (box[3]! - box[2]!) * (v + (cv - v) * clump),
             hash(x, z, 30 + k, seed) * Math.PI * 2,
-            (0.75 + 0.5 * hash(x, z, 40 + k, seed) * (0.5 + 0.5 * thick)) * Math.max(0.5, tall),
+            (0.75 + 0.5 * hash(x, z, 40 + k, seed) * (0.5 + 0.5 * thick)) * Math.max(0.5, tall) * height,
             patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
           )
         }
+        if (r.turf && grown > 0 && level && bare < 0.9) {
+          const lush = 0.75 + 0.5 * p
+          push(
+            Kind.Turf,
+            x + 0.5,
+            y,
+            z + 0.5,
+            Math.floor(hash(x, z, 180, seed) * 4) * (Math.PI / 2),
+            r.turf * lush * height,
+            patch(x * r.patchScale * 2.3 + 17, z * r.patchScale * 2.3, seed),
+          )
+        }
+        // where it is let be it goes to seed, in the taller patches first
+        if (r.plumes && grown >= 1 && bare < 0.1 && hash(x, z, 181, seed) < r.plumes * Math.max(0, tall - 0.6) * r.density) {
+          push(
+            Kind.Plume,
+            mid(box, 0, hash(x, z, 182, seed)),
+            y,
+            mid(box, 2, hash(x, z, 183, seed)),
+            hash(x, z, 184, seed) * 6.283,
+            0.8 + 0.4 * hash(x, z, 185, seed),
+            hash(x, z, 186, seed),
+          )
+        }
         // clover in clumps where the patches are lush
-        if (!(took & Took.Grass) && hash(x, z, 2, seed) < r.clover * r.density * (p * 2 + edging) * trodden) {
+        if (grown >= 0.5 && hash(x, z, 2, seed) < r.clover * r.density * (p * 2 + edging) * trodden) {
           push(
             Kind.Clover,
             mid(box, 0, hash(x, z, 3, seed)),
@@ -290,7 +332,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
             const inPatch = (bp - (1 - share)) / Math.max(0.05, share)
             if (inPatch > 0) {
-              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density
+              // (thicker along trails and banks, where they get the sun)
+              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density * (1 + edging)
               let n = Math.floor(want)
               if (hash(x, z, 100, seed) < want - n) n++
               const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)
@@ -388,6 +431,6 @@ export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, out?: Uint8Arra
   return cells
 }
 /** Per `Kind`. */
-const FLAG = [Took.Grass, Took.Grass, Took.Stone, Took.Stone, 0, 0, Took.Bush, Took.Bloom]
+const FLAG = [Took.Grass, Took.Grass, Took.Stone, Took.Stone, 0, 0, Took.Bush, Took.Bloom, 0, Took.Grass]
 
 const mid = (box: number[], o: number, t: number) => box[o]! + (box[o + 1]! - box[o]!) * (0.15 + 0.7 * t)

@@ -103,6 +103,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
         if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
         if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
+        if (c.overcast !== undefined) game.renderer.overcast = Math.max(0, Math.min(1, c.overcast))
         if (c.lawn !== undefined) coverColor.set(c.lawn).toArray(u.uLawnTint.value)
         if (c.litterColors) {
           const [a, b] = c.litterColors.map((h) => new THREE.Color(h))

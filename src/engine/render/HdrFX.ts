@@ -50,6 +50,7 @@ export class HdrFX {
   private focusView = new Vector3()
   private lut: LookupTexture | null = null
   private lutKey = ''
+  private strength = 1
   private structure = ''
   private tmp = new Color()
   /** The camera's focus point (set every frame): the haze is counted from it. */
@@ -140,9 +141,18 @@ export class HdrFX {
     this.haze?.setSunShafts(r, g, b, dx, dy, this.hazeOn ? strength : 0, time)
   }
 
+  /** How strong the colours are (a share of the grade's saturation): an overcast sky mutes them. */
+  mute(strength: number): void {
+    // (in steps: each makes the table anew)
+    const v = Math.round(strength * 40) / 40
+    if (v === this.strength) return
+    this.strength = v
+    if (this.cfg) this.updateLut(this.cfg.grade)
+  }
+
   private updateLut(g: FxConfig['grade']): void {
     const s: GradeSettings = {
-      saturation: g.saturation,
+      saturation: g.saturation * this.strength,
       contrast: g.contrast,
       warmth: g.warmth,
       lift: g.lift,

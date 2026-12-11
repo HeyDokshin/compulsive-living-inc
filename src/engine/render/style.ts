@@ -1,7 +1,9 @@
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
+import { PUDDLE_GLSL, puddleUniforms } from './puddles'
 import { SINK, SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { withWeather } from './surfaceWeather'
+import { wearUniforms } from './wear'
 
 /**
  * Uniforms shared by every stylized material. Updating `.value` here updates all of them at once.
@@ -27,6 +29,11 @@ export interface StyleOptions {
   flowUv?: boolean
   /** Hide ground plants (grass, weeds, blooms) cleanly underneath snow slabs using the exact snow drift field. */
   hideUnderSnow?: boolean
+  /**
+   * A patch of grass: each vertex has the `root` (attribute vec2: x, z in the patch) its blade stands
+   * on. Every blade by itself hides under the snow (with `hideUnderSnow`), on trails and in puddles.
+   */
+  rooted?: boolean
   /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
   weather?: boolean
 }
@@ -40,6 +47,30 @@ uniform float uWaterSpeed;
 uniform float uWind;
 `
 
+const ROOTED_DECLS = `
+attribute vec2 root;
+uniform sampler2D uWear;
+uniform float uWearOn;
+uniform vec2 uWearOrigin;
+uniform vec2 uWearSize;
+`
+/** No blade on a trail (its edge is ragged as the ground's is) nor in standing water. */
+const ROOTED = `
+{
+  vec2 rootAt = root;
+  #ifdef USE_INSTANCING
+    rootAt = (instanceMatrix * vec4(root.x, 0.0, root.y, 1.0)).xz;
+  #endif
+  float stands = 1.0;
+  if (uWearOn > 0.5) {
+    float trail = textureLod(uWear, (rootAt - uWearOrigin) / uWearSize, 0.0).r + (vNoise(rootAt * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(rootAt * 4.7) - 0.5) * 0.24;
+    stands = 1.0 - smoothstep(0.34, 0.5, trail);
+  }
+  if (uWetness > 0.0) stands *= 1.0 - smoothstep(puddleLine(), puddleLine() + 0.07, puddleField(rootAt));
+  transformed = mix(vec3(root.x, 0.0, root.y), transformed, stands);
+}
+`
+
 /**
  * Make any three.js material follow the game's look (world curvature, optional sway / flowing UVs).
  * Chains with an existing `onBeforeCompile`. Shadows stay computed on the unbent world, which keeps
@@ -50,11 +81,16 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   const prevKey = material.customProgramCacheKey.bind(material)
   const sway = opts.sway ?? 0
   const hideUnderSnow = opts.hideUnderSnow === true
+  const rooted = opts.rooted === true
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     Object.assign(shader.uniforms, styleUniforms)
-    if (hideUnderSnow) Object.assign(shader.uniforms, snowUniforms)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS + (hideUnderSnow ? SNOW_NOISE_GLSL : ''))
+    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms)
+    if (rooted) Object.assign(shader.uniforms, wearUniforms, puddleUniforms)
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\n' + DECLS + (hideUnderSnow || rooted ? SNOW_NOISE_GLSL : '') + (rooted ? PUDDLE_GLSL + ROOTED_DECLS : ''),
+    )
     if (hideUnderSnow) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -62,16 +98,17 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         if (uSnow > 0.0) {
           vec3 snowBase = vec3(0.0);
           #ifdef USE_INSTANCING
-            snowBase = instanceMatrix[3].xyz;
+            snowBase = ${rooted ? '(instanceMatrix * vec4(root.x, 0.0, root.y, 1.0)).xyz' : 'instanceMatrix[3].xyz'};
           #endif
           vec2 snowXZ = (modelMatrix * vec4(snowBase, 1.0)).xz;
           float sLine = snowLine();
           // plants sink as the snow gets deeper: their tips still stand out of its thin rim
           float sKeep = 1.0 - smoothstep(sLine, sLine + uSnowEdge * ${SINK}, snowDrift(snowXZ));
-          transformed *= sKeep;
+          transformed = ${rooted ? 'mix(vec3(root.x, 0.0, root.y), transformed, sKeep)' : 'transformed * sKeep'};
         }`,
       )
     }
+    if (rooted) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + ROOTED)
     if (sway > 0) {
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -119,7 +156,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('fract(vMapUv)', 'fract(vMapUv + vec2(uTime * 0.045, uTime * 0.03) * uWaterSpeed)')
     }
   }
-  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:gi`
+  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi`
   material.needsUpdate = true
   return opts.weather ? withWeather(material) : material
 }

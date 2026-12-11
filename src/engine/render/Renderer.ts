@@ -362,6 +362,8 @@ export class Renderer {
     terrainUniforms.uDetailSharp.value = tr.detailSharp
     terrainUniforms.uDetailContrast.value = tr.detailContrast
     terrainUniforms.uDetailBump.value = tr.detailBump
+    terrainUniforms.uEdgeHeight.value = tr.edgeHeight
+    terrainUniforms.uMacro.value = tr.macro
     terrainUniforms.uEdgeRagged.value = tr.edgeRagged
     terrainUniforms.uLip.value = tr.lip
     terrainUniforms.uUnderLip.value = tr.underLip
@@ -540,6 +542,8 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
+  /** How overcast the sky is (0…1): the colours are muted. */
+  overcast = 0
 
   render(ctx: TickContext): void {
     const renderStart = performance.now()
@@ -583,6 +587,9 @@ export class Renderer {
     const drift = ctx.dt * styleUniforms.uWind.value
     at.set(at.x + drift, at.y + drift * 0.35)
     giUniforms.uClouds.value = onIsland ? this.clouds : 0
+    const strength = 1 - (onIsland ? this.overcast * this.cfg.style.overcastMute : 0)
+    if (this.pipeline === 'hdr') this.hdr?.mute(strength)
+    else this.postfx.mute(strength, this.cfg.style)
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
     weatherUniforms.uWeatherOn.value = onIsland ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
@@ -693,7 +700,14 @@ export class Renderer {
 
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
   readonly puddleAt = (x: number, z: number): number =>
-    this.snowDepthAt(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value)
+    this.snowDepthAt(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value, this.soaksAt(x, z))
+  /** How much of the rain the block on top at (x, z) drinks up. */
+  private soaksAt(x: number, z: number): number {
+    const w = this.island.world
+    const bx = Math.floor(x)
+    const bz = Math.floor(z)
+    return this.atlas.table.soaks?.[w.get(bx, w.surfaceY(bx, bz) - 1, bz)] ?? 0
+  }
 
   /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
   private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []
