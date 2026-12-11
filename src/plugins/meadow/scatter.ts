@@ -324,7 +324,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
             const inPatch = (bp - (1 - share)) / Math.max(0.05, share)
             if (inPatch > 0) {
-              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density
+              // (thicker along trails and banks, where they get the sun)
+              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density * (1 + edging)
               let n = Math.floor(want)
               if (hash(x, z, 100, seed) < want - n) n++
               const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)

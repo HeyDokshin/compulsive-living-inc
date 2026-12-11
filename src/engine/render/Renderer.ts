@@ -542,6 +542,8 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
+  /** How overcast the sky is (0…1): the colours are muted. */
+  overcast = 0
 
   render(ctx: TickContext): void {
     const renderStart = performance.now()
@@ -585,6 +587,9 @@ export class Renderer {
     const drift = ctx.dt * styleUniforms.uWind.value
     at.set(at.x + drift, at.y + drift * 0.35)
     giUniforms.uClouds.value = onIsland ? this.clouds : 0
+    const strength = 1 - (onIsland ? this.overcast * this.cfg.style.overcastMute : 0)
+    if (this.pipeline === 'hdr') this.hdr?.mute(strength)
+    else this.postfx.mute(strength, this.cfg.style)
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
     weatherUniforms.uWeatherOn.value = onIsland ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)

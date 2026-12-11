@@ -129,6 +129,23 @@ type InstancedMesh = InstanceType<THREE['InstancedMesh']>
 type Mesh = InstanceType<THREE['Mesh']>
 type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 
+/** The water lies this far under its block's top. */
+const WATER_SINK = 0.12
+/** Rocks on dry land: well over any water. */
+const DRY = 9
+/** How deep the stone's cracks and grain are (blocks, for its light and shade alone). */
+const ROCK_BUMP = 0.22
+const ROCK_NOISE = `
+float rockHeight = 0.0;
+float rHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float rNoise(vec3 p) {
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(rHash(i), rHash(i + vec3(1, 0, 0)), f.x), mix(rHash(i + vec3(0, 1, 0)), rHash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(rHash(i + vec3(0, 0, 1)), rHash(i + vec3(1, 0, 1)), f.x), mix(rHash(i + vec3(0, 1, 1)), rHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`
+
 const FOAM_NOISE = `
 float fHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float fNoise(vec2 p) {
@@ -154,21 +171,44 @@ class BouldersView {
     this.T = api.render.three
     const mat = new this.T.MeshLambertMaterial({ vertexColors: true })
     mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 local;\nvarying vec3 vRockPos;').replace(
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 local;\nattribute float above;\nvarying vec3 vRockPos;\nvarying float vAbove;').replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-          vRockPos = local;`,
+          vRockPos = local;
+          vAbove = above;`,
       )
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;').replace(
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;\nvarying float vAbove;\n' + ROCK_NOISE).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         {
-          // grain: specks and pits of the stone, larger and smaller
-          vec3 q = floor(vRockPos * 28.0);
-          float g = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          vec3 q2 = floor(vRockPos * 9.0);
-          float g2 = fract(sin(dot(q2, vec3(39.346, 11.135, 83.155))) * 43758.5453);
-          diffuseColor.rgb *= 0.9 + 0.12 * g + 0.08 * g2;
+          // the stone: cloudy, finely grained, cracked along a few wandering lines
+          float cloud = rNoise(vRockPos * 3.0);
+          float grain = rNoise(vRockPos * 22.0);
+          rockHeight = cloud * 0.5 + grain * 0.12;
+          diffuseColor.rgb *= 0.78 + 0.3 * cloud + 0.16 * grain;
+          float line = abs(rNoise(vRockPos * 2.3 + 11.0 + (cloud - 0.5) * 0.8) - 0.5);
+          float crack = (1.0 - smoothstep(0.006, 0.03, line)) * smoothstep(0.4, 0.55, rNoise(vRockPos * 1.7 + 5.0));
+          diffuseColor.rgb *= 1.0 - 0.5 * crack;
+          rockHeight -= crack * 0.25;
+          // lichen in round spots
+          float spot = smoothstep(0.7, 0.76, rNoise(vRockPos * 6.0 + 31.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.47, 0.33), spot * 0.35);
+          // a dark wet band over the waterline, weed at its foot
+          float wetBand = 1.0 - smoothstep(0.06, 0.2, vAbove + (cloud - 0.5) * 0.12);
+          diffuseColor.rgb *= 1.0 - 0.42 * wetBand;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.13, 0.05), 0.5 * (1.0 - smoothstep(-0.02, 0.08, vAbove + (grain - 0.5) * 0.1)));
+        }`,
+      ).replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          vec2 dh = vec2(dFdx(rockHeight), dFdy(rockHeight)) * ${ROCK_BUMP.toFixed(2)};
+          vec3 sx = dFdx(-vViewPosition);
+          vec3 sy = dFdy(-vViewPosition);
+          vec3 r1 = cross(sy, normal);
+          vec3 r2 = cross(normal, sx);
+          float det = dot(sx, r1) * faceDirection;
+          normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
         }`,
       )
     }
@@ -296,6 +336,8 @@ class BouldersView {
       const normal = new Float32Array(nv * 3)
       const color = new Float32Array(nv * 3)
       const local = new Float32Array(nv * 3)
+      // how far over the water round it (far, on dry land)
+      const above = new Float32Array(nv)
       const index = new Uint32Array(ni)
       let at = 0
       let ai = 0
@@ -306,11 +348,13 @@ class BouldersView {
         const gc = g.getAttribute('color')
         q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
         m.compose(p.set(r.x, r.y, r.z), q, sc.setScalar(r.size))
+        const water = ground.water[Math.floor(r.x) + Math.floor(r.z) * ground.sizeX] ?? 0
         const k = 1 + (r.tone - 0.5) * 2 * this.cfg.toneJitter
         for (let i = 0; i < gp.count; i++) {
           const o = (at + i) * 3
           v.fromBufferAttribute(gp, i).toArray(local, o)
           v.applyMatrix4(m).toArray(position, o)
+          above[at + i] = water > 0 ? v.y - water + WATER_SINK : DRY
           v.fromBufferAttribute(gn, i).applyQuaternion(q).toArray(normal, o)
           color[o] = gc.getX(i) * k
           color[o + 1] = gc.getY(i) * k
@@ -324,6 +368,7 @@ class BouldersView {
       geo.setAttribute('normal', new T.BufferAttribute(normal, 3))
       geo.setAttribute('color', new T.BufferAttribute(color, 3))
       geo.setAttribute('local', new T.BufferAttribute(local, 3))
+      geo.setAttribute('above', new T.BufferAttribute(above, 1))
       geo.setIndex(new T.BufferAttribute(index, 1))
       geo.computeBoundingSphere()
       geo.boundingSphere!.radius += 2 // (the world's curve)
@@ -341,7 +386,7 @@ class BouldersView {
       const gz = Math.floor(r.z)
       if (gx < 0 || gz < 0 || gx >= ground.sizeX || gz >= ground.sizeZ) continue
       const wy = ground.water[gx + gz * ground.sizeX] ?? 0
-      if (wy > 0 && r.size >= 0.42) wet.push({ x: r.x, y: wy - 0.12, z: r.z, size: r.size * 1.55 })
+      if (wy > 0 && r.size >= 0.42) wet.push({ x: r.x, y: wy - WATER_SINK, z: r.z, size: r.size * 1.55 })
     }
     if (wet.length) {
       const fm = new T.InstancedMesh(this.foamGeo, this.foamMat, wet.length)

@@ -274,26 +274,86 @@ class FloraView {
     ])
   }
 
-  private stemGeometry() {
-    return this.boxes([
-      { size: [0.05, 0.3, 0.05], at: [0, 0, 0], color: this.cfg.stemColor, shadeBottom: 0.75 },
-      { size: [0.12, 0.03, 0.06], at: [0.06, 0.1, 0], color: this.cfg.stemColor },
-    ])
+  /** Triangles with a color a vertex into a geometry, lit from above (both sides: the normals all lean up). */
+  private petals(tris: Array<{ at: Array<[number, number, number]>; colors: [string, string, string] }>) {
+    const T = this.THREE
+    const pos: number[] = []
+    const nor: number[] = []
+    const col: number[] = []
+    const c = new T.Color()
+    for (const { at, colors } of tris)
+      // (and its back: flat things seen from below)
+      for (const order of [
+        [0, 1, 2],
+        [0, 2, 1],
+      ])
+        for (const k of order) {
+          const [x, y, z] = at[k]!
+          pos.push(x, y, z)
+          const l = Math.hypot(x * 2, 1, z * 2)
+          nor.push((x * 2) / l, 1 / l, (z * 2) / l)
+          c.set(colors[k]!)
+          col.push(c.r, c.g, c.b)
+        }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
+    return geo
   }
 
-  /** Four round-ish petals around a warm center; tinted per instance. */
+  /** A thin stalk and a pair of long leaves. */
+  private stemGeometry() {
+    const c = this.cfg.stemColor
+    const tris: Parameters<FloraView['petals']>[0] = []
+    const dark = `#${new this.THREE.Color(c).multiplyScalar(0.6).getHexString()}`
+    for (const [dx, dz] of [
+      [0.014, 0],
+      [0, 0.014],
+    ] as const)
+      tris.push({ at: [[-dx, 0, -dz], [dx, 0, dz], [0, STEM + 0.01, 0]], colors: [dark, dark, c] })
+    for (const [a, long] of [
+      [0.4, 0.2],
+      [3.3, 0.16],
+    ] as const) {
+      const [dx, dz] = [Math.cos(a), Math.sin(a)]
+      const mid: [number, number, number] = [dx * long * 0.55, 0.11, dz * long * 0.55]
+      const root: [number, number, number] = [0, 0.02, 0]
+      const tip: [number, number, number] = [dx * long, 0.07, dz * long]
+      const l: [number, number, number] = [mid[0] - dz * 0.032, mid[1], mid[2] + dx * 0.032]
+      const r: [number, number, number] = [mid[0] + dz * 0.032, mid[1], mid[2] - dx * 0.032]
+      tris.push({ at: [root, l, r], colors: [dark, c, c] }, { at: [l, tip, r], colors: [c, c, c] })
+    }
+    return this.petals(tris)
+  }
+
+  /** Round cupped petals about a warm domed heart; tinted per instance. */
   private blossomGeometry() {
-    const white = '#ffffff'
-    const y = 0.3
-    return this.boxes([
-      { size: [0.1, 0.06, 0.1], at: [0.09, y, 0], color: white },
-      { size: [0.1, 0.06, 0.1], at: [-0.09, y, 0], color: white },
-      { size: [0.1, 0.06, 0.1], at: [0, y, 0.09], color: white },
-      { size: [0.1, 0.06, 0.1], at: [0, y, -0.09], color: white },
-      { size: [0.08, 0.08, 0.08], at: [0, y + 0.01, 0], color: '#ffe08a' },
-    ])
+    const tris: Parameters<FloraView['petals']>[0] = []
+    const PETALS = 6
+    for (let i = 0; i < PETALS; i++) {
+      const a = (i / PETALS) * Math.PI * 2
+      // each petal a fan: narrow at the heart, round at its end, its rim turned up
+      const point = (along: number, across: number, up: number): [number, number, number] => [
+        Math.cos(a) * along - Math.sin(a) * across,
+        STEM + up + (i % 2) * 0.006,
+        Math.sin(a) * along + Math.cos(a) * across,
+      ]
+      const root = point(0.02, 0, 0.005)
+      const rim = [point(0.06, 0.045, 0.02), point(0.11, 0.052, 0.034), point(0.145, 0.026, 0.044), point(0.145, -0.026, 0.044), point(0.11, -0.052, 0.034), point(0.06, -0.045, 0.02)]
+      for (let k = 0; k + 1 < rim.length; k++) tris.push({ at: [root, rim[k]!, rim[k + 1]!], colors: ['#c9bdb4', '#ffffff', '#ffffff'] })
+    }
+    const top: [number, number, number] = [0, STEM + 0.045, 0]
+    for (let k = 0; k < 7; k++) {
+      const p = (n: number): [number, number, number] => [Math.cos((n / 7) * Math.PI * 2) * 0.04, STEM + 0.015, Math.sin((n / 7) * Math.PI * 2) * 0.04]
+      tris.push({ at: [top, p(k), p(k + 1)], colors: ['#ffe08a', '#d99a35', '#d99a35'] })
+    }
+    return this.petals(tris)
   }
 }
+
+/** How high a flower's head stands (blocks). */
+const STEM = 0.3
 
 /** A steady pseudo-random number per plant (0…1), from where it grows. */
 function scatter(p: Plant): number {

@@ -34,19 +34,27 @@ interface Print {
   alive: boolean
 }
 
-/** A soft boot-shaped spot: `stops` from the middle out (position, CSS color). */
+/** A soft boot print, a sole and a heel: `stops` of each from the middle out (position, CSS color). */
 function printTexture(T: Three, stops: ReadonlyArray<readonly [number, string]>) {
   const c = document.createElement('canvas')
   c.width = c.height = 64
   const ctx = c.getContext('2d')!
-  ctx.translate(32, 32)
-  ctx.scale(0.68, 1.0)
-  const g = ctx.createRadialGradient(0, 0, 5, 0, 0, 27)
-  for (const [at, color] of stops) g.addColorStop(at, color)
-  ctx.fillStyle = g
-  ctx.beginPath()
-  ctx.arc(0, 0, 26, 0, Math.PI * 2)
-  ctx.fill()
+  // (the body looks along +z: the toe is at the bottom of the picture)
+  for (const [y, rx, ry] of [
+    [40, 17, 21],
+    [17, 13, 13],
+  ] as const) {
+    ctx.save()
+    ctx.translate(32, y)
+    ctx.scale(rx, ry)
+    const g = ctx.createRadialGradient(0, 0, 0.15, 0, 0, 1)
+    for (const [at, color] of stops) g.addColorStop(at, color)
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(0, 0, 1, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
   return new T.CanvasTexture(c)
 }
 
@@ -71,7 +79,7 @@ class PrintPool {
     this.quat = new T.Quaternion()
     this.one = new T.Vector3(1, 1, 1)
     this.up = new T.Vector3(0, 1, 0)
-    const geo = new T.PlaneGeometry(0.3, 0.38)
+    const geo = new T.PlaneGeometry(0.32, 0.4)
     geo.rotateX(-Math.PI / 2)
     // each print's own opacity: it fades, not shrinks
     this.shown = new T.InstancedBufferAttribute(new Float32Array(MAX_PRINTS), 1)
@@ -189,12 +197,13 @@ export class Footprints {
     private api: PluginApi,
     private cfg: FootprintConfig,
   ) {
-    // pressed snow: a cool blue shade; water on the ground: simply darker
+    // pressed snow: a deep cool hollow with a bright rim pushed up round it; water on the ground: simply darker
     this.snow = new PrintPool(api, [
-      [0, 'rgba(68, 92, 136, 0.62)'],
-      [0.55, 'rgba(84, 110, 154, 0.44)'],
-      [0.85, 'rgba(116, 140, 182, 0.16)'],
-      [1, 'rgba(116, 140, 182, 0)'],
+      [0, 'rgba(56, 78, 122, 0.72)'],
+      [0.5, 'rgba(70, 95, 142, 0.6)'],
+      [0.68, 'rgba(110, 136, 182, 0.24)'],
+      [0.82, 'rgba(246, 250, 255, 0.24)'],
+      [1, 'rgba(246, 250, 255, 0)'],
     ])
     this.wet = new PrintPool(api, [
       [0, 'rgba(6, 8, 12, 0.42)'],
