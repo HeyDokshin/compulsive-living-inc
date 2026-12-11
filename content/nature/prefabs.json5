@@ -8,6 +8,15 @@
       blocker: {},
       blobShadow: { radius: 0.85, opacity: 0.28 },
   } },
+  // dug up with a shovel
+  { id: 'nature:stump', components: {
+      name: 'Пень',
+      transform: { x: 0, y: 0, z: 0 },
+      model: { shape: 'voxel', ref: 'nature:stump', instanced: true },
+      stump: {},
+      blocker: {},
+      blobShadow: { radius: 0.5, opacity: 0.28 },
+  } },
   { id: 'nature:rock', components: {
       name: 'Камень',
       transform: { x: 0, y: 0, z: 0 },

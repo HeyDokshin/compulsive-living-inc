@@ -7,14 +7,24 @@
  * - the held item appears in the character's hand
  * - shells washed up on beaches
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Signal } from '@sdk'
 import { addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 
 export type { Inventory, Stack } from './inventory'
 
+/** Something more to do with an item in the pockets: a button beside "В руки". */
+export interface ItemAction extends RegistryEntry {
+  label(): string
+  when(actor: Entity, id: string): boolean
+  run(actor: Entity, id: string): void
+}
+
 declare module '@sdk' {
+  interface Registries {
+    'items:actions': ItemAction
+  }
   interface Components {
     inventory?: Inventory
     /** An item stack lying on the ground. */
@@ -239,6 +249,7 @@ export default definePlugin({
       },
     }
     api.services.provide('items:inventory', service)
+    api.createRegistry<ItemAction>('items:actions')
 
     // --- interactions --------------------------------------------------------------------
     const interactions = api.registry('interactions')
@@ -260,19 +271,6 @@ export default definePlugin({
         }
         if (left > 0) it.count = left
         else api.entities.despawn(target)
-      },
-    })
-    interactions.register({
-      id: 'items:eat',
-      tool: '#core:fruits',
-      priority: -50,
-      anim: 'pickup',
-      sound: 'core:eat',
-      particles: 'core:munch',
-      label: (ctx) => `Съесть: ${nameOf(ctx.held!)}`,
-      run: (ctx) => {
-        service.remove(ctx.actor, ctx.held!, 1)
-        api.ui.toast('Ням! Вкусно.')
       },
     })
 
@@ -594,6 +592,21 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
               <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', maxWidth: '260px' }}>{def.description ?? ' '}</div>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
+              {api
+                .registry('items:actions')
+                .all()
+                .filter((x) => x.when(a, selStack.id))
+                .map((x) => (
+                  <ui.Button
+                    key={x.id}
+                    onClick={() => {
+                      x.run(a, selStack.id)
+                      if (!inv.slots[sel!]) selected.value = null
+                    }}
+                  >
+                    {x.label()}
+                  </ui.Button>
+                ))}
               <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>{inv.equipped === sel ? 'Убрать из рук' : 'В руки'}</ui.Button>
               <ui.Button
                 secondary

@@ -23,7 +23,7 @@ import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
-import { lodFurShells } from './lod'
+import { lodFurShells, TREE_LOD_DISTANCE, useLodMesh } from './lod'
 import type { LampList } from './lamps'
 import { stylize } from './style'
 
@@ -102,6 +102,8 @@ export class EntityRenderer {
   ghosts = true
   /** Seconds a character takes to turn. */
   turnTime = 0
+  /** Light copies of rich things are drawn from this far off (blocks). */
+  lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
 
   render(ctx: TickContext): void {
@@ -153,7 +155,7 @@ export class EntityRenderer {
       ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
-      if (batched) this.batches.place(spec, x, y, z, rotY, tilt, dist)
+      if (batched) this.batches.place(spec, x, y, z, rotY, tilt, useLodMesh(dist, this.lodDistance))
       else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {

@@ -305,6 +305,7 @@ export class Renderer {
     this.library.skinned.blending.breath = look.breath
     this.library.skinned.blending.breathEvery = look.breathEvery
     this.entityRenderer.turnTime = look.turn
+    this.entityRenderer.lodDistance = render.lodDistance
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey
@@ -473,6 +474,7 @@ export class Renderer {
   private needsResize = false
   private lastFrameAt = 0
   private lastCpuTime = 0
+  private unwatchGpu?: () => void
   private readonly frameTiming = { cpuTime: 0, gpuTime: 0 }
 
   /** Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering. */
@@ -481,9 +483,16 @@ export class Renderer {
     const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
     this.lastFrameAt = now
     const d = this.cfg.fx.dynamic
-    if (!d.enabled || this.pipeline === 'none') return
+    const on = d.enabled && this.pipeline !== 'none'
+    // the timer tells a slow GPU from frames the browser holds back (energy saving, a busy page)
+    if (on) this.unwatchGpu ??= this.gpu.watch()
+    else if (this.unwatchGpu) (this.unwatchGpu(), (this.unwatchGpu = undefined))
+    if (!on) return
+    // a hidden tab and a window behind another get frames rarely: that says nothing about the drawing
+    if (document.hidden || !document.hasFocus()) return void (this.lastFrameAt = 0)
     this.frameTiming.cpuTime = this.lastCpuTime
     this.frameTiming.gpuTime = this.gpu.supported ? this.gpu.gpuMs / 1000 : 0
+    if (this.gpu.supported && !this.frameTiming.gpuTime) return // not measured yet
     const verdict = this.governor.update(dt, d, this.frameTiming)
     if (verdict !== 'none') this.updatePixelRatio()
     if (verdict === 'drop') this.onTooSlow?.()
@@ -941,6 +950,7 @@ export class Renderer {
 
   dispose(): void {
     this.gpuPanel?.()
+    this.unwatchGpu?.()
     this.postfx.dispose()
     this.hdr?.dispose()
     this.glass.dispose()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chop, liveDay, newTree, shake } from '../src/plugins/nature/growth'
+import { chop, cut, liveDay, newTree, shake } from '../src/plugins/nature/growth'
+import { cellRandom, lookAt, pickWeighted } from '../src/plugins/nature/looks'
 
 describe('tree growth', () => {
   it('grows sapling → young → grown every 2 days, then bears fruit after 3 more', () => {
@@ -37,6 +38,46 @@ describe('tree growth', () => {
     liveDay(t, 1, false)
     expect(chop(t, 1)).toBe(false)
     expect(chop(newTree('oak', 1, 0, false), 1)).toBe(false)
+  })
+
+  it('falls at the third blow of a day; a new day starts the count over, its wood does not matter', () => {
+    const t = newTree('oak', 1, 2, false)
+    for (let i = 0; i < 4; i++) chop(t, 1) // all its wood is taken
+    expect([cut(t, 1, 3), cut(t, 1, 3)]).toEqual([false, false])
+    expect([cut(t, 2, 3), cut(t, 2, 3), cut(t, 2, 3)]).toEqual([false, false, true])
+    expect(cut(newTree('oak', 1, 1, false), 1, 1)).toBe(false)
+  })
+})
+
+describe('kinds of trees', () => {
+  it('a tree looks the same in the same cell, and they differ', () => {
+    const looks = ['a', 'b', 'c']
+    const seen = new Set<string>()
+    for (let x = 0; x < 20; x++) {
+      for (let z = 0; z < 20; z++) {
+        const l = lookAt(looks, x, z)!
+        expect(lookAt(looks, x, z)).toBe(l)
+        seen.add(l)
+      }
+    }
+    expect(seen.size).toBe(3)
+    expect(lookAt([], 1, 1)).toBeUndefined()
+  })
+  it('grow wild by their weights', () => {
+    const kinds = [
+      { id: 'oak', weight: 3 },
+      { id: 'none', weight: 0 },
+      { id: 'birch', weight: 1 },
+    ]
+    let oaks = 0
+    for (let i = 0; i < 1000; i++) {
+      const k = pickWeighted(kinds, cellRandom(i, i * 7))!
+      expect(k.id).not.toBe('none')
+      if (k.id === 'oak') oaks++
+    }
+    expect(oaks).toBeGreaterThan(680)
+    expect(oaks).toBeLessThan(820)
+    expect(pickWeighted([], 0.5)).toBeUndefined()
   })
 })
 

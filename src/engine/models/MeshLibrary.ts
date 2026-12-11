@@ -2,10 +2,12 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  Color,
   DoubleSide,
   Matrix4,
   MeshLambertMaterial,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   type Material,
   type Mesh,
@@ -19,21 +21,27 @@ import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import type { ModelDef } from './defs'
 
+const ANISOTROPY = 4
+
 /** A thing from a glTF file, in voxel units with its least corner at 0 (as voxel models are built). */
 export interface MeshModel {
   geometry: BufferGeometry
   size: [number, number, number]
   material: Material
+  /** The same thing, coarser, for far away (`mesh.lod`). */
+  lod?: BufferGeometry
   /** Its picture, if it has one (else the colours are in the vertices). */
   map: Texture | null
+  /** The fine relief of its surface, if it has one. */
+  normalMap: Texture | null
 }
 
 /**
  * Still things from glTF files (`mesh` on a model): a file holds a whole pack, a node per thing, one
- * picture for all of them (tools/models/split_pack.py). The things of a file share one material.
+ * picture for all of them (tools/models/split_pack.py). The things of a file share one material (per brightness).
  */
 export class MeshLibrary {
-  private files = new Map<string, Promise<{ scene: Object3D; materials: Map<unknown, Material> }>>()
+  private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
 
   constructor(private models: Registry<ModelDef>) {}
 
@@ -50,22 +58,22 @@ export class MeshLibrary {
     const box = new Box3().setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute)
     const size = box.getSize(new Vector3())
     const k = spec.size / Math.max(1e-6, size.x, size.y, size.z)
-    geometry.applyMatrix4(new Matrix4().makeScale(k, k, k).multiply(new Matrix4().makeTranslation(-box.min.x, -box.min.y, -box.min.z)))
+    const fit = new Matrix4().makeScale(k, k, k).multiply(new Matrix4().makeTranslation(-box.min.x, -box.min.y, -box.min.z))
+    geometry.applyMatrix4(fit)
+    const far = spec.lod ? (scene.getObjectByName(spec.lod) as Mesh | undefined) : undefined
+    if (spec.lod && !far?.isMesh) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
+    const lod = far && plainGeometry(far).applyMatrix4(fit)
     const src = mesh.material as MeshStandardMaterial
-    let material = materials.get(src)
+    const key = `${src.uuid}|${spec.bright}`
+    let material = materials.get(key)
     if (!material) {
       if (src.map) src.map.colorSpace = SRGBColorSpace
-      material = stylize(
-        new MeshLambertMaterial({
-          map: src.map,
-          vertexColors: !!geometry.getAttribute('color'),
-          flatShading: !geometry.getAttribute('normal'),
-          side: DoubleSide,
-        }),
-      )
-      materials.set(src, material)
+      // seen from the side and from afar: the pictures stay crisp
+      for (const t of [src.map, src.normalMap]) if (t) t.anisotropy = ANISOTROPY
+      material = stylize(plainMaterial({ map: src.map, normalMap: src.normalMap, geometry }, spec.bright))
+      materials.set(key, material)
     }
-    return { geometry, size: [size.x * k, size.y * k, size.z * k], material, map: src.map }
+    return { geometry, lod, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap }
   }
 
   private file(id: string) {
@@ -77,13 +85,63 @@ export class MeshLibrary {
         const data = await (await fetch(url)).arrayBuffer()
         const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
         scene.updateMatrixWorld(true)
-        return { scene, materials: new Map<unknown, Material>() }
+        return { scene, materials: new Map<string, Material>() }
       })()
       this.files.set(id, p)
     }
     return p
   }
 }
+
+/** What the season does to a tree's leaves. */
+export interface LeafColors {
+  /** The colour they lean to, and how much (0: their own). */
+  l: string
+  tint: number
+}
+
+/**
+ * A thing's picture with its leaves turned towards other colours (the seasons): leaves are what is green
+ * or pink in it, and keep their own light and dark.
+ */
+export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh']>, colors: LeafColors): Material {
+  const uniforms = {
+    uLeaf: { value: new Color(colors.l) },
+    uLeafTone: { value: new Vector2((spec.leaf ?? 1) * spec.bright, colors.tint) },
+  }
+  const material = plainMaterial(model, spec.bright)
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+  }
+  material.customProgramCacheKey = () => 'leaf'
+  return stylize(material)
+}
+
+const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>
+  new MeshLambertMaterial({
+    color: new Color().setScalar(bright),
+    map: model.map,
+    normalMap: model.normalMap,
+    vertexColors: !!model.geometry.getAttribute('color'),
+    flatShading: !model.geometry.getAttribute('normal'),
+    side: DoubleSide,
+  })
+
+const LEAF_FRAGMENT = `
+{
+  vec3 own = diffuseColor.rgb;
+  float most = max(max(own.r, own.g), max(own.b, 1e-4));
+  float green = smoothstep(0.04, 0.14, (own.g - own.r) / most);
+  float pink = smoothstep(0.02, 0.1, (min(own.r, own.b) - own.g) / most);
+  float leaf = max(green, pink);
+  float tone = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) / uLeafTone.x, 0.35, 1.7);
+  vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
+  diffuseColor.rgb = mix(own, turned, leaf);
+}
+`
 
 /** A copy with plain float attributes (files pack them into small integers), where its node puts it. */
 function plainGeometry(mesh: Mesh): BufferGeometry {

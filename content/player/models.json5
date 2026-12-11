@@ -6,6 +6,8 @@
     skinned: {
       // the file's steps are short for how briskly one walks here
       stride: 1.55,
+      // the run is in full swing at the running speed (over the walking one: 3.3 / 2.4)
+      runPace: 1.375,
       height: 1.4,
       // low graphics: the same boy in ~7 k triangles and 512² textures
       light: 'player:boy_light',
@@ -112,7 +114,7 @@
     },
   },
   // Other looks of the player (the atelier's ready-made ones), on the boy's skeleton: tools/models/rig_fit.py.
-  { id: 'player:maggie', skinned: { height: 1.45, light: 'player:maggie_light', clipsFrom: 'player:boy' } },
-  { id: 'player:sailor', skinned: { height: 1.48, light: 'player:sailor_light', clipsFrom: 'player:boy' } },
-  { id: 'player:curly', skinned: { height: 1.42, light: 'player:curly_light', clipsFrom: 'player:boy' } },
+  { id: 'player:maggie', skinned: { runPace: 1.375, height: 1.45, light: 'player:maggie_light', clipsFrom: 'player:boy' } },
+  { id: 'player:sailor', skinned: { runPace: 1.375, height: 1.48, light: 'player:sailor_light', clipsFrom: 'player:boy' } },
+  { id: 'player:curly', skinned: { runPace: 1.375, height: 1.42, light: 'player:curly_light', clipsFrom: 'player:boy' } },
 ]

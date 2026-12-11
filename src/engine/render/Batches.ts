@@ -11,7 +11,6 @@ import {
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
-import { useLodMesh } from './lod'
 import { stylize } from './style'
 import { weathered } from './surfaceWeather'
 
@@ -177,13 +176,12 @@ export class ModelBatches {
     for (const b of this.byKey.values()) b.begin()
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, dist = 0): void {
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
-    const far = useLodMesh(dist)
     for (const p of pieces) {
       const target = far && p.lodBatch ? p.lodBatch : p.batch
       if (!tilt || p.root !== tilt.part) {

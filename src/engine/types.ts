@@ -228,6 +228,8 @@ export interface GameHooks {
    * in its middle (a trunk, a hole) rather than as big as the cell (0): one walks past its sides.
    */
   'movement:round': { value: number; ctx: { x: number; y: number; z: number } }
+  /** How fast one walks (blocks per second): a meal makes the run faster. */
+  'movement:speed': { value: number; ctx: { entity: Entity; gait: 'sneak' | 'walk' | 'run' } }
   /**
    * May nothing be put down in the cell (x, y, z): furniture set out, an item dropped, a seed or a
    * sapling planted? E.g. weeds grow there (pulled up, the cell is free again). Walking is not affected.

@@ -87,6 +87,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailSize': 512,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
+    'render.lodDistance': 18,
     'render.vegetation.density': 1.25,
     'render.lamps.lights': 4,
     'render.lamps.shadows': 1,
@@ -118,6 +119,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailSize': 512,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
+    'render.lodDistance': 18,
     'render.vegetation.density': 1,
     'render.lamps.lights': 4,
     'render.lamps.shadows': 0,
@@ -150,6 +152,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailSize': 256,
     'render.terrain.snowGlint': 1.4,
     'render.models.style': 'auto',
+    'render.lodDistance': 12,
     'render.vegetation.density': 0.6,
     'render.lamps.lights': 2,
     'render.lamps.shadows': 0,
@@ -159,14 +162,14 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.light': false,
     'render.detail.max': 128,
   },
-  // No shadows or post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
+  // Simple shadows (without them things look flat), no post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
   low: {
     'render.maxPixelRatio': 1,
     'render.maxPixels': 1.5,
-    'render.shadows': false,
+    'render.shadows': true,
     'render.softShadows': false,
     'fx.gi.enabled': false,
-    'render.shadowMapSize': 512,
+    'render.shadowMapSize': 1024,
     'render.msaa': 0,
     'style.postfx': false,
     'style.curvature': 0,
@@ -183,6 +186,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.snowGlint': 0,
     // things as plain voxel faces: a few times fewer triangles
     'render.models.style': 'blocks',
+    'render.lodDistance': 0,
     // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
     'render.vegetation.density': 0.3,
     'render.lamps.lights': 0,
@@ -331,10 +335,18 @@ export interface DeviceInfo {
   software: boolean
 }
 
+/** The least 'auto' goes down to on this device: without a GPU or HDR anything, otherwise a picture with light and shadows. */
+export function autoFloor(device: DeviceInfo): Quality {
+  return !device.hdr || device.software || device.touch ? 'low' : 'medium'
+}
+
 /** The level to draw at: the player's, or what 'auto' settled on, or a guess for the device. */
 export function resolveQuality(s: Pick<UserSettings, 'quality' | 'autoQuality'>, device: DeviceInfo): Quality {
   if (s.quality !== 'auto') return QUALITY_LEVELS.includes(s.quality) ? s.quality : 'high'
-  if (s.autoQuality && QUALITY_LEVELS.includes(s.autoQuality)) return s.autoQuality
+  if (s.autoQuality && QUALITY_LEVELS.includes(s.autoQuality)) {
+    const floor = autoFloor(device)
+    return QUALITY_LEVELS.indexOf(s.autoQuality) < QUALITY_LEVELS.indexOf(floor) ? floor : s.autoQuality
+  }
   if (!device.hdr || device.software) return 'low'
   return device.touch ? 'medium' : 'high'
 }

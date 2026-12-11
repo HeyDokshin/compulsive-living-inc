@@ -75,6 +75,14 @@ describe('FrameGovernor CPU vs GPU separation', () => {
     expect(g.scale).toBe(1)
   })
 
+  it('leaves the scale alone while frames come on time, whatever the GPU timer reads (a GPU saving power)', () => {
+    const g = new FrameGovernor()
+    let verdict: string = 'none'
+    for (let i = 0; i < 400 && verdict === 'none'; i++) verdict = g.update(1 / 60, GOV, { cpuTime: 0.004, gpuTime: 0.024 })
+    expect(verdict).toBe('none')
+    expect(g.scale).toBe(1)
+  })
+
   it('lowers render scale when hardware GPU time exceeds budget', () => {
     const g = new FrameGovernor()
     let scaled = false

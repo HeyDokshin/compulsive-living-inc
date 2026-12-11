@@ -59,8 +59,20 @@ export const ModelDefSchema = z.looseObject({
   /**
    * A still thing from a glTF file (content/<pack>/models/<file>.glb, model id `file`): its `node`, drawn
    * so its longest side is `size` voxels. A file holds a whole pack; see tools/models/split_pack.py.
+   * `lod`: the node drawn in its place far away. `leaf`: a tree whose leaves lean to the palette's colours
+   * (`l` the season's leaves, by the share `tint`, 0…1) — how bright its leaves are in its own picture (linear);
+   * `bright`: its picture is drawn so many times brighter.
    */
-  mesh: z.object({ file: z.string(), node: z.string(), size: z.number().positive().default(8) }).optional(),
+  mesh: z
+    .object({
+      file: z.string(),
+      node: z.string(),
+      size: z.number().positive().default(8),
+      lod: z.string().optional(),
+      leaf: z.number().positive().optional(),
+      bright: z.number().positive().default(1),
+    })
+    .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
   sdf: SdfDefSchema.optional(),
   /** Round models: lean the normals out of the middle (0…1) so a cloud of lumps lights as one soft ball (crowns). */

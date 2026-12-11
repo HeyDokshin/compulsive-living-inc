@@ -86,7 +86,8 @@ export class FrameGovernor {
     // itself is over budget. Otherwise (Safari / WebKit / software GL), avoid scaling down resolution
     // when synchronous CPU work alone accounts for >= 85% of the frame time (CPU-bound hitch).
     const cpuBound = hasGpu ? meanGpu <= limit : meanCpu > budget && meanCpu >= mean * 0.85
-    const gpuOverBudget = hasGpu ? meanGpu > limit : mean > limit && !cpuBound
+    // Frames must really come late: an idle GPU runs slowly to save power, so its timer reads high at a steady rate.
+    const gpuOverBudget = mean > limit && !cpuBound
     if (gpuOverBudget) {
       this.calm = 0
       if (this.scale - s.step >= s.minScale - 1e-6) {
