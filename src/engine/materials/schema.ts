@@ -13,6 +13,7 @@ export const LAYER_KINDS = [
   'cells',
   'cracks',
   'strata',
+  'blades',
   'wood',
   'boards',
   'grain',

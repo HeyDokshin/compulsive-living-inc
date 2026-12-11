@@ -5,15 +5,17 @@
 // overlay, soft, add, darken, lighten. `relief` adds a layer to the surface height (baked light and shade).
 [
   {
-    // soft velvety lawn: subtle organic grain & clover without striped combing (the color comes from the block)
+    // a lawn blade by blade: long ones over short ones over dark roots and moss
     id: 'core:grass',
-    shading: 0.65,
-    occlusion: 0.35,
+    shading: 0.5,
+    occlusion: 0.5,
     layers: [
-      { kind: 'noise', colors: ['#8eb563', '#a2c678', '#b5d68a'], scale: 3, octaves: 5, relief: 0.38, seed: 41 },
-      { kind: 'fibers', colors: ['#7ea654', '#c0dc98'], scale: 14, octaves: 3, blend: 'overlay', opacity: 0.35, relief: 0.25, params: { stretch: 0.85 }, warp: 0.28, seed: 42 },
-      { kind: 'pebbles', colors: ['#9ec474', '#c3e09e'], scale: 8, opacity: 0.4, relief: 0.2, params: { size: 0.2 }, seed: 43,
-        mask: { kind: 'pebbles', scale: 8, threshold: 0.06, softness: 0.06, params: { size: 0.2 }, seed: 43 } },
+      { kind: 'noise', colors: ['#5f8a3c', '#789f4e', '#86a858'], scale: 4, octaves: 5, relief: 0.35, seed: 41 },
+      { kind: 'blades', colors: ['#4f7a30', '#83b052', '#a6cb6c'], scale: 26, relief: 0.3, params: { length: 2, width: 0.42, bend: 0.8 }, seed: 42,
+        mask: { kind: 'blades', scale: 26, threshold: 0.1, softness: 0.05, params: { length: 2, width: 0.42, bend: 0.8 }, seed: 42 } },
+      { kind: 'blades', colors: ['#628f3c', '#98c263', '#c9e08c'], scale: 17, relief: 0.4, params: { length: 1.7, width: 0.26, bend: 0.9, fill: 0.6 }, seed: 43,
+        mask: { kind: 'blades', scale: 17, threshold: 0.1, softness: 0.05, params: { length: 1.7, width: 0.26, bend: 0.9, fill: 0.6 }, seed: 43 } },
+      { kind: 'noise', colors: ['#6d8f3f', '#b2cf74'], scale: 2, octaves: 4, blend: 'soft', opacity: 0.6, seed: 46 },
     ],
   },
   {
@@ -32,23 +34,24 @@
   {
     // a meadow: the lawn with tiny bright flowers scattered through it (texture variant of grass)
     id: 'core:meadow',
-    shading: 0.9,
+    shading: 0.5,
     occlusion: 0.5,
     layers: [
-      { kind: 'noise', colors: ['#8fb86c', '#b9dd96'], scale: 3, octaves: 5, relief: 0.5, seed: 74 },
-      { kind: 'fibers', colors: ['#7aa65a', '#c6e3a6'], scale: 18, octaves: 3, blend: 'overlay', opacity: 0.5, relief: 0.4, params: { stretch: 0.15 }, warp: 0.08, seed: 75 },
-      { kind: 'flowers', colors: ['#000000', '#ffffff'], scale: 9, opacity: 0.9, relief: 0.4, params: { size: 0.16 }, seed: 76, blend: 'lighten' },
-      { kind: 'dots', colors: ['#000000', '#fff6c8'], scale: 17, opacity: 0.8, params: { size: 0.1, vary: 1 }, seed: 77, blend: 'lighten' },
+      { kind: 'noise', colors: ['#668f45', '#8fb560'], scale: 4, octaves: 5, relief: 0.35, seed: 74 },
+      { kind: 'blades', colors: ['#5a8438', '#93bd5f', '#c0da85'], scale: 20, relief: 0.35, params: { length: 1.8, width: 0.32, bend: 0.8 }, seed: 75,
+        mask: { kind: 'blades', scale: 20, threshold: 0.1, softness: 0.05, params: { length: 1.8, width: 0.32, bend: 0.8 }, seed: 75 } },
+      { kind: 'dots', colors: ['#000000', '#f4f0c8'], scale: 9, opacity: 0.8, relief: 0.2, params: { size: 0.09, vary: 1 }, seed: 77, blend: 'lighten' },
     ],
   },
   {
-    // dry grass: warm sun-kissed mossy patch (soft grain, no combed stripes)
+    // dry grass: straw over earth, the blades lying flatter
     id: 'core:grass_dry',
-    shading: 0.65,
-    occlusion: 0.35,
+    shading: 0.5,
+    occlusion: 0.5,
     layers: [
-      { kind: 'noise', colors: ['#a7b878', '#cbd69a'], scale: 3, octaves: 5, relief: 0.35, seed: 78 },
-      { kind: 'fibers', colors: ['#9fb06e', '#e9eebc'], scale: 12, octaves: 3, blend: 'overlay', opacity: 0.35, relief: 0.25, params: { stretch: 1.4 }, warp: 0.3, seed: 79 },
+      { kind: 'noise', colors: ['#8a8a52', '#a5a166'], scale: 4, octaves: 5, relief: 0.3, seed: 78 },
+      { kind: 'blades', colors: ['#86824a', '#c4ba78', '#e6dca0'], scale: 20, relief: 0.35, params: { length: 2, width: 0.26, bend: 0.5, fill: 0.8 }, seed: 79,
+        mask: { kind: 'blades', scale: 20, threshold: 0.1, softness: 0.05, params: { length: 2, width: 0.26, bend: 0.5, fill: 0.8 }, seed: 79 } },
     ],
   },
   {
@@ -62,15 +65,15 @@
     ],
   },
   {
-    // wet sand with little shells (texture variant of sand)
+    // sand with bits of shell and shingle washed up (texture variant of sand)
     id: 'core:sand_shells',
-    shading: 0.8,
+    shading: 0.5,
     occlusion: 0.3,
     layers: [
-      { kind: 'noise', colors: ['#e6cf9a', '#f3e2b6'], scale: 2, octaves: 4, relief: 0.4, seed: 82 },
-      { kind: 'waves', colors: ['#000000', '#ffffff'], scale: 6, opacity: 0.1, relief: 0.15, params: { width: 0.5 }, seed: 83, blend: 'overlay' },
-      { kind: 'scales', colors: ['#000000', '#ffffff'], scale: 11, opacity: 0.55, relief: 0.3, seed: 84, blend: 'lighten',
-        mask: { kind: 'pebbles', scale: 5, threshold: 0.12, softness: 0.05, params: { size: 0.2 }, seed: 85 } },
+      { kind: 'noise', colors: ['#dcc48e', '#eedaab', '#f8ebc8'], scale: 3, octaves: 5, relief: 0.35, seed: 82 },
+      { kind: 'grain', colors: ['#c2a56c', '#fffaf0'], scale: 200, blend: 'overlay', opacity: 0.55, relief: 0.02, seed: 83 },
+      { kind: 'pebbles', colors: ['#a99a88', '#fff6ea'], scale: 12, relief: 0.35, params: { size: 0.2 }, seed: 85,
+        mask: { kind: 'pebbles', scale: 12, threshold: 0.75, softness: 0.08, params: { size: 0.2 }, seed: 85 } },
     ],
   },
   {
@@ -88,28 +91,29 @@
   },
   {
     id: 'core:stone',
-    shading: 0.8,
-    occlusion: 0.35,
+    shading: 0.5,
+    occlusion: 0.6,
     layers: [
-      { kind: 'noise', colors: ['#a7abb7', '#bcc0ca', '#cfd2d9'], scale: 3, octaves: 6, roughness: 0.55, relief: 0.8, seed: 3 },
-      { kind: 'ridged', colors: ['#aeb2bd', '#ffffff'], scale: 2, octaves: 4, blend: 'multiply', opacity: 0.3, relief: 0.3, seed: 8 },
-      { kind: 'cracks', colors: ['#959aa7', '#ffffff'], scale: 3, blend: 'multiply', opacity: 0.7, relief: 0.35, params: { width: 0.03 }, seed: 5,
-        mask: { kind: 'noise', scale: 2, threshold: 0.55, softness: 0.12, seed: 2 } },
-      { kind: 'grain', colors: ['#959aa7', '#e4e6eb'], scale: 128, blend: 'overlay', opacity: 0.3, seed: 4 },
-      { kind: 'noise', colors: ['#b8c9a0', '#cbd8b2'], scale: 2, octaves: 5, blend: 'soft', opacity: 0.45, seed: 9,
-        mask: { kind: 'noise', scale: 2, octaves: 4, threshold: 0.66, softness: 0.06, seed: 12 } },
+      { kind: 'noise', colors: ['#878c9a', '#b0b4c0', '#cfd2d9'], scale: 3, octaves: 6, roughness: 0.55, relief: 0.7, seed: 3 },
+      { kind: 'cells', colors: ['#8d92a0', '#c9ccd4'], scale: 3, blend: 'overlay', opacity: 0.5, relief: 0.5, params: { jitter: 1, edge: 0.06, seams: 0.4 }, warp: 0.1, seed: 5 },
+      { kind: 'cracks', colors: ['#646978', '#ffffff'], scale: 3, blend: 'multiply', opacity: 0.85, relief: 0.5, params: { width: 0.02 }, warp: 0.1, seed: 5 },
+      { kind: 'grain', colors: ['#959aa7', '#e4e6eb'], scale: 128, blend: 'overlay', opacity: 0.35, seed: 4 },
+      { kind: 'noise', colors: ['#93a873', '#b2c48e'], scale: 2, octaves: 5, opacity: 0.55, relief: 0.3, seed: 9,
+        mask: { kind: 'noise', scale: 3, octaves: 5, threshold: 0.6, softness: 0.06, seed: 12 } },
     ],
   },
   {
+    // rock of a bank: slabs in layers, cracked, crumbs of earth between
     id: 'core:cliff',
-    shading: 0.9,
-    occlusion: 0.35,
+    shading: 0.5,
+    occlusion: 0.8,
     layers: [
-      { kind: 'strata', colors: ['#b0855f', '#c49a76', '#d3ad87'], scale: 4, octaves: 5, relief: 0.8, params: { bands: 5, waves: 2, wobble: 0.5, soft: 0.12 }, seed: 15 },
-      { kind: 'ridged', colors: ['#ad8565', '#ffffff'], scale: 3, octaves: 5, blend: 'multiply', opacity: 0.25, relief: 0.4, seed: 16 },
-      { kind: 'pebbles', colors: ['#c49d79', '#e0c19f'], scale: 6, opacity: 0.7, relief: 0.35, params: { size: 0.2 }, seed: 17,
-        mask: { kind: 'pebbles', scale: 6, threshold: 0.05, softness: 0.05, params: { size: 0.2 }, seed: 17 } },
-      { kind: 'grain', colors: ['#9b7454', '#e8cba8'], scale: 128, blend: 'overlay', opacity: 0.3, seed: 18 },
+      { kind: 'strata', colors: ['#7d634b', '#a68a6b', '#c0a584'], scale: 3, octaves: 5, relief: 0.6, params: { bands: 6, waves: 2, wobble: 0.9, soft: 0.14 }, seed: 15 },
+      { kind: 'cells', colors: ['#6e5640', '#b59a7a', '#cdb696'], scale: 6, opacity: 0.6, relief: 0.8, params: { jitter: 1, edge: 0.3, seams: 0.4 }, warp: 0.22, seed: 16 },
+      { kind: 'cracks', colors: ['#54402e', '#ffffff'], scale: 4, blend: 'multiply', opacity: 0.4, relief: 0.3, params: { width: 0.02 }, warp: 0.3, seed: 19 },
+      { kind: 'pebbles', colors: ['#8d8275', '#c9bda9'], scale: 9, opacity: 0.9, relief: 0.4, params: { size: 0.2 }, seed: 17,
+        mask: { kind: 'noise', scale: 3, threshold: 0.6, softness: 0.05, seed: 20 } },
+      { kind: 'grain', colors: ['#74593f', '#d9c19f'], scale: 128, blend: 'overlay', opacity: 0.35, seed: 18 },
     ],
   },
   {
@@ -133,26 +137,57 @@
     ],
   },
   {
+    // sand: wind ripples, grains, a pebble and a bit of shell here and there
     id: 'core:sand',
-    shading: 0.7,
-    occlusion: 0.2,
+    shading: 0.5,
+    occlusion: 0.3,
     layers: [
-      { kind: 'noise', colors: ['#eedaa7', '#f6e7bd', '#fbf1d3'], scale: 2, octaves: 4, relief: 0.4, seed: 14 },
-      { kind: 'wood', colors: ['#ead5a2', '#ffffff'], scale: 2, octaves: 3, blend: 'multiply', opacity: 0.07, relief: 0.1, params: { rings: 5, aspect: 1, wobble: 1.2, sharp: 1 }, seed: 21 },
-      { kind: 'grain', colors: ['#d9c08a', '#fffaf0'], scale: 160, blend: 'overlay', opacity: 0.5, seed: 22 },
-      { kind: 'pebbles', colors: ['#f2c9b8', '#ffe3d6'], scale: 6, opacity: 0.85, relief: 0.25, params: { size: 0.1 }, seed: 23,
-        mask: { kind: 'pebbles', scale: 6, threshold: 0.05, softness: 0.04, params: { size: 0.1 }, seed: 23 } },
+      { kind: 'noise', colors: ['#e2ca92', '#f0dcae', '#f8ebc8'], scale: 3, octaves: 5, relief: 0.35, seed: 14 },
+      { kind: 'fibers', colors: ['#dfc68e', '#fbf0d2'], scale: 3, octaves: 3, blend: 'soft', opacity: 0.7, relief: 0.9, params: { stretch: 4 }, warp: 0.12, seed: 21 },
+      { kind: 'grain', colors: ['#c2a56c', '#fffaf0'], scale: 200, blend: 'overlay', opacity: 0.55, relief: 0.02, seed: 22 },
+      { kind: 'pebbles', colors: ['#b9a38a', '#efe2cd'], scale: 13, opacity: 0.9, relief: 0.25, params: { size: 0.13 }, seed: 23,
+        mask: { kind: 'noise', scale: 4, threshold: 0.6, softness: 0.04, seed: 24 } },
     ],
   },
   {
+    // trodden earth: clods, gravel pressed into it, dry bits of grass
     id: 'core:dirt',
-    shading: 0.6,
-    occlusion: 0.25,
+    shading: 0.5,
+    occlusion: 0.6,
     layers: [
-      { kind: 'noise', colors: ['#b9a080', '#ccb698', '#dcc9ad'], scale: 3, octaves: 6, relief: 0.45, seed: 13 },
-      { kind: 'pebbles', colors: ['#b8aa98', '#d8cec0'], scale: 9, opacity: 0.45, relief: 0.18, params: { size: 0.1 }, seed: 24,
-        mask: { kind: 'pebbles', scale: 9, threshold: 0.08, softness: 0.06, params: { size: 0.1 }, seed: 24 } },
-      { kind: 'grain', colors: ['#9c8468', '#e6d6bd'], scale: 128, blend: 'overlay', opacity: 0.3, seed: 25 },
+      { kind: 'noise', colors: ['#8f7453', '#b0946f', '#cbb08a'], scale: 4, octaves: 6, relief: 0.6, seed: 13 },
+      { kind: 'cells', colors: ['#836a4b', '#c2a67f'], scale: 9, opacity: 0.25, relief: 0.2, params: { jitter: 1, edge: 0.5, seams: 0.35 }, warp: 0.25, seed: 26,
+        mask: { kind: 'noise', scale: 3, threshold: 0.5, softness: 0.1, seed: 27 } },
+      { kind: 'pebbles', colors: ['#867a6b', '#cfc5b4'], scale: 15, opacity: 0.8, relief: 0.35, params: { size: 0.22 }, seed: 24,
+        mask: { kind: 'pebbles', scale: 15, threshold: 0.8, softness: 0.06, params: { size: 0.22 }, seed: 24 } },
+      { kind: 'blades', colors: ['#8d7f4e', '#cfc080'], scale: 12, relief: 0.1, opacity: 0.7, params: { length: 1.6, width: 0.1, bend: 0.4, fill: 0.12 }, seed: 28,
+        mask: { kind: 'blades', scale: 12, threshold: 0.15, softness: 0.05, params: { length: 1.6, width: 0.1, bend: 0.4, fill: 0.12 }, seed: 28 } },
+      { kind: 'grain', colors: ['#7f6646', '#e6d6bd'], scale: 160, blend: 'overlay', opacity: 0.45, seed: 25 },
+    ],
+  },
+  {
+    // wet mud: smooth lumps and prints, a stone sticking out (the weather lays it round puddles)
+    id: 'core:mud',
+    tags: ['core:ground_mud'],
+    shading: 0.5,
+    occlusion: 0.5,
+    layers: [
+      { kind: 'noise', colors: ['#6a533a', '#86694a', '#9b7d5a'], scale: 5, octaves: 4, relief: 0.8, seed: 110 },
+      { kind: 'cells', colors: ['#5d4831', '#9c7e5c'], scale: 7, blend: 'overlay', opacity: 0.5, relief: 0.4, params: { jitter: 1, edge: 0.4, seams: 0.6 }, warp: 0.1, seed: 111 },
+      { kind: 'pebbles', colors: ['#6f675c', '#a39a8c'], scale: 12, relief: 0.4, params: { size: 0.3 }, seed: 112,
+        mask: { kind: 'noise', scale: 4, threshold: 0.64, softness: 0.04, seed: 113 } },
+    ],
+  },
+  {
+    // lying snow: wind ripples, a crumbly crust (the weather lays it over any ground)
+    id: 'core:snow_crust',
+    tags: ['core:ground_snow'],
+    shading: 0.4,
+    occlusion: 0.3,
+    layers: [
+      { kind: 'noise', colors: ['#e6edf6', '#ffffff'], scale: 3, octaves: 5, relief: 0.5, seed: 114 },
+      { kind: 'fibers', colors: ['#dfe8f4', '#ffffff'], scale: 4, octaves: 3, blend: 'multiply', opacity: 0.5, relief: 0.5, params: { stretch: 3 }, warp: 0.15, seed: 115 },
+      { kind: 'grain', colors: ['#d9e3f0', '#ffffff'], scale: 160, blend: 'overlay', opacity: 0.4, relief: 0.06, seed: 116 },
     ],
   },
   // --- fabrics for characters (model `fabric`): only their light and shade is used, over the painted color ---

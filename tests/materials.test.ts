@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fbm, periodicNoise, renderMaterial } from '../src/engine/materials/generate'
+import { fbm, periodicNoise, renderMaterial, renderSurface } from '../src/engine/materials/generate'
 import { MaterialSchema, type MaterialDef } from '../src/engine/materials/schema'
 
 const stone: MaterialDef = MaterialSchema.parse({
@@ -112,5 +112,46 @@ describe('procedural materials', () => {
       size,
     )
     expect(braced[(16 * size + 16) * 4]!).toBeLessThan(60)
+  })
+})
+
+describe('materials as surfaces', () => {
+  const grass: MaterialDef = MaterialSchema.parse({
+    id: 'test:grass',
+    layers: [
+      { kind: 'fill', colors: ['#406020'] },
+      { kind: 'blades', colors: ['#305018', '#90c060'], scale: 6, relief: 1, params: { length: 2, width: 0.4 }, mask: { kind: 'blades', scale: 6, threshold: 0.1, softness: 0.05, params: { length: 2, width: 0.4 }, seed: 1 } },
+    ],
+  })
+  const size = 64
+  const { color, normal } = renderSurface(grass, size)
+
+  it('tell how they differ from their average, so the ground keeps its own color', () => {
+    for (let c = 0; c < 4; c++) {
+      let mean = 0
+      let spread = 0
+      for (let i = c; i < color.length; i += 4) mean += color[i]! / (size * size)
+      for (let i = c; i < color.length; i += 4) spread += Math.abs(color[i]! - mean) / (size * size)
+      expect(Math.abs(mean - 128)).toBeLessThan(6)
+      expect(spread).toBeGreaterThan(3)
+    }
+  })
+
+  it('lean every way about evenly: no light is baked in', () => {
+    for (const c of [0, 1]) {
+      let mean = 0
+      for (let i = c; i < normal.length; i += 4) mean += normal[i]! / (size * size)
+      expect(Math.abs(mean - 128)).toBeLessThan(6)
+    }
+  })
+
+  it('tile without a seam', () => {
+    let inside = 0
+    let seam = 0
+    for (let y = 0; y < size; y++) {
+      inside += diff(px(color, size, 30, y), px(color, size, 31, y))
+      seam += diff(px(color, size, size - 1, y), px(color, size, 0, y))
+    }
+    expect(seam).toBeLessThan(inside * 3 + size * 6)
   })
 })

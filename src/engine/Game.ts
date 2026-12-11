@@ -28,7 +28,7 @@ import { MaterialSchema, type MaterialDef } from './materials/schema'
 import { MaterialService } from './materials/MaterialService'
 import { AtlasDetail } from './render/AtlasDetail'
 import { FabricTextures } from './render/fabric'
-import { TerrainDetail } from './render/terrainDetail'
+import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
 import { WorldService } from './world/WorldService'
@@ -584,7 +584,7 @@ export class Game {
       const ok = await this.renderer.atlas.rebuild(this.blocks.all(), (id) => this.textures.get(id), this.world.voxels.palette)
       if (!ok) return
       this.renderer.detail?.invalidate()
-      void this.terrainDetail.build(this.renderer.atlas.detail, this.engineConfig.render.terrain.detailSize, this.renderer.maxAnisotropy)
+      void this.terrainDetail.build(this.renderer.atlas.detail, this.detailLook())
       this.icons.clear()
       this.renderer.refreshSurfaces()
       this.renderer.chunks.remeshAll()
@@ -621,12 +621,17 @@ export class Game {
     for (const id of only ?? new Set([...base.keys(), ...this.mods.configIds()])) this.config.setFileData(id, this.mods.mergeConfig(id, base.get(id) ?? {}))
   }
 
+  private detailLook(): DetailLook {
+    const { detailSize, detailNormals } = this.engineConfig.render.terrain
+    return { size: detailSize, anisotropy: this.renderer.maxAnisotropy, normals: detailNormals }
+  }
+
   private applyEngineConfig(): void {
     const c = this.engineConfig
     this.loop.opts.tickRate = c.loop.tickRate
     this.loop.timeScale = c.loop.timeScale
     this.renderer.applyConfig()
-    this.terrainDetail?.resize(c.render.terrain.detailSize, this.renderer.maxAnisotropy)
+    this.terrainDetail?.restyle(this.detailLook())
     this.audio.applySettings()
     Object.assign(this.input.repeat, c.pad.repeat)
     this.input.deadzone = c.pad.deadzone

@@ -362,6 +362,8 @@ export class Renderer {
     terrainUniforms.uDetailSharp.value = tr.detailSharp
     terrainUniforms.uDetailContrast.value = tr.detailContrast
     terrainUniforms.uDetailBump.value = tr.detailBump
+    terrainUniforms.uEdgeHeight.value = tr.edgeHeight
+    terrainUniforms.uMacro.value = tr.macro
     terrainUniforms.uEdgeRagged.value = tr.edgeRagged
     terrainUniforms.uLip.value = tr.lip
     terrainUniforms.uUnderLip.value = tr.underLip

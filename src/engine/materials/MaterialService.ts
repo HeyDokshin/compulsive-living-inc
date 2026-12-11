@@ -1,6 +1,6 @@
 import type { Registry } from '../registry/Registry'
 import { createLogger } from '../util/log'
-import { renderMaterial } from './generate'
+import { renderMaterial, renderSurface, type Surface } from './generate'
 import type { MaterialRequest, MaterialResponse } from './material.worker'
 // Inlined as a blob so the game also runs from a single HTML file opened via file://.
 import MaterialWorker from './material.worker?worker&inline'
@@ -15,7 +15,7 @@ const log = createLogger('materials')
 export class MaterialService {
   private worker: Worker | null = null
   private nextId = 1
-  private pending = new Map<number, (pixels: Uint8ClampedArray | null) => void>()
+  private pending = new Map<number, (res: MaterialResponse | null) => void>()
   private cache = new Map<string, Promise<Uint8ClampedArray | null>>()
   /** Bumps when any material changes (callers rebuild what they made from them). */
   version = 0
@@ -32,7 +32,7 @@ export class MaterialService {
         const done = this.pending.get(e.data.id)
         this.pending.delete(e.data.id)
         if (e.data.error) log.error(e.data.error)
-        done?.(e.data.pixels ?? null)
+        done?.(e.data)
       }
       w.onerror = (e) => {
         log.error('worker error', e.message)
@@ -47,6 +47,11 @@ export class MaterialService {
 
   has(id: string): boolean {
     return this.registry.has(id)
+  }
+
+  /** The first material with a tag. */
+  tagged(tag: string): string | undefined {
+    return this.registry.all().find((m) => m.tags?.includes(tag.slice(1)))?.id
   }
 
   /** RGBA pixels, `size`×`size`, row 0 at the top. Null for unknown materials or failures. */
@@ -67,6 +72,19 @@ export class MaterialService {
     return p
   }
 
+  /** The material unlit, `size`×`size`, with its height and normals (not kept: for building atlases). */
+  surface(id: string, size: number): Promise<Surface | null> {
+    const def = this.registry.get(id)
+    if (!def) return Promise.resolve(null)
+    const w = this.worker
+    if (!w) return Promise.resolve(renderSurface(def, size))
+    const n = this.nextId++
+    return new Promise((resolve) => {
+      this.pending.set(n, (res) => resolve(res?.surface ?? null))
+      w.postMessage({ id: n, def, size, surface: true } satisfies MaterialRequest)
+    })
+  }
+
   private run(def: MaterialDef, size: number): Promise<Uint8ClampedArray | null> {
     const w = this.worker
     if (!w) {
@@ -79,7 +97,7 @@ export class MaterialService {
     }
     const id = this.nextId++
     return new Promise((resolve) => {
-      this.pending.set(id, resolve)
+      this.pending.set(id, (res) => resolve(res?.pixels ?? null))
       w.postMessage({ id, def, size } satisfies MaterialRequest)
     })
   }

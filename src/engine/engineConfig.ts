@@ -194,7 +194,7 @@ export const EngineConfigSchema = z.object({
           snowRimShadow: z.number().min(0).max(1).default(0.2).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(1.8).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
-          puddles: z.number().min(0).max(0.8).default(0.3).meta({ step: 0.01 }),
+          puddles: z.number().min(0).max(0.8).default(0.27).meta({ step: 0.01 }),
           soaked: z.number().min(0).max(1).default(0.3).meta({ label: 'soaked dark', step: 0.01 }),
           /** Wet things (walls, roofs, rocks): how much darker, and how strong the sheen of all that is wet. */
           thingWet: z.number().min(0).max(1).default(0.28).meta({ label: 'wet things dark', step: 0.02 }),
@@ -203,6 +203,12 @@ export const EngineConfigSchema = z.object({
           thingSnow: z.number().min(0).max(1.5).default(1).meta({ label: 'snow on things', step: 0.05 }),
           /** Rime at its thickest: how white it makes the ground. */
           frost: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          /** Materials with normals of their own: the sun models blades, stones and cracks (costs texture reads). */
+          detailNormals: z.boolean().default(true).meta({ label: 'detail normals' }),
+          /** Borders run along the materials' heights: blades over sand, stones out of mud (0 = a plain line). */
+          edgeHeight: z.number().min(0).max(0.45).default(0.4).meta({ label: 'border by height', step: 0.01 }),
+          /** Broad patches of damper and drier ground. */
+          macro: z.number().min(0).max(1).default(0.6).meta({ label: 'broad patches', step: 0.05 }),
           /** Texels of one material tile in the detail atlas (more = crisper close up, more memory). */
           detailSize: z.number().int().min(64).max(1024).default(512).meta({ label: 'detail tile size', step: 64 }),
           /** Material tiles per block. */

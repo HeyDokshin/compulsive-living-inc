@@ -1,0 +1,163 @@
+import { PUDDLE_GLSL } from '../puddles'
+import { SNOW_NOISE_GLSL } from '../snowCover'
+import { LAMP_DECLS } from '../surfaceWeather'
+
+/** Detail slots the shader knows (same as BlockAtlas.MAX_DETAIL_SLOTS). */
+export const MAX_SLOTS = 16
+
+/** What every part of the ground's fragment shader shares: uniforms, varyings, the materials' pictures. */
+export const GROUND_DECLS = `
+#define MAX_SLOTS ${MAX_SLOTS}
+uniform vec2 uVariants[MAX_SLOTS];
+uniform vec4 uVariantLooks[MAX_SLOTS];
+uniform float uVarietyScale;
+uniform float uVarietyTint;
+uniform vec3 uSnowColor;
+uniform float uSnowRimShadow;
+uniform float uSnowRim;
+uniform float uBankLean;
+uniform vec2 uSnowSpill;
+uniform vec2 uSoilSpill;
+uniform float uSnowGlint;
+uniform float uSnowBreak;
+uniform float uSnowRelief;
+uniform vec3 uLawnTint;
+uniform float uDetailBump;
+uniform float uLitter;
+uniform vec3 uLitterA;
+uniform vec3 uLitterB;
+uniform float uLitterMask[MAX_SLOTS];
+uniform float uSoaks[MAX_SLOTS];
+float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
+${SNOW_NOISE_GLSL}${PUDDLE_GLSL}
+/** Wind-blown ripples and drifts on the snow (height, blocks). */
+float snowWaves(vec2 p) {
+  vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
+  return vNoise(w * 0.42 + 2.0) * 0.85 + vNoise(p * vec2(0.8, 1.15) + 7.0) * 0.28 + vNoise(w * 3.3) * 0.05;
+}
+uniform float uRain;
+uniform vec3 uPuddleSky;
+uniform float uWetSheen;
+uniform float uSoaked;
+${LAMP_DECLS}
+uniform float uFrost;
+uniform float uFrostWhite;
+uniform highp sampler2DArray uDetailAtlas;
+uniform highp sampler2DArray uDetailNormals;
+uniform float uDetailNormalsOn;
+uniform float uEdgeHeight;
+uniform float uMacro;
+uniform float uMudSlot;
+uniform float uCrustSlot;
+uniform float uDetailStrength;
+uniform float uDetailScale;
+uniform float uDetailFine;
+uniform float uDetailFineScale;
+uniform float uDetailSharp;
+uniform float uDetailContrast;
+uniform float uEdgeRagged;
+uniform sampler2D uWear;
+uniform float uWearOn;
+uniform vec2 uWearOrigin;
+uniform vec2 uWearSize;
+uniform vec3 uWearColor;
+uniform float uWearSlot;
+uniform float uWearMask[MAX_SLOTS];
+uniform float uLip;
+uniform float uUnderLip;
+uniform float uStrata;
+uniform float uPebbles;
+uniform float uTime;
+uniform float uCaustics;
+uniform float uCausticScale;
+uniform float uCausticFade;
+uniform float uWetDark;
+uniform float uBedTint;
+uniform vec3 uWaterShallow;
+uniform float uIce;
+varying vec2 vWet;
+varying float vBank;
+varying float vDetail;
+varying vec3 vColor2;
+varying vec2 vMat2;
+varying vec3 vWPos;
+varying vec3 vWNormal;
+/** Bright lines the waves focus on the bed: the ridges of two drifting, warped noises. */
+float caustic(vec2 p, float t) {
+  vec2 q = p + vec2(vNoise(p * 0.7 + t * 0.21), vNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
+  float a = 1.0 - abs(vNoise(q * 1.9 + t * 0.13) * 2.0 - 1.0);
+  float b = 1.0 - abs(vNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
+  return pow(a, 7.0) + pow(b, 9.0) * 0.7;
+}
+/** 0…1 along a bank: how long the tongues hanging over it are there, rounded. */
+float tongue(vec2 xz) {
+  float n = vNoise(xz * 1.2 + 5.0) * 0.55 + vNoise(xz * 2.7 + 9.0) * 0.45;
+  return smoothstep(0.25, 0.85, n);
+}
+/** Is what hangs this long still there, so far down? (a line a pixel wide) */
+float spill(float down, float hang) {
+  float l = hang - down;
+  float w = max(fwidth(l) * 0.75, 1e-4);
+  return smoothstep(-w, w, l);
+}
+/** A spot of ground: its color over the ground's own, how high it stands (0…1), which way it leans (world), how open it is. */
+struct Ground { vec3 col; float h; vec3 bump; float ao; };
+/** How fast the materials' coordinates run over the screen (set once, before any branch). */
+vec3 groundDx;
+vec3 groundDy;
+/** The finer layer lies turned against the coarse one: no tiles to see. */
+const mat2 FINE_TURN = mat2(0.799, 0.602, -0.602, 0.799);
+void groundFace(inout Ground g, float slot, vec2 p, vec2 dx, vec2 dy, float w, vec3 ax, vec3 ay) {
+  vec4 c = textureGrad(uDetailAtlas, vec3(p, slot), dx, dy);
+  vec2 q = FINE_TURN * p * uDetailFineScale + vec2(0.37, 0.73);
+  vec2 qx = FINE_TURN * dx * uDetailFineScale;
+  vec2 qy = FINE_TURN * dy * uDetailFineScale;
+  vec4 f = textureGrad(uDetailAtlas, vec3(q, slot), qx, qy);
+  g.col += w * c.rgb * 2.0 * mix(vec3(1.0), f.rgb * 2.0, uDetailFine);
+  g.h += w * mix(c.a, f.a, 0.4 * uDetailFine);
+  if (uDetailNormalsOn > 0.5) {
+    vec3 n = textureGrad(uDetailNormals, vec3(p, slot), dx, dy).xyz;
+    vec3 m = textureGrad(uDetailNormals, vec3(q, slot), qx, qy).xyz;
+    vec2 t = (n.xy - 0.502) * 2.0 + (((m.xy - 0.502) * 2.0) * FINE_TURN) * uDetailFine;
+    g.bump += w * (ax * t.x + ay * t.y);
+    g.ao += w * n.z * mix(1.0, m.z, uDetailFine);
+  } else g.ao += w * (0.82 + 0.36 * c.a);
+}
+Ground bareGround() { return Ground(vec3(1.0), 0.5, vec3(0.0), 1.0); }
+/** A material round the spot, seen from three sides: from above alone where the ground lies flat. */
+Ground groundOf(float slot, vec3 p, vec3 w) {
+  if (slot < -0.5 || uDetailStrength <= 0.0) return bareGround();
+  float s = floor(slot + 0.5);
+  Ground g = Ground(vec3(0.0), 0.0, vec3(0.0), 0.0);
+  if (w.y > 0.0) groundFace(g, s, p.xz, groundDx.xz, groundDy.xz, w.y, vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0));
+  if (w.x > 0.0) groundFace(g, s, p.zy, groundDx.zy, groundDy.zy, w.x, vec3(0.0, 0.0, 1.0), vec3(0.0, 1.0, 0.0));
+  if (w.z > 0.0) groundFace(g, s, p.xy, groundDx.xy, groundDy.xy, w.z, vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0));
+  g.col = mix(vec3(1.0), max(vec3(0.0), 1.0 + (g.col - 1.0) * uDetailContrast), uDetailStrength);
+  g.ao = mix(1.0, g.ao, uDetailStrength);
+  return g;
+}
+Ground mixGround(Ground a, Ground b, float k) {
+  return Ground(mix(a.col, b.col, k), mix(a.h, b.h, k), mix(a.bump, b.bump, k), mix(a.ao, b.ao, k));
+}
+/** The ground of a slot: its material, patches of others over it (clover, a meadow, dry grass), the season's tint. */
+Ground groundAt(float slot, vec3 p, vec3 w) {
+  Ground g = groundOf(slot, p, w);
+  if (slot < -0.5) return g;
+  int s = int(floor(slot + 0.5));
+  vec2 vr = uVariants[s];
+  for (int k = 0; k < 3; k++) {
+    if (float(k) >= vr.y) break;
+    float vs = vr.x + float(k);
+    vec4 look = uVariantLooks[int(vs)];
+    vec2 q = vWPos.xz * uVarietyScale * (1.0 + 0.31 * float(k)) + float(k) * 17.3;
+    // (they thin out blade by blade)
+    float m = smoothstep(1.0 - look.w - 0.07, 1.0 - look.w + 0.07, vPatch(q) + (g.h - 0.5) * 0.14);
+    if (m <= 0.0) continue;
+    Ground v = groundOf(vs, p, w);
+    v.col *= mix(vec3(1.0), look.rgb, uVarietyTint);
+    g = mixGround(g, v, m);
+  }
+  if (uLitterMask[s] > 0.5) g.col *= uLawnTint;
+  return g;
+}
+`

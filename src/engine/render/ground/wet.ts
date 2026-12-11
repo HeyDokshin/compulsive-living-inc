@@ -1,0 +1,85 @@
+/** The ground by and under the water. */
+export const GROUND_SHORE = `
+      if (vWet.y > 0.0 && uWetDark > 0.0) {
+        // wet ground at the edge of the water: darker, a little more saturated
+        float wetK = vWet.y * (1.0 - uSnow) * (1.0 - smoothstep(0.0, 0.1, vWet.x));
+        vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 1.6;
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(dark, diffuseColor.rgb), wetK * uWetDark);
+      }
+      if (vWet.x > 0.0) {
+        // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
+        float depth = vWet.x;
+        diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint));
+      }
+      if (vWet.x > 0.0 && uCaustics > 0.0) {
+        // moving caustics light the shallow bed, fading with depth
+        float depth = vWet.x;
+        float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
+        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
+        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
+      }
+`
+
+/** Rain on the land: soaked ground, mud, and puddles in its hollows. Leaves `puddle`, `damp` and `rippleSlope`. */
+export const GROUND_PUDDLES = `
+      float puddle = 0.0;
+      float damp = 0.0;
+      vec2 rippleSlope = vec2(0.0);
+      if (uWetness > 0.0 && vWet.x <= 0.0) {
+        float wy = normalize(vWNormal).y;
+        float flatUp = smoothstep(0.2, 0.7, wy);
+        // (bare earth soaks darker than turf, and shines)
+        damp = uWetness * flatUp * (0.35 + 0.65 * bare);
+        diffuseColor.rgb *= 1.0 - uSoaked * uWetness * flatUp * (0.75 + 0.5 * bare);
+        float field = puddleField(vWPos.xz) + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
+        // it stands neither on a slope nor by the water, and some ground drinks it up: the hollows are
+        // shallower there, so a puddle's own outline goes round them
+        float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
+        field -= drinks + smoothstep(0.0, 0.3, vWet.y) * 0.4 + (1.0 - smoothstep(0.9, 0.995, wy)) * 0.5 + onBank;
+        // ruts and footprints fill first, turf keeps its own blades dry longest
+        field += bare * 0.01 - lawn * (1.0 - bare) * 0.04;
+        float level = smoothstep(0.8, 0.9, wy);
+        puddle = puddleMask(field) * level;
+        // mud round the rim, and under the water
+        float rim = smoothstep(puddleLine() - 0.09, puddleLine(), field) * level * uWetness;
+        if (rim > 0.0) {
+          Ground mud = groundOf(uMudSlot, triP, vec3(0.0, 1.0, 0.0));
+          float muddy = smoothstep(0.35, 0.65, rim * 0.9 + (mud.h - ground.h) * 0.4) * mix(0.75, 1.0, bare);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uWearColor * 0.42 * mud.col * mud.ao, muddy * 0.85);
+          groundBump = mix(groundBump, mud.bump, muddy);
+          groundRelief = mix(groundRelief, mud.h, muddy);
+          damp = max(damp, muddy * uWetness);
+        }
+        if (puddle > 0.0) {
+          // dark where it is deep: what it mirrors is added with the lights
+          float deepP = smoothstep(puddleLine(), puddleLine() + 0.16, field);
+          diffuseColor.rgb *= mix(1.0, mix(0.6, 0.3, deepP), puddle);
+          rippleSlope = vec2(vNoise(vWPos.xz * 2.3 + uTime * 0.35), vNoise(vWPos.xz * 2.3 + 7.0 - uTime * 0.3)) - 0.5;
+          rippleSlope *= 0.05;
+          if (uRain > 0.0) {
+            // drops ring in it: one ring at a time per cell, some cells resting when it rains less
+            vec2 rq = vWPos.xz * 2.6;
+            vec2 rc = floor(rq);
+            float rh = vHash(rc + 2.7);
+            float rt = fract(uTime * (0.8 + 0.6 * rh) + rh * 17.0);
+            vec2 rd = fract(rq) - 0.35 - 0.3 * vec2(vHash(rc + 5.1), vHash(rc + 8.3));
+            float rl = length(rd);
+            float wave = rl - rt * 0.36;
+            rippleSlope += rd / max(rl, 1e-3) * sin(clamp(wave * 34.0, -3.1416, 3.1416)) * (1.0 - rt) * step(vHash(rc + 11.9), 0.35 + uRain * 0.5) * 0.45;
+          }
+          rippleSlope *= puddle;
+          groundRelief = mix(groundRelief, 0.5, puddle);
+          drawnRelief *= 1.0 - puddle;
+          groundBump *= 1.0 - puddle;
+        }
+      }
+`
+
+/** Rime: a thin white bloom on what faces up. */
+export const GROUND_FROST = `
+      if (uFrost > 0.0 && vWet.x <= 0.0) {
+        // rime: a thin white bloom on what faces up, thicker here and there
+        float f = uFrost * smoothstep(0.25, 0.8, normalize(vWNormal).y) * (0.45 + 0.35 * vPatch(vWPos.xz * 0.6) + 0.2 * vNoise(vWPos.xz * 11.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor * 0.94, clamp(f, 0.0, 1.0) * uFrostWhite);
+      }
+`
