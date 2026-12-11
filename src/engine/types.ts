@@ -114,6 +114,8 @@ export const BlockSchema = z.looseObject({
   transparent: z.boolean().default(false),
   /** Liquid surface: drawn slightly below the block top and animated (needs `transparent`). */
   liquid: z.boolean().default(false),
+  /** Rain soaks in: puddles stand on it less (0 as on any ground … 1 never). */
+  soaks: z.number().min(0).max(1).default(0),
   /** Top face gets soft sunny/shady color patches (engine `render.tint`). */
   tint: z.boolean().default(false),
   /** Sounds of this block (`sounds` registry ids): footsteps on it, digging it. */

@@ -21,11 +21,11 @@ export function puddleField(x: number, z: number): number {
   return patch(x * 0.29 + 21.3, z * 0.29 + 8.9) * 0.7 + noise2(x * 0.9 + 3.1, z * 0.9 + 3.1) * 0.3
 }
 
-/** How much standing water there is at world (x, z) (0…1) when the ground is `wet` and puddles spread by `reach`. */
-export function puddleAt(x: number, z: number, wet: number, reach: number): number {
+/** How much standing water there is at world (x, z) (0…1) when the ground is `wet`, puddles spread by `reach` and the block there `soaks`. */
+export function puddleAt(x: number, z: number, wet: number, reach: number, soaks = 0): number {
   if (wet <= 0 || reach <= 0) return 0
   const line = 1 - wet * reach
-  const t = Math.min(1, Math.max(0, (puddleField(x, z) - line) / RIM))
+  const t = Math.min(1, Math.max(0, (puddleField(x, z) - soaks - line) / RIM))
   return t * t * (3 - 2 * t)
 }
 

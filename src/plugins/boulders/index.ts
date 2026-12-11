@@ -129,6 +129,14 @@ type InstancedMesh = InstanceType<THREE['InstancedMesh']>
 type Mesh = InstanceType<THREE['Mesh']>
 type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 
+const FOAM_NOISE = `
+float fHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float fNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`
+
 class BouldersView {
   private meshes: Mesh[] = []
   private foamMesh: InstancedMesh | null = null
@@ -171,7 +179,7 @@ class BouldersView {
     const fmat = new this.T.MeshBasicMaterial({ color: '#f6fcff', transparent: true, depthWrite: false, side: this.T.DoubleSide })
     fmat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms)
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;').replace(
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;').replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
           vFoamUv = uv;
@@ -179,24 +187,27 @@ class BouldersView {
             vFoamPhase = instanceMatrix[3][0] * 1.7 + instanceMatrix[3][2] * 2.3;
           #else
             vFoamPhase = 0.0;
+          #endif
+          vFoamSize = 1.0;
+          #ifdef USE_INSTANCING
+            vFoamSize = length(instanceMatrix[0].xyz);
           #endif`,
       )
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nuniform float uRockSnow;\nuniform float uTime;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vFoamUv;\nvarying float vFoamPhase;\nvarying float vFoamSize;\nuniform float uRockSnow;\nuniform float uTime;\n' + FOAM_NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           {
             vec2 p = vFoamUv - 0.5;
             float r = length(p);
-            float ang = atan(p.y, p.x);
-            float wave = sin(ang * 5.0 + uTime * 1.3 + vFoamPhase) * 0.025 + cos(ang * 9.0 - uTime * 0.9 + vFoamPhase) * 0.015;
-            float pulse = fract(uTime * 0.28 + vFoamPhase * 0.13);
-            float inner = smoothstep(0.24, 0.30, r + wave) * (1.0 - smoothstep(0.35, 0.43, r + wave));
-            float ripple = smoothstep(0.27 + pulse * 0.14, 0.31 + pulse * 0.14, r + wave) * (1.0 - smoothstep(0.32 + pulse * 0.14, 0.38 + pulse * 0.14, r + wave)) * (1.0 - pulse) * 0.65;
-            // broken up into tongues: lace, not a ring
-            float tongues = smoothstep(-0.3, 1.1, sin(ang * 7.0 + vFoamPhase + uTime * 0.4) + sin(ang * 13.0 - vFoamPhase - uTime * 0.6 + r * 30.0) * 0.7);
-            float alpha = clamp((inner * 0.6 + ripple) * tongues, 0.0, 0.8) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
+            // froth: bubbles of two drifting noises, thick against the stone and thinning outwards
+            vec2 f = p * vFoamSize + vFoamPhase;
+            vec2 warp = vec2(fNoise(f * 1.7 + uTime * 0.2), fNoise(f * 1.7 - uTime * 0.17 + 7.0)) - 0.5;
+            float froth = fNoise((f + warp * 0.35) * 4.5 + vec2(uTime * 0.15, -uTime * 0.11)) * 0.6 + fNoise((f + warp * 0.35) * 10.0 - uTime * 0.2) * 0.4;
+            float breathe = sin(uTime * 1.1 + vFoamPhase) * 0.015;
+            float out1 = smoothstep(0.22, 0.46, r + breathe + warp.x * 0.07);
+            float alpha = smoothstep(0.0, 0.22, froth - mix(0.34, 1.0, out1)) * 0.62 * (1.0 - smoothstep(0.4, 0.5, r)) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
             if (alpha < 0.02) discard;
             diffuseColor.a *= alpha;
           }`,

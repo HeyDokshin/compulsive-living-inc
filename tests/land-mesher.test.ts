@@ -246,6 +246,32 @@ describe('water depth and wet shores', () => {
     expect(dryFar).toBe(0)
   })
 
+  it('grows wet towards the water smoothly, the same either side of a chunk border', () => {
+    // a staircase of a shore, running on across the border
+    const coast = (x: number, y: number, z: number) => (z >= 8 + (Math.floor(x / 3) % 3) ? (y <= 2 ? SAND : y === 3 ? WATER : 0) : y <= 3 ? SAND : 0)
+    const near = (cx: number) => {
+      const g = meshLand(chunk(cx, coast)).opaque
+      const at = new Map<string, number>()
+      for (let v = 0; v < g.position.length / 3; v++) {
+        const x = g.position[v * 3]! + cx * 16
+        // (flat tops only: the heights of slopes differ)
+        if (g.normal[v * 3 + 1]! > 0.5) at.set(`${x.toFixed(2)},${g.position[v * 3 + 1]!.toFixed(2)},${g.position[v * 3 + 2]!.toFixed(2)}`, g.wetness![v * 2 + 1]!)
+      }
+      return at
+    }
+    const [a, b] = [near(0), near(1)]
+    let shared = 0
+    const steps = new Set<string>()
+    for (const [k, w] of a) {
+      steps.add(w.toFixed(2))
+      const other = b.get(k)
+      if (other === undefined) continue
+      shared++
+      expect(other).toBeCloseTo(w, 4)
+    }
+    expect(shared).toBeGreaterThan(8)
+    expect(steps.size).toBeGreaterThan(15)
+  })
   it('knows where the waterline runs over the ground: the depth passes 0 right there', () => {
     const g = out.opaque
     const s = Math.max(...out.transparent.position.filter((_, i) => i % 3 === 1))

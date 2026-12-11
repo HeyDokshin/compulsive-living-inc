@@ -693,7 +693,14 @@ export class Renderer {
 
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */
   readonly puddleAt = (x: number, z: number): number =>
-    this.snowDepthAt(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value)
+    this.snowDepthAt(x, z) > 0 ? 0 : puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value, this.soaksAt(x, z))
+  /** How much of the rain the block on top at (x, z) drinks up. */
+  private soaksAt(x: number, z: number): number {
+    const w = this.island.world
+    const bx = Math.floor(x)
+    const bz = Math.floor(z)
+    return this.atlas.table.soaks?.[w.get(bx, w.surfaceY(bx, bz) - 1, bz)] ?? 0
+  }
 
   /** Blocks picking goes through (e.g. a room's walls drawn low for the camera): see `pickThrough`. */
   private readonly pickSkips: Array<(x: number, y: number, z: number) => boolean> = []

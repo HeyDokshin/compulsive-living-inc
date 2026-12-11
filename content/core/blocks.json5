@@ -11,7 +11,7 @@
       tags: ['core:ground', 'core:diggable', 'core:flora_soil'],
     },
     { id: 'core:dirt', name: 'Земля', color: '#cbb494', textures: { all: 'core:dirt' }, sounds: { step: 'core:step_grass', dig: 'core:dig' }, tags: ['core:ground', 'core:diggable'] },
-    { id: 'core:sand', name: 'Песок', color: '#f3e6c4', textures: { all: 'core:sand' }, sounds: { step: 'core:step_sand', dig: 'core:dig' }, tags: ['core:ground', 'core:diggable'] },
+    { id: 'core:sand', name: 'Песок', color: '#f3e6c4', textures: { all: 'core:sand' }, sounds: { step: 'core:step_sand', dig: 'core:dig' }, soaks: 0.14, tags: ['core:ground', 'core:diggable'] },
     { id: 'core:cliff', name: 'Скала', color: '#c49a76', textures: { all: 'core:cliff' }, sounds: { step: 'core:step_stone' }, tags: ['core:ground'] },
     { id: 'core:stone', name: 'Камень', color: '#b9bcc6', textures: { all: 'core:stone' }, sounds: { step: 'core:step_stone' }, tags: ['core:ground'] },
     { id: 'core:planks', name: 'Доски', color: '#e2b27f', textures: { all: 'core:planks' }, sounds: { step: 'core:step_wood' }, tags: ['core:wood'] },

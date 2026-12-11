@@ -76,6 +76,8 @@ export const terrainUniforms = {
   uWearMask: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   /** Which detail slots accept fallen leaves/petals (1 for grass/soil, 0 for sand/stone/planks). */
   uLitterMask: { value: new Float32Array(MAX_SLOTS).fill(1) as Float32Array<ArrayBufferLike> },
+  /** How much less water stands on each detail slot (in the puddles' field: 0 as any ground, 1 none): sand drinks it up. */
+  uSoaks: { value: new Float32Array(MAX_SLOTS) as Float32Array<ArrayBufferLike> },
   /** Terrace edges: light on the rounded lip, shade under it, earthy layers and pebbles down the cliff (0…1 each). */
   uLip: { value: 0.22 },
   uUnderLip: { value: 0.35 },
@@ -151,6 +153,8 @@ uniform float uLitter;
 uniform vec3 uLitterA;
 uniform vec3 uLitterB;
 uniform float uLitterMask[MAX_SLOTS];
+uniform float uSoaks[MAX_SLOTS];
+float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
 ${NOISE}${PUDDLE_GLSL}
 /** Wind-blown ripples and drifts on the snow (height, blocks). */
 float snowWaves(vec2 p) {
@@ -255,7 +259,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         float snowLift = 0.0;
         if (uSnow > 0.0 && uSnowDepth > 0.0) {
           // (thinner towards the water, none by it, none on a bank's bare earth)
-          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.0, 0.3, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, min(bank, 1.0) * groundPair.y));
+          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.04, 0.2, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, min(bank, 1.0) * groundPair.y));
           if (up > 0.0 && wetness.x <= 0.0) {
             vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;
             float d = uSnowDepth * min(1.0, uSnow * 1.5) * up;
@@ -395,7 +399,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         // moving caustics light the shallow bed, fading with depth
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
-        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.1, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
+        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
         diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
       }
       float puddle = 0.0;
@@ -407,7 +411,11 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         damp = uWetness * smoothstep(0.2, 0.7, wy) * (0.35 + 0.65 * bare);
         diffuseColor.rgb *= 1.0 - uSoaked * uWetness * smoothstep(0.2, 0.7, wy) * (0.75 + 0.5 * bare);
         float field = puddleField(vWPos.xz) + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.045 + (0.5 - groundRelief) * 0.03;
-        float level = smoothstep(0.93, 0.99, wy);
+        // it stands neither on a slope nor by the water, and some ground drinks it up: the hollows are
+        // shallower there, so a puddle's own outline goes round them
+        float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
+        field -= drinks + smoothstep(0.0, 0.3, vWet.y) * 0.4 + (1.0 - smoothstep(0.9, 0.995, wy)) * 0.5 + onBank;
+        float level = smoothstep(0.8, 0.9, wy);
         puddle = puddleMask(field) * level;
         // mud round the rim
         float rim = smoothstep(puddleLine() - 0.07, puddleLine(), field) * level * (1.0 - puddle);
@@ -446,14 +454,15 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         float face = normalize(vWNormal).y;
         float lipLine = face - 0.6 + (vNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
         float lipW = max(fwidth(lipLine) * 0.75, 1e-4);
-        float shoreLine = 0.16 - vWet.y;
-        float shoreW = max(fwidth(shoreLine) * 0.75, 1e-4);
-        float up = smoothstep(-lipW, lipW, lipLine) * smoothstep(-shoreW, shoreW, shoreLine) ;
+        float up = smoothstep(-lipW, lipW, lipLine);
         float drift = snowDriftAt(vWPos.xz, snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
         float e = snowLine();
+        // by the water the drifts run out, a ragged line: it ends there as it does anywhere
+        float shoreAt = vWet.y + (vNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (vNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
+        drift = mix(drift, min(drift, e - 0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
         // over the edge of a bank it hangs in tongues, shorter towards where it ends
         float hang = uSnowSpill.x + uSnowSpill.y * tongue(vWPos.xz) * smoothstep(e, e + uSnowEdge, drift);
-        up = mix(up, spill(down, hang) * smoothstep(-shoreW, shoreW, shoreLine), step(0.5, onBank));
+        up = mix(up, spill(down, hang), step(0.5, onBank));
         float driftW = max(fwidth(drift) * 0.75, 1e-5);
         // how deep it lies: 0 at its rim, 1 where it is full; the thin rim breaks up over the ground's relief:
         // blades and stones stand out of it, flecks of it lie on past its end
@@ -610,7 +619,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
       )
       .replace(
         '#include <color_fragment>',
-        `#include <color_fragment>
+        `// (the colour says how far the water stands over the ground at its edge)
         vec3 emissiveAccum = vec3(0.0);
         float foam = 0.0;
         float ice = 0.0;
@@ -639,8 +648,6 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + wNoise(q * 0.6) * 0.9)) * near;
           float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
           foam = clamp(edgeMask * (0.06 + 0.94 * lace) + waveBand * outerLace * 0.95, 0.0, 1.0) * uFoam * top * (1.0 - smoothstep(0.54, 0.64, vShore));
-          // thin as glass where it runs out over the sand
-          alpha *= 1.0 - 0.9 * smoothstep(0.46, 0.64, vShore) * top;
           // falls: white water running down in strands
           float fall = 1.0 - smoothstep(0.3, 0.75, vWNormal.y);
           if (fall > 0.0) {
@@ -689,6 +696,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
             float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
             emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
           }
+          // thin as glass where it runs out over the sand, gone where the sand comes through
+          alpha *= mix(1.0, vColor.r * vColor.r * (3.0 - 2.0 * vColor.r), top);
           diffuseColor.rgb *= col;
           diffuseColor.a *= alpha;
         }`,

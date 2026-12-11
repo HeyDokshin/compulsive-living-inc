@@ -66,5 +66,6 @@ export class TerrainDetail {
     terrainUniforms.uDetailGrid.value = [COLS, rows]
     terrainUniforms.uVariants.value = plan.variants
     terrainUniforms.uVariantLooks.value = plan.looks
+    terrainUniforms.uSoaks.value = plan.soaks
   }
 }
