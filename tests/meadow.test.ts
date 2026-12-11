@@ -27,6 +27,8 @@ function ground(): MeadowGround {
   return g
 }
 
+const total = (m: ReturnType<typeof growMeadow>, k: Kind) => m.counts[k]!
+
 const each = (m: ReturnType<typeof growMeadow>, k: Kind, fn: (x: number, y: number, z: number, i: number) => void) => {
   const a = m.items[k]!
   for (let i = 0; i < m.counts[k]!; i++) fn(a[i * STRIDE]!, a[i * STRIDE + 1]!, a[i * STRIDE + 2]!, i)
@@ -127,6 +129,8 @@ describe('meadow shapes', async () => {
     lily: s.lilyShape(),
     bush: s.bushShape(),
     bloom: s.bloomShape(0.24),
+    turf: s.turfShape(12, 0.16),
+    plume: s.plumeShape(0.5),
     weed: s.weedShape(0.5, 2),
   }
   it.each(Object.entries(all))('%s is a sound mesh standing on the ground', (name, m) => {
@@ -144,8 +148,8 @@ describe('meadow shapes', async () => {
       expect(m.bend[v]).toBeLessThanOrEqual(1)
     }
     expect(minY).toBeGreaterThanOrEqual(-1e-6)
-    // a bush fills its cell; the rest stay well inside it
-    expect(span).toBeLessThan(name === 'bush' ? 0.75 : 0.6)
+    // a bush and turf fill their cell; the rest stay well inside it
+    expect(span).toBeLessThan(name === 'bush' ? 0.75 : name === 'turf' ? 0.65 : 0.6)
   })
   it('keeps a tuft cheap and its roots still', () => {
     const t = all.tuft
@@ -253,5 +257,75 @@ describe('meadow shapes', async () => {
     const i = 5 + 30 * g.sizeX
     g.planted[i] = 1
     expect(cellsOf(growMeadow(g, 7, rules), g.sizeX, g.sizeZ)[i]! & Took.Bush).toBe(Took.Bush)
+  })
+})
+
+describe('how the lawn grows', async () => {
+  const { dayGrowth, grow, tallness, thickness, throughYear } = await import('../src/plugins/meadow/growth')
+  const { migrateMeadow } = await import('../src/plugins/meadow/index')
+  const g = { perDay: { spring: 0.34, summer: 0.25, autumn: 0.17, winter: 0 }, rain: 1.6 }
+
+  it('brings back what was pulled up in a few days, sooner in spring and after rain, not in winter', () => {
+    const days = (season: 'spring' | 'autumn' | 'winter', rained: boolean) => {
+      const growing = new Map([[7, 0]])
+      let n = 0
+      while (growing.size && n < 50) grow(growing, dayGrowth(g, season, rained)), n++
+      return n
+    }
+    expect(days('spring', false)).toBe(3)
+    expect(days('spring', true)).toBe(2)
+    expect(days('autumn', false)).toBe(6)
+    expect(days('winter', true)).toBe(50)
+  })
+
+  it('sprouts few and short, then thick and tall', () => {
+    expect(thickness(0)).toBe(0)
+    expect(tallness(0)).toBe(0)
+    for (const f of [thickness, tallness]) {
+      expect(f(0.2)).toBeGreaterThan(0)
+      expect(f(0.2)).toBeLessThan(f(0.7))
+      expect(f(1)).toBe(1)
+    }
+  })
+
+  it('follows the year without a jump, around its end too', () => {
+    const year = [0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0.5]
+    expect(throughYear(year, 5, 15)).toBeCloseTo(1)
+    expect(throughYear(year, 11, 30)).toBeCloseTo(throughYear(year, 0, 1), 1)
+  })
+
+  it('stands bare where it was just pulled, and thinner until it is back', () => {
+    const at = (v: number) => {
+      const land = ground()
+      land.grown = new Uint8Array(land.sizeX * land.sizeZ).fill(v)
+      return growMeadow(land, 7, { ...rules, turf: 1, plumes: 0.5 })
+    }
+    const [bare, half, full] = [at(0), at(128), at(255)]
+    for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume, Kind.Clover]) expect(total(bare, k)).toBe(0)
+    expect(total(half, Kind.Tuft)).toBeGreaterThan(0)
+    expect(total(half, Kind.Tuft)).toBeLessThan(total(full, Kind.Tuft))
+    expect(total(full, Kind.Plume)).toBeGreaterThan(0)
+    expect(total(half, Kind.Plume)).toBe(0)
+  })
+
+  it('lays turf on level lawn alone, a cell at a time', () => {
+    const land = ground()
+    const m = growMeadow(land, 7, { ...rules, turf: 1 })
+    expect(total(m, Kind.Turf)).toBeGreaterThan(400)
+    each(m, Kind.Turf, (x, _y, z) => {
+      const i = Math.floor(x) + Math.floor(z) * land.sizeX
+      expect(land.top[i]).toBe(Top.Lawn)
+      for (const d of [1, -1, land.sizeX, -land.sizeX]) expect(land.land[i + d]!).toBeGreaterThanOrEqual(land.land[i]!)
+    })
+    expect(total(growMeadow(land, 7, rules), Kind.Turf)).toBe(0)
+  })
+
+  it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {
+    expect(migrateMeadow({ took: [[1, Took.Grass], [2, Took.Grass | Took.Stone], [3, Took.Bush]], planted: [9] }, 2)).toEqual({
+      took: [[2, Took.Stone], [3, Took.Bush]],
+      planted: [9],
+      growing: [[1, 0], [2, 0]],
+    })
+    expect(migrateMeadow({ trimmed: [5] }, 1)).toEqual({ took: [[5, Took.All & ~Took.Grass]], planted: [], growing: [[5, 0]] })
   })
 })

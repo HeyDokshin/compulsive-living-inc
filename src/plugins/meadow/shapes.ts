@@ -14,6 +14,8 @@ export interface Shape {
   bend: Float32Array
   shade: Float32Array
   index: Uint16Array
+  /** Where each vertex's blade stands (x, z), in a patch of many. */
+  root?: Float32Array
 }
 
 class Builder {
@@ -111,6 +113,55 @@ export function tuftShape(blades: number, height: number): Shape {
     const dz = Math.sin(a)
     const h = height * (0.68 + rnd(i, 3) * 0.48)
     blade(o, dx * r, dz * r, dx, dz, h, 0.072 + rnd(i, 4) * 0.03, 0.11 + rnd(i, 5) * 0.14, 3, 0.88)
+  }
+  return o.done()
+}
+
+/** A cell of short grass (a block square about the origin): `blades` single blades, each its own root. */
+export function turfShape(blades: number, height: number): Shape {
+  const o = new Builder()
+  const root: number[] = []
+  const side = Math.max(1, Math.ceil(Math.sqrt(blades)))
+  for (let i = 0; i < blades; i++) {
+    // spread over a grid, off its lines
+    const x = ((i % side) + rnd(i, 31)) / side - 0.5
+    const z = ((Math.floor(i / side) + rnd(i, 32)) * side) / Math.max(1, Math.ceil(blades / side)) / side - 0.5
+    const a = rnd(i, 33) * Math.PI * 2
+    blade(o, x, z, Math.cos(a), Math.sin(a), height * (0.6 + rnd(i, 34) * 0.7), 0.05 + rnd(i, 35) * 0.03, height * (0.3 + rnd(i, 36) * 0.5), 1, 0.9)
+    while (root.length < (o.p.length / 3) * 2) root.push(x, z)
+  }
+  return { ...o.done(), root: Float32Array.from(root) }
+}
+
+/** Tall grass gone to seed: thin bent stalks, each with a feathery head (shade -1, which the plugin colours). */
+export function plumeShape(height: number): Shape {
+  const o = new Builder()
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + rnd(i, 41)
+    const dx = Math.cos(a)
+    const dz = Math.sin(a)
+    const h = height * (0.75 + rnd(i, 42) * 0.35)
+    const lean = 0.1 + rnd(i, 43) * 0.12
+    const x = dx * 0.03
+    const z = dz * 0.03
+    blade(o, x, z, dx, dz, h, 0.018, lean, 3, 0.8)
+    blade(o, x, z, -dz, dx, h * 0.6, 0.05, 0.16, 3, 0.85)
+    // the head: a slim diamond along the stalk's end, from two sides
+    const tip = (t: number): [number, number, number] => [x + dx * lean * t * t, h * (t - 0.12 * t * t * lean), z + dz * lean * t * t]
+    for (const [sx, sz] of [
+      [-dz, dx],
+      [dx, dz],
+    ] as const) {
+      const [ax, ay, az] = tip(0.78)
+      const [bx, by, bz] = tip(0.92)
+      const [cx, cy, cz] = tip(1.12)
+      const lo = o.vert(ax, ay, az, dx * 0.3, 1, dz * 0.3, 0.8, -1)
+      const l = o.vert(bx - sx * 0.022, by, bz - sz * 0.022, dx * 0.3, 1, dz * 0.3, 0.9, -1)
+      const r = o.vert(bx + sx * 0.022, by, bz + sz * 0.022, dx * 0.3, 1, dz * 0.3, 0.9, -1)
+      const hi = o.vert(cx, cy, cz, dx * 0.3, 1, dz * 0.3, 1, -1)
+      o.tri(lo, l, r)
+      o.tri(l, hi, r)
+    }
   }
   return o.done()
 }

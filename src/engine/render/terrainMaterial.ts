@@ -1,4 +1,4 @@
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture, type Texture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
@@ -9,6 +9,7 @@ import { noiseUniforms } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize, styleUniforms } from './style'
+import { wearUniforms } from './wear'
 import { weatherUniforms } from './surfaceWeather'
 
 /**
@@ -76,11 +77,7 @@ export const terrainUniforms = {
   uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
-  /** Worn ground (trails): one byte per column, where the island's corner is and how big it is; off when 0. */
-  uWear: { value: null as Texture | null },
-  uWearOn: { value: 0 },
-  uWearOrigin: { value: [0, 0] as [number, number] },
-  uWearSize: { value: [1, 1] as [number, number] },
+  ...wearUniforms,
   /** What worn ground turns into: colour (linear) and detail slot; which detail slots wear (1 per slot). */
   uWearColor: { value: [0.5, 0.35, 0.22] as [number, number, number] },
   uWearSlot: { value: -1 },
