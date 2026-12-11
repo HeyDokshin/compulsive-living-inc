@@ -59,6 +59,8 @@ export interface MeadowRules {
    * evenly (no grid of grass), and how much larger patches of tall grass stand out.
    */
   clump?: number
+  /** How much thicker the grass grows along the edges of a lawn (sand, banks, trails). */
+  edging?: number
   tall?: number
   /**
    * Bushes: chance per lawn cell at the foot of a terrace, next to something standing (a tree, a rock,
@@ -197,7 +199,17 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         const thick = 1 - r.patchiness + r.patchiness * Math.min(1, p * 1.6)
         const bare = g.worn ? g.worn[i]! / 255 : 0
         const trodden = bare <= 0.25 ? 1 : bare >= 0.55 ? 0 : 1 - (bare - 0.25) / 0.3
-        const want = r.tufts * thick * r.density * trodden
+        const borderSand =
+          (inside(x - 1, z) && g.top[at(x - 1, z)] === Top.Sand) ||
+          (inside(x + 1, z) && g.top[at(x + 1, z)] === Top.Sand) ||
+          (inside(x, z - 1) && g.top[at(x, z - 1)] === Top.Sand) ||
+          (inside(x, z + 1) && g.top[at(x, z + 1)] === Top.Sand)
+        // the edges of lawns grow over: along sand, water and trails
+        // (the box keeps further in from a side that drops or is water)
+        const inset = (INSET + BRINK) / 2
+        const bank = box[0]! - x > inset || x + 1 - box[1]! > inset || box[2]! - z > inset || z + 1 - box[3]! > inset
+        const edging = borderSand || bank || (bare > 0.08 && bare < 0.5) ? (r.edging ?? 0) : 0
+        const want = r.tufts * Math.min(1.3, thick + edging) * r.density * trodden
         // the cell's tufts gather around a spot of their own; tall grass in larger patches
         const clump = r.clump ?? 0
         const cu = hash(x, z, 80, seed)
@@ -221,7 +233,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           )
         }
         // clover in clumps where the patches are lush
-        if (!(took & Took.Grass) && hash(x, z, 2, seed) < r.clover * r.density * p * 2 * trodden) {
+        if (!(took & Took.Grass) && hash(x, z, 2, seed) < r.clover * r.density * (p * 2 + edging) * trodden) {
           push(
             Kind.Clover,
             mid(box, 0, hash(x, z, 3, seed)),
@@ -233,11 +245,6 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           )
         }
         // pebbles & seam details: richer along grass/sand transitions and trails
-        const borderSand =
-          (inside(x - 1, z) && g.top[at(x - 1, z)] === Top.Sand) ||
-          (inside(x + 1, z) && g.top[at(x + 1, z)] === Top.Sand) ||
-          (inside(x, z - 1) && g.top[at(x, z - 1)] === Top.Sand) ||
-          (inside(x, z + 1) && g.top[at(x, z + 1)] === Top.Sand)
         if (!(took & Took.Stone) && hash(x, z, 8, seed) < r.pebbles * r.density * (1 + bare * 8 + (borderSand ? 2.5 : 0))) {
           push(
             Kind.Pebble,

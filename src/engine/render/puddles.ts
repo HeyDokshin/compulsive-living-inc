@@ -1,6 +1,7 @@
 /**
  * Where rain water stands on flat ground: one field of hollows for the terrain shader and, line for
- * line, for the CPU (wet shoes, splashes), as snowCover.ts does for the snow's drifts.
+ * line, for the CPU (wet shoes, splashes), as snowCover.ts does for the snow's drifts. (The shader also
+ * frays a puddle's edge a little over the ground's relief: the CPU leaves that out.)
  *
  * Pure: no three.js, no allocations, tested in Vitest.
  */

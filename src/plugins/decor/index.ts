@@ -613,7 +613,7 @@ function setupGlow(
         // light on the room: real where there are lamp lights, else painted pools (only in rooms:
         // outside the ground is uneven and the sky is wide)
         const lights = api.render.lampLights > 0
-        if (lights && shown && here !== null && l.halo.visible) {
+        if (lights && shown && l.halo.visible) {
           api.render.lamp(t.x, t.y + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
         }
         const pools = !lights && shown && here !== null && cfg.lampPool > 0 && l.halo.visible

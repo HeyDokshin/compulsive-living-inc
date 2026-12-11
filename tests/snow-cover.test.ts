@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goneAt, hash12, noise2, snowDrift, snowLift } from '../src/engine/render/snowCover'
+import { goneAt, hash12, noise2, snowBuries, snowDrift, snowLift } from '../src/engine/render/snowCover'
 
 describe('snow slabs on the CPU', () => {
   const look = (snow: number) => ({ snow, depth: 0.3, edge: 0.05 })
@@ -51,6 +51,21 @@ describe('snow slabs on the CPU', () => {
     expect(Math.abs(snowDrift(10.001, 3) - snowDrift(10, 3))).toBeLessThan(0.01)
   })
 
+  it('buries plants only where a full slab lies, and never where it was shovelled', () => {
+    const gone = { data: new Uint8Array(9).fill(255), sizeX: 3, sizeZ: 3, originX: 10, originZ: 20 }
+    let buried = 0
+    for (let x = 0; x < 48; x += 0.5)
+      for (let z = 0; z < 48; z += 0.5) {
+        expect(snowBuries(x, z, look(0))).toBe(false)
+        expect(snowBuries(x, z, look(1))).toBe(true)
+        if (!snowBuries(x, z, look(0.5))) continue
+        buried++
+        expect(snowLift(x, z, look(0.5))).toBeGreaterThan(0)
+      }
+    expect(buried).toBeGreaterThan(0)
+    expect(snowBuries(11.5, 21.5, { ...look(1), gone })).toBe(false)
+  })
+
   it('is gone where it was shovelled, and only there', () => {
     const gone = { data: new Uint8Array(9), sizeX: 3, sizeZ: 3, originX: 10, originZ: 20 }
     gone.data[4] = 255
@@ -59,5 +74,13 @@ describe('snow slabs on the CPU', () => {
     expect(snowLift(11.5, 21.5, look(1))).toBeGreaterThan(0)
     expect(snowLift(11.5, 21.5, { ...look(1), gone })).toBe(0)
     expect(snowLift(12.5, 22.5, { ...look(1), gone })).toBe(snowLift(12.5, 22.5, look(1)))
+  })
+
+  it('leaves no sliver between cleared cells that meet, at a side or a corner', () => {
+    const gone = { data: new Uint8Array(16), sizeX: 4, sizeZ: 4, originX: 0, originZ: 0 }
+    gone.data[1 + 1 * 4] = gone.data[2 + 2 * 4] = 255
+    expect(goneAt(gone, 2, 2)).toBe(1) // the corner they share
+    gone.data[2 + 1 * 4] = 255
+    for (let x = 1.1; x < 2.95; x += 0.1) expect(goneAt(gone, x, 1.5), `${x}`).toBeGreaterThan(0.8)
   })
 })

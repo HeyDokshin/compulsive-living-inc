@@ -1,9 +1,9 @@
 // How a season lights the island: what the sun and the fill are multiplied by, and the colours mixed into
 // the sun, the sky and the far air (`amount` 0–1). One season blends into the next day by day.
-// `season`: spring | summer | autumn | winter.
+// `lawn`: a colour over grass and soil (white: none). `season`: spring | summer | autumn | winter.
 [
   { id: 'seasons:spring', season: 'spring', sun: 1, ambient: 1.03, sunTint: '#fff1dc', skyTint: '#e3f0ff', airTint: '#e2f1e6', amount: 0.22 },
   { id: 'seasons:summer', season: 'summer', sun: 1.08, ambient: 1, sunTint: '#ffe9b0', skyTint: '#c4e4ff', airTint: '#aee2f6', amount: 0.25 },
-  { id: 'seasons:autumn', season: 'autumn', sun: 0.96, ambient: 0.99, sunTint: '#ffc98a', skyTint: '#dfd9ee', airTint: '#f2d8bd', amount: 0.34 },
-  { id: 'seasons:winter', season: 'winter', sun: 0.94, ambient: 1.05, sunTint: '#f3f1ff', skyTint: '#cfe0ff', airTint: '#dbe8f7', amount: 0.36 },
+  { id: 'seasons:autumn', season: 'autumn', sun: 0.96, ambient: 0.99, sunTint: '#ffc98a', skyTint: '#dfd9ee', airTint: '#f2d8bd', lawn: '#fff3dc', amount: 0.34 },
+  { id: 'seasons:winter', season: 'winter', sun: 0.94, ambient: 1.05, sunTint: '#f3f1ff', skyTint: '#cfe0ff', airTint: '#dbe8f7', lawn: '#efe4cf', amount: 0.36 },
 ]

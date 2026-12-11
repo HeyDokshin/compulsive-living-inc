@@ -24,6 +24,7 @@ import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
 import { lodFurShells } from './lod'
+import type { LampList } from './lamps'
 import { stylize } from './style'
 
 /**
@@ -92,6 +93,9 @@ export class EntityRenderer {
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number) => number = () => 0
+  /** Where lamps on models tell they shine, and how brightly they do now (0…1; set by the Renderer). */
+  lamps: LampList | null = null
+  lampGlow = 0
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
   /** Characters show through what hides them (not while the camera films a scene). */
@@ -140,6 +144,12 @@ export class EntityRenderer {
         view.visible = visible
       }
       if (!visible) continue
+      if (this.lampGlow > 0.01 && this.lamps && spec.shape === 'voxel' && spec.ref) {
+        const c = Math.cos(rotY)
+        const s = Math.sin(rotY)
+        for (const l of this.library.lampsOf(spec.ref))
+          this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * this.lampGlow, l.reach)
+      }
       ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
@@ -238,7 +248,7 @@ export class EntityRenderer {
   }
 
   create(spec: ModelSpec): Object3D {
-    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, spec)
+    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true })
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) return this.library.skinned.create(spec.skin)
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
     const [w, h, d] = spec.size
@@ -250,7 +260,7 @@ export class EntityRenderer {
       this.boxGeometries.set(gKey, geo)
     }
     let mat = this.boxMaterials.get(spec.color)
-    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(new MeshLambertMaterial({ color: spec.color }))))
+    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(new MeshLambertMaterial({ color: spec.color }), { weather: true })))
     const mesh = new Mesh(geo, mat)
     mesh.castShadow = mesh.receiveShadow = true
     return mesh

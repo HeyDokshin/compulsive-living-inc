@@ -76,3 +76,15 @@ export async function frame(page: Page, label: string): Promise<{ calls: number;
   console.log(`[frame] ${label}: ${JSON.stringify(f)} ${JSON.stringify(parts)}`)
   return f
 }
+
+/**
+ * A new island's first scene (Капа brings the workbench) starts a few seconds in and takes the camera somewhere
+ * else: let it start and skip it, so that a frame is measured where one plays.
+ */
+export async function skipLesson(page: Page): Promise<void> {
+  await page.waitForSelector('.cl-scene-skip', { timeout: WAIT })
+  await run(page, 'scene skip')
+  await page.waitForSelector('.cl-scene-skip', { state: 'detached', timeout: WAIT })
+  // the camera comes back to the player
+  await page.waitForTimeout(3000)
+}

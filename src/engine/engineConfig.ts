@@ -93,12 +93,14 @@ export const EngineConfigSchema = z.object({
       /** At most this many on dense (retina) screens: their pixels are small enough already. */
       msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
       ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
+      /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces, 2 — and the light of lamps, dry eaves. */
+      weatherDetail: z.number().int().min(0).max(2).default(2).meta({ label: 'weather detail', step: 1 }),
       waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
       water: z
         .object({
           shallow: z.string().default('#52dad2').meta({ color: true }),
-          deep: z.string().default('#2478a8').meta({ color: true }),
+          deep: z.string().default('#1a6f98').meta({ color: true }),
           /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
           clarity: z.number().min(0.2).max(6).default(2.6).meta({ step: 0.1 }),
           shallowAlpha: z.number().min(0).max(1).default(0.44).meta({ label: 'shallow alpha', step: 0.01 }),
@@ -183,12 +185,21 @@ export const EngineConfigSchema = z.object({
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
           /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
           snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
-          snowEdge: z.number().min(0.01).max(0.5).default(0.048).meta({ label: 'snow rim', step: 0.01 }),
-          snowRimShadow: z.number().min(0).max(1).default(0.38).meta({ label: 'snow rim shadow', step: 0.02 }),
+          snowEdge: z.number().min(0.01).max(0.5).default(0.16).meta({ label: 'snow rim', step: 0.01 }),
+          /** How high the snow's wind-blown ripples stand (shading only). */
+          snowRelief: z.number().min(0).max(3).default(0.6).meta({ label: 'snow relief', step: 0.05 }),
+          /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
+          snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
+          snowRimShadow: z.number().min(0).max(1).default(0.2).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(1.8).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
-          puddles: z.number().min(0).max(0.8).default(0.26).meta({ step: 0.01 }),
-          soaked: z.number().min(0).max(1).default(0.14).meta({ label: 'soaked dark', step: 0.01 }),
+          puddles: z.number().min(0).max(0.8).default(0.3).meta({ step: 0.01 }),
+          soaked: z.number().min(0).max(1).default(0.3).meta({ label: 'soaked dark', step: 0.01 }),
+          /** Wet things (walls, roofs, rocks): how much darker, and how strong the sheen of all that is wet. */
+          thingWet: z.number().min(0).max(1).default(0.28).meta({ label: 'wet things dark', step: 0.02 }),
+          wetSheen: z.number().min(0).max(2).default(0.6).meta({ label: 'wet sheen', step: 0.05 }),
+          /** How thick snow lies on things at full cover. */
+          thingSnow: z.number().min(0).max(1.5).default(1).meta({ label: 'snow on things', step: 0.05 }),
           /** Rime at its thickest: how white it makes the ground. */
           frost: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
           /** Texels of one material tile in the detail atlas (more = crisper close up, more memory). */
@@ -232,6 +243,8 @@ export const EngineConfigSchema = z.object({
           /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
           decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
           shadows: z.number().int().min(0).max(2).default(0).meta({ step: 1 }),
+          /** Outdoors they light the ground and the walls near them: how brightly (the same share as `intensity` in rooms). */
+          outdoors: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
           shadowSize: z.number().int().min(128).max(1024).default(256).meta({ label: 'shadow size', step: 128 }),
         })
         .prefault({}),
@@ -249,6 +262,10 @@ export const EngineConfigSchema = z.object({
           color: z.string().default('#ffc57a').meta({ color: true }),
           /** How much of the light is the warm colour (the rest is the thing's own colour). */
           warm: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          /** A gloomy day (how much of its sun the weather takes, 0…1): lights come on from here, are fully on there, this bright. */
+          gloomFrom: z.number().min(0).max(1).default(0.25).meta({ label: 'gloom from', step: 0.05 }),
+          gloomFull: z.number().min(0).max(1).default(0.55).meta({ label: 'gloom full', step: 0.05 }),
+          gloomy: z.number().min(0).max(1).default(0.8).meta({ label: 'in gloom', step: 0.05 }),
           /** In a room the lamps are on, day or night. */
           indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
         })
@@ -458,14 +475,14 @@ export const EngineConfigSchema = z.object({
       ao: z
         .object({
           enabled: z.boolean().default(true),
-          intensity: z.number().min(0).max(10).default(2.0).meta({ step: 0.1 }),
+          intensity: z.number().min(0).max(10).default(2.6).meta({ step: 0.1 }),
           /** Reach of the occlusion, in blocks. */
-          radius: z.number().min(0.1).max(8).default(0.95).meta({ step: 0.05 }),
+          radius: z.number().min(0.1).max(8).default(1.1).meta({ step: 0.05 }),
           falloff: z.number().min(0.05).max(4).default(0.6).meta({ step: 0.05 }),
           quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
           halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
           /** Shade colour: a cool slate-blue reads airy and painted, black reads dirty. */
-          color: z.string().default('#455382').meta({ color: true }),
+          color: z.string().default('#2c3558').meta({ color: true }),
         })
         .prefault({}),
       bloom: z
@@ -480,10 +497,10 @@ export const EngineConfigSchema = z.object({
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
-          contrast: z.number().min(0.5).max(1.5).default(1.05).meta({ step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.04).meta({ step: 0.01 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.07).meta({ step: 0.01 }),
           warmth: z.number().min(-1).max(1).default(0.19).meta({ step: 0.01 }),
-          lift: z.number().min(0).max(0.2).default(0.022).meta({ step: 0.005 }),
+          lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
           liftColor: z.string().default('#ebf0ff').meta({ label: 'lift colour', color: true }),
           shadowTint: z.string().default('#5b78d1').meta({ label: 'shadow tint', color: true }),
           shadowAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'shadow tint amount', step: 0.01 }),

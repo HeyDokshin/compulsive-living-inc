@@ -15,6 +15,8 @@ import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { PluginApi } from './PluginApi'
 import type { PluginScope } from './PluginManager'
 
+const coverColor = new THREE.Color()
+
 /**
  * The API object one plugin gets. Every registration made through it is tracked and undone
  * when the plugin unloads (hot reload, session restart) — plugins never clean up by hand.
@@ -101,6 +103,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
         if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
         if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
+        if (c.lawn !== undefined) coverColor.set(c.lawn).toArray(u.uLawnTint.value)
         if (c.litterColors) {
           const [a, b] = c.litterColors.map((h) => new THREE.Color(h))
           u.uLitterA.value = [a!.r, a!.g, a!.b]
@@ -110,6 +113,10 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
+      snowBuries: (x, z) => game.renderer.snowBuriesAt(x, z),
+      get snowVersion() {
+        return game.renderer.snowVersion
+      },
       snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
       setSnowGone: (map) => game.renderer.setSnowGone(map),
       snowGoneChanged: () => game.renderer.snowGoneChanged(),

@@ -16,6 +16,7 @@ interface LookDef extends RegistryEntry {
   sunTint: string
   skyTint: string
   airTint: string
+  lawn: string
   amount: number
 }
 
@@ -28,6 +29,8 @@ const LookSchema = z.looseObject({
   sunTint: z.string(),
   skyTint: z.string(),
   airTint: z.string(),
+  /** Colour over lawns and soil (white: as they are). */
+  lawn: z.string().default('#ffffff'),
   amount: z.number().min(0).max(1).default(0.25),
 })
 
@@ -52,6 +55,8 @@ const Config = z.object({
   falling: Month.default([0, 0, 0, 0.5, 0.3, 0, 0, 0, 0.3, 0.9, 1, 0.15]),
   /** Fresh snow (what the last hours' snowing left, see the weather plugin) adds up to this much. */
   snowfall: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+  /** How much of the season's snow a long rain or a mild spell takes. */
+  thaw: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
   /** Colors of what lies about and falls: petals in spring, leaves the rest of the year. */
   petals: z.tuple([z.string(), z.string()]).default(['#ffc4d6', '#fff2f5']),
   leaves: z.tuple([z.string(), z.string()]).default(['#c96d3a', '#dda248']),
@@ -76,13 +81,14 @@ export default definePlugin({
 
     // --- the season's light: today's mix of the seasons' looks, worked out with the cover -------------
     const C = api.render.three.Color
-    const light = { sun: 1, ambient: 1, amount: 0, sunTint: new C(), skyTint: new C(), airTint: new C() }
+    const light = { sun: 1, ambient: 1, amount: 0, sunTint: new C(), skyTint: new C(), airTint: new C(), lawn: new C() }
     const tint = new C()
     const mixLight = (month: number, day: number, south: boolean) => {
       light.sun = light.ambient = light.amount = 0
       light.sunTint.set(0)
       light.skyTint.set(0)
       light.airTint.set(0)
+      light.lawn.set(0)
       let total = 0
       for (const l of looks.all()) {
         const k = seasonShare(l.season, month, day, south)
@@ -94,11 +100,13 @@ export default definePlugin({
         light.sunTint.add(tint.set(l.sunTint).multiplyScalar(k))
         light.skyTint.add(tint.set(l.skyTint).multiplyScalar(k))
         light.airTint.add(tint.set(l.airTint).multiplyScalar(k))
+        light.lawn.add(tint.set(l.lawn).multiplyScalar(k))
       }
       // a season without a look leaves the light as it is
       light.sun += 1 - total
       light.ambient += 1 - total
       if (total > 0) for (const c of [light.sunTint, light.skyTint, light.airTint]) c.multiplyScalar(1 / total)
+      light.lawn.addScalar(Math.max(0, 1 - total))
     }
     api.hooks.tap('light:adjust', (st, { hour }) => {
       if (light.amount <= 0 || !api.interiors.outdoors) return st
@@ -119,8 +127,8 @@ export default definePlugin({
       const d = api.time.now()
       const south = api.engineConfig.time.hemisphere === 'south'
       mixLight(d.month, d.day, south)
-      const fresh = api.services.has('weather:forecast') ? api.services.get('weather:forecast').ground().snow : 0
-      now.snow = Math.min(1, monthly(cfg.snow, d.month, d.day, south) + fresh * cfg.snowfall)
+      const ground = api.services.has('weather:forecast') ? api.services.get('weather:forecast').ground() : null
+      now.snow = Math.min(1, monthly(cfg.snow, d.month, d.day, south) * (1 - cfg.thaw * (ground?.thawed ?? 0)) + (ground?.snow ?? 0) * cfg.snowfall)
       now.ice = monthly(cfg.ice, d.month, d.day, south)
       now.litter = monthly(cfg.litter, d.month, d.day, south)
       now.falling = monthly(cfg.falling, d.month, d.day, south)
@@ -132,6 +140,7 @@ export default definePlugin({
         ice: inside ? 0 : now.ice,
         litter: inside ? 0 : now.litter,
         litterColors: spring ? cfg.petals : cfg.leaves,
+        lawn: inside ? '#ffffff' : `#${light.lawn.getHexString()}`,
       })
       falling.set(inside ? 0 : Math.round(now.falling * cfg.maxFalling), spring ? cfg.petals : cfg.leaves)
       tell(now.snow, now.ice, now.litter)
@@ -158,7 +167,7 @@ export default definePlugin({
     api.events.on('interior:changed', () => void (check = 0))
     api.events.on('session:started', () => void (check = 0))
     api.config.onChange(() => void (check = 0))
-    api.onDispose(() => api.render.setCover({ snow: 0, ice: 0, litter: 0 }))
+    api.onDispose(() => api.render.setCover({ snow: 0, ice: 0, litter: 0, lawn: '#ffffff' }))
 
     api.commands.register({
       name: 'seasons',
@@ -177,6 +186,7 @@ export default definePlugin({
           falling.set(Math.round(cfg.falling[month]! * cfg.maxFalling), month >= 2 && month <= 4 ? cfg.petals : cfg.leaves)
           const previewSeason = MONTH_SEASON[month]!
           mixLight(month, 16, false)
+          api.render.setCover({ lawn: `#${light.lawn.getHexString()}` })
           tell(cfg.snow[month]!, cfg.ice[month]!, cfg.litter[month]!, previewSeason)
           check = 30
         }

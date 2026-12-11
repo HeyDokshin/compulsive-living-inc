@@ -8,6 +8,10 @@ import { definePlugin, z, type InteractionDef } from '@sdk'
 const Config = z.object({
   /** Snow thinner than this (blocks) is nothing to shovel. */
   least: z.number().min(0).max(1).default(0.08).meta({ label: 'least snow', step: 0.01 }),
+  /** Cells beside a cleared one whose snow is nowhere thicker than this (blocks) are cleared with it. */
+  rim: z.number().min(0).max(1).default(0.16).meta({ label: 'rim goes too', step: 0.01 }),
+  /** Snow on the edge of a drop goes with the cell cleared beside it. */
+  edges: z.boolean().default(true).meta({ label: 'edges go too' }),
   /** New snow: a rise of the cover by this much buries what was cleared. */
   bury: z.number().min(0.01).max(1).default(0.25).meta({ label: 'buried by', step: 0.01 }),
 })
@@ -59,6 +63,20 @@ export default definePlugin({
       api.render.snowGoneChanged()
     })
 
+    /** Any snow lies on the cell, be it the thinnest rim: the most of nine spots within it (blocks). */
+    const most = (x: number, z: number) => {
+      let d = 0
+      for (let k = 0; k < 9; k++) d = Math.max(d, api.render.snowDepth(x + 0.2 + (k % 3) * 0.3, z + 0.2 + Math.floor(k / 3) * 0.3))
+      return d
+    }
+    const clear = (x: number, z: number) => {
+      if (x >= 0 && z >= 0 && x < api.world.sizeX && z < api.world.sizeZ) gone[x + z * api.world.sizeX] = BARE
+    }
+    /** The ground drops away beside the cell (whose ground is at `y`). */
+    const brink = (x: number, z: number, y: number) => {
+      const low = (nx: number, nz: number) => api.world.surfaceY(nx, nz) < y
+      return low(x - 1, z) || low(x + 1, z) || low(x, z - 1) || low(x, z + 1)
+    }
     const deep = (x: number, z: number) => api.interiors.outdoors && api.render.snowDepth(x + 0.5, z + 0.5) >= cfg.least
     api.registry('interactions').register({
       id: 'snow:clear',
@@ -67,9 +85,18 @@ export default definePlugin({
       label: 'Расчистить снег',
       sound: 'core:dig',
       particles: 'core:dust',
-      when: (ctx) => deep(ctx.x, ctx.z),
+      when: (ctx) => api.interiors.outdoors && gone[ctx.x + ctx.z * api.world.sizeX] !== BARE && most(ctx.x, ctx.z) > 0,
       run: (ctx) => {
-        gone[ctx.x + ctx.z * api.world.sizeX] = BARE
+        // the thin rim around goes with it: no slivers are left to chase
+        // and what hangs on the edge of a drop beside it slides off: it's hard to reach
+        const y = api.world.surfaceY(ctx.x, ctx.z)
+        for (let dz = -1; dz <= 1; dz++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = ctx.x + dx
+            const z = ctx.z + dz
+            if ((dx || dz) && (most(x, z) < cfg.rim || (cfg.edges && api.world.surfaceY(x, z) === y && brink(x, z, y)))) clear(x, z)
+          }
+        clear(ctx.x, ctx.z)
         api.render.snowGoneChanged()
       },
     })

@@ -27,6 +27,7 @@ import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
 import { withGlow } from '../render/glow'
+import { weathered } from '../render/surfaceWeather'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
@@ -109,10 +110,11 @@ export class ModelLibrary {
     this.skinned.clear()
     this.meshes.clear()
     this.meshModels.clear()
+    this.lampCache.clear()
   }
 
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
-  createVoxel(id: string, opts: { scale?: number; palette?: Record<string, string>; pattern?: Pattern; shadow?: boolean } = {}): Object3D {
+  createVoxel(id: string, opts: { scale?: number; palette?: Record<string, string>; pattern?: Pattern; shadow?: boolean; weather?: boolean } = {}): Object3D {
     const group = new Group()
     group.name = id
     this.withModel(id, (model, def) => {
@@ -121,6 +123,7 @@ export class ModelLibrary {
       const s = opts.scale ?? def.scale
       mesh.scale.setScalar(s)
       if (opts.shadow === false) mesh.castShadow = false
+      if (opts.weather) mesh.material = weathered(mesh.material as Material)
       group.add(mesh)
     })
     return group
@@ -485,6 +488,28 @@ export class ModelLibrary {
     return { geometry: own.geometry.clone().translate(-x, -y, -z).scale(s, s, s), map: own.map }
   }
 
+  private readonly lampCache = new Map<string, readonly ModelLamp[]>()
+  /** The lamps on a model (`lights` in its def), in blocks from where it stands; none while it loads. */
+  lampsOf(id: string): readonly ModelLamp[] {
+    const was = this.lampCache.get(id)
+    if (was) return was
+    const def = this.defOf(id)
+    if (!def?.lights?.length) {
+      this.lampCache.set(id, [])
+      return []
+    }
+    const model = this.ready.get(id)
+    if (!model) return []
+    const [px, py, pz] = def.pivot ?? defaultPivot(model)
+    const lamps = def.lights.map((l) => {
+      const c = new Color(l.color)
+      const s = def.scale
+      return { x: (l.at[0] - px) * s, y: (l.at[1] - py) * s, z: (l.at[2] - pz) * s, r: c.r, g: c.g, b: c.b, intensity: l.intensity, reach: l.reach }
+    })
+    this.lampCache.set(id, lamps)
+    return lamps
+  }
+
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
     const def = this.defOf(id)
     if (!def) {
@@ -743,6 +768,18 @@ export class ModelLibrary {
 
 /** A rare pattern over a model (see ModelSpec.pattern). */
 type Pattern = NonNullable<ModelSpec['pattern']>
+
+/** A lamp on a model: where it is from the model's foot (blocks), its colour (linear). */
+export interface ModelLamp {
+  x: number
+  y: number
+  z: number
+  r: number
+  g: number
+  b: number
+  intensity: number
+  reach: number
+}
 
 /** A drawn face on a round rig's head. */
 export interface FaceSlot {

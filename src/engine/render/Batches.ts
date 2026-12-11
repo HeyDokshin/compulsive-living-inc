@@ -13,6 +13,7 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
 import { useLodMesh } from './lod'
 import { stylize } from './style'
+import { weathered } from './surfaceWeather'
 
 const START = 32
 /** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
@@ -210,7 +211,7 @@ export class ModelBatches {
     const getBatch = (geo: BufferGeometry, key: string, material: Material): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
-        batch = new Instances(this.parent, geo, material, (mesh) => {
+        batch = new Instances(this.parent, geo, weathered(material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
         })

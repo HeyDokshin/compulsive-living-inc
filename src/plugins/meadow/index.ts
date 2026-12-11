@@ -22,6 +22,8 @@ const Config = z.object({
   /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
   clump: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   tall: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+  /** How much thicker the grass grows along the edges of a lawn (sand, banks, trails). */
+  edging: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
   /** Chances per cell. */
   clover: z.number().min(0).max(1).default(0.09).meta({ step: 0.01 }),
   pebbles: z.number().min(0).max(1).default(0.055).meta({ step: 0.005 }),
@@ -42,7 +44,7 @@ const Config = z.object({
   /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
   grassRoot: color().default('#88aa4a'),
   grassTip: z
-    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#a3b655') })
+    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
     .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
@@ -370,6 +372,15 @@ function readGround(api: PluginApi, cfg: Config, took: ReadonlyMap<number, numbe
 
 type THREE = PluginApi['render']['three']
 type InstancedMesh = InstanceType<THREE['InstancedMesh']>
+/** A mesh whose plants the snow can bury: all of them, and which are drawn now. */
+interface Covered {
+  mesh: InstancedMesh
+  at: Float32Array
+  tint: Float32Array
+  shown: Uint8Array
+}
+/** Plants looked at in one frame after the snow changes. */
+const COVERED_A_FRAME = 6000
 type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 type Material = InstanceType<THREE['MeshLambertMaterial']>
 type Vec3 = InstanceType<THREE['Vector3']>
@@ -458,6 +469,10 @@ class MeadowView {
   private materials: Material[] = []
   private looks: KindLook[] = []
   private meshes: InstancedMesh[] = []
+  /** Meshes of what the snow covers: those under it are left out, a few meshes a frame when the snow changes. */
+  private covered: Covered[] = []
+  private coveredAt = 0
+  private snowSeen = -1
   private visible = true
   private shared = {
     uGrow: { value: 1 },
@@ -498,9 +513,8 @@ class MeadowView {
         sway: 0,
       }
       this.looks.push(look)
-      // land plants vanish cleanly under snow slabs; water/beach plants (reeds, lilies, shells) stay
-      const hideUnderSnow = k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
-      this.materials.push(this.material(look, hideUnderSnow))
+      const hideUnderSnow = this.sinks(k)
+      this.materials.push(this.material(look, hideUnderSnow, null, k === Kind.Bush))
     }
     this.weedLook = {
       root: new this.T.Color(),
@@ -528,7 +542,7 @@ class MeadowView {
     })
   }
 
-  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null): Material {
+  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false): Material {
     const T = this.T
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
     const own = {
@@ -570,7 +584,7 @@ class MeadowView {
         )
     }
     mat.customProgramCacheKey = () => (hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow })
+    return this.api.render.stylize(mat, { hideUnderSnow, weather })
   }
 
   /** Make the shapes and colours again (their settings changed). */
@@ -631,7 +645,7 @@ class MeadowView {
         for (const p of parts) {
           if (!p) continue
           let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.material(look, true, p.map)))
+          if (!mat) mats.set(p.map, (mat = this.material(look, k !== Kind.Bush, p.map, k === Kind.Bush)))
           variants.push({ geo: this.plant(p.geometry), mat })
         }
         if (variants.length) this.packs.set(k, variants)
@@ -783,7 +797,59 @@ class MeadowView {
         mesh.visible = this.visible && !this.api.interiors.current
         this.api.render.add(mesh)
         this.meshes.push(mesh)
+        if (this.sinks(k) && mesh.instanceColor)
+          this.covered.push({
+            mesh,
+            at: (mesh.instanceMatrix.array as Float32Array).slice(),
+            tint: (mesh.instanceColor.array as Float32Array).slice(),
+            shown: new Uint8Array(mesh.count).fill(1),
+          })
       }
+    }
+    this.coveredAt = this.covered.length
+    this.snowSeen = -1
+    this.underSnow(Infinity)
+  }
+
+  /** Does this kind vanish under the snow? Water and beach plants (reeds, lilies, shells) stay, bushes stand in it and wear it. */
+  private sinks(k: Kind): boolean {
+    return k !== Kind.Bush && k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
+  }
+
+  /** Leave out the plants the snow has buried: they are drawn at no size, but at full cost. */
+  private underSnow(most = COVERED_A_FRAME): void {
+    if (this.coveredAt >= this.covered.length) {
+      const now = this.api.render.snowVersion
+      if (now === this.snowSeen) return
+      this.snowSeen = now
+      this.coveredAt = 0
+    }
+    for (let looked = 0; looked < most && this.coveredAt < this.covered.length; this.coveredAt++) {
+      const { mesh, at, tint, shown } = this.covered[this.coveredAt]!
+      looked += shown.length
+      let n = 0
+      let changed = false
+      for (let i = 0; i < shown.length; i++) {
+        const o = i * 16
+        const s = this.api.render.snowBuries(at[o + 12]!, at[o + 14]!) ? 0 : 1
+        if (shown[i] !== s) changed = true
+        shown[i] = s
+        n += s
+      }
+      if (!changed) continue
+      const to = mesh.instanceMatrix.array as Float32Array
+      const toTint = mesh.instanceColor!.array as Float32Array
+      let d = 0
+      for (let i = 0; i < shown.length; i++) {
+        if (!shown[i]) continue
+        for (let j = 0; j < 16; j++) to[d * 16 + j] = at[i * 16 + j]!
+        for (let j = 0; j < 3; j++) toTint[d * 3 + j] = tint[i * 3 + j]!
+        d++
+      }
+      mesh.count = n
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
+      mesh.visible = n > 0 && this.visible && !this.api.interiors.current
     }
   }
 
@@ -836,6 +902,7 @@ class MeadowView {
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
   frame(): void {
     if (this.weedsDirty) this.buildWeeds()
+    this.underSnow()
     const c = this.cfg
     const ppb = this.api.render.pixelsPerBlock
     this.shared.uGrow.value = c.fadeIn > c.fadeOut ? Math.min(1, Math.max(0, (ppb - c.fadeOut) / (c.fadeIn - c.fadeOut))) : 1
@@ -868,7 +935,7 @@ class MeadowView {
 
   setVisible(v: boolean): void {
     this.visible = v
-    for (const m of this.meshes) m.visible = v
+    for (const m of this.meshes) m.visible = v && m.count > 0
     for (const m of this.weedMeshes) m.visible = v
   }
 
@@ -878,5 +945,6 @@ class MeadowView {
       m.dispose()
     }
     this.meshes = []
+    this.covered.length = 0
   }
 }

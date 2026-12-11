@@ -1,6 +1,7 @@
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
-import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
+import { SINK, SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
+import { withWeather } from './surfaceWeather'
 
 /**
  * Uniforms shared by every stylized material. Updating `.value` here updates all of them at once.
@@ -26,6 +27,8 @@ export interface StyleOptions {
   flowUv?: boolean
   /** Hide ground plants (grass, weeds, blooms) cleanly underneath snow slabs using the exact snow drift field. */
   hideUnderSnow?: boolean
+  /** A thing standing outdoors: snow lies on it, rain wets it, lamps light it (see surfaceWeather.ts). */
+  weather?: boolean
 }
 
 const DECLS = `
@@ -63,8 +66,8 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
           #endif
           vec2 snowXZ = (modelMatrix * vec4(snowBase, 1.0)).xz;
           float sLine = snowLine();
-          // plants vanish cleanly inside snow slabs while staying full in thawed grass pockets
-          float sKeep = 1.0 - smoothstep(sLine - 0.035, sLine + 0.005, snowDrift(snowXZ));
+          // plants sink as the snow gets deeper: their tips still stand out of its thin rim
+          float sKeep = 1.0 - smoothstep(sLine, sLine + uSnowEdge * ${SINK}, snowDrift(snowXZ));
           transformed *= sKeep;
         }`,
       )
@@ -118,5 +121,5 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   }
   material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:gi`
   material.needsUpdate = true
-  return material
+  return opts.weather ? withWeather(material) : material
 }

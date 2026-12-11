@@ -156,7 +156,8 @@ export interface PluginApi {
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
      * pass 1), `frost` — rime on the ground and the grass;
-     * `clouds` — how dark the shadows of passing clouds are. */
+     * `clouds` — how dark the shadows of passing clouds are; `lawn` — the season's colour over grass and soil
+     * (hex, multiplies their own; white: none). */
     setCover(c: {
       snow?: number
       ice?: number
@@ -167,6 +168,7 @@ export interface PluginApi {
       rain?: number
       frost?: number
       clouds?: number
+      lawn?: string
     }): void
     /**
      * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),
@@ -191,6 +193,10 @@ export interface PluginApi {
     groundLift(x: number, z: number): number
     /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
     snowDepth(x: number, z: number): number
+    /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */
+    snowBuries(x: number, z: number): boolean
+    /** Goes up when the snow comes to lie differently: ask `snowBuries` again. */
+    readonly snowVersion: number
     /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */

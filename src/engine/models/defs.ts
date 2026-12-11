@@ -121,6 +121,17 @@ export const ModelDefSchema = z.looseObject({
    * light is warm, as strong as the hour asks (`render.glow` in the engine config), and blooms.
    */
   glow: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  /** Lamps on it that light what is around them while windows are lit: where (voxels from the min corner), colour, brightness, reach (blocks). */
+  lights: z
+    .array(
+      z.object({
+        at: z.tuple([z.number(), z.number(), z.number()]),
+        color: z.string().default('#ffb765'),
+        intensity: z.number().min(0).max(4).default(0.8),
+        reach: z.number().min(0.5).max(12).default(4),
+      }),
+    )
+    .optional(),
   /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
   gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**

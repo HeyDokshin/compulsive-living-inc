@@ -83,6 +83,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
     'render.water.reflections': true,
+    'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
@@ -113,6 +114,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
     'render.water.reflections': true,
+    'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
@@ -144,6 +146,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
     'render.water.reflections': true,
+    'render.weatherDetail': 1,
     'render.terrain.detailSize': 256,
     'render.terrain.snowGlint': 1.4,
     'render.models.style': 'auto',
@@ -175,6 +178,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.bloom.enabled': false,
     'fx.haze.enabled': false,
     'render.water.reflections': false,
+    'render.weatherDetail': 0,
     'render.terrain.detailSize': 128,
     'render.terrain.snowGlint': 0,
     // things as plain voxel faces: a few times fewer triangles
@@ -261,6 +265,15 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
     id: 'water',
     label: 'graphics.water',
     choices: [choice('waterOff', { 'render.water.reflections': false }), choice('waterOn', { 'render.water.reflections': true })],
+  },
+  {
+    id: 'weather',
+    label: 'graphics.weather',
+    choices: [
+      choice('weatherPlain', { 'render.weatherDetail': 0 }),
+      choice('weatherSheen', { 'render.weatherDetail': 1 }),
+      choice('weatherFull', { 'render.weatherDetail': 2 }),
+    ],
   },
   {
     id: 'vegetation',
