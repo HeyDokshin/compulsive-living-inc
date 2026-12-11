@@ -1,7 +1,6 @@
 import { Color, HalfFloatType, LinearFilter, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import {
   BloomEffect,
-  DepthOfFieldEffect,
   EffectComposer,
   EffectPass,
   LookupTexture,
@@ -9,7 +8,6 @@ import {
   RenderPass,
   SMAAEffect,
   SMAAPreset,
-  TiltShiftEffect,
   ToneMappingEffect,
   ToneMappingMode,
   VignetteEffect,
@@ -36,7 +34,7 @@ const rgb = (c: Color, hex: string): [number, number, number] => {
 
 /**
  * The HDR picture on `postprocessing`: scene (half-float) → ambient occlusion (n8ao) → one merged
- * effect pass: SMAA, depth of field or tilt-shift, bloom, tone mapping, the grade's lookup table,
+ * effect pass: SMAA, the air, bloom, tone mapping, the grade's lookup table,
  * vignette. The set of effects is rebuilt only when it changes (an effect turned on or off); their
  * settings are uniforms, cheap to change every frame.
  */
@@ -45,8 +43,6 @@ export class HdrFX {
   private ao: N8AOPostPass
   private effects: EffectPass | null = null
   private bloom: BloomEffect | null = null
-  private dof: DepthOfFieldEffect | null = null
-  private tilt: TiltShiftEffect | null = null
   private tone: ToneMappingEffect | null = null
   private vignette: VignetteEffect | null = null
   private haze: HazeEffect | null = null
@@ -56,9 +52,8 @@ export class HdrFX {
   private lutKey = ''
   private structure = ''
   private tmp = new Color()
-  /** Where the depth of field keeps things sharp (the camera's focus point, set every frame). */
+  /** The camera's focus point (set every frame): the haze is counted from it. */
   readonly focus = new Vector3()
-  private focusScale = 1
   private cfg: FxConfig | null = null
 
   constructor(
@@ -92,13 +87,6 @@ export class HdrFX {
     this.composer.setSize(width, height, false)
   }
 
-  /** 0..1 multiplier for the depth-of-field strength (lowered in close-ups). Uniforms only. */
-  setFocusScale(k: number): void {
-    if (Math.abs(k - this.focusScale) < 0.005) return
-    this.focusScale = k
-    if (this.cfg) this.updateFocus(this.cfg)
-  }
-
   apply(fx: FxConfig): void {
     this.cfg = fx
     if (this.composer.multisampling !== fx.msaa) this.composer.multisampling = fx.msaa
@@ -115,7 +103,7 @@ export class HdrFX {
       this.ao.setQualityMode(fx.ao.quality)
     }
 
-    const key = JSON.stringify([fx.smaa, fx.focus.mode, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
+    const key = JSON.stringify([fx.smaa, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
     if (key !== this.structure) {
       this.structure = key
       this.rebuild(fx)
@@ -132,7 +120,6 @@ export class HdrFX {
       this.vignette.darkness = fx.vignette.darkness
       this.vignette.offset = fx.vignette.offset
     }
-    this.updateFocus(fx)
     this.updateLut(fx.grade)
   }
 
@@ -151,19 +138,6 @@ export class HdrFX {
   /** Soft directional sun shafts across the outdoor air (zero indoors or at night). */
   setSunShafts(r: number, g: number, b: number, dx: number, dy: number, strength: number, time: number): void {
     this.haze?.setSunShafts(r, g, b, dx, dy, this.hazeOn ? strength : 0, time)
-  }
-
-  private updateFocus(fx: FxConfig): void {
-    const f = fx.focus
-    if (this.dof) {
-      this.dof.cocMaterial.focusRange = f.range
-      this.dof.bokehScale = f.bokeh * this.focusScale
-    }
-    if (this.tilt) {
-      // a close-up widens the sharp band until nothing is blurred
-      this.tilt.focusArea = f.band + (1 - f.band) * (1 - this.focusScale)
-      this.tilt.feather = f.feather
-    }
   }
 
   private updateLut(g: FxConfig['grade']): void {
@@ -200,15 +174,10 @@ export class HdrFX {
       this.composer.removePass(this.effects)
       this.effects.dispose()
     }
-    this.bloom = this.dof = this.tilt = this.vignette = this.haze = null
+    this.bloom = this.vignette = this.haze = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
-    if (fx.focus.mode === 'depth') {
-      this.dof = new DepthOfFieldEffect(this.camera, { focusRange: fx.focus.range, bokehScale: fx.focus.bokeh, resolutionScale: 0.5 })
-      this.dof.target = this.focus
-      list.push(this.dof)
-    } else if (fx.focus.mode === 'tilt') list.push((this.tilt = new TiltShiftEffect({ focusArea: fx.focus.band, feather: fx.focus.feather })))
     if (fx.haze.enabled) {
       list.push((this.haze = new HazeEffect()))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)

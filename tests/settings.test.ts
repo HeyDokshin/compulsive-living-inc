@@ -43,9 +43,9 @@ describe('graphics options', () => {
     const ao = GRAPHICS_OPTIONS.find((o) => o.id === 'ao')!
     expect(activeChoice(ao, effectiveValues('ultra', {}))).toBe('aoFine')
     expect(activeChoice(ao, effectiveValues('high', {}))).toBe('aoHalf')
-    const mine = effectiveValues('ultra', { ao: 'aoFast', focus: 'focusOff', nope: 'x' })
+    const mine = effectiveValues('ultra', { ao: 'aoFast', bloom: 'bloomOff', nope: 'x' })
     expect(activeChoice(ao, mine)).toBe('aoFast')
-    expect(mine['fx.focus.mode']).toBe('off')
+    expect(mine['fx.bloom.enabled']).toBe(false)
     expect(mine['render.shadowMapSize']).toBe(4096)
   })
 })

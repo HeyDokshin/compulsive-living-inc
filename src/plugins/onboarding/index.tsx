@@ -676,7 +676,7 @@ export default definePlugin({
     // the kit, handed over one thing at a time
     const gift = signal<{ icon: string; name: string; text: string; count: number } | null>(null)
     let nextGift: (() => void) | null = null
-    api.input.on('player:use', () => nextGift?.())
+    for (const a of ['player:use', 'player:click']) api.input.on(a, () => nextGift?.())
     /** The handover should stop: the scene is being skipped, or everything is unloading. */
     const skipping = () => !alive || scenes().skipping
     const give = async () => {
@@ -958,6 +958,10 @@ const CSS = `
 .cl-intro-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 10px 18px; box-shadow: var(--ui-shadow); font: 700 15px/1.35 var(--ui-font);
   text-align: center; animation: cl-pop .3s ease-out; pointer-events: none; }
+/* a phone held upright: the clock, the map and the phone fill the top — over the tool bar instead */
+@media (max-width: 560px) and (max-aspect-ratio: 11/10) {
+  .cl-intro-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + 190px); max-width: calc(100vw - 32px); }
+}
 .cl-intro-edge { position: absolute; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
 .cl-intro-edge::before { content: ''; position: absolute; left: -18px; top: -16px; border: 16px solid transparent; border-left: 26px solid var(--ui-accent);
   filter: drop-shadow(0 2px 4px rgba(40, 20, 30, .35)); }
@@ -985,7 +989,7 @@ function Overlay(props: {
     <>
       <div class="cl-intro-edge" ref={props.edgeRef} />
       {props.riding.value && (
-        <div class="cl-intro-bars" style={{ position: 'absolute', inset: 0 }}>
+        <div class="cl-intro-bars" data-pad-layer="quiet" style={{ position: 'absolute', inset: 0 }}>
           {props.title.value && (
             <div class="cl-intro-title">
               <small>Добро пожаловать на остров</small>

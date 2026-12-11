@@ -1,10 +1,13 @@
 import { render, type ComponentType } from 'preact'
 import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice } from './notices'
 import { signal, computed, effect } from '@preact/signals'
+import type { Device } from '../input/keyNames'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
 import type { Dispose } from '../util/disposables'
-import { focusFirst, focusables, moveFocus, nudgeSlider, typingIn, type Dir } from './focus'
+import { PadKeyboard } from './PadKeyboard'
+import { closestBox, stepTab } from './padNav'
+import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
 import { glassLook, liquidGlass } from './glass'
@@ -70,6 +73,8 @@ export interface WindowDef {
   key?: string
   /** Show the × close button and allow Esc/B to close (default true; can be a function for dynamic flows). */
   closable?: boolean | (() => boolean)
+  /** B or Esc, asked first: true = went a step back inside the window, which stays open. */
+  onBack?: () => boolean
 }
 
 const NAV: Record<string, Dir> = {
@@ -115,6 +120,10 @@ export class UiHost {
   readonly loading = signal<{ title: string; icon: string; key: number; leaving: boolean; ms: number } | null>(null)
   /** The settings are waiting for a key to bind: keys do nothing else. */
   readonly keyCapture = signal(false)
+  /** …or for a gamepad button: told which. */
+  onPadCapture?: (code: string) => void
+  /** The text field the on-screen keyboard is typing into. */
+  readonly keyboard = signal<HTMLInputElement | null>(null)
   readonly toasts = signal<ToastEntry[]>([])
   /** Notifications, newest first (the phone shows them). */
   readonly notices = signal<readonly Notice[]>([])
@@ -136,21 +145,119 @@ export class UiHost {
 
   private root: HTMLElement | null = null
 
+  /** What the gamepad chooses in: the keyboard, the window on top, the title — or an overlay that says so (`data-pad-layer`). */
+  private padArea(): HTMLElement | null {
+    const root = this.root
+    if (!root) return null
+    if (this.keyboard.value) return root.querySelector('.cl-padkeys')
+    if (this.loading.value) return null
+    if (this.cover.value) return root.querySelector('.cl-title .cl-window') ?? root.querySelector('.cl-title')
+    if (this.openId.value) return this.modalOpen.value ? root.querySelector('.cl-backdrop:not(.leaving) > *') : null
+    return root.querySelector('[data-pad-layer]')
+  }
+
+  /** What was chosen last, and where it was (it may be gone by now). */
+  private chosen: { area: HTMLElement; box: Box } | null = null
+  /** Which thing was chosen in each window when it closed. */
+  private places = new Map<string, number>()
+  private lookFor = 0
+
+  /** With a gamepad something is always chosen: looked at once things have settled on screen. */
+  private watchFocus(): void {
+    if (this.lookFor || this.device.value !== 'gamepad') return
+    this.lookFor = requestAnimationFrame(() => {
+      this.lookFor = 0
+      if (this.device.value !== 'gamepad') return
+      this.keepFocus()
+      this.markChosen()
+    })
+  }
+
+  private marked: Element | null = null
+  /** The ring (`data-chosen`) goes where the focus is — also where the page itself has no focus and `:focus` says nothing. */
+  private markChosen(): void {
+    const area = this.padArea()
+    const now = document.activeElement
+    const to = area && now && area.contains(now) ? now : null
+    if (area && to) this.chosen = { area, box: boxOf(to) }
+    if (to === this.marked) return
+    this.marked?.removeAttribute('data-chosen')
+    to?.setAttribute('data-chosen', '')
+    this.marked = to
+  }
+
+  private keepFocus(): void {
+    const area = this.padArea()
+    if (!area) return
+    this.padTabs.value = !!area.querySelector('[role="tab"]')
+    const list = focusables(area)
+    const now = document.activeElement as HTMLElement | null
+    const id = this.openId.value
+    const talk = !!area.querySelector('.cl-dialogue')
+    if (now && list.includes(now)) {
+      if (id && !talk && !this.keyboard.value) this.places.set(id, list.indexOf(now))
+      return
+    }
+    // an overlay over the game that only wants to be asked (a "skip" button)
+    if (area.dataset.padLayer === 'quiet') return
+    const real = list.filter(isContent)
+    if (!real.length) {
+      // a line still being said: its answers are on the way
+      if (!talk) list[0]?.focus()
+      return
+    }
+    if (this.chosen?.area === area && !talk) return real[closestBox(this.chosen.box, real.map(boxOf))]?.focus()
+    const last = id && !talk && !this.keyboard.value ? list[this.places.get(id) ?? -1] : undefined
+    const to = last ?? firstOf(list)
+    to?.focus()
+    to?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  /** The right stick scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
+  padScroll(y: number, dt: number, speed: number): void {
+    if (!y || this.device.value !== 'gamepad') return
+    const area = this.padArea()
+    if (!area) return
+    const scrolls = (e: HTMLElement) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
+    let e = document.activeElement as HTMLElement | null
+    if (!e || !area.contains(e)) e = null
+    while (e && e !== area && !scrolls(e)) e = e.parentElement
+    const what = e && scrolls(e) ? e : [area, ...area.querySelectorAll<HTMLElement>('*')].find(scrolls)
+    if (what) what.scrollTop += y * speed * dt
+  }
+
+  /** The on-screen keyboard is done: back to the field. */
+  endTyping(): void {
+    const field = this.keyboard.value
+    this.keyboard.value = null
+    field?.focus()
+  }
+
   /**
    * Menus without a mouse: arrows or the d-pad move between things, Enter / Space / A choose, B goes
-   * back, X is the second choice (a right click). True = the key was for the menu.
+   * back, X is the second choice (a right click), LB and RB go through tabs. True = the key was for the menu.
    */
   navigate(code: string): boolean {
+    const taken = this.choose(code)
+    if (taken) this.watchFocus()
+    return taken
+  }
+
+  private choose(code: string): boolean {
     const root = this.root
-    if (!root || !this.modalOpen.value) return false
-    const area = root.querySelector('.cl-window') ?? root.querySelector('.cl-title')
-    if (!area) return false
+    if (!root) return false
+    const modal = this.modalOpen.value
+    const pad = /^(Pad|Stick|Look)/.test(code)
+    const area = this.padArea()
+    if (!modal && !area) return false
+    // an overlay over the game is the gamepad's alone, and only choosing: the rest of it goes on
+    if (!modal && !pad) return false
+    if (!area) return pad
     const now = document.activeElement as HTMLElement | null
     const inside = !!now && area.contains(now)
     const typing = inside && typingIn(now)
     const dir = NAV[code]
     if (dir) {
-      const pad = code.startsWith('Pad') || code.startsWith('Stick')
       if (typing && !pad) return false // the caret moves
       if (inside && now instanceof HTMLInputElement && now.type === 'range' && (dir === 'left' || dir === 'right')) nudgeSlider(now, dir === 'right' ? 1 : -1)
       else moveFocus(area, dir)
@@ -161,12 +268,25 @@ export class UiHost {
       const text = area.querySelector<HTMLElement>('.cl-dialogue[data-typing]')
       if (text)
         text.click() // the whole line at once
+      else if (typing && now instanceof HTMLInputElement) this.keyboard.value = now
       else if (inside && focusables(area).includes(now!)) now!.click()
       else focusFirst(area)
       return true
     }
-    if (code === 'Pad1' || CLOSERS.has(code) || (code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
+    if (this.keyboard.value) {
+      if (code === 'Pad1') area.querySelector<HTMLElement>('[data-pad-erase]')?.click()
+      else if (code === 'Pad9') this.endTyping()
+      return pad
+    }
+    if (!modal) return false
+    if (code === 'Pad1') {
       this.back()
+      return true
+    }
+    if ((code === 'Pad4' || code === 'Pad5') && this.turnTab(area, code === 'Pad5' ? 1 : -1)) return true
+    if (CLOSERS.has(code) || (code.startsWith('Pad') && this.openWindow?.key && this.keysOf?.(this.openWindow.key).includes(code))) {
+      if (this.cover.value) this.back()
+      else this.leave()
       return true
     }
     if (code === 'Pad2' && inside) {
@@ -174,26 +294,58 @@ export class UiHost {
       return true
     }
     if (code === 'Pad9' && !this.cover.value) {
-      this.close()
+      this.leave()
       return true
     }
-    return /^(Pad|Look)/.test(code) // nothing else of the pad gets through to the game
+    return pad // nothing else of the pad gets through to the game
+  }
+
+  /** The next tab of the window (its innermost row of tabs); false: it has none. */
+  private turnTab(area: HTMLElement, dir: 1 | -1): boolean {
+    const all = [...area.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const row = all.filter((t) => t.parentElement === all.at(-1)!.parentElement)
+    const to =
+      row[
+        stepTab(
+          row.length,
+          row.findIndex((t) => t.getAttribute('aria-selected') === 'true'),
+          dir,
+        )
+      ]
+    if (!to) return false
+    to.click()
+    // another page: begin at its beginning
+    this.chosen = null
+    if (this.openId.value) this.places.delete(this.openId.value)
+    const now = document.activeElement as HTMLElement | null
+    if (now && area.contains(now)) now.blur()
+    return true
   }
 
   /** Esc or B: out of the window, or the title's own way back. */
   back(): void {
+    if (this.keyboard.value) return this.endTyping()
     if (this.cover.value) this.cover.value.onEscape?.()
     else if (this.openId.value) {
-      const win = this.openWindow
-      const canClose = win?.closable === undefined ? true : typeof win.closable === 'function' ? win.closable() : win.closable
-      if (canClose) this.close()
+      if (this.openWindow?.onBack?.()) return
+      this.leave()
     } else this.onIdleEscape?.()
+  }
+
+  /** Close the open window, if it may be closed. */
+  private leave(): void {
+    const c = this.openWindow?.closable
+    if (c === undefined || (typeof c === 'function' ? c() : c)) this.close()
   }
 
   /** Cut-scene mode: the HUD fades out (windows and the 'screen' slot stay). */
   readonly cinema = signal(false)
   /** Played with fingers: bigger targets everywhere (`data-touch` on the root). */
   readonly touch = signal(false)
+  /** What one plays with (`data-device` on the root: a gamepad always shows what is chosen). */
+  readonly device = signal<Device>('keyboard')
+  /** The window has tabs (the hint at the bottom names their buttons). */
+  readonly padTabs = signal(false)
   /** Everything on the HUD shows, quiet parts included (`ui.Quiet`) — e.g. while the phone is out. */
   readonly peek = signal(false)
   /** How much the HUD shows (`data-layout` on the root). */
@@ -259,6 +411,13 @@ export class UiHost {
       if (this.touch.value) root.dataset.touch = ''
       else delete root.dataset.touch
     })
+    effect(() => {
+      root.dataset.device = document.documentElement.dataset.device = this.device.value
+      if (this.device.value === 'gamepad') this.watchFocus()
+    })
+    // whatever comes or goes on screen, a gamepad always has something chosen
+    new MutationObserver(() => this.watchFocus()).observe(root, { childList: true, subtree: true })
+    root.addEventListener('focusin', () => this.watchFocus())
     // the renderer draws the glass: the CSS stand-ins under registered elements step aside
     effect(() => {
       if (liquidGlass.value) root.dataset.lglass = ''
@@ -298,6 +457,7 @@ export class UiHost {
   }
 
   open(id: string): void {
+    this.keyboard.value = null
     if (this.cover.value || !this.windows.value.has(id) || this.openId.value === id) return
     const prev = this.openId.value
     this.openId.value = id
@@ -450,7 +610,15 @@ function Root({ host }: { host: UiHost }) {
       window.removeEventListener('pointerdown', onClick, true)
     }
   }, [host])
-  if (cover) return <cover.component />
+  const keyboard = host.keyboard.value && <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} />
+  if (cover)
+    return (
+      <>
+        <cover.component />
+        <PadHints host={host} />
+        {keyboard}
+      </>
+    )
   return (
     <>
       {UI_SLOTS.map((slot) => (
@@ -464,6 +632,8 @@ function Root({ host }: { host: UiHost }) {
       ))}
       {gone && gone.def !== win && <WindowView key={`gone-${gone.key}`} host={host} win={gone.def} leaving />}
       {win && <WindowView key={win.id} host={host} win={win} />}
+      {win && <PadHints host={host} />}
+      {keyboard}
       {host.loading.value && <Loading veil={host.loading.value} />}
       <div class="cl-toasts">
         {host.toasts.value.map((t) => (
@@ -474,6 +644,29 @@ function Root({ host }: { host: UiHost }) {
         ))}
       </div>
     </>
+  )
+}
+
+/** What the gamepad's buttons do in a window, along the bottom (with a gamepad only). */
+function PadHints({ host }: { host: UiHost }) {
+  if (host.device.value !== 'gamepad') return null
+  const typing = !!host.keyboard.value
+  return (
+    <div class="cl-padhints" aria-hidden="true">
+      <b>A</b> выбрать
+      <b>B</b> {typing ? 'стереть' : 'назад'}
+      {typing && (
+        <>
+          <b>Start</b> готово
+        </>
+      )}
+      {!typing && host.padTabs.value && (
+        <>
+          <b>LB</b>
+          <b class="more">RB</b> вкладки
+        </>
+      )}
+    </div>
   )
 }
 

@@ -2,6 +2,7 @@ import { signal } from '@preact/signals'
 import type { Dispose } from '../util/disposables'
 import { isPadCode, keyName, shownKey, type Device } from './keyNames'
 import { TouchGestures } from './touch'
+import { pickPad, Repeater } from '../ui/padNav'
 
 const KEY_TO_CODE: Record<string, string> = {
   '`': 'Backquote',
@@ -57,6 +58,15 @@ export class Input {
   private detach: Dispose = () => {}
   private pressFn?: (code: string) => void
   private padDown = new Set<string>()
+  /** The gamepad being played (its index). */
+  private pad: number | null = null
+  /** How a direction held in a menu goes on (s). */
+  readonly repeat = { after: 0.4, every: 0.11 }
+  private repeater = new Repeater(this.repeat)
+  /** The gamepad in use went away. */
+  onPadLost?: () => void
+  /** Asked before the menus about gamepad presses (the latest first): true = taken. */
+  private captures: Array<(code: string) => boolean> = []
   /** Mouse over the game canvas (client pixels); `movedAt` = performance.now() of the last move. */
   readonly pointer = { x: 0, y: 0, inside: false, movedAt: -Infinity }
   /** Left stick of the first gamepad, deadzone applied (x right, y down). */
@@ -74,12 +84,14 @@ export class Input {
   /** Actions held by on-screen buttons (touch), as if one of their keys were down. */
   private held = new Set<string>()
   private heldPressed = new Set<string>()
-  /** What on-screen buttons show for an action on a touch screen (its icon), instead of a key. */
-  private touchLabels = new Map<string, string>()
   /** Zoom factor gathered from pinches since the last `consumePinch()`. */
   private pinch = 1
   /** Two fingers turned a step: the camera rotates (set by the camera). */
   onTwist?: (dir: 1 | -1) => void
+  /** Two fingers slid up or down, pixels (down is positive): the camera tilts (set by the camera). */
+  onTilt?: (dy: number) => void
+  /** Told when a press on a touch screen turns out to be the start of a gesture (a second finger). */
+  private gestureFns = new Set<() => void>()
   /** Radians two fingers turn for one camera step. */
   twistStep = 0.6
 
@@ -120,20 +132,9 @@ export class Input {
   keyLabel(action: string): string {
     this.shown.value
     const device = this.device.value
-    if (device === 'touch') {
-      const t = this.touchLabels.get(action)
-      if (t) return t
-    }
     const code = shownKey(this.keysOf(action), device)
     if (device === 'touch' && code === 'Mouse0') return TAP
     return code ? keyName(code) : '—'
-  }
-
-  /** The icon an on-screen button shows for an action: key caps show it on a touch screen. */
-  setTouchLabel(action: string, label: string | null): void {
-    if (label) this.touchLabels.set(action, label)
-    else this.touchLabels.delete(action)
-    this.shown.value++
   }
 
   private setDevice(device: Device): void {
@@ -151,7 +152,6 @@ export class Input {
       this.held.delete(action)
       return
     }
-    this.setDevice('touch')
     if (this.held.has(action)) return
     this.held.add(action)
     this.heldPressed.add(action)
@@ -190,6 +190,18 @@ export class Input {
     return () => set!.delete(fn)
   }
 
+  /** A press that became a two-finger gesture (zoom, turn, tilt): whatever it began should be called off. */
+  onGesture(fn: () => void): Dispose {
+    this.gestureFns.add(fn)
+    return () => void this.gestureFns.delete(fn)
+  }
+
+  /** Gamepad presses go to `fn` first (a mode of its own, like the photo mode): true = taken. */
+  capturePad(fn: (code: string) => boolean): Dispose {
+    this.captures.unshift(fn)
+    return () => void (this.captures = this.captures.filter((f) => f !== fn))
+  }
+
   /** Wheel delta accumulated since the last call. */
   consumeWheel(): number {
     const w = this.wheel
@@ -214,12 +226,13 @@ export class Input {
   }
 
   /**
-   * Read the first connected gamepad (call once per tick). Buttons become codes `Pad0`, `Pad1`…
+   * Read the gamepad being played (call once per tick). Buttons become codes `Pad0`, `Pad1`…
    * (standard mapping: Pad0 = A/Cross, Pad1 = B/Circle, Pad12–15 = d-pad), usable in bindings.
    */
   pollGamepad(): void {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
-    const pad = [...pads].find((p) => p?.connected)
+    const pad = pickPad([...pads], this.pad)
+    this.pad = pad?.index ?? null
     this.stick.x = this.stick.y = this.look.x = this.look.y = 0
     const now = new Set<string>()
     if (pad) {
@@ -229,15 +242,22 @@ export class Input {
       pad.buttons.forEach((b, i) => b.pressed && now.add(`Pad${i}`))
     }
     // The stick also works as a d-pad in menus: one press each time it is pushed.
-    if (this.stick.x > 0.6) now.add('StickRight')
-    if (this.stick.x < -0.6) now.add('StickLeft')
-    if (this.stick.y > 0.6) now.add('StickDown')
-    if (this.stick.y < -0.6) now.add('StickUp')
+    const { x, y } = this.stick
+    if (Math.abs(x) > 0.6 && Math.abs(x) >= Math.abs(y)) now.add(x > 0 ? 'StickRight' : 'StickLeft')
+    else if (Math.abs(y) > 0.6) now.add(y > 0 ? 'StickDown' : 'StickUp')
     // The right one as two buttons (mostly sideways: up and down tilt the camera).
     if (Math.abs(this.look.x) > 0.6 && Math.abs(this.look.x) > Math.abs(this.look.y)) now.add(this.look.x > 0 ? 'LookRight' : 'LookLeft')
     for (const code of now) if (!this.padDown.has(code)) this.pressFn?.(code)
     for (const code of this.padDown) if (!now.has(code)) this.down.delete(code)
     this.padDown = now
+    // held, a direction goes on through a menu (the game itself sees one press)
+    let way: string | null = null
+    for (const code of now) if (/^Stick|^Pad1[2-5]$/.test(code)) way = code
+    if (this.repeater.hold(way, performance.now() / 1000)) this.taken(way!)
+  }
+
+  private taken(code: string): boolean {
+    return this.captures.some((fn) => fn(code)) || !!this.capture?.(code)
   }
 
   private readStick(out: { x: number; y: number }, x: number, y: number): void {
@@ -256,7 +276,7 @@ export class Input {
     const press = (code: string, e?: Event, device?: Device) => {
       const pad = isPadCode(code)
       this.setDevice(device ?? (pad ? 'gamepad' : 'keyboard'))
-      if (pad && this.capture?.(code)) return
+      if (pad && this.taken(code)) return
       if (!this.down.has(code)) {
         this.pressed.add(code)
         for (const [action, fns] of this.listeners) {
@@ -298,6 +318,10 @@ export class Input {
       up: () => this.down.delete('Mouse0'),
       pinch: (f) => (this.pinch *= f),
       twist: (dir) => this.onTwist?.(dir),
+      tilt: (dy) => this.onTilt?.(dy),
+      gesture: () => {
+        for (const fn of this.gestureFns) fn()
+      },
     })
     const pd = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
@@ -306,9 +330,14 @@ export class Input {
       gestures.twistStep = this.twistStep
       gestures.start(e.pointerId, e.clientX, e.clientY)
     }
+    // a finger anywhere, the buttons over the picture included
+    const anyTouch = (e: PointerEvent) => e.pointerType === 'touch' && this.setDevice('touch')
     const pm = (e: PointerEvent) => {
       if (e.pointerType === 'touch') gestures.move(e.pointerId, e.clientX, e.clientY)
-      else if (e.pointerType === 'mouse' && this.device.value === 'touch') this.setDevice('keyboard') // a real mouse is back
+    }
+    // a real mouse is back (anywhere, the windows included)
+    const mouseBack = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) this.setDevice('keyboard')
     }
     const pu = (e: PointerEvent) => {
       if (e.pointerType === 'touch') gestures.end(e.pointerId)
@@ -325,11 +354,17 @@ export class Input {
     const vis = () => {
       if (document.hidden) blur()
     }
-    const padLost = () => {
+    const padLost = (e: Event) => {
+      const gone = (e as GamepadEvent).gamepad?.index
+      if (gone !== undefined && gone !== this.pad) return
+      this.pad = null
       for (const code of this.padDown) this.down.delete(code)
       this.padDown.clear()
       this.stick.x = this.stick.y = 0
       this.look.x = this.look.y = 0
+      if (this.device.value !== 'gamepad') return
+      this.setDevice('keyboard')
+      this.onPadLost?.()
     }
     const mm = (e: MouseEvent) => {
       this.pointer.x = e.clientX
@@ -351,12 +386,16 @@ export class Input {
     target.addEventListener('mousedown', md)
     window.addEventListener('mouseup', mu)
     target.addEventListener('wheel', wh, { passive: false })
+    window.addEventListener('pointerdown', anyTouch, true)
+    window.addEventListener('pointermove', mouseBack, true)
     target.addEventListener('pointerdown', pd)
     target.addEventListener('pointermove', pm)
     target.addEventListener('pointerup', pu)
     target.addEventListener('pointercancel', pu)
     this.detach = () => {
       target.removeEventListener('contextmenu', cm)
+      window.removeEventListener('pointerdown', anyTouch, true)
+      window.removeEventListener('pointermove', mouseBack, true)
       target.removeEventListener('pointerdown', pd)
       target.removeEventListener('pointermove', pm)
       target.removeEventListener('pointerup', pu)

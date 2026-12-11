@@ -63,6 +63,8 @@ const SHORE_OUT = 1.3
 const BANK_OUT = 0.42
 /** The water runs on under the land this far (blocks): a shore's edge draws back and sinks. */
 const RUN_UP = 1
+/** The ground is dry this far above the water (blocks). */
+const DRY = 0.7
 /** Shores' edges bend over this far (blocks). */
 const SHORE_WIDTH = 0.48
 
@@ -249,9 +251,12 @@ export function meshLand(input: LandInput): MeshOutput {
         break
       }
   const wet = { under: 0, near: 0 }
-  /** How deep under water a point is, and (above it) how close the water is. */
+  /**
+   * How deep under water a point is (negative: how far above it, so that between two points it passes 0
+   * right at the waterline), and how close the water is (½ at it and under it).
+   */
   const wetAt = (px: number, h: number, pz: number): void => {
-    wet.under = 0
+    wet.under = -DRY
     wet.near = 0
     const cx = Math.floor(px)
     const cz = Math.floor(pz)
@@ -260,14 +265,14 @@ export function meshLand(input: LandInput): MeshOutput {
         if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
         const i = x + pad + (z + pad) * PX
         const s = surfOf[i]!
-        if (!(h >= bedOf[i]! - 0.01) || h > s + 0.7) continue
-        if (h < s) wet.under = Math.max(wet.under, s - h)
-        else {
+        if (!(h >= bedOf[i]! - 0.01) || h > s + DRY) continue
+        wet.under = Math.max(wet.under, s - h)
+        if (h >= s) {
           const d = Math.hypot(Math.max(x - px, 0, px - x - 1), Math.max(z - pz, 0, pz - z - 1))
           wet.near = Math.max(wet.near, 0.5 * (1 - d) * (1 - Math.max(0, h - s - 0.15) / 0.55))
         }
       }
-    if (wet.under > 0) wet.near = 0
+    if (wet.under > 0) wet.near = 0.5
   }
 
   const push = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
@@ -304,7 +309,7 @@ export function meshLand(input: LandInput): MeshOutput {
     ground.bank.push(0)
     return v
   }
-  /** A point of a bank: the turf of its top over the bare side, `earth` (0…1) of the latter. */
+  /** A point of a bank: the turf of its top over the bare side, `earth` (0…1) of the latter (after `face` there). */
   const bankVertex = (
     px: number,
     py: number,
@@ -326,7 +331,7 @@ export function meshLand(input: LandInput): MeshOutput {
     paint(ground.color2, table.sideColor, side || turf, px, pz, false, shade)
     ground.detail.push(slotOf(table.detailTop, turf))
     ground.mat2.push(slotOf(table.detailSide, side || turf), earth)
-    ground.bank.push(1)
+    ground.bank.push(1 + at0.down)
     return v
   }
 
@@ -354,8 +359,8 @@ export function meshLand(input: LandInput): MeshOutput {
   const lat = new Int32Array(NX * NZ)
   const crossX = new Int32Array(NX * NZ)
   const crossZ = new Int32Array(NX * NZ)
-  // each crossing: its top vertex and the first vertex of its column down the bank
-  const crossings: Array<{ top: number; wall: number; x: number; z: number; nx: number; nz: number }> = []
+  // each crossing: its top vertex, the first vertex of its column down the bank, and whether the bank goes on up
+  const crossings: Array<{ top: number; wall: number; x: number; z: number; nx: number; nz: number; under: boolean }> = []
   const coord = (c: number) => (c + 0.5) / k
   const e: Edge = { d: 0, nx: 0, nz: 0 }
   const measure = (m: Uint8Array, px: number, pz: number): Edge => {
@@ -419,6 +424,26 @@ export function meshLand(input: LandInput): MeshOutput {
     return p.lip * inner * inner * (1 - run.shore) + p.shoreDrop * shore * shore * run.shore
   }
 
+  /** A point of the bank below a crossing of layer y at height h, after `runAt` there: where it lies and faces. */
+  const at0 = { x: 0, h: 0, z: 0, down: 0, nx: 0, ny: 0, nz: 0 }
+  const face = (c: { x: number; z: number; nx: number; nz: number; under: boolean }, y: number, h: number): void => {
+    const lip = h === y + 1 && !c.under
+    // the lip: right at the outline, rounded over
+    const o = lip ? 0 : outAt(h)
+    const slope = (outAt(h - 0.06) - outAt(h + 0.06)) / 0.12
+    // the turf's round shoulder at the top
+    const ny = lip ? 4 / 3 : slope + 0.9 * Math.max(0, 1 - (run.top - h) / 0.4)
+    const l = Math.hypot(1, ny)
+    at0.x = c.x + c.nx * o
+    at0.h = lip ? h - bend(0) : h
+    at0.z = c.z + c.nz * o
+    // (below the lip)
+    at0.down = Math.max(0, (c.under ? run.top : y + 1) - bend(0) - at0.h)
+    at0.nx = c.nx / l
+    at0.ny = ny / l
+    at0.nz = c.nz / l
+  }
+
   readMasks(y0, masks)
   for (let y = y0; y <= y1; y++) {
     const anyUp = readMasks(y + 1, above)
@@ -471,12 +496,24 @@ export function meshLand(input: LandInput): MeshOutput {
         const da = dist[ax + az * NX]!
         const db = dist[bx + bz * NX]!
         const t = da / (da - db)
-        const x = coord(ax) + (coord(bx) - coord(ax)) * t
-        const z = coord(az) + (coord(bz) - coord(az)) * t
-        const { nx, nz } = measure(masks, x, z)
+        let x = coord(ax) + (coord(bx) - coord(ax)) * t
+        let z = coord(az) + (coord(bz) - coord(az)) * t
+        let { nx, nz, d } = measure(masks, x, z)
+        // where two corners' squares meet the outline runs through the middle of their side and faces
+        // straight out of its cell, whichever way it bends next: the layers above and below agree
+        const side = ax === bx ? x : z
+        if (Math.abs(side - Math.floor(side) - 0.5) < 1e-6) {
+          if (ax === bx) ((z = Math.round(z)), (nx = 0), (nz = Math.sign(bz - az)))
+          else ((x = Math.round(x)), (nx = Math.sign(bx - ax)), (nz = 0))
+          d = measure(masks, x, z).d
+        }
         runAt(y, x, z)
-        const top = run.top > y + 1.01 ? -1 : topVertex(x, y + 1 - bend(0), z, nx * 0.6, 0.8, nz * 0.6, y, 1 + (p.rim ?? 0) * (1 - run.shore))
-        crossings.push({ top, wall: -1, x, z, nx, nz })
+        // the ground ends exactly where the bank's first row lies, and faces the same way: snow lifts both alike
+        const under = anyUp && measure(above, x, z).d > d - 1e-4
+        const c = { top: -1, wall: -1, x, z, nx, nz, under }
+        face(c, y, y + 1)
+        c.top = topVertex(at0.x, at0.h, at0.z, at0.nx, at0.ny, at0.nz, y, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore))
+        crossings.push(c)
         return (map[n] = crossings.length - 1)
       }
       const wallOf = (id: number): number => {
@@ -486,22 +523,15 @@ export function meshLand(input: LandInput): MeshOutput {
         const high = run.top - run.bottom
         // under water a bank is bare
         const turf = Math.min(high * p.turf, p.turfMax) * (1 - run.shore) + 0.12 * run.shore
-        const capped = run.top < y + 1.5
         for (let r = 0; r <= ROWS; r++) {
-          let h = y + 1 - r / ROWS
-          if (r === 0 && capped) h -= bend(0)
-          // (it starts right at the ground's own edge: no crack between the two)
-          const o = r === 0 && capped ? 0 : outAt(h)
-          const slope = (outAt(h - 0.06) - outAt(h + 0.06)) / 0.12
-          // the turf's round shoulder at the top
-          const roll = 0.9 * Math.max(0, 1 - (run.top - h) / 0.4)
-          const ny = slope + roll
-          const l = Math.hypot(1, ny)
-          const earth = Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9))
+          face(c, y, y + 1 - r / ROWS)
+          const h = at0.h
+          // (the lip is turf whatever lies below: the same cover as the ground it ends)
+          const earth = r === 0 && !c.under ? 0 : Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9))
           const shade =
             1 + (p.rim ?? 0) * 0.6 * Math.max(0, 1 - (run.top - h) / 0.35) * (1 - run.shore) - p.ao * Math.max(0, 1 - (h - run.bottom) / 0.5) * (1 - run.shore)
           const topY = Math.max(y, Math.round(run.top) - 1)
-          const v = bankVertex(c.x + c.nx * o, h, c.z + c.nz * o, c.nx / l, ny / l, c.nz / l, topY, y, earth, shade)
+          const v = bankVertex(at0.x, h, at0.z, at0.nx, at0.ny, at0.nz, topY, y, earth, shade)
           if (r === 0) c.wall = v
         }
         return c.wall
@@ -529,26 +559,28 @@ export function meshLand(input: LandInput): MeshOutput {
           const poly: number[] = []
           let out = -1
           let into = -1
-          let last = -1
           const CX = [cx, cx, cx + 1, cx + 1]
           const CZ = [cz, cz + 1, cz + 1, cz]
           const IN = [i00, i01, i11, i10]
-          let top = true
+          // (no ground where the bank goes straight on up)
+          let top = false
           const pieces: Array<[number, number]> = []
           for (let s = 0; s < 4; s++) {
             const t = (s + 1) % 4
-            if (IN[s]) poly.push(latVertex(CX[s]!, CZ[s]!))
+            if (IN[s]) {
+              poly.push(latVertex(CX[s]!, CZ[s]!))
+              if (!(distUp[CX[s]! + CZ[s]! * NX]! > 0)) top = true
+            }
             if (IN[s] === IN[t]) continue
             const id = IN[s] ? crossing(CX[s]!, CZ[s]!, CX[t]!, CZ[t]!) : crossing(CX[t]!, CZ[t]!, CX[s]!, CZ[s]!)
-            if (crossings[id]!.top === -1) top = false
-            else poly.push(crossings[id]!.top)
+            if (!crossings[id]!.under) top = true
+            poly.push(crossings[id]!.top)
             if (IN[s]) out = id
             else if (out !== -1) (pieces.push([out, id]), (out = -1))
             else into = id
           }
           if (out !== -1 && into !== -1) pieces.push([out, into])
-          last = poly.length
-          if (top && !hidden) for (let s = 2; s < last; s++) ground.index.push(poly[0]!, poly[s - 1]!, poly[s]!)
+          if (top) for (let s = 2; s < poly.length; s++) ground.index.push(poly[0]!, poly[s - 1]!, poly[s]!)
           for (const [a, b] of pieces) {
             const va = wallOf(a)
             const vb = wallOf(b)

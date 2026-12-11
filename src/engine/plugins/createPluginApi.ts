@@ -1,3 +1,4 @@
+import { toggleCalendar } from '../time/Clock'
 import * as THREE from 'three'
 import { z, type ZodType } from 'zod'
 import type { Game, GamePlugin } from '../Game'
@@ -76,10 +77,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       consumeWheel: () => game.input.consumeWheel(),
       device: game.input.device,
       hold: (a, down) => game.input.hold(a, down),
-      setTouchLabel: (a, label) => {
-        game.input.setTouchLabel(a, label)
-        if (label) track(() => game.input.setTouchLabel(a, null))
-      },
+      capturePad: (fn) => track(game.input.capturePad(fn)),
+      onGesture: (fn) => track(game.input.onGesture(fn)),
     },
     commands: {
       register: (cmd) => game.commands.register({ ...cmd, id: cmd.id ?? `${owner}:${cmd.name}` }, owner),
@@ -297,6 +296,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       peek: game.ui.peek,
       layout: game.ui.layout,
       hush: game.ui.hush,
+      toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id) => game.icons.item(id),
     },

@@ -129,6 +129,7 @@ function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: (
     <button
       type="button"
       class="cl-phone-bell"
+      data-pad-last
       title="Уведомления"
       aria-label={unread ? `Уведомления, новых: ${unread}` : 'Уведомления'}
       aria-pressed={on}
@@ -149,7 +150,7 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
   return (
     <div>
       <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" aria-label="Назад" onClick={back}>
+        <button type="button" class="cl-phone-back" data-pad-last aria-label="Назад" onClick={back}>
           ←
         </button>
         <span>Уведомления</span>
@@ -216,7 +217,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
   return (
     <div>
       <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" aria-label="Назад" onClick={back}>
+        <button type="button" class="cl-phone-back" data-pad-last aria-label="Назад" onClick={back}>
           ←
         </button>
         <span>Вехи</span>

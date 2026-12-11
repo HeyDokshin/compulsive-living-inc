@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { cornerMask, edgeAt } from '../src/engine/world/land/contour'
 import { LAND_PAD, meshLand, type LandInput } from '../src/engine/world/land/landMesher'
 
 const GRASS = 1
@@ -105,7 +106,7 @@ describe('the land', () => {
         top++
         expect(a.detail![v]).toBe(0)
         expect(a.color[v * 3 + 1]).toBeGreaterThan(a.color[v * 3]!) // green
-      } else if (a.bank![v] === 1) {
+      } else if (a.bank![v]! >= 1) {
         // the turf hangs over the bare side
         expect(a.detail![v]).toBe(0)
         expect(a.mat2![v * 2]).toBe(1)
@@ -244,20 +245,37 @@ describe('water depth and wet shores', () => {
     expect(wetBank).toBeGreaterThan(0)
     expect(dryFar).toBe(0)
   })
+
+  it('knows where the waterline runs over the ground: the depth passes 0 right there', () => {
+    const g = out.opaque
+    const s = Math.max(...out.transparent.position.filter((_, i) => i % 3 === 1))
+    let above = 0
+    let below = 0
+    for (let v = 0; v < g.position.length / 3; v++) {
+      const under = g.wetness![v * 2]!
+      if (under < -0.69) continue
+      expect(under).toBeCloseTo(s - g.position[v * 3 + 1]!, 3)
+      if (under < 0) above++
+      else below++
+    }
+    expect(above).toBeGreaterThan(0)
+    expect(below).toBeGreaterThan(0)
+  })
 })
 
 describe('terraces', () => {
   // a straight step two blocks high along x = 8 (world), into chunk 1 along z = 8 in the second
   const step = (x: number, y: number) => (y <= 4 || (y <= 6 && x < 8) ? GRASS : 0)
   const m = meshLand(chunk(0, step)).opaque
-  const rows = [...Array(m.position.length / 3).keys()].filter((v) => m.bank![v] === 1 && Math.abs(m.position[v * 3 + 2]! - 8) < 0.4)
+  const rows = [...Array(m.position.length / 3).keys()].filter((v) => m.bank![v]! >= 1 && Math.abs(m.position[v * 3 + 2]! - 8) < 0.4)
 
   it('lean out from their edge, never far', () => {
     expect(rows.length).toBeGreaterThan(0)
     for (const v of rows) {
       expect(m.position[v * 3]!).toBeGreaterThan(7.99)
       expect(m.position[v * 3]!).toBeLessThan(8.43)
-      expect(m.normal[v * 3 + 1]!).toBeLessThan(0.75)
+      // (its first row is the lip, facing up as the ground there does)
+      expect(m.normal[v * 3 + 1]!).toBeLessThan(0.81)
     }
   })
 
@@ -285,5 +303,62 @@ describe('terraces', () => {
       expect(there.has(key(a.position[v]!, a.position[v + 1]!, a.position[v + 2]!))).toBe(true)
     }
     expect(edge).toBeGreaterThan(10)
+  })
+
+  it('has no cracks: the ground and its banks share their edges, and snow lifts them alike', () => {
+    const height = (x: number, z: number) => {
+      // terraces one and two high that meet, a staircase, a pit, two blocks that touch at a corner
+      if (x >= 5 && x < 11 && z >= 3 && z < 7) return x < 8 ? 6 : 7
+      if (z >= 7 && x + z < 16) return 6 + (x + z < 11 ? 1 : 0)
+      if ((x === 12 && z === 10) || (x === 13 && z === 11)) return 6
+      if (x === 13 && z === 3) return 3
+      if (x + z > 27) return 8
+      return 5
+    }
+    const m = meshLand(chunk(0, (x, y, z) => (y < height(x, z) ? GRASS : 0))).opaque
+    const at = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!] as const
+    // a point as snow leaves it: where it is, and how far it faces up
+    const key = (v: number) => [...at(v), m.normal[v * 3 + 1]!].map((c) => c.toFixed(3)).join()
+    const edges = new Set<string>()
+    const all: Array<[number, number]> = []
+    for (let i = 0; i < m.index.length; i += 3)
+      for (let s = 0; s < 3; s++) {
+        const e: [number, number] = [m.index[i + s]!, m.index[i + ((s + 1) % 3)]!]
+        if (key(e[0]) === key(e[1])) continue
+        all.push(e)
+        edges.add(key(e[0]) + '>' + key(e[1]))
+      }
+    const open: string[] = []
+    for (const [a, b] of all) {
+      if (edges.has(key(b) + '>' + key(a))) continue
+      const [ax, ay, az] = at(a)
+      const [bx, by, bz] = at(b)
+      const x = (ax + bx) / 2
+      const z = (az + bz) / 2
+      // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
+      if (x < 1 || z < 1 || x > 15 || z > 15) continue
+      const i = Math.floor(x + 0.5)
+      const j = Math.floor(z + 0.5)
+      const y = Math.round((ay + by) / 2)
+      const land = (l: number) =>
+        edgeAt(
+          cornerMask((cx, cz) => l < height(cx, cz), i, j),
+          x - i,
+          z - j,
+          { d: 0, nx: 0, nz: 0 },
+        ).d
+      if (m.bank![a] && m.bank![b] && ay === by && Number.isInteger(ay) && land(y - 1) > land(y) + 0.01) continue
+      if (
+        edgeAt(
+          cornerMask((cx, cz) => y < height(cx, cz), i, j),
+          x - i,
+          z - j,
+          { d: 0, nx: 0, nz: 0 },
+        ).d > -1e-4
+      )
+        continue
+      open.push(`${key(a)} > ${key(b)}`)
+    }
+    expect(open).toEqual([])
   })
 })

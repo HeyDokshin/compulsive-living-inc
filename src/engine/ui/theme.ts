@@ -357,6 +357,28 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   color: #fff; text-shadow: 0 1px 2px rgba(24, 96, 72, .24); }
 .cl-title-btn:focus-visible, .cl-btn:focus-visible, .cl-slotbox:focus-visible, .cl-close:focus-visible, .cl-row:focus-visible, input:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 2px; }
 .cl-title-panel { margin: auto; max-height: calc(88vh / var(--ui-zoom)); }
+.cl-ui[data-device='gamepad'] [data-chosen] { scroll-margin: 18px; }
+/* a gamepad: what is chosen is always ringed, whatever it is; the mouse's arrow is away */
+.cl-ui[data-device='gamepad'] [data-chosen] { outline: 4px solid #ffb21e; outline-offset: 2px; scale: 1.04;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 8px rgba(77, 56, 40, .8); }
+.cl-ui[data-device='gamepad'] :is(.cl-row, .cl-input, input[type='range'])[data-chosen] { scale: 1.01; }
+:root[data-device='gamepad'], :root[data-device='gamepad'] * { cursor: none !important; }
+.cl-padhints { position: absolute; z-index: 45; right: max(20px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 999px; background: rgba(40, 28, 34, .72); color: #fff; font: 700 14px var(--ui-font); pointer-events: none; white-space: nowrap; }
+.cl-padhints b { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, .22); font-size: 12px; }
+.cl-padhints b:not(:first-child) { margin-left: 8px; }
+.cl-padhints b + b.more { margin-left: 0; }
+.cl-padkeys { position: absolute; z-index: 40; left: 0; right: 0; bottom: max(56px, env(safe-area-inset-bottom)); margin: 0 auto; width: max-content; max-width: 98vw; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 18px 22px; border-radius: 28px; background: var(--ui-pat-dots) 0 0 / 16px 16px, #fffaf0;
+  box-shadow: 0 18px 40px rgba(78, 56, 44, .35); animation: cl-rise .2s ease-out; }
+.cl-padkeys-text { min-width: 300px; min-height: 44px; padding: 8px 18px; border-radius: 16px; background: #fff; font-size: 20px; font-weight: 800; text-align: center; white-space: pre; }
+.cl-padkeys-text i { display: inline-block; width: 2px; height: 22px; margin-left: 3px; vertical-align: -4px; background: var(--ui-accent); }
+.cl-padkeys-row { display: flex; gap: 7px; }
+.cl-padkey { min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: var(--ui-bg-2); color: var(--ui-text); font: 800 18px var(--ui-font); cursor: pointer; }
+.cl-padkey.wide { min-width: 68px; }
+.cl-padkey.space { min-width: 190px; }
+.cl-padkey[aria-pressed='true'], .cl-padkey.done { background: var(--ui-accent); color: #fff; }
+.cl-padkey.done { padding: 0 20px; }
 .cl-title-busy { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 18px; background: var(--ui-pat-dots) 0 0 / 14px, rgba(255, 250, 240, .94);
   border-radius: 999px; padding: 12px 24px; box-shadow: var(--ui-shadow); }
 .cl-title-dots { display: inline-flex; gap: 5px; }
@@ -453,7 +475,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   .cl-ui[data-layout='minimal'] { --cl-top: max(24px, env(safe-area-inset-top)); --cl-right: max(24px, env(safe-area-inset-right)); --cl-clock-w: 103px; --cl-map-size: 159px; }
   .cl-ui[data-layout='minimal'] .cl-clock-top { padding: 12px 24px; font-size: 20px; }
   .cl-ui[data-layout='minimal'] .cl-dock-photo { padding: 12px; }
-  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; left: auto; top: calc(var(--cl-top) + 40px); right: max(0px, env(safe-area-inset-right)); }
+  :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.bottomLeft { bottom: auto; left: auto; top: calc(var(--cl-top) + 40px); right: var(--cl-right); }
   .cl-ui[data-layout='minimal'] .cl-slot-hud\\.bottomLeft { top: calc(var(--cl-top) + 46px); }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-slot-hud\\.dock { bottom: var(--cl-bot); left: 0; right: 0; max-width: calc(100vw - 18px); flex-direction: column; gap: 16px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { order: -1; padding: 16px; }

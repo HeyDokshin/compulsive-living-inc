@@ -68,6 +68,11 @@ export default definePlugin({
       bare: true,
       align: 'left',
       backdrop: 'clear',
+      onBack: () => {
+        if (screen.value === 'home') return false
+        screen.value = 'home'
+        return true
+      },
       component: () => <Phone api={api} apps={apps} screen={screen} />,
     })
     // the HUD shows its quiet parts while the phone is out

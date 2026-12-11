@@ -48,7 +48,12 @@ export const terrainUniforms = {
   uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
   uSnowGoneSize: snowUniforms.uSnowGoneSize,
   uSnowRimShadow: { value: 0.36 },
+  /** How wide that shadow is (blocks). */
+  uSnowRim: { value: 0.22 },
   uSnowGlint: { value: 2.2 },
+  /** How far snow and bare soil hang over the edge of a bank (blocks): everywhere, and the longest tongues more. */
+  uSnowSpill: { value: [0.16, 0.46] as [number, number] },
+  uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
   /** Worn ground (trails): one byte per column, where the island's corner is and how big it is; off when 0. */
@@ -70,7 +75,9 @@ export const terrainUniforms = {
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
   uIce: { value: 0 },
-  uIceColor: { value: [0.78, 0.88, 0.95] as [number, number, number] },
+  uIceColor: { value: [0.36, 0.74, 1.0] as [number, number, number] },
+  /** How opaque clear ice is. */
+  uIceAlpha: { value: 0.64 },
   /** Fallen leaves or petals scattered on what faces up (0…1), in two colors (linear). */
   uLitter: { value: 0 },
   uLitterA: { value: [0.85, 0.35, 0.1] as [number, number, number] },
@@ -122,6 +129,9 @@ uniform float uVarietyScale;
 uniform float uVarietyTint;
 uniform vec3 uSnowColor;
 uniform float uSnowRimShadow;
+uniform float uSnowRim;
+uniform vec2 uSnowSpill;
+uniform vec2 uSoilSpill;
 uniform float uSnowGlint;
 uniform float uDetailBump;
 uniform float uLitter;
@@ -182,6 +192,17 @@ float caustic(vec2 p, float t) {
   float b = 1.0 - abs(vNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
   return pow(a, 7.0) + pow(b, 9.0) * 0.7;
 }
+/** 0…1 along a bank: how long the tongues hanging over it are there, rounded. */
+float tongue(vec2 xz) {
+  float n = vNoise(xz * 1.2 + 5.0) * 0.55 + vNoise(xz * 2.7 + 9.0) * 0.45;
+  return smoothstep(0.25, 0.85, n);
+}
+/** Is what hangs this long still there, so far down? (a line a pixel wide) */
+float spill(float down, float hang) {
+  float l = hang - down;
+  float w = max(fwidth(l) * 0.75, 1e-4);
+  return smoothstep(-w, w, l);
+}
 vec3 detailTri(float slot, vec3 p, vec3 w) {
   vec2 tile = vec2(mod(slot, uDetailGrid.x), floor(slot / uDetailGrid.x));
   vec3 d = detailTap(p.zy, tile) * w.x + detailTap(p.xz, tile) * w.y + detailTap(p.xy, tile) * w.z;
@@ -211,8 +232,8 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         // winter: snow lies in slabs on what faces up, raised by its depth, the rim's slope tilting the normal
         float snowLift = 0.0;
         if (uSnow > 0.0 && uSnowDepth > 0.0) {
-          // (thinner towards the water, none by it)
-          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.0, 0.3, wetness.y));
+          // (thinner towards the water, none by it, none on a bank's bare earth)
+          float up = smoothstep(0.3, 0.75, normal.y) * (1.0 - smoothstep(0.0, 0.3, wetness.y)) * (1.0 - smoothstep(0.05, 0.3, min(bank, 1.0) * groundPair.y));
           if (up > 0.0 && wetness.x <= 0.0) {
             vec2 xz = (modelMatrix * vec4(position, 1.0)).xz;
             float d = uSnowDepth * min(1.0, uSnow * 1.5) * up;
@@ -233,10 +254,13 @@ export function createTerrainMaterial(): MeshLambertMaterial {
       .replace(
         '#include <color_fragment>',
         `
+      // on a bank, and how far down it (blocks)
+      float onBank = min(vBank, 1.0);
+      float down = vBank - 1.0;
       // a border between two materials, drawn per pixel where their shares meet, ragged with noise
       float edge = vMat2.y + ((vNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (vNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
       // the turf hangs over a bank in tongues and blades
-      edge += vBank * ((vNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (vNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
+      edge += onBank * ((vNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (vNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
       float second = smoothstep(0.5 - edgeW, 0.5 + edgeW, edge);
       diffuseColor.rgb *= mix(vColor.rgb, vColor2, second);
@@ -268,7 +292,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         vec3 wn = normalize(vWNormal);
         float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
         float wr = (vNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.24 + (vNoise(vWPos.xz * 13.0) - 0.5) * 0.08;
-        float worn = smoothstep(0.44, 0.52, wv + wr) * smoothstep(0.55, 0.85, wn.y);
+        float worn = smoothstep(0.44, 0.52, wv + wr) * mix(smoothstep(0.55, 0.85, wn.y), spill(down, uSoilSpill.x + uSoilSpill.y * tongue(vWPos.xz + 31.0)), onBank);
         if (worn > 0.0) {
           vec3 dirt = uWearColor * (0.92 + 0.16 * vNoise(vWPos.xz * 0.7));
           float dRelief = 0.5;
@@ -291,7 +315,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         // light, shade just under it, and the cliff below in earthy layers with a few pebbles
         vec3 tn = normalize(vWNormal);
         // (only where the bank is bare: the turf hanging over it stays grass)
-        float cliff = (1.0 - smoothstep(0.2, 0.55, tn.y)) * mix(1.0, second, vBank);
+        float cliff = (1.0 - smoothstep(0.2, 0.55, tn.y)) * mix(1.0, second, onBank);
         float lip = smoothstep(0.3, 0.55, tn.y) * (1.0 - smoothstep(0.8, 0.96, tn.y));
         // along the face: whichever of x and z it runs along
         float along = abs(tn.x) > abs(tn.z) ? vWPos.z : vWPos.x;
@@ -302,7 +326,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         float ph = vHash(pcell + 0.71);
         float pebble = step(1.0 - 0.18 * uPebbles, ph) * (1.0 - smoothstep(0.18, 0.36, length(fract(pc) - 0.5 + (vec2(vHash(pcell + 3.1), vHash(pcell + 5.9)) - 0.5) * 0.3)));
         // the fringe of the turf shades the earth right under it
-        float under = vBank * smoothstep(0.5, 0.56, edge) * (1.0 - smoothstep(0.56, 0.95, edge));
+        float under = onBank * smoothstep(0.5, 0.56, edge) * (1.0 - smoothstep(0.56, 0.95, edge));
         // steep banks & dug pit walls shift toward warm layered earth/clay instead of stretching top sand/grass
         vec3 strataCol = mix(diffuseColor.rgb, vec3(0.42, 0.31, 0.21) * (0.88 + 0.24 * layers), cliff * 0.48);
         diffuseColor.rgb = strataCol;
@@ -332,7 +356,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
       }
       if (vWet.y > 0.0 && uWetDark > 0.0) {
         // wet ground at the edge of the water: darker, a little more saturated
-        float wetK = vWet.y * (1.0 - uSnow);
+        float wetK = vWet.y * (1.0 - uSnow) * (1.0 - smoothstep(0.0, 0.1, vWet.x));
         vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 1.6;
         diffuseColor.rgb = mix(diffuseColor.rgb, min(dark, diffuseColor.rgb), wetK * uWetDark);
       }
@@ -345,7 +369,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         // moving caustics light the shallow bed, fading with depth
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
-        float c = caustic(vWPos.xz * uCausticScale, uTime) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
+        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.1, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
         diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
       }
       float puddle = 0.0;
@@ -386,17 +410,31 @@ export function createTerrainMaterial(): MeshLambertMaterial {
       float snowFactor = 0.0;
       if (uSnow > 0.0 && vWet.x < 0.02) {
         // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
-        float up = smoothstep(0.28, 0.68, normalize(vWNormal).y) * (1.0 - smoothstep(0.08, 0.24, vWet.y));
+        // (everything that ends it is cut to a line a pixel wide: where it lies, the edge of a bank, the water)
+        float face = normalize(vWNormal).y;
+        float lipLine = face - 0.6 + (vNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
+        float lipW = max(fwidth(lipLine) * 0.75, 1e-4);
+        float shoreLine = 0.16 - vWet.y;
+        float shoreW = max(fwidth(shoreLine) * 0.75, 1e-4);
+        float up = smoothstep(-lipW, lipW, lipLine) * smoothstep(-shoreW, shoreW, shoreLine) ;
         float drift = snowDrift(vWPos.xz);
         float e = snowLine();
-        float s = up * smoothstep(e - 0.012, e + 0.01, drift);
+        // over the edge of a bank it hangs in tongues, shorter towards where it ends
+        float hang = uSnowSpill.x + uSnowSpill.y * tongue(vWPos.xz) * smoothstep(e, e + uSnowEdge, drift);
+        up = mix(up, spill(down, hang) * smoothstep(-shoreW, shoreW, shoreLine), step(0.5, onBank));
+        float driftW = max(fwidth(drift) * 0.75, 1e-5);
+        float s = up * smoothstep(e - driftW, e + driftW, drift);
+        // how far outside its edge (blocks)
+        float off = (e - drift) / max(fwidth(drift), 1e-5) * length(fwidth(vWPos.xz));
         // subtle ambient contact shadow cast onto grass/sand immediately outside the raised snow rim
-        float rimAO = up * smoothstep(e - 0.072, e - 0.008, drift) * (1.0 - s) * min(1.0, uSnow * 1.8);
+        float rimAO = mix(up * (1.0 - smoothstep(0.0, uSnowRim, off)), smoothstep(e - driftW, e + driftW, drift) * (1.0 - smoothstep(0.0, uSnowRim * 0.7, down - hang)), step(0.5, onBank)) * (1.0 - s) * min(1.0, uSnow * 1.8);
         diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow;
         // crisp clean white top with cool periwinkle subsurface tint along the thin rounded rim
         float thick = smoothstep(e, e + uSnowEdge * 1.35, drift);
         float grain = 0.97 + 0.03 * vNoise(vWPos.xz * 7.5);
         vec3 snow = uSnowColor * grain * mix(vec3(0.84, 0.91, 1.0), vec3(1.0), thick);
+        // what hangs on a bank is a little bluer: the edge shows
+        snow *= mix(vec3(1.0), vec3(0.84, 0.9, 0.98), onBank * smoothstep(0.0, 0.12, down));
         // fine delicate view-dependent micro-sparkles on sunlit snow (off when uSnowGlint == 0 on Low)
         float glint = 0.0;
         if (uSnowGlint > 0.0) {
@@ -407,7 +445,7 @@ export function createTerrainMaterial(): MeshLambertMaterial {
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         // soft drifts on it, for the low sun to find
-        groundRelief = mix(groundRelief, (vNoise(vWPos.xz * 0.7) + vNoise(vWPos.xz * 1.9 + 3.0) * 0.35) * 2.2, s);
+        groundRelief = mix(groundRelief, (vNoise(vWPos.xz * 0.7) + vNoise(vWPos.xz * 1.9 + 3.0) * 0.35) * 2.2 + onBank * smoothstep(0.0, 0.16, hang - down) * 0.9, s);
         snowFactor = s;
         puddle *= 1.0 - s;
       }`,
@@ -473,6 +511,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         `#include <common>
         uniform float uIce;
         uniform vec3 uIceColor;
+        uniform float uIceAlpha;
         uniform float uStars;
         varying float vShore;
         varying float vDepth;
@@ -505,6 +544,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         `#include <color_fragment>
         vec3 emissiveAccum = vec3(0.0);
         float foam = 0.0;
+        float ice = 0.0;
         {
           vec2 q = vWPos.xz;
           float t = uTime;
@@ -548,14 +588,21 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float fres = pow(1.0 - ndv, 3.0) * (1.0 - foam) * top;
           col = mix(col, mix(uWaterShallow, vec3(0.88, 0.96, 1.0), 0.55), fres * 0.32);
           // winter: ice from the banks out, a ragged edge, frosty and nearly opaque
-          float ice = 0.0;
           if (uIce > 0.0) {
             float edge = vShore + (wNoise(q * 0.9) - 0.5) * 0.25 + (wNoise(q * 3.1) - 0.5) * 0.08;
-            ice = top * smoothstep(0.62 - uIce * 0.55, 0.66 - uIce * 0.55, edge);
-            float frost = 0.9 + 0.1 * wNoise(q * 6.0);
-            col = mix(col, uIceColor * frost, ice);
-            alpha = mix(alpha, 0.96, ice);
-            foam = max(foam, ice);
+            float line = 0.64 - uIce * 0.55;
+            float w = max(fwidth(edge) * 0.75, 1e-4);
+            ice = top * smoothstep(line - w, line + w, edge);
+            // clear blue glass, the bed showing through; a white rim where it ends, pale cracks and clouds of frost
+            float rim = 1.0 - smoothstep(0.0, 0.05, edge - line);
+            float crackA = abs(wNoise(q * 1.3 + 3.1) - 0.5);
+            float crackB = abs(wNoise(q * 2.9 + 8.7) - 0.5);
+            float crack = max(1.0 - smoothstep(0.0, 0.016, crackA), (1.0 - smoothstep(0.0, 0.012, crackB)) * 0.5);
+            float cloud = smoothstep(0.5, 0.85, wNoise(q * 0.8 + 1.7) * 0.7 + wNoise(q * 5.0) * 0.3);
+            float white = clamp(max(rim * 0.8, max(crack * 0.45, cloud * 0.4)), 0.0, 1.0);
+            col = mix(col, mix(uIceColor, vec3(0.92, 0.97, 1.0), white), ice);
+            alpha = mix(alpha, mix(uIceAlpha, 0.9, white), ice);
+            foam *= 1.0 - ice;
           }
           // at night the stars show in the open water: a point here and there, twinkling, wobbled by the swell
           if (uStars > 0.0) {
@@ -572,8 +619,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
           diffuseColor.a *= alpha;
         }`,
       )
-      // foam and ice are matte
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.85, foam);')
+      // foam is matte, ice a dull mirror
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(roughnessFactor, 0.85, foam), 0.22, ice);')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -584,7 +631,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float h0 = waveH(q, uTime);
           vec2 g = vec2(waveH(q + vec2(e, 0.0), uTime) - h0, waveH(q + vec2(0.0, e), uTime) - h0) / e;
           // the weather's wind (1 = a light breeze) roughens them
-          float ws = uWaveStrength * (0.6 + 0.4 * uWind) * (1.0 - foam);
+          float ws = uWaveStrength * (0.6 + 0.4 * uWind) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec3 nw = normalize(vec3(-g.x * ws, 1.0, -g.y * ws));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,

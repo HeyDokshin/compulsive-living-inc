@@ -35,12 +35,12 @@ export function Atlas(props: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(620px, 92vw)' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-        <ui.Button secondary={tab !== 'story'} onClick={() => setTab('story')}>
+        <ui.Button tab secondary={tab !== 'story'} onClick={() => setTab('story')}>
           📜 {t('lh.story')}
         </ui.Button>
         {opened('atlas') &&
           pageList.map((p) => (
-            <ui.Button key={p.id} secondary={tab !== p.id} onClick={() => setTab(p.id)}>
+            <ui.Button key={p.id} tab secondary={tab !== p.id} onClick={() => setTab(p.id)}>
               {saved.story.pages.includes(p.id) ? '✓ ' : `${p.order}. `}
               {t(p.title)}
             </ui.Button>

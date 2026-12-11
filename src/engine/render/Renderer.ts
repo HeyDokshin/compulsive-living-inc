@@ -573,14 +573,11 @@ export class Renderer {
     styleUniforms.uCurveCenter.value.copy(this.iso.target)
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
-    const closeUp = Math.min(1, this.cfg.style.tiltShiftZoom / this.iso.shownZoom)
     this.gpu.begin()
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.focus.copy(this.iso.target)
-      this.hdr.setFocusScale(closeUp)
       this.hdr.render(ctx.dt)
     } else if (this.pipeline === 'classic') {
-      this.postfx.setTiltScale(closeUp)
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
     // a picture asked for is of the island alone
