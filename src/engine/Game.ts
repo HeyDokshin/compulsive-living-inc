@@ -237,9 +237,22 @@ export class Game {
     this.ui.mount(document.body)
     this.ui.onSound = (id) => this.sounds.has(id) && this.audio.play(id)
     this.ui.keysOf = (action) => this.input.keysOf(action)
-    this.input.capture = (code) => this.ui.navigate(code)
+    this.input.capture = (code) => {
+      if (!this.ui.keyCapture.value) return this.ui.navigate(code)
+      this.ui.onPadCapture?.(code)
+      return true
+    }
+    this.input.onPadLost = () => {
+      this.ui.toast('Контроллер отключился')
+      if (!this.ui.modalOpen.value && !this.ui.cinema.value) this.ui.open('engine:menu')
+    }
+    // a window is open: the right stick scrolls it, the camera stays as it is
+    this.camera.still = () => this.ui.modalOpen.value
     // fingers on the screen: bigger buttons and windows
-    effect(() => void (this.ui.touch.value = this.input.device.value === 'touch'))
+    effect(() => {
+      this.ui.device.value = this.input.device.value
+      this.ui.touch.value = this.input.device.value === 'touch'
+    })
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')
@@ -613,6 +626,8 @@ export class Game {
     this.renderer.applyConfig()
     this.terrainDetail?.resize(c.render.terrain.detailSize, this.renderer.maxAnisotropy)
     this.audio.applySettings()
+    Object.assign(this.input.repeat, c.pad.repeat)
+    this.input.deadzone = c.pad.deadzone
     this.panel.visible = c.debug.showPanel
   }
 
@@ -664,7 +679,10 @@ export class Game {
       this.scheduler.add({ id, phase, priority, run }, 'engine')
 
     add('engine:snapshot', 'input', -1000, () => this.renderer.snapshot())
-    add('engine:gamepad', 'input', -999, () => this.input.pollGamepad())
+    add('engine:gamepad', 'input', -999, (ctx) => {
+      this.input.pollGamepad()
+      this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
+    })
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
     let panelRefresh = 0
     add('engine:render', 'render', 1000, (ctx) => {

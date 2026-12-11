@@ -38,6 +38,8 @@ export class CameraController {
   private dragY: number | null = null
   /** Called after a wheel zoom (the debug panel shows the zoom value). */
   onZoom?: () => void
+  /** A window is open: no tilting. */
+  still?: () => boolean
   private dir = new Vector3()
   private vel = new Vector3()
   private last = new Vector3()
@@ -64,6 +66,7 @@ export class CameraController {
     input.on(ACTIONS.rotL, () => !this.cinematic && !iso.shotWeight && iso.rotate(-1))
     input.on(ACTIONS.rotR, () => !this.cinematic && !iso.shotWeight && iso.rotate(1))
     // two fingers turned on a touch screen
+    input.onTilt = (dy) => !iso.level && !iso.shotWeight && iso.tiltBy(-dy * cfg.touchTilt)
     input.onTwist = (dir) => !this.cinematic && !iso.shotWeight && iso.rotate(dir)
   }
 
@@ -87,6 +90,7 @@ export class CameraController {
 
   private tilt(dt: number): void {
     const { iso, cfg, input } = this
+    if (this.still?.()) return void (this.dragY = null)
     const stick = Math.abs(input.look.y) > Math.abs(input.look.x) ? -input.look.y : 0
     const way = Number(input.isDown(ACTIONS.tiltUp)) - Number(input.isDown(ACTIONS.tiltDown)) + stick
     if (way) iso.tiltBy(way * cfg.tiltSpeed * dt)

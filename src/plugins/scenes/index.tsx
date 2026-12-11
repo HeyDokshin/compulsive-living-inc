@@ -601,11 +601,13 @@ function Overlay(props: {
   if (!props.current.value) return null
   const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
   // keys this device has (a touch screen has no WASD: its card says what to do in words)
-  const keys = h && !h.done ? h.keys.map((k) => (k.includes(':') ? api.input.keyLabel(k) : k)).filter((k) => k !== '—') : []
+  const keys =
+    h && !h.done && api.input.device.value !== 'touch' ? h.keys.map((k) => (k.includes(':') ? api.input.keyLabel(k) : k)).filter((k) => k !== '—') : []
   return (
-    <>
+    // a line: the gamepad chooses its answers here (what the player does meanwhile, it plays)
+    <div style={{ position: 'absolute', inset: 0 }} data-pad-layer={l ? '' : undefined}>
       {props.skippable.value && !api.ui.modalOpen.value && (
-        <button class="cl-scene-skip" onClick={props.skip}>
+        <button class="cl-scene-skip" data-pad-last onClick={props.skip}>
           Пропустить ▸▸
         </button>
       )}
@@ -622,7 +624,7 @@ function Overlay(props: {
         </div>
       )}
       {l && !api.ui.modalOpen.value && <Talk api={api} line={l} scene={scene} onTyping={props.onTyping} />}
-    </>
+    </div>
   )
 }
 

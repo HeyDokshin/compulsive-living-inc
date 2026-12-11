@@ -3,8 +3,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
-import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js'
-import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js'
 import type { EngineConfig } from '../engineConfig'
 
 /** Soft color grade in linear space: saturation, contrast, warmth, lifted blacks, vignette. */
@@ -78,14 +76,12 @@ class EffectPass extends ShaderPass {
 }
 
 /**
- * Post-processing chain: scene (MSAA) → tilt-shift H/V → grade → tone mapping + sRGB output. Effects
+ * Post-processing chain: scene (MSAA) → grade → tone mapping + sRGB output. Effects
  * go through plain targets: antialiasing flat full-screen pictures cost more than the scene did.
  */
 export class PostFX {
   readonly composer: EffectComposer
   private scenePass: ScenePass
-  private tiltH: EffectPass
-  private tiltV: EffectPass
   private grade: EffectPass
   private size = new Vector2()
 
@@ -93,14 +89,10 @@ export class PostFX {
     this.composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }))
     this.scenePass = new ScenePass(scene, camera)
     this.composer.addPass(this.scenePass)
-    this.tiltH = new EffectPass(HorizontalTiltShiftShader)
-    this.tiltV = new EffectPass(VerticalTiltShiftShader)
     this.grade = new EffectPass(GradeShader)
-    this.composer.addPass(this.tiltH)
-    this.composer.addPass(this.tiltV)
+    this.grade.source = this.scenePass.target
     this.composer.addPass(this.grade)
     this.composer.addPass(new OutputPass())
-    this.tiltH.source = this.scenePass.target
   }
 
   /** Where the scene is drawn (materials are compiled for it). */
@@ -123,28 +115,7 @@ export class PostFX {
     this.grade.uniforms.aspect!.value.set(width / Math.max(1, Math.max(width, height)), height / Math.max(1, Math.max(width, height)))
   }
 
-  private tilt = 0
-  private tiltScale = 1
-
-  /** 0..1 multiplier for the tilt-shift strength (the renderer lowers it in close-ups). Cheap: uniforms only. */
-  setTiltScale(k: number): void {
-    if (Math.abs(k - this.tiltScale) < 0.005) return
-    this.tiltScale = k
-    this.updateTilt()
-  }
-
-  private updateTilt(): void {
-    const t = this.tilt * this.tiltScale
-    this.tiltH.enabled = this.tiltV.enabled = t > 0.05
-    this.grade.source = this.tiltH.enabled ? null : this.scenePass.target
-    this.tiltH.uniforms.h!.value = t / Math.max(1, this.size.x)
-    this.tiltV.uniforms.v!.value = t / Math.max(1, this.size.y)
-  }
-
   apply(style: EngineConfig['style']): void {
-    this.tilt = style.tiltShift
-    this.updateTilt()
-    this.tiltH.uniforms.r!.value = this.tiltV.uniforms.r!.value = style.tiltFocus
     const g = this.grade.uniforms
     g.saturation!.value = style.saturation
     g.contrast!.value = style.contrast

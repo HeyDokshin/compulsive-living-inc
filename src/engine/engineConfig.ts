@@ -46,6 +46,8 @@ export const EngineConfigSchema = z.object({
       /** Tilting: degrees a second with keys or the stick, degrees a pixel dragging with the right button; how quickly it follows. */
       tiltSpeed: z.number().min(5).max(180).default(50).meta({ label: 'tilt speed', step: 5 }),
       tiltDrag: z.number().min(0.02).max(1).default(0.2).meta({ label: 'tilt drag', step: 0.02 }),
+      /** …and degrees a pixel with two fingers on a touch screen. */
+      touchTilt: z.number().min(0.02).max(1).default(0.22).meta({ label: 'touch tilt', step: 0.02 }),
       tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
       /** Looking up, the camera keeps this far (blocks) above the ground. */
       clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
@@ -341,7 +343,7 @@ export const EngineConfigSchema = z.object({
       ambientIntensity: z.number().min(0).max(4).default(1.1).meta({ step: 0.05 }),
     })
     .prefault({}),
-  /** The look: soft light, pastel grading, tilt-shift, rolling-world curvature. */
+  /** The look: soft light, pastel grading, rolling-world curvature. */
   style: z
     .object({
       postfx: z.boolean().default(true).meta({ label: 'post effects' }),
@@ -352,10 +354,6 @@ export const EngineConfigSchema = z.object({
       warmth: z.number().min(-1).max(1).default(0.42).meta({ step: 0.01 }),
       lift: z.number().min(0).max(0.2).default(0.025).meta({ label: 'lift (pastel)', step: 0.005 }),
       vignette: z.number().min(0).max(1).default(0.26).meta({ step: 0.01 }),
-      tiltShift: z.number().min(0).max(20).default(0.9).meta({ label: 'tilt-shift blur', step: 0.1 }),
-      /** Blur fades out as the camera zooms in past this zoom (a close-up shouldn't look smudged). */
-      tiltShiftZoom: z.number().min(0.5).max(10).default(2.2).meta({ label: 'tilt-shift full until zoom', step: 0.1 }),
-      tiltFocus: z.number().min(0).max(1).default(0.5).meta({ label: 'tilt-shift focus', step: 0.01 }),
       curvature: z.number().min(0).max(0.02).default(0.0025).meta({ label: 'world curvature', step: 0.0005 }),
       shadowSoftness: z.number().min(0).max(10).default(1.6).meta({ label: 'shadow softness', step: 0.25 }),
       shadowStrength: z.number().min(0).max(1).default(0.8).meta({ label: 'shadow strength', step: 0.01 }),
@@ -364,7 +362,7 @@ export const EngineConfigSchema = z.object({
     .prefault({}),
   /**
    * The HDR picture (quality Medium and up): the scene in half-float, sky light, ambient occlusion,
-   * bloom on bright spots, depth of field, AgX tone mapping and a colour grade by lookup table.
+   * bloom on bright spots, AgX tone mapping and a colour grade by lookup table.
    * 'classic' keeps the light chain of `style` (quality Low, and devices without half-float targets).
    */
   fx: z
@@ -480,21 +478,6 @@ export const EngineConfigSchema = z.object({
           radius: z.number().min(0).max(1).default(0.68).meta({ step: 0.01 }),
         })
         .prefault({}),
-      /**
-       * The miniature look: 'depth' blurs by distance from the focus (the player), 'tilt' blurs the
-       * top and bottom bands of the screen (cheaper), 'off' keeps everything sharp.
-       */
-      focus: z
-        .object({
-          mode: z.enum(['off', 'tilt', 'depth']).default('depth'),
-          /** depth: sharp this far (blocks) either side of the focus; tilt: share of the screen kept sharp. */
-          range: z.number().min(1).max(200).default(34).meta({ step: 1 }),
-          band: z.number().min(0).max(1).default(0.58).meta({ label: 'tilt band', step: 0.01 }),
-          feather: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
-          /** Size of the blur. */
-          bokeh: z.number().min(0).max(10).default(1.45).meta({ step: 0.1 }),
-        })
-        .prefault({}),
       grade: z
         .object({
           saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
@@ -561,6 +544,21 @@ export const EngineConfigSchema = z.object({
       /** Echo inside rooms: the delay between reflections (s) and how long they ring on. */
       echoDelay: z.number().min(0.02).max(0.5).default(0.09).meta({ label: 'echo delay (s)', step: 0.005 }),
       echoTail: z.number().min(0).max(0.9).default(0.55).meta({ label: 'echo tail', step: 0.01 }),
+    })
+    .prefault({}),
+  /** Playing with a gamepad. */
+  pad: z
+    .object({
+      deadzone: z.number().min(0).max(0.8).default(0.22).meta({ step: 0.01 }),
+      /** A direction held in a window goes on after this long, then this often (s). */
+      repeat: z
+        .object({
+          after: z.number().min(0.1).max(2).default(0.4).meta({ label: 'repeat after (s)', step: 0.05 }),
+          every: z.number().min(0.02).max(1).default(0.11).meta({ label: 'repeat every (s)', step: 0.01 }),
+        })
+        .prefault({}),
+      /** The right stick scrolls a window this fast (pixels a second). */
+      scrollSpeed: z.number().min(100).max(5000).default(900).meta({ label: 'scroll speed', step: 50 }),
     })
     .prefault({}),
   title: z

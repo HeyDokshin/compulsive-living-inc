@@ -83,7 +83,7 @@ export interface MeshBuffers {
    * depth under water (0 if dry) and how close water is just below (0…1, wet ground at the edge).
    */
   wetness?: Float32Array
-  /** Rounded ground: 1 on the banks of terraces (their `color` the turf hanging over, `color2` the bare side). */
+  /** Rounded ground: 0, or on the banks of terraces 1 + the blocks below their top (their `color` the turf hanging over, `color2` the bare side). */
   bank?: Float32Array
   index: Uint32Array
 }

@@ -7,12 +7,14 @@
  * Three gaits: walking by default, running while the run key (Space) is held, sneaking while the
  * use key or the left mouse button is held — the use key then acts when it is let go. The gait
  * (by actual speed) is kept in the `player` component, so others (bugs) can tell how loud one is.
+ * A double click (or tap) runs there instead, and held runs after the cursor.
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
 import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type WalkRules } from '@sdk'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
+import { Taps } from './taps'
 import { Footprints } from './footprints'
 
 declare module '@sdk' {
@@ -75,6 +77,8 @@ interface Shared {
   lockCount: Signal<number>
   /** Pace of a walk a scene asked for (null: the keys decide). */
   walkGait: Gait | null
+  /** The click-walk is a run (a double click or tap). */
+  clickRun: boolean
 }
 const shared = new WeakMap<object, Shared>()
 const stateOf = (api: PluginApi) => {
@@ -92,6 +96,7 @@ const stateOf = (api: PluginApi) => {
         locks: new Map(),
         lockCount: signal(0),
         walkGait: null,
+        clickRun: false,
       }),
     )
   return st
@@ -121,6 +126,13 @@ const Config = z.object({
     .object({
       tapGap: z.number().min(0.1).max(2).default(0.55).meta({ label: 'tap gap (s)', step: 0.05 }),
       hold: z.number().min(0.05).max(1).default(0.25).meta({ label: 'hold (s)', step: 0.05 }),
+    })
+    .prefault({}),
+  /** Two clicks (taps) this close together in time (s) and place (pixels): run there. */
+  doubleTap: z
+    .object({
+      gap: z.number().min(0.1).max(1).default(0.35).meta({ label: 'double tap gap (s)', step: 0.05 }),
+      reach: z.number().min(5).max(200).default(40).meta({ label: 'double tap reach (px)', step: 5 }),
     })
     .prefault({}),
   step: z.number().int().min(0).max(3).default(1).meta({ label: 'step height', step: 1 }),
@@ -281,9 +293,10 @@ export default definePlugin({
           if (mag > 1) ((r /= mag), (u /= mag))
           // Gait: run on its key; sneak while the use key or the left button is held; walk otherwise.
           const dragging = st.clickHeld && api.input.isDown(keys.click) && performance.now() - st.clickAt > cfg.holdDelay * 1000
+          if (mag > 0.01 || (!st.walk && !st.clickHeld)) st.clickRun = false
           const gait: Gait =
             st.walkGait ??
-            (api.input.isDown(keys.run)
+            (api.input.isDown(keys.run) || st.clickRun
               ? 'run'
               : (pace.gait(performance.now() / 1000, api.input.isDown(keys.pace)) ?? (st.useHeld || dragging ? 'sneak' : 'walk')))
           const speed = gait === 'run' ? cfg.runSpeed : gait === 'sneak' ? cfg.sneakSpeed : cfg.walkSpeed
@@ -641,8 +654,15 @@ export default definePlugin({
     }
     /** Is a click there done from where one stands (a line reeled in)? */
     const inPlace = (c: Cell) => !!api.interactions.find({ ...api.interactions.at(player, c.x, c.z), via: 'click' })?.inPlace
+    const taps = new Taps(cfg.doubleTap)
+    /** The walk the last press put an end to: a second finger (zoom, turn, tilt) gives it back. */
+    let before: { walk: Walk | null; run: boolean } | null = null
     api.input.on('player:click', () => {
       if (api.ui.modalOpen.value || st.locks.size) return
+      before = { walk: st.walk, run: st.clickRun }
+      // twice in a row, still on the way there: run (already there, it is one more try at what's there)
+      const again = taps.press(performance.now() / 1000, api.input.pointer.x, api.input.pointer.y)
+      st.clickRun = again && !!st.walk
       st.clickHeld = true
       st.clickAt = performance.now()
       // the line is out: any click, wherever it lands, is for it
@@ -653,6 +673,15 @@ export default definePlugin({
       }
       const cell = pointed()
       if (cell && !walkTo(cell, true)) api.audio.play('ui:close')
+    })
+    api.input.onGesture(() => {
+      if (!before || !st.clickHeld) return
+      st.clickHeld = false
+      st.walk = before.walk
+      st.clickRun = before.run
+      before = null
+      lastGoal = null
+      taps.forget()
     })
     // Holding the button: sneak after the cursor, like dragging the character along.
     let repathIn = 0

@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
 import { LOCALES, t } from '../i18n/i18n'
 import { keyCodeOf } from '../input/Input'
-import { isPadCode, keyName, withKey } from '../input/keyNames'
+import { isPadCode, keyName, withKey, withPadKey } from '../input/keyNames'
 import { Button, Key } from '../ui/components'
 import {
   GRAPHICS_OPTIONS,
@@ -61,7 +61,7 @@ export function SettingsTab({ game }: { game: Game }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '480px' }}>
       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
         {PAGE_IDS.map((id) => (
-          <Button key={id} secondary={page !== id} onClick={() => setPage(id)}>
+          <Button key={id} tab secondary={page !== id} onClick={() => setPage(id)}>
             {t(`settings.${id}`)}
           </Button>
         ))}
@@ -236,22 +236,29 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
   useEffect(() => {
     if (!waiting) return
     game.ui.keyCapture.value = true
-    const onKey = (e: KeyboardEvent) => {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      const code = keyCodeOf(e)
+    const take = (code: string) => {
       setWaiting(null)
-      if (code === 'Escape') return
+      if (code === 'Escape' || code === 'Pad9') return
       const me = actions.find((a) => a.id === waiting)!
-      const next = { ...bindings, [me.id]: withKey(me.keys, code) }
+      const next = { ...bindings, [me.id]: isPadCode(code) ? withPadKey(me.keys, code) : withKey(me.keys, code) }
       const loser = actions.find((a) => a.id !== me.id && a.keys.includes(code))
       if (loser) next[loser.id] = loser.keys.filter((k) => k !== code)
       set(next)
-      setNote(loser ? `Клавиша «${keyName(code)}» была у «${loser.label}» — там её больше нет.` : '')
+      setNote(loser ? `«${keyName(code)}» была у «${loser.label}» — там её больше нет.` : '')
+    }
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      take(keyCodeOf(e))
+    }
+    // a button of the gamepad (its stick and directions stay what they are)
+    game.ui.onPadCapture = (code) => {
+      if (/^Pad(\d|1[01])$/.test(code)) take(code)
     }
     window.addEventListener('keydown', onKey, true)
     return () => {
       game.ui.keyCapture.value = false
+      game.ui.onPadCapture = undefined
       window.removeEventListener('keydown', onKey, true)
     }
   }, [waiting])
@@ -265,7 +272,7 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
             <button key={a.id} class="cl-row" aria-pressed={waiting === a.id} onClick={() => (setWaiting(a.id), setNote(''))}>
               <span style={{ flex: 1 }}>{a.label}</span>
               {waiting === a.id ? (
-                <span style={{ color: 'var(--ui-accent)' }}>Нажмите клавишу… (Esc — отмена)</span>
+                <span style={{ color: 'var(--ui-accent)' }}>Нажмите клавишу или кнопку… (Esc, Start — отмена)</span>
               ) : (
                 <>
                   {keys.length ? keys.map((k) => <Key key={k}>{k}</Key>) : <span style={{ color: '#c96f4a', fontSize: '12px' }}>нет клавиши</span>}
@@ -277,7 +284,9 @@ function Keys({ game, bindings, set }: { game: Game; bindings: Record<string, st
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{note || 'Нажмите на действие, потом на новую клавишу.'}</span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+          {note || 'Выберите действие, потом нажмите новую клавишу или кнопку контроллера.'}
+        </span>
         <Button secondary disabled={!Object.keys(bindings).length} onClick={() => (set({}), setNote(''))}>
           Сбросить
         </Button>

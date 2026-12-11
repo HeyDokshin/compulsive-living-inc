@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyName, shownKey, withKey } from '../src/engine/input/keyNames'
+import { keyName, shownKey, withKey, withPadKey } from '../src/engine/input/keyNames'
 import { nextBox, type Box } from '../src/engine/ui/focus'
 import { wrapText } from '../src/plugins/emotes/bubble'
 
@@ -14,6 +14,7 @@ describe('key names and bindings', () => {
   it('replaces keyboard keys and keeps the pad and the mouse', () => {
     expect(withKey(['Space', 'Enter', 'Pad0'], 'KeyX')).toEqual(['KeyX', 'Pad0'])
     expect(withKey(['Mouse0'], 'KeyX')).toEqual(['KeyX', 'Mouse0'])
+    expect(withPadKey(['Space', 'Pad0'], 'Pad7')).toEqual(['Space', 'Pad7'])
   })
 })
 

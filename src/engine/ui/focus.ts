@@ -36,14 +36,16 @@ export function nextBox(from: Box, boxes: readonly Box[], dir: Dir): number {
   return best
 }
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), .cl-slotbox'
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), .cl-slotbox, [tabindex="0"]'
 
 /** Things that can be chosen in the open window (or title screen). */
 export function focusables(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((e) => e.offsetParent !== null || e.getClientRects().length > 0)
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (e) => e.getClientRects().length > 0 && e.checkVisibility?.({ visibilityProperty: true }) !== false,
+  )
 }
 
-const boxOf = (e: Element): Box => {
+export const boxOf = (e: Element): Box => {
   const r = e.getBoundingClientRect()
   return { x: r.x, y: r.y, w: r.width, h: r.height }
 }
@@ -64,8 +66,17 @@ export function moveFocus(root: ParentNode, dir: Dir): void {
 
 export function focusFirst(root: ParentNode): void {
   const list = focusables(root)
-  const first = list.find((e) => !e.classList.contains('cl-close')) ?? list[0]
+  const first = firstOf(list) ?? list[0]
   first?.focus()
+}
+
+/** Not a way out or something aside (`data-pad-last` on it or around it). */
+export const isContent = (e: HTMLElement): boolean => !e.classList.contains('cl-close') && !e.closest('[data-pad-last]')
+
+/** The thing to begin with: not a way out, rather than a tab what the tab holds. */
+export function firstOf(list: readonly HTMLElement[]): HTMLElement | undefined {
+  const real = list.filter(isContent)
+  return real.find((e) => e.getAttribute('role') !== 'tab') ?? real[0]
 }
 
 /** Is the caret in a text field (arrows and Enter belong to it)? */

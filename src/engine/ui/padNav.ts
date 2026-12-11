@@ -1,0 +1,73 @@
+/** The thinking behind playing with a gamepad (pure, tested in tests/pad-nav.test.ts). */
+import type { Box } from './focus'
+
+/** A held direction goes on by itself: after a moment, then again and again. Times in seconds. */
+export class Repeater {
+  private code: string | null = null
+  private next = 0
+
+  constructor(private cfg: { after: number; every: number }) {}
+
+  /** The direction held now (null: none). True = it counts as pressed once more. */
+  hold(code: string | null, now: number): boolean {
+    if (code !== this.code) {
+      this.code = code
+      this.next = now + this.cfg.after
+      return false
+    }
+    if (!code || now < this.next) return false
+    this.next = now + this.cfg.every
+    return true
+  }
+}
+
+/** What is needed of a `Gamepad`. */
+export interface PadLike {
+  index: number
+  connected: boolean
+  mapping: string
+  axes: readonly number[]
+  buttons: readonly { pressed: boolean }[]
+}
+
+/** How far a stick has to go to say "this one is being played". */
+const TOUCHED = 0.5
+
+/**
+ * The gamepad being played: the one touched last (`current`, until another one is), preferring those
+ * the browser understands — other things with sticks (a wheel, a headset) also report as gamepads.
+ */
+export function pickPad<T extends PadLike>(pads: readonly (T | null | undefined)[], current: number | null): T | undefined {
+  const there = pads.filter((p): p is T => !!p?.connected)
+  const known = there.filter((p) => p.mapping === 'standard')
+  const list = known.length ? known : there
+  const now = list.find((p) => p.index === current)
+  const touched = (p: T) => p.buttons.some((b) => b.pressed) || p.axes.slice(0, 4).some((a) => Math.abs(a) > TOUCHED)
+  if (now && touched(now)) return now
+  return list.find(touched) ?? now ?? list[0]
+}
+
+/** The box closest to where the choice was, or -1: what was chosen is gone. */
+export function closestBox(to: Box, boxes: readonly Box[]): number {
+  let best = -1
+  let bestD = Infinity
+  boxes.forEach((b, i) => {
+    const d = Math.hypot(b.x + b.w / 2 - to.x - to.w / 2, b.y + b.h / 2 - to.y - to.h / 2)
+    if (d < bestD) {
+      bestD = d
+      best = i
+    }
+  })
+  return best
+}
+
+/** The next tab, round and round. */
+export function stepTab(count: number, at: number, dir: 1 | -1): number {
+  if (count <= 0) return -1
+  return at < 0 ? 0 : (at + dir + count) % count
+}
+
+/** Text with a letter typed at its end, no longer than `max` (0 or less: any length). */
+export function typed(text: string, letter: string, max: number): string {
+  return max > 0 && [...text].length >= max ? text : text + letter
+}

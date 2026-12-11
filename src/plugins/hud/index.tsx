@@ -131,6 +131,9 @@ export default definePlugin({
     // …and an app on the phone (the only way there with a gamepad)
     try {
       api.registry('phone:apps').register({ id: 'hud:camera', name: 'Камера', icon: '📷', color: '#cfe0f5', order: 25, open: photoMode.open })
+      api
+        .registry('phone:apps')
+        .register({ id: 'hud:calendar', name: 'Календарь', icon: '📅', color: '#ffd9c9', order: 27, open: () => api.ui.toggleCalendar() })
     } catch {
       api.log.info('no phone: no camera on it')
     }

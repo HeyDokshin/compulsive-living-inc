@@ -17,7 +17,7 @@ export function KitchenWindow({ api, kitchen }: { api: PluginApi; kitchen: Kitch
   const tabs = (
     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
       {(['cook', 'errands', 'tastings', 'orders'] as const).map((id) => (
-        <ui.Button key={id} secondary={tab !== id} onClick={() => setTab(id)}>
+        <ui.Button key={id} tab secondary={tab !== id} onClick={() => setTab(id)}>
           {t(`kitchen.tab.${id}`)}
         </ui.Button>
       ))}

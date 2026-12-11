@@ -89,9 +89,9 @@ export function Board(props: Props) {
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '84px', gap: '2px', opacity: s.points >= r.cost ? 1 : 0.5 }}
             >
               {r.bells ? (
-                <div class="cl-slotbox" style={{ fontSize: '26px' }} onClick={() => buy(r)}>
+                <button type="button" class="cl-slotbox" style={{ fontSize: '26px' }} onClick={() => buy(r)}>
                   🪙
-                </div>
+                </button>
               ) : (
                 <ui.ItemSlot icon={api.ui.itemIcon(r.item)} count={r.count} title={items.get(r.item)?.name} onClick={() => buy(r)} />
               )}
@@ -186,7 +186,7 @@ export function Board(props: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(600px, 90vw)' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {tabs.map(([id, label]) => (
-          <ui.Button key={id} secondary={tab !== id} onClick={() => (setTab(id), setNote(''))}>
+          <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''))}>
             {label}
           </ui.Button>
         ))}

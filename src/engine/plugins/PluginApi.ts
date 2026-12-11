@@ -105,8 +105,10 @@ export interface PluginApi {
     readonly device: ReadonlySignal<'keyboard' | 'gamepad' | 'touch'>
     /** An on-screen button holds an action down or lets it go (`isDown` meanwhile; listeners run on press). */
     hold(action: string, down: boolean): void
-    /** The icon an on-screen button shows for an action; key caps show it on a touch screen (null: back to the key). */
-    setTouchLabel(action: string, label: string | null): void
+    /** Gamepad presses (`Pad0`, `StickUp`…) go to `fn` first — a mode of its own, like the photo mode. True = taken. */
+    capturePad(fn: (code: string) => boolean): Dispose
+    /** A press on a touch screen turned into a two-finger gesture (zoom, turn, tilt): call off what it began. */
+    onGesture(fn: () => void): Dispose
   }
 
   commands: {
@@ -385,6 +387,8 @@ export interface PluginApi {
     readonly layout: Signal<HudLayout>
     /** Set true and the HUD steps aside for a while (hints, toasts and windows stay) — walking in the minimal layout. */
     readonly hush: Signal<boolean>
+    /** Bring the calendar card out (or put it away), as a tap on the clock does. */
+    toggleCalendar(): void
     /** Is a window with this id registered (some plugin may be missing)? */
     hasWindow(id: string): boolean
     /** Icon (data URL) of an item, drawn from its model. */

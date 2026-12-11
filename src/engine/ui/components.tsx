@@ -40,9 +40,23 @@ export function Key({ children }: { children: ComponentChildren }) {
   return <span class="cl-key">{children}</span>
 }
 
-export function Button(props: { children: ComponentChildren; onClick?: () => void; secondary?: boolean; disabled?: boolean }) {
+export function Button(props: {
+  children: ComponentChildren
+  onClick?: () => void
+  secondary?: boolean
+  disabled?: boolean
+  /** One of a row of tabs (the one not `secondary` is open): a gamepad's LB and RB go through them. */
+  tab?: boolean
+}) {
   return (
-    <button type="button" class={`cl-btn${props.secondary ? ' secondary' : ''}`} disabled={props.disabled} onClick={props.onClick}>
+    <button
+      type="button"
+      role={props.tab ? 'tab' : undefined}
+      aria-selected={props.tab ? !props.secondary : undefined}
+      class={`cl-btn${props.secondary ? ' secondary' : ''}`}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
       {props.children}
     </button>
   )

@@ -20,6 +20,8 @@ export function GameMenu({ game }: { game: Game }) {
           {TABS.map((item) => (
             <button
               key={item.id}
+              role="tab"
+              aria-selected={tab === item.id}
               class={`cl-btn${tab === item.id ? '' : ' secondary'}`}
               style={{ boxShadow: 'none', padding: '6px 16px' }}
               onClick={() => setTab(item.id)}
@@ -28,7 +30,7 @@ export function GameMenu({ game }: { game: Game }) {
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div data-pad-last style={{ display: 'flex', gap: '6px' }}>
           {game.ui.inSlot('menu').map((e) => (
             <e.component key={e.key} />
           ))}

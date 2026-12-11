@@ -45,10 +45,10 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
 
   const tabs = (
     <div style={{ display: 'flex', gap: '8px' }}>
-      <ui.Button secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
+      <ui.Button tab secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
         🔨 Мастерить
       </ui.Button>
-      <ui.Button secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
+      <ui.Button tab secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
         🎨 Перекрасить ({inv.count(actor, cfg.paint)})
       </ui.Button>
     </div>

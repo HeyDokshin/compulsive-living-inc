@@ -66,7 +66,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     cam.shot.zoom = cam.shownZoom
     cam.shot.yaw = cam.viewYaw
     cam.shot.pitch = cam.viewPitch
-    cam.shot.clip = 0
+    cam.shot.clip = 200 // nothing between the camera and the island is cut away
     cam.cut(true, 0.35)
     active.value = true
     unlock = api.services.has('player:control') ? api.services.get('player:control').lock('photo') : null
@@ -154,11 +154,22 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
       void snap()
     }
   }
-  // With a gamepad: either stick turns and tilts, the d-pad zooms, A takes the picture, B leaves
+  // With a gamepad: either stick turns and tilts, the d-pad zooms, A takes the picture, B leaves,
+  // LB and RB change the filter, X starts over; nothing else does anything meanwhile
+  api.input.capturePad((code) => {
+    if (!active.value) return false
+    if (code === 'Pad0') void snap()
+    else if (code === 'Pad1') close()
+    else if (code === 'Pad2') resetShot()
+    else if (code === 'Pad4' || code === 'Pad5') {
+      const at = PHOTO_FILTERS.findIndex((f) => f.id === filterId.value)
+      filterId.value = PHOTO_FILTERS[(at + (code === 'Pad5' ? 1 : -1) + PHOTO_FILTERS.length) % PHOTO_FILTERS.length]!.id
+      syncCanvasFilter(filterId.value)
+    } else return code !== 'Pad12' && code !== 'Pad13' // (held to zoom)
+    return true
+  })
   const zoomIn = api.input.action('photoCloser', ['Pad12'])
   const zoomOut = api.input.action('photoFurther', ['Pad13'])
-  api.input.on(api.input.action('photoSnap', ['Pad0']), () => active.value && void snap())
-  api.input.on(api.input.action('photoExit', ['Pad1']), close)
   api.systems.add({
     id: 'photo_pad',
     phase: 'render',
@@ -211,6 +222,9 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
               maxWidth: 'calc(100vw - 24px)',
             }}
           >
+            {api.input.device.value === 'gamepad' && (
+              <div style={{ textAlign: 'center', fontSize: '13px', fontWeight: 700 }}>A снять · B выйти · LB RB фильтр · X сбросить</div>
+            )}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
               {PHOTO_FILTERS.map((f) => (
                 <button

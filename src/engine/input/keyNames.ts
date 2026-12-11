@@ -57,6 +57,11 @@ export function shownKey(codes: readonly string[], device: Device): string | und
   return codes.find((c) => isPadCode(c) === (device === 'gamepad')) ?? codes[0]
 }
 
+/** The gamepad button of an action replaced by one; the rest stay. */
+export function withPadKey(codes: readonly string[], key: string): string[] {
+  return [...codes.filter((c) => !isPadCode(c)), key]
+}
+
 /** Keyboard keys of an action replaced by one; gamepad and mouse stay. */
 export function withKey(codes: readonly string[], key: string): string[] {
   return [key, ...codes.filter((c) => c !== key && (isPadCode(c) || c.startsWith('Mouse')))]

@@ -64,7 +64,8 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   expect(await held()).toBe('core:shovel')
   await page.keyboard.press('KeyE')
   await page.waitForFunction(() => (globalThis as unknown as { acts: string[] }).acts.length > 0, null, { timeout: WAIT })
-  expect((await acts())[0]).toMatch(/^tools:/)
+  // (in winter the snow on it goes first)
+  expect((await acts())[0]).toMatch(/^(tools:|snow:clear$)/)
 
   // saved and loaded: back on the island
   await page.evaluate(() => game.sessions.save())
