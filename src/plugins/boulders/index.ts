@@ -141,24 +141,14 @@ class BouldersView {
     this.T = api.render.three
     const mat = new this.T.MeshLambertMaterial({ vertexColors: true })
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms)
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vRockUp;\nvarying vec3 vRockPos;').replace(
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;').replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-          vRockPos = position;
-          {
-            vec3 wn = normal;
-            #ifdef USE_INSTANCING
-              wn = mat3(instanceMatrix) * wn;
-            #endif
-            vRockUp = normalize(mat3(modelMatrix) * wn).y;
-          }`,
+          vRockPos = position;`,
       )
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vRockUp;\nvarying vec3 vRockPos;\nuniform float uRockSnow;')
-        .replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;').replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
         {
           // grain: specks and pits of the stone, larger and smaller
           vec3 q = floor(vRockPos * 28.0);
@@ -166,16 +156,11 @@ class BouldersView {
           vec3 q2 = floor(vRockPos * 9.0);
           float g2 = fract(sin(dot(q2, vec3(39.346, 11.135, 83.155))) * 43758.5453);
           diffuseColor.rgb *= 0.9 + 0.12 * g + 0.08 * g2;
-        }
-        if (uRockSnow > 0.0) {
-          // a cap of snow on what faces up, growing down the sides as it deepens
-          float cap = smoothstep(0.75 - uRockSnow * 0.45, 0.95 - uRockSnow * 0.45, vRockUp);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 1.0), cap);
         }`,
-        )
+      )
     }
     mat.customProgramCacheKey = () => 'boulders'
-    this.material = api.render.stylize(mat)
+    this.material = api.render.stylize(mat, { weather: true })
     // Lacy animated shoreline foam collar around water-standing boulders (Stage 22, 1 batched draw call)
     this.foamGeo = new this.T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     const fmat = new this.T.MeshBasicMaterial({ color: '#f6fcff', transparent: true, depthWrite: false, side: this.T.DoubleSide })
@@ -206,7 +191,7 @@ class BouldersView {
             float ripple = smoothstep(0.27 + pulse * 0.14, 0.31 + pulse * 0.14, r + wave) * (1.0 - smoothstep(0.32 + pulse * 0.14, 0.38 + pulse * 0.14, r + wave)) * (1.0 - pulse) * 0.65;
             // broken up into tongues: lace, not a ring
             float tongues = smoothstep(-0.3, 1.1, sin(ang * 7.0 + vFoamPhase + uTime * 0.4) + sin(ang * 13.0 - vFoamPhase - uTime * 0.6 + r * 30.0) * 0.7);
-            float alpha = clamp((inner * 0.6 + ripple) * tongues, 0.0, 0.8) * (1.0 - smoothstep(0.45, 0.85, uRockSnow));
+            float alpha = clamp((inner * 0.6 + ripple) * tongues, 0.0, 0.8) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
             if (alpha < 0.02) discard;
             diffuseColor.a *= alpha;
           }`,

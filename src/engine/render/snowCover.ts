@@ -48,6 +48,14 @@ export function snowDrift(x: number, z: number): number {
   return patch(x * 0.17 + 3.7, z * 0.17 + 3.7) * 0.72 + patch(x * 0.48, z * 0.48) * 0.28
 }
 
+/** How the map of cleared snow is softened: how far apart it is read (blocks), and what of it counts as bare. */
+const GONE_TAP = 0.25
+const GONE_FROM = 0.2
+const GONE_FULL = 0.42
+/** The slab thins out towards cleared ground from here (and is level with it at `SLAB_END`): its rim slopes instead of breaking off. */
+const SLAB_FROM = 0.1
+const SLAB_END = 0.3
+
 /** Where the snow has been shovelled off: one byte per column of the island. */
 export interface SnowGone {
   data: Uint8Array
@@ -58,8 +66,8 @@ export interface SnowGone {
   originZ: number
 }
 
-/** How much of the snow is gone at (x, z), 0…1: the map smoothed between the columns (mirrors `snowGone` in GLSL). */
-export function goneAt(m: SnowGone, x: number, z: number): number {
+/** The map at (x, z), smoothed between the columns (as the GPU filters it), 0…1. */
+function goneTap(m: SnowGone, x: number, z: number): number {
   const u = x - m.originX - 0.5
   const v = z - m.originZ - 0.5
   const ix = Math.floor(u)
@@ -72,7 +80,21 @@ export function goneAt(m: SnowGone, x: number, z: number): number {
   const z1 = Math.min(m.sizeZ - 1, Math.max(0, iz + 1)) * m.sizeX
   const a = m.data[x0 + z0]! * (1 - fx) + m.data[x1 + z0]! * fx
   const b = m.data[x0 + z1]! * (1 - fx) + m.data[x1 + z1]! * fx
-  return smoothstep(0.35, 0.65, (a * (1 - fz) + b * fz) / 255)
+  return (a * (1 - fz) + b * fz) / 255
+}
+
+/** The map softened over a block, 0…1. */
+function goneSoft(m: SnowGone, x: number, z: number): number {
+  const q = GONE_TAP
+  return (goneTap(m, x - q, z - q) + goneTap(m, x + q, z - q) + goneTap(m, x - q, z + q) + goneTap(m, x + q, z + q)) / 4
+}
+
+/**
+ * How much of the snow is gone at (x, z), 0…1 (mirrors `snowGoneSoft` and `snowBare` in GLSL): the map softened over a block
+ * and cut low, so that cleared cells meet in round corners and reach a little over their own sides.
+ */
+export function goneAt(m: SnowGone, x: number, z: number): number {
+  return smoothstep(GONE_FROM, GONE_FULL, goneSoft(m, x, z))
 }
 
 export interface SnowLook {
@@ -90,7 +112,9 @@ export interface SnowLook {
 export function snowLift(x: number, z: number, s: SnowLook): number {
   if (s.snow <= 0 || s.depth <= 0) return 0
   const line = 1 - s.snow * 1.15
-  return s.depth * Math.min(1, s.snow * 1.5) * smoothstep(line, line + s.edge, snowDrift(x, z) - (s.gone ? goneAt(s.gone, x, z) * 2 : 0))
+  const gone = s.gone ? goneSoft(s.gone, x, z) : 0
+  const slab = smoothstep(line, line + s.edge, snowDrift(x, z) - smoothstep(GONE_FROM, GONE_FULL, gone) * 2)
+  return s.depth * Math.min(1, s.snow * 1.5) * slab * (1 - smoothstep(SLAB_FROM, SLAB_END, gone))
 }
 
 /** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
@@ -121,11 +145,22 @@ float vNoise(vec2 p) {
 }
 /** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
 float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
-/** Shovelled off: 1. */
-float snowGone(vec2 xz) { return uSnowGoneOn < 0.5 ? 0.0 : smoothstep(0.35, 0.65, textureLod(uSnowGone, (xz - uSnowGoneOrigin) / uSnowGoneSize, 0.0).r); }
+/** Shovelled off (0…1, softened over a block; mirrors goneSoft / goneAt). */
+float snowGoneTap(vec2 xz) { return textureLod(uSnowGone, (xz - uSnowGoneOrigin) / uSnowGoneSize, 0.0).r; }
+float snowGoneSoft(vec2 xz) {
+  if (uSnowGoneOn < 0.5) return 0.0;
+  const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
+  return (snowGoneTap(xz + q.xx) + snowGoneTap(xz + q.xy) + snowGoneTap(xz + q.yx) + snowGoneTap(xz + q.yy)) * 0.25;
+}
+float snowDrifts(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
+float snowBare(float gone) { return smoothstep(${GONE_FROM}, ${GONE_FULL}, gone) * 2.0; }
 /** Snow settles in broad organic pillowy drifts: where the drift is above snowLine(), there is snow. */
-float snowDrift(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28 - snowGone(xz) * 2.0; }
+float snowDriftAt(vec2 xz, vec2 top) { return snowDrifts(xz) - snowBare(snowGoneSoft(top)); }
+float snowDrift(vec2 xz) { return snowDriftAt(xz, xz); }
+/** The ground whose snow hangs over a slope: a bank belongs to the cell above it, not to the one it leans over (by lean blocks). */
+vec2 snowTop(vec2 xz, vec3 n, float lean) { float l = length(n.xz); return xz - n.xz / max(l, 1e-3) * ((0.3 + lean) * smoothstep(0.15, 0.6, l)); }
 float snowLine() { return 1.0 - uSnow * 1.15; }
 /** 0…1 of the full depth: a sculpted slab with a rounded rim. */
-float snowSlab(vec2 xz) { float e = snowLine(); return smoothstep(e, e + uSnowEdge, snowDrift(xz)); }
+float snowSlabAt(vec2 xz, vec2 top) { float e = snowLine(); float g = snowGoneSoft(top); return smoothstep(e, e + uSnowEdge, snowDrifts(xz) - snowBare(g)) * (1.0 - smoothstep(${SLAB_FROM}, ${SLAB_END.toFixed(1)}, g)); }
+float snowSlab(vec2 xz) { return snowSlabAt(xz, xz); }
 `

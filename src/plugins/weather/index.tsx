@@ -89,7 +89,7 @@ const Config = z.object({
   force: z.string().default(''),
   /** Seconds to blend between two weathers. */
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
-  rainDrops: z.number().int().min(0).max(4000).default(900).meta({ label: 'rain drops', step: 50 }),
+  rainDrops: z.number().int().min(0).max(4000).default(1300).meta({ label: 'rain drops', step: 50 }),
   snowFlakes: z.number().int().min(0).max(4000).default(700).meta({ label: 'snow flakes', step: 50 }),
   rainVolume: z.number().min(0).max(1).default(0.28).meta({ label: 'rain volume', step: 0.01 }),
   /** Rain heard from inside a room: on the roof, duller (Hz the hiss is cut at) and this loud. */
@@ -117,6 +117,12 @@ const Config = z.object({
       meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),
       rime: z.number().min(0).max(8).default(1.5).meta({ label: 'rime grows', step: 0.1 }),
       thaw: z.number().min(0).max(8).default(0.6).meta({ label: 'rime thaws', step: 0.05 }),
+      slush: z.number().min(0).max(4).default(0.12).meta({ label: 'lasting snow thaws in rain', step: 0.01 }),
+      slushInMild: z.number().min(0).max(4).default(0.04).meta({ label: '…in mild air', step: 0.01 }),
+      freeze: z.number().min(0).max(4).default(0.05).meta({ label: '…freezes over', step: 0.01 }),
+      /** °C: thawing starts, and is at its fullest. */
+      mildFrom: z.number().min(-20).max(20).default(2).meta({ label: 'mild from (°C)', step: 0.5 }),
+      mildFull: z.number().min(-20).max(40).default(10).meta({ label: 'mild full (°C)', step: 0.5 }),
       /** The clock moved this far at once (minutes): a jump in time, the new weather is there at once. */
       jump: z.number().min(5).max(600).default(45).meta({ label: 'time jump (min)', step: 5 }),
     })
@@ -293,7 +299,7 @@ export default definePlugin({
     const amount = (mm: number) => Math.min(cfg.real.most, cfg.real.least + mm * cfg.real.perMm)
 
     // --- what the last hours left on the ground -----------------------------------------------------
-    const ground: Ground = { wet: 0, snow: 0, frost: 0 }
+    const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0 }
     let hours: HourSky[] = []
     let hoursKey = ''
     /** The weather of an hour, `back` hours ago. */
@@ -308,6 +314,7 @@ export default definePlugin({
         rain: t.precipitation !== 'rain' ? 0 : m ? amount(m.rain) : t.intensity,
         snow: t.precipitation !== 'snow' ? 0 : m ? amount(m.snow) : t.intensity,
         frost: t.frost,
+        mild: m ? (m.temp - cfg.ground.mildFrom) / Math.max(0.1, cfg.ground.mildFull - cfg.ground.mildFrom) : 0,
         // the sun dries by day only
         sun: Math.max(0, Math.sin(((((at % 24) + 24) % 24) + 0.5 - 6) * (Math.PI / 12))) * t.light.sun,
       }
@@ -373,6 +380,7 @@ export default definePlugin({
     let flash = 0
     api.hooks.tap('light:adjust', (st) => {
       st.sunIntensity *= look.sun
+      st.gloom = Math.max(st.gloom, 1 - look.sun)
       st.ambient *= look.ambient + flash * cfg.lightning
       if (look.tint > 0.002) {
         st.sky.lerp(tint, look.tint)
@@ -488,7 +496,7 @@ export default definePlugin({
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} · свежий снег ${ground.snow.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
+        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
       },
     })
   },
@@ -530,7 +538,7 @@ class Precipitation {
     private cfg: Config,
   ) {
     const T = api.render.three
-    this.rain = new Field(api, new T.BoxGeometry(0.025, 0.55, 0.025), '#d6e8ff', 0.55, 4000)
+    this.rain = new Field(api, new T.BoxGeometry(0.011, 0.5, 0.011), '#dbe8f4', 0.34, 4000)
     this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     api.onDispose(() => {
@@ -650,7 +658,9 @@ class Field {
     const n = Math.min(this.max, count)
     this.mesh.count = n
     if (!n) return
-    const top = c.y + 14
+    // streaks lean the way they fall
+    if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall))
+    const top = c.y + (this.varyScale ? 14 : 10)
     const bottom = c.y - 3
     for (let i = 0; i < n; i++) {
       const o = i * 3
@@ -674,7 +684,7 @@ class Field {
         this.m.makeScale(s, s, s)
         this.m.setPosition(x, y, z)
       } else {
-        this.m.makeTranslation(x, y, z)
+        this.m.setPosition(x, y, z)
       }
       this.mesh.setMatrixAt(i, this.m)
     }

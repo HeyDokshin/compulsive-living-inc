@@ -50,3 +50,9 @@ export function lightsOn(hour: number, on: number, off: number, fade: number, la
   const deep = since > midnight - 1 ? Math.min(1, (since - (midnight - 1)) / 1.5) : 0
   return Math.max(0, base) * (1 - (1 - late) * deep)
 }
+
+/** How lit the windows are on a gloomy day (0…1): none up to `from`, all from `full`. */
+export function gloomLights(gloom: number, from: number, full: number): number {
+  const t = Math.min(1, Math.max(0, (gloom - from) / Math.max(1e-3, full - from)))
+  return t * t * (3 - 2 * t)
+}

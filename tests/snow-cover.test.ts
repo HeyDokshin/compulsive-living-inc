@@ -60,4 +60,12 @@ describe('snow slabs on the CPU', () => {
     expect(snowLift(11.5, 21.5, { ...look(1), gone })).toBe(0)
     expect(snowLift(12.5, 22.5, { ...look(1), gone })).toBe(snowLift(12.5, 22.5, look(1)))
   })
+
+  it('leaves no sliver between cleared cells that meet, at a side or a corner', () => {
+    const gone = { data: new Uint8Array(16), sizeX: 4, sizeZ: 4, originX: 0, originZ: 0 }
+    gone.data[1 + 1 * 4] = gone.data[2 + 2 * 4] = 255
+    expect(goneAt(gone, 2, 2)).toBe(1) // the corner they share
+    gone.data[2 + 1 * 4] = 255
+    for (let x = 1.1; x < 2.95; x += 0.1) expect(goneAt(gone, x, 1.5), `${x}`).toBeGreaterThan(0.8)
+  })
 })

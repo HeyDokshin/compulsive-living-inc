@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lightsOn } from '../src/engine/render/glow'
+import { gloomLights, lightsOn } from '../src/engine/render/glow'
 
 describe('windows light up at dusk', () => {
   const at = (h: number) => lightsOn(h, 17.6, 6.4, 0.9, 0.4)
@@ -16,5 +16,10 @@ describe('windows light up at dusk', () => {
     expect(at(2)).toBeCloseTo(0.4, 5)
     expect(at(6.4 - 0.45)).toBeCloseTo(0.2, 5)
     expect(at(6.5)).toBe(0)
+  })
+  it('comes on in gloomy weather, bit by bit', () => {
+    expect(gloomLights(0.1, 0.25, 0.55)).toBe(0)
+    expect(gloomLights(0.4, 0.25, 0.55)).toBeCloseTo(0.5, 5)
+    expect(gloomLights(0.9, 0.25, 0.55)).toBe(1)
   })
 })

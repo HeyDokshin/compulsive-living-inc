@@ -47,7 +47,8 @@ const SEASON_CANOPY: Record<Season, Record<string, string>> = {
   spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478' },
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868' },
-  winter: { l: '#dfe9f6', d: '#8fa996', h: '#f1f6fd' },
+  // (what is white on them in winter is the snow itself)
+  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78' },
 }
 
 const Config = z.object({

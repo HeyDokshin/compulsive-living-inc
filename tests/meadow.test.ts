@@ -33,6 +33,17 @@ const each = (m: ReturnType<typeof growMeadow>, k: Kind, fn: (x: number, y: numb
 }
 
 describe('meadow', () => {
+  it('grows thicker along the edges of a lawn when asked to, and the same elsewhere', () => {
+    const edge = (m: ReturnType<typeof growMeadow>, from: number, to: number) => {
+      let n = 0
+      each(m, Kind.Tuft, (x, _y, z) => void (x >= from && x < to && z >= 15 && z < 35 && n++)) // away from the map's ends
+      return n
+    }
+    const plain = growMeadow(ground(), 7, rules)
+    const edged = growMeadow(ground(), 7, { ...rules, edging: 0.6 })
+    expect(edge(edged, 19, 20)).toBeGreaterThan(edge(plain, 19, 20))
+    expect(edge(edged, 4, 8)).toBe(edge(plain, 4, 8))
+  })
   it('covers the lawns with grass, the beach with shells, the shallows with reeds', () => {
     const m = growMeadow(ground(), 7, rules)
     expect(m.counts[Kind.Tuft]).toBeGreaterThan(20 * 40 * 1.2)

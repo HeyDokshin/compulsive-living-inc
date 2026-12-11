@@ -21,6 +21,8 @@ export interface LightState {
   /** Unit direction *towards* the light (sun by day, moon by night). */
   dir: [number, number, number]
   isNight: boolean
+  /** How gloomy the day is (0…1): the weather sets it, windows and lamps light up in it. */
+  gloom: number
 }
 
 const a = new Color()
@@ -30,7 +32,17 @@ let sorted: LightKey[] = []
 
 /** A reusable result object (sampleLight writes into it — no allocations per frame). */
 export function createLightState(): LightState {
-  return { sun: new Color(), sunIntensity: 0, sky: new Color(), ground: new Color(), ambient: 0, background: new Color(), dir: [0, 1, 0], isNight: false }
+  return {
+    sun: new Color(),
+    sunIntensity: 0,
+    sky: new Color(),
+    ground: new Color(),
+    ambient: 0,
+    background: new Color(),
+    dir: [0, 1, 0],
+    isNight: false,
+    gloom: 0,
+  }
 }
 
 /** Interpolate the keyframe curve at `hour` (wraps around midnight) into `out`; the sun stays at least `minElevationDeg` up. */
@@ -75,6 +87,7 @@ export function sampleLight(
   out.dir[1] = Math.sin(elevation)
   out.dir[2] = Math.cos(elevation) * Math.cos(az)
   out.isNight = isNight
+  out.gloom = 0
   return out
 }
 

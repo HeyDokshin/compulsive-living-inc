@@ -1,0 +1,149 @@
+import type { Material } from 'three'
+import { giUniforms } from './gi/giShader'
+import { puddleUniforms } from './puddles'
+import { snowUniforms } from './snowCover'
+
+/**
+ * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
+ * wet surfaces darker with a sheen of the sun and the sky, and the warm light of lamps near them.
+ * The ground has its own snow and puddles (terrainMaterial.ts) and shares the lamps.
+ *
+ * Wraps a lit material that is already `stylize`d (it reads the world position of the bounced light).
+ */
+
+/** Lamps that light the island at once (the nearest and brightest, see `LampList.choose`). */
+export const MAX_LAMPS = 4
+
+export const weatherUniforms = {
+  /** 1 while the island is drawn; rooms, icons and other pictures stay dry. */
+  uWeatherOn: { value: 0 },
+  /** How much is drawn: 0 snow and wet shade, 1 and the sheen, 2 and the lamps and eaves that keep things dry. */
+  uWeatherDetail: { value: 2 },
+  /** How thick snow lies on things at full cover (0…1), and its colour (linear). */
+  uThingSnow: { value: 1 },
+  uThingSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
+  /** Wet things: how much darker, and how strong their sheen is. */
+  uThingWet: { value: 0.3 },
+  uWetSheen: { value: 0.5 },
+  /** The sky wet things mirror (linear). */
+  uPuddleSky: { value: [0.6, 0.75, 0.85] as [number, number, number] },
+  /** Lamps: x, y, z and reach; colour × brightness. */
+  uLampCount: { value: 0 },
+  uLampAt: { value: new Float32Array(MAX_LAMPS * 4) as Float32Array<ArrayBufferLike> },
+  uLampColor: { value: new Float32Array(MAX_LAMPS * 3) as Float32Array<ArrayBufferLike> },
+}
+
+export const LAMP_DECLS = `
+uniform float uWeatherDetail;
+uniform int uLampCount;
+uniform vec4 uLampAt[${MAX_LAMPS}];
+uniform vec3 uLampColor[${MAX_LAMPS}];
+`
+
+/**
+ * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp).
+ * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
+ */
+export const lampLight = (world: string, normal: string, wet: string) => `
+if (uWeatherDetail > 1.5) {
+  for (int i = 0; i < ${MAX_LAMPS}; i++) {
+    if (i >= uLampCount) break;
+    vec3 lampD = uLampAt[i].xyz - ${world};
+    float lampR = length(lampD);
+    float lampFade = max(0.0, 1.0 - lampR / uLampAt[i].w);
+    if (lampFade <= 0.0) continue;
+    lampFade *= lampFade;
+    vec3 lampL = lampD / max(lampR, 1e-3);
+    vec3 lampN = ${normal};
+    reflectedLight.directDiffuse += diffuseColor.rgb * uLampColor[i] * (lampFade * (0.25 + 0.75 * max(0.0, dot(lampN, lampL))));
+    vec3 lampH = normalize(lampL + normalize(cameraPosition - ${world}));
+    reflectedLight.directDiffuse += uLampColor[i] * (lampFade * pow(max(0.0, dot(lampN, lampH)), 60.0) * ${wet});
+  }
+}
+`
+
+const DECLS = `
+${LAMP_DECLS}
+uniform float uWeatherOn;
+uniform float uSnow;
+uniform float uWetness;
+uniform float uThingSnow;
+uniform vec3 uThingSnowColor;
+uniform float uThingWet;
+uniform float uWetSheen;
+uniform vec3 uPuddleSky;
+float twHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float twNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(twHash(i), twHash(i + vec2(1.0, 0.0)), f.x), mix(twHash(i + vec2(0.0, 1.0)), twHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`
+
+/** Before the lights: the surface's own colour. */
+const COVER = `
+float thingWet = 0.0;
+vec3 thingUp = vec3(0.0, 1.0, 0.0);
+if (uWeatherOn > 0.5) {
+  thingUp = inverseTransformDirection(normal, viewMatrix);
+  if (uSnow > 0.0 || uWetness > 0.0) {
+    // under eaves and in doorways neither falls
+    float open = 1.0;
+    if (uGIOn > 0.5 && uWeatherDetail > 1.5) open = smoothstep(0.2, 0.55, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a);
+    thingWet = uWetness * open;
+    diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
+    float ragged = (twNoise(vGIWorld.xz * 2.3 + vGIWorld.y * 1.7) - 0.5) * 0.3 + (twNoise(vGIWorld.xz * 8.1 + vGIWorld.y * 5.0) - 0.5) * 0.22;
+    float from = mix(1.02, 0.6, min(1.0, uSnow * uThingSnow));
+    float cap = smoothstep(from, from + 0.1, thingUp.y + ragged) * smoothstep(0.0, 0.12, uSnow) * open;
+    // bluer where it is thin
+    diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
+    thingWet *= 1.0 - cap;
+  }
+}
+`
+
+/** After the lights: the sheen of what is wet, and the lamps. */
+const SHEEN = `
+if (uWeatherOn > 0.5) {
+  if (thingWet > 0.0 && uWeatherDetail > 0.5) {
+    vec3 thingEye = normalize(vViewPosition);
+    #if NUM_DIR_LIGHTS > 0
+      float thingSpec = pow(max(0.0, dot(normal, normalize(directLight.direction + thingEye))), 36.0);
+      reflectedLight.directDiffuse += directLight.color * (thingSpec * thingWet * uWetSheen * 0.3);
+    #endif
+    float thingFres = pow(1.0 - clamp(dot(normal, thingEye), 0.0, 1.0), 3.0);
+    reflectedLight.indirectDiffuse += uPuddleSky * (thingFres * max(0.0, 0.4 + 0.6 * thingUp.y) * thingWet * uWetSheen * 0.4);
+  }
+  ${lampLight('vGIWorld', 'thingUp', '(thingWet * uWetSheen)')}
+}
+`
+
+/** Add the weather to a stylized lit material, in place. */
+export function withWeather<T extends Material>(material: T): T {
+  const prev = material.onBeforeCompile
+  const prevKey = material.customProgramCacheKey.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    prev.call(material, shader, renderer)
+    Object.assign(shader.uniforms, giUniforms, weatherUniforms, { uSnow: snowUniforms.uSnow, uWetness: puddleUniforms.uWetness })
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + DECLS)
+      .replace('#include <lights_lambert_fragment>', COVER + '#include <lights_lambert_fragment>')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHEEN)
+  }
+  material.customProgramCacheKey = () => `${prevKey()}|weather`
+  return material
+}
+
+const twins = new WeakMap<Material, Material>()
+
+/** The same material out in the weather: a copy of it, one for all (characters and things in hand use the dry one). */
+export function weathered(base: Material): Material {
+  let m = twins.get(base)
+  if (!m) {
+    m = base.clone()
+    m.onBeforeCompile = base.onBeforeCompile
+    m.customProgramCacheKey = base.customProgramCacheKey
+    withWeather(m)
+    twins.set(base, m)
+  }
+  return m
+}

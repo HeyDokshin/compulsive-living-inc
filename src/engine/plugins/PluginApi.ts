@@ -156,7 +156,8 @@ export interface PluginApi {
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
      * pass 1), `frost` — rime on the ground and the grass;
-     * `clouds` — how dark the shadows of passing clouds are. */
+     * `clouds` — how dark the shadows of passing clouds are; `lawn` — the season's colour over grass and soil
+     * (hex, multiplies their own; white: none). */
     setCover(c: {
       snow?: number
       ice?: number
@@ -167,6 +168,7 @@ export interface PluginApi {
       rain?: number
       frost?: number
       clouds?: number
+      lawn?: string
     }): void
     /**
      * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),

@@ -22,6 +22,8 @@ const Config = z.object({
   /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
   clump: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   tall: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+  /** How much thicker the grass grows along the edges of a lawn (sand, banks, trails). */
+  edging: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
   /** Chances per cell. */
   clover: z.number().min(0).max(1).default(0.09).meta({ step: 0.01 }),
   pebbles: z.number().min(0).max(1).default(0.055).meta({ step: 0.005 }),
@@ -42,7 +44,7 @@ const Config = z.object({
   /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
   grassRoot: color().default('#88aa4a'),
   grassTip: z
-    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#a3b655') })
+    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
     .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
@@ -498,9 +500,9 @@ class MeadowView {
         sway: 0,
       }
       this.looks.push(look)
-      // land plants vanish cleanly under snow slabs; water/beach plants (reeds, lilies, shells) stay
-      const hideUnderSnow = k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
-      this.materials.push(this.material(look, hideUnderSnow))
+      // land plants vanish cleanly under snow slabs; water/beach plants (reeds, lilies, shells) stay, bushes stand in it and wear it
+      const hideUnderSnow = k !== Kind.Bush && k !== Kind.Reed && k !== Kind.Lily && k !== Kind.Shell
+      this.materials.push(this.material(look, hideUnderSnow, null, k === Kind.Bush))
     }
     this.weedLook = {
       root: new this.T.Color(),
@@ -528,7 +530,7 @@ class MeadowView {
     })
   }
 
-  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null): Material {
+  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false): Material {
     const T = this.T
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
     const own = {
@@ -570,7 +572,7 @@ class MeadowView {
         )
     }
     mat.customProgramCacheKey = () => (hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow })
+    return this.api.render.stylize(mat, { hideUnderSnow, weather })
   }
 
   /** Make the shapes and colours again (their settings changed). */
@@ -631,7 +633,7 @@ class MeadowView {
         for (const p of parts) {
           if (!p) continue
           let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.material(look, true, p.map)))
+          if (!mat) mats.set(p.map, (mat = this.material(look, k !== Kind.Bush, p.map, k === Kind.Bush)))
           variants.push({ geo: this.plant(p.geometry), mat })
         }
         if (variants.length) this.packs.set(k, variants)

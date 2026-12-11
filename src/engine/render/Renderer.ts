@@ -43,7 +43,7 @@ import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
-import { glowUniforms, lightsOn } from './glow'
+import { glowUniforms, gloomLights, lightsOn } from './glow'
 import { LAMP_STRIDE, LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
@@ -61,6 +61,7 @@ import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
+import { MAX_LAMPS, weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import type { LandParams } from '../world/land/landMesher'
 import { swellAt } from '../world/land/swell'
@@ -365,12 +366,19 @@ export class Renderer {
     terrainUniforms.uUnderLip.value = tr.underLip
     terrainUniforms.uStrata.value = tr.strata
     terrainUniforms.uPebbles.value = tr.pebbles
+    terrainUniforms.uBankLean.value = tr.bankLean
     terrainUniforms.uSnowDepth.value = tr.snowDepth
     terrainUniforms.uSnowEdge.value = tr.snowEdge
     terrainUniforms.uSnowRimShadow.value = tr.snowRimShadow
     terrainUniforms.uSnowGlint.value = tr.snowGlint
     terrainUniforms.uPuddles.value = tr.puddles
     terrainUniforms.uSoaked.value = tr.soaked
+    terrainUniforms.uSnowBreak.value = tr.snowBreak
+    terrainUniforms.uSnowRelief.value = tr.snowRelief
+    weatherUniforms.uThingWet.value = tr.thingWet
+    weatherUniforms.uWetSheen.value = tr.wetSheen
+    weatherUniforms.uThingSnow.value = tr.thingSnow
+    weatherUniforms.uWeatherDetail.value = render.weatherDetail
     terrainUniforms.uFrostWhite.value = tr.frost
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
@@ -537,6 +545,8 @@ export class Renderer {
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.focusX = this.iso.target.x
     this.entityRenderer.focusZ = this.iso.target.z
+    this.entityRenderer.lamps = this.lamps
+    this.entityRenderer.lampGlow = this.active === this.island ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.render(ctx)
     this.active.cull()
     // layers, not `visible`: the owner decides whether a surface is shown at all
@@ -565,6 +575,7 @@ export class Renderer {
     at.set(at.x + drift, at.y + drift * 0.35)
     giUniforms.uClouds.value = onIsland ? this.clouds : 0
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
+    weatherUniforms.uWeatherOn.value = onIsland ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
@@ -588,6 +599,7 @@ export class Renderer {
     this.lastFrame.triangles = info.triangles
     giUniforms.uGIOn.value = 0
     giUniforms.uClouds.value = 0
+    weatherUniforms.uWeatherOn.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {
       const wanted = this.pictures.splice(0)
@@ -924,10 +936,12 @@ export class Renderer {
   private updateLight(dt: number): void {
     const light = this.cfg.light
     let dir: [number, number, number]
+    let gloom = 0
     if (light.dayCycle) {
       if (light.timeSpeed > 0) light.time = (light.time + light.timeSpeed * dt) % 24
       let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation)
       if (this.adjustLight) st = this.adjustLight(st, light.time)
+      gloom = st.gloom
       this.sun.color.copy(st.sun)
       this.sun.intensity = st.sunIntensity
       this.ambient.color.copy(st.sky)
@@ -937,9 +951,11 @@ export class Renderer {
       else this.scene.background = st.background.clone()
       dir = st.dir
       const sky = terrainUniforms.uPuddleSky.value
-      sky[0] = st.background.r
-      sky[1] = st.background.g
-      sky[2] = st.background.b
+      // (greyer than the sky: at night its blue is too deep for a mirror)
+      const grey = (st.background.r + st.background.g + st.background.b) / 3
+      sky[0] = (st.background.r + grey) / 2
+      sky[1] = (st.background.g + grey) / 2
+      sky[2] = (st.background.b + grey) / 2
       this.skyLight(st)
     } else {
       const az = MathUtils.degToRad(light.sunAzimuth)
@@ -950,7 +966,10 @@ export class Renderer {
     this.placeSun(dir)
     // windows and lamps: lit in the evening outside, always in a room
     const g = this.cfg.render.glow
-    glowUniforms.uGlow.value = (this.active !== this.island ? g.indoor : lightsOn(light.time, g.on, g.off, g.fade, g.late)) * g.intensity
+    glowUniforms.uGlow.value =
+      (this.active !== this.island
+        ? g.indoor
+        : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) * g.intensity
   }
 
   /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`), the frame forgets them. */
@@ -977,8 +996,25 @@ export class Renderer {
       this.bulbs.push(b)
     }
     const t = this.iso.target
-    const n = this.lamps.choose(t.x, t.y, t.z, want, this.lampPick, this.lampScore)
+    const outdoors = this.active === this.island
+    const n = this.lamps.choose(t.x, t.y, t.z, outdoors ? Math.min(c.lights, MAX_LAMPS) : want, this.lampPick, this.lampScore)
     const d = this.lamps.data
+    // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
+    const lit = outdoors ? n : 0
+    weatherUniforms.uLampCount.value = lit
+    for (let i = 0; i < lit; i++) {
+      const o = this.lampPick[i]! * LAMP_STRIDE
+      const at = weatherUniforms.uLampAt.value
+      const color = weatherUniforms.uLampColor.value
+      const k = d[o + 6]! * c.outdoors
+      at[i * 4] = d[o]!
+      at[i * 4 + 1] = d[o + 1]!
+      at[i * 4 + 2] = d[o + 2]!
+      at[i * 4 + 3] = d[o + 7]!
+      color[i * 3] = d[o + 3]! * k
+      color[i * 3 + 1] = d[o + 4]! * k
+      color[i * 3 + 2] = d[o + 5]! * k
+    }
     for (let i = 0; i < this.bulbs.length; i++) {
       const b = this.bulbs[i]!
       b.visible = i < want
