@@ -5,13 +5,13 @@ export const GROUND_SNOW = `
         // sculpted pillowy snow slabs: crisp edge, soft ambient contact shadow on the grass right outside the rim
         // (everything that ends it is cut to a line a pixel wide: where it lies, the edge of a bank, the water)
         float face = normalize(vWNormal).y;
-        float lipLine = face - 0.6 + (vNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
+        float lipLine = face - 0.6 + (tNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
         float lipW = max(fwidth(lipLine) * 0.75, 1e-4);
         float up = smoothstep(-lipW, lipW, lipLine);
         float drift = snowDriftAt(vWPos.xz, snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
         float e = snowLine();
         // by the water the drifts run out, a ragged line: it ends there as it does anywhere
-        float shoreAt = vWet.y + (vNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (vNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
+        float shoreAt = vWet.y + (tNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
         drift = mix(drift, min(drift, e - 0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
         // over the edge of a bank it hangs in tongues, shorter towards where it ends
         float hang = uSnowSpill.x + uSnowSpill.y * tongue(vWPos.xz) * smoothstep(e, e + uSnowEdge, drift);
@@ -21,10 +21,10 @@ export const GROUND_SNOW = `
         // blades and stones stand out of it, flecks of it lie on past its end
         float deep = (drift - e) / uSnowEdge;
         float thin = 1.0 - smoothstep(0.0, 1.0, abs(deep));
-        float broken = deep + ((vNoise(vWPos.xz * 2.9 + 4.0) - 0.5) * 0.7 + (vNoise(vWPos.xz * 9.3) - 0.5) * 0.55 + (0.45 - groundRelief) * 0.9) * uSnowBreak * thin;
+        float broken = deep + ((tNoise(vWPos.xz * 2.9 + 4.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 9.3) - 0.5) * 0.55 + (0.45 - groundRelief) * 0.9) * uSnowBreak * thin;
         float breakW = max(fwidth(broken), 0.2);
         // (and past its end a dusting powders the turf)
-        float dusted = max(smoothstep(-breakW, breakW, broken), 0.3 * smoothstep(-0.8, 0.1, broken) * smoothstep(0.55, 0.85, groundRelief * 0.6 + vNoise(vWPos.xz * 17.0) * 0.6));
+        float dusted = max(smoothstep(-breakW, breakW, broken), 0.3 * smoothstep(-0.8, 0.1, broken) * smoothstep(0.55, 0.85, groundRelief * 0.6 + tNoise(vWPos.xz * 17.0) * 0.6));
         float s = up * mix(dusted, smoothstep(e - driftW, e + driftW, drift), step(0.5, onBank));
         // how far outside its edge (blocks)
         float off = (e - drift) / max(fwidth(drift), 1e-5) * length(fwidth(vWPos.xz));
@@ -33,9 +33,9 @@ export const GROUND_SNOW = `
         diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow;
         // crisp clean white top with cool periwinkle subsurface tint along the thin rounded rim
         float thick = smoothstep(e, e + uSnowEdge * 1.1, drift);
-        float grain = 0.96 + 0.04 * vNoise(vWPos.xz * 7.5);
+        float grain = 0.96 + 0.04 * tNoise(vWPos.xz * 7.5);
         // hollows of the drifts are bluer than their crests
-        float swellS = vNoise(vWPos.xz * 0.7) * 0.6 + vNoise(vWPos.xz * 1.9 + 3.0) * 0.4;
+        float swellS = tNoise(vWPos.xz * 0.7) * 0.6 + tNoise(vWPos.xz * 1.9 + 3.0) * 0.4;
         vec3 snow = uSnowColor * grain * mix(vec3(0.8, 0.88, 1.0), vec3(1.0), thick) * mix(vec3(0.84, 0.9, 1.0), vec3(1.0), smoothstep(0.25, 0.7, swellS));
         // rain turns its thin rim into grey slush
         snow = mix(snow, vec3(0.46, 0.5, 0.55), uWetness * (1.0 - thick) * 0.55);
@@ -51,7 +51,7 @@ export const GROUND_SNOW = `
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, min(snow * (1.0 + glint * uSnowGlint * 0.42), vec3(1.32)), s);
         // soft drifts on it, for the low sun to find
-        drawnRelief = mix(drawnRelief, swellS * 3.4 + vNoise(vWPos.xz * 4.3 + 1.0) * 0.4 + thick * 0.8 + onBank * smoothstep(0.0, 0.16, hang - down) * 0.9, s);
+        drawnRelief = mix(drawnRelief, swellS * 3.4 + tNoise(vWPos.xz * 4.3 + 1.0) * 0.4 + thick * 0.8 + onBank * smoothstep(0.0, 0.16, hang - down) * 0.9, s);
         if (s > 0.0 && uCrustSlot > -0.5) {
           // its wind-packed crust: ripples and crumbs
           Ground crust = groundOf(uCrustSlot, triP, vec3(0.0, 1.0, 0.0));

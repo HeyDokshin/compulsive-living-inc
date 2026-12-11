@@ -15,9 +15,9 @@ export const GROUND_BLEND = `
       groundDx = dFdx(triP) * uDetailSharp;
       groundDy = dFdy(triP) * uDetailSharp;
       // a border between two materials, drawn per pixel where their shares meet, ragged with noise
-      float edge = vMat2.y + ((vNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (vNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
+      float edge = vMat2.y + ((tNoise(vWPos.xz * 2.7 + 11.0) - 0.5) * 0.7 + (tNoise(vWPos.xz * 8.3 + 3.0) - 0.5) * 0.3) * uEdgeRagged;
       // the turf hangs over a bank in tongues and blades
-      edge += onBank * ((vNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (vNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
+      edge += onBank * ((tNoise(vWPos.xz * 5.1 + 2.0) - 0.5) * 0.45 + (tNoise(vec2((vWPos.x + vWPos.z) * 17.0, vWPos.y * 2.0)) - 0.5) * 0.4);
       float edgeW = max(fwidth(edge) * 0.75, 0.002);
       float reach = 0.55 * uEdgeHeight + edgeW;
       Ground ground;
@@ -43,7 +43,7 @@ export const GROUND_BLEND = `
       float lawn = detailSlot > -0.5 ? uLitterMask[int(floor(detailSlot + 0.5))] : 0.0;
       if (uMacro > 0.0) {
         // broad stretches: damp and deep here, sunburnt and pale there
-        float wide = vPatch(vWPos.xz * 0.037 + 3.7) * 0.65 + vNoise(vWPos.xz * 0.16 + 8.0) * 0.35;
+        float wide = tPatch(vWPos.xz * 0.037 + 3.7) * 0.65 + tNoise(vWPos.xz * 0.16 + 8.0) * 0.35;
         vec3 tone = mix(vec3(0.83, 0.9, 0.9), vec3(1.13, 1.05, 0.88), smoothstep(0.25, 0.75, wide));
         diffuseColor.rgb *= mix(vec3(1.0), tone, uMacro * mix(0.45, 1.0, lawn));
       }
@@ -52,7 +52,7 @@ export const GROUND_BLEND = `
         // worn ground: trails where people walk, their edge ragged, grass tongues left in the middle
         vec3 wn = normalize(vWNormal);
         float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
-        float wr = (vNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.24;
+        float wr = (tNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.24;
         float trail = wv + wr;
         if (trail > 0.28) {
           Ground dirt = groundOf(uWearSlot, triP, triW);
@@ -62,7 +62,7 @@ export const GROUND_BLEND = `
           // the grass at the trail's rim is trodden darker
           float rim = smoothstep(0.3, 0.44, trail) * (1.0 - worn);
           diffuseColor.rgb *= 1.0 - rim * 0.18;
-          diffuseColor.rgb = mix(diffuseColor.rgb, uWearColor * (0.9 + 0.2 * vNoise(vWPos.xz * 0.7)) * dirt.col, worn);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uWearColor * (0.9 + 0.2 * tNoise(vWPos.xz * 0.7)) * dirt.col, worn);
           ground = mixGround(ground, dirt, worn);
           ground.ao *= 1.0 - 0.35 * worn * (1.0 - smoothstep(0.54, 0.66, trail));
           bare = worn;
@@ -79,8 +79,8 @@ export const GROUND_LITTER = `
       if (uLitter > 0.0 && detailSlot > -0.5 && uLitterMask[int(floor(detailSlot + 0.5))] > 0.5) {
         // organic fallen leaves or petals in clustered drifts on lawns/soil (never confetti on sand beaches)
         float up = smoothstep(0.58, 0.86, normalize(vWNormal).y);
-        float cluster = vPatch(vWPos.xz * 0.22 + 9.1);
-        vec2 lp = vWPos.xz * 4.2 + vec2(vNoise(vWPos.xz * 1.7), vNoise(vWPos.xz * 1.7 + 4.3)) * 0.55;
+        float cluster = tPatch(vWPos.xz * 0.22 + 9.1);
+        vec2 lp = vWPos.xz * 4.2 + vec2(tNoise(vWPos.xz * 1.7), tNoise(vWPos.xz * 1.7 + 4.3)) * 0.55;
         vec2 lc = floor(lp);
         vec2 lf = fract(lp) - 0.5;
         float lh = vHash(lc + 2.3);

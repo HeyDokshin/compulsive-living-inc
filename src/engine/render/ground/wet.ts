@@ -31,7 +31,7 @@ export const GROUND_PUDDLES = `
         // (bare earth soaks darker than turf, and shines)
         damp = uWetness * flatUp * (0.35 + 0.65 * bare);
         diffuseColor.rgb *= 1.0 - uSoaked * uWetness * flatUp * (0.75 + 0.5 * bare);
-        float field = puddleField(vWPos.xz) + (vNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
+        float field = puddleField(vWPos.xz) + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
         // it stands neither on a slope nor by the water, and some ground drinks it up: the hollows are
         // shallower there, so a puddle's own outline goes round them
         float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
@@ -54,7 +54,7 @@ export const GROUND_PUDDLES = `
           // dark where it is deep: what it mirrors is added with the lights
           float deepP = smoothstep(puddleLine(), puddleLine() + 0.16, field);
           diffuseColor.rgb *= mix(1.0, mix(0.6, 0.3, deepP), puddle);
-          rippleSlope = vec2(vNoise(vWPos.xz * 2.3 + uTime * 0.35), vNoise(vWPos.xz * 2.3 + 7.0 - uTime * 0.3)) - 0.5;
+          rippleSlope = vec2(tNoise(vWPos.xz * 2.3 + uTime * 0.35), tNoise(vWPos.xz * 2.3 + 7.0 - uTime * 0.3)) - 0.5;
           rippleSlope *= 0.05;
           if (uRain > 0.0) {
             // drops ring in it: one ring at a time per cell, some cells resting when it rains less
@@ -79,7 +79,7 @@ export const GROUND_PUDDLES = `
 export const GROUND_FROST = `
       if (uFrost > 0.0 && vWet.x <= 0.0) {
         // rime: a thin white bloom on what faces up, thicker here and there
-        float f = uFrost * smoothstep(0.25, 0.8, normalize(vWNormal).y) * (0.45 + 0.35 * vPatch(vWPos.xz * 0.6) + 0.2 * vNoise(vWPos.xz * 11.0));
+        float f = uFrost * smoothstep(0.25, 0.8, normalize(vWNormal).y) * (0.45 + 0.35 * tPatch(vWPos.xz * 0.6) + 0.2 * tNoise(vWPos.xz * 11.0));
         diffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor * 0.94, clamp(f, 0.0, 1.0) * uFrostWhite);
       }
 `

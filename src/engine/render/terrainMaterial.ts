@@ -5,6 +5,7 @@ import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
 import { GROUND_DECLS, MAX_SLOTS } from './ground/decls'
 import { GROUND_LIGHTS, GROUND_NORMALS } from './ground/lights'
+import { noiseUniforms } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize, styleUniforms } from './style'
@@ -142,7 +143,7 @@ export const waterUniforms = {
 export function createTerrainMaterial(): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, weatherUniforms, { uTime: styleUniforms.uTime, uFrost: styleUniforms.uFrost })
+    Object.assign(shader.uniforms, terrainUniforms, weatherUniforms, noiseUniforms, { uTime: styleUniforms.uTime, uFrost: styleUniforms.uFrost })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',

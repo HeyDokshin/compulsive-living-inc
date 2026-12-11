@@ -57,7 +57,7 @@ export const GROUND_LIGHTS = `
         vec3 seen = inverseTransformDirection(reflect(-pudEye, normal), viewMatrix);
         float fres = 0.06 + 0.94 * pow(1.0 - clamp(dot(normal, pudEye), 0.0, 1.0), 4.0);
         vec2 sky = vWPos.xz * 0.34 + seen.xz / max(seen.y, 0.2) * 1.6 + uTime * 0.03;
-        float cloud = smoothstep(0.3, 0.75, vNoise(sky) * 0.7 + vNoise(sky * 2.3 + 4.0) * 0.3);
+        float cloud = smoothstep(0.3, 0.75, tNoise(sky) * 0.7 + tNoise(sky * 2.3 + 4.0) * 0.3);
         reflectedLight.indirectDiffuse += uPuddleSky * ((0.05 + 0.2 * cloud + fres * 0.6) * puddle);
       }
       vec3 groundUp = inverseTransformDirection(normal, viewMatrix);

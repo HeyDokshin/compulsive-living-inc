@@ -1,3 +1,4 @@
+import { NOISE_TEXTURE_GLSL } from './noise'
 import { PUDDLE_GLSL } from '../puddles'
 import { SNOW_NOISE_GLSL } from '../snowCover'
 import { LAMP_DECLS } from '../surfaceWeather'
@@ -29,11 +30,11 @@ uniform vec3 uLitterB;
 uniform float uLitterMask[MAX_SLOTS];
 uniform float uSoaks[MAX_SLOTS];
 float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
-${SNOW_NOISE_GLSL}${PUDDLE_GLSL}
+${SNOW_NOISE_GLSL}${PUDDLE_GLSL}${NOISE_TEXTURE_GLSL}
 /** Wind-blown ripples and drifts on the snow (height, blocks). */
 float snowWaves(vec2 p) {
   vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
-  return vNoise(w * 0.42 + 2.0) * 0.85 + vNoise(p * vec2(0.8, 1.15) + 7.0) * 0.28 + vNoise(w * 3.3) * 0.05;
+  return tNoise(w * 0.42 + 2.0) * 0.85 + tNoise(p * vec2(0.8, 1.15) + 7.0) * 0.28 + tNoise(w * 3.3) * 0.05;
 }
 uniform float uRain;
 uniform vec3 uPuddleSky;
@@ -84,14 +85,14 @@ varying vec3 vWPos;
 varying vec3 vWNormal;
 /** Bright lines the waves focus on the bed: the ridges of two drifting, warped noises. */
 float caustic(vec2 p, float t) {
-  vec2 q = p + vec2(vNoise(p * 0.7 + t * 0.21), vNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
-  float a = 1.0 - abs(vNoise(q * 1.9 + t * 0.13) * 2.0 - 1.0);
-  float b = 1.0 - abs(vNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
+  vec2 q = p + vec2(tNoise(p * 0.7 + t * 0.21), tNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
+  float a = 1.0 - abs(tNoise(q * 1.9 + t * 0.13) * 2.0 - 1.0);
+  float b = 1.0 - abs(tNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
   return pow(a, 7.0) + pow(b, 9.0) * 0.7;
 }
 /** 0…1 along a bank: how long the tongues hanging over it are there, rounded. */
 float tongue(vec2 xz) {
-  float n = vNoise(xz * 1.2 + 5.0) * 0.55 + vNoise(xz * 2.7 + 9.0) * 0.45;
+  float n = tNoise(xz * 1.2 + 5.0) * 0.55 + tNoise(xz * 2.7 + 9.0) * 0.45;
   return smoothstep(0.25, 0.85, n);
 }
 /** Is what hangs this long still there, so far down? (a line a pixel wide) */
@@ -117,10 +118,9 @@ void groundFace(inout Ground g, float slot, vec2 p, vec2 dx, vec2 dy, float w, v
   g.h += w * mix(c.a, f.a, 0.4 * uDetailFine);
   if (uDetailNormalsOn > 0.5) {
     vec3 n = textureGrad(uDetailNormals, vec3(p, slot), dx, dy).xyz;
-    vec3 m = textureGrad(uDetailNormals, vec3(q, slot), qx, qy).xyz;
-    vec2 t = (n.xy - 0.502) * 2.0 + (((m.xy - 0.502) * 2.0) * FINE_TURN) * uDetailFine;
+    vec2 t = (n.xy - 0.502) * 2.0;
     g.bump += w * (ax * t.x + ay * t.y);
-    g.ao += w * n.z * mix(1.0, m.z, uDetailFine);
+    g.ao += w * n.z;
   } else g.ao += w * (0.82 + 0.36 * c.a);
 }
 Ground bareGround() { return Ground(vec3(1.0), 0.5, vec3(0.0), 1.0); }
@@ -151,7 +151,7 @@ Ground groundAt(float slot, vec3 p, vec3 w) {
     vec4 look = uVariantLooks[int(vs)];
     vec2 q = vWPos.xz * uVarietyScale * (1.0 + 0.31 * float(k)) + float(k) * 17.3;
     // (they thin out blade by blade)
-    float m = smoothstep(1.0 - look.w - 0.07, 1.0 - look.w + 0.07, vPatch(q) + (g.h - 0.5) * 0.14);
+    float m = smoothstep(1.0 - look.w - 0.07, 1.0 - look.w + 0.07, tPatch(q) + (g.h - 0.5) * 0.14);
     if (m <= 0.0) continue;
     Ground v = groundOf(vs, p, w);
     v.col *= mix(vec3(1.0), look.rgb, uVarietyTint);
