@@ -50,7 +50,7 @@ describe('trees from a file', () => {
     .map((d) => ModelDefSchema.parse(d))
     .filter((d) => d.mesh?.file === 'nature:trees')
 
-  it('are all there, within a tree\'s budget, several times lighter far away', () => {
+  it("are all there, within a tree's budget, several times lighter far away", () => {
     expect(models.length).toBeGreaterThan(10)
     for (const { id, mesh } of models) {
       const near = triangles.get(mesh!.node)

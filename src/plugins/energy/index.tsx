@@ -77,7 +77,9 @@ export default definePlugin({
       return true
     }
 
-    api.hooks.tap('movement:speed', (speed, { entity, gait }) => (gait === 'run' && entity.energy ? speed * runBoost(entity.energy.eaten, cfg.runPerPortion) : speed))
+    api.hooks.tap('movement:speed', (speed, { entity, gait }) =>
+      gait === 'run' && entity.energy ? speed * runBoost(entity.energy.eaten, cfg.runPerPortion) : speed,
+    )
     // a new day starts hungry
     api.events.on('time:day', () => {
       for (const e of api.entities.world.with('player')) if (e.energy) e.energy.eaten = 0

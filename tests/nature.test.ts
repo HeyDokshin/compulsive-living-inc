@@ -64,7 +64,11 @@ describe('kinds of trees', () => {
     expect(lookAt([], 1, 1)).toBeUndefined()
   })
   it('grow wild by their weights', () => {
-    const kinds = [{ id: 'oak', weight: 3 }, { id: 'none', weight: 0 }, { id: 'birch', weight: 1 }]
+    const kinds = [
+      { id: 'oak', weight: 3 },
+      { id: 'none', weight: 0 },
+      { id: 'birch', weight: 1 },
+    ]
     let oaks = 0
     for (let i = 0; i < 1000; i++) {
       const k = pickWeighted(kinds, cellRandom(i, i * 7))!
