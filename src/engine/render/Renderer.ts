@@ -539,6 +539,41 @@ export class Renderer {
   frameStats(): { calls: number; triangles: number } {
     return { calls: this.lastFrame.calls, triangles: this.lastFrame.triangles }
   }
+
+  /** Synchronous CPU time (ms) of the last `render()` call. */
+  get lastCpuMs(): number {
+    return this.lastCpuTime * 1000
+  }
+
+  /** Live WebGL memory counters from Three.js. */
+  memoryStats(): { geometries: number; textures: number; programs: number } {
+    const info = this.renderer.info
+    return { geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs?.length ?? 0 }
+  }
+
+  /** Current CSS viewport, backing buffer size, effective pixel ratio, and dynamic render scale. */
+  canvasSize(): { cssWidth: number; cssHeight: number; bufferWidth: number; bufferHeight: number; pixelRatio: number; renderScale: number } {
+    const el = this.renderer.domElement
+    return {
+      cssWidth: el.clientWidth,
+      cssHeight: el.clientHeight,
+      bufferWidth: el.width,
+      bufferHeight: el.height,
+      pixelRatio: this.renderer.getPixelRatio(),
+      renderScale: this.governor.scale,
+    }
+  }
+
+  /** Unmasked WebGL renderer string when exposed by the browser, else RENDERER. */
+  gpuRendererInfo(): string {
+    try {
+      const gl = this.renderer.getContext()
+      const ext = gl.getExtension('WEBGL_debug_renderer_info')
+      return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+    } catch {
+      return 'unknown'
+    }
+  }
   private lastFrame = { calls: 0, triangles: 0 }
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0

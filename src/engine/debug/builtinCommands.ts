@@ -4,6 +4,7 @@ import type { CommandDef } from '../types'
 import { getPath } from '../util/objects'
 import { formatDate, formatTime, SEASON_NAMES } from '../time/calendar'
 import { deviceInfo, loadUserSettings, QUALITY_LEVELS, resolveQuality, updateUserSettings, type QualityChoice } from '../session/settings'
+import { formatProfileReport, runProfile } from './profiler'
 
 type Cmd = Omit<CommandDef, 'id'>
 
@@ -295,30 +296,14 @@ export function builtinCommands(game: Game): Cmd[] {
     {
       name: 'profile',
       description: 'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра и временем GPU',
-      usage: '[seconds=5] [top=15]',
-      run: async ([seconds, top]) => {
-        const sec = seconds !== undefined ? num(seconds, 'seconds') : 5
-        const gpu = game.renderer.gpu
-        const unwatch = gpu.watch()
-        gpu.restart()
-        game.scheduler.startProfile()
-        const t0 = performance.now()
-        await new Promise((done) => setTimeout(done, sec * 1000))
-        const { frames, systems } = game.scheduler.stopProfile()
-        const gpuMs = gpu.gpuMs
-        const timed = gpu.supported
-        unwatch()
-        const wall = performance.now() - t0
-        const total = systems.reduce((a, s) => a + s.msPerFrame, 0)
-        const f = game.renderer.frameStats()
-        const lines = systems
-          .slice(0, top !== undefined ? num(top, 'top') : 15)
-          .map((s) => `${s.msPerFrame.toFixed(2).padStart(7)} ms  ${s.phase.padEnd(10)} ${s.id}`)
-        return [
-          `${frames} frames in ${(wall / 1000).toFixed(1)} s (${((frames * 1000) / wall).toFixed(0)} fps), systems ${total.toFixed(2)} ms/frame; draw calls ${f.calls}, triangles ${f.triangles}`,
-          timed ? `GPU ${gpuMs.toFixed(2)} ms/frame (stats-gl, all passes)` : 'GPU: this browser has no timer queries',
-          ...lines,
-        ].join('\n')
+      usage: '[--json] [seconds=5] [top=15]',
+      run: async (args) => {
+        const json = args.includes('--json')
+        const pos = args.filter((a) => a !== '--json')
+        const seconds = pos[0] !== undefined ? num(pos[0], 'seconds') : 5
+        const top = pos[1] !== undefined ? num(pos[1], 'top') : 15
+        const report = await runProfile(game, { seconds, top })
+        return json ? JSON.stringify(report, null, 2) : formatProfileReport(report)
       },
     },
     {

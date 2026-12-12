@@ -1,41 +1,78 @@
 /**
- * Visual comparison shots (`npm run shots`, task 0.7 in docs/08-master-plan.md):
- * opens the built game on High quality and saves fixed-camera PNGs for eye-balling before/after
- * changes against docs/concepts/. No assertions — purely for visual inspection.
+ * Visual comparison shots (`npm run shots`, task 0.7 in docs/08-master-plan.md & HEY-90):
+ * opens the built game (default: Medium shipping preset) and saves fixed-camera PNGs + manifest.json
+ * for visual inspection against docs/concepts/. No assertions — purely for visual review.
  *
  * Usage:
  *   npm run build && npm run shots
- *   node tools/shots.mjs e2e-results/shots-after
+ *   node tools/shots.mjs --quality medium --out e2e-results/shots
  */
 import { chromium } from '@playwright/test'
-import { mkdirSync, existsSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const outDir = resolve(process.argv[2] || 'e2e-results/shots')
+function parseArgs(argv) {
+  const opts = {
+    dist: 'dist/index.html',
+    quality: 'medium',
+    out: 'e2e-results/shots',
+    viewport: '1280x760',
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--dist') opts.dist = argv[++i]
+    else if (a === '--quality') opts.quality = argv[++i]
+    else if (a === '--out') opts.out = argv[++i]
+    else if (a === '--viewport') opts.viewport = argv[++i]
+    else if (!a.startsWith('-')) opts.out = a
+  }
+  const [w, h] = opts.viewport.split('x').map(Number)
+  opts.width = w > 0 ? w : 1280
+  opts.height = h > 0 ? h : 760
+  return opts
+}
+
+const opts = parseArgs(process.argv.slice(2))
+const outDir = resolve(opts.out)
 mkdirSync(outDir, { recursive: true })
 
-const distHtml = resolve('dist/index.html')
+const distHtml = resolve(opts.dist)
 if (!existsSync(distHtml)) {
-  console.error('dist/index.html not found — run `npm run build` first.')
+  console.error(`Build artifact not found: ${distHtml} — run \`npm run build\` first.`)
   process.exit(1)
 }
 const url = pathToFileURL(distHtml).href + '?test'
 
+let commit = 'unknown'
+try {
+  commit = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+} catch {
+  // ignore
+}
+
 async function launch() {
   const gpuArgs = ['--enable-webgl', '--ignore-gpu-blocklist']
-  try {
-    return await chromium.launch({ channel: 'chrome', headless: true, args: gpuArgs })
-  } catch {
-    return await chromium.launch({
-      headless: true,
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-    })
+  const swArgs = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox']
+  const candidates = [
+    () => chromium.launch({ channel: 'chrome', headless: true, args: gpuArgs }),
+    () => chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: swArgs }),
+    () => chromium.launch({ headless: true, args: swArgs }),
+  ]
+  let lastErr
+  for (const fn of candidates) {
+    try {
+      return await fn()
+    } catch (e) {
+      lastErr = e
+    }
   }
+  throw lastErr
 }
 
 const browser = await launch()
-const context = await browser.newContext({ viewport: { width: 1280, height: 760 } })
+const context = await browser.newContext({ viewport: { width: opts.width, height: opts.height } })
 const page = await context.newPage()
 
 // Block external network requests (weather APIs) so shots are deterministic and instant.
@@ -43,15 +80,22 @@ await page.route('**/*', (route) => {
   const u = route.request().url()
   return u.startsWith('file:') || u.startsWith('data:') || u.startsWith('blob:') ? route.continue() : route.abort()
 })
-await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'high', showFps: false })))
+await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false })), opts.quality)
 
 await page.goto(url)
 await page.waitForFunction(() => typeof globalThis.game !== 'undefined' && !!globalThis.game.sessions, null, { timeout: 120_000 })
 await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
+await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
 await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
 
-async function settle(ms = 900) {
-  await page.waitForFunction(() => !globalThis.game.changingPlace && globalThis.game.renderer.chunks.pending === 0, null, { timeout: 120_000 })
+async function settle(ms = 900, place = null) {
+  await page.waitForFunction(
+    (p) => globalThis.game.interiors.current === p && !globalThis.game.changingPlace && globalThis.game.renderer.chunks.pending === 0,
+    place,
+    {
+      timeout: 120_000,
+    },
+  )
   await page.waitForTimeout(ms)
 }
 
@@ -69,7 +113,6 @@ const spots = await page.evaluate(() => {
   const p = [...g.entities.world.with('player', 'transform')][0].transform
   const player = { x: p.x, y: p.y, z: p.z }
 
-  // Find a grassy coastal spot right beside open water & sand (for winter/shore shots).
   const sizeX = w.voxels.sizeX
   const sizeZ = w.voxels.sizeZ
   let shore = { ...player }
@@ -118,7 +161,6 @@ const spots = await page.evaluate(() => {
     }
   }
 
-  // Find a tree near grass for closeups.
   let tree = { ...player }
   let bestTree = Infinity
   for (const e of g.entities.world.with('tree', 'transform')) {
@@ -130,7 +172,6 @@ const spots = await page.evaluate(() => {
     }
   }
 
-  // Find house position.
   let house = { ...player }
   for (const e of g.entities.world.with('blocker', 'transform')) {
     if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
@@ -142,8 +183,22 @@ const spots = await page.evaluate(() => {
   return { player, shore, oceanBeach, tree, house }
 })
 
-async function snap(name, opts) {
-  const { pos, hour, month, zoom, hud = false, rotY = 0 } = opts
+const manifestShots = []
+
+async function recordShot(name, meta) {
+  const file = resolve(outDir, `${name}.png`)
+  await page.screenshot({ path: file })
+  const info = await page.evaluate(() => {
+    const g = globalThis.game
+    const f = g.renderer.frameStats()
+    return { calls: f.calls, triangles: f.triangles, pipeline: g.renderer.pipeline, renderScale: g.renderer.governor.scale }
+  })
+  manifestShots.push({ name, file: `${name}.png`, ...meta, ...info })
+  console.log(`[shot] ${name}.png (${info.calls} calls, ${Math.round(info.triangles / 1000)}k tris)`)
+}
+
+async function setupScene(opts) {
+  const { pos, hour, month, zoom, hud = false, rotY = 0, weather = 'clear' } = opts
   await page.evaluate(
     ({ pos, zoom, hud, rotY, month }) => {
       const g = globalThis.game
@@ -155,26 +210,33 @@ async function snap(name, opts) {
       g.engineConfig.camera.zoom = zoom
       g.renderer.iso.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
       g.ui.cinema.value = !hud
-      // also emit the real season event so tree canopies & grass match the requested month
       const season = month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter'
       g.events.emit('time:season', { season })
     },
     { pos, zoom, hud, rotY, month },
   )
-  await cmd(`weather clear`)
+  await cmd(`weather ${weather}`)
   await cmd(`time ${hour}`)
   await cmd(`seasons ${month}`)
   await settle(1100)
-  const file = resolve(outDir, `${name}.png`)
-  await page.screenshot({ path: file })
-  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
-  console.log(`[shot] ${name}.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
+}
+
+async function snap(name, opts) {
+  await setupScene(opts)
+  await recordShot(name, {
+    scene: name,
+    hour: opts.hour,
+    month: opts.month,
+    weather: opts.weather ?? 'clear',
+    zoom: opts.zoom,
+    hud: !!opts.hud,
+  })
 }
 
 // 1. Winter diorama closeup (matches Concept 1)
 await snap('01-winter-closeup', { pos: spots.shore, hour: '17:00', month: 12, zoom: 5.0, hud: false, rotY: 0 })
 
-// 2. Winter HUD scene (matches user's in-game screenshot)
+// 2. Winter HUD scene
 await snap('02-winter-hud', { pos: spots.shore, hour: '15:44', month: 12, zoom: 4.6, hud: true, rotY: 0 })
 
 // 3. Spring blossom wide diorama (matches Concept 2 bottom)
@@ -183,18 +245,14 @@ await snap('03-spring-wide', { pos: spots.house, hour: '17:20', month: 4, zoom: 
 // 4. Spring blossom & shore closeup (matches Concept 2 top)
 await snap('04-spring-closeup', { pos: spots.tree, hour: '17:15', month: 4, zoom: 4.8, hud: false, rotY: 0 })
 
-// 5. Summer shoreline & water detail (actual coastal beach + ocean foam)
+// 5. Summer shoreline & water detail
 await snap('05-summer-shore', { pos: spots.oceanBeach, hour: '16:30', month: 7, zoom: 4.2, hud: false, rotY: 0.4 })
 
-// 6. Plush SDF character lineup (matches docs/concepts/07-characters-animals.jpg & 08-characters-player.jpg)
-await snap('06-character-lineup', { pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+// 6. Plush SDF character lineup
+await setupScene({ pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
 await cmd('lineup')
 await settle(1000)
-await page.screenshot({ path: resolve(outDir, '06-character-lineup.png') })
-{
-  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
-  console.log(`[shot] 06-character-lineup.png [lineup] (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
-}
+await recordShot('06-character-lineup', { scene: 'character-lineup', hour: '15:30', month: 5, weather: 'clear', zoom: 4.0, hud: false })
 await cmd('lineup off')
 await settle(400)
 
@@ -214,14 +272,10 @@ await page.evaluate(() => {
   cam.cut(true, 0.05)
 })
 await settle(800)
-await page.screenshot({ path: resolve(outDir, '07-player-tool-closeup.png') })
-{
-  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
-  console.log(`[shot] 07-player-tool-closeup.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
-}
+await recordShot('07-player-tool-closeup', { scene: 'player-tool-closeup', hour: '15:30', month: 5, weather: 'clear', zoom: 8.5, hud: false })
 await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
 
-// 8. Tight close-up of the 5 Concept-07 Animal Villagers (Badger Scholar, Fox Postman, Hedgehog Baker, Owl Bookworm, Bear/Otter Lantern)
+// 8. Tight close-up of Concept-07 Animal Villagers
 await cmd('lineup bublik iriska kolyuchka ugu')
 await page.evaluate(() => {
   const g = globalThis.game
@@ -230,15 +284,11 @@ await page.evaluate(() => {
   g.renderer.iso.shot.zoom = 5.2
 })
 await settle(900)
-await page.screenshot({ path: resolve(outDir, '08-villagers-closeup.png') })
-{
-  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
-  console.log(`[shot] 08-villagers-closeup.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
-}
+await recordShot('08-villagers-closeup', { scene: 'villagers-closeup', hour: '15:30', month: 5, weather: 'clear', zoom: 5.2, hud: false })
 await cmd('lineup off')
 await settle(400)
 
-// 9. Showcase of the 4 Concept-09 Human Outfits (Professor, Baker, Sailor in Raincoat, Gardener in Overalls)
+// 9. Showcase of Concept-09 Human Outfits
 await page.evaluate(() => {
   const g = globalThis.game
   const pl = [...g.entities.world.with('player', 'transform')][0]
@@ -284,16 +334,30 @@ await page.evaluate(() => {
   cam.cut(true, 0.05)
 })
 await settle(900)
-await page.screenshot({ path: resolve(outDir, '09-human-outfits.png') })
-{
-  const stats = await page.evaluate(() => globalThis.game.renderer.frameStats())
-  console.log(`[shot] 09-human-outfits.png (${stats.calls} calls, ${Math.round(stats.triangles / 1000)}k tris)`)
-}
+await recordShot('09-human-outfits', { scene: 'human-outfits', hour: '15:30', month: 5, weather: 'clear', zoom: 5.0, hud: false })
 await page.evaluate(() => {
   const g = globalThis.game
   for (const e of globalThis.__humanProps ?? []) g.entities.despawn(e)
   g.renderer.iso.cut(false, 0.05)
 })
 
+// 10. Interior house scene
+await cmd('house in')
+await settle(1000, 'house:home')
+await recordShot('10-interior-house', { scene: 'house:home', hour: '15:30', month: 5, weather: 'clear', zoom: 3.2, hud: false })
+await cmd('house out')
+await settle(400)
+
+const manifest = {
+  commit,
+  generatedAt: new Date().toISOString(),
+  quality: opts.quality,
+  pipeline: manifestShots[0]?.pipeline ?? 'unknown',
+  viewport: { width: opts.width, height: opts.height },
+  seed: 7,
+  shots: manifestShots,
+}
+writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
+
 await browser.close()
-console.log(`Saved shots to ${outDir}`)
+console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
