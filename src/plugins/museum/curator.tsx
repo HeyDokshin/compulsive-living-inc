@@ -3,6 +3,7 @@
  * a few choices — donate, identify a fossil, how's the museum, bye.
  */
 import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import type { ArchiveEntryDef } from './archive'
 
 export interface DialogueDef extends RegistryEntry {
   lines: string[]
@@ -15,8 +16,13 @@ export interface CuratorDeps {
   meet: () => void
   donated: (id: string) => boolean
   donatedCount: () => number
-  donate: (actor: Entity, id: string) => boolean
+  donate: (actor: Entity, id: string) => { ok: boolean; unlocked: ArchiveEntryDef[] }
   identify: (actor: Entity) => string | null
+  archiveEntries: () => ArchiveEntryDef[]
+  isArchiveUnlocked: (id: string) => boolean
+  isArchiveClaimed: (id: string) => boolean
+  claimArchive: (id: string) => { claimed: boolean; bells: number }
+  archiveVersion: () => number
   unknownFossil: string
   setTalking: (on: boolean) => void
   /** Seconds per character while typing, and the babble pitch. */
@@ -34,6 +40,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const inv = api.services.get('items:inventory')
   const catalog = api.services.get('collection:catalog')
   inv.version.value
+  deps.archiveVersion()
   const actor = [...api.entities.world.with('player', 'transform')][0]
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
@@ -44,16 +51,19 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     deps.meet()
     return say(first ? 'greet_first' : 'greet')
   })
-  const [mode, setMode] = useState<'talk' | 'donate'>('talk')
+  const [mode, setMode] = useState<'talk' | 'donate' | 'archive'>('talk')
 
   if (!actor) return null
   const pocket = inv.of(actor)?.slots ?? []
   const candidates = [...new Set(pocket.filter((s) => s && catalog.get(s.id) && !deps.donated(s.id)).map((s) => s!.id))]
   const unknown = inv.count(actor, deps.unknownFossil)
   const total = catalog.all().length
+  const archive = deps.archiveEntries()
+  const unlockedCount = archive.filter((e) => deps.isArchiveUnlocked(e.id)).length
+  const claimableCount = archive.filter((e) => deps.isArchiveUnlocked(e.id) && !deps.isArchiveClaimed(e.id) && e.reward.bells > 0).length
 
   const choices: Array<[string, () => void]> =
-    mode === 'donate'
+    mode === 'donate' || mode === 'archive'
       ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
       : [
           [
@@ -64,6 +74,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               setText(say('pick'))
             },
           ],
+          ...(archive.length
+            ? ([
+                [
+                  `Архив памяти (${unlockedCount}/${archive.length}${claimableCount ? ` · +${claimableCount}` : ''})`,
+                  () => {
+                    setMode('archive')
+                    setText(say('archive_intro'))
+                  },
+                ],
+              ] as Array<[string, () => void]>)
+            : []),
           ...(unknown
             ? ([
                 [
@@ -109,13 +130,65 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                 title={catalog.get(id)?.name}
                 onClick={() => {
                   const s = catalog.get(id)
-                  if (!s || !deps.donate(actor, id)) return
-                  setText(say('thanks', { name: s.name, description: s.description ?? '' }))
+                  const res = s ? deps.donate(actor, id) : { ok: false, unlocked: [] }
+                  if (!s || !res.ok) return
+                  const base = say('thanks', { name: s.name, description: s.description ?? '' })
+                  const note = res.unlocked.length ? ` ${say('archive_unlocked', { title: res.unlocked[0]!.title })}` : ''
+                  setText(`${base}${note}`)
                   if (candidates.length <= 1) setMode('talk')
                 }}
               />
             ))}
           </ui.Grid>
+        )}
+        {mode === 'archive' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0' }}>
+            {archive.map((entry) => {
+              const unlocked = deps.isArchiveUnlocked(entry.id)
+              const claimed = deps.isArchiveClaimed(entry.id)
+              const species = catalog.get(entry.speciesId)
+              return (
+                <div
+                  key={entry.id}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    background: unlocked ? 'rgba(255,250,240,0.72)' : 'rgba(40,32,24,0.08)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{unlocked ? entry.title : 'Неоткрытая страница архива'}</div>
+                    <div style={{ fontSize: '0.88em', opacity: 0.85 }}>
+                      {unlocked ? entry.curatorNote : `Нужен экспонат: ${species?.name ?? entry.speciesId}`}
+                    </div>
+                  </div>
+                  {unlocked && entry.reward.bells > 0 && (
+                    <button
+                      type="button"
+                      disabled={claimed}
+                      onClick={() => {
+                        const res = deps.claimArchive(entry.id)
+                        if (res.claimed) setText(say('archive_claimed', { title: entry.title }))
+                      }}
+                      style={{
+                        whiteSpace: 'nowrap',
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        cursor: claimed ? 'default' : 'pointer',
+                        opacity: claimed ? 0.6 : 1,
+                      }}
+                    >
+                      {claimed ? 'Награда получена' : `Забрать +${entry.reward.bells} 🪙`}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         )}
         <ui.Choices items={choices} />
       </ui.Dialogue>

@@ -9,7 +9,7 @@ export interface HallPlan {
   width: number
   depth: number
   /** Exhibit slots in reading order, per kind. */
-  slots: { fish: Cell[]; bug: Cell[]; fossil: Cell[]; mineral: Cell[] }
+  slots: { fish: Cell[]; bug: Cell[]; fossil: Cell[]; mineral: Cell[]; archive: Cell[] }
   /** Where the player appears (center of the S cells). */
   spawn: { x: number; z: number }
   doors: Cell[]
@@ -23,9 +23,9 @@ export interface HallPlan {
   at(x: number, z: number): string
 }
 
-const SLOT: Record<string, keyof HallPlan['slots']> = { F: 'fish', B: 'bug', O: 'fossil', M: 'mineral' }
+const SLOT: Record<string, keyof HallPlan['slots']> = { F: 'fish', B: 'bug', O: 'fossil', M: 'mineral', E: 'archive' }
 export const WALLS = '#w='
-const SOLID = 'FBOMpLRC' + WALLS
+const SOLID = 'FBOMEpLRC' + WALLS
 
 export function parseHall(rows: readonly string[]): HallPlan {
   const depth = rows.length
@@ -34,7 +34,7 @@ export function parseHall(rows: readonly string[]): HallPlan {
   const plan: HallPlan = {
     width,
     depth,
-    slots: { fish: [], bug: [], fossil: [], mineral: [] },
+    slots: { fish: [], bug: [], fossil: [], mineral: [], archive: [] },
     spawn: { x: width / 2, z: depth / 2 },
     doors: [],
     desks: [],

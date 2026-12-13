@@ -5,6 +5,16 @@
  * spots are identified there first. The hall itself is data (content/museum/museum.layouts.json5).
  */
 import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import {
+  ArchiveEntrySchema,
+  claimArchiveReward,
+  freshArchive,
+  loadArchive,
+  reconcileArchive,
+  unlockForSpecies,
+  type ArchiveEntryDef,
+  type ArchiveState,
+} from './archive'
 import { Curator, type DialogueDef } from './curator'
 import { HALL_ID, HallConfig, setupHall } from './interior'
 
@@ -14,17 +24,29 @@ declare module '@sdk' {
   }
   interface Services {
     'museum:donations': Donations
+    'museum:archive': MuseumArchive
   }
   interface Registries {
     'museum:dialogue': DialogueDef
+    'museum:archive': ArchiveEntryDef
   }
   interface GameEvents {
     'museum:donated': { id: string; kind: string }
+    'museum:archive_unlocked': { id: string; speciesId: string }
+    'museum:archive_claimed': { id: string; bells: number }
   }
 }
 
 export interface Donations {
   has(id: string): boolean
+  readonly version: ReadonlySignal<number>
+}
+
+export interface MuseumArchive {
+  entries(): ArchiveEntryDef[]
+  isUnlocked(id: string): boolean
+  isClaimed(id: string): boolean
+  claim(id: string): { claimed: boolean; bells: number }
   readonly version: ReadonlySignal<number>
 }
 
@@ -59,7 +81,7 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene'],
+  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -73,10 +95,37 @@ export default definePlugin({
     api.components.define('museum', z.object({}))
     const donated = new Map<string, number>() // id → day
     const version = signal(0)
+    const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
+    let archiveState: ArchiveState = freshArchive()
+    const archiveVersion = signal(0)
+
+    const archiveEntries = () => archiveReg.all()
+    const isArchiveUnlocked = (id: string) => id in archiveState.unlocked
+    const isArchiveClaimed = (id: string) => id in archiveState.claimed
+    const claimArchive = (id: string): { claimed: boolean; bells: number } => {
+      const res = claimArchiveReward(archiveState, archiveEntries(), id, api.time.dayIndex)
+      if (!res.claimed) return res
+      if (res.bells > 0 && api.services.has('economy:wallet')) {
+        api.services.get('economy:wallet').add(res.bells)
+        api.audio.play('economy:coins')
+      }
+      archiveVersion.value++
+      api.events.emit('museum:archive_claimed', { id, bells: res.bells })
+      return res
+    }
 
     api.services.provide('museum:donations', { has: (id) => donated.has(id), version })
+    api.services.provide('museum:archive', {
+      entries: archiveEntries,
+      isUnlocked: isArchiveUnlocked,
+      isClaimed: isArchiveClaimed,
+      claim: claimArchive,
+      version: archiveVersion,
+    })
     const hall = setupHall(api, cfg.hall, {
       donated: (id) => donated.has(id),
+      archiveEntries,
+      isArchiveUnlocked,
       onDesk: () => void api.ui.open('museum:desk'),
       size: (w, d) => {
         hallSize = { w, d }
@@ -89,10 +138,25 @@ export default definePlugin({
       load: (data) => {
         donated.clear()
         for (const [id, day] of Object.entries(data)) donated.set(id, day)
+        reconcileArchive(archiveState, archiveEntries(), donated)
         version.value++
+        archiveVersion.value++
         hall.refresh()
       },
     })
+    api.save.register<ArchiveState>(
+      {
+        version: 1,
+        save: () => archiveState,
+        load: (data) => {
+          archiveState = loadArchive(data)
+          reconcileArchive(archiveState, archiveEntries(), donated)
+          archiveVersion.value++
+          hall.refresh()
+        },
+      },
+      'archive',
+    )
 
     // --- placing the building ------------------------------------------------------------------
     const museumEntity = () => {
@@ -118,6 +182,14 @@ export default definePlugin({
       })
     }
     api.events.on('session:started', () => {
+      if (!api.save.hasData) {
+        donated.clear()
+        archiveState = freshArchive()
+        version.value++
+        archiveVersion.value++
+      } else {
+        reconcileArchive(archiveState, archiveEntries(), donated)
+      }
       if (!museumEntity()) place()
       if (api.interiors.current === HALL_ID) hall.build() // a save made inside the hall
     })
@@ -131,17 +203,20 @@ export default definePlugin({
       const m = museumEntity()
       if (m) api.fx.burst('core:sparkle', { x: m.transform!.x, y: m.transform!.y + 3.2, z: m.transform!.z + 2.5 }, { amount: 2 })
     }
-    const donate = (actor: Entity, id: string): boolean => {
+    const donate = (actor: Entity, id: string): { ok: boolean; unlocked: ArchiveEntryDef[] } => {
       const s = catalog().get(id)
-      if (!s || donated.has(id) || inventory().remove(actor, id, 1) < 1) return false
+      if (!s || donated.has(id) || inventory().remove(actor, id, 1) < 1) return { ok: false, unlocked: [] }
       donated.set(id, api.time.dayIndex)
       catalog().record(id)
+      const unlocked = unlockForSpecies(archiveState, archiveEntries(), id, api.time.dayIndex)
       version.value++
+      if (unlocked.length) archiveVersion.value++
       hall.refresh()
       api.events.emit('museum:donated', { id, kind: s.kind })
+      for (const entry of unlocked) api.events.emit('museum:archive_unlocked', { id: entry.id, speciesId: id })
       jingle()
       celebrateAt()
-      return true
+      return { ok: true, unlocked }
     }
     /** Turn one unknown fossil into a specific species (prefers ones the museum lacks). */
     const identify = (actor: Entity): string | null => {
@@ -201,6 +276,11 @@ export default definePlugin({
             donatedCount: () => donated.size,
             donate,
             identify,
+            archiveEntries,
+            isArchiveUnlocked,
+            isArchiveClaimed,
+            claimArchive,
+            archiveVersion: () => archiveVersion.value,
             unknownFossil: cfg.unknownFossil,
             setTalking: hall.setTalking,
             typeSpeed: cfg.typeSpeed,

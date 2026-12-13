@@ -1,0 +1,13 @@
+// Living Memory Archive entries (Stage 32 / HEY-21 pilot).
+// Each entry links a donated specimen (catalog species ID) to a curated archival memory and a one-time reward.
+{
+  entries: [
+    {
+      id: 'museum:archive_tide_goby',
+      speciesId: 'expeditions:tide_goby',
+      title: 'Приливные пещеры · Живой след',
+      curatorNote: 'Приливный бычок пережидает отлив в каменных лужицах — точно так же, как описывала Нора Пескарь в первых полевых тетрадях.',
+      reward: { bells: 150 },
+    },
+  ],
+}

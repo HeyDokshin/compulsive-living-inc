@@ -5,6 +5,7 @@
  * slots show a placard. The reception desk opens the donation window, the door takes you back out.
  */
 import { z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import type { ArchiveEntryDef } from './archive'
 import { floorBlock, parseHall, WALLS, type Cell, type HallPlan } from './layout'
 
 type Three = PluginApi['render']['three']
@@ -37,6 +38,7 @@ export const LayoutSchema = z.looseObject({
     c: 'museum:carpet_fossils',
     O: 'museum:carpet_fossils',
     M: 'museum:carpet_fossils',
+    E: 'museum:carpet_fossils',
     D: 'museum:mat',
   }),
   blocks: z
@@ -81,6 +83,7 @@ export const LayoutSchema = z.looseObject({
         c: { material: 'museum:carpet', color: '#eed8aa' },
         O: { material: 'museum:carpet', color: '#eed8aa' },
         M: { material: 'museum:carpet', color: '#eed8aa' },
+        E: { material: 'museum:carpet', color: '#eed8aa' },
       }),
     })
     .prefault({}),
@@ -126,7 +129,7 @@ export interface Hall {
   /** The curator's rig, while the hall is built. */
   curator(): InstanceType<PluginApi['render']['three']['Object3D']> | null
   /** What is on display in a world cell, if it is a slot. */
-  slotAt(x: number, z: number): { kind: 'fish' | 'bug' | 'fossil' | 'mineral'; species?: SpeciesDef } | null
+  slotAt(x: number, z: number): { kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive'; species?: SpeciesDef; archive?: ArchiveEntryDef } | null
 }
 
 export function setupHall(
@@ -134,6 +137,8 @@ export function setupHall(
   cfg: HallConfig,
   opts: {
     donated: (id: string) => boolean
+    archiveEntries: () => ArchiveEntryDef[]
+    isArchiveUnlocked: (id: string) => boolean
     onDesk: (actor: Entity) => void
     /** The hall's size from its layout (cells, walls included): the room is defined that big. */
     size: (w: number, d: number) => void
@@ -204,7 +209,7 @@ export function setupHall(
             else if (y > F) {
               const h = y - F
               if (WALLS.includes(ch)) id = h <= cfg.wallHeight ? l.blocks.wall : w.AIR
-              else if (h === 1 && (ch === 'F' || ch === 'B' || ch === 'O')) id = l.blocks.pedestal
+              else if (h === 1 && (ch === 'F' || ch === 'B' || ch === 'O' || ch === 'E')) id = l.blocks.pedestal
               else if (h === 1 && ch === 'R') id = l.blocks.desk
               else if (h === 1 && ch === 'C') id = floorBlock('.', l.floors) // a little stage behind the desk
             }
@@ -249,7 +254,7 @@ export function setupHall(
       },
       floorAt: (x, z) => floors[p.at(x - a.x, z - a.z)] ?? null,
       builtIns: [
-        { cells: cells((ch) => ch === 'F' || ch === 'B' || ch === 'O'), body: l.look.pedestal, top: l.look.pedestalTop, height: 1 },
+        { cells: cells((ch) => ch === 'F' || ch === 'B' || ch === 'O' || ch === 'E'), body: l.look.pedestal, top: l.look.pedestalTop, height: 1 },
         { cells: cells((ch) => ch === 'R'), body: l.look.desk, top: l.look.deskTop, height: 1 },
       ],
     })
@@ -359,6 +364,28 @@ export function setupHall(
         }
       })
     }
+    const archiveList = opts.archiveEntries()
+    p.slots.archive.forEach((c, i) => {
+      const entry = archiveList[i]
+      const s = entry ? catalog().get(entry.speciesId) : undefined
+      const rot = facing(c)
+      if (!entry || !s || !opts.isArchiveUnlocked(entry.id)) {
+        prop(l.props.placard, c, top, rot)
+        return
+      }
+      if (s.kind === 'fish') {
+        prop(l.props.tank, c, top, rot)
+        waters.push(c)
+        const obj = fitModel(s.model, cfg.fitFish, group, { x: wx(c), y: top + 0.18, z: wz(c) }, rot, built)
+        exhibits.push({ obj, kind: 'fish', x: wx(c), y: top + 0.18, z: wz(c), facing: rot, phase: i * 1.7 })
+      } else if (s.kind === 'bug') {
+        prop(l.props.terrarium, c, top, rot)
+        const obj = fitModel(s.model, cfg.fitBug, group, { x: wx(c), y: top + 0.14, z: wz(c) }, rot, built)
+        exhibits.push({ obj, kind: 'bug', x: wx(c), y: top + 0.14, z: wz(c), facing: rot, phase: i * 2.3 })
+      } else {
+        fitModel(s.model, cfg.fitFossil, group, { x: wx(c), y: top, z: wz(c) }, rot + 0.5, built)
+      }
+    })
     for (const [id, places] of props) {
       const o = api.render.instanced(id, places)
       rows.push(o)
@@ -467,6 +494,13 @@ export function setupHall(
       const s = slotSpecies(kind)[i]
       return { kind, species: s && opts.donated(s.id) ? s : undefined }
     }
+    const ai = p.slots.archive.findIndex((c) => c.x === l.x && c.z === l.z)
+    if (ai >= 0) {
+      const entry = opts.archiveEntries()[ai]
+      const s = entry ? catalog().get(entry.speciesId) : undefined
+      const unlocked = !!entry && opts.isArchiveUnlocked(entry.id)
+      return { kind: 'archive', species: unlocked ? s : undefined, archive: unlocked ? entry : undefined }
+    }
     return null
   }
   const interactions = api.registry('interactions')
@@ -477,12 +511,17 @@ export function setupHall(
     anim: 'none',
     label: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
+      if (s?.archive && s.species) return `Архив: ${s.species.name}`
       return s?.species ? `Посмотреть: ${s.species.name}` : 'Пустая витрина'
     },
     when: (ctx) => inside() && !!slotAt(ctx.x, ctx.z),
     run: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
       if (!s) return false
+      if (s.archive && s.species) {
+        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: 4200 })
+        return
+      }
       api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: 3600 })
     },
   })
