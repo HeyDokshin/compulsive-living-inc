@@ -16,9 +16,9 @@ import { addItems, countItems, createInventory, removeItems } from '../src/plugi
 
 const loadPackRewards = (): BalloonRewardDef[] => {
   const raw = JSON5.parse(readFileSync('content/balloons/balloons.rewards.json5', 'utf8')) as {
-    'balloons:rewards': unknown[]
+    entries: unknown[]
   }
-  return raw['balloons:rewards'].map((entry) => BalloonRewardSchema.parse(entry))
+  return raw.entries.map((entry) => BalloonRewardSchema.parse(entry))
 }
 
 describe('floating surprise balloons (HEY-53)', () => {
