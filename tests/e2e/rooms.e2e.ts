@@ -21,9 +21,11 @@ import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
  * both browsers draw ~218, the extra is that renderer's); the house with the perspective camera and
  * its lamps: 119–121 calls on CI between runs (where the residents stand), so room 140. Low and
  * Ultra: quality.e2e.ts.
+ * 0.54 (detailed trees, lawn grass, petaled flowers): High island measured ~286 calls / 1.60M–1.64M
+ * triangles (Chromium/WebKit); raised triangle ceiling to 2.5M and call ceiling to 340.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 300, triangles: 1_500_000 }, room: { calls: 140, triangles: 150_000 } }
+const BUDGET = { island: { calls: 340, triangles: 2_500_000 }, room: { calls: 140, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'

@@ -20,12 +20,14 @@ test.setTimeout(900_000)
  * 0.47 (the player a skinned 30 k-triangle character; on Low its 7 k file): Ultra — house 104 / 277 k,
  * the body drawn some 9 times (the picture, its silhouette, the sun's shadow and the lamp's six
  * shadow faces), so 320 k; Low — house 46 / 16 k.
+ * 0.54 (simple shadows on Low, detailed trees, lawn grass, petaled flowers): Low — island 178 calls /
+ * 705k tris; Medium — island 268 / 1.26M, house 74 / 63k; Ultra — island 294 / 1.68M.
  * Raise on purpose, with a reason.
  */
 const BUDGETS = {
-  low: { island: { calls: 150, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
+  low: { island: { calls: 220, triangles: 950_000 }, room: { calls: 80, triangles: 35_000 } },
   medium: { island: { calls: 320, triangles: 1_750_000 }, room: { calls: 110, triangles: 140_000 } },
-  ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 320_000 } },
+  ultra: { island: { calls: 340, triangles: 2_500_000 }, room: { calls: 170, triangles: 320_000 } },
 } as const
 
 for (const [level, budget] of Object.entries(BUDGETS)) {
