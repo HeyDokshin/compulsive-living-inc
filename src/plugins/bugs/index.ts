@@ -6,7 +6,7 @@
  * from three. A missed swing scares the ones around. Bugs are not saved — new ones keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
-import { bugFleeModeForPlace, shouldScareBug, type BugFleeMode } from './behavior'
+import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding, type BugFleeMode } from './behavior'
 
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Three = PluginApi['render']['three']
@@ -63,6 +63,7 @@ interface Bug {
   t: number
   life: number
   flying: boolean
+  landing: boolean
   fleeing: number
   fleeMode: BugFleeMode
   scareCooldown: number
@@ -217,6 +218,7 @@ export default definePlugin({
           t: Math.random() * 10,
           life: cfg.lifeMin + Math.random() * Math.max(0, cfg.lifeMax - cfg.lifeMin),
           flying: place === 'air',
+          landing: false,
           fleeing: 0,
           fleeMode: bugFleeModeForPlace(place, flies(species, place)),
           scareCooldown: cfg.scareCooldown,
@@ -341,9 +343,10 @@ export default definePlugin({
     })
 
     const update = (b: Bug, dt: number) => {
-      const s = cfg.scale
+      const s = bugScaleForSpecies(cfg.scale, b.species.size)
       const flyer = flies(b.species, b.place)
       if (b.fleeing) {
+        b.landing = false
         b.fleeing += dt
         const dur = b.fleeMode === 'hide' ? 1.1 : 2.2
         if (b.fleeMode === 'takeoff') {
@@ -382,8 +385,15 @@ export default definePlugin({
           break
         }
         case 'flowers': {
-          // sit, then flutter around the flower for a while and land again
-          if (b.rest > 0) {
+          // sit, take off to flutter around the flower, then smoothly glide back onto the perch
+          if (b.landing) {
+            b.heading = smoothBugHeading(b.heading, Math.atan2(b.home.x - b.x, b.home.z - b.z), 6.5, dt)
+            if (stepSmoothLanding(b, b.home, cfg.flySpeed * 0.9, dt)) {
+              b.landing = false
+              b.flying = false
+              b.rest = 3 + Math.random() * 5
+            }
+          } else if (b.rest > 0) {
             b.rest -= dt
             if (b.rest <= 0 && flyer) {
               b.flying = true
@@ -397,13 +407,7 @@ export default definePlugin({
             b.ty = b.home.y + 0.35 + Math.sin(b.t * 3.1) * 0.15
             moveTo(b, cfg.flySpeed * 0.8, dt)
             b.y += (b.ty - b.y) * Math.min(1, dt * 3)
-            if (b.rest >= 0) {
-              b.flying = false
-              b.x = b.home.x
-              b.y = b.home.y
-              b.z = b.home.z
-              b.rest = 3 + Math.random() * 5
-            }
+            if (b.rest >= 0) b.landing = true
           }
           break
         }
@@ -439,7 +443,7 @@ export default definePlugin({
       const dz = b.tz - b.z
       const d = Math.hypot(dx, dz)
       if (d < 1e-3) return 0
-      b.heading = Math.atan2(dx, dz)
+      b.heading = smoothBugHeading(b.heading, Math.atan2(dx, dz), b.flying ? 6.5 : 8.5, dt)
       const step = Math.min(d, speed * dt)
       b.x += (dx / d) * step
       b.z += (dz / d) * step
@@ -448,21 +452,18 @@ export default definePlugin({
 
     const place = (b: Bug, s: number, flying: boolean) => {
       const o = b.obj
-      o.position.set(b.x, b.y, b.z)
-      o.rotation.set(0, b.heading - Math.PI / 2, 0)
-      if (b.place === 'trees' && !b.fleeing) o.rotation.z = 1.25 // clinging, head up the trunk
+      const posture = computeBugPosture(b.place, flying, b.fleeing, b.species.flap, b.t)
+      o.position.set(b.x, b.y + posture.bobY, b.z)
+      o.rotation.set(posture.roll, b.heading - Math.PI / 2, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
       o.scale.setScalar(s)
       if (b.wings) {
-        // flutter: big slow beats; buzz: a blur of small fast ones; at rest the wings open and close lazily
-        const buzz = b.species.flap === 'buzz'
-        const a = flying ? (buzz ? 0.35 + 0.35 * Math.sin(b.t * 70) : 0.15 + 0.85 * Math.abs(Math.sin(b.t * 13))) : buzz ? 0 : 0.35 + 0.3 * Math.sin(b.t * 1.7)
-        b.wings[0].rotation.x = a
-        b.wings[1].rotation.x = -a
+        b.wings[0].rotation.x = posture.wingAmp
+        b.wings[1].rotation.x = -posture.wingAmp
       }
       if (b.halo) {
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
-        b.halo.position.set(b.x, b.y + 0.12, b.z)
+        b.halo.position.set(b.x, b.y + posture.bobY + 0.12, b.z)
         b.halo.material.opacity = Math.min(1, cfg.glow * night() * pulse * (s / cfg.scale))
         b.halo.visible = b.halo.material.opacity > 0.01
       }
