@@ -74,6 +74,13 @@ export class SaveService {
     return out
   }
 
+  hasLoaded(owner: string): boolean {
+    if (this.loadedKeys.has(owner)) return true
+    const prefix = `${owner}:`
+    for (const k of this.loadedKeys) if (k.startsWith(prefix)) return true
+    return false
+  }
+
   /**
    * Hand snapshot data back to the savers of the given (just reloaded) plugins. A plugin that did not
    * come back (broken code) keeps its data aside — until it does.
@@ -90,6 +97,8 @@ export class SaveService {
       delete this.orphans[key]
       try {
         s.load(saved.version < s.version && s.migrate ? s.migrate(saved.data, saved.version) : saved.data)
+        this.loadedKeys.add(key)
+        this.lastGood[key] = { version: saved.version, data: saved.data }
       } catch (e) {
         log.error(`restoring "${key}" after reload failed:`, e)
       }

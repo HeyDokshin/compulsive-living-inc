@@ -47,7 +47,7 @@ export interface RegistryView<T extends RegistryEntry> {
 export class Registry<T extends RegistryEntry> {
   private base = new Map<string, { entry: T; owner: string }>()
   private patches = new Map<string, Patch<T>[]>()
-  private tags = new Map<string, Map<string, string>>() // tag -> (id -> owner)
+  private tags = new Map<string, Map<string, Set<string>>>() // tag -> (id -> owners)
   private cache = new Map<string, T>()
   private listeners = new Set<(c: RegistryChange) => void>()
 
@@ -191,8 +191,15 @@ export class Registry<T extends RegistryEntry> {
       }
     }
     for (const [tag, ids] of this.tags) {
-      for (const [id, o] of [...ids]) if (o === owner) ids.delete(id)
+      let changed = false
+      for (const [id, owners] of [...ids]) {
+        if (owners.delete(owner) && owners.size === 0) {
+          ids.delete(id)
+          changed = true
+        }
+      }
       if (ids.size === 0) this.tags.delete(tag)
+      if (changed) this.emit({ registry: this.name, id: tag, kind: 'tag' })
     }
   }
 
@@ -237,7 +244,9 @@ export class Registry<T extends RegistryEntry> {
     assertId(t, 'tag')
     let ids = this.tags.get(t)
     if (!ids) this.tags.set(t, (ids = new Map()))
-    ids.set(id, owner)
+    let owners = ids.get(id)
+    if (!owners) ids.set(id, (owners = new Set()))
+    owners.add(owner)
   }
 
   private invalidate(id: string, kind: RegistryChange['kind']): void {

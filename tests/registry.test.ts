@@ -49,4 +49,21 @@ describe('Registry', () => {
     expect(hub.has('fishing:baits')).toBe(false)
     expect(() => hub.create('nonamespace', undefined, 'fishing')).toThrow()
   })
+
+  it('tracks multi-owner tag memberships independently and emits tag changes on removeOwner', () => {
+    const r = new Registry<Item>('items')
+    r.register({ id: 'core:apple', price: 1 }, 'core')
+    r.tag('#core:snack', ['core:apple'], 'mod_a')
+    r.tag('#core:snack', ['core:apple'], 'mod_b')
+    const events: string[] = []
+    r.onChange((c) => {
+      if (c.kind === 'tag') events.push(c.id)
+    })
+    r.removeOwner('mod_a')
+    expect(r.isTagged('core:apple', '#core:snack')).toBe(true)
+    expect(events).toEqual([])
+    r.removeOwner('mod_b')
+    expect(r.isTagged('core:apple', '#core:snack')).toBe(false)
+    expect(events).toEqual(['core:snack'])
+  })
 })

@@ -357,7 +357,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.sessions.session.loaded
       },
       get hasData() {
-        return game.sessions.saves.loadedKeys.has(owner)
+        return game.sessions.saves.hasLoaded(owner)
       },
       saveNow: () => game.sessions.save().then(() => undefined),
     },

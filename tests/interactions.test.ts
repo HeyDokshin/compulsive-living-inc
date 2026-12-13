@@ -99,4 +99,27 @@ describe('interaction matrix', () => {
     add({ id: 'high', priority: 5 })
     expect(inter.find(ctx())?.id).toBe('t:high')
   })
+
+  it('preserves entity target in options() and resolves per-entity targets in label()', () => {
+    const { add, inter } = setup()
+    const npc = { villager: { id: 'мия' } }
+    const box = { item: { id: 't:apple', count: 2 } }
+    add({
+      id: 'talk',
+      entity: 'villager',
+      label: (c) => `Talk ${c.target!.villager!.id}`,
+    })
+    add({
+      id: 'open',
+      entity: 'item',
+      button: 'secondary',
+      label: (c) => `Open ${c.target!.item!.count}`,
+    })
+    const c = ctx({ entities: [npc, box] })
+    const opts = inter.options(c)
+    expect(opts.map((d) => d.id)).toEqual(['t:talk', 't:open'])
+    expect(c.target).toBe(npc)
+    expect(inter.label(opts[0]!, { ...ctx({ entities: [npc, box] }), button: 'primary' })).toBe('Talk мия')
+    expect(inter.label(opts[1]!, { ...ctx({ entities: [npc, box] }), button: 'secondary' })).toBe('Open 2')
+  })
 })

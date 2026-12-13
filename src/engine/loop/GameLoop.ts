@@ -1,4 +1,4 @@
-import type { TickPhase } from '../types'
+import type { TickContext, TickPhase } from '../types'
 import type { Scheduler } from './Scheduler'
 
 export const TICK_PHASES: TickPhase[] = ['input', 'preUpdate', 'update', 'postUpdate']
@@ -25,6 +25,8 @@ export class GameLoop {
   private raf = 0
   private last = 0
   private stepsRequested = 0
+  private readonly stepCtx: TickContext = { dt: 0, tick: 0, alpha: 1, time: 0 }
+  private readonly renderCtx: TickContext = { dt: 0, tick: 0, alpha: 0, time: 0 }
 
   constructor(
     private scheduler: Scheduler,
@@ -38,9 +40,10 @@ export class GameLoop {
   /** Simulate `seconds` of real time and render once. Returns ticks run. */
   advance(seconds: number): number {
     const max = this.opts.maxFrameTime ?? 0.25
+    const clamped = Math.max(0, Math.min(seconds, max))
     const maxTicks = Math.max(1, this.opts.maxTicksPerFrame ?? 4)
     let ran = 0
-    if (!this.paused) this.accumulator += Math.min(seconds, max) * this.timeScale
+    if (!this.paused) this.accumulator += clamped * this.timeScale
     while (this.stepsRequested > 0) {
       this.stepsRequested--
       this.step()
@@ -57,7 +60,12 @@ export class GameLoop {
     // instead of compounding lag across subsequent frames or blocking input/render.
     if (this.accumulator >= this.dt) this.accumulator = this.accumulator % this.dt
     // Frame delta is clamped too: after a long pause (hidden tab) effects and smoothing don't jump.
-    this.scheduler.run('render', { dt: Math.min(seconds, max), tick: this.tick, alpha: this.accumulator / this.dt, time: this.time })
+    const r = this.renderCtx
+    r.dt = clamped
+    r.tick = this.tick
+    r.alpha = this.accumulator / this.dt
+    r.time = this.time
+    this.scheduler.run('render', r)
     return ran
   }
 
@@ -67,8 +75,10 @@ export class GameLoop {
   }
 
   start(): void {
+    if (this.raf) return
     this.last = performance.now()
     const frame = (now: number) => {
+      if (!this.raf) return
       this.raf = requestAnimationFrame(frame)
       const dt = (now - this.last) / 1000
       this.last = now
@@ -78,11 +88,17 @@ export class GameLoop {
   }
 
   stop(): void {
+    if (!this.raf) return
     cancelAnimationFrame(this.raf)
+    this.raf = 0
   }
 
   private step(): void {
-    const ctx = { dt: this.dt, tick: this.tick, alpha: 1, time: this.time }
+    const ctx = this.stepCtx
+    ctx.dt = this.dt
+    ctx.tick = this.tick
+    ctx.alpha = 1
+    ctx.time = this.time
     for (const phase of TICK_PHASES) this.scheduler.run(phase, ctx)
     this.tick++
     this.time += this.dt

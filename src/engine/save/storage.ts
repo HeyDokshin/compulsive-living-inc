@@ -61,16 +61,22 @@ export class IndexedDbStorage implements SaveStorage {
   }
 
   private open(): Promise<IDBDatabase> {
-    this.db ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(this.name, 1)
-      req.onupgradeneeded = () => {
-        const db = req.result
-        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'slot' })
-        if (!db.objectStoreNames.contains('data')) db.createObjectStore('data', { keyPath: 'meta.slot' })
-      }
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
+    if (!this.db) {
+      const p = new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open(this.name, 1)
+        req.onupgradeneeded = () => {
+          const db = req.result
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'slot' })
+          if (!db.objectStoreNames.contains('data')) db.createObjectStore('data', { keyPath: 'meta.slot' })
+        }
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => {
+          if (this.db === p) this.db = undefined
+          reject(req.error)
+        }
+      })
+      this.db = p
+    }
     return this.db
   }
 

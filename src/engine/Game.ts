@@ -322,9 +322,11 @@ export class Game {
   async changePlace(actor: Entity, id: string | null, at?: Place): Promise<void> {
     if (this.moving || !actor.transform || id === this.interiors.current) return
     this.moving = true
+    const c = this.engineConfig.interior
+    let veiled = false
     try {
-      const c = this.engineConfig.interior
       const room = id ? this.rooms.get(id) : null
+      veiled = true
       await this.ui.veil(id ? (room?.name ?? 'Помещение') : this.sessions.session.name || 'Остров', id ? (room?.icon ?? '🚪') : '🏝️', c.veilIn * 1000)
       if (id) {
         const t = actor.transform
@@ -354,14 +356,15 @@ export class Game {
       // a couple of frames drawn with the meshes (shaders compiled) before the veil opens
       await frame()
       await frame()
-      this.ui.unveil(c.veilOut * 1000)
     } finally {
+      if (veiled) this.ui.unveil(c.veilOut * 1000)
       this.moving = false
     }
   }
 
   /** Play in a room's own fresh world (id) or on the island again (null). */
   openSpace(id: string | null): void {
+    const room = id ? this.rooms.get(id) : null
     if (id) {
       const v = new VoxelWorld(this.world.island.palette)
       const n = this.interiors.chunks(id)
@@ -370,8 +373,8 @@ export class Game {
       v.setOrigin(o.x, o.z)
       this.world.use(v)
     } else this.world.use(null)
-    this.renderer.useSpace(id ? this.world.voxels : null)
-    this.audio.setEcho(id ? (this.rooms.get(id)?.echo ?? this.engineConfig.interior.echo) : 0)
+    this.renderer.useSpace(id ? this.world.voxels : null, !id || !!room?.open)
+    this.audio.setEcho(id ? (room?.echo ?? this.engineConfig.interior.echo) : 0)
   }
 
   /**

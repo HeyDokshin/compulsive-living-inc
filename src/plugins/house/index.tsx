@@ -138,9 +138,7 @@ export default definePlugin({
     api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
     api.components.define('home', z.object({}))
     api.components.define('mailbox', z.object({}))
-    const area = api.interiors.area(HOME)
-    const atticArea = api.interiors.area(ATTIC)
-    const areaOf = (room: Room) => (room === HOME ? area : atticArea)
+    const areaOf = (room: Room) => api.interiors.area(room)
     const inventory = () => api.services.get('items:inventory')
     const decor = () => api.services.get('decor:pieces')
 
@@ -173,8 +171,9 @@ export default definePlugin({
     const levelDef = (n = state.value.level) => levels.all().find((l) => l.level === n)
     const plan = (room: Room = HOME): RoomPlan => {
       const l = levelDef()
-      if (room === ATTIC) return planRoom(l?.attic?.w ?? 8, l?.attic?.d ?? 8, atticArea.w, atticArea.d)
-      return planRoom(l?.room.w ?? 8, l?.room.d ?? 8, area.w, area.d)
+      const a = areaOf(room)
+      if (room === ATTIC) return planRoom(l?.attic?.w ?? 8, l?.attic?.d ?? 8, a.w, a.d)
+      return planRoom(l?.room.w ?? 8, l?.room.d ?? 8, a.w, a.d)
     }
     /** The stairs up (area cells of the main room), if the house has an attic. */
     const stairs = () => (levelDef()?.attic ? stairsOf(plan()) : null)
@@ -301,8 +300,9 @@ export default definePlugin({
       if (state.value.furnished) return
       set({ furnished: true })
       const p = plan()
-      const cx = area.x + p.x0 + Math.floor(p.w / 2)
-      const cz = area.z + p.z0 + Math.floor(p.d / 2)
+      const a = areaOf(HOME)
+      const cx = a.x + p.x0 + Math.floor(p.w / 2)
+      const cz = a.z + p.z0 + Math.floor(p.d / 2)
       for (const s of cfg.starter) decor().place(s.piece, s.variant, cx + s.dx, cz + s.dz, 0)
     }
     api.events.on('interior:changed', ({ id }) => {
@@ -317,7 +317,8 @@ export default definePlugin({
     api.onDispose(dropShell)
     const entrance = () => {
       const p = plan()
-      return { x: area.x + p.spawn.x, y: cfg.floorY + 1, z: area.z + p.spawn.z, rotY: Math.PI }
+      const a = areaOf(HOME)
+      return { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI }
     }
     const player = () => {
       for (const e of api.entities.world.with('player', 'transform')) return e
@@ -331,13 +332,15 @@ export default definePlugin({
     /** Up the stairs: beside the hatch, facing into the attic. */
     const upstairs = () => {
       const h = hatchOf(plan(ATTIC))
-      return { x: atticArea.x + h.x - 0.5, y: cfg.floorY + 1, z: atticArea.z + h.z + 0.5, rotY: -Math.PI / 2 }
+      const a = areaOf(ATTIC)
+      return { x: a.x + h.x - 0.5, y: cfg.floorY + 1, z: a.z + h.z + 0.5, rotY: -Math.PI / 2 }
     }
     /** Down the stairs: in front of the lowest step, facing away from them. */
     const downstairs = () => {
       const f = stairs()?.foot
+      const a = areaOf(HOME)
       // no stairs any more (the house was made smaller): in by the door
-      return f ? { x: area.x + f.x + 0.5, y: cfg.floorY + 1, z: area.z + f.z + 1.5, rotY: 0 } : entrance()
+      return f ? { x: a.x + f.x + 0.5, y: cfg.floorY + 1, z: a.z + f.z + 1.5, rotY: 0 } : entrance()
     }
     const climb = (actor: Entity, to: Room) => {
       if (api.interiors.changing) return
@@ -427,12 +430,13 @@ export default definePlugin({
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
       // pictures and shelves go out with the walls they hang on
       const after = plan()
+      const a = areaOf(HOME)
       for (const e of api.entities.world.with('decor', 'transform')) {
         if (api.interiors.roomAt(e.transform.x, e.transform.z) !== HOME || decor().get(e.decor.piece)?.layer !== 'wall') continue
-        const at = moveToWall(before, after, Math.floor(e.transform.x) - area.x, Math.floor(e.transform.z) - area.z)
+        const at = moveToWall(before, after, Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
         if (!at) continue
-        e.transform.x = area.x + at.x + 0.5
-        e.transform.z = area.z + at.z + 0.5
+        e.transform.x = a.x + at.x + 0.5
+        e.transform.z = a.z + at.z + 0.5
         api.world.updateBlocker(e)
       }
       refreshHouse()
@@ -465,7 +469,8 @@ export default definePlugin({
     const atDoor = (ctx: { x: number; z: number }) => {
       if (!inside()) return false
       const p = plan()
-      return ctx.x - area.x === p.door.x && ctx.z - area.z === p.door.z
+      const a = areaOf(HOME)
+      return ctx.x - a.x === p.door.x && ctx.z - a.z === p.door.z
     }
     interactions.register({
       id: 'house:leave',

@@ -50,12 +50,27 @@ describe('speech bubbles', () => {
 })
 
 describe('toast icons', async () => {
-  const { isImageUrl } = await import('../src/engine/ui/UiHost')
+  const { isImageUrl, UiHost } = await import('../src/engine/ui/UiHost')
   it('shows pictures as images and emoji as text (an emoji is no file to load)', () => {
     expect(isImageUrl('data:image/png;base64,AAAA')).toBe(true)
     expect(isImageUrl('blob:file:///x')).toBe(true)
     expect(isImageUrl('./icons/apple.png')).toBe(true)
     expect(isImageUrl('✉️')).toBe(false)
     expect(isImageUrl('🎣')).toBe(false)
+  })
+
+  it('notifies onWindow(id, false) when an open window is disposed', () => {
+    const host = new UiHost()
+    const calls: Array<[string, boolean]> = []
+    host.onWindow = (id, open) => calls.push([id, open])
+    const off = host.window({ id: 'test:win', title: 'Test', component: () => null }, 'test')
+    host.open('test:win')
+    expect(host.openId.value).toBe('test:win')
+    off()
+    expect(host.openId.value).toBeNull()
+    expect(calls).toEqual([
+      ['test:win', true],
+      ['test:win', false],
+    ])
   })
 })

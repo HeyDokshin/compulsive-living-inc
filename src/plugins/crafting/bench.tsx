@@ -123,9 +123,23 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
   const paints = inv.count(actor, cfg.paint)
   const ids = [...tally(inv.of(actor)?.slots ?? []).keys()].filter((id) => (decor.of(id)?.piece.variants.length ?? 0) > 1)
   const repaint = (from: string, to: string) => {
-    if (from === to || paints < 1) return
-    if (inv.remove(actor, cfg.paint, 1) < 1 || inv.remove(actor, from, 1) < 1) return
-    inv.add(actor, to, 1, { quiet: true })
+    if (from === to || paints < 1 || inv.count(actor, cfg.paint) < 1 || inv.count(actor, from) < 1) return
+    if (inv.remove(actor, cfg.paint, 1) < 1) return
+    if (inv.remove(actor, from, 1) < 1) {
+      inv.add(actor, cfg.paint, 1, { quiet: true })
+      return
+    }
+    const left = inv.add(actor, to, 1, { quiet: true })
+    if (left > 0) {
+      if (actor.transform) {
+        inv.spawnDrop(to, left, actor.transform.x, actor.transform.y, actor.transform.z)
+      } else {
+        inv.add(actor, from, 1, { quiet: true })
+        inv.add(actor, cfg.paint, 1, { quiet: true })
+        setNote('Нет места в сумке')
+        return
+      }
+    }
     api.audio.play('crafting:hammer')
     setNote(`Перекрашено: ${items.get(to)?.name ?? to}`)
   }

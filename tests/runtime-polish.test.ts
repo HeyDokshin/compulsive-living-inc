@@ -175,3 +175,91 @@ describe('Photo Mode helpers (Stage 19)', () => {
     expect(PHOTO_FILTERS.length).toBeGreaterThanOrEqual(5)
   })
 })
+
+describe('GameLoop & Scheduler hardening (Phase 3)', () => {
+  it('clamps negative dt and reuses TickContext without per-frame allocation', () => {
+    const scheduler = new Scheduler()
+    const seen: object[] = []
+    scheduler.add({ id: 'test:r', phase: 'render', run: (ctx) => void seen.push(ctx) }, 'test')
+    const loop = new GameLoop(scheduler, { tickRate: 60 })
+    expect(loop.advance(-0.5)).toBe(0)
+    expect(loop.tick).toBe(0)
+    loop.advance(0.02)
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(seen[1])
+  })
+
+  it('buckets Scheduler systems safely when a system adds or removes entries during a phase', () => {
+    const scheduler = new Scheduler()
+    const order: string[] = []
+    let offA = () => {}
+    offA = scheduler.add(
+      {
+        id: 'test:a',
+        phase: 'update',
+        priority: 0,
+        run: () => {
+          order.push('a')
+          offA()
+          scheduler.add({ id: 'test:c', phase: 'update', priority: 2, run: () => void order.push('c') }, 'test')
+        },
+      },
+      'test',
+    )
+    scheduler.add({ id: 'test:b', phase: 'update', priority: 1, run: () => void order.push('b') }, 'test')
+    scheduler.run('update', { dt: 0.016, tick: 0, alpha: 1, time: 0 })
+    expect(order).toEqual(['a', 'b'])
+    scheduler.run('update', { dt: 0.016, tick: 1, alpha: 1, time: 0.016 })
+    expect(order).toEqual(['a', 'b', 'b', 'c'])
+  })
+
+  it('suppresses held pad presses across blur until released and detects disconnect before event', () => {
+    const input = new Input()
+    input.define('jump', ['Pad0'], 'test')
+    let pads: Array<{ index: number; connected: boolean; mapping: string; axes: number[]; buttons: Array<{ pressed: boolean }> }> = [
+      { index: 0, connected: true, mapping: 'standard', axes: [0, 0], buttons: [{ pressed: true }] },
+    ]
+    const orig = navigator.getGamepads
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads })
+    let presses = 0
+    let lostCount = 0
+    input.on('jump', () => {
+      throw new Error('listener boom')
+    })
+    input.on('jump', () => presses++)
+    input.onPadLost = () => lostCount++
+    const stub = { addEventListener() {}, removeEventListener() {} } as unknown as HTMLElement
+    const origWin = globalThis.window
+    const origDoc = globalThis.document
+    if (!origWin) (globalThis as Record<string, unknown>).window = { addEventListener() {}, removeEventListener() {} }
+    if (!origDoc) (globalThis as Record<string, unknown>).document = { addEventListener() {}, removeEventListener() {}, hidden: false }
+    const errSpy = globalThis.console.error
+    globalThis.console.error = () => {}
+    try {
+      input.attach(stub)
+      input.pollGamepad()
+      expect(presses).toBe(1)
+      input.clearHeld()
+      // Still holding Pad0 right after blur refocus: must NOT re-trigger fresh press
+      input.pollGamepad()
+      expect(presses).toBe(1)
+      // Release then press again: works normally
+      pads[0]!.buttons[0]!.pressed = false
+      input.pollGamepad()
+      pads[0]!.buttons[0]!.pressed = true
+      input.pollGamepad()
+      expect(presses).toBe(2)
+      // Unplug detected in pollGamepad() before gamepaddisconnected fires onPadLost once
+      pads = []
+      input.pollGamepad()
+      expect(lostCount).toBe(1)
+      expect(input.device.value).toBe('keyboard')
+    } finally {
+      globalThis.console.error = errSpy
+      input.dispose()
+      if (!origWin) delete (globalThis as Record<string, unknown>).window
+      if (!origDoc) delete (globalThis as Record<string, unknown>).document
+      Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: orig })
+    }
+  })
+})

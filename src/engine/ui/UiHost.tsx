@@ -442,7 +442,10 @@ export class UiHost {
       const m = new Map(this.windows.value)
       if (m.get(def.id)?.owner === owner) m.delete(def.id)
       this.windows.value = m
-      if (this.openId.value === def.id) this.openId.value = null
+      if (this.openId.value === def.id) {
+        this.openId.value = null
+        this.onWindow?.(def.id, false)
+      }
     }
   }
 
@@ -559,14 +562,14 @@ function Root({ host }: { host: UiHost }) {
   const entries = host.allEntries
   const win = host.openWindow
   const cover = host.cover.value
-  // the window that just closed stays a moment, fading out
-  const [gone, setGone] = useState<{ def: WindowDef; key: number } | null>(null)
+  // the window that just closed stays a moment, fading out (same key so its component stays mounted instead of remounting)
+  const [gone, setGone] = useState<WindowDef | null>(null)
   const last = useRef<WindowDef | undefined>(undefined)
   useEffect(() => {
     const prev = last.current
     last.current = win
     if (!prev || prev === win) return
-    setGone({ def: prev, key: Date.now() })
+    setGone(prev)
     const t = window.setTimeout(() => setGone(null), LEAVE_MS)
     return () => window.clearTimeout(t)
   }, [win])
@@ -609,6 +612,9 @@ function Root({ host }: { host: UiHost }) {
         {keyboard}
       </>
     )
+  const shownWindows: Array<{ def: WindowDef; leaving: boolean }> = []
+  if (gone && gone.id !== win?.id) shownWindows.push({ def: gone, leaving: true })
+  if (win) shownWindows.push({ def: win, leaving: false })
   return (
     <>
       {UI_SLOTS.map((slot) => (
@@ -620,8 +626,9 @@ function Root({ host }: { host: UiHost }) {
             ))}
         </div>
       ))}
-      {gone && gone.def !== win && <WindowView key={`gone-${gone.key}`} host={host} win={gone.def} leaving />}
-      {win && <WindowView key={win.id} host={host} win={win} />}
+      {shownWindows.map((w) => (
+        <WindowView key={w.def.id} host={host} win={w.def} leaving={w.leaving} />
+      ))}
       {win && <PadHints host={host} />}
       {keyboard}
       {host.loading.value && <Loading veil={host.loading.value} />}

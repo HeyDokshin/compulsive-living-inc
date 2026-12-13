@@ -142,7 +142,7 @@ export function setupHall(
   const T = api.render.three
   const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema as never)
   const catalog = () => api.services.get('collection:catalog')
-  let area = api.interiors.area(HALL_ID)
+  const area = () => api.interiors.area(HALL_ID)
   const layout = () => layouts.get(HALL_ID) ?? undefined
   let plan: HallPlan | null = null
   let sized = ''
@@ -159,7 +159,6 @@ export function setupHall(
     if (sized !== `${plan.width}x${plan.depth}`) {
       sized = `${plan.width}x${plan.depth}`
       opts.size(plan.width, plan.depth)
-      area = api.interiors.area(HALL_ID)
     }
     return plan
   }
@@ -175,9 +174,12 @@ export function setupHall(
     rebuildRoom = live && inside()
   })
   const inside = () => api.interiors.current === HALL_ID
-  const local = (x: number, z: number) => ({ x: x - area.x, z: z - area.z })
-  const wx = (c: Cell) => area.x + c.x + 0.5
-  const wz = (c: Cell) => area.z + c.z + 0.5
+  const local = (x: number, z: number) => {
+    const a = area()
+    return { x: x - a.x, z: z - a.z }
+  }
+  const wx = (c: Cell) => area().x + c.x + 0.5
+  const wz = (c: Cell) => area().z + c.z + 0.5
 
   // --- voxels -----------------------------------------------------------------------------------
   const build = () => {
@@ -185,14 +187,15 @@ export function setupHall(
     const p = getPlan()
     if (!l || !p) return
     const w = api.world
+    const a = area()
     const F = cfg.floorY
     const set = (x: number, y: number, z: number, id: string) => {
       if (w.getBlock(x, y, z) !== id) w.setBlock(x, y, z, id)
     }
-    for (let z = 0; z < area.d; z++) {
-      for (let x = 0; x < area.w; x++) {
-        const X = area.x + x
-        const Z = area.z + z
+    for (let z = 0; z < a.d; z++) {
+      for (let x = 0; x < a.w; x++) {
+        const X = a.x + x
+        const Z = a.z + z
         const ch = x < p.width && z < p.depth ? p.at(x, z) : ' '
         for (let y = F; y < w.height; y++) {
           let id = w.AIR
@@ -222,14 +225,15 @@ export function setupHall(
     const l = layout()
     const p = getPlan()
     if (!l || !p || !inside()) return
+    const a = area()
     const cells = (test: (ch: string) => boolean) => {
       const out: Cell[] = []
-      for (let z = 0; z < p.depth; z++) for (let x = 0; x < p.width; x++) if (test(p.at(x, z))) out.push({ x: area.x + x, z: area.z + z })
+      for (let z = 0; z < p.depth; z++) for (let x = 0; x < p.width; x++) if (test(p.at(x, z))) out.push({ x: a.x + x, z: a.z + z })
       return out
     }
     const floors = l.look.floors
     shell = api.services.get('rooms:kit').build({
-      box: { x0: area.x, z0: area.z, w: p.width, d: p.depth },
+      box: { x0: a.x, z0: a.z, w: p.width, d: p.depth },
       floorY: cfg.floorY + 1,
       height: cfg.wallHeight,
       doors: cells((ch) => ch === 'D'),
@@ -243,7 +247,7 @@ export function setupHall(
         curtain: l.look.curtain,
         mat: l.look.mat,
       },
-      floorAt: (x, z) => floors[p.at(x - area.x, z - area.z)] ?? null,
+      floorAt: (x, z) => floors[p.at(x - a.x, z - a.z)] ?? null,
       builtIns: [
         { cells: cells((ch) => ch === 'F' || ch === 'B' || ch === 'O'), body: l.look.pedestal, top: l.look.pedestalTop, height: 1 },
         { cells: cells((ch) => ch === 'R'), body: l.look.desk, top: l.look.deskTop, height: 1 },
@@ -256,7 +260,8 @@ export function setupHall(
   api.hooks.tap('movement:blocked', (b, { x, y, z }) => {
     if (b) return b
     const p = getPlan()
-    if (!p || x < area.x || z < area.z || x >= area.x + p.width || z >= area.z + p.depth) return false
+    const a = area()
+    if (!p || x < a.x || z < a.z || x >= a.x + p.width || z >= a.z + p.depth) return false
     const l = local(x, z)
     return p.blocked.has(`${l.x},${l.z}`) && y > cfg.floorY && y <= cfg.floorY + cfg.wallHeight
   })
@@ -314,7 +319,8 @@ export function setupHall(
     const p = getPlan()
     if (!l || !p) return
     const top = cfg.floorY + 2 // on the pedestal
-    const center = { x: area.x + p.width / 2, z: area.z + p.depth / 2 }
+    const a = area()
+    const center = { x: a.x + p.width / 2, z: a.z + p.depth / 2 }
     const facing = (c: Cell) => Math.atan2(center.x - wx(c), center.z - wz(c))
     const still = (id: string, c: Cell, y: number, rot = facing(c)) => {
       const o = api.render.voxelModel(id)
@@ -373,7 +379,7 @@ export function setupHall(
     curator = null
     if (p.curator) {
       curator = api.render.rigModel(l.curator)
-      curator.position.set(area.x + p.curator.x, cfg.floorY + 2, area.z + p.curator.z)
+      curator.position.set(a.x + p.curator.x, cfg.floorY + 2, a.z + p.curator.z)
       curator.scale.setScalar(cfg.curatorScale)
       group.add(curator)
     }
@@ -495,7 +501,8 @@ export function setupHall(
     plan: getPlan,
     entrance: () => {
       const p = getPlan()
-      return p ? { x: area.x + p.spawn.x, y: cfg.floorY + 1, z: area.z + p.spawn.z, rotY: Math.PI } : null
+      const a = area()
+      return p ? { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI } : null
     },
     build,
     refresh: () => void (dirty = true),

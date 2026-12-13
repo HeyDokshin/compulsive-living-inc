@@ -6,29 +6,19 @@ import {
   BufferGeometry,
   Color,
   DataTexture,
-  DataUtils,
-  DirectionalLight,
-  EquirectangularReflectionMapping,
-  HalfFloatType,
-  LinearFilter,
   GridHelper,
-  HemisphereLight,
-  LightProbe,
+  LinearFilter,
   MathUtils,
   Mesh,
   NeutralToneMapping,
   NoToneMapping,
-  PCFShadowMap,
-  BasicShadowMap,
-  ShaderChunk,
-  PMREMGenerator,
-  PointLight,
-  RGBAFormat,
   RedFormat,
   Scene,
   Vector3,
   WebGLRenderer,
-  type WebGLCubeRenderTarget,
+  type DirectionalLight,
+  type HemisphereLight,
+  type LightProbe,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { TickContext } from '../types'
@@ -42,9 +32,9 @@ import { snowBuries, snowLift, snowUniforms, type SnowLook } from './snowCover'
 import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
-import { createLightState, sampleLight, type LightState } from './dayCycle'
-import { glowUniforms, gloomLights, lightsOn } from './glow'
-import { LAMP_STRIDE, LampList } from './lamps'
+import type { LightState } from './dayCycle'
+import { glowUniforms } from './glow'
+import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
@@ -54,25 +44,20 @@ import type { GlassView } from './glassShapes'
 import { collectGlass, glassLook, glassVars, liquidGlass } from '../ui/glass'
 import { FrameGovernor } from './frameGovernor'
 import { GpuStats } from './gpuStats'
-import { skyEquirect, skySH, type SkyLook } from './skyLight'
-import { inView, shadowHalf, type CullView } from './ViewCull'
-import { penumbraScale, withPcss } from './pcss'
+import { inView, type CullView } from './ViewCull'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
-import { MAX_LAMPS, weatherUniforms } from './surfaceWeather'
+import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import type { LandParams } from '../world/land/landMesher'
 import { swellAt } from '../world/land/swell'
 import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
+import { SceneLighting, type LightingUpdateContext } from './SceneLighting'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
 export type SurfaceRect = [number, number, number, number] | [number, number, number, number, number]
-
-/** Soft shadows (PCSS) live in the plain shadow branch: patched in once, before any shader compiles. */
-const PCSS_CHUNK = withPcss(ShaderChunk.shadowmap_pars_fragment)
-if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
 
 /** How far a pick ray reaches (blocks). */
 const PICK_REACH = 1200
@@ -87,10 +72,32 @@ export class Renderer {
   readonly scene = new Scene()
   readonly renderer: WebGLRenderer
   readonly iso: IsoCamera
-  readonly sun = new DirectionalLight()
-  readonly ambient = new HemisphereLight()
+  readonly lighting: SceneLighting
+  get sun(): DirectionalLight {
+    return this.lighting.sun
+  }
+  get ambient(): HemisphereLight {
+    return this.lighting.ambient
+  }
   /** Light from the whole sky (the HDR picture; the hemisphere light stands in otherwise). */
-  readonly probe = new LightProbe()
+  get probe(): LightProbe {
+    return this.lighting.probe
+  }
+  get lamps(): LampList {
+    return this.lighting.lamps
+  }
+  get adjustLight(): ((state: LightState, hour: number) => LightState) | undefined {
+    return this.lighting.adjustLight
+  }
+  set adjustLight(fn: ((state: LightState, hour: number) => LightState) | undefined) {
+    this.lighting.adjustLight = fn
+  }
+  get outdoors(): boolean {
+    return this.lighting.outdoors
+  }
+  setOutdoors(on: boolean): void {
+    this.lighting.outdoors = on
+  }
   private grid?: GridHelper
   private axes?: AxesHelper
   private resizeObserver: ResizeObserver
@@ -151,22 +158,13 @@ export class Renderer {
   ) {
     this.renderer = new WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
-    this.renderer.shadowMap.type = PCFShadowMap
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
     // asking the driver about errors waits for every shader: only while developing
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
     this.iso = new IsoCamera(cfg.camera)
-
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
-    const s = this.sun.shadow.camera
-    s.near = 1
-    s.far = 400
-    this.sun.shadow.bias = -0.00035
-    this.sun.shadow.normalBias = 0.035
-    this.scene.add(this.sun, this.sun.target, this.ambient, this.probe)
+    this.lighting = new SceneLighting(this.scene, this.renderer, cfg)
 
     this.atlas = new BlockAtlas()
     this.island = new ChunkRenderer(world, this.atlas, this.mesher)
@@ -225,11 +223,12 @@ export class Renderer {
    * Draw a room's own world instead of the island (null: back to the island). The island's meshes
    * stay, hidden; a room's are made fresh each time and thrown away when you leave.
    */
-  useSpace(world: VoxelWorld | null): void {
+  useSpace(world: VoxelWorld | null, outdoors = !world): void {
     if (this.active !== this.island) {
       this.active.dispose()
       this.active.group.removeFromParent()
     }
+    this.lighting.outdoors = outdoors
     this.world = world ?? this.island.world
     this.entityRenderer.world = this.world
     this.island.group.visible = !world
@@ -248,7 +247,7 @@ export class Renderer {
 
   /** Re-apply config values that are not read every frame. */
   applyConfig(): void {
-    const { render, light, debug } = this.cfg
+    const { render, debug } = this.cfg
     glowUniforms.uGlowColor.value.set(render.glow.color)
     const gi = this.cfg.fx.gi
     const gs = this.giSettings
@@ -268,31 +267,7 @@ export class Renderer {
     this.tmpColor.set(gi.boxColor)
     gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
     glowUniforms.uGlowWarm.value = render.glow.warm
-    this.renderer.shadowMap.enabled = render.shadows
-    this.sun.castShadow = render.shadows
-    // PCSS reads the shadow map as depth: the plain map type; otherwise hardware-filtered PCF
-    const type = render.softShadows && PCSS_CHUNK ? BasicShadowMap : PCFShadowMap
-    if (this.renderer.shadowMap.type !== type) {
-      this.renderer.shadowMap.type = type
-      this.scene.traverse((o) => {
-        const m = (o as Mesh).material
-        if (Array.isArray(m)) for (const x of m) x.needsUpdate = true
-        else if (m) m.needsUpdate = true
-      })
-    }
-    if (this.sun.shadow.mapSize.x !== render.shadowMapSize) {
-      this.sun.shadow.mapSize.set(render.shadowMapSize, render.shadowMapSize)
-      this.sun.shadow.map?.dispose() // re-created at the new size on the next frame
-      this.sun.shadow.map = null
-    }
-    if (!light.dayCycle) {
-      this.scene.background = new Color(render.background)
-      this.sun.color.set(light.sunColor)
-      this.sun.intensity = light.sunIntensity
-      this.ambient.color.set(light.skyColor)
-      this.ambient.groundColor.set(light.groundColor)
-      this.ambient.intensity = light.ambientIntensity
-    }
+    this.lighting.applyConfig()
 
     // Character look: rebuild every view when it changes.
     const look = render.characters
@@ -411,7 +386,7 @@ export class Renderer {
     const wm = this.island.roundWaterMaterial
     wm.roughness = wa.roughness
     wm.envMapIntensity = wa.reflectionStrength
-    this.skyEnvKey = '' // redraw the reflected sky
+    this.lighting.resetReflections() // redraw the reflected sky
     if (debug.showChunks !== this.last.borders) {
       this.last.borders = debug.showChunks
       this.island.setBorders(debug.showChunks)
@@ -438,7 +413,6 @@ export class Renderer {
       this.renderer.toneMappingExposure = style.exposure
     }
     if (!fx.dynamic.enabled && this.governor.scale !== 1) this.governor.reset()
-    this.sun.shadow.intensity = style.shadowStrength
     styleUniforms.uWaterSpeed.value = style.waterSpeed
     const dense = this.basePixelRatio() > 1.5
     this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
@@ -503,9 +477,7 @@ export class Renderer {
   /** Values from the previous applyConfig, to skip expensive work when nothing changed. */
   private last = { mesh: '', borders: false, ratio: 0, look: '', w: 0, h: 0, resizeRatio: 0, resizePipe: '' }
   private tmpColor = new Color()
-  private lightState = createLightState()
-  /** Per-frame light adjustment (the engine routes it through the `light:adjust` hook — weather). */
-  adjustLight?: (state: LightState, hour: number) => LightState
+  private lightingCtx?: LightingUpdateContext
 
   /** Engine system, start of each tick: remember transforms so rendering can interpolate. */
   snapshot(): void {
@@ -594,7 +566,9 @@ export class Renderer {
     this.entityRenderer.focusX = this.iso.target.x
     this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.lamps = this.lamps
-    this.entityRenderer.lampGlow = this.active === this.island ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
+    const outdoors = this.lighting.outdoors
+    const onIsland = this.active === this.island
+    this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.render(ctx)
     this.active.cull()
     // layers, not `visible`: the owner decides whether a surface is shown at all
@@ -613,20 +587,31 @@ export class Renderer {
       this.detail.update(ppb, this.detailSettings, ctx.dt)
     }
     this.active.update(this.iso.target.x, this.iso.target.z)
-    this.updateLight(ctx.dt)
-    this.updateLamps()
+    const lc = (this.lightingCtx ??= {
+      dt: ctx.dt,
+      cull: this.cull,
+      target: this.iso.target,
+      cameraQuat: this.iso.camera.quaternion,
+      pipeline: this.pipeline,
+      hdr: this.hdr,
+      waterMaterial: this.island.roundWaterMaterial,
+    })
+    lc.dt = ctx.dt
+    lc.pipeline = this.pipeline
+    lc.hdr = this.hdr
+    lc.waterMaterial = this.island.roundWaterMaterial
+    this.lighting.update(lc)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
-    const onIsland = this.active === this.island
-    if (onIsland) this.gi.update(ctx.dt, this.sunDir, this.giSettings)
+    if (onIsland) this.gi.update(ctx.dt, this.lighting.sunDir, this.giSettings)
     const at = giUniforms.uCloudAt.value
     const drift = ctx.dt * styleUniforms.uWind.value
     at.set(at.x + drift, at.y + drift * 0.35)
-    giUniforms.uClouds.value = onIsland ? this.clouds : 0
-    const strength = 1 - (onIsland ? this.overcast * this.cfg.style.overcastMute : 0)
+    giUniforms.uClouds.value = outdoors ? this.clouds : 0
+    const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else this.postfx.mute(strength, this.cfg.style)
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
-    weatherUniforms.uWeatherOn.value = onIsland ? 1 : 0
+    weatherUniforms.uWeatherOn.value = outdoors ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
@@ -1004,9 +989,7 @@ export class Renderer {
     this.hdr?.dispose()
     this.glass.dispose()
     liquidGlass.value = false
-    this.skyEnv?.dispose()
-    this.skyPicture.dispose()
-    this.pmrem?.dispose()
+    this.lighting.dispose()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
     this.mesher.dispose()
@@ -1014,262 +997,6 @@ export class Renderer {
     this.resizeObserver.disconnect()
     this.renderer.dispose()
     this.renderer.domElement.remove()
-  }
-
-  /** Sun/moon direction and colors: from the day-cycle curve, or the static light settings. */
-  private updateLight(dt: number): void {
-    const light = this.cfg.light
-    let dir: [number, number, number]
-    let gloom = 0
-    if (light.dayCycle) {
-      if (light.timeSpeed > 0) light.time = (light.time + light.timeSpeed * dt) % 24
-      let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation)
-      if (this.adjustLight) st = this.adjustLight(st, light.time)
-      gloom = st.gloom
-      this.sun.color.copy(st.sun)
-      this.sun.intensity = st.sunIntensity
-      this.ambient.color.copy(st.sky)
-      this.ambient.groundColor.copy(st.ground)
-      this.ambient.intensity = st.ambient
-      if (this.scene.background instanceof Color) this.scene.background.copy(st.background)
-      else this.scene.background = st.background.clone()
-      dir = st.dir
-      const sky = terrainUniforms.uPuddleSky.value
-      // (greyer than the sky: at night its blue is too deep for a mirror)
-      const grey = (st.background.r + st.background.g + st.background.b) / 3
-      sky[0] = (st.background.r + grey) / 2
-      sky[1] = (st.background.g + grey) / 2
-      sky[2] = (st.background.b + grey) / 2
-      this.skyLight(st)
-    } else {
-      const az = MathUtils.degToRad(light.sunAzimuth)
-      const el = MathUtils.degToRad(light.sunElevation)
-      dir = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]
-      this.probe.intensity = 0
-    }
-    this.placeSun(dir)
-    // windows and lamps: lit in the evening outside, always in a room
-    const g = this.cfg.render.glow
-    glowUniforms.uGlow.value =
-      (this.active !== this.island
-        ? g.indoor
-        : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) * g.intensity
-  }
-
-  /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`), the frame forgets them. */
-  readonly lamps = new LampList()
-  private readonly bulbs: PointLight[] = []
-  private readonly lampPick = new Int32Array(8)
-  private readonly lampScore = new Float32Array(8)
-
-  /** Real lights for the lamps that matter most where the camera looks (in rooms, as many as the quality level has). */
-  private updateLamps(): void {
-    const c = this.cfg.render.lamps
-    // how many lights there are is part of every lit material's shader: while inside, the count stays
-    // the same (unused ones are dark), and on the island there are none
-    const want = this.active !== this.island ? Math.min(c.lights, this.lampPick.length) : 0
-    while (this.bulbs.length < want) {
-      const b = new PointLight(0xffffff, 0, 1, 2)
-      b.shadow.bias = -0.003
-      b.shadow.normalBias = 0.02
-      b.shadow.radius = 3
-      // a lamp's light sits inside its own shade: what is that close casts no shadow
-      b.shadow.camera.near = 0.5
-      b.visible = false
-      this.scene.add(b)
-      this.bulbs.push(b)
-    }
-    const t = this.iso.target
-    const outdoors = this.active === this.island
-    const n = this.lamps.choose(t.x, t.y, t.z, outdoors ? Math.min(c.lights, MAX_LAMPS) : want, this.lampPick, this.lampScore)
-    const d = this.lamps.data
-    // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
-    const lit = outdoors ? n : 0
-    weatherUniforms.uLampCount.value = lit
-    for (let i = 0; i < lit; i++) {
-      const o = this.lampPick[i]! * LAMP_STRIDE
-      const at = weatherUniforms.uLampAt.value
-      const color = weatherUniforms.uLampColor.value
-      const k = d[o + 6]! * c.outdoors
-      at[i * 4] = d[o]!
-      at[i * 4 + 1] = d[o + 1]!
-      at[i * 4 + 2] = d[o + 2]!
-      at[i * 4 + 3] = d[o + 7]!
-      color[i * 3] = d[o + 3]! * k
-      color[i * 3 + 1] = d[o + 4]! * k
-      color[i * 3 + 2] = d[o + 5]! * k
-    }
-    for (let i = 0; i < this.bulbs.length; i++) {
-      const b = this.bulbs[i]!
-      b.visible = i < want
-      const shadow = i < c.shadows && this.cfg.render.shadows
-      if (b.castShadow !== shadow) b.castShadow = shadow
-      if (shadow && b.shadow.mapSize.x !== c.shadowSize) {
-        b.shadow.mapSize.set(c.shadowSize, c.shadowSize)
-        b.shadow.map?.dispose()
-        b.shadow.map = null
-      }
-      if (i >= n) {
-        b.intensity = 0
-        continue
-      }
-      const o = this.lampPick[i]! * LAMP_STRIDE
-      b.position.set(d[o]!, d[o + 1]!, d[o + 2]!)
-      b.color.setRGB(d[o + 3]!, d[o + 4]!, d[o + 5]!)
-      b.intensity = d[o + 6]! * c.intensity
-      b.distance = d[o + 7]!
-      b.decay = c.decay
-      b.shadow.camera.far = b.distance
-    }
-    this.lamps.clear()
-  }
-
-  private sh = new Float32Array(27)
-  private skyLook: SkyLook = {
-    zenith: [0, 0, 0],
-    horizon: [0, 0, 0],
-    ground: [0, 0, 0],
-    sun: [0, 0, 0],
-    sunDir: [0, 1, 0],
-    intensity: 1,
-    horizonFalloff: 1,
-    glow: 0,
-    glowPower: 1,
-  }
-
-  /** The HDR picture's ambient: the whole sky as a light probe instead of the hemisphere light. */
-  private skyLight(st: LightState): void {
-    const sky = this.cfg.fx.sky
-    const on = this.pipeline === 'hdr' && sky.enabled
-    // both lights stay in the scene (another light count would recompile every material)
-    this.probe.intensity = on ? 1 : 0
-    // inside a room the sky outside doesn't show: no horizon colour, no glow, no air
-    const outside = this.active === this.island
-    if (!on) {
-      this.hdr?.setAir(st.background.r, st.background.g, st.background.b, outside)
-      return
-    }
-    this.ambient.intensity = 0
-    // outdoors the sun is the key light and the sky the fill: shadows read (the classic picture keeps the old balance)
-    if (outside) this.sun.intensity *= sky.sun
-    const k = outside ? sky.horizonMix : 0
-    const l = this.skyLook
-    for (let c = 0; c < 3; c++) {
-      const key = c === 0 ? 'r' : c === 1 ? 'g' : 'b'
-      l.zenith[c] = st.sky[key]
-      l.horizon[c] = st.sky[key] + (st.background[key] - st.sky[key]) * k
-      l.ground[c] = st.ground[key]
-      l.sun[c] = st.sun[key]
-    }
-    l.sunDir = st.dir
-    l.intensity = st.ambient * sky.intensity
-    l.horizonFalloff = sky.horizonFalloff
-    l.glow = outside ? sky.glow : 0
-    l.glowPower = sky.glowPower
-    skySH(l, this.sh)
-    const co = this.probe.sh.coefficients
-    for (let j = 0; j < 9; j++) co[j]!.set(this.sh[j * 3]!, this.sh[j * 3 + 1]!, this.sh[j * 3 + 2]!)
-    if (outside) this.skyReflection(l)
-    const air = l.intensity
-    this.hdr?.setAir(l.horizon[0] * air, l.horizon[1] * air, l.horizon[2] * air, outside)
-    // Soft atmospheric sun shafts: strongest during warm low-elevation golden hour / morning sun outdoors
-    const sunElev = st.dir[1]
-    const lowSun = Math.max(0, 1 - Math.abs(sunElev - 0.34) / 0.38)
-    const shaftStrength = outside && st.sunIntensity > 0.25 ? 0.14 * lowSun * Math.min(1, st.sunIntensity) : 0
-    // Project sun direction onto camera right/up for screen-space ray orientation
-    const camRight = this.tmpVec.set(1, 0, 0).applyQuaternion(this.iso.camera.quaternion)
-    const camUp = this.tmpVec2.set(0, 1, 0).applyQuaternion(this.iso.camera.quaternion)
-    const sdx = st.dir[0] * camRight.x + st.dir[1] * camRight.y + st.dir[2] * camRight.z
-    const sdy = st.dir[0] * camUp.x + st.dir[1] * camUp.y + st.dir[2] * camUp.z
-    this.hdr?.setSunShafts(st.sun.r, st.sun.g, st.sun.b, sdx || 0.7, sdy || 0.7, shaftStrength, styleUniforms.uTime.value)
-  }
-
-  /** The sky the water mirrors: a small picture of the same sky, prefiltered (PMREM) for rough reflections. */
-  private static readonly SKY_W = 64
-  private static readonly SKY_H = 32
-  private skyPixels = new Float32Array(Renderer.SKY_W * Renderer.SKY_H * 4)
-  private skyHalf = new Uint16Array(Renderer.SKY_W * Renderer.SKY_H * 4)
-  private skyPicture = (() => {
-    const t = new DataTexture(this.skyHalf, Renderer.SKY_W, Renderer.SKY_H, RGBAFormat, HalfFloatType)
-    t.mapping = EquirectangularReflectionMapping
-    t.magFilter = LinearFilter
-    t.minFilter = LinearFilter
-    return t
-  })()
-  private pmrem: PMREMGenerator | null = null
-  private skyEnv: WebGLCubeRenderTarget | null = null
-  private skyEnvKey = ''
-  private skyEnvAt = -Infinity
-
-  private skyReflection(l: SkyLook): void {
-    const wa = this.cfg.render.water
-    const wm = this.island.roundWaterMaterial
-    if (!wa.reflections) {
-      if (wm.envMap) {
-        wm.envMap = null
-        wm.needsUpdate = true
-      }
-      return
-    }
-    // the sky drifts slowly with the time of day: redraw at most every `SKY_EVERY` seconds, and only when it changed
-    const now = performance.now() / 1000
-    if (now - this.skyEnvAt < Renderer.SKY_EVERY && this.skyEnvKey !== '') return
-    const key = skyKey(l)
-    if (key === this.skyEnvKey) return
-    this.skyEnvKey = key
-    this.skyEnvAt = now
-    // the picture holds radiance without the ambient's intensity: the water's envMapIntensity scales it
-    const px = skyEquirect(l, Renderer.SKY_W, Renderer.SKY_H, this.skyPixels)
-    const k = l.intensity
-    for (let i = 0; i < px.length; i++) this.skyHalf[i] = DataUtils.toHalfFloat(i % 4 === 3 ? 1 : px[i]! * k)
-    this.skyPicture.needsUpdate = true
-    this.pmrem ??= new PMREMGenerator(this.renderer)
-    const had = this.skyEnv
-    this.skyEnv = this.pmrem.fromEquirectangular(this.skyPicture, this.skyEnv ?? undefined)
-    if (wm.envMap !== this.skyEnv.texture) {
-      wm.envMap = this.skyEnv.texture
-      if (!had) wm.needsUpdate = true
-    }
-  }
-  private static readonly SKY_EVERY = 0.5
-
-  private tmpVec = new Vector3()
-  private tmpVec2 = new Vector3()
-  private sunRight = new Vector3()
-  private sunUp = new Vector3()
-  private sunDir = new Vector3()
-  private sunAt = new Vector3()
-
-  /**
-   * Point the sun at the picture. The shadow map covers only what is on screen (sharper, and far fewer
-   * things to draw into it) and moves in whole texels, so shadows don't crawl while walking.
-   */
-  private placeSun(dir: [number, number, number]): void {
-    const { render, style } = this.cfg
-    const half = shadowHalf(this.cull, render.shadowMargin, render.shadowRange)
-    const sc = this.sun.shadow.camera
-    if (sc.right !== half) {
-      sc.left = sc.bottom = -half
-      sc.right = sc.top = half
-      sc.updateProjectionMatrix()
-    }
-    const texel = (2 * half) / render.shadowMapSize
-    // PCSS: the radius carries texels of penumbra per unit of map depth; PCF: a fixed blur
-    this.sun.shadow.radius =
-      this.renderer.shadowMap.type === BasicShadowMap
-        ? penumbraScale(render.sunSize, sc.near, sc.far, half, render.shadowMapSize)
-        : Math.min(style.shadowSoftness * 4, style.shadowSoftness * (render.softnessTexel / texel))
-    const d = this.sunDir.set(dir[0], dir[1], dir[2]).normalize()
-    const right = this.sunRight.set(d.z, 0, -d.x)
-    if (right.lengthSq() < 1e-6) right.set(1, 0, 0)
-    right.normalize()
-    const up = this.sunUp.crossVectors(d, right)
-    const at = this.sunAt.copy(this.iso.target)
-    const r = at.dot(right)
-    const u = at.dot(up)
-    at.addScaledVector(right, Math.round(r / texel) * texel - r).addScaledVector(up, Math.round(u / texel) * texel - u)
-    this.sun.target.position.copy(at)
-    this.sun.position.copy(at).addScaledVector(d, 150)
   }
 
   private resize(): void {
@@ -1299,15 +1026,7 @@ export class Renderer {
   }
 }
 
-/** A coarse fingerprint of the sky's look: the reflection is redrawn only when it changes visibly. */
 /** A room's floor: crisp and level, its outline as straight as its walls. */
 function roomLand(m: { subdiv: number; ao: number }): LandParams {
   return { subdiv: m.subdiv, lip: 0.02, lipWidth: 0.2, lean: 0, foot: 0, turf: 0, turfMax: 0, shoreDrop: 0, shoreLean: 0, ao: m.ao }
-}
-
-function skyKey(l: SkyLook): string {
-  const q = (v: number) => Math.round(v * 64)
-  let s = ''
-  for (const a of [l.zenith, l.horizon, l.ground, l.sun]) s += `${q(a[0])},${q(a[1])},${q(a[2])};`
-  return s + `${q(l.sunDir[0])},${q(l.sunDir[1])},${q(l.sunDir[2])};${q(l.intensity)};${q(l.glow)}`
 }

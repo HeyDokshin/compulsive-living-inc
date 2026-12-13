@@ -173,6 +173,7 @@ export default definePlugin({
     api.config.onChange(() => (checkIn = 0))
     api.systems.add({
       id: 'calendar',
+      outdoors: true,
       phase: 'update',
       run: ({ dt }) => {
         if ((checkIn -= dt) > 0) return

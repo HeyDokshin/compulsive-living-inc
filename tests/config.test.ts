@@ -41,6 +41,23 @@ describe('ConfigService', () => {
     c.setFileData('p', { speed: 'fast' })
     expect(c.define('p', Schema, 'p').speed).toBe(2)
   })
+
+  it('batches setMany() into one validation/notification and isolates throwing listeners', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const c = new ConfigService()
+    const v = c.define('p', Schema, 'p')
+    let calls = 0
+    c.onChange('p', () => {
+      throw new Error('boom')
+    })
+    c.onChange('p', () => calls++)
+    c.setMany('p', { speed: 6, 'nested.on': false, 'nested.color': '#000' })
+    expect(v).toEqual({ speed: 6, nested: { on: false, color: '#000' } })
+    expect(calls).toBe(1)
+    expect(() => c.setMany('p', { speed: 99, 'nested.on': true })).toThrow()
+    expect(v.speed).toBe(6)
+    expect(v.nested.on).toBe(false)
+  })
 })
 
 describe('describeSchema', () => {

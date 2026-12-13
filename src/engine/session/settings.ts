@@ -403,16 +403,18 @@ function store(s: UserSettings): void {
 /** Push settings into the engine config (live). */
 export function applyUserSettings(game: Game, s = loadUserSettings()): void {
   try {
-    for (const [path, value] of Object.entries(effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics ?? {}))) game.config.set('engine', path, value)
-    game.config.set('engine', 'fx.dynamic.enabled', s.dynamicResolution)
-    game.config.set('engine', 'audio.master', s.master)
-    game.config.set('engine', 'audio.sfx', s.sfx)
-    game.config.set('engine', 'audio.ui', s.ui)
-    game.config.set('engine', 'audio.ambient', s.ambient)
-    game.config.set('engine', 'audio.music', s.music)
-    game.config.set('engine', 'audio.muted', s.muted)
-    game.config.set('engine', 'debug.showFps', s.showFps)
-    game.config.set('engine', 'camera.shake', s.cameraShake ? 1 : 0)
+    game.config.setMany('engine', {
+      ...effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics ?? {}),
+      'fx.dynamic.enabled': s.dynamicResolution,
+      'audio.master': s.master,
+      'audio.sfx': s.sfx,
+      'audio.ui': s.ui,
+      'audio.ambient': s.ambient,
+      'audio.music': s.music,
+      'audio.muted': s.muted,
+      'debug.showFps': s.showFps,
+      'camera.shake': s.cameraShake ? 1 : 0,
+    })
     uiPrefs.instantText.value = s.instantText
     setLocale(s.locale)
     document.documentElement.style.setProperty('--ui-zoom', String(s.uiScale))

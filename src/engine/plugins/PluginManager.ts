@@ -192,6 +192,10 @@ export class PluginManager<Api> {
         this.states.set(id, { state: 'loaded' })
         log.info(`loaded ${id}${def.version ? '@' + def.version : ''}`)
       } catch (e) {
+        scope.dispose()
+        this.scopes.delete(id)
+        const idx = this.order.indexOf(id)
+        if (idx >= 0) this.order.splice(idx, 1)
         this.states.set(id, { state: 'failed', reason: String(e instanceof Error ? e.message : e) })
         log.error(`start of "${id}" failed:`, e)
         console.error(e)

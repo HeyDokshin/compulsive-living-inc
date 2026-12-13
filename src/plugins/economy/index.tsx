@@ -86,14 +86,19 @@ export default definePlugin({
       bells,
       change,
       add: (n) => {
+        if (!Number.isFinite(n) || n <= 0) return
+        const amt = Math.round(n)
+        if (amt <= 0) return
         const before = bells.value
-        bells.value = Math.max(0, bells.value + Math.round(n))
+        bells.value = before + amt
         if (bells.value !== before) change.value = { amount: bells.value - before, key: ++key }
       },
       spend: (n) => {
-        if (n > bells.value) return false
-        bells.value -= Math.round(n)
-        if (n) change.value = { amount: -Math.round(n), key: ++key }
+        if (!Number.isFinite(n) || n <= 0) return false
+        const amt = Math.round(n)
+        if (amt <= 0 || amt > bells.value) return false
+        bells.value -= amt
+        change.value = { amount: -amt, key: ++key }
         return true
       },
     }
@@ -204,7 +209,10 @@ export default definePlugin({
       description: 'Кошелёк: bells (сколько) · bells 5000 (добавить)',
       usage: '[amount]',
       run: ([n]) => {
-        if (n) wallet.add(Number(n))
+        if (n) {
+          const v = Number(n)
+          if (Number.isFinite(v) && v > 0) wallet.add(v)
+        }
         return `${formatBells(bells.value)} свистулек`
       },
     })

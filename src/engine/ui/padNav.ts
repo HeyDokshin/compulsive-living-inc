@@ -37,14 +37,34 @@ const TOUCHED = 0.5
  * The gamepad being played: the one touched last (`current`, until another one is), preferring those
  * the browser understands — other things with sticks (a wheel, a headset) also report as gamepads.
  */
-export function pickPad<T extends PadLike>(pads: readonly (T | null | undefined)[], current: number | null): T | undefined {
-  const there = pads.filter((p): p is T => !!p?.connected)
-  const known = there.filter((p) => p.mapping === 'standard')
-  const list = known.length ? known : there
-  const now = list.find((p) => p.index === current)
-  const touched = (p: T) => p.buttons.some((b) => b.pressed) || p.axes.slice(0, 4).some((a) => Math.abs(a) > TOUCHED)
-  if (now && touched(now)) return now
-  return list.find(touched) ?? now ?? list[0]
+export function pickPad<T extends PadLike>(pads: ArrayLike<T | null | undefined>, current: number | null): T | undefined {
+  const touched = (p: T) => {
+    for (let i = 0; i < p.buttons.length; i++) if (p.buttons[i]?.pressed) return true
+    const axLen = Math.min(4, p.axes.length)
+    for (let i = 0; i < axLen; i++) if (Math.abs(p.axes[i] ?? 0) > TOUCHED) return true
+    return false
+  }
+  let hasKnown = false
+  let cur: T | undefined
+  let first: T | undefined
+  let firstTouched: T | undefined
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i]
+    if (p?.connected && p.mapping === 'standard') {
+      hasKnown = true
+      break
+    }
+  }
+  for (let i = 0; i < pads.length; i++) {
+    const p = pads[i]
+    if (!p?.connected) continue
+    if (hasKnown && p.mapping !== 'standard') continue
+    if (!first) first = p
+    if (p.index === current) cur = p
+    if (!firstTouched && touched(p)) firstTouched = p
+  }
+  if (cur && touched(cur)) return cur
+  return firstTouched ?? cur ?? first
 }
 
 /** The box closest to where the choice was, or -1: what was chosen is gone. */

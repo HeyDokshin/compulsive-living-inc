@@ -266,6 +266,7 @@ export default definePlugin({
     }
     api.systems.add({
       id: 'walk',
+      outdoors: true,
       phase: 'update',
       run: ({ dt }) => {
         if (!walks.size) return

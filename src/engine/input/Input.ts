@@ -58,6 +58,8 @@ export class Input {
   private detach: Dispose = () => {}
   private pressFn?: (code: string) => void
   private padDown = new Set<string>()
+  private padNext = new Set<string>()
+  private padSuppress = new Set<string>()
   /** The gamepad being played (its index). */
   private pad: number | null = null
   /** How a direction held in a menu goes on (s). */
@@ -155,7 +157,13 @@ export class Input {
     if (this.held.has(action)) return
     this.held.add(action)
     this.heldPressed.add(action)
-    for (const fn of [...(this.listeners.get(action) ?? [])]) fn()
+    for (const fn of [...(this.listeners.get(action) ?? [])]) {
+      try {
+        fn()
+      } catch (e) {
+        console.error(`[input] action "${action}" listener failed`, e)
+      }
+    }
   }
 
   /** Zoom factor from pinching since the last call (1 = none). */
@@ -220,9 +228,27 @@ export class Input {
     this.pressed.clear()
     this.held.clear()
     this.heldPressed.clear()
+    for (const code of this.padDown) this.padSuppress.add(code)
     this.padDown.clear()
+    this.repeater.hold(null, 0)
     this.stick.x = this.stick.y = 0
     this.look.x = this.look.y = 0
+  }
+
+  private handlePadLost(goneIndex?: number): void {
+    if (goneIndex !== undefined && this.pad !== null && goneIndex !== this.pad) return
+    if (goneIndex !== undefined && this.pad === null && this.device.value !== 'gamepad') return
+    const wasPad = this.pad !== null
+    this.pad = null
+    for (const code of this.padDown) this.down.delete(code)
+    this.padDown.clear()
+    this.padSuppress.clear()
+    this.repeater.hold(null, 0)
+    this.stick.x = this.stick.y = 0
+    this.look.x = this.look.y = 0
+    if ((!wasPad && this.device.value !== 'gamepad') || this.device.value !== 'gamepad') return
+    this.setDevice('keyboard')
+    this.onPadLost?.()
   }
 
   /**
@@ -231,28 +257,54 @@ export class Input {
    */
   pollGamepad(): void {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []
-    const pad = pickPad([...pads], this.pad)
+    const prevPad = this.pad
+    const pad = pickPad(pads, prevPad)
+    if (prevPad !== null && !pad) {
+      this.handlePadLost()
+      return
+    }
     this.pad = pad?.index ?? null
     this.stick.x = this.stick.y = this.look.x = this.look.y = 0
-    const now = new Set<string>()
+    const now = this.padNext
+    now.clear()
+    let way: string | null = null
     if (pad) {
       const [ax = 0, ay = 0, bx = 0, by = 0] = pad.axes
       this.readStick(this.stick, ax, ay)
       this.readStick(this.look, bx, by)
-      pad.buttons.forEach((b, i) => b.pressed && now.add(`Pad${i}`))
+      for (let i = 0; i < pad.buttons.length; i++) {
+        if (!pad.buttons[i]?.pressed) continue
+        const code = `Pad${i}`
+        now.add(code)
+        if (i >= 12 && i <= 15) way = code
+      }
     }
     // The stick also works as a d-pad in menus: one press each time it is pushed.
     const { x, y } = this.stick
-    if (Math.abs(x) > 0.6 && Math.abs(x) >= Math.abs(y)) now.add(x > 0 ? 'StickRight' : 'StickLeft')
-    else if (Math.abs(y) > 0.6) now.add(y > 0 ? 'StickDown' : 'StickUp')
+    if (Math.abs(x) > 0.6 && Math.abs(x) >= Math.abs(y)) {
+      way = x > 0 ? 'StickRight' : 'StickLeft'
+      now.add(way)
+    } else if (Math.abs(y) > 0.6) {
+      way = y > 0 ? 'StickDown' : 'StickUp'
+      now.add(way)
+    }
     // The right one as two buttons (mostly sideways: up and down tilt the camera).
     if (Math.abs(this.look.x) > 0.6 && Math.abs(this.look.x) > Math.abs(this.look.y)) now.add(this.look.x > 0 ? 'LookRight' : 'LookLeft')
-    for (const code of now) if (!this.padDown.has(code)) this.pressFn?.(code)
+    for (const code of this.padSuppress) {
+      if (!now.has(code)) this.padSuppress.delete(code)
+    }
+    for (const code of now) {
+      if (this.padSuppress.has(code)) continue
+      if (!this.padDown.has(code)) this.pressFn?.(code)
+    }
     for (const code of this.padDown) if (!now.has(code)) this.down.delete(code)
+    if (this.padSuppress.size > 0) {
+      for (const code of this.padSuppress) now.delete(code)
+    }
+    this.padNext = this.padDown
     this.padDown = now
     // held, a direction goes on through a menu (the game itself sees one press)
-    let way: string | null = null
-    for (const code of now) if (/^Stick|^Pad1[2-5]$/.test(code)) way = code
+    if (way && this.padSuppress.has(way)) way = null
     if (this.repeater.hold(way, performance.now() / 1000)) this.taken(way!)
   }
 
@@ -281,7 +333,13 @@ export class Input {
         this.pressed.add(code)
         for (const [action, fns] of this.listeners) {
           if (this.keysOf(action).includes(code)) {
-            for (const fn of [...fns]) fn()
+            for (const fn of [...fns]) {
+              try {
+                fn()
+              } catch (err) {
+                console.error(`[input] action "${action}" listener failed`, err)
+              }
+            }
             e?.preventDefault()
           }
         }
@@ -355,16 +413,7 @@ export class Input {
       if (document.hidden) blur()
     }
     const padLost = (e: Event) => {
-      const gone = (e as GamepadEvent).gamepad?.index
-      if (gone !== undefined && gone !== this.pad) return
-      this.pad = null
-      for (const code of this.padDown) this.down.delete(code)
-      this.padDown.clear()
-      this.stick.x = this.stick.y = 0
-      this.look.x = this.look.y = 0
-      if (this.device.value !== 'gamepad') return
-      this.setDevice('keyboard')
-      this.onPadLost?.()
+      this.handlePadLost((e as GamepadEvent).gamepad?.index)
     }
     const mm = (e: MouseEvent) => {
       this.pointer.x = e.clientX

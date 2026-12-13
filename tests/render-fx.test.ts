@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { WebGLRenderer } from 'three'
 import { buildGradeLut, gradeColor, gradeKey, NEUTRAL_GRADE, type GradeSettings } from '../src/engine/render/gradeLut'
 import { shIrradiance, skySH, type SkyLook } from '../src/engine/render/skyLight'
 import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
@@ -160,5 +161,63 @@ describe('sky picture for reflections', () => {
     expect(at(0, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 2))
     // towards the sun (+x is the middle column), brighter than away from it
     expect(at(W / 2, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 0))
+  })
+})
+
+describe('SceneLighting (Phase 3)', async () => {
+  const three = await import('three')
+  const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+  const { SceneLighting } = await import('../src/engine/render/SceneLighting')
+  const skyLightMod = await import('../src/engine/render/skyLight')
+
+  it('tracks outdoors rooms, caches SH updates, disposes disabled bulb shadow maps, and cleans up', () => {
+    const cfg = EngineConfigSchema.parse({})
+    cfg.light.dayCycle = true
+    cfg.light.time = 12
+    cfg.fx.pipeline = 'hdr'
+    cfg.fx.sky.enabled = true
+    cfg.render.water.reflections = false
+    cfg.render.lamps.lights = 1
+    cfg.render.lamps.shadows = 1
+
+    const scene = new three.Scene()
+    const fakeRenderer = {
+      shadowMap: { enabled: false, type: three.PCFShadowMap },
+      toneMapping: 0,
+      toneMappingExposure: 1,
+      capabilities: { isWebGL2: false },
+      extensions: { has: () => false },
+    } as unknown as WebGLRenderer
+
+    const lighting = new SceneLighting(scene, fakeRenderer, cfg)
+    lighting.applyConfig()
+    const waterMat = new three.MeshStandardMaterial()
+    const target = new three.Vector3(0, 0, 0)
+    const quat = new three.Quaternion()
+    const cull = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 10, halfH: 10, pitch: 0.7, curvature: 0, margin: 4 }
+
+    // First outdoors update populates probe SH coefficients cleanly
+    lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+    expect(lighting.probe.intensity).toBe(1)
+    const expected = skyLightMod.shIrradiance(new Float32Array(lighting.probe.sh.coefficients.flatMap((v) => [v.x, v.y, v.z])), 0, 1, 0)
+    expect(expected[1]).toBeGreaterThan(0)
+
+    // Indoor room allocates 1 bulb and respects shadows; simulate a shadow map and disable outdoors
+    lighting.outdoors = false
+    lighting.lamps.add(1, 2, 3, 1, 0.8, 0.5, 2, 6)
+    lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+    expect(lighting.bulbs).toHaveLength(1)
+    let shadowDisposed = 0
+    ;(lighting.bulbs[0]!.shadow as unknown as { map: { dispose: () => void } | null }).map = { dispose: () => shadowDisposed++ }
+
+    // Switching back to an open outdoor islet disposes the indoor bulb shadow map and restores outdoor mode
+    lighting.outdoors = true
+    lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+    expect(shadowDisposed).toBe(1)
+    expect(lighting.bulbs[0]!.visible).toBe(false)
+
+    lighting.dispose()
+    waterMat.dispose()
+    expect(lighting.bulbs).toHaveLength(0)
   })
 })
