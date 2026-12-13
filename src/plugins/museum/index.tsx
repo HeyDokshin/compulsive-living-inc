@@ -27,6 +27,17 @@ import {
   type ThematicExhibitDef,
 } from './exhibits'
 import { ALL_HALL_IDS, HALL_ID, HallConfig, setupHall } from './interior'
+import {
+  claimResearchReward,
+  freshResearchState,
+  isChainComplete,
+  loadResearchState,
+  recordResearchEvent,
+  ResearchChainSchema,
+  type ResearchChainDef,
+  type ResearchEventKind,
+  type ResearchState,
+} from './research'
 
 declare module '@sdk' {
   interface Components {
@@ -36,17 +47,21 @@ declare module '@sdk' {
     'museum:donations': Donations
     'museum:archive': MuseumArchive
     'museum:exhibits': MuseumExhibits
+    'museum:research': MuseumResearch
   }
   interface Registries {
     'museum:dialogue': DialogueDef
     'museum:archive': ArchiveEntryDef
     'museum:exhibits': ThematicExhibitDef
+    'museum:research': ResearchChainDef
   }
   interface GameEvents {
     'museum:donated': { id: string; kind: string }
     'museum:archive_unlocked': { id: string; speciesId: string }
     'museum:archive_claimed': { id: string; bells: number }
     'museum:exhibit_claimed': { id: string; bells: number }
+    'museum:research_step': { stepId: string; artifactId?: string }
+    'museum:research_claimed': { stepId: string; bells: number }
   }
 }
 
@@ -68,6 +83,14 @@ export interface MuseumExhibits {
   isComplete(id: string): boolean
   isClaimed(id: string): boolean
   claim(id: string): { claimed: boolean; bells: number }
+  readonly version: ReadonlySignal<number>
+}
+
+export interface MuseumResearch {
+  chains(): ResearchChainDef[]
+  state(): ResearchState
+  isComplete(chainId: string): boolean
+  claim(stepId: string): { claimed: boolean; bells: number }
   readonly version: ReadonlySignal<number>
 }
 
@@ -129,10 +152,13 @@ export default definePlugin({
     const version = signal(0)
     const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
     const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema as never)
+    const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema as never)
     let archiveState: ArchiveState = freshArchive()
     let exhibitState: ExhibitRewardState = freshExhibitState()
+    let researchState: ResearchState = freshResearchState()
     const archiveVersion = signal(0)
     const exhibitVersion = signal(0)
+    const researchVersion = signal(0)
 
     const archiveEntries = () => archiveReg.all()
     const isArchiveUnlocked = (id: string) => id in archiveState.unlocked
@@ -167,6 +193,29 @@ export default definePlugin({
       return res
     }
 
+    const allChains = () => researchReg.all()
+    const advanceResearch = (event: ResearchEventKind, tags: readonly string[]) => {
+      const res = recordResearchEvent(researchState, allChains(), event, tags, api.time.dayIndex)
+      if (!res.completedSteps.length && !res.unlockedArtifacts.length) return
+      researchVersion.value++
+      for (const step of res.completedSteps) api.events.emit('museum:research_step', { stepId: step.id, artifactId: step.artifactId })
+    }
+    const claimResearch = (stepId: string): { claimed: boolean; bells: number } => {
+      const res = claimResearchReward(researchState, allChains(), stepId, api.time.dayIndex)
+      if (!res.claimed) return res
+      if (res.bells > 0 && api.services.has('economy:wallet')) {
+        api.services.get('economy:wallet').add(res.bells)
+        api.audio.play('economy:coins')
+      }
+      researchVersion.value++
+      api.events.emit('museum:research_claimed', { stepId, bells: res.bells })
+      return res
+    }
+    api.events.on('museum:donated', ({ id, kind }) => advanceResearch('museum:donated', [id, kind]))
+    api.events.on('expeditions:arrived', ({ place }) => advanceResearch('expeditions:arrived', [place]))
+    api.events.on('expeditions:note', ({ note }) => advanceResearch('expeditions:note', [note]))
+    api.events.on('expeditions:finished', ({ place }) => advanceResearch('expeditions:finished', [place]))
+
     api.services.provide('museum:donations', { has: (id) => donated.has(id), version })
     api.services.provide('museum:archive', {
       entries: archiveEntries,
@@ -181,6 +230,16 @@ export default definePlugin({
       isClaimed: isExhibitClaimed,
       claim: claimExhibit,
       version: exhibitVersion,
+    })
+    api.services.provide('museum:research', {
+      chains: allChains,
+      state: () => researchState,
+      isComplete: (chainId) => {
+        const c = researchReg.get(chainId)
+        return !!c && isChainComplete(researchState, c)
+      },
+      claim: claimResearch,
+      version: researchVersion,
     })
     const hall = setupHall(api, cfg.hall, {
       donated: (id) => donated.has(id),
@@ -231,6 +290,17 @@ export default definePlugin({
       },
       'exhibits',
     )
+    api.save.register<ResearchState>(
+      {
+        version: 1,
+        save: () => researchState,
+        load: (data) => {
+          researchState = loadResearchState(data)
+          researchVersion.value++
+        },
+      },
+      'research',
+    )
 
     // --- placing the building ------------------------------------------------------------------
     const museumEntity = () => {
@@ -260,9 +330,11 @@ export default definePlugin({
         donated.clear()
         archiveState = freshArchive()
         exhibitState = freshExhibitState()
+        researchState = freshResearchState()
         version.value++
         archiveVersion.value++
         exhibitVersion.value++
+        researchVersion.value++
       } else {
         reconcileArchive(archiveState, archiveEntries(), donated)
       }
@@ -369,6 +441,10 @@ export default definePlugin({
             isExhibitClaimed,
             claimExhibit,
             exhibitVersion: () => exhibitVersion.value,
+            researchChains: allChains,
+            researchState: () => researchState,
+            claimResearch,
+            researchVersion: () => researchVersion.value,
             enterHall,
             unknownFossil: cfg.unknownFossil,
             setTalking: hall.setTalking,
