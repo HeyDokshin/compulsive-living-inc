@@ -172,3 +172,98 @@ describe('museum living memory archive pilot (HEY-21)', async () => {
     expect(bells).toBe(pilot.reward.bells)
   })
 })
+
+describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
+  const { claimExhibitReward, displayedSpecies, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
+    await import('../src/plugins/museum/exhibits')
+
+  const layoutFile = JSON5.parse(readFileSync(new URL('../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+    entries: Array<{ id: string; rows: string[] }>
+  }
+  const exhibitsFile = JSON5.parse(readFileSync(new URL('../content/museum/museum.exhibits.json5', import.meta.url), 'utf8')) as {
+    entries: unknown[]
+  }
+  const allSpecies = [
+    ...(
+      JSON5.parse(readFileSync(new URL('../content/collection/collection.species.json5', import.meta.url), 'utf8')) as {
+        entries: Array<{ id: string; rarity?: number }>
+      }
+    ).entries,
+    ...(
+      JSON5.parse(readFileSync(new URL('../content/expeditions/collection.species.json5', import.meta.url), 'utf8')) as {
+        entries: Array<{ id: string; rarity?: number }>
+      }
+    ).entries,
+    ...(
+      JSON5.parse(readFileSync(new URL('../content/minerals/collection.species.json5', import.meta.url), 'utf8')) as {
+        entries: Array<{ id: string; rarity?: number }>
+      }
+    ).entries,
+  ]
+  const speciesById = new Map(allSpecies.map((s) => [s.id, s]))
+
+  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits and 12 thematic exhibit slots', () => {
+    expect(EXTRA_HALLS.length).toBe(2)
+    const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
+    expect(exhibits.length).toBe(12)
+    expect(new Set(exhibits.map((e) => e.id)).size).toBe(12)
+
+    for (const hall of EXTRA_HALLS) {
+      const def = layoutFile.entries.find((e) => e.id === hall.id)
+      expect(def).toBeDefined()
+      const plan = parseHall(def!.rows)
+      expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
+      expect(plan.doors.length).toBeGreaterThanOrEqual(1)
+      expect(plan.desks.length).toBeGreaterThanOrEqual(1)
+      expect(plan.blocked.has(`${Math.floor(plan.spawn.x)},${Math.floor(plan.spawn.z)}`)).toBe(false)
+
+      const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
+      expect(hallExhibits.length).toBe(6)
+      expect(plan.slots.archive.length).toBeGreaterThanOrEqual(hallExhibits.length)
+      expect(new Set(hallExhibits.map((e) => e.slotIndex)).size).toBe(hallExhibits.length)
+    }
+  })
+
+  it('ensures every exhibit can be completed with common reproducible species (rarity <= 2) and claims rewards once', () => {
+    const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
+    const donated = new Set<string>()
+    const state = freshExhibitState()
+
+    for (const ex of exhibits) {
+      // Every species in the exhibit exists and is common (rarity <= 2)
+      for (const sid of ex.speciesIds) {
+        const s = speciesById.get(sid)
+        expect(s).toBeDefined()
+        expect(s!.rarity ?? 1).toBeLessThanOrEqual(2)
+      }
+      expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(false)
+      expect(displayedSpecies(ex, (id) => donated.has(id))).toBeNull()
+
+      // Donate the first common species: exhibit displays & becomes claimable
+      donated.add(ex.speciesIds[0]!)
+      expect(displayedSpecies(ex, (id) => donated.has(id))).toBe(ex.speciesIds[0])
+      expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(true)
+
+      const c1 = claimExhibitReward(state, exhibits, ex.id, (id) => donated.has(id), 10)
+      expect(c1).toEqual({ claimed: true, bells: ex.reward.bells })
+      expect(claimExhibitReward(state, exhibits, ex.id, (id) => donated.has(id), 10)).toEqual({ claimed: false, bells: 0 })
+    }
+
+    // Reloading state preserves claimed rewards and prevents duplicate payouts
+    const reloaded = loadExhibitState(JSON.parse(JSON.stringify(state)))
+    expect(claimExhibitReward(reloaded, exhibits, exhibits[0]!.id, (id) => donated.has(id), 11)).toEqual({ claimed: false, bells: 0 })
+  })
+
+  it('reopens a save made inside either new museum hall', () => {
+    for (const hall of EXTRA_HALLS) {
+      const a = new Interiors()
+      a.setSize(hall.id, 18, 16)
+      a.enter(hall.id, { x: 10, y: 2, z: 12, rotY: 0 })
+      const b = new Interiors()
+      b.setSize(hall.id, 18, 16)
+      b.load(a.save())
+      expect(b.current).toBe(hall.id)
+      expect(b.exit()).toEqual({ x: 10, y: 2, z: 12, rotY: 0 })
+    }
+  })
+})
