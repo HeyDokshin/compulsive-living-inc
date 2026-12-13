@@ -159,7 +159,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.weatherDetail': 1,
     'render.terrain.detailSize': 256,
     'render.terrain.detailNormals': true,
-    'render.terrain.snowGlint': 1.4,
+    'render.terrain.snowGlint': 1.7,
     'render.models.style': 'auto',
     'render.lodDistance': 12,
     'render.vegetation.density': 0.6,
