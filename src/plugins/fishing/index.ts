@@ -9,6 +9,7 @@ import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sd
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
+import { pickWaterFleeTarget, shouldScareByPlayer } from './swim'
 
 const Config = z.object({
   maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max shadows', step: 1 }),
@@ -53,6 +54,10 @@ const Config = z.object({
    * and the soft rim (share of its length). */
   shadowWidth: z.number().min(0.2).max(2.5).default(1.3).meta({ label: 'shadow width', step: 0.01 }),
   shadowFeather: z.number().min(0).max(0.2).default(0.05).meta({ label: 'shadow feather', step: 0.005 }),
+  /** A running player scares nearby fish within this many blocks (walking/standing does not). */
+  runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
+  /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
+  scareCooldown: z.number().min(0).max(5).default(0.6).meta({ label: 'scare cooldown (s)', step: 0.1 }),
 })
 type Config = z.infer<typeof Config>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
@@ -77,6 +82,7 @@ interface Fish {
   /** Shadow length (blocks) and visibility 0…1 (fades in when it appears, out when it flees). */
   len: number
   fade: number
+  scareCooldown: number
 }
 
 interface Cast {
@@ -247,6 +253,7 @@ export default definePlugin({
         bump: 0,
         len,
         fade: 0,
+        scareCooldown: cfg.scareCooldown,
       }
       fish.push(f)
       return f
@@ -329,12 +336,15 @@ export default definePlugin({
     api.events.on('session:started', () => endCast())
     api.events.on('interior:changed', () => endCast())
 
-    const scare = (f: Fish | null) => {
-      if (!f) return
+    const scare = (f: Fish | null, awayFrom?: { x: number; z: number }) => {
+      if (!f || f.state === 'flee') return
       f.state = 'flee'
-      f.heading += Math.PI
-      f.tx = f.x + Math.sin(f.heading) * 6
-      f.tz = f.z + Math.cos(f.heading) * 6
+      f.scareCooldown = cfg.scareCooldown
+      const away = awayFrom ? Math.atan2(f.x - awayFrom.x, f.z - awayFrom.z) : f.heading + Math.PI
+      const target = pickWaterFleeTarget(f.x, f.z, away, 6, (cx, cz) => water().kindAt(cx, cz) === f.kind)
+      f.heading = target.heading
+      f.tx = target.x
+      f.tz = target.z
       fx.ripple(f.x, f.y + 0.24, f.z, 1.3, 0.7)
       api.fx.burst('core:splash', { x: f.x, y: f.y + 0.18, z: f.z }, { amount: 0.45, scale: 0.6 })
     }
@@ -474,12 +484,18 @@ export default definePlugin({
           if (fish.length < cfg.maxFish) spawnFish(px, pz)
         }
 
+        const gait = p.player?.gait
         for (let i = fish.length - 1; i >= 0; i--) {
           const f = fish[i]!
+          if (f.scareCooldown > 0) f.scareCooldown = Math.max(0, f.scareCooldown - dt)
           const far = Math.hypot(f.x - px, f.z - pz) > cfg.radius * 1.4
           if (far && f !== cast?.fish) {
             removeFish(f)
             continue
+          }
+          if (f.state !== 'flee' && shouldScareByPlayer(f.x, f.z, px, pz, gait, { runRadius: cfg.runScareRadius, walkRadius: 0 }, f.scareCooldown)) {
+            if (cast?.fish === f) cast.fish = null
+            scare(f, { x: px, z: pz })
           }
           if (f.state === 'swim') {
             if (f.rest > 0) f.rest -= dt

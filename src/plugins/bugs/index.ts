@@ -6,6 +6,7 @@
  * from three. A missed swing scares the ones around. Bugs are not saved — new ones keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { bugFleeModeForPlace, shouldScareBug, type BugFleeMode } from './behavior'
 
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Three = PluginApi['render']['three']
@@ -17,10 +18,12 @@ const Config = z.object({
   spawnEvery: z.number().min(0.1).max(30).default(1.6).meta({ label: 'spawn every (s)', step: 0.1 }),
   /** Bugs never appear closer than this to the player. */
   minSpawnDistance: z.number().min(0).max(20).default(5).meta({ label: 'min spawn distance', step: 0.5 }),
-  /** A walking player scares bugs closer than this (blocks); sneaking never does. */
-  walkScareRadius: z.number().min(0).max(10).default(0.45).meta({ label: 'scare radius: walking', step: 0.1 }),
+  /** A walking player scares bugs closer than this (blocks); 0 means walking/standing does not spook bugs. */
+  walkScareRadius: z.number().min(0).max(10).default(0).meta({ label: 'scare radius: walking', step: 0.1 }),
   /** A running player scares bugs closer than this (blocks). */
-  runScareRadius: z.number().min(0).max(10).default(2.4).meta({ label: 'scare radius: running', step: 0.1 }),
+  runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
+  /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
+  scareCooldown: z.number().min(0).max(5).default(0.6).meta({ label: 'scare cooldown (s)', step: 0.1 }),
   /** A missed net swing scares bugs this close (blocks). */
   missScareRadius: z.number().min(0).max(10).default(2.5).meta({ label: 'scare radius: miss', step: 0.1 }),
   /** The net catches bugs this close to the swing point in front of the player. */
@@ -61,6 +64,8 @@ interface Bug {
   life: number
   flying: boolean
   fleeing: number
+  fleeMode: BugFleeMode
+  scareCooldown: number
 }
 
 export default definePlugin({
@@ -213,6 +218,8 @@ export default definePlugin({
           life: cfg.lifeMin + Math.random() * Math.max(0, cfg.lifeMax - cfg.lifeMin),
           flying: place === 'air',
           fleeing: 0,
+          fleeMode: bugFleeModeForPlace(place, flies(species, place)),
+          scareCooldown: cfg.scareCooldown,
         }
         if (b.host) hosts.add(b.host)
         bugs.push(b)
@@ -243,12 +250,14 @@ export default definePlugin({
     const flee = (b: Bug) => {
       if (b.fleeing) return
       b.fleeing = 0.001
+      b.scareCooldown = cfg.scareCooldown
+      b.fleeMode = bugFleeModeForPlace(b.place, flies(b.species, b.place))
       if (b.host) hosts.delete(b.host)
       b.host = null
       const p = player()
       const away = p ? Math.atan2(b.x - p.transform.x, b.z - p.transform.z) : b.heading
       b.heading = away
-      b.flying = b.place !== 'ground' && b.place !== 'rocks' && b.place !== 'water' && b.place !== 'beach'
+      b.flying = b.fleeMode === 'takeoff'
     }
 
     // --- net -------------------------------------------------------------------------------------
@@ -304,9 +313,8 @@ export default definePlugin({
         if (!p || dt <= 0) return
         const px = p.transform.x
         const pz = p.transform.z
-        // how far the player's steps carry: nothing while sneaking (or standing)
-        const gait = p.player?.gait ?? 'walk'
-        const scare = gait === 'run' ? cfg.runScareRadius : gait === 'walk' ? cfg.walkScareRadius : 0
+        // how far the player's steps carry: running within runScareRadius scares; walking/standing is non-disruptive by default
+        const gait = p.player?.gait
 
         if ((spawnIn -= dt) <= 0) {
           spawnIn = cfg.spawnEvery
@@ -317,14 +325,17 @@ export default definePlugin({
           const b = bugs[i]!
           b.t += dt
           b.life -= dt
+          if (b.scareCooldown > 0) b.scareCooldown = Math.max(0, b.scareCooldown - dt)
           const dist = Math.hypot(b.x - px, b.z - pz)
           if (dist > cfg.radius * 1.5 || (b.life < 0 && dist > 8)) {
             remove(b)
             continue
           }
-          if (!b.fleeing && dist < scare) flee(b)
+          if (!b.fleeing && shouldScareBug(b.x, b.z, px, pz, gait, { runRadius: cfg.runScareRadius, walkRadius: cfg.walkScareRadius }, b.scareCooldown)) {
+            flee(b)
+          }
           update(b, dt)
-          if (b.fleeing > 2.2) remove(b)
+          if (b.fleeing > (b.fleeMode === 'hide' ? 1.1 : 2.2)) remove(b)
         }
       },
     })
@@ -334,11 +345,28 @@ export default definePlugin({
       const flyer = flies(b.species, b.place)
       if (b.fleeing) {
         b.fleeing += dt
-        const speed = b.flying ? cfg.flySpeed * 3 : cfg.crawlSpeed * 5
-        b.x += Math.sin(b.heading) * speed * dt
-        b.z += Math.cos(b.heading) * speed * dt
-        if (b.flying) b.y += dt * 1.6
-        const k = Math.max(0, 1 - b.fleeing / 2.2)
+        const dur = b.fleeMode === 'hide' ? 1.1 : 2.2
+        if (b.fleeMode === 'takeoff') {
+          const speed = cfg.flySpeed * 3
+          b.x += Math.sin(b.heading) * speed * dt
+          b.z += Math.cos(b.heading) * speed * dt
+          b.y += dt * 1.75
+        } else if (b.fleeMode === 'dart') {
+          const speed = cfg.crawlSpeed * 6.5
+          b.x += Math.sin(b.heading) * speed * dt
+          b.z += Math.cos(b.heading) * speed * dt
+        } else if (b.fleeMode === 'hide') {
+          const speed = cfg.crawlSpeed * 2.4
+          b.x += Math.sin(b.heading) * speed * dt
+          b.z += Math.cos(b.heading) * speed * dt
+          b.y -= dt * 0.18
+        } else {
+          const zig = b.heading + Math.sin(b.t * 14) * 0.35
+          const speed = cfg.crawlSpeed * 5
+          b.x += Math.sin(zig) * speed * dt
+          b.z += Math.cos(zig) * speed * dt
+        }
+        const k = Math.max(0, 1 - b.fleeing / dur)
         place(b, s * k, flyer || b.flying)
         return
       }
