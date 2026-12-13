@@ -525,3 +525,40 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     }
   })
 })
+
+describe('lighting and post-processing reference preset (HEY-81)', async () => {
+  const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+  const { QUALITY_PRESETS } = await import('../src/engine/session/settings')
+
+  it('preserves the Medium M1 reference feature set and valid Low/classic fallback', () => {
+    const cfg = EngineConfigSchema.parse({})
+    expect(cfg.fx.toneMapping).toBe('neutral')
+    expect(cfg.fx.grade.warmth).toBeGreaterThanOrEqual(0.2)
+    expect(cfg.fx.grade.shadowAmount).toBeGreaterThanOrEqual(0.25)
+    expect(cfg.fx.bloom.threshold).toBeLessThan(0.95)
+    expect(cfg.fx.haze.start).toBeGreaterThanOrEqual(8)
+    expect(cfg.fx.glass.tintAmount).toBeGreaterThanOrEqual(0.22)
+    expect(cfg.render.terrain.snowEdge).toBeLessThanOrEqual(0.12)
+    expect(cfg.render.terrain.snowRimShadow).toBeGreaterThanOrEqual(0.3)
+
+    const med = QUALITY_PRESETS.medium
+    expect(med['fx.pipeline']).toBe('hdr')
+    expect(med['fx.ao.enabled']).toBe(true)
+    expect(med['fx.ao.halfRes']).toBe(true)
+    expect(med['fx.ao.quality']).toBe('Performance')
+    expect(med['fx.bloom.enabled']).toBe(true)
+    expect(med['fx.haze.enabled']).toBe(true)
+    expect(med['fx.gi.enabled']).toBe(true)
+    expect(med['render.water.reflections']).toBe(true)
+    expect(med['render.maxPixels']).toBe(2.5)
+    expect(med['render.maxPixelRatio']).toBe(1.5)
+
+    const low = QUALITY_PRESETS.low
+    expect(low['fx.pipeline']).toBe('classic')
+    expect(low['fx.ao.enabled']).toBe(false)
+    expect(low['fx.bloom.enabled']).toBe(false)
+    expect(low['fx.haze.enabled']).toBe(false)
+    expect(low['fx.gi.enabled']).toBe(false)
+    expect(low['render.water.reflections']).toBe(false)
+  })
+})
