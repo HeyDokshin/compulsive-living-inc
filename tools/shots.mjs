@@ -200,7 +200,28 @@ try {
 
   async function recordShot(name, meta) {
     const file = resolve(outDir, `${name}.png`)
-    await page.screenshot({ path: file })
+    let captured = false
+    if (!meta.hud) {
+      const b64 = await page.evaluate(async () => {
+        const blob = await globalThis.game.renderer.picture()
+        if (!blob) return null
+        return await new Promise((resolve) => {
+          const reader = new FileReader()
+          reader.onload = () => {
+            const s = String(reader.result || '')
+            const i = s.indexOf(',')
+            resolve(i >= 0 ? s.slice(i + 1) : null)
+          }
+          reader.onerror = () => resolve(null)
+          reader.readAsDataURL(blob)
+        })
+      })
+      if (b64) {
+        writeFileSync(file, Buffer.from(b64, 'base64'))
+        captured = true
+      }
+    }
+    if (!captured) await page.screenshot({ path: file, timeout: opts.timeoutMs, animations: 'disabled' })
     const info = await page.evaluate(() => {
       const g = globalThis.game
       const f = g.renderer.frameStats()
