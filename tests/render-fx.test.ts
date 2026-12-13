@@ -471,7 +471,10 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     waterMat.onBeforeCompile(waterShader as never, {} as never)
     expect(waterShader.uniforms.uNoise).toBeDefined()
     expect(waterShader.fragmentShader).toContain('tNoise(')
+    expect(waterShader.fragmentShader).toContain('tNoiseGrad(')
+    expect(waterShader.fragmentShader).toContain('waveGrad(')
     expect(waterShader.fragmentShader).not.toContain('wNoise(')
+    expect(waterShader.fragmentShader).not.toContain('waveH(')
     expect(waterShader.fragmentShader).toContain('if (uFoam > 0.0 && top > 0.5 && vShore < 0.64)')
     waterMat.dispose()
 
@@ -523,5 +526,72 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     } finally {
       ;(globalThis as { document?: unknown }).document = prevDoc
     }
+  })
+
+  it('packs analytical central-difference gradients into RGBA noise data and guards GI/terrain shader paths (HEY-74)', async () => {
+    const { buildNoiseData, NOISE_SIZE } = await import('../src/engine/render/ground/noise')
+    const { hash12 } = await import('../src/engine/render/snowCover')
+    const { GI_FRAGMENT } = await import('../src/engine/render/gi/giShader')
+    const { GROUND_NORMALS } = await import('../src/engine/render/ground/lights')
+    const { DirectionalLight, BufferGeometry, Mesh } = await import('three')
+    const { ChunkRenderer } = await import('../src/engine/render/ChunkRenderer')
+    const { VoxelWorld } = await import('../src/engine/world/VoxelWorld')
+    const { BlockPalette } = await import('../src/engine/world/BlockPalette')
+
+    const size = 16
+    const data = buildNoiseData(size)
+    expect(data.length).toBe(size * size * 4)
+    expect(NOISE_SIZE).toBe(128)
+    for (const [x, y] of [
+      [0, 0],
+      [7, 11],
+      [15, 15],
+    ] as const) {
+      const o = (y * size + x) * 4
+      const xm = (x - 1 + size) % size
+      const xp = (x + 1) % size
+      const ym = (y - 1 + size) % size
+      const yp = (y + 1) % size
+      expect(data[o]).toBe(Math.round(hash12(x, y) * 255))
+      expect(data[o + 1]).toBe(Math.round((0.5 + 0.5 * (hash12(xp, y) - hash12(xm, y))) * 255))
+      expect(data[o + 2]).toBe(Math.round((0.5 + 0.5 * (hash12(x, yp) - hash12(x, ym))) * 255))
+      expect(data[o + 3]).toBe(255)
+    }
+
+    expect(GI_FRAGMENT).toContain('uGIMix <= 0.001')
+    expect(GI_FRAGMENT).toContain('uGIMix >= 0.999')
+    expect(GROUND_NORMALS).toContain('snowWavesGrad(')
+    expect(GROUND_NORMALS).toContain('if (abs(dh.x) + abs(dh.y) > 1e-5)')
+
+    // ChunkRenderer.cullShadows disables shadow casting on visible chunks outside the sun shadow frustum
+    const world = new VoxelWorld(new BlockPalette())
+    world.reset(4, 4, 16)
+    const stubAtlas = { texture: null, table: {}, tableVersion: 1 } as never
+    const stubPool = { capacity: 1, stats: () => ({ workers: 0 }), mesh: () => Promise.resolve({}) } as never
+    const cr = new ChunkRenderer(world, stubAtlas, stubPool)
+    const nearMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
+    const farMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
+    nearMesh.visible = true
+    farMesh.visible = true
+    nearMesh.castShadow = true
+    farMesh.castShadow = true
+    const meshesMap = (cr as unknown as { meshes: Map<number, { opaque?: InstanceType<typeof Mesh> }> }).meshes
+    meshesMap.set(0, { opaque: nearMesh }) // chunk (0,0) center (8, 8, 8)
+    meshesMap.set(15, { opaque: farMesh }) // chunk (3,3) center (56, 8, 56)
+
+    const sun = new DirectionalLight()
+    sun.castShadow = true
+    sun.shadow.camera.left = sun.shadow.camera.bottom = -14
+    sun.shadow.camera.right = sun.shadow.camera.top = 14
+    sun.shadow.camera.near = 1
+    sun.shadow.camera.far = 200
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.target.position.set(8, 8, 8)
+    sun.position.set(28, 48, 28)
+    cr.cullShadows(sun)
+
+    expect(nearMesh.castShadow).toBe(true)
+    expect(farMesh.castShadow).toBe(false)
+    cr.dispose()
   })
 })

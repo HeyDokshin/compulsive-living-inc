@@ -633,6 +633,7 @@ export class Renderer {
     lc.hdr = this.hdr
     lc.waterMaterial = this.island.roundWaterMaterial
     this.lighting.update(lc)
+    this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     if (onIsland) this.gi.update(ctx.dt, this.lighting.sunDir, this.giSettings)
     const at = giUniforms.uCloudAt.value
