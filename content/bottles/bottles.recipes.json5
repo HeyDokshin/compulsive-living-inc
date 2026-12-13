@@ -1,0 +1,41 @@
+{
+  // Shore recipe bottles (HEY-59). Each entry maps to a unique 'card' recipe ID in crafting:recipes.
+  entries: [
+    {
+      id: 'bottles:shell_lamp',
+      recipeId: 'crafting:shell_lamp',
+      sender: 'Капитан Соль',
+      note: 'Море вынесло чертёж лампы из ракушек — пусть согреет ваш берег.',
+    },
+    {
+      id: 'bottles:wind_chime',
+      recipeId: 'crafting:wind_chime',
+      sender: 'Морской ветер',
+      note: 'Подвесьте эту музыку ветра у крыльца — она поёт перед дождём.',
+    },
+    {
+      id: 'bottles:stone_lantern',
+      recipeId: 'crafting:stone_lantern',
+      sender: 'Хранитель маяка',
+      note: 'Каменный фонарь не боится шторма. Оставляю набросок в бутылке.',
+    },
+    {
+      id: 'bottles:fossil_stand',
+      recipeId: 'crafting:fossil_stand',
+      sender: 'Архивариус южных вод',
+      note: 'Для редких находок нужна крепкая подставка — вот её схема.',
+    },
+    {
+      id: 'bottles:birdhouse',
+      recipeId: 'crafting:birdhouse',
+      sender: 'Путник с архипелага',
+      note: 'Смастерите скворечник, и утром на острове станет веселее.',
+    },
+    {
+      id: 'bottles:teapot',
+      recipeId: 'crafting:teapot',
+      sender: 'Чайный мастер',
+      note: 'После прогулки по пляжу нет ничего лучше тёплого чайника.',
+    },
+  ],
+}
