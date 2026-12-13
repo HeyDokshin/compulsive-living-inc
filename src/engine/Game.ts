@@ -576,8 +576,8 @@ export class Game {
     this.events.emit('content:loaded', { packs: [id] })
   }
 
-  reloadContent(): string[] {
-    const packs = this.content.reloadAll()
+  reloadContent(opts?: { reuseEngine?: boolean }): string[] {
+    const packs = opts?.reuseEngine ? this.content.reloadPluginRegistries() : this.content.reloadAll()
     this.events.emit('content:loaded', { packs })
     return packs
   }

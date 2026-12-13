@@ -161,13 +161,16 @@ export class SessionManager {
       }
       g.panel.refresh()
       await g.plugins.loadAll(async () => {
-        g.reloadContent()
-        await g.world.regenerate()
+        g.reloadContent({ reuseEngine: true })
         if (save) {
+          g.world.acceptSteps()
           decodeWorld(save.world, g.world.island)
+          g.events.emit('world:generated', { seed: g.worldConfig.seed, ms: 0 })
           this.saves.keepEntities(restoreEntities(save.entities, g.entities))
           this.saves.loadPlugins(save.plugins)
           g.events.emit('save:loaded', { slot: save.meta.slot })
+        } else {
+          await g.world.regenerate()
         }
       })
       for (const id of g.plugins.loadedIds()) g.events.emit('plugin:loaded', { id })
