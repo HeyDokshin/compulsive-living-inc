@@ -36,9 +36,14 @@ import { MAX_LAMPS, weatherUniforms } from './surfaceWeather'
 import { terrainUniforms } from './terrainMaterial'
 import { shadowHalf, type CullView } from './ViewCull'
 
-/** Soft shadows (PCSS) live in the plain shadow branch: patched in once, before any shader compiles. */
-const PCSS_CHUNK = withPcss(ShaderChunk.shadowmap_pars_fragment)
-if (PCSS_CHUNK) ShaderChunk.shadowmap_pars_fragment = PCSS_CHUNK
+/** Soft shadows (PCSS) live in the plain shadow branch: patched in once when SceneLighting initializes. */
+function ensurePcssChunk(): boolean {
+  if (ShaderChunk.shadowmap_pars_fragment.includes('pcssBlockers')) return true
+  const patched = withPcss(ShaderChunk.shadowmap_pars_fragment)
+  if (!patched) return false
+  ShaderChunk.shadowmap_pars_fragment = patched
+  return true
+}
 
 const SH_EPS = 1e-4
 
@@ -120,12 +125,14 @@ export class SceneLighting {
   private readonly sunRight = new Vector3()
   private readonly sunUp = new Vector3()
   private readonly sunAt = new Vector3()
+  private readonly pcssAvailable: boolean
 
   constructor(
     private scene: Scene,
     private renderer: WebGLRenderer,
     private cfg: EngineConfig,
   ) {
+    this.pcssAvailable = ensurePcssChunk()
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
@@ -143,7 +150,7 @@ export class SceneLighting {
     this.sun.shadow.intensity = style.shadowStrength
 
     // PCSS reads the shadow map as depth: the plain map type; otherwise hardware-filtered PCF
-    const type = render.softShadows && PCSS_CHUNK ? BasicShadowMap : PCFShadowMap
+    const type = render.softShadows && this.pcssAvailable ? BasicShadowMap : PCFShadowMap
     if (this.renderer.shadowMap.type !== type) {
       this.renderer.shadowMap.type = type
       this.scene.traverse((o) => {
