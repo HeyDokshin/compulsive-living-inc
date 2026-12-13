@@ -6,6 +6,7 @@ import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntr
 import type { ArchiveEntryDef } from './archive'
 import { EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
 import { HALL_ID } from './interior'
+import { activeStepOf, type ResearchChainDef, type ResearchState } from './research'
 
 export interface DialogueDef extends RegistryEntry {
   lines: string[]
@@ -30,6 +31,10 @@ export interface CuratorDeps {
   isExhibitClaimed: (id: string) => boolean
   claimExhibit: (id: string) => { claimed: boolean; bells: number }
   exhibitVersion: () => number
+  researchChains: () => ResearchChainDef[]
+  researchState: () => ResearchState
+  claimResearch: (stepId: string) => { claimed: boolean; bells: number }
+  researchVersion: () => number
   enterHall: (actor: Entity, hallId: string) => void
   unknownFossil: string
   setTalking: (on: boolean) => void
@@ -50,6 +55,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   inv.version.value
   deps.archiveVersion()
   deps.exhibitVersion()
+  deps.researchVersion()
   const actor = [...api.entities.world.with('player', 'transform')][0]
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
@@ -60,7 +66,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     deps.meet()
     return say(first ? 'greet_first' : 'greet')
   })
-  const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls'>('talk')
+  const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls' | 'research'>('talk')
 
   if (!actor) return null
   const pocket = inv.of(actor)?.slots ?? []
@@ -73,9 +79,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const exhibits = deps.thematicExhibits()
   const doneExhibits = exhibits.filter((e) => deps.isExhibitComplete(e.id)).length
   const claimableExhibits = exhibits.filter((e) => deps.isExhibitComplete(e.id) && !deps.isExhibitClaimed(e.id) && e.reward.bells > 0).length
+  const chains = deps.researchChains()
+  const rState = deps.researchState()
+  const totalSteps = chains.reduce((n, c) => n + c.steps.length, 0)
+  const doneSteps = chains.reduce((n, c) => n + c.steps.filter((s) => s.id in rState.completedSteps).length, 0)
+  const claimableSteps = chains.reduce(
+    (n, c) => n + c.steps.filter((s) => s.id in rState.completedSteps && !(s.id in rState.claimedRewards) && s.reward.bells > 0).length,
+    0,
+  )
 
   const choices: Array<[string, () => void]> =
-    mode === 'donate' || mode === 'archive' || mode === 'halls'
+    mode === 'donate' || mode === 'archive' || mode === 'halls' || mode === 'research'
       ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
       : [
           [
@@ -104,6 +118,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   () => {
                     setMode('halls')
                     setText('Выберите зал для прогулки или заберите награды за готовые экспозиции.')
+                  },
+                ],
+              ] as Array<[string, () => void]>)
+            : []),
+          ...(chains.length
+            ? ([
+                [
+                  `Исследования (${doneSteps}/${totalSteps}${claimableSteps ? ` · +${claimableSteps}` : ''})`,
+                  () => {
+                    setMode('research')
+                    setText('Три независимые исследовательские цепочки раскрывают прошлое острова и открывают 12 архивных артефактов.')
                   },
                 ],
               ] as Array<[string, () => void]>)
@@ -259,6 +284,49 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: claimed ? 0.6 : 1 }}
                     >
                       {claimed ? 'Получено' : `+${ex.reward.bells} 🪙`}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {mode === 'research' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
+            {chains.map((chain) => {
+              const active = activeStepOf(rState, chain)
+              const done = chain.steps.filter((s) => s.id in rState.completedSteps).length
+              const arts = chain.artifacts.filter((a) => a.id in rState.unlockedArtifacts).length
+              const claimable = chain.steps.find((s) => s.id in rState.completedSteps && !(s.id in rState.claimedRewards) && s.reward.bells > 0)
+              return (
+                <div
+                  key={chain.id}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    background: 'rgba(255,250,240,0.72)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700 }}>
+                      {chain.title} ({done}/{chain.steps.length} · артефакты {arts}/{chain.artifacts.length})
+                    </div>
+                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{active ? `${active.title}: ${active.description}` : 'Цепочка завершена!'}</div>
+                  </div>
+                  {claimable && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = deps.claimResearch(claimable.id)
+                        if (res.claimed) setText(`Награда за этап «${claimable.title}» получена (+${res.bells} 🪙)!`)
+                      }}
+                      style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', cursor: 'pointer' }}
+                    >
+                      +{claimable.reward.bells} 🪙
                     </button>
                   )}
                 </div>
