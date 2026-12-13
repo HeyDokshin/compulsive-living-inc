@@ -41,12 +41,18 @@ export class IndexedDbModStore implements ModStore {
   }
 
   private open(): Promise<IDBDatabase> {
-    this.db ??= new Promise((resolve, reject) => {
-      const req = indexedDB.open(this.name, 1)
-      req.onupgradeneeded = () => req.result.createObjectStore('mods', { keyPath: 'id' })
-      req.onsuccess = () => resolve(req.result)
-      req.onerror = () => reject(req.error)
-    })
+    if (!this.db) {
+      const p = new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open(this.name, 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('mods', { keyPath: 'id' })
+        req.onsuccess = () => resolve(req.result)
+        req.onerror = () => {
+          if (this.db === p) this.db = undefined
+          reject(req.error)
+        }
+      })
+      this.db = p
+    }
     return this.db
   }
 

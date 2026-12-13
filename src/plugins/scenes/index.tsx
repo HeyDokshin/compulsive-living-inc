@@ -149,8 +149,9 @@ export default definePlugin({
 
     const cutscene = () => (api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : null)
     const control = () => api.services.get('player:control')
+    const players = api.entities.world.with('player', 'transform')
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of players) return e
       return undefined
     }
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true

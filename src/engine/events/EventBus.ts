@@ -32,8 +32,4 @@ export class EventBus<M extends object> {
       }
     }
   }
-
-  listenerCount(name: keyof M): number {
-    return this.handlers.get(name)?.size ?? 0
-  }
 }

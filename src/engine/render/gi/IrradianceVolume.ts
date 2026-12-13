@@ -24,6 +24,7 @@ export interface GiSettings extends GiParams {
  */
 export class IrradianceVolume {
   private worker: Worker | null = null
+  private workerTried = false
   private baker: GiBaker | null = null
   private nextId = 1
   private waiting = 0
@@ -44,8 +45,11 @@ export class IrradianceVolume {
     private readonly table: () => BlockTable,
     /** Things that stop light (houses, rocks…), in world blocks. */
     private readonly boxes: () => GiBox[],
-  ) {
-    if (typeof Worker === 'undefined') return
+  ) {}
+
+  private ensureWorker(): void {
+    if (this.workerTried || typeof Worker === 'undefined') return
+    this.workerTried = true
     try {
       this.worker = new GiWorker()
       this.worker.onmessage = (e: MessageEvent<GiResponse>) => this.onBaked(e.data)
@@ -78,6 +82,7 @@ export class IrradianceVolume {
       u.uGIMix.value = this.fading
     }
     if (!s.enabled || !this.world.chunks.length) return
+    this.ensureWorker()
     // the world: chunk versions (an edit bumps its chunk); bake after it has been quiet for a moment
     let key = (this.world.sizeX * 4099 + this.world.sizeZ * 131 + this.world.height) * 1031 + this.table().kind.length
     for (const c of this.world.chunks) key = (key * 31 + c.version) | 0

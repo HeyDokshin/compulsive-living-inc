@@ -35,6 +35,13 @@ const log = createLogger('systems')
 /** Ordered systems per phase. A system that throws is disabled (and reported) instead of breaking the loop. */
 export class Scheduler {
   private systems: SystemEntry[] = []
+  private buckets: Record<Phase, SystemEntry[]> = {
+    input: [],
+    preUpdate: [],
+    update: [],
+    postUpdate: [],
+    render: [],
+  }
   private counter = 0
   /** Is the player in a room? (outdoor systems wait) */
   indoors: () => boolean = () => false
@@ -45,11 +52,12 @@ export class Scheduler {
   add(def: SystemDef, owner: string): Dispose {
     if (this.systems.some((s) => s.id === def.id)) throw new Error(`System "${def.id}" already exists`)
     const entry: SystemEntry = { ...def, owner, enabled: true, order: this.counter++, ms: 0 }
-    this.systems.push(entry)
-    this.systems.sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
+    this.systems = [...this.systems, entry].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
+    this.buckets[def.phase] = [...this.buckets[def.phase], entry].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
     return () => {
-      const i = this.systems.indexOf(entry)
-      if (i >= 0) this.systems.splice(i, 1)
+      if (!this.systems.includes(entry)) return
+      this.systems = this.systems.filter((x) => x !== entry)
+      this.buckets[def.phase] = this.buckets[def.phase].filter((x) => x !== entry)
     }
   }
 
@@ -57,8 +65,10 @@ export class Scheduler {
     const indoors = this.indoors()
     const timed = this.profiling
     if (timed && phase === 'render') this.profiledFrames++
-    for (const s of this.systems) {
-      if (s.phase !== phase || !s.enabled || (indoors && s.outdoors)) continue
+    const list = this.buckets[phase]
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i]!
+      if (!s.enabled || (indoors && s.outdoors)) continue
       try {
         if (timed) {
           const t0 = performance.now()

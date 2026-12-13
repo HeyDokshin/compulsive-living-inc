@@ -105,6 +105,7 @@ export default definePlugin({
       sound: 'core:dig',
       particles: 'core:clods',
       when: (ctx) => {
+        if (api.interiors.current) return false
         const h = holes.at(ctx.x, ctx.z)
         if (!h || ctx.entities.length > 0) return false
         // Match either a dry dug hole (ctx.y === h.y - 1) or a water-flooded trench cell (ctx.y === h.y)

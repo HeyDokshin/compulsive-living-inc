@@ -5,8 +5,16 @@ export class DisposableStack {
   private items: Dispose[] = []
 
   add(fn: Dispose): Dispose {
-    this.items.push(fn)
-    return fn
+    let active = true
+    const release: Dispose = () => {
+      if (!active) return
+      active = false
+      const i = this.items.indexOf(release)
+      if (i >= 0) this.items.splice(i, 1)
+      fn()
+    }
+    this.items.push(release)
+    return release
   }
 
   dispose(): void {

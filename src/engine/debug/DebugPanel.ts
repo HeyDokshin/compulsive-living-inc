@@ -13,42 +13,68 @@ type Container = Pick<FolderApi, 'addFolder' | 'addBinding' | 'addButton'>
  * with sliders/toggles/colors, plus "save to file" and "reset" buttons. No UI code per setting.
  */
 export class DebugPanel {
-  readonly pane: Pane
+  private _pane: Pane | null = null
   readonly stats = { fps: 0, tick: 0, entities: 0, systems: 0 }
   private folders = new Map<string, FolderApi>()
   private refreshing = false
   private frames = 0
   private lastFpsAt = performance.now()
+  private unsubConfig?: () => void
+  private _visible = false
 
-  constructor(private config: ConfigService) {
-    this.pane = new Pane({ title: 'Compulsive Living · debug', expanded: true })
-    this.pane.element.parentElement!.style.zIndex = '20'
-    this.pane.element.parentElement!.style.width = '320px'
-    const s = this.pane.addFolder({ title: 'stats' })
+  constructor(private config: ConfigService) {}
+
+  get pane(): Pane {
+    return this.ensurePane()
+  }
+
+  private ensurePane(): Pane {
+    if (this._pane) return this._pane
+    const pane = new Pane({ title: 'Compulsive Living · debug', expanded: true })
+    pane.element.parentElement!.style.zIndex = '20'
+    pane.element.parentElement!.style.width = '320px'
+    pane.hidden = !this._visible
+    const s = pane.addFolder({ title: 'stats' })
     s.addBinding(this.stats, 'fps', { readonly: true, view: 'graph', min: 0, max: 144 })
     s.addBinding(this.stats, 'tick', { readonly: true, format: (v: number) => v.toFixed(0) })
     s.addBinding(this.stats, 'entities', { readonly: true, format: (v: number) => v.toFixed(0) })
     s.addBinding(this.stats, 'systems', { readonly: true, format: (v: number) => v.toFixed(0) })
+    this._pane = pane
+    this.unsubConfig = this.config.onAnyChange(() => this.refresh())
+    this.sync()
+    return pane
+  }
 
-    config.onAnyChange(() => this.refresh())
+  dispose(): void {
+    this.unsubConfig?.()
+    this.unsubConfig = undefined
+    for (const f of this.folders.values()) f.dispose()
+    this.folders.clear()
+    this._pane?.dispose()
+    this._pane = null
   }
 
   /** Re-read all bound values (without echoing them back as edits). */
   refresh(): void {
-    if (this.refreshing) return
+    if (!this._pane || this.refreshing) return
     this.refreshing = true
     try {
-      this.pane.refresh()
+      this._pane.refresh()
     } finally {
       this.refreshing = false
     }
   }
 
   set visible(v: boolean) {
-    this.pane.hidden = !v
+    this._visible = v
+    if (!v && !this._pane) return
+    const pane = this.ensurePane()
+    pane.hidden = !v
+    if (v) this.sync()
   }
 
   frame(): void {
+    if (!this._pane) return
     this.frames++
     const now = performance.now()
     if (now - this.lastFpsAt >= 500) {
@@ -60,6 +86,8 @@ export class DebugPanel {
 
   /** Add folders for new configs and drop folders of removed ones. */
   sync(): void {
+    const pane = this._pane
+    if (!pane) return
     const ids = new Set(this.config.ids())
     for (const [id, f] of this.folders) {
       if (!ids.has(id)) {
@@ -69,7 +97,7 @@ export class DebugPanel {
     }
     for (const id of [...ids].sort((a, b) => (a === 'engine' ? -1 : b === 'engine' ? 1 : a.localeCompare(b)))) {
       if (this.folders.has(id)) continue
-      const folder = this.pane.addFolder({ title: `config · ${id}`, expanded: false })
+      const folder = pane.addFolder({ title: `config · ${id}`, expanded: false })
       this.folders.set(id, folder)
       this.build(folder, id)
     }
@@ -77,6 +105,7 @@ export class DebugPanel {
 
   /** Rebuild one config's folder (e.g. after its plugin hot-reloaded with a new schema). */
   rebuild(id: string): void {
+    if (!this._pane) return
     this.folders.get(id)?.dispose()
     this.folders.delete(id)
     this.sync()

@@ -42,12 +42,21 @@ export interface MeshModel {
  */
 export class MeshLibrary {
   private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
+  private loaded: Array<{ scene: Object3D; materials: Map<string, Material> }> = []
+  private epoch = 0
 
   constructor(private models: Registry<ModelDef>) {}
 
   /** Files are read again next time (content changed). */
   clear(): void {
+    this.epoch++
+    for (const f of this.loaded) disposeGltfPack(f)
+    this.loaded.length = 0
     this.files.clear()
+  }
+
+  dispose(): void {
+    this.clear()
   }
 
   async load(spec: NonNullable<ModelDef['mesh']>): Promise<MeshModel> {
@@ -79,18 +88,40 @@ export class MeshLibrary {
   private file(id: string) {
     let p = this.files.get(id)
     if (!p) {
+      const epoch = this.epoch
       p = (async () => {
         const url = this.models.get(id)?.url
         if (!url) throw new Error(`no .glb file "${id}"`)
         const data = await (await fetch(url)).arrayBuffer()
         const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
         scene.updateMatrixWorld(true)
-        return { scene, materials: new Map<string, Material>() }
+        const pack = { scene, materials: new Map<string, Material>() }
+        if (epoch === this.epoch) this.loaded.push(pack)
+        else disposeGltfPack(pack)
+        return pack
       })()
       this.files.set(id, p)
     }
     return p
   }
+}
+
+function disposeGltfPack(pack: { scene: Object3D; materials: Map<string, Material> }): void {
+  for (const m of pack.materials.values()) m.dispose()
+  pack.materials.clear()
+  pack.scene.traverse((o) => {
+    const m = o as Mesh
+    if (!m.isMesh) return
+    m.geometry.dispose()
+    const mats = Array.isArray(m.material) ? m.material : [m.material]
+    for (const mat of mats) {
+      if (!mat) continue
+      const std = mat as MeshStandardMaterial
+      std.map?.dispose()
+      std.normalMap?.dispose()
+      mat.dispose()
+    }
+  })
 }
 
 /** What the season does to a tree's leaves. */
@@ -146,6 +177,7 @@ const LEAF_FRAGMENT = `
 /** A copy with plain float attributes (files pack them into small integers), where its node puts it. */
 function plainGeometry(mesh: Mesh): BufferGeometry {
   const out = new BufferGeometry()
+  out.userData.shared = true
   for (const name of ['position', 'normal', 'uv', 'color']) {
     const a = mesh.geometry.getAttribute(name)
     if (!a) continue

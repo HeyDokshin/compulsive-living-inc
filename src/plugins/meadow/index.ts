@@ -257,16 +257,32 @@ export default definePlugin({
       api.ui.toast('Карманы полны')
       return false
     }
+    let rebuildDelay = 0
     api.systems.add({
       id: 'grow',
       outdoors: true, // the island's meadow: worked out when one is on the island
       phase: 'render',
       run: ({ dt }) => {
-        if (dirty || density !== api.render.vegetationDensity) rebuild()
+        if (dirty) {
+          if (rebuildDelay > 0) rebuildDelay -= dt
+          if (rebuildDelay <= 0 || density !== api.render.vegetationDensity) {
+            rebuildDelay = 0
+            rebuild()
+          }
+        } else if (density !== api.render.vegetationDensity) {
+          rebuild()
+        }
         view.frame(dt)
       },
     })
-    const soon = () => void (dirty = true)
+    const soon = () => {
+      dirty = true
+      rebuildDelay = 0
+    }
+    const blockSoon = () => {
+      dirty = true
+      if (rebuildDelay <= 0) rebuildDelay = 0.2
+    }
     api.events.on('world:generated', () => {
       took.clear()
       planted.clear()
@@ -285,7 +301,7 @@ export default definePlugin({
       for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
       view.morning()
     })
-    api.events.on('world:blockChanged', soon)
+    api.events.on('world:blockChanged', blockSoon)
     api.events.on('trails:changed', soon)
 
     // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).
@@ -382,7 +398,6 @@ export default definePlugin({
       soon()
     })
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
-    api.events.on('seasons:cover', ({ snow }) => view.snow(snow))
     api.events.on('time:season', ({ season }) => view.season(season))
 
     api.commands.register({
@@ -505,7 +520,6 @@ uniform vec3 uHeads[4];
 uniform float uAltAmount;
 uniform float uSwayAmp;
 uniform float uGrow;
-uniform float uBuried;
 uniform float uRise;
 uniform vec4 uPush[${PUSHERS}];
 `
@@ -584,7 +598,6 @@ class MeadowView {
   private visible = true
   private shared = {
     uGrow: { value: 1 },
-    uBuried: { value: 0 },
     uRise: { value: 1 },
     uPush: { value: new Float32Array(PUSHERS * 4) },
   }
@@ -866,11 +879,6 @@ class MeadowView {
   /** A new day: what grew overnight starts to rise. */
   morning(): void {
     this.shared.uRise.value = 0
-  }
-
-  /** Snow on the ground (0…1): that share of the plants is under it. */
-  snow(amount: number): void {
-    this.shared.uBuried.value = Math.min(1, amount * 1.3)
   }
 
   /** `fresh`: cells (as `cellKey`) whose grass grew overnight, and what share of its height is new. */

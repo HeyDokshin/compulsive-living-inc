@@ -64,6 +64,7 @@ export class Audio {
   private files = new Map<string, Promise<AudioBuffer | null>>()
   private lastPlayed = new Map<string, number>()
   listener = { x: 0, z: 0 }
+  private cleanupUnlock: () => void
 
   constructor(
     private sounds: Registry<SoundDef>,
@@ -75,6 +76,21 @@ export class Audio {
     }
     window.addEventListener('pointerdown', unlock, { capture: true })
     window.addEventListener('keydown', unlock, { capture: true })
+    this.cleanupUnlock = () => {
+      window.removeEventListener('pointerdown', unlock, { capture: true })
+      window.removeEventListener('keydown', unlock, { capture: true })
+    }
+  }
+
+  dispose(): void {
+    this.cleanupUnlock()
+    void this.ctx?.close()
+    this.ctx = undefined
+    this.buses = undefined
+    this.master = undefined
+    this.noise = undefined
+    this.echo = undefined
+    this.files.clear()
   }
 
   get ready(): boolean {

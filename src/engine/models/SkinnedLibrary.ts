@@ -100,6 +100,8 @@ export interface Blending {
  */
 export class SkinnedLibrary {
   private templates = new Map<string, Promise<Template | null>>()
+  private loaded: Template[] = []
+  private epoch = 0
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
@@ -108,7 +110,14 @@ export class SkinnedLibrary {
   constructor(private models: Registry<ModelDef>) {}
 
   clear(): void {
+    this.epoch++
+    for (const t of this.loaded) disposeTemplate(t)
+    this.loaded.length = 0
     this.templates.clear()
+  }
+
+  dispose(): void {
+    this.clear()
   }
 
   /** Does this id name a skinned model? */
@@ -122,8 +131,9 @@ export class SkinnedLibrary {
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
+    const epoch = this.epoch
     void this.template(id, lighter).then((t) => {
-      if (!t) return
+      if (!t || epoch !== this.epoch || anim.disposed) return
       const body = cloneSkinned(t.scene)
       body.scale.setScalar(t.scale)
       body.traverse((o) => {
@@ -146,7 +156,14 @@ export class SkinnedLibrary {
     const key = file ? `${id}|${file}` : id
     let p = this.templates.get(key)
     if (!p) {
-      p = this.load(id, file)
+      const epoch = this.epoch
+      p = this.load(id, file).then((t) => {
+        if (t) {
+          if (epoch === this.epoch) this.loaded.push(t)
+          else disposeTemplate(t)
+        }
+        return t
+      })
       this.templates.set(key, p)
     }
     return p
@@ -216,6 +233,22 @@ export class SkinnedLibrary {
       return null
     }
   }
+}
+
+function disposeTemplate(t: Template): void {
+  t.scene.traverse((o) => {
+    const m = o as Mesh
+    if (!m.isMesh) return
+    m.geometry.dispose()
+    const mats = Array.isArray(m.material) ? m.material : [m.material]
+    for (const mat of mats) {
+      if (!mat) continue
+      const std = mat as MeshStandardMaterial
+      std.map?.dispose()
+      std.normalMap?.dispose()
+      mat.dispose()
+    }
+  })
 }
 
 /** The file's PBR material as the game's own soft Lambert (the same light and grading as everything else). */
@@ -364,6 +397,7 @@ interface Track {
  */
 class Anim implements SkinnedAnim {
   private mixer: AnimationMixer | null = null
+  private body: Object3D | null = null
   private t: Template | null = null
   private tracks = new Map<string, Track>()
   private loops: Track[] = []
@@ -385,17 +419,37 @@ class Anim implements SkinnedAnim {
   private socket: Object3D | undefined
   private holding = 0
   private breathing = Math.random()
+  disposed = false
   names: readonly string[] = []
 
   constructor(private blending: Blending) {}
 
   bind(body: Object3D, t: Template): void {
+    this.body = body
     this.mixer = new AnimationMixer(body)
     this.t = t
     this.hold = lay(body, t.hold)
     this.breath = lay(body, t.breath)
     this.socket = body.getObjectByName('armR')
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
+  }
+
+  dispose(): void {
+    this.disposed = true
+    if (this.mixer) {
+      this.mixer.stopAllAction()
+      if (this.body) this.mixer.uncacheRoot(this.body)
+    }
+    this.mixer = null
+    this.body = null
+    this.t = null
+    this.tracks.clear()
+    this.loops.length = 0
+    this.shots.length = 0
+    this.shot = null
+    this.hold.length = 0
+    this.breath.length = 0
+    this.socket = undefined
   }
 
   private clip(name: string): AnimationClip | undefined {

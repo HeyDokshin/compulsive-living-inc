@@ -1,6 +1,6 @@
-import type { MeshOutput } from './mesher'
+import type { BlockTable, MeshOutput } from './mesher'
 import { runMeshJob, type MeshJob } from './meshJob'
-import type { MeshRequest, MeshResponse } from './mesher.worker'
+import type { MeshJobInput, MeshRequest, MeshResponse } from './mesher.worker'
 // Inlined as a blob so the game also runs from a single HTML file opened via file://.
 import MesherWorker from './mesher.worker?worker&inline'
 
@@ -15,6 +15,7 @@ export class MesherPool {
   private workers: Worker[] = []
   private pending = new Map<number, Pending>()
   private busy = new Map<Worker, number>()
+  private tableVer = new Map<Worker, number>()
   private nextId = 1
 
   constructor(size = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1))) {
@@ -50,23 +51,45 @@ export class MesherPool {
   }
 
   get capacity(): number {
-    return Math.max(1, this.workers.length) * 4
+    return Math.max(2, this.workers.length * 2)
   }
 
-  mesh(input: MeshJob): Promise<MeshOutput> {
-    if (!this.workers.length) return Promise.resolve(runMeshJob(input))
+  stats(): { workers: number; inFlight: number; capacity: number } {
+    return { workers: this.workers.length, inFlight: this.pending.size, capacity: this.capacity }
+  }
+
+  mesh(input: MeshJobInput, version?: number, table?: BlockTable): Promise<MeshOutput> {
+    if (!this.workers.length) {
+      const resolved = input.table ? input : { ...input, table }
+      return Promise.resolve(runMeshJob(resolved as MeshJob))
+    }
     const id = this.nextId++
-    const worker = [...this.busy].sort((a, b) => a[1] - b[1])[0]![0]
-    this.busy.set(worker, this.busy.get(worker)! + 1)
+    let worker = this.workers[0]!
+    let minBusy = this.busy.get(worker) ?? 0
+    for (let i = 1; i < this.workers.length; i++) {
+      const w = this.workers[i]!
+      const b = this.busy.get(w) ?? 0
+      if (b < minBusy) {
+        worker = w
+        minBusy = b
+      }
+    }
+    this.busy.set(worker, minBusy + 1)
+    if (version !== undefined && table && this.tableVer.get(worker) !== version) {
+      this.tableVer.set(worker, version)
+      worker.postMessage({ kind: 'table', table: cloneTable(table) } satisfies MeshRequest)
+    }
     return new Promise((resolve, reject) => {
       this.pending.set(id, { worker, resolve, reject })
-      worker.postMessage({ id, input } satisfies MeshRequest, [input.vol.buffer as ArrayBuffer])
+      worker.postMessage({ kind: 'mesh', id, input } satisfies MeshRequest, [input.vol.buffer as ArrayBuffer])
     })
   }
 
   dispose(): void {
     for (const w of this.workers) w.terminate()
     this.workers = []
+    this.busy.clear()
+    this.tableVer.clear()
     for (const p of this.pending.values()) p.reject(new Error('mesher disposed'))
     this.pending.clear()
   }
@@ -78,5 +101,18 @@ export class MesherPool {
     this.pending.delete(res.id)
     if (res.output) p.resolve(res.output)
     else p.reject(new Error(res.error ?? 'mesher failed'))
+  }
+}
+
+function cloneTable(t: BlockTable): BlockTable {
+  return {
+    kind: t.kind.slice(),
+    tiles: t.tiles.slice(),
+    liquid: t.liquid?.slice(),
+    tint: t.tint?.slice(),
+    topColor: t.topColor?.slice(),
+    sideColor: t.sideColor?.slice(),
+    detailTop: t.detailTop?.slice(),
+    detailSide: t.detailSide?.slice(),
   }
 }

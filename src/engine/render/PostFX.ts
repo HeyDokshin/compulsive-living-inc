@@ -83,6 +83,7 @@ export class PostFX {
   readonly composer: EffectComposer
   private scenePass: ScenePass
   private grade: EffectPass
+  private outputPass: OutputPass
   private size = new Vector2()
 
   constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
@@ -92,7 +93,8 @@ export class PostFX {
     this.grade = new EffectPass(GradeShader)
     this.grade.source = this.scenePass.target
     this.composer.addPass(this.grade)
-    this.composer.addPass(new OutputPass())
+    this.outputPass = new OutputPass()
+    this.composer.addPass(this.outputPass)
   }
 
   /** Where the scene is drawn (materials are compiled for it). */
@@ -135,6 +137,8 @@ export class PostFX {
 
   dispose(): void {
     this.scenePass.dispose()
+    this.grade.dispose()
+    this.outputPass.dispose()
     this.composer.dispose()
   }
 }

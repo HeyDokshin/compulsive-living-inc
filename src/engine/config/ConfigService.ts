@@ -59,9 +59,14 @@ export class ConfigService {
 
   /** Set one value by dotted path, validating the whole config. */
   set(id: string, path: string, value: unknown): void {
+    this.setMany(id, { [path]: value })
+  }
+
+  /** Set multiple dotted-path values in one clone, validation, and notification. */
+  setMany(id: string, patches: Record<string, unknown>): void {
     const entry = this.require(id)
     const next = structuredClone(entry.values)
-    setPath(next, path, value)
+    for (const [path, value] of Object.entries(patches)) setPath(next, path, value)
     const r = entry.schema.safeParse(next)
     if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '))
     assignDeep(entry.values, r.data as PlainObject)
@@ -80,8 +85,22 @@ export class ConfigService {
   notify(id: string): void {
     const entry = this.entries.get(id)
     if (!entry) return
-    for (const fn of [...entry.listeners]) fn()
-    for (const fn of [...this.globalListeners]) fn(id)
+    for (const fn of [...entry.listeners]) {
+      try {
+        fn()
+      } catch (e) {
+        log.error(`config "${id}" listener failed:`, e)
+        console.error(e)
+      }
+    }
+    for (const fn of [...this.globalListeners]) {
+      try {
+        fn(id)
+      } catch (e) {
+        log.error(`global config listener for "${id}" failed:`, e)
+        console.error(e)
+      }
+    }
   }
 
   onChange(id: string, fn: () => void): Dispose {

@@ -327,6 +327,7 @@ export default definePlugin({
     }
     api.onDispose(() => endCast())
     api.events.on('session:started', () => endCast())
+    api.events.on('interior:changed', () => endCast())
 
     const scare = (f: Fish | null) => {
       if (!f) return

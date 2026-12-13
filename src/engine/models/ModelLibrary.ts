@@ -27,7 +27,7 @@ import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
 import { withGlow } from '../render/glow'
-import { weathered } from '../render/surfaceWeather'
+import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import { buildThing, flatAxis, flatPicture, surfaceFor, type FlatPicture, type ModelBuild } from './thingMesh'
@@ -50,6 +50,7 @@ export class ModelLibrary {
   private parsed = new Map<string, Promise<VoxelModel | null>>()
   private ready = new Map<string, VoxelModel | null>()
   private geometries = new Map<string, BufferGeometry>()
+  private lodMisses = new Set<string>()
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
   /** The same, for models with parts that light up at dusk (`glow`). */
   private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
@@ -99,11 +100,23 @@ export class ModelLibrary {
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   clear(): void {
-    for (const geo of this.geometries.values()) geo.dispose()
+    for (const geo of this.geometries.values()) {
+      ;(geo.userData.map as Texture | undefined)?.dispose()
+      geo.dispose()
+    }
     for (const m of this.furMaterials.values()) m.dispose()
     this.furMaterials.clear()
-    for (const m of this.fabricMaterials.values()) m.dispose()
+    for (const m of this.fabricMaterials.values()) {
+      disposeWeathered(m)
+      m.dispose()
+    }
     this.fabricMaterials.clear()
+    for (const mm of this.meshModels.values()) {
+      disposeWeathered(mm.material)
+      mm.geometry.dispose()
+      mm.lod?.dispose()
+    }
+    this.lodMisses.clear()
     this.parsed.clear()
     this.ready.clear()
     this.geometries.clear()
@@ -111,6 +124,27 @@ export class ModelLibrary {
     this.meshes.clear()
     this.meshModels.clear()
     this.lampCache.clear()
+  }
+
+  dispose(): void {
+    this.clear()
+    disposeWeathered(this.material)
+    this.material.dispose()
+    disposeWeathered(this.glowMaterial)
+    this.glowMaterial.dispose()
+    this.characterMaterial.dispose()
+    for (const m of this.furMeshes) {
+      if (!m.userData.disposed) {
+        m.userData.disposed = true
+        m.dispose()
+        if (m.userData.ownMat) (m.material as Material).dispose()
+      }
+    }
+    this.furMeshes.clear()
+    this.faceSlots.clear()
+    this.skinned.dispose()
+    this.meshes.dispose()
+    this.fabrics = null
   }
 
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
@@ -281,6 +315,7 @@ export class ModelLibrary {
           furGeo.setAttribute('fur', new Float32BufferAttribute(shellFur, 1))
           furGeo.setIndex(idx)
           furGeo.computeBoundingSphere()
+          furGeo.userData.shared = true
           this.geometries.set(key + '|fur', furGeo)
         }
       }
@@ -623,11 +658,16 @@ export class ModelLibrary {
       if (!far) return undefined
       const key = `${baseKey}|lod`
       let geo = this.geometries.get(key)
-      if (!geo) this.geometries.set(key, (geo = far.clone().translate(-pivot[0], -pivot[1], -pivot[2])))
+      if (!geo) {
+        geo = far.clone().translate(-pivot[0], -pivot[1], -pivot[2])
+        geo.userData.shared = true
+        this.geometries.set(key, geo)
+      }
       return { geo, key }
     }
     if (!this.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
     const lodKey = `${baseKey}|lod`
+    if (this.lodMisses.has(lodKey)) return undefined
     let lodGeo = this.geometries.get(lodKey)
     if (!lodGeo) {
       if (def.sdf) {
@@ -640,14 +680,22 @@ export class ModelLibrary {
         setGlow(lodGeo, data.colorIndex, def)
       } else {
         const round = def.round ?? rigRound
-        if (!round || (round.subdiv ?? 1) < 2) return undefined
+        if (!round || (round.subdiv ?? 1) < 2) {
+          this.lodMisses.add(lodKey)
+          return undefined
+        }
         const data = buildSmoothGeometry(model, pivot, { ...round, subdiv: 1, smooth: Math.min(1, round.smooth ?? 1), keep: round.keep ?? 0.62 })
         if (def.softNormals) softenNormals(data, def.softNormals)
         lodGeo = toGeometry(data, resolveColors(model, def, palette))
         this.setFabric(lodGeo, data.colorIndex, model, def)
         setGlow(lodGeo, data.colorIndex, def)
       }
-      if (!lodGeo.index?.count || lodGeo.index.count >= (baseGeo.index?.count ?? 0) * 0.75) return undefined
+      if (!lodGeo.index?.count || lodGeo.index.count >= (baseGeo.index?.count ?? 0) * 0.75) {
+        lodGeo.dispose()
+        this.lodMisses.add(lodKey)
+        return undefined
+      }
+      lodGeo.userData.shared = true
       this.geometries.set(lodKey, lodGeo)
     }
     return { geo: lodGeo, key: lodKey }
@@ -705,7 +753,11 @@ export class ModelLibrary {
     if (own) {
       const key = `${id}|mesh|${pivot.join(',')}`
       let geo = this.geometries.get(key)
-      if (!geo) this.geometries.set(key, (geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])))
+      if (!geo) {
+        geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])
+        geo.userData.shared = true
+        this.geometries.set(key, geo)
+      }
       return { geo, key }
     }
     // soft and round (low-poly: a sample per voxel) where the model or its rig asks for it
@@ -867,6 +919,7 @@ function flatGeometry(model: VoxelModel, pivot: [number, number, number], axis: 
   const [sx, sy, sz] = model.size
   const [px, py, pz] = pivot
   const geo = new BufferGeometry()
+  geo.userData.shared = true
   const pos =
     axis === 'y'
       ? [0, sy, sz, sx, sy, sz, sx, sy, 0, 0, sy, 0] // seen from above; the back edge (z = 0) is the picture's top
@@ -930,6 +983,7 @@ function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
     col.push(c.r, c.g, c.b)
   }
   const geo = new BufferGeometry()
+  geo.userData.shared = true
   geo.setAttribute('position', new Float32BufferAttribute(data.position, 3))
   geo.setAttribute('normal', new Float32BufferAttribute(data.normal, 3))
   geo.setAttribute('color', new Float32BufferAttribute(col, 3))

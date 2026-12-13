@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { WebGLRenderer } from 'three'
 import { buildGradeLut, gradeColor, gradeKey, NEUTRAL_GRADE, type GradeSettings } from '../src/engine/render/gradeLut'
 import { shIrradiance, skySH, type SkyLook } from '../src/engine/render/skyLight'
 import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
@@ -160,5 +161,367 @@ describe('sky picture for reflections', () => {
     expect(at(0, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 2))
     // towards the sun (+x is the middle column), brighter than away from it
     expect(at(W / 2, H / 2, 0)).toBeGreaterThan(at(0, H / 2, 0))
+  })
+})
+
+describe('SceneLighting (Phase 3)', async () => {
+  const three = await import('three')
+  const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+  const { SceneLighting } = await import('../src/engine/render/SceneLighting')
+  const skyLightMod = await import('../src/engine/render/skyLight')
+
+  it('tracks outdoors rooms, caches SH updates, disposes disabled bulb shadow maps, and cleans up', () => {
+    const cfg = EngineConfigSchema.parse({})
+    cfg.light.dayCycle = true
+    cfg.light.time = 12
+    cfg.fx.pipeline = 'hdr'
+    cfg.fx.sky.enabled = true
+    cfg.render.water.reflections = false
+    cfg.render.lamps.lights = 1
+    cfg.render.lamps.shadows = 1
+
+    const scene = new three.Scene()
+    const fakeRenderer = {
+      shadowMap: { enabled: false, type: three.PCFShadowMap },
+      toneMapping: 0,
+      toneMappingExposure: 1,
+      capabilities: { isWebGL2: false },
+      extensions: { has: () => false },
+    } as unknown as WebGLRenderer
+
+    const origShadowChunk = three.ShaderChunk.shadowmap_pars_fragment
+    try {
+      const lighting = new SceneLighting(scene, fakeRenderer, cfg)
+      lighting.applyConfig()
+      const waterMat = new three.MeshStandardMaterial()
+      const target = new three.Vector3(0, 0, 0)
+      const quat = new three.Quaternion()
+      const cull = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 10, halfH: 10, pitch: 0.7, curvature: 0, margin: 4 }
+
+      // First outdoors update populates probe SH coefficients cleanly
+      lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+      expect(lighting.probe.intensity).toBe(1)
+      const expected = skyLightMod.shIrradiance(new Float32Array(lighting.probe.sh.coefficients.flatMap((v) => [v.x, v.y, v.z])), 0, 1, 0)
+      expect(expected[1]).toBeGreaterThan(0)
+
+      // Indoor room allocates 1 bulb and respects shadows; simulate a shadow map and disable outdoors
+      lighting.outdoors = false
+      lighting.lamps.add(1, 2, 3, 1, 0.8, 0.5, 2, 6)
+      lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+      expect(lighting.bulbs).toHaveLength(1)
+      let shadowDisposed = 0
+      ;(lighting.bulbs[0]!.shadow as unknown as { map: { dispose: () => void } | null }).map = { dispose: () => shadowDisposed++ }
+
+      // Switching back to an open outdoor islet disposes the indoor bulb shadow map and restores outdoor mode
+      lighting.outdoors = true
+      lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+      expect(shadowDisposed).toBe(1)
+      expect(lighting.bulbs[0]!.visible).toBe(false)
+
+      lighting.dispose()
+      waterMat.dispose()
+      expect(lighting.bulbs).toHaveLength(0)
+    } finally {
+      three.ShaderChunk.shadowmap_pars_fragment = origShadowChunk
+    }
+  })
+})
+
+describe('GPU disposal contracts (Phase 4)', async () => {
+  const three = await import('three')
+  const { vi } = await import('vitest')
+  const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+  const { ChunkRenderer } = await import('../src/engine/render/ChunkRenderer')
+  const { GlassPass } = await import('../src/engine/render/GlassPass')
+  const { TerrainDetail } = await import('../src/engine/render/terrainDetail')
+  const { terrainUniforms } = await import('../src/engine/render/terrainMaterial')
+  const { FabricTextures } = await import('../src/engine/render/fabric')
+  const { PostFX } = await import('../src/engine/render/PostFX')
+  const { HdrFX } = await import('../src/engine/render/HdrFX')
+  const { VoxelWorld } = await import('../src/engine/world/VoxelWorld')
+  const { disposeWeathered, weathered } = await import('../src/engine/render/surfaceWeather')
+
+  it('ChunkRenderer shares island materials into rooms without disposing shared materials on room exit', () => {
+    const atlas = { texture: new three.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) } as never
+    const pool = { cancel: () => {}, request: () => {}, clear: () => {}, dispose: () => {} } as never
+    const island = new ChunkRenderer(new VoxelWorld(), atlas, pool)
+    const room = new ChunkRenderer(new VoxelWorld(), atlas, pool, island)
+
+    expect(room.opaqueMaterial).toBe(island.opaqueMaterial)
+    expect(room.transparentMaterial).toBe(island.transparentMaterial)
+    expect(room.roundMaterial).toBe(island.roundMaterial)
+    expect(room.roundWaterMaterial).toBe(island.roundWaterMaterial)
+
+    const sOpaque = vi.spyOn(island.opaqueMaterial, 'dispose')
+    const sRound = vi.spyOn(island.roundMaterial, 'dispose')
+    const sWater = vi.spyOn(island.roundWaterMaterial, 'dispose')
+
+    room.dispose()
+    expect(sOpaque).not.toHaveBeenCalled()
+    expect(sRound).not.toHaveBeenCalled()
+    expect(sWater).not.toHaveBeenCalled()
+
+    island.dispose()
+    expect(sOpaque).toHaveBeenCalledTimes(1)
+    expect(sRound).toHaveBeenCalledTimes(1)
+    expect(sWater).toHaveBeenCalledTimes(1)
+    ;(atlas as { texture: { dispose: () => void } }).texture.dispose()
+  })
+
+  it('GlassPass allocates frost target lazily, releases targets when disabled, and disposes fullscreen quad geometry', () => {
+    const glass = new GlassPass()
+    const cfg = EngineConfigSchema.parse({}).fx.glass
+    const internals = glass as unknown as {
+      frost: { dispose: () => void } | null
+      frostGeo: { dispose: () => void }
+      picture: { dispose: () => void } | null
+      glassMaterial: { uniforms: { uScene: { value: unknown }; uFrost: { value: unknown } } }
+    }
+    expect(internals.frost).toBeNull()
+
+    let picDisposed = 0
+    let frostDisposed = 0
+    internals.picture = { dispose: () => picDisposed++ }
+    internals.frost = { dispose: () => frostDisposed++ }
+    internals.glassMaterial.uniforms.uScene.value = internals.picture
+    internals.glassMaterial.uniforms.uFrost.value = internals.frost
+
+    glass.apply({ ...cfg, enabled: false })
+    expect(picDisposed).toBe(1)
+    expect(frostDisposed).toBe(1)
+    expect(internals.picture).toBeNull()
+    expect(internals.frost).toBeNull()
+    expect(internals.glassMaterial.uniforms.uScene.value).toBeNull()
+    expect(internals.glassMaterial.uniforms.uFrost.value).toBeNull()
+
+    const frostGeoSpy = vi.spyOn(internals.frostGeo, 'dispose')
+    glass.dispose()
+    expect(frostGeoSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('TerrainDetail tracks and disposes placeholder blank texture plus loaded detail atlases', async () => {
+    const mats = {
+      has: () => true,
+      tagged: () => undefined,
+      surface: async (_id: string, size: number) => ({
+        color: new Uint8Array(size * size * 4).fill(100),
+        normal: new Uint8Array(size * size * 4).fill(128),
+      }),
+    }
+    const detail = new TerrainDetail(mats as never)
+    const blank = terrainUniforms.uDetailAtlas.value!
+    expect(blank).toBeTruthy()
+    const blankSpy = vi.spyOn(blank, 'dispose')
+
+    await detail.build(
+      {
+        materials: ['core:grass'],
+        variants: new Float32Array(32),
+        looks: new Float32Array(64),
+        soaks: new Float32Array(16),
+      },
+      { size: 4, anisotropy: 1, normals: true },
+    )
+    const colorTex = terrainUniforms.uDetailAtlas.value!
+    const normalTex = terrainUniforms.uDetailNormals.value!
+    expect(colorTex).not.toBe(blank)
+    const colorSpy = vi.spyOn(colorTex, 'dispose')
+    const normalSpy = vi.spyOn(normalTex, 'dispose')
+
+    detail.dispose()
+    expect(blankSpy).toHaveBeenCalledTimes(1)
+    expect(colorSpy).toHaveBeenCalledTimes(1)
+    expect(normalSpy).toHaveBeenCalledTimes(1)
+    expect(terrainUniforms.uDetailAtlas.value).toBeNull()
+    expect(terrainUniforms.uDetailNormals.value).toBeNull()
+  })
+
+  it('FabricTextures disposes overwritten masks and drops pending async masks after dispose()', async () => {
+    let resolveMask!: (v: Uint8Array | null) => void
+    const mats = {
+      has: () => true,
+      render: (_id: string, size: number) =>
+        size === 256
+          ? new Promise<Uint8Array | null>((r) => {
+              resolveMask = r
+            })
+          : Promise.resolve(new Uint8Array(size * size * 4).fill(90)),
+    }
+    const fabrics = new FabricTextures(mats as never)
+    const maskU = fabrics.mask('core:knit')
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(200))
+    await Promise.resolve()
+    await Promise.resolve()
+    const firstTex = maskU.value
+    const firstSpy = vi.spyOn(firstTex, 'dispose')
+
+    // Re-invalidating replaces and disposes the previous mask texture
+    fabrics.invalidate()
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(150))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(firstSpy).toHaveBeenCalledTimes(1)
+    const secondTex = maskU.value
+    const secondSpy = vi.spyOn(secondTex, 'dispose')
+
+    // Disposing cleans current texture and ignores subsequent invalidate resolutions
+    fabrics.invalidate()
+    fabrics.dispose()
+    expect(secondSpy).toHaveBeenCalledTimes(1)
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(80))
+    await Promise.resolve()
+    expect(maskU.value).not.toBe(secondTex)
+  })
+
+  it('PostFX, HdrFX (N8AO internals), and disposeWeathered clean all owned resources', () => {
+    const fakeRenderer = {
+      outputColorSpace: 'srgb',
+      capabilities: { isWebGL2: true },
+      extensions: { has: () => true },
+      getSize: (v: { set: (x: number, y: number) => void }) => v.set(320, 200),
+      getDrawingBufferSize: (v: { set: (x: number, y: number) => void }) => v.set(320, 200),
+      getPixelRatio: () => 1,
+      getContext: () => ({
+        getExtension: () => null,
+        getParameter: () => 0,
+        getContextAttributes: () => ({ alpha: false }),
+      }),
+    } as unknown as WebGLRenderer
+    const scene = new three.Scene()
+    const camera = new three.PerspectiveCamera()
+
+    const post = new PostFX(fakeRenderer, scene, camera)
+    const postInternal = post as unknown as {
+      scenePass: { dispose: () => void }
+      grade: { dispose: () => void }
+      outputPass: { dispose: () => void }
+      composer: { dispose: () => void }
+    }
+    const pScene = vi.spyOn(postInternal.scenePass, 'dispose')
+    const pGrade = vi.spyOn(postInternal.grade, 'dispose')
+    const pOut = vi.spyOn(postInternal.outputPass, 'dispose')
+    const pComp = vi.spyOn(postInternal.composer, 'dispose')
+    post.dispose()
+    expect(pScene).toHaveBeenCalledTimes(1)
+    expect(pGrade).toHaveBeenCalledTimes(1)
+    expect(pOut).toHaveBeenCalledTimes(1)
+    expect(pComp).toHaveBeenCalledTimes(1)
+
+    const hdr = new HdrFX(fakeRenderer, scene, camera)
+    const hdrInternal = hdr as unknown as {
+      ao: {
+        writeTargetInternal: { dispose: () => void }
+        readTargetInternal: { dispose: () => void }
+        outputTargetInternal: { dispose: () => void }
+        accumulationRenderTarget: { dispose: () => void }
+        copyQuad: { dispose: () => void }
+        depthMipAtlas: { dispose: () => void }
+        bluenoise: { dispose: () => void }
+      }
+      composer: { dispose: () => void }
+    }
+    const nWrite = vi.spyOn(hdrInternal.ao.writeTargetInternal, 'dispose')
+    const nCopy = vi.spyOn(hdrInternal.ao.copyQuad, 'dispose')
+    const nMip = vi.spyOn(hdrInternal.ao.depthMipAtlas, 'dispose')
+    const nNoise = vi.spyOn(hdrInternal.ao.bluenoise, 'dispose')
+    const hComp = vi.spyOn(hdrInternal.composer, 'dispose')
+    hdr.dispose()
+    expect(nWrite).toHaveBeenCalled()
+    expect(nCopy).toHaveBeenCalledTimes(1)
+    expect(nMip).toHaveBeenCalledTimes(1)
+    expect(nNoise).toHaveBeenCalled()
+    expect(hComp).toHaveBeenCalledTimes(1)
+
+    const baseMat = new three.MeshLambertMaterial()
+    const twinMat = weathered(baseMat)
+    const twinSpy = vi.spyOn(twinMat, 'dispose')
+    disposeWeathered(baseMat)
+    expect(twinSpy).toHaveBeenCalledTimes(1)
+    baseMat.dispose()
+  })
+
+  it('exposes fx.smaaPreset and fx.glass.enabled across schema and quality presets, shader fast paths, and BlockAtlas.tableVersion', async () => {
+    const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+    const { QUALITY_PRESETS } = await import('../src/engine/session/settings')
+    const { createWaterMaterial } = await import('../src/engine/render/terrainMaterial')
+    const { createCharacterMaterial } = await import('../src/engine/render/characterMaterial')
+    const { BlockAtlas } = await import('../src/engine/render/BlockAtlas')
+    const { BlockPalette } = await import('../src/engine/world/BlockPalette')
+
+    const defaults = EngineConfigSchema.parse({})
+    expect(defaults.fx.smaaPreset).toBe('high')
+    expect(EngineConfigSchema.parse({ fx: { smaaPreset: 'medium' } }).fx.smaaPreset).toBe('medium')
+
+    expect(QUALITY_PRESETS.ultra['fx.smaaPreset']).toBe('high')
+    expect(QUALITY_PRESETS.ultra['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.high['fx.smaaPreset']).toBe('high')
+    expect(QUALITY_PRESETS.high['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.medium['fx.smaaPreset']).toBe('medium')
+    expect(QUALITY_PRESETS.medium['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.low['fx.smaaPreset']).toBe('low')
+    expect(QUALITY_PRESETS.low['fx.glass.enabled']).toBe(false)
+
+    const waterMat = createWaterMaterial()
+    const waterShader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n#include <lights_fragment_maps>\n#include <fog_fragment>',
+    }
+    waterMat.onBeforeCompile(waterShader as never, {} as never)
+    expect(waterShader.uniforms.uNoise).toBeDefined()
+    expect(waterShader.fragmentShader).toContain('tNoise(')
+    expect(waterShader.fragmentShader).not.toContain('wNoise(')
+    expect(waterShader.fragmentShader).toContain('if (uFoam > 0.0 && top > 0.5 && vShore < 0.64)')
+    waterMat.dispose()
+
+    const charMat = createCharacterMaterial(undefined, {
+      uMat0: { value: null as never },
+      uMat1: { value: null as never },
+      uMat2: { value: null as never },
+      uMatScale: { value: 1 },
+      uMatStrength: { value: 0.6 },
+      uMatAlways: { value: 0 },
+    })
+    const charShader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <fog_fragment>',
+    }
+    charMat.onBeforeCompile(charShader as never, {} as never)
+    expect(charShader.fragmentShader).toContain('if (matFade > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (fSum > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.x > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.y > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.z > 0.001)')
+    charMat.dispose()
+
+    const prevDoc = (globalThis as { document?: unknown }).document
+    const stubCtx = {
+      fillStyle: '',
+      fillRect: () => {},
+      clearRect: () => {},
+      drawImage: () => {},
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: () => {},
+    }
+    ;(globalThis as { document?: unknown }).document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => stubCtx }),
+    }
+    try {
+      const atlas = new BlockAtlas()
+      const palette = new BlockPalette()
+      const blocks = [{ id: 't:stone', color: '#888888', solid: true } as never]
+      expect(atlas.tableVersion).toBe(1)
+      atlas.refreshTable(blocks, palette)
+      expect(atlas.tableVersion).toBe(2)
+      const ok = await atlas.rebuild(blocks, () => undefined, palette)
+      expect(ok).toBe(true)
+      expect(atlas.tableVersion).toBe(3)
+      atlas.dispose()
+    } finally {
+      ;(globalThis as { document?: unknown }).document = prevDoc
+    }
   })
 })

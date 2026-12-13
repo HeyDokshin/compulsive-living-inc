@@ -236,4 +236,14 @@ describe('one island (stage 29)', async () => {
     expect(backupName({ name: 'Мой остров', savedAt: new Date(2026, 11, 9).getTime() })).toBe('compulsive-living-Мой-остров-2026-12-09.json')
     expect(backupName({ name: ' / ', savedAt: new Date(2026, 0, 2).getTime() })).toBe('compulsive-living-island-2026-01-02.json')
   })
+
+  it('tracks loadedKeys across named savers and SaveService.restore()', () => {
+    const s = new SaveService()
+    let restored = 0
+    s.register('shop:stock', { version: 1, save: () => ({ n: restored }), load: (d) => void (restored = (d as { n: number }).n) }, 'shop')
+    s.restore({ 'shop:stock': { version: 1, data: { n: 42 }, owner: 'shop' } }, ['shop'])
+    expect(restored).toBe(42)
+    expect(s.hasLoaded('shop')).toBe(true)
+    expect(s.hasLoaded('other')).toBe(false)
+  })
 })

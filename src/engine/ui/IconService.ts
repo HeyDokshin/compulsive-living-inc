@@ -27,7 +27,10 @@ export class IconService {
   item(id: string): Promise<string> {
     let p = this.cache.get(id)
     if (!p) {
-      p = this.draw(id)
+      p = this.draw(id).catch((e) => {
+        if (this.cache.get(id) === p) this.cache.delete(id)
+        throw e
+      })
       this.cache.set(id, p)
     }
     return p

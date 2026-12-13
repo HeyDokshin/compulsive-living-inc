@@ -167,7 +167,6 @@ export class SessionManager {
           decodeWorld(save.world, g.world.island)
           this.saves.keepEntities(restoreEntities(save.entities, g.entities))
           this.saves.loadPlugins(save.plugins)
-          g.renderer.chunks.update()
           g.events.emit('save:loaded', { slot: save.meta.slot })
         }
       })
@@ -177,6 +176,7 @@ export class SessionManager {
       g.panel.sync()
       g.camera.placed = false
       if (!g.camera.follow) g.camera.center()
+      g.renderer.chunks.update(g.renderer.iso.target.x, g.renderer.iso.target.z)
       this.sinceSave = 0
       g.events.emit('session:started', { loaded: !!save, slot: this.session.slot })
       void g.renderer.warmUp().catch((e) => log.warn('shader warm-up:', e))

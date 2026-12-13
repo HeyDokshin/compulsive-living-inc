@@ -24,7 +24,7 @@ import { styleUniforms } from './style'
 export class IconRenderer {
   private scene = new Scene()
   private camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 100)
-  private target: WebGLRenderTarget
+  private target: WebGLRenderTarget | null = null
   private holder = new Group()
   private box = new Box3()
   private size = new Vector3()
@@ -36,8 +36,6 @@ export class IconRenderer {
     private library: ModelLibrary,
     private px = 128,
   ) {
-    this.target = new WebGLRenderTarget(px, px, { samples: 4 })
-    this.target.texture.colorSpace = SRGBColorSpace
     const sun = new DirectionalLight('#fff4e6', 2.2)
     sun.position.set(3, 6, 4)
     this.scene.add(new HemisphereLight('#ffffff', '#c9b8a8', 1.6), new AmbientLight('#ffffff', 0.35), sun, this.holder)
@@ -54,6 +52,10 @@ export class IconRenderer {
     // long tools lie across the picture; everything else is seen from the iso angle
     if (style === 'sprite') this.holder.rotation.set(0, 0, -Math.PI / 4.5)
     this.frame(obj, style)
+    if (!this.target) {
+      this.target = new WebGLRenderTarget(this.px, this.px, { samples: 4 })
+      this.target.texture.colorSpace = SRGBColorSpace
+    }
     const r = this.renderer
     const before = r.getRenderTarget()
     const curve = styleUniforms.uCurve.value
@@ -105,7 +107,8 @@ export class IconRenderer {
   }
 
   dispose(): void {
-    this.target.dispose()
+    this.target?.dispose()
+    this.target = null
   }
 }
 

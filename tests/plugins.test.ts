@@ -64,4 +64,20 @@ describe('PluginManager', () => {
     await pm.reload([def('core')])
     expect(log).toEqual(['dispose:nature', 'dispose:core', 'setup:core', 'setup:nature', 'start:core', 'start:nature'])
   })
+
+  it('disposes scope and excludes plugin if start() throws', async () => {
+    const { pm, log, def } = setup()
+    pm.register(
+      def('bad_start', [], {
+        start: () => {
+          throw new Error('startboom')
+        },
+      }),
+    )
+    pm.register(def('healthy'))
+    await pm.loadAll()
+    expect(log).toContain('dispose:bad_start')
+    expect(pm.states.get('bad_start')?.state).toBe('failed')
+    expect(pm.loadedIds()).toEqual(['healthy'])
+  })
 })

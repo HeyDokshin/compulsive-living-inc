@@ -11,9 +11,6 @@ export const KIND_TRANSPARENT = 2
 /** How far a liquid surface sits below the top of its block (2 px of 16). */
 export const LIQUID_INSET = 0.125
 
-/** Face order used everywhere: +x, -x, +y, -y, +z, -z. */
-export const FACES = ['east', 'west', 'top', 'bottom', 'south', 'north'] as const
-
 export interface BlockTable {
   /** Indexed by block number. */
   kind: Uint8Array

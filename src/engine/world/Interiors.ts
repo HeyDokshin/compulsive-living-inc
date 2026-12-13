@@ -64,6 +64,7 @@ export function originOf(n: number): { x: number; z: number } {
 export class Interiors {
   private inside: { id: string; back: Place } | null = null
   private numbers = new Map<string, number>()
+  private byNumber = new Map<number, string>()
   /** Rooms bigger than the usual 16 × 16 (as their owners define them). */
   private sizes = new Map<string, { w: number; d: number }>()
 
@@ -84,6 +85,7 @@ export class Interiors {
     if (n === undefined) {
       n = this.numbers.size ? Math.max(...this.numbers.values()) + 1 : 0
       this.numbers.set(id, n)
+      this.byNumber.set(n, id)
     }
     return n
   }
@@ -109,13 +111,13 @@ export class Interiors {
 
   /** The room a point belongs to (rooms are far off the island), or null on the island. */
   roomAt(x: number, z: number): string | null {
-    if (x < ROOMS_FROM && z < ROOMS_FROM) return null
-    for (const [id, n] of this.numbers) {
-      const o = originOf(n)
-      const size = this.chunks(id) * CHUNK
-      if (x >= o.x && x < o.x + size && z >= o.z && z < o.z + size) return id
-    }
-    return null
+    if (x < ROOMS_FROM || z < ROOMS_FROM) return null
+    const n = Math.floor((x - ROOMS_FROM) / ROOM_STRIDE)
+    const id = this.byNumber.get(n)
+    if (!id) return null
+    const o = originOf(n)
+    const size = this.chunks(id) * CHUNK
+    return x >= o.x && x < o.x + size && z < o.z + size ? id : null
   }
 
   get current(): string | null {
@@ -154,11 +156,14 @@ export class Interiors {
     if (!data.rooms) return
     const known = new Map(this.numbers)
     this.numbers = new Map(Object.entries(data.rooms))
+    this.byNumber.clear()
+    for (const [id, n] of this.numbers) this.byNumber.set(n, id)
     const taken = new Set(this.numbers.values())
     for (const [id, n] of known) {
       if (this.numbers.has(id)) continue
       const free = taken.has(n) ? Math.max(-1, ...taken) + 1 : n
       this.numbers.set(id, free)
+      this.byNumber.set(free, id)
       taken.add(free)
     }
   }
@@ -166,6 +171,7 @@ export class Interiors {
   reset(): void {
     this.inside = null
     this.numbers.clear()
+    this.byNumber.clear()
     // sizes stay: they come from the room definitions, not from the island
   }
 }

@@ -26,6 +26,13 @@ const TONE: Record<FxConfig['toneMapping'], ToneMappingMode> = {
   aces: ToneMappingMode.ACES_FILMIC,
 }
 
+const SMAA_PRESETS: Record<FxConfig['smaaPreset'], SMAAPreset> = {
+  low: SMAAPreset.LOW,
+  medium: SMAAPreset.MEDIUM,
+  high: SMAAPreset.HIGH,
+  ultra: SMAAPreset.ULTRA,
+}
+
 const rgb = (c: Color, hex: string): [number, number, number] => {
   c.set(hex)
   // the grade works on display values: the hex is what it looks like
@@ -104,7 +111,7 @@ export class HdrFX {
       this.ao.setQualityMode(fx.ao.quality)
     }
 
-    const key = JSON.stringify([fx.smaa, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
+    const key = JSON.stringify([fx.smaa, fx.smaaPreset, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
     if (key !== this.structure) {
       this.structure = key
       this.rebuild(fx)
@@ -187,7 +194,7 @@ export class HdrFX {
     this.bloom = this.vignette = this.haze = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
-    if (fx.smaa) list.push(new SMAAEffect({ preset: SMAAPreset.HIGH }))
+    if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
     if (fx.haze.enabled) {
       list.push((this.haze = new HazeEffect()))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
@@ -215,6 +222,37 @@ export class HdrFX {
   dispose(): void {
     this.effects?.dispose()
     this.lut?.dispose()
+    disposeN8AO(this.ao)
     this.composer.dispose()
+  }
+}
+
+const N8AO_DISPOSABLES = [
+  'depthMipAtlas',
+  'copyQuad',
+  'writeTargetInternal',
+  'readTargetInternal',
+  'outputTargetInternal',
+  'accumulationRenderTarget',
+  'accumulationQuad',
+  'bluenoise',
+  'depthDownsampleTarget',
+  'depthDownsampleQuad',
+  'transparencyRenderTargetDWFalse',
+  'transparencyRenderTargetDWTrue',
+  'depthCopyPass',
+  'effectShaderQuad',
+  'poissonBlurQuad',
+  'effectCompositerQuad',
+  'standardDenoiseMaterial',
+  'neuralDenoiseMaterial',
+  'standardCompositerMaterial',
+  'neuralCompositerMaterial',
+] as const
+
+function disposeN8AO(ao: N8AOPostPass): void {
+  const bag = ao as unknown as Record<string, { dispose?: () => void } | null | undefined>
+  for (const key of N8AO_DISPOSABLES) {
+    bag[key]?.dispose?.()
   }
 }

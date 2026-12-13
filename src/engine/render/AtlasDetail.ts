@@ -64,6 +64,11 @@ export class AtlasDetail {
     this.shown = TILE
   }
 
+  dispose(): void {
+    this.invalidate()
+    this.hasMaterials = false
+  }
+
   /** Every frame: pick the level for the zoom and keep crossfades moving. */
   update(pixelsPerBlock: number, s: DetailSettings, dt: number): void {
     const u = detailUniforms

@@ -18,6 +18,7 @@ import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
 import { builtinCommands } from './debug/builtinCommands'
+import { runProfile, type ProfileReport } from './debug/profiler'
 import { PluginManager, type PluginDefinition } from './plugins/PluginManager'
 import type { PluginApi } from './plugins/PluginApi'
 import { createPluginScope } from './plugins/createPluginApi'
@@ -109,6 +110,8 @@ export class Game {
   readonly materialTextures: MaterialTextures
   /** Close-up detail of the rounded island (from materials). */
   private terrainDetail!: TerrainDetail
+  private iconRenderer!: IconRenderer
+  private readonly disposers: Array<() => void> = []
   readonly worldgen: Registry<WorldGenStep>
   readonly models: Registry<ModelDef>
   readonly rigs: Registry<RigDef>
@@ -188,8 +191,8 @@ export class Game {
     this.interactions = new Interactions(this.interactionDefs, this.items, this.blocks, this.hooks, this.events)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
-    const iconRenderer = new IconRenderer(this.renderer.renderer, this.modelLibrary)
-    this.icons.render = (id, palette, style) => iconRenderer.draw(id, palette, style)
+    this.iconRenderer = new IconRenderer(this.renderer.renderer, this.modelLibrary)
+    this.icons.render = (id, palette, style) => this.iconRenderer.draw(id, palette, style)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
     this.particles = new Particles(this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
@@ -249,10 +252,12 @@ export class Game {
     // a window is open: the right stick scrolls it, the camera stays as it is
     this.camera.still = () => this.ui.modalOpen.value
     // fingers on the screen: bigger buttons and windows
-    effect(() => {
-      this.ui.device.value = this.input.device.value
-      this.ui.touch.value = this.input.device.value === 'touch'
-    })
+    this.disposers.push(
+      effect(() => {
+        this.ui.device.value = this.input.device.value
+        this.ui.touch.value = this.input.device.value === 'touch'
+      }),
+    )
     this.ui.onWindow = (id, open) => this.events.emit(open ? 'ui:opened' : 'ui:closed', { id })
     this.camera.onZoom = () => this.panel.refresh()
     for (const c of builtinCommands(this)) this.commands.register({ ...c, id: `debug:${c.name}` }, 'engine')
@@ -321,9 +326,11 @@ export class Game {
   async changePlace(actor: Entity, id: string | null, at?: Place): Promise<void> {
     if (this.moving || !actor.transform || id === this.interiors.current) return
     this.moving = true
+    const c = this.engineConfig.interior
+    let veiled = false
     try {
-      const c = this.engineConfig.interior
       const room = id ? this.rooms.get(id) : null
+      veiled = true
       await this.ui.veil(id ? (room?.name ?? 'Помещение') : this.sessions.session.name || 'Остров', id ? (room?.icon ?? '🚪') : '🏝️', c.veilIn * 1000)
       if (id) {
         const t = actor.transform
@@ -353,14 +360,15 @@ export class Game {
       // a couple of frames drawn with the meshes (shaders compiled) before the veil opens
       await frame()
       await frame()
-      this.ui.unveil(c.veilOut * 1000)
     } finally {
+      if (veiled) this.ui.unveil(c.veilOut * 1000)
       this.moving = false
     }
   }
 
   /** Play in a room's own fresh world (id) or on the island again (null). */
   openSpace(id: string | null): void {
+    const room = id ? this.rooms.get(id) : null
     if (id) {
       const v = new VoxelWorld(this.world.island.palette)
       const n = this.interiors.chunks(id)
@@ -369,8 +377,8 @@ export class Game {
       v.setOrigin(o.x, o.z)
       this.world.use(v)
     } else this.world.use(null)
-    this.renderer.useSpace(id ? this.world.voxels : null)
-    this.audio.setEcho(id ? (this.rooms.get(id)?.echo ?? this.engineConfig.interior.echo) : 0)
+    this.renderer.useSpace(id ? this.world.voxels : null, !id || !!room?.open)
+    this.audio.setEcho(id ? (room?.echo ?? this.engineConfig.interior.echo) : 0)
   }
 
   /**
@@ -672,7 +680,7 @@ export class Game {
       if (this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()
       chunkCount = this.world.island.chunks.length
       if (!this.camera.placed) this.camera.center()
-      this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
+      if (!this.sessions.switching) this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
     })
   }
 
@@ -729,5 +737,30 @@ export class Game {
     this.ui.slot('hud.time', () => h(ClockPill, { game: this, place: 'corner' }), 'engine', 0)
     this.ui.slot('hud.topRight', () => h(DateCard, { game: this }), 'engine', -10)
     this.ui.slot('hud.topRight', () => h(FpsMeter, { game: this }), 'engine', 100)
+  }
+
+  /** Run structured frame, scheduler, GPU, and memory profiling over `opts.seconds`. */
+  profileRun(opts?: { seconds?: number; top?: number }): Promise<ProfileReport> {
+    return runProfile(this, opts)
+  }
+
+  /** Stop simulation and dispose all engine subsystems, plugins, workers, UI, and GPU resources. */
+  dispose(): void {
+    this.loop.stop()
+    this.plugins.unloadAll()
+    for (const d of this.disposers.splice(0)) d()
+    this.disposers.length = 0
+    this.input.dispose()
+    this.ui.dispose()
+    this.panel.dispose()
+    this.audio.dispose()
+    this.particles.dispose()
+    this.materials.dispose()
+    this.terrainDetail.dispose()
+    this.materialTextures.dispose()
+    this.iconRenderer.dispose()
+    this.modelLibrary.fabrics?.dispose()
+    this.modelLibrary.dispose()
+    this.renderer.dispose()
   }
 }

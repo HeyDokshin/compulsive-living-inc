@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, WAIT, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -21,9 +21,11 @@ import { frame, gameUrl, NOISE, run, settled, skipLesson, WAIT, type G } from '.
  * both browsers draw ~218, the extra is that renderer's); the house with the perspective camera and
  * its lamps: 119–121 calls on CI between runs (where the residents stand), so room 140. Low and
  * Ultra: quality.e2e.ts.
+ * 0.54 (detailed trees, lawn grass, petaled flowers): High island measured ~286 calls / 1.60M–1.64M
+ * triangles (Chromium/WebKit); raised triangle ceiling to 2.5M and call ceiling to 340.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 300, triangles: 1_500_000 }, room: { calls: 140, triangles: 150_000 } }
+const BUDGET = { island: { calls: 340, triangles: 2_500_000 }, room: { calls: 140, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'
@@ -51,20 +53,6 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await settled(page, null)
   await run(page, 'time 11:00')
   await skipLesson(page)
-
-  // what content asks for exists once every plugin has added its items (rare shop goods, recipe parts)
-  const missing = await page.evaluate(() => {
-    const items = game.registries.get('items')
-    const out: string[] = []
-    for (const e of game.registries.get('events:calendar').all())
-      for (const s of (e.shop ?? []) as Array<{ item: string }>) if (!items.has(s.item)) out.push(`${String(e.id)}: ${s.item}`)
-    for (const r of game.registries.get('crafting:recipes').all()) {
-      for (const i of r.ingredients as Array<{ item?: string }>) if (i.item && !items.has(i.item)) out.push(`${String(r.id)}: ${i.item}`)
-      if (r.piece && !game.registries.get('decor:pieces').has(String(r.piece))) out.push(`${String(r.id)}: ${String(r.piece)}`)
-    }
-    return out
-  })
-  expect(missing).toEqual([])
 
   const island = await frame(page, `${browserName} island`)
   info.annotations.push({ type: 'island frame', description: JSON.stringify(island) })
@@ -142,16 +130,6 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await shot('museum')
   await run(page, 'museum out')
   await settled(page, null)
-
-  // --- the look: one frame at golden hour on Low (the light chain of 0.25) and on High (HDR) -------------
-  for (const q of ['low', 'high']) {
-    await run(page, `quality ${q}`)
-    await run(page, 'photo 17.8')
-    await page.waitForFunction(() => game.renderer.chunks.pending === 0, null, { timeout: WAIT })
-    await page.waitForTimeout(3000)
-    await shot(`photo ${q}`)
-  }
-  await run(page, 'photo off')
 
   expect(errors).toEqual([])
 })

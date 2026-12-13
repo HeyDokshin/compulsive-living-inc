@@ -9,6 +9,8 @@ import {
   MeshLambertMaterial,
   Quaternion,
   Vector3,
+  type BufferGeometry,
+  type Material,
   type Scene,
 } from 'three'
 import type { Registry } from '../registry/Registry'
@@ -36,6 +38,7 @@ export class Particles {
   private rot: Float32Array
   private info: Float32Array // size, life, age, spin, gravity, drag, shrink(0/1), glow(0/1)
   private col: Float32Array
+  private geometry: BufferGeometry
   private lit: InstancedMesh
   private glow: InstancedMesh
   private m = new Matrix4()
@@ -56,9 +59,9 @@ export class Particles {
     this.rot = new Float32Array(max * 3)
     this.info = new Float32Array(max * 8)
     this.col = new Float32Array(max * 3)
-    const geo = new BoxGeometry(1, 1, 1)
-    this.lit = new InstancedMesh(geo, stylize(new MeshLambertMaterial()), max)
-    this.glow = new InstancedMesh(geo, stylize(new MeshBasicMaterial({ transparent: true, opacity: 0.95 })), max)
+    this.geometry = new BoxGeometry(1, 1, 1)
+    this.lit = new InstancedMesh(this.geometry, stylize(new MeshLambertMaterial()), max)
+    this.glow = new InstancedMesh(this.geometry, stylize(new MeshBasicMaterial({ transparent: true, opacity: 0.95 })), max)
     for (const mesh of [this.lit, this.glow]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       mesh.setColorAt(0, new Color(1, 1, 1))
@@ -144,6 +147,16 @@ export class Particles {
 
   get count(): number {
     return this.alive
+  }
+
+  dispose(): void {
+    this.alive = 0
+    this.geometry.dispose()
+    for (const mesh of [this.lit, this.glow]) {
+      mesh.removeFromParent()
+      ;(mesh.material as Material).dispose()
+      mesh.dispose()
+    }
   }
 
   private kill(i: number): void {

@@ -108,14 +108,22 @@ export class Interactions {
 
   /** All there is to do there with the one action button: the main thing, the lesser one, both (one chooses) or nothing. */
   options(ctx: InteractionContext): InteractionDef[] {
-    const main = this.find({ ...ctx, button: 'primary' })
-    const lesser = this.find({ ...ctx, button: 'secondary' })
+    const mainCtx = { ...ctx, button: 'primary' as const }
+    const lesserCtx = { ...ctx, button: 'secondary' as const }
+    const main = this.find(mainCtx)
+    const lesser = this.find(lesserCtx)
+    if (!ctx.target) ctx.target = mainCtx.target ?? lesserCtx.target
     if (!lesser) return main ? [main] : []
     return main && !main.idle ? [main, lesser] : [lesser]
   }
 
   label(def: InteractionDef, ctx: InteractionContext): string {
-    return typeof def.label === 'function' ? def.label(ctx) : def.label
+    if (typeof def.label !== 'function') return def.label
+    if (!ctx.target && def.entity) {
+      const target = ctx.entities.find((e) => (e as Record<string, unknown>)[def.entity!] !== undefined)
+      if (target) return def.label({ ...ctx, target })
+    }
+    return def.label(ctx)
   }
 
   /** Find and run. Returns the interaction that ran (and did something), or null. */

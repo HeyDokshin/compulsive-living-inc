@@ -42,10 +42,12 @@ export class EntityRenderer {
   private silhouetted = new WeakSet<Mesh>()
   /** Stencil-writing clones of entity materials, so silhouettes ignore the entity's own parts. */
   private stencilWriters = new WeakMap<Material, Material>()
+  private stencilWriterList: Material[] = []
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
   private blobs: BlobBatch
   private batches: ModelBatches
+  private unsubRemoved: () => void
 
   constructor(
     private scene: Scene,
@@ -59,7 +61,7 @@ export class EntityRenderer {
     this.blobs = new BlobBatch(scene, makeBlobTexture())
     this.batches = new ModelBatches(scene, library)
     // things leave softly: the view shrinks away instead of vanishing
-    entities.world.onEntityRemoved.subscribe((e) => {
+    this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       const v = e.view
       if (!v) return
       if (!v.parent || !v.visible) {
@@ -128,15 +130,28 @@ export class EntityRenderer {
       }
       const t = e.transform
       if (!t) continue
+      const view = e.view
+      if (!this.visibleAt(t.x, t.z)) {
+        if (view) view.visible = false
+        continue
+      }
       const p = this.prev.get(e) ?? t
       const x = lerp(p.x, t.x, a)
       const z = lerp(p.z, t.z, a)
-      const y = lerp(p.y, t.y, a) + this.lift(x, z)
-      const rotY = lerpAngle(p.rotY, t.rotY, a)
+      const yBase = lerp(p.y, t.y, a)
       const b = e.blocker
       const r = b ? Math.max(DEFAULT_RADIUS, ((b.w ?? 1) + (b.d ?? 1)) / 2 + (b.h ?? 3)) : DEFAULT_RADIUS
-      const visible = this.visibleAt(t.x, t.z) && this.inView(x, y, z, r)
-      const view = e.view
+      // Coarse frustum check before snow-lift lookup; +8 margin safely covers raised snow height.
+      if (!this.inView(x, yBase, z, r + 8)) {
+        if (view) {
+          view.position.set(x, yBase, z)
+          view.visible = false
+        }
+        continue
+      }
+      const y = yBase + this.lift(x, z)
+      const rotY = lerpAngle(p.rotY, t.rotY, a)
+      const visible = this.inView(x, y, z, r)
       if (view) {
         view.position.set(x, y, z)
         const was = view.userData.yaw as number | undefined
@@ -160,7 +175,7 @@ export class EntityRenderer {
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
-        if (!shells || (this.frame + (e.uid ?? 0)) % 30 === 0) {
+        if (!shells) {
           shells = []
           view.traverse((o) => {
             if (o.userData.fur) shells!.push(o as InstancedMesh)
@@ -174,8 +189,16 @@ export class EntityRenderer {
           if (m.visible !== n > 0) m.visible = n > 0
         }
       }
-      // Parts may load asynchronously; look for new meshes now and then, not every frame.
-      if (view && e.silhouette && (this.frame + (e.uid ?? 0)) % 15 === 0) this.applySilhouette(view, e.silhouette)
+      // Parts may attach later (held items, clothes); only traverse when descendant count or silhouette style changes.
+      if (view && e.silhouette && (view.userData.silNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
+        const nodes = countNodes(view)
+        if (view.userData.silNodes !== nodes || view.userData.silColor !== e.silhouette.color || view.userData.silOpacity !== e.silhouette.opacity) {
+          this.applySilhouette(view, e.silhouette)
+          view.userData.silNodes = countNodes(view)
+          view.userData.silColor = e.silhouette.color
+          view.userData.silOpacity = e.silhouette.opacity
+        }
+      }
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
     this.batches.end()
@@ -258,6 +281,7 @@ export class EntityRenderer {
     let geo = this.boxGeometries.get(gKey)
     if (!geo) {
       geo = new BoxGeometry(w, h, d)
+      geo.userData.shared = true
       if (spec.anchor === 'bottom') geo.translate(0, h / 2, 0)
       this.boxGeometries.set(gKey, geo)
     }
@@ -323,6 +347,7 @@ export class EntityRenderer {
       m.stencilFunc = AlwaysStencilFunc
       m.stencilZPass = ReplaceStencilOp
       this.stencilWriters.set(base, m)
+      this.stencilWriterList.push(m)
     }
     return m
   }
@@ -342,20 +367,50 @@ export class EntityRenderer {
     const lift = Math.max(0, y - surface)
     this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
   }
+
+  dispose(): void {
+    this.unsubRemoved()
+    for (const e of [...this.entities.world.with('view')]) {
+      e.view.removeFromParent()
+      disposeView(e.view)
+      this.entities.world.removeComponent(e, 'view')
+    }
+    for (const l of this.leaving) {
+      l.view.removeFromParent()
+      disposeView(l.view)
+    }
+    this.leaving.length = 0
+    this.arriving.clear()
+    this.born.length = 0
+    this.batches.dispose()
+    this.blobs.dispose()
+    for (const g of this.boxGeometries.values()) g.dispose()
+    this.boxGeometries.clear()
+    for (const m of this.boxMaterials.values()) m.dispose()
+    this.boxMaterials.clear()
+    for (const m of this.silhouetteMaterials.values()) m.dispose()
+    this.silhouetteMaterials.clear()
+    for (const m of this.stencilWriterList) m.dispose()
+    this.stencilWriterList.length = 0
+  }
 }
 
 function disposeView(view: Object3D): void {
+  ;(view.userData.skinned as (SkinnedAnim & { dispose?: () => void }) | undefined)?.dispose?.()
+  ;(view.userData.dispose as (() => void) | undefined)?.()
   view.traverse((o) => {
     if (o.userData.disposed) return
+    const mesh = o as Mesh
     if (o.userData.fur) {
       o.userData.disposed = true
       ;(o as InstancedMesh).dispose()
       if (o.userData.ownMat) ((o as InstancedMesh).material as Material).dispose()
     } else if (o.userData.face) {
       o.userData.disposed = true
-      const m = (o as Mesh).material as Material | undefined
+      const m = mesh.material as Material | undefined
       m?.dispose()
     }
+    if (mesh.isMesh && isSkinned(mesh)) mesh.skeleton?.dispose()
   })
 }
 
@@ -385,4 +440,11 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const lerpAngle = (a: number, b: number, t: number) => {
   const d = ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI
   return a + d * t
+}
+
+function countNodes(o: Object3D): number {
+  let n = 1
+  const ch = o.children
+  for (let i = 0; i < ch.length; i++) n += countNodes(ch[i]!)
+  return n
 }

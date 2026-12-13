@@ -400,6 +400,7 @@ export const EngineConfigSchema = z.object({
       exposure: z.number().min(0.2).max(3).default(1.08).meta({ step: 0.01 }),
       /** Antialiasing by edge detection (cheap, after the scene) and MSAA samples of the scene itself. */
       smaa: z.boolean().default(true),
+      smaaPreset: z.enum(['low', 'medium', 'high', 'ultra']).default('high').meta({ label: 'SMAA quality' }),
       msaa: z.number().int().min(0).max(8).default(0).meta({ label: 'MSAA samples', step: 1 }),
       /** Light from the whole sky instead of a flat hemisphere: warm on the side facing a low sun. */
       sky: z
@@ -450,6 +451,11 @@ export const EngineConfigSchema = z.object({
           amount: z.number().min(0).max(1).default(0.45).meta({ step: 0.01 }),
           start: z.number().min(0).max(100).default(4).meta({ step: 1 }),
           range: z.number().min(1).max(400).default(45).meta({ step: 1 }),
+          /** Sun direction elevation (sin) where soft atmospheric shafts peak, span, minimum sun intensity, and strength. */
+          shaftElevation: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
+          shaftElevationSpan: z.number().min(0.05).max(1).default(0.38).meta({ step: 0.01 }),
+          shaftMinSun: z.number().min(0).max(2).default(0.25).meta({ step: 0.05 }),
+          shaftStrength: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
         })
         .prefault({}),
       /**

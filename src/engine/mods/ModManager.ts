@@ -270,9 +270,9 @@ export class ModManager {
   }
 
   private addInstalled(id: string, files: Record<string, Uint8Array>): void {
+    const assets: Record<string, string> = {}
     try {
       const text: Record<string, string> = {}
-      const assets: Record<string, string> = {}
       for (const [path, data] of Object.entries(files)) {
         if (isTextFile(path)) text[path] = new TextDecoder().decode(data)
         else if (isAssetFile(path)) assets[path] = URL.createObjectURL(new Blob([data as BlobPart], { type: path.endsWith('.png') ? 'image/png' : '' }))
@@ -283,6 +283,7 @@ export class ModManager {
       this.mods.set(id, { manifest, text, assets, source: 'installed', errors: [], active: false })
       this.installedBytes.set(id, files)
     } catch (e) {
+      for (const url of Object.values(assets)) URL.revokeObjectURL(url)
       log.error(`installed mod ${id}:`, e)
     }
   }

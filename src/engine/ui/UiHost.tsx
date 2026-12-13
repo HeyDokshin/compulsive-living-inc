@@ -215,7 +215,7 @@ export class UiHost {
 
   /** The right stick scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
   padScroll(y: number, dt: number, speed: number): void {
-    if (!y || this.device.value !== 'gamepad') return
+    if (!y || Math.abs(y) < 0.05 || this.device.value !== 'gamepad' || (!this.openId.value && !this.cover.value && !this.keyboard.value)) return
     const area = this.padArea()
     if (!area) return
     const scrolls = (e: HTMLElement) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
@@ -353,16 +353,6 @@ export class UiHost {
   /** The HUD steps aside for a while (walking in the minimal layout); hints, toasts and windows stay. */
   readonly hush = signal(false)
 
-  /** A soft fade over the whole screen (after a jump to another place: no hard cut). */
-  flash(): void {
-    const root = this.root
-    if (!root) return
-    const veil = document.createElement('div')
-    veil.className = 'cl-veil'
-    root.appendChild(veil)
-    window.setTimeout(() => veil.remove(), 700)
-  }
-
   /**
    * Veil the screen for a loading (a soft circle closes over it, the place's name in the middle).
    * Resolves once the screen is covered; call `unveil` when the new place is ready.
@@ -388,7 +378,10 @@ export class UiHost {
     return this.windows.value.has(id)
   }
 
+  private teardown: Array<() => void> = []
+
   mount(parent: HTMLElement): void {
+    this.dispose()
     if (!document.getElementById('cl-ui-style')) {
       const style = document.createElement('style')
       style.id = 'cl-ui-style'
@@ -398,42 +391,56 @@ export class UiHost {
     const root = document.createElement('div')
     root.className = 'cl-ui'
     this.root = root
-    // a scene is playing: the HUD steps aside (only the 'screen' slot and windows stay)
-    effect(() => {
-      if (this.cinema.value) root.dataset.cinema = ''
-      else delete root.dataset.cinema
-    })
-    effect(() => {
-      if (this.peek.value) root.dataset.peek = ''
-      else delete root.dataset.peek
-    })
-    effect(() => {
-      if (this.touch.value) root.dataset.touch = ''
-      else delete root.dataset.touch
-    })
-    effect(() => {
-      root.dataset.device = document.documentElement.dataset.device = this.device.value
-      if (this.device.value === 'gamepad') this.watchFocus()
-    })
-    // whatever comes or goes on screen, a gamepad always has something chosen
-    new MutationObserver(() => this.watchFocus()).observe(root, { childList: true, subtree: true })
-    root.addEventListener('focusin', () => this.watchFocus())
-    // the renderer draws the glass: the CSS stand-ins under registered elements step aside
-    effect(() => {
-      if (liquidGlass.value) root.dataset.lglass = ''
-      else delete root.dataset.lglass
-    })
-    effect(() => {
-      const look = glassLook.value
-      for (const name in look) document.documentElement.style.setProperty(name, look[name]!)
-    })
-    effect(() => {
-      root.dataset.layout = this.layout.value
-      if (this.hush.value) root.dataset.hush = ''
-      else delete root.dataset.hush
-    })
+    const onFocusIn = () => this.watchFocus()
+    const observer = new MutationObserver(() => this.watchFocus())
+    observer.observe(root, { childList: true, subtree: true })
+    root.addEventListener('focusin', onFocusIn)
+    this.teardown.push(
+      // a scene is playing: the HUD steps aside (only the 'screen' slot and windows stay)
+      effect(() => {
+        if (this.cinema.value) root.dataset.cinema = ''
+        else delete root.dataset.cinema
+      }),
+      effect(() => {
+        if (this.peek.value) root.dataset.peek = ''
+        else delete root.dataset.peek
+      }),
+      effect(() => {
+        if (this.touch.value) root.dataset.touch = ''
+        else delete root.dataset.touch
+      }),
+      effect(() => {
+        root.dataset.device = document.documentElement.dataset.device = this.device.value
+        if (this.device.value === 'gamepad') this.watchFocus()
+      }),
+      // the renderer draws the glass: the CSS stand-ins under registered elements step aside
+      effect(() => {
+        if (liquidGlass.value) root.dataset.lglass = ''
+        else delete root.dataset.lglass
+      }),
+      effect(() => {
+        const look = glassLook.value
+        for (const name in look) document.documentElement.style.setProperty(name, look[name]!)
+      }),
+      effect(() => {
+        root.dataset.layout = this.layout.value
+        if (this.hush.value) root.dataset.hush = ''
+        else delete root.dataset.hush
+      }),
+      () => {
+        observer.disconnect()
+        root.removeEventListener('focusin', onFocusIn)
+        render(null, root)
+        root.remove()
+      },
+    )
     parent.appendChild(root)
     render(<Root host={this} />, root)
+  }
+
+  dispose(): void {
+    for (const fn of this.teardown.splice(0).reverse()) fn()
+    this.root = null
   }
 
   slot(slot: UiSlot, component: ComponentType, owner: string, order = 0): Dispose {
@@ -452,7 +459,10 @@ export class UiHost {
       const m = new Map(this.windows.value)
       if (m.get(def.id)?.owner === owner) m.delete(def.id)
       this.windows.value = m
-      if (this.openId.value === def.id) this.openId.value = null
+      if (this.openId.value === def.id) {
+        this.openId.value = null
+        this.onWindow?.(def.id, false)
+      }
     }
   }
 
@@ -565,21 +575,72 @@ function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leav
   )
 }
 
-function Root({ host }: { host: UiHost }) {
+function HudSlots({ host }: { host: UiHost }) {
   const entries = host.allEntries
+  return (
+    <>
+      {UI_SLOTS.map((slot) => (
+        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
+          {entries
+            .filter((e) => e.slot === slot)
+            .map((e) => (
+              <e.component key={e.key} />
+            ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function WindowLayer({ host }: { host: UiHost }) {
   const win = host.openWindow
-  const cover = host.cover.value
-  // the window that just closed stays a moment, fading out
-  const [gone, setGone] = useState<{ def: WindowDef; key: number } | null>(null)
+  // the window that just closed stays a moment, fading out (same key so its component stays mounted instead of remounting)
+  const [gone, setGone] = useState<WindowDef | null>(null)
   const last = useRef<WindowDef | undefined>(undefined)
   useEffect(() => {
     const prev = last.current
     last.current = win
     if (!prev || prev === win) return
-    setGone({ def: prev, key: Date.now() })
+    setGone(prev)
     const t = window.setTimeout(() => setGone(null), LEAVE_MS)
     return () => window.clearTimeout(t)
   }, [win])
+  const shownWindows: Array<{ def: WindowDef; leaving: boolean }> = []
+  if (gone && gone.id !== win?.id) shownWindows.push({ def: gone, leaving: true })
+  if (win) shownWindows.push({ def: win, leaving: false })
+  return (
+    <>
+      {shownWindows.map((w) => (
+        <WindowView key={w.def.id} host={host} win={w.def} leaving={w.leaving} />
+      ))}
+      {win && <PadHints host={host} />}
+    </>
+  )
+}
+
+function KeyboardLayer({ host }: { host: UiHost }) {
+  return host.keyboard.value ? <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} /> : null
+}
+
+function LoadingLayer({ host }: { host: UiHost }) {
+  return host.loading.value ? <Loading veil={host.loading.value} /> : null
+}
+
+function ToastLayer({ host }: { host: UiHost }) {
+  return (
+    <div class="cl-toasts">
+      {host.toasts.value.map((t) => (
+        <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
+          {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
+          {t.text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Root({ host }: { host: UiHost }) {
+  const cover = host.cover.value
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
@@ -610,39 +671,21 @@ function Root({ host }: { host: UiHost }) {
       window.removeEventListener('pointerdown', onClick, true)
     }
   }, [host])
-  const keyboard = host.keyboard.value && <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} />
   if (cover)
     return (
       <>
         <cover.component />
         <PadHints host={host} />
-        {keyboard}
+        <KeyboardLayer host={host} />
       </>
     )
   return (
     <>
-      {UI_SLOTS.map((slot) => (
-        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
-          {entries
-            .filter((e) => e.slot === slot)
-            .map((e) => (
-              <e.component key={e.key} />
-            ))}
-        </div>
-      ))}
-      {gone && gone.def !== win && <WindowView key={`gone-${gone.key}`} host={host} win={gone.def} leaving />}
-      {win && <WindowView key={win.id} host={host} win={win} />}
-      {win && <PadHints host={host} />}
-      {keyboard}
-      {host.loading.value && <Loading veil={host.loading.value} />}
-      <div class="cl-toasts">
-        {host.toasts.value.map((t) => (
-          <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
-            {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
-            {t.text}
-          </div>
-        ))}
-      </div>
+      <HudSlots host={host} />
+      <WindowLayer host={host} />
+      <KeyboardLayer host={host} />
+      <LoadingLayer host={host} />
+      <ToastLayer host={host} />
     </>
   )
 }

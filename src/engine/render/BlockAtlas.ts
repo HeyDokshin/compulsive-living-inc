@@ -83,6 +83,7 @@ export class BlockAtlas {
   readonly texture: CanvasTexture
   plan: AtlasPlan = { tiles: ['missing'], cols: 1, size: TILE }
   table: BlockTable = { kind: new Uint8Array(1), tiles: new Float32Array(24) }
+  tableVersion = 1
   readonly patterns = new Map<string, PatternFn>(Object.entries(BUILTIN_PATTERNS))
   private images = new Map<string, Promise<HTMLImageElement | null>>()
   private building = 0
@@ -145,6 +146,7 @@ export class BlockAtlas {
     this.texture.needsUpdate = true
     this.plan = plan
     this.table = buildBlockTable(plan, blocks, palette)
+    this.tableVersion++
     this.detail = roundColors(this.table, blocks, palette, textures)
     return true
   }
@@ -152,6 +154,7 @@ export class BlockAtlas {
   /** Recompute the table only (palette grew, textures unchanged). */
   refreshTable(blocks: BlockDef[], palette: BlockPalette): void {
     this.table = buildBlockTable(this.plan, blocks, palette)
+    this.tableVersion++
     this.detail = roundColors(this.table, blocks, palette, this.textureDefs)
   }
 
@@ -170,6 +173,11 @@ export class BlockAtlas {
       this.images.set(url, p)
     }
     return p
+  }
+
+  dispose(): void {
+    this.texture.dispose()
+    this.images.clear()
   }
 }
 

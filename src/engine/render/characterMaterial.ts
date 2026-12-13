@@ -203,14 +203,20 @@ vec3 tri3(sampler2D t, vec3 p, vec3 w) {
 const FABRIC_SAMPLE = `
   float matFade = max(uMatFade, uMatAlways);
   float fabricH = 0.5;
-  if (matFade > 0.0) {
-    vec3 tw = pow(abs(normalize(vObjNormal)), vec3(4.0));
-    tw /= (tw.x + tw.y + tw.z + 1e-5);
-    vec3 mp = vMatPos * uMatScale;
-    float rest = max(0.0, 1.0 - vFabric.x - vFabric.y - vFabric.z);
-    vec3 detail = tri3(uMat0, mp, tw) * vFabric.x + tri3(uMat1, mp, tw) * vFabric.y + tri3(uMat2, mp, tw) * vFabric.z + vec3(0.5) * rest;
-    diffuseColor.rgb *= mix(vec3(1.0), detail * 2.0, matFade * uMatStrength);
-    fabricH = dot(detail, vec3(0.333));
+  if (matFade > 0.001) {
+    float fSum = vFabric.x + vFabric.y + vFabric.z;
+    if (fSum > 0.001) {
+      vec3 tw = pow(abs(normalize(vObjNormal)), vec3(4.0));
+      tw /= (tw.x + tw.y + tw.z + 1e-5);
+      vec3 mp = vMatPos * uMatScale;
+      float rest = max(0.0, 1.0 - fSum);
+      vec3 detail = vec3(0.5) * rest;
+      if (vFabric.x > 0.001) detail += tri3(uMat0, mp, tw) * vFabric.x;
+      if (vFabric.y > 0.001) detail += tri3(uMat1, mp, tw) * vFabric.y;
+      if (vFabric.z > 0.001) detail += tri3(uMat2, mp, tw) * vFabric.z;
+      diffuseColor.rgb *= mix(vec3(1.0), detail * 2.0, matFade * uMatStrength);
+      fabricH = dot(detail, vec3(0.333));
+    }
   }
 `
 /**

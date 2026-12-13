@@ -275,8 +275,9 @@ export default definePlugin({
     })
 
     // --- input ----------------------------------------------------------------------------
+    const owners = api.entities.world.with('inventory', cfg.giveTo as 'inventory')
     const owner = () => {
-      for (const e of api.entities.world.with('inventory', cfg.giveTo as 'inventory')) return e
+      for (const e of owners) return e
       return undefined
     }
     const pocketsKey = api.input.action('pockets', ['KeyI', 'Tab', 'Pad3'], 'Карманы')
@@ -358,12 +359,13 @@ export default definePlugin({
       if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
       return held?.tilt ?? 0
     }
+    const heldViews = api.entities.world.with('inventory', 'view')
     api.systems.add({
       id: 'heldModel',
       phase: 'render',
       priority: 600,
       run: ({ dt }) => {
-        for (const e of api.entities.world.with('inventory', 'view')) {
+        for (const e of heldViews) {
           const id = heldItem(e.inventory)
           const h = holders.get(e.view) ?? { id: null }
           if (h.id === id && (h.obj || !id)) {

@@ -120,4 +120,59 @@ describe('greedy mesher', () => {
       prev = v
     }
   })
+
+  it('copies interior rows, neighbour chunk seams, and clamped edges in paddedVolume for pad=1 and pad=3', () => {
+    const w = new VoxelWorld()
+    w.reset(2, 2, 6)
+    for (let y = 0; y < 6; y++) {
+      for (let z = 0; z < 32; z++) {
+        for (let x = 0; x < 32; x++) {
+          if ((x + y + z) % 3 === 0 || x === 0 || x === 31 || z === 15 || z === 16 || x === 15 || x === 16) {
+            w.set(x, y, z, ((x * 7 + z * 13 + y) % 12) + 1)
+          }
+        }
+      }
+    }
+    const clampCoord = (v: number, max: number) => (v < 0 ? 0 : v > max ? max : v)
+    for (const pad of [1, 3]) {
+      const P = 16 + 2 * pad
+      const slice = P * P
+      for (let ci = 0; ci < w.chunks.length; ci++) {
+        const ch = w.chunks[ci]!
+        const vol = w.paddedVolume(ci, undefined, pad)
+        expect(vol.length).toBe(P * P * (w.height + 2))
+        for (let z = -pad; z < 16 + pad; z++) {
+          for (let x = -pad; x < 16 + pad; x++) {
+            expect(vol[(z + pad) * P + (x + pad)]).toBe(0)
+            expect(vol[(w.height + 1) * slice + (z + pad) * P + (x + pad)]).toBe(0)
+            for (let y = 0; y < w.height; y++) {
+              const expected = w.get(clampCoord(ch.cx * 16 + x, 31), y, clampCoord(ch.cz * 16 + z, 31))
+              expect(vol[(y + 1) * slice + (z + pad) * P + (x + pad)]).toBe(expected)
+            }
+          }
+        }
+      }
+    }
+    // Reusing an output buffer zeroes cells cleared after the first call.
+    const reusable = w.paddedVolume(0, undefined, 1)
+    w.set(4, 2, 4, 0)
+    w.set(16, 2, 4, 0)
+    const reused = w.paddedVolume(0, reusable, 1)
+    expect(reused).toBe(reusable)
+    expect(reused[(2 + 1) * 18 * 18 + (4 + 1) * 18 + (4 + 1)]).toBe(0)
+    expect(reused[(2 + 1) * 18 * 18 + (4 + 1) * 18 + (16 + 1)]).toBe(0)
+  })
+
+  it('MesherPool reports worker/capacity stats and meshes via synchronous fallback when Worker is absent', async () => {
+    const { MesherPool } = await import('../src/engine/world/mesher/MesherPool')
+    const pool = new MesherPool(2)
+    expect(pool.stats()).toEqual({ workers: 0, inFlight: 0, capacity: 2 })
+    const w = new VoxelWorld()
+    w.reset(1, 1, 4)
+    w.set(2, 1, 2, 1)
+    const out = await pool.mesh({ vol: w.paddedVolume(0), sx: 16, sy: 4, sz: 16, aoCurve: [0.4, 0.6, 0.8, 1] }, 1, table([0, KIND_OPAQUE]))
+    expect(quads(out.opaque)).toBe(6)
+    expect(pool.stats()).toEqual({ workers: 0, inFlight: 0, capacity: 2 })
+    pool.dispose()
+  })
 })
