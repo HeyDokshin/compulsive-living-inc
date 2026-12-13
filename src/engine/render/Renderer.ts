@@ -694,14 +694,25 @@ export class Renderer {
     return new Promise((resolve) => this.pictures.push(resolve))
   }
 
+  private warming: Promise<void> | null = null
   /** Compile every material of the scene now (in the background where the browser can) instead of on first sight. */
-  async warmUp(): Promise<void> {
+  warmUp(): Promise<void> {
+    if (this.warming) return this.warming
     const target = this.renderer.getRenderTarget()
     if (this.pipeline === 'hdr' && this.hdr) this.renderer.setRenderTarget(this.hdr.sceneTarget)
     else if (this.pipeline === 'classic' && this.postfx) this.renderer.setRenderTarget(this.postfx.sceneTarget)
     const done = this.renderer.compileAsync(this.scene, this.iso.camera)
     this.renderer.setRenderTarget(target)
-    await done
+    const run = done.then(
+      () => undefined,
+      (e) => {
+        throw e
+      },
+    )
+    this.warming = run.finally(() => {
+      if (this.warming === run) this.warming = null
+    })
+    return this.warming
   }
 
   private pickOrigin = new Vector3()

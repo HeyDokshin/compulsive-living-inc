@@ -18,6 +18,8 @@ export class ContentLoader {
   private files: Record<string, string> = {}
   private assets: Record<string, string> = {}
   private loadedPacks = new Set<string>()
+  private parsedCache = new Map<string, { raw: string; data: unknown }>()
+  private engineLoaded = false
   /** Something in a pack could not be loaded. */
   onError?: (pack: string, message: string) => void
 
@@ -26,6 +28,10 @@ export class ContentLoader {
   setFiles(files: Record<string, string>, assets?: Record<string, string>): void {
     this.files = files
     if (assets) this.assets = assets
+    this.engineLoaded = false
+    for (const path of this.parsedCache.keys()) {
+      if (!(path in files)) this.parsedCache.delete(path)
+    }
   }
 
   /** Remove everything previously loaded and load all packs again. Returns the pack names. */
@@ -36,6 +42,26 @@ export class ContentLoader {
     this.loadFiles(() => true)
     this.loadTextureImages()
     this.loadVoxModels()
+    this.engineLoaded = true
+    return [...this.loadedPacks]
+  }
+
+  /**
+   * Reload only plugin-owned registries (recreated when plugins restart) while keeping unchanged
+   * engine registries (`blocks`, `textures`, `models`, `rigs`, …) intact so decoded models and
+   * atlases are not needlessly invalidated on session switches.
+   */
+  reloadPluginRegistries(): string[] {
+    if (!this.engineLoaded) return this.reloadAll()
+    for (const name of this.registries.names()) {
+      const reg = this.registries.get(name)
+      if (reg.owner === 'engine') continue
+      for (const pack of this.loadedPacks) reg.removeOwner(ownerOf(pack))
+    }
+    this.loadFiles(
+      () => true,
+      (registry) => registry.includes(':'),
+    )
     return [...this.loadedPacks]
   }
 
@@ -52,17 +78,17 @@ export class ContentLoader {
     this.onError?.(pack, `${path}: ${e instanceof Error ? e.message : String(e)}`)
   }
 
-  private loadFiles(wanted: (pack: string) => boolean): void {
+  private loadFiles(wanted: (pack: string) => boolean, wantRegistry: (registry: string) => boolean = () => true): void {
     const parsed = Object.entries(this.files)
       .map(([path, raw]) => ({ path, raw, ...parsePath(path) }))
-      .filter((f): f is typeof f & { pack: string; registry: string } => !!f.pack && wanted(f.pack))
+      .filter((f): f is typeof f & { pack: string; registry: string } => !!f.pack && wanted(f.pack) && wantRegistry(f.registry!))
       // engine registries first, so plugin registries can reference them; stable order otherwise
       .sort((a, b) => Number(a.registry.includes(':')) - Number(b.registry.includes(':')) || a.path.localeCompare(b.path))
 
     const files = parsed.flatMap((f) => {
       this.loadedPacks.add(f.pack)
       try {
-        return [{ ...f, data: this.parse(f.registry, f.raw) }]
+        return [{ ...f, data: this.parse(f.path, f.registry, f.raw) }]
       } catch (e) {
         this.fail(f.pack, f.path, e)
         return []
@@ -123,11 +149,15 @@ export class ContentLoader {
     }
   }
 
-  private parse(registryName: string, raw: string): unknown {
+  private parse(path: string, registryName: string, raw: string): unknown {
     if (!this.registries.has(registryName)) {
       throw new Error(`нет реестра «${registryName}» (включён ли плагин, который его создаёт?)`)
     }
-    return JSON5.parse(raw)
+    const cached = this.parsedCache.get(path)
+    if (cached && cached.raw === raw) return cached.data
+    const data = JSON5.parse(raw)
+    this.parsedCache.set(path, { raw, data })
+    return data
   }
 
   private loadPatches(pack: string, registryName: string, data: unknown): void {

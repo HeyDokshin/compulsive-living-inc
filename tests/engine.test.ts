@@ -237,3 +237,46 @@ describe('Interiors', () => {
     expect(interiors.roomAt(originOf(3).x + 2, originOf(3).z + 2)).toBe('latecomer')
   })
 })
+
+describe('ContentLoader startup cache', async () => {
+  const { RegistryHub } = await import('../src/engine/registry/RegistryHub')
+  const { ContentLoader } = await import('../src/engine/content/ContentLoader')
+
+  it('reloads only plugin registries when engine content files did not change, and reloads all after setFiles()', () => {
+    const hub = new RegistryHub()
+    const blocks = hub.create<{ id: string; color: string }>('blocks', undefined, 'engine')
+    const baits = hub.create<{ id: string; power: number }>('fishing:baits', undefined, 'fishing')
+    const loader = new ContentLoader(hub)
+
+    let blockChanges = 0
+    blocks.onChange(() => blockChanges++)
+
+    const files = {
+      '/content/core/blocks.json5': '[{ id: "core:grass", color: "#5a9e3c" }]',
+      '/content/core/fishing.baits.json5': '[{ id: "core:worm", power: 2 }]',
+    }
+    loader.setFiles(files)
+    loader.reloadAll()
+    expect(blocks.has('core:grass')).toBe(true)
+    expect(baits.has('core:worm')).toBe(true)
+    const changesAfterFirstLoad = blockChanges
+
+    // Simulate plugin restart: plugin-owned registry is dropped & recreated, engine registry stays.
+    hub.removeOwner('fishing')
+    const baits2 = hub.create<{ id: string; power: number }>('fishing:baits', undefined, 'fishing')
+    loader.reloadPluginRegistries()
+
+    expect(baits2.has('core:worm')).toBe(true)
+    expect(blocks.has('core:grass')).toBe(true)
+    expect(blockChanges).toBe(changesAfterFirstLoad)
+
+    // When mods/content change via setFiles(), reloadPluginRegistries falls back to a full reload.
+    loader.setFiles({
+      ...files,
+      '/content/mod1/blocks.json5': '[{ id: "mod1:gold", color: "#ffd700" }]',
+    })
+    loader.reloadPluginRegistries()
+    expect(blocks.has('mod1:gold')).toBe(true)
+    expect(blockChanges).toBeGreaterThan(changesAfterFirstLoad)
+  })
+})
