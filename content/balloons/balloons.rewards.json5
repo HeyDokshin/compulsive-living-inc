@@ -1,0 +1,11 @@
+{
+  // Floating surprise balloon reward table (HEY-53).
+  'balloons:rewards': [
+    { id: 'balloons:wood_bundle', title: 'Связка древесины', itemId: 'core:wood', count: 3, color: '#e6645a' },
+    { id: 'balloons:stone_parcel', title: 'Мешочек камешков', itemId: 'core:stone', count: 3, color: '#5c9ce6' },
+    { id: 'balloons:shell_gift', title: 'Прибрежные ракушки', itemId: 'core:shell', count: 2, color: '#f2b84b' },
+    { id: 'balloons:mango_box', title: 'Спелое манго', itemId: 'core:mango', count: 2, color: '#f08a3c' },
+    { id: 'balloons:pitaya_gift', title: 'Редкая питайя', itemId: 'core:pitaya', count: 1, color: '#d95b96' },
+    { id: 'balloons:coconut_pack', title: 'Островные кокосы', itemId: 'core:coconut', count: 2, color: '#63b87a' },
+  ],
+}
