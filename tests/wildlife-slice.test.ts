@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding } from '../src/plugins/bugs/behavior'
+import { bobberArcPosition, freshRodAnim, resetRodAnim, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from '../src/plugins/fishing/rodAnim'
+import { pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from '../src/plugins/fishing/swim'
+
+describe('wildlife vertical-slice prototypes (HEY-118)', () => {
+  it('steers fish along curved water-safe paths and keeps fleeing fish inside water', () => {
+    const isWater = (x: number, z: number) => x >= 2 && x <= 10 && z >= 2 && z <= 10
+    const body = { x: 5.5, z: 5.5, heading: 0, speed: 0, phase: 0 }
+
+    const headings: number[] = []
+    for (let i = 0; i < 60; i++) {
+      stepOrganicSwim(body, 9.5, 9.5, { maxSpeed: 0.6 }, isWater, 1 / 60)
+      expect(isWater(Math.floor(body.x), Math.floor(body.z))).toBe(true)
+      headings.push(body.heading)
+    }
+    // Non-linear curved path: heading evolves smoothly rather than staying locked to a constant line.
+    const uniqueHeadings = new Set(headings.map((h) => h.toFixed(3)))
+    expect(uniqueHeadings.size).toBeGreaterThan(10)
+
+    // Flee target near shore (x=10) away from player at x=9 must still resolve to valid water.
+    const flee = pickWaterFleeTarget(9.5, 5.5, Math.PI / 2, 5, isWater)
+    expect(isWater(Math.floor(flee.x), Math.floor(flee.z))).toBe(true)
+  })
+
+  it('triggers scare on running within radius and ignores walking, standing, or cooldown', () => {
+    const opts = { runRadius: 2.0, walkRadius: 0 }
+    expect(shouldScareByPlayer(5, 5, 6.5, 5, 'run', opts, 0)).toBe(true)
+    expect(shouldScareByPlayer(5, 5, 8.5, 5, 'run', opts, 0)).toBe(false)
+    expect(shouldScareByPlayer(5, 5, 5.5, 5, 'walk', opts, 0)).toBe(false)
+    expect(shouldScareByPlayer(5, 5, 5.5, 5, 'sneak', opts, 0)).toBe(false)
+    expect(shouldScareByPlayer(5, 5, 5.5, 5, 'run', opts, 0.4)).toBe(false)
+
+    expect(shouldScareBug(5, 5, 6.5, 5, 'run', opts, 0)).toBe(true)
+    expect(shouldScareBug(5, 5, 5.5, 5, 'walk', opts, 0)).toBe(false)
+  })
+
+  it('synchronizes rod/line/bobber phases and resets cleanly on early cancel', () => {
+    const anim = freshRodAnim()
+    startCastAnim(anim)
+    expect(anim.phase).toBe('casting')
+
+    // Mid-cast bobber arcs above the straight line between rod tip and water.
+    const tip = { x: 0, y: 2, z: 0 }
+    const water = { x: 0, y: 1, z: 3 }
+    const mid = bobberArcPosition(tip, water, 0.5, 0)
+    expect(mid.y).toBeGreaterThan(1.5)
+
+    // Finish cast -> floating -> nibbling -> biting -> reeling -> idle.
+    updateRodAnim(anim, { hasCast: true, hasFish: false, biting: false, dip: 0 }, 0.35)
+    expect(anim.phase).toBe('floating')
+    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: false, dip: 0.35 }, 0.1)
+    expect(anim.phase).toBe('nibbling')
+    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: true, dip: 1 }, 0.1)
+    expect(anim.phase).toBe('biting')
+    expect(anim.lineTension).toBeGreaterThan(0.75)
+
+    // Catenary line writes finite coordinates into preallocated buffer.
+    const buf = new Float32Array((8 + 1) * 3)
+    writeFishingLine(buf, 8, tip, water, anim.lineTension, 1.0)
+    expect(buf[0]).toBe(0)
+    expect(buf[buf.length - 1]).toBe(3)
+    for (const v of buf) expect(Number.isFinite(v)).toBe(true)
+
+    // Early cancel or reel resets cleanly to idle.
+    startReelAnim(anim)
+    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, 0.3)
+    expect(anim.phase).toBe('idle')
+    expect(anim.lineTension).toBe(0)
+
+    startCastAnim(anim)
+    resetRodAnim(anim)
+    expect(anim.phase).toBe('idle')
+  })
+
+  it('provides smooth bug heading, non-teleporting landing, species scale, and habitat flee modes', () => {
+    const nextH = smoothBugHeading(0, Math.PI, 4, 0.1)
+    expect(Math.abs(nextH)).toBeLessThan(Math.PI)
+    expect(Math.abs(nextH)).toBeGreaterThan(0.1)
+
+    const pos = { x: 1, y: 1.4, z: 1 }
+    const home = { x: 0, y: 1, z: 0 }
+    expect(stepSmoothLanding(pos, home, 1.0, 0.1)).toBe(false)
+    expect(Math.hypot(pos.x - home.x, pos.z - home.z)).toBeLessThan(Math.hypot(1, 1))
+
+    expect(bugScaleForSpecies(1, 6)).toBeGreaterThan(bugScaleForSpecies(1, 1))
+    expect(bugFleeModeForPlace('rocks', false)).toBe('hide')
+    expect(bugFleeModeForPlace('water', false)).toBe('dart')
+    expect(bugFleeModeForPlace('flowers', true)).toBe('takeoff')
+    expect(bugFleeModeForPlace('ground', false)).toBe('skitter')
+
+    const flight = computeBugPosture('air', true, 0, 'flutter', 0.5)
+    expect(flight.wingAmp).toBeGreaterThan(0)
+  })
+})
