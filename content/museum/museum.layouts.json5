@@ -5,7 +5,7 @@
 //   (walls on the side facing the camera are drawn low, like a dollhouse, and follow its turns)
 //   .  parquet            a / b / c  carpet (fish / bugs / fossils hall)
 //   F  fish tank          B  bug terrarium               O  fossil pedestal      M  mineral pedestal
-//   p  potted plant       L  lamp                        R  reception desk
+//   E  archive showcase   p  potted plant                L  lamp                 R  reception desk
 //   C  where the curator stands (behind the desk)
 //   S  where you appear   D  door: step on it to go out
 {
@@ -17,7 +17,7 @@
         '#FpaaaaccLCCCCLccbbbbpB#',
         '#FaaaaacccRRRRcccbbbbbB#',
         '#FaaFaaccccccccccbbBbbB#',
-        '#FaaFaaccccccccccbbBbbB#',
+        '#FaaFaaccccEcccccbbBbbB#',
         '#FaaFaaccccccccccbbBbbB#',
         '#FaaFaaccOOOOOOccbbBbbB#',
         '#FaaFaaccccccccccbbBbbB#',
