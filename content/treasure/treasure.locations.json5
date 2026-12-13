@@ -1,0 +1,10 @@
+{
+  // Buried treasure locations (HEY-56). Stable IDs persist per island save independently of dug holes.
+  'treasure:locations': [
+    { id: 'treasure:cove_chest', title: 'Сундук у бухты', itemId: 'core:shell', count: 3, bells: 250, offsetX: -12, offsetZ: 10 },
+    { id: 'treasure:pine_cache', title: 'Сосновый тайник', itemId: 'core:wood', count: 5, bells: 200, offsetX: 11, offsetZ: -9 },
+    { id: 'treasure:ridge_relic', title: 'Клад у гряды', itemId: 'core:stone', count: 5, bells: 300, offsetX: -9, offsetZ: -11 },
+    { id: 'treasure:meadow_urn', title: 'Луговой кувшин', itemId: 'core:pitaya', count: 2, bells: 350, offsetX: 8, offsetZ: 8 },
+    { id: 'treasure:cliff_box', title: 'Шкатулка утёса', itemId: 'core:firefruit', count: 1, bells: 500, offsetX: 14, offsetZ: -2 },
+  ],
+}
