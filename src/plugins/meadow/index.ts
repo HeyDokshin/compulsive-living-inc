@@ -257,16 +257,32 @@ export default definePlugin({
       api.ui.toast('Карманы полны')
       return false
     }
+    let rebuildDelay = 0
     api.systems.add({
       id: 'grow',
       outdoors: true, // the island's meadow: worked out when one is on the island
       phase: 'render',
       run: ({ dt }) => {
-        if (dirty || density !== api.render.vegetationDensity) rebuild()
+        if (dirty) {
+          if (rebuildDelay > 0) rebuildDelay -= dt
+          if (rebuildDelay <= 0 || density !== api.render.vegetationDensity) {
+            rebuildDelay = 0
+            rebuild()
+          }
+        } else if (density !== api.render.vegetationDensity) {
+          rebuild()
+        }
         view.frame(dt)
       },
     })
-    const soon = () => void (dirty = true)
+    const soon = () => {
+      dirty = true
+      rebuildDelay = 0
+    }
+    const blockSoon = () => {
+      dirty = true
+      if (rebuildDelay <= 0) rebuildDelay = 0.2
+    }
     api.events.on('world:generated', () => {
       took.clear()
       planted.clear()
@@ -285,7 +301,7 @@ export default definePlugin({
       for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
       view.morning()
     })
-    api.events.on('world:blockChanged', soon)
+    api.events.on('world:blockChanged', blockSoon)
     api.events.on('trails:changed', soon)
 
     // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).

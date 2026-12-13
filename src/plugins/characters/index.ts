@@ -139,13 +139,14 @@ export default definePlugin({
     }
 
     let time = 0
+    const bipeds = api.entities.world.with('biped', 'view')
     api.systems.add({
       id: 'biped',
       phase: 'render',
       priority: 500,
       run: ({ dt }) => {
         time += dt
-        for (const e of api.entities.world.with('biped', 'view')) {
+        for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.skinned(e.view)

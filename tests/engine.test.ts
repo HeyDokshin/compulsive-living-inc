@@ -193,3 +193,47 @@ describe('DisposableStack', async () => {
     expect(b).toBe(1)
   })
 })
+
+describe('Interiors', () => {
+  it('resolves rooms in O(1) across normal and oversized layouts, rejects out-of-band X/Z, and preserves indices across save/load/reset', () => {
+    const interiors = new Interiors()
+    interiors.setSize('hall', 40, 40)
+    const aOrigin = interiors.origin('a')
+    const bOrigin = interiors.origin('b')
+    const hallOrigin = interiors.origin('hall')
+
+    expect(aOrigin).toEqual(originOf(0))
+    expect(bOrigin).toEqual(originOf(1))
+    expect(hallOrigin).toEqual(originOf(2))
+    expect(interiors.chunks('hall')).toBe(roomChunks(40, 40))
+
+    // Rejects when either coordinate is below ROOMS_FROM (not only when both are).
+    expect(interiors.roomAt(0, 0)).toBeNull()
+    expect(interiors.roomAt(aOrigin.x + 2, 10)).toBeNull()
+    expect(interiors.roomAt(10, aOrigin.z + 2)).toBeNull()
+
+    // Resolves each room within its chunk bounds and returns null just past its extent.
+    const aBounds = interiors.bounds('a')
+    const hallBounds = interiors.bounds('hall')
+    expect(interiors.roomAt(aBounds.x, aBounds.z)).toBe('a')
+    expect(interiors.roomAt(aBounds.x + aBounds.w - 1, aBounds.z + aBounds.d - 1)).toBe('a')
+    expect(interiors.roomAt(aBounds.x + aBounds.w, aBounds.z)).toBeNull()
+    expect(interiors.roomAt(aBounds.x, aBounds.z + aBounds.d)).toBeNull()
+    expect(interiors.roomAt(bOrigin.x + 5, bOrigin.z + 5)).toBe('b')
+    expect(interiors.roomAt(hallBounds.x + hallBounds.w - 1, hallBounds.z + hallBounds.d - 1)).toBe('hall')
+    expect(interiors.roomAt(ROOMS_FROM + 99 * ROOM_STRIDE + 1, ROOMS_FROM + 1)).toBeNull()
+
+    const saved = interiors.save()
+    interiors.reset()
+    expect(interiors.roomAt(aOrigin.x + 2, aOrigin.z + 2)).toBeNull()
+
+    // Pre-existing room number assigned before load keeps a free slot while saved rooms restore their indices.
+    expect(interiors.origin('latecomer')).toEqual(originOf(0))
+    interiors.load(saved)
+    expect(interiors.roomAt(aOrigin.x + 2, aOrigin.z + 2)).toBe('a')
+    expect(interiors.roomAt(bOrigin.x + 2, bOrigin.z + 2)).toBe('b')
+    expect(interiors.roomAt(hallOrigin.x + hallBounds.w - 1, hallOrigin.z + hallBounds.d - 1)).toBe('hall')
+    expect(interiors.origin('latecomer')).toEqual(originOf(3))
+    expect(interiors.roomAt(originOf(3).x + 2, originOf(3).z + 2)).toBe('latecomer')
+  })
+})

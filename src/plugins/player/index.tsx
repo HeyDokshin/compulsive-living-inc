@@ -265,6 +265,7 @@ export default definePlugin({
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
+    const players = api.entities.world.with('player', 'transform')
     api.systems.add({
       id: 'move',
       phase: 'update',
@@ -276,7 +277,7 @@ export default definePlugin({
         steering.deceleration = cfg.deceleration
         steering.turnRate = cfg.steerRate
         const st = stateOf(api)
-        for (const e of api.entities.world.with('player', 'transform')) {
+        for (const e of players) {
           const p = e.player
           const t = e.transform
           // Carried (a boat): the scene moves the player.

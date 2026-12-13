@@ -68,8 +68,10 @@ export default definePlugin({
     const view = new BouldersView(api, cfg)
     let rocks: RockSite[] = []
     let dirty = true
+    let rebuildDelay = 0
     const rebuild = () => {
       dirty = false
+      rebuildDelay = 0
       const g = readGround(api, cfg)
       rocks = placeBoulders(g, api.world.seed, cfg, rocks)
       view.build(rocks, g)
@@ -78,14 +80,23 @@ export default definePlugin({
       id: 'rebuild',
       outdoors: true, // the island's rocks: worked out when one is on the island
       phase: 'render',
-      run: () => {
-        if (dirty) rebuild()
+      run: ({ dt }) => {
+        if (!dirty) return
+        if (rebuildDelay > 0 && (rebuildDelay -= dt) > 0) return
+        rebuild()
       },
     })
-    const soon = () => void (dirty = true)
+    const soon = () => {
+      dirty = true
+      rebuildDelay = 0
+    }
+    const blockSoon = () => {
+      dirty = true
+      if (rebuildDelay <= 0) rebuildDelay = 0.2
+    }
     api.events.on('world:generated', soon)
     api.events.on('session:started', soon)
-    api.events.on('world:blockChanged', soon)
+    api.events.on('world:blockChanged', blockSoon)
     api.config.onChange(() => {
       view.reshape()
       soon()

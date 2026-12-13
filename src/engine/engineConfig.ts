@@ -400,6 +400,7 @@ export const EngineConfigSchema = z.object({
       exposure: z.number().min(0.2).max(3).default(1.08).meta({ step: 0.01 }),
       /** Antialiasing by edge detection (cheap, after the scene) and MSAA samples of the scene itself. */
       smaa: z.boolean().default(true),
+      smaaPreset: z.enum(['low', 'medium', 'high', 'ultra']).default('high').meta({ label: 'SMAA quality' }),
       msaa: z.number().int().min(0).max(8).default(0).meta({ label: 'MSAA samples', step: 1 }),
       /** Light from the whole sky instead of a flat hemisphere: warm on the side facing a low sun. */
       sky: z

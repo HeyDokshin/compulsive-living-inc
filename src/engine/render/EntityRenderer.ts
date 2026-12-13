@@ -130,15 +130,28 @@ export class EntityRenderer {
       }
       const t = e.transform
       if (!t) continue
+      const view = e.view
+      if (!this.visibleAt(t.x, t.z)) {
+        if (view) view.visible = false
+        continue
+      }
       const p = this.prev.get(e) ?? t
       const x = lerp(p.x, t.x, a)
       const z = lerp(p.z, t.z, a)
-      const y = lerp(p.y, t.y, a) + this.lift(x, z)
-      const rotY = lerpAngle(p.rotY, t.rotY, a)
+      const yBase = lerp(p.y, t.y, a)
       const b = e.blocker
       const r = b ? Math.max(DEFAULT_RADIUS, ((b.w ?? 1) + (b.d ?? 1)) / 2 + (b.h ?? 3)) : DEFAULT_RADIUS
-      const visible = this.visibleAt(t.x, t.z) && this.inView(x, y, z, r)
-      const view = e.view
+      // Coarse frustum check before snow-lift lookup; +8 margin safely covers raised snow height.
+      if (!this.inView(x, yBase, z, r + 8)) {
+        if (view) {
+          view.position.set(x, yBase, z)
+          view.visible = false
+        }
+        continue
+      }
+      const y = yBase + this.lift(x, z)
+      const rotY = lerpAngle(p.rotY, t.rotY, a)
+      const visible = this.inView(x, y, z, r)
       if (view) {
         view.position.set(x, y, z)
         const was = view.userData.yaw as number | undefined
@@ -162,7 +175,7 @@ export class EntityRenderer {
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
-        if (!shells || (this.frame + (e.uid ?? 0)) % 30 === 0) {
+        if (!shells) {
           shells = []
           view.traverse((o) => {
             if (o.userData.fur) shells!.push(o as InstancedMesh)
@@ -176,8 +189,16 @@ export class EntityRenderer {
           if (m.visible !== n > 0) m.visible = n > 0
         }
       }
-      // Parts may load asynchronously; look for new meshes now and then, not every frame.
-      if (view && e.silhouette && (this.frame + (e.uid ?? 0)) % 15 === 0) this.applySilhouette(view, e.silhouette)
+      // Parts may attach later (held items, clothes); only traverse when descendant count or silhouette style changes.
+      if (view && e.silhouette && (view.userData.silNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
+        const nodes = countNodes(view)
+        if (view.userData.silNodes !== nodes || view.userData.silColor !== e.silhouette.color || view.userData.silOpacity !== e.silhouette.opacity) {
+          this.applySilhouette(view, e.silhouette)
+          view.userData.silNodes = countNodes(view)
+          view.userData.silColor = e.silhouette.color
+          view.userData.silOpacity = e.silhouette.opacity
+        }
+      }
       if (e.blobShadow) this.blob(e.blobShadow, x, y, z)
     }
     this.batches.end()
@@ -419,4 +440,11 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const lerpAngle = (a: number, b: number, t: number) => {
   const d = ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI
   return a + d * t
+}
+
+function countNodes(o: Object3D): number {
+  let n = 1
+  const ch = o.children
+  for (let i = 0; i < ch.length; i++) n += countNodes(ch[i]!)
+  return n
 }

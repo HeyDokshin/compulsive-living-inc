@@ -183,6 +183,7 @@ function measure(): void {
 
 /** Writes the shapes into `out` (see `packGlass`), reading the page only when due; returns how many. */
 export function collectGlass(out: Float32Array, view: GlassView): number {
+  if (!entries.length) return 0
   if (motion.due(performance.now(), STALE_MS)) measure()
   let n = 0
   for (let i = 0; i < entries.length && n < GLASS_MAX; i++) {

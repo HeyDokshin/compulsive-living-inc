@@ -86,16 +86,29 @@ class IslandPicture {
   }
 }
 
+const makeQueries = (api: PluginApi) => ({
+  players: api.entities.world.with('player', 'transform'),
+  blockers: api.entities.world.with('blocker', 'transform'),
+  villagers: api.entities.world.with('villager', 'transform'),
+})
+type MapQueries = ReturnType<typeof makeQueries>
+
 /** Draws the map (part of the island around a point, turned) with markers into a canvas. */
-function paint(api: PluginApi, picture: IslandPicture, c: HTMLCanvasElement, opts: { radius: number | null; turn: boolean }): void {
+function paint(api: PluginApi, picture: IslandPicture, queries: MapQueries, c: HTMLCanvasElement, opts: { radius: number | null; turn: boolean }): void {
   if (!picture.version) picture.draw()
   const g = c.getContext('2d')!
   const W = c.width
   const H = c.height
   g.clearRect(0, 0, W, H)
-  const player = [...api.entities.world.with('player', 'transform')][0]
-  const px = player?.transform.x ?? api.world.sizeX / 2
-  const pz = player?.transform.z ?? api.world.sizeZ / 2
+  let px = api.world.sizeX / 2
+  let pz = api.world.sizeZ / 2
+  let playerYaw = 0
+  for (const e of queries.players) {
+    px = e.transform.x
+    pz = e.transform.z
+    playerYaw = e.transform.rotY
+    break
+  }
   const whole = opts.radius === null
   const radius = opts.radius ?? Math.max(api.world.sizeX, api.world.sizeZ) / 2
   const scale = Math.min(W, H) / 2 / radius
@@ -117,7 +130,7 @@ function paint(api: PluginApi, picture: IslandPicture, c: HTMLCanvasElement, opt
   g.drawImage(picture.canvas, 0, 0)
   // buildings and big things: soft rounded squares
   g.fillStyle = 'rgba(255, 250, 240, 0.9)'
-  for (const e of api.entities.world.with('blocker', 'transform')) {
+  for (const e of queries.blockers) {
     const b = e.blocker
     const w = b.w ?? 1
     const d = b.d ?? 1
@@ -147,7 +160,7 @@ function paint(api: PluginApi, picture: IslandPicture, c: HTMLCanvasElement, opt
   }
   // neighbours: little dots
   g.fillStyle = '#f08a6c'
-  for (const e of api.entities.world.with('villager', 'transform')) {
+  for (const e of queries.villagers) {
     g.beginPath()
     g.arc(e.transform.x, e.transform.z, 1.3, 0, Math.PI * 2)
     g.fill()
@@ -157,7 +170,7 @@ function paint(api: PluginApi, picture: IslandPicture, c: HTMLCanvasElement, opt
   const sp = toScreen(px, pz, cx, cz, scale, turn, W, H)
   g.save()
   g.translate(sp[0], sp[1])
-  g.rotate(turn + Math.PI - (player?.transform.rotY ?? 0))
+  g.rotate(turn + Math.PI - playerYaw)
   g.fillStyle = '#ff9f43'
   g.strokeStyle = '#fffaf0'
   g.lineWidth = 2.5
@@ -187,6 +200,7 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
 function MapCanvas({
   api,
   picture,
+  queries,
   size,
   radius,
   turn,
@@ -194,6 +208,7 @@ function MapCanvas({
 }: {
   api: PluginApi
   picture: IslandPicture
+  queries: MapQueries
   size: number
   radius: number | null
   turn: boolean
@@ -207,11 +222,11 @@ function MapCanvas({
       raf = requestAnimationFrame(loop)
       if (t - last < 15) return // every frame (a map that jumps would look rough)
       last = t
-      if (ref.current) paint(api, picture, ref.current, { radius, turn })
+      if (ref.current) paint(api, picture, queries, ref.current, { radius, turn })
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [radius, turn])
+  }, [queries, radius, turn])
   const ratio = Math.min(2, window.devicePixelRatio || 1)
   // the HUD's map follows --cl-map-size when the theme sets it (a phone: smaller); the big map keeps its size
   const css = hud ? `var(--cl-map-size, ${size}px)` : `${size}px`
@@ -226,6 +241,7 @@ export default definePlugin({
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
     const picture = new IslandPicture(api)
+    const queries = makeQueries(api)
     api.createRegistry<MapMark>('minimap:marks')
     api.services.provide('minimap:island', {
       picture: () => {
@@ -256,7 +272,7 @@ export default definePlugin({
       const glass = ui.useGlass()
       return (
         <button type="button" class="cl-minimap" title="Карта острова" ref={glass} onClick={() => api.ui.open('minimap:full')}>
-          <MapCanvas api={api} picture={picture} size={cfg.size} radius={cfg.radius} turn hud />
+          <MapCanvas api={api} picture={picture} queries={queries} size={cfg.size} radius={cfg.radius} turn hud />
         </button>
       )
     }
@@ -272,7 +288,7 @@ export default definePlugin({
       title: 'Карта острова',
       component: () => (
         <div style={{ borderRadius: '28px', overflow: 'hidden', boxShadow: 'inset 0 0 0 4px #fffaf0' }}>
-          <MapCanvas api={api} picture={picture} size={Math.min(520, Math.floor(window.innerHeight * 0.6))} radius={null} turn={false} />
+          <MapCanvas api={api} picture={picture} queries={queries} size={Math.min(520, Math.floor(window.innerHeight * 0.6))} radius={null} turn={false} />
         </div>
       ),
     })

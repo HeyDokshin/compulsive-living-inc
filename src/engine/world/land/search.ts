@@ -28,12 +28,22 @@ const DIAGONAL = Math.SQRT2 - 1
 /** A square window of columns round the start, reused by every search: marked with the search's number. */
 const SIDE = 512
 const HALF = SIDE / 2
-const seen = new Uint32Array(SIDE * SIDE)
-const done = new Uint8Array(SIDE * SIDE)
-const height = new Int16Array(SIDE * SIDE)
-const cost = new Float32Array(SIDE * SIDE)
-const back = new Int32Array(SIDE * SIDE)
+let seen = new Uint32Array(0)
+let done = new Uint8Array(0)
+let height = new Int16Array(0)
+let cost = new Float32Array(0)
+let back = new Int32Array(0)
 let search = 0
+
+function ensureScratch(): void {
+  if (seen.length > 0) return
+  const n = SIDE * SIDE
+  seen = new Uint32Array(n)
+  done = new Uint8Array(n)
+  height = new Int16Array(n)
+  cost = new Float32Array(n)
+  back = new Int32Array(n)
+}
 /** The open columns: a binary heap by estimate. */
 const heap: number[] = []
 const heapF: number[] = []
@@ -77,6 +87,7 @@ function pop(): number {
 /** Path from `start` (excluded) to the first goal cell (included), or null. Diagonals only past free corners. */
 export function searchPath(start: Cell, o: SearchOptions): Cell[] | null {
   if (o.isGoal(start.x, start.z)) return []
+  ensureScratch()
   search++
   heap.length = heapF.length = 0
   const ox = start.x - HALF

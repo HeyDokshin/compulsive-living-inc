@@ -215,7 +215,7 @@ export class UiHost {
 
   /** The right stick scrolls what is chosen's list (-1…1 of `speed` pixels a second). */
   padScroll(y: number, dt: number, speed: number): void {
-    if (!y || this.device.value !== 'gamepad') return
+    if (!y || Math.abs(y) < 0.05 || this.device.value !== 'gamepad' || (!this.openId.value && !this.cover.value && !this.keyboard.value)) return
     const area = this.padArea()
     if (!area) return
     const scrolls = (e: HTMLElement) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)
@@ -575,10 +575,25 @@ function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leav
   )
 }
 
-function Root({ host }: { host: UiHost }) {
+function HudSlots({ host }: { host: UiHost }) {
   const entries = host.allEntries
+  return (
+    <>
+      {UI_SLOTS.map((slot) => (
+        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
+          {entries
+            .filter((e) => e.slot === slot)
+            .map((e) => (
+              <e.component key={e.key} />
+            ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function WindowLayer({ host }: { host: UiHost }) {
   const win = host.openWindow
-  const cover = host.cover.value
   // the window that just closed stays a moment, fading out (same key so its component stays mounted instead of remounting)
   const [gone, setGone] = useState<WindowDef | null>(null)
   const last = useRef<WindowDef | undefined>(undefined)
@@ -590,6 +605,42 @@ function Root({ host }: { host: UiHost }) {
     const t = window.setTimeout(() => setGone(null), LEAVE_MS)
     return () => window.clearTimeout(t)
   }, [win])
+  const shownWindows: Array<{ def: WindowDef; leaving: boolean }> = []
+  if (gone && gone.id !== win?.id) shownWindows.push({ def: gone, leaving: true })
+  if (win) shownWindows.push({ def: win, leaving: false })
+  return (
+    <>
+      {shownWindows.map((w) => (
+        <WindowView key={w.def.id} host={host} win={w.def} leaving={w.leaving} />
+      ))}
+      {win && <PadHints host={host} />}
+    </>
+  )
+}
+
+function KeyboardLayer({ host }: { host: UiHost }) {
+  return host.keyboard.value ? <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} /> : null
+}
+
+function LoadingLayer({ host }: { host: UiHost }) {
+  return host.loading.value ? <Loading veil={host.loading.value} /> : null
+}
+
+function ToastLayer({ host }: { host: UiHost }) {
+  return (
+    <div class="cl-toasts">
+      {host.toasts.value.map((t) => (
+        <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
+          {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
+          {t.text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Root({ host }: { host: UiHost }) {
+  const cover = host.cover.value
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
@@ -620,43 +671,21 @@ function Root({ host }: { host: UiHost }) {
       window.removeEventListener('pointerdown', onClick, true)
     }
   }, [host])
-  const keyboard = host.keyboard.value && <PadKeyboard field={host.keyboard.value} onDone={() => host.endTyping()} />
   if (cover)
     return (
       <>
         <cover.component />
         <PadHints host={host} />
-        {keyboard}
+        <KeyboardLayer host={host} />
       </>
     )
-  const shownWindows: Array<{ def: WindowDef; leaving: boolean }> = []
-  if (gone && gone.id !== win?.id) shownWindows.push({ def: gone, leaving: true })
-  if (win) shownWindows.push({ def: win, leaving: false })
   return (
     <>
-      {UI_SLOTS.map((slot) => (
-        <div key={slot} class={`cl-slot cl-slot-${slot}`}>
-          {entries
-            .filter((e) => e.slot === slot)
-            .map((e) => (
-              <e.component key={e.key} />
-            ))}
-        </div>
-      ))}
-      {shownWindows.map((w) => (
-        <WindowView key={w.def.id} host={host} win={w.def} leaving={w.leaving} />
-      ))}
-      {win && <PadHints host={host} />}
-      {keyboard}
-      {host.loading.value && <Loading veil={host.loading.value} />}
-      <div class="cl-toasts">
-        {host.toasts.value.map((t) => (
-          <div key={t.key} class={`cl-toast${t.leaving ? ' leaving' : ''}`}>
-            {t.icon && (isImageUrl(t.icon) ? <img src={t.icon} alt="" /> : <span class="cl-toast-icon">{t.icon}</span>)}
-            {t.text}
-          </div>
-        ))}
-      </div>
+      <HudSlots host={host} />
+      <WindowLayer host={host} />
+      <KeyboardLayer host={host} />
+      <LoadingLayer host={host} />
+      <ToastLayer host={host} />
     </>
   )
 }

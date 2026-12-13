@@ -177,14 +177,33 @@ export class VoxelWorld {
     const H = this.height + 2
     const vol = out && out.length === P * P * H ? out.fill(0) : new Uint16Array(P * P * H)
     const c = this.chunks[ci]!
-    const ox = c.cx * 16
-    const oz = c.cz * 16
+    const ox = c.cx * CHUNK_SIZE
+    const oz = c.cz * CHUNK_SIZE
+    const sliceStride = P * P
+    const maxX = this.sizeX - 1
+    const maxZ = this.sizeZ - 1
     for (let y = 0; y < this.height; y++) {
-      for (let z = -pad; z < 16 + pad; z++) {
-        for (let x = -pad; x < 16 + pad; x++) {
-          const inside = x >= 0 && x < 16 && z >= 0 && z < 16
-          const v = inside ? c.data[x + z * 16 + y * 256]! : this.getLocal(clamp(ox + x, 0, this.sizeX - 1), y, clamp(oz + z, 0, this.sizeZ - 1))
-          if (v) vol[x + pad + (z + pad) * P + (y + 1) * P * P] = v
+      const yBase = (y + 1) * sliceStride
+      const cY = y * CHUNK_SIZE * CHUNK_SIZE
+      for (let z = -pad; z < CHUNK_SIZE + pad; z++) {
+        const rowDst = yBase + (z + pad) * P
+        const cz = clamp(oz + z, 0, maxZ)
+        if (z >= 0 && z < CHUNK_SIZE) {
+          const rowSrc = cY + z * CHUNK_SIZE
+          vol.set(c.data.subarray(rowSrc, rowSrc + CHUNK_SIZE), rowDst + pad)
+          for (let x = -pad; x < 0; x++) {
+            const v = this.getLocal(clamp(ox + x, 0, maxX), y, cz)
+            if (v) vol[rowDst + x + pad] = v
+          }
+          for (let x = CHUNK_SIZE; x < CHUNK_SIZE + pad; x++) {
+            const v = this.getLocal(clamp(ox + x, 0, maxX), y, cz)
+            if (v) vol[rowDst + x + pad] = v
+          }
+        } else {
+          for (let x = -pad; x < CHUNK_SIZE + pad; x++) {
+            const v = this.getLocal(clamp(ox + x, 0, maxX), y, cz)
+            if (v) vol[rowDst + x + pad] = v
+          }
         }
       }
     }

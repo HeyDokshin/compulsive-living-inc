@@ -680,7 +680,7 @@ export class Game {
       if (this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()
       chunkCount = this.world.island.chunks.length
       if (!this.camera.placed) this.camera.center()
-      this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
+      if (!this.sessions.switching) this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
     })
   }
 

@@ -111,7 +111,8 @@ export class ChunkRenderer {
     this.focus.z = focusZ
     const world = this.world
     if (!world.dirty.size) return
-    const free = this.pool.capacity - this.inFlight.size
+    const avail = this.pool.capacity - this.inFlight.size
+    const free = this.pool.stats().workers === 0 ? Math.min(1, avail) : avail
     if (free <= 0) return
     const n = pickNearestChunks(world.dirty, this.inFlight, free, world.chunks.length, (ci) => distSq(world, ci, focusX, focusZ), this.picked, this.pickedDist)
     for (let i = 0; i < n; i++) {
@@ -119,7 +120,6 @@ export class ChunkRenderer {
       world.dirty.delete(ci)
       this.inFlight.add(ci)
       const epoch = this.epoch
-      const table = this.atlas.table
       const tint = this.tint ? { ...this.tint, origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16] as [number, number] } : undefined
       const round = this.round
       // blocks of the neighbours the land reads (and that make them remesh when edited)
@@ -138,27 +138,18 @@ export class ChunkRenderer {
                 land: round,
                 tint,
                 origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16],
-                table: {
-                  kind: table.kind.slice(),
-                  tiles: new Float32Array(0),
-                  liquid: table.liquid?.slice(),
-                  tint: table.tint?.slice(),
-                  topColor: table.topColor?.slice(),
-                  sideColor: table.sideColor?.slice(),
-                  detailTop: table.detailTop?.slice(),
-                  detailSide: table.detailSide?.slice(),
-                },
               }
             : {
                 vol: world.paddedVolume(ci),
                 sx: 16,
                 sy: world.height,
                 sz: 16,
-                table: { kind: table.kind.slice(), tiles: table.tiles.slice(), liquid: table.liquid?.slice(), tint: table.tint?.slice() },
                 tint,
                 aoCurve: this.aoCurve,
                 maxMerge: this.maxMerge,
               },
+          this.atlas.tableVersion,
+          this.atlas.table,
         )
         .then((out) => {
           if (epoch !== this.epoch) return // reset() already forgot this job

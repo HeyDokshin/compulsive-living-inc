@@ -434,4 +434,89 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     expect(twinSpy).toHaveBeenCalledTimes(1)
     baseMat.dispose()
   })
+
+  it('exposes fx.smaaPreset and fx.glass.enabled across schema and quality presets, shader fast paths, and BlockAtlas.tableVersion', async () => {
+    const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+    const { QUALITY_PRESETS } = await import('../src/engine/session/settings')
+    const { createWaterMaterial } = await import('../src/engine/render/terrainMaterial')
+    const { createCharacterMaterial } = await import('../src/engine/render/characterMaterial')
+    const { BlockAtlas } = await import('../src/engine/render/BlockAtlas')
+    const { BlockPalette } = await import('../src/engine/world/BlockPalette')
+
+    const defaults = EngineConfigSchema.parse({})
+    expect(defaults.fx.smaaPreset).toBe('high')
+    expect(EngineConfigSchema.parse({ fx: { smaaPreset: 'medium' } }).fx.smaaPreset).toBe('medium')
+
+    expect(QUALITY_PRESETS.ultra['fx.smaaPreset']).toBe('high')
+    expect(QUALITY_PRESETS.ultra['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.high['fx.smaaPreset']).toBe('high')
+    expect(QUALITY_PRESETS.high['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.medium['fx.smaaPreset']).toBe('medium')
+    expect(QUALITY_PRESETS.medium['fx.glass.enabled']).toBe(true)
+    expect(QUALITY_PRESETS.low['fx.smaaPreset']).toBe('low')
+    expect(QUALITY_PRESETS.low['fx.glass.enabled']).toBe(false)
+
+    const waterMat = createWaterMaterial()
+    const waterShader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n#include <lights_fragment_maps>\n#include <fog_fragment>',
+    }
+    waterMat.onBeforeCompile(waterShader as never, {} as never)
+    expect(waterShader.uniforms.uNoise).toBeDefined()
+    expect(waterShader.fragmentShader).toContain('tNoise(')
+    expect(waterShader.fragmentShader).not.toContain('wNoise(')
+    expect(waterShader.fragmentShader).toContain('if (uFoam > 0.0 && top > 0.5 && vShore < 0.64)')
+    waterMat.dispose()
+
+    const charMat = createCharacterMaterial(undefined, {
+      uMat0: { value: null as never },
+      uMat1: { value: null as never },
+      uMat2: { value: null as never },
+      uMatScale: { value: 1 },
+      uMatStrength: { value: 0.6 },
+      uMatAlways: { value: 0 },
+    })
+    const charShader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <beginnormal_vertex>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <normal_fragment_maps>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <fog_fragment>',
+    }
+    charMat.onBeforeCompile(charShader as never, {} as never)
+    expect(charShader.fragmentShader).toContain('if (matFade > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (fSum > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.x > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.y > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (vFabric.z > 0.001)')
+    charMat.dispose()
+
+    const prevDoc = (globalThis as { document?: unknown }).document
+    const stubCtx = {
+      fillStyle: '',
+      fillRect: () => {},
+      clearRect: () => {},
+      drawImage: () => {},
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: () => {},
+    }
+    ;(globalThis as { document?: unknown }).document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => stubCtx }),
+    }
+    try {
+      const atlas = new BlockAtlas()
+      const palette = new BlockPalette()
+      const blocks = [{ id: 't:stone', color: '#888888', solid: true } as never]
+      expect(atlas.tableVersion).toBe(1)
+      atlas.refreshTable(blocks, palette)
+      expect(atlas.tableVersion).toBe(2)
+      const ok = await atlas.rebuild(blocks, () => undefined, palette)
+      expect(ok).toBe(true)
+      expect(atlas.tableVersion).toBe(3)
+      atlas.dispose()
+    } finally {
+      ;(globalThis as { document?: unknown }).document = prevDoc
+    }
+  })
 })

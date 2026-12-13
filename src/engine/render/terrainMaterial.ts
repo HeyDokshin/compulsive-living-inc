@@ -5,7 +5,7 @@ import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
 import { GROUND_DECLS, MAX_SLOTS } from './ground/decls'
 import { GROUND_LIGHTS, GROUND_NORMALS } from './ground/lights'
-import { noiseUniforms } from './ground/noise'
+import { NOISE_TEXTURE_GLSL, noiseUniforms } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize, styleUniforms } from './style'
@@ -186,7 +186,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.055, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, { uTime: styleUniforms.uTime })
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, noiseUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -200,6 +200,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
       .replace(
         '#include <common>',
         `#include <common>
+        ${NOISE_TEXTURE_GLSL}
         uniform float uIce;
         uniform float uRain;
         uniform vec3 uIceColor;
@@ -222,10 +223,6 @@ export function createWaterMaterial(): MeshStandardMaterial {
         varying vec3 vWPos;
         varying vec3 vWNormal;
         float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float wNoise(vec2 p) {
-          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(wHash(i), wHash(i + vec2(1, 0)), f.x), mix(wHash(i + vec2(0, 1)), wHash(i + vec2(1, 1)), f.x), f.y);
-        }
         /** Rings of rain drops on the water: one at a time per cell, some cells resting in a light rain. */
         float rainRing(vec2 p, float t) {
           vec2 c = floor(p);
@@ -237,7 +234,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         }
         /** Height of the waves: two layers drifting apart, and a finer chop. */
         float waveH(vec2 q, float t) {
-          return wNoise(q + vec2(t * 0.11, t * 0.07)) * 0.6 + wNoise(q * 1.9 - vec2(t * 0.09, -t * 0.12)) * 0.3 + wNoise(q * 4.3 + vec2(-t * 0.2, t * 0.17)) * 0.1;
+          return tNoise(q + vec2(t * 0.11, t * 0.07)) * 0.6 + tNoise(q * 1.9 - vec2(t * 0.09, -t * 0.12)) * 0.3 + tNoise(q * 4.3 + vec2(-t * 0.2, t * 0.17)) * 0.1;
         }`,
       )
       .replace(
@@ -252,30 +249,32 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float top = step(0.5, vWNormal.y);
           // the colour by depth: turquoise over the shallows, the bed showing through, deep blue further out
           float deep = smoothstep(0.0, uClarity, vDepth);
-          float swell = wNoise(q * 0.35 + vec2(t * 0.05, t * 0.03)) * 0.6 + wNoise(q * 0.9 - vec2(t * 0.07, -t * 0.04)) * 0.4;
+          float swell = tNoise(q * 0.35 + vec2(t * 0.05, t * 0.03)) * 0.6 + tNoise(q * 0.9 - vec2(t * 0.07, -t * 0.04)) * 0.4;
           vec3 col = mix(uWaterShallow, uWaterDeep, deep) * (0.92 + 0.16 * swell);
           float alpha = mix(uShallowAlpha, uDeepAlpha, deep);
           // foam: organic broken frothy tongues and lacy patches lapping at the shore (never a uniform ring)
-          vec2 warp = vec2(wNoise(q * 1.4 + vec2(t * 0.16, -t * 0.12)), wNoise(q * 1.4 + vec2(-t * 0.13 + 7.1, t * 0.18))) - 0.5;
-          vec2 fq = q + warp * 0.65;
-          float frothA = wNoise(fq * 3.8 + vec2(t * 0.24, -t * 0.18));
-          float frothB = wNoise(fq * 8.4 - vec2(t * 0.31, t * 0.22) + 4.2);
-          // lacy web breakup: frothy pockets rather than solid paint
-          float lace = smoothstep(0.36, 0.72, frothA * 0.62 + frothB * 0.38);
-          float shoreD = min(vDepth, (1.0 - smoothstep(0.2, 0.52, vShore)) * uFoamWidth * 3.2);
-          // uneven ragged edge that ebbs and swells slowly with the tide
-          float tide = sin(t * 1.15 + wNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
-          float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
-          // secondary lapping wavelets further out, broken into arcs
-          float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 4.2, shoreD);
-          float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + wNoise(q * 0.6) * 0.9)) * near;
-          float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
-          foam = clamp(edgeMask * (0.06 + 0.94 * lace) + waveBand * outerLace * 0.95, 0.0, 1.0) * uFoam * top * (1.0 - smoothstep(0.54, 0.64, vShore));
+          if (uFoam > 0.0 && top > 0.5 && vShore < 0.64) {
+            vec2 warp = vec2(tNoise(q * 1.4 + vec2(t * 0.16, -t * 0.12)), tNoise(q * 1.4 + vec2(-t * 0.13 + 7.1, t * 0.18))) - 0.5;
+            vec2 fq = q + warp * 0.65;
+            float frothA = tNoise(fq * 3.8 + vec2(t * 0.24, -t * 0.18));
+            float frothB = tNoise(fq * 8.4 - vec2(t * 0.31, t * 0.22) + 4.2);
+            // lacy web breakup: frothy pockets rather than solid paint
+            float lace = smoothstep(0.36, 0.72, frothA * 0.62 + frothB * 0.38);
+            float shoreD = min(vDepth, (1.0 - smoothstep(0.2, 0.52, vShore)) * uFoamWidth * 3.2);
+            // uneven ragged edge that ebbs and swells slowly with the tide
+            float tide = sin(t * 1.15 + tNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
+            float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
+            // secondary lapping wavelets further out, broken into arcs
+            float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 4.2, shoreD);
+            float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + tNoise(q * 0.6) * 0.9)) * near;
+            float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
+            foam = clamp(edgeMask * (0.06 + 0.94 * lace) + waveBand * outerLace * 0.95, 0.0, 1.0) * uFoam * (1.0 - smoothstep(0.54, 0.64, vShore));
+          }
           // falls: white water running down in strands
           float fall = 1.0 - smoothstep(0.3, 0.75, vWNormal.y);
           if (fall > 0.0) {
             float side = abs(vWNormal.x) > abs(vWNormal.z) ? q.y : q.x;
-            float strand = wNoise(vec2(side * 5.0, vWPos.y * 1.1 + t * 2.6)) * 0.6 + wNoise(vec2(side * 13.0 + 4.0, vWPos.y * 2.2 + t * 4.2)) * 0.4;
+            float strand = tNoise(vec2(side * 5.0, vWPos.y * 1.1 + t * 2.6)) * 0.6 + tNoise(vec2(side * 13.0 + 4.0, vWPos.y * 2.2 + t * 4.2)) * 0.4;
             col = mix(col, uWaterShallow, fall);
             foam = max(foam, fall * smoothstep(0.42, 0.78, strand) * 0.5);
             alpha = max(alpha, fall * 0.9);
@@ -293,16 +292,16 @@ export function createWaterMaterial(): MeshStandardMaterial {
           }
           // winter: ice from the banks out, a ragged edge, frosty and nearly opaque
           if (uIce > 0.0) {
-            float edge = vShore + (wNoise(q * 0.9) - 0.5) * 0.25 + (wNoise(q * 3.1) - 0.5) * 0.08;
+            float edge = vShore + (tNoise(q * 0.9) - 0.5) * 0.25 + (tNoise(q * 3.1) - 0.5) * 0.08;
             float line = 0.64 - uIce * 0.55;
             float w = max(fwidth(edge) * 0.75, 1e-4);
             ice = top * smoothstep(line - w, line + w, edge);
             // clear blue glass, the bed showing through; a white rim where it ends, pale cracks and clouds of frost
             float rim = 1.0 - smoothstep(0.0, 0.05, edge - line);
-            float crackA = abs(wNoise(q * 1.3 + 3.1) - 0.5);
-            float crackB = abs(wNoise(q * 2.9 + 8.7) - 0.5);
+            float crackA = abs(tNoise(q * 1.3 + 3.1) - 0.5);
+            float crackB = abs(tNoise(q * 2.9 + 8.7) - 0.5);
             float crack = max(1.0 - smoothstep(0.0, 0.016, crackA), (1.0 - smoothstep(0.0, 0.012, crackB)) * 0.5);
-            float cloud = smoothstep(0.5, 0.85, wNoise(q * 0.8 + 1.7) * 0.7 + wNoise(q * 5.0) * 0.3);
+            float cloud = smoothstep(0.5, 0.85, tNoise(q * 0.8 + 1.7) * 0.7 + tNoise(q * 5.0) * 0.3);
             float white = clamp(max(rim * 0.8, max(crack * 0.45, cloud * 0.4)), 0.0, 1.0);
             col = mix(col, mix(uIceColor, vec3(0.92, 0.97, 1.0), white), ice);
             alpha = mix(alpha, mix(uIceAlpha, 0.9, white), ice);
