@@ -144,10 +144,11 @@ export class GlassPass {
   /** Shapes for this frame (`GLASS_STRIDE` floats each, see `packGlass`). */
   readonly shapes = new Float32Array(GLASS_MAX * GLASS_STRIDE)
   private picture: FramebufferTexture | null = null
-  private frost = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+  private frost: WebGLRenderTarget | null = null
   private camera = new Camera()
   private frostScene = new Scene()
   private glassScene = new Scene()
+  private frostGeo: BufferGeometry
   private frostMaterial: RawShaderMaterial
   private glassMaterial: RawShaderMaterial
   private geometry = new InstancedBufferGeometry()
@@ -155,8 +156,8 @@ export class GlassPass {
   private size = new Vector2()
 
   constructor() {
-    const tri = new BufferGeometry()
-    tri.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+    this.frostGeo = new BufferGeometry()
+    this.frostGeo.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
     this.frostMaterial = new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: FULL_VERT,
@@ -165,7 +166,7 @@ export class GlassPass {
       depthTest: false,
       depthWrite: false,
     })
-    const full = new Mesh(tri, this.frostMaterial)
+    const full = new Mesh(this.frostGeo, this.frostMaterial)
     full.frustumCulled = false
     this.frostScene.add(full)
 
@@ -182,7 +183,7 @@ export class GlassPass {
       fragmentShader: GLASS_FRAG,
       uniforms: {
         uScene: new Uniform(null),
-        uFrost: new Uniform(this.frost.texture),
+        uFrost: new Uniform(null),
         uSize: new Uniform(this.size),
         uDepth: new Uniform(0),
         uRefract: new Uniform(0),
@@ -206,6 +207,15 @@ export class GlassPass {
 
   apply(cfg: GlassConfig): void {
     this.cfg = cfg
+    if (!cfg.enabled) {
+      this.picture?.dispose()
+      this.picture = null
+      this.frost?.dispose()
+      this.frost = null
+      this.frostMaterial.uniforms.uScene!.value = null
+      this.glassMaterial.uniforms.uScene!.value = null
+      this.glassMaterial.uniforms.uFrost!.value = null
+    }
     const u = this.glassMaterial.uniforms
     u.uRefract!.value = cfg.refraction
     // Figma's dispersion 1 parts the colours by about a fifth of the bend
@@ -223,15 +233,19 @@ export class GlassPass {
    * per CSS px (the config's lengths are CSS px).
    */
   render(renderer: WebGLRenderer, count: number, scale: number): void {
-    if (count <= 0 || !this.cfg) return
+    if (count <= 0 || !this.cfg || !this.cfg.enabled) return
     const canvas = renderer.domElement
     const w = canvas.width
     const h = canvas.height
     if (w <= 0 || h <= 0) return
-    if (!this.picture || this.picture.image.width !== w || this.picture.image.height !== h) {
+    if (!this.frost || !this.picture || this.picture.image.width !== w || this.picture.image.height !== h) {
       this.picture?.dispose()
       this.picture = new FramebufferTexture(w, h)
       this.picture.minFilter = this.picture.magFilter = LinearFilter
+      if (!this.frost) {
+        this.frost = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+        this.glassMaterial.uniforms.uFrost!.value = this.frost.texture
+      }
       this.frost.setSize(Math.max(1, Math.ceil(w / FROST_DOWN)), Math.max(1, Math.ceil(h / FROST_DOWN)))
       this.size.set(w, h)
       this.frostMaterial.uniforms.uTexel!.value.set(1 / w, 1 / h)
@@ -262,7 +276,8 @@ export class GlassPass {
 
   dispose(): void {
     this.picture?.dispose()
-    this.frost.dispose()
+    this.frost?.dispose()
+    this.frostGeo.dispose()
     this.geometry.dispose()
     this.frostMaterial.dispose()
     this.glassMaterial.dispose()

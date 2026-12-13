@@ -348,6 +348,13 @@ export default definePlugin({
       return { x: ox + l.shore.x + 0.5, y: surfaceAt(l, l.shore.x, l.shore.z), z: oz + l.shore.z + 0.5, rotY: Math.PI }
     }
 
+    const shadowGeo = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
+    const shadowMat = new T.MeshBasicMaterial({ color: cfg.shadowColor, transparent: true, opacity: 0.45, depthWrite: false })
+    api.onDispose(() => {
+      shadowGeo.dispose()
+      shadowMat.dispose()
+    })
+
     /** Someone at a spot, or not (after a catch: a while later). */
     const fill = (spot: Spot, kind: 'fish' | 'bug', place: string) => {
       spot.obj?.removeFromParent()
@@ -356,14 +363,13 @@ export default definePlugin({
       spot.species = s?.id ?? null
       if (!s) return
       if (kind === 'fish') {
-        const m = new T.Mesh(new T.CircleGeometry(0.18 + s.size * 0.05, 16).rotateX(-Math.PI / 2), shadowMat)
+        const m = new T.Mesh(shadowGeo, shadowMat)
+        m.scale.setScalar(0.18 + s.size * 0.05)
         m.position.set(spot.x, spot.y - 0.08, spot.z)
         group.add(m)
         spot.obj = m
       } else spot.obj = put(s.model, spot.x, spot.y, spot.z)
     }
-    const shadowMat = new T.MeshBasicMaterial({ color: cfg.shadowColor, transparent: true, opacity: 0.45, depthWrite: false })
-    api.onDispose(() => shadowMat.dispose())
 
     // the islet's own light and mist on top of the day's weather
     const tint = new T.Color()

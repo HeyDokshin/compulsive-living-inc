@@ -128,7 +128,8 @@ export class Renderer {
   }
   private active: ChunkRenderer
   readonly mesher = new MesherPool()
-  readonly postfx: PostFX
+  /** Classic post-processing chain, allocated lazily when active. */
+  postfx: PostFX | null = null
   /** The HDR picture, made the first time it is asked for (and only where the device can draw it). */
   hdr: HdrFX | null = null
   /** Liquid glass under the HUD (`ui.useGlass`), drawn over the finished picture. */
@@ -146,6 +147,7 @@ export class Renderer {
   private surfaces = new Set<{ mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } }>()
   private palette: VoxelWorld['palette']
   readonly entityRenderer: EntityRenderer
+  private unsubBlockers: Array<() => void> = []
   /** Seed for lawn color patches (set from the world seed). */
   tintSeed = 1
 
@@ -171,7 +173,6 @@ export class Renderer {
     this.active = this.island
     this.scene.add(this.island.group)
     this.palette = world.palette
-    this.postfx = new PostFX(this.renderer, this.scene, this.iso.camera)
 
     // the island's bounced light: blocks and the things that stand in the way (houses, rocks)
     const blockers = entities.world.with('blocker', 'transform')
@@ -197,8 +198,10 @@ export class Renderer {
         return out
       },
     )
-    blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged())
-    blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged())
+    this.unsubBlockers.push(
+      blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged()),
+      blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged()),
+    )
 
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
@@ -208,8 +211,8 @@ export class Renderer {
       this.needsResize = true
     })
     this.resizeObserver.observe(container)
-    this.resize()
     this.applyConfig()
+    this.resize()
   }
 
   private inViewFn = (x: number, y: number, z: number, r: number) => inView(this.cull, x, y, z, r)
@@ -236,7 +239,7 @@ export class Renderer {
       this.active = this.island
       return
     }
-    const room = new ChunkRenderer(world, this.atlas, this.mesher)
+    const room = new ChunkRenderer(world, this.atlas, this.mesher, this.island)
     const m = this.cfg.interior.mesh
     room.round = roomLand(m)
     room.aoCurve = this.island.aoCurve
@@ -396,6 +399,10 @@ export class Renderer {
     const prevPipeline = this.pipeline
     this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
     if (this.pipeline === 'hdr') {
+      if (this.postfx) {
+        this.postfx.dispose()
+        this.postfx = null
+      }
       if (!this.hdr) {
         this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera)
         const w = this.container.clientWidth
@@ -407,24 +414,49 @@ export class Renderer {
       // the effect pass maps the tones: the scene itself stays linear
       this.renderer.toneMapping = NoToneMapping
       this.renderer.toneMappingExposure = fx.exposure
+    } else if (this.pipeline === 'classic') {
+      if (this.hdr) {
+        this.hdr.dispose()
+        this.hdr = null
+      }
+      if (!this.postfx) {
+        this.postfx = new PostFX(this.renderer, this.scene, this.iso.camera)
+        const w = this.container.clientWidth
+        const h = this.container.clientHeight
+        if (w > 0 && h > 0) {
+          this.postfx.setSize(w, h, this.renderer.getPixelRatio())
+          this.postfx.apply(style)
+        }
+        this.needsResize = true
+      }
+      const dense = this.basePixelRatio() > 1.5
+      this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
+      this.postfx.apply(style)
+      this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
+      this.renderer.toneMappingExposure = style.exposure
     } else {
-      if (this.pipeline !== prevPipeline) this.needsResize = true
+      if (this.hdr) {
+        this.hdr.dispose()
+        this.hdr = null
+      }
+      if (this.postfx) {
+        this.postfx.dispose()
+        this.postfx = null
+      }
       this.renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
       this.renderer.toneMappingExposure = style.exposure
     }
+    if (this.pipeline !== prevPipeline) this.needsResize = true
     if (!fx.dynamic.enabled && this.governor.scale !== 1) this.governor.reset()
     styleUniforms.uWaterSpeed.value = style.waterSpeed
-    const dense = this.basePixelRatio() > 1.5
-    this.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
-    this.postfx.apply(style)
 
     if (debug.showGpu && !this.gpuPanel) this.gpuPanel = this.gpu.watch()
     if (!debug.showGpu && this.gpuPanel) (this.gpuPanel(), (this.gpuPanel = null))
     this.gpu.panel = debug.showGpu
     if (debug.showGrid && !this.grid) this.scene.add((this.grid = new GridHelper(256, 256, 0x335566, 0x557788)))
-    if (!debug.showGrid && this.grid) (this.grid.removeFromParent(), (this.grid = undefined))
+    if (!debug.showGrid && this.grid) (this.grid.removeFromParent(), this.grid.dispose(), (this.grid = undefined))
     if (debug.showAxes && !this.axes) this.scene.add((this.axes = new AxesHelper(4)))
-    if (!debug.showAxes && this.axes) (this.axes.removeFromParent(), (this.axes = undefined))
+    if (!debug.showAxes && this.axes) (this.axes.removeFromParent(), this.axes.dispose(), (this.axes = undefined))
 
     this.updatePixelRatio()
   }
@@ -609,7 +641,7 @@ export class Renderer {
     giUniforms.uClouds.value = outdoors ? this.clouds : 0
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
-    else this.postfx.mute(strength, this.cfg.style)
+    else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
     giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
     weatherUniforms.uWeatherOn.value = outdoors ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
@@ -624,7 +656,7 @@ export class Renderer {
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.focus.copy(this.iso.target)
       this.hdr.render(ctx.dt)
-    } else if (this.pipeline === 'classic') {
+    } else if (this.pipeline === 'classic' && this.postfx) {
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
     // a picture asked for is of the island alone
@@ -665,7 +697,7 @@ export class Renderer {
   async warmUp(): Promise<void> {
     const target = this.renderer.getRenderTarget()
     if (this.pipeline === 'hdr' && this.hdr) this.renderer.setRenderTarget(this.hdr.sceneTarget)
-    else if (this.pipeline === 'classic') this.renderer.setRenderTarget(this.postfx.sceneTarget)
+    else if (this.pipeline === 'classic' && this.postfx) this.renderer.setRenderTarget(this.postfx.sceneTarget)
     const done = this.renderer.compileAsync(this.scene, this.iso.camera)
     this.renderer.setRenderTarget(target)
     await done
@@ -985,13 +1017,35 @@ export class Renderer {
   dispose(): void {
     this.gpuPanel?.()
     this.unwatchGpu?.()
-    this.postfx.dispose()
+    for (const u of this.unsubBlockers) u()
+    this.unsubBlockers.length = 0
+    this.postfx?.dispose()
+    this.postfx = null
     this.hdr?.dispose()
+    this.hdr = null
     this.glass.dispose()
     liquidGlass.value = false
     this.lighting.dispose()
+    this.entityRenderer.dispose()
+    this.detail?.dispose()
+    this.wearTexture?.dispose()
+    this.wearTexture = null
+    this.snowGoneTexture?.dispose()
+    this.snowGoneTexture = null
+    this.grid?.removeFromParent()
+    this.grid?.dispose()
+    this.grid = undefined
+    this.axes?.removeFromParent()
+    this.axes?.dispose()
+    this.axes = undefined
+    for (const s of this.surfaces) {
+      s.mesh.removeFromParent()
+      s.mesh.geometry.dispose()
+    }
+    this.surfaces.clear()
     if (this.active !== this.island) this.active.dispose()
     this.island.dispose()
+    this.atlas.dispose()
     this.mesher.dispose()
     this.gi.dispose()
     this.resizeObserver.disconnect()

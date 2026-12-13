@@ -183,9 +183,11 @@ export default definePlugin({
       if (grid) layPending = true
     })
     // a new building gets its trail
-    api.entities.world.with('blocker', 'transform').onEntityAdded.subscribe((e) => {
-      if (live && grid && footprint(e) >= cfg.building) layPending = true
-    })
+    api.onDispose(
+      api.entities.world.with('blocker', 'transform').onEntityAdded.subscribe((e) => {
+        if (live && grid && footprint(e) >= cfg.building) layPending = true
+      }),
+    )
 
     api.onDispose(() => api.render.setWear(null))
 

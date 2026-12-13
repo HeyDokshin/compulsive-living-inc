@@ -181,7 +181,11 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         game.renderer.scene.add(obj)
         track(() => {
           obj.removeFromParent()
-          obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.())
+          ;(obj.userData.dispose as (() => void) | undefined)?.()
+          obj.traverse((o) => {
+            const g = (o as THREE.Mesh).geometry
+            if (g && !g.userData.shared) g.dispose()
+          })
         })
         return obj
       },

@@ -171,6 +171,11 @@ export class BlockAtlas {
     }
     return p
   }
+
+  dispose(): void {
+    this.texture.dispose()
+    this.images.clear()
+  }
 }
 
 function drawPattern(g: CanvasRenderingContext2D, x0: number, y0: number, fn: PatternFn, def: Pick<TextureDef, 'colors' | 'seed' | 'params'>): void {

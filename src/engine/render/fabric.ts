@@ -18,6 +18,7 @@ export class FabricTextures {
   private masks = new Map<string, { value: Texture }>()
   private level = 0
   private token = 0
+  private maskToken = 0
   private readonly neutral: DataTexture
 
   constructor(private materials: MaterialService) {
@@ -42,16 +43,16 @@ export class FabricTextures {
     if (!u) {
       u = { value: this.neutral }
       this.masks.set(id, u)
-      void this.renderMask(id, u)
+      void this.renderMask(id, u, this.maskToken)
     }
     return u
   }
 
-  private async renderMask(id: string, u: { value: Texture }): Promise<void> {
+  private async renderMask(id: string, u: { value: Texture }, token: number): Promise<void> {
     if (!this.materials.has(id)) return
     const size = 256
     const px = await this.materials.render(id, size)
-    if (!px) return
+    if (!px || token !== this.maskToken) return
     const data = new Uint8Array(size * size * 4)
     for (let i = 0; i < size * size; i++) {
       const lum = px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114
@@ -64,7 +65,9 @@ export class FabricTextures {
     tex.minFilter = LinearMipmapLinearFilter
     tex.generateMipmaps = true
     tex.needsUpdate = true
+    const old = u.value
     u.value = tex
+    if (old !== this.neutral) old.dispose()
   }
 
   /** Materials changed: render them again. */
@@ -72,7 +75,8 @@ export class FabricTextures {
     const level = this.level
     this.level = 0
     if (level) this.setLevel(level)
-    for (const [id, u] of this.masks) void this.renderMask(id, u)
+    const maskToken = ++this.maskToken
+    for (const [id, u] of this.masks) void this.renderMask(id, u, maskToken)
   }
 
   /** Texels per tile wanted now (a power of two); re-renders when it changes. */
@@ -108,5 +112,22 @@ export class FabricTextures {
     const old = u.value
     u.value = tex
     if (old !== this.neutral) old.dispose()
+  }
+
+  dispose(): void {
+    this.token++
+    this.maskToken++
+    this.level = 0
+    for (const u of this.uniforms.values()) {
+      if (u.value !== this.neutral) u.value.dispose()
+      u.value = this.neutral
+    }
+    for (const u of this.masks.values()) {
+      if (u.value !== this.neutral) u.value.dispose()
+      u.value = this.neutral
+    }
+    this.uniforms.clear()
+    this.masks.clear()
+    this.neutral.dispose()
   }
 }

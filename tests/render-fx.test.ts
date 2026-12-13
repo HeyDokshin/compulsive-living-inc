@@ -221,3 +221,217 @@ describe('SceneLighting (Phase 3)', async () => {
     expect(lighting.bulbs).toHaveLength(0)
   })
 })
+
+describe('GPU disposal contracts (Phase 4)', async () => {
+  const three = await import('three')
+  const { vi } = await import('vitest')
+  const { EngineConfigSchema } = await import('../src/engine/engineConfig')
+  const { ChunkRenderer } = await import('../src/engine/render/ChunkRenderer')
+  const { GlassPass } = await import('../src/engine/render/GlassPass')
+  const { TerrainDetail } = await import('../src/engine/render/terrainDetail')
+  const { terrainUniforms } = await import('../src/engine/render/terrainMaterial')
+  const { FabricTextures } = await import('../src/engine/render/fabric')
+  const { PostFX } = await import('../src/engine/render/PostFX')
+  const { HdrFX } = await import('../src/engine/render/HdrFX')
+  const { VoxelWorld } = await import('../src/engine/world/VoxelWorld')
+  const { disposeWeathered, weathered } = await import('../src/engine/render/surfaceWeather')
+
+  it('ChunkRenderer shares island materials into rooms without disposing shared materials on room exit', () => {
+    const atlas = { texture: new three.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) } as never
+    const pool = { cancel: () => {}, request: () => {}, clear: () => {}, dispose: () => {} } as never
+    const island = new ChunkRenderer(new VoxelWorld(), atlas, pool)
+    const room = new ChunkRenderer(new VoxelWorld(), atlas, pool, island)
+
+    expect(room.opaqueMaterial).toBe(island.opaqueMaterial)
+    expect(room.transparentMaterial).toBe(island.transparentMaterial)
+    expect(room.roundMaterial).toBe(island.roundMaterial)
+    expect(room.roundWaterMaterial).toBe(island.roundWaterMaterial)
+
+    const sOpaque = vi.spyOn(island.opaqueMaterial, 'dispose')
+    const sRound = vi.spyOn(island.roundMaterial, 'dispose')
+    const sWater = vi.spyOn(island.roundWaterMaterial, 'dispose')
+
+    room.dispose()
+    expect(sOpaque).not.toHaveBeenCalled()
+    expect(sRound).not.toHaveBeenCalled()
+    expect(sWater).not.toHaveBeenCalled()
+
+    island.dispose()
+    expect(sOpaque).toHaveBeenCalledTimes(1)
+    expect(sRound).toHaveBeenCalledTimes(1)
+    expect(sWater).toHaveBeenCalledTimes(1)
+    ;(atlas as { texture: { dispose: () => void } }).texture.dispose()
+  })
+
+  it('GlassPass allocates frost target lazily, releases targets when disabled, and disposes fullscreen quad geometry', () => {
+    const glass = new GlassPass()
+    const cfg = EngineConfigSchema.parse({}).fx.glass
+    const internals = glass as unknown as {
+      frost: { dispose: () => void } | null
+      frostGeo: { dispose: () => void }
+      picture: { dispose: () => void } | null
+      glassMaterial: { uniforms: { uScene: { value: unknown }; uFrost: { value: unknown } } }
+    }
+    expect(internals.frost).toBeNull()
+
+    let picDisposed = 0
+    let frostDisposed = 0
+    internals.picture = { dispose: () => picDisposed++ }
+    internals.frost = { dispose: () => frostDisposed++ }
+    internals.glassMaterial.uniforms.uScene.value = internals.picture
+    internals.glassMaterial.uniforms.uFrost.value = internals.frost
+
+    glass.apply({ ...cfg, enabled: false })
+    expect(picDisposed).toBe(1)
+    expect(frostDisposed).toBe(1)
+    expect(internals.picture).toBeNull()
+    expect(internals.frost).toBeNull()
+    expect(internals.glassMaterial.uniforms.uScene.value).toBeNull()
+    expect(internals.glassMaterial.uniforms.uFrost.value).toBeNull()
+
+    const frostGeoSpy = vi.spyOn(internals.frostGeo, 'dispose')
+    glass.dispose()
+    expect(frostGeoSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('TerrainDetail tracks and disposes placeholder blank texture plus loaded detail atlases', async () => {
+    const mats = {
+      has: () => true,
+      tagged: () => undefined,
+      surface: async (_id: string, size: number) => ({
+        color: new Uint8Array(size * size * 4).fill(100),
+        normal: new Uint8Array(size * size * 4).fill(128),
+      }),
+    }
+    const detail = new TerrainDetail(mats as never)
+    const blank = terrainUniforms.uDetailAtlas.value!
+    expect(blank).toBeTruthy()
+    const blankSpy = vi.spyOn(blank, 'dispose')
+
+    await detail.build(
+      {
+        materials: ['core:grass'],
+        variants: new Float32Array(32),
+        looks: new Float32Array(64),
+        soaks: new Float32Array(16),
+      },
+      { size: 4, anisotropy: 1, normals: true },
+    )
+    const colorTex = terrainUniforms.uDetailAtlas.value!
+    const normalTex = terrainUniforms.uDetailNormals.value!
+    expect(colorTex).not.toBe(blank)
+    const colorSpy = vi.spyOn(colorTex, 'dispose')
+    const normalSpy = vi.spyOn(normalTex, 'dispose')
+
+    detail.dispose()
+    expect(blankSpy).toHaveBeenCalledTimes(1)
+    expect(colorSpy).toHaveBeenCalledTimes(1)
+    expect(normalSpy).toHaveBeenCalledTimes(1)
+    expect(terrainUniforms.uDetailAtlas.value).toBeNull()
+    expect(terrainUniforms.uDetailNormals.value).toBeNull()
+  })
+
+  it('FabricTextures disposes overwritten masks and drops pending async masks after dispose()', async () => {
+    let resolveMask!: (v: Uint8Array | null) => void
+    const mats = {
+      has: () => true,
+      render: (_id: string, size: number) =>
+        size === 256
+          ? new Promise<Uint8Array | null>((r) => {
+              resolveMask = r
+            })
+          : Promise.resolve(new Uint8Array(size * size * 4).fill(90)),
+    }
+    const fabrics = new FabricTextures(mats as never)
+    const maskU = fabrics.mask('core:knit')
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(200))
+    await Promise.resolve()
+    await Promise.resolve()
+    const firstTex = maskU.value
+    const firstSpy = vi.spyOn(firstTex, 'dispose')
+
+    // Re-invalidating replaces and disposes the previous mask texture
+    fabrics.invalidate()
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(150))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(firstSpy).toHaveBeenCalledTimes(1)
+    const secondTex = maskU.value
+    const secondSpy = vi.spyOn(secondTex, 'dispose')
+
+    // Disposing cleans current texture and ignores subsequent invalidate resolutions
+    fabrics.invalidate()
+    fabrics.dispose()
+    expect(secondSpy).toHaveBeenCalledTimes(1)
+    resolveMask(new Uint8Array(256 * 256 * 4).fill(80))
+    await Promise.resolve()
+    expect(maskU.value).not.toBe(secondTex)
+  })
+
+  it('PostFX, HdrFX (N8AO internals), and disposeWeathered clean all owned resources', () => {
+    const fakeRenderer = {
+      outputColorSpace: 'srgb',
+      capabilities: { isWebGL2: true },
+      extensions: { has: () => true },
+      getSize: (v: { set: (x: number, y: number) => void }) => v.set(320, 200),
+      getDrawingBufferSize: (v: { set: (x: number, y: number) => void }) => v.set(320, 200),
+      getPixelRatio: () => 1,
+      getContext: () => ({
+        getExtension: () => null,
+        getParameter: () => 0,
+        getContextAttributes: () => ({ alpha: false }),
+      }),
+    } as unknown as WebGLRenderer
+    const scene = new three.Scene()
+    const camera = new three.PerspectiveCamera()
+
+    const post = new PostFX(fakeRenderer, scene, camera)
+    const postInternal = post as unknown as {
+      scenePass: { dispose: () => void }
+      grade: { dispose: () => void }
+      outputPass: { dispose: () => void }
+      composer: { dispose: () => void }
+    }
+    const pScene = vi.spyOn(postInternal.scenePass, 'dispose')
+    const pGrade = vi.spyOn(postInternal.grade, 'dispose')
+    const pOut = vi.spyOn(postInternal.outputPass, 'dispose')
+    const pComp = vi.spyOn(postInternal.composer, 'dispose')
+    post.dispose()
+    expect(pScene).toHaveBeenCalledTimes(1)
+    expect(pGrade).toHaveBeenCalledTimes(1)
+    expect(pOut).toHaveBeenCalledTimes(1)
+    expect(pComp).toHaveBeenCalledTimes(1)
+
+    const hdr = new HdrFX(fakeRenderer, scene, camera)
+    const hdrInternal = hdr as unknown as {
+      ao: {
+        writeTargetInternal: { dispose: () => void }
+        readTargetInternal: { dispose: () => void }
+        outputTargetInternal: { dispose: () => void }
+        accumulationRenderTarget: { dispose: () => void }
+        copyQuad: { dispose: () => void }
+        depthMipAtlas: { dispose: () => void }
+        bluenoise: { dispose: () => void }
+      }
+      composer: { dispose: () => void }
+    }
+    const nWrite = vi.spyOn(hdrInternal.ao.writeTargetInternal, 'dispose')
+    const nCopy = vi.spyOn(hdrInternal.ao.copyQuad, 'dispose')
+    const nMip = vi.spyOn(hdrInternal.ao.depthMipAtlas, 'dispose')
+    const nNoise = vi.spyOn(hdrInternal.ao.bluenoise, 'dispose')
+    const hComp = vi.spyOn(hdrInternal.composer, 'dispose')
+    hdr.dispose()
+    expect(nWrite).toHaveBeenCalled()
+    expect(nCopy).toHaveBeenCalledTimes(1)
+    expect(nMip).toHaveBeenCalledTimes(1)
+    expect(nNoise).toHaveBeenCalled()
+    expect(hComp).toHaveBeenCalledTimes(1)
+
+    const baseMat = new three.MeshLambertMaterial()
+    const twinMat = weathered(baseMat)
+    const twinSpy = vi.spyOn(twinMat, 'dispose')
+    disposeWeathered(baseMat)
+    expect(twinSpy).toHaveBeenCalledTimes(1)
+    baseMat.dispose()
+  })
+})

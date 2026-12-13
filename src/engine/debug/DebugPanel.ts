@@ -19,6 +19,7 @@ export class DebugPanel {
   private refreshing = false
   private frames = 0
   private lastFpsAt = performance.now()
+  private unsubConfig: () => void
 
   constructor(private config: ConfigService) {
     this.pane = new Pane({ title: 'Compulsive Living · debug', expanded: true })
@@ -30,7 +31,14 @@ export class DebugPanel {
     s.addBinding(this.stats, 'entities', { readonly: true, format: (v: number) => v.toFixed(0) })
     s.addBinding(this.stats, 'systems', { readonly: true, format: (v: number) => v.toFixed(0) })
 
-    config.onAnyChange(() => this.refresh())
+    this.unsubConfig = config.onAnyChange(() => this.refresh())
+  }
+
+  dispose(): void {
+    this.unsubConfig()
+    for (const f of this.folders.values()) f.dispose()
+    this.folders.clear()
+    this.pane.dispose()
   }
 
   /** Re-read all bound values (without echoing them back as edits). */

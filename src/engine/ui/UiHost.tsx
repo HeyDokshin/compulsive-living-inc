@@ -378,7 +378,10 @@ export class UiHost {
     return this.windows.value.has(id)
   }
 
+  private teardown: Array<() => void> = []
+
   mount(parent: HTMLElement): void {
+    this.dispose()
     if (!document.getElementById('cl-ui-style')) {
       const style = document.createElement('style')
       style.id = 'cl-ui-style'
@@ -388,42 +391,56 @@ export class UiHost {
     const root = document.createElement('div')
     root.className = 'cl-ui'
     this.root = root
-    // a scene is playing: the HUD steps aside (only the 'screen' slot and windows stay)
-    effect(() => {
-      if (this.cinema.value) root.dataset.cinema = ''
-      else delete root.dataset.cinema
-    })
-    effect(() => {
-      if (this.peek.value) root.dataset.peek = ''
-      else delete root.dataset.peek
-    })
-    effect(() => {
-      if (this.touch.value) root.dataset.touch = ''
-      else delete root.dataset.touch
-    })
-    effect(() => {
-      root.dataset.device = document.documentElement.dataset.device = this.device.value
-      if (this.device.value === 'gamepad') this.watchFocus()
-    })
-    // whatever comes or goes on screen, a gamepad always has something chosen
-    new MutationObserver(() => this.watchFocus()).observe(root, { childList: true, subtree: true })
-    root.addEventListener('focusin', () => this.watchFocus())
-    // the renderer draws the glass: the CSS stand-ins under registered elements step aside
-    effect(() => {
-      if (liquidGlass.value) root.dataset.lglass = ''
-      else delete root.dataset.lglass
-    })
-    effect(() => {
-      const look = glassLook.value
-      for (const name in look) document.documentElement.style.setProperty(name, look[name]!)
-    })
-    effect(() => {
-      root.dataset.layout = this.layout.value
-      if (this.hush.value) root.dataset.hush = ''
-      else delete root.dataset.hush
-    })
+    const onFocusIn = () => this.watchFocus()
+    const observer = new MutationObserver(() => this.watchFocus())
+    observer.observe(root, { childList: true, subtree: true })
+    root.addEventListener('focusin', onFocusIn)
+    this.teardown.push(
+      // a scene is playing: the HUD steps aside (only the 'screen' slot and windows stay)
+      effect(() => {
+        if (this.cinema.value) root.dataset.cinema = ''
+        else delete root.dataset.cinema
+      }),
+      effect(() => {
+        if (this.peek.value) root.dataset.peek = ''
+        else delete root.dataset.peek
+      }),
+      effect(() => {
+        if (this.touch.value) root.dataset.touch = ''
+        else delete root.dataset.touch
+      }),
+      effect(() => {
+        root.dataset.device = document.documentElement.dataset.device = this.device.value
+        if (this.device.value === 'gamepad') this.watchFocus()
+      }),
+      // the renderer draws the glass: the CSS stand-ins under registered elements step aside
+      effect(() => {
+        if (liquidGlass.value) root.dataset.lglass = ''
+        else delete root.dataset.lglass
+      }),
+      effect(() => {
+        const look = glassLook.value
+        for (const name in look) document.documentElement.style.setProperty(name, look[name]!)
+      }),
+      effect(() => {
+        root.dataset.layout = this.layout.value
+        if (this.hush.value) root.dataset.hush = ''
+        else delete root.dataset.hush
+      }),
+      () => {
+        observer.disconnect()
+        root.removeEventListener('focusin', onFocusIn)
+        render(null, root)
+        root.remove()
+      },
+    )
     parent.appendChild(root)
     render(<Root host={this} />, root)
+  }
+
+  dispose(): void {
+    for (const fn of this.teardown.splice(0).reverse()) fn()
+    this.root = null
   }
 
   slot(slot: UiSlot, component: ComponentType, owner: string, order = 0): Dispose {

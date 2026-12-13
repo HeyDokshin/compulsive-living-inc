@@ -12,7 +12,7 @@ import {
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
 import { stylize } from './style'
-import { weathered } from './surfaceWeather'
+import { disposeWeathered, weathered } from './surfaceWeather'
 
 const START = 32
 /** Numbers kept per instance to see whether it moved: x, y, z, turn, scale, extra, tilt x, tilt z. */
@@ -164,6 +164,7 @@ export class ModelBatches {
   private byKey = new Map<string, Instances>()
   /** What each model spec is made of (specs are replaced, not edited); pieces join as their models load. */
   private bySpec = new WeakMap<ModelSpec, Piece[]>()
+  private baseMaterials = new Set<Material>()
   /** Bumps on clear: models that arrive late from before are dropped. */
   private epoch = 0
 
@@ -209,6 +210,7 @@ export class ModelBatches {
     const getBatch = (geo: BufferGeometry, key: string, material: Material): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
+        this.baseMaterials.add(material)
         batch = new Instances(this.parent, geo, weathered(material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
@@ -251,15 +253,25 @@ export class ModelBatches {
     this.epoch++
     for (const b of this.byKey.values()) b.dispose()
     this.byKey.clear()
+    for (const m of this.baseMaterials) disposeWeathered(m)
+    this.baseMaterials.clear()
     this.bySpec = new WeakMap()
+  }
+
+  dispose(): void {
+    this.clear()
   }
 }
 
 /** Soft round shadows under characters and things, all in one draw call. */
 export class BlobBatch {
   private instances: Instances
+  private geometry: BufferGeometry
+  private material: Material
+  private texture: Texture
 
   constructor(parent: Object3D, texture: Texture) {
+    this.texture = texture
     const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
@@ -270,7 +282,9 @@ export class BlobBatch {
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAlpha;')
     }
     material.customProgramCacheKey = () => 'blob'
-    this.instances = new Instances(parent, new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), stylize(material), (mesh, capacity) => {
+    this.material = stylize(material)
+    this.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+    this.instances = new Instances(parent, this.geometry, this.material, (mesh, capacity) => {
       mesh.renderOrder = 1
       mesh.geometry.setAttribute('aAlpha', new InstancedBufferAttribute(new Float32Array(capacity), 1))
     })
@@ -286,5 +300,12 @@ export class BlobBatch {
 
   end(): void {
     this.instances.end()
+  }
+
+  dispose(): void {
+    this.instances.dispose()
+    this.geometry.dispose()
+    this.material.dispose()
+    this.texture.dispose()
   }
 }

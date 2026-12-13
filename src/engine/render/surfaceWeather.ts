@@ -147,3 +147,11 @@ export function weathered(base: Material): Material {
   }
   return m
 }
+
+/** Dispose the weathered clone created for `base`, if any. */
+export function disposeWeathered(base: Material): void {
+  const m = twins.get(base)
+  if (!m) return
+  m.dispose()
+  twins.delete(base)
+}

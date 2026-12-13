@@ -725,7 +725,9 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       unpick()
       live.delete(state)
       root.removeFromParent()
+      root.clear()
       for (const d of disposables) d.dispose()
+      disposables.length = 0
     },
   }
 }

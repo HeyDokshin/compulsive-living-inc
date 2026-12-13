@@ -42,10 +42,12 @@ export class EntityRenderer {
   private silhouetted = new WeakSet<Mesh>()
   /** Stencil-writing clones of entity materials, so silhouettes ignore the entity's own parts. */
   private stencilWriters = new WeakMap<Material, Material>()
+  private stencilWriterList: Material[] = []
   private models: ReturnType<typeof modelQuery>
   private placed: ReturnType<typeof placedQuery>
   private blobs: BlobBatch
   private batches: ModelBatches
+  private unsubRemoved: () => void
 
   constructor(
     private scene: Scene,
@@ -59,7 +61,7 @@ export class EntityRenderer {
     this.blobs = new BlobBatch(scene, makeBlobTexture())
     this.batches = new ModelBatches(scene, library)
     // things leave softly: the view shrinks away instead of vanishing
-    entities.world.onEntityRemoved.subscribe((e) => {
+    this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       const v = e.view
       if (!v) return
       if (!v.parent || !v.visible) {
@@ -258,6 +260,7 @@ export class EntityRenderer {
     let geo = this.boxGeometries.get(gKey)
     if (!geo) {
       geo = new BoxGeometry(w, h, d)
+      geo.userData.shared = true
       if (spec.anchor === 'bottom') geo.translate(0, h / 2, 0)
       this.boxGeometries.set(gKey, geo)
     }
@@ -323,6 +326,7 @@ export class EntityRenderer {
       m.stencilFunc = AlwaysStencilFunc
       m.stencilZPass = ReplaceStencilOp
       this.stencilWriters.set(base, m)
+      this.stencilWriterList.push(m)
     }
     return m
   }
@@ -342,20 +346,50 @@ export class EntityRenderer {
     const lift = Math.max(0, y - surface)
     this.blobs.push(x, surface + 0.025, z, s.radius * 2 * Math.max(0.5, 1 - lift * 0.3), s.opacity * Math.max(0.2, 1 - lift * 0.5))
   }
+
+  dispose(): void {
+    this.unsubRemoved()
+    for (const e of [...this.entities.world.with('view')]) {
+      e.view.removeFromParent()
+      disposeView(e.view)
+      this.entities.world.removeComponent(e, 'view')
+    }
+    for (const l of this.leaving) {
+      l.view.removeFromParent()
+      disposeView(l.view)
+    }
+    this.leaving.length = 0
+    this.arriving.clear()
+    this.born.length = 0
+    this.batches.dispose()
+    this.blobs.dispose()
+    for (const g of this.boxGeometries.values()) g.dispose()
+    this.boxGeometries.clear()
+    for (const m of this.boxMaterials.values()) m.dispose()
+    this.boxMaterials.clear()
+    for (const m of this.silhouetteMaterials.values()) m.dispose()
+    this.silhouetteMaterials.clear()
+    for (const m of this.stencilWriterList) m.dispose()
+    this.stencilWriterList.length = 0
+  }
 }
 
 function disposeView(view: Object3D): void {
+  ;(view.userData.skinned as (SkinnedAnim & { dispose?: () => void }) | undefined)?.dispose?.()
+  ;(view.userData.dispose as (() => void) | undefined)?.()
   view.traverse((o) => {
     if (o.userData.disposed) return
+    const mesh = o as Mesh
     if (o.userData.fur) {
       o.userData.disposed = true
       ;(o as InstancedMesh).dispose()
       if (o.userData.ownMat) ((o as InstancedMesh).material as Material).dispose()
     } else if (o.userData.face) {
       o.userData.disposed = true
-      const m = (o as Mesh).material as Material | undefined
+      const m = mesh.material as Material | undefined
       m?.dispose()
     }
+    if (mesh.isMesh && isSkinned(mesh)) mesh.skeleton?.dispose()
   })
 }
 

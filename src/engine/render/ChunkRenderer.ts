@@ -24,14 +24,22 @@ interface ChunkMeshes {
   transparent?: Mesh
 }
 
+export interface ChunkMaterials {
+  readonly opaqueMaterial: MeshLambertMaterial
+  readonly transparentMaterial: MeshLambertMaterial
+  readonly roundMaterial: MeshLambertMaterial
+  readonly roundWaterMaterial: MeshStandardMaterial
+}
+
 /** Keeps one opaque + one transparent mesh per chunk in sync with the world, meshing in workers. */
 export class ChunkRenderer {
   readonly group = new Group()
   readonly opaqueMaterial: MeshLambertMaterial
   readonly transparentMaterial: MeshLambertMaterial
   /** The rounded island's ground and water (style 'round'). */
-  readonly roundMaterial: MeshLambertMaterial = createTerrainMaterial()
-  readonly roundWaterMaterial: MeshStandardMaterial = createWaterMaterial()
+  readonly roundMaterial: MeshLambertMaterial
+  readonly roundWaterMaterial: MeshStandardMaterial
+  private readonly ownsMaterials: boolean
   /** Rounded island (no pixel textures) when set; blocks otherwise. Change → call reset(). */
   round: LandParams | null = null
   aoCurve: [number, number, number, number] = [0.5, 0.68, 0.84, 1]
@@ -55,10 +63,14 @@ export class ChunkRenderer {
     readonly world: VoxelWorld,
     private atlas: BlockAtlas,
     private pool: MesherPool,
+    shared?: ChunkMaterials,
   ) {
     this.group.name = 'chunks'
-    this.opaqueMaterial = createVoxelMaterial(atlas.texture)
-    this.transparentMaterial = createVoxelMaterial(atlas.texture, { transparent: true, opacity: 0.78 })
+    this.ownsMaterials = !shared
+    this.opaqueMaterial = shared?.opaqueMaterial ?? createVoxelMaterial(atlas.texture)
+    this.transparentMaterial = shared?.transparentMaterial ?? createVoxelMaterial(atlas.texture, { transparent: true, opacity: 0.78 })
+    this.roundMaterial = shared?.roundMaterial ?? createTerrainMaterial()
+    this.roundWaterMaterial = shared?.roundWaterMaterial ?? createWaterMaterial()
   }
 
   set waterOpacity(v: number) {
@@ -217,10 +229,12 @@ export class ChunkRenderer {
 
   dispose(): void {
     this.reset()
-    this.opaqueMaterial.dispose()
-    this.transparentMaterial.dispose()
-    this.roundMaterial.dispose()
-    this.roundWaterMaterial.dispose()
+    if (this.ownsMaterials) {
+      this.opaqueMaterial.dispose()
+      this.transparentMaterial.dispose()
+      this.roundMaterial.dispose()
+      this.roundWaterMaterial.dispose()
+    }
     this.setBorders(false)
   }
 

@@ -23,11 +23,13 @@ export class TerrainDetail {
   private token = 0
   private color: DataArrayTexture | null = null
   private normal: DataArrayTexture | null = null
+  private readonly blank: DataArrayTexture
   private last: { plan: DetailPlan; look: DetailLook } | null = null
 
   constructor(private materials: MaterialService) {
     // until the pictures are drawn the ground keeps its plain color
-    terrainUniforms.uDetailAtlas.value = terrainUniforms.uDetailNormals.value = layered(new Uint8Array(4).fill(128), 1, 1, 1)
+    this.blank = layered(new Uint8Array(4).fill(128), 1, 1, 1)
+    terrainUniforms.uDetailAtlas.value = terrainUniforms.uDetailNormals.value = this.blank
   }
 
   /** Draw the same materials anew if they should look otherwise now. */
@@ -74,6 +76,18 @@ export class TerrainDetail {
     u.uSoaks.value = plan.soaks
     u.uMudSlot.value = mud
     u.uCrustSlot.value = crust
+  }
+
+  dispose(): void {
+    this.token++
+    this.color?.dispose()
+    this.normal?.dispose()
+    this.blank.dispose()
+    this.color = null
+    this.normal = null
+    this.last = null
+    terrainUniforms.uDetailAtlas.value = null
+    terrainUniforms.uDetailNormals.value = null
   }
 }
 

@@ -93,11 +93,12 @@ export default definePlugin({
       unlock: () => void
       prop: ReturnType<typeof api.render.voxelModel> | null
     } | null = null
+    let portableProp: ReturnType<typeof api.render.voxelModel> | null = null
     const pose: Pose = { x: 0, y: 0, z: 0 }
     const end = () => {
       if (!climb) return
       climb.unlock()
-      climb.prop?.removeFromParent()
+      if (climb.prop) climb.prop.visible = false
       if (climb.who.biped?.action?.name === 'climb') climb.who.biped.action = null
       climb = null
     }
@@ -107,7 +108,8 @@ export default definePlugin({
       const l = way.ledge
       let prop: ReturnType<typeof api.render.voxelModel> | null = null
       if (carried) {
-        prop = api.render.add(api.render.voxelModel(cfg.portable))
+        prop = portableProp ??= api.render.add(api.render.voxelModel(cfg.portable))
+        prop.visible = true
         prop.position.set(l.x + l.dx * cfg.stand, l.low, l.z + l.dz * cfg.stand)
         prop.rotation.y = Math.atan2(l.dx, l.dz)
         api.audio.play('core:step_wood', { at: t })

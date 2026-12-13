@@ -215,6 +215,37 @@ export class HdrFX {
   dispose(): void {
     this.effects?.dispose()
     this.lut?.dispose()
+    disposeN8AO(this.ao)
     this.composer.dispose()
+  }
+}
+
+const N8AO_DISPOSABLES = [
+  'depthMipAtlas',
+  'copyQuad',
+  'writeTargetInternal',
+  'readTargetInternal',
+  'outputTargetInternal',
+  'accumulationRenderTarget',
+  'accumulationQuad',
+  'bluenoise',
+  'depthDownsampleTarget',
+  'depthDownsampleQuad',
+  'transparencyRenderTargetDWFalse',
+  'transparencyRenderTargetDWTrue',
+  'depthCopyPass',
+  'effectShaderQuad',
+  'poissonBlurQuad',
+  'effectCompositerQuad',
+  'standardDenoiseMaterial',
+  'neuralDenoiseMaterial',
+  'standardCompositerMaterial',
+  'neuralCompositerMaterial',
+] as const
+
+function disposeN8AO(ao: N8AOPostPass): void {
+  const bag = ao as unknown as Record<string, { dispose?: () => void } | null | undefined>
+  for (const key of N8AO_DISPOSABLES) {
+    bag[key]?.dispose?.()
   }
 }
