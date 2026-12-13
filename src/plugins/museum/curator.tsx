@@ -4,6 +4,8 @@
  */
 import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
+import { EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
+import { HALL_ID } from './interior'
 
 export interface DialogueDef extends RegistryEntry {
   lines: string[]
@@ -23,6 +25,12 @@ export interface CuratorDeps {
   isArchiveClaimed: (id: string) => boolean
   claimArchive: (id: string) => { claimed: boolean; bells: number }
   archiveVersion: () => number
+  thematicExhibits: () => ThematicExhibitDef[]
+  isExhibitComplete: (id: string) => boolean
+  isExhibitClaimed: (id: string) => boolean
+  claimExhibit: (id: string) => { claimed: boolean; bells: number }
+  exhibitVersion: () => number
+  enterHall: (actor: Entity, hallId: string) => void
   unknownFossil: string
   setTalking: (on: boolean) => void
   /** Seconds per character while typing, and the babble pitch. */
@@ -41,6 +49,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const catalog = api.services.get('collection:catalog')
   inv.version.value
   deps.archiveVersion()
+  deps.exhibitVersion()
   const actor = [...api.entities.world.with('player', 'transform')][0]
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
@@ -51,7 +60,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     deps.meet()
     return say(first ? 'greet_first' : 'greet')
   })
-  const [mode, setMode] = useState<'talk' | 'donate' | 'archive'>('talk')
+  const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls'>('talk')
 
   if (!actor) return null
   const pocket = inv.of(actor)?.slots ?? []
@@ -61,9 +70,12 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const archive = deps.archiveEntries()
   const unlockedCount = archive.filter((e) => deps.isArchiveUnlocked(e.id)).length
   const claimableCount = archive.filter((e) => deps.isArchiveUnlocked(e.id) && !deps.isArchiveClaimed(e.id) && e.reward.bells > 0).length
+  const exhibits = deps.thematicExhibits()
+  const doneExhibits = exhibits.filter((e) => deps.isExhibitComplete(e.id)).length
+  const claimableExhibits = exhibits.filter((e) => deps.isExhibitComplete(e.id) && !deps.isExhibitClaimed(e.id) && e.reward.bells > 0).length
 
   const choices: Array<[string, () => void]> =
-    mode === 'donate' || mode === 'archive'
+    mode === 'donate' || mode === 'archive' || mode === 'halls'
       ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
       : [
           [
@@ -81,6 +93,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   () => {
                     setMode('archive')
                     setText(say('archive_intro'))
+                  },
+                ],
+              ] as Array<[string, () => void]>)
+            : []),
+          ...(exhibits.length
+            ? ([
+                [
+                  `Залы и экспозиции (${doneExhibits}/${exhibits.length}${claimableExhibits ? ` · +${claimableExhibits}` : ''})`,
+                  () => {
+                    setMode('halls')
+                    setText('Выберите зал для прогулки или заберите награды за готовые экспозиции.')
                   },
                 ],
               ] as Array<[string, () => void]>)
@@ -183,6 +206,59 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       }}
                     >
                       {claimed ? 'Награда получена' : `Забрать +${entry.reward.bells} 🪙`}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {mode === 'halls' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {[{ id: HALL_ID, name: 'Главный зал', icon: '🏛️' }, ...EXTRA_HALLS].map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  disabled={api.interiors.current === h.id}
+                  onClick={() => deps.enterHall(actor, h.id)}
+                  style={{ padding: '6px 10px', borderRadius: '8px', cursor: api.interiors.current === h.id ? 'default' : 'pointer' }}
+                >
+                  {h.icon} {h.name}
+                </button>
+              ))}
+            </div>
+            {exhibits.map((ex) => {
+              const complete = deps.isExhibitComplete(ex.id)
+              const claimed = deps.isExhibitClaimed(ex.id)
+              return (
+                <div
+                  key={ex.id}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '8px',
+                    background: complete ? 'rgba(255,250,240,0.72)' : 'rgba(40,32,24,0.08)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{ex.title}</div>
+                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{ex.curatorText}</div>
+                  </div>
+                  {complete && ex.reward.bells > 0 && (
+                    <button
+                      type="button"
+                      disabled={claimed}
+                      onClick={() => {
+                        const res = deps.claimExhibit(ex.id)
+                        if (res.claimed) setText(`Награда за экспозицию «${ex.title}» выдана (+${res.bells} 🪙)!`)
+                      }}
+                      style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: claimed ? 0.6 : 1 }}
+                    >
+                      {claimed ? 'Получено' : `+${ex.reward.bells} 🪙`}
                     </button>
                   )}
                 </div>

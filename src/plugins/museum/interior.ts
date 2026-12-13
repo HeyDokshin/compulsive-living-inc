@@ -6,6 +6,7 @@
  */
 import { z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
+import { displayedSpecies, EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
 import { floorBlock, parseHall, WALLS, type Cell, type HallPlan } from './layout'
 
 type Three = PluginApi['render']['three']
@@ -16,6 +17,7 @@ type Shell = ReturnType<Services['rooms:kit']['build']>
 const Surface = z.object({ material: z.string(), color: z.string() })
 
 export const HALL_ID = 'museum:hall'
+export const ALL_HALL_IDS: readonly string[] = [HALL_ID, ...EXTRA_HALLS.map((h) => h.id)]
 
 export interface LayoutDef extends RegistryEntry {
   rows: string[]
@@ -117,9 +119,9 @@ interface Exhibit {
 }
 
 export interface Hall {
-  plan(): HallPlan | null
+  plan(hallId?: string): HallPlan | null
   /** Where the player appears inside (world coordinates). */
-  entrance(): { x: number; y: number; z: number; rotY: number } | null
+  entrance(hallId?: string): { x: number; y: number; z: number; rotY: number } | null
   /** Build the room's voxels (on the way in, or loading a save made inside). */
   build(): void
   /** Exhibits changed (a donation): rebuild them next time they are seen. */
@@ -129,7 +131,15 @@ export interface Hall {
   /** The curator's rig, while the hall is built. */
   curator(): InstanceType<PluginApi['render']['three']['Object3D']> | null
   /** What is on display in a world cell, if it is a slot. */
-  slotAt(x: number, z: number): { kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive'; species?: SpeciesDef; archive?: ArchiveEntryDef } | null
+  slotAt(
+    x: number,
+    z: number,
+  ): {
+    kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive' | 'thematic'
+    species?: SpeciesDef
+    archive?: ArchiveEntryDef
+    thematic?: ThematicExhibitDef
+  } | null
 }
 
 export function setupHall(
@@ -139,46 +149,57 @@ export function setupHall(
     donated: (id: string) => boolean
     archiveEntries: () => ArchiveEntryDef[]
     isArchiveUnlocked: (id: string) => boolean
+    thematicExhibits: (hallId: string) => ThematicExhibitDef[]
     onDesk: (actor: Entity) => void
     /** The hall's size from its layout (cells, walls included): the room is defined that big. */
-    size: (w: number, d: number) => void
+    size: (hallId: string, w: number, d: number) => void
   },
 ): Hall {
   const T = api.render.three
   const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema as never)
   const catalog = () => api.services.get('collection:catalog')
-  const area = () => api.interiors.area(HALL_ID)
-  const layout = () => layouts.get(HALL_ID) ?? undefined
-  let plan: HallPlan | null = null
-  let sized = ''
-  const getPlan = () => {
-    const l = layout()
+  const hallSet = new Set(ALL_HALL_IDS)
+  const activeHallId = () => (api.interiors.current && hallSet.has(api.interiors.current) ? api.interiors.current : HALL_ID)
+  const area = (hallId = activeHallId()) => api.interiors.area(hallId)
+  const layout = (hallId = activeHallId()) => layouts.get(hallId) ?? undefined
+  const plans = new Map<string, HallPlan>()
+  const sized = new Map<string, string>()
+  const getPlan = (hallId = activeHallId()): HallPlan | null => {
+    const l = layout(hallId)
     if (!l) return null
-    try {
-      plan ??= parseHall(l.rows)
-    } catch (e) {
-      api.log.error(String(e))
-      return null
+    let plan = plans.get(hallId) ?? null
+    if (!plan) {
+      try {
+        plan = parseHall(l.rows)
+        plans.set(hallId, plan)
+      } catch (e) {
+        api.log.error(String(e))
+        return null
+      }
     }
     // the room is as big as its layout (before anyone goes in: the room's world is made that big)
-    if (sized !== `${plan.width}x${plan.depth}`) {
-      sized = `${plan.width}x${plan.depth}`
-      opts.size(plan.width, plan.depth)
+    const key = `${plan.width}x${plan.depth}`
+    if (sized.get(hallId) !== key) {
+      sized.set(hallId, key)
+      opts.size(hallId, plan.width, plan.depth)
     }
     return plan
   }
-  api.events.on('content:loaded', () => void getPlan())
-  getPlan()
+  const syncPlans = () => {
+    for (const id of ALL_HALL_IDS) getPlan(id)
+  }
+  api.events.on('content:loaded', syncPlans)
+  syncPlans()
   // Editing the layout file rebuilds the hall live (dev hot reload).
   let live = false
   let rebuildRoom = false
   api.events.on('session:started', () => (live = true))
   layouts.onChange(() => {
-    plan = null
-    getPlan()
+    plans.clear()
+    syncPlans()
     rebuildRoom = live && inside()
   })
-  const inside = () => api.interiors.current === HALL_ID
+  const inside = () => !!api.interiors.current && hallSet.has(api.interiors.current)
   const local = (x: number, z: number) => {
     const a = area()
     return { x: x - a.x, z: z - a.z }
@@ -276,7 +297,7 @@ export function setupHall(
   group.visible = inside()
   // The hall exists only while you're in it (its world is made fresh each time you go in).
   api.events.on('interior:changed', ({ id }) => {
-    group.visible = id === HALL_ID
+    group.visible = !!id && hallSet.has(id)
     if (group.visible) build()
     else showShell() // gone out: the shell goes too
   })
@@ -364,12 +385,21 @@ export function setupHall(
         }
       })
     }
+    const currentHall = activeHallId()
+    const thematicList = opts.thematicExhibits(currentHall)
     const archiveList = opts.archiveEntries()
     p.slots.archive.forEach((c, i) => {
-      const entry = archiveList[i]
-      const s = entry ? catalog().get(entry.speciesId) : undefined
       const rot = facing(c)
-      if (!entry || !s || !opts.isArchiveUnlocked(entry.id)) {
+      let s: SpeciesDef | undefined
+      if (thematicList.length > 0) {
+        const ex = thematicList.find((e) => e.slotIndex === i)
+        const sid = ex ? displayedSpecies(ex, opts.donated) : null
+        s = sid ? catalog().get(sid) : undefined
+      } else {
+        const entry = archiveList[i]
+        s = entry && opts.isArchiveUnlocked(entry.id) ? catalog().get(entry.speciesId) : undefined
+      }
+      if (!s) {
         prop(l.props.placard, c, top, rot)
         return
       }
@@ -496,6 +526,12 @@ export function setupHall(
     }
     const ai = p.slots.archive.findIndex((c) => c.x === l.x && c.z === l.z)
     if (ai >= 0) {
+      const thematic = opts.thematicExhibits(activeHallId()).find((e) => e.slotIndex === ai)
+      if (thematic) {
+        const sid = displayedSpecies(thematic, opts.donated)
+        const s = sid ? catalog().get(sid) : undefined
+        return { kind: 'thematic', species: s, thematic }
+      }
       const entry = opts.archiveEntries()[ai]
       const s = entry ? catalog().get(entry.speciesId) : undefined
       const unlocked = !!entry && opts.isArchiveUnlocked(entry.id)
@@ -511,6 +547,7 @@ export function setupHall(
     anim: 'none',
     label: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
+      if (s?.thematic) return s.species ? `Экспозиция: ${s.thematic.title}` : `Витрина: ${s.thematic.title}`
       if (s?.archive && s.species) return `Архив: ${s.species.name}`
       return s?.species ? `Посмотреть: ${s.species.name}` : 'Пустая витрина'
     },
@@ -518,6 +555,15 @@ export function setupHall(
     run: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
       if (!s) return false
+      if (s.thematic) {
+        api.ui.toast(
+          s.species
+            ? `${s.thematic.title} — ${s.species.name}. ${s.thematic.curatorText}`
+            : `${s.thematic.title}. ${s.thematic.curatorText} Подарите подходящий экспонат у стойки.`,
+          { ms: 4200 },
+        )
+        return
+      }
       if (s.archive && s.species) {
         api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: 4200 })
         return
@@ -538,9 +584,9 @@ export function setupHall(
 
   return {
     plan: getPlan,
-    entrance: () => {
-      const p = getPlan()
-      const a = area()
+    entrance: (hallId = HALL_ID) => {
+      const p = getPlan(hallId)
+      const a = area(hallId)
       return p ? { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI } : null
     },
     build,

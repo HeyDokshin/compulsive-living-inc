@@ -16,7 +16,17 @@ import {
   type ArchiveState,
 } from './archive'
 import { Curator, type DialogueDef } from './curator'
-import { HALL_ID, HallConfig, setupHall } from './interior'
+import {
+  claimExhibitReward,
+  EXTRA_HALLS,
+  freshExhibitState,
+  isExhibitComplete,
+  loadExhibitState,
+  ThematicExhibitSchema,
+  type ExhibitRewardState,
+  type ThematicExhibitDef,
+} from './exhibits'
+import { ALL_HALL_IDS, HALL_ID, HallConfig, setupHall } from './interior'
 
 declare module '@sdk' {
   interface Components {
@@ -25,15 +35,18 @@ declare module '@sdk' {
   interface Services {
     'museum:donations': Donations
     'museum:archive': MuseumArchive
+    'museum:exhibits': MuseumExhibits
   }
   interface Registries {
     'museum:dialogue': DialogueDef
     'museum:archive': ArchiveEntryDef
+    'museum:exhibits': ThematicExhibitDef
   }
   interface GameEvents {
     'museum:donated': { id: string; kind: string }
     'museum:archive_unlocked': { id: string; speciesId: string }
     'museum:archive_claimed': { id: string; bells: number }
+    'museum:exhibit_claimed': { id: string; bells: number }
   }
 }
 
@@ -45,6 +58,14 @@ export interface Donations {
 export interface MuseumArchive {
   entries(): ArchiveEntryDef[]
   isUnlocked(id: string): boolean
+  isClaimed(id: string): boolean
+  claim(id: string): { claimed: boolean; bells: number }
+  readonly version: ReadonlySignal<number>
+}
+
+export interface MuseumExhibits {
+  all(hallId?: string): ThematicExhibitDef[]
+  isComplete(id: string): boolean
   isClaimed(id: string): boolean
   claim(id: string): { claimed: boolean; bells: number }
   readonly version: ReadonlySignal<number>
@@ -85,19 +106,33 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    // its size comes from the hall's layout (once the layout is read)
-    let hallSize: { w: number; d: number } | undefined
-    const defineHall = () => api.interiors.define(HALL_ID, { name: 'Музей острова', icon: '🏛️', echo: cfg.echo, ...(hallSize ? { size: hallSize } : {}) })
-    defineHall()
-    api.config.onChange(defineHall)
+    // each hall's size comes from its layout (once the layout is read)
+    const hallSizes = new Map<string, { w: number; d: number }>()
+    const hallMeta = new Map<string, { name: string; icon: string }>([
+      [HALL_ID, { name: 'Музей острова', icon: '🏛️' }],
+      ...EXTRA_HALLS.map((h) => [h.id, { name: h.name, icon: h.icon }] as const),
+    ])
+    const defineHall = (id: string) => {
+      const m = hallMeta.get(id) ?? { name: 'Музей острова', icon: '🏛️' }
+      const size = hallSizes.get(id)
+      api.interiors.define(id, { name: m.name, icon: m.icon, echo: cfg.echo, ...(size ? { size } : {}) })
+    }
+    const defineAllHalls = () => {
+      for (const id of ALL_HALL_IDS) defineHall(id)
+    }
+    defineAllHalls()
+    api.config.onChange(defineAllHalls)
     const catalog = () => api.services.get('collection:catalog')
     const inventory = () => api.services.get('items:inventory')
     api.components.define('museum', z.object({}))
     const donated = new Map<string, number>() // id → day
     const version = signal(0)
     const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
+    const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema as never)
     let archiveState: ArchiveState = freshArchive()
+    let exhibitState: ExhibitRewardState = freshExhibitState()
     const archiveVersion = signal(0)
+    const exhibitVersion = signal(0)
 
     const archiveEntries = () => archiveReg.all()
     const isArchiveUnlocked = (id: string) => id in archiveState.unlocked
@@ -114,6 +149,24 @@ export default definePlugin({
       return res
     }
 
+    const allExhibits = (hallId?: string) => (hallId ? exhibitsReg.all().filter((e) => e.hallId === hallId) : exhibitsReg.all())
+    const isExhibitDone = (id: string) => {
+      const ex = exhibitsReg.get(id)
+      return !!ex && isExhibitComplete(ex, (sid) => donated.has(sid))
+    }
+    const isExhibitClaimed = (id: string) => id in exhibitState.claimed
+    const claimExhibit = (id: string): { claimed: boolean; bells: number } => {
+      const res = claimExhibitReward(exhibitState, exhibitsReg.all(), id, (sid) => donated.has(sid), api.time.dayIndex)
+      if (!res.claimed) return res
+      if (res.bells > 0 && api.services.has('economy:wallet')) {
+        api.services.get('economy:wallet').add(res.bells)
+        api.audio.play('economy:coins')
+      }
+      exhibitVersion.value++
+      api.events.emit('museum:exhibit_claimed', { id, bells: res.bells })
+      return res
+    }
+
     api.services.provide('museum:donations', { has: (id) => donated.has(id), version })
     api.services.provide('museum:archive', {
       entries: archiveEntries,
@@ -122,14 +175,22 @@ export default definePlugin({
       claim: claimArchive,
       version: archiveVersion,
     })
+    api.services.provide('museum:exhibits', {
+      all: allExhibits,
+      isComplete: isExhibitDone,
+      isClaimed: isExhibitClaimed,
+      claim: claimExhibit,
+      version: exhibitVersion,
+    })
     const hall = setupHall(api, cfg.hall, {
       donated: (id) => donated.has(id),
       archiveEntries,
       isArchiveUnlocked,
+      thematicExhibits: allExhibits,
       onDesk: () => void api.ui.open('museum:desk'),
-      size: (w, d) => {
-        hallSize = { w, d }
-        defineHall()
+      size: (hallId, w, d) => {
+        hallSizes.set(hallId, { w, d })
+        defineHall(hallId)
       },
     })
     api.save.register<Record<string, number>>({
@@ -141,6 +202,7 @@ export default definePlugin({
         reconcileArchive(archiveState, archiveEntries(), donated)
         version.value++
         archiveVersion.value++
+        exhibitVersion.value++
         hall.refresh()
       },
     })
@@ -156,6 +218,18 @@ export default definePlugin({
         },
       },
       'archive',
+    )
+    api.save.register<ExhibitRewardState>(
+      {
+        version: 1,
+        save: () => exhibitState,
+        load: (data) => {
+          exhibitState = loadExhibitState(data)
+          exhibitVersion.value++
+          hall.refresh()
+        },
+      },
+      'exhibits',
     )
 
     // --- placing the building ------------------------------------------------------------------
@@ -185,13 +259,15 @@ export default definePlugin({
       if (!api.save.hasData) {
         donated.clear()
         archiveState = freshArchive()
+        exhibitState = freshExhibitState()
         version.value++
         archiveVersion.value++
+        exhibitVersion.value++
       } else {
         reconcileArchive(archiveState, archiveEntries(), donated)
       }
       if (!museumEntity()) place()
-      if (api.interiors.current === HALL_ID) hall.build() // a save made inside the hall
+      if (api.interiors.current && ALL_HALL_IDS.includes(api.interiors.current)) hall.build() // a save made inside any hall
     })
 
     // --- donating ------------------------------------------------------------------------------
@@ -210,6 +286,7 @@ export default definePlugin({
       catalog().record(id)
       const unlocked = unlockForSpecies(archiveState, archiveEntries(), id, api.time.dayIndex)
       version.value++
+      exhibitVersion.value++
       if (unlocked.length) archiveVersion.value++
       hall.refresh()
       api.events.emit('museum:donated', { id, kind: s.kind })
@@ -250,7 +327,7 @@ export default definePlugin({
       anim: 'none',
       sound: 'ui:open',
       run: (ctx) => {
-        const at = hall.entrance()
+        const at = hall.entrance(HALL_ID)
         if (!at) return false
         api.interiors.enter(HALL_ID, ctx.actor, at)
       },
@@ -261,6 +338,12 @@ export default definePlugin({
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('museum:desk', () => hall.curator())
+    const enterHall = (actor: Entity, hallId: string) => {
+      const at = hall.entrance(hallId)
+      if (!at) return
+      api.ui.close()
+      api.interiors.enter(hallId, actor, at)
+    }
     api.ui.window({
       id: 'museum:desk',
       title: 'Музей острова',
@@ -281,6 +364,12 @@ export default definePlugin({
             isArchiveClaimed,
             claimArchive,
             archiveVersion: () => archiveVersion.value,
+            thematicExhibits: () => allExhibits(),
+            isExhibitComplete: isExhibitDone,
+            isExhibitClaimed,
+            claimExhibit,
+            exhibitVersion: () => exhibitVersion.value,
+            enterHall,
             unknownFossil: cfg.unknownFossil,
             setTalking: hall.setTalking,
             typeSpeed: cfg.typeSpeed,
@@ -292,14 +381,15 @@ export default definePlugin({
 
     api.commands.register({
       name: 'museum',
-      description: 'Музей: museum (что подарено) · museum place (заново найти место) · museum in / out (зайти, выйти) · museum all (подарить всё)',
-      usage: '[place | in | out | all]',
-      run: ([what]) => {
+      description: 'Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all',
+      usage: '[place | in [expeditions|memory] | out | all]',
+      run: ([what, sub]) => {
         const pl = [...api.entities.world.with('player', 'transform')][0]
         if (what === 'in' && pl) {
-          const at = hall.entrance()
-          if (at) api.interiors.enter(HALL_ID, pl, at)
-          return 'внутри'
+          const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
+          const at = hall.entrance(target)
+          if (at) api.interiors.enter(target, pl, at)
+          return `внутри (${target})`
         }
         if (what === 'out' && pl) {
           api.interiors.exit(pl)
