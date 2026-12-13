@@ -24,6 +24,7 @@ test.setTimeout(900_000)
  */
 const BUDGETS = {
   low: { island: { calls: 150, triangles: 520_000 }, room: { calls: 80, triangles: 35_000 } },
+  medium: { island: { calls: 320, triangles: 1_750_000 }, room: { calls: 110, triangles: 140_000 } },
   ultra: { island: { calls: 280, triangles: 1_650_000 }, room: { calls: 170, triangles: 320_000 } },
 } as const
 

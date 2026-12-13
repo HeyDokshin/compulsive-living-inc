@@ -68,4 +68,68 @@ describe('shipped content', () => {
     expect(bad).toEqual([])
     expect(wanted.filter((m) => !ids.has(m))).toEqual([])
   })
+
+  it('has every item and decor piece referenced by events:calendar and crafting:recipes', () => {
+    const files = import.meta.glob<string>(['../content/**/*.json5'], { query: '?raw', import: 'default', eager: true })
+    const itemIds = new Set<string>()
+    const pieceIds = new Set<string>()
+    const calendar: Array<{ id: string; shop?: Array<{ item: string }>; decor?: Array<{ piece: string }> }> = []
+    const recipes: Array<{ id: string; piece?: string; item?: string; learned?: string; ingredients?: Array<{ item?: string }> }> = []
+
+    const entriesOf = (text: string) => {
+      const data = JSON5.parse(text) as unknown
+      return (Array.isArray(data) ? data : ((data as { entries?: unknown[] }).entries ?? [])) as Array<Record<string, unknown>>
+    }
+
+    for (const [path, text] of Object.entries(files)) {
+      const entries = entriesOf(text)
+      if (path.endsWith('/items.json5')) {
+        for (const e of entries) if (typeof e.id === 'string') itemIds.add(e.id)
+      } else if (path.endsWith('/decor.pieces.json5')) {
+        for (const p of entries) {
+          if (typeof p.id !== 'string') continue
+          pieceIds.add(p.id)
+          const variants = Array.isArray(p.variants) ? (p.variants as Array<{ id?: string }>) : []
+          for (const v of variants) if (v.id) itemIds.add(`${p.id}_${v.id}`)
+        }
+      } else if (
+        path.endsWith('/house.finishes.json5') ||
+        path.endsWith('/landscaping.paths.json5') ||
+        path.endsWith('/kitchen.dishes.json5') ||
+        path.endsWith('/collection.species.json5')
+      ) {
+        for (const e of entries) if (typeof e.id === 'string') itemIds.add(e.id)
+      } else if (path.endsWith('/garden.species.json5')) {
+        for (const s of entries) {
+          if (typeof s.short !== 'string') continue
+          itemIds.add(`garden:seeds_${s.short}`)
+          const base = Array.isArray(s.base) ? (s.base as string[]) : []
+          for (const color of base) itemIds.add(`garden:${s.short}_${color}`)
+        }
+      } else if (path.endsWith('/events.calendar.json5')) {
+        calendar.push(...(entries as typeof calendar))
+      } else if (path.endsWith('/crafting.recipes.json5')) {
+        recipes.push(...(entries as typeof recipes))
+      }
+    }
+
+    for (const r of recipes) {
+      if (r.learned === 'card') itemIds.add(`crafting:card_${r.id.split(':').pop()}`)
+    }
+
+    const missing: string[] = []
+    for (const e of calendar) {
+      for (const s of e.shop ?? []) if (!itemIds.has(s.item)) missing.push(`${e.id}: shop item ${s.item}`)
+      for (const d of e.decor ?? []) if (!pieceIds.has(d.piece)) missing.push(`${e.id}: decor piece ${d.piece}`)
+    }
+    for (const r of recipes) {
+      for (const i of r.ingredients ?? []) if (i.item && !itemIds.has(i.item)) missing.push(`${r.id}: ingredient ${i.item}`)
+      if (r.piece && !pieceIds.has(r.piece)) missing.push(`${r.id}: piece ${r.piece}`)
+      if (r.item && !itemIds.has(r.item)) missing.push(`${r.id}: item ${r.item}`)
+    }
+
+    expect(calendar.length).toBeGreaterThan(0)
+    expect(recipes.length).toBeGreaterThan(0)
+    expect(missing).toEqual([])
+  })
 })

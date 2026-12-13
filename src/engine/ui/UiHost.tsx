@@ -353,16 +353,6 @@ export class UiHost {
   /** The HUD steps aside for a while (walking in the minimal layout); hints, toasts and windows stay. */
   readonly hush = signal(false)
 
-  /** A soft fade over the whole screen (after a jump to another place: no hard cut). */
-  flash(): void {
-    const root = this.root
-    if (!root) return
-    const veil = document.createElement('div')
-    veil.className = 'cl-veil'
-    root.appendChild(veil)
-    window.setTimeout(() => veil.remove(), 700)
-  }
-
   /**
    * Veil the screen for a loading (a soft circle closes over it, the place's name in the middle).
    * Resolves once the screen is covered; call `unveil` when the new place is ready.

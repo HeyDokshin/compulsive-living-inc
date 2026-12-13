@@ -42,7 +42,7 @@
       // Layers: engine → sdk → plugins → content. The engine knows nothing above it.
       "files": ["src/engine/**"],
       "rules": {
-        "no-restricted-imports": ["error", { "patterns": [{ "group": ["@sdk", "**/sdk", "**/sdk/**", "**/plugins/*/**", "!**/engine/plugins/**", "!./plugins/*", "!../plugins/*"], "message": "The engine must not depend on the SDK or on plugins." }] }]
+        "no-restricted-imports": ["error", { "patterns": [{ "group": ["@sdk", "**/sdk", "**/sdk/**", "**/plugins/*/**", "!**/engine/plugins/**", "!./plugins/*"], "message": "The engine must not depend on the SDK or on plugins." }] }]
       }
     },
     {
@@ -59,8 +59,8 @@
       "files": ["src/plugins/**"],
       "rules": {
         "no-restricted-imports": ["error", {
-          "paths": ["three", "preact", "preact/hooks", "@preact/signals", "zod", "json5", "miniplex"],
-          "patterns": [{ "group": ["**/engine/**", "@engine/*", "three/*", "../../*", "../*/**"], "message": "Plugins import only '@sdk' and their own files." }]
+          "paths": ["three", "preact", "preact/hooks", "@preact/signals", "zod", "json5", "miniplex", "postprocessing", "n8ao", "tweakpane", "stats-gl", "fflate"],
+          "patterns": [{ "group": ["**/engine/**", "@engine/*", "three/*", "three/examples/*", "../../*", "../*/**"], "message": "Plugins import only '@sdk' and their own files." }]
         }]
       }
     },

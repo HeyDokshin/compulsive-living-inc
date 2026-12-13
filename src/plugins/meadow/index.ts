@@ -382,7 +382,6 @@ export default definePlugin({
       soon()
     })
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
-    api.events.on('seasons:cover', ({ snow }) => view.snow(snow))
     api.events.on('time:season', ({ season }) => view.season(season))
 
     api.commands.register({
@@ -505,7 +504,6 @@ uniform vec3 uHeads[4];
 uniform float uAltAmount;
 uniform float uSwayAmp;
 uniform float uGrow;
-uniform float uBuried;
 uniform float uRise;
 uniform vec4 uPush[${PUSHERS}];
 `
@@ -584,7 +582,6 @@ class MeadowView {
   private visible = true
   private shared = {
     uGrow: { value: 1 },
-    uBuried: { value: 0 },
     uRise: { value: 1 },
     uPush: { value: new Float32Array(PUSHERS * 4) },
   }
@@ -866,11 +863,6 @@ class MeadowView {
   /** A new day: what grew overnight starts to rise. */
   morning(): void {
     this.shared.uRise.value = 0
-  }
-
-  /** Snow on the ground (0…1): that share of the plants is under it. */
-  snow(amount: number): void {
-    this.shared.uBuried.value = Math.min(1, amount * 1.3)
   }
 
   /** `fresh`: cells (as `cellKey`) whose grass grew overnight, and what share of its height is new. */
