@@ -15,9 +15,9 @@ import {
 
 const loadPackLocations = (): TreasureLocationDef[] => {
   const raw = JSON5.parse(readFileSync('content/treasure/treasure.locations.json5', 'utf8')) as {
-    'treasure:locations': unknown[]
+    entries: unknown[]
   }
-  return raw['treasure:locations'].map((entry) => TreasureLocationSchema.parse(entry))
+  return raw.entries.map((entry) => TreasureLocationSchema.parse(entry))
 }
 
 describe('buried treasure locations (HEY-56)', () => {
