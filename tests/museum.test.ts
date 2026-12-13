@@ -267,3 +267,89 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
     }
   })
 })
+
+describe('museum three research chains (HEY-37)', async () => {
+  const { activeStepOf, claimResearchReward, freshResearchState, isChainComplete, loadResearchState, recordResearchEvent, ResearchChainSchema } =
+    await import('../src/plugins/museum/research')
+
+  const researchFile = JSON5.parse(readFileSync(new URL('../content/museum/museum.research.json5', import.meta.url), 'utf8')) as {
+    entries: unknown[]
+  }
+
+  it('defines 3 independent chains with 18 distinct quests and 12 distinct artifacts', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    expect(chains.length).toBe(3)
+    const questIds = chains.flatMap((c) => c.steps.map((s) => s.id))
+    const artifactIds = chains.flatMap((c) => c.artifacts.map((a) => a.id))
+    expect(questIds.length).toBe(18)
+    expect(new Set(questIds).size).toBe(18)
+    expect(artifactIds.length).toBe(12)
+    expect(new Set(artifactIds).size).toBe(12)
+    // Every referenced step artifactId exists in its own chain
+    for (const c of chains) {
+      const ids = new Set(c.artifacts.map((a) => a.id))
+      for (const s of c.steps) if (s.artifactId) expect(ids.has(s.artifactId)).toBe(true)
+    }
+  })
+
+  it('plays Chain 1 end-to-end with mid-chain reload, replay protection, and independent Chain 2 / Chain 3 completion', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    const [c1, c2, c3] = chains as [(typeof chains)[0], (typeof chains)[0], (typeof chains)[0]]
+
+    // Old save loads cleanly
+    let state = loadResearchState(undefined)
+    expect(state).toEqual(freshResearchState())
+    expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_1')
+
+    // Advance Chain 1 steps 1..3
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:crucian', 'fish'], 1)
+    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:caves'], 1)
+    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_caves1'], 1)
+    expect('museum:art_tides_1' in state.unlockedArtifacts).toBe(true)
+    expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_4')
+
+    // Reload mid-chain
+    state = loadResearchState(JSON.parse(JSON.stringify(state)))
+    expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_4')
+    expect('museum:art_tides_1' in state.unlockedArtifacts).toBe(true)
+
+    // Complete Chain 1 steps 4..6
+    recordResearchEvent(state, chains, 'museum:donated', ['expeditions:tide_goby', 'fish'], 2)
+    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:caves'], 2)
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:perch', 'fish'], 2)
+    expect(isChainComplete(state, c1)).toBe(true)
+    expect(c1.artifacts.every((a) => a.id in state.unlockedArtifacts)).toBe(true)
+
+    // Claim final step reward once; reload & replay completion event grants no second reward
+    const r1 = claimResearchReward(state, chains, 'museum:q_tides_6', 3)
+    expect(r1).toEqual({ claimed: true, bells: 220 })
+    state = loadResearchState(JSON.parse(JSON.stringify(state)))
+    const replay = recordResearchEvent(state, chains, 'museum:donated', ['collection:roach', 'fish'], 4)
+    expect(replay.completedSteps).toEqual([])
+    expect(claimResearchReward(state, chains, 'museum:q_tides_6', 4)).toEqual({ claimed: false, bells: 0 })
+
+    // Chain 2 and Chain 3 are still completely independent and uncompleted
+    expect(isChainComplete(state, c2)).toBe(false)
+    expect(isChainComplete(state, c3)).toBe(false)
+
+    // Complete Chain 3 independently (without touching Chain 2)
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:ammonite', 'fossil'], 5)
+    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:cape'], 5)
+    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_cape1'], 5)
+    recordResearchEvent(state, chains, 'museum:donated', ['minerals:agate', 'mineral'], 5)
+    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:cape'], 5)
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:trilobite', 'fossil'], 5)
+    expect(isChainComplete(state, c3)).toBe(true)
+    expect(isChainComplete(state, c2)).toBe(false)
+
+    // Complete Chain 2 independently
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:ladybug', 'bug'], 6)
+    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:spring'], 6)
+    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_spring1'], 6)
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:bumblebee', 'bug'], 6)
+    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:spring'], 6)
+    recordResearchEvent(state, chains, 'museum:donated', ['collection:moth', 'bug'], 6)
+    expect(isChainComplete(state, c2)).toBe(true)
+    expect(Object.keys(state.unlockedArtifacts).length).toBe(12)
+  })
+})
