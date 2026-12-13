@@ -232,9 +232,12 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float r = 1.0 - smoothstep(0.015, 0.06, abs(length(fract(p) - at) - life * 0.36));
           return r * (1.0 - life) * step(wHash(c + 11.9), 0.3 + uRain * 0.45);
         }
-        /** Height of the waves: two layers drifting apart, and a finer chop. */
-        float waveH(vec2 q, float t) {
-          return tNoise(q + vec2(t * 0.11, t * 0.07)) * 0.6 + tNoise(q * 1.9 - vec2(t * 0.09, -t * 0.12)) * 0.3 + tNoise(q * 4.3 + vec2(-t * 0.2, t * 0.17)) * 0.1;
+        /** Analytical slope (dH/dx, dH/dz) of the three drifting wave layers in 3 texture fetches (was 9 via finite differences). */
+        vec2 waveGrad(vec2 q, float t) {
+          vec2 g0 = tNoiseGrad(q + vec2(t * 0.11, t * 0.07)).yz;
+          vec2 g1 = tNoiseGrad(q * 1.9 - vec2(t * 0.09, -t * 0.12)).yz;
+          vec2 g2 = tNoiseGrad(q * 4.3 + vec2(-t * 0.2, t * 0.17)).yz;
+          return g0 * 0.6 + g1 * (0.3 * 1.9) + g2 * (0.1 * 4.3);
         }`,
       )
       .replace(
@@ -330,11 +333,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         if (vWNormal.y > 0.5 && uWaveStrength > 0.0) {
-          // the waves' slopes (finite differences), into view space: glints dance on them
-          vec2 q = vWPos.xz * uWaveScale;
-          const float e = 0.08;
-          float h0 = waveH(q, uTime);
-          vec2 g = vec2(waveH(q + vec2(e, 0.0), uTime) - h0, waveH(q + vec2(0.0, e), uTime) - h0) / e;
+          // the waves' analytical slopes, into view space: glints dance on them
+          vec2 g = waveGrad(vWPos.xz * uWaveScale, uTime);
           // the weather's wind (1 = a light breeze) roughens them
           float ws = uWaveStrength * (0.6 + 0.4 * uWind) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec3 nw = normalize(vec3(-g.x * ws, 1.0, -g.y * ws));

@@ -85,7 +85,7 @@ if (uClouds > 0.0) {
 if (uGIOn > 0.5) {
   vec3 giN = inverseTransformDirection(normal, viewMatrix);
   vec3 giUvw = (vGIWorld + giN * uGIBias - uGIOrigin) * uGIScale;
-  vec4 giS = mix(texture(uGIA, giUvw), texture(uGIB, giUvw), uGIMix);
+  vec4 giS = uGIMix <= 0.001 ? texture(uGIA, giUvw) : (uGIMix >= 0.999 ? texture(uGIB, giUvw) : mix(texture(uGIA, giUvw), texture(uGIB, giUvw), uGIMix));
   // the bounce comes mostly from the ground below: walls, sides and undersides take it, not the ground itself
   float giFace = 1.0 - 0.85 * max(giN.y, 0.0);
   irradiance = irradiance * mix(1.0, giS.a, uGISky) + giS.rgb * uGISun * giFace;

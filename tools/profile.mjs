@@ -27,6 +27,7 @@ function parseArgs(argv) {
     memoryLoops: 10,
     remeshEdits: 12,
     warmReload: false,
+    passes: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -43,6 +44,7 @@ function parseArgs(argv) {
     else if (a === '--memory-loops') opts.memoryLoops = Math.max(0, Number(next()) || 0)
     else if (a === '--remesh-edits') opts.remeshEdits = Math.max(0, Number(next()) || 0)
     else if (a === '--warm-reload') opts.warmReload = true
+    else if (a === '--passes') opts.passes = true
   }
   const [vw, vh] = opts.viewport.split('x').map(Number)
   opts.width = vw > 0 ? vw : 1280
@@ -422,6 +424,76 @@ try {
     )
   }
 
+  // 4. Optional one-variable-at-a-time render pass isolation (HEY-74)
+  let passIsolation = null
+  if (opts.passes) {
+    console.log(`[profile] running one-variable-at-a-time pass isolation at shore (${opts.quality})`)
+    await movePlayerTo(routeSpots.shore)
+    await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
+    const defaults = await page.evaluate(() => {
+      const c = globalThis.game.engineConfig
+      return {
+        'fx.pipeline': c.fx.pipeline,
+        'style.postfx': c.style.postfx,
+        'fx.ao.enabled': c.fx.ao.enabled,
+        'fx.ao.halfRes': c.fx.ao.halfRes,
+        'fx.smaa': c.fx.smaa,
+        'fx.smaaPreset': c.fx.smaaPreset,
+        'fx.msaa': c.fx.msaa,
+        'fx.bloom.enabled': c.fx.bloom.enabled,
+        'fx.haze.enabled': c.fx.haze.enabled,
+        'fx.glass.enabled': c.fx.glass.enabled,
+        'fx.gi.enabled': c.fx.gi.enabled,
+        'render.shadows': c.render.shadows,
+        'render.shadowMapSize': c.render.shadowMapSize,
+        'render.water.reflections': c.render.water.reflections,
+        'render.maxPixelRatio': c.render.maxPixelRatio,
+        'fx.dynamic.enabled': false,
+      }
+    })
+    const toggles = [
+      ['baseline', {}],
+      ['no_ao', { 'fx.ao.enabled': false }],
+      ['ao_fullres', { 'fx.ao.halfRes': false }],
+      ['no_smaa', { 'fx.smaa': false }],
+      ['msaa_2', { 'fx.msaa': 2 }],
+      ['no_bloom', { 'fx.bloom.enabled': false }],
+      ['no_haze', { 'fx.haze.enabled': false }],
+      ['no_glass', { 'fx.glass.enabled': false }],
+      ['no_shadows', { 'render.shadows': false }],
+      ['shadow_512', { 'render.shadowMapSize': 512 }],
+      ['no_gi', { 'fx.gi.enabled': false }],
+      ['no_water_refl', { 'render.water.reflections': false }],
+      ['scale_0.7', { 'render.maxPixelRatio': 0.7 }],
+      ['classic_postfx', { 'fx.pipeline': 'classic' }],
+    ]
+    const rows = []
+    for (const [name, patch] of toggles) {
+      await page.evaluate((cfg) => globalThis.game.config.setMany('engine', cfg), { ...defaults, ...patch })
+      await page.waitForTimeout(250)
+      const seg = await measureSegment()
+      rows.push({
+        name,
+        fps: Math.round(seg.fps * 100) / 100,
+        rafP50Ms: Math.round(seg.rafMs.p50 * 100) / 100,
+        rafP95Ms: Math.round(seg.rafMs.p95 * 100) / 100,
+        cpuRenderP50Ms: seg.cpuRenderMs ? Math.round(seg.cpuRenderMs.p50 * 100) / 100 : null,
+        gpuMeanMs: seg.gpu.supported && seg.gpu.meanMs !== null ? Math.round(seg.gpu.meanMs * 100) / 100 : null,
+        drawCalls: Math.round(seg.drawCalls.p50),
+        triangles: Math.round(seg.triangles.p50),
+        bufferSize: `${seg.bufferSize.width}x${seg.bufferSize.height}`,
+      })
+      console.log(
+        `[profile] pass ${name}: calls=${rows[rows.length - 1].drawCalls}, tris=${rows[rows.length - 1].triangles}, gpu=${rows[rows.length - 1].gpuMeanMs ?? 'n/a'}ms, rAF p50=${rows[rows.length - 1].rafP50Ms}ms`,
+      )
+    }
+    await page.evaluate((cfg) => {
+      globalThis.game.config.setMany('engine', { ...cfg, 'fx.dynamic.enabled': true })
+      globalThis.game.scheduler.setEnabled('villagers:brains', true)
+    }, defaults)
+    passIsolation = rows
+  }
+
   function summarizeRuns(name) {
     const segs = runs.map((r) => r[name])
     const last = segs[segs.length - 1]
@@ -482,6 +554,7 @@ try {
     summary,
     memoryLoops,
     remeshBurst,
+    passIsolation,
     runs,
   }
 
@@ -529,6 +602,19 @@ try {
       ? `- Chunks meshed: **${remeshBurst.chunksMeshed}** in **${remeshBurst.totalMs} ms** (rAF p50=${remeshBurst.rafP50Ms} ms, p95=${remeshBurst.rafP95Ms} ms, max=${remeshBurst.rafMaxMs} ms)`
       : 'Skipped.',
     '',
+    ...(passIsolation
+      ? [
+          `## Render Pass Isolation (shore, fixed scale, one setting changed at a time)`,
+          '',
+          `| Variant | FPS | rAF p50 (ms) | rAF p95 (ms) | CPU render (ms) | GPU (ms) | Draw calls | Triangles | Buffer |`,
+          `|---|---:|---:|---:|---:|---:|---:|---:|---|`,
+          ...passIsolation.map(
+            (r) =>
+              `| ${r.name} | ${r.fps} | ${r.rafP50Ms} | ${r.rafP95Ms} | ${r.cpuRenderP50Ms ?? 'n/a'} | ${r.gpuMeanMs ?? 'unsupported'} | ${r.drawCalls} | ${r.triangles} | ${r.bufferSize} |`,
+          ),
+          '',
+        ]
+      : []),
     `## Apple M1 Medium Hardware Capture Checklist (HEY-89 / HEY-70)`,
     '',
     `- [ ] Run \`npm run build && npm run profile -- --quality medium --runs 3\` on the target Apple M1 MacBook (record M1 chip, RAM, macOS version, browser/WebKit version, display scale).`,

@@ -31,10 +31,12 @@ uniform float uLitterMask[MAX_SLOTS];
 uniform float uSoaks[MAX_SLOTS];
 float soakOf(float slot) { return slot < -0.5 ? 0.0 : uSoaks[int(floor(slot + 0.5))]; }
 ${SNOW_NOISE_GLSL}${PUDDLE_GLSL}${NOISE_TEXTURE_GLSL}
-/** Wind-blown ripples and drifts on the snow (height, blocks). */
-float snowWaves(vec2 p) {
+/** Wind-blown ripples and drifts on the snow: analytical (d/dx, d/dz) slope in 3 texture fetches (was 9). */
+vec2 snowWavesGrad(vec2 p) {
   vec2 w = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6);
-  return tNoise(w * 0.42 + 2.0) * 0.85 + tNoise(p * vec2(0.8, 1.15) + 7.0) * 0.28 + tNoise(w * 3.3) * 0.05;
+  vec2 gw = tNoiseGrad(w * 0.42 + 2.0).yz * (0.85 * 0.42) + tNoiseGrad(w * 3.3).yz * (0.05 * 3.3);
+  vec2 gp = tNoiseGrad(p * vec2(0.8, 1.15) + 7.0).yz * vec2(0.8, 1.15) * 0.28;
+  return vec2(gw.x * 0.8 - gw.y * 0.6, gw.x * 0.6 + gw.y * 0.8) + gp;
 }
 uniform float uRain;
 uniform vec3 uPuddleSky;

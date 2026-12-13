@@ -13,19 +13,22 @@ export const GROUND_NORMALS = `
       }
       if (snowFactor > 0.0 && uSnowRelief > 0.0) {
         // the low sun rakes over its ripples
-        float waveAt = snowWaves(vWPos.xz);
-        vec2 slope = vec2(snowWaves(vWPos.xz + vec2(0.3, 0.0)) - waveAt, snowWaves(vWPos.xz + vec2(0.0, 0.3)) - waveAt) / 0.3;
+        vec2 slope = snowWavesGrad(vWPos.xz);
         normal = normalize(normal - (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * (uSnowRelief * snowFactor));
       }
       if (uDetailBump > 0.0) {
         // the material's light and shade as relief: blades and grains catch the low sun
         vec2 dh = vec2(dFdx(drawnRelief), dFdy(drawnRelief)) * uDetailBump;
-        vec3 sx = normalize(dFdx(-vViewPosition));
-        vec3 sy = normalize(dFdy(-vViewPosition));
-        vec3 r1 = cross(sy, normal);
-        vec3 r2 = cross(normal, sx);
-        float det = dot(sx, r1) * faceDirection;
-        normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+        vec3 dpx = dFdx(-vViewPosition);
+        vec3 dpy = dFdy(-vViewPosition);
+        if (abs(dh.x) + abs(dh.y) > 1e-5) {
+          vec3 sx = normalize(dpx);
+          vec3 sy = normalize(dpy);
+          vec3 r1 = cross(sy, normal);
+          vec3 r2 = cross(normal, sx);
+          float det = dot(sx, r1) * faceDirection;
+          normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+        }
       }`
 
 /** After the lights: what shines (wet sand, puddles, soaked earth) and the lamps. */

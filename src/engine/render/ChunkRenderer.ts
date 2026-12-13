@@ -2,14 +2,18 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  type DirectionalLight,
   EdgesGeometry,
+  Frustum,
   Group,
   LineBasicMaterial,
   LineSegments,
   type Material,
+  Matrix4,
   Mesh,
   type MeshLambertMaterial,
   type MeshStandardMaterial,
+  Sphere,
 } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { MesherPool } from '../world/mesher/MesherPool'
@@ -172,6 +176,10 @@ export class ChunkRenderer {
     }
   }
 
+  private readonly shadowFrustum = new Frustum()
+  private readonly shadowProj = new Matrix4()
+  private readonly chunkSphere = new Sphere()
+
   /** Every frame: show the chunks that are allowed and in the picture. */
   cull(): void {
     const half = this.world.height / 2
@@ -182,6 +190,30 @@ export class ChunkRenderer {
       const v = this.isVisible(c.cx, c.cz) && this.inView(this.world.originX + c.cx * 16 + 8, half, this.world.originZ + c.cz * 16 + 8, r)
       if (m.opaque) m.opaque.visible = v
       if (m.transparent) m.transparent.visible = v
+    }
+  }
+
+  /**
+   * Skip shadow-map submission for visible chunks completely outside the sun's orthographic shadow
+   * frustum (`frustumCulled` is false on chunk meshes because of world curvature in the main pass).
+   */
+  cullShadows(sun: DirectionalLight): void {
+    if (!sun.castShadow) return
+    sun.updateMatrixWorld()
+    sun.target.updateMatrixWorld()
+    sun.shadow.updateMatrices(sun)
+    this.shadowProj.multiplyMatrices(sun.shadow.camera.projectionMatrix, sun.shadow.camera.matrixWorldInverse)
+    this.shadowFrustum.setFromProjectionMatrix(this.shadowProj)
+    const half = this.world.height / 2
+    const r = Math.hypot(8, half, 8)
+    for (const [ci, m] of this.meshes) {
+      const opaque = m.opaque
+      if (!opaque || !opaque.visible) continue
+      const c = this.world.chunks[ci]
+      if (!c) continue
+      this.chunkSphere.center.set(this.world.originX + c.cx * 16 + 8, half, this.world.originZ + c.cz * 16 + 8)
+      this.chunkSphere.radius = r
+      opaque.castShadow = this.shadowFrustum.intersectsSphere(this.chunkSphere)
     }
   }
 
