@@ -1,13 +1,16 @@
 /**
- * What the big shovel may do with a cell (pure, tested in tests/terraform.test.ts): the one place its rules are.
+ * What a shovel may do with a cell (pure, tested in tests/terraform.test.ts): the one place its rules are.
  *
- * Three modes, chosen by the player: a hole, a step of land on top, a step of land off. The answer
+ * Three modes: a hole (the small shovel), a step of land on top, a step of land off (the big one, as the player sets it). The answer
  * is a job, or why there is none. One can't lock oneself in: land that was put on can always be
  * taken off again from beside it.
  */
 
 export const SHOVEL_MODES = ['hole', 'raise', 'lower'] as const
 export type ShovelMode = (typeof SHOVEL_MODES)[number]
+/** The big shovel's modes: it shapes the land; holes are the small shovel's. */
+export const TERRAFORM_MODES = ['raise', 'lower'] as const satisfies readonly ShovelMode[]
+export type TerraformMode = (typeof TERRAFORM_MODES)[number]
 
 export interface TerraformLimits {
   /** How far above / below its original height a column may go. */

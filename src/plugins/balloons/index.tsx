@@ -6,6 +6,9 @@
  *   becomes `'missed'` (recoverable) rather than lost or claimed.
  * - Claiming (either by popping a live balloon or via the recovery window) checks full
  *   inventory capacity before delivery and only marks the reward `'claimed'` after delivery.
+ * - Balloons fly too high to reach: the slingshot (`#balloons:slingshots`, in the starting kit) brings one
+ *   down. With it in hand the action (key or tap, from where one stands) shoots a pebble at the nearest
+ *   balloon in range; the pebble flies after it and pops it.
  */
 import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal } from '@sdk'
 import {
@@ -38,6 +41,8 @@ declare module '@sdk' {
   }
   interface Components {
     balloon?: { recordId: string; dir: 1 | -1; baseY: number; phase: number; speed: number }
+    /** A slingshot pebble on its way to a balloon (runtime only). */
+    pebble?: { recordId: string }
   }
   interface Services {
     'balloons:service': BalloonService
@@ -55,6 +60,16 @@ const Config = z.object({
   speed: z.number().min(0.2).max(8).default(1.4),
   /** Height above ground level. */
   altitude: z.number().min(2).max(12).default(4.2),
+  /** What a balloon looks like (a `models` entry) and how tall it is drawn (blocks; picking and aiming). */
+  model: z.string().default('balloons:balloon'),
+  height: z.number().min(0.5).max(4).default(1.5).meta({ label: 'balloon height', step: 0.1 }),
+  /** How far the slingshot reaches, along the ground (blocks). */
+  range: z.number().min(2).max(40).default(12).meta({ label: 'slingshot range', step: 0.5 }),
+  /** Pebble speed (blocks per second) and the share of the balloon's height it aims at (from the bottom). */
+  pebbleSpeed: z.number().min(2).max(60).default(18).meta({ label: 'pebble speed', step: 1 }),
+  aimAt: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+  /** A slingshot note (no balloon near) is shown at most once per this many seconds. */
+  noteCooldown: z.number().min(0).max(30).default(3).meta({ step: 0.5 }),
 })
 
 export default definePlugin({
@@ -80,6 +95,7 @@ export default definePlugin({
         speed: z.number(),
       }),
     )
+    api.components.define('pebble', z.object({ recordId: z.string() }), { persistent: false })
 
     const inventory = () => api.services.get('items:inventory')
     const itemDefs = () => api.registry('items')
@@ -101,7 +117,7 @@ export default definePlugin({
       api.entities.spawn({
         name: def?.title ?? 'Воздушный подарок',
         transform: { x, y: baseY, z: zPos, rotY: 0 },
-        model: { shape: 'box', size: [0.95, 1.15, 0.95], color: def?.color ?? '#e6645a', anchor: 'center' },
+        model: { shape: 'voxel', ref: cfg.model, size: [1, cfg.height, 1], color: def?.color ?? '#e6645a', anchor: 'bottom' },
         balloon: { recordId: rec.id, dir, baseY, phase: state.seq * 1.1, speed: cfg.speed },
       })
     }
@@ -114,6 +130,7 @@ export default definePlugin({
       spawnVisual(rec, def)
       version.value++
       api.events.emit('balloons:spawned', { id: rec.id, rewardId: rec.rewardId })
+      if (!api.interiors.current) api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
       return rec
     }
 
@@ -212,6 +229,123 @@ export default definePlugin({
           // Do not lose the reward: move it to the recovery surface while clearing the visual entity.
           missBalloon(b.recordId)
         }
+      },
+    })
+
+    // --- the slingshot -------------------------------------------------------------------------
+    const balloons = api.entities.world.with('balloon', 'transform')
+    const pebbles = api.entities.world.with('pebble', 'transform')
+    /** Balloons a pebble is already on its way to (one is enough). */
+    const aimed = new Set<string>()
+    /** The balloon in range nearest to the actor, not shot at yet. */
+    const aim = (actor: Entity): Entity | undefined => {
+      const t = actor.transform
+      if (!t || api.interiors.current) return undefined
+      let best: Entity | undefined
+      let bestD = cfg.range
+      for (const e of balloons) {
+        if (aimed.has(e.balloon!.recordId)) continue
+        const d = Math.hypot(e.transform!.x - t.x, e.transform!.z - t.z)
+        if (d <= bestD) {
+          bestD = d
+          best = e
+        }
+      }
+      return best
+    }
+    const pop = (actor: Entity, target: Entity) => {
+      const b = target.balloon!
+      const t = target.transform!
+      api.fx.burst('balloons:pop', { x: t.x, y: t.y + cfg.height * cfg.aimAt, z: t.z })
+      api.audio.play('balloons:pop', { at: { x: t.x, z: t.z } })
+      const res = claim(actor, b.recordId)
+      // do not lose the reward: it waits in the recovery window
+      if (!res.ok) missBalloon(b.recordId)
+    }
+    /** Who shot each pebble (by the balloon it flies at). */
+    const shooters = new Map<string, Entity>()
+    api.systems.add({
+      id: 'pebbles',
+      phase: 'update',
+      run: ({ dt }) => {
+        if (!pebbles.size) return
+        for (const p of [...pebbles]) {
+          const id = p.pebble!.recordId
+          let target: Entity | undefined
+          for (const e of balloons) if (e.balloon!.recordId === id) target = e
+          if (!target) {
+            aimed.delete(id)
+            shooters.delete(id)
+            api.entities.despawn(p)
+            continue
+          }
+          const pt = p.transform!
+          const bt = target.transform!
+          const dx = bt.x - pt.x
+          const dy = bt.y + cfg.height * cfg.aimAt - pt.y
+          const dz = bt.z - pt.z
+          const d = Math.hypot(dx, dy, dz)
+          const step = cfg.pebbleSpeed * dt
+          if (d <= Math.max(step, 0.3)) {
+            const actor = shooters.get(id) ?? playerEntity()
+            aimed.delete(id)
+            shooters.delete(id)
+            api.entities.despawn(p)
+            if (actor) pop(actor, target)
+            continue
+          }
+          pt.x += (dx / d) * step
+          pt.y += (dy / d) * step
+          pt.z += (dz / d) * step
+        }
+      },
+    })
+    // pebbles are not kept: whatever was in the air when the island was saved is gone
+    api.events.on('session:started', () => {
+      aimed.clear()
+      shooters.clear()
+      for (const p of [...pebbles]) api.entities.despawn(p)
+    })
+    const interactions = api.registry('interactions')
+    interactions.register({
+      id: 'balloons:shoot',
+      tool: '#balloons:slingshots',
+      priority: 70,
+      inPlace: true,
+      anim: 'swing',
+      label: 'Выстрелить по шарику',
+      when: (ctx) => !!aim(ctx.actor),
+      run: (ctx) => {
+        const target = aim(ctx.actor)
+        const t = ctx.actor.transform
+        if (!target || !t) return false
+        const bt = target.transform!
+        t.rotY = Math.atan2(bt.x - t.x, bt.z - t.z)
+        const id = target.balloon!.recordId
+        aimed.add(id)
+        shooters.set(id, ctx.actor)
+        api.entities.spawn({
+          name: 'Камешек',
+          transform: { x: t.x + Math.sin(t.rotY) * 0.3, y: t.y + 1.2, z: t.z + Math.cos(t.rotY) * 0.3, rotY: 0 },
+          model: { shape: 'box', size: [0.14, 0.14, 0.14], color: '#b8b0a2', anchor: 'center' },
+          pebble: { recordId: id },
+        })
+        api.audio.play('balloons:shoot')
+      },
+    })
+    let lastNote = 0
+    interactions.register({
+      id: 'balloons:no_balloon',
+      tool: '#balloons:slingshots',
+      priority: -10,
+      idle: true,
+      label: 'Шариков рядом нет',
+      sound: 'core:swing',
+      run: () => {
+        const now = performance.now() / 1000
+        if (now - lastNote < cfg.noteCooldown) return
+        lastNote = now
+        api.ui.toast(balloons.size ? 'Шарик далеко: подойдите поближе.' : 'Шариков сейчас нет: они пролетают над островом раз в день.')
       },
     })
 

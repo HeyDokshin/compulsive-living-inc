@@ -77,8 +77,12 @@ const Config = z.object({
     { id: 'core:net', count: 1 },
     { id: 'core:fishing_rod', count: 1 },
     { id: 'core:watering_can', count: 1 },
+    { id: 'landscaping:big_shovel', count: 1 },
+    { id: 'balloons:slingshot', count: 1 },
     { id: 'core:apple', count: 3 },
   ]),
+  /** What the starting kit was before islands kept track of it: islands from then get what has been added since. */
+  legacyKit: z.array(z.string()).default(['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'core:apple']),
   shells: z.number().int().min(0).max(100).default(12).meta({ label: 'shells on beaches', step: 1 }),
   pickupToasts: z.boolean().default(true).meta({ label: 'pickup toasts' }),
   heldScale: z.number().min(0.2).max(3).default(1.2).meta({ label: 'held item scale', step: 0.05 }),
@@ -137,6 +141,28 @@ export default definePlugin({
       const inv = createInventory(cfg.pocketSize)
       for (const k of cfg.startingKit) addItems(inv, k.id, k.count, maxStack(k.id))
       return { ...comps, inventory: inv }
+    })
+    // Things added to the starting kit later reach islands made before (once each): kept with the island.
+    let kitGiven = new Set<string>()
+    api.save.register<{ kit: string[] }>({
+      version: 1,
+      save: () => ({ kit: [...kitGiven] }),
+      load: (d) => void (kitGiven = new Set(d.kit)),
+    })
+    api.events.on('session:started', ({ loaded }) => {
+      // a new island: its owner was just given the whole kit
+      if (!loaded) return void (kitGiven = new Set(cfg.startingKit.map((k) => k.id)))
+      if (!api.save.hasData) kitGiven = new Set(cfg.legacyKit)
+      const owner = [...api.entities.world.with(cfg.giveTo as 'player', 'inventory')][0]
+      if (!owner) return
+      for (const k of cfg.startingKit) {
+        if (kitGiven.has(k.id) || !items.has(k.id)) continue
+        if (service.count(owner, k.id) === 0) {
+          if (service.add(owner, k.id, k.count, { quiet: true }) === k.count) continue // no room: next time
+          void api.ui.itemIcon(k.id).then((icon) => api.ui.toast(`Новое в карманах: ${nameOf(k.id)}`, { icon }))
+        }
+        kitGiven.add(k.id)
+      }
     })
     api.hooks.tap('interaction:held', (held, { actor }) => (actor.inventory ? heldItem(actor.inventory) : held))
 

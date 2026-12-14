@@ -1,0 +1,13 @@
+// Balloon sounds (synthesized, see content/core/sounds.json5 for the format).
+[
+  // the band let go: a short twang and the whistle of the pebble
+  { id: 'balloons:shoot', bus: 'sfx', volume: 0.6, pitchJitter: 0.08, layers: [
+    { wave: 'triangle', freq: 220, freqEnd: 140, duration: 0.09, gain: 0.22 },
+    { wave: 'noise', delay: 0.03, duration: 0.2, gain: 0.08, filter: { type: 'bandpass', freq: 1800, freqEnd: 3600, q: 2 } },
+  ] },
+  // pop!
+  { id: 'balloons:pop', bus: 'sfx', volume: 0.85, pitchJitter: 0.1, layers: [
+    { wave: 'noise', duration: 0.07, gain: 0.5, filter: { type: 'highpass', freq: 900 } },
+    { wave: 'sine', freq: 340, freqEnd: 90, duration: 0.08, gain: 0.25 },
+  ] },
+]

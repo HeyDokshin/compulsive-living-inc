@@ -1,6 +1,6 @@
 /**
  * What tools do — entries of the interaction matrix (tool × target → effect).
- * Here are the holes in the ground (either shovel fills one; the big one digs them, see landscaping) and the
+ * Here are the holes in the ground (either shovel fills one; the small one digs them, see landscaping) and the
  * fallbacks (a swing, a note). Trees, rocks and flowers add their own actions in the nature and garden plugins,
  * fishing and bugs in theirs: adding a tool action is one `interactions.register(...)` call, from any plugin.
  */
@@ -113,19 +113,18 @@ export default definePlugin({
       },
       run: (ctx) => holes.fill(ctx.x, ctx.z),
     })
-    // the small one doesn't dig: says why
+    // the shovel where landscaping has nothing to say about the ground: says why
     interactions.register({
       id: 'tools:shovel_refuse',
       tool: '#core:shovels',
-      priority: -5,
+      priority: -6,
       label: 'Нельзя копать',
       idle: true,
       sound: 'ui:close',
       particles: 'core:dust',
       run: (ctx) => {
         if (ctx.entities.length) note('Мешает дерево или предмет.')
-        else if (blocks.isTagged(ctx.block, '#core:diggable')) note('Землю копают большой лопатой.')
-        else note('Здесь слишком твёрдо для лопаты.')
+        else note('Здесь не покопать.')
       },
     })
 
