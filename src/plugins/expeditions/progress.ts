@@ -12,9 +12,13 @@ export interface Progress {
   /** Routes finished (place ids). */
   goals: string[]
   visits: Record<string, number>
+  /** Islets whose trees have been put there (once: from then on they are entities, saved like any other). */
+  grown: string[]
+  /** Islets' own fruit found (item ids). */
+  fruits: string[]
 }
 
-export const freshProgress = (): Progress => ({ notes: [], done: {}, solved: [], goals: [], visits: {} })
+export const freshProgress = (): Progress => ({ notes: [], done: {}, solved: [], goals: [], visits: {}, grown: [], fruits: [] })
 
 /** Data from a save, made safe: unknown or broken parts are dropped rather than failing the load. */
 export function loadProgress(d: unknown): Progress {
@@ -25,6 +29,8 @@ export function loadProgress(d: unknown): Progress {
   p.notes = strings(o.notes)
   p.solved = strings(o.solved)
   p.goals = strings(o.goals)
+  p.grown = strings(o.grown)
+  p.fruits = strings(o.fruits)
   if (o.done && typeof o.done === 'object')
     for (const [k, v] of Object.entries(o.done as Record<string, unknown>))
       if (Array.isArray(v)) p.done[k] = v.filter((x): x is number => Number.isInteger(x) && x >= 0)

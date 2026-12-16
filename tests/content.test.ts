@@ -132,4 +132,46 @@ describe('shipped content', () => {
     expect(recipes.length).toBeGreaterThan(0)
     expect(missing).toEqual([])
   })
+
+  it('every fruit tree has its fruit, its looks and a sapling; islets grow kinds there are, each its own', () => {
+    const files = import.meta.glob<string>('../content/**/*.json5', { query: '?raw', import: 'default', eager: true })
+    type Entry = {
+      id: string
+      tags?: string[]
+      fruitItem?: string
+      fruitModel?: string
+      sapling?: string
+      away?: boolean
+      trees?: Array<{ kind: string; count: number }>
+    }
+    const all = (name: string) =>
+      Object.entries(files)
+        .filter(([path]) => path.endsWith(`/${name}.json5`))
+        .flatMap(([, text]) => {
+          const d = JSON5.parse(text) as Entry[] | { entries?: Entry[] }
+          return Array.isArray(d) ? d : (d.entries ?? [])
+        })
+    const items = new Map(all('items').map((e) => [e.id, e]))
+    const models = new Set(all('models').map((e) => e.id))
+    const kinds = new Map(all('nature.trees').map((e) => [e.id, e]))
+    const fruit = [...kinds.values()].filter((k) => k.fruitItem)
+    expect(fruit.length).toBeGreaterThanOrEqual(13)
+    for (const k of fruit) {
+      expect(items.get(k.fruitItem!)?.tags, k.id).toContain('core:fruits')
+      expect(models.has(k.fruitModel!), k.id).toBe(true)
+      expect(items.get(k.sapling!)?.tags, k.id).toContain('nature:saplings')
+      // what grows only on the islets isn't sold at home
+      expect(items.get(k.sapling!)!.tags!.includes('nature:away_saplings'), k.id).toBe(!!k.away)
+    }
+    const grown = all('expeditions.places').flatMap((p) => p.trees ?? [])
+    expect(grown.length).toBe(3)
+    expect(new Set(grown.map((x) => x.kind)).size).toBe(3)
+    for (const x of grown) expect(kinds.get(x.kind)?.away, x.kind).toBe(true)
+    expect(
+      fruit
+        .filter((k) => k.away)
+        .map((k) => k.id)
+        .sort(),
+    ).toEqual(grown.map((x) => x.kind).sort())
+  })
 })

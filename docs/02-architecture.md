@@ -61,7 +61,7 @@ src/
   sdk/             index.ts — то, что видит плагин
   plugins/
     core/          игрок, инвентарь, предметы, взаимодействие
-    nature/        деревья, цветы, камни, раскопки
+    nature/        деревья (и на островках), цветы, камни, раскопки
     fishing/  bugs/  museum/  shop/  crafting/
     housing/  villagers/  weather/  quests/  events/
 content/

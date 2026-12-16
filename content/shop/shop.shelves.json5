@@ -1,5 +1,6 @@
 // The stall's shelves. Each shelf takes goods by tag (or a list of items); `count` of them are picked
 // for the day (0 = all, every day), `stock` = how many of each can be bought per day (0 = no limit).
+// exclude: a tag of goods the shelf never takes.
 // Buy price = item price × markup. levels: how many a shelf shows at each of the shop's five levels
 // (0 = all, −1 = not there yet); without it the shelf is the same at every level (the permanent ones).
 {
@@ -13,7 +14,7 @@
     { id: 'shop:floors', name: 'Каталог полов', tag: '#house:floorings', count: 0, levels: [-1, -1, -1, -1, 0], stock: 0, markup: 1, order: 17 },
     { id: 'shop:paths', name: 'Для дорожек', tag: '#landscaping:paths', count: 0, stock: 0, markup: 1, order: 45 },
     { id: 'shop:cards', name: 'Открытки с рецептами', tag: '#crafting:cards', count: 2, stock: 1, markup: 1, order: 20 },
-    { id: 'shop:plants', name: 'Саженцы', tag: '#nature:saplings', count: 2, stock: 3, markup: 2, order: 30 },
+    { id: 'shop:plants', name: 'Саженцы', tag: '#nature:saplings', exclude: '#nature:away_saplings', count: 2, stock: 3, markup: 2, order: 30 },
     { id: 'shop:seeds', name: 'Семена', tag: '#garden:seeds', count: 0, stock: 0, markup: 1, order: 40 },
     { id: 'shop:basics', name: 'Каждый день', items: ['crafting:bait', 'crafting:paint', 'core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'landscaping:big_shovel', 'balloons:slingshot'], count: 0, stock: 0, markup: 1.5, order: 50 },
   ],

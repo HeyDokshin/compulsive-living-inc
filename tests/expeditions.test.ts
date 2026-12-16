@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { landBy, layout, reachable, spread, spreadAll, Top, type Shape } from '../src/plugins/expeditions/gen'
+import { landBy, layout, reachable, spread, spreadAll, Top, treeSites, type Pt, type Shape } from '../src/plugins/expeditions/gen'
 import { freshProgress, goalOpen, loadProgress, putRight, touch } from '../src/plugins/expeditions/progress'
 
 const SHAPES: Shape[] = ['caves', 'cape', 'spring']
@@ -44,7 +44,56 @@ describe('spots by kind', () => {
   })
 })
 
+describe("an islet's trees", () => {
+  // the shipped seeds (content/expeditions/expeditions.places.json5)
+  const ISLETS: Array<[Shape, number, number]> = [
+    ['caves', 3131, 4],
+    ['cape', 7717, 5],
+    ['spring', 5050, 5],
+  ]
+  for (const [shape, seed, n] of ISLETS)
+    it(`${shape}: all stand on open ground, the same every visit, out of everyone's way`, () => {
+      const l = layout(shape, seed, 44, 44)
+      const taken: Pt[] = [l.shore, l.goal, l.dock]
+      const things = spreadAll(landBy(l, 'any'), l.land, 12, 3, taken)
+      taken.push(...things)
+      const keep = [l.goal, ...things]
+      const sites = treeSites(l, n, 3, taken, keep)
+      expect(sites).toHaveLength(n)
+      expect(treeSites(layout(shape, seed, 44, 44), n, 3, taken, keep)).toEqual(sites)
+      for (const p of sites) {
+        const i = p.x + p.z * l.w
+        expect([Top.Grass, Top.Sand]).toContain(l.top[i])
+        expect(l.roof[i]).toBe(0)
+        for (const q of taken) expect(Math.abs(p.x - q.x) + Math.abs(p.z - q.z)).toBeGreaterThanOrEqual(3)
+      }
+      for (const p of keep) expect(reachable(l, l.shore, p, sites)).toBe(reachable(l, l.shore, p))
+    })
+
+  it('never closes the only way', () => {
+    // a strip of land one cell wide: a tree anywhere on it would cut the goal off
+    const w = 9
+    const strip = { w, d: 3, top: new Uint8Array(w * 3), height: new Uint8Array(w * 3), roof: new Uint8Array(w * 3), water: [], dock: { x: 0, z: 0 } }
+    const land: Pt[] = []
+    for (let x = 0; x < w; x++) {
+      strip.top[x + w] = Top.Grass
+      land.push({ x, z: 1 })
+    }
+    const l = { ...strip, land, shore: { x: 0, z: 1 }, goal: { x: 6, z: 1 } }
+    expect(treeSites(l, 3, 1, [l.shore, l.goal], [l.goal])).toEqual([
+      { x: 7, z: 1 },
+      { x: 8, z: 1 },
+    ])
+  })
+})
+
 describe('expedition progress', () => {
+  it('takes a save from before the islets had trees: they grow on the next visit', () => {
+    const p = loadProgress({ notes: ['n'], done: {}, solved: [], goals: [], visits: { 'expeditions:cape': 2 } })
+    expect(p).toMatchObject({ notes: ['n'], visits: { 'expeditions:cape': 2 }, grown: [], fruits: [] })
+    expect(loadProgress({ ...p, grown: ['expeditions:cape', 3], fruits: 'x' })).toMatchObject({ grown: ['expeditions:cape'], fruits: [] })
+  })
+
   it('solves an all-puzzle once every thing is put right, once', () => {
     const p = freshProgress()
     expect(putRight(p, 'a', 0, 2)).toBe(false)

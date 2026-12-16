@@ -216,6 +216,13 @@ export interface PluginApi {
      * batched. `part` null stands it straight. Call each frame of an animation (a tree shaking).
      */
     tilt(entity: Entity, part: string | null, x?: number, z?: number): void
+    /**
+     * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
+     * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
+     * where it is, can be used there and is saved there. Call each frame of an animation (a fruit
+     * falling out of a tree); its blob shadow waits on the ground.
+     */
+    offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
     /**

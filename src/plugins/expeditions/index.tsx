@@ -3,7 +3,8 @@
  * caves, the misty cape and the garden at the spring. Each is a place under the sky
  * (`interiors.define(…, { open: true })`), laid out afresh on every visit from its shape and seed
  * (`gen.ts`), so the home island is never touched and nothing of the islet is saved — only what you
- * found and solved (`progress.ts`).
+ * found and solved (`progress.ts`), and its fruit trees: put there on the first visit, they are ordinary
+ * entities at the islet's coordinates from then on and live by the same days as those at home (`nature`).
  *
  * On an islet: its own species to catch (rod at the water, net on land; all year, any hour), the
  * researcher Нора's notes lying about, three puzzles that help its wildlife, and the route's goal that
@@ -11,7 +12,7 @@
  * (content/expeditions/*.json5).
  */
 import { definePlugin, signal, t, ui, z, type Entity, type PluginApi, type RegistryEntry, type Season } from '@sdk'
-import { landBy, layout, seaAround, spread, spreadAll, Top, type Layout, type Pt, type Shape } from './gen'
+import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { freshProgress, goalOpen, loadProgress, putRight, touch, type Progress } from './progress'
 import './strings'
 
@@ -26,6 +27,8 @@ export interface PlaceDef extends RegistryEntry {
   echo: number
   look: { tint: string; tintAmount: number; mist: number; light: number }
   decor: Partial<Record<Season | 'all', Array<{ model: string; count: number }>>>
+  /** Its own trees (kinds of `nature:trees`), how many of each. */
+  trees: Array<{ kind: string; count: number }>
   arrive: string
   goal: { model: string; label: string; locked: string; story: string[]; reward: { bells: number } }
 }
@@ -72,6 +75,8 @@ const Config = z.object({
   shadowColor: z.string().default('#1e3442').meta({ color: true }),
   /** Flat sea drawn round the islet's world, this far (cells). */
   seaFar: z.number().int().min(16).max(480).default(200).meta({ label: 'sea backdrop', step: 8 }),
+  /** The islet's trees keep this far off its things and each other (cells). */
+  treeGap: z.number().int().min(2).max(8).default(3).meta({ label: 'tree gap', step: 1 }),
   /** A lit order-puzzle thing grows by this much. */
   litScale: z.number().min(1).max(2).default(1.25).meta({ step: 0.05 }),
 })
@@ -100,7 +105,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Экспедиции: Ося отвозит на три островка — пещеры, мыс и сад у источника',
   dependsOn: ['items', 'collection'],
-  optionalDependsOn: ['onboarding', 'scenes', 'economy', 'weather', 'lighthouse'],
+  optionalDependsOn: ['onboarding', 'scenes', 'economy', 'weather', 'lighthouse', 'nature'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -116,6 +121,7 @@ export default definePlugin({
         echo: z.number().min(0).max(1).default(0.05),
         look: z.object({ tint: z.string(), tintAmount: z.number().min(0).max(1), mist: z.number().min(0).max(1), light: z.number().min(0).max(2) }),
         decor: z.record(z.string(), z.array(z.object({ model: z.string(), count: z.number().int().min(0) }))).default({}),
+        trees: z.array(z.object({ kind: z.string(), count: z.number().int().min(0) })).default([]),
         arrive: z.string(),
         goal: z.object({
           model: z.string(),
@@ -278,6 +284,8 @@ export default definePlugin({
         }
       const things = new Map<string, Thing>()
       const taken: Pt[] = [l.shore, l.goal, l.dock]
+      /** What one has to be able to walk to. */
+      const keep: Pt[] = [l.goal]
       const at = (p: Pt) => ({ x: ox + p.x + 0.5, y: surfaceAt(l, p.x, p.z), z: oz + p.z + 0.5 })
       const rot = (p: Pt, salt: number) => ((p.x * 7 + p.z * 13 + salt) % 8) * (Math.PI / 4)
 
@@ -296,6 +304,7 @@ export default definePlugin({
         const n = sizeOf(pz)
         const spots = spreadAll(landBy(l, pz.near), l.land, n, 3, taken)
         taken.push(...spots)
+        keep.push(...spots)
         const solved = progress.solved.includes(pz.id)
         spots.forEach((p, index) => {
           const o = at(p)
@@ -317,6 +326,7 @@ export default definePlugin({
       for (const [i, p] of spread(l.land, notesOf(place.id).length, 4, taken).entries()) {
         const note = notesOf(place.id)[i]!
         taken.push(p)
+        keep.push(p)
         if (progress.notes.includes(note.id)) continue
         const o = at(p)
         things.set(cellKey(ox + p.x, oz + p.z), { kind: 'note', note, obj: put('expeditions:note', o.x, o.y, o.z, { rot: rot(p, 3) }) })
@@ -329,11 +339,26 @@ export default definePlugin({
       ] as const) {
         for (const p of spread(list, n, 6, taken)) {
           taken.push(p)
+          if (kind === 'bug') keep.push(p)
           const o = at(p)
           const spot: Spot = { ...o, species: null, wait: 0, obj: null, t: Math.random() * 10 }
           spots.push(spot)
           things.set(cellKey(ox + p.x, oz + p.z), { kind, spot })
         }
+      }
+      // its own trees: their cells stay free of decor; put there once, from then on they live and are saved by themselves
+      const kinds = place.trees.flatMap((x) => Array.from({ length: x.count }, () => x.kind))
+      const sites = treeSites(l, kinds.length, cfg.treeGap, taken, keep)
+      taken.push(...sites)
+      if (api.services.has('nature:trees') && !progress.grown.includes(place.id)) {
+        const trees = api.services.get('nature:trees')
+        for (const [i, p] of sites.entries()) {
+          const x = ox + p.x
+          const z = oz + p.z
+          const onto = [...players].some((pl) => Math.hypot(pl.transform.x - x - 0.5, pl.transform.z - z - 0.5) < 1)
+          if (!onto && !api.world.blockerAt(x, z)) trees.grow(kinds[i]!, { x, y: surfaceAt(l, p.x, p.z), z }, { native: true })
+        }
+        progress.grown.push(place.id)
       }
       // decor for the season
       const season = api.time.season
@@ -453,6 +478,24 @@ export default definePlugin({
       const th = thingAt(ctx)
       return th?.kind === kind ? (th as Extract<Thing, { kind: K }>) : undefined
     }
+    // nothing is dropped or planted on the islet's own things
+    api.hooks.tap('place:blocked', (b, c) => {
+      if (b) return b
+      const kind = thingAt(c)?.kind
+      return kind === 'note' || kind === 'puzzle' || kind === 'goal'
+    })
+    /** The fruit that grow on an islet by themselves. */
+    const fruitsOf = (p: PlaceDef) => {
+      if (!api.services.has('nature:trees')) return []
+      const trees = api.services.get('nature:trees')
+      return [...new Set(p.trees.map((x) => trees.fruitOf(x.kind)).filter((id): id is string => !!id))]
+    }
+    api.events.on('items:picked', ({ id }) => {
+      const p = here()
+      if (!p || progress.fruits.includes(id) || !fruitsOf(p).includes(id)) return
+      progress.fruits.push(id)
+      touched()
+    })
     const sparkle = (o: { x: number; y: number; z: number }) => api.fx.burst('core:sparkle', { x: o.x, y: o.y + 0.6, z: o.z }, { amount: 0.6 })
     const interactions = api.registry('interactions')
     interactions.register({
@@ -673,6 +716,9 @@ export default definePlugin({
                     <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>
                     <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>
                     <span>{t('exp.species', { n: sp.n, of: sp.of })}</span>
+                    {fruitsOf(p).map((id) => (
+                      <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? (api.registry('items').get(id)?.name ?? id) : '???' })}</span>
+                    ))}
                     <span style={{ color: 'var(--ui-text-soft)' }}>
                       {finished
                         ? `✓ ${t('exp.route')}`

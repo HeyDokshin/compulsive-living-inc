@@ -236,9 +236,10 @@ export function spreadAll(list: readonly Pt[], rest: readonly Pt[], n: number, g
   return out
 }
 
-/** Can one walk from a to b over land (steps of at most one level, under roofs too)? */
-export function reachable(l: Layout, a: Pt, b: Pt): boolean {
+/** Can one walk from a to b over land (steps of at most one level, under roofs too), round what stands in the `blocked` cells? */
+export function reachable(l: Layout, a: Pt, b: Pt, blocked: readonly Pt[] = []): boolean {
   const seen = new Uint8Array(l.w * l.d)
+  for (const p of blocked) seen[p.x + p.z * l.w] = 1
   const q: number[] = [a.x + a.z * l.w]
   seen[q[0]!] = 1
   while (q.length) {
@@ -302,6 +303,24 @@ export function seaAround(box: { x: number; z: number; w: number; d: number }, f
     const size = cell * tile
     for (const [a, b, c, d] of rects)
       for (let z = b; z < d; z += size) for (let x = a; x < c; x += size) out.push([x, z, Math.min(c, x + size), Math.min(d, z + size), cell])
+  }
+  return out
+}
+
+/**
+ * Up to `n` cells for the islet's trees: on open grass or sand, `gap` cells off everything `taken` and
+ * each other, and never in the way — from the shore one still walks to every place in `keep`.
+ */
+export function treeSites(l: Layout, n: number, gap: number, taken: readonly Pt[], keep: readonly Pt[]): Pt[] {
+  const ways = keep.filter((p) => reachable(l, l.shore, p))
+  const out: Pt[] = []
+  for (const p of l.land) {
+    if (out.length >= n) break
+    const i = p.x + p.z * l.w
+    if (l.roof[i] || (l.top[i] !== Top.Grass && l.top[i] !== Top.Sand)) continue
+    if ([...taken, ...out].some((q) => Math.abs(q.x - p.x) + Math.abs(q.z - p.z) < gap)) continue
+    const blocked = [...out, p]
+    if (ways.every((w) => reachable(l, l.shore, w, blocked))) out.push(p)
   }
   return out
 }

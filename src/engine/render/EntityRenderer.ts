@@ -36,6 +36,8 @@ export class EntityRenderer {
   private prev = new WeakMap<Entity, Transform>()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
+  /** Things drawn away from where they are (a fruit on its way down). */
+  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number }>()
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
   private silhouetteMaterials = new Map<string, MeshBasicMaterial>()
@@ -125,7 +127,8 @@ export class EntityRenderer {
         this.entities.world.addComponent(e, 'view', view)
         if (!this.seen.has(e)) {
           this.seen.add(e)
-          this.born.push(view)
+          // (what falls in from somewhere was there already: it doesn't grow)
+          if (!this.offsets.has(e)) this.born.push(view)
         }
       }
       const t = e.transform
@@ -152,8 +155,12 @@ export class EntityRenderer {
       const y = yBase + this.lift(x, z)
       const rotY = lerpAngle(p.rotY, t.rotY, a)
       const visible = this.inView(x, y, z, r)
+      const off = this.offsets.get(e)
       if (view) {
-        view.position.set(x, y, z)
+        if (off) {
+          view.position.set(x + off.x, y + off.y, z + off.z)
+          view.rotation.z = off.roll
+        } else view.position.set(x, y, z)
         const was = view.userData.yaw as number | undefined
         // characters turn rather than snap round (not when they have just appeared or been put elsewhere)
         const turns = was !== undefined && view.visible && (view.userData.skinned || view.userData.rig)
@@ -170,8 +177,11 @@ export class EntityRenderer {
       ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
-      if (batched) this.batches.place(spec, x, y, z, rotY, tilt, useLodMesh(dist, this.lodDistance))
-      else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
+      if (batched) {
+        const far = useLodMesh(dist, this.lodDistance)
+        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, far)
+        else this.batches.place(spec, x, y, z, rotY, tilt, far)
+      } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
         let shells = view.userData.furShells as InstancedMesh[] | undefined
@@ -251,6 +261,23 @@ export class EntityRenderer {
       was.x = x
       was.z = z
     } else this.tilts.set(e, { part, x, z })
+  }
+
+  /**
+   * Draw an entity away from where it is (blocks; `roll`: turned over, radians — not for instanced
+   * models) until changed; `x` null puts it back. Its shadow stays on the ground below its place.
+   */
+  offset(e: Entity, x: number | null, y = 0, z = 0, roll = 0): void {
+    const was = this.offsets.get(e)
+    if (x === null) {
+      if (was && e.view) e.view.rotation.z = 0
+      this.offsets.delete(e)
+    } else if (was) {
+      was.x = x
+      was.y = y
+      was.z = z
+      was.roll = roll
+    } else this.offsets.set(e, { x, y, z, roll })
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */

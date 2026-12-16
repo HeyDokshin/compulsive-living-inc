@@ -4,6 +4,8 @@
 //   shape     caves | cape | spring
 //   look      the islet's own weather on top of the day's: tint, mist (0…1), light (× sun)
 //   decor     things standing about, by season (all — any season), how many of each
+//   trees     its own fruit trees (kinds of nature.trees), how many of each: put there on the first visit, then
+//             they live by days like those at home; kinds with `away` grow only on islets
 //   goal      the route's end: its model, the label at it, the story there and the reward
 {
   entries: [
@@ -21,6 +23,7 @@
         winter: [{ model: 'expeditions:icicles', count: 6 }],
         summer: [{ model: 'expeditions:anemone', count: 6 }],
       },
+      trees: [{ kind: 'nature:coconut', count: 4 }],
       arrive: 'Приливные пещеры! Пока вода низко, по лужицам гуляют такие жители, каких дома не встретишь. В самую глубь холма ведёт ход — говорят, Нора Пескарь там что-то нашла.',
       goal: {
         model: 'expeditions:crystals',
@@ -50,6 +53,7 @@
         autumn: [{ model: 'expeditions:heather_dry', count: 12 }],
         winter: [{ model: 'expeditions:snowy_tuft', count: 14 }],
       },
+      trees: [{ kind: 'nature:kiwi', count: 5 }],
       arrive: 'Туманный мыс. Отсюда в тумане ничего не видно дальше вытянутой лапы — зато слышно, как поёт ветер. На самом кончике мыса Нора когда-то сложила маяк из камней.',
       goal: {
         model: 'expeditions:cairn',
@@ -79,6 +83,7 @@
         autumn: [{ model: 'expeditions:bush_red', count: 10 }],
         winter: [{ model: 'expeditions:snowy_tuft', count: 12 }],
       },
+      trees: [{ kind: 'nature:mango', count: 5 }],
       arrive: 'Сад у источника! Здесь всё растёт само — источник поит сад, а сад бережёт источник. Нора писала, что у самой воды стоит её старая чаша.',
       goal: {
         model: 'expeditions:basin',
