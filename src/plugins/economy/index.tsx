@@ -74,7 +74,7 @@ export default definePlugin({
   description: 'Свистульки: кошелёк и ящик для продажи',
   dependsOn: ['items'],
   // placed after the museum so the box doesn't end up on its plot
-  optionalDependsOn: ['museum', 'collection', 'nature', 'garden', 'daily'],
+  optionalDependsOn: ['museum', 'collection', 'nature', 'garden', 'daily', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -164,6 +164,13 @@ export default definePlugin({
     // --- the sell box -------------------------------------------------------------------------
     const boxes = () => [...api.entities.world.with('sellBox', 'transform')]
     api.placement.mark('sellBox', 'building')
+    try {
+      api
+        .registry('minimap:marks')
+        .register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
+    } catch {
+      // no map
+    }
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
       const spec = { building: true, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }

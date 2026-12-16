@@ -571,6 +571,10 @@ export default definePlugin({
       api.registry('minimap:marks').register({
         id: 'stories:goals',
         color: '#8a6ad0',
+        icon: '⭐',
+        label: 'Место из истории',
+        order: 5,
+        always: true,
         places: () => {
           marks.length = 0
           for (const a of order) {
@@ -585,6 +589,10 @@ export default definePlugin({
       api.registry('minimap:marks').register({
         id: 'stories:people',
         color: '#f2b84a',
+        icon: '💬',
+        label: 'Сосед с историей',
+        quiet: true,
+        order: 6,
         places: () => {
           people.length = 0
           for (const a of order) {

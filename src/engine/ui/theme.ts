@@ -175,6 +175,16 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   background: radial-gradient(120% 60% at 30% 0%, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 55%);
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), inset 0 10px 18px rgba(255, 255, 255, .2), inset 0 -10px 22px rgba(10, 40, 70, .24); }
 
+/* the full map: the sheet and its legend beside it (under it on a narrow screen) */
+.cl-map-full { display: flex; gap: 18px; align-items: flex-start; justify-content: center; }
+.cl-map-sheet { border-radius: 28px; overflow: hidden; border: 4px solid #fffaf0; box-shadow: 0 2px 10px rgba(74, 59, 48, .18); }
+.cl-map-legend { flex: 0 1 210px; min-width: 150px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.cl-map-name { font-weight: 800; font-size: 18px; }
+.cl-map-row { display: flex; align-items: center; gap: 10px; }
+.cl-map-chip { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; border: 2.5px solid; background: #fffaf0; font-size: 13px; }
+.cl-map-note { font-size: 13px; color: var(--ui-text-soft); }
+@media (max-width: 760px) { .cl-map-full { flex-direction: column; align-items: center; } .cl-map-legend { flex: none; width: 100%; } }
+
 /* no tools yet: no tool bar at all */
 .cl-slot-hud\\.dock:not(:has(.cl-tools)) > * { display: none; }
 /* the minimal layout: standing, all of it; while walking, nothing at all (toasts and windows stay) */

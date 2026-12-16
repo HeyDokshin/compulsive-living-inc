@@ -125,7 +125,7 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy'],
+  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -306,6 +306,11 @@ export default definePlugin({
     const museumEntity = () => {
       for (const e of api.entities.world.with('museum', 'transform')) return e
       return undefined
+    }
+    try {
+      api.registry('minimap:marks').register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
+    } catch {
+      // no map
     }
     const place = () => {
       // on the ground level only: buildings never go on raised land

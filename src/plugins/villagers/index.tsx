@@ -319,7 +319,7 @@ export default definePlugin({
   description: 'Жители: характеры, распорядок, диалоги, дружба, подарки, просьбы, переезды',
   dependsOn: ['items', 'characters'],
   // homes go up after the big buildings; photos are decor pieces
-  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'emotes', 'cutscene', 'mail'],
+  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'emotes', 'cutscene', 'mail', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -477,6 +477,13 @@ export default definePlugin({
     const homeOf = (id: string) => {
       for (const e of homes) if (e.villagerHome.id === id) return e
       return undefined
+    }
+    try {
+      api
+        .registry('minimap:marks')
+        .register({ id: 'villagers:homes', color: '#7fa86a', icon: '🏡', label: 'Дом соседа', order: 30, minor: true, of: 'villagerHome' })
+    } catch {
+      // no map
     }
     const door = (home: Entity) => ({ x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z) + 2 })
 

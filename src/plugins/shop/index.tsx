@@ -97,7 +97,7 @@ export default definePlugin({
   description: 'Лавка Тоши: товары дня, открытки с рецептами, саженцы, семена',
   dependsOn: ['items', 'economy'],
   // after the museum and the sell box: the stall takes the next free plot
-  optionalDependsOn: ['museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'rooms'],
+  optionalDependsOn: ['museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'rooms', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -238,6 +238,11 @@ export default definePlugin({
 
     // --- the stall -----------------------------------------------------------------------------
     const stalls = () => [...api.entities.world.with('shopStall', 'transform')]
+    try {
+      api.registry('minimap:marks').register({ id: 'shop:stall', color: '#d9a23c', icon: '🛒', label: 'Лавка', order: 12, of: 'shopStall' })
+    } catch {
+      // no map
+    }
     const placeStall = () => {
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)

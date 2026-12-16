@@ -106,7 +106,7 @@ export default definePlugin({
   description: 'Дом: интерьер, мебель, обои и полы, кредит и расширение',
   dependsOn: ['items', 'decor', 'economy', 'rooms'],
   // placed after the museum, the shop and the sell box: the house takes the next free plot
-  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail'],
+  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -384,6 +384,11 @@ export default definePlugin({
       color: '#f7ecd6',
       anchor: 'bottom' as const,
     })
+    try {
+      api.registry('minimap:marks').register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
+    } catch {
+      // no map
+    }
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
