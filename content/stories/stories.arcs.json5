@@ -1,0 +1,115 @@
+// Neighbours' stories: one arc per villager, three chapters each (stories.chapters.json5).
+//   order     who moves in first · about  what it is about, for the journal
+//   place     where they like to be after the first chapter: `kind` of place on the island (cape shore
+//             river pond peak grove meadow far…), two decor pieces side by side, the hours they are there
+//   keepsake  an item given with the last chapter · recipe  taught by the second one
+//   endings   a / b: what the last chapter's deed leads to. Both are good ones. `variant` — how the big
+//             piece looks from then on, and which one the player gets
+{
+  entries: [
+    {
+      id: 'stories:ponchik', villager: 'villagers:ponchik', order: 10, title: 'Фонарь у воды',
+      about: 'Пончик дремлет на ходу, а по ночам не спит: держит зажжённым фонарь. Для кого — говорит неохотно.',
+      place: {
+        kind: 'pond', name: 'Гамак у воды', look: 'Гамак ещё хранит форму одного сонного выдрёнка. Фонарь рядом начищен до блеска.',
+        big: { piece: 'stories:hammock', variant: 'plain' }, small: { piece: 'stories:night_lantern', variant: 'amber' }, hours: [12, 22],
+      },
+      keepsake: 'stories:copper_button', recipe: 'stories:night_lantern',
+      endings: {
+        a: { title: 'Тихий уголок', text: 'Пончик больше не караулит ночь. Фонарь горит вполсилы — ровно настолько, чтобы снились хорошие сны.', variant: 'quiet', look: 'Синий плед, навес от росы и фонарь вполсилы. Здесь наконец-то высыпаются.' },
+        b: { title: 'Фонарь для всех', text: 'Теперь фонарь светит каждому, кто возвращается поздно. Пончик спит спокойно: свет больше никого не ждёт — он встречает.', variant: 'bright', look: 'Золотой полог виден издалека. Кто бы ни шёл мимо ночью, он не заблудится.' },
+      },
+    },
+    {
+      id: 'stories:iriska', villager: 'villagers:iriska', order: 20, title: 'Последнее письмо',
+      about: 'Ириска разнесла тысячи писем. Одно до сих пор лежит на дне её сумки.',
+      place: {
+        kind: 'shore', name: 'Почтовый столик', look: 'Столик, сургуч и вид на море. Сразу хочется кому-нибудь написать.',
+        big: { piece: 'stories:post_table', variant: 'plain' }, small: { piece: 'stories:letter_tray', variant: 'oak' }, hours: [9, 16],
+      },
+      keepsake: 'stories:lost_stamp', recipe: 'stories:letter_tray',
+      endings: {
+        a: { title: 'Доставлено', text: 'Письмо ушло к адресату — с опозданием на двенадцать лет и с извинениями на трёх страницах. Ответ пришёл через неделю.', variant: 'sealed', look: 'Синее сукно и стопка конвертов: отсюда письма теперь уходят в срок.' },
+        b: { title: 'Прочитано вслух', text: 'Письмо услышал весь остров. Оказалось, его слова подходят каждому, кто хоть раз боялся опоздать.', variant: 'open', look: 'Розовое сукно, открытый конверт под стеклом. Подойди и прочти, если нужно.' },
+      },
+    },
+    {
+      id: 'stories:kolyuchka', villager: 'villagers:kolyuchka', order: 30, title: 'Рифмы в тесте',
+      about: 'В пирогах Колючки иногда находят бумажки с рифмами. Она говорит, что это рецепты.',
+      place: {
+        kind: 'grove', name: 'Чайный столик в роще', look: 'Две чашки. Раньше здесь всегда стояла одна.',
+        big: { piece: 'stories:tea_table', variant: 'plain' }, small: { piece: 'stories:poem_jar', variant: 'clear' }, hours: [11, 18],
+      },
+      keepsake: 'stories:first_poem', recipe: 'stories:poem_jar',
+      endings: {
+        a: { title: 'Вечер чтения', text: 'Колючка прочла стихи вслух — сначала дрожащим голосом, потом своим. Теперь в роще читают по очереди.', variant: 'party', look: 'Чашек хватит на всех, а под блюдцем — список тех, кто читает следующим.' },
+        b: { title: 'Книга для одного друга', text: 'Стихи сшиты в книжку, которая есть только у двоих. Колючке этого достаточно: её услышали.', variant: 'secret', look: 'Скатерть в мелкий цветочек и две чашки. Больше и не нужно.' },
+      },
+    },
+    {
+      id: 'stories:bublik', villager: 'villagers:bublik', order: 40, title: 'Вкус, которого нет в книгах',
+      about: 'Бублик записал сотни рецептов, но бабушкин коржик — единственный, который у него не выходит.',
+      place: {
+        kind: 'river', name: 'Стол для дегустаций', look: 'Крошки разложены по алфавиту. Это наука.',
+        big: { piece: 'stories:tasting_table', variant: 'plain' }, small: { piece: 'stories:spice_rack', variant: 'pine' }, hours: [10, 17],
+      },
+      keepsake: 'stories:grandma_spoon', recipe: 'stories:spice_rack',
+      endings: {
+        a: { title: 'Тот самый коржик', text: 'Рецепт восстановлен до последней крошки. На полях Бублик приписал: «И печь не в одиночку».', variant: 'heirloom', look: 'Клетчатая скатерть, совсем как на бабушкиной кухне. Пахнет детством.' },
+        b: { title: 'Коржик имени друзей', text: 'Бублик придумал свой рецепт. Бабушка, уверен он, первая попросила бы добавки.', variant: 'bold', look: 'Яркая скатерть и табличка «Пробовать смело». Здесь рождаются новые вкусы.' },
+      },
+    },
+    {
+      id: 'stories:pryg', villager: 'villagers:pryg', order: 50, title: 'Без секундомера',
+      about: 'Прыг бегает быстрее всех и боится того дня, когда это изменится.',
+      place: {
+        kind: 'meadow', name: 'Стартовая черта', look: 'Черта подновлена с утра. Рядом вмятина — тут разминаются. Или сидят.',
+        big: { piece: 'stories:start_arch', variant: 'plain' }, small: { piece: 'stories:medal_stand', variant: 'wood' }, hours: [9, 17],
+      },
+      keepsake: 'stories:wooden_medal', recipe: 'stories:medal_stand',
+      endings: {
+        a: { title: 'Забег для всех', text: 'На общем забеге Прыг пришёл последним: шёл рядом с теми, кто не спешит. Говорит, это его лучший результат.', variant: 'festival', look: 'Флажки всех цветов. Надпись: «Финиш там, где вам хорошо».' },
+        b: { title: 'Прогулочная тропа', text: 'Вместо дорожки для рекордов — тропа, где можно останавливаться. Прыг знает на ней каждую травинку.', variant: 'trail', look: 'Зелёная арка и указатель: «Не торопитесь. Дальше ещё красивее».' },
+      },
+    },
+    {
+      id: 'stories:kuvshinka', villager: 'villagers:kuvshinka', order: 60, title: 'Карта облаков',
+      about: 'Кувшинка рисует карту неба. Одно облако она ищет с детства и до сих пор не нашла.',
+      place: {
+        kind: 'river_mouth', name: 'Мостик для облаков', look: 'Если лечь животом на доски, облака плывут под тобой.',
+        big: { piece: 'stories:cloud_bridge', variant: 'plain' }, small: { piece: 'stories:cloud_jar', variant: 'white' }, hours: [8, 19],
+      },
+      keepsake: 'stories:cloud_compass', recipe: 'stories:cloud_jar',
+      endings: {
+        a: { title: 'Небо над островом', text: 'На карте — небо, каким его видно отсюда, и имена всех соседей. Оказалось, «своё» облако всё это время висело над домом.', variant: 'home', look: 'На перилах — карта неба над островом. Вон то облако названо в вашу честь.' },
+        b: { title: 'Карта для мечты', text: 'Половину карты Кувшинка оставила белой. Чтобы всегда было куда смотреть.', variant: 'dream', look: 'Перила выкрашены в цвет рассвета, а карта наполовину пустая. Так и задумано.' },
+      },
+    },
+    {
+      id: 'stories:murka', villager: 'villagers:murka', order: 70, title: 'Кто чинит по ночам',
+      about: 'На острове сами собой чинятся вещи. Мурка говорит, что это сквозняк.',
+      place: {
+        kind: 'peak', name: 'Мастерская на холме', look: 'Отвёртки разложены по росту. Трогать нельзя. Смотреть — можно. Недолго.',
+        big: { piece: 'stories:work_bench', variant: 'plain' }, small: { piece: 'stories:tool_box', variant: 'grey' }, hours: [10, 20],
+      },
+      keepsake: 'stories:pocket_clock', recipe: 'stories:tool_box',
+      endings: {
+        a: { title: 'Вывеска', text: 'Над мастерской появилась вывеска. Мурка ворчит, что теперь к ней ходят все. Вывеску она протирает дважды в день.', variant: 'sign', look: 'Вывеска: «Чиню. Не благодарить». Под ней полная корзинка благодарностей.' },
+        b: { title: 'Тайное общество', text: 'Вещи на острове по-прежнему чинятся сами. Только теперь «сквозняков» двое.', variant: 'secret', look: 'С виду обычная скамья. Если нажать на третью дощечку, выезжает ящик на двоих.' },
+      },
+    },
+    {
+      id: 'stories:syrok', villager: 'villagers:syrok', order: 80, title: 'Последняя глава',
+      about: 'Роман Сырка почти дописан. «Почти» длится четвёртый год.',
+      place: {
+        kind: 'cape', name: 'Читальный уголок', look: 'Кресло, плед и стопка черновиков под камнем. Камень — самый строгий редактор.',
+        big: { piece: 'stories:reading_nook', variant: 'plain' }, small: { piece: 'stories:ink_lamp', variant: 'violet' }, hours: [12, 23],
+      },
+      keepsake: 'stories:last_page', recipe: 'stories:ink_lamp',
+      endings: {
+        a: { title: 'И жили они', text: 'Капитан вернулся домой. Сырок перечитал последнюю строку одиннадцать раз и ничего не исправил.', variant: 'happy', look: 'Бордовое кресло и дописанная книга. На закладке: «Конец. Честное слово».' },
+        b: { title: 'Открытый финал', text: 'Последняя страница пуста: каждый читатель дописывает её сам. Сырок собирает чужие концовки и ни одну не считает неправильной.', variant: 'open', look: 'Зелёное кресло, раскрытая книга и карандаш на верёвочке. Следующая строка — ваша.' },
+      },
+    },
+  ],
+}

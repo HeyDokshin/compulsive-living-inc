@@ -1,5 +1,5 @@
 /**
- * Places on the island for the story (pure, tested in tests/lighthouse.test.ts): the lighthouse's
+ * Places on the island for stories (pure, tested in tests/lighthouse.test.ts): the lighthouse's
  * cape, a beach, a river mouth, the top of a hill… found in any generated island from its land,
  * water, trees and flowers. Every kind scores the cells it likes; picks keep apart from each other.
  */
@@ -16,6 +16,36 @@ export interface IslandMap {
   /** A tree / a flower grows in the cell (optional: without them groves and meadows aren't found). */
   tree?(x: number, z: number): boolean
   flower?(x: number, z: number): boolean
+}
+
+/** The map of an island from its world: heights and blocks, the water in it, what grows where. */
+export function islandMap(
+  w: { sizeX: number; sizeZ: number; surfaceY(x: number, z: number): number; getBlock(x: number, y: number, z: number): string },
+  water: ((x: number, z: number) => WaterKind | null) | null,
+  grows: { trees: Iterable<{ x: number; z: number }>; flowers: Iterable<{ x: number; z: number }> },
+): IslandMap {
+  const cells = (at: Iterable<{ x: number; z: number }>) => {
+    const set = new Set<number>()
+    for (const p of at) set.add(Math.floor(p.z) * w.sizeX + Math.floor(p.x))
+    return set
+  }
+  const trees = cells(grows.trees)
+  const flowers = cells(grows.flowers)
+  const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < w.sizeX && z < w.sizeZ
+  const kind = (x: number, z: number) => (inside(x, z) ? (water?.(x, z) ?? null) : 'sea')
+  return {
+    sizeX: w.sizeX,
+    sizeZ: w.sizeZ,
+    water: kind,
+    land: (x, z) => {
+      if (!inside(x, z) || kind(x, z)) return null
+      const y = w.surfaceY(x, z)
+      return y > 0 ? y : null
+    },
+    sand: (x, z) => inside(x, z) && w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:sand',
+    tree: (x, z) => trees.has(z * w.sizeX + x),
+    flower: (x, z) => flowers.has(z * w.sizeX + x),
+  }
 }
 
 export const PLACE_KINDS = ['cape', 'shore', 'river_mouth', 'river', 'pond', 'falls', 'peak', 'cliff', 'grove', 'meadow', 'far'] as const

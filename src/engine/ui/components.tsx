@@ -176,14 +176,17 @@ export function Dialogue(props: {
   )
 }
 
-/** Answer buttons docked to the right of a `Dialogue` (out of flow so the dialogue never jumps). */
-export function Choices({ items }: { items: Array<[string, () => void] | false | null | undefined> }) {
+/**
+ * Answer buttons docked to the right of a `Dialogue` (out of flow so the dialogue never jumps).
+ * The first one stands out as the usual one; `even` — none does (a question where that would give the answer away).
+ */
+export function Choices({ items, even = false }: { items: Array<[string, () => void] | false | null | undefined>; even?: boolean }) {
   const list = items.filter(Boolean) as Array<[string, () => void]>
   if (!list.length) return null
   return (
     <div class="cl-choices">
       {list.map(([label, run], i) => (
-        <Button key={label} secondary={i > 0} onClick={run}>
+        <Button key={label} secondary={even || i > 0} onClick={run}>
           {label}
         </Button>
       ))}

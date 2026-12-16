@@ -26,6 +26,28 @@
     { id: 'villagers:greet_sleepy', topic: 'greet', personality: 'villagers:sleepy', lines: ['[sleepy] Приве-е-ет… {phrase}… я, кажется, задремал{a}.', 'О, {player}! А у тебя нет чего-нибудь вкусненького, {phrase}?'] },
     { id: 'villagers:greet_night', topic: 'greet', when: { hours: [0, 5] }, lines: ['[sleepy] Ты чего не спишь, {phrase}? Я вот тоже…', '[thinking] Ночью остров совсем другой, {phrase}.'] },
 
+    // --- the mood they woke up in (a calm day: the greetings above) -----------------------------
+    { id: 'villagers:greet_merry', topic: 'greet', when: { mood: 'villagers:merry' }, lines: [
+      '[joy] {player}! Сегодня всё получается с первого раза, {phrase}! Даже шнурки!',
+      '[happy] Привет! Я с утра напеваю и не могу остановиться, {phrase}.',
+    ] },
+    { id: 'villagers:greet_pensive', topic: 'greet', when: { mood: 'villagers:pensive' }, lines: [
+      '[thinking] А, {player}… Я тут задумал{sya}. О чём — уже не помню, {phrase}.',
+      '[thinking] Привет. Сегодня такой день, когда хочется долго смотреть в одну точку, {phrase}.',
+    ] },
+    { id: 'villagers:greet_drowsy', topic: 'greet', when: { mood: 'villagers:drowsy' }, lines: [
+      '[sleepy] Доброе… какое сейчас время суток, {phrase}? В общем, доброе.',
+      '[sleepy] {player}… Я проснул{sya}, а подушка — ещё нет, {phrase}.',
+    ] },
+    { id: 'villagers:greet_touchy', topic: 'greet', when: { mood: 'villagers:touchy' }, lines: [
+      '[worried] Сегодня всё не так: чай остыл, носок пропал. Но тебе я рад{a}, {phrase}.',
+      '[worried] Привет, {player}. Я сегодня ворчу, не обращай внимания. Это не на тебя, {phrase}.',
+    ] },
+    { id: 'villagers:greet_tender', topic: 'greet', when: { mood: 'villagers:tender' }, lines: [
+      '[shy] {player}, как хорошо, что ты здесь. Просто хорошо, и всё, {phrase}.',
+      '[happy] Привет! Мне сегодня хочется всех обнять. Начну с тебя, {phrase}.',
+    ] },
+
     // --- small talk ---------------------------------------------------------------------------
     { id: 'villagers:chat', topic: 'chat', lines: [
       '[happy] Я вчера видел{a}, как {other} разговаривает с цветами. Это мило, {phrase}.',
@@ -175,6 +197,7 @@
 
     // --- moving -------------------------------------------------------------------------------
     { id: 'villagers:leaving', topic: 'leaving', lines: ['[sad] Знаешь… я подумываю переехать на другой остров, {phrase}. Как думаешь?'] },
+    { id: 'villagers:leaving_think', topic: 'leaving_think', lines: ['[thinking] Решать мне… Честно, я и сам{a} пока не знаю, {phrase}. Подумаю ещё день-другой.'] },
     { id: 'villagers:stay', topic: 'stay', lines: ['[joy] Правда? Ты хочешь, чтобы я остался{a}? Тогда остаюсь, {phrase}!'] },
     { id: 'villagers:farewell', topic: 'farewell', lines: ['Спасибо, что понимаешь. Буду скучать, {phrase}…'] },
 

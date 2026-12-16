@@ -1,0 +1,59 @@
+// What the neighbours say in ordinary talk once their story has begun (`flag` <arc>_1 / _2: that many
+// chapters done) and after it (<arc>_a / _b: how it ended).
+[
+  { id: 'stories:l_ponchik_1', topic: 'chat', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_1' }, lines: ['[sleepy] В гамаке так хорошо не спать. Почти так же, как спать, ням.'] },
+  { id: 'stories:l_ponchik_2', topic: 'chat', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_2' }, lines: ['[thinking] Жду ответа с переправы. Ждать я умею, это моя профессия, ням.'] },
+  { id: 'stories:l_ponchik_a', topic: 'chat', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_a' }, lines: ['[happy] Я сегодня проспал рассвет. Впервые за семь лет! Горжусь, ням.', '[love] Мне снилось, что зонтичный мастер машет с горы. И я помахал и пошёл дальше спать.'] },
+  { id: 'stories:l_ponchik_b', topic: 'chat', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_b' }, lines: ['[happy] Вчера по моему фонарю дошли двое. Один даже сказал «спасибо, огонёк», ням.', '[love] Когда светишь всем, спится спокойнее, чем когда ждёшь одного.'] },
+  { id: 'stories:g_ponchik_a', topic: 'greet', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_a' }, lines: ['[joy] {player}! А я выспался! Смотри, какие глаза круглые, ням!'] },
+  { id: 'stories:g_ponchik_b', topic: 'greet', villager: 'villagers:ponchik', when: { flag: 'stories:ponchik_b' }, lines: ['[happy] {player}! Фонарь тебя издалека узнаёт. Мигает, ням!'] },
+
+  { id: 'stories:l_iriska_1', topic: 'chat', villager: 'villagers:iriska', when: { flag: 'stories:iriska_1' }, lines: ['[thinking] Письмо под стеклом, и я с ним здороваюсь. Это первый шаг, ах.'] },
+  { id: 'stories:l_iriska_2', topic: 'chat', villager: 'villagers:iriska', when: { flag: 'stories:iriska_2' }, lines: ['[worried] «Чай ещё горячий». Теперь каждую чашку допиваю с виноватым видом, ах.'] },
+  { id: 'stories:l_iriska_a', topic: 'chat', villager: 'villagers:iriska', when: { flag: 'stories:iriska_a' }, lines: ['[joy] Братья Тумановы прислали мне чай! Целую коробку! И подпись: «почтальону».', '[love] Сумка теперь пустая, дорогуша. Я и не знала, как легко ходить с пустой сумкой.'] },
+  { id: 'stories:l_iriska_b', topic: 'chat', villager: 'villagers:iriska', when: { flag: 'stories:iriska_b' }, lines: ['[happy] После того чтения на остров и с острова пошло столько писем! Я снова при деле, ах.', '[love] Вчера незнакомец перечитал письмо под стеклом и побежал на паром. К кому-то. Бегом!'] },
+  { id: 'stories:g_iriska_a', topic: 'greet', villager: 'villagers:iriska', when: { flag: 'stories:iriska_a' }, lines: ['[wink] {player}, дорогуша! Для тебя всегда срочная доставка: моё хорошее настроение.'] },
+  { id: 'stories:g_iriska_b', topic: 'greet', villager: 'villagers:iriska', when: { flag: 'stories:iriska_b' }, lines: ['[happy] Ах, {player}! Садись, я как раз выбираю письмо для следующего чтения.'] },
+
+  { id: 'stories:l_kolyuchka_1', topic: 'chat', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_1' }, lines: ['[shy] В роще сегодня написалось два слова. Но какие, фыр.'] },
+  { id: 'stories:l_kolyuchka_2', topic: 'chat', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_2' }, lines: ['[happy] Я теперь говорю «тишинка» вслух. Когда никого нет. И при тебе.'] },
+  { id: 'stories:l_kolyuchka_a', topic: 'chat', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_a' }, lines: ['[joy] На прошлом чтении я даже не зажмурилась! Ну, один глаз был открыт, фыр.', '[love] Ко мне подошёл малыш и прочёл своё. Про жука. Это было великолепно.'] },
+  { id: 'stories:l_kolyuchka_b', topic: 'chat', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_b' }, lines: ['[shy] Пустая страница в книжке уже не пустая. Загляни, когда будет настроение, фыр.', '[love] Одного читателя хватает, если он читает внимательно.'] },
+  { id: 'stories:g_kolyuchka_a', topic: 'greet', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_a' }, lines: ['[happy] Привет, {player}! Ой, я это громко сказала. И ничего!'] },
+  { id: 'stories:g_kolyuchka_b', topic: 'greet', villager: 'villagers:kolyuchka', when: { flag: 'stories:kolyuchka_b' }, lines: ['[shy] {player}… Я сегодня придумала рифму к твоему имени. Потом скажу, фыр.'] },
+
+  { id: 'stories:l_bublik_1', topic: 'chat', villager: 'villagers:bublik', when: { flag: 'stories:bublik_1' }, lines: ['[thinking] Коржик номер пятьдесят почти плавает. Я не уверен, что это хорошо, хрум.'] },
+  { id: 'stories:l_bublik_2', topic: 'chat', villager: 'villagers:bublik', when: { flag: 'stories:bublik_2' }, lines: ['[happy] «Что под рукой, то и к месту». Я теперь и носки так выбираю, хрум.'] },
+  { id: 'stories:l_bublik_a', topic: 'chat', villager: 'villagers:bublik', when: { flag: 'stories:bublik_a' }, lines: ['[love] В пятницу пёк коржик и вдруг запел бабушкину песню. Слова сами вспомнились, хрум.', '[happy] Рецепт я всё-таки записал. Последняя строчка: «Печь не в одиночку».'] },
+  { id: 'stories:l_bublik_b', topic: 'chat', villager: 'villagers:bublik', when: { flag: 'stories:bublik_b' }, lines: ['[joy] «Коржик имени друзей» каждый раз выходит разным! Наука в шоке, а я в восторге, хрум!', '[love] Положил в тесто последнюю сливу и подумал: бабушка бы одобрила. И дала бы по лапе.'] },
+  { id: 'stories:g_bublik_a', topic: 'greet', villager: 'villagers:bublik', when: { flag: 'stories:bublik_a' }, lines: ['[joy] Коллега {player}! Садись, пока горячее! Так у нас в семье говорят, хрум!'] },
+  { id: 'stories:g_bublik_b', topic: 'greet', villager: 'villagers:bublik', when: { flag: 'stories:bublik_b' }, lines: ['[joy] {player}! Что у тебя под рукой? Неважно! Несём в тесто, хрум!'] },
+
+  { id: 'stories:l_pryg_1', topic: 'chat', villager: 'villagers:pryg', when: { flag: 'stories:pryg_1' }, lines: ['[thinking] Я сегодня стоял на старте и просто дышал. Это считается тренировкой, хоп?'] },
+  { id: 'stories:l_pryg_2', topic: 'chat', villager: 'villagers:pryg', when: { flag: 'stories:pryg_2' }, lines: ['[happy] Тихон пишет, что нашёл новый сорт земляники. Вот это спортсмен, хоп!'] },
+  { id: 'stories:l_pryg_a', topic: 'chat', villager: 'villagers:pryg', when: { flag: 'stories:pryg_a' }, lines: ['[joy] На следующий забег уже записались две улитки! Я назначил им старт на неделю раньше, хоп!', '[love] Последним бежать веселее всего: все, кого любишь, впереди, и их видно.'] },
+  { id: 'stories:l_pryg_b', topic: 'chat', villager: 'villagers:pryg', when: { flag: 'stories:pryg_b' }, lines: ['[happy] Прошёл тропу за два часа. Личный рекорд! Раньше больше часа не выдерживал, хоп.', '[love] У третьего поворота живёт мох. Я с ним здороваюсь.'] },
+  { id: 'stories:g_pryg_a', topic: 'greet', villager: 'villagers:pryg', when: { flag: 'stories:pryg_a' }, lines: ['[joy] {player}! Пробежимся? Медленно! С разговорами, хоп!'] },
+  { id: 'stories:g_pryg_b', topic: 'greet', villager: 'villagers:pryg', when: { flag: 'stories:pryg_b' }, lines: ['[happy] О, {player}! Я тебя от самого поворота заметил. Когда не бежишь, столько всего видно, хоп.'] },
+
+  { id: 'stories:l_kuvshinka_1', topic: 'chat', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_1' }, lines: ['[happy] Облаков уже триста двадцать. Одно хотело уйти без имени, но я успела, ква.'] },
+  { id: 'stories:l_kuvshinka_2', topic: 'chat', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_2' }, lines: ['[thinking] В дождь я теперь не прячусь. Вдруг это кто-то из нашего пруда, ква.'] },
+  { id: 'stories:l_kuvshinka_a', topic: 'chat', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_a' }, lines: ['[love] Моё облако сегодня над домом. Выспалось, зевает, ква.', '[happy] Соседи просят вписать на карту и свои облака. Уже очередь!'] },
+  { id: 'stories:l_kuvshinka_b', topic: 'chat', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_b' }, lines: ['[joy] Карта ветров почти начата! Нарисовать невидимое труднее, зато никто не скажет, что непохоже, ква.', '[love] Смотрю на белую клетку и улыбаюсь. Там столько всего ещё не случилось.'] },
+  { id: 'stories:g_kuvshinka_a', topic: 'greet', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_a' }, lines: ['[happy] {player}! Подними голову. Вон то, пухлое, — это ты, ква.'] },
+  { id: 'stories:g_kuvshinka_b', topic: 'greet', villager: 'villagers:kuvshinka', when: { flag: 'stories:kuvshinka_b' }, lines: ['[shy] {player}… Ветер только что сказал, что ты идёшь. Я записала, ква.'] },
+
+  { id: 'stories:l_murka_1', topic: 'chat', villager: 'villagers:murka', when: { flag: 'stories:murka_1' }, lines: ['[neutral] Наверху хорошо дует. Сквозняки, знаешь ли. Мрр.'] },
+  { id: 'stories:l_murka_2', topic: 'chat', villager: 'villagers:murka', when: { flag: 'stories:murka_2' }, lines: ['[shy] Написала Фитилю. Две строчки. Вторая — «с уважением». Много, да? Мрр.'] },
+  { id: 'stories:l_murka_a', topic: 'chat', villager: 'villagers:murka', when: { flag: 'stories:murka_a' }, lines: ['[angry] Семь чайников за утро! Семь! …Завтра обещали ещё три. Хорошо, мрр.', '[neutral] Кто-то протёр мою вывеску до меня. Возмутительно. Приятно.'] },
+  { id: 'stories:l_murka_b', topic: 'chat', villager: 'villagers:murka', when: { flag: 'stories:murka_b' }, lines: ['[wink] Говорят, ночью у лавки починилась ступенька. Не знаешь, случайно, кто, мрр?', '[happy] Пункт третий устава: второй ключ не терять. Он один такой. Как и ты.'] },
+  { id: 'stories:g_murka_a', topic: 'greet', villager: 'villagers:murka', when: { flag: 'stories:murka_a' }, lines: ['[happy] А, {player}. Садись. Молча. Чай там. Рада. Мрр.'] },
+  { id: 'stories:g_murka_b', topic: 'greet', villager: 'villagers:murka', when: { flag: 'stories:murka_b' }, lines: ['[wink] Тс-с, {player}. Делай вид, что мы говорим о погоде. Дует, мрр?'] },
+
+  { id: 'stories:l_syrok_1', topic: 'chat', villager: 'villagers:syrok', when: { flag: 'stories:syrok_1' }, lines: ['[thinking] Капитан сегодня не в духе: я трижды переписал ему погоду, пи.'] },
+  { id: 'stories:l_syrok_2', topic: 'chat', villager: 'villagers:syrok', when: { flag: 'stories:syrok_2' }, lines: ['[worried] Каждый гудок на горизонте: вдруг это ответ? Писать стало некогда, пи.'] },
+  { id: 'stories:l_syrok_a', topic: 'chat', villager: 'villagers:syrok', when: { flag: 'stories:syrok_a' }, lines: ['[joy] В библиотеке мою книгу поставили между двумя толстыми! Она там не стесняется, пи.', '[thinking] Начал второй роман. Решил написать сперва конец: с ними, оказывается, весело.'] },
+  { id: 'stories:l_syrok_b', topic: 'chat', villager: 'villagers:syrok', when: { flag: 'stories:syrok_b' }, lines: ['[happy] Уже сорок семь концовок! В одной капитан стал чайкой. Убедительно, пи.', '[love] Брат прислал свою. Там капитан обходит дом и находит меня у двери.'] },
+  { id: 'stories:g_syrok_a', topic: 'greet', villager: 'villagers:syrok', when: { flag: 'stories:syrok_a' }, lines: ['[joy] {player}! Позволь автограф! Я тренировался, пи!'] },
+  { id: 'stories:g_syrok_b', topic: 'greet', villager: 'villagers:syrok', when: { flag: 'stories:syrok_b' }, lines: ['[happy] {player}! А какой конец сегодня у тебя? Они ведь меняются от погоды, пи.'] },
+]

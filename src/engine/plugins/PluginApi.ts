@@ -1,3 +1,4 @@
+import type { WorldGenContext } from '../world/WorldGen'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -289,6 +290,11 @@ export interface PluginApi {
     regenerate(seed?: number): Promise<void>
     /** Debounced regenerate (use from config sliders). */
     regenerateSoon(): void
+    /**
+     * Run generator steps as they went for this island, on paper: same seed and settings, nothing written
+     * to the world. For what generation knew and the blocks don't tell (a loaded island isn't generated).
+     */
+    sketch(run: (ctx: WorldGenContext) => void): WorldGenContext
     /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
     readonly voxels: VoxelWorld
   }

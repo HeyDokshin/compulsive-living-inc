@@ -77,18 +77,12 @@ function hashString(s: string): number {
   return h >>> 0
 }
 
-/** Run all enabled steps in order on a freshly reset world. A failing step is reported and skipped. */
-export async function generateWorld(
-  world: VoxelWorld,
-  steps: WorldGenStep[],
-  opts: GenerateOptions,
-  log: (...args: unknown[]) => void = () => {},
-): Promise<GenerateReport> {
-  const t0 = performance.now()
+/** What generator steps work with, on a freshly reset world. */
+export function genContext(world: VoxelWorld, opts: GenerateOptions, log: (...args: unknown[]) => void = () => {}): WorldGenContext {
   world.reset(opts.chunksX, opts.chunksZ, opts.height)
   const sizeX = world.sizeX
   const sizeZ = world.sizeZ
-  const ctx: WorldGenContext = {
+  return {
     seed: opts.seed,
     sizeX,
     sizeZ,
@@ -108,7 +102,17 @@ export async function generateWorld(
     index: (x, z) => x + z * sizeX,
     log,
   }
+}
 
+/** Run all enabled steps in order on a freshly reset world. A failing step is reported and skipped. */
+export async function generateWorld(
+  world: VoxelWorld,
+  steps: WorldGenStep[],
+  opts: GenerateOptions,
+  log: (...args: unknown[]) => void = () => {},
+): Promise<GenerateReport> {
+  const t0 = performance.now()
+  const ctx = genContext(world, opts, log)
   const report: GenerateReport = { ms: 0, steps: [] }
   const ordered = steps.filter((s) => s.enabled !== false).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
   for (const step of ordered) {

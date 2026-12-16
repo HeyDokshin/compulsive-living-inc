@@ -230,6 +230,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       surfaceY: (x, z) => game.world.surfaceY(x, z),
       regenerate: (seed) => game.world.regenerate(seed),
       regenerateSoon: () => game.world.regenerateSoon(),
+      sketch: (run) => game.world.sketch(run),
       get voxels() {
         return game.world.voxels
       },

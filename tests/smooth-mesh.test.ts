@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import JSON5 from 'json5'
 import { buildSmoothGeometry, softenNormals } from '../src/engine/models/smoothMesh'
 import { parseLayers } from '../src/engine/models/voxelModel'
 
@@ -58,6 +59,26 @@ describe('smooth meshes for round characters', () => {
     )
     const e = buildSmoothGeometry(ear, [0, 0, 0], opts)
     expect(e.max[1]).toBeGreaterThan(3)
+  })
+})
+
+describe('normals of every model shipped', () => {
+  it('are never zero: one would turn the whole picture black', () => {
+    const files = import.meta.glob<string>('../content/**/models.json5', { query: '?raw', import: 'default', eager: true })
+    const bad: string[] = []
+    for (const text of Object.values(files))
+      for (const m of JSON5.parse(text) as Array<{ id: string; layers?: string[][]; palette: Record<string, string>; round?: typeof opts }>) {
+        if (!m.round || !m.layers) continue
+        // as it stands on the island (ModelLibrary: thin parts are kept)
+        const { normal } = buildSmoothGeometry(parseLayers(m.layers, m.palette), [0, 0, 0], { ...m.round, keep: 0.62 })
+        for (let i = 0; i < normal.length; i += 3) {
+          if (Math.abs(Math.hypot(normal[i]!, normal[i + 1]!, normal[i + 2]!) - 1) > 1e-3) {
+            bad.push(m.id)
+            break
+          }
+        }
+      }
+    expect(bad).toEqual([])
   })
 })
 

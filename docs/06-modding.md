@@ -57,7 +57,8 @@ my_mod/
 | `decor:pieces`, `crafting:recipes` | поделки (каждый вариант становится предметом) и рецепты |
 | `collection:species` | рыбы, насекомые, окаменелости |
 | `garden:species`, `nature:trees` | цветы и деревья |
-| `villagers:villagers`, `villagers:personalities`, `villagers:lines` | жители, характеры, реплики |
+| `villagers:villagers`, `villagers:personalities`, `villagers:lines`, `villagers:moods`, `villagers:questions`, `villagers:requests` | жители, характеры, реплики, настроения, вопросы с тремя ответами, просьбы |
+| `stories:arcs`, `stories:chapters` | истории соседей и их главы |
 | `shop:shelves`, `economy:market` | полки лавки и цены дня |
 | `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | задания, достижения, награды, проекты |
 | `events:calendar`, `events:guests` | праздники и гости |
@@ -83,7 +84,7 @@ export default definePlugin({
 
 Всё, что умеет `api`, — в [05-plugins.md](05-plugins.md). Интерфейс без JSX: `h('div', {}, 'текст')` из `@sdk`. Внутри репозитория типы работают и в `.js` (`// @ts-check`, `npm run typecheck` проверяет `mods/`); свои компоненты и события объявляйте в `types.d.ts` мода.
 
-`@sdk` экспортирует: `definePlugin`, `z`, `h`, `Fragment`, хуки (`useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`), сигналы (`signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`), `ui` (кнопки, слоты, диалоги), `voiceBlip`, `findPath`, `lineWalkable` (прямая проходимость для срезания углов пути), `deepMerge`, `downloadFile`, `JSON5`, `SDK_VERSION`, счёт ингредиентов (`matches`, `have`, `plan`, `tally` — общий для верстака и кухни), `pickDaily` (один и тот же выбор на весь день), `t`, `locale`, `registerStrings` (тексты на ru/en).
+`@sdk` экспортирует: `definePlugin`, `z`, `h`, `Fragment`, хуки (`useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`), сигналы (`signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`), `ui` (кнопки, слоты, диалоги), `voiceBlip`, `findPath`, `lineWalkable` (прямая проходимость для срезания углов пути), `deepMerge`, `downloadFile`, `JSON5`, `SDK_VERSION`, счёт ингредиентов (`matches`, `have`, `plan`, `tally` — общий для верстака и кухни), `pickDaily` (один и тот же выбор на весь день), `hash01` (число 0…1 от зерна, дня и строки), `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `jitter` (поиск мест на острове: мыс, пруд, роща…), `t`, `locale`, `registerStrings` (тексты на ru/en).
 
 ## Правила
 

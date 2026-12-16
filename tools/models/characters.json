@@ -148,5 +148,36 @@
     "bodyX": 0.39,
     "spread": 12,
     "midY": 0.08
+  },
+  "frog": {
+    "src": "incoming/Meshy_AI_Cozy_Frog_Game_Lowpoly_20261216_texture_remesh_tri.glb",
+    "hip": 0.42,
+    "neck": 1.1,
+    "armZ": 0.97,
+    "armY": 0.03,
+    "shoulder": 0.31,
+    "wrist": 0.71,
+    "leg": 0.17,
+    "legR": 0.18,
+    "armR": 0.17,
+    "bodyX": 0.42,
+    "spread": 14,
+    "midY": 0.02
+  },
+  "bear": {
+    "src": "incoming/Meshy_AI_Teddy_Tinkerer_Game_Lowpoly_20261216_texture_remesh_tri.glb",
+    "hip": 0.47,
+    "neck": 1.22,
+    "armZ": 1.1,
+    "armY": 0.04,
+    "shoulder": 0.31,
+    "wrist": 0.73,
+    "leg": 0.18,
+    "legR": 0.19,
+    "armR": 0.17,
+    "bodyX": 0.41,
+    "spread": 14,
+    "midY": 0.02,
+    "skirt": 0.4
   }
 }

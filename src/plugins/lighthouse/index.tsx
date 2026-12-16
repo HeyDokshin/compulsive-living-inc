@@ -11,7 +11,7 @@
  * generated island (places.ts) and kept with it. Nothing waits for a date or a lucky roll: quests
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
-import { definePlugin, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { Atlas } from './atlas'
 import {
   hintCircles,
@@ -25,7 +25,6 @@ import {
   type Reward,
   type Saved,
 } from './defs'
-import { PLACE_KINDS, PlaceFinder, jitter, type IslandMap } from './places'
 import './strings'
 import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled } from './story'
 
@@ -259,34 +258,13 @@ export default definePlugin({
     })
 
     // --- places: the lighthouse on the cape, the finds around the island ---------------------------------
-    const islandMap = (): IslandMap => {
-      const w = api.world
+    const spots = (component: 'tree' | 'flower') => [...api.entities.world.with(component, 'transform')].map((e) => e.transform)
+    const map = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      const cells = (component: 'tree' | 'flower') => {
-        const set = new Set<number>()
-        for (const e of api.entities.world.with(component, 'transform')) set.add(Math.floor(e.transform.z) * w.sizeX + Math.floor(e.transform.x))
-        return set
-      }
-      const trees = cells('tree')
-      const flowers = cells('flower')
-      const inside = (x: number, z: number) => x >= 0 && z >= 0 && x < w.sizeX && z < w.sizeZ
-      const kind = (x: number, z: number) => (inside(x, z) ? (water?.kindAt(x, z) ?? null) : 'sea')
-      return {
-        sizeX: w.sizeX,
-        sizeZ: w.sizeZ,
-        water: kind,
-        land: (x, z) => {
-          if (!inside(x, z) || kind(x, z)) return null
-          const y = w.surfaceY(x, z)
-          return y > 0 ? y : null
-        },
-        sand: (x, z) => inside(x, z) && w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:sand',
-        tree: (x, z) => trees.has(z * w.sizeX + x),
-        flower: (x, z) => flowers.has(z * w.sizeX + x),
-      }
+      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
     }
     let finder: PlaceFinder | null = null
-    const placeFinder = () => (finder ??= new PlaceFinder(islandMap(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))
+    const placeFinder = () => (finder ??= new PlaceFinder(map(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))
     api.events.on('world:generated', () => (finder = null))
 
     const siteLighthouse = (): Cell | null => {

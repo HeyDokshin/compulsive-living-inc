@@ -3,6 +3,7 @@
 //   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker }
 //   layer    floor (furniture) · rug (under furniture) · top (on a table) · wall (hangs on a wall, indoors)
 //   surface  tables: height of the top in blocks       indoor  only inside your house
+//   unique   given once by someone (a story): not sold, not in letters, no rare patterns
 {
   entries: [
     {

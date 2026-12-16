@@ -1,6 +1,7 @@
 // What the workbench makes. `piece` = a decor piece (you pick its color), `item` = a plain item.
 // Ingredients name an item or a tag (#garden:flowers = any flower).
-// learned: start — known from the beginning; card — learned from a recipe card (sold in the shop).
+// learned: start — known from the beginning; card — learned from a recipe card (sold in the shop);
+// shared — only whoever shares it teaches it (the neighbours' stories).
 {
   entries: [
     { id: 'crafting:bench', piece: 'decor:bench', ingredients: [{ item: 'core:wood', count: 4 }], learned: 'start' },

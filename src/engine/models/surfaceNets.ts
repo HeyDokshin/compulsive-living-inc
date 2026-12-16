@@ -94,7 +94,9 @@ export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: nu
           gy += (sample(sx, sy + 1, sz) - sample(sx, sy - 1, sz)) * w
           gz += (sample(sx, sy, sz + 1) - sample(sx, sy, sz - 1)) * w
         }
-        const gl = Math.hypot(gx, gy, gz) || 1
+        // a thin part fading evenly both ways has no side: it looks up (a zero normal is NaN in the light, and bloom spreads that over the screen)
+        if (Math.hypot(gx, gy, gz) < 1e-9) gy = -1
+        const gl = Math.hypot(gx, gy, gz)
         vert[cell(x, y, z)] = out.position.length / 3
         out.position.push(x + px, y + py, z + pz)
         out.normal.push(-gx / gl, -gy / gl, -gz / gl)
@@ -164,7 +166,8 @@ export function surfaceNets(g: NetsGrid, keepQuad?: (x: number, y: number, z: nu
       const x = N[v * 3]! + (acc[v * 3]! / fl - N[v * 3]!) * faceK
       const y = N[v * 3 + 1]! + (acc[v * 3 + 1]! / fl - N[v * 3 + 1]!) * faceK
       const z = N[v * 3 + 2]! + (acc[v * 3 + 2]! / fl - N[v * 3 + 2]!) * faceK
-      const l = Math.hypot(x, y, z) || 1
+      const l = Math.hypot(x, y, z)
+      if (l < 1e-9) continue
       N[v * 3] = x / l
       N[v * 3 + 1] = y / l
       N[v * 3 + 2] = z / l

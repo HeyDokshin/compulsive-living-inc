@@ -30,6 +30,8 @@ export interface PieceDef extends RegistryEntry {
   surface: number
   /** Only inside rooms (wall pieces). */
   indoor: boolean
+  /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
+  unique: boolean
   glow?: { color: string; size: number; y: number; flicker: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
   sound?: { id: string; every: number; jitter: number }
@@ -97,6 +99,7 @@ const PieceSchema = z.looseObject({
   layer: z.enum(['floor', 'rug', 'top', 'wall']).default('floor'),
   surface: z.number().min(0).max(2).default(0),
   indoor: z.boolean().default(false),
+  unique: z.boolean().default(false),
   glow: z.object({ color: z.string(), size: z.number().default(2), y: z.number().default(1), flicker: z.boolean().default(false) }).optional(),
   sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
   variants: z.array(z.object({ id: z.string(), name: z.string().default(''), palette: z.record(z.string(), z.string()).default({}) })).min(1),
@@ -169,14 +172,14 @@ export default definePlugin({
             model: piece.model,
             palette: v.palette,
             price: piece.price,
-            tags: ['decor:pieces'],
+            tags: piece.unique ? ['decor:pieces', 'decor:unique'] : ['decor:pieces'],
             held: { tilt: 0, scale: 0.7 },
             ground: { lie: false, parcel: true },
           })
         }
         // rare versions: the same piece with a pattern over it (hidden from shops; found by luck)
         for (const v of piece.variants)
-          for (const pat of patterns.all()) {
+          for (const pat of piece.unique ? [] : patterns.all()) {
             const id = rareItemId(piece.id, v.id, pat.id)
             byItem.set(id, { piece, variant: v, pattern: pat })
             if (items.has(id)) continue
@@ -211,7 +214,7 @@ export default definePlugin({
     }
     api.hooks.tap('items:fresh', (id) => {
       const what = byItem.get(id)
-      if (!what || what.pattern) return id
+      if (!what || what.pattern || what.piece.unique) return id
       const pat = roll()
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)

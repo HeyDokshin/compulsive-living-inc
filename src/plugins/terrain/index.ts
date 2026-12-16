@@ -5,7 +5,7 @@
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
 import { definePlugin, type PluginApi, type SurfaceRect } from '@sdk'
-import { Config, connect, ponds, rivers, seaBedY, seaRing, shape, tileRects, surface, voxels, waterKindAt, type TerrainData, type WaterKind } from './gen'
+import { Config, connect, ponds, rivers, seaBedY, seaRing, shape, tileRects, surface, td, voxels, waterKindAt, type TerrainData, type WaterKind } from './gen'
 
 export type { TerrainData, WaterKind } from './gen'
 
@@ -110,14 +110,23 @@ export default definePlugin({
       description: 'Remember island stats for the `island` command',
       run: (ctx) => void (last = ctx.data.terrain as TerrainData | undefined),
     })
+    /** A loaded island wasn't generated now: where its rivers and ponds are is worked out again from its seed. */
+    const known = (): TerrainData =>
+      (last ??= td(
+        api.world.sketch((ctx) => {
+          shape(ctx, cfg)
+          rivers(ctx, cfg)
+          ponds(ctx, cfg)
+        }),
+      ))
     const liquids = api.registry('blocks')
     api.services.provide('terrain:water', {
       kindAt: (x, z) => {
-        if (!last || x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
+        if (x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
         const y = api.world.surfaceY(x, z)
         // surfaceY is the first air above the top solid block; water sits on top of it
         if (!liquids.isTagged(api.world.getBlock(x, y, z), '#core:liquid')) return null
-        return waterKindAt(last, x + z * api.world.sizeX)
+        return waterKindAt(known(), x + z * api.world.sizeX)
       },
     })
 

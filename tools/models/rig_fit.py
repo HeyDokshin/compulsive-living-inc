@@ -256,6 +256,8 @@ A = ss(ax, sx - 0.07, sx + 0.07) * (1 - ss(off, ar, ar * 1.35))
 # past the body's edge everything at arm height is arm (hands may drift off the axis)
 A = np.maximum(A, ss(ax, C['bodyX'], C['bodyX'] + 0.04) * (1 - ss(np.abs(z - arm_z), ar, ar * 1.2)) * (1 - ss(y, arm_y + ar, arm_y + ar * 1.3)))
 H = ss(z, neck - 0.04, neck + 0.06)
+# a thick sleeve reaches above the neck line: past the body's edge it is still arm, not head
+H = H * (1 - ss(ax, C['bodyX'] - 0.04, C['bodyX'] + 0.04) * (1 - ss(z, arm_z + ar * 1.2, arm_z + ar * 1.5)))
 A = A * (1 - H)
 rest = 1 - A
 # the torso up the spine

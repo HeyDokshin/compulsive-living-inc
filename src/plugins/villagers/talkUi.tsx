@@ -1,7 +1,10 @@
-/** A conversation with a villager: chat, gifts, requests, and the talk about moving away. */
-import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
-import type { PersonalityDef, VillagerDef, VillagersConfig, VillagerState } from './index'
-import { fill, giftTaste, hearts, MAX_POINTS, pickLine, type LineDef } from './talk'
+/**
+ * A conversation with a villager: chat, their question of the day (three answers), gifts, requests,
+ * the talk about moving away, and whatever other plugins add (`villagers:choices`: their story).
+ */
+import { hash01, pickDaily, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
+import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
 
 interface Props {
   api: PluginApi
@@ -11,7 +14,11 @@ interface Props {
   touch: () => void
   defs: RegistryView<VillagerDef>
   personalities: RegistryView<PersonalityDef>
+  situation: (v: VillagerDef, r: Resident) => Situation
+  raining: () => boolean
   lines: RegistryView<LineDef & RegistryEntry>
+  questions: RegistryView<QuestionDef>
+  requests: RegistryView<RequestDef>
   photoId: (v: VillagerDef) => string
 }
 
@@ -30,29 +37,26 @@ export function Talk(props: Props) {
 
   const say = (topic: string, extra: Record<string, string | number> = {}) => {
     if (!v || !r) return '…'
-    const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
     const others = Object.keys(props.state.value.residents).filter((id) => id !== v.id)
     const other = props.defs.get(others[Math.floor(Math.random() * others.length)] ?? '')?.name ?? 'кто-то'
-    const line = pickLine(
-      props.lines.all(),
-      topic,
-      { personality: v.personality, hour: api.time.hour, raining: w?.precipitation === 'rain', hearts: hearts(r.points), season: api.time.season },
-      Math.random,
-    )
-    return fill(line ?? '…', {
+    return tell(pickLine(props.lines.all(), topic, { ...props.situation(v, r), raining: props.raining() }, Math.random) ?? '…', { other, ...extra })
+  }
+  /** Their words with the names filled in. */
+  const tell = (line: string, extra: Record<string, string | number> = {}) => {
+    if (!v || !r) return '…'
+    return fill(line, {
       name: v.name,
       phrase: v.phrase,
       animal: v.animal,
       player: api.session.player || cfg.playerName,
-      other,
-      a: v.she ? 'а' : '',
+      ...endings(v.she),
       hearts: hearts(r.points),
       ...extra,
     })
   }
   const add = (n: number) => {
     if (!r) return
-    r.points = Math.max(0, Math.min(MAX_POINTS, r.points + n))
+    r.points = befriend(r.points, n)
     props.touch()
   }
 
@@ -69,9 +73,36 @@ export function Talk(props: Props) {
     return first
   })
   const [mode, setMode] = useState<'talk' | 'gift'>('talk')
+  /** The question they are waiting for an answer to. */
+  const [question, setQuestion] = useState<QuestionDef | null>(null)
   if (!npc || !v || !r || !actor) return null
   const h = hearts(r.points)
 
+  const req = r.request
+  const wanted = req?.id ? props.requests.get(req.id) : undefined
+  /** What they give for what they asked: said before, so it's clear what it's for. */
+  const rewardText = (q: RequestDef) =>
+    [
+      q.reward.item && `${items.get(q.reward.item)?.name ?? q.reward.item}${(q.reward.count ?? 1) > 1 ? ` ×${q.reward.count}` : ''}`,
+      q.reward.bells && `${q.reward.bells.toLocaleString('ru-RU')} 🪙`,
+    ]
+      .filter(Boolean)
+      .join(', ')
+  const bring = () => {
+    if (!wanted || inv.count(actor, wanted.item) < wanted.count) return
+    inv.remove(actor, wanted.item, wanted.count)
+    r.request = null
+    r.helped = wanted.item
+    add(cfg.requestPoints)
+    if (wanted.reward.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(wanted.reward.bells)
+    if (wanted.reward.item) {
+      const left = inv.add(actor, wanted.reward.item, wanted.reward.count ?? 1, { quiet: true })
+      if (left && actor.transform) inv.spawnDrop(wanted.reward.item, left, actor.transform.x, actor.transform.y, actor.transform.z)
+    }
+    api.events.emit('villagers:helped', { id: v.id, item: wanted.item })
+    setText(`${say('request_thanks', { item: items.get(wanted.item)?.name ?? wanted.item })} (+${rewardText(wanted)})`)
+    setMode('talk')
+  }
   const reward = () => {
     const [lo, hi] = cfg.requestBells
     const bells = Math.round((lo + Math.random() * (hi - lo)) / 10) * 10
@@ -80,8 +111,12 @@ export function Talk(props: Props) {
   }
   const give = (id: string) => {
     const name = items.get(id)?.name ?? id
-    const req = r.request
-    const asked = !!req && items.isTagged(id, req.tag) // what they asked for is not a gift
+    if (wanted?.item === id) {
+      // what they asked for is not a gift: all of it at once
+      if (inv.count(actor, id) >= wanted.count) return bring()
+      return setText(say('request_waiting', { request: wanted.label }))
+    }
+    const asked = !!req?.tag && items.isTagged(id, req.tag)
     if (!asked && r.giftDay === today && r.gifts >= cfg.giftsPerDay) return setText(say('gift_full'))
     if (inv.remove(actor, id, 1) < 1) return
     if (asked) {
@@ -122,7 +157,7 @@ export function Talk(props: Props) {
       const pieces = api.services
         .get('decor:pieces')
         .all()
-        .filter((p) => p.price > 0)
+        .filter((p) => p.price > 0 && !p.unique)
       const p = pieces[Math.floor(Math.random() * pieces.length)]
       const variant = p?.variants[Math.floor(Math.random() * p.variants.length)]
       if (p && variant) {
@@ -136,22 +171,44 @@ export function Talk(props: Props) {
   }
   // a chat; now and then they let slip what they adore or can't stand (once they know you a little)
   const chat = () => {
+    // once a day, when there is something they'd like to ask
+    if (r.askDay !== today && hash01(api.world.seed, today, `${v.id}:ask`, 0) < cfg.questionChance) {
+      const q = pickDaily(questionsFor(props.questions.all(), v, r.answers ?? {}), 1, api.world.seed, today, `${v.id}:question`)[0]
+      if (q) {
+        setQuestion(q)
+        return setText(tell(q.text))
+      }
+    }
     const fancy = Math.random() < 0.5 ? v.favourite : v.hated
     if (fancy && h >= 1 && Math.random() < cfg.hintChance) return setText(say(fancy === v.favourite ? 'hint_favourite' : 'hint_hated', { fancy: fancy.label }))
     setText(say('chat'))
   }
+  const reply = (q: QuestionDef, a: Answer) => {
+    r.askDay = today
+    r.answers = { ...r.answers, [q.id]: a.fit }
+    add(cfg.answerPoints[a.fit])
+    setQuestion(null)
+    setText(tell(a.reply))
+  }
   const ask = () => {
-    if (r.request) return setText(say('request_waiting', { request: r.request.label }))
-    if (r.requestDay === today || Math.random() > cfg.requestChance) {
+    if (req) return setText(say('request_waiting', { request: req.label }))
+    const wish = pickDaily(
+      props.requests.all().filter((q) => items.has(q.item) && (!q.villager || q.villager === v.id) && (!q.personality || q.personality === v.personality)),
+      1,
+      api.world.seed,
+      today,
+      `${v.id}:request`,
+    )[0]
+    // the same all day: asking again changes nothing
+    if (!wish || r.requestDay === today || hash01(api.world.seed, today, `${v.id}:wish`, 0) > cfg.requestChance) {
       r.requestDay = today
       props.touch()
       return setText(say('request_none'))
     }
-    const req = cfg.requests[Math.floor(Math.random() * cfg.requests.length)]!
-    r.request = req
+    r.request = { id: wish.id, label: wish.label }
     r.requestDay = today
     props.touch()
-    setText(say('request_ask', { request: req.label }))
+    setText(`${tell(wish.text)} (За это: ${rewardText(wish)})`)
   }
 
   const gifts = [
@@ -177,32 +234,41 @@ export function Talk(props: Props) {
           </ui.Grid>
         )}
         <ui.Choices
+          even={!!question || leaving}
           items={
-            leaving
-              ? [
-                  [
-                    'Оставайся!',
-                    () => {
-                      r.leaving = -1
-                      add(10)
-                      setText(say('stay'))
-                    },
-                  ],
-                  [
-                    'Удачи на новом месте',
-                    () => {
-                      r.leaving = today + 1
-                      props.touch()
-                      setText(say('farewell'))
-                    },
-                  ],
-                ]
-              : [
-                  mode === 'gift' ? ['Назад', () => setMode('talk')] : ['Поболтать', chat],
-                  mode === 'talk' && gifts.length > 0 && ['Подарить', () => setMode('gift')],
-                  mode === 'talk' && [r.request ? `Принёс ${r.request.label}?` : 'Помочь чем-нибудь?', ask],
-                  ['Пока!', () => api.ui.close()],
-                ]
+            question
+              ? pickDaily(question.answers, question.answers.length, api.world.seed, today, question.id).map((a): [string, () => void] => [
+                  tell(a.text),
+                  () => reply(question, a),
+                ])
+              : leaving
+                ? [
+                    [
+                      'Оставайся!',
+                      () => {
+                        r.leaving = -1
+                        add(10)
+                        setText(say('stay'))
+                      },
+                    ],
+                    ['Решать тебе, я пойму', () => setText(say('leaving_think'))],
+                    [
+                      'Удачи на новом месте',
+                      () => {
+                        r.leaving = today + 1
+                        props.touch()
+                        setText(say('farewell'))
+                      },
+                    ],
+                  ]
+                : [
+                    mode === 'gift' ? ['Назад', () => setMode('talk')] : ['Поболтать', chat],
+                    ...(mode === 'talk' ? api.hooks.run('villagers:choices', [], { id: v.id, npc }) : []),
+                    mode === 'talk' && !!wanted && inv.count(actor, wanted.item) >= wanted.count && [`Отдать ${wanted.label}`, bring],
+                    mode === 'talk' && gifts.length > 0 && ['Подарить', () => setMode('gift')],
+                    mode === 'talk' && [req ? 'Что принести?' : 'Помочь чем-нибудь?', ask],
+                    ['Пока!', () => api.ui.close()],
+                  ]
           }
         />
       </ui.Dialogue>

@@ -2,8 +2,10 @@
 [
   // Skinned residents (content/villagers/models/*.glb, made by tools/models/rig_fit.py): they play the player's clips.
   { id: 'villagers:bublik', skinned: { height: 1.45, light: 'villagers:bublik_light', clipsFrom: 'player:boy' } },
+  { id: 'villagers:gvozdik', skinned: { height: 1.52, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy' } },
   { id: 'villagers:iriska', skinned: { height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy' } },
   { id: 'villagers:kolyuchka', skinned: { height: 1.42, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy' } },
+  { id: 'villagers:kuvshinka', skinned: { height: 1.36, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy' } },
   { id: 'villagers:ponchik', skinned: { height: 1.45, light: 'villagers:ponchik_light', clipsFrom: 'player:boy' } },
   // 1. Rabbit: wide plush cheeks, tall cupped ears with pink inner hollows, glossy nose, animal ω smile
   {

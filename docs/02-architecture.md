@@ -63,7 +63,7 @@ src/
     core/          игрок, инвентарь, предметы, взаимодействие
     nature/        деревья (и на островках), цветы, камни, раскопки
     fishing/  bugs/  museum/  shop/  crafting/
-    housing/  villagers/  weather/  quests/  events/
+    housing/  villagers/  stories/  weather/  quests/  events/
 content/
   core/            blocks.json5, items.json5, recipes.json5 ...
   <pack-id>/       любой пакет контента

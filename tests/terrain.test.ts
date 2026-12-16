@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { mainland } from '../src/engine/world/siteRules'
-import { generateWorld, type WorldGenStep } from '../src/engine/world/WorldGen'
+import { genContext, generateWorld, type WorldGenStep } from '../src/engine/world/WorldGen'
 import {
   Config,
   connect,
@@ -13,6 +13,7 @@ import {
   shape,
   surface,
   voxels,
+  waterKindAt,
   type TerrainData,
 } from '../src/plugins/terrain/gen'
 
@@ -146,5 +147,21 @@ describe('terrain island', () => {
     fillEnclosedWater(ring, 5, 5)
     expect(ring[12]).toBe(1)
     expect(ring[0]).toBe(0)
+  })
+})
+
+describe('water after a load', () => {
+  it('is the same river, pond and sea worked out again from the seed, without generating the island', async () => {
+    for (const seed of [7, 4242]) {
+      const { world, data } = await island(seed)
+      const ctx = genContext(new VoxelWorld(), { seed, chunksX: 8, chunksZ: 8, height: 32, tier: 2 })
+      shape(ctx, cfg)
+      rivers(ctx, cfg)
+      ponds(ctx, cfg)
+      const again = ctx.data.terrain as TerrainData
+      const kinds = (t: TerrainData) => Array.from({ length: world.sizeX * world.sizeZ }, (_, i) => waterKindAt(t, i))
+      expect(kinds(again)).toEqual(kinds(data))
+      expect(new Set(kinds(again)).size).toBe(3)
+    }
   })
 })
