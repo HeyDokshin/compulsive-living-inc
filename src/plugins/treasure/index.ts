@@ -159,7 +159,7 @@ export default definePlugin({
 
     api.registry('interactions').register({
       id: 'treasure:dig',
-      tool: '#core:big_shovels',
+      tool: '#core:diggers',
       entity: 'treasureSpot',
       priority: 65,
       label: 'Выкопать клад',

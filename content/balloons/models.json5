@@ -1,0 +1,41 @@
+// Balloons and the slingshot that brings them down.
+[
+  // A red balloon on its string (content/balloons/models/balloons.glb, made by tools/models/slim_glb.mjs): 1.5 blocks tall.
+  { id: 'balloons:balloon', mesh: { file: 'balloons:balloons', node: 'balloon', size: 18 } },
+  // Slingshot: a forked wooden frame, a mint leather wrap on the grip, coral bands and a brown pouch
+  {
+    id: 'balloons:slingshot',
+    scale: 0.0625,
+    palette: {"h": "#b97a4a", "k": "#8fd1b4", "b": "#f0806a", "p": "#9a6040", "s": "#b8b0a2"},
+    sdf: {
+      res: 1.8,
+      shapes: [
+        // the grip and its wrap
+        { kind: 'capsule', key: 'h', a: [3.5, 0.5, 1.5], b: [3.5, 5.0, 1.5], r: 0.62 },
+        { kind: 'capsule', key: 'k', a: [3.5, 0.9, 1.5], b: [3.5, 3.4, 1.5], r: 0.72, k: 0.1 },
+        // the fork
+        { kind: 'capsule', key: 'h', a: [3.5, 4.6, 1.5], b: [1.4, 8.8, 1.5], r: 0.56, r2: 0.5, k: 0.45 },
+        { kind: 'capsule', key: 'h', a: [3.5, 4.6, 1.5], b: [5.6, 8.8, 1.5], r: 0.56, r2: 0.5, k: 0.45 },
+        // bands tied round the tips, down to the pouch with a pebble in it
+        { kind: 'ellipsoid', key: 'b', at: [1.5, 8.2, 1.5], r: [0.68, 0.3, 0.68], k: 0.1 },
+        { kind: 'ellipsoid', key: 'b', at: [5.5, 8.2, 1.5], r: [0.68, 0.3, 0.68], k: 0.1 },
+        { kind: 'capsule', key: 'b', a: [1.6, 8.1, 1.2], b: [3.2, 6.1, 0.4], r: 0.16 },
+        { kind: 'capsule', key: 'b', a: [5.4, 8.1, 1.2], b: [3.8, 6.1, 0.4], r: 0.16 },
+        { kind: 'ellipsoid', key: 'p', at: [3.5, 5.9, 0.4], r: [0.85, 0.45, 0.42], k: 0.15 },
+        { kind: 'ellipsoid', key: 's', at: [3.5, 6.15, 0.45], r: [0.42, 0.36, 0.36] },
+      ],
+    },
+    layers: [
+      ['.......', '...h...', '.......'],
+      ['.......', '...k...', '.......'],
+      ['.......', '...k...', '.......'],
+      ['.......', '...k...', '.......'],
+      ['.......', '...h...', '.......'],
+      ['.......', '..hhh..', '.......'],
+      ['...p...', '.h...h.', '.......'],
+      ['.......', '.h...h.', '.......'],
+      ['.......', '.b...b.', '.......'],
+      ['.......', '.h...h.', '.......'],
+    ],
+  },
+]

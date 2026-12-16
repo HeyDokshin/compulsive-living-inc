@@ -1,7 +1,7 @@
 /**
  * The quick walk (`npm run e2e:smoke`, Chromium only, under a minute): the built game starts for a
  * test on Low, the island comes up, the player walks somewhere with a net in hand without waving it,
- * picks the shovel by its number and digs with it, and the island saves and loads back.
+ * picks the shovel by its number and digs with it, shoots a balloon down with the slingshot, and the island saves and loads back.
  * The long walks (onboarding, rooms, quality) run before a merge.
  */
 import { expect, test } from '@playwright/test'
@@ -49,7 +49,7 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
     const t = [...game.entities.world.with('player', 'transform')][0]!.transform
     return { x: Math.floor(t.x), z: Math.floor(t.z) }
   })
-  // the starting kit in the dock: shovel, axe, net, rod, watering can — 3 is the net
+  // the starting kit in the dock: shovel, axe, net, rod, watering can, big shovel, slingshot — 3 is the net
   const held = () => page.evaluate(() => game.services.get('items:inventory').held!([...game.entities.world.with('player', 'transform')][0]))
   await page.keyboard.press('Digit3')
   expect(await held()).toBe('core:net')
@@ -65,7 +65,21 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   await page.keyboard.press('KeyE')
   await page.waitForFunction(() => (globalThis as unknown as { acts: string[] }).acts.length > 0, null, { timeout: WAIT })
   // (in winter the snow on it goes first)
-  expect((await acts())[0]).toMatch(/^(tools:|snow:clear$)/)
+  expect((await acts())[0]).toMatch(/^(tools:|landscaping:(hole|shovel_refuse)$|snow:clear$)/)
+
+  // the slingshot: a balloon flying by, the key sends a pebble after it and the present is in the pockets
+  await page.keyboard.press('Digit7')
+  expect(await held()).toBe('balloons:slingshot')
+  await run(page, 'balloon spawn')
+  await page.evaluate(() => {
+    const p = [...game.entities.world.with('player', 'transform')][0]!.transform
+    for (const b of game.entities.world.with('balloon', 'transform')) Object.assign(b.transform, { x: p.x + 3, z: p.z + 2 })
+    ;(globalThis as unknown as { popped: boolean }).popped = false
+    game.events.on('balloons:claimed', () => ((globalThis as unknown as { popped: boolean }).popped = true))
+  })
+  await page.keyboard.press('KeyE')
+  await page.waitForFunction(() => (globalThis as unknown as { popped: boolean }).popped, null, { timeout: WAIT })
+  expect(await acts()).toContain('balloons:shoot')
 
   // saved and loaded: back on the island
   await page.evaluate(() => game.sessions.save())

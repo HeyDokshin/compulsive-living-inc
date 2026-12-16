@@ -2,12 +2,13 @@
  * Landscaping: paths and the shape of the land.
  * - Path kits (content/landscaping/landscaping.paths.json5) pave a cell of grass, sand or soil; the
  *   action on a path, the same kit or the big shovel in hand, lifts it and gives the kit back.
- * - The big shovel (`#core:big_shovels`, sold by Тоша) does what it is set to: digs holes, puts land on or takes it
- *   off (`terraform.ts` has the rules). What it is about to do is drawn on the cell; where it can't, red and why.
+ * - The small shovel (`#core:shovels`) digs holes where one stands level; either shovel fills them again.
+ * - The big shovel (`#core:big_shovels`, sold by Тоша) shapes the land as it is set to: puts land on or takes it
+ *   off (`terraform.ts` has the rules). What a shovel is about to do is drawn on the cell; where it can't, red and why.
  */
 import { definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
-import { isJob, SHOVEL_MODES, shovelJob, type Refusal, type ShovelMode, type Spot } from './terraform'
+import { isJob, shovelJob, TERRAFORM_MODES, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
 
 export interface PathDef extends RegistryEntry {
   name: string
@@ -46,7 +47,7 @@ const Config = z.object({
     .prefault({}),
 })
 
-const MODE_NAMES: Record<ShovelMode, string> = { hole: 'Ямка', raise: 'Насыпать', lower: 'Срыть' }
+const MODE_NAMES: Record<TerraformMode, string> = { raise: 'Насыпать', lower: 'Срыть' }
 /** Why the shovel can't. */
 const REFUSALS: Record<Refusal, string> = {
   path: 'Сначала снимите дорожку',
@@ -77,7 +78,7 @@ let original: Int16Array | null = null
 export default definePlugin({
   id: 'landscaping',
   version: '0.1.0',
-  description: 'Дорожки и большая лопата: ямки, насыпи, уступы',
+  description: 'Дорожки и лопаты: ямки, насыпи, уступы',
   dependsOn: ['items', 'tools'],
 
   setup(api) {
@@ -114,9 +115,11 @@ export default definePlugin({
     const under = new Map<string, string>()
     const key = (x: number, z: number) => `${x},${z}`
     /** What the big shovel is set to. */
-    const mode = signal<ShovelMode>('hole')
+    const mode = signal<TerraformMode>('raise')
+    const isTerraform = (m: unknown): m is TerraformMode => TERRAFORM_MODES.includes(m as TerraformMode)
     interface Saved {
       under: Array<[string, string]>
+      /** Older islands may say 'hole': that is the small shovel's now. */
       mode: ShovelMode
     }
     api.save.register<Saved>({
@@ -125,9 +128,9 @@ export default definePlugin({
       load: (d) => {
         under.clear()
         for (const [k, v] of d.under) under.set(k, v)
-        mode.value = SHOVEL_MODES.includes(d.mode) ? d.mode : 'hole'
+        mode.value = isTerraform(d.mode) ? d.mode : 'raise'
       },
-      migrate: (d) => ({ under: d as Saved['under'], mode: 'hole' }),
+      migrate: (d) => ({ under: d as Saved['under'], mode: 'raise' }),
     })
     api.events.on('world:generated', () => {
       const sx = api.world.sizeX
@@ -185,7 +188,7 @@ export default definePlugin({
       },
     })
 
-    // --- the big shovel -----------------------------------------------------------------------
+    // --- the shovels --------------------------------------------------------------------------
     const holes = api.services.get('tools:holes')
     const blocks = api.registry('blocks')
     const spot: Spot = {
@@ -201,8 +204,8 @@ export default definePlugin({
       waterBy: 0,
     }
     const wet = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
-    /** What the shovel would do there, or why it wouldn't. */
-    const jobAt = (ctx: InteractionContext) => {
+    /** What a shovel in this mode would do there, or why it wouldn't. */
+    const jobAt = (ctx: InteractionContext, m: ShovelMode) => {
       if (!outdoors() || !original) return 'hard'
       const { x, y, z } = ctx
       const t = ctx.actor.transform
@@ -228,19 +231,22 @@ export default definePlugin({
       }
       // the top level only holds things put on top; the ground level is where the sea is
       const limits = { maxUp: cfg.maxUp, maxDown: cfg.maxDown, maxHeight: api.world.topY, minHeight: api.world.ground - 1, tier: api.world.tier }
-      return shovelJob(mode.value, s, limits)
+      return shovelJob(m, s, limits)
     }
+    /** The small shovel digs holes; the big one does what it is set to. */
+    const modeFor = (ctx: InteractionContext): ShovelMode => (ctx.held && api.registry('items').isTagged(ctx.held, '#core:big_shovels') ? mode.value : 'hole')
     const does = (op: 'hole' | 'raise' | 'lower') => (ctx: InteractionContext) => {
-      const job = jobAt(ctx)
+      const job = jobAt(ctx, op === 'hole' ? 'hole' : mode.value)
       return isJob(job) && job.op === op
     }
     const stepOf = (ctx: InteractionContext) => {
-      const job = jobAt(ctx)
+      const job = jobAt(ctx, mode.value)
       return isJob(job) ? job.step : 0
     }
     const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({
       ...shovel,
+      tool: '#core:shovels',
       id: 'landscaping:hole',
       priority: 10,
       label: 'Выкопать ямку',
@@ -275,17 +281,17 @@ export default definePlugin({
     })
     interactions.register({
       id: 'landscaping:shovel_refuse',
-      tool: '#core:big_shovels',
+      tool: '#core:diggers',
       priority: -5,
       idle: true,
       label: (ctx) => {
-        const job = jobAt(ctx)
+        const job = jobAt(ctx, modeFor(ctx))
         return isJob(job) ? '' : REFUSALS[job]
       },
       sound: 'ui:close',
       particles: 'core:dust',
       run: (ctx) => {
-        const job = jobAt(ctx)
+        const job = jobAt(ctx, modeFor(ctx))
         if (!isJob(job)) api.ui.toast(`${REFUSALS[job]}.`)
       },
     })
@@ -297,18 +303,18 @@ export default definePlugin({
       const held = player && inventory().held(player)
       return !!held && api.registry('items').isTagged(held, tag)
     }
-    const setMode = (m: ShovelMode) => {
+    const setMode = (m: TerraformMode) => {
       if (mode.value === m) return
       mode.value = m
       api.audio.play('ui:click')
       lookIn = 0
     }
-    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], 'Лопата: ямка, насыпать, срыть')
+    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], 'Большая лопата: насыпать, срыть')
     api.input.on(modeKey, () => {
-      if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(SHOVEL_MODES[(SHOVEL_MODES.indexOf(mode.value) + 1) % SHOVEL_MODES.length]!)
+      if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
     })
     const showModes = signal(false)
-    const modes = SHOVEL_MODES.map((id) => ({ id, label: MODE_NAMES[id] }))
+    const modes = TERRAFORM_MODES.map((id) => ({ id, label: MODE_NAMES[id] }))
     /** Why it can't there: said when one points there for a while. */
     const why = signal<string | null>(null)
     api.ui.slot(
@@ -317,7 +323,7 @@ export default definePlugin({
         showModes.value ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
             {why.value ? <ui.Pill>{why.value}</ui.Pill> : null}
-            <ui.Modes items={modes} value={mode.value} onPick={(id) => setMode(id as ShovelMode)} hint={api.input.keyLabel(modeKey)} />
+            <ui.Modes items={modes} value={mode.value} onPick={(id) => isTerraform(id) && setMode(id)} hint={api.input.keyLabel(modeKey)} />
           </div>
         ) : null,
       { order: -10 },

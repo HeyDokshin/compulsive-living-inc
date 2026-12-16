@@ -1,0 +1,6 @@
+// Balloon bits (see content/core/particles.json5 for the format).
+[
+  // shreds of rubber and confetti when one pops
+  { id: 'balloons:pop', count: 16, colors: ['#e5483f', '#ff7a6b', '#ffd76a', '#ffffff', '#8fd1b4'], size: [0.06, 0.12], speed: [1.8, 3.2],
+    spread: 3.1, gravity: 3, drag: 1.6, life: [0.6, 1.1], radius: 0.3, spin: 7 },
+]
