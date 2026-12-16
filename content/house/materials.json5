@@ -77,6 +77,26 @@
     ],
   },
   {
+    // rough stone walling: big uneven blocks in lime mortar
+    id: 'house:masonry',
+    shading: 1,
+    occlusion: 0.8,
+    layers: [
+      { kind: 'boards', colors: ['#a89e94', '#d8cec2', '#f6eee4'], scale: 2, octaves: 5, relief: 1.1, warp: 0.02, params: { rows: 5, lengths: 3, gap: 0.14, stagger: 0.45 }, seed: 250 },
+      { kind: 'noise', colors: ['#d2c8be', '#ffffff'], scale: 7, octaves: 4, blend: 'multiply', opacity: 0.55, relief: 0.3, seed: 251 },
+    ],
+  },
+  {
+    // flagstones: wide worn slabs
+    id: 'house:flags',
+    shading: 0.9,
+    occlusion: 0.6,
+    layers: [
+      { kind: 'boards', colors: ['#bcb2a6', '#e2d8cc', '#f7f0e6'], scale: 2, octaves: 4, relief: 0.7, warp: 0.015, params: { rows: 3, lengths: 3, gap: 0.07, stagger: 0.35 }, seed: 252 },
+      { kind: 'noise', colors: ['#dcd3c8', '#ffffff'], scale: 5, octaves: 4, blend: 'multiply', opacity: 0.5, seed: 253 },
+    ],
+  },
+  {
     // panelling under the paper: upright boards with a groove
     id: 'house:panel',
     shading: 0.9,

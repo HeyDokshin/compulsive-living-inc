@@ -53,14 +53,23 @@ export function sideOf(box: RoomBox, x: number, z: number): Side | null {
 }
 
 /**
- * Is block (x, y, z) part of a wall that is cut low for the camera (`low`: the sides drawn low)? Such
+ * Is block (x, y, z) part of a wall (or of stairs along it) that is cut low for the camera (`low`: the sides drawn low)? Such
  * blocks are still solid to walk into, but clicks go through them to what is drawn behind. The floor
  * under the wall (below `floorY`) stays.
  */
-export function cutAway(box: RoomBox, floorY: number, low: ReadonlySet<Side>, x: number, y: number, z: number): boolean {
+export function cutAway(
+  box: RoomBox,
+  floorY: number,
+  low: ReadonlySet<Side>,
+  x: number,
+  y: number,
+  z: number,
+  stairs: ReadonlyArray<{ side: Side; cells: ReadonlyArray<{ x: number; z: number }> }> = [],
+): boolean {
   if (y < floorY || x < box.x0 || z < box.z0 || x >= box.x0 + box.w || z >= box.z0 + box.d) return false
   const side = sideOf(box, x, z)
-  return side !== null && low.has(side)
+  if (side !== null) return low.has(side)
+  return stairs.some((s) => low.has(s.side) && s.cells.some((c) => c.x === x && c.z === z))
 }
 
 /**

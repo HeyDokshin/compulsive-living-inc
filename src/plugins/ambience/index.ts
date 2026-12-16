@@ -46,9 +46,14 @@ const Config = z.object({
   birds: z.boolean().default(true),
   crickets: z.boolean().default(true),
   /** Music of its own in rooms: room id (or `prefix*`) → mood (home, museum, shop); other rooms play the day's. */
-  roomMusic: z
-    .record(z.string(), z.enum(['home', 'museum', 'shop']))
-    .default({ 'house:home': 'home', 'villagers:home_*': 'home', 'museum:hall': 'museum', 'shop:room': 'shop' }),
+  roomMusic: z.record(z.string(), z.enum(['home', 'museum', 'shop'])).default({
+    'house:home': 'home',
+    'house:attic': 'home',
+    'house:basement': 'home',
+    'villagers:home_*': 'home',
+    'museum:hall': 'museum',
+    'shop:room': 'shop',
+  }),
   /** How much of the outside is heard inside rooms. */
   indoors: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
 })

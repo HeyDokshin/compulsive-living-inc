@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { hatchOf, moveToWall, payment, planRoom, stairsOf, windowsOf } from '../src/plugins/house/room'
+import {
+  approach,
+  atticWell,
+  basementStairs,
+  basementWell,
+  behind,
+  moveToWall,
+  nearest,
+  onSteps,
+  payment,
+  planRoom,
+  stairsUp,
+  wayLength,
+  windowsOf,
+  type Steps,
+} from '../src/plugins/house/room'
 import { fits, topmost, type Placed } from '../src/plugins/decor/layers'
 
 describe('house room', () => {
@@ -73,30 +88,80 @@ describe('a bigger room', () => {
   })
 })
 
-describe('stairs to the attic', () => {
-  it('rise along the right-hand wall towards the back, inside the room, clear of the windows and the door', () => {
-    const p = planRoom(12, 12)
-    const { foot, steps } = stairsOf(p)
-    expect(steps).toHaveLength(3)
-    expect(steps[0]).toBe(foot)
-    for (const s of steps) expect(p.kindAt(s.x, s.z)).toBe('floor')
-    // each step higher and further back, against the wall on the right
-    for (let i = 1; i < steps.length; i++) {
-      expect(steps[i]!.h).toBeGreaterThan(steps[i - 1]!.h)
-      expect(steps[i]!.z).toBe(steps[i - 1]!.z - 1)
+describe('stairs between the floors', () => {
+  const levels = [
+    { room: planRoom(10, 10), attic: null, basement: planRoom(8, 8) },
+    { room: planRoom(12, 12), attic: planRoom(10, 8), basement: planRoom(10, 10) },
+  ]
+  const all = levels.flatMap(({ room, attic, basement }) => [
+    { p: room, st: basementWell(room, 0.75, 4) },
+    { p: basement, st: basementStairs(basement, 3, 4) },
+    ...(attic ? [{ p: room, st: stairsUp(room, 4, 5) }, { p: attic, st: atticWell(attic, 0.8, 4) }] : []), // prettier-ignore
+  ])
+  const cellsOf = (st: Steps) => [...st.cells, ...(st.landing ? [st.landing] : [])]
+
+  it('lie inside the room in a row, against a wall, with a free cell before them', () => {
+    for (const { p, st } of all) {
+      for (const c of [...cellsOf(st), st.beside]) expect(p.kindAt(c.x, c.z)).toBe('floor')
+      for (const c of cellsOf(st)) expect(p.kindAt(c.x + st.wall.x, c.z + st.wall.z)).toBe('wall')
+      const way = [st.beside, ...cellsOf(st)]
+      for (let i = 1; i < way.length; i++) expect([way[i]!.x - way[i - 1]!.x, way[i]!.z - way[i - 1]!.z]).toEqual([st.dir.x, st.dir.z])
+      // one gets to that cell: from the side that is not the wall
+      for (const c of approach(st)) expect(p.kindAt(c.x, c.z)).toBe('floor')
     }
-    expect(p.kindAt(foot.x + 1, foot.z)).toBe('wall')
-    // you can walk up to the foot from the front
-    expect(p.kindAt(foot.x, foot.z + 1)).toBe('floor')
-    const windows = windowsOf(p)
-    for (const s of steps) for (const w of windows) expect(Math.abs(s.x - w.x) + Math.abs(s.z - w.z)).toBeGreaterThan(1)
   })
 
-  it('come up through a hatch in the attic floor, by the back wall', () => {
-    const a = planRoom(10, 8)
-    const h = hatchOf(a)
-    expect(a.kindAt(h.x, h.z)).toBe('floor')
-    expect(a.kindAt(h.x, h.z - 1)).toBe('wall')
-    expect(a.kindAt(h.x - 1, h.z)).toBe('floor')
+  it('never meet each other, the door or a window that is drawn', () => {
+    const { room } = levels[1]!
+    const up = stairsUp(room, 4, 5)
+    const down = basementWell(room, 0.75, 4)
+    const key = (c: { x: number; z: number }) => `${c.x},${c.z}`
+    const cells = [...cellsOf(up), ...approach(up), ...cellsOf(down), ...approach(down)].map(key)
+    expect(new Set(cells).size).toBe(cells.length)
+    expect(cells).not.toContain(key({ x: room.door.x, z: room.door.z - 1 }))
+    const hidden = behind(up)
+    const left = windowsOf(room, hidden)
+    expect(left).toHaveLength(3)
+    for (const w of left) expect(hidden.map(key)).not.toContain(key(w))
+  })
+
+  it('go on the same way from floor to floor', () => {
+    for (const { room, attic, basement } of levels) {
+      const down = basementWell(room, 0.75, 4)
+      const below = basementStairs(basement, 3, 4)
+      expect([down.dir.x + below.dir.x, down.dir.z + below.dir.z]).toEqual([0, 0])
+      expect(down.wall).toEqual(below.wall)
+      if (!attic) continue
+      const up = stairsUp(room, 4, 5)
+      const above = atticWell(attic, 0.8, 4)
+      expect([up.dir.x + above.dir.x, up.dir.z + above.dir.z]).toEqual([0, 0])
+      expect(up.wall).toEqual(above.wall)
+    }
+  })
+
+  it('carry one evenly from the floor to the landing, and down a well', () => {
+    const at = { x: 0, y: 0, z: 0 }
+    const up = stairsUp(levels[1]!.room, 4, 5)
+    onSteps(up, 0, at)
+    expect([at.x, at.y, at.z]).toEqual([up.beside.x + 0.5, 0, up.beside.z + 0.5])
+    onSteps(up, wayLength(up), at)
+    expect([at.x, at.y, at.z]).toEqual([up.landing!.x + 0.5, 4, up.landing!.z + 0.5])
+    let last = 0
+    for (let s = 0; s <= wayLength(up); s += 0.1) {
+      onSteps(up, s, at)
+      expect(at.y - last).toBeGreaterThanOrEqual(0)
+      expect(at.y - last).toBeLessThan(0.1)
+      last = at.y
+    }
+    const down = basementWell(levels[0]!.room, 0.75, 4)
+    onSteps(down, wayLength(down), at)
+    expect(at.y).toBeLessThan(-2)
+  })
+
+  it('find things in their way the nearest free place', () => {
+    const p = levels[0]!.room
+    const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
+    expect(nearest(p.x0 + 1, p.z0 + 4, p, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 4 })
+    expect(nearest(p.x0 + 1, p.z0 + 4, p, () => false)).toBeNull()
   })
 })
