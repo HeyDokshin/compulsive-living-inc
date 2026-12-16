@@ -1,6 +1,5 @@
 /** The lighthouse story's data shapes and the saved state (shared by the plugin and the atlas). */
-import type { RegistryEntry } from '@sdk'
-import { jitter, type PlaceKind } from './places'
+import { jitter, type PlaceKind, type RegistryEntry } from '@sdk'
 import type { StoryQuest, StoryState } from './story'
 
 export interface Reward {

@@ -1,0 +1,11 @@
+// Moods villagers wake up in: the face they rest in, what shows over their head, how they greet
+// (`when: { mood }` in villagers.lines). Which one it is follows from the date and their character
+// (`moods` in villagers.personalities). A mood never opens or closes anything.
+[
+  { id: 'villagers:calm', name: 'спокойное', face: 'neutral', emotes: ['emotes:note', 'emotes:flower'] },
+  { id: 'villagers:merry', name: 'весёлое', face: 'happy', emotes: ['emotes:joy', 'emotes:note', 'emotes:clap'] },
+  { id: 'villagers:pensive', name: 'задумчивое', face: 'thinking', emotes: ['emotes:idea', 'emotes:question'] },
+  { id: 'villagers:drowsy', name: 'сонное', face: 'sleepy', emotes: ['emotes:sleepy'] },
+  { id: 'villagers:touchy', name: 'ворчливое', face: 'worried', emotes: ['emotes:question', 'emotes:surprise'] },
+  { id: 'villagers:tender', name: 'нежное', face: 'shy', emotes: ['emotes:love', 'emotes:shy', 'emotes:flower'] },
+]

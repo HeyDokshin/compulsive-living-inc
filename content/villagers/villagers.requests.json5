@@ -1,0 +1,24 @@
+// What villagers ask for: one thing by name, why they need it and what they give for it (said right
+// away). Only what can be found or made on any island on any day of the year (so no
+// fruit by name: an island has its own).
+//   personality / villager  whose request it is (neither: anyone's) · label  how they say it (accusative)
+{
+  entries: [
+    { id: 'villagers:r_branches', item: 'core:stick', count: 4, label: 'четыре палочки', text: 'У меня калитка расшаталась, {phrase}. Подпереть бы её… Принесёшь четыре палочки?', reward: { bells: 350 } },
+    { id: 'villagers:r_planks', item: 'core:wood', count: 3, label: 'три древесины', text: 'Полка упала прямо на чашки, {phrase}! Нужны три древесины, чтобы повесить её заново.', reward: { bells: 500 } },
+    { id: 'villagers:r_stones', item: 'core:stone', count: 3, label: 'три камня', text: 'Хочу выложить порожек, чтобы не носить песок домой. Найдёшь три камня, {phrase}?', reward: { bells: 450 } },
+
+    { id: 'villagers:r_sleepy', personality: 'villagers:sleepy', item: 'crafting:paint', count: 1, label: 'баночку краски', text: '[sleepy] Хочу нарисовать над кроватью ночное небо, чтобы засыпать и в пасмурные дни. Принесёшь баночку краски, {phrase}?', reward: { bells: 600 } },
+    { id: 'villagers:r_sporty', personality: 'villagers:sporty', item: 'core:stick', count: 3, label: 'три палочки', text: 'Собираю команду на эстафету, а передавать нечего! Принесёшь три палочки, {phrase}? Только чур не бежать с ними наперегонки со мной.', reward: { bells: 400 } },
+    { id: 'villagers:r_elegant', personality: 'villagers:elegant', item: 'core:shell', count: 3, label: 'три ракушки', text: 'Я задумал{a} рамку для зеркала, {phrase}. Не хватает трёх ракушек — непременно целых.', reward: { item: 'crafting:paint', count: 2 } },
+    { id: 'villagers:r_dreamy', personality: 'villagers:dreamy', item: 'core:shell', count: 2, label: 'две ракушки', text: '[shy] Хочу послушать, шепчут ли две ракушки друг с другом, {phrase}. Принесёшь мне две?', reward: { bells: 450 } },
+    { id: 'villagers:r_cheerful', personality: 'villagers:cheerful', item: 'crafting:bait', count: 2, label: 'две прикормки', text: '[joy] Устраиваю рыбий праздник! Рыбам нужно угощение, {phrase}: две прикормки — и все придут!', reward: { bells: 500 } },
+    { id: 'villagers:r_grumpy', personality: 'villagers:grumpy', item: 'nature:iron', count: 1, label: 'железо', text: 'Петля на двери скрипит. Скрипеть тут буду я, а не дверь, {phrase}. Нужен кусок железа.', reward: { bells: 700 } },
+    { id: 'villagers:r_caring', personality: 'villagers:caring', item: 'core:shell', count: 3, label: 'три ракушки', text: 'Мастерю кормушки для птиц, {phrase}. Три ракушки — и у каждой пичуги будет своя мисочка.', reward: { bells: 450 } },
+    { id: 'villagers:r_bookish', personality: 'villagers:bookish', item: 'crafting:paint', count: 1, label: 'баночку краски', text: '[thinking] На корешках книг выцвели буквы, {phrase}. Принесёшь баночку краски? Я обведу каждую.', reward: { bells: 600 } },
+    { id: 'villagers:r_shy', personality: 'villagers:shy', item: 'core:wood', count: 2, label: 'две древесины', text: '[shy] Мне бы ширму… маленькую. За ней легче думать, {phrase}. Нужны две древесины. Если не трудно.', reward: { bells: 500 } },
+    { id: 'villagers:r_foodie', personality: 'villagers:foodie', item: 'core:stone', count: 2, label: 'два камня', text: 'Лепёшки надо печь на горячих камнях, {phrase}, а у меня — сковородка! Позор. Найдёшь два камня?', reward: { bells: 450 } },
+    { id: 'villagers:r_adventurer', personality: 'villagers:adventurer', item: 'ladder:portable', count: 1, label: 'приставную лестницу', text: 'Вижу уступ — хочу наверх, {phrase}! Смастеришь приставную лестницу? Моя осталась на прошлом уступе.', reward: { bells: 900 } },
+    { id: 'villagers:r_artsy', personality: 'villagers:artsy', item: 'crafting:paint', count: 2, label: 'две баночки краски', text: 'Небо опять не того цвета, что вчера, {phrase}, а краски кончились. Принесёшь две баночки?', reward: { bells: 800 } },
+  ],
+}

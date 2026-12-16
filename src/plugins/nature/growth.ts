@@ -1,4 +1,4 @@
-/** Tree life (pure): growth stages by days, fruit regrowth, daily wood limit. */
+/** Tree life (pure): growth stages by days, a fruit a day up to three, daily wood limit. */
 
 export interface TreeState {
   kind: string
@@ -6,7 +6,7 @@ export interface TreeState {
   stage: number
   /** Fruit hanging now (0–3). */
   fruit: number
-  /** Day when fruit grows back. */
+  /** The day the next fruit grows (only ever moves on, so no day pays twice). */
   fruitDay: number
   /** Day of the next growth stage. */
   growDay: number
@@ -15,24 +15,30 @@ export interface TreeState {
   woodDay: number
   /** Blows towards felling it, today (same day as the wood). */
   cuts?: number
+  /** The last day someone shook it for a stick. */
+  stickDay?: number
+  /** Grew here by itself on an islet: gives wood, but isn't felled (its fruit would be gone for good). */
+  native?: boolean
 }
 
 export interface GrowthRules {
   /** Days per stage (sapling → young → grown). */
   daysPerStage: number
-  /** Days for fruit to grow back after shaking. */
+  /** Days a tree takes to grow one more fruit. */
   fruitDays: number
-  fruitCount: number
+  /** As many as it holds. */
+  fruitMax: number
   woodPerDay: number
 }
 
-export const DEFAULT_RULES: GrowthRules = { daysPerStage: 2, fruitDays: 3, fruitCount: 3, woodPerDay: 3 }
+export const DEFAULT_RULES: GrowthRules = { daysPerStage: 2, fruitDays: 1, fruitMax: 3, woodPerDay: 3 }
 
-export function newTree(kind: string, today: number, stage: number, bearsFruit: boolean, rules = DEFAULT_RULES): TreeState {
+/** `fruit`: how many hang on it already (a grown one that bears any). */
+export function newTree(kind: string, today: number, stage: number, fruit = 0, rules = DEFAULT_RULES): TreeState {
   return {
     kind,
     stage,
-    fruit: stage === 2 && bearsFruit ? rules.fruitCount : 0,
+    fruit: stage === 2 ? Math.min(rules.fruitMax, fruit) : 0,
     fruitDay: today + rules.fruitDays,
     growDay: today + rules.daysPerStage,
     wood: 0,
@@ -49,9 +55,13 @@ export function liveDay(t: TreeState, day: number, bearsFruit: boolean, rules = 
     if (t.stage === 2) t.fruitDay = day + rules.fruitDays
     changed = true
   }
-  if (t.stage === 2 && bearsFruit && t.fruit === 0 && day >= t.fruitDay) {
-    t.fruit = rules.fruitCount
-    changed = true
+  // counted from the date, not from how many times we were told of a day
+  if (t.stage === 2 && bearsFruit && day >= t.fruitDay) {
+    const due = 1 + Math.floor((day - t.fruitDay) / rules.fruitDays)
+    const had = t.fruit
+    t.fruit = Math.max(had, Math.min(rules.fruitMax, had + due))
+    t.fruitDay += due * rules.fruitDays
+    if (t.fruit !== had) changed = true
   }
   // a new date only: going back to a day already lived doesn't grow the wood back
   if (day > t.woodDay) {
@@ -61,13 +71,20 @@ export function liveDay(t: TreeState, day: number, bearsFruit: boolean, rules = 
   return changed
 }
 
-/** Shake: returns how many fruit fall (and schedules regrowth). */
+/** Shake: returns how many fruit fall; the next one grows `fruitDays` later (back in time: no sooner than it would have). */
 export function shake(t: TreeState, today: number, rules = DEFAULT_RULES): number {
   if (t.stage < 2 || t.fruit === 0) return 0
   const n = t.fruit
   t.fruit = 0
-  t.fruitDay = today + rules.fruitDays
+  t.fruitDay = Math.max(t.fruitDay, today + rules.fruitDays)
   return n
+}
+
+/** May a stick come down now? Once a day for a grown tree (going back in time: not again). */
+export function stickDue(t: TreeState, today: number): boolean {
+  if (t.stage < 2 || today <= (t.stickDay ?? -1)) return false
+  t.stickDay = today
+  return true
 }
 
 /** Chop: true if the tree gives wood now (limited per day). */

@@ -17,7 +17,8 @@ export interface RecipeDef extends RegistryEntry {
   item?: string
   count: number
   ingredients: Ingredient[]
-  learned: 'start' | 'card'
+  /** Known from the start, from a card (sold in the shop), or only from whoever shares it (a neighbour's story). */
+  learned: 'start' | 'card' | 'shared'
   cardPrice: number
 }
 
@@ -47,7 +48,7 @@ const RecipeSchema = z.looseObject({
   item: z.string().optional(),
   count: z.number().int().min(1).default(1),
   ingredients: z.array(z.object({ item: z.string().optional(), tag: z.string().optional(), count: z.number().int().min(1).default(1) })).min(1),
-  learned: z.enum(['start', 'card']).default('start'),
+  learned: z.enum(['start', 'card', 'shared']).default('start'),
   cardPrice: z.number().int().min(0).default(500),
 })
 

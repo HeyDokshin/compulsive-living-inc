@@ -643,6 +643,7 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
         onLine={(t) => scene?.line(t)}
       >
         <ui.Choices
+          even={line.ask.length > 2}
           items={line.ask.length ? line.ask.map((c) => [c.label, () => line.answer(c.goto)] as [string, () => void]) : [[`Дальше ▸`, () => line.answer()]]}
         />
       </ui.Dialogue>

@@ -1,4 +1,4 @@
-// Nature items. Tags: nature:saplings (can be planted), nature:rock_tools (can hit rocks).
+// Nature items. Tags: nature:saplings (can be planted), nature:away_saplings (from the islets: not sold), nature:rock_tools (can hit rocks).
 {
   entries: [
     { id: 'nature:sapling_apple', name: 'Саженец яблони', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 100,
@@ -17,11 +17,11 @@
       held: { grip: [2.5, 1, 2.5] } },
     { id: 'nature:sapling_grape', name: 'Саженец винограда', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 100,
       held: { grip: [2.5, 1, 2.5] } },
-    { id: 'nature:sapling_mango', name: 'Саженец манго', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 100,
+    { id: 'nature:sapling_mango', name: 'Саженец манго', stack: 10, model: 'nature:sapling', tags: ['nature:saplings', 'nature:away_saplings'], price: 100,
       held: { grip: [2.5, 1, 2.5] } },
-    { id: 'nature:sapling_coconut', name: 'Саженец кокоса', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 100,
+    { id: 'nature:sapling_coconut', name: 'Саженец кокоса', stack: 10, model: 'nature:sapling', tags: ['nature:saplings', 'nature:away_saplings'], price: 100,
       held: { grip: [2.5, 1, 2.5] } },
-    { id: 'nature:sapling_kiwi', name: 'Саженец киви', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 100,
+    { id: 'nature:sapling_kiwi', name: 'Саженец киви', stack: 10, model: 'nature:sapling', tags: ['nature:saplings', 'nature:away_saplings'], price: 100,
       held: { grip: [2.5, 1, 2.5] } },
     { id: 'nature:sapling_pitaya', name: 'Саженец питайи', stack: 10, model: 'nature:sapling', tags: ['nature:saplings'], price: 500,
       held: { grip: [2.5, 1, 2.5] } },

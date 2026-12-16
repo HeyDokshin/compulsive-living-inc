@@ -1,0 +1,12 @@
+// Keepsakes of the neighbours' stories: one of each, given with the last chapter. Price 0: not for
+// sale and not for giving away (they are asked about nowhere).
+[
+  { id: 'stories:copper_button', name: 'Медная пуговица', description: 'С плаща зонтичного мастера. Её оставили в залог обещания, и оно сбылось.', stack: 1, model: 'stories:copper_button', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:lost_stamp', name: 'Марка несуществующего острова', description: 'Осталась у Ириски с того самого маршрута. На картах этого острова нет.', stack: 1, model: 'stories:lost_stamp', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:first_poem', name: 'Листок из пирожка', description: '«Тесто дышит, окна спят, звёзды крошками висят». Пахнет корицей.', stack: 1, model: 'stories:first_poem', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:grandma_spoon', name: 'Бабушкина ложка', description: 'Край отгрызен. Бублику было три. Помнит все пятницы.', stack: 1, model: 'stories:grandma_spoon', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:wooden_medal', name: 'Деревянная медаль', description: 'На обороте вырезано: «За то, что рядом».', stack: 1, model: 'stories:wooden_medal', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:cloud_compass', name: 'Облачный компас', description: 'Показывает туда, где красивее. Почти всегда прав.', stack: 1, model: 'stories:cloud_compass', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:pocket_clock', name: 'Часы, которые спешат', description: 'На семь минут. Чинить нельзя.', stack: 1, model: 'stories:pocket_clock', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:last_page', name: 'Последняя страница', description: 'Слово «Конец» и клякса. Самая первая версия самой последней страницы.', stack: 1, model: 'stories:last_page', tags: ['stories:keepsakes'], price: 0 },
+]

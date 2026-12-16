@@ -9,7 +9,7 @@ import { faultAt, mainland, nearDrop, NO_GROUND, relaxSteps, ringSearch, Use, ty
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { generateWorld, type WorldGenStep } from '../src/engine/world/WorldGen'
 import { Config, connect, ponds, rivers, shape, surface, voxels } from '../src/plugins/terrain/gen'
-import { PlaceFinder } from '../src/plugins/lighthouse/places'
+import { PlaceFinder } from '../src/engine/world/places'
 
 const rules: SiteRules = { clearance: 1, edge: 1, step: 1 }
 

@@ -14,6 +14,8 @@ import { SHOP_ROOM, setupShopRoom } from './room'
 export interface ShelfDef extends RegistryEntry {
   name: string
   tag?: string
+  /** A tag of goods it never takes. */
+  exclude?: string
   items?: string[]
   count: number
   /** How many it shows at each level (0 all, −1 not yet); none: the same at every level. */
@@ -105,6 +107,7 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         tag: z.string().optional(),
+        exclude: z.string().optional(),
         items: z.array(z.string()).optional(),
         count: z.number().int().min(0).default(0),
         levels: z.array(z.number().int().min(-1)).optional(),
@@ -180,7 +183,9 @@ export default definePlugin({
             return count === null ? [] : [{ shelf, count }]
           })
           .map(({ shelf, count }) => {
-            const pool = (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : [])).filter((id) => items.has(id)).sort()
+            const pool = (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : []))
+              .filter((id) => items.has(id) && !(shelf.exclude && items.isTagged(id, shelf.exclude)))
+              .sort()
             const ids = count > 0 ? pickDaily(pool, count, api.world.seed, api.time.dayIndex, shelf.id) : pool
             return {
               shelf,

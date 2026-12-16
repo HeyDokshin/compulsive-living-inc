@@ -1,3 +1,4 @@
+import type { WorldGenContext } from '../world/WorldGen'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -216,6 +217,13 @@ export interface PluginApi {
      * batched. `part` null stands it straight. Call each frame of an animation (a tree shaking).
      */
     tilt(entity: Entity, part: string | null, x?: number, z?: number): void
+    /**
+     * Draw an entity this far from where it is (blocks; `roll`: turned over, radians — not for
+     * `instanced` models) until changed; `x` null puts it back. Only the picture: the entity stays
+     * where it is, can be used there and is saved there. Call each frame of an animation (a fruit
+     * falling out of a tree); its blob shadow waits on the ground.
+     */
+    offset(entity: Entity, x: number | null, y?: number, z?: number, roll?: number): void
     /** Every drawn face of round rigs in the scene (heads whose model has a `face`) — to paint expressions. */
     eachFace(fn: (slot: FaceSlot) => void): void
     /**
@@ -282,6 +290,11 @@ export interface PluginApi {
     regenerate(seed?: number): Promise<void>
     /** Debounced regenerate (use from config sliders). */
     regenerateSoon(): void
+    /**
+     * Run generator steps as they went for this island, on paper: same seed and settings, nothing written
+     * to the world. For what generation knew and the blocks don't tell (a loaded island isn't generated).
+     */
+    sketch(run: (ctx: WorldGenContext) => void): WorldGenContext
     /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
     readonly voxels: VoxelWorld
   }

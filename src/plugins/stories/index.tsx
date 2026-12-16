@@ -1,0 +1,667 @@
+/**
+ * Neighbours' stories (stage 33): eight villagers have something on their mind. Each story is three
+ * chapters — a talk with a choice, one thing to do, a talk that closes it and a letter — with a place
+ * of their own on the island after the first and one of two good endings, decided by what was done in
+ * the last. The next chapter is open at once; nothing waits for a date, a season or a lucky roll,
+ * wrong words cost a little friendship and never a story, and a skipped scene can be seen again in
+ * the journal.
+ *
+ * Content is data (content/stories): arcs and chapters; their talks are compiled into scenes
+ * (script.ts). The state and its rules are pure (story.ts). Villagers join in through
+ * `villagers:bond` and the `villagers:*` hooks, so neither knows the other's insides.
+ */
+import { definePlugin, islandMap, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import type { ArcDef, Cell, ChapterDef, Reward, Saved } from './defs'
+import { Journal } from './journal'
+import { closingId, openingId, scenesOf } from './script'
+import { advance, begin, close, freshArc, loadArc, progressOf, talkedWith, waysDone, type ArcState, type Circumstances, type Ending, type Fit } from './story'
+import './strings'
+
+export type { ArcDef, ChapterDef } from './defs'
+
+declare module '@sdk' {
+  interface Registries {
+    'stories:arcs': ArcDef
+    'stories:chapters': ChapterDef
+  }
+  interface Components {
+    storySpot?: { arc: string }
+  }
+  interface GameEvents {
+    /** A chapter / a whole story is over. */
+    'stories:chapter': { arc: string; chapter: string }
+    'stories:finished': { arc: string; ending: Ending }
+  }
+}
+
+const Config = z.object({
+  /** Blocks from a place that count as having come to it. */
+  near: z.number().min(1).max(10).default(3).meta({ step: 0.1 }),
+  /** Places keep at least this far from each other and from the island's middle (blocks). */
+  spacing: z.number().min(0).max(40).default(9).meta({ step: 1 }),
+  /** From this many hearts a closing talk has a word more. */
+  friendHearts: z.number().int().min(0).max(5).default(3).meta({ label: 'friend from (hearts)', step: 1 }),
+  /** Finishing a story asks the next one who has one to move in. */
+  inviteNext: z.boolean().default(true).meta({ label: 'invite the next' }),
+  /** Seconds between glints over a place one is looking for. */
+  glint: z.number().min(0.5).max(10).default(2).meta({ step: 0.1 }),
+})
+
+const RewardSchema = z.object({
+  items: z.array(z.object({ item: z.string(), count: z.number().int().min(1).default(1) })).optional(),
+  bells: z.number().int().min(0).optional(),
+  recipe: z.string().optional(),
+})
+const PieceRef = z.object({ piece: z.string(), variant: z.string() })
+const EndingSchema = z.object({ title: z.string(), text: z.string(), variant: z.string(), look: z.string() })
+const BeatSchema = z.union([z.string(), z.object({ me: z.string() }), z.object({ emote: z.string() }), z.object({ act: z.string() })])
+const FitSchema = z.enum(['good', 'neutral', 'bad'])
+
+export default definePlugin({
+  id: 'stories',
+  version: '0.1.0',
+  description: 'Истории соседей: главы, выбор, дела, личные места и две развязки',
+  dependsOn: ['items', 'villagers', 'scenes'],
+  optionalDependsOn: ['decor', 'crafting', 'economy', 'mail', 'terrain', 'minimap', 'daily', 'phone'],
+
+  setup(api) {
+    const cfg = api.config.define(Config)
+    const arcs = api.createRegistry<ArcDef>(
+      'stories:arcs',
+      z.looseObject({
+        id: z.string(),
+        villager: z.string(),
+        order: z.number(),
+        title: z.string(),
+        about: z.string(),
+        place: z.object({
+          kind: z.enum(PLACE_KINDS),
+          name: z.string(),
+          look: z.string(),
+          big: PieceRef,
+          small: PieceRef,
+          hours: z.tuple([z.number(), z.number()]),
+        }),
+        keepsake: z.string(),
+        recipe: z.string(),
+        endings: z.object({ a: EndingSchema, b: EndingSchema }),
+      }) as never,
+    )
+    const chapters = api.createRegistry<ChapterDef>(
+      'stories:chapters',
+      z.looseObject({
+        id: z.string(),
+        arc: z.string(),
+        order: z.number(),
+        title: z.string(),
+        opening: z.object({
+          lines: z.array(BeatSchema),
+          ask: z.string(),
+          answers: z.array(z.object({ text: z.string(), fit: FitSchema, reply: z.string() })).length(3),
+          after: z.array(BeatSchema),
+        }),
+        task: z.object({
+          title: z.string(),
+          ways: z
+            .array(
+              z.object({
+                do: z.enum(['bring', 'visit', 'act', 'talk']),
+                item: z.string().optional(),
+                place: z.string().optional(),
+                ids: z.array(z.string()).optional(),
+                count: z.number().int().min(1).default(1),
+                minHearts: z.number().int().min(0).max(5).optional(),
+                ending: z.enum(['a', 'b']).optional(),
+                label: z.string(),
+                hand: z.string(),
+                hint: z.string().optional(),
+              }),
+            )
+            .min(1),
+        }),
+        closing: z.object({
+          lines: z.array(BeatSchema),
+          byEnding: z.object({ a: z.array(BeatSchema).optional(), b: z.array(BeatSchema).optional() }).optional(),
+          friend: z.string().optional(),
+        }),
+        letter: z.string(),
+        reward: RewardSchema,
+      }) as never,
+    )
+    api.components.define('storySpot', z.object({ arc: z.string() }))
+    api.placement.mark('storySpot', 'building')
+
+    const bond = () => api.services.get('villagers:bond')
+    const items = api.registry('items')
+    const scripts = api.registry('scenes:scripts')
+
+    // --- what there is to tell (kept sorted: asked for every tick) -----------------------------------------
+    let order: ArcDef[] = []
+    const byVillager = new Map<string, ArcDef>()
+    const ofArc = new Map<string, ChapterDef[]>()
+    const index = () => {
+      order = [...arcs.all()].sort((a, b) => a.order - b.order)
+      byVillager.clear()
+      ofArc.clear()
+      for (const a of order) {
+        byVillager.set(a.villager, a)
+        ofArc.set(
+          a.id,
+          chapters
+            .all()
+            .filter((c) => c.arc === a.id)
+            .sort((x, y) => x.order - y.order),
+        )
+      }
+    }
+    arcs.onChange(index)
+    chapters.onChange(index)
+    const chaptersOf = (a: ArcDef) => ofArc.get(a.id) ?? []
+    /** Chapters' talks join the scenes once there are voices to say them with. */
+    const compile = () => {
+      index()
+      for (const a of order) {
+        const def = bond().def(a.villager)
+        if (!def) {
+          api.log.warn(`story ${a.id}: nobody called "${a.villager}"`)
+          continue
+        }
+        for (const ch of chaptersOf(a))
+          for (const s of scenesOf(ch, { name: def.name, ...bond().voice(a.villager) })) if (!scripts.has(s.id)) scripts.register(s)
+      }
+    }
+    api.events.on('content:loaded', compile)
+    compile()
+
+    // --- state ---------------------------------------------------------------------------------------------
+    const fresh = (): Saved => ({ arcs: {}, spots: {}, goals: {} })
+    const state: Signal<Saved> = signal(fresh())
+    const touch = () => (state.value = { ...state.value })
+    api.save.register<Saved>({
+      version: 1,
+      save: () => state.value,
+      load: (d) => {
+        const out = fresh()
+        for (const a of arcs.all()) if (d?.arcs?.[a.id]) out.arcs[a.id] = loadArc(d.arcs[a.id], chaptersOf(a).length)
+        Object.assign(out.spots, d?.spots)
+        Object.assign(out.goals, d?.goals)
+        state.value = out
+      },
+    })
+    const FRESH: Readonly<ArcState> = Object.freeze(freshArc())
+    /** To look at (never to change). */
+    const peek = (a: ArcDef): Readonly<ArcState> => state.value.arcs[a.id] ?? FRESH
+    const mine = (a: ArcDef): ArcState => (state.value.arcs[a.id] ??= freshArc())
+    const current = (a: ArcDef): ChapterDef | null => chaptersOf(a)[peek(a).done] ?? null
+    const over = (a: ArcDef) => peek(a).done >= chaptersOf(a).length
+
+    // --- helpers -------------------------------------------------------------------------------------------
+    const player = (): Entity | undefined => {
+      for (const e of api.entities.world.with('player', 'transform')) return e
+      return undefined
+    }
+    const outdoors = () => api.interiors.current === null
+    const nameOf = (a: ArcDef) => bond().def(a.villager)?.name ?? a.villager
+    const inventory = () => api.services.get('items:inventory')
+    const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
+    const have = (what: string): number => {
+      const p = player()
+      if (!p) return 0
+      return (inventory().of(p)?.slots ?? []).reduce((n, s) => n + (s && isOf(what, s.id) ? s.count : 0), 0)
+    }
+    const take = (what: string, count: number) => {
+      const p = player()
+      if (!p) return
+      for (const id of new Set((inventory().of(p)?.slots ?? []).flatMap((s) => (s && isOf(what, s.id) ? [s.id] : [])))) {
+        if (count <= 0) return
+        count -= inventory().remove(p, id, count)
+      }
+    }
+    const circumstances = (a: ArcDef): Circumstances => ({
+      hearts: bond().get(a.villager)?.hearts ?? 0,
+      have,
+      neighbours: bond()
+        .ids()
+        .filter((id) => id !== a.villager).length,
+      reachable: (place) =>
+        place === 'spot' ? !!state.value.spots[a.id] : Object.keys(state.value.goals[a.id] ?? {}).some((i) => current(a)?.task.ways[+i]?.place === place),
+    })
+    const done = (a: ArcDef): number[] => {
+      const ch = current(a)
+      return ch ? waysDone(peek(a) as ArcState, ch.task.ways, circumstances(a)) : []
+    }
+    const chime = (notes: number[]) =>
+      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+
+    const recipeName = (id: string) => {
+      const r = api.services.has('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
+      if (!r) return id
+      return (r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id
+    }
+    /** Everything a chapter gives; the last one gives the big piece as it stands in their place now, and the keepsake. */
+    const rewardOf = (a: ArcDef, ch: ChapterDef, ending?: Ending): Reward => {
+      if (ch !== chaptersOf(a)[chaptersOf(a).length - 1]) return ch.reward
+      const last = [{ item: a.keepsake, count: 1 }]
+      if (ending) last.push({ item: `${a.place.big.piece}_${a.endings[ending].variant}`, count: 1 })
+      return { ...ch.reward, items: [...(ch.reward.items ?? []), ...last] }
+    }
+    const rewardText = (r: Reward): string =>
+      [
+        ...(r.items ?? []).map((it) => `${items.get(it.item)?.name ?? it.item}${it.count > 1 ? ` ×${it.count}` : ''}`),
+        ...(r.recipe ? [t('st.recipe', { name: recipeName(r.recipe) })] : []),
+        ...(r.bells ? [`${r.bells.toLocaleString('ru-RU')} 🪙`] : []),
+      ].join(', ')
+    const give = (r: Reward) => {
+      const p = player()
+      for (const it of r.items ?? []) {
+        if (!items.has(it.item)) {
+          api.log.warn(`stories: no item "${it.item}" to give`)
+          continue
+        }
+        // pockets full: it lies at the player's feet
+        const left = p ? inventory().add(p, it.item, it.count) : it.count
+        if (left > 0 && p?.transform) inventory().spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
+      }
+      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.recipe && api.services.has('crafting:book') && api.services.get('crafting:book').learn(r.recipe))
+        api.ui.notify(t('st.recipe_new', { name: recipeName(r.recipe) }), { icon: '📜' })
+    }
+
+    // --- places: where a story sends one, and the neighbours' own ------------------------------------------
+    const GROUND = ['#core:ground']
+    let finder: PlaceFinder | null = null
+    const placeFinder = () => {
+      if (finder) return finder
+      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const spots = (c: 'tree' | 'flower') => [...api.entities.world.with(c, 'transform')].map((e) => e.transform)
+      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
+      return (finder = new PlaceFinder(map, api.world.seed | 0, 1 + api.engineConfig.placement.edge))
+    }
+    // the island changes under our hands: looked at anew for each search
+    const look = () => ((finder = null), placeFinder())
+    const apart = (x: number, z: number) => {
+      const mid = Math.hypot(api.world.sizeX / 2 - x, api.world.sizeZ / 2 - z)
+      return mid >= cfg.spacing && Object.values(state.value.spots).every((s) => Math.hypot(s.x - x, s.z - z) >= cfg.spacing)
+    }
+    /** A cell one can walk to at a place of this kind (none: the island hasn't got one). */
+    const goalAt = (kind: (typeof PLACE_KINDS)[number]): { x: number; z: number } | null => {
+      const spec = { ground: GROUND, anywhere: true }
+      const all = look().rank(kind)
+      return api.placement.relax((fits) => {
+        const p = all.find((c) => fits(c.x, c.z, spec) !== null)
+        return p ? { x: p.x, z: p.z } : null
+      })
+    }
+    const spec = { w: 2, d: 1, front: 1, ground: GROUND }
+    /** Room for a neighbour's place: of its kind, else anywhere quiet; null — nowhere, and the story does without. */
+    const siteSpot = (a: ArcDef): Cell | null => {
+      const f = look()
+      const all = [...f.rank(a.place.kind), ...f.rank('far')]
+      const cell = api.placement.relax<Cell>((fits) => {
+        for (const p of all) {
+          if (!apart(p.x, p.z)) continue
+          const y = fits(p.x, p.z, spec)
+          if (y !== null) return { x: p.x, y, z: p.z }
+        }
+        return null
+      })
+      if (cell) api.placement.clear({ x: cell.x, z: cell.z }, spec)
+      return cell
+    }
+    const spotEntities = () => [...api.entities.world.with('storySpot', 'transform')]
+    const spawnSpot = (a: ArcDef) => {
+      const c = state.value.spots[a.id]
+      if (!c || !api.services.has('decor:pieces')) return
+      const ending = peek(a).ending
+      const big = ending ? { ...a.place.big, variant: a.endings[ending].variant } : a.place.big
+      const pieces = api.services.get('decor:pieces')
+      ;[big, a.place.small].forEach((ref, i) => {
+        const piece = pieces.get(ref.piece)
+        if (!piece) return
+        api.entities.spawn({
+          name: a.place.name,
+          transform: { x: c.x + 0.5 + i, y: c.y, z: c.z + 0.5, rotY: 0 },
+          model: {
+            shape: 'voxel',
+            ref: piece.model,
+            size: [1, 1, 1],
+            color: '#e4ddd0',
+            anchor: 'bottom',
+            palette: piece.variants.find((v) => v.id === ref.variant)?.palette,
+          },
+          blocker: { w: 1, d: 1, h: 1 },
+          blobShadow: { radius: 0.5, opacity: 0.22 },
+          storySpot: { arc: a.id },
+        })
+      })
+    }
+    const refreshSpots = () => {
+      for (const e of spotEntities()) api.entities.despawn(e)
+      for (const a of order) spawnSpot(a)
+    }
+    /** The places as the story has them: after a load, and for stories that had no room before. */
+    const layOut = () => {
+      if (!outdoors()) return
+      for (const a of order) {
+        if (peek(a).done < 1 || state.value.spots[a.id]) continue
+        const c = siteSpot(a)
+        if (c) state.value.spots[a.id] = c
+      }
+      refreshSpots()
+      touch()
+    }
+    api.events.on('world:generated', () => (finder = null))
+    api.events.on('session:started', () => {
+      if (!api.save.hasData) state.value = fresh()
+      layOut()
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      if (!id && !spotEntities().length && Object.keys(state.value.spots).length) layOut()
+    })
+    api.registry('interactions').register({
+      id: 'stories:spot',
+      entity: 'storySpot',
+      priority: 40,
+      anim: 'none',
+      label: () => t('st.look'),
+      run: (ctx) => {
+        const a = arcs.get(ctx.target?.storySpot?.arc ?? '')
+        if (!a) return false
+        const { ending } = peek(a)
+        api.ui.toast(`${a.place.name}. ${ending ? a.endings[ending].look : a.place.look}`)
+      },
+    })
+
+    // --- the talks -----------------------------------------------------------------------------------------
+    const scenes = () => api.services.get('scenes:play')
+    let playing = false
+    /** Play a talk with them; resolves to how the question was answered (a skipped one: neither here nor there). */
+    const talk = async (a: ArcDef, scene: string, friend = ''): Promise<Fit> => {
+      let fit: Fit = 'neutral'
+      const npc = bond().body(a.villager)
+      playing = true
+      bond().hold(a.villager, true)
+      try {
+        await scenes().play(scene, {
+          actors: npc ? { who: npc } : {},
+          vars: { friend },
+          actions: { 'fit:good': () => void (fit = 'good'), 'fit:neutral': () => void (fit = 'neutral'), 'fit:bad': () => void (fit = 'bad') },
+        })
+      } finally {
+        bond().hold(a.villager, false)
+        playing = false
+      }
+      return fit
+    }
+    const friendLine = (a: ArcDef, ch: ChapterDef) => ((bond().get(a.villager)?.hearts ?? 0) >= cfg.friendHearts ? (ch.closing.friend ?? '') : '')
+
+    /** The chapter's first talk: their trouble, the choice, what there is to do. */
+    const open = async (a: ArcDef) => {
+      const ch = current(a)
+      if (!ch || playing || peek(a).started) return
+      const fit = await talk(a, openingId(ch.id))
+      if (current(a) !== ch || peek(a).started) return
+      start(a, ch, fit)
+    }
+    const start = (a: ArcDef, ch: ChapterDef, fit: Fit) => {
+      const counted = begin(mine(a), ch.id, fit)
+      if (counted) bond().respond(a.villager, counted)
+      const goals: Record<number, { x: number; z: number }> = {}
+      ch.task.ways.forEach((w, i) => {
+        if (w.do !== 'visit' || !w.place) return
+        const spot = state.value.spots[a.id]
+        const c = w.place === 'spot' ? spot && { x: spot.x, z: spot.z + 1 } : goalAt(w.place as (typeof PLACE_KINDS)[number])
+        if (c) goals[i] = { x: c.x, z: c.z }
+      })
+      state.value.goals[a.id] = goals
+      api.ui.notify(t('st.task_new', { name: nameOf(a), task: ch.task.title }), { icon: '📖' })
+      touch()
+      void api.save.saveNow()
+    }
+
+    /** The chapter is over, by this way: kept and paid for first, then talked about. */
+    const finish = async (a: ArcDef, way: number) => {
+      const list = chaptersOf(a)
+      const ch = current(a)
+      const w = ch?.task.ways[way]
+      if (!ch || !w || playing || !done(a).includes(way)) return
+      if (w.do === 'bring') take(w.item ?? '', w.count)
+      const friend = friendLine(a, ch)
+      const ending = close(mine(a), list.length, w)
+      delete state.value.goals[a.id]
+      if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
+      if (api.services.has('mail:box'))
+        api.services.get('mail:box').send({ from: nameOf(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+      api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
+      if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
+      layOut()
+      void api.save.saveNow()
+      chime(ending ? [67, 71, 74, 79, 83] : [72, 76, 79])
+      await talk(a, closingId(ch.id, ending ?? undefined), friend)
+      api.ui.notify(t(ending ? 'st.arc_done' : 'st.chapter_done', { title: ending ? a.title : ch.title }), { icon: '📖' })
+      if (ending && cfg.inviteNext) {
+        const next = order.find((x) => !over(x) && !bond().get(x.villager))
+        if (next) bond().invite(next.villager)
+      }
+      touch()
+    }
+
+    // --- in an ordinary conversation, and through the day ----------------------------------------------------
+    const arcOf = (id: string) => byVillager.get(id)
+    api.hooks.tap('villagers:choices', (list, { id }) => {
+      const a = arcOf(id)
+      const ch = a && current(a)
+      if (!a || !ch) return list
+      const then = (f: () => void) => () => {
+        api.ui.close()
+        f()
+      }
+      if (!peek(a).started) return [...list, [`📖 ${ch.title}`, then(() => void open(a))]]
+      const ready = done(a)
+      if (!ready.length) return [...list, [`📖 ${t('st.reminder')}`, then(() => journal(a))]]
+      return [...list, ...ready.map((i): [string, () => void] => [`📖 ${ch.task.ways[i]!.hand}`, then(() => void finish(a, i))])]
+    })
+    // someone with a story to tell comes first, stays till it's told, and gets up for a knock at night
+    api.hooks.tap('villagers:first', (list) => [...list, ...order.filter((a) => !over(a)).map((a) => a.villager)])
+    api.hooks.tap('villagers:mayLeave', (may, { id }) => {
+      const a = arcOf(id)
+      return may && (!a || over(a))
+    })
+    api.hooks.tap('villagers:mayWake', (may, { id }) => {
+      const a = arcOf(id)
+      return may || (!!a && !over(a))
+    })
+    api.hooks.tap('villagers:flags', (flags, { id }) => {
+      const a = arcOf(id)
+      const s = a && peek(a)
+      if (!a || !s?.done) return flags
+      return [...flags, s.ending ? `${a.id}_${s.ending}` : `${a.id}_${s.done}`]
+    })
+    const inHours = ([from, to]: [number, number], h: number) => (from <= to ? h >= from && h < to : h >= from || h < to)
+    api.hooks.tap('villagers:activity', (what, { id, hour }) => {
+      if (what === 'sleep' || what === 'home') return what
+      const a = arcOf(id)
+      return a && state.value.spots[a.id] && inHours(a.place.hours, hour) ? 'own' : what
+    })
+    api.hooks.tap('villagers:spot', (spot, { id }) => {
+      const a = arcOf(id)
+      const c = a && state.value.spots[a.id]
+      return c ? { x: c.x + 0.5, z: c.z + 1.5, face: { x: c.x + 1, z: c.z + 0.5 } } : spot
+    })
+
+    // --- doing what was asked ------------------------------------------------------------------------------
+    api.events.on('interaction:performed', ({ id, ctx }) => {
+      if (!ctx.actor.player) return
+      for (const a of order) {
+        const ch = peek(a).started ? current(a) : null
+        if (ch && advance(mine(a), ch.task.ways, 'act', 1, (w) => !!w.ids?.includes(id))) touch()
+      }
+    })
+    api.events.on('villagers:talked', ({ id }) => {
+      for (const a of order) {
+        const ch = peek(a).started && a.villager !== id ? current(a) : null
+        if (ch && talkedWith(mine(a), ch.task.ways, id)) touch()
+      }
+    })
+    let wait = 0
+    let shine = 0
+    api.systems.add({
+      id: 'visits',
+      phase: 'render',
+      outdoors: true,
+      run: ({ dt }) => {
+        if ((wait -= dt) > 0) return
+        wait = 0.5
+        const p = player()?.transform
+        if (!p) return
+        const glint = (shine -= 0.5) <= 0
+        if (glint) shine = cfg.glint
+        for (const a of order) {
+          const goals = state.value.goals[a.id]
+          const s = peek(a)
+          if (!goals || !s.started) continue
+          const ways = current(a)?.task.ways ?? []
+          for (const i in goals) {
+            const c = goals[i]!
+            if ((s.progress[+i] ?? 0) > 0) continue
+            const d = Math.hypot(p.x - c.x - 0.5, p.z - c.z - 0.5)
+            if (d <= cfg.near) {
+              advance(mine(a), ways, 'visit', 1, (w) => w === ways[+i])
+              api.ui.notify(t('st.arrived', { name: nameOf(a) }), { icon: '📖' })
+              api.fx.burst('core:sparkle', { x: c.x + 0.5, y: p.y + 0.6, z: c.z + 0.5 })
+              chime([67, 72])
+              touch()
+            } else if (glint && d < 16) api.fx.burst('core:glint', { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z) + 0.8, z: c.z + 0.5 })
+          }
+        }
+      },
+    })
+
+    // --- the journal, the map, the morning ------------------------------------------------------------------
+    const picked = signal<string | null>(null)
+    const journal = (a?: ArcDef) => {
+      if (a) picked.value = a.id
+      api.ui.open('stories:journal')
+    }
+    api.ui.window({
+      id: 'stories:journal',
+      title: t('st.title'),
+      pattern: 'leaves',
+      component: () => (
+        <Journal
+          state={state}
+          picked={picked}
+          arcs={() => order.filter((a) => peek(a).done || peek(a).started || bond().get(a.villager)?.met)}
+          chaptersOf={chaptersOf}
+          person={(a) => ({ def: bond().def(a.villager), here: !!bond().get(a.villager), hearts: bond().get(a.villager)?.hearts ?? 0 })}
+          progress={(a, i) => progressOf(peek(a) as ArcState, current(a)!.task.ways[i]!, i, circumstances(a))}
+          done={done}
+          rewardText={(a, ch) => rewardText(rewardOf(a, ch, peek(a).ending))}
+          replay={(a, ch, which) => {
+            api.ui.close()
+            const { ending } = peek(a)
+            const last = ch === chaptersOf(a)[chaptersOf(a).length - 1]
+            void talk(a, which === 'open' ? openingId(ch.id) : closingId(ch.id, last ? ending : undefined), which === 'close' ? friendLine(a, ch) : '')
+          }}
+        />
+      ),
+    })
+    const marks: Array<{ x: number; z: number }> = []
+    try {
+      api.registry('minimap:marks').register({
+        id: 'stories:goals',
+        color: '#8a6ad0',
+        places: () => {
+          marks.length = 0
+          for (const a of order) {
+            const s = peek(a)
+            const goals = state.value.goals[a.id]
+            if (s.started && goals) for (const i in goals) if (!s.progress[+i]) marks.push({ x: goals[i]!.x + 0.5, z: goals[i]!.z + 0.5 })
+          }
+          return marks
+        },
+      })
+      const people: Array<{ x: number; z: number }> = []
+      api.registry('minimap:marks').register({
+        id: 'stories:people',
+        color: '#f2b84a',
+        places: () => {
+          people.length = 0
+          for (const a of order) {
+            if (over(a) || (peek(a).started && !done(a).length)) continue
+            const at = bond().get(a.villager) && bond().body(a.villager)?.transform
+            if (at) people.push(at)
+          }
+          return people
+        },
+      })
+    } catch {
+      // no map
+    }
+    try {
+      api.registry('daily:sections').register({
+        id: 'stories:today',
+        order: 26,
+        line: () => {
+          const here = order.filter((a) => !over(a) && bond().get(a.villager))
+          const busy = here.find((a) => peek(a).started)
+          if (busy) return { icon: '📖', text: t('st.daily_task', { task: current(busy)!.task.title }) }
+          const next = here[0]
+          return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: current(next)!.title }) } : null
+        },
+      })
+    } catch {
+      // no morning narrator
+    }
+
+    api.commands.register({
+      name: 'stories',
+      description: t('st.command'),
+      usage: '[open | do | next | go | reset] <id> [way | a | b]',
+      run: ([what, id, arg]) => {
+        const a = id ? order.find((x) => x.id === id || x.id === `stories:${id}` || x.villager === `villagers:${id}`) : undefined
+        if (what && what !== 'reset' && !a) throw new Error(`no story "${id}"`)
+        if (what === 'open' && a) void open(a)
+        if (what === 'next' && a) {
+          // straight through the talk and the deed: the closing scene plays
+          const ch = current(a)
+          if (!ch) throw new Error('it is over')
+          if (!peek(a).started) start(a, ch, 'neutral')
+          const i = Math.max(
+            0,
+            ch.task.ways.findIndex((w) => w.ending === arg),
+          )
+          const w = ch.task.ways[i]!
+          const p = player()
+          if (w.do === 'bring' && p)
+            inventory().add(p, w.item!.startsWith('#') ? items.tagged(w.item!)[0]!.id : w.item!, w.count - have(w.item!), { quiet: true })
+          else advance(mine(a), ch.task.ways, w.do, w.count, (x) => x === w)
+          void finish(a, i)
+        }
+        if (what === 'do' && a) void finish(a, Number(arg ?? done(a)[0] ?? 0))
+        if (what === 'go' && a) {
+          const c = Object.values(state.value.goals[a.id] ?? {})[0] ?? state.value.spots[a.id]
+          const p = player()
+          if (!c || !p?.transform) throw new Error('nowhere to go')
+          const z1 = c === state.value.spots[a.id] ? c.z + 2 : c.z
+          Object.assign(p.transform, { x: c.x + 0.5, z: z1 + 0.5, y: api.world.surfaceY(c.x, z1) })
+        }
+        if (what === 'reset') {
+          for (const x of a ? [a] : order) {
+            delete state.value.arcs[x.id]
+            delete state.value.goals[x.id]
+            delete state.value.spots[x.id]
+          }
+          layOut()
+        }
+        return order
+          .map((x) => {
+            const s = peek(x)
+            const ch = current(x)
+            return `${x.id.padEnd(20)} ${s.done}/${chaptersOf(x).length} ${s.ending ? `ending ${s.ending}` : s.started ? `· ${ch!.task.title}` : ''}${bond().get(x.villager) ? '' : ' (away)'}`
+          })
+          .join('\n')
+      },
+    })
+  },
+})

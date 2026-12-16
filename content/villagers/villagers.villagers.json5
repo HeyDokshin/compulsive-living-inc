@@ -11,6 +11,7 @@
       id: 'villagers:ponchik',
       skin: 'villagers:ponchik',
       name: 'Пончик',
+      bio: 'Смотритель фонарей с речной переправы. Днём дремлет, ночью почему-то не спит, а про свой фонарь говорит неохотно.',
       animal: 'выдрёнок',
       head: 'villagers:head_bear',
       scale: 1.08,
@@ -28,6 +29,7 @@
       id: 'villagers:iriska',
       skin: 'villagers:iriska',
       name: 'Ириска',
+      bio: 'Много лет разносила почту между островами и ни разу не опоздала. Почти ни разу.',
       she: true,
       animal: 'лисичка',
       head: 'villagers:head_fox',
@@ -54,6 +56,7 @@
     {
       id: 'villagers:pryg',
       name: 'Прыг',
+      bio: 'Чемпион трёх островов по бегу. Медали хранит под кроватью, а бегает каждое утро, даже когда никто не смотрит.',
       animal: 'кролик',
       head: 'villagers:head_rabbit',
       scale: 0.98,
@@ -66,10 +69,12 @@
       colors: { s: '#f4efe6', S: '#ffffff', i: '#f7b8c8', n: '#e88b9c', t: '#fbf5ea', u: '#7ca899', p: '#7ca899', k: '#e58872', o: '#e8645a' },
       house: { q: '#6fb7a8', R: '#4f9a8a', d: '#e8645a' },
     },
-    // 4. Kuvshinka (Frog in Cozy Yellow Raincoat & Wellies!)
+    // 4. Kuvshinka (Frog in a Cable-Knit Cardigan; the raincoat is the rig's)
     {
       id: 'villagers:kuvshinka',
+      skin: 'villagers:kuvshinka',
       name: 'Кувшинка',
+      bio: 'Выросла на кувшинке посреди пруда и с тех пор смотрит вверх. Рисует небо, хотя оно ни минуты не стоит на месте.',
       she: true,
       animal: 'лягушка',
       head: 'villagers:head_frog',
@@ -86,6 +91,7 @@
     {
       id: 'villagers:kryak',
       name: 'Кряк',
+      bio: 'Юнга с парома, который сошёл на берег посмеяться и остался.',
       animal: 'утёнок',
       head: 'villagers:head_duck',
       scale: 0.93,
@@ -102,6 +108,7 @@
     {
       id: 'villagers:murka',
       name: 'Мурка',
+      bio: 'Держала часовую мастерскую в большом порту. Говорит, что шум ей надоел. Что любит тишину. И точка.',
       she: true,
       animal: 'кошка',
       head: 'villagers:head_cat',
@@ -119,6 +126,7 @@
     {
       id: 'villagers:kudryashka',
       name: 'Кудряшка',
+      bio: 'Связала по шарфу каждому, кого встретила в жизни. Счёт потеряла на второй сотне.',
       she: true,
       animal: 'овечка',
       head: 'villagers:head_sheep',
@@ -136,6 +144,7 @@
     {
       id: 'villagers:syrok',
       name: 'Сырок',
+      bio: 'Библиотекарь, который прочёл всё и взялся писать сам. Роман почти готов. Уже четвёртый год.',
       animal: 'мышонок',
       head: 'villagers:head_mouse',
       scale: 0.88,
@@ -153,6 +162,7 @@
       id: 'villagers:kolyuchka',
       skin: 'villagers:kolyuchka',
       name: 'Колючка',
+      bio: 'Печёт по ночам, чтобы не толкаться у печи. В её пирогах иногда находят клочки бумаги с рифмами.',
       she: true,
       animal: 'ёжик',
       head: 'villagers:head_hedgehog',
@@ -177,6 +187,7 @@
       id: 'villagers:bublik',
       skin: 'villagers:bublik',
       name: 'Бублик',
+      bio: 'Учёный-вкусовед. Вырос на бабушкиной кухне и до сих пор ищет тот самый вкус.',
       animal: 'барсук',
       head: 'villagers:head_raccoon',
       scale: 1.07,
@@ -193,6 +204,7 @@
     {
       id: 'villagers:plombir',
       name: 'Пломбир',
+      bio: 'Приплыл с севера на льдине: говорит, это была тренировка.',
       animal: 'пингвин',
       head: 'villagers:head_penguin',
       scale: 0.96,
@@ -209,6 +221,7 @@
     {
       id: 'villagers:shishka',
       name: 'Шишка',
+      bio: 'Обошла полсвета с одним рюкзаком. На дне рюкзака — карта места, которого нет.',
       she: true,
       animal: 'белочка',
       head: 'villagers:head_squirrel',
@@ -226,6 +239,7 @@
     {
       id: 'villagers:pyatnyshko',
       name: 'Пятнышко',
+      bio: 'Расписывала театральные задники, пока не решила, что настоящее небо интереснее.',
       she: true,
       animal: 'оленёнок',
       head: 'villagers:head_deer',
@@ -243,6 +257,7 @@
     {
       id: 'villagers:pirozhok',
       name: 'Пирожок',
+      bio: 'Повар ночного экспресса на пенсии. Засыпает под стук колёс, даже воображаемый.',
       animal: 'поросёнок',
       head: 'villagers:head_pig',
       scale: 0.96,
@@ -258,6 +273,7 @@
     {
       id: 'villagers:ugu',
       name: 'Угу',
+      bio: 'Хранитель архива, который помнит всё, кроме того, где оставил очки.',
       animal: 'совёнок',
       head: 'villagers:head_owl',
       scale: 0.97,
@@ -282,6 +298,7 @@
     {
       id: 'villagers:tuchka',
       name: 'Тучка',
+      bio: 'Зажигала огни на дальнем маяке. С тех пор любит тихую работу и негромкие голоса.',
       she: true,
       animal: 'коала',
       head: 'villagers:head_koala',
@@ -294,6 +311,24 @@
       hated: { of: 'collection:rhino_beetle', label: 'жуков-носорогов' },
       colors: { s: '#a8aab4', S: '#f4f4f8', w: '#eaecf2', d: '#787a86', n: '#32323c', t: '#e8b858', a: '#7a8eb8' },
       house: { q: '#d8dae2', R: '#b8bac4', d: '#ffd27a' },
+    },
+    // 17. Gvozdik (Bear Tinkerer in a Checked Shirt & Denim Apron!)
+    {
+      id: 'villagers:gvozdik',
+      skin: 'villagers:gvozdik',
+      name: 'Гвоздик',
+      bio: 'Мастер на все лапы. Построил двенадцать скамеек и одну лодку, которая тоже оказалась скамейкой. Лишних деталей у него не бывает: бывают будущие.',
+      animal: 'медведь',
+      head: 'villagers:head_bear',
+      scale: 1.1,
+      outfit: 'villagers:outfit_overalls',
+      anatomy: { legL: 'villagers:leg_fur', legR: 'villagers:leg_fur', shoeL: 'villagers:shoes_paws', shoeR: 'villagers:shoes_paws' },
+      personality: 'villagers:cheerful',
+      phrase: 'тук-тук',
+      favourite: { of: 'core:wood', label: 'хорошую древесину' },
+      hated: { of: 'collection:moth', label: 'моль' },
+      colors: { s: '#b8693a', S: '#f0d8b4', i: '#e8c49a', d: '#4a2c1c', n: '#2e2220', t: '#b5533c', u: '#3f5f80', p: '#3f5f80', o: '#7a3f2a' },
+      house: { q: '#c8553d', R: '#9e3f2c', d: '#3f5f80' },
     },
   ],
 }

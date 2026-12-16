@@ -4,7 +4,19 @@ export interface LineDef {
   id: string
   topic: string
   personality?: string
-  when?: { hours?: [number, number]; weather?: 'rain' | 'dry'; minHearts?: number; maxHearts?: number; seasons?: string[] }
+  /** Only this villager says it. */
+  villager?: string
+  when?: {
+    hours?: [number, number]
+    weather?: 'rain' | 'dry'
+    minHearts?: number
+    maxHearts?: number
+    seasons?: string[]
+    /** In this mood today (`villagers:moods`). */
+    mood?: string
+    /** Something another plugin says about them (the `villagers:flags` hook: how their story ended). */
+    flag?: string
+  }
   lines: string[]
 }
 
@@ -14,12 +26,16 @@ export interface Situation {
   raining: boolean
   hearts: number
   season: string
+  villager?: string
+  mood?: string
+  flags?: readonly string[]
 }
 
 const inHours = (h: [number, number], hour: number) => (h[0] <= h[1] ? hour >= h[0] && hour < h[1] : hour >= h[0] || hour < h[1])
 
 export function matches(def: LineDef, s: Situation): boolean {
   if (def.personality && def.personality !== s.personality) return false
+  if (def.villager && def.villager !== s.villager) return false
   const w = def.when
   if (!w) return true
   if (w.hours && !inHours(w.hours, s.hour)) return false
@@ -28,12 +44,19 @@ export function matches(def: LineDef, s: Situation): boolean {
   if (w.minHearts !== undefined && s.hearts < w.minHearts) return false
   if (w.maxHearts !== undefined && s.hearts > w.maxHearts) return false
   if (w.seasons && !w.seasons.includes(s.season)) return false
+  if (w.mood && w.mood !== s.mood) return false
+  if (w.flag && !s.flags?.includes(w.flag)) return false
   return true
 }
 
-/** How specific an entry is: own personality first, then the number of conditions. */
+/**
+ * How specific an entry is: their own (by name, by character or by the mood they are in) first, then
+ * the number of conditions.
+ * A flag doesn't count: what a story left behind is said along with the rest, not instead of it.
+ */
 function specificity(def: LineDef): number {
-  return (def.personality ? 10 : 0) + Object.keys(def.when ?? {}).length
+  const w = def.when ?? {}
+  return (def.personality || def.villager || w.mood ? 10 : 0) + Object.keys(w).length - (w.flag ? 1 : 0)
 }
 
 /**
@@ -55,10 +78,49 @@ export function fill(text: string, vars: Record<string, string | number>): strin
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
 }
 
+/** Word endings for how they speak of themselves: «рад{a}», «заблудил{sya}». */
+export const endings = (she: boolean) => ({ a: she ? 'а' : '', sya: she ? 'ась' : 'ся' })
+
 // --- friendship ---------------------------------------------------------------------------------
 
 export const MAX_POINTS = 100
 export const hearts = (points: number) => Math.max(0, Math.min(5, Math.floor(points / 20)))
+
+/** Points after a change, kept within what friendship can be. */
+export const befriend = (points: number, by: number) => Math.max(0, Math.min(MAX_POINTS, points + by))
+
+/**
+ * How an answer sits with someone: it fits who they are, it's neither here nor there, or it hurts a
+ * little. Every conversation with a choice has one of each; which is which is never shown.
+ */
+export const FITS = ['good', 'neutral', 'bad'] as const
+export type Fit = (typeof FITS)[number]
+export interface Answer {
+  text: string
+  fit: Fit
+  /** What they say to it (a hurtful answer: why it hurt). */
+  reply: string
+}
+
+/** What's wrong with a set of answers (empty: three of them, one of each kind). */
+export function checkAnswers(answers: ReadonlyArray<{ fit: Fit; reply: string }>): string[] {
+  const out: string[] = []
+  if (answers.length !== FITS.length) out.push(`${answers.length} answers instead of ${FITS.length}`)
+  for (const f of FITS) if (answers.filter((a) => a.fit === f).length !== 1) out.push(`not exactly one "${f}" answer`)
+  if (answers.some((a) => !a.reply.trim())) out.push('an answer nobody reacts to')
+  return out
+}
+
+/** Questions this villager may have: their own, their character's and everyone's; those already answered come last. */
+export function questionsFor<Q extends { id: string; personality?: string; villager?: string }>(
+  all: readonly Q[],
+  who: { id: string; personality: string },
+  answered: Readonly<Record<string, Fit>>,
+): Q[] {
+  const fit = all.filter((q) => (!q.villager || q.villager === who.id) && (!q.personality || q.personality === who.personality))
+  const fresh = fit.filter((q) => !answered[q.id])
+  return fresh.length ? fresh : fit
+}
 
 export type GiftTaste = 'favourite' | 'love' | 'like' | 'neutral' | 'dislike' | 'hated'
 

@@ -349,7 +349,7 @@ export default definePlugin({
       return rate({
         decor: [...api.entities.world.with('decor', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
         flowers: [...api.entities.world.with('flower')].length,
-        trees: [...api.entities.world.with('tree')].length,
+        trees: [...api.entities.world.with('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
         paths,
         villagers: [...api.entities.world.with('villager')].length,
         museumShare: museum && total ? catalog!.all().filter((s) => museum.has(s.id)).length / total : 0,

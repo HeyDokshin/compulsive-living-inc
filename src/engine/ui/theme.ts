@@ -310,8 +310,9 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   animation: cl-roll-flow 18s linear infinite; }
 /* Dialogue choices float to the right of the dialogue box (out of flow) so the dialogue plate NEVER jumps vertically! */
 .cl-choices { position: absolute; left: calc(100% + 16px); bottom: 0; z-index: 20; display: flex; flex-direction: column;
-  align-items: stretch; gap: 8px; min-width: 156px; max-width: 240px; animation: cl-fade .18s ease-out; }
-.cl-choices .cl-btn { text-align: center; white-space: nowrap; }
+  align-items: stretch; gap: 8px; min-width: 156px; max-width: clamp(156px, calc(50vw - 330px), 300px); width: max-content; animation: cl-fade .18s ease-out; }
+/* a whole sentence for an answer takes as many lines as it needs, within the screen */
+.cl-choices .cl-btn { text-align: center; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.25; border-radius: 20px; max-width: 100%; }
 @media (max-width: 1020px) {
   .cl-choices { left: auto; right: 0; bottom: calc(100% + 12px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 92vw; }
 }

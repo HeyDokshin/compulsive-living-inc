@@ -1,0 +1,103 @@
+// What the neighbours' stories give: for each, the big piece of their place — the way it looks after
+// either ending (the plain one stands there before that) — and the small one, which can be made once
+// its recipe is shared. `unique`: never sold, never in ordinary letters.
+{
+  entries: [
+    { id: 'stories:hammock', name: 'Гамак с фонарём', description: 'Подарок Пончика. Засыпают в нём раньше, чем успевают лечь.', model: 'stories:hammock', price: 1600, unique: true, glow: { color: '#ffcf7a', size: 2.4, y: 1 },
+      variants: [
+        { id: 'plain', name: 'льняной', palette: { p: '#d8c8a8', P: '#bfae8c' } },
+        { id: 'quiet', name: 'тихий синий', palette: { p: '#6a86b8', P: '#5670a0' } },
+        { id: 'bright', name: 'золотой', palette: { p: '#f2c14e', P: '#e0a43a' } },
+      ] },
+    { id: 'stories:night_lantern', name: 'Ночник смотрителя', description: 'Горит вполсилы, зато всю ночь. Чертёж Пончика.', model: 'stories:night_lantern', price: 520, unique: true, blocker: false, layer: 'top', glow: { color: '#ffcf7a', size: 2.2, y: 0.4 },
+      variants: [
+        { id: 'amber', name: 'янтарный', palette: { p: '#ffcf6a' } },
+        { id: 'sea', name: 'морской', palette: { p: '#8ad8d0' } },
+        { id: 'rose', name: 'розовый', palette: { p: '#ffb0b8' } },
+      ] },
+    { id: 'stories:post_table', name: 'Почтовый столик', description: 'Подарок Ириски. Письма, написанные за ним, не опаздывают.', model: 'stories:post_table', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'простой', palette: { p: '#b8a888', P: '#9c8c6c' } },
+        { id: 'sealed', name: 'синее сукно', palette: { p: '#4a6aa8', P: '#3a568c' } },
+        { id: 'open', name: 'розовое сукно', palette: { p: '#e8a0b0', P: '#d08898' } },
+      ] },
+    { id: 'stories:letter_tray', name: 'Лоток для писем', description: 'Три полки: «ответить», «перечитать» и «сберечь». Чертёж Ириски.', model: 'stories:letter_tray', price: 480, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'oak', name: 'дубовый', palette: { p: '#c99560', P: '#a87848' } },
+        { id: 'navy', name: 'синий', palette: { p: '#5a74a8', P: '#465e90' } },
+        { id: 'cream', name: 'кремовый', palette: { p: '#f2e6d0', P: '#dccfb4' } },
+      ] },
+    { id: 'stories:tea_table', name: 'Чайный столик на двоих', description: 'Подарок Колючки. За ним хорошо молчать.', model: 'stories:tea_table', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'льняной', palette: { p: '#f0e8d8', P: '#dccfb8' } },
+        { id: 'party', name: 'праздничный', palette: { p: '#f2a0a8', P: '#e0808c' } },
+        { id: 'secret', name: 'лавандовый', palette: { p: '#c8b4e0', P: '#b09ccc' } },
+      ] },
+    { id: 'stories:poem_jar', name: 'Банка со стихами', description: 'Если потрясти, слышно рифмы. Чертёж Колючки.', model: 'stories:poem_jar', price: 460, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'clear', name: 'прозрачная', palette: { p: '#d4ecec' } },
+        { id: 'honey', name: 'медовая', palette: { p: '#f4d89a' } },
+        { id: 'lilac', name: 'сиреневая', palette: { p: '#dcccec' } },
+      ] },
+    { id: 'stories:tasting_table', name: 'Стол для дегустаций', description: 'Подарок Бублика. Крошки прилагаются.', model: 'stories:tasting_table', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'холщовый', palette: { p: '#f4ecdc', P: '#d8ccb4' } },
+        { id: 'heirloom', name: 'бабушкина клетка', palette: { p: '#f8f0e4', P: '#c8504a' } },
+        { id: 'bold', name: 'яркая клетка', palette: { p: '#f8d45a', P: '#5ab0a0' } },
+      ] },
+    { id: 'stories:spice_rack', name: 'Полочка «что под рукой»', description: 'Шесть баночек на расстоянии вытянутой лапы. Чертёж Бублика.', model: 'stories:spice_rack', price: 500, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'pine', name: 'сосновая', palette: { p: '#d9a56c', P: '#b98850' } },
+        { id: 'walnut', name: 'ореховая', palette: { p: '#8f5e3c', P: '#744a2e' } },
+        { id: 'mint', name: 'мятная', palette: { p: '#a8dcc8', P: '#8cc4ae' } },
+      ] },
+    { id: 'stories:start_arch', name: 'Стартовая арка', description: 'Подарок Прыга. Бежать не обязательно.', model: 'stories:start_arch', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'простая', palette: { p: '#e8dcc4', P: '#c8bca4' } },
+        { id: 'festival', name: 'праздничная', palette: { p: '#f07a6a', P: '#6ab0e0' } },
+        { id: 'trail', name: 'лесная', palette: { p: '#7ab87a', P: '#5a9a6a' } },
+      ] },
+    { id: 'stories:medal_stand', name: 'Подставка для медалей', description: 'Для того, чем и правда гордишься. Чертёж Прыга.', model: 'stories:medal_stand', price: 480, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'wood', name: 'деревянная', palette: { p: '#d9a56c', P: '#b98850' } },
+        { id: 'teal', name: 'бирюзовая', palette: { p: '#6fb7a8', P: '#57998c' } },
+        { id: 'white', name: 'белая', palette: { p: '#f6f1e8', P: '#e0d8ca' } },
+      ] },
+    { id: 'stories:cloud_bridge', name: 'Мостик для облаков', description: 'Подарок Кувшинки. Ведёт никуда, и это лучшее в нём.', model: 'stories:cloud_bridge', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'простой', palette: { p: '#b8a080' } },
+        { id: 'home', name: 'зелёный', palette: { p: '#7ac47a' } },
+        { id: 'dream', name: 'рассветный', palette: { p: '#f4a8b8' } },
+      ] },
+    { id: 'stories:cloud_jar', name: 'Облако в банке', description: 'На вечер хватает. Чертёж Кувшинки.', model: 'stories:cloud_jar', price: 520, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'white', name: 'утреннее', palette: { p: '#ffffff', P: '#eef4fa' } },
+        { id: 'sunset', name: 'закатное', palette: { p: '#ffd0b8', P: '#f8b0a8' } },
+        { id: 'storm', name: 'грозовое', palette: { p: '#a8b0c8', P: '#8c94b0' } },
+      ] },
+    { id: 'stories:work_bench', name: 'Скамья мастера', description: 'Подарок Мурки. Скрипеть не умеет.', model: 'stories:work_bench', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'серая', palette: { p: '#8a8a94', P: '#a89880' } },
+        { id: 'sign', name: 'с красным ящиком', palette: { p: '#d86a5a', P: '#f0d8a8' } },
+        { id: 'secret', name: 'неприметная', palette: { p: '#4a5a6e', P: '#6e7a8a' } },
+      ] },
+    { id: 'stories:tool_box', name: 'Ящик с инструментами', description: 'Каждый инструмент знает своё место. Чертёж Мурки.', model: 'stories:tool_box', price: 520, unique: true, blocker: false, layer: 'top',
+      variants: [
+        { id: 'grey', name: 'серый', palette: { p: '#8a929e', P: '#6e7682' } },
+        { id: 'red', name: 'красный', palette: { p: '#d8604e', P: '#b84c3c' } },
+        { id: 'green', name: 'зелёный', palette: { p: '#7aa870', P: '#628e5a' } },
+      ] },
+    { id: 'stories:reading_nook', name: 'Кресло для последней главы', description: 'Подарок Сырка. Ещё одна страница, и спать. Ещё одна.', model: 'stories:reading_nook', price: 1600, unique: true,
+      variants: [
+        { id: 'plain', name: 'песочное', palette: { p: '#a8927a', P: '#8f7a64' } },
+        { id: 'happy', name: 'бордовое', palette: { p: '#a84a54', P: '#8c3a44' } },
+        { id: 'open', name: 'зелёное', palette: { p: '#5a8a6a', P: '#487456' } },
+      ] },
+    { id: 'stories:ink_lamp', name: 'Лампа с чернильницей', description: 'Горит ровно одну главу. Чертёж Сырка.', model: 'stories:ink_lamp', price: 560, unique: true, blocker: false, layer: 'top', glow: { color: '#ffe0a0', size: 2, y: 0.4 },
+      variants: [
+        { id: 'violet', name: 'фиолетовая', palette: { p: '#8a6ac0' } },
+        { id: 'emerald', name: 'изумрудная', palette: { p: '#4a9a7a' } },
+        { id: 'amber', name: 'янтарная', palette: { p: '#e8a84a' } },
+      ] },
+  ],
+}

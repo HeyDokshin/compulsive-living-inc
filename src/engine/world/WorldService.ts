@@ -6,7 +6,7 @@ import type { WorldConfig } from '../engineConfig'
 import { createLogger } from '../util/log'
 import { AIR } from './BlockPalette'
 import { VoxelWorld } from './VoxelWorld'
-import { generateWorld, type GenerateReport, type WorldGenStep } from './WorldGen'
+import { genContext, generateWorld, type GenerateOptions, type GenerateReport, type WorldGenContext, type WorldGenStep } from './WorldGen'
 
 const log = createLogger('world')
 
@@ -170,11 +170,26 @@ export class WorldService {
       .join('|')
   }
 
+  /**
+   * Generator steps as they go for this island, on paper: the same seed and settings, nothing
+   * written to it. For what generation knew and the blocks don't tell (a loaded island isn't generated).
+   */
+  sketch(run: (ctx: WorldGenContext) => void): WorldGenContext {
+    const ctx = genContext(new VoxelWorld(), this.options(), (...a) => log.warn(...a))
+    run(ctx)
+    return ctx
+  }
+
+  private options(): GenerateOptions {
+    const { seed, chunksX, chunksZ, height, ground, levels, tier } = this.cfg
+    return { seed, chunksX, chunksZ, height, ground, levels, tier, sea: this.sea }
+  }
+
   private async run(): Promise<void> {
     this.signature = this.stepSignature()
-    const { seed, chunksX, chunksZ, height, ground, levels, tier } = this.cfg
-    const sea = this.sea
-    const report = await generateWorld(this.island, this.steps.all(), { seed, chunksX, chunksZ, height, ground, levels, tier, sea }, (...a) => log.warn(...a))
+    const opts = this.options()
+    const { seed, height } = opts
+    const report = await generateWorld(this.island, this.steps.all(), opts, (...a) => log.warn(...a))
     this.lastReport = report
     log.info(`generated ${this.island.sizeX}×${height}×${this.island.sizeZ} seed=${seed} in ${report.ms.toFixed(0)} ms (${report.steps.length} steps)`)
     if (!report.steps.length) log.warn('no worldgen steps registered — the world is empty')

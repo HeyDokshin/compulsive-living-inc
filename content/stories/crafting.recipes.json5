@@ -1,0 +1,11 @@
+// Recipes the neighbours share in the second chapter of their stories (`learned: shared` — no cards).
+[
+  { id: 'stories:night_lantern', piece: 'stories:night_lantern', ingredients: [{ item: 'core:shell', count: 2 }, { item: 'core:wood', count: 1 }], learned: 'shared' },
+  { id: 'stories:letter_tray', piece: 'stories:letter_tray', ingredients: [{ item: 'core:wood', count: 3 }], learned: 'shared' },
+  { id: 'stories:poem_jar', piece: 'stories:poem_jar', ingredients: [{ item: 'core:shell', count: 2 }, { tag: '#garden:flowers', count: 1 }], learned: 'shared' },
+  { id: 'stories:spice_rack', piece: 'stories:spice_rack', ingredients: [{ item: 'core:wood', count: 2 }, { tag: '#core:fruits', count: 2 }], learned: 'shared' },
+  { id: 'stories:medal_stand', piece: 'stories:medal_stand', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'core:stone', count: 1 }], learned: 'shared' },
+  { id: 'stories:cloud_jar', piece: 'stories:cloud_jar', ingredients: [{ item: 'core:shell', count: 3 }], learned: 'shared' },
+  { id: 'stories:tool_box', piece: 'stories:tool_box', ingredients: [{ item: 'core:wood', count: 3 }, { item: 'core:stone', count: 2 }], learned: 'shared' },
+  { id: 'stories:ink_lamp', piece: 'stories:ink_lamp', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'crafting:paint', count: 1 }], learned: 'shared' },
+]

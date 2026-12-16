@@ -1,5 +1,6 @@
 // Tree kinds. fruitItem: what shaking drops and what you plant to grow one; fruitModel: the small
 // fruit shown on the branches; sapling: item you get when digging up a young tree.
+// stick: shaking it may bring a stick down (chance, once a day).
 // looks: rigs it may look like (by where it stands); weight: how often it grows wild.
 // seasons: leaf colors per season (l leaves, d and h darker and lighter ones that fly off it; `tint`: how far
 // the tree's own colors lean to l, 0…1).
@@ -11,6 +12,7 @@
   { id: 'nature:orange', name: 'Апельсин', fruitItem: 'core:orange', fruitModel: 'nature:fruit_orange',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_orange' },
   // exotic: never the island's own fruit, only a rare tree here and there
+  // away: not even that — it grows by itself only on an islet (expeditions.places `trees`)
   { id: 'nature:banana', name: 'Банан', fruitItem: 'core:banana', fruitModel: 'nature:fruit_banana',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_banana', exotic: true },
   { id: 'nature:lemon', name: 'Лимон', fruitItem: 'core:lemon', fruitModel: 'nature:fruit_lemon',
@@ -22,16 +24,16 @@
   { id: 'nature:grape', name: 'Виноградное дерево', fruitItem: 'core:grape', fruitModel: 'nature:fruit_grape',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_grape' },
   { id: 'nature:mango', name: 'Манговое дерево', fruitItem: 'core:mango', fruitModel: 'nature:fruit_mango',
-    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_mango', exotic: true },
+    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_mango', exotic: true, away: true },
   { id: 'nature:coconut', name: 'Кокосовое дерево', fruitItem: 'core:coconut', fruitModel: 'nature:fruit_coconut',
-    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_coconut', exotic: true },
+    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_coconut', exotic: true, away: true },
   { id: 'nature:kiwi', name: 'Киви', fruitItem: 'core:kiwi', fruitModel: 'nature:fruit_kiwi',
-    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_kiwi', exotic: true },
+    looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_kiwi', exotic: true, away: true },
   { id: 'nature:pitaya', name: 'Питайя', fruitItem: 'core:pitaya', fruitModel: 'nature:fruit_pitaya',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_pitaya', exotic: true },
   { id: 'nature:firefruit', name: 'Жар-дерево', fruitItem: 'core:firefruit', fruitModel: 'nature:fruit_firefruit',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_firefruit', exotic: true },
-  { id: 'nature:oak', name: 'Дуб', sapling: 'nature:sapling_oak', looks: ['nature:tree_oak', 'nature:tree_round'], weight: 4,
+  { id: 'nature:oak', name: 'Дуб', stick: { chance: 0.35 }, sapling: 'nature:sapling_oak', looks: ['nature:tree_oak', 'nature:tree_round'], weight: 4,
     seasons: {
       spring: { l: '#7db856', d: '#578c3d', h: '#a2d476', tint: '0.3' },
       autumn: { l: '#e2a84c', d: '#be8036', h: '#f0cc76' },
