@@ -4,6 +4,9 @@
  * cell in front of the player, and the one action (a click, or the use key) that runs the
  * interaction matrix there: where there are two things to do, a small choice asks which.
  *
+ * Holding the action button (the key, or the pointer on something right there) for a moment begins what the
+ * matrix has for a hold there (pushing a thing), if anything; a tap does the usual.
+ *
  * Three gaits: walking by default, running while the run key (Space) is held, sneaking while the
  * use key or the left mouse button is held — the use key then acts when it is let go. The gait
  * (by actual speed) is kept in the `player` component, so others (bugs) can tell how loud one is.
@@ -11,7 +14,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type WalkRules } from '@sdk'
+import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type InteractionButton, type WalkRules } from '@sdk'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
@@ -65,6 +68,8 @@ interface Shared {
   walk: Walk | null
   /** The use key is held (sneak; it acts on release). */
   useHeld: boolean
+  /** A press that may become a hold: the cell it began at, since when; null once it is settled what it is. */
+  press: { x: number; z: number; via: 'click' | 'key'; at: number } | null
   /** The left button is held since `clickAt` (performance.now()). */
   clickHeld: boolean
   clickAt: number
@@ -89,6 +94,7 @@ const stateOf = (api: PluginApi) => {
       (st = {
         walk: null,
         useHeld: false,
+        press: null,
         clickHeld: false,
         clickAt: 0,
         lookIn: 0,
@@ -121,6 +127,8 @@ const Config = z.object({
   /** No free spot that close: the nearest free cell anywhere, looked for at most this often (s). */
   rescueEvery: z.number().min(0.1).max(10).default(1).meta({ label: 'rescue every (s)', step: 0.1 }),
   unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
+  /** The action button held this long (s) on one cell is a hold (pushing), not a tap. */
+  holdAct: z.number().min(0.1).max(2).default(0.35).meta({ label: 'hold to push (s)', step: 0.05 }),
   /** The gamepad's pace button: taps this close together (s) run, held this long (s) walks slowly. */
   pace: z
     .object({
@@ -489,7 +497,7 @@ export default definePlugin({
     })
 
     /** What the move being played will do, and in how many seconds. */
-    let pending: { id: string; x: number; z: number; button: 'primary' | 'secondary'; via: 'click' | 'key'; in: number } | null = null
+    let pending: { id: string; x: number; z: number; button: InteractionButton; via: 'click' | 'key'; in: number } | null = null
     api.systems.add({
       id: 'useLands',
       phase: 'preUpdate',
@@ -506,7 +514,7 @@ export default definePlugin({
       },
     })
     /** Two things to do with one cell: which? */
-    const choice = signal<{ x: number; z: number; via: 'click' | 'key'; options: Array<{ button: 'primary' | 'secondary'; label: string }> } | null>(null)
+    const choice = signal<{ x: number; z: number; via: 'click' | 'key'; options: Array<{ button: InteractionButton; label: string }> } | null>(null)
     api.ui.window({
       id: 'player:choice',
       title: 'Что сделать?',
@@ -559,7 +567,7 @@ export default definePlugin({
       }
       api.ui.open('player:choice')
     }
-    const perform = (x: number, z: number, button: 'primary' | 'secondary', via: 'click' | 'key') => {
+    const perform = (x: number, z: number, button: InteractionButton, via: 'click' | 'key') => {
       if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
       const ctx = { ...api.interactions.at(player, x, z), button, via }
       const found = api.interactions.find(ctx)
@@ -575,6 +583,18 @@ export default definePlugin({
       if (def && player.biped && anim !== 'none') player.biped.action = { name: anim, t: 0 }
     }
 
+    /** What holding the action button on the cell would begin, if anything. */
+    const holdable = (x: number, z: number, via: 'click' | 'key') => api.interactions.find({ ...api.interactions.at(player, x, z), button: 'hold', via })
+    /** Held long enough, still on the cell it began at: begin it. False: nothing is (the press stays what it was). */
+    const held = (): boolean => {
+      const p = st.press
+      if (!p || performance.now() - p.at < cfg.holdAct * 1000) return false
+      st.press = null
+      // (walking by with the button down, another cell is in front by now)
+      if (player.biped?.action || (p.via === 'key' && (cursor.front.x !== p.x || cursor.front.z !== p.z))) return false
+      return !!holdable(p.x, p.z, p.via) && !!api.interactions.perform({ ...api.interactions.at(player, p.x, p.z), button: 'hold', via: p.via })
+    }
+
     // Use: whatever the interaction matrix says for (held item × cell in front). Holding the key
     // sneaks (bugs don't notice); it acts when let go — like walking up to a bug with the net raised.
     const useKey = api.input.action('use', ['KeyE', 'Enter', 'Pad1'], 'Действие')
@@ -582,7 +602,10 @@ export default definePlugin({
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
       st.keysAt = performance.now()
-      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) st.useHeld = true
+      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) {
+        st.useHeld = true
+        st.press = { x: cursor.front.x, z: cursor.front.z, via: 'key', at: performance.now() }
+      }
     })
     api.systems.add({
       id: 'use',
@@ -592,8 +615,13 @@ export default definePlugin({
           modalAt = performance.now()
           st.useHeld = false
         }
+        if (st.useHeld && api.input.isDown(useKey) && held()) {
+          st.useHeld = false
+          return
+        }
         if (st.useHeld && !api.input.isDown(useKey)) {
           st.useHeld = false
+          st.press = null
           act(cursor.front.x, cursor.front.z)
         }
       },
@@ -676,11 +704,20 @@ export default definePlugin({
         return act(cursor.front.x, cursor.front.z, 'click')
       }
       const cell = pointed()
+      st.press = null
+      // right there, and holding on would do something: a tap or a hold? (see `drag`)
+      const t = player.transform!
+      if (cell && Math.abs(Math.floor(t.x) - cell.x) + Math.abs(Math.floor(t.z) - cell.z) === 1 && holdable(cell.x, cell.z, 'click')) {
+        st.walk = null
+        st.press = { x: cell.x, z: cell.z, via: 'click', at: performance.now() }
+        return
+      }
       if (cell && !walkTo(cell, true)) api.audio.play('ui:close')
     })
     api.input.onGesture(() => {
       if (!before || !st.clickHeld) return
       st.clickHeld = false
+      st.press = null
       st.walk = before.walk
       st.clickRun = before.run
       before = null
@@ -696,6 +733,14 @@ export default definePlugin({
         if (!st.clickHeld) return
         if (!api.input.isDown('player:click') || api.ui.modalOpen.value || st.locks.size) {
           st.clickHeld = false
+          const p = st.press
+          st.press = null
+          // a tap after all
+          if (p?.via === 'click' && !api.ui.modalOpen.value && !st.locks.size && !walkTo(p, true)) api.audio.play('ui:close')
+          return
+        }
+        if (st.press?.via === 'click') {
+          if (held()) st.clickHeld = false
           return
         }
         if (performance.now() - st.clickAt < cfg.holdDelay * 1000 || (repathIn -= dt) > 0) return
@@ -708,7 +753,11 @@ export default definePlugin({
         walkTo(cell, false, true)
       },
     })
-    api.events.on('player:arrived', ({ x, z }) => act(x, z, 'click'))
+    api.events.on('player:arrived', ({ x, z }) => {
+      // walked up with the button still down: holding on may be what is meant
+      if (st.clickHeld && api.input.isDown('player:click') && holdable(x, z, 'click')) st.press = { x, z, via: 'click', at: performance.now() }
+      else act(x, z, 'click')
+    })
 
     const control: PlayerControl = {
       lock(reason, opts) {
@@ -716,6 +765,7 @@ export default definePlugin({
         st.lockCount.value = st.locks.size
         st.useHeld = false
         st.clickHeld = false
+        st.press = null
         if (!st.walkGait && !opts?.keepWalk) st.walk = null // the player's own walk ends; a scene's goes on
         return () => {
           st.locks.delete(reason)

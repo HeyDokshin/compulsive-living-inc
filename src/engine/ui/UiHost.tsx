@@ -1,12 +1,12 @@
 import { render, type ComponentType } from 'preact'
 import { loadNotices, NOTICES_KEPT, saveNotices, type Notice, type SavedNotice } from './notices'
 import { signal, computed, effect } from '@preact/signals'
-import type { Device } from '../input/keyNames'
+import { keyName, type Device } from '../input/keyNames'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { keyCodeOf } from '../input/Input'
 import type { Dispose } from '../util/disposables'
 import { PadKeyboard } from './PadKeyboard'
-import { closestBox, stepTab } from './padNav'
+import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
@@ -71,9 +71,9 @@ export interface WindowDef {
   closeOnBackdrop?: boolean
   /** The action that opens it (its id): its gamepad button closes the window again. */
   key?: string
-  /** Show the × close button and allow Esc/B to close (default true; can be a function for dynamic flows). */
+  /** Show the × close button and allow Esc/A to close (default true; can be a function for dynamic flows). */
   closable?: boolean | (() => boolean)
-  /** B or Esc, asked first: true = went a step back inside the window, which stays open. */
+  /** A or Esc, asked first: true = went a step back inside the window, which stays open. */
   onBack?: () => boolean
 }
 
@@ -92,7 +92,7 @@ const NAV: Record<string, Dir> = {
   StickRight: 'right',
 }
 
-/** Gamepad buttons that get out of a window besides B: the left ones (LB, LT, the left stick). */
+/** Gamepad buttons that get out of a window besides A: the left ones (LB, LT, the left stick). */
 const CLOSERS = new Set(['Pad4', 'Pad6', 'Pad10'])
 
 interface ToastEntry {
@@ -234,7 +234,7 @@ export class UiHost {
   }
 
   /**
-   * Menus without a mouse: arrows or the d-pad move between things, Enter / Space / A choose, B goes
+   * Menus without a mouse: arrows or the d-pad move between things, Enter / Space / B choose, A goes
    * back, X is the second choice (a right click), LB and RB go through tabs. True = the key was for the menu.
    */
   navigate(code: string): boolean {
@@ -263,8 +263,8 @@ export class UiHost {
       else moveFocus(area, dir)
       return true
     }
-    if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter' || code === 'Pad0') {
-      if (typing && code !== 'Pad0') return false // types, or sends its form
+    if (code === 'Enter' || code === 'Space' || code === 'NumpadEnter' || code === PAD_CONFIRM) {
+      if (typing && code !== PAD_CONFIRM) return false // types, or sends its form
       const text = area.querySelector<HTMLElement>('.cl-dialogue[data-typing]')
       if (text)
         text.click() // the whole line at once
@@ -274,12 +274,12 @@ export class UiHost {
       return true
     }
     if (this.keyboard.value) {
-      if (code === 'Pad1') area.querySelector<HTMLElement>('[data-pad-erase]')?.click()
+      if (code === PAD_BACK) area.querySelector<HTMLElement>('[data-pad-erase]')?.click()
       else if (code === 'Pad9') this.endTyping()
       return pad
     }
     if (!modal) return false
-    if (code === 'Pad1') {
+    if (code === PAD_BACK) {
       this.back()
       return true
     }
@@ -322,7 +322,7 @@ export class UiHost {
     return true
   }
 
-  /** Esc or B: out of the window, or the title's own way back. */
+  /** Esc or A: out of the window, or the title's own way back. */
   back(): void {
     if (this.keyboard.value) return this.endTyping()
     if (this.cover.value) this.cover.value.onEscape?.()
@@ -696,8 +696,8 @@ function PadHints({ host }: { host: UiHost }) {
   const typing = !!host.keyboard.value
   return (
     <div class="cl-padhints" aria-hidden="true">
-      <b>A</b> выбрать
-      <b>B</b> {typing ? 'стереть' : 'назад'}
+      <b>{keyName(PAD_CONFIRM)}</b> выбрать
+      <b>{keyName(PAD_BACK)}</b> {typing ? 'стереть' : 'назад'}
       {typing && (
         <>
           <b>Start</b> готово

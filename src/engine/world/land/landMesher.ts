@@ -67,6 +67,11 @@ const RUN_UP = 1
 const DRY = 0.7
 /** Water shallower than this (blocks) thins out to nothing. */
 const FILM = 0.22
+/** A pit: no deeper than this (blocks), with ground on both sides of it at most this far off (cells, within `LAND_PAD`). */
+const PIT_DEPTH = 1
+const PIT_REACH = 2
+/** What lies on a pit's edge (snow, worn earth) hangs down into it this many times shorter than over a bank. */
+const PIT_SHORT = 2.5
 /** Shores' edges bend over this far (blocks). */
 const SHORE_WIDTH = 0.48
 
@@ -116,6 +121,16 @@ export function meshLand(input: LandInput): MeshOutput {
   }
   const solid = (x: number, y: number, z: number) => y >= -1 && y <= sy && isSolid[at(x, y, z)] === 1
   const liquid = (x: number, y: number, z: number) => y >= 0 && y < sy && isLiquid[at(x, y, z)] === 1
+
+  /** Is the open cell shut in between ground on both sides, along one axis or the other (a dug hole, a row of them)? */
+  const shut = (x: number, y: number, z: number, dx: number, dz: number): boolean => {
+    for (let s = -1; s <= 1; s += 2) {
+      let d = 1
+      while (d <= PIT_REACH && !solid(x + dx * d * s, y, z + dz * d * s)) d++
+      if (d > PIT_REACH) return false
+    }
+    return true
+  }
 
   const ground = new Out()
   const water = new Out()
@@ -312,7 +327,7 @@ export function meshLand(input: LandInput): MeshOutput {
     ground.bank.push(0)
     return v
   }
-  /** A point of a bank: the turf of its top over the bare side, `earth` (0…1) of the latter (after `face` there). */
+  /** A point of a bank: the turf of its top over the bare side, `earth` of the latter (0…1, up to 2 where a spade has cut it), after `face` there. */
   const bankVertex = (
     px: number,
     py: number,
@@ -334,7 +349,7 @@ export function meshLand(input: LandInput): MeshOutput {
     paint(ground.color2, table.sideColor, side || turf, px, pz, false, shade)
     ground.detail.push(slotOf(table.detailTop, turf))
     ground.mat2.push(slotOf(table.detailSide, side || turf), earth)
-    ground.bank.push(1 + at0.down)
+    ground.bank.push(1 + at0.down * (1 + (PIT_SHORT - 1) * run.pit))
     return v
   }
 
@@ -371,13 +386,13 @@ export function meshLand(input: LandInput): MeshOutput {
     const j = Math.floor(pz + 0.5)
     return edgeAt(m[i + 1 + (j + 1) * MX]!, px - i, pz - j, e)
   }
-  /** The bank at a point: where it begins and ends, and whether it goes into water (0…1). */
-  const run = { top: 0, bottom: 0, shore: 0 }
+  /** The bank at a point: where it begins and ends, whether it goes into water and whether it is the wall of a pit (0…1). */
+  const run = { top: 0, bottom: 0, shore: 0, pit: 0 }
   const runAt = (y: number, px: number, pz: number): void => {
     const i = Math.floor(px + 0.5)
     const j = Math.floor(pz + 0.5)
     let w = 0
-    run.top = run.bottom = run.shore = 0
+    run.top = run.bottom = run.shore = run.pit = 0
     for (let s = 0; s < 4; s++) {
       // the two cells either side of a middle of the corner's square
       const ax = s === 1 || s === 3 ? (s === 1 ? i : i - 1) : i - 1
@@ -400,7 +415,9 @@ export function meshLand(input: LandInput): MeshOutput {
       const g = 1 / (d * d + 1e-9)
       run.top += (t + 1) * g
       run.bottom += b * g
-      run.shore += (liquid(lx, t, lz) ? 1 : 0) * g
+      const sea = liquid(lx, t, lz)
+      run.shore += (sea ? 1 : 0) * g
+      run.pit += (!sea && t + 1 - b <= PIT_DEPTH && (shut(lx, y, lz, 1, 0) || shut(lx, y, lz, 0, 1)) ? 1 : 0) * g
       w += g
     }
     if (!w) {
@@ -411,6 +428,7 @@ export function meshLand(input: LandInput): MeshOutput {
     run.top /= w
     run.bottom /= w
     run.shore /= w
+    run.pit /= w
   }
   /** How far a bank's face is out from the outline at height h. */
   const outAt = (h: number): number => {
@@ -524,13 +542,13 @@ export function meshLand(input: LandInput): MeshOutput {
         if (c.wall !== -1) return c.wall
         runAt(y, c.x, c.z)
         const high = run.top - run.bottom
-        // under water a bank is bare
-        const turf = Math.min(high * p.turf, p.turfMax) * (1 - run.shore) + 0.12 * run.shore
+        // under water a bank is bare, and so is what a spade has cut
+        const turf = (Math.min(high * p.turf, p.turfMax) * (1 - run.shore) + 0.12 * run.shore) * (1 - run.pit)
         for (let r = 0; r <= ROWS; r++) {
           face(c, y, y + 1 - r / ROWS)
           const h = at0.h
           // (the lip is turf whatever lies below: the same cover as the ground it ends)
-          const earth = r === 0 && !c.under ? 0 : Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9))
+          const earth = r === 0 && !c.under ? 0 : Math.max(0, Math.min(1, 0.5 + (run.top - h - turf) / 0.9)) * (1 - run.pit) + 2 * run.pit
           const shade =
             1 + (p.rim ?? 0) * 0.6 * Math.max(0, 1 - (run.top - h) / 0.35) * (1 - run.shore) - p.ao * Math.max(0, 1 - (h - run.bottom) / 0.5) * (1 - run.shore)
           const topY = Math.max(y, Math.round(run.top) - 1)

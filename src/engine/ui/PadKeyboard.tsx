@@ -7,7 +7,7 @@ const LAYOUTS = {
 } as const
 const DIGITS = '1234567890-'
 
-/** Letters on the screen for a text field, chosen with the gamepad (B rubs out, Start is done). */
+/** Letters on the screen for a text field, chosen with the gamepad (A rubs out, Start is done). */
 export function PadKeyboard({ field, onDone }: { field: HTMLInputElement; onDone: () => void }) {
   const [text, setText] = useState(field.value)
   const [lang, setLang] = useState<keyof typeof LAYOUTS>('ru')

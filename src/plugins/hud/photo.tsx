@@ -3,7 +3,7 @@
  * controls via `IsoCamera.shot`, offers 5 live color filters (baked into the saved PNG), and
  * captures clean screenshots with a shutter flash and chime.
  */
-import { downloadFile, signal, t, type PluginApi } from '@sdk'
+import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, type PluginApi } from '@sdk'
 
 export interface PhotoFilter {
   id: string
@@ -154,12 +154,12 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
       void snap()
     }
   }
-  // With a gamepad: either stick turns and tilts, the d-pad zooms, A takes the picture, B leaves,
+  // With a gamepad: either stick turns and tilts, the d-pad zooms, B takes the picture, A leaves,
   // LB and RB change the filter, X starts over; nothing else does anything meanwhile
   api.input.capturePad((code) => {
     if (!active.value) return false
-    if (code === 'Pad0') void snap()
-    else if (code === 'Pad1') close()
+    if (code === PAD_CONFIRM) void snap()
+    else if (code === PAD_BACK) close()
     else if (code === 'Pad2') resetShot()
     else if (code === 'Pad4' || code === 'Pad5') {
       const at = PHOTO_FILTERS.findIndex((f) => f.id === filterId.value)
@@ -223,7 +223,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
             }}
           >
             {api.input.device.value === 'gamepad' && (
-              <div style={{ textAlign: 'center', fontSize: '13px', fontWeight: 700 }}>A снять · B выйти · LB RB фильтр · X сбросить</div>
+              <div style={{ textAlign: 'center', fontSize: '13px', fontWeight: 700 }}>B снять · A выйти · LB RB фильтр · X сбросить</div>
             )}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
               {PHOTO_FILTERS.map((f) => (

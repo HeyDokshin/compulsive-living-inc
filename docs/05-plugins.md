@@ -52,7 +52,7 @@ export default definePlugin({
 | `api.input.onGesture(fn)` | касание оказалось жестом двумя пальцами: отменить то, что оно начало |
 | `data-pad-layer` на оверлее | вне окон: контроллер выбирает кнопки внутри него; `="quiet"` — только когда игрок сам нажмёт направление; `data-pad-last` — не выбирать первым |
 | `<ui.Button tab>` | вкладка окна: LB и RB переключают соседние |
-| окно с `onBack` | B и Esc сначала спрашивают его: `true` — сделан шаг назад внутри окна |
+| окно с `onBack` | A и Esc сначала спрашивают его: `true` — сделан шаг назад внутри окна |
 | сервис `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Привет!')` — эмоция или реплика над головой; событие `emotes:shown`; эмоции — реестр `emotes:emotes` |
 | `biped.action = { name, t: 0 }` | анимация: `swing`, `pickup`, `wave`, `cheer`, `nod`, `sad`, `clap` |
 | `api.commands.register(...)` | команда консоли (`` ` `` / `ё`) |
@@ -75,7 +75,7 @@ export default definePlugin({
 | сервис `faces:control` | `show(who, 'joy', сек)`, `mood`, `talk(who, on)`, `look(who, at)`, `ofLine(text)` — мимика (`neutral happy joy sad worried angry surprised sleepy love shy thinking wink`) |
 | сервис `cutscene:talk` | `conversation(windowId, () => собеседник)` — окно-разговор крупным планом; `line(text)`, `typing(on)`; `cheat(rotY)` — повернуть к камере |
 | `api.ui.slot('hud.bottomLeft', Component)` / `api.ui.window({ id, title, component })` / `api.ui.toast(text)` / `api.ui.notify(text, { icon })` | интерфейс на Preact (TSX): слоты HUD, окна, короткие сообщения, уведомления в телефон; компоненты `ui.Pill`, `ui.Button`, `ui.ItemSlot`, `ui.Grid`… из `@sdk` |
-| `api.registry('interactions').register({ id, tool, block, entity, when, run, label, button })` | ячейка матрицы взаимодействий; `button: 'secondary'` — второстепенное (повернуть, забрать): кнопка действия одна, и если есть и главное, игрок выбирает; `inPlace` — клик делает с места, `reach` — издалека, `near` — только вплотную |
+| `api.registry('interactions').register({ id, tool, block, entity, when, run, label, button })` | ячейка матрицы взаимодействий; `button: 'secondary'` — второстепенное (повернуть, забрать): кнопка действия одна, и если есть и главное, игрок выбирает; `button: 'hold'` — начинается удержанием кнопки действия (клавиша, контроллер, мышь, палец; `player.holdAct`), тап его не вызывает, а длится оно, пока кнопку держат; `inPlace` — клик делает с места, `reach` — издалека, `near` — только вплотную |
 | `api.interactions.at(actor, x, z)` → `find` / `perform` | что произойдёт / сделать действие в клетке |
 | `api.services.provide(name, impl)` / `get(name)` | API для других плагинов (тип — через `interface Services`) |
 | `api.audio.play(id, { at, volume, pitch })` | звук из реестра `sounds` (синтез или файл); `at` — тише вдали от камеры |
@@ -305,6 +305,7 @@ api.save.register({
 - **Слои поделок**: `layer: floor | rug | top | wall`, у столов `surface` (высота столешницы), `indoor` — только дома. Правила — чистый модуль `plugins/decor/layers.ts`.
 - **Дом** — реестры `house:levels` (модель, размер комнаты, `attic` — мансарда наверху, кредит) и `house:finishes` (обои и полы → блоки). На уровне с мансардой у правой стены лестница: шаг на нижнюю ступень — наверх (`house:attic`, свои обои и пол, стены ниже — `atticWallHeight`), люк в полу мансарды — вниз; под лестницей и люком блок `house:stairs`, на него мебель не ставится. Команда `house up`. Модели: `python3 tools/models/house.py`.
 - **Дорожки** — реестр `landscaping:paths` (предмет → блок дорожки). Терраформинг — большая лопата (`landscaping:big_shovel`, у Тоши): копает ямки и клады, поднимает ровную клетку, срывает уступ и снимает дорожку; правила — `plugins/landscaping/terraform.ts`. Обычная лопата чистит снег (плагин `snow`) и выкапывает кусты и цветы.
+- **Толкание** — плагин `push`: мебель с `push: true` в `content/decor` едет по клеткам от игрока, пока держат кнопку действия. Сервис `decor:pieces`: `pushable(x, z)` — что тут можно толкать, `shift(piece, x, z)` — передвинуть вместе с тем, что на нём стоит. Запретить — хук `decor:canPush`.
 - **Возвышенности и лестницы** — ярус острова 2 блока (`world.tier`; у островов до формата сейва 3 — 1 блок), запрыгнуть нельзя. Постройки и люди ставятся только на связной суше (`mainland` в `siteRules.ts`). Лестницы — плагин `ladder`: переносная в руках и стационарная у уступа.
 - **Минералы** — плагин `minerals`: редкая находка при ударе по камню (`nature:rock_hit`), раздел в энциклопедии и музее.
 - **Обычные сетки** — `mesh: { file, node, size }` в модели (`MeshLibrary.ts`); наборы режет `tools/models/split_pack.py` по `packs.json`.
@@ -412,7 +413,7 @@ face: { center: [4, 3.2], size: [7.6, 5.6], front: 7, erase: { e: 's', b: 's' },
 | `C` | внешность персонажа |
 | `F4` | редактор контента |
 | `T` / `Pad10` | эмоции |
-| стрелки, `Enter` / крестовина или стик, A, B, X, LB/RB, правый стик | меню и окна без мыши: выбрать, назад, второе действие (правый клик), вкладки, прокрутка; A на поле ввода — экранная клавиатура |
+| стрелки, `Enter` / крестовина или стик, B, A, X, LB/RB, правый стик | меню и окна без мыши: выбрать (B), назад (A), второе действие (правый клик), вкладки, прокрутка; B на поле ввода — экранная клавиатура |
 | `B` | энциклопедия (рыбы, насекомые, окаменелости) |
 | `Esc` / `Pad9` | закрыть окно, а если окон нет — меню (сохранения, новый остров) |
 | `Z` / `X` | повернуть камеру на 90° (раньше `Q` / `E`; `E` теперь — действие) |

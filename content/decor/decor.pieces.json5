@@ -3,11 +3,12 @@
 //   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker }
 //   layer    floor (furniture) · rug (under furniture) · top (on a table) · wall (hangs on a wall, indoors)
 //   surface  tables: height of the top in blocks       indoor  only inside your house
+//   push     light enough to push along the ground (hold the action button)
 //   unique   given once by someone (a story): not sold, not in letters, no rare patterns
 {
   entries: [
     {
-      id: 'decor:bench', name: 'Скамейка', description: 'Посидеть и посмотреть на море.', model: 'decor:bench', price: 360, blocker: true,
+      id: 'decor:bench', name: 'Скамейка', description: 'Посидеть и посмотреть на море.', model: 'decor:bench', price: 360, blocker: true, push: true,
       variants: [
         { id: 'natural', name: 'натуральная', palette: { p: '#d9a56c', P: '#c99560' } },
         { id: 'white', name: 'белая', palette: { p: '#f6f1e8', P: '#e6ded0' } },
@@ -17,7 +18,7 @@
       ],
     },
     {
-      id: 'decor:crate', name: 'Ящик', description: 'Деревянный ящик. В нём ничего нет, но выглядит хозяйственно.', model: 'decor:crate', price: 240, blocker: true,
+      id: 'decor:crate', name: 'Ящик', description: 'Деревянный ящик. В нём ничего нет, но выглядит хозяйственно.', model: 'decor:crate', price: 240, blocker: true, push: true,
       variants: [
         { id: 'natural', name: 'светлый', palette: { p: '#c99560', P: '#b58450' } },
         { id: 'dark', name: 'тёмный', palette: { p: '#8f5e3c', P: '#7a4e30' } },
@@ -64,7 +65,7 @@
       ],
     },
     {
-      id: 'decor:flower_pot', name: 'Цветочный горшок', description: 'Цветок, который не надо поливать.', model: 'decor:flower_pot', price: 300, blocker: true, round: 0.32,
+      id: 'decor:flower_pot', name: 'Цветочный горшок', description: 'Цветок, который не надо поливать.', model: 'decor:flower_pot', price: 300, blocker: true, push: true, round: 0.32,
       variants: [
         { id: 'clay', name: 'глиняный', palette: { p: '#e08a5a' } },
         { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },
@@ -72,7 +73,7 @@
       ],
     },
     {
-      id: 'decor:chest', name: 'Сундук', description: 'Сюда помещается всё, что не влезло в карманы.', model: 'decor:chest', price: 500, blocker: true,
+      id: 'decor:chest', name: 'Сундук', description: 'Сюда помещается всё, что не влезло в карманы.', model: 'decor:chest', price: 500, blocker: true, push: true,
       variants: [
         { id: 'natural', name: 'светлый', palette: { p: '#c99560', P: '#b58450' } },
         { id: 'dark', name: 'тёмный', palette: { p: '#8f5e3c', P: '#7a4e30' } },
@@ -98,7 +99,7 @@
       ],
     },
     {
-      id: 'decor:table', name: 'Стол', description: 'На него можно что-нибудь поставить.', model: 'decor:table', price: 600, blocker: true, surface: 0.69,
+      id: 'decor:table', name: 'Стол', description: 'На него можно что-нибудь поставить.', model: 'decor:table', price: 600, blocker: true, push: true, surface: 0.69,
       variants: [
         { id: 'natural', name: 'светлый', palette: { p: '#d9a56c', P: '#c99560' } },
         { id: 'dark', name: 'тёмный', palette: { p: '#8f5e3c', P: '#7a4e30' } },
@@ -106,7 +107,7 @@
       ],
     },
     {
-      id: 'decor:chair', name: 'Стул', model: 'decor:chair', price: 360, blocker: true,
+      id: 'decor:chair', name: 'Стул', model: 'decor:chair', price: 360, blocker: true, push: true,
       variants: [
         { id: 'natural', name: 'светлый', palette: { p: '#d9a56c' } },
         { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },
@@ -114,7 +115,7 @@
       ],
     },
     {
-      id: 'decor:armchair', name: 'Кресло', description: 'Чтобы читать по вечерам.', model: 'decor:armchair', price: 980, blocker: true,
+      id: 'decor:armchair', name: 'Кресло', description: 'Чтобы читать по вечерам.', model: 'decor:armchair', price: 980, blocker: true, push: true,
       variants: [
         { id: 'pink', name: 'розовое', palette: { p: '#f6bccb', P: '#e8a8b8' } },
         { id: 'green', name: 'зелёное', palette: { p: '#a9d48e', P: '#94c278' } },
@@ -182,16 +183,16 @@
     { id: 'decor:wall_clock', name: 'Часы на стену', model: 'decor:wall_clock', price: 560, blocker: false, layer: 'wall', indoor: true, sound: { id: 'decor:tick', every: 1 }, variants: [{ id: 'default', name: '', palette: {} }] },
     { id: 'decor:wall_shelf', name: 'Полочка', model: 'decor:wall_shelf', price: 380, blocker: false, layer: 'wall', indoor: true, variants: [{ id: 'default', name: '', palette: {} }] },
     {
-      id: 'decor:stool', name: 'Табурет', model: 'decor:stool', price: 300, blocker: true,
+      id: 'decor:stool', name: 'Табурет', model: 'decor:stool', price: 300, blocker: true, push: true,
       variants: [
         { id: 'natural', name: 'натуральный', palette: { p: '#d9a56c' } },
         { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },
         { id: 'mint', name: 'мятный', palette: { p: '#a8dcc8' } },
       ],
     },
-    { id: 'decor:barrel', name: 'Бочка', description: 'В ней хорошо хранить яблоки.', model: 'decor:barrel', price: 480, blocker: true, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'decor:barrel', name: 'Бочка', description: 'В ней хорошо хранить яблоки.', model: 'decor:barrel', price: 480, blocker: true, push: true, variants: [{ id: 'default', name: '', palette: {} }] },
     {
-      id: 'decor:planter', name: 'Ящик с цветами', model: 'decor:planter', price: 520, blocker: true,
+      id: 'decor:planter', name: 'Ящик с цветами', model: 'decor:planter', price: 520, blocker: true, push: true,
       variants: [
         { id: 'clay', name: 'глиняный', palette: { p: '#c97a5a' } },
         { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },
