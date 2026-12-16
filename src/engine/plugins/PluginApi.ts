@@ -452,6 +452,8 @@ export interface PluginApi {
     readonly outdoors: boolean
     /** True while the veil is up (going in or out). */
     readonly changing: boolean
+    /** Where the player stood on the island before going in (they come back there), or null outside. */
+    readonly back: { x: number; y: number; z: number; rotY: number } | null
     /** The room a point lies in (rooms are far off the island), or null on the island. */
     roomAt(x: number, z: number): string | null
     /** Go in: the veil closes, the room loads, the actor appears at `at` (the room's coordinates). */

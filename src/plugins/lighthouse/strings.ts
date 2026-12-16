@@ -5,6 +5,8 @@
 import { registerStrings } from '@sdk'
 
 registerStrings('ru', {
+  'lh.map.tower': 'Маяк',
+  'lh.map.hints': 'Где искать находки',
   // --- the cast
   'lh.cast.kapa': 'Капа',
   'lh.cast.kapa.title': 'смотрительница острова',
@@ -178,6 +180,8 @@ registerStrings('ru', {
 })
 
 registerStrings('en', {
+  'lh.map.tower': 'Lighthouse',
+  'lh.map.hints': 'Where to look for finds',
   'lh.cast.kapa': 'Kapa',
   'lh.cast.kapa.title': 'island keeper',
   'lh.cast.efim': 'Efim',

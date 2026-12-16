@@ -102,7 +102,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Задания дня, пабблы, достижения, рейтинг острова и проекты',
   dependsOn: ['items'],
-  optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily'],
+  optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -297,6 +297,13 @@ export default definePlugin({
     // --- the island board ------------------------------------------------------------------------------
     const boards = () => [...api.entities.world.with('questBoard', 'transform')]
     api.placement.mark('questBoard', 'building')
+    try {
+      api
+        .registry('minimap:marks')
+        .register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
+    } catch {
+      // no map
+    }
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
       const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)

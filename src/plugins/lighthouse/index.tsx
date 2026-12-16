@@ -525,6 +525,9 @@ export default definePlugin({
       api.registry('minimap:marks').register({
         id: 'lighthouse:tower',
         color: '#e46a5c',
+        icon: '🗼',
+        label: 'lh.map.tower',
+        order: 14,
         places: () => {
           const c = state.value.sites.lighthouse
           return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
@@ -533,6 +536,9 @@ export default definePlugin({
       api.registry('minimap:marks').register({
         id: 'lighthouse:hints',
         color: '#5a7a9a',
+        label: 'lh.map.hints',
+        order: 40,
+        always: true,
         places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
       })
     } catch {

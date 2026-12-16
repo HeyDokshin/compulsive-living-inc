@@ -341,6 +341,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       get changing() {
         return game.changingPlace
       },
+      get back() {
+        return game.interiors.back
+      },
       roomAt: (x, z) => game.interiors.roomAt(x, z),
       enter: (id, actor, at) => void game.changePlace(actor, id, at),
       exit: (actor) => void game.changePlace(actor, null),

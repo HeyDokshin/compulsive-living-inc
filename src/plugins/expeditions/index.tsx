@@ -105,7 +105,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Экспедиции: Ося отвозит на три островка — пещеры, мыс и сад у источника',
   dependsOn: ['items', 'collection'],
-  optionalDependsOn: ['onboarding', 'scenes', 'economy', 'weather', 'lighthouse', 'nature'],
+  optionalDependsOn: ['onboarding', 'scenes', 'economy', 'weather', 'lighthouse', 'nature', 'minimap'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -230,6 +230,21 @@ export default definePlugin({
       if (opts.scale) o.scale.multiplyScalar(opts.scale)
       group.add(o)
       return o
+    }
+    // the pier home and the route's end, on the islet's map
+    try {
+      const marks = api.registry('minimap:marks')
+      const at = { dock: [{ x: 0, z: 0 }], goal: [{ x: 0, z: 0 }] }
+      const spot = (what: 'dock' | 'goal') => () => {
+        if (!built) return []
+        at[what][0]!.x = built.ox + built.l[what].x + 0.5
+        at[what][0]!.z = built.oz + built.l[what].z + 0.5
+        return at[what]
+      }
+      marks.register({ id: 'expeditions:dock', color: '#4f9fb5', icon: '⛵', label: 'exp.map.dock', order: 10, always: true, places: spot('dock') })
+      marks.register({ id: 'expeditions:goal', color: '#8a6ad0', icon: '🚩', label: 'exp.map.goal', order: 12, places: spot('goal') })
+    } catch {
+      // no map
     }
     /** The flat sea beyond the islet's world (meshes of our own: freed with the islet). */
     let backdrop: Array<ReturnType<typeof api.render.blockSurface>> = []

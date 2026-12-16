@@ -2,6 +2,8 @@
 import { registerStrings } from '@sdk'
 
 registerStrings('ru', {
+  'exp.map.dock': 'Лодка домой',
+  'exp.map.goal': 'Конец маршрута',
   'exp.title': 'Лодка Оси',
   'exp.call': 'Позвать Осю: экспедиции',
   'exp.where': 'Куда поплывём?',
@@ -34,6 +36,8 @@ registerStrings('ru', {
 })
 
 registerStrings('en', {
+  'exp.map.dock': 'Boat home',
+  'exp.map.goal': "The route's end",
   'exp.title': "Osya's boat",
   'exp.call': 'Call Osya: expeditions',
   'exp.where': 'Where to?',
