@@ -29,7 +29,19 @@ export function puddleAt(x: number, z: number, wet: number, reach: number, soaks
   return t * t * (3 - 2 * t)
 }
 
-/** GLSL mirror of the above (needs `SNOW_NOISE_GLSL`). */
+/**
+ * The sky a puddle mirrors, into `out`: greyer than the sky (at night its blue is too deep for a mirror) and
+ * darker on a gloomy day by `dim` (0…1), or a storm's puddles would outshine the walls round them.
+ */
+export function puddleSky(bg: readonly [number, number, number], gloom: number, dim: number, out: [number, number, number]): void {
+  const grey = (bg[0] + bg[1] + bg[2]) / 3
+  const k = (1 - dim * gloom) / 2
+  out[0] = (bg[0] + grey) * k
+  out[1] = (bg[1] + grey) * k
+  out[2] = (bg[2] + grey) * k
+}
+
+/** GLSL mirror of the field and the mask (needs `SNOW_NOISE_GLSL`). */
 export const PUDDLE_GLSL = `
 uniform float uWetness;
 uniform float uPuddles;

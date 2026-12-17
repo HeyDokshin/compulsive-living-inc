@@ -90,6 +90,10 @@ const Config = z.object({
   /** Seconds to blend between two weathers. */
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
   rainDrops: z.number().int().min(0).max(4000).default(1300).meta({ label: 'rain drops', step: 50 }),
+  /** A streak of rain: how thick and long (blocks), how opaque. */
+  rainWidth: z.number().min(0.001).max(0.05).default(0.007).meta({ label: 'rain width', step: 0.001 }),
+  rainLength: z.number().min(0.05).max(3).default(0.62).meta({ label: 'rain length', step: 0.05 }),
+  rainOpacity: z.number().min(0).max(1).default(0.3).meta({ label: 'rain opacity', step: 0.01 }),
   snowFlakes: z.number().int().min(0).max(4000).default(700).meta({ label: 'snow flakes', step: 50 }),
   /** Crowns of drops bursting on the ground, a second in a plain rain. */
   crowns: z.number().min(0).max(1000).default(260).meta({ label: 'splash crowns', step: 10 }),
@@ -543,7 +547,7 @@ class Precipitation {
     private cfg: Config,
   ) {
     const T = api.render.three
-    this.rain = new Field(api, new T.BoxGeometry(0.011, 0.5, 0.011), '#dbe8f4', 0.34, 4000)
+    this.rain = new Field(api, new T.BoxGeometry(1, 1, 1), '#dbe8f4', cfg.rainOpacity, 4000)
     this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
@@ -559,6 +563,7 @@ class Precipitation {
     const c = this.api.render.camera.target
     const r = this.cfg.radius
     const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
+    this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, { fall: 15, drift: 0.5 + gust * 5, sway: 0 })
     this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, { fall: 1.6, drift: 0.15 + gust * 2.4, sway: 0.6 })
     this.mist.update(dt, look.mist * this.cfg.mist * out, c, 0.25 + gust * 1.5)
@@ -723,7 +728,9 @@ class Field {
   private mesh: InstanceType<Three['InstancedMesh']>
   private pos: Float32Array
   private phase: Float32Array
+  private material: InstanceType<Three['MeshBasicMaterial']>
   private m: InstanceType<Three['Matrix4']>
+  private streak: InstanceType<Three['Matrix4']>
   private time = 0
 
   constructor(
@@ -745,14 +752,21 @@ class Field {
       )
     }
     basic.customProgramCacheKey = () => 'falling'
-    const mat = api.render.stylize(basic)
-    this.mesh = api.render.add(new T.InstancedMesh(geo, mat, max))
+    this.material = api.render.stylize(basic)
+    this.mesh = api.render.add(new T.InstancedMesh(geo, this.material, max))
     this.mesh.count = 0
     this.mesh.frustumCulled = false
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.pos = new Float32Array(max * 3).fill(NaN)
     this.phase = new Float32Array(max).map(() => Math.random() * Math.PI * 2)
     this.m = new T.Matrix4()
+    this.streak = new T.Matrix4()
+  }
+
+  /** How thick and long each is, and how opaque. */
+  shape(width: number, length: number, opacity: number): void {
+    this.streak.makeScale(width, length, width)
+    this.material.opacity = opacity
   }
 
   update(dt: number, count: number, c: { x: number; y: number; z: number }, r: number, motion: { fall: number; drift: number; sway: number }): void {
@@ -761,7 +775,7 @@ class Field {
     this.mesh.count = n
     if (!n) return
     // streaks lean the way they fall
-    if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall))
+    if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall)).multiply(this.streak)
     const top = c.y + (this.varyScale ? 14 : 10)
     const bottom = c.y - 3
     for (let i = 0; i < n; i++) {

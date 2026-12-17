@@ -27,6 +27,7 @@ import {
 import type { EngineConfig } from '../engineConfig'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
 import { gloomLights, glowUniforms, lightsOn } from './glow'
+import { puddleSky } from './puddles'
 import { HdrFX } from './HdrFX'
 import { LAMP_STRIDE, LampList } from './lamps'
 import { penumbraScale, withPcss } from './pcss'
@@ -63,6 +64,7 @@ export interface LightingUpdateContext {
  */
 export class SceneLighting {
   readonly sun = new DirectionalLight()
+  private skyColor: [number, number, number] = [0, 0, 0]
   readonly ambient = new HemisphereLight()
   /** Light from the whole sky (HDR picture; the hemisphere light stands in otherwise). */
   readonly probe = new LightProbe()
@@ -206,12 +208,10 @@ export class SceneLighting {
       if (this.scene.background instanceof Color) this.scene.background.copy(st.background)
       else this.scene.background = st.background.clone()
       dir = st.dir
-      const sky = terrainUniforms.uPuddleSky.value
-      // (greyer than the sky: at night its blue is too deep for a mirror)
-      const grey = (st.background.r + st.background.g + st.background.b) / 3
-      sky[0] = (st.background.r + grey) / 2
-      sky[1] = (st.background.g + grey) / 2
-      sky[2] = (st.background.b + grey) / 2
+      this.skyColor[0] = st.background.r
+      this.skyColor[1] = st.background.g
+      this.skyColor[2] = st.background.b
+      puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, terrainUniforms.uPuddleSky.value)
       this.skyLight(st, ctx)
     } else {
       const az = MathUtils.degToRad(light.sunAzimuth)

@@ -188,8 +188,8 @@ palette = {
 
 # the lanterns and the lit doorway light the ground in front (voxels: where, colour, brightness, reach in blocks)
 LIGHTS = [
-    {'at': [10.5, 8, 38.5], 'color': '#ffb469', 'intensity': 1.1, 'reach': 3.5},
-    {'at': [29.5, 8, 38.5], 'color': '#ffb469', 'intensity': 1.1, 'reach': 3.5},
+    {'at': [10.5, 8, 38.5], 'color': '#ffb469', 'intensity': 1.9, 'reach': 5},
+    {'at': [29.5, 8, 38.5], 'color': '#ffb469', 'intensity': 1.9, 'reach': 5},
 ]
 
 ys = [k[1] for k in v]

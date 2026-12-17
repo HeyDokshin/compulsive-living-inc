@@ -94,7 +94,7 @@ export const EngineConfigSchema = z.object({
       /** At most this many on dense (retina) screens: their pixels are small enough already. */
       msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
       ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
-      /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces, 2 — and the light of lamps, dry eaves. */
+      /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces and the light of lamps, 2 — and dry eaves. */
       weatherDetail: z.number().int().min(0).max(2).default(2).meta({ label: 'weather detail', step: 1 }),
       waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
@@ -197,6 +197,8 @@ export const EngineConfigSchema = z.object({
           snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
           puddles: z.number().min(0).max(0.8).default(0.27).meta({ step: 0.01 }),
+          /** On a gloomy day the sky they mirror is so much darker. */
+          puddleDim: z.number().min(0).max(1).default(0.9).meta({ label: 'puddles in gloom', step: 0.05 }),
           soaked: z.number().min(0).max(1).default(0.3).meta({ label: 'soaked dark', step: 0.01 }),
           /** Wet things (walls, roofs, rocks): how much darker, and how strong the sheen of all that is wet. */
           thingWet: z.number().min(0).max(1).default(0.28).meta({ label: 'wet things dark', step: 0.02 }),
