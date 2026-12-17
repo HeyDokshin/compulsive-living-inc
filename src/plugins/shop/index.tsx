@@ -8,6 +8,7 @@
  */
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
+import { makeKeeper, type Keeper } from './keeper'
 import { nextLevel, shelfCount, shelfPool } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
 
@@ -81,6 +82,10 @@ const Config = z.object({
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
   keeperScale: z.number().min(0.3).max(3).default(1.2).meta({ label: 'keeper scale', step: 0.05 }),
+  /** Тоша's skinned model (without one she is her voxel rig, of the size above), the pace its walk is made for, seconds between nods. */
+  keeperSkin: z.string().default('shop:tosha'),
+  keeperPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'keeper pace', step: 0.1 }),
+  keeperNods: z.number().min(0.5).max(20).default(2.6).meta({ label: 'nods every (s)', step: 0.1 }),
   typeSpeed: z.number().min(0.005).max(0.2).default(0.026).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
   /** Inside, Тоша keeps this far from you (cells), behind and to the side. */
@@ -171,7 +176,7 @@ export default definePlugin({
     })
 
     const shop: Shop = {
-      keeper: () => (room.inside() ? room.keeper() : keeper),
+      keeper: () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)),
       inside: () => room.inside(),
       today: () => {
         roll()
@@ -264,9 +269,9 @@ export default definePlugin({
     const group = api.render.add(new T.Group())
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
-    let keeper: InstanceType<typeof T.Object3D> | null = null
+    const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
+    let tosha: Keeper | null = null
     let talking = false
-    let time = 0
     const stallQuery = api.entities.world.with('shopStall', 'transform')
     const players = api.entities.world.with('player', 'transform')
     api.systems.add({
@@ -274,18 +279,17 @@ export default definePlugin({
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
       run: ({ dt }) => {
-        time += dt
         let stall: (typeof stallQuery.entities)[number] | undefined
         for (const e of stallQuery) {
           stall = e
           break
         }
         if (!stall) return
-        if (!keeper) {
-          keeper = api.render.rigModel('shop:keeper')
-          keeper.scale.setScalar(cfg.keeperScale)
-          group.add(keeper)
+        if (!tosha) {
+          tosha = makeKeeper(api, look)
+          group.add(tosha.obj)
         }
+        const keeper = tosha.obj
         // behind the counter, in the back row of the stall
         keeper.position.set(stall.transform.x, stall.transform.y, stall.transform.z - cfg.depth / 2 + 0.55)
         let pl: (typeof players.entities)[number] | undefined
@@ -299,25 +303,19 @@ export default definePlugin({
           const d = Math.atan2(Math.sin(want - keeper.rotation.y), Math.cos(want - keeper.rotation.y))
           keeper.rotation.y += d * Math.min(1, dt * 5)
         }
-        const body = keeper.getObjectByName('body')
-        const head = keeper.getObjectByName('head')
-        if (body) body.scale.y = 1 + Math.sin(time * 2.6) * 0.025
-        if (head) {
-          head.rotation.x = talking ? Math.sin(time * 10) * 0.09 + 0.04 : Math.sin(time * 0.8) * 0.03
-          head.rotation.z = talking ? 0 : Math.sin(time * 0.6) * 0.1
-        }
+        tosha.update(dt, talking)
       },
     })
     api.events.on('session:started', () => {
-      keeper?.removeFromParent()
-      keeper = null
+      tosha?.remove()
+      tosha = null
     })
 
     // inside the shop: goods on the shelves, Tosha behind the counter
     const room = setupShopRoom(api, {
       shop,
       version,
-      keeperScale: cfg.keeperScale,
+      look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
       body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
       onCounter: () => void api.ui.open('shop:counter'),
@@ -343,7 +341,8 @@ export default definePlugin({
       run: (ctx) => room.enter(ctx.actor),
     })
     // talking to Tosha is a close-up of the two of you (at the stall or behind the counter inside)
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('shop:counter', () => (room.inside() ? room.keeper() : keeper))
+    if (api.services.has('cutscene:talk'))
+      api.services.get('cutscene:talk').conversation('shop:counter', () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)))
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approach, crouchAt, gaitMix, steadyTurns, stretchTurns, turnAt, type MoveKey } from '../src/engine/models/motion'
+import { approach, crouchAt, gaitMix, steadyTurns, stretchTurns, turnAt, turned, type MoveKey } from '../src/engine/models/motion'
 
 const keys: MoveKey[] = [
   { at: 0.5, ease: 'linear', crouch: 40, bones: { arm: [-90, 0, 0] } },
@@ -41,6 +41,30 @@ describe('hand-made moves', () => {
     expect(turnAt(keys, 'arm', 0.5)[0]).toBeCloseTo(-90)
     expect(crouchAt(keys, 0.625)).toBeCloseTo(20)
     expect(turnAt(keys, 'leg', 0.5)).toEqual([0, 0, 0])
+  })
+
+  it('pass a moment on the way without a stop, rest where they turn back, never swing past', () => {
+    const at = (t: number, x: number): MoveKey => ({ at: t, ease: 'smooth', crouch: 0, bones: { arm: [x, 0, 0] } })
+    const move = [at(0.25, 20), at(0.5, 60), at(0.75, 30)]
+    const x = (t: number) => turnAt(move, 'arm', t)[0]
+    const rate = (t: number) => (x(t + 1e-4) - x(t - 1e-4)) / 2e-4
+    expect(rate(0.25)).toBeGreaterThan(80)
+    expect(Math.abs(rate(0.5))).toBeLessThan(1)
+    for (const k of move) expect(x(k.at)).toBeCloseTo(k.bones.arm![0])
+    let last = rate(0.001)
+    for (let t = 0; t <= 1; t += 0.005) {
+      expect(x(t)).toBeLessThanOrEqual(60.001)
+      expect(x(t)).toBeGreaterThanOrEqual(-0.001)
+      if (t > 0.005 && t < 0.99) {
+        expect(Math.abs(rate(t) - last)).toBeLessThan(25) // no jolt
+        last = rate(t)
+      }
+    }
+  })
+
+  it('turn the short way round', () => {
+    expect(turned(3, -3)).toBeCloseTo(Math.PI * 2 - 6)
+    expect(turned(0.2, 0.5)).toBeCloseTo(0.3)
   })
 })
 

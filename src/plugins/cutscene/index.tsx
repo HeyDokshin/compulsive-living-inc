@@ -204,6 +204,12 @@ export default definePlugin({
             e.biped.action = { name: moves[Math.floor(Math.random() * moves.length)]!, t: 0 }
           }
         }
+        // …and for a skinned one that a plugin placed itself
+        if (isObj(who) && expr) {
+          const moves = expr === 'joy' || expr === 'love' ? GLAD : CALM
+          if (expr === 'sad') api.render.skinned(who)?.once('sad')
+          else if (Math.random() < cfg.gestures) api.render.skinned(who)?.once(moves[Math.floor(Math.random() * moves.length)]!)
+        }
         if (!f || !expr) return
         f.show(who, expr, cfg.lineSeconds)
         const echo = ECHO[expr]

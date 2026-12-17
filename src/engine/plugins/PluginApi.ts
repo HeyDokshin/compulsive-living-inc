@@ -143,10 +143,18 @@ export interface PluginApi {
      * (or while the file loads: then the clips it is asked for start once it is there). */
     skinned(view: THREE.Object3D): SkinnedAnim | null
     /** A rig from the `rigs` registry as a three.js object; its parts are child groups named after them
-     * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene. */
+     * (`obj.getObjectByName('wingL')`) — rotate those to animate. Not added to the scene.
+     * `skin`: a skinned character to stand there instead, if there is one (then `skinned(obj)` animates it:
+     * call its `update(dt)` every frame and `dispose()` when you throw it away). */
     rigModel(
       id: string,
-      opts?: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string>; face?: Record<string, string | number | boolean> },
+      opts?: {
+        skin?: string
+        scale?: number
+        palette?: Record<string, string>
+        parts?: Record<string, string>
+        face?: Record<string, string | number | boolean>
+      },
     ): THREE.Object3D
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>

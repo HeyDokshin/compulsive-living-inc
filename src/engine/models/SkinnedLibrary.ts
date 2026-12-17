@@ -24,7 +24,7 @@ import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
-import { approach, follow, gaitMix, smooth, steadyTurns, stretchTurns, type GaitMix } from './motion'
+import { approach, follow, gaitMix, smooth, steadyTurns, stretchTurns, turned, within, type GaitMix } from './motion'
 import { buildMove, overlays, standing, type Overlay } from './moves'
 import { cadence, fitRootMotion, pinRootMotion, strideOf } from './rootMotion'
 
@@ -50,8 +50,10 @@ export interface SkinnedAnim {
   gait(speed: number, ground?: number): void
   /** What loops now. */
   readonly looping: string | null
-  /** Advance the animation (called by the renderer for drawn characters). */
+  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
   update(dt: number): void
+  /** Throw it away with its view (the renderer does so for characters of entities). */
+  dispose(): void
 }
 
 interface Template {
@@ -70,6 +72,11 @@ interface Template {
   /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
   hold: Overlay[]
   breath: Overlay[]
+  /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
+  lean: Overlay[]
+  pitch: Overlay[]
+  glance: Overlay[]
+  sway: Overlay[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
 }
@@ -91,6 +98,10 @@ export interface Blending {
   idleRate: number
   breath: number
   breathEvery: number
+  /** Degrees: leaning into a turn and with a change of pace, looking about and shifting one's weight when standing. */
+  lean: number
+  glance: number
+  sway: number
 }
 
 /**
@@ -105,7 +116,7 @@ export class SkinnedLibrary {
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
-  readonly blending: Blending = { blend: 0.2, gait: 0.12, idleRate: 0.6, breath: 1.4, breathEvery: 4 }
+  readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6 }
 
   constructor(private models: Registry<ModelDef>) {}
 
@@ -202,6 +213,19 @@ export class SkinnedLibrary {
         for (const track of clip.tracks)
           if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops.includes(clip.name))
       }
+      if (k.walks) {
+        const more = this.models.get(k.walks)?.url
+        if (!more) throw new Error(`no walks "${k.walks}"`)
+        const file = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await (await fetch(more)).arrayBuffer(), '')
+        for (const clip of file.animations) {
+          for (const track of clip.tracks) {
+            if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
+            if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, STEADY, true)
+          }
+          clips.set(clip.name, clip)
+          loops.push(clip.name)
+        }
+      }
       for (const name of loops.slice(1))
         for (const track of clips.get(name)?.tracks ?? []) if (THIGH.test(track.name)) track.values = stretchTurns(track.values, k.stride)
       if (k.clipsFrom) {
@@ -209,7 +233,8 @@ export class SkinnedLibrary {
         const from = await this.template(k.clipsFrom, file ? lender?.light : undefined)
         if (!from) throw new Error(`no clips of "${k.clipsFrom}"`)
         clips = borrowClips(from, root)
-        if (!Object.keys(roles).length) roles = from.roles
+        const own = Object.entries(roles).filter(([role, clip]) => clips.has(clip) || void log.warn(`model "${id}": no clip "${clip}" for "${role}"`))
+        roles = { ...from.roles, ...Object.fromEntries(own) }
       }
       const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
       const hits: Record<string, number> = {}
@@ -222,12 +247,33 @@ export class SkinnedLibrary {
       const pose = standing(scene, idle)
       const hold = overlays(scene, pose, holding)
       const breath = overlays(scene, pose, BREATH)
+      const lean = overlays(scene, pose, LEAN)
+      const pitch = overlays(scene, pose, PITCH)
+      const glance = overlays(scene, pose, GLANCE)
+      const sway = overlays(scene, pose, SWAY)
       // the hand as it is with the arm held up: its own turns laid over each bone from the shoulder down
       const grip = handTurn(scene, pose.stand, hold)
       const scale = k.height / Math.max(0.01, size.y)
       const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
       const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
-      return { scene, clips, hits, hold, breath, grip, scale, roles, walkPace: k.walkPace, runPace: k.runPace, walkStride, runStride }
+      return {
+        scene,
+        clips,
+        hits,
+        hold,
+        breath,
+        lean,
+        pitch,
+        glance,
+        sway,
+        grip,
+        scale,
+        roles,
+        walkPace: k.walkPace,
+        runPace: k.runPace,
+        walkStride,
+        runStride,
+      }
     } catch (e) {
       log.error(`model "${id}":`, e)
       return null
@@ -317,6 +363,25 @@ function rootBone(scene: Object3D): Bone | null {
 
 /** A breath in, per degree (about the character's axes): the chest opens, the head stays level. */
 const BREATH: Record<string, readonly [number, number, number]> = { spine002: [-10, 0, 0], spine005: [8, 0, 0], shoulderR: [0, 0, 4], shoulderL: [0, 0, -4] }
+/** Ten degrees of the rest, the same way: the body leads, the head stays upright and looks where one is going. */
+const LEAN: typeof BREATH = { spine001: [0, 0, -5], spine002: [0, 0, -5], spine005: [0, 8, 6] }
+const PITCH: typeof BREATH = { spine001: [5, 0, 0], spine002: [5, 0, 0], spine005: [-8, 0, 0] }
+const GLANCE: typeof BREATH = { spine002: [0, 1.5, 0], spine004: [0, 3, 0], spine005: [0, 7, 0] }
+const SWAY: typeof BREATH = { spine001: [0, 0, 6], spine002: [0, 0, 4], spine005: [0, 0, -7] }
+/** Turning this fast (radians/s) one leans all the way; a change of pace (walking paces/s) that does. */
+const FULL_TURN = 5
+const FULL_PUSH = 6
+/** Seconds the lean takes to follow. */
+const LEAN_TIME = 0.16
+/** Turning on the spot: the feet step as if going this much (walking paces, blocks/s) per radian/s, at most so much. */
+const TURN_STEP = 0.06
+const TURN_STEP_MOST = 0.24
+const TURN_GROUND = 0.2
+/** Looks about every so often (seconds, from and how much more), takes this long to turn the head. */
+const GLANCE_EVERY = [2.2, 4.5] as const
+const GLANCE_TIME = 0.28
+/** Seconds from one leg to the other and back. */
+const SWAY_EVERY = 7.3
 /** From the wrist to the middle of the palm (rig voxels). */
 const PALM = 0.75
 const HAND_NAMES = ['handR', 'RightHand', 'mixamorigRightHand', 'hand_r']
@@ -415,6 +480,24 @@ class Anim implements SkinnedAnim {
   private started = false
   private hold: Laid[] = []
   private breath: Laid[] = []
+  private lean: Laid[] = []
+  private pitch: Laid[] = []
+  private glance: Laid[] = []
+  private sway: Laid[] = []
+  /** Everything laid over the clips. */
+  private laid: Laid[][] = []
+  /** Which way the view faced last (null: not seen yet) and how fast it turns. */
+  private yaw: number | null = null
+  private turning = 0
+  private leaning = 0
+  private pitching = 0
+  private looking = 0
+  private lookAt = 0
+  private lookIn = Math.random() * GLANCE_EVERY[1]
+  private swaying = Math.random()
+  /** Everyone stands in a moment and at a pace of their own. */
+  private readonly idleFrom = Math.random()
+  private readonly idlePace = 0.9 + Math.random() * 0.2
   /** The right hand's socket: something hangs in it when something is held. */
   private socket: Object3D | undefined
   private holding = 0
@@ -430,6 +513,11 @@ class Anim implements SkinnedAnim {
     this.t = t
     this.hold = lay(body, t.hold)
     this.breath = lay(body, t.breath)
+    this.lean = lay(body, t.lean)
+    this.pitch = lay(body, t.pitch)
+    this.glance = lay(body, t.glance)
+    this.sway = lay(body, t.sway)
+    this.laid = [this.hold, this.breath, this.lean, this.pitch, this.glance, this.sway]
     this.socket = body.getObjectByName('armR')
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
@@ -447,8 +535,8 @@ class Anim implements SkinnedAnim {
     this.loops.length = 0
     this.shots.length = 0
     this.shot = null
-    this.hold.length = 0
-    this.breath.length = 0
+    for (const list of this.laid) list.length = 0
+    this.laid.length = 0
     this.socket = undefined
   }
 
@@ -519,25 +607,42 @@ class Anim implements SkinnedAnim {
     const mixer = this.mixer
     const t = this.t
     if (!mixer || !t) return
-    this.speed += (this.wantedSpeed - this.speed) * follow(this.blending.gait, dt)
+    // how fast it turns, as drawn (put facing another way at once is no turning)
+    const yaw = this.body?.parent?.rotation.y ?? 0
+    const by = this.yaw === null ? 0 : turned(this.yaw, yaw)
+    this.yaw = yaw
+    const rate = dt > 0 && Math.abs(by) < 1 ? within(by / dt, FULL_TURN * 2) : 0
+    this.turning += (rate - this.turning) * follow(LEAN_TIME, dt)
+    // the feet step round when one turns on the spot
+    const round = Math.abs(this.turning)
+    const steps = round * TURN_STEP > 0.05 ? Math.min(TURN_STEP_MOST, round * TURN_STEP) : 0
+    const onTheSpot = steps > this.wantedSpeed
+    const pace = this.speed
+    this.speed += ((onTheSpot ? steps : this.wantedSpeed) - this.speed) * follow(this.blending.gait, dt)
+    const push = dt > 0 ? within((this.speed - pace) / dt / FULL_PUSH, 1) : 0
     for (const tr of this.loops) tr.target = 0
     if (this.named) this.aim(this.named.name, 1, this.named.rate)
     else {
       const m = gaitMix(this.speed, t.walkPace, this.has('run') ? t.runPace : Infinity, this.mix)
-      this.aim('idle', m.idle, this.blending.idleRate)
+      const idle = this.aim('idle', m.idle, this.blending.idleRate * this.idlePace)
+      if (idle && !idle.action.isScheduled()) idle.action.time = this.idleFrom * idle.action.getClip().duration
       const walk = this.aim('walk', m.walk, 0)
       const run = this.aim('run', m.run, 0)
       // walking and running step together
-      const pace = m.walk + m.run
-      if (pace > 0) {
+      const going = m.walk + m.run
+      if (going > 0) {
         const wLasts = walk?.action.getClip().duration ?? 1
         const rLasts = run?.action.getClip().duration ?? wLasts
         // a loop covers this much ground (standing mixed in shortens the steps), at most this often
         const stride = m.walk * t.walkStride + m.run * t.runStride
-        const most = (MOST_HASTE * (m.walk / wLasts + m.run / rLasts)) / pace
+        const most = (MOST_HASTE * (m.walk / wLasts + m.run / rLasts)) / going
         const at = (m.walk * t.walkStride) / wLasts + (m.run * t.runStride) / rLasts
         // walking on the spot (against a wall, in the mirror): as fast as the clip was made for
-        const own = this.wantedGround === undefined ? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1) : this.wantedGround
+        const own = onTheSpot
+          ? round * TURN_GROUND
+          : this.wantedGround === undefined
+            ? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1)
+            : this.wantedGround
         this.ground += (own - this.ground) * follow(this.blending.gait, dt)
         this.step = (this.step + cadence(this.ground, stride, most) * dt) % 1
       } else this.ground = 0
@@ -561,17 +666,33 @@ class Anim implements SkinnedAnim {
     for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
     this.started = true
     // the clips go on from the bones as they left them
-    for (const l of this.hold) l.bone.quaternion.copy(l.bare)
-    for (const l of this.breath) l.bone.quaternion.copy(l.bare)
+    for (const list of this.laid) for (const l of list) l.bone.quaternion.copy(l.bare)
     mixer.update(dt)
-    for (const l of this.hold) l.bare.copy(l.bone.quaternion)
-    for (const l of this.breath) l.bare.copy(l.bone.quaternion)
+    for (const list of this.laid) for (const l of list) l.bare.copy(l.bone.quaternion)
     this.holding = approach(this.holding, this.socket?.children.length ? 1 : 0, slide)
     if (this.holding > 0) layOver(this.hold, smooth(this.holding) * (1 - cover))
     const b = this.blending
     if (b.breathEvery > 0) this.breathing = (this.breathing + dt / b.breathEvery) % 1
     // (the overlay is ten degrees of the chest)
     layOver(this.breath, (Math.sin(this.breathing * Math.PI * 2) * b.breath * (1 - cover)) / 10)
+
+    // into the turn (the more the faster one goes), forward when setting off, back when stopping
+    const moving = 1 - this.mix.idle
+    this.leaning += (within(this.turning / FULL_TURN, 1) * moving - this.leaning) * follow(LEAN_TIME, dt)
+    this.pitching += (push - this.pitching) * follow(LEAN_TIME, dt)
+    const free = this.named ? 0 : 1 - cover
+    layOver(this.lean, (this.leaning * b.lean * free) / 10)
+    layOver(this.pitch, (this.pitching * b.lean * free) / 10)
+    // standing: the weight from leg to leg, a look to one side or the other
+    if ((this.lookIn -= dt) <= 0) {
+      this.lookIn = GLANCE_EVERY[0] + Math.random() * GLANCE_EVERY[1]
+      this.lookAt = Math.random() < 0.5 ? 0 : Math.random() * 2 - 1
+    }
+    const still = this.mix.idle * free
+    this.looking += (this.lookAt * still - this.looking) * follow(GLANCE_TIME, dt)
+    layOver(this.glance, (this.looking * b.glance) / 10)
+    this.swaying = (this.swaying + dt / SWAY_EVERY) % 1
+    layOver(this.sway, (Math.sin(this.swaying * Math.PI * 2) * b.sway * still) / 10)
   }
 
   /** Set how much of a loop there should be. */

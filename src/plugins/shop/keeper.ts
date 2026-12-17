@@ -1,0 +1,68 @@
+/** Тоша herself: a skinned character (or her voxel rig, if its model is gone) that a room or the stall places. */
+import type { PluginApi } from '@sdk'
+
+type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
+
+export interface Keeper {
+  obj: Obj
+  /** Breathes, walks as far as she was moved since last time, nods now and then while talking. */
+  update(dt: number, talking: boolean): void
+  remove(): void
+}
+
+export interface KeeperLook {
+  skin: string
+  /** Size of the voxel rig (the skinned one has its own height). */
+  rigScale: number
+  /** Walking pace (blocks/s) the walk is made for. */
+  pace: number
+  /** Seconds between nods while talking. */
+  nodEvery: number
+}
+
+/** Moved further than this in a frame (blocks), she was put there. */
+const PUT = 0.6
+
+export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
+  const obj = api.render.rigModel('shop:keeper', { skin: look.skin })
+  const moves = api.render.skinned(obj)
+  if (!moves) obj.scale.setScalar(look.rigScale)
+  let x = NaN
+  let z = NaN
+  let pace = 0
+  let nodIn = 0
+  let time = 0
+  return {
+    obj,
+    update(dt, talking) {
+      time += dt
+      const far = Math.hypot(obj.position.x - x, obj.position.z - z)
+      x = obj.position.x
+      z = obj.position.z
+      const now = dt > 0 && far < PUT ? far / dt : 0
+      pace += (now - pace) * Math.min(1, dt * 12)
+      if (moves) {
+        const going = pace > 0.05
+        moves.gait(going ? pace / look.pace : 0, going ? pace : undefined)
+        if (!talking) nodIn = 0
+        else if ((nodIn -= dt) <= 0) {
+          nodIn = look.nodEvery * (0.7 + Math.random() * 0.6)
+          moves.once('nod')
+        }
+        moves.update(dt)
+        return
+      }
+      const body = obj.getObjectByName('body')
+      const head = obj.getObjectByName('head')
+      if (body) body.scale.y = 1 + Math.sin(time * 2.6) * 0.025
+      if (head) {
+        head.rotation.x = talking ? Math.sin(time * 10) * 0.09 + 0.04 : Math.sin(time * 0.8) * 0.03
+        head.rotation.z = talking ? 0 : Math.sin(time * 0.6) * 0.1
+      }
+    },
+    remove() {
+      obj.removeFromParent()
+      moves?.dispose()
+    },
+  }
+}

@@ -35,7 +35,12 @@ declare module '@sdk' {
 }
 
 const KeySchema = z.object({ at: z.number(), yaw: z.number(), pitch: z.number(), zoom: z.number().positive(), focus: z.number() })
-const CastSchema = z.object({ name: z.string(), head: z.string(), colors: z.record(z.string(), z.string()) })
+const CastSchema = z.object({
+  name: z.string(),
+  /** A skinned body instead of the rig. */ skin: z.string().optional(),
+  head: z.string(),
+  colors: z.record(z.string(), z.string()),
+})
 
 const Config = z.object({
   /** The pier the boat comes to: cells out from the beach (two wide); open sea needed past its end. */
@@ -126,7 +131,12 @@ const Config = z.object({
   markerBob: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
   markerColor: z.string().default('#ff8fa8').meta({ color: true }),
   cast: z.object({ osya: CastSchema }).default({
-    osya: { name: 'Ося', head: 'onboarding:head_otter', colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' } },
+    osya: {
+      name: 'Ося',
+      skin: 'onboarding:osya',
+      head: 'onboarding:head_otter',
+      colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
+    },
   }),
 })
 type Config = z.infer<typeof Config>
@@ -372,7 +382,16 @@ export default definePlugin({
       return (osyaE = api.entities.spawn({
         name: c.name,
         transform: { ...at },
-        model: { shape: 'rig', ref: 'core:chibi', palette: c.colors, parts: { head: c.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model: {
+          shape: 'rig',
+          ref: 'core:chibi',
+          palette: c.colors,
+          parts: { head: c.head },
+          ...(c.skin ? { skin: c.skin } : {}),
+          size: [1, 1, 1],
+          color: '#fff',
+          anchor: 'bottom',
+        },
         biped: { speed: 0 },
         introActor: { role: 'osya' },
       }))

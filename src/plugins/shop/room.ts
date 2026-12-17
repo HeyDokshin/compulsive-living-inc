@@ -5,6 +5,7 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import type { Entity, PluginApi, ReadonlySignal, Services } from '@sdk'
+import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { followSpot, giveWay } from './levels'
 
 type Three = PluginApi['render']['three']
@@ -30,7 +31,7 @@ export function setupShopRoom(
   opts: {
     shop: Services['shop:counter']
     version: ReadonlySignal<number>
-    keeperScale: number
+    look: KeeperLook
     /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
     follow: { gap: number; speed: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
@@ -164,9 +165,8 @@ export function setupShopRoom(
   }
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
-  let keeper: Obj | null = null
+  let tosha: Keeper | null = null
   const players = api.entities.world.with('player', 'transform')
-  let time = 0
   /** Where she walks to (kept between frames, no allocation). */
   const goal = { x: 0, z: 0 }
   const blocked = (x: number, z: number) => api.world.getBlock(x, FLOOR + 1, z) !== api.world.AIR
@@ -190,11 +190,10 @@ export function setupShopRoom(
     phase: 'render',
     run: ({ dt }) => {
       if (!inside()) return
-      time += dt
       if (shownVersion !== opts.version.value) display()
-      if (!keeper) {
-        keeper = api.render.rigModel('shop:keeper')
-        keeper.scale.setScalar(opts.keeperScale)
+      if (!tosha) {
+        tosha = makeKeeper(api, opts.look)
+        const keeper = tosha.obj
         // she greets you by the door
         const k = plan().door
         keeper.position.set(k.x + 1.5, FLOOR + 1, k.z - 1)
@@ -202,6 +201,7 @@ export function setupShopRoom(
         goal.z = keeper.position.z
         group.parent?.add(keeper)
       }
+      const keeper = tosha.obj
       for (const pl of players) {
         // walk along: to a spot a little behind and beside the player, when they've moved off
         const spot = followSpot(pl.transform, free, opts.follow.gap, goal)
@@ -218,7 +218,6 @@ export function setupShopRoom(
           // around the shelves, not through them
           if (room(nx, keeper.position.z)) keeper.position.x = nx
           if (room(keeper.position.x, nz)) keeper.position.z = nz
-          keeper.position.y = FLOOR + 1 + Math.abs(Math.sin(time * 12)) * 0.04
         }
         const face = walking ? Math.atan2(gx, gz) : Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
         const d = Math.atan2(Math.sin(face - keeper.rotation.y), Math.cos(face - keeper.rotation.y))
@@ -231,10 +230,7 @@ export function setupShopRoom(
         }
         break
       }
-      const body = keeper.getObjectByName('body')
-      const head = keeper.getObjectByName('head')
-      if (body) body.scale.y = 1 + Math.sin(time * 2.6) * 0.025
-      if (head) head.rotation.x = opts.talking() ? Math.sin(time * 10) * 0.09 + 0.04 : Math.sin(time * 0.8) * 0.03
+      tosha.update(dt, opts.talking())
     },
   })
   // nobody walks through anybody: she steps aside, and where there's nowhere to step the player is held off
@@ -242,7 +238,8 @@ export function setupShopRoom(
     id: 'shopKeeperBody',
     phase: 'postUpdate',
     run: () => {
-      if (!keeper || !inside() || inScene()) return
+      if (!tosha || !inside() || inScene()) return
+      const keeper = tosha.obj
       for (const pl of players) {
         if (!giveWay(keeper.position, pl.transform, opts.body.apart, room)) giveWay(pl.transform, keeper.position, opts.body.apart, room)
         break
@@ -254,8 +251,8 @@ export function setupShopRoom(
     shell = null
     group.visible = false
     clearDisplay()
-    keeper?.removeFromParent()
-    keeper = null
+    tosha?.remove()
+    tosha = null
   }
   api.events.on('interior:changed', ({ id }) => {
     if (id !== SHOP_ROOM) return leave()
@@ -306,7 +303,7 @@ export function setupShopRoom(
       const d = plan().door
       api.interiors.enter(SHOP_ROOM, actor, { x: d.x + 0.5, y: FLOOR + 1, z: d.z - 0.5, rotY: Math.PI })
     },
-    keeper: () => keeper,
+    keeper: () => tosha?.obj ?? null,
     inside,
   }
 }

@@ -109,7 +109,7 @@ export default definePlugin({
 | сервис `economy:market` | цены дня: `demand(category)`, `sellPrice(item)`; категории — реестр `economy:market` (тег, размах колебаний) |
 | `ui.Dialogue` / `ui.Choices` / `voiceBlip(api, pitch)` | персонаж говорит: текст печатается, «голос», варианты ответа (`even` — ни один ответ не выделен: для выбора, где подсказывать нельзя) |
 | `api.render.setModel(entity, model)` | выдать или сменить модель сущности (не присваивайте `e.model` новой сущности напрямую — её не нарисуют) |
-| `api.render.rigModel(id)` / `api.render.shake(amplitude, seconds)` | риг как объект three.js (части — дочерние группы по имени, их можно вращать) / лёгкая тряска камеры |
+| `api.render.rigModel(id, { skin? })` / `api.render.shake(amplitude, seconds)` | риг как объект three.js (части — дочерние группы по имени, их можно вращать); со `skin` — скиннед-персонаж, если он есть: тогда `skinned(obj)` и каждый кадр `update(dt)`, в конце `dispose()` (пример — `shop/keeper.ts`) / лёгкая тряска камеры |
 | `api.render.skinned(view)` | анимации скиннед-персонажа (`skin` у модели): `gait(speed)` — стойка / ходьба / бег по скорости, `loop(name, rate?)`, `once(name)` — роль из `skinned.clips`, имя клипа или движение из `skinned.moves`, `seconds(name)` — длительность, `hit(name)` — миг срабатывания, `has`, `names`; null для других видов |
 | `api.onDispose(fn)` | своя очистка |
 

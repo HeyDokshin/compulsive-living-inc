@@ -1,5 +1,5 @@
 /** Who can live on the island: every neighbour's model, parts, home and tastes are really there. */
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 
@@ -24,7 +24,9 @@ interface Villager {
 }
 
 const villagers = all<Villager>('villagers.villagers')
-const models = new Map(all<{ id: string; skinned?: { light?: string; clipsFrom?: string } }>('models').map((m) => [m.id, m]))
+const models = new Map(
+  all<{ id: string; skinned?: { light?: string; clipsFrom?: string; walks?: string; clips?: Record<string, string> } }>('models').map((m) => [m.id, m]),
+)
 
 describe('neighbours', () => {
   it('have names of their own', () => {
@@ -42,6 +44,22 @@ describe('neighbours', () => {
       const skinned = models.get(v.skin)?.skinned
       expect(skinned, v.id).toBeDefined()
       for (const id of [v.skin, skinned!.light!, skinned!.clipsFrom!]) expect(existsSync(glb(id)), `${v.id}: ${id}`).toBe(true)
+    }
+  })
+
+  it('walk a walk that is really in the files they take clips from', () => {
+    /** Names of the animations in a glb (its JSON is the first chunk). */
+    const clipsOf = (id: string): string[] => {
+      const [pack, name] = id.split(':')
+      const file = readFileSync(`content/${pack}/models/${name}.glb`)
+      const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as { animations?: { name: string }[] }
+      return (json.animations ?? []).map((a) => a.name)
+    }
+    for (const [id, { skinned }] of models) {
+      if (!skinned?.clipsFrom || !skinned.clips) continue
+      const walks = models.get(skinned.clipsFrom)?.skinned?.walks
+      const there = [...clipsOf(skinned.clipsFrom), ...(walks ? clipsOf(walks) : [])]
+      for (const clip of Object.values(skinned.clips)) expect(there, id).toContain(clip)
     }
   })
 

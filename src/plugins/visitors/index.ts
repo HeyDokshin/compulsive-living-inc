@@ -74,7 +74,13 @@ const Config = z.object({
       head: 'onboarding:head_capybara',
       colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' },
     },
-    osya: { name: 'Ося', ref: 'core:chibi', head: 'onboarding:head_otter', colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' } },
+    osya: {
+      name: 'Ося',
+      skin: 'onboarding:osya',
+      ref: 'core:chibi',
+      head: 'onboarding:head_otter',
+      colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
+    },
     mira: { name: 'Мира', ref: 'museum:curator', colors: {} },
   }),
 })
