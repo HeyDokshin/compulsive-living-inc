@@ -10,7 +10,7 @@ import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Ent
 import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
-import { besides, planRoute, type Shore } from './route'
+import { besides, planRoute, widen, type Shore } from './route'
 import './strings'
 import { ProjectWindow } from './ui'
 
@@ -175,7 +175,7 @@ export default definePlugin({
     const spawnSign = (p: ProjectDef, shore: Shore, end = false) => {
       const spec = { ground: GROUND, anywhere: true }
       const { route } = mine(p)
-      const free = besides(end ? [...route].reverse() : route, shore).find((c) => api.placement.fits(c.x, c.z, spec) !== null)
+      const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => api.placement.fits(c.x, c.z, spec) !== null)
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.world.with('questBoard', 'transform')
       const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
@@ -232,7 +232,9 @@ export default definePlugin({
     }
     api.events.on('time:day', invite)
     api.hooks.tap('villagers:activity', (what, { id, hour }) => {
-      const go = strollers.has(id) && what !== 'sleep' && what !== 'home' && what !== 'own' && hour >= cfg.strollFrom && hour < cfg.strollTo
+      // in at home but awake: they come out, unless the player may be in there with them
+      const free = what !== 'sleep' && what !== 'own' && (what !== 'home' || sent.has(id) || outdoors())
+      const go = free && strollers.has(id) && hour >= cfg.strollFrom && hour < cfg.strollTo
       if (!go) {
         sent.delete(id)
         return what
@@ -449,7 +451,7 @@ export default definePlugin({
           if (!sign || !at) throw new Error('nowhere to go')
           const x = Math.floor(sign.x)
           const z = Math.floor(sign.z)
-          const c = s.route.find((r) => Math.abs(r.x - x) + Math.abs(r.z - z) === 1) ?? { x, z: z + 1 }
+          const c = s.route.find((r) => Math.abs(r.x - x) + Math.abs(r.z - z) <= 2) ?? { x, z: z + 1 }
           Object.assign(at, { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z), z: c.z + 0.5 })
         }
         if (what === 'reset') {

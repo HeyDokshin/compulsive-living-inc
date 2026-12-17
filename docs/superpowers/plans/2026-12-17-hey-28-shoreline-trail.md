@@ -80,7 +80,7 @@ export function helpedBy(s: ProjectState, stage: StageRules, id: string): 'count
 export function nextToShow(s: ProjectState): number | null
 ```
 
-- [ ] **Step 1: Написать падающие тесты**
+- [x] **Step 1: Написать падающие тесты**
 
 ```ts
 import { describe, expect, it } from 'vitest'
@@ -168,16 +168,16 @@ describe('the shoreline trail as shipped', () => {
 })
 ```
 
-- [ ] **Step 2: Убедиться, что тесты падают**
+- [x] **Step 2: Убедиться, что тесты падают**
 
 Run: `npx vitest run tests/projects.test.ts`
 Expected: FAIL, нет модуля `projects/logic`
 
-- [ ] **Step 3: Реализовать `logic.ts` по интерфейсу выше**
+- [x] **Step 3: Реализовать `logic.ts` по интерфейсу выше**
 
 `loadProject`: `stage` в пределах `0…needs.length`, `shown` в пределах `0…stage`; если `given` не меньше цели текущего этапа, этап закрывается.
 
-- [ ] **Step 4: Записать данные**
+- [x] **Step 4: Записать данные**
 
 Проект `projects:shore_trail`: `order: 10`, `title: 'pr.shore.title'`, `about: 'pr.shore.about'`, `place: 'shore'`, `length: 24`, `reward: { bells: 5000, items: [{ item: 'decor:stone_lantern_default', count: 1 }] }`.
 
@@ -190,8 +190,8 @@ Expected: FAIL, нет модуля `projects/logic`
 | 3 `furnish` | 60 | `core:wood` 3 · `nature:iron` 10 · 100 свистулек 2 |
 | 4 `open` | 30 | `core:shell` 3 · `#garden:flowers` 3 · разговор 10 |
 
-- [ ] **Step 5: Проверить** — `npx vitest run tests/projects.test.ts tests/content.test.ts`, Expected: PASS
-- [ ] **Step 6: Commit** — `feat(projects): contribution rules and shoreline trail data`
+- [x] **Step 5: Проверить** — `npx vitest run tests/projects.test.ts tests/content.test.ts`, Expected: PASS
+- [x] **Step 6: Commit** — `feat(projects): contribution rules and shoreline trail data`
 
 ---
 
@@ -220,7 +220,7 @@ export function besides(route: readonly Cell[], shore: Shore): Cell[]
 export function layable(route: readonly Cell[], shore: Shore): Cell[]
 ```
 
-- [ ] **Step 1: Написать падающие тесты**
+- [x] **Step 1: Написать падающие тесты**
 
 ```ts
 import { besides, layable, planRoute, type Shore } from '../src/plugins/projects/route'
@@ -261,13 +261,13 @@ describe('the trail along the beach', () => {
 })
 ```
 
-- [ ] **Step 2: Убедиться, что тесты падают** — `npx vitest run tests/projects.test.ts`, Expected: FAIL, нет `route`
-- [ ] **Step 3: Реализовать `route.ts`**
+- [x] **Step 2: Убедиться, что тесты падают** — `npx vitest run tests/projects.test.ts`, Expected: FAIL, нет `route`
+- [x] **Step 3: Реализовать `route.ts`**
 
 `planRoute`: поиск в ширину по четырём сторонам от каждого старта, по свободному песку той же высоты. Путь — до самой дальней клетки, но не длиннее `length`. Первый старт с полной длиной побеждает, иначе самый длинный путь. Конец пути заранее неизвестен, поэтому `findPath` здесь не подходит.
 
-- [ ] **Step 4: Проверить** — `npx vitest run tests/projects.test.ts`, Expected: PASS
-- [ ] **Step 5: Commit** — `feat(projects): pick the trail's route along the beach`
+- [x] **Step 4: Проверить** — `npx vitest run tests/projects.test.ts`, Expected: PASS
+- [x] **Step 5: Commit** — `feat(projects): pick the trail's route along the beach`
 
 ---
 
@@ -280,31 +280,31 @@ describe('the trail along the beach', () => {
 - Consumes: всё из задач 1 и 2
 - Produces: реестры `projects:projects` и `projects:stages`; компонент `projectProp: { project: string; part: 'sign' | 'marker' | 'bench' | 'lamp' }`; окно `projects:project`; внутри `setup` — `state: Signal<Record<string, ProjectState>>`, `touch(): void`, `shoreNow(): Shore`, `outdoors(): boolean`; событие `'projects:given': { project: string; stage: string }`
 
-- [ ] **Step 1: Завести плагин**
+- [x] **Step 1: Завести плагин**
 
 `id: 'projects'`, `dependsOn: ['items', 'scenes']`, `optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily']`. `stories` нужен в списке, чтобы хуки жителей шли после его хуков. Схемы реестров повторяют поля данных задачи 1; `per` по умолчанию 1.
 
 Конфиг: `lampEvery` 6 и `benchEvery` 8 (клеток), `strollers` 2, `strollFrom` 17 и `strollTo` 20 (часы), все с `.meta`.
 
-- [ ] **Step 2: Сейв версии 1**
+- [x] **Step 2: Сейв версии 1**
 
 Формат `{ projects: Record<string, ProjectState> }`. Загружать через `loadProject` только проекты из реестра. `session:started` без `api.save.hasData` начинает с чистого состояния.
 
-- [ ] **Step 3: Выбрать маршрут и поставить табличку**
+- [x] **Step 3: Выбрать маршрут и поставить табличку**
 
 На `session:started` на острове и при первом выходе на остров (`interior:changed`, `id: null`): если `route` пуст, взять старты `PlaceFinder.rank(place)` и вызвать `planRoute`. `free` — нет `world.blockerAt` и `api.placement` разрешает клетку. Табличка — обычная сущность с моделью `decor:sign`, `blocker` 1×1 и `projectProp`, на первой клетке `besides`. Если маршрута нет, табличка встаёт у доски острова через `placement.find`. Отметить `api.placement.mark('projectProp', 'building')`.
 
-- [ ] **Step 4: Взаимодействие и окно**
+- [x] **Step 4: Взаимодействие и окно**
 
 Действие на табличке (`projects:sign`, приоритет 50) открывает окно и ставит `started: true`. Окно показывает: название и описание, четыре этапа с отметками, полосу `given / need`, строку на каждый вид вклада с кнопкой «Внести» и числом, которое заберут, соседей-помощников, награду. Для `talk` вместо кнопки — подсказка «Поговорите с соседями». Кнопка неактивна, когда `portions` равно 0.
 
-- [ ] **Step 5: Списание вклада**
+- [x] **Step 5: Списание вклада**
 
 Порядок: посчитать `portions` по карманам или `economy:wallet`, списать, затем `contribute`, `touch()`, событие `projects:given`, `api.save.saveNow()`. Предметы по тегу списывать по слотам, как `take` в `src/plugins/stories/index.tsx`. `villagers:talked` вызывает `helpedBy` для начатых проектов и показывает уведомление «{name} помогает с тропой».
 
-- [ ] **Step 6: Тексты** — все ключи `pr.*` в ru и en, включая названия из данных
-- [ ] **Step 7: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts`, Expected: без ошибок, PASS
-- [ ] **Step 8: Commit** — `feat(projects): project sign, contribution window and save`
+- [x] **Step 6: Тексты** — все ключи `pr.*` в ru и en, включая названия из данных
+- [x] **Step 7: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts`, Expected: без ошибок, PASS
+- [x] **Step 8: Commit** — `feat(projects): project sign, contribution window and save`
 
 ---
 
@@ -319,7 +319,7 @@ describe('the trail along the beach', () => {
 - Consumes: `nextToShow`, `besides`, `layable`, `shoreNow`, `projectProp`
 - Produces: `setupBuild(api: PluginApi, cfg: { lampEvery: number; benchEvery: number }): { deck(route: readonly Cell[], shore: Shore): void; props(project: string, s: ProjectState, shore: Shore): void }`; события `'projects:stage': { project: string; stage: string }`, `'projects:finished': { project: string }`
 
-- [ ] **Step 1: Написать падающий тест сцен**
+- [x] **Step 1: Написать падающий тест сцен**
 
 ```ts
 import { checkScript } from '../src/plugins/scenes/script'
@@ -335,17 +335,17 @@ it('has a scene for every stage, with nothing missing in it', () => {
 
 Run: `npx vitest run tests/projects.test.ts`, Expected: FAIL, сцен нет
 
-- [ ] **Step 2: Записать контент**
+- [x] **Step 2: Записать контент**
 
 Четыре сцены по 2–3 реплики Капы, тексты ключами, `cast` как в `content/lighthouse/scenes.scripts.json5`. Блок `projects:boardwalk`: текстура `core:planks`, звук шага `core:step_wood`, теги только `core:ground`. Без `landscaping:paved` он не попадает в рейтинг до HEY-20. Воксельная модель `projects:stake`.
 
-- [ ] **Step 3: Реализовать `build.ts`**
+- [x] **Step 3: Реализовать `build.ts`**
 
 - `deck`: на клетках из `layable` заменить верхний блок на `projects:boardwalk`. Занятые и затопленные клетки пропустить. Блоки хранит сам мир, при загрузке их не перестилать.
 - `props`: убрать `projectProp` этого проекта, кроме таблички, и поставить заново по `shown`. При `shown` 1 — колышки через каждые 4 клетки; с 2 колышков нет; с 3 — скамейки `decor:bench` / `natural` и фонари `decor:lamp` / `white`. Ставить их через `decor:pieces.place`, иначе фонари не светятся, и добавлять компонент `projectProp`.
 - Хуки `decor:canTake` и `decor:canPush` возвращают `false` для `projectProp`.
 
-- [ ] **Step 4: Очередь показа в `index.tsx`**
+- [x] **Step 4: Очередь показа в `index.tsx`**
 
 Система `projects:show`, фаза `update`, `outdoors: true`, проверка раз в 0,5 с. Если `nextToShow` не `null`, окна закрыты и `scenes:play.current` пуст:
 1. построить этап и увеличить `shown`;
@@ -355,8 +355,8 @@ Run: `npx vitest run tests/projects.test.ts`, Expected: FAIL, сцен нет
 
 На `session:started` и при выходе на остров вызвать `props`.
 
-- [ ] **Step 5: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts tests/content.test.ts`, Expected: PASS
-- [ ] **Step 6: Commit** — `feat(projects): build the trail stage by stage, with scenes and a one-time reward`
+- [x] **Step 5: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts tests/content.test.ts`, Expected: PASS
+- [x] **Step 6: Commit** — `feat(projects): build the trail stage by stage, with scenes and a one-time reward`
 
 ---
 
@@ -367,20 +367,20 @@ Run: `npx vitest run tests/projects.test.ts`, Expected: FAIL, сцен нет
 
 **Interfaces — Produces:** сервис `'projects:progress': { all(): ReadonlyArray<{ id: string; stage: number; stages: number; done: boolean }> }` для HEY-36, HEY-20 и финала маяка.
 
-- [ ] **Step 1: Прогулки**
+- [x] **Step 1: Прогулки**
 
 Когда `shown` равен числу этапов, каждый день `pickDaily(ids, cfg.strollers, seed, dayIndex, 'projects:stroll')` выбирает гуляющих; пересчитывать на `time:day` и `session:started`. `villagers:activity` в часы прогулки возвращает `own`, но не вместо `sleep`, `home` или уже выбранного `own`. `villagers:spot` отвечает только тем, кого отправил сам плагин: у соседа из `stories` своё место есть в любой час, и иначе он ушёл бы туда.
 
-- [ ] **Step 2: Карта и утро**
+- [x] **Step 2: Карта и утро**
 
 Значок `projects:sign` (🪧, `order: 7`, `places`, переиспользует массив), пока проект не закончен. Раздел `daily:sections` `projects:today`, `order: 27`: до начала зовёт к табличке, дальше называет текущий этап.
 
-- [ ] **Step 3: Сервис и команда**
+- [x] **Step 3: Сервис и команда**
 
 `projects` печатает состояние; `projects fill` закрывает текущий этап; `projects go` переносит к табличке; `projects reset` убирает вещи и состояние, настил остаётся.
 
-- [ ] **Step 4: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts`, Expected: PASS
-- [ ] **Step 5: Commit** — `feat(projects): evening walks, map mark, morning note and command`
+- [x] **Step 4: Проверить** — `npx tsc --noEmit && npx vitest run tests/projects.test.ts tests/boundaries.test.ts`, Expected: PASS
+- [x] **Step 5: Commit** — `feat(projects): evening walks, map mark, morning note and command`
 
 ---
 
@@ -389,7 +389,7 @@ Run: `npx vitest run tests/projects.test.ts`, Expected: FAIL, сцен нет
 **Files:**
 - Modify: `docs/05-plugins.md`, `docs/04-roadmap.md`
 
-- [ ] **Step 1: Пройти в игре (`npm run dev`)**
+- [x] **Step 1: Пройти в игре (`npm run dev`)**
 
 - новый остров: утренняя заметка → табличка → четыре этапа, каждый другим видом вклада;
 - этап 4 закрыть разговором у соседа дома: сцена начинается после выхода;
@@ -400,9 +400,9 @@ Run: `npx vitest run tests/projects.test.ts`, Expected: FAIL, сцен нет
 - сейв без плагина `projects` загружается, проект доступен;
 - в консоли нет ошибок. Снять готовую тропу днём и вечером.
 
-- [ ] **Step 2: Документы**
+- [x] **Step 2: Документы**
 
 Раздел «Общие проекты (`projects`)» в `docs/05-plugins.md`: реестры, сервис, события, команда. В `docs/04-roadmap.md` под этапом 36 добавить строку пилота HEY-28 с отметкой `[x]`; общие пункты этапа не закрывать.
 
-- [ ] **Step 3: Commit** — `docs: community projects plugin and HEY-28 pilot`
+- [x] **Step 3: Commit** — `docs: community projects plugin and HEY-28 pilot`
 - [ ] **Step 4: Спросить пользователя о полном прогоне** (`npm run check`, e2e) перед влитием

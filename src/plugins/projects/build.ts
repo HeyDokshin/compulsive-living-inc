@@ -1,7 +1,7 @@
 /** What a project's stages put on the island: the deck in the ground, the things beside it. */
 import type { PluginApi } from '@sdk'
 import type { Cell, ProjectState } from './logic'
-import { besides, layable, type Shore } from './route'
+import { besides, layable, widen, type Shore } from './route'
 
 /** Every so many cells of the trail. */
 export interface Spacing {
@@ -26,7 +26,7 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
     let wait = first
     for (const r of route) {
       if (wait-- > 0) continue
-      const done = side.some((c) => Math.abs(c.x - r.x) + Math.abs(c.z - r.z) === 1 && put(c, Math.atan2(r.x - c.x, r.z - c.z)))
+      const done = side.some((c) => Math.abs(c.x - r.x) + Math.abs(c.z - r.z) <= 2 && put(c, Math.atan2(r.x - c.x, r.z - c.z)))
       wait = done ? every - 1 : 0
     }
   }
@@ -50,7 +50,7 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
   return {
     /** Planks on every cell of the route that can take them. */
     deck(route: readonly Cell[], shore: Shore): void {
-      for (const c of layable(route, shore)) {
+      for (const c of layable(widen(route), shore)) {
         api.placement.clear(c, {})
         api.world.setBlock(c.x, shore.land(c.x, c.z)! - 1, c.z, DECK)
       }
@@ -62,7 +62,7 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
       if (now.length && here.some((e) => now.includes(e.projectProp.part))) return
       for (const e of here) api.entities.despawn(e)
       if (!now.length) return
-      const side = besides(s.route, shore)
+      const side = besides(widen(s.route), shore)
       if (s.shown === 1) return along(s.route, side, cfg.markerEvery, 0, stake(project))
       along(s.route, side, cfg.lampEvery, 1, piece(project, 'lamp', 'decor:lamp', 'white'))
       along(s.route, side, cfg.benchEvery, 3, piece(project, 'bench', 'decor:bench', 'natural'))

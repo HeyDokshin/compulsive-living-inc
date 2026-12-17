@@ -286,11 +286,15 @@ describe('what a filled stage brings', () => {
     fill()
     i.tick()
     expect(i.props('marker')).toEqual([])
-    expect(new Set(i.deck())).toEqual(new Set(i.state().route.map(key)))
+    const deck = i.deck()
+    expect(i.state().route.every((c) => deck.includes(key(c)))).toBe(true)
+    // wide enough to be seen: the ground is drawn softly, one row of cells would drown in the sand
+    expect(deck.length).toBeGreaterThan(i.state().route.length * 1.5)
     fill()
     i.tick()
     expect(i.props('bench').length).toBeGreaterThan(1)
     expect(i.props('lamp').length).toBeGreaterThan(2)
+    for (const e of i.props()) expect(i.deck()).not.toContain(key({ x: Math.floor(e.transform!.x), z: Math.floor(e.transform!.z) }))
     expect(i.state()).toMatchObject({ stage: 3, shown: 3 })
   })
   it('waits while a window is open, a scene plays or the player is indoors', () => {
@@ -398,9 +402,20 @@ describe('the island and the trail', () => {
     expect(places[0]).not.toEqual(places[1])
     expect(NEIGHBOURS.filter((id) => doing(id, 12) === 'own')).toEqual([])
   })
-  it('leaves those who sleep, are at home or have a place of their own', () => {
+  it('calls out those who sit at home awake, but not while the player may be visiting them', () => {
     all()
-    for (const what of ['sleep', 'home']) expect(NEIGHBOURS.map((id) => doing(id, 18, what))).toEqual([what, what, what])
+    i.in()
+    expect(NEIGHBOURS.map((id) => doing(id, 18, 'home'))).toEqual(['home', 'home', 'home'])
+    i.out()
+    const out = NEIGHBOURS.filter((id) => doing(id, 18, 'home') === 'own')
+    expect(out).toHaveLength(2)
+    // who is out already stays out
+    i.in()
+    expect(NEIGHBOURS.filter((id) => doing(id, 18, 'home') === 'own')).toEqual(out)
+  })
+  it('leaves those who sleep or have a place of their own', () => {
+    all()
+    expect(NEIGHBOURS.map((id) => doing(id, 18, 'sleep'))).toEqual(['sleep', 'sleep', 'sleep'])
     // `stories` answered first: that neighbour goes to their own place, by day and in the evening
     for (const id of NEIGHBOURS) {
       doing(id, 18, 'own')

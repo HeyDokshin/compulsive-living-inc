@@ -74,5 +74,20 @@ export function besides(route: readonly Cell[], shore: Shore): Cell[] {
   return out
 }
 
-/** Cells of the route that can be laid now: still sand, nothing put on them since. */
-export const layable = (route: readonly Cell[], shore: Shore): Cell[] => route.filter((c) => open(shore, c.x, c.z))
+/** The route's cells and one more to a side: one row alone can't be seen, as the ground is drawn softly. */
+export function widen(route: readonly Cell[]): Cell[] {
+  const seen = new Set<string>()
+  return route
+    .flatMap(({ x, z }) => [
+      { x, z },
+      { x: x + 1, z },
+      { x, z: z + 1 },
+    ])
+    .filter((c) => !seen.has(key(c.x, c.z)) && seen.add(key(c.x, c.z)))
+}
+
+/** Cells that can be laid now: still sand, at the level of the first, nothing put on them since. */
+export const layable = (cells: readonly Cell[], shore: Shore): Cell[] => {
+  const level = cells[0] && shore.land(cells[0].x, cells[0].z)
+  return cells.filter((c) => open(shore, c.x, c.z) && shore.land(c.x, c.z) === level)
+}

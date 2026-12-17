@@ -335,6 +335,18 @@ api.save.register({
 - Нужна ещё одна история — добавить запись в `stories.arcs.json5`, три главы и реплики; `tests/stories-content.test.ts` проверит, что ничего не забыто.
 - Команды: `stories`, `stories open <id>`, `stories next <id> [a | b]` (глава целиком), `stories do <id> [способ]`, `stories go <id>`, `stories reset [id]`.
 
+## Общие проекты (`projects`)
+
+Остров строит что-то сообща, по этапам. Первый проект — береговая тропа.
+
+- **Проект** — запись `projects:projects` (`content/projects/projects.projects.json5`): `title` и `about` (ключи переводов), `place` (вид места, см. `PLACE_KINDS`), `length` (клеток тропы), `reward` (`bells`, `items`; выдаётся один раз).
+- **Этап** — запись `projects:stages`: `project`, `order`, `need` (сколько помощи нужно), `accepts`, `build` (`markers` · `deck` · `furnish` · `open`), `scene` (сценка из `scenes:scripts`).
+- **Виды помощи** (`accepts`): `{ do: 'item', item, worth }` (id или `#тег` с `label`), `{ do: 'bells', per: 100, worth }`, `{ do: 'talk', worth }` (каждый сосед — раз за этап). Любого одного вида должно хватать на весь этап; только редкое просить нельзя — это проверяет `tests/projects.test.ts`.
+- Собранный этап сохраняется сразу, а строится и празднуется, когда игрок на острове и ничего не открыто. Вещи игрока на маршруте не трогаются; когда их уберут, настил там дорастёт.
+- Сервис `projects:progress`: `all()` → `{ id, stage, stages, done }`. События `projects:given`, `projects:stage`, `projects:finished`.
+- По вечерам на готовой тропе гуляют соседи (`strollers`, `strollFrom`, `strollTo` в конфиге `projects`).
+- Команда `projects` — состояние; `projects fill` — закрыть этап, `go` — к табличке, `reset` — начать заново.
+
 ## Задания, достижения, праздники
 
 - **Задания** — `quests:tasks`: `{ text, track, params, count: [min, max], step, points, weight }`. Трекеры: catch {kind} · interact {ids} · pick {tag} · sell · craft · talk · gift · help · donate · buy · place · pave · harvest · cook. Новый трекер — одна строка в плагине `quests` на нужное событие.

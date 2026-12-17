@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import JSON5 from 'json5'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type StageRules } from '../src/plugins/projects/logic'
-import { besides, layable, planRoute, type Shore } from '../src/plugins/projects/route'
+import { besides, layable, planRoute, widen, type Shore } from '../src/plugins/projects/route'
 import { checkScript } from '../src/plugins/scenes/script'
 
 const wood: Accept = { do: 'item', item: 'core:wood', per: 1, worth: 3 }
@@ -129,6 +129,16 @@ describe('the trail along the beach', () => {
       { x: 0, z: 0 },
       { x: 2, z: 0 },
     ])
+  })
+  it('is two cells wide, and stays on its own level', () => {
+    const wide = widen([
+      { x: 0, z: 0 },
+      { x: 1, z: 0 },
+    ])
+    expect(wide).toHaveLength(5)
+    for (const z of [0, 1]) for (const x of [0, 1]) expect(wide).toContainEqual({ x, z })
+    const step: Shore = { land: (_x, z) => (z ? 9 : 8), sand: () => true, free: () => true }
+    expect(layable(wide, step).every((c) => c.z === 0)).toBe(true)
   })
   it('puts things beside the trail, where nothing stands', () => {
     const r = planRoute(beach, [{ x: 0, z: 1 }], 8)

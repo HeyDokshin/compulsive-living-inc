@@ -56,7 +56,16 @@ function Help({ def, stage, given, ...props }: Props & { def: ProjectDef; stage:
   return (
     <div style={column}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <progress style={{ flex: 1, accentColor: 'var(--ui-accent)' }} max={stage.need} value={given} aria-label={t(stage.title)} />
+        <div
+          role="progressbar"
+          aria-label={t(stage.title)}
+          aria-valuemin={0}
+          aria-valuemax={stage.need}
+          aria-valuenow={given}
+          style={{ flex: 1, height: '10px', borderRadius: '999px', background: 'var(--ui-line)', overflow: 'hidden' }}
+        >
+          <div style={{ width: `${(given / stage.need) * 100}%`, height: '100%', borderRadius: '999px', background: 'var(--ui-accent)' }} />
+        </div>
         <span style={{ ...soft, fontVariantNumeric: 'tabular-nums' }}>
           {given}/{stage.need}
         </span>
@@ -69,7 +78,9 @@ function Help({ def, stage, given, ...props }: Props & { def: ProjectDef; stage:
             <div style={{ flex: 1, fontSize: '14px' }}>
               {props.nameOf(a)}
               <div style={soft}>
-                {a.do === 'talk' ? t('pr.talk.how') : `${t('pr.worth', { n: a.worth, per: num(a.per) })} · ${t('pr.have', { n: num(props.available(a)) })}`}
+                {a.do === 'talk'
+                  ? t('pr.talk.how')
+                  : `${t(a.per > 1 ? 'pr.worth' : 'pr.worth.one', { n: a.worth, per: num(a.per) })} · ${t('pr.have', { n: num(props.available(a)) })}`}
               </div>
             </div>
             {a.do !== 'talk' && (
