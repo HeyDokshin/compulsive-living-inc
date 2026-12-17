@@ -105,7 +105,9 @@ const Config = z.object({
   rainIndoors: z.number().min(0).max(1).default(0.45).meta({ label: 'rain indoors', step: 0.01 }),
   rainMuffle: z.number().min(100).max(3000).default(520).meta({ label: 'rain muffle (Hz)', step: 10 }),
   windVolume: z.number().min(0).max(1).default(0.2).meta({ label: 'wind volume', step: 0.01 }),
-  mist: z.number().min(0).max(1).default(0.16).meta({ label: 'mist opacity', step: 0.01 }),
+  mist: z.number().min(0).max(1).default(0.7).meta({ label: 'mist opacity', step: 0.01 }),
+  /** The same where the engine lays the mist itself: stray wisps over it. */
+  mistWisps: z.number().min(0).max(1).default(0).meta({ label: 'mist wisps', step: 0.01 }),
   /** Brightness of lightning (0 = none). */
   lightning: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
   /** Seconds between flashes: from, to. */
@@ -400,7 +402,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0 }
+    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -431,6 +433,7 @@ export default definePlugin({
         cover.rain = look.rain * out
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
+        cover.mist = look.mist * out
         api.render.setCover(cover)
         fx.update(dt, look, out)
       },
@@ -444,7 +447,7 @@ export default definePlugin({
     })
     api.onDispose(() => {
       api.render.setWind(1)
-      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0 })
+      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
     })
 
     api.ui.slot(
@@ -570,7 +573,7 @@ class Precipitation {
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, { fall: 15, drift: 0.5 + gust * 5, sway: 0 })
     this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
     this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, { fall: 1.6, drift: 0.15 + gust * 2.4, sway: 0.6 })
-    this.mist.update(dt, look.mist * this.cfg.mist * out, c, 0.25 + gust * 1.5)
+    this.mist.update(dt, look.mist * (this.api.render.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
 
     if (this.api.audio.ready && (this.soundIn -= dt) <= 0) {
       this.soundIn = 0.2
@@ -690,8 +693,8 @@ class Mist {
     c.height = 64
     const g = c.getContext('2d')!
     const grad = g.createRadialGradient(64, 32, 0, 64, 32, 62)
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)')
-    grad.addColorStop(0.5, 'rgba(255,255,255,0.45)')
+    grad.addColorStop(0, 'rgba(255,255,255,0.5)')
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.34)')
     grad.addColorStop(1, 'rgba(255,255,255,0)')
     g.setTransform(1, 0, 0, 0.5, 0, 16)
     g.fillStyle = grad
@@ -703,7 +706,13 @@ class Mist {
       sprite.scale.set(11 + Math.random() * 6, 4.5 + Math.random() * 2, 1)
       sprite.renderOrder = 20
       sprite.visible = false
-      this.wisps.push({ sprite, x: (Math.random() * 2 - 1) * REACH, z: (Math.random() * 2 - 1) * REACH, y: Math.random() * 2, phase: Math.random() * 6 })
+      this.wisps.push({
+        sprite,
+        x: (((i % COLUMNS) + Math.random()) / COLUMNS) * REACH * 2 - REACH,
+        z: ((Math.floor(i / COLUMNS) + Math.random()) / (COUNT / COLUMNS)) * REACH * 2 - REACH,
+        y: Math.random() * 2,
+        phase: Math.random() * 6,
+      })
     }
   }
 
@@ -715,14 +724,21 @@ class Mist {
       // positions are kept around the camera: what leaves on one side comes back on the other
       w.x = wrap(w.x + speed * dt, c.x)
       w.z = wrap(w.z + speed * 0.35 * dt, c.z)
-      const edge = Math.max(0, 1 - Math.max(Math.abs(w.x - c.x), Math.abs(w.z - c.z)) / REACH)
-      w.sprite.material.opacity = opacity * Math.min(1, edge * 3) * (0.75 + 0.25 * Math.sin(this.time * 0.4 + w.phase))
+      const away = Math.max(Math.abs(w.x - c.x), Math.abs(w.z - c.z)) / REACH
+      const edge = Math.max(0, 1 - away)
+      // none over the player
+      const clear = Math.min(1, Math.max(0, (away - CLEAR) / CLEAR))
+      w.sprite.material.opacity = opacity * clear * Math.min(1, edge * 3) * (0.75 + 0.25 * Math.sin(this.time * 0.4 + w.phase))
       w.sprite.position.set(w.x, c.y + w.y, w.z)
     }
   }
 }
-const COUNT = 18
+const COUNT = 30
 const REACH = 16
+/** Wisps thin out this near the middle (a share of the reach), and are full twice as far. */
+const CLEAR = 0.12
+/** They are strewn evenly, one to a cell of so many columns. */
+const COLUMNS = 6
 const wrap = (v: number, around: number) => around + ((((v - around + REACH) % (REACH * 2)) + REACH * 2) % (REACH * 2)) - REACH
 
 /** Drops nearer to the eye than this (blocks) are drawn no bigger. */

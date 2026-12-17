@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { WebGLRenderer } from 'three'
 import { buildGradeLut, gradeColor, gradeKey, NEUTRAL_GRADE, type GradeSettings } from '../src/engine/render/gradeLut'
 import { shIrradiance, skySH, type SkyLook } from '../src/engine/render/skyLight'
+import { HazeEffect } from '../src/engine/render/HazeEffect'
+import { mistAt, type MistLook } from '../src/engine/render/mist'
 import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
 
 describe('grade LUT', () => {
@@ -641,5 +643,38 @@ describe('lighting and post-processing reference preset (HEY-81)', async () => {
     expect(low['fx.haze.enabled']).toBe(false)
     expect(low['fx.gi.enabled']).toBe(false)
     expect(low['render.water.reflections']).toBe(false)
+  })
+})
+
+describe('ground mist', () => {
+  const look: MistLook = { top: 0.5, falloff: 2, near: 0.2, range: 12, most: 0.7 }
+
+  it('is nowhere without mist', () => {
+    for (const h of [-2, 0, 5]) for (const d of [-10, 0, 40]) expect(mistAt(h, d, 0, look)).toBe(0)
+  })
+
+  it('lies low: thinner with height, even below its top', () => {
+    expect(mistAt(0, 10, 1, look)).toBeCloseTo(mistAt(0.4, 10, 1, look), 6)
+    expect(mistAt(2, 10, 1, look)).toBeLessThan(mistAt(0.5, 10, 1, look))
+    expect(mistAt(6, 10, 1, look)).toBeLessThan(mistAt(2, 10, 1, look))
+  })
+
+  it('thickens with distance, the hero stays clear', () => {
+    expect(mistAt(0, 10, 1, look)).toBeGreaterThan(mistAt(0, 0, 1, look))
+    expect(mistAt(0, 30, 1, look)).toBeGreaterThan(mistAt(0, 10, 1, look))
+    expect(mistAt(0, -8, 1, look)).toBeCloseTo(0.2 * 0.7, 6)
+  })
+
+  it('never hides everything', () => {
+    expect(mistAt(-5, 1e4, 1, look)).toBeLessThanOrEqual(0.7)
+    expect(mistAt(-5, 1e4, 3, look)).toBeLessThanOrEqual(0.7)
+  })
+
+  it('does not get into a room', () => {
+    const haze = new HazeEffect()
+    haze.setMist(1, look, true)
+    expect(haze.uniforms.get('mist')!.value).toBe(1)
+    haze.setMist(1, look, false)
+    expect(haze.uniforms.get('mist')!.value).toBe(0)
   })
 })

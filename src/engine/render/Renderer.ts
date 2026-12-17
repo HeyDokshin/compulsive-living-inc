@@ -589,6 +589,13 @@ export class Renderer {
   clouds = 0
   /** How overcast the sky is (0…1): the colours are muted. */
   overcast = 0
+  /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
+  mist = 0
+  private mistDrift = 0
+  /** Does this picture have a pass for the mist (else whoever wants mist draws it)? */
+  get drawsMist(): boolean {
+    return this.pipeline === 'hdr' && this.hdr !== null && this.hdr.drawsMist
+  }
 
   render(ctx: TickContext): void {
     const renderStart = performance.now()
@@ -662,6 +669,8 @@ export class Renderer {
     this.gpu.begin()
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.focus.copy(this.iso.target)
+      this.mistDrift += ctx.dt * styleUniforms.uWind.value * this.cfg.fx.mist.drift
+      this.hdr.setMist(this.mist, this.mistDrift)
       this.hdr.render(ctx.dt)
     } else if (this.pipeline === 'classic' && this.postfx) {
       this.postfx.render(ctx.dt)

@@ -1,10 +1,12 @@
-import { Uniform, Vector2, Vector3 } from 'three'
+import { Matrix4, Uniform, Vector2, Vector3, Vector4, type PerspectiveCamera } from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
+import { MIST_GLSL, type MistLook } from './mist'
 
 /**
  * Aerial perspective + soft golden-hour sun shafts: what lies beyond the focus fades towards the
  * horizon's colour, and when the sun is low outdoors, gentle warm light beams drift diagonally
- * across the far air. Runs on the HDR picture, before bloom and tone mapping.
+ * across the far air. On misty days a layer of mist lies over the ground (see mist.ts): it needs the
+ * point in the world, taken back from the depth. Runs on the HDR picture, before bloom and tone mapping.
  */
 const FRAG = `
 uniform vec3 hazeColor;
@@ -16,11 +18,39 @@ uniform float amount;
 uniform float start;
 uniform float range;
 uniform float focusZ;
+uniform float mist;
+uniform vec4 mistLook;
+uniform float mistMost;
+uniform float mistMute;
+uniform float mistLight;
+uniform float mistLayers;
+uniform float mistScale;
+uniform vec2 mistDrift;
+uniform float focusY;
+uniform mat4 toWorld;
+${MIST_GLSL}
+float mHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float mNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mHash(i), mHash(i + vec2(1.0, 0.0)), f.x), mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   if (depth >= 1.0) { outputColor = inputColor; return; }
   float d = -getViewZ(depth) - focusZ - start;
   float k = amount * (1.0 - exp(-max(d, 0.0) / range));
   vec3 col = mix(inputColor.rgb, hazeColor, k);
+  if (mist > 0.0) {
+    vec4 at = toWorld * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    at.xyz /= at.w;
+    // banks of it drift by, long across the wind: thicker here, the ground showing there
+    vec2 p = (at.xz - mistDrift) * mistScale;
+    float bank = mNoise(p * vec2(0.6, 1.0)) * 0.65 + mNoise(p * vec2(1.7, 2.6) + 5.3) * 0.35;
+    float m = mistAt(at.y - focusY, -getViewZ(depth) - focusZ, mist, mistLook, mistMost);
+    m *= 1.0 - mistLayers * (1.0 - smoothstep(0.25, 0.75, bank));
+    // what is seen through it loses its colour before it is hidden
+    col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), m * mistMute);
+    col = mix(col, hazeColor * mistLight, m);
+  }
   if (shaftStrength > 0.001) {
     vec2 dir = normalize(sunDir2D);
     vec2 perp = vec2(-dir.y, dir.x);
@@ -55,6 +85,16 @@ export class HazeEffect extends Effect {
         ['start', new Uniform(4)],
         ['range', new Uniform(40)],
         ['focusZ', new Uniform(0)],
+        ['mist', new Uniform(0)],
+        ['mistLook', new Uniform(new Vector4(0.5, 2, 0.2, 12))],
+        ['mistMost', new Uniform(0.7)],
+        ['mistMute', new Uniform(0.5)],
+        ['mistLight', new Uniform(1)],
+        ['mistLayers', new Uniform(0.5)],
+        ['mistScale', new Uniform(0.15)],
+        ['mistDrift', new Uniform(new Vector2())],
+        ['focusY', new Uniform(0)],
+        ['toWorld', new Uniform(new Matrix4())],
       ]),
     })
   }
@@ -79,8 +119,27 @@ export class HazeEffect extends Effect {
     this.uniforms.get('shaftTime')!.value = time
   }
 
-  /** Distance of the focus from the camera along its view (view-space −z). */
-  setFocusDepth(z: number): void {
+  /** Ground mist 0…1 (none indoors: `on` is false there) and how it lies. */
+  setMist(amount: number, look: MistLook, on: boolean): void {
+    this.uniforms.get('mist')!.value = on ? amount : 0
+    ;(this.uniforms.get('mistLook')!.value as Vector4).set(look.top, look.falloff, look.near, look.range)
+    this.uniforms.get('mistMost')!.value = look.most
+  }
+
+  /** The mist's air: how it mutes colours, how light it is (× the horizon), how uneven and how broad its banks are, how far they drifted. */
+  setMistAir(mute: number, light: number, layers: number, scale: number, drift: number): void {
+    this.uniforms.get('mistMute')!.value = mute
+    this.uniforms.get('mistLight')!.value = light
+    this.uniforms.get('mistLayers')!.value = layers
+    this.uniforms.get('mistScale')!.value = scale
+    ;(this.uniforms.get('mistDrift')!.value as Vector2).set(drift, drift * 0.35)
+  }
+
+  /** The focus: its distance from the camera along its view (view-space −z), its height; and the way back from the depth to the world. */
+  setFocus(z: number, y: number, camera: PerspectiveCamera): void {
     this.uniforms.get('focusZ')!.value = z
+    this.uniforms.get('focusY')!.value = y
+    if (this.uniforms.get('mist')!.value > 0)
+      (this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
   }
 }

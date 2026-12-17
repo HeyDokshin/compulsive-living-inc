@@ -54,6 +54,8 @@ export class HdrFX {
   private vignette: VignetteEffect | null = null
   private haze: HazeEffect | null = null
   private hazeOn = true
+  private near = 0
+  private far = 0
   private focusView = new Vector3()
   private lut: LookupTexture | null = null
   private lutKey = ''
@@ -148,6 +150,19 @@ export class HdrFX {
     this.haze?.setSunShafts(r, g, b, dx, dy, this.hazeOn ? strength : 0, time)
   }
 
+  /** Is there a pass for the mist to lie in? */
+  get drawsMist(): boolean {
+    return this.haze !== null
+  }
+
+  /** Ground mist (0…1), drifted so far (blocks); none indoors. */
+  setMist(amount: number, drift: number): void {
+    const look = this.cfg?.mist
+    if (!this.haze || !look) return
+    this.haze.setMist(amount, look, this.hazeOn)
+    this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, drift)
+  }
+
   /** How strong the colours are (a share of the grade's saturation): an overcast sky mutes them. */
   mute(strength: number): void {
     // (in steps: each makes the table anew)
@@ -211,11 +226,19 @@ export class HdrFX {
     list.push(new LUT3DEffect(this.lut))
     if (fx.vignette.darkness > 0) list.push((this.vignette = new VignetteEffect({ darkness: fx.vignette.darkness, offset: fx.vignette.offset })))
     this.effects = new EffectPass(this.camera, ...list)
+    this.near = this.far = 0
     this.composer.addPass(this.effects)
   }
 
   render(dt: number): void {
-    if (this.haze) this.haze.setFocusDepth(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z)
+    // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
+    const { near, far } = this.camera
+    if (this.effects && (near !== this.near || far !== this.far)) {
+      this.near = near
+      this.far = far
+      this.effects.mainCamera = this.camera
+    }
+    if (this.haze) this.haze.setFocus(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z, this.focus.y, this.camera)
     this.composer.render(dt)
   }
 

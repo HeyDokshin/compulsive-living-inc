@@ -468,6 +468,26 @@ export const EngineConfigSchema = z.object({
           shaftStrength: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
         })
         .prefault({}),
+      /** Ground mist on misty days (drawn by the haze's pass, see render/mist.ts). */
+      mist: z
+        .object({
+          /** Full up to this high over the player's ground (blocks), thinner by e every `falloff` blocks over it. */
+          top: z.number().min(-5).max(20).default(0.3).meta({ step: 0.1 }),
+          falloff: z.number().min(0.1).max(30).default(5).meta({ step: 0.1 }),
+          /** The share of it already at the player (0…1); the rest gathers over `range` blocks beyond. */
+          near: z.number().min(0).max(1).default(0.05).meta({ step: 0.01 }),
+          range: z.number().min(1).max(200).default(11).meta({ step: 1 }),
+          /** It never hides more than this. */
+          most: z.number().min(0).max(1).default(0.66).meta({ step: 0.01 }),
+          /** How it mutes the colours seen through it, how light it is (× the horizon's). */
+          mute: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+          light: z.number().min(0).max(4).default(1.05).meta({ step: 0.05 }),
+          /** Banks in it: how uneven (0 = none), how broad (noise per block), how fast they drift (blocks a second at a plain wind). */
+          layers: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          scale: z.number().min(0.01).max(2).default(0.22).meta({ step: 0.01 }),
+          drift: z.number().min(0).max(5).default(0.35).meta({ step: 0.05 }),
+        })
+        .prefault({}),
       /**
        * Liquid glass under HUD elements (`ui.useGlass`), after Figma's Glass effect: a lens drawn
        * over the finished picture. Lengths in CSS px.

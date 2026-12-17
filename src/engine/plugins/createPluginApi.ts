@@ -105,12 +105,16 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
         if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
         if (c.overcast !== undefined) game.renderer.overcast = Math.max(0, Math.min(1, c.overcast))
+        if (c.mist !== undefined) game.renderer.mist = Math.max(0, Math.min(1, c.mist))
         if (c.lawn !== undefined) coverColor.set(c.lawn).toArray(u.uLawnTint.value)
         if (c.litterColors) {
           const [a, b] = c.litterColors.map((h) => new THREE.Color(h))
           u.uLitterA.value = [a!.r, a!.g, a!.b]
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
+      },
+      get drawsMist() {
+        return game.renderer.drawsMist
       },
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
