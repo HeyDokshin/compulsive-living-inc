@@ -1,3 +1,4 @@
+import { STONE_RELIEF } from '../src/plugins/boulders/stone'
 import { describe, expect, it } from 'vitest'
 import { placeBoulders, type BoulderRules, type Ground } from '../src/plugins/boulders/place'
 import { icosphere, rockShape } from '../src/plugins/boulders/rockShape'
@@ -139,5 +140,12 @@ describe('rock shapes', () => {
     for (const s of m.shade) expect(s >= 0 && s <= 1).toBe(true)
     expect([...rockShape(3, style).position]).toEqual([...m.position])
     expect([...rockShape(4, style).position]).not.toEqual([...m.position])
+  })
+})
+
+describe('the relief of boulders', () => {
+  it('is worked out at every pixel: a derivative of the height comes in squares of 2 × 2', () => {
+    expect(STONE_RELIEF).not.toMatch(/dFd[xy]\(\s*(rockHeight|stoneHeight)/)
+    expect(STONE_RELIEF).toContain('stoneHeight(vRockPos + dFdx(vRockPos))')
   })
 })

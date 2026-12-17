@@ -386,5 +386,5 @@
       ['............', '............', '............', '............', '............', '.....s......', '............', '............', '............', '............', '............', '............'],
     ],
   },
-  { id: 'farm:watermelon', scale: 0.0625, mesh: { file: 'core:fruits', node: 'watermelon', smooth: true, size: 9 } },
+  { id: 'farm:watermelon', scale: 0.0625, mesh: { file: 'core:fruits', node: 'watermelon', size: 9 } },
 ]

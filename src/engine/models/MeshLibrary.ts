@@ -20,7 +20,6 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
 import type { ModelDef } from './defs'
-import { weldedNormals } from './weldNormals'
 
 const ANISOTROPY = 4
 
@@ -42,7 +41,7 @@ export interface MeshModel {
 
 /**
  * Still things from glTF files (`mesh` on a model): a file holds a whole pack, a node per thing, one
- * picture for all of them (tools/models/split_pack.py). The things of a file share one material (per brightness, smooth or in facets).
+ * picture for all of them (tools/models/split_pack.py). The things of a file share one material (per brightness).
  */
 export class MeshLibrary {
   private files = new Map<string, Promise<{ scene: Object3D; materials: Map<string, Material> }>>()
@@ -79,12 +78,11 @@ export class MeshLibrary {
     const far = spec.lod ? (scene.getObjectByName(spec.lod) as Mesh | undefined) : undefined
     if (spec.lod && !far?.isMesh) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
     const lod = far && shaped(plainGeometry(far)).applyMatrix4(fit)
-    if (spec.smooth) for (const g of [geometry, lod]) if (g) smoothed(g)
     const src = mesh.material as MeshStandardMaterial
     const mask = src.roughnessMap
     if (spec.paint && !mask) throw new Error(`no mask of zones in "${spec.file}"`)
     const [a = 0, b = 0, c = 0] = (mesh.userData.mean as number[] | undefined) ?? []
-    const key = `${src.uuid}|${spec.bright}|${spec.smooth}`
+    const key = `${src.uuid}|${spec.bright}`
     let material = materials.get(key)
     if (!material) {
       if (src.map) src.map.colorSpace = SRGBColorSpace
@@ -191,12 +189,6 @@ export function longerAt(z: number, z0: number, z1: number, part: { from: number
   const a = z0 + (z1 - z0) * part.from
   const b = z0 + (z1 - z0) * part.to
   return z + (Math.min(b, Math.max(a, z)) - a) * (part.by - 1)
-}
-
-/** Round where its file has no normals. */
-function smoothed(g: BufferGeometry): void {
-  if (g.getAttribute('normal')) return
-  g.setAttribute('normal', new BufferAttribute(weldedNormals(g.getAttribute('position').array, g.index!.array), 3))
 }
 
 function longer(g: BufferGeometry, z0: number, z1: number, part: { from: number; to: number; by: number }): BufferGeometry {
