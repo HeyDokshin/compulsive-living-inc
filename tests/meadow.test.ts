@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, growMeadow, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import { cellsOf, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -236,6 +236,88 @@ describe('meadow shapes', async () => {
     }
     expect(same / pairs).toBeGreaterThan(0.7)
     each(m, Kind.Bloom, (x) => expect(x).toBeLessThan(20))
+  })
+
+  describe('along trails and banks', () => {
+    const GROWN = { ...rules, bushEdge: 0.3, bushNear: 0.2, bushField: 0.03, bloomShare: 0.4, bloomPer: 1.5 }
+    const BORDERS = { ...GROWN, borderBush: 0.4, borderBloom: 1 }
+    /** The same ground with a dirt path across the lawn (z 20…21) and a worn trail (z 30). */
+    const crossed = () => {
+      const g = ground()
+      g.worn = new Uint8Array(g.sizeX * g.sizeZ)
+      for (let x = 0; x < 20; x++) {
+        for (const z of [20, 21]) g.top[x + z * g.sizeX] = Top.None
+        g.worn[x + 30 * g.sizeX] = 120
+      }
+      return g
+    }
+    const cells = (m: ReturnType<typeof growMeadow>, k: Kind) => {
+      const out: string[] = []
+      each(m, k, (x, y, z, i) => void out.push([x, y, z, m.items[k]![i * STRIDE + 4]].join()))
+      return out
+    }
+    const inRow = (m: ReturnType<typeof growMeadow>, k: Kind, from: number, to: number) => {
+      let n = 0
+      each(m, k, (x, _y, z) => void (x > 1 && x < 18 && z >= from && z < to && n++))
+      return n
+    }
+
+    it('grow more bushes and flowers when asked to, and no more in the open', () => {
+      const plain = growMeadow(crossed(), 7, GROWN)
+      const more = growMeadow(crossed(), 7, BORDERS)
+      for (const k of [Kind.Bush, Kind.Bloom]) {
+        expect(inRow(more, k, 19, 20) + inRow(more, k, 22, 23)).toBeGreaterThan(inRow(plain, k, 19, 20) + inRow(plain, k, 22, 23))
+        expect(inRow(more, k, 24, 28)).toBe(inRow(plain, k, 24, 28))
+      }
+    })
+
+    it('keep every plant that grew there before', () => {
+      const plain = growMeadow(crossed(), 7, GROWN)
+      const more = growMeadow(crossed(), 7, BORDERS)
+      for (const k of [Kind.Bush, Kind.Bloom]) expect(new Set(cells(more, k))).toEqual(new Set([...cells(more, k), ...cells(plain, k)]))
+    })
+
+    it('flowers stand in clumps when asked to: more of them in the same cells', () => {
+      const plain = growMeadow(ground(), 7, GROWN)
+      const clumps = growMeadow(ground(), 7, { ...GROWN, bloomClump: 2 })
+      const flowering = (m: ReturnType<typeof growMeadow>) => cellsOf(m, 40, 40).map((c) => c & Took.Bloom)
+      expect(total(clumps, Kind.Bloom)).toBeGreaterThan(total(plain, Kind.Bloom) * 1.5)
+      expect(flowering(clumps)).toEqual(flowering(plain))
+      expect(new Set(cells(clumps, Kind.Bloom))).toEqual(new Set([...cells(clumps, Kind.Bloom), ...cells(plain, Kind.Bloom)]))
+    })
+
+    it('leave the trail itself clear, and what was taken stays gone', () => {
+      const g = crossed()
+      expect(inRow(growMeadow(g, 7, BORDERS), Kind.Bush, 30, 31)).toBe(0)
+      g.took = new Uint8Array(g.sizeX * g.sizeZ).fill(Took.Bush | Took.Bloom)
+      const m = growMeadow(g, 7, BORDERS)
+      expect(total(m, Kind.Bush)).toBe(0)
+      expect(total(m, Kind.Bloom)).toBe(0)
+    })
+
+    it('never come up in a flower bed or over a thing lying there, though what grew there before stays', () => {
+      const g = crossed()
+      const taken = new Uint8Array(g.sizeX * g.sizeZ)
+      for (let x = 0; x < 20; x++) taken[x + 22 * g.sizeX] = 1
+      g.edges = lawnEdges(g, taken)
+      const m = growMeadow(g, 7, BORDERS)
+      const plain = growMeadow(crossed(), 7, GROWN)
+      for (const k of [Kind.Bush, Kind.Bloom]) {
+        expect(inRow(m, k, 22, 23)).toBe(inRow(plain, k, 22, 23))
+        expect(inRow(m, k, 19, 20)).toBeGreaterThan(inRow(plain, k, 19, 20))
+      }
+    })
+
+    it('do not spring up the moment a path is laid: the edges are those of the morning', () => {
+      const g = crossed()
+      g.edges = lawnEdges(g)
+      const before = growMeadow(g, 7, BORDERS)
+      const bushes = inRow(before, Kind.Bush, 24, 28)
+      for (let x = 0; x < 20; x++) g.top[x + 25 * g.sizeX] = Top.None
+      expect(inRow(growMeadow(g, 7, BORDERS), Kind.Bush, 24, 28)).toBeLessThanOrEqual(bushes)
+      g.edges = lawnEdges(g, undefined, g.edges)
+      expect(inRow(growMeadow(g, 7, BORDERS), Kind.Bush, 24, 28)).toBeGreaterThan(bushes)
+    })
   })
 
   it('only what was taken is gone, the rest of the cell stays', () => {

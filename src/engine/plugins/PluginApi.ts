@@ -164,13 +164,14 @@ export interface PluginApi {
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
     /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
-     * (dispose the geometry; the picture is shared). Null for other models. */
-    meshParts(id: string): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
+     * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
+    meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
      * pass 1), `frost` — rime on the ground and the grass;
-     * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `lawn` — the season's colour over grass and soil
+     * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
+     * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
      * (hex, multiplies their own; white: none). */
     setCover(c: {
       snow?: number
@@ -183,8 +184,11 @@ export interface PluginApi {
       frost?: number
       clouds?: number
       overcast?: number
+      mist?: number
       lawn?: string
     }): void
+    /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
+    readonly drawsMist: boolean
     /**
      * Worn ground (trails): one byte per island column (x + z · sizeX, 0 = untouched … 255 = bare),
      * drawn on the tops of the blocks `on` names (a tag, e.g. `#core:flora_soil`) as the top of block

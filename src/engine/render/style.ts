@@ -49,10 +49,6 @@ uniform float uWind;
 
 const ROOTED_DECLS = `
 attribute vec2 root;
-uniform sampler2D uWear;
-uniform float uWearOn;
-uniform vec2 uWearOrigin;
-uniform vec2 uWearSize;
 `
 /** No blade on a trail (its edge is ragged as the ground's is) nor in standing water. */
 const ROOTED = `
@@ -85,8 +81,8 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     Object.assign(shader.uniforms, styleUniforms)
-    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms)
-    if (rooted) Object.assign(shader.uniforms, wearUniforms, puddleUniforms)
+    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms, wearUniforms)
+    if (rooted) Object.assign(shader.uniforms, puddleUniforms)
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       '#include <common>\n' + DECLS + (hideUnderSnow || rooted ? SNOW_NOISE_GLSL : '') + (rooted ? PUDDLE_GLSL + ROOTED_DECLS : ''),

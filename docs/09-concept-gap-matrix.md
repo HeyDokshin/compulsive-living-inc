@@ -66,3 +66,25 @@ Per [docs/07-graphics.md](07-graphics.md) and player feedback, the following dif
 1. **`HEY-81` (Lighting & post-processing reference preset — zero GPU cost):** Tune golden-hour sun/sky/shadow tint, 3D LUT warmth, bloom threshold for water glints/windows, snow-edge ambient shadow tint, raindrop opacity, title-screen framing/haze, and HUD contrast over snow.
 2. **`HEY-80` (Asset import & material rules):** Standardize GLB character/prop import budgets, retire remaining boxy NPC models, define PBR/stylized material & knit/fur rim rules, and cap triangle budgets for replacement trees and meadow grass clumps.
 3. **`HEY-82` (Village-to-shore visual pilot):** Apply `HEY-80` + `HEY-81` to one bounded slice (blossom/winter tree crowns, clumped meadow grass at `≤ 1.27M` tris, shoreline water foam/depth gradient, terrace rock dressing, and title-screen layout) and validate against Apple M1 60 FPS before any bulk rollout (`HEY-66`).
+
+---
+
+## 5. Update for `v0.61.0`: the pilot's "before" (HEY-69)
+
+The sections above describe `v0.55.0`; trees, lawn, ground, puddles and snow changed since. What follows is the state the pilot starts from: `node tools/shots.mjs` at **Medium**, seed 7, 1280 × 760, Apple M5 Pro.
+
+| Shot | Calls | Triangles | Concept | What is off |
+| :--- | ---: | ---: | :--- | :--- |
+| ![](concepts/pilot-before-20-museum-golden.jpg) `20-museum-golden` | 341 | 1,834k | `10-weather` (top left) | Lawn olive and nearly empty, light paints all orange, fruit made of cubes |
+| ![](concepts/pilot-before-21-museum-storm.jpg) `21-museum-storm` | 337 | 1,832k | `10-weather` (top right) | Puddles the brightest thing in the picture, lamps hardly light the path, rain in thick bars |
+| ![](concepts/pilot-before-22-museum-blizzard.jpg) `22-museum-blizzard` | 297 | 1,357k | `10-weather` (bottom left) | Snow flat and lilac-grey, no trail, few flakes |
+| ![](concepts/pilot-before-23-museum-fog.jpg) `23-museum-fog` | 348 | 1,804k | `10-weather` (bottom right) | One milky blot round the player, the foreground as vivid as on a clear day |
+| ![](concepts/pilot-before-24-sea-shore.jpg) `24-sea-shore` | 263 | 1,260k | `01`, `03` | Sand orange, boulders with a square ripple, foam in white blots, a blurred waterline |
+| ![](concepts/pilot-before-26-route-wide.jpg) `26-route-wide` | 462 | 2,424k | `01`, `03` (bottom) | Tufts evenly strewn, flowers one by one, hardly a bush or a thicket |
+| ![](concepts/pilot-before-27-pair-idle.jpg) `27-pair-idle` | 386 | 1,953k | `07`, `08` | Characters match; coarse tufts around them do not |
+
+Runs differ by up to 6 calls and 0.2 % of triangles (butterflies and motes are never in the same place): a difference within 2 % of calls and 0.5 % of triangles counts as none.
+
+Other budgets to hold: `03-spring-wide` 359 / 1,742k, `05-summer-shore` 273 / 1,487k, `25-sea-shore-closeup` 227 / 1,046k.
+
+**Corrected:** the matrix put the empty `07` / `08` close-ups down to a fade of the player near the camera. The cause was the place: the player starts right under a terrace two blocks high, and a low camera looked through it. Close-ups now stand on level open lawn.

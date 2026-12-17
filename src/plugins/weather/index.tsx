@@ -90,7 +90,14 @@ const Config = z.object({
   /** Seconds to blend between two weathers. */
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
   rainDrops: z.number().int().min(0).max(4000).default(1300).meta({ label: 'rain drops', step: 50 }),
-  snowFlakes: z.number().int().min(0).max(4000).default(700).meta({ label: 'snow flakes', step: 50 }),
+  /** A streak of rain: how thick and long (blocks), how opaque. */
+  rainWidth: z.number().min(0.001).max(0.05).default(0.007).meta({ label: 'rain width', step: 0.001 }),
+  rainLength: z.number().min(0.05).max(3).default(0.62).meta({ label: 'rain length', step: 0.05 }),
+  rainOpacity: z.number().min(0).max(1).default(0.3).meta({ label: 'rain opacity', step: 0.01 }),
+  snowFlakes: z.number().int().min(0).max(4000).default(2000).meta({ label: 'snow flakes', step: 50 }),
+  /** The smallest and the largest flake (blocks across); most are small. */
+  flakeSmall: z.number().min(0.005).max(0.3).default(0.022).meta({ label: 'small flakes', step: 0.002 }),
+  flakeLarge: z.number().min(0.005).max(0.3).default(0.06).meta({ label: 'large flakes', step: 0.005 }),
   /** Crowns of drops bursting on the ground, a second in a plain rain. */
   crowns: z.number().min(0).max(1000).default(260).meta({ label: 'splash crowns', step: 10 }),
   rainVolume: z.number().min(0).max(1).default(0.28).meta({ label: 'rain volume', step: 0.01 }),
@@ -98,7 +105,9 @@ const Config = z.object({
   rainIndoors: z.number().min(0).max(1).default(0.45).meta({ label: 'rain indoors', step: 0.01 }),
   rainMuffle: z.number().min(100).max(3000).default(520).meta({ label: 'rain muffle (Hz)', step: 10 }),
   windVolume: z.number().min(0).max(1).default(0.2).meta({ label: 'wind volume', step: 0.01 }),
-  mist: z.number().min(0).max(1).default(0.16).meta({ label: 'mist opacity', step: 0.01 }),
+  mist: z.number().min(0).max(1).default(0.7).meta({ label: 'mist opacity', step: 0.01 }),
+  /** The same where the engine lays the mist itself: stray wisps over it. */
+  mistWisps: z.number().min(0).max(1).default(0).meta({ label: 'mist wisps', step: 0.01 }),
   /** Brightness of lightning (0 = none). */
   lightning: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
   /** Seconds between flashes: from, to. */
@@ -393,7 +402,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0 }
+    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -424,6 +433,7 @@ export default definePlugin({
         cover.rain = look.rain * out
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
+        cover.mist = look.mist * out
         api.render.setCover(cover)
         fx.update(dt, look, out)
       },
@@ -437,7 +447,7 @@ export default definePlugin({
     })
     api.onDispose(() => {
       api.render.setWind(1)
-      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0 })
+      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
     })
 
     api.ui.slot(
@@ -543,8 +553,8 @@ class Precipitation {
     private cfg: Config,
   ) {
     const T = api.render.three
-    this.rain = new Field(api, new T.BoxGeometry(0.011, 0.5, 0.011), '#dbe8f4', 0.34, 4000)
-    this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
+    this.rain = new Field(api, new T.BoxGeometry(1, 1, 1), '#dbe8f4', cfg.rainOpacity, 4000)
+    this.snow = new Field(api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
     api.onDispose(() => {
@@ -559,9 +569,11 @@ class Precipitation {
     const c = this.api.render.camera.target
     const r = this.cfg.radius
     const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
+    this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, { fall: 15, drift: 0.5 + gust * 5, sway: 0 })
+    this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
     this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, { fall: 1.6, drift: 0.15 + gust * 2.4, sway: 0.6 })
-    this.mist.update(dt, look.mist * this.cfg.mist * out, c, 0.25 + gust * 1.5)
+    this.mist.update(dt, look.mist * (this.api.render.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
 
     if (this.api.audio.ready && (this.soundIn -= dt) <= 0) {
       this.soundIn = 0.2
@@ -681,8 +693,8 @@ class Mist {
     c.height = 64
     const g = c.getContext('2d')!
     const grad = g.createRadialGradient(64, 32, 0, 64, 32, 62)
-    grad.addColorStop(0, 'rgba(255,255,255,0.95)')
-    grad.addColorStop(0.5, 'rgba(255,255,255,0.45)')
+    grad.addColorStop(0, 'rgba(255,255,255,0.5)')
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.34)')
     grad.addColorStop(1, 'rgba(255,255,255,0)')
     g.setTransform(1, 0, 0, 0.5, 0, 16)
     g.fillStyle = grad
@@ -694,7 +706,13 @@ class Mist {
       sprite.scale.set(11 + Math.random() * 6, 4.5 + Math.random() * 2, 1)
       sprite.renderOrder = 20
       sprite.visible = false
-      this.wisps.push({ sprite, x: (Math.random() * 2 - 1) * REACH, z: (Math.random() * 2 - 1) * REACH, y: Math.random() * 2, phase: Math.random() * 6 })
+      this.wisps.push({
+        sprite,
+        x: (((i % COLUMNS) + Math.random()) / COLUMNS) * REACH * 2 - REACH,
+        z: ((Math.floor(i / COLUMNS) + Math.random()) / (COUNT / COLUMNS)) * REACH * 2 - REACH,
+        y: Math.random() * 2,
+        phase: Math.random() * 6,
+      })
     }
   }
 
@@ -706,14 +724,21 @@ class Mist {
       // positions are kept around the camera: what leaves on one side comes back on the other
       w.x = wrap(w.x + speed * dt, c.x)
       w.z = wrap(w.z + speed * 0.35 * dt, c.z)
-      const edge = Math.max(0, 1 - Math.max(Math.abs(w.x - c.x), Math.abs(w.z - c.z)) / REACH)
-      w.sprite.material.opacity = opacity * Math.min(1, edge * 3) * (0.75 + 0.25 * Math.sin(this.time * 0.4 + w.phase))
+      const away = Math.max(Math.abs(w.x - c.x), Math.abs(w.z - c.z)) / REACH
+      const edge = Math.max(0, 1 - away)
+      // none over the player
+      const clear = Math.min(1, Math.max(0, (away - CLEAR) / CLEAR))
+      w.sprite.material.opacity = opacity * clear * Math.min(1, edge * 3) * (0.75 + 0.25 * Math.sin(this.time * 0.4 + w.phase))
       w.sprite.position.set(w.x, c.y + w.y, w.z)
     }
   }
 }
-const COUNT = 18
+const COUNT = 30
 const REACH = 16
+/** Wisps thin out this near the middle (a share of the reach), and are full twice as far. */
+const CLEAR = 0.12
+/** They are strewn evenly, one to a cell of so many columns. */
+const COLUMNS = 6
 const wrap = (v: number, around: number) => around + ((((v - around + REACH) % (REACH * 2)) + REACH * 2) % (REACH * 2)) - REACH
 
 /** Drops nearer to the eye than this (blocks) are drawn no bigger. */
@@ -723,7 +748,9 @@ class Field {
   private mesh: InstanceType<Three['InstancedMesh']>
   private pos: Float32Array
   private phase: Float32Array
+  private material: InstanceType<Three['MeshBasicMaterial']>
   private m: InstanceType<Three['Matrix4']>
+  private streak: InstanceType<Three['Matrix4']>
   private time = 0
 
   constructor(
@@ -745,14 +772,30 @@ class Field {
       )
     }
     basic.customProgramCacheKey = () => 'falling'
-    const mat = api.render.stylize(basic)
-    this.mesh = api.render.add(new T.InstancedMesh(geo, mat, max))
+    this.material = api.render.stylize(basic)
+    this.mesh = api.render.add(new T.InstancedMesh(geo, this.material, max))
     this.mesh.count = 0
     this.mesh.frustumCulled = false
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.pos = new Float32Array(max * 3).fill(NaN)
     this.phase = new Float32Array(max).map(() => Math.random() * Math.PI * 2)
     this.m = new T.Matrix4()
+    this.streak = new T.Matrix4()
+  }
+
+  private small = 1
+  private large = 1
+
+  /** The smallest and the largest (blocks across). */
+  sizes(small: number, large: number): void {
+    this.small = small
+    this.large = large
+  }
+
+  /** How thick and long each is, and how opaque. */
+  shape(width: number, length: number, opacity: number): void {
+    this.streak.makeScale(width, length, width)
+    this.material.opacity = opacity
   }
 
   update(dt: number, count: number, c: { x: number; y: number; z: number }, r: number, motion: { fall: number; drift: number; sway: number }): void {
@@ -761,7 +804,7 @@ class Field {
     this.mesh.count = n
     if (!n) return
     // streaks lean the way they fall
-    if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall))
+    if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall)).multiply(this.streak)
     const top = c.y + (this.varyScale ? 14 : 10)
     const bottom = c.y - 3
     for (let i = 0; i < n; i++) {
@@ -782,7 +825,8 @@ class Field {
       this.pos[o + 1] = y
       this.pos[o + 2] = z
       if (this.varyScale) {
-        const s = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(this.phase[i]! * 3.7))
+        const k = 0.5 + 0.5 * Math.sin(this.phase[i]! * 3.7)
+        const s = this.small + (this.large - this.small) * k * k * k
         this.m.makeScale(s, s, s)
         this.m.setPosition(x, y, z)
       } else {

@@ -23,6 +23,9 @@ export const GROUND_SNOW = `
           shovel = smoothstep(0.0, uSnowEdge, drift - left);
           drift = min(drift, left);
         }
+        // trodden: thin on a trail, its earth and stones stand out of it
+        float trodden = snowTrod(vWPos.xz);
+        if (trodden < uSnowEdge) drift = min(drift, e + trodden);
         // by the water the drifts run out, a ragged line: it ends there as it does anywhere
         float shoreAt = vWet.y + (tNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
         drift = mix(drift, min(drift, e - 0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));

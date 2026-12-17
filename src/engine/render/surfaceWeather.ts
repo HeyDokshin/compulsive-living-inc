@@ -17,11 +17,11 @@ export const MAX_LAMPS = 4
 export const weatherUniforms = {
   /** 1 while the island is drawn; rooms, icons and other pictures stay dry. */
   uWeatherOn: { value: 0 },
-  /** How much is drawn: 0 snow and wet shade, 1 and the sheen, 2 and the lamps and eaves that keep things dry. */
+  /** How much is drawn: 0 snow and wet shade, 1 and the sheen and the lamps, 2 and eaves that keep things dry. */
   uWeatherDetail: { value: 2 },
   /** How thick snow lies on things at full cover (0…1), and its colour (linear). */
   uThingSnow: { value: 1 },
-  uThingSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
+  uThingSnowColor: { value: [0.84, 0.925, 1.0] as [number, number, number] },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
   uWetSheen: { value: 0.5 },
@@ -45,7 +45,7 @@ uniform vec3 uLampColor[${MAX_LAMPS}];
  * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
  */
 export const lampLight = (world: string, normal: string, wet: string) => `
-if (uWeatherDetail > 1.5) {
+if (uWeatherDetail > 0.5) {
   for (int i = 0; i < ${MAX_LAMPS}; i++) {
     if (i >= uLampCount) break;
     vec3 lampD = uLampAt[i].xyz - ${world};

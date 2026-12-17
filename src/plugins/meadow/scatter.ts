@@ -36,6 +36,8 @@ export interface MeadowGround {
   grown?: Uint8Array
   /** Per column: 1 where a bush was planted. */
   planted?: Uint8Array
+  /** Per column: 1 where the lawn ends (`lawnEdges`), as it was when last looked at; worked out on the spot if left out. */
+  edges?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
   worn?: Uint8Array
 }
@@ -79,6 +81,11 @@ export interface MeadowRules {
   bloomMix?: number
   /** …and how far they stray from the patch's colour (0…1). */
   bloomStray?: number
+  /** More of them in each cell that has any: they stand in clumps, and no more cells have them. */
+  bloomClump?: number
+  /** Where a lawn ends (a path, sand, a bank, beside a trail): added to the chance of a bush, and to the flowers per cell. */
+  borderBush?: number
+  borderBloom?: number
   /** Short grass all over the lawns (`Kind.Turf`): how tall it stands (a share of its height; 0 = none). */
   turf?: number
   /** The share of lawn cells whose grass has gone to seed. */
@@ -143,6 +150,31 @@ const BRINK = 0.1
 /** …and from any side at all. */
 const INSET = 0.04
 const MAX_PER_CELL = 8
+/** Worn this much (0…1) the ground is a trail: no bush or flower stands on it. */
+const TRAIL = 0.2
+
+/**
+ * Where lawns end: cells of lawn beside a drop, water, sand, a path or a trodden trail (1 each). More bushes and flowers
+ * grow there, but not where something stands or lies already (`taken`). Pass `out` to reuse its array.
+ */
+export function lawnEdges(g: MeadowGround, taken?: Uint8Array, out?: Uint8Array): Uint8Array {
+  const { sizeX, sizeZ } = g
+  const edges = out && out.length === sizeX * sizeZ ? out : new Uint8Array(sizeX * sizeZ)
+  const ends = (x: number, z: number, h: number) => {
+    if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return true
+    const j = x + z * sizeX
+    if (g.land[j]! < h || g.top[j] === Top.Water) return true
+    return g.land[j] === h && (g.top[j] !== Top.Lawn || (!!g.worn && g.worn[j]! / 255 >= TRAIL))
+  }
+  for (let z = 0; z < sizeZ; z++)
+    for (let x = 0; x < sizeX; x++) {
+      const i = x + z * sizeX
+      const h = g.land[i]!
+      const lawn = g.top[i] === Top.Lawn && !taken?.[i]
+      edges[i] = lawn && (ends(x - 1, z, h) || ends(x + 1, z, h) || ends(x, z - 1, h) || ends(x, z + 1, h)) ? 1 : 0
+    }
+  return edges
+}
 
 /** Grow the meadow over a piece of ground. Pass `out` to reuse its arrays. */
 export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: Meadow): Meadow {
@@ -201,6 +233,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       }
     return false
   }
+
+  const edges = r.borderBush || r.borderBloom ? (g.edges ?? lawnEdges(g)) : null
 
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {
@@ -300,7 +334,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             hash(x, z, 53, seed),
           )
         }
-        if (bare < 0.2) {
+        if (bare < TRAIL) {
           // bushes: at the foot of terraces, by what stands on the lawn, now and then in the open
           let wallX = 0
           let wallZ = 0
@@ -314,7 +348,9 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             if (g.blocked && g.blocked[j] === 1) near = true
           }
           const wall = wallX !== 0 || wallZ !== 0
-          const chance = (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
+          const border = edges ? edges[i]! : 0
+          const chance =
+            border * (r.borderBush ?? 0) + (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
           if (g.planted && g.planted[i]) {
             push(Kind.Bush, x + 0.5, y, z + 0.5, hash(x, z, 93, seed) * 6.283, 0.8 + 0.4 * hash(x, z, 94, seed), hash(x, z, 95, seed))
           } else if (!(took & Took.Bush) && chance > 0 && hash(x, z, 90, seed) < chance * r.density) {
@@ -330,14 +366,16 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
           }
           // wildflowers in patches, each patch mostly one or two colours
           const share = r.bloomShare ?? 0
-          if (share > 0 && !(took & Took.Bloom)) {
+          const fringe = border * (r.borderBloom ?? 0)
+          if ((share > 0 || fringe > 0) && !(took & Took.Bloom)) {
             const bp = patch(x * 0.11 + 57, z * 0.11 - 31, seed)
-            const inPatch = (bp - (1 - share)) / Math.max(0.05, share)
-            if (inPatch > 0) {
+            const inPatch = Math.max(0, (bp - (1 - share)) / Math.max(0.05, share))
+            if (inPatch > 0 || fringe > 0) {
               // (thicker along trails and banks, where they get the sun)
-              const want = (r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * r.density * (1 + edging)
+              const want = ((r.bloomPer ?? 2) * Math.min(1, inPatch * 2.5) * (1 + edging) + fringe) * r.density
               let n = Math.floor(want)
               if (hash(x, z, 100, seed) < want - n) n++
+              if (n) n += Math.floor((r.bloomClump ?? 0) * r.density + hash(x, z, 101, seed))
               const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)
               for (let k = 0; k < Math.min(n, 5); k++) {
                 const own = hash(x, z, 110 + k, seed)

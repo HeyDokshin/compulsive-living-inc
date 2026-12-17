@@ -94,7 +94,7 @@ export const EngineConfigSchema = z.object({
       /** At most this many on dense (retina) screens: their pixels are small enough already. */
       msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
       ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
-      /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces, 2 — and the light of lamps, dry eaves. */
+      /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces and the light of lamps, 2 — and dry eaves. */
       weatherDetail: z.number().int().min(0).max(2).default(2).meta({ label: 'weather detail', step: 1 }),
       waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
@@ -114,6 +114,8 @@ export const EngineConfigSchema = z.object({
           waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
           waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
           roughness: z.number().min(0).max(1).default(0.06).meta({ step: 0.01 }),
+          /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
+          glints: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
           reflections: z.boolean().default(true),
           reflectionStrength: z.number().min(0).max(3).default(1.05).meta({ label: 'reflection strength', step: 0.05 }),
@@ -181,20 +183,24 @@ export const EngineConfigSchema = z.object({
            * below in earthy layers with pebbles, embossed so the low sun rakes across them.
            */
           lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
-          underLip: z.number().min(0).max(1).default(0.32).meta({ label: 'shade under lip', step: 0.01 }),
-          strata: z.number().min(0).max(1).default(0.4).meta({ label: 'cliff layers', step: 0.01 }),
+          underLip: z.number().min(0).max(1).default(0.18).meta({ label: 'shade under lip', step: 0.01 }),
+          strata: z.number().min(0).max(1).default(0.7).meta({ label: 'cliff layers', step: 0.01 }),
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
           /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
           snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
           snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),
           /** How high the snow's wind-blown ripples stand (shading only). */
-          snowRelief: z.number().min(0).max(3).default(0.6).meta({ label: 'snow relief', step: 0.05 }),
+          snowRelief: z.number().min(0).max(3).default(1.3).meta({ label: 'snow relief', step: 0.05 }),
           /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
           snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
+          /** How much thinner it lies on trodden trails: they show through it (0 = not at all). */
+          snowTrail: z.number().min(0).max(1).default(0.88).meta({ label: 'trails in snow', step: 0.05 }),
           snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
           puddles: z.number().min(0).max(0.8).default(0.27).meta({ step: 0.01 }),
+          /** On a gloomy day the sky they mirror is so much darker. */
+          puddleDim: z.number().min(0).max(1).default(0.9).meta({ label: 'puddles in gloom', step: 0.05 }),
           soaked: z.number().min(0).max(1).default(0.3).meta({ label: 'soaked dark', step: 0.01 }),
           /** Wet things (walls, roofs, rocks): how much darker, and how strong the sheen of all that is wet. */
           thingWet: z.number().min(0).max(1).default(0.28).meta({ label: 'wet things dark', step: 0.02 }),
@@ -215,6 +221,8 @@ export const EngineConfigSchema = z.object({
           detailScale: z.number().min(0.05).max(4).default(0.5).meta({ label: 'detail tiles per block', step: 0.05 }),
           /** Patches of other ground materials (texture `variants`): their size (per block, smaller = larger) and tint. */
           varietyScale: z.number().min(0.005).max(0.5).default(0.06).meta({ label: 'patch scale', step: 0.005 }),
+          /** How softly those patches run into the lawn (patch units: a hard edge reads as a seam). */
+          varietySoft: z.number().min(0.01).max(0.6).default(0.24).meta({ label: 'patch softness', step: 0.01 }),
           varietyTint: z.number().min(0).max(1).default(1).meta({ label: 'patch tint', step: 0.05 }),
         })
         .prefault({}),
@@ -336,8 +344,8 @@ export const EngineConfigSchema = z.object({
         .object({
           strength: z.number().min(0).max(1).default(1).meta({ step: 0.01 }),
           scale: z.number().min(0.005).max(0.5).default(0.09).meta({ label: 'patch scale', step: 0.005 }),
-          sunny: z.string().default('#ffeaa0').meta({ color: true }),
-          shady: z.string().default('#b7d3a0').meta({ color: true }),
+          sunny: z.string().default('#fff0c0').meta({ color: true }),
+          shady: z.string().default('#b7d8ac').meta({ color: true }),
         })
         .prefault({}),
     })
@@ -462,6 +470,26 @@ export const EngineConfigSchema = z.object({
           shaftStrength: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
         })
         .prefault({}),
+      /** Ground mist on misty days (drawn by the haze's pass, see render/mist.ts). */
+      mist: z
+        .object({
+          /** Full up to this high over the player's ground (blocks), thinner by e every `falloff` blocks over it. */
+          top: z.number().min(-5).max(20).default(0.3).meta({ step: 0.1 }),
+          falloff: z.number().min(0.1).max(30).default(5).meta({ step: 0.1 }),
+          /** The share of it already at the player (0…1); the rest gathers over `range` blocks beyond. */
+          near: z.number().min(0).max(1).default(0.05).meta({ step: 0.01 }),
+          range: z.number().min(1).max(200).default(11).meta({ step: 1 }),
+          /** It never hides more than this. */
+          most: z.number().min(0).max(1).default(0.66).meta({ step: 0.01 }),
+          /** How it mutes the colours seen through it, how light it is (× the horizon's). */
+          mute: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
+          light: z.number().min(0).max(4).default(1.05).meta({ step: 0.05 }),
+          /** Banks in it: how uneven (0 = none), how broad (noise per block), how fast they drift (blocks a second at a plain wind). */
+          layers: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+          scale: z.number().min(0.01).max(2).default(0.22).meta({ step: 0.01 }),
+          drift: z.number().min(0).max(5).default(0.35).meta({ step: 0.05 }),
+        })
+        .prefault({}),
       /**
        * Liquid glass under HUD elements (`ui.useGlass`), after Figma's Glass effect: a lens drawn
        * over the finished picture. Lengths in CSS px.
@@ -518,8 +546,8 @@ export const EngineConfigSchema = z.object({
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
-          contrast: z.number().min(0.5).max(1.5).default(1.07).meta({ step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.02).meta({ step: 0.01 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.04).meta({ step: 0.01 }),
           warmth: z.number().min(-1).max(1).default(0.25).meta({ step: 0.01 }),
           lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
           liftColor: z.string().default('#ebf0ff').meta({ label: 'lift colour', color: true }),

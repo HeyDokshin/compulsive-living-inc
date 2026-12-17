@@ -50,9 +50,10 @@ export const terrainUniforms = {
   /** Patches across a block (smaller = larger patches), and how strongly their tint shows. */
   uVarietyScale: { value: 0.06 },
   uVarietyTint: { value: 1 },
+  uVarietySoft: { value: 0.24 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: snowUniforms.uSnow,
-  uSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
+  uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: snowUniforms.uSnowDepth,
   uSnowEdge: snowUniforms.uSnowEdge,
@@ -60,6 +61,7 @@ export const terrainUniforms = {
   uSnowGoneOn: snowUniforms.uSnowGoneOn,
   uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
   uSnowGoneSize: snowUniforms.uSnowGoneSize,
+  uSnowTrail: snowUniforms.uSnowTrail,
   uSnowRimShadow: { value: 0.36 },
   /** How wide that shadow is (blocks). */
   uSnowRim: { value: 0.22 },
@@ -135,6 +137,8 @@ export const waterUniforms = {
   /** Waves: their size (per block, larger = smaller waves) and how steep their slopes get. */
   uWaveScale: { value: 1.6 },
   uWaveStrength: { value: 0.35 },
+  /** Sparks of the sun in the wave crests: how bright. */
+  uGlints: { value: 2 },
 }
 
 export function createTerrainMaterial(): MeshLambertMaterial {
@@ -218,6 +222,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         uniform vec3 uFoamColor;
         uniform float uWaveScale;
         uniform float uWaveStrength;
+        uniform float uGlints;
         uniform float uTime;
         uniform float uWind;
         varying vec3 vWPos;
@@ -261,17 +266,17 @@ export function createWaterMaterial(): MeshStandardMaterial {
             vec2 fq = q + warp * 0.65;
             float frothA = tNoise(fq * 3.8 + vec2(t * 0.24, -t * 0.18));
             float frothB = tNoise(fq * 8.4 - vec2(t * 0.31, t * 0.22) + 4.2);
-            // lacy web breakup: frothy pockets rather than solid paint
-            float lace = smoothstep(0.36, 0.72, frothA * 0.62 + frothB * 0.38);
+            // lace: thin torn threads where the two noises cross, not patches of paint
+            float web = abs(frothA * 0.62 + frothB * 0.38 - 0.5);
+            float lace = 1.0 - smoothstep(0.015, 0.065, web);
             float shoreD = min(vDepth, (1.0 - smoothstep(0.2, 0.52, vShore)) * uFoamWidth * 3.2);
             // uneven ragged edge that ebbs and swells slowly with the tide
             float tide = sin(t * 1.15 + tNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
             float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
             // secondary lapping wavelets further out, broken into arcs
             float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 4.2, shoreD);
-            float waveBand = smoothstep(0.76, 0.94, fract(shoreD * 2.1 + t * 0.26 + tNoise(q * 0.6) * 0.9)) * near;
-            float outerLace = smoothstep(0.48, 0.78, frothA * 0.5 + frothB * 0.5);
-            foam = clamp(edgeMask * (0.06 + 0.94 * lace) + waveBand * outerLace * 0.95, 0.0, 1.0) * uFoam * (1.0 - smoothstep(0.54, 0.64, vShore));
+            float waveBand = (1.0 - smoothstep(0.03, 0.12, abs(fract(shoreD * 2.1 + t * 0.26 + tNoise(q * 0.6) * 0.9 + (frothA - 0.5) * 0.9) - 0.5))) * near;
+            foam = clamp(edgeMask * lace + waveBand * smoothstep(0.42, 0.62, frothA) * 0.6, 0.0, 1.0) * uFoam * (1.0 - smoothstep(0.54, 0.64, vShore));
           }
           // falls: white water running down in strands
           float fall = 1.0 - smoothstep(0.3, 0.75, vWNormal.y);
@@ -282,6 +287,12 @@ export function createWaterMaterial(): MeshStandardMaterial {
             foam = max(foam, fall * smoothstep(0.42, 0.78, strand) * 0.5);
             alpha = max(alpha, fall * 0.9);
           }
+          // where it runs out over the sand: a clean line, a thin broken thread of foam along it
+          float run = vColor.r + (tNoise(q * 2.2 + vec2(t * 0.05, -t * 0.04)) - 0.5) * 0.16;
+          float runW = max(fwidth(run), 0.02);
+          float shown = mix(1.0, smoothstep(0.16 - runW, 0.16 + runW, run), top);
+          float lip = shown * top * (1.0 - smoothstep(0.2, 0.3 + runW, run)) * smoothstep(0.3, 0.55, tNoise(q * 1.1 + t * 0.06));
+          foam = max(foam, lip * uFoam * 0.85);
           col = mix(col, uFoamColor, foam);
           alpha = mix(alpha, 0.92, foam);
           // subtle Fresnel brightening toward sky-turquoise at shallow viewing angles
@@ -321,8 +332,9 @@ export function createWaterMaterial(): MeshStandardMaterial {
             float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
             emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
           }
-          // thin as glass where it runs out over the sand, gone where the sand comes through
-          alpha *= mix(1.0, vColor.r * vColor.r * (3.0 - 2.0 * vColor.r), top);
+          // thin as glass where it runs out over the sand, gone where the sand comes through (ice melts away softly)
+          float thin = mix(1.0, vColor.r * vColor.r * (3.0 - 2.0 * vColor.r), top);
+          alpha *= mix(shown * max(foam, 0.45 + 0.55 * thin), thin, ice);
           diffuseColor.rgb *= col;
           diffuseColor.a *= alpha;
         }`,
@@ -343,6 +355,19 @@ export function createWaterMaterial(): MeshStandardMaterial {
       )
       // stars glow by themselves (night light doesn't dim them)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += emissiveAccum;')
+      // the low sun in the crests: sparks far brighter than white, so the bloom takes them (none in shade)
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        if (uGlints > 0.0 && vWNormal.y > 0.5) {
+          vec2 gs = waveGrad(vWPos.xz * uWaveScale * 2.3, uTime * 1.6) * 3.2;
+          vec3 crest = normalize((viewMatrix * vec4(normalize(vec3(-gs.x, 1.0, -gs.y)), 0.0)).xyz);
+          float spark = pow(max(dot(crest, normalize(directLight.direction + geometryViewDir)), 0.0), 260.0);
+          reflectedLight.directSpecular += directLight.color * spark * uGlints * (1.0 - foam) * (1.0 - ice) * smoothstep(0.2, 0.6, vColor.r);
+        }
+        #endif`,
+      )
       // the sky picture is for the mirror only: the sky's light on the water already comes from the light probe
       .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))
   }

@@ -56,7 +56,11 @@ const GONE_FULL = 0.42
 const SLAB_FROM = 0.1
 const SLAB_END = 0.3
 
-/** Where the snow has been shovelled off: one byte per column of the island. */
+/** Ground worn this much (0…1, softened over a block) starts to show through the snow, and is a full trail. */
+const TRAIL_FROM = 0.2
+const TRAIL_FULL = 0.6
+
+/** A map of the island, one byte per column: where the snow has been shovelled off, where the ground is worn. */
 export interface SnowGone {
   data: Uint8Array
   sizeX: number
@@ -97,7 +101,20 @@ export function goneAt(m: SnowGone, x: number, z: number): number {
   return smoothstep(GONE_FROM, GONE_FULL, goneSoft(m, x, z))
 }
 
+/**
+ * On a trail the snow is trodden down: no drift there stands higher over its line than this (drift units), so it
+ * thins out, and the ground shows, the way it does at any rim (mirrors `snowTrod` in GLSL).
+ */
+function trod(x: number, z: number, s: SnowLook): number {
+  const thin = s.thin ?? 0
+  if (!s.trail || thin <= 0) return s.edge
+  return s.edge * (1 - thin * smoothstep(TRAIL_FROM, TRAIL_FULL, goneSoft(s.trail, x, z)))
+}
+
 export interface SnowLook {
+  /** Worn ground (trails), and how much thinner the snow lies on it (0…1). */
+  trail?: SnowGone | null
+  thin?: number
   /** Shovelled off here and there. */
   gone?: SnowGone | null
   /** Cover 0…1 (the season's `snow`). */
@@ -113,7 +130,8 @@ export function snowLift(x: number, z: number, s: SnowLook): number {
   if (s.snow <= 0 || s.depth <= 0) return 0
   const line = 1 - s.snow * 1.15
   const gone = s.gone ? goneSoft(s.gone, x, z) : 0
-  const slab = smoothstep(line, line + s.edge, snowDrift(x, z) - smoothstep(GONE_FROM, GONE_FULL, gone) * 2)
+  const drift = snowDrift(x, z) - smoothstep(GONE_FROM, GONE_FULL, gone) * 2
+  const slab = smoothstep(line, line + s.edge, Math.min(drift, line + trod(x, z, s)))
   return s.depth * Math.min(1, s.snow * 1.5) * slab * (1 - smoothstep(SLAB_FROM, SLAB_END, gone))
 }
 
@@ -126,7 +144,11 @@ const BURIED_MARGIN = 0.02
 export function snowBuries(x: number, z: number, s: SnowLook): boolean {
   if (s.snow <= 0) return false
   const bare = s.gone ? goneAt(s.gone, x, z) * 2 : 0
-  return snowDrift(x, z) - bare >= 1 - s.snow * 1.15 + s.edge * SINK + BURIED_MARGIN
+  const line = 1 - s.snow * 1.15
+  const top = trod(x, z, s)
+  // (the thin snow of a trail buries nothing)
+  if (top < s.edge && top < s.edge * SINK + BURIED_MARGIN) return false
+  return snowDrift(x, z) - bare >= line + s.edge * SINK + BURIED_MARGIN
 }
 
 /** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
@@ -139,6 +161,8 @@ export const snowUniforms = {
   uSnowGoneOn: { value: 0 },
   uSnowGoneOrigin: { value: [0, 0] as [number, number] },
   uSnowGoneSize: { value: [1, 1] as [number, number] },
+  /** How much thinner it lies on trails (0…1; where they are: wearUniforms). */
+  uSnowTrail: { value: 0 },
 }
 
 /** GLSL mirror of `hash12` / `noise2` / `patch` / `snowDrift` / `snowSlab`, shared by terrain and foliage shaders. */
@@ -150,6 +174,11 @@ uniform sampler2D uSnowGone;
 uniform float uSnowGoneOn;
 uniform vec2 uSnowGoneOrigin;
 uniform vec2 uSnowGoneSize;
+uniform float uSnowTrail;
+uniform sampler2D uWear;
+uniform float uWearOn;
+uniform vec2 uWearOrigin;
+uniform vec2 uWearSize;
 float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -164,15 +193,23 @@ float snowGoneSoft(vec2 xz) {
   const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
   return (snowGoneTap(xz + q.xx) + snowGoneTap(xz + q.xy) + snowGoneTap(xz + q.yx) + snowGoneTap(xz + q.yy)) * 0.25;
 }
+/** How high over its line a drift may stand: less on a trodden trail (mirrors trod). */
+float snowTrodTap(vec2 xz) { return textureLod(uWear, (xz - uWearOrigin) / uWearSize, 0.0).r; }
+float snowTrod(vec2 xz) {
+  if (uWearOn < 0.5 || uSnowTrail <= 0.0) return uSnowEdge;
+  const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
+  float worn = (snowTrodTap(xz + q.xx) + snowTrodTap(xz + q.xy) + snowTrodTap(xz + q.yx) + snowTrodTap(xz + q.yy)) * 0.25;
+  return uSnowEdge * (1.0 - uSnowTrail * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, worn));
+}
 float snowDrifts(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
 float snowBare(float gone) { return smoothstep(${GONE_FROM}, ${GONE_FULL}, gone) * 2.0; }
 /** Snow settles in broad organic pillowy drifts: where the drift is above snowLine(), there is snow. */
-float snowDriftAt(vec2 xz, vec2 top) { return snowDrifts(xz) - snowBare(snowGoneSoft(top)); }
+float snowLine() { return 1.0 - uSnow * 1.15; }
+float snowDriftAt(vec2 xz, vec2 top) { float trod = snowTrod(top); float d = snowDrifts(xz) - snowBare(snowGoneSoft(top)); return trod < uSnowEdge ? min(d, snowLine() + trod) : d; }
 float snowDrift(vec2 xz) { return snowDriftAt(xz, xz); }
 /** The ground whose snow hangs over a slope: a bank belongs to the cell above it, not to the one it leans over (by lean blocks). */
 vec2 snowTop(vec2 xz, vec3 n, float lean) { float l = length(n.xz); return xz - n.xz / max(l, 1e-3) * ((0.3 + lean) * smoothstep(0.15, 0.6, l)); }
-float snowLine() { return 1.0 - uSnow * 1.15; }
 /** 0…1 of the full depth: a sculpted slab with a rounded rim. */
-float snowSlabAt(vec2 xz, vec2 top) { float e = snowLine(); float g = snowGoneSoft(top); return smoothstep(e, e + uSnowEdge, snowDrifts(xz) - snowBare(g)) * (1.0 - smoothstep(${SLAB_FROM}, ${SLAB_END.toFixed(1)}, g)); }
+float snowSlabAt(vec2 xz, vec2 top) { float e = snowLine(); float g = snowGoneSoft(top); return smoothstep(e, e + uSnowEdge, min(snowDrifts(xz) - snowBare(g), e + snowTrod(top))) * (1.0 - smoothstep(${SLAB_FROM}, ${SLAB_END.toFixed(1)}, g)); }
 float snowSlab(vec2 xz) { return snowSlabAt(xz, xz); }
 `

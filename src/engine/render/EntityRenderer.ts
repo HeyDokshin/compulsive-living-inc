@@ -16,6 +16,7 @@ import {
   type Scene,
   SkinnedMesh,
 } from 'three'
+import { ghostOpacity } from './ghost'
 import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -109,6 +110,8 @@ export class EntityRenderer {
   focusX = 0
   /** Characters show through what hides them (not while the camera films a scene). */
   ghosts = true
+  /** Is the picture blended in linear light (see `ghostOpacity`)? */
+  linearGhosts = false
   /** Seconds a character takes to turn. */
   turnTime = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
@@ -119,7 +122,10 @@ export class EntityRenderer {
     this.frame++
     const a = ctx.alpha
     const turning = follow(this.turnTime, ctx.dt)
-    for (const m of this.silhouetteMaterials.values()) m.visible = this.ghosts
+    for (const m of this.silhouetteMaterials.values()) {
+      m.visible = this.ghosts
+      m.opacity = ghostOpacity(m.userData.opacity as number, this.linearGhosts)
+    }
     const maxFur = this.library.currentFurShells
     this.batches.begin()
     this.blobs.begin()
@@ -345,6 +351,7 @@ export class EntityRenderer {
           stencilZPass: KeepStencilOp,
         }),
       )
+      mat.userData.opacity = s.opacity
       this.silhouetteMaterials.set(key, mat)
     }
     const meshes: Mesh[] = []

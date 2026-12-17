@@ -197,7 +197,70 @@ try {
       }
     }
 
-    return { player, shore, oceanBeach, tree, house }
+    // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
+    // (the place one starts at lies right under one).
+    const blocked = (x, z) => !!g.blockers.at(x, z)
+    let stage = null
+    let bestStage = Infinity
+    for (let z = 12; z < sizeZ - 20; z++) {
+      for (let x = 12; x < sizeX - 12; x++) {
+        const d = Math.hypot(x - player.x, z - player.z)
+        if (d >= bestStage) continue
+        const y = w.surfaceY(x, z)
+        let open = w.getBlock(x, y - 1, z) === 'core:grass'
+        for (let dz = -2; open && dz <= 9; dz++) {
+          for (let dx = -5; open && dx <= 5; dx++) {
+            const h = w.surfaceY(x + dx, z + dz)
+            const near = dz <= 1 && Math.abs(dx) <= 3
+            if (h > y || (near && h !== y) || blocked(x + dx, z + dz)) open = false
+          }
+        }
+        if (open) {
+          bestStage = d
+          stage = { x: x + 0.5, y, z: z + 0.5 }
+        }
+      }
+    }
+
+    // The sea: water joined to the edge of the map (a river's bank has sand too).
+    const isWater = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
+    const sea = new Uint8Array(sizeX * sizeZ)
+    const queue = []
+    const flood = (x, z) => {
+      if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea[x + z * sizeX] || !isWater(x, z)) return
+      sea[x + z * sizeX] = 1
+      queue.push(x, z)
+    }
+    for (let x = 0; x < sizeX; x++) (flood(x, 0), flood(x, sizeZ - 1))
+    for (let z = 0; z < sizeZ; z++) (flood(0, z), flood(sizeX - 1, z))
+    for (let q = 0; q < queue.length; q += 2) {
+      const x = queue[q]
+      const z = queue[q + 1]
+      ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
+    }
+
+    const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
+    const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
+
+    // where the land meets the open sea, nearest to the museum: much water around, sand or grass underfoot
+    let seaShore = null
+    let bestSea = Infinity
+    for (let z = 8; z < sizeZ - 8; z++) {
+      for (let x = 8; x < sizeX - 8; x++) {
+        const d = Math.hypot(x - museum.x, z - museum.z)
+        if (d >= bestSea || isWater(x, z) || blocked(x, z)) continue
+        let open = 0
+        for (let dz = -6; dz <= 6; dz++)
+          for (let dx = -6; dx <= 6; dx++) open += sea[Math.max(0, Math.min(sizeX - 1, x + dx)) + Math.max(0, Math.min(sizeZ - 1, z + dz)) * sizeX]
+        if (open >= 60) {
+          bestSea = d
+          seaShore = { x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+        }
+      }
+    }
+    if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
+
+    return { player, shore, oceanBeach, tree, house, stage, seaShore, museum }
   })
 
   const manifestShots = []
@@ -236,7 +299,7 @@ try {
   }
 
   async function setupScene(shotOpts) {
-    const { pos, hour, month, zoom, hud = false, rotY = 0, weather = 'clear' } = shotOpts
+    const { pos, hour, month, zoom, hud = false, rotY = 0, weather = 'clear', wait = 1100 } = shotOpts
     await page.evaluate(
       ({ pos, zoom, hud, rotY, month }) => {
         const g = globalThis.game
@@ -256,7 +319,7 @@ try {
     await cmd(`weather ${weather}`)
     await cmd(`time ${hour}`)
     await cmd(`seasons ${month}`)
-    await settle(1100)
+    await settle(wait)
   }
 
   async function snap(name, shotOpts) {
@@ -281,7 +344,7 @@ try {
 
   if (want('06-character-lineup')) {
     console.log('[shots] capturing 06-character-lineup')
-    await setupScene({ pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
     await cmd('lineup')
     await settle(1000)
     await recordShot('06-character-lineup', { scene: 'character-lineup', hour: '15:30', month: 5, weather: 'clear', zoom: 4.0, hud: false })
@@ -291,7 +354,7 @@ try {
 
   if (want('07-player-tool-closeup')) {
     console.log('[shots] capturing 07-player-tool-closeup')
-    await setupScene({ pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
     await page.evaluate(() => {
       const g = globalThis.game
       const pl = [...g.entities.world.with('player', 'transform')][0]
@@ -313,7 +376,7 @@ try {
 
   if (want('08-villagers-closeup')) {
     console.log('[shots] capturing 08-villagers-closeup')
-    await setupScene({ pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
     await cmd('lineup bublik iriska kolyuchka ugu')
     await page.evaluate(() => {
       const g = globalThis.game
@@ -329,7 +392,7 @@ try {
 
   if (want('09-human-outfits')) {
     console.log('[shots] capturing 09-human-outfits')
-    await setupScene({ pos: spots.player, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
     await page.evaluate(() => {
       const g = globalThis.game
       const pl = [...g.entities.world.with('player', 'transform')][0]
@@ -390,6 +453,56 @@ try {
     await settle(1000, 'house:home')
     await recordShot('10-interior-house', { scene: 'house:home', hour: '15:30', month: 5, weather: 'clear', zoom: 3.2, hud: false })
     await cmd('house out')
+    await settle(400)
+  }
+
+  // The HEY-69 pilot: the museum in the four weathers of docs/concepts/10-weather.jpg, the sea, the
+  // way between them, and the player with one neighbour. A new weather takes `blend` seconds (8) to come.
+  const museum = { pos: spots.museum, zoom: 3, rotY: 0.6, wait: 9000 }
+  await snap('20-museum-golden', { ...museum, hour: '17:30', month: 5 })
+  await snap('21-museum-storm', { ...museum, hour: '18:02', month: 5, weather: 'storm' })
+  await snap('22-museum-blizzard', { ...museum, hour: '17:00', month: 1, weather: 'snowfall' })
+  await snap('23-museum-fog', { ...museum, hour: '7:30', month: 5, weather: 'fog' })
+  await snap('24-sea-shore', { pos: spots.seaShore, hour: '17:30', month: 5, zoom: 2.6, rotY: 0.4, wait: 9000 })
+  await snap('25-sea-shore-closeup', { pos: spots.seaShore, hour: '17:30', month: 5, zoom: 4.8, rotY: 0.4 })
+  await snap('26-route-wide', {
+    pos: { x: (spots.house.x + spots.museum.x) / 2, y: 0, z: (spots.house.z + spots.museum.z) / 2 },
+    hour: '17:30',
+    month: 5,
+    zoom: 1.6,
+  })
+
+  // The pair, standing and in mid-step
+  for (const [name, speed] of [
+    ['27-pair-idle', 0],
+    ['28-pair-walk', 1],
+  ]) {
+    if (!want(name)) continue
+    console.log(`[shots] capturing ${name}`)
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4, rotY: 0 })
+    await cmd('lineup bublik')
+    await page.evaluate((speed) => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl.inventory) pl.inventory.equipped = null
+      const other = [...g.entities.world.with('biped', 'transform')].find(
+        (e) => e !== pl && Math.hypot(e.transform.x - pl.transform.x, e.transform.z - pl.transform.z) < 1.5,
+      )
+      // (the player's own speed is set from the keys every tick: set ours right before each picture)
+      const walk = () => {
+        if (globalThis.__pairWalk !== walk) return
+        for (const e of [pl, other]) if (e?.biped) e.biped.speed = speed
+        requestAnimationFrame(walk)
+      }
+      globalThis.__pairWalk = walk
+      if (speed) walk()
+      g.renderer.iso.shot.target.x += 0.62
+      g.renderer.iso.shot.zoom = 6.5
+    }, speed)
+    await settle(1000)
+    await recordShot(name, { scene: name, hour: '15:30', month: 5, weather: 'clear', zoom: 6.5, hud: false })
+    await page.evaluate(() => (globalThis.__pairWalk = null))
+    await cmd('lineup off')
     await settle(400)
   }
 

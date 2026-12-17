@@ -9,6 +9,7 @@
 import { definePlugin, z, type PluginApi } from '@sdk'
 import { placeBoulders, type Ground, type RockSite } from './place'
 import { rockShape } from './rockShape'
+import { STONE_COLOR, STONE_NOISE, STONE_RELIEF } from './stone'
 
 const Config = z.object({
   /** Chance of a rock per bank side: under a raised bank, along a level grassy shore, on a beach. */
@@ -144,19 +145,6 @@ type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
 const WATER_SINK = 0.12
 /** Rocks on dry land: well over any water. */
 const DRY = 9
-/** How deep the stone's cracks and grain are (blocks, for its light and shade alone). */
-const ROCK_BUMP = 0.22
-const ROCK_NOISE = `
-float rockHeight = 0.0;
-float rHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float rNoise(vec3 p) {
-  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(rHash(i), rHash(i + vec3(1, 0, 0)), f.x), mix(rHash(i + vec3(0, 1, 0)), rHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(rHash(i + vec3(0, 0, 1)), rHash(i + vec3(1, 0, 1)), f.x), mix(rHash(i + vec3(0, 1, 1)), rHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-`
-
 const FOAM_NOISE = `
 float fHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float fNoise(vec2 p) {
@@ -191,20 +179,12 @@ class BouldersView {
           vAbove = above;`,
         )
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;\nvarying float vAbove;\n' + ROCK_NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 vRockPos;\nvarying float vAbove;\n' + STONE_NOISE)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
         {
-          // the stone: cloudy, finely grained, cracked along a few wandering lines
-          float cloud = rNoise(vRockPos * 3.0);
-          float grain = rNoise(vRockPos * 22.0);
-          rockHeight = cloud * 0.5 + grain * 0.12;
-          diffuseColor.rgb *= 0.78 + 0.3 * cloud + 0.16 * grain;
-          float line = abs(rNoise(vRockPos * 2.3 + 11.0 + (cloud - 0.5) * 0.8) - 0.5);
-          float crack = (1.0 - smoothstep(0.006, 0.03, line)) * smoothstep(0.4, 0.55, rNoise(vRockPos * 1.7 + 5.0));
-          diffuseColor.rgb *= 1.0 - 0.5 * crack;
-          rockHeight -= crack * 0.25;
+          ${STONE_COLOR}
           // lichen in round spots
           float spot = smoothstep(0.7, 0.76, rNoise(vRockPos * 6.0 + 31.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.47, 0.33), spot * 0.35);
@@ -217,15 +197,7 @@ class BouldersView {
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-        {
-          vec2 dh = vec2(dFdx(rockHeight), dFdy(rockHeight)) * ${ROCK_BUMP.toFixed(2)};
-          vec3 sx = dFdx(-vViewPosition);
-          vec3 sy = dFdy(-vViewPosition);
-          vec3 r1 = cross(sy, normal);
-          vec3 r2 = cross(normal, sx);
-          float det = dot(sx, r1) * faceDirection;
-          normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
-        }`,
+        ${STONE_RELIEF}`,
         )
     }
     mat.customProgramCacheKey = () => 'boulders'
@@ -269,7 +241,9 @@ class BouldersView {
             float froth = fNoise((f + warp * 0.35) * 4.5 + vec2(uTime * 0.15, -uTime * 0.11)) * 0.6 + fNoise((f + warp * 0.35) * 10.0 - uTime * 0.2) * 0.4;
             float breathe = sin(uTime * 1.1 + vFoamPhase) * 0.015;
             float out1 = smoothstep(0.22, 0.46, r + breathe + warp.x * 0.07);
-            float alpha = smoothstep(0.0, 0.22, froth - mix(0.34, 1.0, out1)) * 0.62 * (1.0 - smoothstep(0.4, 0.5, r)) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
+            // a collar of torn threads, closing up only right at the stone
+            float threads = 1.0 - smoothstep(0.02, 0.09, abs(froth - 0.5));
+            float alpha = max(threads * 0.8 * (1.0 - out1), smoothstep(0.0, 0.22, froth - mix(0.42, 1.2, smoothstep(0.2, 0.36, r + warp.x * 0.07))) * 0.7) * (1.0 - smoothstep(0.4, 0.5, r)) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
             if (alpha < 0.02) discard;
             diffuseColor.a *= alpha;
           }`,

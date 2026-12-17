@@ -33,7 +33,7 @@
     light: { sun: 0.38, ambient: 0.74, tint: '#8ea2c2', tintAmount: 0.42 }, precipitation: 'rain', waters: true },
   { id: 'weather:storm', name: 'Гроза', icon: '⛈️', codes: [95, 96, 99], wind: 0.8, intensity: 1.5, lightning: true,
     weights: { spring: 0.3, summer: 0.7, autumn: 0.15, winter: 0 }, hours: [[14, 21, 2.5], [4, 12, 0]],
-    light: { sun: 0.28, ambient: 0.66, tint: '#7f92b6', tintAmount: 0.46 }, precipitation: 'rain', waters: true },
+    light: { sun: 0.28, ambient: 0.95, tint: '#7f92b6', tintAmount: 0.6 }, precipitation: 'rain', waters: true },
   { id: 'weather:flurry', name: 'Снежок', icon: '🌨️', codes: [71, 77, 85], wind: 0.2, intensity: 0.4,
     weights: { spring: 0, summer: 0, autumn: 0.2, winter: 1.4 },
     light: { sun: 0.75, ambient: 0.9, tint: '#cbd9ee', tintAmount: 0.2 }, precipitation: 'snow' },
@@ -42,5 +42,5 @@
     light: { sun: 0.7, ambient: 0.88, tint: '#b9cbe6', tintAmount: 0.3 }, precipitation: 'snow' },
   { id: 'weather:snowfall', name: 'Снегопад', icon: '❄️', codes: [75, 86], wind: 0.5, intensity: 1.8, mist: 0.35,
     weights: { spring: 0, summer: 0, autumn: 0, winter: 0.7 },
-    light: { sun: 0.56, ambient: 0.84, tint: '#b0c2de', tintAmount: 0.38 }, precipitation: 'snow' },
+    light: { sun: 0.56, ambient: 1.2, tint: '#a6c4ec', tintAmount: 0.62 }, precipitation: 'snow' },
 ]

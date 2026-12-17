@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groundAfter, type Ground, type GroundRules, type HourSky } from '../src/plugins/weather/ground'
-import { puddleAt, puddleField } from '../src/engine/render/puddles'
+import { puddleAt, puddleField, puddleSky } from '../src/engine/render/puddles'
 
 const rules: GroundRules = {
   soak: 0.9,
@@ -102,5 +102,34 @@ describe('ground that soaks', () => {
     expect(pooled(0.14)).toBeGreaterThan(0)
     expect(pooled(0.14)).toBeLessThan(pooled(0))
     expect(pooled(1)).toBe(0)
+  })
+})
+
+describe('the sky a puddle mirrors', () => {
+  const bg = [0.5, 0.6, 0.85] as const
+  const at = (gloom: number, dim = 0.8) => {
+    const out: [number, number, number] = [0, 0, 0]
+    puddleSky(bg, gloom, dim, out)
+    return out
+  }
+  it('is the sky, a little greyer, on a bright day', () => {
+    expect(at(0)[0]).toBeCloseTo(0.575)
+    expect(at(0)[1]).toBeCloseTo(0.625)
+    expect(at(0)[2]).toBeCloseTo(0.75)
+  })
+  it('is darker the gloomier the day, and never black', () => {
+    for (let c = 0; c < 3; c++) {
+      expect(at(0.72)[c]).toBeLessThan(at(0.3)[c]!)
+      expect(at(0.3)[c]).toBeLessThan(at(0)[c]!)
+      expect(at(1)[c]).toBeGreaterThan(0)
+    }
+  })
+  it('stays as it was where it is not to be dimmed', () => {
+    expect(at(0.72, 0)).toEqual(at(0))
+  })
+  it('writes into what it is given', () => {
+    const out: [number, number, number] = [0, 0, 0]
+    expect(puddleSky(bg, 0.5, 0.8, out)).toBeUndefined()
+    expect(out[0]).toBeGreaterThan(0)
   })
 })

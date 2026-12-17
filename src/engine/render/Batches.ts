@@ -11,6 +11,7 @@ import {
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
+import { castByCopy, joinCopy } from './shadowCopy'
 import { stylize } from './style'
 import { disposeWeathered, weathered } from './surfaceWeather'
 
@@ -165,6 +166,8 @@ export class ModelBatches {
   /** What each model spec is made of (specs are replaced, not edited); pieces join as their models load. */
   private bySpec = new WeakMap<ModelSpec, Piece[]>()
   private baseMaterials = new Set<Material>()
+  /** Geometries made here: rich things with their light copies (for the shadow). */
+  private joined: BufferGeometry[] = []
   /** Bumps on clear: models that arrive late from before are dropped. */
   private epoch = 0
 
@@ -207,13 +210,17 @@ export class ModelBatches {
   private load(spec: ModelSpec): Piece[] {
     const pieces: Piece[] = []
     const epoch = this.epoch
-    const getBatch = (geo: BufferGeometry, key: string, material: Material): Instances => {
+    const getBatch = (own: BufferGeometry, key: string, material: Material, light?: BufferGeometry): Instances => {
       let batch = this.byKey.get(key)
       if (!batch) {
         this.baseMaterials.add(material)
+        const joined = light && joinCopy(own, light)
+        if (joined) this.joined.push(joined)
+        const geo = joined || own
         batch = new Instances(this.parent, geo, weathered(material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
+          if (joined) castByCopy(mesh)
         })
         this.byKey.set(key, batch)
       }
@@ -229,7 +236,7 @@ export class ModelBatches {
       lod?: { geo: BufferGeometry; key: string },
     ) => {
       if (epoch !== this.epoch) return
-      const batch = getBatch(geo, key, material)
+      const batch = getBatch(geo, key, material, lod?.geo)
       const lodBatch = lod ? getBatch(lod.geo, lod.key, material) : undefined
       pieces.push({ batch, lodBatch, scale, x: at[0], y: at[1], z: at[2], root: part.root, px: part.pivot[0], py: part.pivot[1], pz: part.pivot[2] })
     }
@@ -255,6 +262,8 @@ export class ModelBatches {
     this.byKey.clear()
     for (const m of this.baseMaterials) disposeWeathered(m)
     this.baseMaterials.clear()
+    for (const g of this.joined) g.dispose()
+    this.joined.length = 0
     this.bySpec = new WeakMap()
   }
 
