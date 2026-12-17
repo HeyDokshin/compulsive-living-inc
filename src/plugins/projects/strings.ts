@@ -26,6 +26,16 @@ registerStrings('ru', {
   'pr.shore.deck': 'Выложить настил',
   'pr.shore.furnish': 'Обставить',
   'pr.shore.open': 'Открыть тропу',
+  'pr.cast.kapa': 'Капа',
+  'pr.cast.kapa.title': 'смотрительница острова',
+  'pr.s.shore_markers.1': '[joy] Смотрите, колышки уже стоят! Теперь видно, где пойдёт тропа.',
+  'pr.s.shore_markers.2': 'Дальше нужен настил. Подойдут дерево, камешки или свистульки — у кого что есть.',
+  'pr.s.shore_deck.1': '[joy] Настил готов! Слышите, как доски постукивают под лапами?',
+  'pr.s.shore_deck.2': '[thinking] Вот бы ещё лавочки, чтобы смотреть на море, и фонари на вечер…',
+  'pr.s.shore_furnish.1': 'Лавочки стоят, фонари зажгутся, как стемнеет. Красота!',
+  'pr.s.shore_furnish.2': 'Осталось открыть тропу: украсим её ракушками и цветами и позовём соседей.',
+  'pr.s.shore_open.1': '[joy] Береговая тропа открыта! Мы сделали это вместе.',
+  'pr.s.shore_open.2': 'Загляните сюда вечером, {player}: соседи собираются гулять у моря.',
 })
 
 registerStrings('en', {
@@ -53,4 +63,14 @@ registerStrings('en', {
   'pr.shore.deck': 'Lay the boardwalk',
   'pr.shore.furnish': 'Furnish it',
   'pr.shore.open': 'Open the trail',
+  'pr.cast.kapa': 'Kapa',
+  'pr.cast.kapa.title': 'island keeper',
+  'pr.s.shore_markers.1': '[joy] Look, the stakes are in! Now you can see where the trail will go.',
+  'pr.s.shore_markers.2': 'Next comes the boardwalk. Wood, stones or whistles will do — whatever anyone has.',
+  'pr.s.shore_deck.1': '[joy] The boardwalk is done! Hear the planks tapping under your paws?',
+  'pr.s.shore_deck.2': '[thinking] If only there were benches to watch the sea from, and lamps for the evening…',
+  'pr.s.shore_furnish.1': 'The benches are out, and the lamps will light up at dusk. Lovely!',
+  'pr.s.shore_furnish.2': "All that's left is to open the trail: we'll dress it with shells and flowers and call the neighbours.",
+  'pr.s.shore_open.1': '[joy] The shoreline trail is open! We did it together.',
+  'pr.s.shore_open.2': 'Come by in the evening, {player}: the neighbours mean to stroll by the sea.',
 })

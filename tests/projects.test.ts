@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import JSON5 from 'json5'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type StageRules } from '../src/plugins/projects/logic'
 import { besides, layable, planRoute, type Shore } from '../src/plugins/projects/route'
+import { checkScript } from '../src/plugins/scenes/script'
 
 const wood: Accept = { do: 'item', item: 'core:wood', per: 1, worth: 3 }
 const bells: Accept = { do: 'bells', per: 100, worth: 2 }
@@ -77,6 +78,13 @@ describe('the shoreline trail as shipped', () => {
         else contribute(s, st, a, portions(s, st, a, 1e6))
         expect(s.stage, `${st.build}: ${a.item ?? a.do}`).toBe(1)
       }
+    }
+  })
+  it('has a scene for every stage, with nothing missing in it', () => {
+    const scripts = new Map(all<{ id: string }>('scenes.scripts').map((s) => [s.id, s]))
+    for (const st of all<{ id: string; scene: string }>('projects.stages')) {
+      expect(scripts.has(st.scene), st.id).toBe(true)
+      expect(checkScript(scripts.get(st.scene) as never), st.scene).toEqual([])
     }
   })
   it('never has only rare things to ask for', () => {

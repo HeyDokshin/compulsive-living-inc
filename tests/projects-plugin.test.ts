@@ -130,7 +130,8 @@ function island() {
     },
     entities: {
       world: {
-        with: (...keys: string[]) => [...entities].filter((e) => keys.every((k) => k in e)),
+        // follows what comes and goes, as the engine's queries do
+        with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }),
         addComponent: (e: Entity, k: string, v: unknown) => Object.assign(e, { [k]: v }),
       },
       spawn,
@@ -225,5 +226,115 @@ describe('the sign and what one gives', () => {
     i.load(d)
     i.start()
     expect(i.state()).toMatchObject({ started: true, given: 10, helpers: ['villagers:a'], route })
+  })
+})
+
+/** Fills the stage that is on with its first kind of help (sticks, wood, wood, shells). */
+const FIRST = ['core:stick', 'core:wood', 'core:wood', 'core:shell']
+const fill = () => {
+  put(FIRST[i.state().stage]!, 99)
+  i.give(0)
+}
+const key = (c: { x: number; z: number }) => `${c.x},${STAND - 1},${c.z}`
+
+describe('what a filled stage brings', () => {
+  beforeEach(() => i.read())
+
+  it('appears at once, with its scene: stakes, then a deck all along, then benches and lamps', () => {
+    fill()
+    i.tick()
+    expect(i.played).toEqual(['projects:shore_markers'])
+    expect(i.props('marker').length).toBeGreaterThan(3)
+    expect(i.deck()).toEqual([])
+    fill()
+    i.tick()
+    expect(i.props('marker')).toEqual([])
+    expect(new Set(i.deck())).toEqual(new Set(i.state().route.map(key)))
+    fill()
+    i.tick()
+    expect(i.props('bench').length).toBeGreaterThan(1)
+    expect(i.props('lamp').length).toBeGreaterThan(2)
+    expect(i.state()).toMatchObject({ stage: 3, shown: 3 })
+  })
+  it('waits while a window is open, a scene plays or the player is indoors', () => {
+    i.modal.value = true
+    fill()
+    i.tick()
+    i.modal.value = false
+    i.scene.value = 'some:scene'
+    i.tick()
+    i.scene.value = null
+    i.in()
+    i.tick()
+    expect(i.state()).toMatchObject({ stage: 1, shown: 0 })
+    expect(i.played).toEqual([])
+    i.out()
+    i.tick()
+    expect(i.state().shown).toBe(1)
+    expect(i.played).toHaveLength(1)
+  })
+  it('keeps off what the player put on the way, but not off the player; the gap closes when it is gone', () => {
+    fill()
+    i.tick()
+    const [a, b] = [i.state().route[10]!, i.state().route[15]!]
+    const rug = i.spawn({ decor: { piece: 'rug', variant: 'x' }, transform: { x: a.x + 0.5, y: STAND, z: a.z + 0.5, rotY: 0 } } as Entity)
+    Object.assign(i.me.transform!, { x: b.x + 0.5, z: b.z + 0.5 })
+    fill()
+    i.tick()
+    expect(i.deck()).not.toContain(key(a))
+    expect(i.deck()).toContain(key(b))
+    expect(i.entities.has(rug)).toBe(true)
+    i.entities.delete(rug)
+    i.out()
+    expect(i.deck()).toContain(key(a))
+  })
+  it("is the island's: not to be taken or pushed", () => {
+    fill()
+    i.tick()
+    fill()
+    i.tick()
+    fill()
+    i.tick()
+    const [bench] = i.props('bench')
+    const mine = { decor: { piece: 'decor:bench', variant: 'x' } } as Entity
+    for (const hook of ['decor:canTake', 'decor:canPush'] as const) {
+      expect(i.hooks.run(hook, true, { entity: bench!, actor: i.me })).toBe(false)
+      expect(i.hooks.run(hook, true, { entity: mine, actor: i.me })).toBe(true)
+    }
+  })
+  it('rewards once, also when the game was closed before the last scene', () => {
+    for (let n = 0; n < 3; n++) {
+      fill()
+      i.tick()
+    }
+    fill()
+    expect(i.bells.value).toBe(0)
+    const d = i.saved()
+    const { grid, entities } = i
+    i = island()
+    i.load(d)
+    for (const [k, v] of grid) i.grid.set(k, v)
+    for (const e of entities) if (e.projectProp) i.entities.add(e)
+    i.start()
+    const furniture = i.props().length
+    i.tick()
+    expect(i.state()).toMatchObject({ stage: 4, shown: 4 })
+    expect(i.bells.value).toBe(5000)
+    expect(left('decor:stone_lantern_default')).toBe(1)
+    expect(i.props('sign')).toHaveLength(2)
+    i.start()
+    i.out()
+    i.tick()
+    expect(i.bells.value).toBe(5000)
+    expect(i.props()).toHaveLength(furniture + 1)
+    expect(i.played).toEqual(['projects:shore_open'])
+  })
+  it('leaves the reward at the feet when the pockets are full', () => {
+    for (let n = 0; n < 4; n++) {
+      fill()
+      if (n === 3) i.full()
+      i.tick()
+    }
+    expect([...i.entities].some((e) => e.item?.id === 'decor:stone_lantern_default')).toBe(true)
   })
 })

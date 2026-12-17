@@ -1,0 +1,21 @@
+// A stake with a ribbon: where the trail will go.
+[
+  {
+    id: 'projects:stake',
+    scale: 0.0625,
+    palette: { q: '#c99560', r: '#f08a7a' },
+    layers: [
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['.rr.', 'rrrr', 'rrrr', '.rr.'],
+      ['.rr.', 'rrrr', 'rrrr', '.rr.'],
+      ['.qq.', 'qqqq', 'qqqq', '.qq.'],
+      ['....', '.qq.', '.qq.', '....'],
+    ],
+  },
+]

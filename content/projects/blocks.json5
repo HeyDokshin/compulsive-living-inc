@@ -1,0 +1,7 @@
+// Blocks the community projects lay. They belong to the island: no tool takes them up. Not tagged
+// `landscaping:paved`, so the trail doesn't count towards the island's stars (that is for HEY-20 to decide).
+{
+  entries: [
+    { id: 'projects:boardwalk', name: 'Береговой настил', color: '#e2b27f', textures: { all: 'core:planks' }, sounds: { step: 'core:step_wood' }, tags: ['core:ground'] },
+  ],
+}

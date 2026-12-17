@@ -7,8 +7,9 @@
  * route are pure (logic.ts, route.ts).
  */
 import { definePlugin, islandMap, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
-import { contribute, freshProject, helpedBy, loadProject, portions, type Accept, type ProjectState } from './logic'
+import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
 import { besides, planRoute, type Shore } from './route'
 import './strings'
 import { ProjectWindow } from './ui'
@@ -24,10 +25,21 @@ declare module '@sdk' {
   interface GameEvents {
     /** Help was given to a stage: things, whistles or a neighbour's hands. */
     'projects:given': { project: string; stage: string }
+    /** What a stage adds has appeared / the whole project is done. */
+    'projects:stage': { project: string; stage: string }
+    'projects:finished': { project: string }
   }
 }
 
+const Config = z.object({
+  /** Cells of a trail from one stake, lamp or bench to the next. */
+  markerEvery: z.number().int().min(1).max(20).default(4).meta({ label: 'stake every (cells)', step: 1 }),
+  lampEvery: z.number().int().min(1).max(20).default(6).meta({ label: 'lamp every (cells)', step: 1 }),
+  benchEvery: z.number().int().min(1).max(20).default(8).meta({ label: 'bench every (cells)', step: 1 }),
+})
+
 const GROUND = ['#core:ground']
+const NO_CTX = Object.freeze({}) as Record<string, never>
 
 export default definePlugin({
   id: 'projects',
@@ -38,6 +50,7 @@ export default definePlugin({
   optionalDependsOn: ['villagers', 'stories', 'decor', 'economy', 'terrain', 'minimap', 'daily'],
 
   setup(api) {
+    const cfg = api.config.define(Config)
     const projects = api.createRegistry<ProjectDef>('projects:projects', ProjectSchema as never)
     const stages = api.createRegistry<StageDef>('projects:stages', StageSchema as never)
     api.components.define('projectProp', z.object({ project: z.string(), part: z.enum(['sign', 'marker', 'bench', 'lamp']) }))
@@ -130,14 +143,27 @@ export default definePlugin({
         },
       }
     }
-    const props = (p: ProjectDef) => [...api.entities.world.with('projectProp', 'transform')].filter((e) => e.projectProp.project === p.id)
-    const spawnSign = (p: ProjectDef, shore: Shore) => {
+    const build = setupBuild(api, cfg)
+    const ours = api.entities.world.with('projectProp')
+    const hasSign = (p: ProjectDef) => [...ours].some((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
+    /** Put what the stages shown so far have brought where it belongs; what stands already is left alone. */
+    const layOut = (p: ProjectDef) => {
+      const s = mine(p)
+      if (!s.shown) return
+      const built = stagesOf(p).slice(0, s.shown)
+      // a gap where something of the player's stood closes once it is gone
+      if (built.some((x) => x.build === 'deck')) build.deck(s.route, shoreNow())
+      build.props(p.id, s, shoreNow())
+    }
+    /** A sign beside the trail: at its start, or at the far end. */
+    const spawnSign = (p: ProjectDef, shore: Shore, end = false) => {
       const spec = { ground: GROUND, anywhere: true }
-      const free = besides(mine(p).route, shore).find((c) => api.placement.fits(c.x, c.z, spec) !== null)
+      const { route } = mine(p)
+      const free = besides(end ? [...route].reverse() : route, shore).find((c) => api.placement.fits(c.x, c.z, spec) !== null)
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.world.with('questBoard', 'transform')
       const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
-      const at = free ?? api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 })
+      const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
       api.entities.spawn({
         name: t(p.title),
@@ -158,7 +184,8 @@ export default definePlugin({
           const finder = new PlaceFinder(island, api.world.seed | 0, 1 + api.engineConfig.placement.edge)
           s.route = planRoute(shoreNow(island), finder.rank(p.place), p.length)
         }
-        if (!props(p).some((e) => e.projectProp!.part === 'sign')) spawnSign(p, shoreNow())
+        if (!hasSign(p)) spawnSign(p, shoreNow())
+        layOut(p)
       }
       touch()
     }
@@ -197,6 +224,63 @@ export default definePlugin({
         api.ui.toast(t('pr.helped', { name: nameOfNeighbour(id) }), { icon: '🪧' })
         helped(p, stage, did === 'filled')
       }
+    })
+
+    // --- a filled stage appears --------------------------------------------------------------------------------
+    const chime = (notes: number[]) =>
+      notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
+    const reward = (p: ProjectDef) => {
+      const who = player()
+      for (const it of p.reward.items) {
+        if (!items.has(it.item)) {
+          api.log.warn(`projects: no item "${it.item}" to give`)
+          continue
+        }
+        // pockets full: it lies at the player's feet
+        const left = who ? inventory().add(who, it.item, it.count) : it.count
+        if (left > 0 && who?.transform) inventory().spawnDrop(it.item, left, who.transform.x, who.transform.y, who.transform.z)
+      }
+      if (p.reward.bells) wallet()?.add(p.reward.bells)
+    }
+    /** Built, paid for and saved first, then talked about: closing the game in the scene loses nothing. */
+    const show = (p: ProjectDef, n: number) => {
+      const s = mine(p)
+      const stage = stagesOf(p)[n]!
+      s.shown = n + 1
+      layOut(p)
+      const last = s.shown === stagesOf(p).length
+      if (last) {
+        spawnSign(p, shoreNow(), true)
+        if (api.time.claim(`projects:reward:${p.id}`)) reward(p)
+      }
+      api.events.emit('projects:stage', { project: p.id, stage: stage.id })
+      if (last) api.events.emit('projects:finished', { project: p.id })
+      touch()
+      void api.save.saveNow()
+      chime(last ? [67, 71, 74, 79, 83] : [72, 76, 79])
+      api.services
+        .get('scenes:play')
+        .play(stage.scene)
+        .catch((e: unknown) => api.log.warn(`projects: scene ${stage.scene}`, e))
+    }
+    let wait = 0
+    api.systems.add({
+      id: 'show',
+      phase: 'update',
+      outdoors: true,
+      run: ({ dt }) => {
+        if ((wait -= dt) > 0) return
+        wait = 0.5
+        if (!outdoors()) return
+        for (const p of order) {
+          const n = nextToShow(mine(p))
+          if (n === null) continue
+          const busy =
+            api.ui.modalOpen.value || api.ui.cinema.value || !!api.services.get('scenes:play').current.value || api.hooks.run('daily:wait', false, NO_CTX)
+          if (!busy) show(p, n)
+          return
+        }
+      },
     })
 
     // --- the sign and its window -----------------------------------------------------------------------------
