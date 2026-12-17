@@ -92,6 +92,10 @@ try {
     const u = route.request().url()
     return u.startsWith('file:') || u.startsWith('data:') || u.startsWith('blob:') ? route.continue() : route.abort()
   })
+  // A gamepad plugged in here (a stick that drifts) would walk the player and turn the camera.
+  await page.addInitScript(() => {
+    navigator.getGamepads = () => []
+  })
   await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false })), opts.quality)
 
   console.log(`[shots] boot ${opts.dist} (${opts.quality}, ${opts.width}x${opts.height})`)
@@ -387,6 +391,59 @@ try {
     await recordShot('10-interior-house', { scene: 'house:home', hour: '15:30', month: 5, weather: 'clear', zoom: 3.2, hud: false })
     await cmd('house out')
     await settle(400)
+  }
+
+  // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
+  if (want('11-interior-shop')) {
+    console.log('[shots] capturing 11-interior-shop')
+    const meta = { scene: 'shop:room', hour: '15:30', month: 5, weather: 'clear' }
+    await cmd('weather clear')
+    await cmd('time 15:30')
+    await cmd('seasons 5')
+    await cmd('shop in')
+    await settle(1200, 'shop:room')
+    await page.evaluate(() => globalThis.game.ui.close())
+    const stand = (whole) =>
+      page.evaluate((whole) => {
+        const g = globalThis.game
+        const a = g.interiors.area('shop:room')
+        const x0 = a.x + Math.floor((a.w - 12) / 2)
+        const z0 = a.z + Math.floor((a.d - 10) / 2)
+        const p = [...g.entities.world.with('player', 'transform')][0].transform
+        Object.assign(p, { x: x0 + 5.5, z: z0 + 7.6, rotY: Math.PI })
+        g.engineConfig.camera.zoom = 4.6
+        g.ui.cinema.value = whole
+        const cam = g.renderer.iso
+        cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
+        if (whole) {
+          cam.shot.target.set(x0 + 6, p.y + 1, z0 + 5)
+          cam.shot.yaw = 45
+          cam.shot.pitch = g.engineConfig.camera.pitch
+          cam.shot.zoom = 2
+          cam.shot.clip = 200
+        }
+        cam.cut(whole, 0.05)
+      }, whole)
+    await stand(true)
+    await settle(1800, 'shop:room')
+    await recordShot('11-interior-shop', { ...meta, zoom: 2, hud: false })
+    await stand(false)
+    await settle(1800, 'shop:room')
+    await recordShot('11-interior-shop-hud', { ...meta, zoom: 4.6, hud: true })
+    await page.evaluate(() => {
+      const g = globalThis.game
+      const shop = g.services.get('shop:counter')
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      for (let n = shop.next(); n; n = shop.next()) {
+        g.services.get('economy:wallet').bells.value = n.bells
+        for (const it of n.items) g.services.get('items:inventory').add(pl, it.item, it.count, { quiet: true })
+        if (shop.upgrade(pl) !== 'ok') throw new Error(`shots: the shop stays at level ${shop.level()}`)
+      }
+    })
+    await stand(true)
+    await settle(1800, 'shop:room')
+    await recordShot('11-interior-shop-l5', { ...meta, zoom: 2, hud: false, shopLevel: 5 })
+    await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
   const manifest = {
