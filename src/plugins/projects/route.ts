@@ -74,6 +74,39 @@ export function besides(route: readonly Cell[], shore: Shore): Cell[] {
   return out
 }
 
+/** The cells round one, in a circle; every other one is right beside it. */
+const RING = [
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+] as const
+
+/**
+ * Would a thing in this cell leave the way open? Those who could walk over it must get round it through
+ * the cells next to it, going up or down `step` blocks at most: never in a passage one cell wide.
+ */
+export function keepsWay(c: Cell, shore: Shore, step: number): boolean {
+  const here = shore.land(c.x, c.z)
+  if (here === null) return true
+  const round = RING.map(([dx, dz]) => {
+    const y = shore.land(c.x + dx, c.z + dz)
+    return y !== null && Math.abs(y - here) <= step && shore.free(c.x + dx, c.z + dz) ? y : null
+  })
+  const linked = (i: number) => {
+    const [a, b] = [round[i % 8]!, round[(i + 1) % 8]!]
+    return a !== null && b !== null && Math.abs(a - b) <= step
+  }
+  // each side one can come from, less those joined to the next one: the ways that would be cut apart
+  let apart = 0
+  for (let i = 0; i < 8; i += 2) if (round[i] !== null && !(linked(i) && linked(i + 1))) apart++
+  return apart <= 1
+}
+
 /** The route's cells and one more to a side: one row alone can't be seen, as the ground is drawn softly. */
 export function widen(route: readonly Cell[]): Cell[] {
   const seen = new Set<string>()

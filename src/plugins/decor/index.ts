@@ -91,6 +91,11 @@ declare module '@sdk' {
   interface GameHooks {
     /** May this placed piece be taken back? (e.g. not a chest with things in it) */
     'decor:canTake': { value: boolean; ctx: { entity: Entity; actor: Entity } }
+    /**
+     * Does this piece belong to the island rather than the player (the trail's benches)? Then it stays as
+     * it is — nothing offers to take, turn or push it — and doesn't count as the player's furnishing.
+     */
+    'decor:fixed': { value: boolean; ctx: { entity: Entity } }
     /** May this placed piece be pushed about? */
     'decor:canPush': { value: boolean; ctx: { entity: Entity } }
   }
@@ -329,8 +334,9 @@ export default definePlugin({
       look(e)
       return e
     }
+    const fixed = (e: Entity) => api.hooks.run('decor:fixed', false, { entity: e })
     const take = (actor: Entity, e: Entity) => {
-      if (!e.decor || !api.hooks.run('decor:canTake', true, { entity: e, actor })) return false
+      if (!e.decor || fixed(e) || !api.hooks.run('decor:canTake', true, { entity: e, actor })) return false
       // a table with something on it: take that first
       if (layerOf(e) === 'floor' && placedAt(Math.floor(e.transform!.x), Math.floor(e.transform!.z)).some((p) => p.layer === 'top')) {
         api.ui.toast('Сначала заберите то, что стоит сверху.')
@@ -357,7 +363,8 @@ export default definePlugin({
         const room = api.interiors.current
         if (room && !cfg.rooms.includes(room)) return null
         for (const p of placedAt(x, z))
-          if (p.layer === 'floor' && pieces.get(p.ref.decor!.piece)?.push && api.hooks.run('decor:canPush', true, { entity: p.ref })) return p.ref
+          if (p.layer === 'floor' && pieces.get(p.ref.decor!.piece)?.push && !fixed(p.ref) && api.hooks.run('decor:canPush', true, { entity: p.ref }))
+            return p.ref
         return null
       },
       shift: (piece, x, z) => {
@@ -395,6 +402,10 @@ export default definePlugin({
       for (const e of ctx.entities) if (e.decor && !here.some((p) => p.ref === e)) here.push({ layer: layerOf(e), surface: 0, y: e.transform?.y ?? 0, ref: e })
       return topmost(here)?.ref
     }
+    const movable = (ctx: { x: number; z: number; entities: Entity[] }) => {
+      const e = reach(ctx)
+      return !!e && !fixed(e)
+    }
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'decor:place',
@@ -423,6 +434,7 @@ export default definePlugin({
       entity: 'decor',
       priority: 12,
       label: 'Забрать',
+      when: movable,
       sound: 'core:pickup',
       anim: 'pickup',
       run: (ctx) => {
@@ -436,6 +448,7 @@ export default definePlugin({
       button: 'secondary',
       priority: 10,
       label: 'Повернуть',
+      when: movable,
       anim: 'none',
       sound: 'core:drop',
       run: (ctx) => {

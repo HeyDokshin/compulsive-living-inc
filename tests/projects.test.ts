@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import JSON5 from 'json5'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type StageRules } from '../src/plugins/projects/logic'
-import { besides, layable, planRoute, widen, type Shore } from '../src/plugins/projects/route'
+import { besides, keepsWay, layable, planRoute, widen, type Shore } from '../src/plugins/projects/route'
 import { checkScript } from '../src/plugins/scenes/script'
 
 const wood: Accept = { do: 'item', item: 'core:wood', per: 1, worth: 3 }
@@ -146,6 +146,18 @@ describe('the trail along the beach', () => {
       const dug: Shore = { land: (x) => (x ? 8 : first), sand: () => true, free: (x) => x > 0 || first === 9 }
       expect(layable(route, dug)).toEqual(route.slice(1))
     }
+  })
+  it('knows where a thing would shut the way', () => {
+    const at = (rows: string[], x: number, z: number) => keepsWay({ x, z }, shoreOf(rows), 1)
+    expect(at(['sss', 'sss', 'sss'], 1, 1)).toBe(true)
+    expect(at(['~~~', 'sss', 'sss'], 1, 1)).toBe(true)
+    expect(at(['~~~', '~s~', '~s~'], 1, 1)).toBe(true)
+    // a passage one cell wide, straight and round a corner
+    expect(at(['xxx', 'sss', '~~~'], 1, 1)).toBe(false)
+    expect(at(['xsx', 'xss', '~~~'], 1, 1)).toBe(false)
+    // two high steps between its neighbours: no way round there
+    const hill: Shore = { land: (x, z) => (z === 2 ? null : z === 0 ? [7, 9, 9][x]! : 8), sand: () => true, free: () => true }
+    expect(keepsWay({ x: 1, z: 1 }, hill, 1)).toBe(false)
   })
   it('puts things beside the trail, where nothing stands', () => {
     const r = planRoute(beach, [{ x: 0, z: 1 }], 8)

@@ -44,6 +44,9 @@ const Config = z.object({
   markerEvery: z.number().int().min(1).max(20).default(4).meta({ label: 'stake every (cells)', step: 1 }),
   lampEvery: z.number().int().min(1).max(20).default(6).meta({ label: 'lamp every (cells)', step: 1 }),
   benchEvery: z.number().int().min(1).max(20).default(8).meta({ label: 'bench every (cells)', step: 1 }),
+  /** At which cell the first lamp and the first bench stand. */
+  lampFirst: z.number().int().min(0).max(20).default(1).meta({ label: 'first lamp (cell)', step: 1 }),
+  benchFirst: z.number().int().min(0).max(20).default(3).meta({ label: 'first bench (cell)', step: 1 }),
   /** Neighbours who come for a walk on a finished trail each day, and between which hours. */
   strollers: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
   strollFrom: z.number().min(0).max(24).default(17).meta({ label: 'stroll from (hour)', step: 0.5 }),
@@ -169,13 +172,12 @@ export default definePlugin({
       const built = stagesOf(p).slice(0, s.shown)
       // a gap where something of the player's stood closes once it is gone
       if (built.some((x) => x.build === 'deck')) build.deck(s.route, shoreNow())
-      build.props(p.id, s, shoreNow())
+      build.props(p.id, built, s.route, shoreNow())
     }
     /** A sign beside the trail: at its start, or at the far end. */
     const spawnSign = (p: ProjectDef, shore: Shore, end = false) => {
-      const spec = { ground: GROUND, anywhere: true }
       const { route } = mine(p)
-      const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => api.placement.fits(c.x, c.z, spec) !== null)
+      const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => build.roomAt(c, shore))
       // no beach to speak of: by the notice board, else in the middle of the island
       const [board] = api.entities.world.with('questBoard', 'transform')
       const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
@@ -308,9 +310,9 @@ export default definePlugin({
       const stage = stagesOf(p)[n]!
       s.shown = n + 1
       layOut(p)
+      if (stage.build === 'open') spawnSign(p, shoreNow(), true)
       const last = over(p)
       if (last) {
-        spawnSign(p, shoreNow(), true)
         if (api.time.claim(`projects:reward:${p.id}`)) reward(p)
         invite()
       }

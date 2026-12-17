@@ -27,6 +27,9 @@ const D = 12
 const STAND = 5
 const TRAIL = 'projects:shore_trail'
 
+/** As `garden` has them: a colour that has to be bred is not a wild one. */
+const TAGS: Record<string, string[]> = { 'garden:tulip': ['garden:flowers', 'garden:wild'], 'garden:tulip_blue': ['garden:flowers'] }
+
 interface Win {
   id: string
   component(): { props: { give(project: string, accept: number): void } }
@@ -38,8 +41,8 @@ function island() {
   const events = new EventBus<GameEvents>()
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
-  for (const id of ['core:stick', 'core:shell', 'core:wood', 'core:stone', 'nature:iron', 'garden:tulip', 'decor:stone_lantern_default'])
-    registry('items').register({ id, name: id, tags: id.startsWith('garden') ? ['garden:flowers'] : [] } as never, 'x')
+  for (const id of ['core:stick', 'core:shell', 'core:wood', 'core:stone', 'nature:iron', 'garden:tulip', 'garden:tulip_blue', 'decor:stone_lantern_default'])
+    registry('items').register({ id, name: id, tags: TAGS[id] ?? [] } as never, 'x')
 
   const grid = new Map<string, string>()
   const rowOf = (z: number) => (z < 6 ? 'core:grass' : z < 9 ? 'core:sand' : 'core:water')
@@ -120,7 +123,7 @@ function island() {
   const own: Record<string, unknown> = {
     id: 'projects',
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
-    engineConfig: { placement: { edge: 0 } },
+    engineConfig: { placement: { edge: 0, clearance: 1, step: 1 } },
     createRegistry: (name: string) => registry(name),
     registry,
     components: { define: () => {} },
@@ -338,9 +341,66 @@ describe('what a filled stage brings', () => {
     i.tick()
     const [bench] = i.props('bench')
     const mine = { decor: { piece: 'decor:bench', variant: 'x' } } as Entity
-    for (const hook of ['decor:canTake', 'decor:canPush'] as const) {
-      expect(i.hooks.run(hook, true, { entity: bench!, actor: i.me })).toBe(false)
-      expect(i.hooks.run(hook, true, { entity: mine, actor: i.me })).toBe(true)
+    expect(i.hooks.run('decor:fixed', false, { entity: bench! })).toBe(true)
+    expect(i.hooks.run('decor:fixed', false, { entity: mine })).toBe(false)
+  })
+  it('follows what the data say each stage builds, whatever its number', () => {
+    const stages = i.registry('projects:stages') as unknown as { all(): Array<{ order: number; build: string }>; get(id: string): { build: string } }
+    const kinds = ['deck', 'furnish', 'open', 'markers']
+    ;[...stages.all()].sort((a, b) => a.order - b.order).forEach((s, n) => (s.build = kinds[n]!))
+    const next = () => (fill(), i.tick())
+    next()
+    expect(i.deck().length).toBeGreaterThan(24)
+    expect(i.props('bench')).toEqual([])
+    next()
+    const benches = i.props('bench').length
+    expect(benches).toBeGreaterThan(1)
+    expect(i.props('lamp').length).toBeGreaterThan(2)
+    expect(i.props('sign')).toHaveLength(1)
+    next()
+    expect(i.props('sign')).toHaveLength(2)
+    next()
+    expect(i.props('marker').length).toBeGreaterThan(2)
+    // what came before stays, and the far sign comes once
+    expect(i.props('bench')).toHaveLength(benches)
+    expect(i.props('sign')).toHaveLength(2)
+  })
+  it('asks only for common flowers: a colour that was bred stays in the pocket', () => {
+    for (let n = 0; n < 3; n++) (fill(), i.tick())
+    put('garden:tulip_blue', 5)
+    put('garden:tulip', 2)
+    i.give(1)
+    expect(left('garden:tulip_blue')).toBe(5)
+    expect(left('garden:tulip')).toBe(0)
+    expect(i.state().given).toBe(6)
+  })
+  it('leaves the ways down to a narrow beach open', () => {
+    i = island()
+    // two rows of sand between the sea and a thicket, with paths one cell wide through it
+    const path = (x: number) => x % 2 === 0
+    const bush = (x: number, z: number) => i.spawn({ blocker: { w: 1, d: 1 }, transform: { x: x + 0.5, y: STAND, z: z + 0.5, rotY: 0 } } as Entity)
+    for (let x = 0; x < W; x++) {
+      bush(x, 8)
+      if (!path(x)) for (let z = 0; z < 6; z++) bush(x, z)
+    }
+    i.start()
+    i.read()
+    for (let n = 0; n < 4; n++) {
+      fill()
+      i.tick()
+      // from the first path down to the sand and up every other one
+      const seen = new Set(['0,0'])
+      for (const c of seen) {
+        const [x, z] = c.split(',').map(Number) as [number, number]
+        for (const [dx, dz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const)
+          if (x + dx >= 0 && x + dx < W && z + dz >= 0 && z + dz < 9 && !i.world.blockerAt(x + dx, z + dz)) seen.add(`${x + dx},${z + dz}`)
+      }
+      for (let x = 0; x < W; x += 2) expect(seen.has(`${x},0`), `stage ${n + 1}, path at ${x}`).toBe(true)
     }
   })
   it('rewards once, also when the game was closed before the last scene', () => {
