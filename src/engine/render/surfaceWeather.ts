@@ -21,7 +21,7 @@ export const weatherUniforms = {
   uWeatherDetail: { value: 2 },
   /** How thick snow lies on things at full cover (0…1), and its colour (linear). */
   uThingSnow: { value: 1 },
-  uThingSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
+  uThingSnowColor: { value: [0.84, 0.925, 1.0] as [number, number, number] },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
   uWetSheen: { value: 0.5 },

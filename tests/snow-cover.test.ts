@@ -83,4 +83,35 @@ describe('snow slabs on the CPU', () => {
     gone.data[2 + 1 * 4] = 255
     for (let x = 1.1; x < 2.95; x += 0.1) expect(goneAt(gone, x, 1.5), `${x}`).toBeGreaterThan(0.8)
   })
+
+  describe('on trails', () => {
+    /** A trail along z through the middle column of five. */
+    const wear = { data: new Uint8Array(5 * 40), sizeX: 5, sizeZ: 40, originX: 0, originZ: 0 }
+    for (let z = 0; z < 40; z++) wear.data[2 + z * 5] = 255
+    const on = (thin: number) => ({ ...look(1), trail: wear, thin })
+
+    it('lies as it did when trails are not to show', () => {
+      for (let z = 1; z < 39; z += 0.7) expect(snowLift(2.5, z, on(0))).toBe(snowLift(2.5, z, look(1)))
+    })
+
+    it('is thinner than beside them, and never below the ground', () => {
+      for (let z = 1; z < 39; z += 0.7)
+        for (const thin of [0.3, 0.7, 1]) {
+          const h = snowLift(2.5, z, on(thin))
+          expect(h).toBeGreaterThanOrEqual(0)
+          expect(h).toBeLessThan(snowLift(0.2, z, on(thin)))
+        }
+    })
+
+    it('slopes down to them without a step', () => {
+      let worst = 0
+      for (let x = 0; x < 5; x += 0.01) worst = Math.max(worst, Math.abs(snowLift(x + 0.01, 9.5, on(0.7)) - snowLift(x, 9.5, on(0.7))))
+      expect(worst).toBeLessThan(0.02)
+    })
+
+    it('what would stick out of the thin snow is not taken for buried', () => {
+      expect(snowBuries(2.5, 9.5, on(0.9))).toBe(false)
+      expect(snowBuries(0.2, 9.5, on(0.9))).toBe(true)
+    })
+  })
 })

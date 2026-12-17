@@ -42,5 +42,5 @@
     light: { sun: 0.7, ambient: 0.88, tint: '#b9cbe6', tintAmount: 0.3 }, precipitation: 'snow' },
   { id: 'weather:snowfall', name: 'Снегопад', icon: '❄️', codes: [75, 86], wind: 0.5, intensity: 1.8, mist: 0.35,
     weights: { spring: 0, summer: 0, autumn: 0, winter: 0.7 },
-    light: { sun: 0.56, ambient: 0.84, tint: '#b0c2de', tintAmount: 0.38 }, precipitation: 'snow' },
+    light: { sun: 0.56, ambient: 1.2, tint: '#a6c4ec', tintAmount: 0.62 }, precipitation: 'snow' },
 ]

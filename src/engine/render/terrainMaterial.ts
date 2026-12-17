@@ -52,7 +52,7 @@ export const terrainUniforms = {
   uVarietyTint: { value: 1 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: snowUniforms.uSnow,
-  uSnowColor: { value: [0.9, 0.945, 1.0] as [number, number, number] },
+  uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: snowUniforms.uSnowDepth,
   uSnowEdge: snowUniforms.uSnowEdge,
@@ -60,6 +60,7 @@ export const terrainUniforms = {
   uSnowGoneOn: snowUniforms.uSnowGoneOn,
   uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
   uSnowGoneSize: snowUniforms.uSnowGoneSize,
+  uSnowTrail: snowUniforms.uSnowTrail,
   uSnowRimShadow: { value: 0.36 },
   /** How wide that shadow is (blocks). */
   uSnowRim: { value: 0.22 },

@@ -356,6 +356,8 @@ export class Renderer {
     terrainUniforms.uSnowRimShadow.value = tr.snowRimShadow
     terrainUniforms.uSnowGlint.value = tr.snowGlint
     terrainUniforms.uPuddles.value = tr.puddles
+    if (snowUniforms.uSnowTrail.value !== tr.snowTrail) this.snowGoneCount++
+    snowUniforms.uSnowTrail.value = this.snowLook.thin = tr.snowTrail
     terrainUniforms.uSoaked.value = tr.soaked
     terrainUniforms.uSnowBreak.value = tr.snowBreak
     terrainUniforms.uSnowRelief.value = tr.snowRelief
@@ -916,6 +918,8 @@ export class Renderer {
       this.wearTexture = null
       u.uWear.value = null
       u.uWearOn.value = 0
+      this.snowLook.trail = null
+      this.snowGoneCount++
       return
     }
     const t = this.wearTexture
@@ -933,6 +937,8 @@ export class Renderer {
     u.uWearOrigin.value = [this.island.world.originX, this.island.world.originZ]
     u.uWearSize.value = [map.sizeX, map.sizeZ]
     u.uWearOn.value = 1
+    this.snowLook.trail = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+    this.snowGoneCount++
     this.updateWearLook()
   }
 

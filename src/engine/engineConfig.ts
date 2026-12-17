@@ -190,9 +190,11 @@ export const EngineConfigSchema = z.object({
           snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
           snowEdge: z.number().min(0.01).max(0.5).default(0.11).meta({ label: 'snow rim', step: 0.01 }),
           /** How high the snow's wind-blown ripples stand (shading only). */
-          snowRelief: z.number().min(0).max(3).default(0.6).meta({ label: 'snow relief', step: 0.05 }),
+          snowRelief: z.number().min(0).max(3).default(1.3).meta({ label: 'snow relief', step: 0.05 }),
           /** How far its thin rim breaks up over the ground's relief (0 = a smooth line). */
           snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
+          /** How much thinner it lies on trodden trails: they show through it (0 = not at all). */
+          snowTrail: z.number().min(0).max(1).default(0.88).meta({ label: 'trails in snow', step: 0.05 }),
           snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */

@@ -94,7 +94,10 @@ const Config = z.object({
   rainWidth: z.number().min(0.001).max(0.05).default(0.007).meta({ label: 'rain width', step: 0.001 }),
   rainLength: z.number().min(0.05).max(3).default(0.62).meta({ label: 'rain length', step: 0.05 }),
   rainOpacity: z.number().min(0).max(1).default(0.3).meta({ label: 'rain opacity', step: 0.01 }),
-  snowFlakes: z.number().int().min(0).max(4000).default(700).meta({ label: 'snow flakes', step: 50 }),
+  snowFlakes: z.number().int().min(0).max(4000).default(2000).meta({ label: 'snow flakes', step: 50 }),
+  /** The smallest and the largest flake (blocks across); most are small. */
+  flakeSmall: z.number().min(0.005).max(0.3).default(0.022).meta({ label: 'small flakes', step: 0.002 }),
+  flakeLarge: z.number().min(0.005).max(0.3).default(0.06).meta({ label: 'large flakes', step: 0.005 }),
   /** Crowns of drops bursting on the ground, a second in a plain rain. */
   crowns: z.number().min(0).max(1000).default(260).meta({ label: 'splash crowns', step: 10 }),
   rainVolume: z.number().min(0).max(1).default(0.28).meta({ label: 'rain volume', step: 0.01 }),
@@ -548,7 +551,7 @@ class Precipitation {
   ) {
     const T = api.render.three
     this.rain = new Field(api, new T.BoxGeometry(1, 1, 1), '#dbe8f4', cfg.rainOpacity, 4000)
-    this.snow = new Field(api, new T.IcosahedronGeometry(0.026, 0), '#f4f8ff', 0.62, 4000, true)
+    this.snow = new Field(api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
     api.onDispose(() => {
@@ -565,6 +568,7 @@ class Precipitation {
     const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
     this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, { fall: 15, drift: 0.5 + gust * 5, sway: 0 })
+    this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
     this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, { fall: 1.6, drift: 0.15 + gust * 2.4, sway: 0.6 })
     this.mist.update(dt, look.mist * this.cfg.mist * out, c, 0.25 + gust * 1.5)
 
@@ -763,6 +767,15 @@ class Field {
     this.streak = new T.Matrix4()
   }
 
+  private small = 1
+  private large = 1
+
+  /** The smallest and the largest (blocks across). */
+  sizes(small: number, large: number): void {
+    this.small = small
+    this.large = large
+  }
+
   /** How thick and long each is, and how opaque. */
   shape(width: number, length: number, opacity: number): void {
     this.streak.makeScale(width, length, width)
@@ -796,7 +809,8 @@ class Field {
       this.pos[o + 1] = y
       this.pos[o + 2] = z
       if (this.varyScale) {
-        const s = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(this.phase[i]! * 3.7))
+        const k = 0.5 + 0.5 * Math.sin(this.phase[i]! * 3.7)
+        const s = this.small + (this.large - this.small) * k * k * k
         this.m.makeScale(s, s, s)
         this.m.setPosition(x, y, z)
       } else {
