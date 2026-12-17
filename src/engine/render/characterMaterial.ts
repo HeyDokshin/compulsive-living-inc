@@ -171,12 +171,13 @@ export interface PatternUniforms {
   uPatScale: { value: number }
 }
 
-const PATTERN_DECLS = `
+export const PATTERN_DECLS = `
 uniform sampler2D uPat;
 uniform vec3 uPatColor;
 uniform float uPatScale;
 `
-const PATTERN_SAMPLE = `
+/** Expects `vMatPos` and `vObjNormal`. */
+export const PATTERN_SAMPLE = `
   {
     vec3 tw2 = pow(abs(normalize(vObjNormal)), vec3(4.0));
     tw2 /= (tw2.x + tw2.y + tw2.z + 1e-5);

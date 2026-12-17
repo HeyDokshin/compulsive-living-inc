@@ -61,7 +61,9 @@ export const ModelDefSchema = z.looseObject({
    * so its longest side is `size` voxels. A file holds a whole pack; see tools/models/split_pack.py.
    * `lod`: the node drawn in its place far away. `leaf`: a tree whose leaves lean to the palette's colours
    * (`l` the season's leaves, by the share `tint`, 0…1) — how bright its leaves are in its own picture (linear);
-   * `bright`: its picture is drawn so many times brighter.
+   * `bright`: its picture is drawn so many times brighter. `paint`: zones the palette colours (`a`, `b`, `c`; 'own':
+   * as in the picture), told apart by the file's mask (see paintMaterial.ts): where a rare pattern goes and what
+   * lights up at dusk.
    */
   mesh: z
     .object({
@@ -71,6 +73,7 @@ export const ModelDefSchema = z.looseObject({
       lod: z.string().optional(),
       leaf: z.number().positive().optional(),
       bright: z.number().positive().default(1),
+      paint: z.object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional() }).optional(),
     })
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
