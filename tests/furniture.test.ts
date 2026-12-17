@@ -1,0 +1,153 @@
+/** The furniture set: finishes for each part, every combination a thing of its own, old ids as they were. */
+import { readFileSync } from 'node:fs'
+import JSON5 from 'json5'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { EventBus } from '../src/engine/events/EventBus'
+import { Hooks } from '../src/engine/events/Hooks'
+import { locale, t } from '../src/engine/i18n/i18n'
+import { ID_PATTERN, Registry } from '../src/engine/registry/Registry'
+import type { GameEvents, GameHooks } from '../src/engine/types'
+import decor, { type DecorPieces, type PieceDef } from '../src/plugins/decor'
+import { expandVariants, finishKey, variantWith, type FinishDef } from '../src/plugins/decor/finishes'
+import type { ItemDef, PluginApi } from '../src/sdk'
+
+const read = <T>(file: string): T[] => {
+  const raw = JSON5.parse(readFileSync(`content/${file}.json5`, 'utf8')) as T[] | { entries: T[] }
+  return Array.isArray(raw) ? raw : raw.entries
+}
+const finishes = read<FinishDef>('decor/decor.finishes')
+const pieces = read<PieceDef>('decor/decor.pieces')
+const piece = (id: string) => pieces.find((p) => p.id === id)!
+const set = pieces.filter((p) => p.parts)
+
+const COUNT: Record<string, number> = {
+  'decor:bed': 120,
+  'decor:table': 144,
+  'decor:coffee_table': 144,
+  'decor:stool': 144,
+  'decor:bar_stool': 144,
+  'decor:chest': 48,
+  'decor:casket': 48,
+  'decor:table_lamp': 120,
+  'decor:floor_lamp': 120,
+}
+/** What islands already have. */
+const OLD: Record<string, string[]> = {
+  'decor:bed': ['mint', 'pink', 'blue', 'yellow'],
+  'decor:table': ['natural', 'dark', 'white'],
+  'decor:stool': ['natural', 'white', 'mint'],
+  'decor:chest': ['natural', 'dark', 'blue', 'pink'],
+  'decor:table_lamp': ['cream'],
+  'decor:floor_lamp': ['cream', 'pink', 'mint'],
+}
+
+describe('combinations of finishes', () => {
+  it('make 1032 things out of nine', () => {
+    expect(Object.fromEntries(set.map((p) => [p.id, expandVariants(p, finishes).length]))).toEqual(COUNT)
+    expect(Object.values(COUNT).reduce((a, b) => a + b)).toBe(1032)
+  })
+
+  it('keep the old variants, first and not as combinations', () => {
+    for (const [id, old] of Object.entries(OLD)) {
+      const all = expandVariants(piece(id), finishes)
+      expect(all.slice(0, old.length).map((v) => v.id)).toEqual(old)
+      expect(all.filter((v) => !v.combo).map((v) => v.id)).toEqual(old)
+    }
+  })
+
+  it('are each there once, with a valid id, a colour for both parts and for the parcel', () => {
+    for (const p of set) {
+      const all = expandVariants(p, finishes)
+      expect(new Set(all.map((v) => v.id)).size).toBe(all.length)
+      expect(new Set(all.map((v) => JSON.stringify([v.choice!.a, v.choice!.b]))).size).toBe(all.length)
+      for (const v of all) {
+        expect(`${p.id}_${v.id}`).toMatch(ID_PATTERN)
+        for (const key of ['a', 'b', 'p', 'P']) expect(v.palette[key], `${p.id} ${v.id} ${key}`).toBeTruthy()
+      }
+    }
+  })
+
+  it('are found by what each part is made of; an old one under its old id', () => {
+    const bed = { ...piece('decor:bed'), variants: expandVariants(piece('decor:bed'), finishes) }
+    expect(variantWith(bed, { a: 'oak', b: 'mint' })?.id).toBe('mint')
+    expect(variantWith(bed, { a: 'walnut', b: 'navy' })?.id).toBe('walnut_navy')
+    expect(variantWith(bed, { a: 'walnut', b: 'nothing' })).toBeUndefined()
+  })
+
+  it('leave pieces without parts as they are', () => {
+    const bench = piece('decor:bench')
+    expect(expandVariants(bench, finishes)).toBe(bench.variants)
+  })
+
+  it('are named in Russian and English', () => {
+    const keys = [...finishes.map(finishKey), ...set.map((p) => `dc.${p.id}`), ...set.flatMap((p) => p.parts!.map((x) => x.label))]
+    for (const lang of ['ru', 'en'] as const) {
+      locale.value = lang
+      expect(
+        keys.filter((k) => t(k) === k),
+        lang,
+      ).toEqual([])
+    }
+    locale.value = 'ru'
+  })
+})
+
+/** Answers anything with more of itself. */
+const nothing: never = new Proxy(function () {}, {
+  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
+  apply: () => nothing,
+}) as never
+beforeAll(() => void vi.stubGlobal('document', nothing)) // the glow of lamps is drawn on a canvas
+afterAll(() => void vi.unstubAllGlobals())
+
+/** The decor plugin over the real content. */
+function shop() {
+  const registries: Record<string, Registry<{ id: string }>> = {}
+  const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
+  const services: Record<string, unknown> = {}
+  const own: Record<string, unknown> = {
+    id: 'decor',
+    config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
+    createRegistry: registry,
+    registry,
+    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], has: (n: string) => n in services },
+    events: new EventBus<GameEvents>(),
+    hooks: new Hooks<GameHooks>(),
+  }
+  decor.setup!(new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : nothing) }) as unknown as PluginApi)
+  const fill = (name: string, list: Array<{ id: string }>) => list.forEach((e) => registry(name).register(e, 'content'))
+  fill('decor:finishes', finishes)
+  fill('decor:patterns', read('decor/decor.patterns'))
+  fill('decor:pieces', pieces)
+  return { items: registry('items') as unknown as Registry<ItemDef>, pieces: services['decor:pieces'] as DecorPieces }
+}
+
+describe('the set as items', () => {
+  it('has rare ones too, old and new, found by their id', () => {
+    const s = shop()
+    for (const [id, variant, pattern] of [
+      ['decor:bed_mint_rare_stars', 'mint', 'decor:stars'],
+      ['decor:bed_walnut_navy_rare_dots', 'walnut_navy', 'decor:dots'],
+    ] as const) {
+      expect(s.items.has(id)).toBe(true)
+      const of = s.pieces.of(id)!
+      expect([of.piece.id, of.variant.id, of.pattern?.id]).toEqual(['decor:bed', variant, pattern])
+      expect(s.pieces.itemId('decor:bed', variant, pattern)).toBe(id)
+    }
+  })
+
+  it('tags combinations apart from what the shop always had', () => {
+    const { items } = shop()
+    const tags = (id: string) => items.get(id)!.tags
+    expect(tags('decor:bed_mint')).toEqual(['decor:pieces'])
+    expect(tags('decor:bed_mint_rare_stars')).toEqual(['decor:pieces', 'decor:rare'])
+    expect(tags('decor:bed_walnut_navy')).toEqual(['decor:pieces', 'decor:combo'])
+    expect(tags('decor:bed_walnut_navy_rare_stars')).toEqual(['decor:pieces', 'decor:combo_rare'])
+  })
+
+  it('names a thing by what it is made of', () => {
+    const { items } = shop()
+    expect(items.get('decor:bed_walnut_navy')!.name).toBe('Кровать (орех · синяя ткань)')
+    expect(items.get('decor:bench_mint')!.name).toBe('Скамейка (мятная)')
+  })
+})
