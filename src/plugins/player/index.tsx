@@ -19,6 +19,7 @@ import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
 import { Footprints } from './footprints'
+import { Crowd } from './crowd'
 
 declare module '@sdk' {
   interface Components {
@@ -122,6 +123,13 @@ const Config = z.object({
   /** How quickly the body turns to face where it goes. */
   turnSpeed: z.number().min(1).max(40).default(10).meta({ label: 'turn speed', step: 0.5 }),
   radius: z.number().min(0.1).max(0.49).default(0.3).meta({ step: 0.01 }),
+  /** People are gone round: how wide they are (half, blocks), and how long one leans on them before squeezing past (s). */
+  people: z
+    .object({
+      radius: z.number().min(0).max(0.5).default(0.24).meta({ step: 0.01 }),
+      patience: z.number().min(0).max(10).default(0.6).meta({ label: 'patience (s)', step: 0.1 }),
+    })
+    .prefault({}),
   /** Found inside something solid: look this far (blocks) for a free spot, in rings this far apart. */
   unstickRange: z.number().min(0.5).max(6).default(2.5).meta({ label: 'unstick range', step: 0.1 }),
   /** No free spot that close: the nearest free cell anywhere, looked for at most this often (s). */
@@ -251,6 +259,17 @@ export default definePlugin({
       rescueAt = now + cfg.rescueEvery * 1000
       walker.rescue(body, Math.max(api.world.sizeX, api.world.sizeZ), sameFloor)
     }
+    const folk = api.entities.world.with('biped', 'transform', 'view')
+    const crowd = new Crowd()
+    /** Who is near enough to bump into (those one sees: at home, or hidden by a scene, they aren't here). */
+    const gather = (self: Entity) => {
+      const people = walker.people
+      for (const o of folk) {
+        if (o === self || o.player || !o.view.visible || Math.abs(o.transform.y - body.y) > 1.2) continue
+        if (Math.abs(o.transform.x - body.x) < 1.5 && Math.abs(o.transform.z - body.z) < 1.5) people.add(o.transform.x, o.transform.z, cfg.people.radius)
+      }
+      crowd.settle(people, body.x, body.z, cfg.radius)
+    }
     /** Feet on the ground: up and down its steps, or falling to it. */
     const settle = (p: NonNullable<Entity['player']>, dt: number) => {
       const floor = walker.floorAt(body.x, body.z)
@@ -366,8 +385,11 @@ export default definePlugin({
           body.x = t.x
           body.y = t.y
           body.z = t.z
+          walker.people.clear()
           // something where the player stands (set down on them, grown there): step out first
           if (walker.inside(body.x, body.z) >= cfg.radius && !walker.clear(body, cfg.unstickRange, cfg.unstickStep)) rescue()
+          // (a scene that walks the player by the hand minds whom it walks them past)
+          if (!st.walkGait) gather(e)
           walker.move(body, p.vx * dt, p.vz * dt)
           settle(p, dt)
           // Velocity that actually happened (so walking into a wall doesn't keep the legs running).
@@ -377,7 +399,9 @@ export default definePlugin({
           t.y = body.y
           t.z = body.z
 
-          const hs = Math.hypot(realVx, realVz)
+          // (eased out of something, or made way for someone: that isn't walking)
+          const hs = Math.hypot(p.vx, p.vz) > 0.05 ? Math.hypot(realVx, realVz) : 0
+          crowd.walked(walker.people, Math.hypot(tx, tz), hs, dt, cfg.people.patience)
           const moved = gaitOf(hs, cfg.sneakSpeed, cfg.walkSpeed)
           if (p.gait !== moved) p.gait = moved
           // Give up a click-walk that can't make progress (blocked by something new).

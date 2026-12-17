@@ -665,7 +665,7 @@
   // painted by zones: a frame, planks, top · b quilt, shade, legs, fittings · c linen ('own': as in the picture)
   { id: 'decor:chest', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 14, paint: { pattern: 'a' } } },
   { id: 'decor:casket', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 7, paint: { pattern: 'a' } } },
-  { id: 'decor:bed', scale: 0.0625, palette: { a: 'own', b: '#9fd8c4', c: '#fff6ea' }, mesh: { file: 'decor:furniture', node: 'bed', lod: 'bed_lod', size: 16, paint: { pattern: 'b' } } },
+  { id: 'decor:bed', scale: 0.0625, palette: { a: 'own', b: '#9fd8c4', c: '#fff6ea' }, mesh: { file: 'decor:furniture', node: 'bed', lod: 'bed_lod', size: 30, longer: { from: 0.4, to: 0.85, by: 2.4 }, paint: { pattern: 'b' } } },
   { id: 'decor:table', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'table', lod: 'table_lod', size: 16, paint: { pattern: 'a' } } },
   { id: 'decor:coffee_table', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'coffee_table', lod: 'coffee_table_lod', size: 16, paint: { pattern: 'a' } } },
   { id: 'decor:stool', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'stool', lod: 'stool_lod', size: 10, paint: { pattern: 'a' } } },
@@ -676,7 +676,7 @@
   { id: 'decor:rocking_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'rocking_chair', lod: 'rocking_chair_lod', size: 19, paint: { pattern: 'b' } } },
   { id: 'decor:hearth_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'hearth_chair', lod: 'hearth_chair_lod', size: 17, paint: { pattern: 'b' } } },
   { id: 'decor:cloud_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'cloud_chair', lod: 'cloud_chair_lod', size: 15, paint: { pattern: 'b' } } },
-  { id: 'decor:wide_bed', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'wide_bed', lod: 'wide_bed_lod', size: 17, paint: { pattern: 'b' } } },
+  { id: 'decor:wide_bed', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'wide_bed', lod: 'wide_bed_lod', size: 31, paint: { pattern: 'b' } } },
   { id: 'decor:pouf', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'pouf', lod: 'pouf_lod', size: 10, paint: { pattern: 'b' } } },
   { id: 'decor:mushroom_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'mushroom_lamp', lod: 'mushroom_lamp_lod', size: 9, paint: { pattern: 'b', glow: 'b' } } },
   { id: 'decor:sideboard', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'sideboard', lod: 'sideboard_lod', size: 16, paint: { pattern: 'a' } } },

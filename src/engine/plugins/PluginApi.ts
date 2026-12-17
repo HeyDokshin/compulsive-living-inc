@@ -1,4 +1,5 @@
 import type { WorldGenContext } from '../world/WorldGen'
+import type { StillThing } from '../models/still'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -139,6 +140,10 @@ export interface PluginApi {
       places: ReadonlyArray<{ x: number; y: number; z: number; rotY?: number; scale?: number }>,
       opts?: { palette?: Record<string, string> },
     ): THREE.Object3D
+    /** Different things standing still (a room's dressing), drawn together: one draw per material however many
+     * models — the things of a `mesh` pack share one. Places in world units; `rotX` leans a thing back or forth
+     * before it is turned. Not added to the scene; call `obj.userData.dispose()` when you throw it away. */
+    still(things: readonly StillThing[]): THREE.Object3D
     /** The animations of a skinned glTF character's view (a rig model with `skin`), or null for other views
      * (or while the file loads: then the clips it is asked for start once it is there). */
     skinned(view: THREE.Object3D): SkinnedAnim | null

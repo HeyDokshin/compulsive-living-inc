@@ -67,6 +67,9 @@ export class MeshLibrary {
     const mesh = scene.getObjectByName(spec.node) as Mesh | undefined
     if (!mesh?.isMesh) throw new Error(`no mesh "${spec.node}" in "${spec.file}"`)
     const geometry = plainGeometry(mesh)
+    const ends = new Box3().setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute)
+    const shaped = (g: BufferGeometry) => (spec.longer ? longer(g, ends.min.z, ends.max.z, spec.longer) : g)
+    shaped(geometry)
     const box = new Box3().setFromBufferAttribute(geometry.getAttribute('position') as BufferAttribute)
     const size = box.getSize(new Vector3())
     const k = spec.size / Math.max(1e-6, size.x, size.y, size.z)
@@ -74,7 +77,7 @@ export class MeshLibrary {
     geometry.applyMatrix4(fit)
     const far = spec.lod ? (scene.getObjectByName(spec.lod) as Mesh | undefined) : undefined
     if (spec.lod && !far?.isMesh) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
-    const lod = far && plainGeometry(far).applyMatrix4(fit)
+    const lod = far && shaped(plainGeometry(far)).applyMatrix4(fit)
     const src = mesh.material as MeshStandardMaterial
     const mask = src.roughnessMap
     if (spec.paint && !mask) throw new Error(`no mask of zones in "${spec.file}"`)
@@ -180,6 +183,19 @@ const LEAF_FRAGMENT = `
   diffuseColor.rgb = mix(own, turned, leaf);
 }
 `
+
+/** Where a point at `z` of a thing lying from `z0` to `z1` goes when its middle part is drawn longer. */
+export function longerAt(z: number, z0: number, z1: number, part: { from: number; to: number; by: number }): number {
+  const a = z0 + (z1 - z0) * part.from
+  const b = z0 + (z1 - z0) * part.to
+  return z + (Math.min(b, Math.max(a, z)) - a) * (part.by - 1)
+}
+
+function longer(g: BufferGeometry, z0: number, z1: number, part: { from: number; to: number; by: number }): BufferGeometry {
+  const at = g.getAttribute('position') as BufferAttribute
+  for (let i = 0; i < at.count; i++) at.setZ(i, longerAt(at.getZ(i), z0, z1, part))
+  return g
+}
 
 /** A copy with plain float attributes (files pack them into small integers), where its node puts it. */
 function plainGeometry(mesh: Mesh): BufferGeometry {

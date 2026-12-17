@@ -27,6 +27,8 @@
       },
       // something in the hand: the forearm up in front
       hold: { upper_armR: [-12, 0, 0], forearmR: [-52, 0, 0] },
+      // both hands on something in front, leaning to it
+      grab: { spine001: [7, 0, 0], spine002: [7, 0, 0], spine005: [-10, 0, 0], upper_armR: [-62, 0, 10], forearmR: [-18, 0, 0], upper_armL: [-62, 0, -10], forearmL: [-18, 0, 0] },
       // what the file has no clips of, by hand (everyone on this skeleton moves so)
       moves: {
         // over the shoulder, down, a breath, back

@@ -1,0 +1,20 @@
+// How the goods stand in Тоша's shop: the first rule that fits a thing (by `order`) shows it.
+// as: 'thing' — its own model, made to fit `size` (blocks: across, up, deep; at most `most` times bigger than it is);
+//     'packets' — a packet with a picture on it (the item's `pictures`); 'roll' — a sheet of wallpaper from its roll;
+//     'board' — a sample of a floor or a path. stand: what it stands on, `top` — how high that holds it, `out` — how
+//     far in front of the stand's middle. lean: degrees, 90 lays it down. turn: degrees round. flat: only things much
+//     wider than they are high. pattern: repeats of the picture in a block.
+{
+  entries: [
+    { id: 'shop:show_flower_seeds', tag: '#garden:seeds', as: 'packets', stand: 'shop:show_box', order: 10 },
+    { id: 'shop:show_farm_seeds', tag: '#farm:seeds', as: 'packets', stand: 'shop:show_box', order: 11 },
+    { id: 'shop:show_wallpaper', tag: '#house:wallpapers', as: 'roll', stand: 'shop:show_easel', top: 0.065, out: 0.075, lean: -16, size: [0.46, 0.46, 0.05], pattern: 1.3, order: 20 },
+    { id: 'shop:show_floor', tag: '#house:floorings', as: 'board', stand: 'shop:show_easel', top: 0.065, out: 0.075, lean: -16, size: [0.46, 0.42, 0.04], pattern: 1.3, order: 21 },
+    { id: 'shop:show_path', tag: '#landscaping:paths', as: 'board', stand: 'shop:show_easel', top: 0.065, out: 0.075, lean: -16, size: [0.46, 0.42, 0.06], pattern: 1.3, order: 22 },
+    { id: 'shop:show_card', tag: '#crafting:cards', as: 'thing', stand: 'shop:show_easel', top: 0.065, out: 0.06, lean: 74, size: [0.5, 0.45, 0.3], most: 1.2, order: 30 },
+    { id: 'shop:show_tool', tag: '#core:tools', as: 'thing', stand: 'shop:show_cloth', top: 0.014, lean: 90, turn: 62, size: [0.5, 0.3, 0.75], most: 1.1, order: 40 },
+    { id: 'shop:show_sapling', tag: '#nature:saplings', as: 'thing', stand: 'shop:show_tray', top: 0.03, size: [0.66, 0.84, 0.6], most: 1.5, order: 50 },
+    { id: 'shop:show_flat', flat: true, as: 'thing', stand: 'shop:show_easel', top: 0.065, out: 0.06, lean: 74, size: [0.66, 0.58, 0.3], most: 1.4, order: 80 },
+    { id: 'shop:show_thing', as: 'thing', stand: 'shop:show_stump', top: 0.074, size: [0.74, 0.86, 0.7], most: 1.5, order: 100 },
+  ],
+}

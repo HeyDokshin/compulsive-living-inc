@@ -93,6 +93,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       voxelModel: (id, opts) => game.modelLibrary.createVoxel(id, opts),
       skinned: (view) => (view.userData.skinned as SkinnedAnim | undefined) ?? null,
       instanced: (id, places, opts) => game.modelLibrary.createInstanced(id, places, opts),
+      still: (things) => game.modelLibrary.createStill(things),
       setCover: (c) => {
         const u = terrainUniforms
         if (c.snow !== undefined) u.uSnow.value = Math.max(0, Math.min(1, c.snow))

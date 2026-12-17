@@ -394,6 +394,8 @@ export default definePlugin({
         for (const e of heldViews) {
           const id = heldItem(e.inventory)
           const h = holders.get(e.view) ?? { id: null }
+          // both hands are on something else
+          if (h.obj) h.obj.visible = !e.biped?.grip
           if (h.id === id && (h.obj || !id)) {
             if (h.obj && id) h.obj.rotation.x += (tiltOf(e, id) - h.obj.rotation.x) * (1 - Math.exp(-dt / cfg.heldTurn))
             continue

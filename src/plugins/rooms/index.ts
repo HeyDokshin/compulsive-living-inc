@@ -643,7 +643,8 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     glass[2]!.position.addScaledVector(new T.Vector3(inward[0], 0, inward[1]), 0.004)
     // the pool of light on the floor and the slanted beam that falls to it
     const depth = 2.3
-    const poolGeo = new T.PlaneGeometry(width + 0.5, depth).rotateX(-Math.PI / 2)
+    // (in pieces a block long: it bends with the world as the floor under it does)
+    const poolGeo = new T.PlaneGeometry(width + 0.5, depth, Math.ceil(width * 2), Math.ceil(depth * 2)).rotateX(-Math.PI / 2)
     disposables.push(poolGeo)
     const pool = new T.Mesh(poolGeo, poolMat)
     pool.position.set((ax ? mid : run.plane) + inward[0] * (depth / 2 + 0.25), Y + 0.006, (ax ? run.plane : mid) + inward[1] * (depth / 2 + 0.25))

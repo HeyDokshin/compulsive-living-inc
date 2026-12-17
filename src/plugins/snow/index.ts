@@ -1,13 +1,11 @@
 /**
- * Snow to shovel: with the shovel in hand a cell of it is cleared, and stays clear until more falls.
- * Under snow the ground can't be dug: the big shovel asks to clear it first. What is cleared is a map
- * of the island (a byte a column) the engine draws the snow by; saved with the island.
+ * Snow to shovel: it never stands in a shovel's way. What is dug or cut takes the snow on it along; where there is
+ * nothing to dig (a path, rock) the small shovel clears the snow itself. A cleared cell stays clear until more falls.
+ * What is cleared is a map of the island (a byte a column) the engine draws the snow by; saved with the island.
  */
-import { definePlugin, z, type InteractionDef } from '@sdk'
+import { definePlugin, z } from '@sdk'
 
 const Config = z.object({
-  /** Snow thinner than this (blocks) is nothing to shovel. */
-  least: z.number().min(0).max(1).default(0.08).meta({ label: 'least snow', step: 0.01 }),
   /** Cells beside a cleared one whose snow is nowhere thicker than this (blocks) are cleared with it. */
   rim: z.number().min(0).max(1).default(0.16).meta({ label: 'rim goes too', step: 0.01 }),
   /** Snow on the edge of a drop goes with the cell cleared beside it. */
@@ -19,11 +17,13 @@ const Config = z.object({
 })
 
 const BARE = 255
+/** What opens the ground: the snow on the cell goes with it. */
+const DIGS = new Set(['landscaping:hole', 'landscaping:lower', 'nature:dig_spot', 'treasure:dig'])
 
 export default definePlugin({
   id: 'snow',
   version: '0.1.0',
-  description: 'Снег: расчищать лопатой, чтобы копать под ним',
+  description: 'Снег: сходит с того, что копают; с дорожек его сгребает лопата',
   dependsOn: ['items', 'tools'],
   optionalDependsOn: ['seasons'],
 
@@ -79,11 +79,11 @@ export default definePlugin({
       const low = (nx: number, nz: number) => api.world.surfaceY(nx, nz) < y
       return low(x - 1, z) || low(x + 1, z) || low(x, z - 1) || low(x, z + 1)
     }
-    const deep = (x: number, z: number) => api.interiors.outdoors && api.render.snowDepth(x + 0.5, z + 0.5) >= cfg.least
     api.registry('interactions').register({
       id: 'snow:clear',
       tool: '#core:shovels',
-      priority: 35,
+      // after anything there is to dig, before "can't dig here"
+      priority: 0,
       label: 'Расчистить снег',
       sound: 'core:dig',
       particles: 'core:dust',
@@ -103,23 +103,13 @@ export default definePlugin({
       },
     })
     api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (id !== 'landscaping:hole' || api.render.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
+      if (!DIGS.has(id) || api.render.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
       const { sizeX, sizeZ } = api.world
       for (let z = Math.max(0, ctx.z - 1); z <= Math.min(sizeZ - 1, ctx.z + 1); z++)
         for (let x = Math.max(0, ctx.x - 1); x <= Math.min(sizeX - 1, ctx.x + 1); x++)
           gone[x + z * sizeX] = Math.max(gone[x + z * sizeX]!, Math.round(cfg.trodden * BARE))
+      clear(ctx.x, ctx.z)
       api.render.snowGoneChanged()
-    })
-    // the big shovel on snow: nothing but a word about it
-    const first: InteractionDef = {
-      id: 'snow:first',
-      label: 'Сначала расчистите снег',
-      idle: true,
-      run: () => api.ui.toast('Под снегом не копается: расчистите его обычной лопатой.'),
-    }
-    api.hooks.tap('interaction:resolve', (found, ctx) => {
-      if (!found || !ctx.held || !api.registry('items').isTagged(ctx.held, '#core:big_shovels') || !deep(ctx.x, ctx.z)) return found
-      return ctx.button === 'secondary' ? null : first
     })
   },
 })

@@ -37,7 +37,7 @@ export class EntityRenderer {
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
   /** Things drawn away from where they are (a fruit on its way down). */
-  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number }>()
+  private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number; wasX: number; wasZ: number }>()
   private boxGeometries = new Map<string, BoxGeometry>()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
   private silhouetteMaterials = new Map<string, MeshBasicMaterial>()
@@ -81,6 +81,11 @@ export class EntityRenderer {
       const p = this.prev.get(e)
       if (p) Object.assign(p, e.transform)
       else this.prev.set(e, { ...e.transform })
+      const off = this.offsets.get(e)
+      if (off) {
+        off.wasX = off.x
+        off.wasZ = off.z
+      }
     }
   }
 
@@ -158,7 +163,7 @@ export class EntityRenderer {
       const off = this.offsets.get(e)
       if (view) {
         if (off) {
-          view.position.set(x + off.x, y + off.y, z + off.z)
+          view.position.set(x + lerp(off.wasX, off.x, a), y + off.y, z + lerp(off.wasZ, off.z, a))
           view.rotation.z = off.roll
         } else view.position.set(x, y, z)
         const was = view.userData.yaw as number | undefined
@@ -277,7 +282,7 @@ export class EntityRenderer {
       was.y = y
       was.z = z
       was.roll = roll
-    } else this.offsets.set(e, { x, y, z, roll })
+    } else this.offsets.set(e, { x, y, z, roll, wasX: 0, wasZ: 0 })
   }
 
   /** Recreate one entity's view (its `model` changed, e.g. new clothes). */

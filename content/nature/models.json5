@@ -120,7 +120,6 @@
     gloss: { w: 0.05, l: 0.06 },
     fabric: { keys: { w: 'core:bark', l: 'core:leaves' }, tile: 3.5, strength: 0.3, always: true },
     softNormals: 0.5,
-    layers: [['ww', 'll']],
   },
   // Boulder — hit with a shovel or an axe
   {

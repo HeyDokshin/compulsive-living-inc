@@ -115,6 +115,19 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
   // the two stand at talking distance: the player steps up to Капа (or back), never into her
   await talking(page, 'welcome')
+  // …and then stands: once two systems pulled at them, and they ran on the spot all through it
+  await page.waitForTimeout(3000)
+  const legs = await page.evaluate(async () => {
+    const p = [...game.entities.world.with('player', 'transform')][0] as unknown as { transform: { x: number; z: number }; biped: { speed: number } }
+    const was = { ...p.transform }
+    let most = 0
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 50))
+      most = Math.max(most, p.biped.speed, Math.hypot(p.transform.x - was.x, p.transform.z - was.z))
+    }
+    return most
+  })
+  expect(legs).toBeLessThan(0.02)
   await page.locator('.cl-scene-skip').click({ timeout: WAIT })
   await playing(page, null)
 

@@ -39,6 +39,7 @@ import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryD
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { leafMaterial, MeshLibrary, type MeshModel } from './MeshLibrary'
+import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 
 const log = createLogger('models')
@@ -200,6 +201,49 @@ export class ModelLibrary {
       mesh.receiveShadow = true
       meshes.push(mesh)
       group.add(mesh)
+    })
+    return group
+  }
+
+  /**
+   * Different things standing still, drawn together: one draw per material, however many models (the things of
+   * a `mesh` pack share one). Comes in when all of them are loaded. `dispose()` on the returned object's userData.
+   */
+  createStill(things: readonly StillThing[]): Object3D {
+    const group = new Group()
+    const merged: BufferGeometry[] = []
+    let gone = false
+    group.userData.dispose = () => {
+      gone = true
+      for (const g of merged) g.dispose()
+      merged.length = 0
+      group.clear()
+    }
+    const ids = [...new Set(things.map((t) => t.model))]
+    void Promise.all(
+      ids.map((id) => {
+        const def = this.defOf(id)
+        if (!def) log.warn(`unknown model "${id}"`)
+        return def && this.load(id, def)
+      }),
+    ).then(() => {
+      if (gone) return
+      const byMaterial = new Map<Material, StillPart[]>()
+      for (const t of things)
+        this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => {
+          const parts = byMaterial.get(material)
+          const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
+          if (parts) parts.push(part)
+          else byMaterial.set(material, [part])
+        })
+      for (const [material, parts] of byMaterial) {
+        const geo = mergeStill(parts)
+        merged.push(geo)
+        const mesh = new Mesh(geo, material)
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        group.add(mesh)
+      }
     })
     return group
   }

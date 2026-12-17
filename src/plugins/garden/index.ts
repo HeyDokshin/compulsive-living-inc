@@ -99,6 +99,7 @@ export default definePlugin({
             name: `Семена: ${s.name.toLowerCase()}`,
             stack: 10,
             model: 'garden:seeds',
+            pictures: flowerItem(s, s.base[0]!),
             tags: ['garden:seeds'],
             price: 40,
             held: { tilt: 0, scale: 1 },

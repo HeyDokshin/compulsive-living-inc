@@ -817,7 +817,20 @@ export default definePlugin({
       // the player steps up to her, on the room's side of her (by the door the other side is the wall)
       const room = api.interiors.area('shop:room')
       const side = tosha && tosha.position.z > room.z + room.d / 2 ? -1 : 1
-      const spots: Record<string, { x: number; z: number }> = tosha ? { counter: { x: tosha.position.x, z: tosha.position.z + cfg.counterGap * side } } : {}
+      const spots: Record<string, { x: number; z: number }> = {}
+      if (tosha) {
+        const { x, y, z } = tosha.position
+        const gap = cfg.counterGap
+        const clear = (px: number, pz: number) => api.world.getBlock(Math.floor(px), Math.floor(y), Math.floor(pz)) === 'air'
+        // furniture on that side of her: beside her then, on the side the player is already on
+        const beside = (player()?.transform?.x ?? x) < x ? -1 : 1
+        const tries = [
+          { x, z: z + gap * side },
+          { x: x + gap * beside, z },
+          { x: x - gap * beside, z },
+        ]
+        spots.counter = tries.find((t) => clear(t.x, t.z)) ?? tries[0]!
+      }
       const res = await scenes().play('onboarding:kit', { actors: tosha ? { tosha } : {}, spots, actions: { give } })
       if (!alive) return
       if (giving) {
