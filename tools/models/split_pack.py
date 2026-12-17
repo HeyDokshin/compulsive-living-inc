@@ -9,7 +9,8 @@
 #   and stray paint on a tree), normals? (true: also bake the fine relief of the pack into a normal map),
 #   even? (true: every thing gets as fine a picture, however big it is in the pack; { name: share } for some
 #   less), cage? (how far from the light copy the original is looked for, a share of its size), quality?
-#   (of the pictures, 85), trees? (true: print where each stands and where fruit can hang), things: { name: [a0, a1, b0, b1, triangles] } }. A loose piece belongs
+#   (of the pictures, 85), weld? ({ name: distance }: join points this near first — loose blades that won't
+#   thin out otherwise), bright? ({ name: times }: paint it lighter), trees? (true: print where each stands and where fruit can hang), things: { name: [a0, a1, b0, b1, triangles] } }. A loose piece belongs
 #   to the thing whose region its middle is in; the others are left out.
 import json
 import sys
@@ -146,6 +147,11 @@ for n, parts in groups.items():
     low.name = n
     bpy.context.scene.collection.objects.link(low)
     only(low)
+    if n in C.get('weld', {}):
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.remove_doubles(threshold=C['weld'][n])
+        bpy.ops.object.mode_set(mode='OBJECT')
     target = C['things'][n][4]
     tris = sum(len(p.vertices) - 2 for p in low.data.polygons)
     if tris > target:
@@ -230,6 +236,11 @@ elif C['bake']:
         b.max_ray_distance = size * C.get('cage', 0.06) * 2.5
         for h in highs.values():
             h.hide_render = h is not highs[n]
+        if n in C.get('bright', {}):
+            m2 = flat(picture)
+            next(x for x in m2.node_tree.nodes if x.type == 'EMISSION').inputs['Strength'].default_value = C['bright'][n]
+            highs[n].data.materials.clear()
+            highs[n].data.materials.append(m2)
         if n in C.get('clean', {}):
             highs[n].data.materials.clear()
             highs[n].data.materials.append(cleaned(picture, C['clean'][n]))

@@ -13,7 +13,7 @@
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
 import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
-import { cellsOf, growMeadow, hash, Kind, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
+import { cellsOf, growMeadow, hash, Kind, kindOf, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
 import {
   bloomShape,
@@ -69,7 +69,25 @@ const Config = z.object({
   stone: z.object({ root: color().default('#8c8880'), tip: color().default('#d4cfc4') }).prefault({}),
   shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
   reed: z.object({ root: color().default('#5e8b46'), tip: color().default('#bfcc7e'), head: color().default('#7a4a2b') }).prefault({}),
-  lily: z.object({ root: color().default('#4c944c'), tip: color().default('#8dc870') }).prefault({}),
+  lily: z
+    .object({
+      root: color().default('#4c944c'),
+      tip: color().default('#8dc870'),
+      /** Models they look like, and how many of them (neighbours in the list) float in one place. */
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:lily_raft',
+          'meadow:lily_pad',
+          'meadow:lily_bloom',
+          'meadow:lily_round',
+          'meadow:lily_wide',
+          'meadow:lily_buds',
+          'meadow:lily_double',
+        ]),
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+    })
+    .prefault({}),
   /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
   bushes: z
     .object({
@@ -82,7 +100,22 @@ const Config = z.object({
       alt: color().default('#b7cf68'),
       sway: z.number().min(0).max(0.3).default(0.025).meta({ step: 0.005 }),
       /** Models they look like (`mesh` ones; one each by chance). Empty: the drawn shape. */
-      models: z.array(z.string()).default(['meadow:shrub', 'meadow:shrub_small', 'meadow:hosta', 'meadow:rosette']),
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:shrub',
+          'meadow:camellia',
+          'meadow:hosta',
+          'meadow:topiary',
+          'meadow:shrub_small',
+          'meadow:dracaena',
+          'meadow:jasmine',
+          'meadow:rosette',
+          'meadow:sagebrush',
+          'meadow:bromeliad',
+        ]),
+      /** How many of them (neighbours in the list) grow in one place (a `region`). */
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
     })
     .prefault({}),
   /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
@@ -91,12 +124,27 @@ const Config = z.object({
       share: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
       per: z.number().min(0).max(5).default(1.7).meta({ step: 0.1 }),
       mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
+      /** How far the mixed ones stray from the patch's own (a share of the list). */
+      stray: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
       height: z.number().min(0.05).max(0.8).default(0.22).meta({ step: 0.01 }),
       stem: color().default('#6ca444'),
       leaf: color().default('#95ca64'),
       colors: z.array(color()).length(4).default(['#fcf8ee', '#ffd96a', '#f5a8c2', '#bfb0f2']),
       /** Models, in place of the four colours. */
-      models: z.array(z.string()).default(['meadow:primrose', 'meadow:buttercup', 'meadow:zinnia', 'meadow:lavender']),
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:primrose',
+          'meadow:rose',
+          'meadow:buttercup',
+          'meadow:orchid',
+          'meadow:zinnia',
+          'meadow:hibiscus',
+          'meadow:sunflower',
+          'meadow:lavender',
+          'meadow:starflower',
+          'meadow:strelitzia',
+        ]),
     })
     .prefault({}),
   /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
@@ -218,6 +266,7 @@ export default definePlugin({
           bloomShare: cfg.blooms.share,
           bloomPer: cfg.blooms.per,
           bloomMix: cfg.blooms.mix,
+          bloomStray: cfg.blooms.stray,
           turf: view.turfBlades > 0 ? throughYear(cfg.turf.year, date.month, date.day) : 0,
           plumes: throughYear(cfg.plumes.year, date.month, date.day),
         },
@@ -301,6 +350,7 @@ export default definePlugin({
       for (const [k, was] of fresh) fresh.set(k, 1 - tallness(was) / Math.max(0.01, tallness(growing.get(k) ?? 1)))
       view.morning()
     })
+    api.events.on('content:loaded', () => view.loadPacks())
     api.events.on('world:blockChanged', blockSoon)
     api.events.on('trails:changed', soon)
 
@@ -734,21 +784,21 @@ class MeadowView {
     this.loadPacks()
   }
 
-  /** The models plants look like, if the config's lists changed. */
-  private loadPacks(): void {
+  /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start). */
+  loadPacks(): void {
     const c = this.cfg
     const lists: Array<[Kind | 'weed', string[]]> = [
       [Kind.Bush, c.bushes.models],
       [Kind.Bloom, c.blooms.models],
+      [Kind.Lily, c.lily.models],
       ['weed', c.weeds.models],
     ]
+    const models = this.api.registry('models')
+    for (const list of lists) list[1] = list[1].filter((id) => models.has(id))
     const key = JSON.stringify(lists)
     if (key === this.packKey) return
     this.packKey = key
-    const models = this.api.registry('models')
-    void Promise.all(
-      lists.map(async ([k, ids]) => [k, await Promise.all(ids.filter((id) => models.has(id)).map((id) => this.api.render.meshParts(id)))] as const),
-    ).then((all) => {
+    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.meshParts(id)))] as const)).then((all) => {
       if (key !== this.packKey) return
       this.clear()
       this.clearWeeds()
@@ -770,7 +820,7 @@ class MeadowView {
         for (const p of parts) {
           if (!p) continue
           let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.material(look, k !== Kind.Bush, p.map, k === Kind.Bush)))
+          if (!mat) mats.set(p.map, (mat = this.material(look, k === 'weed' || this.sinks(k), p.map, k === Kind.Bush)))
           variants.push({ geo: this.plant(p.geometry), mat })
         }
         if (variants.length) this.packs.set(k, variants)
@@ -858,9 +908,9 @@ class MeadowView {
     w.sway = wc.sway
     // models have their own colours; in autumn some of the greens turn
     for (const [k, l] of this.packLooks) {
-      l.alt.set(k !== Kind.Bloom && s === 'autumn' ? c.grassTip.autumn : '#ffffff')
+      l.alt.set(k !== Kind.Bloom && k !== Kind.Lily && s === 'autumn' ? c.grassTip.autumn : '#ffffff')
       l.altAmount = 0.8
-      l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : c.sway * 0.8
+      l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : k === Kind.Lily ? c.sway * 0.15 : c.sway * 0.8
     }
   }
 
@@ -899,15 +949,18 @@ class MeadowView {
       if (!n) continue
       const a = m.items[k]!
       // split dense meadow layers into 16×16 culled regions so off-screen flora is skipped completely
-      const split = k === Kind.Tuft || k === Kind.Bloom || k === Kind.Clover || k === Kind.Bush || k === Kind.Reed || k === Kind.Turf || k === Kind.Plume
+      const split = k !== Kind.Pebble && k !== Kind.Shell
       const variants = this.variants(k)
       const nv = variants.length
       const buckets = (split ? rx * rz : 1) * nv
       const per = new Int32Array(buckets)
-      const which = (i: number) =>
-        (split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0) * nv +
+      // bushes and lilies: only a few of their kinds in a region, each place its own (and fewer draws)
+      const few = k === Kind.Bush ? this.cfg.bushes.kinds : k === Kind.Lily ? this.cfg.lily.kinds : nv
+      const which = (i: number) => {
+        const at = split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0
         // which model: by the tint (a flower patch is mostly of one kind)
-        Math.min(nv - 1, Math.floor(a[i * STRIDE + 5]! * nv))
+        return at * nv + kindOf(a[i * STRIDE + 5]!, nv, few, at, this.api.world.seed)
+      }
       for (let i = 0; i < n; i++) per[which(i)]!++
       const meshes: InstancedMesh[] = []
       for (let b = 0; b < buckets; b++)

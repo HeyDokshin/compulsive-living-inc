@@ -77,6 +77,8 @@ export interface MeadowRules {
   bloomShare?: number
   bloomPer?: number
   bloomMix?: number
+  /** …and how far they stray from the patch's colour (0…1). */
+  bloomStray?: number
   /** Short grass all over the lawns (`Kind.Turf`): how tall it stands (a share of its height; 0 = none). */
   turf?: number
   /** The share of lawn cells whose grass has gone to seed. */
@@ -339,7 +341,8 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
               const hue = patch(x * 0.045 + 300, z * 0.045 + 17, seed)
               for (let k = 0; k < Math.min(n, 5); k++) {
                 const own = hash(x, z, 110 + k, seed)
-                const c = own < (r.bloomMix ?? 0.25) ? hash(x, z, 120 + k, seed) : hue
+                // (a few of the kinds next to the patch's own)
+                const c = own < (r.bloomMix ?? 0.25) ? Math.abs(hue + (hash(x, z, 120 + k, seed) - 0.5) * (r.bloomStray ?? 1)) : hue
                 push(
                   Kind.Bloom,
                   mid(box, 0, hash(x, z, 130 + k, seed)),
@@ -347,7 +350,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
                   mid(box, 2, hash(x, z, 140 + k, seed)),
                   hash(x, z, 150 + k, seed) * 6.283,
                   0.8 + 0.45 * hash(x, z, 160 + k, seed),
-                  Math.min(0.999, c),
+                  c < 1 ? c : 1.998 - c,
                 )
               }
             }
@@ -412,6 +415,12 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
       }
     }
   return m
+}
+
+/** Which of `n` kinds a plant is, by its tint: of `few` neighbouring ones, picked anew for each region `at`. */
+export function kindOf(tint: number, n: number, few: number, at: number, seed: number): number {
+  if (few >= n) return Math.min(n - 1, Math.floor(tint * n))
+  return (Math.floor(hash(at, 0, 190, seed) * n) + Math.min(few - 1, Math.floor(tint * few))) % n
 }
 
 /** What stands in each cell (`Took` flags; a shell counts as a stone), so it can be taken. Reuses `out` when it fits. */
