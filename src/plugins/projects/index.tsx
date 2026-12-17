@@ -398,6 +398,7 @@ export default definePlugin({
         icon: '🪧',
         label: t('pr.title'),
         order: 7,
+        always: true,
         places: () => {
           signs.length = 0
           for (const e of ours) {

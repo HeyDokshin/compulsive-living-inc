@@ -423,7 +423,9 @@ describe('the island and the trail', () => {
     }
   })
   it('is on the map and in the morning note until it is done', () => {
-    const mark = i.registry('minimap:marks').get('projects:sign') as unknown as { places(): unknown[] }
+    const mark = i.registry('minimap:marks').get('projects:sign') as unknown as { always?: boolean; places(): unknown[] }
+    // one is sent there: seen through the fog of a beach nobody has been to
+    expect(mark.always).toBe(true)
     const note = i.registry('daily:sections').get('projects:today') as unknown as { line(): { text: string } | null }
     expect(mark.places()).toHaveLength(1)
     const before = note.line()!.text

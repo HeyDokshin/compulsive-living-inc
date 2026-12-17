@@ -86,8 +86,21 @@ export function widen(route: readonly Cell[]): Cell[] {
     .filter((c) => !seen.has(key(c.x, c.z)) && seen.add(key(c.x, c.z)))
 }
 
-/** Cells that can be laid now: still sand, at the level of the first, nothing put on them since. */
+/** The height most of the cells lie at: one dug up or raised doesn't change it. */
+function levelOf(cells: readonly Cell[], shore: Shore): number | null {
+  const votes = new Map<number, number>()
+  let best: number | null = null
+  for (const c of cells) {
+    const y = shore.land(c.x, c.z)
+    if (y === null) continue
+    votes.set(y, (votes.get(y) ?? 0) + 1)
+    if (best === null || votes.get(y)! > votes.get(best)!) best = y
+  }
+  return best
+}
+
+/** Cells that can be laid now: still sand, at the trail's level, nothing put on them since. */
 export const layable = (cells: readonly Cell[], shore: Shore): Cell[] => {
-  const level = cells[0] && shore.land(cells[0].x, cells[0].z)
+  const level = levelOf(cells, shore)
   return cells.filter((c) => open(shore, c.x, c.z) && shore.land(c.x, c.z) === level)
 }

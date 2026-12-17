@@ -140,6 +140,13 @@ describe('the trail along the beach', () => {
     const step: Shore = { land: (_x, z) => (z ? 9 : 8), sand: () => true, free: () => true }
     expect(layable(wide, step).every((c) => c.z === 0)).toBe(true)
   })
+  it('is laid all the same when its first cell was dug up, raised or flooded', () => {
+    const route = Array.from({ length: 8 }, (_, x) => ({ x, z: 0 }))
+    for (const first of [7, 9, null]) {
+      const dug: Shore = { land: (x) => (x ? 8 : first), sand: () => true, free: (x) => x > 0 || first === 9 }
+      expect(layable(route, dug)).toEqual(route.slice(1))
+    }
+  })
   it('puts things beside the trail, where nothing stands', () => {
     const r = planRoute(beach, [{ x: 0, z: 1 }], 8)
     const on = new Set(r.map((c) => `${c.x},${c.z}`))
