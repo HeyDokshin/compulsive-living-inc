@@ -96,6 +96,7 @@ export default definePlugin({
             description: t('farm.seeds.about', { seasons: seasonsText(c.seasons) }),
             stack: 20,
             model: 'farm:seeds',
+            pictures: produceItem(c),
             tags: ['farm:seeds'],
             price: Math.max(10, Math.round(c.price * 0.5)),
             held: { tilt: 0, scale: 1 },

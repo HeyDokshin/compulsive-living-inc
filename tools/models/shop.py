@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
 The market stall (3 × 2 cells, 1/16 scale, front = +z) and its keeper — Тоша, a red panda in an
-apron (rig: body + head). The dressing of the shop's room. Crafting items too: recipe card, paint, bait.
+apron (rig: body + head). The dressing of the shop's room is in market.py. Crafting items too: recipe card, paint, bait.
 Writes content/shop/models.json5, content/shop/rigs.json5, content/crafting/models.json5.
 Run: python3 tools/models/shop.py
 """
 import json
 import math
 import os
+
+import market
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -164,152 +166,7 @@ rig = {'id': 'shop:keeper', 'scale': 0.0625, 'parts': [
     {'name': 'head', 'model': 'shop:keeper_head', 'pivot': [HW / 2 - hmin[0], 0, HD / 2 - hmin[2]], 'at': [0, BH - 1, 0.5], 'parent': 'body'},
 ]}
 
-# --- the dressing of the shop's room (placed by content/shop/shop.dressing.json5) ----------------------
-# Small families, recoloured by palettes. What stands on a shelf is at most 12 wide, 7 high, 6 deep.
-WOOD = {'p': '#b9804c', 'P': '#a26c3c', 'q': '#7c4f2e'}
-METAL = {'keys': {'m': 'core:metal'}, 'tile': 6, 'strength': 0.5, 'always': True}
-SOFT = {'subdiv': 1, 'smooth': 1, 'iso': 0.45}
-props = []
-
-
-def prop(name, g, palette, **extra):
-    props.append({'id': f'shop:{name}', 'scale': 0.0625, 'palette': palette, 'layers': g.layers(), **extra})
-
-
-# one cell of a wall shelf: a board on two brackets (the board's top is 4 voxels up)
-g = G().box(0, 15, 3, 3, 0, 5, lambda x, y, z: 'P' if z == 5 else 'p')
-for x in (2, 13):
-    g.box(x, x, 2, 2, 0, 4, 'q').box(x, x, 1, 1, 0, 2, 'q').set(x, 0, 0, 'q')
-prop('shelf', g, WOOD)
-
-# a slatted crate heaped with round things (f, F: their two shades, l: leaves)
-g = G().box(0, 11, 0, 0, 0, 5, 'P')
-for y in (1, 3):
-    g.box(0, 11, y, y, 0, 0, 'p').box(0, 11, y, y, 5, 5, 'p').box(0, 0, y, y, 1, 4, 'p').box(11, 11, y, y, 1, 4, 'p')
-for x in (0, 11):
-    for z in (0, 5):
-        g.box(x, x, 1, 4, z, z, 'q')
-g.box(1, 10, 1, 3, 1, 4, 'F')
-for i, x in enumerate((1, 4, 7, 9)):
-    g.box(x, x + 1, 4, 5, 1, 2, 'f' if i % 2 else 'F').box(x, x + 1, 4, 4, 3, 4, 'F' if i % 2 else 'f')
-for x in (3, 6, 8):
-    g.set(x, 5, 3, 'l')
-prop('crate', g, {**WOOD, 'f': '#e2503c', 'F': '#c93c30', 'l': '#6fa548'})
-
-# a basket of loaves
-g = G()
-for y in range(0, 4):
-    for x in range(10):
-        for z in range(6):
-            if x in (0, 9) or z in (0, 5) or y == 0:
-                g.set(x, y, z, 'w' if (x + y + z) % 2 else 'W')
-g.box(1, 8, 1, 3, 1, 4, 'W')
-for x in (1, 4, 7):
-    g.box(x, x + 1, 4, 5, 0, 4, 'b').set(x, 6, 1, 'B').set(x + 1, 6, 3, 'B')
-prop('loaves', g, {'w': '#c99a5c', 'W': '#a87840', 'b': '#d9984e', 'B': '#f0c987'})
-
-# jars of preserves and bottles, in rows
-g = G()
-for x, c in ((0, 'a'), (4, 'b'), (8, 'c')):
-    g.box(x, x + 2, 0, 3, 1, 3, c).box(x, x + 2, 4, 4, 1, 3, 'g').box(x, x + 2, 5, 5, 1, 3, 'k')
-prop('jars', g, {'a': '#d8483a', 'b': '#f0a637', 'c': '#8fae4a', 'g': '#f4ead8', 'k': '#c7a06a'})
-g = G()
-for i, c in enumerate('abca'):
-    x = i * 3
-    g.box(x, x + 1, 0, 3, 1, 2, c).box(x, x + 1, 1, 2, 3, 3, 'g').set(x, 4, 1, c).set(x, 5, 1, c).set(x, 6, 1, 'k')
-prop('bottles', g, {'a': '#4f8a5c', 'b': '#a4552f', 'c': '#7fb3b0', 'g': '#f4ead8', 'k': '#c7a06a'})
-
-# boxes of dry goods
-g = G().box(0, 2, 0, 5, 1, 4, 'a').box(4, 7, 0, 3, 0, 4, 'b').box(5, 7, 4, 5, 1, 3, 'c').box(9, 11, 0, 4, 1, 4, 'd')
-g.box(0, 2, 2, 3, 5, 5, 'g').box(5, 6, 1, 2, 5, 5, 'g').box(9, 11, 2, 2, 5, 5, 'g')
-prop('packets', g, {'a': '#c8604a', 'b': '#e3b65a', 'c': '#7ba57f', 'd': '#6f93ad', 'g': '#fbf1dd'})
-
-# an open sack (f: what is in it), a wheel of cheese with a slice out
-g = G()
-for y in range(0, 6):
-    r = 3.4 if 0 < y < 4 else 2.9
-    for x in range(7):
-        for z in range(6):
-            if math.hypot(x - 3, (z - 2.5) * 1.12) <= r:
-                g.set(x, y, z, 'f' if y == 5 and math.hypot(x - 3, z - 2.5) < 2 else 's')
-prop('sack', g, {'s': '#d9c097', 'f': '#f3e2b0'}, round=SOFT, fabric={'keys': {'s': 'core:canvas'}, 'tile': 4, 'strength': 0.6, 'always': True})
-g = G()
-for y in range(0, 4):
-    for x in range(8):
-        for z in range(6):
-            if math.hypot(x - 3.5, (z - 2.5) * 1.3) <= 3.9 and not (x > 4 and z > 3):
-                g.set(x, y, z, 'r' if math.hypot(x - 3.5, (z - 2.5) * 1.3) > 2.9 and y < 3 else 'y')
-prop('cheese', g, {'r': '#e0a03a', 'y': '#f6d275'})
-
-# hung on the wall: garlic, herbs, pans on a rail, the slate, flags, a string of bulbs (both 2 blocks long)
-g = G().box(2, 2, 9, 11, 0, 0, 's')
-for k, y in enumerate((0, 3, 6)):  # bulbs in pairs, each with its dry neck
-    for x in ((0, 3) if k % 2 == 0 else (1, 4)):
-        g.box(x, x + 1, y, y + 1, 1, 2, 'w').set(x, y, 2, 'W').set(x, y + 2, 1, 's')
-    g.box(2, 2, y, y + 2, 0, 0, 's')
-prop('garlic', g, {'s': '#a98a50', 'w': '#f3e6d6', 'W': '#d9b9c0'})
-g = G().box(2, 2, 6, 9, 0, 0, 's').box(1, 3, 4, 6, 0, 1, 'h').box(0, 4, 1, 3, 0, 2, 'h').box(1, 3, 0, 0, 0, 1, 'H')
-g.set(0, 2, 2, 'f').set(3, 1, 2, 'f').set(2, 4, 2, 'H')
-prop('herbs', g, {'s': '#b59a62', 'h': '#7d9a55', 'H': '#5f7d42', 'f': '#b79ac4'})
-g = G().box(0, 20, 11, 11, 0, 0, 'q')
-for x, r in ((2, 2), (9, 3), (17, 2)):
-    g.box(x, x, 2 * r, 10, 1, 1, 'q')
-    for dx in range(-r, r + 1):
-        for dy in range(-r, r + 1):
-            if math.hypot(dx, dy) <= r + 0.3:
-                g.set(x + dx, r + dy, 1, 'm').set(x + dx, r + dy, 2, 'm' if math.hypot(dx, dy) > r - 0.9 else 'k')
-prop('pans', g, {'q': '#5a4638', 'm': '#c47a4a', 'k': '#8f5232'}, fabric=METAL)
-g = G().box(0, 37, 0, 15, 0, 1, lambda x, y, z: 'q' if x in (0, 37) or y in (0, 15) else 'k')
-for x, y, w in ((8, 12, 21), (4, 9, 12), (4, 6, 9), (4, 3, 11)):
-    g.box(x, x + w, y, y, 2, 2, 'w')
-for y in (9, 6, 3):
-    g.box(20, 23, y, y, 2, 2, 'y')
-g.box(29, 33, 4, 7, 2, 2, 'r').box(30, 32, 8, 8, 2, 2, 'r').set(31, 9, 2, 'h').set(32, 10, 2, 'h')
-prop('slate', g, {'q': '#8a5a34', 'k': '#33403b', 'w': '#eef0e6', 'y': '#f3cf6a', 'r': '#e58a74', 'h': '#a9cf8f'})
-g = G()
-for x in range(32):
-    g.set(x, 5 - round(1.6 * math.sin(math.pi * (x + 0.5) / 32)), 0, 's')
-for i in range(6):
-    x = 1 + i * 5
-    top = 4 - round(1.6 * math.sin(math.pi * (x + 2) / 32))
-    g.box(x, x + 3, top, top, 0, 0, 'abc'[i % 3]).box(x, x + 3, top - 1, top - 1, 0, 0, 'abc'[i % 3]).box(x + 1, x + 2, top - 2, top - 2, 0, 0, 'abc'[i % 3])
-prop('flags', g, {'s': '#e9dcc4', 'a': '#d9614c', 'b': '#f0c25a', 'c': '#6fa48a'})
-g = G()
-for x in range(32):
-    g.set(x, 4 - round(1.8 * math.sin(math.pi * (x + 0.5) / 32)), 0, 's')
-for i in range(6):
-    x = 2 + i * 5
-    y = 4 - round(1.8 * math.sin(math.pi * (x + 0.5) / 32))
-    g.set(x, y - 1, 0, 'l').set(x + 1, y - 1, 0, 'l').set(x, y - 2, 0, 'l').set(x + 1, y - 2, 0, 'l')
-prop('bulbs', g, {'s': '#5c4636', 'l': '#ffdf9a'}, glow={'l': 1})
-g = G().box(0, 4, 0, 0, 0, 4, 'm').box(1, 3, 1, 4, 1, 3, 'l').box(0, 4, 5, 5, 0, 4, 'm').box(1, 3, 6, 6, 1, 3, 'm').box(2, 2, 7, 9, 2, 2, 'm')
-for x in (0, 4):
-    for z in (0, 4):
-        g.box(x, x, 1, 4, z, z, 'm')
-prop('lantern', g, {'m': '#5c4636', 'l': '#ffd98c'}, glow={'l': 1})
-
-# the checkout: scales, the till, paper bags
-g = G().box(1, 8, 0, 2, 1, 6, 'r').box(3, 6, 1, 1, 7, 7, 'w').box(4, 5, 3, 4, 3, 4, 'm').box(0, 9, 5, 5, 0, 7, 'm')
-for x in (0, 9):
-    g.box(x, x, 6, 6, 0, 7, 'm')
-g.box(2, 4, 6, 7, 2, 4, 'f').box(5, 7, 6, 7, 3, 5, 'f')
-prop('scales', g, {'r': '#c9503f', 'w': '#fbf4e4', 'm': '#d8b36a', 'f': '#e8a23c'}, fabric=METAL)
-g = G().box(0, 11, 0, 3, 0, 8, 'p').box(1, 10, 1, 2, 9, 9, 'P').set(5, 2, 10, 'm').set(6, 2, 10, 'm')
-for k in range(4):
-    g.box(1, 10, 4 + k, 4 + k, 0, 6 - k, 'm')
-for x in (2, 4, 6, 8):
-    g.set(x, 4, 7, 'w').set(x, 5, 6, 'w')
-g.box(2, 9, 8, 10, 1, 2, 'm').box(3, 8, 9, 9, 3, 3, 'w').box(12, 12, 4, 6, 3, 3, 'q').set(12, 7, 3, 'r')
-prop('till', g, {**WOOD, 'm': '#c89a4e', 'w': '#fff6e0', 'r': '#c9503f'}, fabric=METAL)
-g = G().box(0, 4, 0, 6, 0, 3, 'b').box(1, 3, 7, 7, 1, 2, 'B').box(6, 9, 0, 4, 1, 4, 'b').box(7, 8, 5, 6, 2, 3, 'h').box(1, 3, 2, 4, 4, 4, 'r')
-prop('bags', g, {'b': '#d2a972', 'B': '#b98e58', 'h': '#7fae56', 'r': '#c9503f'})
-
-# the island's posts and the woven runner by the door
-prop('post', G().box(0, 1, 0, 25, 0, 1, 'q'), WOOD)
-g = G().box(0, 63, 0, 0, 0, 19, lambda x, y, z: 'f' if x in (0, 63) else 'a' if z in (1, 2, 17, 18) else 'b' if (x // 4 + z // 4) % 2 else 'c')
-prop('runner', g, {'f': '#f1e2c4', 'a': '#b5523f', 'b': '#d98d5f', 'c': '#e6c38c'}, fabric={'keys': {'a': 'core:knit', 'b': 'core:knit', 'c': 'core:knit'}, 'tile': 4, 'strength': 0.6, 'always': True})
-
-write(os.path.join(ROOT, 'content', 'shop', 'models.json5'), [stall] + keeper_models + props, 'stall, keeper and the dressing of the room', SKINNED)
+write(os.path.join(ROOT, 'content', 'shop', 'models.json5'), [stall] + keeper_models, 'stall, keeper and the dressing of the room (market.py)', SKINNED + market.build(ROOT))
 with open(os.path.join(ROOT, 'content', 'shop', 'rigs.json5'), 'w') as f:
     f.write('// Generated by tools/models/shop.py — the shopkeeper.\n[\n')
     f.write(f"  {{ id: '{rig['id']}', scale: {rig['scale']}, round: {{ subdiv: 3, smooth: 2, iso: 0.42 }}, parts: [\n")

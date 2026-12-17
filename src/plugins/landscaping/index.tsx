@@ -14,6 +14,8 @@ export interface PathDef extends RegistryEntry {
   name: string
   block: string
   price: number
+  /** The surface of a sample of it (a `materials` id and its tint). */
+  look?: { material: string; color: string }
 }
 
 declare module '@sdk' {
@@ -85,7 +87,13 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const paths = api.createRegistry<PathDef>(
       'landscaping:paths',
-      z.looseObject({ id: z.string(), name: z.string(), block: z.string(), price: z.number().int().min(0).default(50) }) as never,
+      z.looseObject({
+        id: z.string(),
+        name: z.string(),
+        block: z.string(),
+        price: z.number().int().min(0).default(50),
+        look: z.object({ material: z.string(), color: z.string() }).optional(),
+      }) as never,
     )
     const inventory = () => api.services.get('items:inventory')
     /** The paths by their blocks. */

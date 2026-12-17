@@ -8,7 +8,7 @@ import { offline } from './offline'
 import { frame, gameUrl, NOISE, run, settled, skipLesson, WAIT, type G } from './walk'
 
 /** About 1.2 × what it cost when set (HEY-134, High). */
-const BUDGET = { calls: 220, triangles: 320_000 }
+const BUDGET = { calls: 220, triangles: 300_000 }
 const SHOP = 'shop:room'
 
 type Good = { id: string; price: number; left: number }

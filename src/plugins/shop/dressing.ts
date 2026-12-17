@@ -1,5 +1,5 @@
 /**
- * What dresses the shop's room: shelves high on the walls with things on them, the till, barrels, lights.
+ * What dresses the shop's room: counters and what is under them, crates, shelves on the walls, the till, lights.
  * Only looks — nothing here is for sale or in the way. Data in content/shop/shop.dressing.json5; a thing
  * on a wall goes out of sight with it when the wall is cut low towards the camera.
  */
@@ -15,6 +15,8 @@ export interface DressingDef extends RegistryEntry {
   model: string
   wall?: WallSide
   palette?: Record<string, string>
+  /** Stands by its wall, not on it: stays when the wall is cut low. */
+  stays: boolean
   /** Gives light (see the plugin's `lamps`). */
   lamp: boolean
   /** Lies flat on the floor: walked over. */
@@ -27,6 +29,7 @@ export const DressingSchema = z.object({
   model: z.string(),
   wall: z.enum(['north', 'south', 'west', 'east']).optional(),
   palette: z.record(z.string(), z.string()).optional(),
+  stays: z.boolean().default(false),
   lamp: z.boolean().default(false),
   flat: z.boolean().default(false),
   at: z.array(z.tuple([z.number(), z.number(), z.number()]).rest(z.number())).min(1),

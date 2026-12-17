@@ -9,6 +9,7 @@
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
+import { ShowSchema, type ShowDef } from './showing'
 import { makeKeeper, type Keeper } from './keeper'
 import { nextLevel, shelfCount, shelfPool } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
@@ -66,6 +67,7 @@ declare module '@sdk' {
     'shop:dialogue': DialogueDef
     'shop:levels': LevelDef
     'shop:dressing': DressingDef
+    'shop:display': ShowDef
   }
   interface Services {
     'shop:counter': Shop
@@ -98,8 +100,8 @@ const Config = z.object({
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
   /** The room's lanterns: their color, how bright by day and at midnight, how far they light (blocks). */
   lanternColor: z.string().default('#ffc27a').meta({ label: 'lantern color', color: true }),
-  lanternDay: z.number().min(0).max(4).default(0.6).meta({ label: 'lanterns by day', step: 0.05 }),
-  lanternNight: z.number().min(0).max(4).default(0.9).meta({ label: 'lanterns at night', step: 0.05 }),
+  lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
+  lanternNight: z.number().min(0).max(4).default(1.3).meta({ label: 'lanterns at night', step: 0.05 }),
   lanternReach: z.number().min(0.5).max(12).default(4).meta({ label: 'lantern reach', step: 0.1 }),
 })
 
@@ -139,6 +141,7 @@ export default definePlugin({
       }) as never,
     )
     const dressing = api.createRegistry<DressingDef>('shop:dressing', DressingSchema as never)
+    const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema as never)
     api.components.define('shopStall', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
     const inventory = () => api.services.get('items:inventory')
@@ -327,6 +330,7 @@ export default definePlugin({
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
       body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
       dressing,
+      showing,
       lamps: { color: cfg.lanternColor, day: cfg.lanternDay, night: cfg.lanternNight, reach: cfg.lanternReach },
       onCounter: () => void api.ui.open('shop:counter'),
       talking: () => talking,

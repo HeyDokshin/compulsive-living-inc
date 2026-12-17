@@ -8,8 +8,10 @@
 import type { Entity, PluginApi, ReadonlySignal, RegistryView, Services } from '@sdk'
 import { dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
 import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
-import { planShop, SHOP_D as D, SHOP_W as W, type ShopPlan } from './layout'
+import { Display } from './display'
+import { goodSpot, ISLAND_TOP, planShop, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'
+import type { ShowDef } from './showing'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
@@ -18,9 +20,9 @@ type Shell = ReturnType<Services['rooms:kit']['build']>
 export const SHOP_ROOM = 'shop:room'
 const FLOOR = 8
 const WALLS = 4
-const COUNTER_TOP = 1.05
-const SHELF_TOP = 1
-const TABLE_TOP = 0.9
+/** The island's whitewashed planks; the tops of the island and the till. */
+const PLANKS = { material: 'house:panel', color: '#e9dfca' }
+const TOP = { material: 'core:wood', color: '#d8b48a' }
 
 export interface ShopRoom {
   /** Into the shop (from the stall). */
@@ -42,6 +44,8 @@ export function setupShopRoom(
     body: { apart: number; radius: number }
     /** What dresses the room, and the light of its lanterns (by day and by night, how far). */
     dressing: RegistryView<DressingDef>
+    /** How goods are shown. */
+    showing: RegistryView<ShowDef>
     lamps: { color: string; day: number; night: number; reach: number }
     onCounter: () => void
     /** Тоша is talking (she nods). */
@@ -90,28 +94,27 @@ export function setupShopRoom(
       floorY: FLOOR + 1,
       height: WALLS,
       doors: [p.door],
-      windows: [
-        { x: p.x0, z: p.z0 + D - 3 },
-        { x: p.x0 + W - 1, z: p.z0 + D - 3 },
-      ],
+      windows: [p.z0 + D - 4, p.z0 + D - 3].flatMap((z) => [
+        { x: p.x0, z },
+        { x: p.x0 + W - 1, z },
+      ]),
       look: {
-        wall: { material: 'house:panel', color: '#efcfa2' },
-        wainscot: { material: 'house:panel', color: '#bd8556', height: 1.1 },
-        floor: { material: 'core:planks', color: '#fff0dc' },
-        trim: { material: 'core:wood', color: '#c4926a' },
-        door: { material: 'core:wood', color: '#d98f6a' },
-        curtain: { material: 'house:curtain', color: '#e8b08c' },
-        mat: { material: 'house:doormat', color: '#e8c39a' },
+        wall: { material: 'house:panel', color: '#cfa06c' },
+        wainscot: { material: 'house:panel', color: '#ad7d4e', height: 1.1 },
+        floor: { material: 'house:parquet', color: '#d6a674' },
+        trim: { material: 'core:wood', color: '#ad8a68' },
+        door: { material: 'core:wood', color: '#b9794f' },
+        curtain: { material: 'house:curtain', color: '#ecd9b8' },
+        mat: { material: 'house:doormat', color: '#d9b487' },
       },
       builtIns: [
-        { cells: p.shelves, body: { material: 'house:panel', color: '#cf9a68' }, top: { material: 'core:wood', color: '#ffe6c4' }, height: SHELF_TOP },
-        { cells: p.tables, body: { material: 'house:panel', color: '#a9bd90' }, top: { material: 'core:wood', color: '#ffe6c4' }, height: TABLE_TOP },
-        { cells: p.counter, body: { material: 'house:panel', color: '#b06e4c' }, top: { material: 'core:wood', color: '#dba56c' }, height: COUNTER_TOP },
+        { cells: p.tables, body: PLANKS, top: TOP, height: ISLAND_TOP },
+        { cells: p.counter, body: { material: 'house:panel', color: '#b5824f' }, top: TOP, height: TILL_TOP },
       ],
     })
   }
 
-  // --- what dresses it: rows of one thing are one draw; a wall's things go with the wall ----------------
+  // --- what dresses it: the things of a wall are drawn together and go with it ------------------------
   const dressed: Array<{ wall: WallSide | undefined; obj: Obj }> = []
   const lanterns: Array<{ wall: WallSide | undefined; x: number; y: number; z: number }> = []
   const lampColor = new T.Color()
@@ -126,15 +129,20 @@ export function setupShopRoom(
   const dress = () => {
     undress()
     const p = plan()
+    type Things = Parameters<PluginApi['render']['still']>[0][number][]
+    const by = new Map<WallSide | undefined, Things>()
     for (const def of opts.dressing.all()) {
-      const places = def.at.map((spot) => {
+      const wall = def.stays ? undefined : def.wall
+      const things = by.get(wall) ?? []
+      by.set(wall, things)
+      for (const spot of def.at) {
         const at = dressingPlace(def.wall, spot)
-        return { ...at, x: p.x0 + at.x, y: FLOOR + 1 + at.y, z: p.z0 + at.z }
-      })
-      const obj = api.render.add(api.render.instanced(def.model, places, { palette: def.palette }))
-      dressed.push({ wall: def.wall, obj })
-      if (def.lamp) for (const at of places) lanterns.push({ wall: def.wall, x: at.x, y: at.y + 0.2, z: at.z })
+        const thing = { ...at, model: def.model, palette: def.palette, x: p.x0 + at.x, y: FLOOR + 1 + at.y, z: p.z0 + at.z }
+        things.push(thing)
+        if (def.lamp) lanterns.push({ wall, x: thing.x, y: thing.y + 0.2, z: thing.z })
+      }
     }
+    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.still(things)) })
   }
   const showDressing = () => {
     const cam = api.render.camera
@@ -150,59 +158,31 @@ export function setupShopRoom(
   // --- the goods on display ------------------------------------------------------------------------
   const group = api.render.add(new T.Group())
   group.visible = false
+  const goodsView = new Display(api, opts.showing)
+  group.add(goodsView.object)
   /** What stands in each display cell (`x,z` → item id). */
   const shown = new Map<string, string>()
   let shownVersion = -1
-  /** Icon sprites of things without a model (their materials and textures are ours to free). */
-  const icons: Array<InstanceType<Three['SpriteMaterial']>> = []
-  /** Bumped each time the display is rebuilt: an icon that comes in late for an old one is dropped. */
-  let generation = 0
   const clearDisplay = () => {
-    generation++
-    group.clear()
+    goodsView.clear()
     shown.clear()
-    for (const m of icons) {
-      m.map?.dispose()
-      m.dispose()
-    }
-    icons.length = 0
   }
   const display = () => {
-    clearDisplay()
+    shown.clear()
     shownVersion = opts.version.value
     const p = plan()
     const slots = [...p.shelves, ...p.tables]
     // every good keeps its place all day: a sold-out one leaves its spot empty
     const goods = opts.shop.today().flatMap((s) => s.goods)
-    const items = api.registry('items')
-    goods.slice(0, slots.length).forEach((g, i) => {
-      if (g.left <= 0) return
+    const out: Parameters<Display['show']>[0][number][] = []
+    goods.slice(0, slots.length).forEach((good, i) => {
+      if (good.left <= 0) return
       const c = slots[i]!
-      const top = FLOOR + 1 + (p.tables.includes(c) ? TABLE_TOP : SHELF_TOP)
-      shown.set(`${c.x},${c.z}`, g.id)
-      const def = items.get(g.id)
-      const holder = new T.Group()
-      holder.position.set(c.x + 0.5, top, c.z + 0.5)
-      // turned to the middle of the room, a little each way
-      holder.rotation.y = Math.atan2(p.x0 + W / 2 - c.x, p.z0 + D / 2 - c.z) + Math.sin(i * 2.3) * 0.25
-      if (def?.model) holder.add(api.render.voxelModel(def.model, { palette: def.palette }))
-      else {
-        // no model (a wallpaper, a floor): its icon on a little stand
-        const gen = generation
-        void api.ui.itemIcon(g.id).then((url) => {
-          if (gen !== generation) return
-          const tex = new T.TextureLoader().load(url)
-          tex.colorSpace = T.SRGBColorSpace
-          const mat = new T.SpriteMaterial({ map: tex })
-          icons.push(mat)
-          const sprite = new T.Sprite(mat)
-          sprite.scale.setScalar(0.6)
-          sprite.position.y = 0.35
-          holder.add(sprite)
-        })
-      }
-      group.add(holder)
+      shown.set(`${c.x},${c.z}`, good.id)
+      const at = goodSpot(p, c)
+      out.push({ good, at: { ...at, y: FLOOR + 1 + at.y } })
     })
+    void goodsView.show(out)
   }
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
