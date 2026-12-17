@@ -1,0 +1,33 @@
+// What parts of furniture are made of (`parts` of a piece: decor.pieces.json5). Id: decor:<kind>_<name>; a piece's
+// variants are named by <name> (decor:bed_walnut_navy). `own`: wood as it is in the model's picture. `order` in the
+// workbench. Names in both languages: src/plugins/decor/strings.ts (a mod's finish may just have its `name`).
+{
+  entries: [
+    { id: 'decor:wood_oak', kind: 'wood', name: 'дуб', color: '#a8703f', own: true, order: 0 },
+    { id: 'decor:wood_birch', kind: 'wood', name: 'берёза', color: '#e6c79a', order: 1 },
+    { id: 'decor:wood_cherry', kind: 'wood', name: 'вишня', color: '#a5523a', order: 2 },
+    { id: 'decor:wood_walnut', kind: 'wood', name: 'орех', color: '#6e4630', order: 3 },
+    { id: 'decor:wood_ebony', kind: 'wood', name: 'эбен', color: '#3a302e', order: 4 },
+    { id: 'decor:wood_driftwood', kind: 'wood', name: 'плавник', color: '#a59c90', order: 5 },
+    { id: 'decor:wood_white', kind: 'wood', name: 'белая краска', color: '#f6f1e8', order: 6 },
+    { id: 'decor:wood_mint', kind: 'wood', name: 'мятная краска', color: '#a8dcc8', order: 7 },
+    { id: 'decor:wood_pink', kind: 'wood', name: 'розовая краска', color: '#f6bccb', order: 8 },
+    { id: 'decor:wood_blue', kind: 'wood', name: 'голубая краска', color: '#a6cbea', order: 9 },
+    { id: 'decor:wood_yellow', kind: 'wood', name: 'жёлтая краска', color: '#ffe08a', order: 10 },
+    { id: 'decor:wood_green', kind: 'wood', name: 'зелёная краска', color: '#9cc77c', order: 11 },
+    { id: 'decor:cloth_mint', kind: 'cloth', name: 'мятная ткань', color: '#9fd8c4', order: 0 },
+    { id: 'decor:cloth_pink', kind: 'cloth', name: 'розовая ткань', color: '#f6bccb', order: 1 },
+    { id: 'decor:cloth_blue', kind: 'cloth', name: 'голубая ткань', color: '#a6cbea', order: 2 },
+    { id: 'decor:cloth_yellow', kind: 'cloth', name: 'жёлтая ткань', color: '#ffe08a', order: 3 },
+    { id: 'decor:cloth_cream', kind: 'cloth', name: 'кремовая ткань', color: '#fff1c8', order: 4 },
+    { id: 'decor:cloth_red', kind: 'cloth', name: 'красная ткань', color: '#d9534a', order: 5 },
+    { id: 'decor:cloth_green', kind: 'cloth', name: 'зелёная ткань', color: '#8fc47a', order: 6 },
+    { id: 'decor:cloth_lilac', kind: 'cloth', name: 'сиреневая ткань', color: '#b9a0e0', order: 7 },
+    { id: 'decor:cloth_navy', kind: 'cloth', name: 'синяя ткань', color: '#3f5a94', order: 8 },
+    { id: 'decor:cloth_grey', kind: 'cloth', name: 'серая ткань', color: '#a9adb8', order: 9 },
+    { id: 'decor:metal_iron', kind: 'metal', name: 'железо', color: '#6f727c', order: 0 },
+    { id: 'decor:metal_brass', kind: 'metal', name: 'латунь', color: '#d9b45a', order: 1 },
+    { id: 'decor:metal_copper', kind: 'metal', name: 'медь', color: '#c9794f', order: 2 },
+    { id: 'decor:metal_silver', kind: 'metal', name: 'серебро', color: '#d3d7e0', order: 3 },
+  ],
+}

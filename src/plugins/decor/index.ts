@@ -8,12 +8,20 @@
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
 import { definePlugin, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { fits, topmost, type Layer, type Placed } from './layers'
+import './strings'
+
+export type { ChoiceRow, FinishDef, PartDef }
 
 export interface Variant {
   id: string
   name: string
   palette: Record<string, string>
+  /** What each part is made of: zone → finish (short name), e.g. { a: 'walnut', b: 'navy' }. */
+  choice?: Record<string, string>
+  /** A combination of finishes the content doesn't list: made to order, not among what shops and letters bring. */
+  combo?: boolean
 }
 
 export interface PieceDef extends RegistryEntry {
@@ -34,9 +42,12 @@ export interface PieceDef extends RegistryEntry {
   push?: boolean
   /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
   unique: boolean
-  glow?: { color: string; size: number; y: number; flicker: boolean }
+  /** `shade`: the light comes through its main part and takes its colour. */
+  glow?: { color: string; size: number; y: number; flicker: boolean; shade?: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
   sound?: { id: string; every: number; jitter: number }
+  /** Painted part by part: every combination of finishes is a variant. */
+  parts?: PartDef[]
   variants: Variant[]
 }
 
@@ -54,7 +65,9 @@ export interface PatternDef extends RegistryEntry {
 export interface DecorPieces {
   get(pieceId: string): PieceDef | undefined
   all(): PieceDef[]
-  itemId(pieceId: string, variantId: string): string
+  itemId(pieceId: string, variantId: string, patternId?: string): string
+  /** What can be chosen about a variant: the finish of each part, or its colour. */
+  choices(pieceId: string, variantId: string): ChoiceRow[]
   /** Which piece, variant (and rare pattern) an item is (null for other items). */
   of(itemId: string): { piece: PieceDef; variant: Variant; pattern?: PatternDef } | null
   /** Ground height if a piece can stand on this cell (free, solid ground), else null. */
@@ -84,6 +97,7 @@ declare module '@sdk' {
   interface Registries {
     'decor:pieces': PieceDef
     'decor:patterns': PatternDef
+    'decor:finishes': FinishDef
   }
   interface Services {
     'decor:pieces': DecorPieces
@@ -117,9 +131,39 @@ const PieceSchema = z.looseObject({
   indoor: z.boolean().default(false),
   push: z.boolean().default(false),
   unique: z.boolean().default(false),
-  glow: z.object({ color: z.string(), size: z.number().default(2), y: z.number().default(1), flicker: z.boolean().default(false) }).optional(),
+  glow: z
+    .object({
+      color: z.string(),
+      size: z.number().default(2),
+      y: z.number().default(1),
+      flicker: z.boolean().default(false),
+      shade: z.boolean().default(false),
+    })
+    .optional(),
   sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
-  variants: z.array(z.object({ id: z.string(), name: z.string().default(''), palette: z.record(z.string(), z.string()).default({}) })).min(1),
+  parts: z
+    .array(z.object({ zone: z.enum(['a', 'b', 'c']), kind: z.enum(['wood', 'cloth', 'metal']), label: z.string(), main: z.boolean().default(false) }))
+    .min(1)
+    .optional(),
+  variants: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string().default(''),
+        palette: z.record(z.string(), z.string()).default({}),
+        choice: z.record(z.string(), z.string()).optional(),
+      }),
+    )
+    .min(1),
+})
+
+const FinishSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['wood', 'cloth', 'metal']),
+  name: z.string(),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  own: z.boolean().default(false),
+  order: z.number().default(0),
 })
 
 const Config = z.object({
@@ -139,6 +183,8 @@ const Config = z.object({
   lampLightReach: z.number().min(0.5).max(6).default(2.5).meta({ label: 'lamp light reach', step: 0.05 }),
   /** The halo sits this far (blocks) towards the camera, so the shade it shines from glows instead of hiding it. */
   haloForward: z.number().min(0).max(2).default(0.55).meta({ label: 'halo forward', step: 0.05 }),
+  /** How much a coloured lampshade colours its light. */
+  shadeTint: z.number().min(0).max(1).default(0.8).meta({ label: 'shade tint', step: 0.05 }),
   /** Wall pieces hang this high above the floor (blocks). */
   wallHeight: z.number().min(0).max(4).default(1.1).meta({ label: 'wall height', step: 0.05 }),
   /** Chance that a piece one gets (bought, made, given) comes with a rare pattern. */
@@ -172,53 +218,74 @@ export default definePlugin({
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
     api.components.define('decor', z.object({ piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
 
-    // Items: one per piece × variant.
-    const registerItems = () => {
+    const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema as never)
+
+    // Pieces with all their combinations, worked out once each.
+    let full = new WeakMap<PieceDef, PieceDef>()
+    const complete = (p: PieceDef): PieceDef => {
+      if (!p.parts) return p
+      let f = full.get(p)
+      if (!f) full.set(p, (f = { ...p, name: pieceName(p), variants: expandVariants(p, finishes.all()) }))
+      return f
+    }
+    const pieceOf = (id: string): PieceDef | undefined => {
+      const p = pieces.get(id)
+      return p && complete(p)
+    }
+
+    // Items: one per piece × variant, and its rare versions: the same with a pattern over it (hidden from shops; found by luck).
+    const registerPiece = (piece: PieceDef) => {
       const items = api.registry('items')
-      byItem.clear()
-      for (const piece of pieces.all()) {
-        for (const v of piece.variants) {
-          const id = variantItemId(piece.id, v.id)
-          byItem.set(id, { piece, variant: v })
-          if (items.has(id)) continue
+      const rare = piece.unique ? [] : patterns.all()
+      for (const v of piece.variants) {
+        const name = v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name
+        const id = variantItemId(piece.id, v.id)
+        byItem.set(id, { piece, variant: v })
+        const item = {
+          stack: piece.stack,
+          model: piece.model,
+          palette: v.palette,
+          held: { tilt: 0, scale: 0.7 },
+          ground: { lie: false, parcel: true },
+        }
+        if (!items.has(id))
           items.register({
+            ...item,
             id,
-            name: v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name,
+            name,
             description: piece.description,
-            stack: piece.stack,
-            model: piece.model,
-            palette: v.palette,
             price: piece.price,
-            tags: piece.unique ? ['decor:pieces', 'decor:unique'] : ['decor:pieces'],
-            held: { tilt: 0, scale: 0.7 },
-            ground: { lie: false, parcel: true },
+            tags: ['decor:pieces', ...(piece.unique ? ['decor:unique'] : []), ...(v.combo ? ['decor:combo'] : [])],
+          })
+        for (const pat of rare) {
+          const rareId = rareItemId(piece.id, v.id, pat.id)
+          byItem.set(rareId, { piece, variant: v, pattern: pat })
+          if (items.has(rareId)) continue
+          items.register({
+            ...item,
+            id: rareId,
+            name: `✦ ${name} ${pat.name}`,
+            description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
+            price: Math.round(piece.price * cfg.rarePrice),
+            tags: ['decor:pieces', v.combo ? 'decor:combo_rare' : 'decor:rare'],
           })
         }
-        // rare versions: the same piece with a pattern over it (hidden from shops; found by luck)
-        for (const v of piece.variants)
-          for (const pat of piece.unique ? [] : patterns.all()) {
-            const id = rareItemId(piece.id, v.id, pat.id)
-            byItem.set(id, { piece, variant: v, pattern: pat })
-            if (items.has(id)) continue
-            const base = v.name && piece.variants.length > 1 ? `${piece.name} (${v.name})` : piece.name
-            items.register({
-              id,
-              name: `✦ ${base} ${pat.name}`,
-              description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
-              stack: piece.stack,
-              model: piece.model,
-              palette: v.palette,
-              price: Math.round(piece.price * cfg.rarePrice),
-              tags: ['decor:pieces', 'decor:rare'],
-              held: { tilt: 0, scale: 0.7 },
-              ground: { lie: false, parcel: true },
-            })
-          }
       }
     }
+    const registerItems = () => {
+      byItem.clear()
+      full = new WeakMap()
+      for (const piece of pieces.all()) registerPiece(complete(piece))
+    }
     api.events.on('content:loaded', registerItems)
-    pieces.onChange(registerItems) // other plugins add pieces too (villagers' photos)
+    // one by one as they come (there are thousands of items); other plugins add pieces too (villagers' photos)
+    pieces.onChange(({ id, kind }) => {
+      const piece = kind === 'register' ? pieceOf(id) : undefined
+      if (piece) registerPiece(piece)
+      else registerItems()
+    })
     patterns.onChange(registerItems)
+    finishes.onChange(registerItems)
 
     // Luck: a piece one gets (bought, made, given) may come with a rare pattern.
     const roll = (): PatternDef | null => {
@@ -243,7 +310,7 @@ export default definePlugin({
 
     const look = (e: Entity) => {
       const d = e.decor!
-      const piece = pieces.get(d.piece)
+      const piece = pieceOf(d.piece)
       const v = piece?.variants.find((x) => x.id === d.variant) ?? piece?.variants[0]
       if (!piece || !v) return
       const pat = d.pattern ? patterns.get(d.pattern) : undefined
@@ -354,9 +421,13 @@ export default definePlugin({
     }
     api.services.provide('decor:pieces', {
       take,
-      get: (id) => pieces.get(id) ?? undefined,
-      all: () => pieces.all(),
-      itemId: variantItemId,
+      get: pieceOf,
+      all: () => pieces.all().map(complete),
+      itemId: (piece, variant, pattern) => (pattern ? rareItemId(piece, variant, pattern) : variantItemId(piece, variant)),
+      choices: (pieceId, variantId) => {
+        const piece = pieceOf(pieceId)
+        return piece ? choiceRows(piece, variantId, finishes.all()) : []
+      },
       of: (itemId) => byItem.get(itemId) ?? null,
       freeCell,
       pushable: (x, z) => {
@@ -388,7 +459,7 @@ export default definePlugin({
         return moved
       },
       place: (pieceId, variantId, x, z, rotY = 0, patternId, floorY) => {
-        const piece = pieces.get(pieceId)
+        const piece = pieceOf(pieceId)
         const variant = piece?.variants.find((v) => v.id === variantId) ?? piece?.variants[0]
         const y = piece ? spotFor(piece, x, z, floorY ?? api.world.surfaceY(x, z), true) : null
         const pattern = patternId ? patterns.get(patternId) : undefined
@@ -463,7 +534,7 @@ export default definePlugin({
     })
 
     // --- glow after dark -----------------------------------------------------------------------
-    setupGlow(api, cfg, (id) => pieces.get(id) ?? undefined)
+    setupGlow(api, cfg, pieceOf)
     setupSounds(api, (id) => pieces.get(id) ?? undefined)
 
     api.commands.register({
@@ -473,7 +544,7 @@ export default definePlugin({
       run: ([what]) => {
         if (what === 'all') {
           const actor = [...api.entities.world.with('player', 'transform')][0]
-          if (actor) for (const id of byItem.keys()) inventory().add(actor, id, 1, { quiet: true })
+          if (actor) for (const [id, what] of byItem) if (!what.variant.combo) inventory().add(actor, id, 1, { quiet: true })
         }
         return pieces
           .all()
@@ -491,7 +562,16 @@ export default definePlugin({
  */
 function setupGlow(
   api: PluginApi,
-  cfg: { glow: number; indoorGlow: number; lampPool: number; lampReach: number; lampLight: number; lampLightReach: number; haloForward: number },
+  cfg: {
+    glow: number
+    indoorGlow: number
+    lampPool: number
+    lampReach: number
+    lampLight: number
+    lampLightReach: number
+    haloForward: number
+    shadeTint: number
+  },
   piece: (id: string) => PieceDef | undefined,
 ) {
   const T = api.render.three
@@ -554,7 +634,17 @@ function setupGlow(
     quad.dispose()
     for (const l of lit.values()) drop(l)
   })
-  const makePool = (color: string) => {
+  /** The colour of a piece's light: its own, through its shade. */
+  const lightOf = (pieceId: string, variantId: string) => {
+    const p = piece(pieceId)!
+    const color = new T.Color(p.glow!.color)
+    const shade = p.glow!.shade && p.variants.find((v) => v.id === variantId)?.palette.p
+    if (!shade) return color
+    const hue = new T.Color(shade)
+    hue.multiplyScalar(1 / Math.max(hue.r, hue.g, hue.b, 0.05))
+    return color.multiply(hue.lerp(new T.Color(1, 1, 1), 1 - cfg.shadeTint))
+  }
+  const makePool = (color: InstanceType<typeof T.Color>) => {
     const mat = api.render.stylize(
       new T.MeshBasicMaterial({
         map: poolTex,
@@ -649,13 +739,12 @@ function setupGlow(
         if (!glow) continue
         let l = lit.get(e)
         if (!l) {
-          const halo = new T.Sprite(
-            new T.SpriteMaterial({ map: tex, color: glow.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }),
-          )
+          const color = lightOf(e.decor.piece, e.decor.variant)
+          const halo = new T.Sprite(new T.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }))
           halo.scale.setScalar(glow.size)
           group.add(halo)
-          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color: new T.Color(glow.color) }
-          for (let i = 0; i < 5; i++) l.pools.push(makePool(glow.color))
+          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color }
+          for (let i = 0; i < 5; i++) l.pools.push(makePool(color))
           lit.set(e, l)
         }
         const t = e.transform

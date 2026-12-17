@@ -1,6 +1,11 @@
 /** The workbench window: craft known recipes (pick a color for decor), or repaint a piece. */
-import { have, plan, tally, ui, useState, type ComponentChildren, type Entity, type PluginApi } from '@sdk'
+import { have, plan, t, tally, ui, useState, type ComponentChildren, type Entity, type PluginApi, type Services } from '@sdk'
 import type { Crafting, CraftingConfig, RecipeDef } from './index'
+import { repaint } from './repaint'
+import './strings'
+
+type ChoiceRow = ReturnType<DecorPieces['choices']>[number]
+type DecorPieces = Services['decor:pieces']
 
 interface Props {
   api: PluginApi
@@ -56,6 +61,7 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
 
   if (tab === 'paint') return <Paint api={api} cfg={cfg} actor={actor} tabs={tabs} />
 
+  const choices = piece && <Choices rows={decor.choices(piece.id, v?.id ?? '')} onPick={setVariant} />
   const take = r ? plan(r.ingredients, pocket, hasTag) : null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
@@ -79,14 +85,7 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
               {resultName(r)}
               {r.count > 1 ? ` ×${r.count}` : ''}
             </div>
-            {piece && piece.variants.length > 1 && (
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                {piece.variants.map((x) => (
-                  <Swatch key={x.id} color={x.palette.p ?? '#ccc'} title={x.name} active={x.id === v?.id} onClick={() => setVariant(x.id)} />
-                ))}
-                <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{v?.name}</span>
-              </div>
-            )}
+            {piece && !piece.parts && piece.variants.length > 1 && choices}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {r.ingredients.map((ing, i) => {
                 const n = have(ing, pocket, hasTag)
@@ -108,6 +107,7 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
           </ui.Button>
         </div>
       )}
+      {piece?.parts && choices}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', minHeight: '16px' }}>
         {note || `Известно рецептов: ${known.length} из ${recipes().length}. Новые — на открытках в магазине.`}
       </div>
@@ -120,26 +120,29 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
   const decor = api.services.get('decor:pieces')
   const items = api.registry('items')
   const [note, setNote] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
   const paints = inv.count(actor, cfg.paint)
   const ids = [...tally(inv.of(actor)?.slots ?? []).keys()].filter((id) => (decor.of(id)?.piece.variants.length ?? 0) > 1)
-  const repaint = (from: string, to: string) => {
-    if (from === to || paints < 1 || inv.count(actor, cfg.paint) < 1 || inv.count(actor, from) < 1) return
-    if (inv.remove(actor, cfg.paint, 1) < 1) return
-    if (inv.remove(actor, from, 1) < 1) {
-      inv.add(actor, cfg.paint, 1, { quiet: true })
-      return
-    }
-    const left = inv.add(actor, to, 1, { quiet: true })
-    if (left > 0) {
-      if (actor.transform) {
-        inv.spawnDrop(to, left, actor.transform.x, actor.transform.y, actor.transform.z)
-      } else {
-        inv.add(actor, from, 1, { quiet: true })
-        inv.add(actor, cfg.paint, 1, { quiet: true })
-        setNote('Нет места в сумке')
-        return
-      }
-    }
+  const change = (from: string, to: string) => {
+    const at = actor.transform
+    const result = repaint(
+      {
+        count: (id) => inv.count(actor, id),
+        remove: (id, n) => inv.remove(actor, id, n),
+        add: (id, n) => {
+          const left = inv.add(actor, id, n, { quiet: true })
+          if (!left || !at) return left
+          inv.spawnDrop(id, left, at.x, at.y, at.z) // full pockets: beside the player
+          return 0
+        },
+      },
+      cfg.paint,
+      from,
+      to,
+    )
+    if (result === 'full') setNote(t('cr.noRoom'))
+    if (result !== 'done') return
+    if (open === from) setOpen(to)
     api.audio.play('crafting:hammer')
     setNote(`Перекрашено: ${items.get(to)?.name ?? to}`)
   }
@@ -149,19 +152,24 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
       {ids.length ? (
         ids.map((id) => {
           const d = decor.of(id)!
+          const pick = (variant: string) => change(id, decor.itemId(d.piece.id, variant, d.pattern?.id))
+          const rows = decor.choices(d.piece.id, d.variant.id)
+          const parts = !!d.piece.parts
           return (
-            <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <ui.ItemSlot icon={api.ui.itemIcon(id)} count={inv.count(actor, id)} />
-              <span style={{ flex: 1, fontWeight: 700 }}>{items.get(id)?.name}</span>
-              {d.piece.variants.map((x) => (
-                <Swatch
-                  key={x.id}
-                  color={x.palette.p ?? '#ccc'}
-                  title={x.name}
-                  active={x.id === d.variant.id}
-                  onClick={() => repaint(id, decor.itemId(d.piece.id, x.id))}
+            <div key={id} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <ui.ItemSlot
+                  icon={api.ui.itemIcon(id)}
+                  count={inv.count(actor, id)}
+                  title={items.get(id)?.name}
+                  selected={id === open}
+                  onClick={parts ? () => setOpen(id === open ? null : id) : undefined}
                 />
-              ))}
+                <span style={{ flex: 1, fontWeight: 700 }}>{items.get(id)?.name}</span>
+                {!parts &&
+                  rows[0]?.options.map((o) => <Swatch key={o.variant} color={o.color} title={o.name} active={o.active} onClick={() => pick(o.variant)} />)}
+              </div>
+              {parts && id === open && <Choices rows={rows} onPick={pick} />}
             </div>
           )
         })
@@ -169,8 +177,30 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
         <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах нет поделок, которые можно перекрасить.</div>
       )}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+        {ids.some((id) => decor.of(id)?.piece.parts) && <div>{t('cr.pick')}</div>}
         {note || (paints ? `Одна краска — одна перекраска. Краски: ${paints}.` : 'Нужна краска: её делают на верстаке из двух цветов.')}
       </div>
+    </div>
+  )
+}
+
+/** A row of swatches for each thing one can choose, with what is chosen now. */
+function Choices({ rows, onPick }: { rows: ChoiceRow[]; onPick: (variant: string) => void }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {rows.map((row) => (
+        <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+            {row.label && `${t(row.label)}: `}
+            {row.options.find((o) => o.active)?.name}
+          </span>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {row.options.map((o) => (
+              <Swatch key={o.variant} color={o.color} title={o.name} active={o.active} onClick={() => onPick(o.variant)} />
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
@@ -179,6 +209,8 @@ function Swatch(props: { color: string; title: string; active: boolean; onClick:
   return (
     <button
       title={props.title}
+      aria-label={props.title}
+      aria-pressed={props.active}
       onClick={props.onClick}
       style={{
         width: '26px',

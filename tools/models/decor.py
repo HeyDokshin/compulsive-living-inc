@@ -140,35 +140,9 @@ wb.box(2, 7, 10, 10, 2, 3, 'm').box(2, 2, 10, 11, 2, 3, 'h')
 wb.box(9, 12, 10, 10, 6, 6, 'h').box(12, 13, 10, 11, 5, 7, 'm')
 add('decor:workbench', wb, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'm': '#b9bcc6', 'h': '#6e4630'})
 
-# storage chest: body, a domed lid, metal bands and a lock on the front
-ch = G()
-ch.box(0, 13, 0, 6, 0, 9, lambda x, y, z: 'm' if x in (2, 11) else ('p' if y % 3 else 'P'))
-for y in range(7, 10):
-    inset = (y - 7)
-    ch.box(0, 13, y, y, inset, 9 - inset, lambda x, yy, z: 'm' if x in (2, 11) else 'p')
-ch.box(6, 7, 4, 7, 10, 10, 'k')
-ch.set(6, 5, 11, 'K').set(7, 5, 11, 'K')
-add('decor:chest', ch, {'p': '#c99560', 'P': '#b58450', 'm': '#9a9aa4', 'k': '#f2c14e', 'K': '#6e4630'})
 
 # ===== indoor furniture =====================================================================
-# bed: frame q, blanket p, pillow w (head at the back, -z)
-bd = G()
-for (x, z) in [(0, 0), (13, 0), (0, 15), (13, 15)]:
-    bd.box(x, x + 1, 0, 3, z, z, 'q')
-bd.box(0, 13, 2, 3, 0, 15, 'q')
-bd.box(0, 13, 4, 5, 0, 15, 'w')
-bd.box(0, 13, 6, 6, 5, 15, lambda x, y, z: 'p' if (x + z) % 4 else 'P')
-bd.box(0, 13, 5, 5, 5, 15, 'p')
-bd.box(2, 11, 6, 7, 1, 3, 'W')
-bd.box(0, 13, 4, 11, 0, 0, 'q')
-add('decor:bed', bd, {'p': '#9fd8c4', 'P': '#8cc8b2', 'q': '#c99560', 'w': '#fffaf0', 'W': '#f4ede0'})
 
-# table with a top other pieces stand on (surface 11/16)
-tb = G()
-for (x, z) in [(1, 1), (13, 1), (1, 13), (13, 13)]:
-    tb.box(x, x + 1, 0, 9, z, z + 1, 'q')
-tb.box(0, 15, 10, 10, 0, 15, lambda x, y, z: 'p' if x % 4 else 'P')
-add('decor:table', tb, {'p': '#d9a56c', 'P': '#c99560', 'q': '#b07a50'})
 
 # chair (back at -z)
 chr_ = G()
@@ -205,22 +179,6 @@ for shelf in (1, 9, 17):
         x += w
 add('decor:bookshelf', bs, {'p': '#c99560', 'q': '#a87a50', 'r': '#e8645a', 'g': '#7cc45e', 'b': '#6aa0d8', 'y': '#f2c14e', 'k': '#b58ad8'})
 
-# floor lamp: a round foot, a thin stem, a solid two-tier drum shade lit from below
-fl = G()
-for x in range(16):
-    for z in range(16):
-        if math.hypot(x + 0.5 - 8, z + 0.5 - 8) <= 2.6:
-            fl.set(x, 0, z, 'q')
-fl.box(7, 8, 1, 18, 7, 8, 'q')
-for y in range(18, 25):
-    r = 4.3 if y < 23 else 3.3
-    for x in range(16):
-        for z in range(16):
-            d = math.hypot(x + 0.5 - 8, z + 0.5 - 8)
-            if d <= r:
-                # the bulb's light seen through the open bottom
-                fl.set(x, y, z, 'g' if y == 18 and d < r - 1 else 'p')
-add('decor:floor_lamp', fl, {'p': '#fff1c8', 'q': '#8a7a6a', 'g': '#ffe9a8'})
 
 # rugs: one voxel thick
 rr = G()
@@ -248,17 +206,6 @@ for y in range(0, 7):
 for (x, z, c) in [(3, 3, 'r'), (4, 4, 'y'), (4, 3, 'r'), (3, 4, 'w')]:
     va.set(x, 7, z, 'l').set(x, 8, z, c)
 add('decor:vase', va, {'p': '#6aa0d8', 'l': '#7cc45e', 'r': '#ff8fa8', 'y': '#ffe08a', 'w': '#fffaf0'}, fabric={'p': 'core:ceramic', 'w': 'core:ceramic', 'l': 'core:leaves'})
-tl = G()
-tl.box(2, 5, 0, 0, 2, 5, 'q').box(3, 4, 1, 5, 3, 4, 'q')
-# a solid drum shade, narrower at the top, lit from below
-for y in range(5, 10):
-    r = 2.9 if y < 8 else 2.2
-    for x in range(8):
-        for z in range(8):
-            d = math.hypot(x + 0.5 - 4, z + 0.5 - 4)
-            if d <= r:
-                tl.set(x, y, z, 'g' if y == 5 and d < r - 1 else 'p')
-add('decor:table_lamp', tl, {'p': '#fff1c8', 'q': '#c99560', 'g': '#ffe9a8'})
 bk = G()
 for i, (c, w) in enumerate([('r', 9), ('b', 8), ('g', 9)]):
     bk.box(0, w - 1, i * 2, i * 2 + 1, i % 2, 5 + i % 2, c)
@@ -303,16 +250,6 @@ sh.box(9, 11, 1, 3, 13, 14, 'c')
 add('decor:wall_shelf', sh, {'p': '#d9a56c', 'q': '#b07a50', 'l': '#e08a5a', 'L': '#7cc45e', 'c': '#a6cbea'}, wall=True)
 
 # --- more pieces (stage 16) -----------------------------------------------------------------------
-# stool
-st = G()
-for x in (3, 10):
-    for z in (3, 10):
-        st.box(x, x + 1, 0, 6, z, z + 1, 'q')
-for x in range(2, 14):
-    for z in range(2, 14):
-        if math.hypot(x + 0.5 - 8, z + 0.5 - 8) <= 6:
-            st.set(x, 7, z, 'p').set(x, 8, z, 'p')
-add('decor:stool', st, {'p': '#d9a56c', 'q': '#a87a50'})
 
 # barrel with hoops
 br = G()
@@ -430,7 +367,21 @@ add('decor:gift_box', gb, {'p': '#7fcfb0', 'r': '#fff4e0'})
 
 # Lines written as they are after a model's palette (JSON5): what lights up at dusk (`glow`), materials
 # by palette character (`fabric`), shutters beside the windows (`shutters`).
-EXTRA = {i: ["glow: { g: 1 }"] for i in ('decor:lamp', 'decor:floor_lamp', 'decor:table_lamp', 'decor:stone_lantern')}
+EXTRA = {i: ["glow: { g: 1 }"] for i in ('decor:lamp', 'decor:stone_lantern')}
+
+# Things from tools/models/furniture.py, written as they are.
+SET = """\
+  // painted by zones: a frame, planks, top · b quilt, shade, legs, fittings · c linen ('own': as in the picture)
+  { id: 'decor:chest', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 14, paint: { pattern: 'a' } } },
+  { id: 'decor:casket', scale: 0.0625, palette: { a: 'own', b: '#d9b45a', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'chest', lod: 'chest_lod', size: 7, paint: { pattern: 'a' } } },
+  { id: 'decor:bed', scale: 0.0625, palette: { a: 'own', b: '#9fd8c4', c: '#fff6ea' }, mesh: { file: 'decor:furniture', node: 'bed', lod: 'bed_lod', size: 16, paint: { pattern: 'b' } } },
+  { id: 'decor:table', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'table', lod: 'table_lod', size: 16, paint: { pattern: 'a' } } },
+  { id: 'decor:coffee_table', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'coffee_table', lod: 'coffee_table_lod', size: 16, paint: { pattern: 'a' } } },
+  { id: 'decor:stool', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'stool', lod: 'stool_lod', size: 10, paint: { pattern: 'a' } } },
+  { id: 'decor:bar_stool', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'bar_stool', lod: 'bar_stool_lod', size: 14, paint: { pattern: 'a' } } },
+  { id: 'decor:table_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'table_lamp', lod: 'table_lamp_lod', size: 10, paint: { pattern: 'b', glow: 'b' } } },
+  { id: 'decor:floor_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'floor_lamp', lod: 'floor_lamp_lod', size: 24, paint: { pattern: 'b', glow: 'b' } } },
+"""
 
 with open(OUT, 'w') as fo:
     fo.write('// Generated by tools/models/decor.py\n[\n')
@@ -443,5 +394,5 @@ with open(OUT, 'w') as fo:
         for layer in m['layers']:
             fo.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')
         fo.write('    ],\n  },\n')
-    fo.write(']\n')
+    fo.write(SET + ']\n')
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')

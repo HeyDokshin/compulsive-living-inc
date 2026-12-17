@@ -39,6 +39,7 @@ import { buildVoxelGeometry, defaultPivot, parseLayers, parseVox, type GeometryD
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
 import { leafMaterial, MeshLibrary, type MeshModel } from './MeshLibrary'
+import { paintKey, paintMaterial } from './paintMaterial'
 
 const log = createLogger('models')
 
@@ -600,7 +601,7 @@ export class ModelLibrary {
       if (!geo.index!.count) return
       const fullKey = pattern ? `${key}|${JSON.stringify(pattern)}` : key
       const lod = this.lodGeometry(id, model, pivot, palette, def, undefined, geo, fullKey)
-      const look = leafKey(def, palette)
+      const look = leafKey(def, palette) + paintKey(def, palette)
       if (look && lod) lod.key += look
       cb(geo, def.scale, fullKey + look, this.materialOf(id, def, geo, pattern, palette), lod)
     })
@@ -634,7 +635,7 @@ export class ModelLibrary {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
         if (!geo.index!.count) return
         const lod = this.lodGeometry(modelId, model, part.pivot, opts.palette, def, rig.round, geo, key)
-        const look = leafKey(def, opts.palette)
+        const look = leafKey(def, opts.palette) + paintKey(def, opts.palette)
         if (look && lod) lod.key += look
         const material = this.materialOf(modelId, def, geo, undefined, opts.palette)
         cb(geo, scale, key + look, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], material, where, lod)
@@ -703,8 +704,15 @@ export class ModelLibrary {
 
   /** Plain voxel color, or the weave / leaves of the model's `fabric` (shown at every distance unless it is clothing). */
   private materialOf(id: string, def: ModelDef, geo: BufferGeometry, pattern?: Pattern, palette?: Record<string, string>): Material {
+    const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     if (def.mesh) {
       const own = this.meshModels.get(id)
+      if (own && def.mesh.paint) {
+        const key = id + paintKey(def, palette, pat && pattern)
+        let m = this.fabricMaterials.get(key)
+        if (!m) this.fabricMaterials.set(key, (m = paintMaterial(own, def, palette, pat)))
+        return m
+      }
       const look = leafKey(def, palette)
       if (!own || !look) return own?.material ?? this.material
       const key = id + look
@@ -716,7 +724,6 @@ export class ModelLibrary {
       return m
     }
     const fabric = this.fabricSlots(def, geo)
-    const pat = pattern && this.fabrics ? this.patternUniforms(pattern) : undefined
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
     const gloss = !!def.gloss || !!def.sdf

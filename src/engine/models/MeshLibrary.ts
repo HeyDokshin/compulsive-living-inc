@@ -34,6 +34,9 @@ export interface MeshModel {
   map: Texture | null
   /** The fine relief of its surface, if it has one. */
   normalMap: Texture | null
+  /** Which zone each point of it is in (`mesh.paint`), and how light each zone is in the picture (linear). */
+  mask: Texture | null
+  mean: [number, number, number]
 }
 
 /**
@@ -73,6 +76,9 @@ export class MeshLibrary {
     if (spec.lod && !far?.isMesh) throw new Error(`no mesh "${spec.lod}" in "${spec.file}"`)
     const lod = far && plainGeometry(far).applyMatrix4(fit)
     const src = mesh.material as MeshStandardMaterial
+    const mask = src.roughnessMap
+    if (spec.paint && !mask) throw new Error(`no mask of zones in "${spec.file}"`)
+    const [a = 0, b = 0, c = 0] = (mesh.userData.mean as number[] | undefined) ?? []
     const key = `${src.uuid}|${spec.bright}`
     let material = materials.get(key)
     if (!material) {
@@ -82,7 +88,7 @@ export class MeshLibrary {
       material = stylize(plainMaterial({ map: src.map, normalMap: src.normalMap, geometry }, spec.bright))
       materials.set(key, material)
     }
-    return { geometry, lod, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap }
+    return { geometry, lod, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean: [a, b, c] }
   }
 
   private file(id: string) {
@@ -119,6 +125,7 @@ function disposeGltfPack(pack: { scene: Object3D; materials: Map<string, Materia
       const std = mat as MeshStandardMaterial
       std.map?.dispose()
       std.normalMap?.dispose()
+      std.roughnessMap?.dispose()
       mat.dispose()
     }
   })
@@ -151,7 +158,7 @@ export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh'
   return stylize(material)
 }
 
-const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>
+export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>
   new MeshLambertMaterial({
     color: new Color().setScalar(bright),
     map: model.map,

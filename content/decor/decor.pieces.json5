@@ -1,9 +1,12 @@
 // Things you can put anywhere on the island. Each variant becomes an item: decor:<piece>_<variant>
 // (tagged #decor:pieces). `palette` recolors the model ('p' = the paint, 'P' its shade).
-//   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker }
+//   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker, shade: coloured by the main part }
 //   layer    floor (furniture) · rug (under furniture) · top (on a table) · wall (hangs on a wall, indoors)
 //   surface  tables: height of the top in blocks       indoor  only inside your house
 //   push     light enough to push along the ground (hold the action button)
+//   parts    painted part by part: a zone of the model (`mesh.paint`), the kind of finish (decor.finishes.json5) and its
+//            label; `main`: the part its swatch and parcel take their colour from. Every combination is a variant
+//            <a>_<b> by itself; those listed (`choice`) have their own ids and are what shops and letters bring
 //   unique   given once by someone (a story): not sold, not in letters, no rare patterns
 {
   entries: [
@@ -74,11 +77,12 @@
     },
     {
       id: 'decor:chest', name: 'Сундук', description: 'Сюда помещается всё, что не влезло в карманы.', model: 'decor:chest', price: 500, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.planks', main: true }, { zone: 'b', kind: 'metal', label: 'dc.part.fittings' }],
       variants: [
-        { id: 'natural', name: 'светлый', palette: { p: '#c99560', P: '#b58450' } },
-        { id: 'dark', name: 'тёмный', palette: { p: '#8f5e3c', P: '#7a4e30' } },
-        { id: 'blue', name: 'голубой', palette: { p: '#a6cbea', P: '#90b8da' } },
-        { id: 'pink', name: 'розовый', palette: { p: '#f6bccb', P: '#e8a8b8' } },
+        { id: 'natural', choice: { a: 'oak', b: 'brass' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'brass' } },
+        { id: 'blue', choice: { a: 'blue', b: 'brass' } },
+        { id: 'pink', choice: { a: 'pink', b: 'brass' } },
       ],
     },
     {
@@ -91,19 +95,30 @@
     // --- indoors ------------------------------------------------------------------------------
     {
       id: 'decor:bed', name: 'Кровать', description: 'Мягкая и уютная.', model: 'decor:bed', price: 1200, blocker: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame' }, { zone: 'b', kind: 'cloth', label: 'dc.part.quilt', main: true }],
       variants: [
-        { id: 'mint', name: 'мятное одеяло', palette: { p: '#9fd8c4', P: '#8cc8b2' } },
-        { id: 'pink', name: 'розовое одеяло', palette: { p: '#f6bccb', P: '#e8a8b8' } },
-        { id: 'blue', name: 'голубое одеяло', palette: { p: '#a6cbea', P: '#90b8da' } },
-        { id: 'yellow', name: 'жёлтое одеяло', palette: { p: '#ffe08a', P: '#f2cf72' } },
+        { id: 'mint', choice: { a: 'oak', b: 'mint' } },
+        { id: 'pink', choice: { a: 'oak', b: 'pink' } },
+        { id: 'blue', choice: { a: 'oak', b: 'blue' } },
+        { id: 'yellow', choice: { a: 'oak', b: 'yellow' } },
       ],
     },
     {
       id: 'decor:table', name: 'Стол', description: 'На него можно что-нибудь поставить.', model: 'decor:table', price: 600, blocker: true, push: true, surface: 0.69,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.top', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.legs' }],
       variants: [
-        { id: 'natural', name: 'светлый', palette: { p: '#d9a56c', P: '#c99560' } },
-        { id: 'dark', name: 'тёмный', palette: { p: '#8f5e3c', P: '#7a4e30' } },
-        { id: 'white', name: 'белый', palette: { p: '#f6f1e8', P: '#e6ded0' } },
+        { id: 'natural', choice: { a: 'oak', b: 'oak' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'walnut' } },
+        { id: 'white', choice: { a: 'white', b: 'white' } },
+      ],
+    },
+    {
+      id: 'decor:coffee_table', name: 'Журнальный столик', description: 'Низкий, для чашки чая и книги.', model: 'decor:coffee_table', price: 480, blocker: true, push: true, surface: 0.45,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.top', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.legs' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'oak' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'walnut' } },
+        { id: 'white', choice: { a: 'white', b: 'white' } },
       ],
     },
     {
@@ -130,11 +145,12 @@
       ],
     },
     {
-      id: 'decor:floor_lamp', name: 'Торшер', model: 'decor:floor_lamp', price: 800, blocker: true, glow: { color: '#ffe0a0', size: 2.4, y: 1.4 },
+      id: 'decor:floor_lamp', name: 'Торшер', model: 'decor:floor_lamp', price: 800, blocker: true, glow: { color: '#ffe0a0', size: 2.4, y: 1.3, shade: true },
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.base' }, { zone: 'b', kind: 'cloth', label: 'dc.part.shade', main: true }],
       variants: [
-        { id: 'cream', name: 'кремовый', palette: { p: '#fff1c8' } },
-        { id: 'pink', name: 'розовый', palette: { p: '#ffd0dc' } },
-        { id: 'mint', name: 'мятный', palette: { p: '#cdeee0' } },
+        { id: 'cream', choice: { a: 'oak', b: 'cream' } },
+        { id: 'pink', choice: { a: 'oak', b: 'pink' } },
+        { id: 'mint', choice: { a: 'oak', b: 'mint' } },
       ],
     },
     {
@@ -162,8 +178,11 @@
       ],
     },
     {
-      id: 'decor:table_lamp', name: 'Настольная лампа', model: 'decor:table_lamp', price: 450, blocker: false, layer: 'top', glow: { color: '#ffe0a0', size: 1.4, y: 0.5 },
-      variants: [{ id: 'cream', name: '', palette: {} }],
+      id: 'decor:table_lamp', name: 'Настольная лампа', model: 'decor:table_lamp', price: 450, blocker: false, layer: 'top', glow: { color: '#ffe0a0', size: 1.4, y: 0.5, shade: true },
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.base' }, { zone: 'b', kind: 'cloth', label: 'dc.part.shade', main: true }],
+      variants: [
+        { id: 'cream', choice: { a: 'oak', b: 'cream' } },
+      ],
     },
     { id: 'decor:books', name: 'Стопка книг', model: 'decor:books', price: 160, blocker: false, layer: 'top', variants: [{ id: 'default', name: '', palette: {} }] },
     {
@@ -184,10 +203,28 @@
     { id: 'decor:wall_shelf', name: 'Полочка', model: 'decor:wall_shelf', price: 380, blocker: false, layer: 'wall', indoor: true, variants: [{ id: 'default', name: '', palette: {} }] },
     {
       id: 'decor:stool', name: 'Табурет', model: 'decor:stool', price: 300, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.seat', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.legs' }],
       variants: [
-        { id: 'natural', name: 'натуральный', palette: { p: '#d9a56c' } },
-        { id: 'white', name: 'белый', palette: { p: '#f6f1e8' } },
-        { id: 'mint', name: 'мятный', palette: { p: '#a8dcc8' } },
+        { id: 'natural', choice: { a: 'oak', b: 'oak' } },
+        { id: 'white', choice: { a: 'white', b: 'white' } },
+        { id: 'mint', choice: { a: 'mint', b: 'mint' } },
+      ],
+    },
+    {
+      id: 'decor:bar_stool', name: 'Барный табурет', description: 'С него видно дальше.', model: 'decor:bar_stool', price: 360, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.seat', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.legs' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'oak' } },
+        { id: 'white', choice: { a: 'white', b: 'white' } },
+        { id: 'mint', choice: { a: 'mint', b: 'mint' } },
+      ],
+    },
+    {
+      id: 'decor:casket', name: 'Шкатулка', description: 'Маленький сундучок на стол. Для красоты.', model: 'decor:casket', price: 320, blocker: false, layer: 'top',
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.planks', main: true }, { zone: 'b', kind: 'metal', label: 'dc.part.fittings' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'brass' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'brass' } },
       ],
     },
     { id: 'decor:barrel', name: 'Бочка', description: 'В ней хорошо хранить яблоки.', model: 'decor:barrel', price: 480, blocker: true, push: true, variants: [{ id: 'default', name: '', palette: {} }] },
