@@ -36,6 +36,8 @@ export interface MeadowGround {
   grown?: Uint8Array
   /** Per column: 1 where a bush was planted. */
   planted?: Uint8Array
+  /** Per column: 1 where the lawn ends (`lawnEdges`), as it was when last looked at; worked out on the spot if left out. */
+  edges?: Uint8Array
   /** Per column: how worn the ground is (0…255, trails): the grass thins out and stops; gravel shows. */
   worn?: Uint8Array
 }
@@ -151,6 +153,29 @@ const MAX_PER_CELL = 8
 /** Worn this much (0…1) the ground is a trail: no bush or flower stands on it. */
 const TRAIL = 0.2
 
+/**
+ * Where lawns end: cells of lawn beside a drop, water, sand, a path or a trodden trail (1 each). More bushes and flowers
+ * grow there, but not where something stands or lies already (`taken`). Pass `out` to reuse its array.
+ */
+export function lawnEdges(g: MeadowGround, taken?: Uint8Array, out?: Uint8Array): Uint8Array {
+  const { sizeX, sizeZ } = g
+  const edges = out && out.length === sizeX * sizeZ ? out : new Uint8Array(sizeX * sizeZ)
+  const ends = (x: number, z: number, h: number) => {
+    if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return true
+    const j = x + z * sizeX
+    if (g.land[j]! < h || g.top[j] === Top.Water) return true
+    return g.land[j] === h && (g.top[j] !== Top.Lawn || (!!g.worn && g.worn[j]! / 255 >= TRAIL))
+  }
+  for (let z = 0; z < sizeZ; z++)
+    for (let x = 0; x < sizeX; x++) {
+      const i = x + z * sizeX
+      const h = g.land[i]!
+      const lawn = g.top[i] === Top.Lawn && !taken?.[i]
+      edges[i] = lawn && (ends(x - 1, z, h) || ends(x + 1, z, h) || ends(x, z - 1, h) || ends(x, z + 1, h)) ? 1 : 0
+    }
+  return edges
+}
+
 /** Grow the meadow over a piece of ground. Pass `out` to reuse its arrays. */
 export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: Meadow): Meadow {
   const m: Meadow = out ?? { items: Array.from({ length: KINDS }, () => new Float32Array(0)), counts: new Int32Array(KINDS) }
@@ -209,18 +234,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
     return false
   }
 
-  /** Is a path, sand or a trodden trail right beside this cell of lawn? */
-  const lawnEnds = (x: number, z: number) => {
-    for (let d = 0; d < 4; d++) {
-      const nx = x + (d === 0 ? 1 : d === 1 ? -1 : 0)
-      const nz = z + (d === 2 ? 1 : d === 3 ? -1 : 0)
-      if (!inside(nx, nz)) continue
-      const j = at(nx, nz)
-      if (g.land[j] !== g.land[at(x, z)]) continue
-      if (g.top[j] !== Top.Lawn || (g.worn && g.worn[j]! / 255 >= TRAIL)) return true
-    }
-    return false
-  }
+  const edges = r.borderBush || r.borderBloom ? (g.edges ?? lawnEdges(g)) : null
 
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {
@@ -334,7 +348,7 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
             if (g.blocked && g.blocked[j] === 1) near = true
           }
           const wall = wallX !== 0 || wallZ !== 0
-          const border = (r.borderBush || r.borderBloom) && (bank || lawnEnds(x, z)) ? 1 : 0
+          const border = edges ? edges[i]! : 0
           const chance =
             border * (r.borderBush ?? 0) + (wall ? (r.bushEdge ?? 0) : 0) + (near ? (r.bushNear ?? 0) : 0) + (r.bushField ?? 0) * Math.max(0, p - 0.35) * 3
           if (g.planted && g.planted[i]) {

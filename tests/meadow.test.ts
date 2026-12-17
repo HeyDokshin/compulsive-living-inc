@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, growMeadow, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import { cellsOf, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -293,6 +293,30 @@ describe('meadow shapes', async () => {
       const m = growMeadow(g, 7, BORDERS)
       expect(total(m, Kind.Bush)).toBe(0)
       expect(total(m, Kind.Bloom)).toBe(0)
+    })
+
+    it('never come up in a flower bed or over a thing lying there, though what grew there before stays', () => {
+      const g = crossed()
+      const taken = new Uint8Array(g.sizeX * g.sizeZ)
+      for (let x = 0; x < 20; x++) taken[x + 22 * g.sizeX] = 1
+      g.edges = lawnEdges(g, taken)
+      const m = growMeadow(g, 7, BORDERS)
+      const plain = growMeadow(crossed(), 7, GROWN)
+      for (const k of [Kind.Bush, Kind.Bloom]) {
+        expect(inRow(m, k, 22, 23)).toBe(inRow(plain, k, 22, 23))
+        expect(inRow(m, k, 19, 20)).toBeGreaterThan(inRow(plain, k, 19, 20))
+      }
+    })
+
+    it('do not spring up the moment a path is laid: the edges are those of the morning', () => {
+      const g = crossed()
+      g.edges = lawnEdges(g)
+      const before = growMeadow(g, 7, BORDERS)
+      const bushes = inRow(before, Kind.Bush, 24, 28)
+      for (let x = 0; x < 20; x++) g.top[x + 25 * g.sizeX] = Top.None
+      expect(inRow(growMeadow(g, 7, BORDERS), Kind.Bush, 24, 28)).toBeLessThanOrEqual(bushes)
+      g.edges = lawnEdges(g, undefined, g.edges)
+      expect(inRow(growMeadow(g, 7, BORDERS), Kind.Bush, 24, 28)).toBeGreaterThan(bushes)
     })
   })
 

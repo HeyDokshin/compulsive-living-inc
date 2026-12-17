@@ -13,7 +13,7 @@
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
 import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
-import { cellsOf, growMeadow, hash, Kind, kindOf, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
+import { cellsOf, growMeadow, lawnEdges, hash, Kind, kindOf, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
 import {
   bloomShape,
@@ -240,6 +240,9 @@ export default definePlugin({
     let meadow: Meadow | undefined
     let ground: MeadowGround | undefined
     let dirty = true
+    /** Look again where the lawns end: on coming to the island and each morning, so that nothing springs up beside a path as it is laid. */
+    let settle = true
+    let taken: Uint8Array | undefined
     let density = -1
 
     api.save.register<MeadowSave>({
@@ -253,7 +256,7 @@ export default definePlugin({
         for (const [k, flags] of d.took) took.set(k, flags)
         planted.clear()
         for (const k of d.planted) planted.add(k)
-        dirty = true
+        dirty = settle = true
       },
     })
 
@@ -262,6 +265,11 @@ export default definePlugin({
       density = api.render.vegetationDensity
       view.loadPacks()
       ground = readGround(api, cfg, took, planted, growing, ground)
+      if (settle || !ground.edges) {
+        settle = false
+        taken = standing(api, ground, taken)
+        ground.edges = lawnEdges(ground, taken, ground.edges)
+      }
       const date = api.time.now()
       view.turf(density)
       meadow = growMeadow(
@@ -351,11 +359,16 @@ export default definePlugin({
       took.clear()
       planted.clear()
       growing.clear()
+      settle = true
       soon()
     })
-    api.events.on('session:started', soon)
+    api.events.on('session:started', () => {
+      settle = true
+      soon()
+    })
     // the grass grows overnight (also the nights one was away; a date set back takes nothing)
     api.events.on('time:day', ({ dayIndex, date, back }) => {
+      settle = true
       soon()
       if (back) return
       const rained = api.services.has('weather:forecast') && api.services.get('weather:forecast').rainedOn(dayIndex - 1)
@@ -494,6 +507,19 @@ export function migrateMeadow(data: unknown, from: number): MeadowSave {
     planted: d.planted ?? [],
     growing: took.filter(([, flags]) => flags & Took.Grass).map(([k]) => [k, 0]),
   }
+}
+
+/** Cells where something stands or lies (flowers, things, furniture): all but those who walk and fly. */
+function standing(api: PluginApi, g: MeadowGround, out?: Uint8Array): Uint8Array {
+  const n = g.sizeX * g.sizeZ
+  const taken = out && out.length === n ? out.fill(0) : new Uint8Array(n)
+  for (const e of api.entities.world.with('transform')) {
+    if (e.biped || e.balloon) continue
+    const x = Math.floor(e.transform.x)
+    const z = Math.floor(e.transform.z)
+    if (x >= 0 && z >= 0 && x < g.sizeX && z < g.sizeZ) taken[x + z * g.sizeX] = 1
+  }
+  return taken
 }
 
 /** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
