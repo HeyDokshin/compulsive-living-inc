@@ -241,7 +241,9 @@ class BouldersView {
             float froth = fNoise((f + warp * 0.35) * 4.5 + vec2(uTime * 0.15, -uTime * 0.11)) * 0.6 + fNoise((f + warp * 0.35) * 10.0 - uTime * 0.2) * 0.4;
             float breathe = sin(uTime * 1.1 + vFoamPhase) * 0.015;
             float out1 = smoothstep(0.22, 0.46, r + breathe + warp.x * 0.07);
-            float alpha = smoothstep(0.0, 0.22, froth - mix(0.34, 1.0, out1)) * 0.62 * (1.0 - smoothstep(0.4, 0.5, r)) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
+            // a collar of torn threads, closing up only right at the stone
+            float threads = 1.0 - smoothstep(0.02, 0.09, abs(froth - 0.5));
+            float alpha = max(threads * 0.8 * (1.0 - out1), smoothstep(0.0, 0.22, froth - mix(0.42, 1.2, smoothstep(0.2, 0.36, r + warp.x * 0.07))) * 0.7) * (1.0 - smoothstep(0.4, 0.5, r)) * (1.0 - smoothstep(0.8, 1.0, uRockSnow));
             if (alpha < 0.02) discard;
             diffuseColor.a *= alpha;
           }`,

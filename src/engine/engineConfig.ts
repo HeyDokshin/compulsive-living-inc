@@ -114,6 +114,8 @@ export const EngineConfigSchema = z.object({
           waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
           waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
           roughness: z.number().min(0).max(1).default(0.06).meta({ step: 0.01 }),
+          /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
+          glints: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
           reflections: z.boolean().default(true),
           reflectionStrength: z.number().min(0).max(3).default(1.05).meta({ label: 'reflection strength', step: 0.05 }),

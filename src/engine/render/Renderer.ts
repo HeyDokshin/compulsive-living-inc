@@ -382,6 +382,7 @@ export class Renderer {
     waterUniforms.uDeepAlpha.value = wa.deepAlpha
     waterUniforms.uFoam.value = wa.foam
     waterUniforms.uFoamWidth.value = wa.foamWidth
+    waterUniforms.uGlints.value = wa.glints
     waterUniforms.uWaveScale.value = wa.waveScale
     waterUniforms.uWaveStrength.value = wa.waveStrength
     terrainUniforms.uCaustics.value = wa.caustics
