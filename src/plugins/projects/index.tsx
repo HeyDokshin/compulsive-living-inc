@@ -6,7 +6,7 @@
  * Projects and stages are data (content/projects); the rules of helping and the choice of a trail's
  * route are pure (logic.ts, route.ts).
  */
-import { definePlugin, islandMap, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, islandMap, pickDaily, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
 import { setupBuild } from './build'
 import { ProjectSchema, StageSchema, type ProjectDef, type StageDef } from './defs'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type ProjectState } from './logic'
@@ -14,7 +14,15 @@ import { besides, planRoute, type Shore } from './route'
 import './strings'
 import { ProjectWindow } from './ui'
 
+/** How far each project is, for those that wait for it. */
+export interface Progress {
+  all(): ReadonlyArray<{ id: string; stage: number; stages: number; done: boolean }>
+}
+
 declare module '@sdk' {
+  interface Services {
+    'projects:progress': Progress
+  }
   interface Registries {
     'projects:projects': ProjectDef
     'projects:stages': StageDef
@@ -36,6 +44,13 @@ const Config = z.object({
   markerEvery: z.number().int().min(1).max(20).default(4).meta({ label: 'stake every (cells)', step: 1 }),
   lampEvery: z.number().int().min(1).max(20).default(6).meta({ label: 'lamp every (cells)', step: 1 }),
   benchEvery: z.number().int().min(1).max(20).default(8).meta({ label: 'bench every (cells)', step: 1 }),
+  /** Neighbours who come for a walk on a finished trail each day, and between which hours. */
+  strollers: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
+  strollFrom: z.number().min(0).max(24).default(17).meta({ label: 'stroll from (hour)', step: 0.5 }),
+  strollTo: z.number().min(0).max(24).default(20).meta({ label: 'stroll to (hour)', step: 0.5 }),
+  /** A walk goes so many cells on, then they stand for a while: minutes from one leg to the next. */
+  strollCells: z.number().int().min(1).max(40).default(7).meta({ label: 'stroll leg (cells)', step: 1 }),
+  strollMinutes: z.number().min(0.2).max(60).default(1).meta({ label: 'stroll leg (min)', step: 0.1 }),
 })
 
 const GROUND = ['#core:ground']
@@ -80,6 +95,7 @@ export default definePlugin({
     const state: Signal<Record<string, ProjectState>> = signal({})
     const touch = () => (state.value = { ...state.value })
     const mine = (p: ProjectDef): ProjectState => (state.value[p.id] ??= freshProject())
+    const over = (p: ProjectDef) => mine(p).shown >= stagesOf(p).length
     const current = (p: ProjectDef): StageDef | undefined => stagesOf(p)[mine(p).stage]
     api.save.register<{ projects: Record<string, ProjectState> }>({
       version: 1,
@@ -192,9 +208,48 @@ export default definePlugin({
     api.events.on('session:started', () => {
       if (!api.save.hasData) state.value = {}
       settle()
+      invite()
     })
     api.events.on('interior:changed', ({ id }) => {
       if (!id) settle()
+    })
+
+    // --- walks on a finished trail ---------------------------------------------------------------------------
+    /** Who comes today: their turn (apart from each other along the trail) and which trail. */
+    const strollers = new Map<string, { turn: number; project: ProjectDef }>()
+    /** Those we sent: a neighbour with a place of their own (`stories`) is not ours to place. */
+    const sent = new Set<string>()
+    const invite = () => {
+      strollers.clear()
+      const open = order.filter((p) => over(p) && mine(p).route.length)
+      if (!open.length || !api.services.has('villagers:bond')) return
+      pickDaily(api.services.get('villagers:bond').ids(), cfg.strollers, api.world.seed | 0, api.time.dayIndex, 'projects:stroll').forEach((id, turn) =>
+        strollers.set(id, { turn, project: open[turn % open.length]! }),
+      )
+    }
+    api.events.on('time:day', invite)
+    api.hooks.tap('villagers:activity', (what, { id, hour }) => {
+      const go = strollers.has(id) && what !== 'sleep' && what !== 'home' && what !== 'own' && hour >= cfg.strollFrom && hour < cfg.strollTo
+      if (!go) {
+        sent.delete(id)
+        return what
+      }
+      sent.add(id)
+      return 'own'
+    })
+    api.hooks.tap('villagers:spot', (spot, { id }) => {
+      const who = sent.has(id) ? strollers.get(id) : undefined
+      if (!who) return spot
+      const { route } = mine(who.project)
+      const leg = Math.floor((api.time.hour * 60) / cfg.strollMinutes)
+      const from = leg * cfg.strollCells + who.turn * Math.floor(route.length / Math.max(1, strollers.size))
+      for (let i = 0; i < route.length; i++) {
+        const c = route[(from + i) % route.length]!
+        if (api.world.blockerAt(c.x, c.z)) continue
+        const next = route[(from + i + 1) % route.length]!
+        return { x: c.x + 0.5, z: c.z + 0.5, face: { x: next.x + 0.5, z: next.z + 0.5 } }
+      }
+      return spot
     })
 
     // --- helping ---------------------------------------------------------------------------------------------
@@ -248,10 +303,11 @@ export default definePlugin({
       const stage = stagesOf(p)[n]!
       s.shown = n + 1
       layOut(p)
-      const last = s.shown === stagesOf(p).length
+      const last = over(p)
       if (last) {
         spawnSign(p, shoreNow(), true)
         if (api.time.claim(`projects:reward:${p.id}`)) reward(p)
+        invite()
       }
       api.events.emit('projects:stage', { project: p.id, stage: stage.id })
       if (last) api.events.emit('projects:finished', { project: p.id })
@@ -326,6 +382,82 @@ export default definePlugin({
           rewardText={rewardText}
         />
       ),
+    })
+
+    // --- the map, the morning, other plugins, the console ------------------------------------------------------
+    const signs: Array<{ x: number; z: number }> = []
+    try {
+      api.registry('minimap:marks').register({
+        id: 'projects:sign',
+        color: '#e2b27f',
+        icon: '🪧',
+        label: t('pr.title'),
+        order: 7,
+        places: () => {
+          signs.length = 0
+          for (const e of ours) {
+            const p = e.projectProp.part === 'sign' ? projects.get(e.projectProp.project) : undefined
+            if (p && e.transform && !over(p)) signs.push(e.transform)
+          }
+          return signs
+        },
+      })
+    } catch {
+      // no map
+    }
+    try {
+      api.registry('daily:sections').register({
+        id: 'projects:today',
+        order: 27,
+        line: () => {
+          const p = order.find((x) => !over(x))
+          const stage = p && current(p)
+          if (!p || !stage) return null
+          return {
+            icon: '🪧',
+            text: mine(p).started ? t('pr.daily_now', { title: t(p.title), stage: t(stage.title) }) : t('pr.daily_new', { title: t(p.title) }),
+          }
+        },
+      })
+    } catch {
+      // no morning narrator
+    }
+    api.services.provide('projects:progress', {
+      all: () => order.map((p) => ({ id: p.id, stage: mine(p).stage, stages: stagesOf(p).length, done: over(p) })),
+    })
+
+    api.commands.register({
+      name: 'projects',
+      description: t('pr.command'),
+      usage: '[fill | go | reset] [id]',
+      run: ([what, id]) => {
+        const p = id ? order.find((x) => x.id === id || x.id === `projects:${id}`) : (order.find((x) => !over(x)) ?? order[0])
+        if (!p) throw new Error(`no project "${id ?? ''}"`)
+        const s = mine(p)
+        if (what === 'fill') {
+          const stage = current(p)
+          if (!stage) throw new Error('it is over')
+          s.started = true
+          helped(p, stage, contribute(s, stage, { do: 'talk', per: 1, worth: stage.need }, 1))
+        }
+        if (what === 'go') {
+          const sign = [...ours].find((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')?.transform
+          const at = player()?.transform
+          if (!sign || !at) throw new Error('nowhere to go')
+          const x = Math.floor(sign.x)
+          const z = Math.floor(sign.z)
+          const c = s.route.find((r) => Math.abs(r.x - x) + Math.abs(r.z - z) === 1) ?? { x, z: z + 1 }
+          Object.assign(at, { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z), z: c.z + 0.5 })
+        }
+        if (what === 'reset') {
+          // the same trail again: its deck stays in the ground
+          state.value[p.id] = { ...freshProject(), route: s.route }
+          for (const e of [...ours]) if (e.projectProp.project === p.id) api.entities.despawn(e)
+          settle()
+          invite()
+        }
+        return order.map((x) => `${x.id.padEnd(24)} ${mine(x).stage}/${stagesOf(x).length} +${mine(x).given}`).join('\n')
+      },
     })
   },
 })

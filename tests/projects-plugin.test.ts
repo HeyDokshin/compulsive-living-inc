@@ -112,6 +112,7 @@ function island() {
   const claims = new Set<string>()
   const systems: Array<{ id: string; run(c: { dt: number }): void }> = []
   const windows: Win[] = []
+  let command!: { run(args: string[]): unknown }
   const save = { hasData: false }
   let saver!: { save(): unknown; load(d: never): void }
   const own: Record<string, unknown> = {
@@ -143,6 +144,7 @@ function island() {
     ui: new Proxy({ modalOpen: modal, cinema: signal(false), window: (w: Win) => windows.push(w) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
     systems: { add: (s: never) => systems.push(s) },
     interiors: inside,
+    commands: { register: (c: never) => (command = c) },
     events,
     hooks,
     world,
@@ -158,9 +160,32 @@ function island() {
     ;(registry('interactions').get('projects:sign') as unknown as InteractionDef).run(ctx)
   }
   return {
-    ...{ events, hooks, world, grid, entities, me, pockets, bells, given, scene, played, modal, inside, claims, start, props, read, spawn, at },
+    ...{
+      registry,
+      services,
+      events,
+      hooks,
+      world,
+      grid,
+      entities,
+      me,
+      pockets,
+      bells,
+      given,
+      scene,
+      played,
+      modal,
+      inside,
+      claims,
+      start,
+      props,
+      read,
+      spawn,
+      at,
+    },
     full: () => void (room = 0),
     state: () => (saver.save() as { projects: Record<string, ProjectState> }).projects[TRAIL]!,
+    command: (args: string[]) => command.run(args),
     /** The button in the window: the n-th kind of help of the stage. */
     give: (n: number) => windows[0]!.component().props.give(TRAIL, n),
     talk: (id: string) => events.emit('villagers:talked', { id } as never),
@@ -336,5 +361,69 @@ describe('what a filled stage brings', () => {
       i.tick()
     }
     expect([...i.entities].some((e) => e.item?.id === 'decor:stone_lantern_default')).toBe(true)
+  })
+})
+
+describe('the island and the trail', () => {
+  const NEIGHBOURS = ['villagers:a', 'villagers:b', 'villagers:c']
+  const doing = (id: string, hour: number, what = 'wander') => i.hooks.run('villagers:activity', what, { id, hour })
+  const spot = (id: string) => i.hooks.run('villagers:spot', null, { id })
+  const all = () => {
+    i.read()
+    for (let n = 0; n < 4; n++) {
+      fill()
+      i.tick()
+    }
+  }
+
+  it('has a few neighbours stroll there in the evening once it is open', () => {
+    expect(NEIGHBOURS.filter((id) => doing(id, 18) === 'own')).toEqual([])
+    all()
+    const out = NEIGHBOURS.filter((id) => doing(id, 18) === 'own')
+    expect(out).toHaveLength(2)
+    const places = out.map((id) => spot(id)!)
+    for (const p of places) expect(i.state().route).toContainEqual({ x: Math.floor(p.x), z: Math.floor(p.z) })
+    expect(places[0]).not.toEqual(places[1])
+    expect(NEIGHBOURS.filter((id) => doing(id, 12) === 'own')).toEqual([])
+  })
+  it('leaves those who sleep, are at home or have a place of their own', () => {
+    all()
+    for (const what of ['sleep', 'home']) expect(NEIGHBOURS.map((id) => doing(id, 18, what))).toEqual([what, what, what])
+    // `stories` answered first: that neighbour goes to their own place, by day and in the evening
+    for (const id of NEIGHBOURS) {
+      doing(id, 18, 'own')
+      expect(spot(id)).toBeNull()
+    }
+  })
+  it('is on the map and in the morning note until it is done', () => {
+    const mark = i.registry('minimap:marks').get('projects:sign') as unknown as { places(): unknown[] }
+    const note = i.registry('daily:sections').get('projects:today') as unknown as { line(): { text: string } | null }
+    expect(mark.places()).toHaveLength(1)
+    const before = note.line()!.text
+    i.read()
+    expect(note.line()!.text).not.toBe(before)
+    for (let n = 0; n < 4; n++) {
+      fill()
+      i.tick()
+    }
+    expect(mark.places()).toEqual([])
+    expect(note.line()).toBeNull()
+  })
+  it('tells other plugins how far it is', () => {
+    const progress = () => (i.services['projects:progress'] as { all(): unknown }).all()
+    expect(progress()).toEqual([{ id: TRAIL, stage: 0, stages: 4, done: false }])
+    all()
+    expect(progress()).toEqual([{ id: TRAIL, stage: 4, stages: 4, done: true }])
+  })
+  it('can be driven from the console', () => {
+    i.command(['fill'])
+    i.tick()
+    expect(i.state()).toMatchObject({ started: true, stage: 1, shown: 1 })
+    i.command(['go'])
+    const sign = i.props('sign')[0]!.transform!
+    expect(Math.hypot(i.me.transform!.x - sign.x, i.me.transform!.z - sign.z)).toBeLessThanOrEqual(1.5)
+    i.command(['reset'])
+    expect(i.state()).toMatchObject({ started: false, stage: 0, shown: 0 })
+    expect(i.props()).toHaveLength(1)
   })
 })

@@ -19,6 +19,9 @@ registerStrings('ru', {
   'pr.done': 'Готово! Спасибо всем, кто помогал.',
   'pr.helped': '{name} помогает с общим проектом',
   'pr.filled': 'Всё собрано: «{stage}»',
+  'pr.daily_new': 'На берегу появилась табличка: остров затевает общее дело — «{title}».',
+  'pr.daily_now': '{title}: {stage}. Помочь можно у таблички на берегу.',
+  'pr.command': 'Общие проекты: projects · fill — закрыть этап · go — к табличке · reset — начать заново',
   // --- the shoreline trail
   'pr.shore.title': 'Береговая тропа',
   'pr.shore.about': 'По берегу хочется гулять, а не вязнуть в песке. Давайте вместе проложим тропу с лавочками и фонарями.',
@@ -56,6 +59,9 @@ registerStrings('en', {
   'pr.done': 'Done! Thanks to everyone who helped.',
   'pr.helped': '{name} is helping with the community project',
   'pr.filled': 'All gathered: "{stage}"',
+  'pr.daily_new': 'A sign has gone up on the shore: the island is starting something together — "{title}".',
+  'pr.daily_now': '{title}: {stage}. You can help at the sign on the shore.',
+  'pr.command': 'Community projects: projects · fill — close the stage · go — to the sign · reset — start again',
   // --- the shoreline trail
   'pr.shore.title': 'Shoreline trail',
   'pr.shore.about': "The shore is for strolling, not for sinking into sand. Let's lay a trail together, with benches and lamps.",
