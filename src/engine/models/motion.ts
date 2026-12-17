@@ -148,32 +148,54 @@ export interface MoveKey {
 const EASES: Record<Ease, (t: number) => number> = { smooth, in: (t) => t * t, out: (t) => 1 - (1 - t) * (1 - t), linear: (t) => t }
 const STILL: Turn = [0, 0, 0]
 
-/** The two keys around moment `at` and how far it is from the first to the second. Before the first and after the last key one stands still. */
-function around(keys: readonly MoveKey[], at: number): [MoveKey | null, MoveKey | null, number] {
-  let a: MoveKey | null = null
-  for (const b of keys) {
-    if (b.at >= at) {
-      const from = a?.at ?? 0
-      const t = b.at > from ? (at - from) / (b.at - from) : 1
-      return [a, b, EASES[b.ease](t)]
-    }
-    a = b
-  }
-  const from = a?.at ?? 1
-  return [a, null, from < 1 ? smooth((at - from) / (1 - from)) : 1]
+/**
+ * How fast a value passes through key `i` (a unit of the move): keys on the way somewhere are passed
+ * without a stop, at a turning point it comes to rest. Only between two `smooth` stretches.
+ */
+function pass(keys: readonly MoveKey[], i: number, of: (k: MoveKey | undefined) => number): number {
+  const key = keys[i]
+  const next = keys[i + 1]
+  if (!key || key.ease !== 'smooth' || (next && next.ease !== 'smooth')) return 0
+  const before = key.at - (keys[i - 1]?.at ?? 0)
+  const after = (next?.at ?? 1) - key.at
+  if (before <= 0 || after <= 0) return 0
+  const a = (of(key) - of(keys[i - 1])) / before
+  const b = (of(next) - of(key)) / after
+  // the harmonic mean never swings past a key
+  return a * b > 0 ? (2 * a * b) / (a + b) : 0
+}
+
+/** A value of the keys at moment `at`. Before the first and after the last key one stands still (0). */
+function valueAt(keys: readonly MoveKey[], at: number, of: (k: MoveKey | undefined) => number): number {
+  let i = 0
+  while (i < keys.length && keys[i]!.at < at) i++
+  const from = keys[i - 1]?.at ?? 0
+  const to = keys[i]?.at ?? 1
+  const p = of(keys[i - 1])
+  const q = of(keys[i])
+  const lasts = to - from
+  if (lasts <= 0) return q
+  const t = Math.min(1, Math.max(0, (at - from) / lasts))
+  const ease = keys[i]?.ease ?? 'smooth'
+  if (ease !== 'smooth') return p + (q - p) * EASES[ease](t)
+  const back = t - 1
+  return p + (q - p) * smooth(t) + lasts * (t * back * back * pass(keys, i - 1, of) + t * t * back * pass(keys, i, of))
 }
 
 /** Turn (degrees) of a bone at moment `at` (0…1) of a move. */
 export function turnAt(keys: readonly MoveKey[], bone: string, at: number): [number, number, number] {
-  const [a, b, t] = around(keys, at)
-  const p = a?.bones[bone] ?? STILL
-  const q = b?.bones[bone] ?? STILL
-  return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]
+  const axis = (c: 0 | 1 | 2) => valueAt(keys, at, (k) => (k?.bones[bone] ?? STILL)[c])
+  return [axis(0), axis(1), axis(2)]
 }
 
 /** Bend of the knees (degrees) at moment `at` of a move. */
 export function crouchAt(keys: readonly MoveKey[], at: number): number {
-  const [a, b, t] = around(keys, at)
-  const p = a?.crouch ?? 0
-  return p + ((b?.crouch ?? 0) - p) * t
+  return valueAt(keys, at, (k) => k?.crouch ?? 0)
 }
+
+/** The short way round from one heading to another (radians, −π…π). */
+export function turned(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from))
+}
+
+export const within = (v: number, most: number): number => Math.min(most, Math.max(-most, v))

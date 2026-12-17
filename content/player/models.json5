@@ -11,6 +11,8 @@
       height: 1.4,
       // low graphics: the same boy in ~7 k triangles and 512² textures
       light: 'player:boy_light',
+      // more ways of walking, for whoever takes one as their `walk` (tools/models/borrow_clips.py)
+      walks: 'player:walks',
       clips: {
         idle: 'Idle_12',
         walk: 'Walking',
@@ -116,5 +118,6 @@
   // Other looks of the player (the atelier's ready-made ones), on the boy's skeleton: tools/models/rig_fit.py.
   { id: 'player:maggie', skinned: { runPace: 1.375, height: 1.45, light: 'player:maggie_light', clipsFrom: 'player:boy' } },
   { id: 'player:sailor', skinned: { runPace: 1.375, height: 1.48, light: 'player:sailor_light', clipsFrom: 'player:boy' } },
+  { id: 'player:professor', skinned: { runPace: 1.375, height: 1.46, light: 'player:professor_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' } } },
   { id: 'player:curly', skinned: { runPace: 1.375, height: 1.42, light: 'player:curly_light', clipsFrom: 'player:boy' } },
 ]

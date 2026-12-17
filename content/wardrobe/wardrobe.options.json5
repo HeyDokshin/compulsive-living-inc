@@ -170,6 +170,7 @@
   {
     id: 'wardrobe:look_professor',
     kind: 'look',
+    skin: 'player:professor',
     name: 'Профессор',
     parts: {
       head: 'wardrobe:head_grandpa',
@@ -256,5 +257,27 @@
     },
     palette: { h: '#462c22', s: '#a46c4e', e: '#2b1d17', t: '#f4ece0', u: '#8ca689', k: '#e58872', a: '#e58872', p: '#8ca689', o: '#a2c9b8', b: '#c99650' },
     face: { eyeSize: 0.74, eyeGap: 1.72, eyeColor: '#2b1d17' },
+  },
+  // The one without a ready-made model: hair, face and clothes are chosen piece by piece
+  {
+    id: 'wardrobe:look_own',
+    kind: 'look',
+    name: 'Свой стиль',
+    parts: {
+      head: 'core:chibi_head',
+      hat: 'none',
+      glasses: 'none',
+      facial: 'none',
+      top: 'wardrobe:top_turtleneck',
+      outer: 'none',
+      neck: 'none',
+      bag: 'wardrobe:bag_backpack',
+      armL: 'core:chibi_arm',
+      armR: 'core:chibi_arm',
+      shoeL: 'wardrobe:shoes_boots',
+      shoeR: 'wardrobe:shoes_boots',
+    },
+    palette: { h: '#523426', s: '#fad6be', e: '#2b1d17', t: '#88bce8', p: '#7f5435', o: '#4e382e', a: '#c8ab86', c: '#f6efe4' },
+    face: { eyeSize: 0.72, eyeGap: 1.72, eyeColor: '#2b1d17' },
   },
 ]

@@ -170,9 +170,12 @@ export const ModelDefSchema = z.looseObject({
       light: z.string().optional(),
       /**
        * Another skinned model on the same skeleton (bones named and turned alike, proportions its own)
-       * whose clips — and their roles, when `clips` is empty — this one plays; its own file has none.
+       * whose clips — and their roles, but for those named in `clips` (a walk of one's own) — this one
+       * plays; its own file has none.
        */
       clipsFrom: z.string().optional(),
+      /** One more file of clips on this skeleton: walks, looped and starting on the same foot as `walk`. */
+      walks: z.string().optional(),
       /** The arm with something in the hand: turns of bones (as in `moves`) over standing, walking and running. */
       hold: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
       /**

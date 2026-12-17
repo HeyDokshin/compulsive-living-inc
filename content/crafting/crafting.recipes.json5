@@ -40,6 +40,16 @@
     { id: 'crafting:table_lamp', piece: 'decor:table_lamp', ingredients: [{ item: 'nature:iron', count: 1 }, { item: 'core:wood', count: 1 }], learned: 'card', cardPrice: 560 },
     { id: 'crafting:stone_lantern', piece: 'decor:stone_lantern', ingredients: [{ item: 'core:stone', count: 6 }], learned: 'card', cardPrice: 1400 },
     { id: 'crafting:wind_chime', piece: 'decor:wind_chime', ingredients: [{ item: 'nature:iron', count: 2 }, { item: 'core:shell', count: 2 }], learned: 'card', cardPrice: 760 },
+    // the second set of furniture
+    { id: 'crafting:rocking_chair', piece: 'decor:rocking_chair', ingredients: [{ item: 'core:wood', count: 6 }, { tag: '#garden:flowers', count: 1 }], learned: 'card', cardPrice: 1000 },
+    { id: 'crafting:hearth_chair', piece: 'decor:hearth_chair', ingredients: [{ item: 'core:wood', count: 6 }], learned: 'start' },
+    { id: 'crafting:cloud_chair', piece: 'decor:cloud_chair', ingredients: [{ item: 'core:wood', count: 4 }, { tag: '#garden:flowers', count: 3 }], learned: 'card', cardPrice: 1060 },
+    { id: 'crafting:wide_bed', piece: 'decor:wide_bed', ingredients: [{ item: 'core:wood', count: 10 }, { tag: '#garden:flowers', count: 2 }], learned: 'card', cardPrice: 1500 },
+    { id: 'crafting:pouf', piece: 'decor:pouf', ingredients: [{ item: 'core:wood', count: 2 }, { tag: '#garden:flowers', count: 1 }], learned: 'start' },
+    { id: 'crafting:mushroom_lamp', piece: 'decor:mushroom_lamp', ingredients: [{ item: 'nature:iron', count: 1 }, { item: 'core:wood', count: 2 }], learned: 'card', cardPrice: 620 },
+    { id: 'crafting:sideboard', piece: 'decor:sideboard', ingredients: [{ item: 'core:wood', count: 7 }], learned: 'card', cardPrice: 820 },
+    { id: 'crafting:low_bench', piece: 'decor:low_bench', ingredients: [{ item: 'core:wood', count: 4 }], learned: 'start' },
+    { id: 'crafting:rack', piece: 'decor:rack', ingredients: [{ item: 'core:wood', count: 6 }], learned: 'start' },
     // rugs and little things
     { id: 'crafting:rug_round', piece: 'decor:rug_round', ingredients: [{ tag: '#garden:flowers', count: 4 }], learned: 'card', cardPrice: 600 },
     { id: 'crafting:rug_square', piece: 'decor:rug_square', ingredients: [{ tag: '#garden:flowers', count: 4 }, { item: 'core:wood', count: 1 }], learned: 'card', cardPrice: 640 },

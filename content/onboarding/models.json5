@@ -2,6 +2,8 @@
 [
   // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
   { id: 'onboarding:kapa', skinned: { height: 1.5, light: 'onboarding:kapa_light', clipsFrom: 'player:boy' } },
+  // Ося, the same way: a seal in a sailor's jersey.
+  { id: 'onboarding:osya', skinned: { height: 1.36, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
   {
     id: 'onboarding:head_otter',
     scale: 0.08333333333333333,

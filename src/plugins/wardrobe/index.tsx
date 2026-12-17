@@ -439,7 +439,7 @@ function Editor({
                 (o) => !!o.skin && o.skin === p.model!.skin,
                 (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }, true),
               )}
-            {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Профессору можно сменить причёску, лицо и одежду.</div>}
+            {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Причёску, лицо и одежду можно менять в облике «Свой стиль».</div>}
           </>
         )}
         {page === 'hair' && (

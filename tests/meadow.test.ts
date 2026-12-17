@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, growMeadow, Kind, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import { cellsOf, growMeadow, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -318,6 +318,35 @@ describe('how the lawn grows', async () => {
       for (const d of [1, -1, land.sizeX, -land.sizeX]) expect(land.land[i + d]!).toBeGreaterThanOrEqual(land.land[i]!)
     })
     expect(total(growMeadow(land, 7, rules), Kind.Turf)).toBe(0)
+  })
+
+  it('mixes into a patch only what is next to its own kind', () => {
+    const tints = (mix: number) => {
+      const m = growMeadow(ground(), 7, { ...rules, bloomShare: 0.9, bloomPer: 2, bloomMix: mix, bloomStray: 0.3 })
+      return Array.from({ length: m.counts[Kind.Bloom]! }, (_, i) => m.items[Kind.Bloom]![i * STRIDE + 5]!)
+    }
+    const [own, mixed] = [tints(0), tints(1)]
+    expect(own.length).toBeGreaterThan(10)
+    expect(mixed).toHaveLength(own.length)
+    expect(mixed.some((t, i) => Math.abs(t - own[i]!) > 0.05)).toBe(true)
+    for (const [i, t] of mixed.entries()) {
+      expect(Math.abs(t - own[i]!)).toBeLessThanOrEqual(0.151)
+      expect(t).toBeGreaterThanOrEqual(0)
+      expect(t).toBeLessThan(1)
+    }
+  })
+
+  it('gives each place a few neighbouring kinds, and every kind a place', () => {
+    const tints = Array.from({ length: 50 }, (_, i) => i / 50)
+    const all = new Set<number>()
+    for (let at = 0; at < 60; at++) {
+      const here = new Set(tints.map((t) => kindOf(t, 10, 3, at, 7)))
+      expect(here.size).toBe(3)
+      for (const k of here) all.add(k)
+    }
+    expect([...all].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(new Set(tints.map((t) => kindOf(t, 4, 4, 5, 7)))).toEqual(new Set([0, 1, 2, 3]))
+    expect(kindOf(0.999, 2, 3, 5, 7)).toBe(1)
   })
 
   it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {

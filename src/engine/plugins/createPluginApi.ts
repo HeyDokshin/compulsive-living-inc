@@ -123,7 +123,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       snowGoneChanged: () => game.renderer.snowGoneChanged(),
       puddleAt: (x, z) => game.renderer.puddleAt(x, z),
       snapshot: () => game.renderer.picture(),
-      rigModel: (id, opts) => game.modelLibrary.createRig(id, opts),
+      rigModel: (id, opts) =>
+        opts?.skin && game.modelLibrary.skinned.has(opts.skin) ? game.modelLibrary.skinned.create(opts.skin) : game.modelLibrary.createRig(id, opts),
       refreshView: (e) => game.renderer.entityRenderer.refresh(e),
       tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
       offset: (e, x, y, z, roll) => game.renderer.entityRenderer.offset(e, x, y, z, roll),

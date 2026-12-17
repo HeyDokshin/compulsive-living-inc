@@ -282,6 +282,9 @@ export class Renderer {
     this.library.skinned.blending.idleRate = look.idleRate
     this.library.skinned.blending.breath = look.breath
     this.library.skinned.blending.breathEvery = look.breathEvery
+    this.library.skinned.blending.lean = look.lean
+    this.library.skinned.blending.glance = look.glance
+    this.library.skinned.blending.sway = look.sway
     this.entityRenderer.turnTime = look.turn
     this.entityRenderer.lodDistance = render.lodDistance
     Object.assign(this.library.build, render.models)
