@@ -142,7 +142,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         const [sx, , sz] = m.model.size
         return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
       },
-      meshParts: (id) => game.modelLibrary.meshParts(id),
+      meshParts: (id, light) => game.modelLibrary.meshParts(id, light),
       shake: (amplitude, seconds) => {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },

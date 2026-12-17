@@ -164,8 +164,8 @@ export interface PluginApi {
     /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
     modelInfo(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
     /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
-     * (dispose the geometry; the picture is shared). Null for other models. */
-    meshParts(id: string): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
+     * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
+    meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
      * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may

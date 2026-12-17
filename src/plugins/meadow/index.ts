@@ -33,7 +33,7 @@ import {
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
   /** Tufts per lawn cell where it is thickest; patches (per block) and how much the thin parts thin out. */
-  tufts: z.number().min(0).max(8).default(4.2).meta({ step: 0.1 }),
+  tufts: z.number().min(0).max(8).default(3.2).meta({ step: 0.1 }),
   patchScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'patch scale', step: 0.01 }),
   patchiness: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
@@ -94,6 +94,8 @@ const Config = z.object({
       edge: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
       near: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
       field: z.number().min(0).max(0.2).default(0.03).meta({ step: 0.002 }),
+      /** …and where the lawn ends: beside paths, trails, sand and banks. */
+      border: z.number().min(0).max(1).default(0.18).meta({ step: 0.01 }),
       root: color().default('#508236'),
       tip: color().default('#8fc056'),
       /** Some lean to this (flowering, or yellower). */
@@ -123,6 +125,10 @@ const Config = z.object({
     .object({
       share: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
       per: z.number().min(0).max(5).default(1.7).meta({ step: 0.1 }),
+      /** More of them in each cell that has any (each cell gives one to dig up, so clumps make nobody richer). */
+      clump: z.number().min(0).max(4).default(1.4).meta({ step: 0.1 }),
+      /** More of them per cell where the lawn ends: beside paths, trails, sand and banks. */
+      border: z.number().min(0).max(5).default(0.4).meta({ step: 0.1 }),
       mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
       /** How far the mixed ones stray from the patch's own (a share of the list). */
       stray: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
@@ -194,8 +200,11 @@ const Config = z.object({
       rise: z.number().min(0).max(120).default(20).meta({ step: 1 }),
     })
     .prefault({}),
+  /** Below this vegetation density (the quality level's) plants are drawn by their light copies, where they have one. */
+  lightBelow: z.number().min(0).max(2).default(1.5).meta({ label: 'light copies below', step: 0.05 }),
   /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
   region: z.number().int().min(8).max(128).default(16).meta({ step: 8 }),
+  regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
   beach: z.string().default('core:sand'),
@@ -251,6 +260,7 @@ export default definePlugin({
     const rebuild = () => {
       dirty = false
       density = api.render.vegetationDensity
+      view.loadPacks()
       ground = readGround(api, cfg, took, planted, growing, ground)
       const date = api.time.now()
       view.turf(density)
@@ -267,6 +277,9 @@ export default definePlugin({
           bloomPer: cfg.blooms.per,
           bloomMix: cfg.blooms.mix,
           bloomStray: cfg.blooms.stray,
+          bloomClump: cfg.blooms.clump,
+          borderBush: cfg.bushes.border,
+          borderBloom: cfg.blooms.border,
           turf: view.turfBlades > 0 ? throughYear(cfg.turf.year, date.month, date.day) : 0,
           plumes: throughYear(cfg.plumes.year, date.month, date.day),
         },
@@ -299,6 +312,8 @@ export default definePlugin({
       (cells[x + z * ground.sizeX]! & what) !== 0 &&
       !api.world.blockerAt(x, z) &&
       api.render.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
+    /** Cells with flowers to dig up. */
+    const flowering = () => cells?.reduce((n, c) => n + (c & Took.Bloom ? 1 : 0), 0) ?? 0
     /** Into the pockets; false (with a word about it) if they are full. */
     const pocket = (actor: Entity, id: string): boolean => {
       if (!api.services.has('items:inventory') || !api.registry('items').has(id)) return true
@@ -455,11 +470,14 @@ export default definePlugin({
       description: 'Сколько на лугу пучков травы, клевера, камешков, ракушек, тростника и кувшинок',
       run: () =>
         meadow
-          ? `tufts ${meadow.counts[Kind.Tuft]}, clover ${meadow.counts[Kind.Clover]}, pebbles ${meadow.counts[Kind.Pebble]}, shells ${meadow.counts[Kind.Shell]}, reeds ${meadow.counts[Kind.Reed]}, lilies ${meadow.counts[Kind.Lily]}, turf ${meadow.counts[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${meadow.counts[Kind.Plume]}, growing back ${growing.size}`
+          ? `tufts ${meadow.counts[Kind.Tuft]}, clover ${meadow.counts[Kind.Clover]}, pebbles ${meadow.counts[Kind.Pebble]}, shells ${meadow.counts[Kind.Shell]}, reeds ${meadow.counts[Kind.Reed]}, lilies ${meadow.counts[Kind.Lily]}, bushes ${meadow.counts[Kind.Bush]}, flowers ${meadow.counts[Kind.Bloom]} in ${flowering()} cells, turf ${meadow.counts[Kind.Turf]} × ${view.turfBlades} blades, gone to seed ${meadow.counts[Kind.Plume]}, growing back ${growing.size}`
           : 'no meadow yet',
     })
   },
 })
+
+/** Few and simple: clover, reeds, grass gone to seed. */
+const SPARSE: ReadonlySet<Kind> = new Set([Kind.Clover, Kind.Reed, Kind.Plume])
 
 interface MeadowSave {
   took: Array<[number, number]>
@@ -795,10 +813,11 @@ class MeadowView {
     ]
     const models = this.api.registry('models')
     for (const list of lists) list[1] = list[1].filter((id) => models.has(id))
-    const key = JSON.stringify(lists)
+    const light = this.api.render.vegetationDensity < c.lightBelow
+    const key = JSON.stringify([light, lists])
     if (key === this.packKey) return
     this.packKey = key
-    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.meshParts(id)))] as const)).then((all) => {
+    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.meshParts(id, light)))] as const)).then((all) => {
       if (key !== this.packKey) return
       this.clear()
       this.clearWeeds()
@@ -941,10 +960,11 @@ class MeadowView {
     const p = new T.Vector3()
     const s = new T.Vector3()
     const tint = new T.Color()
-    const region = this.cfg.region
-    const rx = Math.ceil(this.api.world.sizeX / region)
-    const rz = Math.ceil(this.api.world.sizeZ / region)
     for (let k = 0; k < KINDS; k++) {
+      // (what is thin on the ground and simple goes by larger regions: fewer draws, hardly more triangles)
+      const region = SPARSE.has(k) ? this.cfg.regionSparse : this.cfg.region
+      const rx = Math.ceil(this.api.world.sizeX / region)
+      const rz = Math.ceil(this.api.world.sizeZ / region)
       const n = m.counts[k]!
       if (!n) continue
       const a = m.items[k]!

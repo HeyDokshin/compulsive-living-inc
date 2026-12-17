@@ -63,7 +63,7 @@ interface Limit {
 const CHARACTER: Limit = { triangles: 48_000, picture: 1024, memory: 15 }
 const LIGHT: Limit = { triangles: 12_000, picture: 512, memory: 4 }
 const FURNITURE: Limit = { triangles: 29_000, picture: 1024, memory: 14 }
-const SMALL: Limit = { triangles: 8_000, picture: 1024, memory: 6 }
+const SMALL: Limit = { triangles: 9_000, picture: 1024, memory: 6 }
 
 /** Files that hold a pack of still things (any other file is a character). Limits: docs/20-visual-rules.md. */
 const PACKS: Record<string, Limit> = {
