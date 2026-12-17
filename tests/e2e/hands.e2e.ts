@@ -145,7 +145,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
       await page.mouse.click(at!.x, at!.y)
     }
     let did = await strike(go)
-    if (/^meadow:/.test(did)) did = await strike(go)
+    if (did.startsWith('meadow:')) did = await strike(go)
     const state = await page.evaluate(() => {
       const p = [...game.entities.world.with('player', 'transform')][0]!
       const ui = game.ui as unknown as { modalOpen?: { value: boolean } }

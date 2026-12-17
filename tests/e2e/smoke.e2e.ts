@@ -95,7 +95,7 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   }
   let did = await strike()
   // (a flower or a bush of the meadow is dug up first; snow never stands in the way)
-  if (/^meadow:/.test(did ?? '')) did = await strike()
+  if (did?.startsWith('meadow:')) did = await strike()
   const where = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
   expect(did, JSON.stringify({ spot, where, acts: await acts() })).toBe('landscaping:hole')
   expect(await page.evaluate(({ x, y, z }) => game.world.voxels.getId(x, y, z), spot!)).toBe('air')
