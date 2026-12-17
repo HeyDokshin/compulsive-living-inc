@@ -1,0 +1,78 @@
+/**
+ * Where a trail goes (pure, tested in tests/projects.test.ts): cells side by side over the free sand of
+ * one beach, level all the way. The same island always gives the same trail; with little beach it is short.
+ */
+import type { Cell } from './logic'
+
+export interface Shore {
+  /** Height one stands at; null: water or off the island. */
+  land(x: number, z: number): number | null
+  sand(x: number, z: number): boolean
+  free(x: number, z: number): boolean
+}
+
+const AROUND = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
+
+const key = (x: number, z: number) => `${x},${z}`
+const open = (shore: Shore, x: number, z: number) => shore.land(x, z) !== null && shore.sand(x, z) && shore.free(x, z)
+
+/** The way from `start` to the furthest cell of its beach, at most `length` cells. `seen` collects the beach. */
+function wayFrom(shore: Shore, start: Cell, length: number, seen: Set<string>): Cell[] {
+  const level = shore.land(start.x, start.z)
+  const found: Array<{ x: number; z: number; from: number; n: number }> = [{ x: start.x, z: start.z, from: -1, n: 1 }]
+  const mine = new Set([key(start.x, start.z)])
+  let last = 0
+  for (let i = 0; i < found.length; i++) {
+    const c = found[i]!
+    if (c.n > found[last]!.n) last = i
+    if (c.n >= length) break
+    for (const [dx, dz] of AROUND) {
+      const x = c.x + dx
+      const z = c.z + dz
+      if (mine.has(key(x, z)) || !open(shore, x, z) || shore.land(x, z) !== level) continue
+      mine.add(key(x, z))
+      found.push({ x, z, from: i, n: c.n + 1 })
+    }
+  }
+  for (const k of mine) seen.add(k)
+  const out: Cell[] = []
+  for (let i = last; i >= 0; i = found[i]!.from) out.push({ x: found[i]!.x, z: found[i]!.z })
+  return out.reverse()
+}
+
+/** Cells side by side along the beach, at one height. Empty: no beach at all. */
+export function planRoute(shore: Shore, starts: readonly Cell[], length: number): Cell[] {
+  let best: Cell[] = []
+  // a beach looked over from one cell is hardly better from the next: each is tried once
+  const seen = new Set<string>()
+  for (const s of starts) {
+    if (seen.has(key(s.x, s.z)) || !open(shore, s.x, s.z)) continue
+    const way = wayFrom(shore, s, length, seen)
+    if (way.length > best.length) best = way
+    if (best.length >= length) break
+  }
+  return best
+}
+
+/** Free cells beside the route, not on it, for what stands along it. */
+export function besides(route: readonly Cell[], shore: Shore): Cell[] {
+  const taken = new Set(route.map((c) => key(c.x, c.z)))
+  const out: Cell[] = []
+  for (const c of route)
+    for (const [dx, dz] of AROUND) {
+      const x = c.x + dx
+      const z = c.z + dz
+      if (taken.has(key(x, z)) || !shore.free(x, z) || shore.land(x, z) !== shore.land(c.x, c.z)) continue
+      taken.add(key(x, z))
+      out.push({ x, z })
+    }
+  return out
+}
+
+/** Cells of the route that can be laid now: still sand, nothing put on them since. */
+export const layable = (route: readonly Cell[], shore: Shore): Cell[] => route.filter((c) => open(shore, c.x, c.z))

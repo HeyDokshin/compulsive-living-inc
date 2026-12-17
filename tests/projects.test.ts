@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import JSON5 from 'json5'
 import { contribute, freshProject, helpedBy, loadProject, nextToShow, portions, type Accept, type StageRules } from '../src/plugins/projects/logic'
+import { besides, layable, planRoute, type Shore } from '../src/plugins/projects/route'
 
 const wood: Accept = { do: 'item', item: 'core:wood', per: 1, worth: 3 }
 const bells: Accept = { do: 'bells', per: 100, worth: 2 }
@@ -80,5 +81,52 @@ describe('the shoreline trail as shipped', () => {
   })
   it('never has only rare things to ask for', () => {
     for (const st of stages) expect(st.accepts.some((a) => ['core:stick', 'core:shell', 'core:wood', 'core:stone'].includes(a.item ?? ''))).toBe(true)
+  })
+})
+
+/** `s` sand, `x` sand with something on it, `#` grass, anything else water. */
+const shoreOf = (rows: string[]): Shore => {
+  const at = (x: number, z: number) => rows[z]?.[x] ?? '~'
+  return { land: (x, z) => ('sx#'.includes(at(x, z)) ? 8 : null), sand: (x, z) => 'sx'.includes(at(x, z)), free: (x, z) => 's#'.includes(at(x, z)) }
+}
+const inRow = (r: { x: number; z: number }[]) => r.every((c, i) => !i || Math.abs(c.x - r[i - 1]!.x) + Math.abs(c.z - r[i - 1]!.z) === 1)
+
+describe('the trail along the beach', () => {
+  const beach = shoreOf(['##########', 'ssssssssss', 'ssssxsssss', '~~~~~~~~~~'])
+  it('is one unbroken line of free sand, the same every time', () => {
+    const r = planRoute(beach, [{ x: 0, z: 1 }], 8)
+    expect(r).toHaveLength(8)
+    expect(inRow(r)).toBe(true)
+    expect(r.every((c) => beach.sand(c.x, c.z) && beach.free(c.x, c.z))).toBe(true)
+    expect(planRoute(beach, [{ x: 0, z: 1 }], 8)).toEqual(r)
+  })
+  it('prefers a start with room for all of it, else takes the longest there is', () => {
+    const two = shoreOf(['sss~ssssss'])
+    expect(
+      planRoute(
+        two,
+        [
+          { x: 0, z: 0 },
+          { x: 4, z: 0 },
+        ],
+        5,
+      ),
+    ).toHaveLength(5)
+    expect(planRoute(two, [{ x: 0, z: 0 }], 5)).toHaveLength(3)
+    expect(planRoute(shoreOf(['###']), [{ x: 0, z: 0 }], 5)).toEqual([])
+  })
+  it('leaves out cells something was put on since', () => {
+    const r = planRoute(shoreOf(['ssss']), [{ x: 0, z: 0 }], 4)
+    expect(layable(r, shoreOf(['sxs~']))).toEqual([
+      { x: 0, z: 0 },
+      { x: 2, z: 0 },
+    ])
+  })
+  it('puts things beside the trail, where nothing stands', () => {
+    const r = planRoute(beach, [{ x: 0, z: 1 }], 8)
+    const on = new Set(r.map((c) => `${c.x},${c.z}`))
+    const side = besides(r, beach)
+    expect(side.length).toBeGreaterThan(0)
+    expect(side.some((c) => on.has(`${c.x},${c.z}`) || !beach.free(c.x, c.z))).toBe(false)
   })
 })
