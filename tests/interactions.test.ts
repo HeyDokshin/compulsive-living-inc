@@ -47,6 +47,17 @@ describe('interaction matrix', () => {
     expect(ids({ held: 't:shovel' })).toEqual(['t:turn'])
   })
 
+  it('what a hold begins is asked for by a hold only: a tap never does it, nor is it a choice', () => {
+    const { inter, add, log } = setup()
+    add({ id: 'take', block: 't:grass' })
+    add({ id: 'push', block: 't:grass', button: 'hold', priority: 99 })
+    expect(inter.options(ctx()).map((d) => d.id)).toEqual(['t:take'])
+    expect(inter.perform(ctx())?.id).toBe('t:take')
+    expect(inter.perform(ctx({ button: 'hold' }))?.id).toBe('t:push')
+    expect(inter.find(ctx({ button: 'hold', block: 't:stone' }))).toBeNull()
+    expect(log).toEqual(['take', 'push'])
+  })
+
   it('matches tool by id/tag/null/any and block by id/tag', () => {
     const { add, inter } = setup()
     add({ id: 'dig', tool: '#t:shovels', block: '#t:diggable', priority: 10 })

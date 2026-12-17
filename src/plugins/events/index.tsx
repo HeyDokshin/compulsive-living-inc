@@ -118,6 +118,7 @@ export default definePlugin({
     }
     // Event decor belongs to the event: it can't be taken home.
     api.hooks.tap('decor:canTake', (ok, { entity }) => ok && !entity.eventDecor)
+    api.hooks.tap('decor:canPush', (ok, { entity }) => ok && !entity.eventDecor)
 
     const setUp = (ev: EventDef) => {
       const g = ev.guest ? guests.get(ev.guest) : undefined

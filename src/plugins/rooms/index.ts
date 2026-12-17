@@ -10,7 +10,8 @@
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
 import { MeshBuilder } from './geometry'
-import { cutAway, dayBlend, facesCamera, floorShade, planWalls, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
+import { buildCutFlight, buildFlight, buildWell, type Cell, type StairLine } from './stairs'
 
 export type { RoomBox } from './shell'
 
@@ -46,6 +47,35 @@ export interface ShellSpec {
   /** Built-in furniture standing on cells: plinths and pedestals, counters — a body with a moulded
    * base and a top that overhangs a little (neighbouring cells join into one piece). */
   builtIns?: ReadonlyArray<BuiltIn>
+  /** Stairs up along a wall, and openings in the floor with stairs going down. */
+  flights?: ReadonlyArray<Flight>
+  wells?: ReadonlyArray<Well>
+  /** What the floor lies on, seen from the side: a thin slab, or footings this deep. */
+  foundation?: { surface: Surface; depth: number }
+  /** Wall lamps besides those by the windows (cells of the wall ring). */
+  lamps?: ReadonlyArray<Cell>
+  /** Below the ground: the hour outside makes no difference, the lamps are always lit. */
+  underground?: boolean
+}
+
+export interface StairLook {
+  body: Surface
+  tread: Surface
+  rail: Surface
+}
+
+export interface Flight extends StairLine {
+  /** Where it ends: a cell more, after the last of `cells`, is its landing. */
+  height: number
+  /** The side panelled to the floor, or open under the steps. */
+  closed: boolean
+  look: StairLook
+}
+
+export interface Well extends StairLine {
+  /** Blocks down per cell. */
+  slope: number
+  look: StairLook
 }
 
 export interface BuiltIn {
@@ -88,6 +118,29 @@ const Config = z.object({
   cornice: z.number().min(0).max(0.5).default(0.14).meta({ step: 0.01 }),
   trimDepth: z.number().min(0.01).max(0.2).default(0.05).meta({ label: 'trim depth', step: 0.005 }),
   frame: z.number().min(0.02).max(0.3).default(0.1).meta({ step: 0.01 }),
+  /** Stairs: steps per block, their thickness and overhang, the handrail and its posts, the board along the side. */
+  stairs: z
+    .object({
+      steps: z.number().int().min(2).max(6).default(3).meta({ step: 1 }),
+      tread: z.number().min(0.02).max(0.2).default(0.07).meta({ step: 0.01 }),
+      nosing: z.number().min(0).max(0.1).default(0.03).meta({ step: 0.005 }),
+      rail: z.number().min(0.3).max(1.5).default(0.8).meta({ step: 0.05 }),
+      post: z.number().min(0.04).max(0.2).default(0.1).meta({ step: 0.01 }),
+      stringer: z.number().min(0.05).max(0.6).default(0.28).meta({ step: 0.01 }),
+    })
+    .prefault({}),
+  /** An opening in the floor: how deep one sees into it, and how dark it is down there (1 = not). */
+  wellDepth: z.number().min(0.5).max(4).default(2.2).meta({ label: 'well depth', step: 0.1 }),
+  wellDark: z.number().min(0).max(1).default(0.12).meta({ label: 'well dark', step: 0.01 }),
+  /** Below the ground: the colors of the light and how strong it is. */
+  under: z
+    .object({
+      sky: Hex.default('#fff0dc').meta({ color: true }),
+      ground: Hex.default('#a8988a').meta({ color: true }),
+      ambient: z.number().min(0).max(3).default(1.25).meta({ step: 0.05 }),
+      sun: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
+    })
+    .prefault({}),
   /** Material repeats per block on walls, and on floors. */
   tiles: z.number().min(0.1).max(4).default(0.5).meta({ step: 0.05 }),
   floorTiles: z.number().min(0.1).max(4).default(1).meta({ label: 'floor tiles', step: 0.05 }),
@@ -156,6 +209,13 @@ export default definePlugin({
       (st) => {
         if (!api.interiors.current) return st
         for (const l of live) {
+          if (l.underground) {
+            st.sky.set(cfg.under.sky)
+            st.ground.set(cfg.under.ground)
+            st.ambient = cfg.under.ambient
+            st.sunIntensity *= cfg.under.sun
+            continue
+          }
           if (!l.lights) continue
           warm.set(cfg.lamp)
           st.sky.lerp(warm, cfg.evening * night)
@@ -213,6 +273,7 @@ interface Textures {
 
 interface Live {
   lights: boolean
+  underground: boolean
   update(
     time: number,
     yaw: number,
@@ -271,6 +332,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const floors = new Map<string, { s: Surface; b: MeshBuilder }>()
   for (let z = box.z0 + 1; z < box.z0 + box.d - 1; z++)
     for (let x = box.x0 + 1; x < box.x0 + box.w - 1; x++) {
+      if (spec.wells?.some((w) => w.cells.some((c) => c.x === x && c.z === z))) continue
       const s = spec.floorAt?.(x, z) ?? look.floor
       const key = `${s.material}|${s.color}`
       let f = floors.get(key)
@@ -325,6 +387,49 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const slab = new MeshBuilder(tiles)
   slab.box([box.x0 + 1 - cfg.thick, Y - 0.45, box.z0 + 1 - cfg.thick], [box.x0 + box.w - 1 + cfg.thick, Y - 0.002, box.z0 + box.d - 1 + cfg.thick], ['top'])
   toMesh(slab, trimMat, root)
+  if (spec.foundation) {
+    const footing = new MeshBuilder(tiles)
+    const inset = 0.04
+    footing.box(
+      [box.x0 + 1 - cfg.thick + inset, Y - spec.foundation.depth, box.z0 + 1 - cfg.thick + inset],
+      [box.x0 + box.w - 1 + cfg.thick - inset, Y - 0.45, box.z0 + box.d - 1 + cfg.thick - inset],
+      ['top'],
+    )
+    toMesh(footing, surfaceMaterial(spec.foundation.surface), root)
+  }
+
+  // --- stairs: whole, and cut low with the wall they run along ---------------------------------------
+  const stairViews: Array<{ side: WallRun; full: Obj; low: Obj; cells: Cell[] }> = []
+  const builders = () => ({ body: new MeshBuilder(tiles), tread: new MeshBuilder(tiles), trim: new MeshBuilder(tiles), rail: new MeshBuilder(tiles) })
+  const drawStairs = (b: ReturnType<typeof builders>, look: StairLook, parent: Obj) => {
+    toMesh(b.body, surfaceMaterial(look.body, { vertexColors: true }), parent)
+    toMesh(b.tread, surfaceMaterial(look.tread, { vertexColors: true }), parent)
+    toMesh(b.trim, trimMat, parent)
+    toMesh(b.rail, surfaceMaterial(look.rail), parent)
+  }
+  for (const f of spec.flights ?? []) {
+    const side = runs.find((r) => r.out[0] === f.wall.x && r.out[1] === f.wall.z)
+    if (!side) continue
+    const full = new T.Group()
+    const low = new T.Group()
+    root.add(full, low)
+    const whole = builders()
+    buildFlight(whole, f, Y, f.height, f.closed, cfg.stairs)
+    drawStairs(whole, f.look, full)
+    full.traverse((o) => (o.castShadow = true))
+    const cut = builders()
+    buildCutFlight(cut, f, Y, f.height, cfg.lowHeight, cfg.stairs)
+    drawStairs(cut, f.look, low)
+    const last = f.cells[f.cells.length - 1]!
+    stairViews.push({ side, full, low, cells: [...f.cells, { x: last.x + f.dir.x, z: last.z + f.dir.z }] })
+  }
+  for (const w of spec.wells ?? []) {
+    const b = { ...builders(), shaft: new MeshBuilder(tiles) }
+    buildWell(b, w, Y, w.slope, cfg.wellDepth, cfg.wellDark, cfg.stairs)
+    drawStairs(b, w.look, root)
+    toMesh(b.shaft, surfaceMaterial(spec.foundation?.surface ?? w.look.body, { vertexColors: true }), root)
+  }
+  const cutStairs = stairViews.map((v) => ({ side: v.side.side, cells: v.cells }))
 
   // --- walls ---------------------------------------------------------------------------------------
   interface RunView {
@@ -458,6 +563,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     }
   }
 
+  for (const c of spec.lamps ?? []) {
+    const run = runs.find((r) => r.side === sideOf(box, c.x, c.z))
+    if (!run) continue
+    const [p] = across(run, -0.12, -0.12)
+    sconces.push(alongX(run) ? { x: c.x + 0.5, y: Y + 1.85, z: p, run } : { x: p, y: Y + 1.85, z: c.z + 0.5, run })
+  }
+
   // --- windows: the sky behind, rain on the glass, light falling in, dust in the light ------------
   const skyMat = new T.MeshBasicMaterial({ map: tex.sky, color: '#ffffff', fog: false })
   const starMat = new T.MeshBasicMaterial({
@@ -574,7 +686,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       }
     }
     const lightHolder = new T.Group()
-    lightHolder.add(pool, beam)
+    // (over an opening in the floor there is nothing for the light to lie on)
+    const x = Math.floor((ax ? mid : run.plane) + inward[0] * 0.5)
+    const z = Math.floor((ax ? run.plane : mid) + inward[1] * 0.5)
+    if (spec.wells?.some((w) => w.cells.some((c) => c.x === x && c.z === z))) lightHolder.add(beam)
+    else lightHolder.add(pool, beam)
     root.add(holder, lightHolder)
     windowViews.push({ run, glass: [holder], light: [lightHolder] })
     // dust: somewhere in the beam
@@ -656,9 +772,10 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   let lastTime = 0
   // the walls drawn low let clicks through to the floor and things behind them
   const low = new Set<Side>()
-  const unpick = api.world.pickThrough((x, y, z) => low.size > 0 && cutAway(box, Y, low, x, y, z))
+  const unpick = api.world.pickThrough((x, y, z) => low.size > 0 && cutAway(box, Y, low, x, y, z, cutStairs))
   const state: Live = {
     lights: true,
+    underground: !!spec.underground,
     update(time, yaw, sky, light, grey, night, rain, c) {
       // curtains glide (ease out) to where they were asked to be
       const dt = Math.min(0.1, Math.max(0, time - lastTime))
@@ -674,6 +791,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
           v.full.visible = !near
           v.low.visible = near
           if (near) low.add(v.run.side)
+        }
+        for (const v of stairViews) {
+          const near = low.has(v.side.side)
+          v.full.visible = !near
+          v.low.visible = near
         }
         for (const w of windowViews) {
           const near = facesCamera(w.run, yaw)
@@ -691,7 +813,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       beamMat.opacity = c.beam * Math.min(1, strength * 1.4) * (1 - rain * 0.7) * grey * shut
       for (const w of windowViews) for (const o of w.light) o.visible = poolMat.opacity > 0.005
       // lamps: on in the evening and at night (if the room's lights are)
-      const glow = this.lights ? Math.max(night, 1 - Math.min(1, strength * 1.6)) * c.lampGlow : 0
+      const glow = this.lights ? (this.underground ? 1 : Math.max(night, 1 - Math.min(1, strength * 1.6))) * c.lampGlow : 0
       glowMat.opacity = Math.min(1, glow) * (0.85 + 0.15 * Math.sin(time * 2.1))
       glowMat.color.set(c.lamp)
       lampMat.emissiveIntensity = glow

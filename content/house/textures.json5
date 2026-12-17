@@ -8,6 +8,8 @@
   { id: 'house:wall_sky', pattern: 'speckle', colors: ['#d4e8f8', '#c4dcf0', '#e2f0fc'], seed: 66 },
   { id: 'house:wall_logs', pattern: 'planks', colors: ['#c99560'], params: { boards: 3 }, seed: 67 },
   { id: 'house:wall_brick', pattern: 'stone', colors: ['#d88a70', '#c87a60', '#e49a80'], seed: 68 },
+  { id: 'house:wall_stone', pattern: 'stone', colors: ['#b9ada0', '#a89c90', '#cabfb2'], seed: 74 },
+  { id: 'house:floor_flags', pattern: 'stone', colors: ['#c9bdae', '#bbae9f', '#d8cdbf'], seed: 75 },
   { id: 'house:floor_planks', pattern: 'planks', colors: ['#e2b27f'], params: { boards: 4 }, seed: 69 },
   { id: 'house:floor_dark', pattern: 'planks', colors: ['#8f5e3c'], params: { boards: 4 }, seed: 70 },
   { id: 'house:floor_tiles', pattern: 'stone', colors: ['#eef0f2', '#e0e4e8', '#f8f8fa'], seed: 71 },

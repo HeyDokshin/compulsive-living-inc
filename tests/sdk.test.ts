@@ -8,6 +8,8 @@ import * as sdk from '../src/sdk'
 const PUBLIC = [
   'Fragment',
   'JSON5',
+  'PAD_BACK',
+  'PAD_CONFIRM',
   'PLACE_KINDS',
   'PlaceFinder',
   'SDK_VERSION',

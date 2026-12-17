@@ -1,3 +1,7 @@
+/** Where the snow ends round what was shovelled (of the softened map, see snowCover.ts) and over how much of it. */
+const GONE_LINE = '0.3'
+const GONE_SOFT = '0.2'
+
 /** Lying snow: sculpted slabs, a thin rim breaking up over the ground, drifts for the low sun. Leaves `snowFactor`. */
 export const GROUND_SNOW = `
       float snowFactor = 0.0;
@@ -8,8 +12,17 @@ export const GROUND_SNOW = `
         float lipLine = face - 0.6 + (tNoise(vWPos.xz * 2.6) - 0.5) * 0.16;
         float lipW = max(fwidth(lipLine) * 0.75, 1e-4);
         float up = smoothstep(-lipW, lipW, lipLine);
-        float drift = snowDriftAt(vWPos.xz, snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
+        float drift = snowDrifts(vWPos.xz);
         float e = snowLine();
+        // shovelled off: it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
+        float shovel = 0.0;
+        if (uSnowGoneOn > 0.5) {
+          float gone = snowGoneSoft(snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
+          gone += ((tNoise(vWPos.xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(vWPos.xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone);
+          float left = e + (${GONE_LINE} - gone) / ${GONE_SOFT} * uSnowEdge;
+          shovel = smoothstep(0.0, uSnowEdge, drift - left);
+          drift = min(drift, left);
+        }
         // by the water the drifts run out, a ragged line: it ends there as it does anywhere
         float shoreAt = vWet.y + (tNoise(vWPos.xz * 1.1 + 17.0) - 0.5) * 0.16 + (tNoise(vWPos.xz * 3.7) - 0.5) * 0.06;
         drift = mix(drift, min(drift, e - 0.25), smoothstep(0.07, 0.3, shoreAt) * smoothstep(0.0, 0.04, vWet.y));
@@ -30,7 +43,7 @@ export const GROUND_SNOW = `
         float off = (e - drift) / max(fwidth(drift), 1e-5) * length(fwidth(vWPos.xz));
         // subtle ambient contact shadow cast onto grass/sand immediately outside the raised snow rim
         float rimAO = mix(up * (1.0 - smoothstep(0.0, uSnowRim, off)), smoothstep(e - driftW, e + driftW, drift) * (1.0 - smoothstep(0.0, uSnowRim * 0.7, down - hang)), step(0.5, onBank)) * (1.0 - s) * min(1.0, uSnow * 1.8);
-        diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow;
+        diffuseColor.rgb *= 1.0 - rimAO * uSnowRimShadow * (1.0 - shovel * 0.6);
         // crisp clean white top with cool periwinkle subsurface tint along the thin rounded rim
         float thick = smoothstep(e, e + uSnowEdge * 1.1, drift);
         float grain = 0.96 + 0.04 * tNoise(vWPos.xz * 7.5);

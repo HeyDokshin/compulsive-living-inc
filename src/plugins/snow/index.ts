@@ -12,6 +12,8 @@ const Config = z.object({
   rim: z.number().min(0).max(1).default(0.16).meta({ label: 'rim goes too', step: 0.01 }),
   /** Snow on the edge of a drop goes with the cell cleared beside it. */
   edges: z.boolean().default(true).meta({ label: 'edges go too' }),
+  /** Round a freshly dug hole the snow is trodden down by this share: it slopes to the hole and doesn't hide it. */
+  trodden: z.number().min(0).max(1).default(0.24).meta({ label: 'trodden by a hole', step: 0.02 }),
   /** New snow: a rise of the cover by this much buries what was cleared. */
   bury: z.number().min(0.01).max(1).default(0.25).meta({ label: 'buried by', step: 0.01 }),
 })
@@ -99,6 +101,14 @@ export default definePlugin({
         clear(ctx.x, ctx.z)
         api.render.snowGoneChanged()
       },
+    })
+    api.events.on('interaction:performed', ({ id, ctx }) => {
+      if (id !== 'landscaping:hole' || api.render.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
+      const { sizeX, sizeZ } = api.world
+      for (let z = Math.max(0, ctx.z - 1); z <= Math.min(sizeZ - 1, ctx.z + 1); z++)
+        for (let x = Math.max(0, ctx.x - 1); x <= Math.min(sizeX - 1, ctx.x + 1); x++)
+          gone[x + z * sizeX] = Math.max(gone[x + z * sizeX]!, Math.round(cfg.trodden * BARE))
+      api.render.snowGoneChanged()
     })
     // the big shovel on snow: nothing but a word about it
     const first: InteractionDef = {

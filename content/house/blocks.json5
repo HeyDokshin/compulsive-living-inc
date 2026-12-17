@@ -10,12 +10,14 @@
     { id: 'house:wall_sky', name: 'Обои', color: '#d4e8f8', invisible: true, textures: { all: 'house:wall_sky', top: 'house:wall_top' } },
     { id: 'house:wall_logs', name: 'Брёвна', color: '#c99560', invisible: true, textures: { all: 'house:wall_logs', top: 'house:wall_top' } },
     { id: 'house:wall_brick', name: 'Кирпич', color: '#d88a70', invisible: true, textures: { all: 'house:wall_brick', top: 'house:wall_top' } },
+    { id: 'house:wall_stone', name: 'Кладка', color: '#b9ada0', invisible: true, textures: { all: 'house:wall_stone', top: 'house:wall_top' } },
     { id: 'house:floor_planks', name: 'Пол', color: '#e2b27f', invisible: true, textures: { all: 'house:floor_planks' }, sounds: { step: 'core:step_wood' }, tags: ['house:floors'] },
     { id: 'house:floor_dark', name: 'Пол', color: '#8f5e3c', invisible: true, textures: { all: 'house:floor_dark' }, sounds: { step: 'core:step_wood' }, tags: ['house:floors'] },
     { id: 'house:floor_tiles', name: 'Пол', color: '#eef0f2', invisible: true, textures: { all: 'house:floor_tiles' }, sounds: { step: 'core:step_tile' }, tags: ['house:floors'] },
     { id: 'house:floor_carpet', name: 'Ковролин', color: '#f6c8a8', invisible: true, textures: { all: 'house:floor_carpet' }, sounds: { step: 'core:step_carpet' }, tags: ['house:floors'] },
+    { id: 'house:floor_flags', name: 'Плиты', color: '#c9bdae', invisible: true, textures: { all: 'house:floor_flags' }, sounds: { step: 'core:step_tile' }, tags: ['house:floors'] },
     { id: 'house:floor_grass', name: 'Лужайка', color: '#9bd67a', invisible: true, textures: { all: 'house:floor_grass' }, sounds: { step: 'core:step_grass' }, tags: ['house:floors'] },
-    // under the stairs and the attic hatch: solid, but not a floor to put furniture on
+    // under the stairs and their openings: solid, but not a floor to put furniture on
     { id: 'house:stairs', name: 'Лестница', color: '#d9a56c', invisible: true, textures: { all: 'house:floor_planks' }, sounds: { step: 'core:step_wood' } },
   ],
 }

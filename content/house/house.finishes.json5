@@ -10,10 +10,12 @@
     { id: 'house:wall_sky', kind: 'wall', name: 'Обои «Небо»', block: 'house:wall_sky', price: 600, look: { material: 'house:paper_stripes', color: '#d2e6f8' }, wainscot: { material: 'house:panel', color: '#f3f7fb', height: 0.95 } },
     { id: 'house:wall_logs', kind: 'wall', name: 'Бревенчатые стены', block: 'house:wall_logs', price: 800, look: { material: 'house:logs', color: '#c99560' } },
     { id: 'house:wall_brick', kind: 'wall', name: 'Кирпичная стена', block: 'house:wall_brick', price: 900, look: { material: 'house:brick', color: '#d88a70' } },
+    { id: 'house:wall_stone', kind: 'wall', name: 'Каменная кладка', block: 'house:wall_stone', price: 900, look: { material: 'house:masonry', color: '#cfc3b4' } },
     { id: 'house:floor_planks', kind: 'floor', name: 'Пол «Светлые доски»', block: 'house:floor_planks', price: 400, look: { material: 'core:planks', color: '#ffffff' } },
     { id: 'house:floor_dark', kind: 'floor', name: 'Пол «Тёмный паркет»', block: 'house:floor_dark', price: 700, look: { material: 'house:parquet', color: '#9a6a48' } },
     { id: 'house:floor_tiles', kind: 'floor', name: 'Пол «Плитка»', block: 'house:floor_tiles', price: 700, look: { material: 'house:tiles', color: '#f4f6f8' } },
     { id: 'house:floor_carpet', kind: 'floor', name: 'Ковролин «Персик»', block: 'house:floor_carpet', price: 600, look: { material: 'house:carpet', color: '#f6c8a8' } },
+    { id: 'house:floor_flags', kind: 'floor', name: 'Пол «Каменные плиты»', block: 'house:floor_flags', price: 700, look: { material: 'house:flags', color: '#c9bdae' } },
     { id: 'house:floor_grass', kind: 'floor', name: 'Пол «Лужайка»', block: 'house:floor_grass', price: 900, look: { material: 'core:grass', color: '#ffffff' } },
   ],
 }

@@ -296,6 +296,31 @@ describe('terraces', () => {
   const m = meshLand(chunk(0, step)).opaque
   const rows = [...Array(m.position.length / 3).keys()].filter((v) => m.bank![v]! >= 1 && Math.abs(m.position[v * 3 + 2]! - 8) < 0.4)
 
+  it('are bare earth all the way where a spade cut them, and turf still where a terrace is as low', () => {
+    const pit = (x: number, y: number, z: number) => (y <= 4 && !(y === 4 && x === 8 && z === 8) ? GRASS : 0)
+    const low = (x: number, y: number) => (y <= 4 || (y === 5 && x < 8) ? GRASS : 0)
+    const shares = (block: (x: number, y: number, z: number) => number, under: number) => {
+      const g = meshLand(chunk(0, block)).opaque
+      const out: number[] = []
+      for (let v = 0; v < g.bank!.length; v++)
+        if (
+          g.bank![v]! > 0 &&
+          g.position[v * 3 + 1]! < under &&
+          g.position[v * 3 + 1]! > under - 0.5 &&
+          g.position[v * 3 + 2]! > 2 &&
+          g.position[v * 3 + 2]! < 14
+        )
+          out.push(g.mat2![v * 2 + 1]!)
+      return out
+    }
+    const cut = shares(pit, 4.8)
+    expect(cut.length).toBeGreaterThan(0)
+    for (const v of cut) expect(v).toBe(2)
+    const terrace = shares(low, 5.8)
+    expect(terrace.length).toBeGreaterThan(0)
+    for (const v of terrace) expect(v).toBeLessThanOrEqual(1)
+  })
+
   it('lean out from their edge, never far', () => {
     expect(rows.length).toBeGreaterThan(0)
     for (const v of rows) {

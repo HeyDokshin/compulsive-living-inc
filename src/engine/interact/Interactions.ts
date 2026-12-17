@@ -4,6 +4,9 @@ import type { EventBus } from '../events/EventBus'
 import type { BlockDef, Entity, GameEvents, GameHooks } from '../types'
 import type { ItemDef } from '../items/defs'
 
+/** Which of the things to do there: the main one, the lesser one, or what holding the action button begins. */
+export type InteractionButton = 'primary' | 'secondary' | 'hold'
+
 /** Everything an interaction can look at: who acts, with what, on which cell. */
 export interface InteractionContext {
   actor: Entity
@@ -19,8 +22,8 @@ export interface InteractionContext {
   entities: Entity[]
   /** The entity that matched `entity` in the definition, if any. */
   target?: Entity
-  /** Which of the things to do there: the main one or the lesser one — default primary. */
-  button?: 'primary' | 'secondary'
+  /** Default primary. */
+  button?: InteractionButton
   /** How it was asked for: a click walks there first and skips `idle` rules; a key (default) does anything. */
   via?: 'click' | 'key'
 }
@@ -46,8 +49,12 @@ export interface InteractionDef extends RegistryEntry {
   reach?: number
   /** A click does it only when one is there already (on the cell or by it); from further off it just walks up. */
   near?: boolean
-  /** 'secondary' = the lesser thing to do with what's there (rotate, put away): where there is a main one too, one chooses. Default 'primary'. */
-  button?: 'primary' | 'secondary'
+  /**
+   * 'secondary' = the lesser thing to do with what's there (rotate, put away): where there is a main one too, one chooses. 'hold' = begun by holding the
+   * action button there (`ctx.via`: the key or the pointer) instead of tapping it; whoever does it goes on until the button is let go.
+   * Default 'primary'.
+   */
+  button?: InteractionButton
   tool?: string | null
   block?: string
   entity?: string

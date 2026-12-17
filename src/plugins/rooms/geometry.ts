@@ -21,7 +21,7 @@ export class MeshBuilder {
   }
 
   /** A quad from 4 corners (counter-clockwise seen from the front), uv from world coordinates. */
-  quad(p: ReadonlyArray<readonly [number, number, number]>, n: readonly [number, number, number], shade: readonly number[] = [1, 1, 1, 1]): void {
+  quad(p: ReadonlyArray<readonly [number, number, number]>, n: readonly [number, number, number], shade: readonly number[] = []): void {
     const base = this.pos.length / 3
     // uv: project on the plane the normal is most across
     const ax = Math.abs(n[0])
@@ -39,15 +39,18 @@ export class MeshBuilder {
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
 
-  /** An axis-aligned box; `skip` leaves faces out (e.g. 'top' when a cap sits on it). */
+  /** An axis-aligned box; `skip` leaves faces out (e.g. 'top' when a cap sits on it), `shade` darkens by height. */
   box(
     min: readonly [number, number, number],
     max: readonly [number, number, number],
     skip: ReadonlyArray<'top' | 'bottom' | 'px' | 'nx' | 'pz' | 'nz'> = [],
+    shade?: (y: number) => number,
   ): void {
     const [x0, y0, z0] = min
     const [x1, y1, z1] = max
     if (x1 <= x0 || y1 <= y0 || z1 <= z0) return
+    const hi = shade?.(y1) ?? 1
+    const lo = shade?.(y0) ?? 1
     if (!skip.includes('top'))
       this.quad(
         [
@@ -57,6 +60,7 @@ export class MeshBuilder {
           [x0, y1, z0],
         ],
         [0, 1, 0],
+        shade && [hi, hi, hi, hi],
       )
     if (!skip.includes('bottom'))
       this.quad(
@@ -67,6 +71,7 @@ export class MeshBuilder {
           [x0, y0, z1],
         ],
         [0, -1, 0],
+        shade && [lo, lo, lo, lo],
       )
     if (!skip.includes('pz'))
       this.quad(
@@ -77,6 +82,7 @@ export class MeshBuilder {
           [x0, y1, z1],
         ],
         [0, 0, 1],
+        shade && [lo, lo, hi, hi],
       )
     if (!skip.includes('nz'))
       this.quad(
@@ -87,6 +93,7 @@ export class MeshBuilder {
           [x1, y1, z0],
         ],
         [0, 0, -1],
+        shade && [lo, lo, hi, hi],
       )
     if (!skip.includes('px'))
       this.quad(
@@ -97,6 +104,7 @@ export class MeshBuilder {
           [x1, y1, z1],
         ],
         [1, 0, 0],
+        shade && [lo, lo, hi, hi],
       )
     if (!skip.includes('nx'))
       this.quad(
@@ -107,6 +115,7 @@ export class MeshBuilder {
           [x0, y1, z0],
         ],
         [-1, 0, 0],
+        shade && [lo, lo, hi, hi],
       )
   }
 

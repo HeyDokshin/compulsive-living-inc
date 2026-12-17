@@ -30,6 +30,8 @@ export interface PieceDef extends RegistryEntry {
   surface: number
   /** Only inside rooms (wall pieces). */
   indoor: boolean
+  /** Light enough to push along the ground. */
+  push?: boolean
   /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
   unique: boolean
   glow?: { color: string; size: number; y: number; flicker: boolean }
@@ -64,6 +66,13 @@ export interface DecorPieces {
    * Null if it doesn't fit there.
    */
   place(pieceId: string, variantId: string, x: number, z: number, rotY?: number, patternId?: string, floorY?: number): Entity | null
+  /** The piece in a cell one can push along the ground (`push` in its data, yours, on the floor), or null. */
+  pushable(x: number, z: number): Entity | null
+  /**
+   * Move a pushable piece to a cell beside it, with what stands on it: all that moved. Null: no room there, or
+   * the floor is higher or lower. It is there at once (saves, paths); showing the way is up to whoever moves it.
+   */
+  shift(piece: Entity, x: number, z: number): Entity[] | null
   /** Put a placed piece back into the actor's pockets (false: pockets full or not allowed). */
   take(actor: Entity, piece: Entity): boolean
 }
@@ -82,6 +91,8 @@ declare module '@sdk' {
   interface GameHooks {
     /** May this placed piece be taken back? (e.g. not a chest with things in it) */
     'decor:canTake': { value: boolean; ctx: { entity: Entity; actor: Entity } }
+    /** May this placed piece be pushed about? */
+    'decor:canPush': { value: boolean; ctx: { entity: Entity } }
   }
 }
 
@@ -99,6 +110,7 @@ const PieceSchema = z.looseObject({
   layer: z.enum(['floor', 'rug', 'top', 'wall']).default('floor'),
   surface: z.number().min(0).max(2).default(0),
   indoor: z.boolean().default(false),
+  push: z.boolean().default(false),
   unique: z.boolean().default(false),
   glow: z.object({ color: z.string(), size: z.number().default(2), y: z.number().default(1), flicker: z.boolean().default(false) }).optional(),
   sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
@@ -111,7 +123,7 @@ const Config = z.object({
   /** Ground blocks things can stand on (tags). */
   groundTags: z.array(z.string()).default(['#core:ground', '#house:floors']),
   /** Rooms where pieces may be placed (others, like the museum hall, are not yours to furnish). */
-  rooms: z.array(z.string()).default(['house:home', 'house:attic']),
+  rooms: z.array(z.string()).default(['house:home', 'house:attic', 'house:basement']),
   /** Lamps and fires glow at least this much inside rooms, day or night. */
   indoorGlow: z.number().min(0).max(1).default(0.55).meta({ label: 'indoor glow', step: 0.05 }),
   /** Lamps in rooms: how bright the pool of light on the floor and the walls is, and how far it reaches (× glow size). */
@@ -341,6 +353,33 @@ export default definePlugin({
       itemId: variantItemId,
       of: (itemId) => byItem.get(itemId) ?? null,
       freeCell,
+      pushable: (x, z) => {
+        const room = api.interiors.current
+        if (room && !cfg.rooms.includes(room)) return null
+        for (const p of placedAt(x, z))
+          if (p.layer === 'floor' && pieces.get(p.ref.decor!.piece)?.push && api.hooks.run('decor:canPush', true, { entity: p.ref })) return p.ref
+        return null
+      },
+      shift: (piece, x, z) => {
+        const t = piece.transform
+        if (!t) return null
+        const y = freeCell(x, z)
+        if (y === null || Math.abs(y - t.y) > 0.1 || api.interiors.roomAt(x, z) !== api.interiors.roomAt(t.x, t.z)) return null
+        const moved = placedAt(Math.floor(t.x), Math.floor(t.z))
+          .filter((p) => p.layer === 'top' || p.ref === piece)
+          .map((p) => p.ref)
+        for (const e of moved) {
+          e.transform!.x = x + 0.5
+          e.transform!.z = z + 0.5
+        }
+        // (taken off and put back: what is indexed by place — walking, light — hears of it)
+        const blocker = piece.blocker
+        if (blocker) {
+          api.entities.world.removeComponent(piece, 'blocker')
+          api.entities.world.addComponent(piece, 'blocker', blocker)
+        }
+        return moved
+      },
       place: (pieceId, variantId, x, z, rotY = 0, patternId, floorY) => {
         const piece = pieces.get(pieceId)
         const variant = piece?.variants.find((v) => v.id === variantId) ?? piece?.variants[0]

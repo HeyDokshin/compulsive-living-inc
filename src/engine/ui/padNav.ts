@@ -1,6 +1,10 @@
 /** The thinking behind playing with a gamepad (pure, tested in tests/pad-nav.test.ts). */
 import type { Box } from './focus'
 
+/** Menus with a gamepad, everywhere the same: B (the right one of the four) says yes, A (the lower one) goes back. */
+export const PAD_CONFIRM = 'Pad1'
+export const PAD_BACK = 'Pad0'
+
 /** A held direction goes on by itself: after a moment, then again and again. Times in seconds. */
 export class Repeater {
   private code: string | null = null
