@@ -221,6 +221,8 @@ export const EngineConfigSchema = z.object({
           detailScale: z.number().min(0.05).max(4).default(0.5).meta({ label: 'detail tiles per block', step: 0.05 }),
           /** Patches of other ground materials (texture `variants`): their size (per block, smaller = larger) and tint. */
           varietyScale: z.number().min(0.005).max(0.5).default(0.06).meta({ label: 'patch scale', step: 0.005 }),
+          /** How softly those patches run into the lawn (patch units: a hard edge reads as a seam). */
+          varietySoft: z.number().min(0.01).max(0.6).default(0.24).meta({ label: 'patch softness', step: 0.01 }),
           varietyTint: z.number().min(0).max(1).default(1).meta({ label: 'patch tint', step: 0.05 }),
         })
         .prefault({}),

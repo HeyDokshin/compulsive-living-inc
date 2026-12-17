@@ -50,6 +50,7 @@ export const terrainUniforms = {
   /** Patches across a block (smaller = larger patches), and how strongly their tint shows. */
   uVarietyScale: { value: 0.06 },
   uVarietyTint: { value: 1 },
+  uVarietySoft: { value: 0.24 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
   uSnow: snowUniforms.uSnow,
   uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },

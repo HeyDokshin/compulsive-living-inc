@@ -13,6 +13,7 @@ uniform vec2 uVariants[MAX_SLOTS];
 uniform vec4 uVariantLooks[MAX_SLOTS];
 uniform float uVarietyScale;
 uniform float uVarietyTint;
+uniform float uVarietySoft;
 uniform vec3 uSnowColor;
 uniform float uSnowRimShadow;
 uniform float uSnowRim;
@@ -149,7 +150,7 @@ Ground groundAt(float slot, vec3 p, vec3 w) {
     vec4 look = uVariantLooks[int(vs)];
     vec2 q = vWPos.xz * uVarietyScale * (1.0 + 0.31 * float(k)) + float(k) * 17.3;
     // (they thin out blade by blade)
-    float m = smoothstep(1.0 - look.w - 0.07, 1.0 - look.w + 0.07, tPatch(q) + (g.h - 0.5) * 0.14);
+    float m = smoothstep(1.0 - look.w - uVarietySoft, 1.0 - look.w + uVarietySoft, tPatch(q) + (g.h - 0.5) * 0.14);
     if (m <= 0.0) continue;
     Ground v = groundOf(vs, p, w);
     v.col *= mix(vec3(1.0), look.rgb, uVarietyTint);

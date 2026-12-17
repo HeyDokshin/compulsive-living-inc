@@ -368,6 +368,7 @@ export class Renderer {
     terrainUniforms.uFrostWhite.value = tr.frost
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
+    terrainUniforms.uVarietySoft.value = tr.varietySoft
     this.island.waterOpacity = render.waterOpacity
     const wa = render.water
     const lin = (hex: string, out: [number, number, number]) => {
@@ -608,6 +609,7 @@ export class Renderer {
     this.renderer.info.reset()
     this.updateCull()
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
+    this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
     this.entityRenderer.focusX = this.iso.target.x
     this.entityRenderer.focusZ = this.iso.target.z
     this.entityRenderer.lamps = this.lamps

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../src/engine/render/lod'
+import { ghostOpacity } from '../src/engine/render/ghost'
 import { miniatureDistance } from '../src/engine/render/IsoCamera'
 
 describe('distance LOD and shadow culling helpers', () => {
@@ -39,5 +40,21 @@ describe('distance LOD and shadow culling helpers', () => {
     const reconstructedHalfH = dist * Math.tan((fov * Math.PI) / 180 / 2)
     expect(reconstructedHalfH).toBeCloseTo(halfH, 5)
     expect(dist).toBeGreaterThan(15)
+  })
+})
+
+describe('the silhouette of who is hidden', () => {
+  it('covers as much of the picture whichever space it is blended in', () => {
+    expect(ghostOpacity(0.5, false)).toBe(0.5)
+    // white over a dark lawn (sRGB 0.3): the same step in display values when blended in linear light
+    const lin = (v: number) => v ** 2.2
+    const shown = (1 - ghostOpacity(0.5, true)) * lin(0.3) + ghostOpacity(0.5, true) * 1
+    expect(shown ** (1 / 2.2)).toBeLessThan(0.65)
+    expect(shown ** (1 / 2.2)).toBeGreaterThan(0.5)
+  })
+
+  it('is nothing at 0 and full at 1', () => {
+    expect(ghostOpacity(0, true)).toBe(0)
+    expect(ghostOpacity(1, true)).toBe(1)
   })
 })
