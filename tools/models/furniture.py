@@ -1,6 +1,7 @@
-# Blender: five generated pieces of furniture (a mesh and 2048 px pictures each, as Meshy makes them) made into one
+# Blender: generated pieces of furniture (a mesh and 2048 px pictures each, as Meshy makes them) made into a
 # light pack with a mask of zones to paint: a (frame, planks, top, base), b (quilt, shade, legs, fittings), c (linen).
 # blender -b --factory-startup -P tools/models/furniture.py -- <folder with the .glb files> out.glb [preview.png]
+# Which pieces: by the name of the pack, see PACKS (furniture.glb, furniture_more.glb).
 # The pack: a node per thing and `<thing>_lod`; one picture, one relief and the mask in the metal/roughness slot
 # (green: b, blue: c, neither: a). A node's extras.mean: how light its zones are (linear), to repaint them evenly.
 import glob
@@ -42,12 +43,35 @@ def lamp(p, c):
     return np.where((p[:, 2] > 0.145) & ((np.hypot(p[:, 0], p[:, 1]) > 0.3) | (p[:, 2] > 0.3)), 1, 0)
 
 
-THINGS = {
+def by_colour(wood=0.27):
+    """Wood is a lively colour, cloth and paint are pale."""
+    return lambda p, c: np.where(c.max(1) - c.min(1) > wood * c.max(1), 0, 1)
+
+
+def wide_bed(p, c):
+    r, g = c[:, 0], c[:, 1]
+    wood = by_colour()(p, c) == 0
+    across = (p[:, 1] > -0.83) & (p[:, 1] < -0.17) & (p[:, 2] > -0.2)  # where the throw lies
+    return np.where(across & (wood | (g > r * 0.985)), 1, np.where(wood, 0, 2))
+
+
+FIRST = {
     'bed': ('Cozy_Wooden_Bed', 4000, bed),
     'chest': ('Wooden_Treasure_Chest', 2600, chest),
     'coffee_table': ('Golden_Oak_Table', 1600, lambda p, c: np.where(p[:, 2] < 0.295, 1, 0)),
     'stool': ('Wooden_Stool', 1800, lambda p, c: np.where(p[:, 2] < 0.565, 1, 0)),
     'table_lamp': ('Classic_Wooden_Table_Lamp', 1800, lamp),
+}
+MORE = {
+    'rocking_chair': ('Classic_Wooden_Rocking_Chair', 3600, by_colour()),
+    'hearth_chair': ('Golden_Hearth_Chair', 2200, by_colour()),
+    'cloud_chair': ('Cloudwood_Armchair', 2600, by_colour()),
+    'wide_bed': ('Serene_Haven_Bed', 4000, wide_bed),
+    'pouf': ('Honeywood_Stool', 1800, lambda p, c: np.where(p[:, 2] > 0.11, 1, 0)),
+    'mushroom_lamp': ('Mushroom_Glow_Lamp', 1400, lambda p, c: np.where((p[:, 2] > 0.27) | (np.hypot(p[:, 0], p[:, 1]) > 0.3) & (p[:, 2] > 0), 1, 0)),
+    'sideboard': ('Rounded_Reed_Sideboard', 2000, by_colour()),
+    'low_bench': ('Nordic_Oak_Bench', 2200, lambda p, c: np.where(p[:, 2] < 0.2, 1, 0)),
+    'rack': ('Wooden_Storage_Shelf', 2000, by_colour()),
 }
 
 
@@ -66,6 +90,12 @@ def pole(p, lo=-0.6, hi=0.1, longer=3.3):
 
 # The same things in other proportions (and the same picture).
 SHAPES = {'table': ('coffee_table', legs(0.17, 1.77)), 'bar_stool': ('stool', legs(0.5, 1.81)), 'floor_lamp': ('table_lamp', pole)}
+# Pack → its things, those told by colour (specks go with what is around them), other proportions.
+PACKS = {
+    'furniture.glb': (FIRST, {'bed'}, SHAPES),
+    'furniture_more.glb': (MORE, {'rocking_chair', 'hearth_chair', 'cloud_chair', 'wide_bed', 'sideboard', 'rack'}, {}),
+}
+THINGS, SPECKLED, SHAPES = PACKS[os.path.basename(out)]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -173,7 +203,7 @@ for name, (source, count, zones) in THINGS.items():
     zone = np.zeros((size, size), dtype=int)
     zone[used] = zones(at[used], pixels(picture)[..., :3][used])
     shares = [(zone == k) & used for k in range(3)]
-    if name == 'bed':  # by colour: specks go with what is around them
+    if name in SPECKLED:
         shares = [blur(s.astype(np.float32), 8) for s in shares]
         zone = np.argmax(shares, axis=0)
     mask = np.zeros((size, size, 4), dtype=np.float32)
@@ -350,7 +380,8 @@ if preview:  # each thing in three sharply different paints
         nt.links.new(last, e.inputs[0])
         return m
 
-    for i, o in enumerate(o for n, o in lows.items() if not n.endswith('_lod')):
+    shown = [o for n, o in lows.items() if not n.endswith('_lod')]
+    for i, o in enumerate(shown):
         for j, paint in enumerate(PAINTS):
             t = twin(o, f'preview_{i}_{j}')
             t.data.materials.clear()
@@ -368,8 +399,8 @@ if preview:  # each thing in three sharply different paints
     sc.collection.objects.link(cam)
     sc.camera = cam
     cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 10.2
-    cam.location = (4.4, -10, 1.3)
+    cam.data.ortho_scale = 1.275 * len(shown)
+    cam.location = (0.625 * (len(shown) - 1), -10, 1.3)
     cam.rotation_euler = (math.radians(75), 0, 0)
     sc.render.filepath = preview
     bpy.ops.render.render(write_still=True)

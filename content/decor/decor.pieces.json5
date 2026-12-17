@@ -258,5 +258,86 @@
         { id: 'red', name: 'красная', palette: { p: '#e8645a' } },
       ],
     },
+    // the second set of models (furniture_more.glb)
+    {
+      id: 'decor:rocking_chair', name: 'Кресло-качалка', description: 'Скрипит только по вечерам, и то из уюта.', model: 'decor:rocking_chair', price: 1100, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame', main: true }, { zone: 'b', kind: 'cloth', label: 'dc.part.cushion' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'cream' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'green' } },
+        { id: 'white', choice: { a: 'white', b: 'blue' } },
+      ],
+    },
+    {
+      id: 'decor:hearth_chair', name: 'Кресло у очага', description: 'Вырезано из одного большого бревна. Почти.', model: 'decor:hearth_chair', price: 900, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame', main: true }, { zone: 'b', kind: 'cloth', label: 'dc.part.cushion' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'cream' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'red' } },
+        { id: 'cherry', choice: { a: 'cherry', b: 'yellow' } },
+      ],
+    },
+    {
+      id: 'decor:cloud_chair', name: 'Кресло-облако', description: 'Садишься на минутку, встаёшь к ужину.', model: 'decor:cloud_chair', price: 1080, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame' }, { zone: 'b', kind: 'cloth', label: 'dc.part.upholstery', main: true }],
+      variants: [
+        { id: 'cream', choice: { a: 'oak', b: 'cream' } },
+        { id: 'pink', choice: { a: 'birch', b: 'pink' } },
+        { id: 'blue', choice: { a: 'oak', b: 'blue' } },
+      ],
+    },
+    {
+      id: 'decor:wide_bed', name: 'Широкая кровать', description: 'С подушками, которых всегда на одну больше, чем нужно.', model: 'decor:wide_bed', price: 1600, blocker: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame' }, { zone: 'b', kind: 'cloth', label: 'dc.part.throw', main: true }],
+      variants: [
+        { id: 'mint', choice: { a: 'oak', b: 'mint' } },
+        { id: 'pink', choice: { a: 'birch', b: 'pink' } },
+        { id: 'navy', choice: { a: 'walnut', b: 'navy' } },
+      ],
+    },
+    {
+      id: 'decor:pouf', name: 'Мягкий пуф', description: 'Круглый, мягкий и ни к чему не обязывает.', model: 'decor:pouf', price: 380, blocker: true, push: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.legs' }, { zone: 'b', kind: 'cloth', label: 'dc.part.upholstery', main: true }],
+      variants: [
+        { id: 'yellow', choice: { a: 'oak', b: 'yellow' } },
+        { id: 'pink', choice: { a: 'birch', b: 'pink' } },
+        { id: 'green', choice: { a: 'oak', b: 'green' } },
+      ],
+    },
+    {
+      id: 'decor:mushroom_lamp', name: 'Лампа-гриб', description: 'Гриб, который не прячется от света, а сам светит.', model: 'decor:mushroom_lamp', price: 520, blocker: false, layer: 'top', glow: { color: '#ffe0a0', size: 1.4, y: 0.42, shade: true },
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.base' }, { zone: 'b', kind: 'cloth', label: 'dc.part.shade', main: true }],
+      variants: [
+        { id: 'cream', choice: { a: 'oak', b: 'cream' } },
+        { id: 'red', choice: { a: 'birch', b: 'red' } },
+      ],
+    },
+    {
+      id: 'decor:sideboard', name: 'Комод', description: 'За рифлёными дверцами — порядок. Наверное.', model: 'decor:sideboard', price: 860, blocker: true, push: true, surface: 0.49,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.body', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.doors' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'white' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'birch' } },
+        { id: 'mint', choice: { a: 'birch', b: 'mint' } },
+      ],
+    },
+    {
+      id: 'decor:low_bench', name: 'Низкая скамья', description: 'Гладкая, как речной камень. Внизу есть полка.', model: 'decor:low_bench', price: 460, blocker: true, push: true, surface: 0.34,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.top', main: true }, { zone: 'b', kind: 'wood', label: 'dc.part.legs' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'oak' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'walnut' } },
+        { id: 'white', choice: { a: 'white', b: 'oak' } },
+      ],
+    },
+    {
+      id: 'decor:rack', name: 'Стеллаж', description: 'Четыре полки и две коробки для всего остального.', model: 'decor:rack', price: 780, blocker: true,
+      parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame', main: true }, { zone: 'b', kind: 'cloth', label: 'dc.part.boxes' }],
+      variants: [
+        { id: 'natural', choice: { a: 'oak', b: 'cream' } },
+        { id: 'dark', choice: { a: 'walnut', b: 'grey' } },
+        { id: 'white', choice: { a: 'white', b: 'pink' } },
+      ],
+    },
   ],
 }

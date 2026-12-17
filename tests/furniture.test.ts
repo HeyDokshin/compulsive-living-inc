@@ -32,6 +32,15 @@ const COUNT: Record<string, number> = {
   'decor:casket': 48,
   'decor:table_lamp': 120,
   'decor:floor_lamp': 120,
+  'decor:rocking_chair': 120,
+  'decor:hearth_chair': 120,
+  'decor:cloud_chair': 120,
+  'decor:wide_bed': 120,
+  'decor:pouf': 120,
+  'decor:mushroom_lamp': 120,
+  'decor:sideboard': 144,
+  'decor:low_bench': 144,
+  'decor:rack': 120,
 }
 /** What islands already have. */
 const OLD: Record<string, string[]> = {
@@ -44,9 +53,9 @@ const OLD: Record<string, string[]> = {
 }
 
 describe('combinations of finishes', () => {
-  it('make 1032 things out of nine', () => {
+  it('make 2160 things out of eighteen', () => {
     expect(Object.fromEntries(set.map((p) => [p.id, expandVariants(p, finishes).length]))).toEqual(COUNT)
-    expect(Object.values(COUNT).reduce((a, b) => a + b)).toBe(1032)
+    expect(Object.values(COUNT).reduce((a, b) => a + b)).toBe(2160)
   })
 
   it('keep the old variants, first and not as combinations', () => {
@@ -181,7 +190,7 @@ describe('where the set turns up', () => {
       expect(combos(items, pool), id).toEqual([])
     }
     const custom = shelfPool(shelf('shop:custom'), items)
-    expect(custom.length).toBe(1032 - 26)
+    expect(custom.length).toBe(2160 - 52)
     expect(custom.every((id) => items.isTagged(id, '#decor:combo'))).toBe(true)
   })
 

@@ -381,6 +381,16 @@ SET = """\
   { id: 'decor:bar_stool', scale: 0.0625, palette: { a: 'own', b: 'own', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'bar_stool', lod: 'bar_stool_lod', size: 14, paint: { pattern: 'a' } } },
   { id: 'decor:table_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'table_lamp', lod: 'table_lamp_lod', size: 10, paint: { pattern: 'b', glow: 'b' } } },
   { id: 'decor:floor_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: '#ffffff' }, mesh: { file: 'decor:furniture', node: 'floor_lamp', lod: 'floor_lamp_lod', size: 24, paint: { pattern: 'b', glow: 'b' } } },
+  // the second pack (tools/models/furniture.py, furniture_more.glb)
+  { id: 'decor:rocking_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'rocking_chair', lod: 'rocking_chair_lod', size: 19, paint: { pattern: 'b' } } },
+  { id: 'decor:hearth_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'hearth_chair', lod: 'hearth_chair_lod', size: 17, paint: { pattern: 'b' } } },
+  { id: 'decor:cloud_chair', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'cloud_chair', lod: 'cloud_chair_lod', size: 15, paint: { pattern: 'b' } } },
+  { id: 'decor:wide_bed', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'wide_bed', lod: 'wide_bed_lod', size: 17, paint: { pattern: 'b' } } },
+  { id: 'decor:pouf', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'pouf', lod: 'pouf_lod', size: 10, paint: { pattern: 'b' } } },
+  { id: 'decor:mushroom_lamp', scale: 0.0625, palette: { a: 'own', b: '#fff1c8', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'mushroom_lamp', lod: 'mushroom_lamp_lod', size: 9, paint: { pattern: 'b', glow: 'b' } } },
+  { id: 'decor:sideboard', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'sideboard', lod: 'sideboard_lod', size: 16, paint: { pattern: 'a' } } },
+  { id: 'decor:low_bench', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'low_bench', lod: 'low_bench_lod', size: 16, paint: { pattern: 'a' } } },
+  { id: 'decor:rack', scale: 0.0625, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'decor:furniture_more', node: 'rack', lod: 'rack_lod', size: 20, paint: { pattern: 'a' } } },
 """
 
 with open(OUT, 'w') as fo:
