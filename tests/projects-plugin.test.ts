@@ -58,7 +58,9 @@ function island() {
     blockerAt: (x: number, z: number) => [...entities].find((e) => e.blocker && cellOf(e) === `${x},${z}`),
   }
   const dry = (x: number, z: number) => x >= 0 && x < W && z >= 0 && z < 9
-  const fits = (x: number, z: number) => (dry(x, z) && !at(x, z) ? STAND : null)
+  /** Columns no path leads to: a rock between them and the rest. */
+  const far = { from: W }
+  const fits = (x: number, z: number) => (dry(x, z) && x < far.from && !at(x, z) ? STAND : null)
   const spawn = (c: Entity) => (entities.add(c), c)
 
   const me = spawn({ player: {}, transform: { x: 20.5, y: STAND, z: 2.5, rotY: 0 } } as unknown as Entity)
@@ -161,6 +163,7 @@ function island() {
   }
   return {
     ...{
+      far,
       registry,
       services,
       events,
@@ -215,6 +218,15 @@ describe('the sign and what one gives', () => {
     i.start()
     i.out()
     expect(i.props('sign')).toHaveLength(1)
+  })
+  it('goes where one can walk to', () => {
+    i = island()
+    for (let z = 0; z < 9; z++) i.spawn({ blocker: { w: 1, d: 1 }, transform: { x: 12.5, y: STAND, z: z + 0.5, rotY: 0 } } as Entity)
+    i.far.from = 12
+    i.start()
+    expect(i.state().route.length).toBeGreaterThan(8)
+    expect(i.state().route.every((c) => c.x < 12)).toBe(true)
+    expect(i.props('sign')[0]!.transform!.x).toBeLessThan(12)
   })
   it('begins when the sign is read: what was said before does not count', () => {
     i.talk('villagers:a')

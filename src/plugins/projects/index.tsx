@@ -198,7 +198,10 @@ export default definePlugin({
         if (!s.route.length) {
           const island = map()
           const finder = new PlaceFinder(island, api.world.seed | 0, 1 + api.engineConfig.placement.edge)
-          s.route = planRoute(shoreNow(island), finder.rank(p.place), p.length)
+          // only from where one can walk to (the island is looked at once for all of them)
+          const spec = { ground: GROUND, anywhere: true }
+          const starts = api.placement.relax((fits) => finder.rank(p.place).filter((c) => fits(c.x, c.z, spec) !== null)) ?? []
+          s.route = planRoute(shoreNow(island), starts, p.length)
         }
         if (!hasSign(p)) spawnSign(p, shoreNow())
         layOut(p)
