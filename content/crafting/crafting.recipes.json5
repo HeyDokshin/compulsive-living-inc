@@ -27,6 +27,9 @@
     // furniture
     { id: 'crafting:stool', piece: 'decor:stool', ingredients: [{ item: 'core:wood', count: 2 }], learned: 'start' },
     { id: 'crafting:table', piece: 'decor:table', ingredients: [{ item: 'core:wood', count: 6 }], learned: 'start' },
+    { id: 'crafting:coffee_table', piece: 'decor:coffee_table', ingredients: [{ item: 'core:wood', count: 4 }], learned: 'start' },
+    { id: 'crafting:bar_stool', piece: 'decor:bar_stool', ingredients: [{ item: 'core:wood', count: 3 }], learned: 'start' },
+    { id: 'crafting:casket', piece: 'decor:casket', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'nature:iron', count: 1 }], learned: 'card', cardPrice: 480 },
     { id: 'crafting:chair', piece: 'decor:chair', ingredients: [{ item: 'core:wood', count: 4 }], learned: 'start' },
     { id: 'crafting:barrel', piece: 'decor:barrel', ingredients: [{ item: 'core:wood', count: 4 }, { item: 'nature:iron', count: 1 }], learned: 'start' },
     { id: 'crafting:bed', piece: 'decor:bed', ingredients: [{ item: 'core:wood', count: 8 }], learned: 'card', cardPrice: 1200 },

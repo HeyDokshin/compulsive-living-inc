@@ -9,6 +9,8 @@ import { ID_PATTERN, Registry } from '../src/engine/registry/Registry'
 import type { GameEvents, GameHooks } from '../src/engine/types'
 import decor, { type DecorPieces, type PieceDef } from '../src/plugins/decor'
 import { expandVariants, finishKey, variantWith, type FinishDef } from '../src/plugins/decor/finishes'
+import { shelfPool } from '../src/plugins/shop/levels'
+import { letterGifts, LETTER_SKIP } from '../src/plugins/villagers/letterGifts'
 import type { ItemDef, PluginApi } from '../src/sdk'
 
 const read = <T>(file: string): T[] => {
@@ -149,5 +151,41 @@ describe('the set as items', () => {
     const { items } = shop()
     expect(items.get('decor:bed_walnut_navy')!.name).toBe('Кровать (орех · синяя ткань)')
     expect(items.get('decor:bench_mint')!.name).toBe('Скамейка (мятная)')
+  })
+})
+
+describe('where the set turns up', () => {
+  const combos = (items: Registry<ItemDef>, ids: string[]) => ids.filter((id) => items.isTagged(id, '#decor:combo') || items.isTagged(id, '#decor:combo_rare'))
+  const shelf = (id: string) => read<{ id: string; tag?: string; exclude?: string | string[] }>('shop/shop.shelves').find((x) => x.id === id)!
+
+  it('combinations come only to the shelf of things made to order', () => {
+    const { items } = shop()
+    for (const id of ['shop:daily', 'shop:special']) {
+      const pool = shelfPool(shelf(id), items)
+      expect(pool, id).toContain(id === 'shop:daily' ? 'decor:bed_mint' : 'decor:bed_mint_rare_stars')
+      expect(combos(items, pool), id).toEqual([])
+    }
+    const custom = shelfPool(shelf('shop:custom'), items)
+    expect(custom.length).toBe(1032 - 26)
+    expect(custom.every((id) => items.isTagged(id, '#decor:combo'))).toBe(true)
+  })
+
+  it('letters and the special prize bring none by chance', () => {
+    const { items } = shop()
+    const letters = letterGifts(items, ['#decor:pieces'], LETTER_SKIP).map((i) => i.id)
+    expect(letters).toContain('decor:bed_mint')
+    expect(combos(items, letters)).toEqual([])
+    const prize = read<{ id: string; tag?: string }>('quests/quests.rewards').find((x) => x.id === 'quests:r_special')!
+    expect(combos(items, shelfPool(prize, items))).toEqual([])
+  })
+
+  it('neighbours have furniture that exists', () => {
+    const { pieces: all } = shop()
+    const homes = read<{ id: string; furniture: Array<{ piece: string; variant: string }> }>('villagers/villagers.homes')
+    const missing = homes.flatMap((h) =>
+      h.furniture.filter((f) => !all.get(f.piece)?.variants.some((v) => v.id === f.variant)).map((f) => `${h.id} ${f.piece} ${f.variant}`),
+    )
+    expect(missing).toEqual([])
+    expect(new Set(homes.map((h) => h.furniture.find((f) => f.piece === 'decor:bed')!.variant)).size).toBe(homes.length)
   })
 })

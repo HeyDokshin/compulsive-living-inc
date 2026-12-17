@@ -159,7 +159,8 @@ export function Talk(props: Props) {
         .all()
         .filter((p) => p.price > 0 && !p.unique)
       const p = pieces[Math.floor(Math.random() * pieces.length)]
-      const variant = p?.variants[Math.floor(Math.random() * p.variants.length)]
+      const variants = p?.variants.filter((v) => !v.combo) ?? []
+      const variant = variants[Math.floor(Math.random() * variants.length)]
       if (p && variant) {
         const back = api.services.get('decor:pieces').itemId(p.id, variant.id)
         if (inv.add(actor, back, 1, { quiet: true, fresh: true }) === 0) reply = `${reply} ${say('gift_back', { item: items.get(back)?.name ?? back })}`

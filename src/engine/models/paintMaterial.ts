@@ -88,4 +88,10 @@ const PATTERN = `
   }
 `
 
-const GLOW = 'totalEmissiveRadiance += mix(diffuseColor.rgb, uGlowColor, uGlowWarm) * (dot(zone, uLit) * uGlow);'
+// the warm light comes through the shade: a red one glows red
+const GLOW = `
+  {
+    vec3 shade = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.05));
+    totalEmissiveRadiance += mix(diffuseColor.rgb, uGlowColor * shade, uGlowWarm) * (dot(zone, uLit) * uGlow);
+  }
+`

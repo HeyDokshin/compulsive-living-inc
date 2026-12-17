@@ -8,14 +8,14 @@
  */
 import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import { Counter } from './counter'
-import { nextLevel, shelfCount } from './levels'
+import { nextLevel, shelfCount, shelfPool } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
 
 export interface ShelfDef extends RegistryEntry {
   name: string
   tag?: string
-  /** A tag of goods it never takes. */
-  exclude?: string
+  /** Tags of goods it never takes. */
+  exclude?: string | string[]
   items?: string[]
   count: number
   /** How many it shows at each level (0 all, −1 not yet); none: the same at every level. */
@@ -107,7 +107,7 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         tag: z.string().optional(),
-        exclude: z.string().optional(),
+        exclude: z.union([z.string(), z.array(z.string())]).optional(),
         items: z.array(z.string()).optional(),
         count: z.number().int().min(0).default(0),
         levels: z.array(z.number().int().min(-1)).optional(),
@@ -183,9 +183,7 @@ export default definePlugin({
             return count === null ? [] : [{ shelf, count }]
           })
           .map(({ shelf, count }) => {
-            const pool = (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : []))
-              .filter((id) => items.has(id) && !(shelf.exclude && items.isTagged(id, shelf.exclude)))
-              .sort()
+            const pool = shelfPool(shelf, items)
             const ids = count > 0 ? pickDaily(pool, count, api.world.seed, api.time.dayIndex, shelf.id) : pool
             return {
               shelf,

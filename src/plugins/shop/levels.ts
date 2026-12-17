@@ -9,6 +9,17 @@ export function shelfCount(shelf: { count: number; levels?: number[] }, level: n
   return n < 0 ? null : n
 }
 
+/** Everything a shelf may show: its list or its tag, without what it never takes. */
+export function shelfPool(
+  shelf: { tag?: string; exclude?: string | string[]; items?: string[] },
+  items: { has(id: string): boolean; tagged(tag: string): Array<{ id: string }>; isTagged(id: string, tag: string): boolean },
+): string[] {
+  const never = typeof shelf.exclude === 'string' ? [shelf.exclude] : (shelf.exclude ?? [])
+  return (shelf.items ?? (shelf.tag ? items.tagged(shelf.tag).map((i) => i.id) : []))
+    .filter((id) => items.has(id) && !never.some((t) => items.isTagged(id, t)))
+    .sort()
+}
+
 /** What the next level asks (null: the shop is as big as it gets). */
 export function nextLevel<T extends { level: number }>(levels: readonly T[], level: number): T | null {
   return levels.find((l) => l.level === level + 1) ?? null

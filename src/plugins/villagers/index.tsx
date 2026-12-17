@@ -11,6 +11,7 @@
 import { definePlugin, ringSearch, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { setupHomes } from './homes'
+import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
 import {
   activityAt,
@@ -261,8 +262,8 @@ const Config = z.object({
   letterGiftChance: z.number().min(0).max(1).default(0.5).meta({ label: 'letter gift chance', step: 0.05 }),
   /** From this many hearts a letter about friendship always comes with a present. */
   levelGiftFrom: z.number().int().min(0).max(5).default(3).meta({ label: 'level gift from', step: 1 }),
-  /** Never tucked into letters (rare versions turn up by luck when a gift is taken, not by choice). */
-  letterSkip: z.array(z.string()).default(['#decor:rare', '#decor:unique']),
+  /** Never tucked into letters (tags). */
+  letterSkip: z.array(z.string()).default(LETTER_SKIP),
   /** Chance that a chat lets slip their favourite or the thing they can't stand. */
   hintChance: z.number().min(0).max(1).default(0.25).meta({ label: 'hint chance', step: 0.05 }),
   giftsPerDay: z.number().int().min(1).max(10).default(2).meta({ label: 'gifts per day', step: 1 }),
@@ -659,9 +660,7 @@ export default definePlugin({
     const somethingFrom = (v: VillagerDef): string | undefined => {
       const items = api.registry('items')
       const tags = personalities.get(v.personality)?.gives ?? []
-      const pool = items
-        .all()
-        .filter((i) => (i.price ?? 0) > 0 && tags.some((t) => items.isTagged(i.id, t)) && !cfg.letterSkip.some((t) => items.isTagged(i.id, t)))
+      const pool = letterGifts(items, tags, cfg.letterSkip)
       return pool[Math.floor(Math.random() * pool.length)]?.id
     }
     /** A letter from a neighbour: a line for the topic, signed, maybe with a present inside. */
