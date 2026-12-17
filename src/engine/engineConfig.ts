@@ -336,8 +336,8 @@ export const EngineConfigSchema = z.object({
         .object({
           strength: z.number().min(0).max(1).default(1).meta({ step: 0.01 }),
           scale: z.number().min(0.005).max(0.5).default(0.09).meta({ label: 'patch scale', step: 0.005 }),
-          sunny: z.string().default('#ffeaa0').meta({ color: true }),
-          shady: z.string().default('#b7d3a0').meta({ color: true }),
+          sunny: z.string().default('#fff0c0').meta({ color: true }),
+          shady: z.string().default('#b7d8ac').meta({ color: true }),
         })
         .prefault({}),
     })
@@ -518,8 +518,8 @@ export const EngineConfigSchema = z.object({
         .prefault({}),
       grade: z
         .object({
-          saturation: z.number().min(0).max(2).default(1.08).meta({ step: 0.01 }),
-          contrast: z.number().min(0.5).max(1.5).default(1.07).meta({ step: 0.01 }),
+          saturation: z.number().min(0).max(2).default(1.02).meta({ step: 0.01 }),
+          contrast: z.number().min(0.5).max(1.5).default(1.04).meta({ step: 0.01 }),
           warmth: z.number().min(-1).max(1).default(0.25).meta({ step: 0.01 }),
           lift: z.number().min(0).max(0.2).default(0.02).meta({ step: 0.005 }),
           liftColor: z.string().default('#ebf0ff').meta({ label: 'lift colour', color: true }),

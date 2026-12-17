@@ -100,7 +100,7 @@ export const DEFAULT_LIGHT_KEYS: LightKey[] = [
   { t: 12, sun: '#ffeed6', sunIntensity: 1.9, sky: '#d0e7ff', ground: '#c6b69d', ambient: 1.5, background: '#aee0f4' },
   { t: 16, sun: '#ffdfa8', sunIntensity: 2.05, sky: '#cfe0ff', ground: '#c4b196', ambient: 1.45, background: '#c4e0f0' },
   // golden hour: warm low sun against a clean cool-periwinkle sky fill so snow & grass shadows stay crisp and blue, never muddy grey
-  { t: 17.4, sun: '#ffbe78', sunIntensity: 2.45, sky: '#cad6ff', ground: '#c9ad93', ambient: 1.42, background: '#ffd4b5' },
-  { t: 18.2, sun: '#ffad7a', sunIntensity: 1.75, sky: '#d8cef2', ground: '#c2a0a8', ambient: 1.4, background: '#ffbec2' },
+  { t: 17.4, sun: '#ffd9a6', sunIntensity: 2.4, sky: '#cad6ff', ground: '#c9ad93', ambient: 1.42, background: '#ffd4b5' },
+  { t: 18.2, sun: '#ffc294', sunIntensity: 1.75, sky: '#d8cef2', ground: '#c2a0a8', ambient: 1.4, background: '#ffbec2' },
   { t: 19.6, sun: '#c9b0ff', sunIntensity: 0.65, sky: '#a596e0', ground: '#625878', ambient: 1.25, background: '#7468b8' },
 ]

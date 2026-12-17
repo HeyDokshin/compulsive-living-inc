@@ -59,9 +59,9 @@ const Config = z.object({
   fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
   fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),
   /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
-  grassRoot: color().default('#88aa4a'),
+  grassRoot: color().default('#7cad5c'),
   grassTip: z
-    .object({ spring: color().default('#bfd464'), summer: color().default('#a9c656'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
+    .object({ spring: color().default('#b4d274'), summer: color().default('#a0c460'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
     .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),

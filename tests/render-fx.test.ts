@@ -596,6 +596,17 @@ describe('GPU disposal contracts (Phase 4)', async () => {
   })
 })
 
+describe('the golden hour', async () => {
+  const { DEFAULT_LIGHT_KEYS, sampleLight } = await import('../src/engine/render/dayCycle')
+
+  it('has a warm sun that leaves green and cream their colour, against a cool sky', () => {
+    const { sun, sky } = sampleLight(DEFAULT_LIGHT_KEYS, 17.4, 35, 38)
+    expect(sun.r - sun.b).toBeGreaterThan(0.3)
+    expect(sun.g).toBeGreaterThan(0.6)
+    expect(sky.b).toBeGreaterThan(sky.r)
+  })
+})
+
 describe('lighting and post-processing reference preset (HEY-81)', async () => {
   const { EngineConfigSchema } = await import('../src/engine/engineConfig')
   const { QUALITY_PRESETS } = await import('../src/engine/session/settings')
