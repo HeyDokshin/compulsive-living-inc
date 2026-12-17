@@ -1,0 +1,11 @@
+// Community projects: the whole island builds something, stage by stage (projects.stages.json5).
+//   title, about  text keys (src/plugins/projects/strings.ts) · place  the kind of place it is laid along
+//   length        cells of the trail at most · reward  given once, when the last stage is done
+{
+  entries: [
+    {
+      id: 'projects:shore_trail', order: 10, title: 'pr.shore.title', about: 'pr.shore.about', place: 'shore', length: 24,
+      reward: { bells: 5000, items: [{ item: 'decor:stone_lantern_default', count: 1 }] },
+    },
+  ],
+}

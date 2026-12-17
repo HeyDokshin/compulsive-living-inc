@@ -310,7 +310,7 @@ api.save.register({
 - **Возвышенности и лестницы** — ярус острова 2 блока (`world.tier`; у островов до формата сейва 3 — 1 блок), запрыгнуть нельзя. Постройки и люди ставятся только на связной суше (`mainland` в `siteRules.ts`). Лестницы — плагин `ladder`: переносная в руках и стационарная у уступа.
 - **Минералы** — плагин `minerals`: редкая находка при ударе по камню (`nature:rock_hit`), раздел в энциклопедии и музее.
 - **Обычные сетки** — `mesh: { file, node, size }` в модели (`MeshLibrary.ts`); наборы режет `tools/models/split_pack.py` по `packs.json`.
-- **Сундук** — поделка `decor:chest` (плагин `storage`): у каждого свои ячейки (компонент `storage`). Хук `decor:canTake` не даёт унести непустой.
+- **Сундук** — поделка `decor:chest` (плагин `storage`): у каждого свои ячейки (компонент `storage`). Хук `decor:canTake` не даёт унести непустой. Хук `decor:fixed` — вещь принадлежит острову: её не предлагают забрать или повернуть, не толкают и не считают в рейтинге.
 - Команды: `shop`, `market`, `bells 5000`, `recipes [all | lesson]`, `decor [all]`.
 
 ## Жители
@@ -334,6 +334,18 @@ api.save.register({
 - Метки для реплик: `stories:<имя>_1`, `_2` (глав позади), `_a`, `_b` (развязка). События `stories:chapter`, `stories:finished`.
 - Нужна ещё одна история — добавить запись в `stories.arcs.json5`, три главы и реплики; `tests/stories-content.test.ts` проверит, что ничего не забыто.
 - Команды: `stories`, `stories open <id>`, `stories next <id> [a | b]` (глава целиком), `stories do <id> [способ]`, `stories go <id>`, `stories reset [id]`.
+
+## Общие проекты (`projects`)
+
+Остров строит что-то сообща, по этапам. Первый проект — береговая тропа.
+
+- **Проект** — запись `projects:projects` (`content/projects/projects.projects.json5`): `title` и `about` (ключи переводов), `place` (вид места, см. `PLACE_KINDS`), `length` (клеток тропы), `reward` (`bells`, `items`; выдаётся один раз).
+- **Этап** — запись `projects:stages`: `project`, `order`, `need` (сколько помощи нужно), `accepts`, `build` — что появляется: `markers` (колышки), `deck` (настил вместо колышков), `furnish` (фонари и скамейки), `open` (табличка на дальнем конце); порядок и число этапов любые, `scene` (сценка из `scenes:scripts`).
+- **Виды помощи** (`accepts`): `{ do: 'item', item, worth }` (id или `#тег` с `label`), `{ do: 'bells', per: 100, worth }`, `{ do: 'talk', worth }` (каждый сосед — раз за этап). Любого одного вида должно хватать на весь этап; только редкое просить нельзя — это проверяет `tests/projects.test.ts`.
+- Собранный этап сохраняется сразу, а строится и празднуется, когда игрок на острове и ничего не открыто. Вещи игрока на маршруте не трогаются; когда их уберут, настил там дорастёт.
+- Сервис `projects:progress`: `all()` → `{ id, stage, stages, done }`. События `projects:given`, `projects:stage`, `projects:finished`.
+- По вечерам на готовой тропе гуляют соседи (`strollers`, `strollFrom`, `strollTo` в конфиге `projects`).
+- Команда `projects` — состояние; `projects fill` — закрыть этап, `go` — к табличке, `reset` — начать заново.
 
 ## Задания, достижения, праздники
 

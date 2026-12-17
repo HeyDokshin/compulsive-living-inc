@@ -1,0 +1,25 @@
+// Stages of the community projects. `need` — how much help fills it; `accepts` — the kinds of help, in any
+// mix: `worth` is what one portion counts for, `per` — units in a portion (1 unless said; bells go by the hundred).
+//   do: item (an id or a #tag, which needs a `label`: a text key) · bells · talk (a neighbour lends a hand, each once per stage)
+// Any one kind is enough by itself (tests/projects.test.ts); nothing rare is ever the only way.
+//   build: what appears — markers (stakes) · deck (instead of the stakes) · furnish (lamps, benches) · open (a sign at the far end); scene: played when it does
+{
+  entries: [
+    {
+      id: 'projects:shore_markers', project: 'projects:shore_trail', order: 1, title: 'pr.shore.markers', build: 'markers', scene: 'projects:shore_markers', need: 30,
+      accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 2 }, { do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:shore_deck', project: 'projects:shore_trail', order: 2, title: 'pr.shore.deck', build: 'deck', scene: 'projects:shore_deck', need: 60,
+      accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'bells', per: 100, worth: 2 }],
+    },
+    {
+      id: 'projects:shore_furnish', project: 'projects:shore_trail', order: 3, title: 'pr.shore.furnish', build: 'furnish', scene: 'projects:shore_furnish', need: 60,
+      accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 2 }],
+    },
+    {
+      id: 'projects:shore_open', project: 'projects:shore_trail', order: 4, title: 'pr.shore.open', build: 'open', scene: 'projects:shore_open', need: 30,
+      accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 3 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+  ],
+}
