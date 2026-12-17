@@ -8,11 +8,11 @@
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
 import { definePlugin, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
-import { expandVariants, pieceName, type FinishDef, type PartDef } from './finishes'
+import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import './strings'
 
-export type { FinishDef, PartDef }
+export type { ChoiceRow, FinishDef, PartDef }
 
 export interface Variant {
   id: string
@@ -42,7 +42,8 @@ export interface PieceDef extends RegistryEntry {
   push?: boolean
   /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
   unique: boolean
-  glow?: { color: string; size: number; y: number; flicker: boolean }
+  /** `shade`: the light comes through its main part and takes its colour. */
+  glow?: { color: string; size: number; y: number; flicker: boolean; shade?: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
   sound?: { id: string; every: number; jitter: number }
   /** Painted part by part: every combination of finishes is a variant. */
@@ -65,6 +66,8 @@ export interface DecorPieces {
   get(pieceId: string): PieceDef | undefined
   all(): PieceDef[]
   itemId(pieceId: string, variantId: string, patternId?: string): string
+  /** What can be chosen about a variant: the finish of each part, or its colour. */
+  choices(pieceId: string, variantId: string): ChoiceRow[]
   /** Which piece, variant (and rare pattern) an item is (null for other items). */
   of(itemId: string): { piece: PieceDef; variant: Variant; pattern?: PatternDef } | null
   /** Ground height if a piece can stand on this cell (free, solid ground), else null. */
@@ -128,7 +131,15 @@ const PieceSchema = z.looseObject({
   indoor: z.boolean().default(false),
   push: z.boolean().default(false),
   unique: z.boolean().default(false),
-  glow: z.object({ color: z.string(), size: z.number().default(2), y: z.number().default(1), flicker: z.boolean().default(false) }).optional(),
+  glow: z
+    .object({
+      color: z.string(),
+      size: z.number().default(2),
+      y: z.number().default(1),
+      flicker: z.boolean().default(false),
+      shade: z.boolean().default(false),
+    })
+    .optional(),
   sound: z.object({ id: z.string(), every: z.number().min(0.1).default(1), jitter: z.number().min(0).default(0) }).optional(),
   parts: z
     .array(z.object({ zone: z.enum(['a', 'b', 'c']), kind: z.enum(['wood', 'cloth', 'metal']), label: z.string(), main: z.boolean().default(false) }))
@@ -172,6 +183,8 @@ const Config = z.object({
   lampLightReach: z.number().min(0.5).max(6).default(2.5).meta({ label: 'lamp light reach', step: 0.05 }),
   /** The halo sits this far (blocks) towards the camera, so the shade it shines from glows instead of hiding it. */
   haloForward: z.number().min(0).max(2).default(0.55).meta({ label: 'halo forward', step: 0.05 }),
+  /** How much a coloured lampshade colours its light. */
+  shadeTint: z.number().min(0).max(1).default(0.8).meta({ label: 'shade tint', step: 0.05 }),
   /** Wall pieces hang this high above the floor (blocks). */
   wallHeight: z.number().min(0).max(4).default(1.1).meta({ label: 'wall height', step: 0.05 }),
   /** Chance that a piece one gets (bought, made, given) comes with a rare pattern. */
@@ -411,6 +424,10 @@ export default definePlugin({
       get: pieceOf,
       all: () => pieces.all().map(complete),
       itemId: (piece, variant, pattern) => (pattern ? rareItemId(piece, variant, pattern) : variantItemId(piece, variant)),
+      choices: (pieceId, variantId) => {
+        const piece = pieceOf(pieceId)
+        return piece ? choiceRows(piece, variantId, finishes.all()) : []
+      },
       of: (itemId) => byItem.get(itemId) ?? null,
       freeCell,
       pushable: (x, z) => {
@@ -517,7 +534,7 @@ export default definePlugin({
     })
 
     // --- glow after dark -----------------------------------------------------------------------
-    setupGlow(api, cfg, (id) => pieces.get(id) ?? undefined)
+    setupGlow(api, cfg, pieceOf)
     setupSounds(api, (id) => pieces.get(id) ?? undefined)
 
     api.commands.register({
@@ -545,7 +562,16 @@ export default definePlugin({
  */
 function setupGlow(
   api: PluginApi,
-  cfg: { glow: number; indoorGlow: number; lampPool: number; lampReach: number; lampLight: number; lampLightReach: number; haloForward: number },
+  cfg: {
+    glow: number
+    indoorGlow: number
+    lampPool: number
+    lampReach: number
+    lampLight: number
+    lampLightReach: number
+    haloForward: number
+    shadeTint: number
+  },
   piece: (id: string) => PieceDef | undefined,
 ) {
   const T = api.render.three
@@ -608,7 +634,17 @@ function setupGlow(
     quad.dispose()
     for (const l of lit.values()) drop(l)
   })
-  const makePool = (color: string) => {
+  /** The colour of a piece's light: its own, through its shade. */
+  const lightOf = (pieceId: string, variantId: string) => {
+    const p = piece(pieceId)!
+    const color = new T.Color(p.glow!.color)
+    const shade = p.glow!.shade && p.variants.find((v) => v.id === variantId)?.palette.p
+    if (!shade) return color
+    const hue = new T.Color(shade)
+    hue.multiplyScalar(1 / Math.max(hue.r, hue.g, hue.b, 0.05))
+    return color.multiply(hue.lerp(new T.Color(1, 1, 1), 1 - cfg.shadeTint))
+  }
+  const makePool = (color: InstanceType<typeof T.Color>) => {
     const mat = api.render.stylize(
       new T.MeshBasicMaterial({
         map: poolTex,
@@ -703,13 +739,12 @@ function setupGlow(
         if (!glow) continue
         let l = lit.get(e)
         if (!l) {
-          const halo = new T.Sprite(
-            new T.SpriteMaterial({ map: tex, color: glow.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }),
-          )
+          const color = lightOf(e.decor.piece, e.decor.variant)
+          const halo = new T.Sprite(new T.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 }))
           halo.scale.setScalar(glow.size)
           group.add(halo)
-          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color: new T.Color(glow.color) }
-          for (let i = 0; i < 5; i++) l.pools.push(makePool(glow.color))
+          l = { halo, pools: [], reach: [0, 0, 0, 0, 0], at: [NaN, NaN, NaN], color }
+          for (let i = 0; i < 5; i++) l.pools.push(makePool(color))
           lit.set(e, l)
         }
         const t = e.transform

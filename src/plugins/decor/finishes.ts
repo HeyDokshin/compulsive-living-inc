@@ -96,3 +96,26 @@ export function variantWith(piece: PieceDef, choice: Record<string, string>): Va
   const parts = piece.parts
   return parts && piece.variants.find((v) => v.choice && sameChoice(parts, v.choice, choice))
 }
+
+/** One thing to choose about a piece: a part's finish, or its colour (no label) if it has no parts. */
+export interface ChoiceRow {
+  /** Key of the part's name; '' for the colour of the whole piece. */
+  label: string
+  options: Array<{ variant: string; name: string; color: string; active: boolean }>
+}
+
+/** What can be changed about a variant of a piece: each option is the variant it would become. */
+export function choiceRows(piece: PieceDef, variantId: string, finishes: readonly FinishDef[]): ChoiceRow[] {
+  const now = piece.variants.find((v) => v.id === variantId) ?? piece.variants[0]!
+  if (!piece.parts || !now.choice) {
+    const options = piece.variants.filter((v) => !v.combo).map((v) => ({ variant: v.id, name: v.name, color: v.palette.p ?? '#cccccc', active: v === now }))
+    return [{ label: '', options }]
+  }
+  return piece.parts.map((part) => ({
+    label: part.label,
+    options: finishesFor(part, finishes).flatMap((f) => {
+      const v = variantWith(piece, { ...now.choice, [part.zone]: finishShort(f) })
+      return v ? [{ variant: v.id, name: finishName(f), color: f.color, active: v === now }] : []
+    }),
+  }))
+}

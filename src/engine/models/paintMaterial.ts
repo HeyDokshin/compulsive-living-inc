@@ -33,7 +33,7 @@ export function paintMaterial(model: MeshModel, def: ModelDef, palette?: Record<
     uPaint: { value: colors.map((c) => new Color(c === OWN ? '#ffffff' : c)) },
     uPainted: { value: new Vector3(...colors.map((c) => (c === OWN ? 0 : 1))) },
     uMean: { value: new Vector3(...model.mean.map((m) => (m > 0 ? m * spec.bright : 1))) },
-    uLit: { value: only(spec.paint!.glow) },
+    uLit: { value: only(spec.paint!.glow).multiplyScalar(spec.paint!.light) },
     uPatZone: { value: only(spec.paint!.pattern) },
     uGlow: glowUniforms.uGlow,
     uGlowColor: glowUniforms.uGlowColor,

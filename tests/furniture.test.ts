@@ -8,7 +8,7 @@ import { locale, t } from '../src/engine/i18n/i18n'
 import { ID_PATTERN, Registry } from '../src/engine/registry/Registry'
 import type { GameEvents, GameHooks } from '../src/engine/types'
 import decor, { type DecorPieces, type PieceDef } from '../src/plugins/decor'
-import { expandVariants, finishKey, variantWith, type FinishDef } from '../src/plugins/decor/finishes'
+import { choiceRows, expandVariants, finishKey, variantWith, type FinishDef } from '../src/plugins/decor/finishes'
 import { shelfPool } from '../src/plugins/shop/levels'
 import { letterGifts, LETTER_SKIP } from '../src/plugins/villagers/letterGifts'
 import type { ItemDef, PluginApi } from '../src/sdk'
@@ -74,6 +74,21 @@ describe('combinations of finishes', () => {
     expect(variantWith(bed, { a: 'oak', b: 'mint' })?.id).toBe('mint')
     expect(variantWith(bed, { a: 'walnut', b: 'navy' })?.id).toBe('walnut_navy')
     expect(variantWith(bed, { a: 'walnut', b: 'nothing' })).toBeUndefined()
+  })
+
+  it('are chosen part by part: a row for each, the rest staying as it is', () => {
+    const bed = { ...piece('decor:bed'), variants: expandVariants(piece('decor:bed'), finishes) }
+    const rows = choiceRows(bed, 'walnut_navy', finishes)
+    expect(rows.map((r) => [r.label, r.options.length, r.options.find((o) => o.active)?.variant])).toEqual([
+      ['dc.part.frame', 12, 'walnut_navy'],
+      ['dc.part.quilt', 10, 'walnut_navy'],
+    ])
+    expect(rows[0]!.options[0]).toMatchObject({ variant: 'oak_navy', name: 'дуб' })
+    expect(rows[1]!.options[0]!.variant).toBe('walnut_mint')
+    // without parts: its colours in a row of their own
+    const bench = choiceRows(piece('decor:bench'), 'white', finishes)
+    expect(bench.map((r) => [r.label, r.options.length])).toEqual([['', piece('decor:bench').variants.length]])
+    expect(bench[0]!.options.find((o) => o.active)?.variant).toBe('white')
   })
 
   it('leave pieces without parts as they are', () => {

@@ -63,7 +63,7 @@ export const ModelDefSchema = z.looseObject({
    * (`l` the season's leaves, by the share `tint`, 0…1) — how bright its leaves are in its own picture (linear);
    * `bright`: its picture is drawn so many times brighter. `paint`: zones the palette colours (`a`, `b`, `c`; 'own':
    * as in the picture), told apart by the file's mask (see paintMaterial.ts): where a rare pattern goes and what
-   * lights up at dusk.
+   * lights up at dusk (`light`: how brightly, 1 = as a bare lamp).
    */
   mesh: z
     .object({
@@ -73,7 +73,9 @@ export const ModelDefSchema = z.looseObject({
       lod: z.string().optional(),
       leaf: z.number().positive().optional(),
       bright: z.number().positive().default(1),
-      paint: z.object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional() }).optional(),
+      paint: z
+        .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
+        .optional(),
     })
     .optional(),
   /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
