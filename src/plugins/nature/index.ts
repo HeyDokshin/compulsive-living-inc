@@ -719,7 +719,7 @@ export default definePlugin({
 
     interactions.register({
       id: 'nature:dig_spot',
-      tool: '#core:big_shovels',
+      tool: '#core:diggers',
       entity: 'digSpot',
       priority: 60,
       label: 'Раскопать',

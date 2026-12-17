@@ -93,8 +93,8 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
     return (await acts()).at(-1)
   }
   let did = await strike()
-  // (what lies or grows on the cell goes first: the snow in winter, a tuft of the meadow)
-  for (let i = 0; i < 3 && /^(snow:clear|meadow:.+)$/.test(did ?? ''); i++) did = await strike()
+  // (a flower or a bush of the meadow is dug up first; snow never stands in the way)
+  if (/^meadow:/.test(did ?? '')) did = await strike()
   expect(did).toBe('landscaping:hole')
   expect(await page.evaluate(({ x, y, z }) => game.world.voxels.getId(x, y, z), spot!)).toBe('air')
 
