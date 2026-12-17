@@ -1,0 +1,54 @@
+// What dresses Тоша's room (only looks: nothing here is sold, used or walked into). at: on a `wall` — along it
+// (x or z from the room's corner), height above the floor, out from the wall; without one — x, height, z.
+// Then degrees round and size. lamp: gives light. flat: lies on the floor. Goods stand up to 2.3 high on the
+// shelves' cells (layout.ts): what hangs over them starts there — tests/shop.test.ts checks.
+{
+  entries: [
+    // north: behind the till — two rows of shelves at the sides, the slate in the middle, one long row above
+    { id: 'shop:north_shelves', model: 'shop:shelf', wall: 'north', at: [[1.5, 2.3, 0.19], [2.5, 2.3, 0.19], [3.5, 2.3, 0.19], [8.5, 2.3, 0.19], [9.5, 2.3, 0.19], [10.5, 2.3, 0.19], [1.5, 3.05, 0.19], [2.5, 3.05, 0.19], [3.5, 3.05, 0.19], [4.5, 3.05, 0.19], [5.5, 3.05, 0.19], [6.5, 3.05, 0.19], [7.5, 3.05, 0.19], [8.5, 3.05, 0.19], [9.5, 3.05, 0.19], [10.5, 3.05, 0.19]] },
+    { id: 'shop:north_jars', model: 'shop:jars', wall: 'north', at: [[1.5, 2.55, 0.2], [9.5, 2.55, 0.2], [3.5, 3.3, 0.2], [7.5, 3.3, 0.2]] },
+    { id: 'shop:north_bottles', model: 'shop:bottles', wall: 'north', at: [[2.45, 2.55, 0.2], [8.5, 2.55, 0.2], [5.5, 3.3, 0.2], [9.5, 3.3, 0.2]] },
+    { id: 'shop:north_packets', model: 'shop:packets', wall: 'north', at: [[3.5, 2.55, 0.2], [4.5, 3.3, 0.2], [8.5, 3.3, 0.2], [10.45, 3.3, 0.2]] },
+    { id: 'shop:north_apples', model: 'shop:crate', wall: 'north', at: [[10.45, 2.55, 0.2], [6.5, 3.3, 0.2]] },
+    { id: 'shop:north_loaves', model: 'shop:loaves', wall: 'north', at: [[1.6, 3.3, 0.2], [2.5, 3.3, 0.2, 0, 0.95]] },
+    { id: 'shop:north_slate', model: 'shop:slate', wall: 'north', at: [[6, 1.65, 0.1]] },
+    { id: 'shop:north_garlic', model: 'shop:garlic', wall: 'north', at: [[4.3, 1.95, 0.1], [7.55, 1.95, 0.1]] },
+    { id: 'shop:north_herbs', model: 'shop:herbs', wall: 'north', at: [[4.6, 2.02, 0.1], [7.85, 2, 0.1]] },
+    { id: 'shop:north_bulbs', model: 'shop:bulbs', wall: 'north', at: [[2, 2.88, 0.42], [4, 2.88, 0.42], [6, 2.88, 0.42], [8, 2.88, 0.42], [10, 2.88, 0.42]] },
+    // west: fruit and vegetables, then bread and cheese, up to the window
+    { id: 'shop:west_shelves', model: 'shop:shelf', wall: 'west', at: [[1.5, 2.3, 0.19], [2.5, 2.3, 0.19], [3.5, 2.3, 0.19], [4.5, 2.3, 0.19], [5.5, 2.3, 0.19], [1.5, 3.05, 0.19], [2.5, 3.05, 0.19], [3.5, 3.05, 0.19], [4.5, 3.05, 0.19], [5.5, 3.05, 0.19]] },
+    { id: 'shop:west_bulbs', model: 'shop:bulbs', wall: 'west', at: [[2.2, 2.88, 0.42], [4.2, 2.88, 0.42]] },
+    // east: dry goods, up to the window
+    { id: 'shop:east_shelves', model: 'shop:shelf', wall: 'east', at: [[1.5, 2.3, 0.19], [2.5, 2.3, 0.19], [3.5, 2.3, 0.19], [4.5, 2.3, 0.19], [5.5, 2.3, 0.19], [1.5, 3.05, 0.19], [2.5, 3.05, 0.19], [3.5, 3.05, 0.19], [4.5, 3.05, 0.19], [5.5, 3.05, 0.19]] },
+    { id: 'shop:east_bulbs', model: 'shop:bulbs', wall: 'east', at: [[2.2, 2.88, 0.42], [4.2, 2.88, 0.42]] },
+    { id: 'shop:west_apples', model: 'shop:crate', wall: 'west', at: [[5.5, 2.55, 0.2], [2.5, 3.3, 0.2]] },
+    { id: 'shop:west_oranges', model: 'shop:crate', wall: 'west', palette: { p: '#b9804c', P: '#a26c3c', q: '#7c4f2e', f: '#f5a03c', F: '#e0862a', l: '#6fa548' }, at: [[4.5, 2.55, 0.2]] },
+    { id: 'shop:west_cabbages', model: 'shop:crate', wall: 'west', palette: { p: '#b9804c', P: '#a26c3c', q: '#7c4f2e', f: '#a5cf6b', F: '#7fae4c', l: '#d8ecae' }, at: [[3.5, 2.55, 0.2], [5.5, 3.3, 0.2]] },
+    { id: 'shop:west_loaves', model: 'shop:loaves', wall: 'west', at: [[2.55, 2.55, 0.2], [4.5, 3.3, 0.2]] },
+    { id: 'shop:west_cheese', model: 'shop:cheese', wall: 'west', at: [[1.75, 2.55, 0.2], [3.75, 3.3, 0.2]] },
+    { id: 'shop:west_jars', model: 'shop:jars', wall: 'west', at: [[1.6, 3.3, 0.2]] },
+    { id: 'shop:west_garlic', model: 'shop:garlic', wall: 'west', at: [[6.2, 2.35, 0.1], [8.75, 2.35, 0.1]] },
+    { id: 'shop:east_sacks', model: 'shop:sack', wall: 'east', at: [[5.6, 2.55, 0.2], [5.1, 2.55, 0.2], [2.5, 2.55, 0.2], [3.6, 3.3, 0.2]] },
+    { id: 'shop:east_packets', model: 'shop:packets', wall: 'east', at: [[4.4, 2.55, 0.2], [1.6, 2.55, 0.2], [2.5, 3.3, 0.2]] },
+    { id: 'shop:east_jars', model: 'shop:jars', wall: 'east', at: [[3.4, 2.55, 0.2], [5.5, 3.3, 0.2]] },
+    { id: 'shop:east_bottles', model: 'shop:bottles', wall: 'east', at: [[4.5, 3.3, 0.2], [1.6, 3.3, 0.2]] },
+    { id: 'shop:east_herbs', model: 'shop:herbs', wall: 'east', at: [[6.2, 2.35, 0.1], [8.75, 2.35, 0.1]] },
+    // south: by the door, seen when the camera goes round
+    { id: 'shop:south_flags', model: 'shop:flags', wall: 'south', at: [[2.2, 3.2, 0.06], [4.2, 3.2, 0.06], [8.8, 3.2, 0.06], [10, 3.2, 0.06]] },
+    { id: 'shop:south_pans', model: 'shop:pans', wall: 'south', at: [[3.2, 1.75, 0.1]] },
+    { id: 'shop:south_herbs', model: 'shop:herbs', wall: 'south', at: [[4.8, 2.2, 0.1], [8.2, 2.2, 0.1]] },
+    // the till: scales, the till, bags
+    { id: 'shop:scales', model: 'shop:scales', at: [[5.35, 1.05, 3.5, -8]] },
+    { id: 'shop:till', model: 'shop:till', at: [[6.55, 1.05, 3.45, 6]] },
+    { id: 'shop:bags', model: 'shop:bags', at: [[4.5, 1.05, 3.55, 12]] },
+    // the island: a post at each end of its far edge (nearer ones hide the goods), flags between, a lantern on each and one by the till
+    { id: 'shop:posts', model: 'shop:post', at: [[4.07, 0.9, 5.07], [7.93, 0.9, 5.07]] },
+    { id: 'shop:island_flags', model: 'shop:flags', at: [[5, 2.12, 5.07], [7, 2.12, 5.07]] },
+    { id: 'shop:lanterns', model: 'shop:lantern', lamp: true, at: [[4.07, 2.52, 5.07], [7.93, 2.52, 5.07], [7.6, 1.05, 3.4]] },
+    // by the entrance: barrels in the corners with a crate on each, a runner
+    { id: 'shop:barrels', model: 'decor:barrel', at: [[1.5, 0, 8.5], [10.5, 0, 8.5]] },
+    { id: 'shop:barrel_apples', model: 'shop:crate', at: [[1.5, 0.95, 8.5, 90]] },
+    { id: 'shop:barrel_cabbages', model: 'shop:crate', palette: { p: '#b9804c', P: '#a26c3c', q: '#7c4f2e', f: '#a5cf6b', F: '#7fae4c', l: '#d8ecae' }, at: [[10.5, 0.95, 8.5, -90]] },
+    { id: 'shop:runner', model: 'shop:runner', flat: true, at: [[6, -0.03, 7.5, 0, 0.8]] },
+  ],
+}

@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
+import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { dressingPlace, DressingSchema, wallIsCut } from '../src/plugins/shop/dressing'
 import { planShop, SHOP_D, SHOP_W } from '../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount } from '../src/plugins/shop/levels'
 
@@ -88,6 +91,60 @@ describe('the shop floor plan', () => {
         if (x > 0 && z > 0 && x < SHOP_W - 1 && z < SHOP_D - 1 && !blocked.has(n)) seen.add(n)
       }
     const corners = new Set(['1,1', '10,1']) // reached across the corner, as before
-    for (const c of [...p.shelves, ...p.tables, ...p.counter].map(key)) if (!corners.has(c)) expect(around(c).some((n) => seen.has(n)), c).toBe(true)
+    const missed = [...p.shelves, ...p.tables, ...p.counter].map(key).filter((c) => !corners.has(c) && !around(c).some((n) => seen.has(n)))
+    expect(missed).toEqual([])
+  })
+})
+
+describe('the dressing of the room', () => {
+  const read = (file: string) => JSON5.parse(readFileSync(file, 'utf8')) as unknown
+  const models = new Map([...(read('content/shop/models.json5') as Model[]), ...(read('content/decor/models.json5') as Model[])].map((m) => [m.id, m]))
+  interface Model {
+    id: string
+    scale: number
+    layers?: string[][]
+  }
+  const things = (read('content/shop/shop.dressing.json5') as { entries: unknown[] }).entries.map((e) => DressingSchema.parse(e))
+  /** The box each thing takes up: x0, x1, y0, y1, z0, z1. */
+  const boxes = things.flatMap((t) =>
+    t.at.map((spot) => {
+      const m = models.get(t.model)
+      if (!m?.layers) throw new Error(`no layers: ${t.model}`)
+      const p = dressingPlace(t.wall, spot as [number, number, number, number?, number?])
+      const s = m.scale * p.scale
+      const w = (m.layers[0]![0]!.length * s) / 2
+      const d = (m.layers[0]!.length * s) / 2
+      const c = Math.abs(Math.cos(p.rotY))
+      const k = Math.abs(Math.sin(p.rotY))
+      const hx = w * c + d * k
+      const hz = w * k + d * c
+      return { t, box: [p.x - hx, p.x + hx, p.y, p.y + m.layers.length * s, p.z - hz, p.z + hz] as const }
+    }),
+  )
+  const meets = (a: readonly number[], b: readonly number[]) => [0, 2, 4].every((i) => Math.min(a[i + 1]!, b[i + 1]!) - Math.max(a[i]!, b[i]!) > 0.02)
+  const p = planShop(0, 0)
+
+  it('leaves the goods their place, the tall ones too', () => {
+    for (const { t, box } of boxes)
+      for (const c of [...p.shelves, ...p.tables]) {
+        const good = [c.x + 0.15, c.x + 0.85, 1, 2.3, c.z + 0.15, c.z + 0.85]
+        expect(meets(box, good), `${t.id} over ${c.x},${c.z}`).toBe(false)
+      }
+  })
+
+  it('keeps out of the way and inside the room', () => {
+    const solid = new Set([...p.shelves, ...p.tables, ...p.counter, ...p.props].map((c) => `${c.x},${c.z}`))
+    for (const { t, box } of boxes) {
+      expect(box[0] >= 0.98 && box[1] <= SHOP_W - 0.98 && box[4] >= 0.98 && box[5] <= SHOP_D - 0.98 && box[3] < 4, `${t.id} ${box.join()}`).toBe(true)
+      if (t.flat) continue
+      for (let x = 1; x < SHOP_W - 1; x++)
+        for (let z = 1; z < SHOP_D - 1; z++) if (!solid.has(`${x},${z}`)) expect(meets(box, [x, x + 1, 0, 1.5, z, z + 1]), `${t.id} in ${x},${z}`).toBe(false)
+    }
+  })
+
+  it('goes out of sight with the wall it hangs on', () => {
+    // the usual view, from the south-east: the south and east walls are low
+    expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 45))).toEqual([false, false, true, true])
+    expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 225))).toEqual([true, true, false, false])
   })
 })
