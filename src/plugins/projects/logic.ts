@@ -16,6 +16,8 @@ export interface Accept {
   do: 'item' | 'bells' | 'talk'
   /** item: an item id or a `#tag`. */
   item?: string
+  /** Text key to call it by (a tag has no name of its own). */
+  label?: string
   per: number
   worth: number
 }

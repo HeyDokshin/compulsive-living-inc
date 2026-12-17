@@ -1,0 +1,56 @@
+/** Every line of the community projects, in Russian and English. Content (content/projects) holds the keys. */
+import { registerStrings } from '@sdk'
+
+registerStrings('ru', {
+  'pr.title': 'Общий проект',
+  'pr.sign': 'Общий проект',
+  'pr.numLocale': 'ru-RU',
+  'pr.give': 'Внести {n}',
+  'pr.worth': '+{n} к этапу за каждые {per}',
+  'pr.have': 'есть {n}',
+  'pr.bells': 'Свистульки',
+  'pr.flowers': 'Любые цветы',
+  'pr.talk': 'Помощь соседей',
+  'pr.talk.how': 'Поговорите с соседями: каждый поможет один раз за этап.',
+  'pr.any': 'Подойдёт что угодно из списка, можно вперемешку и частями.',
+  'pr.helpers': 'Уже помогли: {names}',
+  'pr.reward': 'Награда за весь проект: {what}',
+  'pr.soon': 'Всё собрано! Выходите на остров — соседи уже берутся за дело.',
+  'pr.done': 'Готово! Спасибо всем, кто помогал.',
+  'pr.helped': '{name} помогает с общим проектом',
+  'pr.filled': 'Всё собрано: «{stage}»',
+  // --- the shoreline trail
+  'pr.shore.title': 'Береговая тропа',
+  'pr.shore.about': 'По берегу хочется гулять, а не вязнуть в песке. Давайте вместе проложим тропу с лавочками и фонарями.',
+  'pr.shore.markers': 'Разметить путь',
+  'pr.shore.deck': 'Выложить настил',
+  'pr.shore.furnish': 'Обставить',
+  'pr.shore.open': 'Открыть тропу',
+})
+
+registerStrings('en', {
+  'pr.title': 'Community project',
+  'pr.sign': 'Community project',
+  'pr.numLocale': 'en-US',
+  'pr.give': 'Give {n}',
+  'pr.worth': '+{n} to the stage for every {per}',
+  'pr.have': 'you have {n}',
+  'pr.bells': 'Whistles',
+  'pr.flowers': 'Any flowers',
+  'pr.talk': "Neighbours' help",
+  'pr.talk.how': 'Talk to the neighbours: each lends a hand once per stage.',
+  'pr.any': 'Anything on the list will do, in any mix and in parts.',
+  'pr.helpers': 'Helped already: {names}',
+  'pr.reward': 'Reward for the whole project: {what}',
+  'pr.soon': 'All gathered! Step out onto the island — the neighbours are getting to work.',
+  'pr.done': 'Done! Thanks to everyone who helped.',
+  'pr.helped': '{name} is helping with the community project',
+  'pr.filled': 'All gathered: "{stage}"',
+  // --- the shoreline trail
+  'pr.shore.title': 'Shoreline trail',
+  'pr.shore.about': "The shore is for strolling, not for sinking into sand. Let's lay a trail together, with benches and lamps.",
+  'pr.shore.markers': 'Mark the way',
+  'pr.shore.deck': 'Lay the boardwalk',
+  'pr.shore.furnish': 'Furnish it',
+  'pr.shore.open': 'Open the trail',
+})
