@@ -169,7 +169,7 @@ export class Placement {
       const { x, z } = e.transform
       const mark = this.markOf(e)
       if (e.blocker) {
-        const flags = mark === 'building' || (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1 ? Use.Thing | Use.Building : Use.Thing
+        const flags = mark === 'building' || (!e.blocker.loose && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) ? Use.Thing | Use.Building : Use.Thing
         for (const [cx, cz] of Blockers.footprint(e)) this.use(cx, cz, flags)
       } else if (mark === 'body') this.body(x, z)
       else this.use(Math.floor(x), Math.floor(z), mark === 'wild' ? Use.Wild : Use.Thing)

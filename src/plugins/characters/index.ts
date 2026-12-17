@@ -33,6 +33,8 @@ declare module '@sdk' {
       speed: number
       phase?: number
       blend?: number
+      /** Both hands on something in front: pushing it, or pulling it and walking backwards. */
+      grip?: 'push' | 'pull' | null
       /** One-shot action animation: set `{ name, t: 0 }`, the animation advances `t` and clears it. */
       action?: { name: BipedAction; t: number; duration?: number } | null
     }
@@ -53,6 +55,8 @@ const Config = z.object({
   /** Relaxed plush stance: arms angle gently outward & slightly forward instead of stiff soldier sides. */
   armRest: z.number().min(0).max(0.5).default(0.24).meta({ label: 'idle arm outward (rad)', step: 0.01 }),
   armForward: z.number().min(0).max(0.5).default(0.08).meta({ label: 'idle arm forward (rad)', step: 0.01 }),
+  /** Arms held out to a thing that is pushed or pulled. */
+  gripReach: z.number().min(0).max(2).default(1.35).meta({ label: 'grip arms (rad)', step: 0.05 }),
   holdBend: z.number().min(0).max(1).default(0.32).meta({ label: 'held tool arm bend (rad)', step: 0.02 }),
   idleSway: z.number().min(0).max(0.2).default(0.025).meta({ label: 'idle hip sway (rad)', step: 0.005 }),
 })
@@ -94,6 +98,7 @@ export default definePlugin({
         speed: z.number().default(0),
         phase: z.number().optional(),
         blend: z.number().optional(),
+        grip: z.enum(['push', 'pull']).nullable().optional(),
         action: z
           .object({ name: z.enum(ACTIONS), t: z.number(), duration: z.number().optional() })
           .nullable()
@@ -152,6 +157,7 @@ export default definePlugin({
           const clips = api.render.skinned(e.view)
           if (clips) {
             clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
+            clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
             if (act) {
               const own = clips.seconds(act.name)
@@ -164,7 +170,7 @@ export default definePlugin({
           }
           const moving = Math.min(1.5, Math.max(0, b.speed))
           b.blend = (b.blend ?? 0) + ((moving > 0.05 ? 1 : 0) - (b.blend ?? 0)) * Math.min(1, cfg.blendSpeed * dt)
-          b.phase = ((b.phase ?? 0) + dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)
+          b.phase = ((b.phase ?? 0) + (b.grip === 'pull' ? -1 : 1) * dt * cfg.stride * Math.max(0.35, moving) * (moving > 0.05 ? 1 : 0)) % (Math.PI * 2)
           const k = b.blend
           const s = Math.sin(b.phase)
           const p = partsOf(e)
@@ -185,6 +191,10 @@ export default definePlugin({
             const rSwing = holding ? cfg.armSwing * 0.45 : cfg.armSwing
             p.armR.obj.rotation.x = s * rSwing * k * swing - carry
             p.armR.obj.rotation.z = out * (holding ? 0.65 : 1) - sway * 0.5
+          }
+          if (b.grip) {
+            if (p.armL) p.armL.obj.rotation.x = -cfg.gripReach
+            if (p.armR) p.armR.obj.rotation.x = -cfg.gripReach
           }
           const breath = Math.sin(time * 2.2 + uid) * cfg.breathe * idle
           if (p.body) {

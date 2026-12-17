@@ -48,6 +48,8 @@ export interface SkinnedAnim {
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
    */
   gait(speed: number, ground?: number): void
+  /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
+  grab(on: boolean, back?: boolean): void
   /** What loops now. */
   readonly looping: string | null
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
@@ -71,6 +73,7 @@ interface Template {
   hits: Record<string, number>
   /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
   hold: Overlay[]
+  grab: Overlay[]
   breath: Overlay[]
   /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
   lean: Overlay[]
@@ -239,6 +242,7 @@ export class SkinnedLibrary {
       const moves = k.moves ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.moves : undefined) ?? {}
       const hits: Record<string, number> = {}
       const holding = k.hold ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.hold : undefined) ?? {}
+      const grabbing = k.grab ?? (k.clipsFrom ? this.models.get(k.clipsFrom)?.skinned?.grab : undefined) ?? {}
       const idle = clips.get(roles.idle ?? 'idle')
       for (const [name, move] of Object.entries(moves)) {
         if (root) clips.set(name, buildMove(name, move, scene, root, idle))
@@ -246,6 +250,7 @@ export class SkinnedLibrary {
       }
       const pose = standing(scene, idle)
       const hold = overlays(scene, pose, holding)
+      const grab = overlays(scene, pose, grabbing)
       const breath = overlays(scene, pose, BREATH)
       const lean = overlays(scene, pose, LEAN)
       const pitch = overlays(scene, pose, PITCH)
@@ -261,6 +266,7 @@ export class SkinnedLibrary {
         clips,
         hits,
         hold,
+        grab,
         breath,
         lean,
         pitch,
@@ -479,6 +485,10 @@ class Anim implements SkinnedAnim {
   private readonly mix: GaitMix = { idle: 1, walk: 0, run: 0 }
   private started = false
   private hold: Laid[] = []
+  private grabbed: Laid[] = []
+  private grabs = false
+  private grabbing = 0
+  private backwards = false
   private breath: Laid[] = []
   private lean: Laid[] = []
   private pitch: Laid[] = []
@@ -512,12 +522,13 @@ class Anim implements SkinnedAnim {
     this.mixer = new AnimationMixer(body)
     this.t = t
     this.hold = lay(body, t.hold)
+    this.grabbed = lay(body, t.grab)
     this.breath = lay(body, t.breath)
     this.lean = lay(body, t.lean)
     this.pitch = lay(body, t.pitch)
     this.glance = lay(body, t.glance)
     this.sway = lay(body, t.sway)
-    this.laid = [this.hold, this.breath, this.lean, this.pitch, this.glance, this.sway]
+    this.laid = [this.hold, this.grabbed, this.breath, this.lean, this.pitch, this.glance, this.sway]
     this.socket = body.getObjectByName('armR')
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
@@ -589,6 +600,11 @@ class Anim implements SkinnedAnim {
     this.wantedSpeed = speed
   }
 
+  grab(on: boolean, back = false): void {
+    this.grabs = on
+    this.backwards = on && back
+  }
+
   once(name: string, rate = 1): boolean {
     const tr = this.track(name, this.shots)
     if (!tr) return false
@@ -644,7 +660,8 @@ class Anim implements SkinnedAnim {
             ? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1)
             : this.wantedGround
         this.ground += (own - this.ground) * follow(this.blending.gait, dt)
-        this.step = (this.step + cadence(this.ground, stride, most) * dt) % 1
+        const by = cadence(this.ground, stride, most) * dt
+        this.step = (this.step + (this.backwards ? 1 - (by % 1) : by)) % 1
       } else this.ground = 0
       if (walk) walk.action.time = this.step * walk.action.getClip().duration
       if (run) run.action.time = this.step * run.action.getClip().duration
@@ -671,6 +688,8 @@ class Anim implements SkinnedAnim {
     for (const list of this.laid) for (const l of list) l.bare.copy(l.bone.quaternion)
     this.holding = approach(this.holding, this.socket?.children.length ? 1 : 0, slide)
     if (this.holding > 0) layOver(this.hold, smooth(this.holding) * (1 - cover))
+    this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
+    if (this.grabbing > 0) layOver(this.grabbed, smooth(this.grabbing) * (1 - cover))
     const b = this.blending
     if (b.breathEvery > 0) this.breathing = (this.breathing + dt / b.breathEvery) % 1
     // (the overlay is ten degrees of the chest)

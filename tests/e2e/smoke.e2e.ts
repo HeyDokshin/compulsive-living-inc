@@ -84,7 +84,8 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
     return null
   })
   expect(spot).not.toBeNull()
-  await page.waitForTimeout(300)
+  // (the cell in front is looked at with the next frames, which take long here)
+  await page.waitForTimeout(1500)
   const strike = async () => {
     const n = (await acts()).length
     await page.keyboard.press('KeyE')
@@ -95,7 +96,8 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   let did = await strike()
   // (a flower or a bush of the meadow is dug up first; snow never stands in the way)
   if (/^meadow:/.test(did ?? '')) did = await strike()
-  expect(did).toBe('landscaping:hole')
+  const where = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
+  expect(did, JSON.stringify({ spot, where, acts: await acts() })).toBe('landscaping:hole')
   expect(await page.evaluate(({ x, y, z }) => game.world.voxels.getId(x, y, z), spot!)).toBe('air')
 
   // the slingshot: a balloon flying by, the key sends a pebble after it and the present is in the pockets

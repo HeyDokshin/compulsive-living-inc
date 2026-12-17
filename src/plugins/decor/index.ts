@@ -7,8 +7,9 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import { definePlugin, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
+import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import './strings'
 
@@ -38,8 +39,10 @@ export interface PieceDef extends RegistryEntry {
   surface: number
   /** Only inside rooms (wall pieces). */
   indoor: boolean
-  /** Light enough to push along the ground. */
+  /** Light enough to push and pull along the ground. */
   push?: boolean
+  /** Floor it takes, blocks across × along (a cell by default). */
+  size?: [number, number]
   /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
   unique: boolean
   /** `shade`: the light comes through its main part and takes its colour. */
@@ -81,11 +84,14 @@ export interface DecorPieces {
   place(pieceId: string, variantId: string, x: number, z: number, rotY?: number, patternId?: string, floorY?: number): Entity | null
   /** The piece in a cell one can push along the ground (`push` in its data, yours, on the floor), or null. */
   pushable(x: number, z: number): Entity | null
+  /** The floor a placed piece takes (blocks). */
+  rect(piece: Entity): Rect
   /**
-   * Move a pushable piece to a cell beside it, with what stands on it: all that moved. Null: no room there, or
-   * the floor is higher or lower. It is there at once (saves, paths); showing the way is up to whoever moves it.
+   * Move a pushable piece's middle to (x, z), on the half cell or not, with what stands on it: all that moved. Null:
+   * no room there (`by`, who moves it, is in nobody's way), or the floor is higher or lower. It is there at once
+   * (saves, paths); showing the way is up to whoever moves it.
    */
-  shift(piece: Entity, x: number, z: number): Entity[] | null
+  shift(piece: Entity, x: number, z: number, by?: Entity): Entity[] | null
   /** Put a placed piece back into the actor's pockets (false: pockets full or not allowed). */
   take(actor: Entity, piece: Entity): boolean
 }
@@ -130,6 +136,7 @@ const PieceSchema = z.looseObject({
   surface: z.number().min(0).max(2).default(0),
   indoor: z.boolean().default(false),
   push: z.boolean().default(false),
+  size: z.tuple([z.number().min(0.2).max(4), z.number().min(0.2).max(4)]).optional(),
   unique: z.boolean().default(false),
   glow: z
     .object({
@@ -186,6 +193,8 @@ const Config = z.object({
   /** How much a coloured lampshade colours its light. */
   shadeTint: z.number().min(0).max(1).default(0.8).meta({ label: 'shade tint', step: 0.05 }),
   /** Wall pieces hang this high above the floor (blocks). */
+  /** Furniture isn't put on anyone: their half width (blocks). */
+  personRadius: z.number().min(0).max(0.5).default(0.28).meta({ label: 'person radius', step: 0.01 }),
   wallHeight: z.number().min(0).max(4).default(1.1).meta({ label: 'wall height', step: 0.05 }),
   /** Chance that a piece one gets (bought, made, given) comes with a rare pattern. */
   rareChance: z.number().min(0).max(1).default(0.06).meta({ label: 'rare chance', step: 0.01 }),
@@ -204,6 +213,28 @@ const PatternSchema = z.object({
   color: z.string().default('#ffd76a'),
   weight: z.number().min(0).default(1),
 })
+
+/** Furniture reaches at most this far from its middle (blocks), the cell's half included. */
+const REACH = 2.5
+/** A piece that has grown looks for room this many half cells round. */
+const GROW = 8
+/** Turning a long piece: where it is, or half a cell to a side. */
+const TURNS = [
+  [0, 0],
+  [HALF, 0],
+  [-HALF, 0],
+  [0, HALF],
+  [0, -HALF],
+  [HALF, HALF],
+  [-HALF, HALF],
+  [HALF, -HALF],
+  [-HALF, -HALF],
+] as const
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
 
 export default definePlugin({
   id: 'decor',
@@ -332,14 +363,25 @@ export default definePlugin({
     const inventory = () => api.services.get('items:inventory')
     const decorQuery = api.entities.world.with('decor', 'transform')
     const layerOf = (e: Entity): Layer => pieces.get(e.decor!.piece)?.layer ?? 'floor'
-    /** Decor pieces in a cell, as layer records. */
+    const sizeOf = (e: Entity): Size => pieces.get(e.decor!.piece)?.size ?? ONE
+    const rect = (e: Entity): Rect => rectAt(e.transform!.x, e.transform!.z, sizeOf(e), e.transform!.rotY)
+    /** Decor pieces in a cell (furniture may reach into several), as layer records. */
     const placedAt = (x: number, z: number): Array<Placed<Entity>> => {
       const out: Array<Placed<Entity>> = []
       for (const e of decorQuery) {
-        if (Math.floor(e.transform.x) !== x || Math.floor(e.transform.z) !== z) continue
-        out.push({ layer: layerOf(e), surface: pieces.get(e.decor.piece)?.surface ?? 0, y: e.transform.y, ref: e })
+        if (Math.abs(e.transform.x - x - 0.5) > REACH || Math.abs(e.transform.z - z - 0.5) > REACH) continue
+        const layer = layerOf(e)
+        const here = layer === 'floor' || layer === 'top' ? inCell(rect(e), x, z) : Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z
+        if (here) out.push({ layer, surface: pieces.get(e.decor.piece)?.surface ?? 0, y: e.transform.y, ref: e })
       }
       return out
+    }
+    /** What stands on a table. */
+    const topOf = (e: Entity): Entity | undefined => {
+      const t = e.transform!
+      return placedAt(Math.floor(t.x), Math.floor(t.z)).find(
+        (p) => p.layer === 'top' && Math.hypot(p.ref.transform!.x - t.x, p.ref.transform!.z - t.z) < HALF / 2,
+      )?.ref
     }
     const ground = (x: number, z: number): number | null => {
       const y = api.world.surfaceY(x, z)
@@ -363,40 +405,73 @@ export default definePlugin({
       }
       return y
     }
-    /** Where a piece would go in a cell (base height), or null. `actorY` = the floor the actor stands on. */
-    const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false): number | null => {
+    /**
+     * Is there room for floor furniture with its middle at (x, z) on the floor at height `y`, `self` (where it is
+     * now) and `by` (who moves it) aside? Other furniture may share a cell with it as long as the two don't touch.
+     */
+    const roomFor = (size: Size, x: number, z: number, rotY: number, y: number, self?: Entity, by?: Entity, crowd = true): boolean => {
+      const r = rectAt(x, z, size, rotY)
+      const place = api.interiors.roomAt(x, z)
+      for (const c of cellsOf(r)) {
+        const g = ground(c.x, c.z)
+        if (g === null || Math.abs(g - y) > 0.1 || api.interiors.roomAt(c.x + 0.5, c.z + 0.5) !== place) return false
+        const at = { x: c.x, y: g, z: c.z }
+        if (api.hooks.run('place:blocked', false, at)) return false
+        const b = api.world.blockerAt(c.x, c.z)
+        if (b ? !b.decor : api.hooks.run('movement:blocked', false, at)) return false
+      }
+      for (const e of api.entities.world.with('transform')) {
+        if (e === self || e === by || Math.abs(e.transform.x - x) > REACH * 2 || Math.abs(e.transform.z - z) > REACH * 2) continue
+        if (e.decor) {
+          if (layerOf(e) === 'floor' && overlap(r, rect(e))) return false
+        } else if (crowd || !e.biped)
+          if (Math.abs(e.transform.y - y) < 2 && holds(r, e.transform.x, e.transform.z, e.biped ? cfg.personRadius : 0)) return false
+      }
+      return true
+    }
+    /** Where a piece would go in a cell (its middle, base height), or null. `actorY` = the floor the actor stands on. */
+    const spotFor = (piece: PieceDef, x: number, z: number, actorY: number, anywhere = false, rotY = 0, wx = 1, wz = 1): Spot | null => {
+      const middle = (y: number | null): Spot | null => (y === null ? null : { x: x + 0.5, y, z: z + 0.5 })
       const room = api.interiors.current
       if (!anywhere && (room ? !cfg.rooms.includes(room) : piece.indoor)) return null
       const here = placedAt(x, z)
       const rule = fits(piece.layer, here)
       if (!rule.ok) return null
       switch (piece.layer) {
-        case 'floor':
-          return freeCell(x, z)
+        case 'floor': {
+          const y = freeCell(x, z)
+          if (y === null || !piece.size) return middle(y)
+          const at = middles(x, z, piece.size, rotY, wx, wz).find((m) => roomFor(piece.size!, m.x, m.z, rotY, y))
+          return at ? { x: at.x, y, z: at.z } : null
+        }
         case 'rug': {
           // under furniture is fine; not under a tree or a rock
           const y = ground(x, z)
           const b = api.world.blockerAt(x, z)
-          return y !== null && (!b || !!b.decor) ? y : null
+          return middle(!b || !!b.decor ? y : null)
         }
-        case 'top':
-          return rule.on ? rule.on.y + rule.on.surface : null
+        case 'top': {
+          const t = rule.on?.ref.transform
+          return t ? { x: t.x, y: rule.on!.y + rule.on!.surface, z: t.z } : null
+        }
         case 'wall': {
           // a wall in front: solid where a picture would hang
           const y = Math.round(actorY)
-          return api.world.isSolid(x, y, z) && api.world.isSolid(x, y + 1, z) ? y + cfg.wallHeight : null
+          return middle(api.world.isSolid(x, y, z) && api.world.isSolid(x, y + 1, z) ? y + cfg.wallHeight : null)
         }
       }
     }
-    const spawnPiece = (piece: PieceDef, variant: Variant, x: number, y: number, z: number, rotY: number, pattern?: PatternDef) => {
+    const blockerOf = (piece: PieceDef, rotY: number): Entity['blocker'] => {
+      const [w, d] = turnedSize(piece.size ?? ONE, rotY)
+      return { w, d, h: 2, loose: true, ...(piece.round ? { round: piece.round } : {}) }
+    }
+    const spawnPiece = (piece: PieceDef, variant: Variant, at: Spot, rotY: number, pattern?: PatternDef) => {
       const e = api.entities.spawn({
-        transform: { x: x + 0.5, y, z: z + 0.5, rotY },
+        transform: { ...at, rotY },
         decor: { piece: piece.id, variant: variant.id, ...(pattern ? { pattern: pattern.id } : {}) },
-        ...(piece.layer === 'floor' ? { blobShadow: { radius: 0.42, opacity: 0.18 } } : {}),
+        ...(piece.layer === 'floor' ? { blobShadow: { radius: 0.42 * Math.max(...(piece.size ?? ONE)), opacity: 0.18 } } : {}),
         // wall pieces are found through the blocker index (the wall is the cell's top, not them)
-        ...((piece.blocker && piece.layer === 'floor') || piece.layer === 'wall'
-          ? { blocker: { w: 1, d: 1, h: piece.layer === 'wall' ? 1 : 2, ...(piece.round ? { round: piece.round } : {}) } }
-          : {}),
+        ...(piece.layer === 'wall' ? { blocker: { w: 1, d: 1, h: 1 } } : piece.blocker && piece.layer === 'floor' ? { blocker: blockerOf(piece, rotY) } : {}),
       })
       look(e)
       return e
@@ -405,7 +480,7 @@ export default definePlugin({
     const take = (actor: Entity, e: Entity) => {
       if (!e.decor || fixed(e) || !api.hooks.run('decor:canTake', true, { entity: e, actor })) return false
       // a table with something on it: take that first
-      if (layerOf(e) === 'floor' && placedAt(Math.floor(e.transform!.x), Math.floor(e.transform!.z)).some((p) => p.layer === 'top')) {
+      if (layerOf(e) === 'floor' && topOf(e)) {
         api.ui.toast('Сначала заберите то, что стоит сверху.')
         return false
       }
@@ -438,34 +513,50 @@ export default definePlugin({
             return p.ref
         return null
       },
-      shift: (piece, x, z) => {
+      rect,
+      shift: (piece, x, z, by) => {
         const t = piece.transform
-        if (!t) return null
-        const y = freeCell(x, z)
-        if (y === null || Math.abs(y - t.y) > 0.1 || api.interiors.roomAt(x, z) !== api.interiors.roomAt(t.x, t.z)) return null
-        const moved = placedAt(Math.floor(t.x), Math.floor(t.z))
-          .filter((p) => p.layer === 'top' || p.ref === piece)
-          .map((p) => p.ref)
+        if (!t || !roomFor(sizeOf(piece), x, z, t.rotY, t.y, piece, by) || api.interiors.roomAt(x, z) !== api.interiors.roomAt(t.x, t.z)) return null
+        const top = topOf(piece)
+        const moved = top ? [piece, top] : [piece]
         for (const e of moved) {
-          e.transform!.x = x + 0.5
-          e.transform!.z = z + 0.5
+          e.transform!.x = x
+          e.transform!.z = z
         }
-        // (taken off and put back: what is indexed by place — walking, light — hears of it)
-        const blocker = piece.blocker
-        if (blocker) {
-          api.entities.world.removeComponent(piece, 'blocker')
-          api.entities.world.addComponent(piece, 'blocker', blocker)
-        }
+        settled(piece)
         return moved
       },
       place: (pieceId, variantId, x, z, rotY = 0, patternId, floorY) => {
         const piece = pieceOf(pieceId)
         const variant = piece?.variants.find((v) => v.id === variantId) ?? piece?.variants[0]
-        const y = piece ? spotFor(piece, x, z, floorY ?? api.world.surfaceY(x, z), true) : null
+        const at = piece ? spotFor(piece, x, z, floorY ?? api.world.surfaceY(x, z), true, rotY) : null
         const pattern = patternId ? patterns.get(patternId) : undefined
-        return piece && variant && y !== null ? spawnPiece(piece, variant, x, y, z, rotY, pattern) : null
+        return piece && variant && at ? spawnPiece(piece, variant, at, rotY, pattern) : null
       },
     })
+    /** A piece was moved or turned: what is indexed by place (walking, light) hears of it. */
+    const settled = (e: Entity) => {
+      const piece = pieceOf(e.decor!.piece)
+      if (!e.blocker || !piece) return
+      api.entities.world.removeComponent(e, 'blocker')
+      api.entities.world.addComponent(e, 'blocker', blockerOf(piece, e.transform!.rotY))
+    }
+    /** Furniture saved when it was smaller (a bed of one cell): made room for, as near as there is any. */
+    const outgrown = () => {
+      for (const e of [...decorQuery]) {
+        const piece = pieceOf(e.decor.piece)
+        if (!piece || piece.layer !== 'floor' || !e.blocker || e.blocker.loose) continue
+        const t = e.transform
+        const size = sizeOf(e)
+        const ring: Spot[] = []
+        for (let i = -GROW; i <= GROW; i++) for (let j = -GROW; j <= GROW; j++) ring.push({ x: t.x + i * HALF, y: t.y, z: t.z + j * HALF })
+        ring.sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))
+        const at = piece.size ? ring.find((m) => roomFor(size, m.x, m.z, t.rotY, t.y, e, undefined, false)) : undefined
+        if (at) Object.assign(t, { x: at.x, z: at.z })
+        settled(e)
+      }
+    }
+    api.events.on('session:started', outgrown)
 
     /** The piece the action key reaches in the target cell (what's on top of the stack). */
     const reach = (ctx: { x: number; z: number; entities: Entity[] }) => {
@@ -477,6 +568,15 @@ export default definePlugin({
       const e = reach(ctx)
       return !!e && !fixed(e)
     }
+    /** A piece put down faces whoever puts it there, by quarters, and lies away from them. */
+    const facing = (ctx: InteractionContext) => {
+      const t = ctx.actor.transform!
+      return Math.round(Math.atan2(t.x - (ctx.x + 0.5), t.z - (ctx.z + 0.5)) / (Math.PI / 2)) * (Math.PI / 2)
+    }
+    const spotBy = (ctx: InteractionContext, piece: PieceDef) => {
+      const t = ctx.actor.transform!
+      return spotFor(piece, ctx.x, ctx.z, t.y, false, facing(ctx), ctx.x + 0.5 - t.x, ctx.z + 0.5 - t.z)
+    }
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'decor:place',
@@ -487,16 +587,13 @@ export default definePlugin({
       anim: 'pickup',
       when: (ctx) => {
         const what = ctx.held ? byItem.get(ctx.held) : undefined
-        return !!what && spotFor(what.piece, ctx.x, ctx.z, ctx.actor.transform!.y) !== null
+        return !!what && spotBy(ctx, what.piece) !== null
       },
       run: (ctx) => {
         const what = byItem.get(ctx.held!)
-        const y = what ? spotFor(what.piece, ctx.x, ctx.z, ctx.actor.transform!.y) : null
-        if (!what || y === null || inventory().remove(ctx.actor, ctx.held!, 1) < 1) return false
-        const t = ctx.actor.transform!
-        // face the actor, snapped to the grid
-        const facing = Math.round(Math.atan2(t.x - (ctx.x + 0.5), t.z - (ctx.z + 0.5)) / (Math.PI / 2)) * (Math.PI / 2)
-        spawnPiece(what.piece, what.variant, ctx.x, y, ctx.z, facing, what.pattern)
+        const at = what ? spotBy(ctx, what.piece) : null
+        if (!what || !at || inventory().remove(ctx.actor, ctx.held!, 1) < 1) return false
+        spawnPiece(what.piece, what.variant, at, facing(ctx), what.pattern)
         return true
       },
     })
@@ -523,9 +620,23 @@ export default definePlugin({
       anim: 'none',
       sound: 'core:drop',
       run: (ctx) => {
-        const t = reach(ctx)?.transform
-        if (!t) return false
-        t.rotY = Math.round(t.rotY / (Math.PI / 2) + 1) * (Math.PI / 2)
+        const e = reach(ctx)
+        const t = e?.transform
+        if (!e || !t) return false
+        const rotY = Math.round(t.rotY / (Math.PI / 2) + 1) * (Math.PI / 2)
+        const size = sizeOf(e)
+        if (size[0] !== size[1] && layerOf(e) === 'floor') {
+          // a long one needs room to turn: here, or half a cell to some side
+          const at = TURNS.find(([x, z]) => roomFor(size, t.x + x, t.z + z, rotY, t.y, e))
+          if (!at) {
+            api.ui.toast('Здесь не развернуть: мало места.')
+            return false
+          }
+          t.x += at[0]
+          t.z += at[1]
+        }
+        t.rotY = rotY
+        settled(e)
       },
     })
     // Views come back from saves without a model; after a reload the pieces may look different.

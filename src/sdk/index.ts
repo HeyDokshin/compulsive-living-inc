@@ -98,4 +98,4 @@ export { islandMap, jitter, PLACE_KINDS, PlaceFinder, type IslandMap, type Place
 export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/world/path'
 export { locale, registerStrings, t, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
-export type { WalkRules, Walking } from '../engine/world/land/walk'
+export type { People, WalkRules, Walking } from '../engine/world/land/walk'

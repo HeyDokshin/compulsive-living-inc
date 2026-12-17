@@ -4,7 +4,8 @@
  *
  * A column is open from a level when it is land no more than `step` higher or `drop` lower; the
  * outline of the columns that are not is the wall, exactly where the ground is drawn to end. Things
- * take up their whole cell, or a circle in its middle.
+ * take up their whole cell, a circle in its middle, or a part of it (furniture pushed half a cell). People
+ * are circles anywhere.
  */
 import { cornerMask, edgeAt, onLand, segmentsOf, type Edge } from './contour'
 import { NO_GROUND, ringSearch } from '../siteRules'
@@ -14,6 +15,31 @@ export interface WalkGround {
   top(x: number, z: number): number
   /** What stands in the column at height `y`: < 0 nothing, 0 something as big as the cell, > 0 something round of this radius. */
   thing(x: number, z: number, y: number): number
+  /** The part of the cell taken by what `thing` says is as big as it; null: all of it. */
+  part?(x: number, z: number, y: number): Readonly<Box> | null
+}
+
+export interface Box {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+}
+
+/** Round bodies in the way that stand anywhere (refilled every tick without garbage). */
+export class People {
+  readonly x: number[] = []
+  readonly z: number[] = []
+  readonly r: number[] = []
+  count = 0
+  clear(): void {
+    this.count = 0
+  }
+  add(x: number, z: number, r: number): void {
+    this.x[this.count] = x
+    this.z[this.count] = z
+    this.r[this.count++] = r
+  }
 }
 
 export interface WalkRules {
@@ -51,6 +77,8 @@ export class Walking {
   private readonly wall = new Uint8Array(W * W)
   private wx = 0
   private wz = 0
+  /** Who else is about (none: they are walked through). */
+  readonly people = new People()
 
   constructor(
     private readonly ground: WalkGround,
@@ -206,6 +234,16 @@ export class Walking {
     const r = this.rules.radius
     const g = this.ground
     let worst = 0
+    for (let i = 0; i < this.people.count; i++) {
+      const ox = x - this.people.x[i]!
+      const oz = z - this.people.z[i]!
+      const d = Math.hypot(ox, oz)
+      const deep = this.people.r[i]! + r - d
+      if (deep <= worst) continue
+      worst = deep
+      this.px = d > EPS ? ox / d : 1
+      this.pz = d > EPS ? oz / d : 0
+    }
     // --- the land's outline
     const i0 = Math.floor(x - r + 0.5)
     const i1 = Math.floor(x + r + 0.5)
@@ -237,8 +275,13 @@ export class Walking {
           this.pz = d > EPS ? oz / d : 0
           continue
         }
-        const qx = Math.min(Math.max(x, cx), cx + 1)
-        const qz = Math.min(Math.max(z, cz), cz + 1)
+        const part = g.part?.(cx, cz, y)
+        const x0 = part ? part.x0 : cx
+        const x1 = part ? part.x1 : cx + 1
+        const z0 = part ? part.z0 : cz
+        const z1 = part ? part.z1 : cz + 1
+        const qx = Math.min(Math.max(x, x0), x1)
+        const qz = Math.min(Math.max(z, z0), z1)
         const ox = x - qx
         const oz = z - qz
         const d = Math.hypot(ox, oz)
@@ -249,14 +292,14 @@ export class Walking {
           this.pz = oz / d
           continue
         }
-        // the middle is in the cell: out by the nearest side
-        const sx = x - cx < 0.5 ? x - cx : cx + 1 - x
-        const sz = z - cz < 0.5 ? z - cz : cz + 1 - z
+        // the middle is in it: out by the nearest side
+        const sx = Math.min(x - x0, x1 - x)
+        const sz = Math.min(z - z0, z1 - z)
         const deep = Math.min(sx, sz) + r
         if (deep <= worst) continue
         worst = deep
-        this.px = sx < sz ? (x - cx < 0.5 ? -1 : 1) : 0
-        this.pz = sx < sz ? 0 : z - cz < 0.5 ? -1 : 1
+        this.px = sx < sz ? (x - x0 < x1 - x ? -1 : 1) : 0
+        this.pz = sx < sz ? 0 : z - z0 < z1 - z ? -1 : 1
       }
     if (!walls) return worst
     let near = Infinity

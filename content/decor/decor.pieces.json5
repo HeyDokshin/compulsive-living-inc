@@ -94,7 +94,7 @@
     },
     // --- indoors ------------------------------------------------------------------------------
     {
-      id: 'decor:bed', name: 'Кровать', description: 'Мягкая и уютная.', model: 'decor:bed', price: 1200, blocker: true,
+      id: 'decor:bed', name: 'Кровать', description: 'Мягкая и уютная.', model: 'decor:bed', price: 1200, blocker: true, push: true, size: [1, 2],
       parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame' }, { zone: 'b', kind: 'cloth', label: 'dc.part.quilt', main: true }],
       variants: [
         { id: 'mint', choice: { a: 'oak', b: 'mint' } },
@@ -287,7 +287,7 @@
       ],
     },
     {
-      id: 'decor:wide_bed', name: 'Широкая кровать', description: 'С подушками, которых всегда на одну больше, чем нужно.', model: 'decor:wide_bed', price: 1600, blocker: true,
+      id: 'decor:wide_bed', name: 'Широкая кровать', description: 'С подушками, которых всегда на одну больше, чем нужно.', model: 'decor:wide_bed', price: 1600, blocker: true, push: true, size: [2, 2],
       parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.frame' }, { zone: 'b', kind: 'cloth', label: 'dc.part.throw', main: true }],
       variants: [
         { id: 'mint', choice: { a: 'oak', b: 'mint' } },

@@ -1,20 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { leans, pushDir, slide, type Slide } from '../src/plugins/push/slide'
+import { gripAt, leans, slide, type Slide } from '../src/plugins/push/slide'
 
 describe('pushing', () => {
-  it('goes straight on from where one stands, never round a corner', () => {
-    expect(pushDir(4, 4, 5, 4)).toEqual({ dx: 1, dz: 0 })
-    expect(pushDir(4, 4, 4, 3)).toEqual({ dx: 0, dz: -1 })
-    expect(pushDir(4, 4, 5, 5)).toBeNull()
-    expect(pushDir(4, 4, 4, 4)).toBeNull()
-    expect(pushDir(4, 4, 6, 4)).toBeNull()
+  const box = { x0: 5, z0: 5, x1: 6, z1: 7 }
+  const grip = (x: number, z: number) => gripAt(x, z, box, 0.95, 0.36, 0.3)
+
+  it('is taken hold of from the side one stands at, never round a corner or from afar', () => {
+    expect(grip(4.5, 5.5)).toMatchObject({ dx: 1, dz: 0, x: 4.64, z: 5.5 })
+    expect(grip(6.5, 6.9)).toMatchObject({ dx: -1, dz: 0, z: 6.7 })
+    expect(grip(5.1, 7.6)).toMatchObject({ dx: 0, dz: -1, x: 5.3 })
+    expect(grip(4.5, 4.5)).toBeNull()
+    expect(grip(3.9, 5.5)).toBeNull()
+    expect(grip(5.5, 5.5)).toBeNull()
   })
 
-  it('is the button held, or walking against it as well: not away from it or past it', () => {
-    expect(leans(0, 0, 1, 0, 0.5)).toBe(true)
-    expect(leans(0.7, 0.7, 1, 0, 0.5)).toBe(true)
-    expect(leans(0, 1, 1, 0, 0.5)).toBe(false)
-    expect(leans(-1, 0, 1, 0, 0.5)).toBe(false)
+  it('is pushed by walking against it and pulled by walking away, not sideways', () => {
+    expect(leans(0, 0, 1, 0, 0.5)).toBe(0)
+    expect(leans(0.7, 0.7, 1, 0, 0.5)).toBe(1)
+    expect(leans(0, 1, 1, 0, 0.5)).toBe(0)
+    expect(leans(-1, 0, 1, 0, 0.5)).toBe(-1)
   })
 
   it('comes to rest in a cell: the one ahead, or the one it left', () => {

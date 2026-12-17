@@ -71,6 +71,8 @@ export const ModelDefSchema = z.looseObject({
       node: z.string(),
       size: z.number().positive().default(8),
       lod: z.string().optional(),
+      /** Drawn longer (along z) without stretching its ends: the part `from`…`to` of its length is `by` times as long (a bed between the pillow and the foot). */
+      longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
       bright: z.number().positive().default(1),
       paint: z
@@ -178,6 +180,8 @@ export const ModelDefSchema = z.looseObject({
       walks: z.string().optional(),
       /** The arm with something in the hand: turns of bones (as in `moves`) over standing, walking and running. */
       hold: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
+      /** Both hands on something in front (pushed, pulled), the same way. */
+      grab: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])).optional(),
       /**
        * Hand-made moves, for what the file has no clip of: moments of it as turns of bones (degrees, the
        * names as three.js has them: `upper_armR`) from how they stand idle, about the character's axes: x to its

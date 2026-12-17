@@ -3,7 +3,7 @@ import type { GameHooks } from '../types'
 import type { Cell } from './path'
 import { NO_GROUND } from './siteRules'
 import { searchPath } from './land/search'
-import { Walking, type WalkGround, type WalkRules } from './land/walk'
+import { Walking, type Box, type WalkGround, type WalkRules } from './land/walk'
 import type { WorldService } from './WorldService'
 
 export interface PathSpec {
@@ -32,6 +32,7 @@ export class WalkService implements WalkGround {
   constructor(
     private world: WorldService,
     private hooks: Hooks<GameHooks>,
+    private blockers: { partAt(x: number, y: number, z: number): Readonly<Box> | null },
   ) {
     this.simple = new Walking(this, { radius: 0.3, step: 1, drop: 1 })
   }
@@ -52,6 +53,10 @@ export class WalkService implements WalkGround {
     }
     c.y = y
     return this.hooks.run('movement:round', 0, c)
+  }
+
+  part(x: number, z: number, y: number): Readonly<Box> | null {
+    return this.blockers.partAt(x, y, z)
   }
 
   /** A walker of these measures. */

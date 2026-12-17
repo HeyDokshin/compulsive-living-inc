@@ -67,9 +67,11 @@ const Config = z.object({
   follow: z.number().min(0.5).max(20).default(2.6).meta({ step: 0.1 }),
   /** The player steps up (or back) to this distance from whom they talk to (blocks)… */
   talkDistance: z.number().min(0.6).max(4).default(1.35).meta({ label: 'talk distance', step: 0.05 }),
-  /** …at this pace (blocks/s), only onto level ground where the whole of them fits: nothing within
-   * this far round their feet (blocks, the walker's half width) — a counter between stops them. */
+  /** …at this pace (blocks/s), only over level ground where the whole of them fits (`footprint`: the
+   * walker's half width, blocks) — a counter between stops them. */
   stepSpeed: z.number().min(0.2).max(6).default(1.6).meta({ label: 'step speed', step: 0.1 }),
+  /** The pace their legs are made for (blocks/s at `biped.speed` 1). */
+  stepPace: z.number().min(0.5).max(8).default(2.4).meta({ label: 'step pace', step: 0.1 }),
   footprint: z.number().min(0.05).max(0.49).default(0.3).meta({ step: 0.01 }),
   /** How quickly both turn to face each other (1/s). */
   turnSpeed: z.number().min(0.5).max(30).default(8).meta({ label: 'turn speed', step: 0.5 }),
@@ -79,6 +81,8 @@ const Config = z.object({
   lineSeconds: z.number().min(0.5).max(20).default(4).meta({ step: 0.1 }),
   /** How often someone speaking moves their hands or head with a line (0…1). */
   gestures: z.number().min(0).max(1).default(0.75).meta({ step: 0.05 }),
+  /** How often the player answers a line with a nod or a gesture (0…1). */
+  answers: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
   /** Height of each black bar (share of the screen). */
   bars: z.number().min(0).max(0.25).default(0.085).meta({ step: 0.005 }),
 })
@@ -152,6 +156,7 @@ export default definePlugin({
       const was = who
       who = t
       framed = false
+      stood = false
       const f = faces()
       if (was && was !== t) {
         f?.look(was, null)
@@ -215,6 +220,11 @@ export default definePlugin({
         const echo = ECHO[expr]
         const p = player()
         if (echo && p) f.show(p, echo, cfg.lineSeconds * 0.6)
+        // …and the player listens with their whole self: a nod, a wave back, a clap
+        if (p?.biped && !p.biped.action && Math.random() < cfg.answers) {
+          const moves = expr === 'joy' || expr === 'love' ? GLAD : CALM
+          p.biped.action = { name: moves[Math.floor(Math.random() * moves.length)]!, t: 0 }
+        }
       },
       typing(on) {
         if (who) faces()?.talk(who, on)
@@ -260,19 +270,11 @@ export default definePlugin({
     let framed = false
     const goal = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, zoom: 1, clip: 1 }
     let startYaw = 45
-    /** As the walking rules have it: level ground under the feet, and nothing the body would be in. */
-    const fits = (x: number, z: number, y: number): boolean => {
-      if (Math.abs(api.world.surfaceY(Math.floor(x), Math.floor(z)) - y) > 0.01) return false
-      const r = cfg.footprint
-      const fy = Math.round(y)
-      for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++)
-        for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
-          if (api.world.blockerAt(cx, cz)) return false
-          for (let cy = fy; cy <= fy + 1; cy++)
-            if (api.world.isSolid(cx, cy, cz) || api.hooks.run('movement:blocked', false, { x: cx, y: cy, z: cz })) return false
-        }
-      return true
-    }
+    /** Stepping up goes by the walking rules, as the player's own walk: else the two would pull them to and fro. */
+    const walker = api.walk.walker({ radius: cfg.footprint, step: 0, drop: 0 })
+    const body = { x: 0, y: 0, z: 0 }
+    /** They can come no nearer (or have come): they stand, whatever it is that keeps them off. */
+    let stood = false
     api.systems.add({
       id: 'shot',
       phase: 'render',
@@ -289,17 +291,20 @@ export default definePlugin({
         const step = dist > 0.01 ? standOff(dist, cfg.talkDistance, cfg.stepSpeed, dt) : 0
         // where they stand now, or will once they have stepped up: the shot is of that
         let moving = false
-        if (step !== 0) {
-          const nx = pt.x + (dx / dist) * step
-          const nz = pt.z + (dz / dist) * step
-          // only where all of them stands on free, level ground (not the centre alone: half of them
-          // would be inside a counter)
-          if (fits(nx, nz, pt.y)) {
-            pt.x = nx
-            pt.z = nz
+        if (step === 0) stood ||= dist <= cfg.talkDistance * 2
+        else if (!stood) {
+          body.x = pt.x
+          body.y = pt.y
+          body.z = pt.z
+          walker.move(body, (dx / dist) * step, (dz / dist) * step)
+          const left = Math.abs(Math.hypot(n0.x - body.x, n0.z - body.z) - cfg.talkDistance)
+          if (Math.abs(dist - cfg.talkDistance) - left > Math.abs(step) * 0.3) {
+            pt.x = body.x
+            pt.z = body.z
             moving = true
-          }
+          } else stood = true
         }
+        if (moving && p.biped) p.biped.speed = cfg.stepSpeed / cfg.stepPace
         const k = Math.min(1, cfg.turnSpeed * dt)
         turn(pt, service.cheat(Math.atan2(dx, dz)), k)
         if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
