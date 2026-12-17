@@ -20,7 +20,7 @@ export const GROUND_CLIFF = `
           float bed = (vWPos.y + wob) * 2.6;
           float tone = vHash(vec2(floor(bed), 3.0));
           float seam = 1.0 - smoothstep(0.0, 0.16, min(fract(bed), 1.0 - fract(bed)) + (ground.h - 0.5) * 0.12);
-          vec3 earth = mix(vec3(0.3, 0.2, 0.125), vec3(0.45, 0.36, 0.27), tone * (1.0 - cut * 0.7)) * ground.col;
+          vec3 earth = mix(vec3(0.46, 0.33, 0.22), vec3(0.9, 0.72, 0.53), tone * (1.0 - cut * 0.7)) * ground.col;
           diffuseColor.rgb = mix(diffuseColor.rgb, earth, cliff * max(0.62 * uStrata * 2.0, cut * 0.85));
           diffuseColor.rgb *= 1.0 - seam * cliff * (1.0 - cut) * uStrata * 0.6;
           // roots: thin strands down from the turf, wandering, thinner the further

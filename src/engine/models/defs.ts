@@ -63,7 +63,8 @@ export const ModelDefSchema = z.looseObject({
    * (`l` the season's leaves, by the share `tint`, 0…1) — how bright its leaves are in its own picture (linear);
    * `bright`: its picture is drawn so many times brighter. `paint`: zones the palette colours (`a`, `b`, `c`; 'own':
    * as in the picture), told apart by the file's mask (see paintMaterial.ts): where a rare pattern goes and what
-   * lights up at dusk (`light`: how brightly, 1 = as a bare lamp).
+   * lights up at dusk (`light`: how brightly, 1 = as a bare lamp). `smooth`: round, though its file has no normals
+   * (such a thing is drawn in facets, as gems are).
    */
   mesh: z
     .object({
@@ -75,6 +76,7 @@ export const ModelDefSchema = z.looseObject({
       longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
       bright: z.number().positive().default(1),
+      smooth: z.boolean().default(false),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
         .optional(),

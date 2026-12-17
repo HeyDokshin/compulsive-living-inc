@@ -181,8 +181,8 @@ export const EngineConfigSchema = z.object({
            * below in earthy layers with pebbles, embossed so the low sun rakes across them.
            */
           lip: z.number().min(0).max(1).default(0.08).meta({ label: 'lip light', step: 0.01 }),
-          underLip: z.number().min(0).max(1).default(0.32).meta({ label: 'shade under lip', step: 0.01 }),
-          strata: z.number().min(0).max(1).default(0.4).meta({ label: 'cliff layers', step: 0.01 }),
+          underLip: z.number().min(0).max(1).default(0.18).meta({ label: 'shade under lip', step: 0.01 }),
+          strata: z.number().min(0).max(1).default(0.7).meta({ label: 'cliff layers', step: 0.01 }),
           pebbles: z.number().min(0).max(1).default(0.5).meta({ label: 'cliff pebbles', step: 0.01 }),
           /** Winter: snow lies in slabs this thick (blocks), with a rim this soft (smaller = steeper), rim contact shadow, and glints. */
           snowDepth: z.number().min(0).max(1).default(0.3).meta({ label: 'snow depth', step: 0.01 }),
