@@ -153,9 +153,39 @@ export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh'
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFoliageLight;').replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        if (uFoliageLight > 0.0) {
+          // Advect a gust front across all trees. Undo instance rotation for the common wind direction.
+          vec2 anchor = (modelMatrix * instanceMatrix[3]).xz;
+          float phaseWind = dot(anchor, vec2(0.43,0.19)) - uTime*1.85;
+          float gust = sin(phaseWind) + 0.36*sin(phaseWind*2.3 + position.y*0.16);
+          float bend = max(position.y,0.0)*smoothstep(0.0,12.0,position.y);
+          vec3 wind = vec3(0.93,0.0,0.37) * mat3(instanceMatrix);
+          transformed += normalize(wind) * bend * (0.012+0.024*gust) * uWind * uFoliageLight;
+        }
+        #endif`,
+    )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;')
+      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        if (uFoliageLight > 0.0 && leafMask > 0.0) {
+          vec3 towardSun = directionalLights[0].direction;
+          float through = max(0.0, -dot(normal, towardSun));
+          float rim = 1.0 - abs(dot(normal, geometryViewDir));
+          float back = smoothstep(-0.2, 0.95, -dot(geometryViewDir, towardSun));
+          vec3 scatterTint = sqrt(max(diffuseColor.rgb,vec3(0.0))) * vec3(1.0,0.98,0.55);
+          reflectedLight.indirectDiffuse += scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
+            * (0.05+back*0.32) * (through*0.75+rim*rim*0.65);
+        }
+        #endif`,
+      )
   }
   material.customProgramCacheKey = () => 'leaf'
   return stylize(material)
@@ -172,12 +202,14 @@ export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geom
   })
 
 const LEAF_FRAGMENT = `
+float leafMask;
 {
   vec3 own = diffuseColor.rgb;
   float most = max(max(own.r, own.g), max(own.b, 1e-4));
   float green = smoothstep(0.04, 0.14, (own.g - own.r) / most);
   float pink = smoothstep(0.02, 0.1, (min(own.r, own.b) - own.g) / most);
   float leaf = max(green, pink);
+  leafMask = leaf;
   float tone = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) / uLeafTone.x, 0.35, 1.7);
   vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
   diffuseColor.rgb = mix(own, turned, leaf);

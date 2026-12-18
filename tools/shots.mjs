@@ -1,10 +1,12 @@
 /**
  * Visual comparison shots (`npm run shots`, task 0.7 in docs/08-master-plan.md & HEY-90):
  * opens the built game (default: Medium shipping preset) and saves fixed-camera PNGs + manifest.json
- * for visual inspection against docs/concepts/. No assertions — purely for visual review.
+ * for visual inspection against docs/concepts/. Optional --measure checks runtime settings and records GPU and frame statistics.
  *
  * Usage:
  *   npm run build && npm run shots
+ *   node tools/shots.mjs --quality ultra --measure --volume --dpr 2 --only forest,shop-night
+ *   node tools/shots.mjs --quality ultra --measure --living --cloud-offset 32 --only sky-fair,cloud-ground
  *   node tools/shots.mjs --quality medium --out e2e-results/shots
  */
 import { chromium } from '@playwright/test'
@@ -25,6 +27,14 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--dist') opts.dist = argv[++i]
+    else if (a === '--without') opts.without = argv[++i]
+    else if (a === '--cloud-offset') opts.cloudOffset = Number(argv[++i])
+    else if (a === '--layers') opts.layers = true
+    else if (a === '--living') opts.living = true
+    else if (a === '--volume') opts.volume = true
+    else if (a === '--dpr') opts.dpr = Number(argv[++i])
+    else if (a === '--orbit') opts.orbit = true
+    else if (a === '--measure') opts.measure = true
     else if (a === '--quality') opts.quality = argv[++i]
     else if (a === '--out') opts.out = argv[++i]
     else if (a === '--viewport') opts.viewport = argv[++i]
@@ -45,6 +55,11 @@ function parseArgs(argv) {
 }
 
 const opts = parseArgs(process.argv.slice(2))
+if (opts.orbit) opts.measure = true
+if (opts.layers && (!opts.living || opts.without === 'clouds')) throw new Error('--layers requires --living with clouds')
+if (opts.cloudOffset !== undefined && (!opts.living || !Number.isFinite(opts.cloudOffset))) throw new Error('--cloud-offset requires --living and a number')
+if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
+if ((opts.volume || opts.living) && opts.quality !== 'ultra') throw new Error('--volume and --living require --quality ultra')
 const want = (name) => !opts.only || opts.only.has(name)
 const outDir = resolve(opts.out)
 mkdirSync(outDir, { recursive: true })
@@ -54,7 +69,13 @@ if (!existsSync(distHtml)) {
   console.error(`Build artifact not found: ${distHtml} — run \`npm run build\` first.`)
   process.exit(1)
 }
-const url = pathToFileURL(distHtml).href + '?test'
+if (opts.without && (!opts.living || !['leaves', 'water', 'volume', 'clouds'].includes(opts.without)))
+  throw new Error('--without requires --living and a feature name')
+const url =
+  pathToFileURL(distHtml).href +
+  (opts.living ? '?test&living=1' : opts.volume ? '?test&volume=1' : '?test') +
+  (opts.without ? '&' + opts.without + '=0' : '') +
+  (opts.layers ? '&clouds=layers' : '')
 
 let commit = 'unknown'
 try {
@@ -84,9 +105,14 @@ async function launch() {
 
 const browser = await launch()
 try {
-  const context = await browser.newContext({ viewport: { width: opts.width, height: opts.height } })
+  const context = await browser.newContext({ deviceScaleFactor: opts.dpr, viewport: { width: opts.width, height: opts.height } })
   const page = await context.newPage()
 
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /shader|webgl/i.test(msg.text())) errors.push(msg.text())
+  })
   // Block external network requests (weather APIs) so shots are deterministic and instant.
   await page.route('**/*', (route) => {
     const u = route.request().url()
@@ -96,11 +122,41 @@ try {
   await page.addInitScript(() => {
     navigator.getGamepads = () => []
   })
-  await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false })), opts.quality)
+  await page.addInitScript(
+    ({ quality, measure }) =>
+      localStorage.setItem(
+        'cl-settings',
+        JSON.stringify({
+          quality,
+          showFps: false,
+          ...(measure && { dynamicResolution: false }),
+        }),
+      ),
+    { quality: opts.quality, measure: opts.measure },
+  )
 
   console.log(`[shots] boot ${opts.dist} (${opts.quality}, ${opts.width}x${opts.height})`)
   await page.goto(url)
   await page.waitForFunction(() => typeof globalThis.game !== 'undefined' && !!globalThis.game.sessions, null, { timeout: opts.timeoutMs })
+  if (opts.measure || opts.volume || opts.living)
+    await page.evaluate(() => {
+      const r = globalThis.game.renderer
+      r.renderer.debug.checkShaderErrors = true
+      const end = r.gpu.end.bind(r.gpu)
+      r.gpu.end = () => {
+        end()
+        r.drawnFrames = (r.drawnFrames ?? 0) + 1
+      }
+    })
+  if (opts.cloudOffset !== undefined)
+    await page.evaluate((offset) => {
+      const r = globalThis.game.renderer
+      const begin = r.gpu.begin.bind(r.gpu)
+      r.gpu.begin = () => {
+        r.cloudOffset.set(offset, offset * 0.35)
+        begin()
+      }
+    }, opts.cloudOffset)
   await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
@@ -124,195 +180,351 @@ try {
   await page.evaluate(() => globalThis.game.ui.close())
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
-  const spots = await page.evaluate(() => {
-    const g = globalThis.game
-    const w = g.world
-    const p = [...g.entities.world.with('player', 'transform')][0].transform
-    const player = { x: p.x, y: p.y, z: p.z }
+  const skyViews = ['sky-clear', 'sky-fair', 'sky-cloudy', 'sky-dawn', 'sky-sunset', 'sky-wind']
+  const needCoast = !!opts.only && (want('coast') || skyViews.some(want))
+  const spots = await page.evaluate(
+    (findCoast) => {
+      const g = globalThis.game
+      const w = g.world
+      const p = [...g.entities.world.with('player', 'transform')][0].transform
+      const player = { x: p.x, y: p.y, z: p.z }
 
-    const sizeX = w.voxels.sizeX
-    const sizeZ = w.voxels.sizeZ
-    let shore = { ...player }
-    let bestShore = Infinity
-    let oceanBeach = { ...player }
-    let bestBeach = Infinity
-    for (let z = 12; z < sizeZ - 12; z++) {
-      for (let x = 12; x < sizeX - 12; x++) {
+      const sizeX = w.voxels.sizeX
+      const sizeZ = w.voxels.sizeZ
+      let shore = { ...player }
+      let bestShore = Infinity
+      let oceanBeach = { ...player }
+      let bestBeach = Infinity
+      for (let z = 12; z < sizeZ - 12; z++) {
+        for (let x = 12; x < sizeX - 12; x++) {
+          const y = w.surfaceY(x, z)
+          const top = y > 0 ? w.getBlock(x, y - 1, z) : ''
+          if (top === 'core:grass') {
+            let hasWater = false
+            let hasSand = false
+            for (let dz = -4; dz <= 4; dz++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const ny = w.surfaceY(x + dx, z + dz)
+                const nb = w.getBlock(x + dx, ny, z + dz)
+                const nt = ny > 0 ? w.getBlock(x + dx, ny - 1, z + dz) : ''
+                if (nb === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') hasWater = true
+                if (nt === 'core:sand') hasSand = true
+              }
+            }
+            if (hasWater && hasSand) {
+              const d = Math.hypot(x - player.x, z - player.z)
+              if (d < bestShore) {
+                bestShore = d
+                shore = { x: x + 0.5, y, z: z + 0.5 }
+              }
+            }
+          } else if (top === 'core:sand') {
+            let waterCells = 0
+            for (let dz = -4; dz <= 4; dz++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const ny = w.surfaceY(x + dx, z + dz)
+                if (w.getBlock(x + dx, ny, z + dz) === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') waterCells++
+              }
+            }
+            if (waterCells >= 14) {
+              const d = Math.hypot(x - player.x, z - player.z)
+              if (d < bestBeach) {
+                bestBeach = d
+                oceanBeach = { x: x + 0.5, y, z: z + 0.5 }
+              }
+            }
+          }
+        }
+      }
+
+      let tree = { ...player }
+      let bestTree = Infinity
+      for (const e of g.entities.world.with('tree', 'transform')) {
+        const t = e.transform
+        const d = Math.hypot(t.x - shore.x, t.z - shore.z)
+        if (d > 2 && d < bestTree) {
+          bestTree = d
+          tree = { x: t.x, y: t.y, z: t.z }
+        }
+      }
+
+      let house = { ...player }
+      for (const e of g.entities.world.with('blocker', 'transform')) {
+        if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
+          house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+          break
+        }
+      }
+
+      // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
+      // (the place one starts at lies right under one).
+      const blocked = (x, z) => !!g.blockers.at(x, z)
+      let stage = null
+      let bestStage = Infinity
+      for (let z = 12; z < sizeZ - 20; z++) {
+        for (let x = 12; x < sizeX - 12; x++) {
+          const d = Math.hypot(x - player.x, z - player.z)
+          if (d >= bestStage) continue
+          const y = w.surfaceY(x, z)
+          let open = w.getBlock(x, y - 1, z) === 'core:grass'
+          for (let dz = -2; open && dz <= 9; dz++) {
+            for (let dx = -5; open && dx <= 5; dx++) {
+              const h = w.surfaceY(x + dx, z + dz)
+              const near = dz <= 1 && Math.abs(dx) <= 3
+              if (h > y || (near && h !== y) || blocked(x + dx, z + dz)) open = false
+            }
+          }
+          if (open) {
+            bestStage = d
+            stage = { x: x + 0.5, y, z: z + 0.5 }
+          }
+        }
+      }
+
+      // The sea: water joined to the edge of the map (a river's bank has sand too).
+      const isWater = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
+      const sea = new Uint8Array(sizeX * sizeZ)
+      const queue = []
+      const flood = (x, z) => {
+        if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea[x + z * sizeX] || !isWater(x, z)) return
+        sea[x + z * sizeX] = 1
+        queue.push(x, z)
+      }
+      for (let x = 0; x < sizeX; x++) (flood(x, 0), flood(x, sizeZ - 1))
+      for (let z = 0; z < sizeZ; z++) (flood(0, z), flood(sizeX - 1, z))
+      for (let q = 0; q < queue.length; q += 2) {
+        const x = queue[q]
+        const z = queue[q + 1]
+        ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
+      }
+
+      const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
+      const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
+
+      // where the land meets the open sea, nearest to the museum: much water around, sand or grass underfoot
+      let seaShore = null
+      let bestSea = Infinity
+      for (let z = 8; z < sizeZ - 8; z++) {
+        for (let x = 8; x < sizeX - 8; x++) {
+          const d = Math.hypot(x - museum.x, z - museum.z)
+          if (d >= bestSea || isWater(x, z) || blocked(x, z)) continue
+          let open = 0
+          for (let dz = -6; dz <= 6; dz++)
+            for (let dx = -6; dx <= 6; dx++) open += sea[Math.max(0, Math.min(sizeX - 1, x + dx)) + Math.max(0, Math.min(sizeZ - 1, z + dz)) * sizeX]
+          if (open >= 60) {
+            bestSea = d
+            seaShore = { x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+          }
+        }
+      }
+      if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
+
+      // Look inland over open water toward the player on the nearest unobstructed beach.
+      let coast,
+        closestCoast = Infinity
+      if (findCoast)
+        for (let z = 8; z < sizeZ - 8; z++)
+          for (let x = 8; x < sizeX - 8; x++) {
+            const distance = (x - museum.x) ** 2 + (z - museum.z) ** 2
+            if (distance >= closestCoast || isWater(x, z) || blocked(x, z)) continue
+            const y = w.surfaceY(x, z)
+            if (w.getBlock(x, y - 1, z) !== 'core:sand') continue
+            for (const [dx, dz] of [
+              [1, 0],
+              [-1, 0],
+              [0, -1],
+              [0, 1],
+            ]) {
+              if (![1, 2, 3, 4, 5].every((i) => sea[x + i * dx + (z + i * dz) * sizeX])) continue
+              const shoreView = { pos: { x: x + 0.5, y, z: z + 0.5 }, view: [(Math.atan2(dx, dz) * 180) / Math.PI, 19, dx * 1.4, 0, dz * 1.4] }
+              if (
+                distance < closestCoast &&
+                [-2, -1, 0, 1, 2].every((k) => [2, 3, 4, 5, 6].every((i) => sea[x + i * dx + k * dz + (z + i * dz - k * dx) * sizeX]))
+              ) {
+                coast = shoreView
+                closestCoast = distance
+              }
+            }
+          }
+      const named = (name) => {
+        const e = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === name)
+        return e ? { x: e.transform.x, y: 0, z: e.transform.z + e.blocker.d / 2 + 1.2 } : { ...player }
+      }
+      const stall = named('Лавка Тоши')
+      // The zones the pilot left out: the thickest of the forest, a lawn under a terrace, a river's bank, the village's edge.
+      const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
+      const free = (x, z) => w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:grass' && !blocked(x, z)
+      const best = (score) => {
+        let at = null
+        let top = -Infinity
+        for (let z = 14; z < sizeZ - 14; z++)
+          for (let x = 14; x < sizeX - 14; x++) {
+            if (!free(x, z)) continue
+            const s = score(x, z)
+            if (s > top) ((top = s), (at = { x: x + 0.5, y: 0, z: z + 0.5 }))
+          }
+        return at ?? { ...player }
+      }
+      const far = (x, z, p) => Math.hypot(x - p.x, z - p.z)
+      const around = (x, z, r, is) => {
+        let n = 0
+        for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (is(x + dx, z + dz)) n++
+        return n
+      }
+      const forest = best((x, z) => trees.reduce((n, t) => n + (far(x, z, t) < 8 ? 1 : 0), 0) - far(x, z, house) * 0.001)
+      const terrace = best((x, z) => {
         const y = w.surfaceY(x, z)
-        const top = y > 0 ? w.getBlock(x, y - 1, z) : ''
-        if (top === 'core:grass') {
-          let hasWater = false
-          let hasSand = false
-          for (let dz = -4; dz <= 4; dz++) {
-            for (let dx = -4; dx <= 4; dx++) {
-              const ny = w.surfaceY(x + dx, z + dz)
-              const nb = w.getBlock(x + dx, ny, z + dz)
-              const nt = ny > 0 ? w.getBlock(x + dx, ny - 1, z + dz) : ''
-              if (nb === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') hasWater = true
-              if (nt === 'core:sand') hasSand = true
-            }
-          }
-          if (hasWater && hasSand) {
-            const d = Math.hypot(x - player.x, z - player.z)
-            if (d < bestShore) {
-              bestShore = d
-              shore = { x: x + 0.5, y, z: z + 0.5 }
-            }
-          }
-        } else if (top === 'core:sand') {
-          let waterCells = 0
-          for (let dz = -4; dz <= 4; dz++) {
-            for (let dx = -4; dx <= 4; dx++) {
-              const ny = w.surfaceY(x + dx, z + dz)
-              if (w.getBlock(x + dx, ny, z + dz) === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') waterCells++
-            }
-          }
-          if (waterCells >= 14) {
-            const d = Math.hypot(x - player.x, z - player.z)
-            if (d < bestBeach) {
-              bestBeach = d
-              oceanBeach = { x: x + 0.5, y, z: z + 0.5 }
-            }
-          }
-        }
-      }
-    }
-
-    let tree = { ...player }
-    let bestTree = Infinity
-    for (const e of g.entities.world.with('tree', 'transform')) {
-      const t = e.transform
-      const d = Math.hypot(t.x - shore.x, t.z - shore.z)
-      if (d > 2 && d < bestTree) {
-        bestTree = d
-        tree = { x: t.x, y: t.y, z: t.z }
-      }
-    }
-
-    let house = { ...player }
-    for (const e of g.entities.world.with('blocker', 'transform')) {
-      if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
-        house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
-        break
-      }
-    }
-
-    // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
-    // (the place one starts at lies right under one).
-    const blocked = (x, z) => !!g.blockers.at(x, z)
-    let stage = null
-    let bestStage = Infinity
-    for (let z = 12; z < sizeZ - 20; z++) {
-      for (let x = 12; x < sizeX - 12; x++) {
-        const d = Math.hypot(x - player.x, z - player.z)
-        if (d >= bestStage) continue
-        const y = w.surfaceY(x, z)
-        let open = w.getBlock(x, y - 1, z) === 'core:grass'
-        for (let dz = -2; open && dz <= 9; dz++) {
-          for (let dx = -5; open && dx <= 5; dx++) {
-            const h = w.surfaceY(x + dx, z + dz)
-            const near = dz <= 1 && Math.abs(dx) <= 3
-            if (h > y || (near && h !== y) || blocked(x + dx, z + dz)) open = false
-          }
-        }
-        if (open) {
-          bestStage = d
-          stage = { x: x + 0.5, y, z: z + 0.5 }
-        }
-      }
-    }
-
-    // The sea: water joined to the edge of the map (a river's bank has sand too).
-    const isWater = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
-    const sea = new Uint8Array(sizeX * sizeZ)
-    const queue = []
-    const flood = (x, z) => {
-      if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea[x + z * sizeX] || !isWater(x, z)) return
-      sea[x + z * sizeX] = 1
-      queue.push(x, z)
-    }
-    for (let x = 0; x < sizeX; x++) (flood(x, 0), flood(x, sizeZ - 1))
-    for (let z = 0; z < sizeZ; z++) (flood(0, z), flood(sizeX - 1, z))
-    for (let q = 0; q < queue.length; q += 2) {
-      const x = queue[q]
-      const z = queue[q + 1]
-      ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
-    }
-
-    const named = (name) => {
-      const e = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === name)
-      return e ? { x: e.transform.x, y: 0, z: e.transform.z + e.blocker.d / 2 + 1.2 } : { ...player }
-    }
-    const stall = named('Лавка Тоши')
-    const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
-    const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
-
-    // where the land meets the open sea, nearest to the museum: much water around, sand or grass underfoot
-    let seaShore = null
-    let bestSea = Infinity
-    for (let z = 8; z < sizeZ - 8; z++) {
-      for (let x = 8; x < sizeX - 8; x++) {
-        const d = Math.hypot(x - museum.x, z - museum.z)
-        if (d >= bestSea || isWater(x, z) || blocked(x, z)) continue
-        let open = 0
-        for (let dz = -6; dz <= 6; dz++)
-          for (let dx = -6; dx <= 6; dx++) open += sea[Math.max(0, Math.min(sizeX - 1, x + dx)) + Math.max(0, Math.min(sizeZ - 1, z + dz)) * sizeX]
-        if (open >= 60) {
-          bestSea = d
-          seaShore = { x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
-        }
-      }
-    }
-    if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
-
-    // The zones the pilot left out: the thickest of the forest, a lawn under a terrace, a river's bank, the village's edge.
-    const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
-    const free = (x, z) => w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:grass' && !blocked(x, z)
-    const best = (score) => {
-      let at = null
-      let top = -Infinity
-      for (let z = 14; z < sizeZ - 14; z++)
-        for (let x = 14; x < sizeX - 14; x++) {
-          if (!free(x, z)) continue
-          const s = score(x, z)
-          if (s > top) ((top = s), (at = { x: x + 0.5, y: 0, z: z + 0.5 }))
-        }
-      return at ?? { ...player }
-    }
-    const far = (x, z, p) => Math.hypot(x - p.x, z - p.z)
-    const around = (x, z, r, is) => {
-      let n = 0
-      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (is(x + dx, z + dz)) n++
-      return n
-    }
-    const forest = best((x, z) => trees.reduce((n, t) => n + (far(x, z, t) < 8 ? 1 : 0), 0) - far(x, z, house) * 0.001)
-    const terrace = best((x, z) => {
-      const y = w.surfaceY(x, z)
-      return (
-        Math.min(
-          12,
-          around(x, z - 3, 3, (a, b) => w.surfaceY(a, b) > y + 1),
-        ) -
-        far(x, z, house) * 0.1
-      )
-    })
-    const river = best((x, z) => {
-      const d = far(x, z, museum)
-      return d > 60
-        ? -d
-        : Math.min(
-            24,
-            around(x, z, 4, (a, b) => isWater(a, b) && !sea[a + b * sizeX]),
+        return (
+          Math.min(
+            12,
+            around(x, z - 3, 3, (a, b) => w.surfaceY(a, b) > y + 1),
           ) -
-            d * 0.1
-    })
-    const village = best((x, z) => -Math.abs(far(x, z, house) - 11) - far(x, z, museum) * -0.05)
-    return { player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall }
-  })
+          far(x, z, house) * 0.1
+        )
+      })
+      const river = best((x, z) => {
+        const d = far(x, z, museum)
+        return d > 60
+          ? -d
+          : Math.min(
+              24,
+              around(x, z, 4, (a, b) => isWater(a, b) && !sea[a + b * sizeX]),
+            ) -
+              d * 0.1
+      })
+      const village = best((x, z) => -Math.abs(far(x, z, house) - 11) - far(x, z, museum) * -0.05)
+      return { coast, player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall }
+    },
+    // Skip the beach search for the standard gallery.
+    needCoast,
+  )
+  if (needCoast && !spots.coast) throw new Error('No open coastline on seed 7')
 
   const manifestShots = []
 
   async function recordShot(name, meta) {
+    const metrics =
+      opts.measure || opts.volume || opts.living
+        ? await page.evaluate(
+            async (orbit) => {
+              const {
+                renderer: r,
+                engineConfig: { fx, render },
+              } = globalThis.game
+              const stop = r.gpu.watch()
+              try {
+                const times = [],
+                  gpu = []
+                const yaw = r.iso.shot.yaw
+                let last, firstFrame, startTime, wallStart
+                for (let i = 0; i < (orbit ? 390 : 210); ++i) {
+                  if (orbit) r.iso.shot.yaw = yaw + 18 * Math.sin((2 * Math.PI * (i - 29)) / 360)
+                  const now = await new Promise(requestAnimationFrame)
+                  if (i === 29) {
+                    firstFrame = r.drawnFrames
+                    startTime = now
+                    wallStart = performance.now()
+                  }
+                  if (i >= 30) {
+                    times.push(now - last)
+                    if (r.gpu.supported && r.gpu.gpuMs > 0) gpu.push(r.gpu.gpuMs)
+                  }
+                  last = now
+                }
+                const percentile = (a, p) => (a.length ? +a.sort((x, y) => x - y)[Math.floor(p * a.length)].toFixed(2) : null)
+                const haze = r.hdr?.haze?.uniforms
+                return {
+                  ...r.canvasSize(),
+                  wallFps: +(((r.drawnFrames - firstFrame) * 1000) / (performance.now() - wallStart)).toFixed(2),
+                  drawnFps: +(((r.drawnFrames - firstFrame) * 1000) / (last - startTime)).toFixed(2),
+                  orbit,
+                  cloudMode: fx.sky.cloudMode,
+                  cloudCover: r.cloudCover,
+                  cloudStrength: r.clouds,
+                  cloudDrift: r.cloudOffset?.toArray(),
+                  cloudActive: r.cloudLayer?.visible ?? false,
+                  cloudBase: r.cloudLayer?.view.uCloudBase.value ?? 0,
+                  cloudSlope: r.cloudLayer?.view.uCloudSlope.value.toArray(),
+                  foliageLight: render.vegetation.foliageLight,
+                  sceneReflections: render.water.sceneReflections,
+                  camera: [r.iso.viewYaw, r.iso.viewPitch],
+                  renderer: r.gpuRendererInfo(),
+                  memory: r.memoryStats(),
+                  frameMedianMs: percentile(times, 0.5),
+                  frameP95Ms: percentile(times, 0.95),
+                  gpuMedianMs: percentile(gpu, 0.5),
+                  dynamic: fx.dynamic.enabled,
+                  shadow: r.sun.shadow.map?.width,
+                  maxPixels: render.maxPixels,
+                  fxSamples: r.hdr?.sceneTarget.samples,
+                  smaa: fx.smaaPreset,
+                  aoHalf: fx.ao.halfRes,
+                  ao: fx.ao.quality,
+                  lampRadius: haze?.get('lampSphere')?.value.w,
+                  volume: fx.haze.volume,
+                  ready: haze?.get('volumeReady')?.value,
+                  strength: haze?.get('shaftStrength')?.value,
+                }
+              } finally {
+                stop()
+              }
+            },
+            Boolean(opts.orbit && ['coast', 'rays', 'leaves', ...skyViews].includes(name)),
+          )
+        : null
+    if (metrics) {
+      console.log(metrics)
+      if (opts.living && metrics.cloudMode && metrics.cloudMode !== (opts.without === 'clouds' ? 'off' : opts.layers ? 'layers' : 'volume'))
+        throw new Error('Cloud mode mismatch')
+      if (opts.living && opts.without !== 'clouds' && skyViews.includes(name) && !metrics.cloudActive) throw new Error('Cloud sky is missing')
+      if (name.startsWith('shop-night') && (metrics.cloudActive || metrics.cloudBase)) throw new Error('Clouds inside shop')
+      if (metrics.cloudMode && metrics.cloudMode !== 'off' && (name === 'sky-fair' || name === 'cloud-ground')) {
+        if (!metrics.cloudBase || !metrics.cloudStrength) throw new Error('Missing daytime cloud shadows')
+        // Read back only after the timed section. At midday the densest caps should
+        // occlude much more light than gaps, even allowing for the slanted sun.
+        metrics.cloudOcclusion = await page.evaluate(() => {
+          const r = globalThis.game.renderer
+          const tile = r.cloudLayer.tile
+          const pixels = new Uint8Array(tile.width * tile.height * 4)
+          r.renderer.readRenderTargetPixels(tile, 0, 0, tile.width, tile.height, pixels)
+          let dense = 0,
+            clear = 0,
+            caps = 0,
+            gaps = 0
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 160) {
+              dense += pixels[i + 1]
+              caps++
+            } else if (pixels[i] < 4) {
+              clear += pixels[i + 1]
+              gaps++
+            }
+          }
+          return { underCap: dense / (255 * caps), inGap: clear / (255 * gaps) }
+        })
+        const { underCap, inGap } = metrics.cloudOcclusion
+        if (!(underCap > inGap + 0.25)) throw new Error('Midday cloud and shadow tile mismatch')
+      }
+      if (errors.length) throw new Error(errors.join('\n').slice(0, 3000))
+      if (
+        opts.living &&
+        (metrics.fxSamples !== 0 ||
+          metrics.maxPixels !== 1.3 ||
+          metrics.shadow !== 4096 ||
+          metrics.sceneReflections !== (opts.without !== 'water') ||
+          Boolean(metrics.foliageLight) !== (opts.without !== 'leaves') ||
+          metrics.volume !== (opts.without !== 'volume'))
+      )
+        throw new Error('Experimental Ultra settings not applied')
+      if (opts.quality === 'ultra' && !opts.living && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 4))
+        throw new Error('Ultra HDR settings not applied')
+      if (
+        (opts.volume || opts.living) &&
+        opts.without !== 'volume' &&
+        (!metrics.volume || (name.startsWith('shop-night') ? !metrics.lampRadius : !metrics.ready))
+      )
+        throw new Error('No volume shadow input')
+    }
     const file = resolve(outDir, `${name}.png`)
     let captured = false
     if (!meta.hud) {
@@ -341,7 +553,7 @@ try {
       const f = g.renderer.frameStats()
       return { calls: f.calls, triangles: f.triangles, pipeline: g.renderer.pipeline, renderScale: g.renderer.governor.scale }
     })
-    manifestShots.push({ name, file: `${name}.png`, ...meta, ...info })
+    manifestShots.push({ name, file: `${name}.png`, ...meta, ...info, ...metrics })
     console.log(`[shot] ${name}.png (${info.calls} calls, ${Math.round(info.triangles / 1000)}k tris)`)
   }
 
@@ -373,6 +585,16 @@ try {
     if (!want(name)) return
     console.log(`[shots] capturing ${name}`)
     await setupScene(shotOpts)
+    if (shotOpts.view) {
+      await page.evaluate(({ pos, zoom, view }) => {
+        const g = globalThis.game,
+          camera = g.renderer.iso
+        camera.shot.target.set(pos.x + view[2], g.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)) + view[3], pos.z + view[4])
+        Object.assign(camera.shot, { yaw: view[0], pitch: view[1], zoom, clip: 200 })
+        camera.cut(true, 0.05)
+      }, shotOpts)
+      await settle(1500)
+    }
     await recordShot(name, {
       scene: name,
       hour: shotOpts.hour,
@@ -381,8 +603,58 @@ try {
       zoom: shotOpts.zoom,
       hud: !!shotOpts.hud,
     })
+    if (shotOpts.view) await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
+  if (opts.only) {
+    if (skyViews.some(want)) {
+      const { pos, view } = spots.coast
+      const horizon = { pos, zoom: 2.5, month: 7, view: [view[0] + 180, 6, 0, 3.3, 0], wait: 8500 }
+      await snap('sky-clear', { ...horizon, hour: '12:30' })
+      await snap('sky-fair', { ...horizon, hour: '12:30', weather: 'fair' })
+      await snap('sky-cloudy', { ...horizon, hour: '12:30', weather: 'cloudy' })
+      await snap('sky-dawn', { ...horizon, hour: '06:40', weather: 'fair' })
+      await snap('sky-sunset', { ...horizon, hour: '17:30', weather: 'fair' })
+      await snap('sky-wind', { ...horizon, hour: '12:30', weather: 'windy' })
+    }
+    await snap('cloud-ground', { pos: spots.museum, hour: '12:30', month: 7, zoom: 1.8, weather: 'fair', wait: 8500 })
+    const forest = ['forest', 'forest-close', 'rays', 'leaves'].some(want)
+      ? await page.evaluate(() => {
+          const g = globalThis.game
+          const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
+          let best = 0,
+            pos
+          for (const t of trees) {
+            const x = Math.floor(t.x),
+              z = Math.floor(t.z) + 2
+            const y = g.world.surfaceY(x, z)
+            if (g.blockers.at(x, z) || g.world.getBlock(x, y - 1, z) !== 'core:grass') continue
+            const score = trees.filter((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 36).length
+            if (score > best) {
+              best = score
+              pos = { x: x + 0.5, y, z: z + 0.5 }
+            }
+          }
+          if (!pos) throw new Error('No forest landmark')
+          return pos
+        })
+      : null
+    await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
+    await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
+    await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
+    const scenes = {
+      forest: { pos: forest, hour: '17:30', month: 5 },
+      grove: { pos: spots.tree, hour: '17:30', month: 5 },
+      village: { pos: spots.museum, hour: '17:30', month: 5 },
+      night: { pos: spots.stage, hour: '22:00', month: 7 },
+      rain: { pos: spots.seaShore, hour: '16:00', month: 5, weather: 'rain' },
+      snow: { pos: spots.museum, hour: '14:30', month: 1, weather: 'snowfall', hud: true },
+    }
+    for (const [name, scene] of Object.entries(scenes)) {
+      await snap(name, { ...scene, zoom: 2.6, wait: 9000 })
+      await snap(name + '-close', { ...scene, zoom: 4.8, wait: want(name) ? 1200 : 9000 })
+    }
+  }
   await snap('01-winter-closeup', { pos: spots.shore, hour: '17:00', month: 12, zoom: 5.0, hud: false, rotY: 0 })
   await snap('02-winter-hud', { pos: spots.shore, hour: '15:44', month: 12, zoom: 4.6, hud: true, rotY: 0 })
   await snap('03-spring-wide', { pos: spots.house, hour: '17:20', month: 4, zoom: 2.2, hud: false, rotY: 0 })
@@ -703,10 +975,38 @@ try {
     await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
+  if (opts.only && (want('shop-night') || want('shop-night-close'))) {
+    await cmd('weather clear')
+    await cmd('time 21:30')
+    await cmd('seasons 5')
+    await cmd('shop in')
+    await settle(1600, 'shop:room')
+    await page.evaluate(() => globalThis.game.ui.close())
+    for (const [name, zoom] of [
+      ['shop-night', 2],
+      ['shop-night-close', 4],
+    ]) {
+      if (!want(name)) continue
+      await page.evaluate((zoom) => {
+        const g = globalThis.game
+        const a = g.interiors.area('shop:room')
+        const p = [...g.entities.world.with('player', 'transform')][0].transform
+        const cam = g.renderer.iso
+        g.ui.cinema.value = true
+        cam.shot.target.set(a.x + Math.floor(a.w / 2), p.y + 1, a.z + Math.floor(a.d / 2))
+        Object.assign(cam.shot, { yaw: 45, pitch: g.engineConfig.camera.pitch, zoom, clip: 200 })
+        cam.cut(true, 0.05)
+      }, zoom)
+      await settle(1800, 'shop:room')
+      await recordShot(name, { scene: 'shop:room', hour: '21:30', month: 5, weather: 'clear', zoom, hud: false })
+    }
+  }
+
   const manifest = {
     commit,
     generatedAt: new Date().toISOString(),
     quality: opts.quality,
+    ...(opts.living && { living: true, without: opts.without }),
     pipeline: manifestShots[0]?.pipeline ?? 'unknown',
     viewport: { width: opts.width, height: opts.height },
     seed: 7,

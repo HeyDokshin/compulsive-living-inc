@@ -183,6 +183,8 @@ export interface PluginApi {
       rain?: number
       frost?: number
       clouds?: number
+      /** Weather coverage before daylight and shadow strength. */
+      cloudCover?: number
       overcast?: number
       mist?: number
       lawn?: string

@@ -672,6 +672,7 @@ export class Game {
 
     let chunkCount = -1
     this.events.on('world:generated', ({ seed }) => {
+      this.renderer.cloudGround = this.world.ground
       if (this.renderer.tintSeed !== seed) {
         this.renderer.tintSeed = seed
         this.renderer.applyConfig()

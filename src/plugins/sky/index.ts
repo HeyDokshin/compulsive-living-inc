@@ -97,7 +97,7 @@ export default definePlugin({
     let check = 0
     /** 0…1: daylight; by night there are no cloud shadows (they would dim the lamps too). */
     let daylight = 1
-    const cover = { clouds: 0 }
+    const cover = { clouds: 0, cloudCover: 0 }
 
     const sun = new api.render.three.Color()
     const sky = new api.render.three.Color()
@@ -142,7 +142,9 @@ export default definePlugin({
         }
         clear += ((w ? Math.min(1, w.light.sun) : 1) - clear) * Math.min(1, dt)
         const want = out ? (w?.clouds ?? 0) * cfg.cloudShadow * daylight : 0
-        cover.clouds = out ? cover.clouds + (want - cover.clouds) * (1 - Math.exp((-3 / cfg.cloudEase) * dt)) : 0
+        const ease = 1 - Math.exp((-3 / cfg.cloudEase) * dt)
+        cover.clouds = out ? cover.clouds + (want - cover.clouds) * ease : 0
+        cover.cloudCover = out ? cover.cloudCover + ((w?.clouds ?? 0) - cover.cloudCover) * ease : 0
         api.render.setCover(cover)
         if (rate > 0 && Math.random() < (rate / 60) * dt) {
           meteors.fall()
@@ -154,7 +156,7 @@ export default definePlugin({
     })
     api.events.on('interior:changed', () => meteors.clear())
     api.config.onChange(() => (glowKey = ''))
-    api.onDispose(() => api.render.setCover({ clouds: 0 }))
+    api.onDispose(() => api.render.setCover({ clouds: 0, cloudCover: 0 }))
 
     try {
       api.registry('daily:sections').register({

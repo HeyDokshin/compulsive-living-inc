@@ -100,6 +100,7 @@ export const EngineConfigSchema = z.object({
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
       water: z
         .object({
+          sceneReflections: z.boolean().default(false),
           shallow: z.string().default('#48dfd6').meta({ color: true }),
           deep: z.string().default('#165f8c').meta({ color: true }),
           /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
@@ -246,6 +247,7 @@ export const EngineConfigSchema = z.object({
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
       vegetation: z
         .object({
+          foliageLight: z.number().min(0).max(2).default(0),
           density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         })
         .prefault({}),
@@ -420,6 +422,8 @@ export const EngineConfigSchema = z.object({
       sky: z
         .object({
           enabled: z.boolean().default(true),
+          cloudMode: z.enum(['off', 'layers', 'volume']).default('off'),
+          cloudAltitude: z.number().min(6).max(40).default(11).meta({ step: 0.5 }),
           /** The horizon's colour between the day-cycle sky (0) and background (1). */
           horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
           horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),
@@ -465,7 +469,13 @@ export const EngineConfigSchema = z.object({
           amount: z.number().min(0).max(1).default(0.36).meta({ step: 0.01 }),
           start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
           range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
-          /** Sun direction elevation (sin) where soft atmospheric shafts peak, span, minimum sun intensity, and strength. */
+          /** Experimental sun scattering. Radius in blocks, phase is the forward asymmetry. */
+          volume: z.boolean().default(false),
+          volumeDensity: z.number().min(0).max(1).default(0.31).meta({ step: 0.01 }),
+          volumeRadius: z.number().min(1).max(64).default(9),
+          lampScatter: z.number().min(0).max(0.1).default(0.022).meta({ step: 0.001 }),
+          volumePhase: z.number().min(0).max(0.8).default(0.28).meta({ step: 0.01 }),
+          /** Sun elevation (sin) at the peak, its span, minimum intensity, and strength. */
           shaftElevation: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
           shaftElevationSpan: z.number().min(0.05).max(1).default(0.38).meta({ step: 0.01 }),
           shaftMinSun: z.number().min(0).max(2).default(0.25).meta({ step: 0.05 }),
