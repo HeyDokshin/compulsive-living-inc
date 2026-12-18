@@ -18,6 +18,7 @@ export const styleUniforms = {
   uWaterSpeed: { value: 1 },
   /** How hard plants sway (1 = a light breeze). */
   uWind: { value: 1 },
+  uFoliageLight: { value: 0 },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
 }
@@ -144,7 +145,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('#include <project_vertex>', '#include <project_vertex>\n' + GI_VERTEX)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
-        .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + GI_FRAGMENT)
+        .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
     }
     if (opts.flowUv) {
       shader.fragmentShader = shader.fragmentShader

@@ -189,6 +189,7 @@ export class SceneLighting {
   update(ctx: LightingUpdateContext): void {
     this.updateLight(ctx)
     this.updateLamps(ctx.target)
+    if (this.cfg.fx.haze.volume) ctx.hdr?.setLamp(this.outdoors ? undefined : this.bulbs[0])
   }
 
   private updateLight(ctx: LightingUpdateContext): void {
@@ -214,6 +215,7 @@ export class SceneLighting {
       puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, terrainUniforms.uPuddleSky.value)
       this.skyLight(st, ctx)
     } else {
+      if (this.cfg.fx.haze.volume) ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
       const az = MathUtils.degToRad(light.sunAzimuth)
       const el = MathUtils.degToRad(light.sunElevation)
       dir = [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)]
@@ -341,6 +343,7 @@ export class SceneLighting {
     // inside an enclosed room the sky outside doesn't show: no horizon colour, no glow, no air
     const outside = this.outdoors
     if (!on) {
+      ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
       ctx.hdr?.setAir(st.background.r, st.background.g, st.background.b, outside)
       return
     }
@@ -377,7 +380,8 @@ export class SceneLighting {
     const haze = this.cfg.fx.haze
     const sunElev = st.dir[1]
     const lowSun = Math.max(0, 1 - Math.abs(sunElev - haze.shaftElevation) / haze.shaftElevationSpan)
-    const shaftStrength = outside && st.sunIntensity > haze.shaftMinSun ? haze.shaftStrength * lowSun * Math.min(1, st.sunIntensity) : 0
+    const shaftStrength =
+      outside && !(haze.volume && st.isNight) && st.sunIntensity > haze.shaftMinSun ? haze.shaftStrength * lowSun * Math.min(1, st.sunIntensity) : 0
     // Project sun direction onto camera right/up for screen-space ray orientation
     const camRight = this.tmpVec.set(1, 0, 0).applyQuaternion(ctx.cameraQuat)
     const camUp = this.tmpVec2.set(0, 1, 0).applyQuaternion(ctx.cameraQuat)

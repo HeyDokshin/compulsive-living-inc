@@ -103,6 +103,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.wet !== undefined) u.uWetness.value = Math.max(0, Math.min(1, c.wet))
         if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
         if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
+        if (c.cloudCover !== undefined) game.renderer.cloudCover = Math.max(0, Math.min(1, c.cloudCover))
         if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
         if (c.overcast !== undefined) game.renderer.overcast = Math.max(0, Math.min(1, c.overcast))
         if (c.mist !== undefined) game.renderer.mist = Math.max(0, Math.min(1, c.mist))

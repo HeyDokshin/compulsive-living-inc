@@ -1,5 +1,18 @@
-import { Matrix4, Uniform, Vector2, Vector3, Vector4, type PerspectiveCamera } from 'three'
+import {
+  Matrix4,
+  Uniform,
+  Vector2,
+  Vector3,
+  Vector4,
+  type Texture,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+  type PointLight,
+  type DirectionalLight,
+  type PerspectiveCamera,
+} from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
+import { SunAir, VOLUME_GLSL } from './volume'
 import { MIST_GLSL, type MistLook } from './mist'
 
 /**
@@ -8,7 +21,7 @@ import { MIST_GLSL, type MistLook } from './mist'
  * across the far air. On misty days a layer of mist lies over the ground (see mist.ts): it needs the
  * point in the world, taken back from the depth. Runs on the HDR picture, before bloom and tone mapping.
  */
-const FRAG = `
+const fragment = (volume: boolean) => `
 uniform vec3 hazeColor;
 uniform vec3 sunColor;
 uniform vec2 sunDir2D;
@@ -34,6 +47,7 @@ float mNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mHash(i), mHash(i + vec2(1.0, 0.0)), f.x), mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+${volume ? VOLUME_GLSL : ''}
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   if (depth >= 1.0) { outputColor = inputColor; return; }
   float d = -getViewZ(depth) - focusZ - start;
@@ -52,6 +66,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     col = mix(col, hazeColor * mistLight, m);
   }
   if (shaftStrength > 0.001) {
+    ${volume ? 'if (volumeReady > 0.5) { col = scatterSun(col, uv, depth); } else' : ''}
+    {
     vec2 dir = normalize(sunDir2D);
     vec2 perp = vec2(-dir.y, dir.x);
     float across = dot(uv - 0.5, perp);
@@ -65,14 +81,17 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     float depthFade = smoothstep(-4.0, 18.0, -getViewZ(depth) - focusZ);
     float beam = rays * side * (0.28 + 0.72 * depthFade) * shaftStrength;
     col += sunColor * beam;
+    }
   }
+  ${volume ? 'if (lampSphere.w > 0.0) col += scatterLamp(uv, depth);' : ''}
   outputColor = vec4(col, inputColor.a);
 }
 `
 
 export class HazeEffect extends Effect {
-  constructor() {
-    super('HazeEffect', FRAG, {
+  private air?: SunAir
+  constructor(private readonly sun?: DirectionalLight) {
+    super('HazeEffect', fragment(!!sun), {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map<string, Uniform>([
@@ -97,6 +116,57 @@ export class HazeEffect extends Effect {
         ['toWorld', new Uniform(new Matrix4())],
       ]),
     })
+    if (sun) {
+      this.uniforms.set('lampSphere', new Uniform(new Vector4(0, 0, 0, 0)))
+      this.uniforms.set('lampRadiance', new Uniform(new Vector3()))
+      this.uniforms.set('volumeLook', new Uniform(new Vector3()))
+      this.uniforms.set('volumeDepth', new Uniform(null))
+      this.uniforms.set('volumeMatrix', new Uniform(sun.shadow.matrix))
+      this.uniforms.set('volumeSun', new Uniform(new Vector3()))
+      this.uniforms.set('volumeEye', new Uniform(new Vector3()))
+      this.uniforms.set('volumeReady', new Uniform(0))
+      this.air = new SunAir(this.uniforms)
+      this.uniforms.set('sunAir', new Uniform(this.air.target.texture))
+    }
+  }
+
+  setLamp(light: PointLight | undefined, gain: number): void {
+    if (!this.sun) return
+    const sphere: Vector4 = this.uniforms.get('lampSphere')!.value
+    sphere.w = 0
+    if (!light?.visible || light.intensity <= 0 || gain <= 0) return
+    const { position, color } = light
+    sphere.set(position.x, position.y, position.z, light.distance * 0.5)
+    this.uniforms
+      .get('lampRadiance')!
+      .value.set(color.r, color.g, color.b)
+      .multiplyScalar(light.intensity * gain)
+  }
+
+  setVolume(density: number, radius: number, phase: number): void {
+    if (!this.sun) return
+    this.uniforms.get('volumeLook')!.value.set(density, radius, phase)
+  }
+
+  override setDepthTexture(texture: Texture): void {
+    if (this.air) this.air.depth.value = texture
+  }
+
+  override dispose(): void {
+    this.air?.dispose()
+    super.dispose()
+  }
+
+  /** Called after RenderPass, including on the first frame of a resized shadow map. */
+  override update(renderer?: WebGLRenderer, input?: WebGLRenderTarget): void {
+    const sun = this.sun
+    if (!sun) return
+    const depth = sun.shadow.map?.depthTexture
+    const ready = sun.castShadow && depth && depth.compareFunction == null && (!renderer || this.air?.depth.value)
+    this.uniforms.get('volumeReady')!.value = ready ? 1 : 0
+    this.uniforms.get('volumeDepth')!.value = ready ? depth : null
+    if (ready) this.uniforms.get('volumeSun')!.value.subVectors(sun.position, sun.target.position).normalize()
+    if (ready && renderer && input && this.uniforms.get('shaftStrength')!.value > 0.001) this.air?.draw(renderer, input.width, input.height)
   }
 
   /** Haze settings: how thick at most (0…1), from how far beyond the focus (blocks), over how deep. */
@@ -139,7 +209,9 @@ export class HazeEffect extends Effect {
   setFocus(z: number, y: number, camera: PerspectiveCamera): void {
     this.uniforms.get('focusZ')!.value = z
     this.uniforms.get('focusY')!.value = y
-    if (this.uniforms.get('mist')!.value > 0)
+    this.air?.clip.set(camera.near, camera.far)
+    if (this.sun) this.uniforms.get('volumeEye')!.value.setFromMatrixPosition(camera.matrixWorld)
+    if (this.sun || this.uniforms.get('mist')!.value > 0)
       (this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
   }
 }
