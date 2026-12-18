@@ -62,10 +62,23 @@ function specificity(def: LineDef): number {
 /**
  * A line for a topic. Among the entries that fit, the most specific ones win most of the time, but
  * general ones still come up (`generalShare`), so a villager doesn't repeat the same thing forever.
+ * Lines said lately (`recent`, the latest last) wait while there is anything else to say; when there isn't, only the
+ * very last one does.
  */
-export function pickLine(defs: readonly LineDef[], topic: string, s: Situation, rand: () => number, generalShare = 0.3): string | null {
-  const fit = defs.filter((d) => d.topic === topic && matches(d, s))
-  if (!fit.length) return null
+export function pickLine(
+  defs: readonly LineDef[],
+  topic: string,
+  s: Situation,
+  rand: () => number,
+  generalShare = 0.3,
+  recent: readonly string[] = [],
+): string | null {
+  const all = defs.filter((d) => d.topic === topic && matches(d, s))
+  if (!all.length) return null
+  const without = (said: readonly string[]) => all.map((d) => ({ ...d, lines: d.lines.filter((l) => !said.includes(l)) })).filter((d) => d.lines.length)
+  let fit = recent.length ? without(recent) : all
+  if (!fit.length) fit = without(recent.slice(-1))
+  if (!fit.length) fit = all
   const best = Math.max(...fit.map(specificity))
   const top = fit.filter((d) => specificity(d) === best)
   const pool = rand() < generalShare ? fit : top

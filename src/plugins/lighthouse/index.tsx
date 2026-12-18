@@ -55,6 +55,8 @@ declare module '@sdk' {
 const Config = z.object({
   /** Seconds of calm on the island (no scene, no window) before Капа starts the story. */
   startDelay: z.number().min(0).max(120).default(6).meta({ label: 'start after (s)', step: 1 }),
+  /** …and this long after somebody's scene (a lesson, an arrival): time to look around on one's own. */
+  startAfterScene: z.number().min(0).max(600).default(60).meta({ label: 'start after a scene (s)', step: 5 }),
   /** Blocks from the lighthouse's middle that count as having come to it. */
   near: z.number().min(1).max(10).default(3.6).meta({ step: 0.1 }),
   /** Finds keep at least this far apart (and from the lighthouse and the island's middle), blocks. */
@@ -432,6 +434,7 @@ export default definePlugin({
 
     // --- every so often: coming to the lighthouse, starting the story, scenes, sparkles -------------------
     let calm = 0
+    let rest = 0
     let look = 0
     let shine = 0
     let playing = false
@@ -443,8 +446,9 @@ export default definePlugin({
         const busy = api.ui.modalOpen.value || api.ui.cinema.value || !!sc?.current.value || api.hooks.run('daily:wait', false, NO_CTX)
         // Капа begins the story after a little calm on the island (not in automated tests)
         if (!story().started && !api.testing && outdoors() && !busy && order.length) {
-          if ((calm += dt) >= cfg.startDelay) begin()
+          if ((calm += dt) >= cfg.startDelay && (rest -= dt) <= 0) begin()
         } else calm = 0
+        if (sc?.current.value) rest = cfg.startAfterScene
         // the next story scene, when nothing else is going on
         const next = story().scenes[0]
         if (next && !playing && !busy && outdoors()) {

@@ -47,6 +47,8 @@ export class IndexedDbStorage implements SaveStorage {
         const tx = db.transaction(['meta', 'data'], 'readwrite')
         tx.objectStore('meta').put(data.meta)
         tx.objectStore('data').put(data)
+        // said outright: a page closing now would drop a transaction still waiting for more requests
+        tx.commit()
         return tx
       })(),
     )

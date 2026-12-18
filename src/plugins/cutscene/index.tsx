@@ -361,7 +361,7 @@ export default definePlugin({
     }
 
     /** How much blocks or things standing there hide the faces from this shot (0 = a clear view). */
-    const blocked = (s: { yaw: number; pitch: number }, speaker: typeof pos, listener: typeof pos): number => {
+    const blocked = (s: { yaw: number; pitch: number; clip: number }, speaker: typeof pos, listener: typeof pos): number => {
       const yaw = (s.yaw * Math.PI) / 180
       const pitch = (s.pitch * Math.PI) / 180
       const ux = Math.sin(yaw) * Math.cos(pitch)
@@ -377,13 +377,13 @@ export default definePlugin({
         const f = ray < 3 ? speaker : listener
         const weight = ray < 3 ? 2 : 1
         const side = ((ray % 3) - 1) * 0.4
-        for (let d = 0.45; d < cfg.clip; d += 0.25) {
+        for (let d = 0.45; d < s.clip; d += 0.25) {
           const x = Math.floor(f.x + rx * side + ux * d)
           const y = f.y + cfg.eyeHeight + uy * d
           const z = Math.floor(f.z + rz * side + uz * d)
           // at face height and at body height
           const hit = api.world.isSolid(x, Math.floor(y), z) || api.world.isSolid(x, Math.floor(y - 0.6), z) || standsThere(x, y, z)
-          if (hit) score += (cfg.clip - d) * weight
+          if (hit) score += (s.clip - d) * weight
         }
       }
       return score

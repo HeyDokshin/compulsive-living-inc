@@ -59,6 +59,25 @@ describe('toast icons', async () => {
     expect(isImageUrl('🎣')).toBe(false)
   })
 
+  it('gives Esc to whoever took it (photo mode) before it opens the menu', () => {
+    const host = new UiHost()
+    const got: string[] = []
+    host.onIdleEscape = () => got.push('menu')
+    let on = true
+    const off = host.captureEscape(() => {
+      if (!on) return false
+      got.push('photo')
+      on = false
+      return true
+    })
+    host.back()
+    host.back()
+    off()
+    on = true
+    host.back()
+    expect(got).toEqual(['photo', 'menu', 'menu'])
+  })
+
   it('notifies onWindow(id, false) when an open window is disposed', () => {
     const host = new UiHost()
     const calls: Array<[string, boolean]> = []

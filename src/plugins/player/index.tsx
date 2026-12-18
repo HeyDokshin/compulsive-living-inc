@@ -190,6 +190,8 @@ const Config = z.object({
   arriveRadius: z.number().min(0.02).max(0.5).default(0.1).meta({ label: 'arrive radius', step: 0.01 }),
   /** A use key press this soon after a window closed (s) is the one that closed it, not a new action. */
   menuGrace: z.number().min(0).max(1).default(0.25).meta({ label: 'menu grace (s)', step: 0.05 }),
+  /** Pressed on a thing: the pointer has to go this far (px) before holding on means walking after it. */
+  dragSlack: z.number().min(0).max(60).default(8).meta({ label: 'drag slack (px)', step: 1 }),
   /** Seconds the mouse cursor keeps showing the hovered cell after it stops moving. */
   hoverTimeout: z.number().min(0).max(30).default(4).meta({ label: 'hover timeout (s)', step: 0.5 }),
   /** Draw the marker on the cell in front (what the key does works either way). */
@@ -493,7 +495,15 @@ export default definePlugin({
     // The cell under the mouse. Re-pick only when the mouse or the camera moved (the ray walk is cheap, but not free).
     let pickKey = ''
     let pickCell: Cell | null = null
-    const pointed = (): Cell | null => {
+    let pickGround: Cell | null = null
+    /** Things there is something to do with are pointed at wherever they are drawn; the rest is the ground behind them. */
+    const useful = ({ entity, x, z }: { entity: Entity; x: number; z: number }) => {
+      if (entity === player) return false
+      const ctx = { ...api.interactions.at(player, x, z), via: 'click' as const }
+      return api.interactions.options(ctx).length > 0 && ctx.target === entity
+    }
+    /** The cell under the pointer: of the thing there, or of the ground (`ground`: whatever stands in front of it). */
+    const pointed = (ground = false): Cell | null => {
       const ptr = api.input.pointer
       if (!ptr.inside) return null
       const c = api.render.camera.target
@@ -502,9 +512,10 @@ export default definePlugin({
       if (key !== pickKey) {
         pickKey = key
         const hit = api.world.pick(ptr.x, ptr.y)
-        pickCell = hit ? { x: hit.x, z: hit.z } : null
+        pickGround = hit ? { x: hit.x, z: hit.z } : null
+        pickCell = api.world.pickThing(ptr.x, ptr.y, hit?.t ?? Infinity, useful) ?? pickGround
       }
-      return pickCell
+      return ground ? pickGround : pickCell
     }
     // the ground changed under the cursor: look again
     api.events.on('world:blockChanged', () => (pickKey = ''))
@@ -682,6 +693,8 @@ export default definePlugin({
     // Click: walk next to the clicked cell and act on it (or just walk there).
     /** Where the last click-walk went (holding the button walks on only when the cursor moves on). */
     let lastGoal: Cell | null = null
+    /** Where the pointer was as it pressed on a thing. */
+    let onThing: { x: number; y: number } | null = null
     /** Path to the cell (next to it when there is something to do there); keeps the current pace. */
     const walkTo = (target: Cell, clicked = false, near = clicked, scene = false): boolean => {
       const t = player.transform!
@@ -733,7 +746,9 @@ export default definePlugin({
         st.walk = null
         return act(cursor.front.x, cursor.front.z, 'click')
       }
+      pickKey = '' // people walk about under a mouse that rests
       const cell = pointed()
+      onThing = cell && cell !== pointed(true) ? { x: api.input.pointer.x, y: api.input.pointer.y } : null
       st.press = null
       // right there, and holding on would do something: a tap or a hold? (see `drag`)
       const t = player.transform!
@@ -776,7 +791,11 @@ export default definePlugin({
         if (performance.now() - st.clickAt < cfg.holdDelay * 1000 || (repathIn -= dt) > 0) return
         // the button still held from the cast: no walking off with the line out
         if (inPlace(cursor.front)) return void (st.clickHeld = false)
-        const cell = pointed()
+        // pressed on a thing and not let go at once: still going to it, not to the ground behind it
+        const ptr = api.input.pointer
+        if (onThing && Math.hypot(ptr.x - onThing.x, ptr.y - onThing.y) <= cfg.dragSlack) return
+        onThing = null
+        const cell = pointed(true)
         // only a new cell under the cursor (the one reached is not acted on again)
         if (!cell || (lastGoal && lastGoal.x === cell.x && lastGoal.z === cell.z)) return
         repathIn = cfg.repathEvery

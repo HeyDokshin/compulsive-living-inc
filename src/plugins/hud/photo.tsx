@@ -124,14 +124,10 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     }
   }
 
-  // Keyboard support inside Photo Mode: arrows/WASD orbit & tilt, +/- zoom, Space/Enter snap, Esc exit
+  // Keyboard support inside Photo Mode: arrows/WASD orbit & tilt, +/- zoom, Space/Enter snap
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active.value) return
-    if (e.code === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      close()
-    } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
       e.preventDefault()
       adjust(-15, 0, 1)
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
@@ -154,6 +150,12 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
       void snap()
     }
   }
+  // Esc leaves photo mode instead of opening the menu over it
+  api.ui.captureEscape(() => {
+    if (!active.value) return false
+    close()
+    return true
+  })
   // With a gamepad: either stick turns and tilts, the d-pad zooms, B takes the picture, A leaves,
   // LB and RB change the filter, X starts over; nothing else does anything meanwhile
   api.input.capturePad((code) => {

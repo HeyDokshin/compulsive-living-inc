@@ -1,4 +1,5 @@
 import {
+  Box3,
   ACESFilmicToneMapping,
   AgXToneMapping,
   AxesHelper,
@@ -21,7 +22,7 @@ import {
   type LightProbe,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import type { TickContext } from '../types'
+import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
@@ -55,6 +56,7 @@ import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import type { LandParams } from '../world/land/landMesher'
 import { swellAt } from '../world/land/swell'
+import { pickThing, type Box3D, type ThingHit } from '../world/pickThing'
 import { castCurved, cellUnderSurface, nearestPick, pickCurved, type VoxelHit } from '../world/pick'
 import { SceneLighting, type LightingUpdateContext } from './SceneLighting'
 
@@ -150,6 +152,8 @@ export class Renderer {
   private palette: VoxelWorld['palette']
   readonly entityRenderer: EntityRenderer
   private unsubBlockers: Array<() => void> = []
+  /** What may be pointed at (`pickThing`). */
+  private readonly things: Iterable<Entity>
   /** Seed for lawn color patches (set from the world seed). */
   tintSeed = 1
 
@@ -168,6 +172,7 @@ export class Renderer {
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
     this.iso = new IsoCamera(cfg.camera)
+    this.things = entities.world.with('model', 'transform')
     this.lighting = new SceneLighting(this.scene, this.renderer, cfg)
 
     this.atlas = new BlockAtlas()
@@ -862,14 +867,64 @@ export class Renderer {
     }
   }
 
-  pick(clientX: number, clientY: number): VoxelHit | null {
+  /** The ray under a screen point, into `pickOrigin` and `pickDir`. */
+  private aim(clientX: number, clientY: number): void {
     const r = this.renderer.domElement.getBoundingClientRect()
     const nx = ((clientX - r.left) / r.width) * 2 - 1
     const ny = -((clientY - r.top) / r.height) * 2 + 1
     const cam = this.iso.camera
-    const o = this.pickOrigin.copy(cam.position)
-    const d = this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(o).normalize()
-    const curve = { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
+    this.pickOrigin.copy(cam.position)
+    this.pickDir.set(nx, ny, 0.5).unproject(cam).sub(this.pickOrigin).normalize()
+  }
+
+  private pickCurve() {
+    return { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
+  }
+
+  private readonly viewBox = new Box3()
+  /** How much room a thing takes: people a body's, what is in the way of walkers its footprint. */
+  private readonly thingBox = (e: Entity, out: Box3D): boolean => {
+    const t = e.transform!
+    if (!this.entityRenderer.visibleAt(t.x, t.z)) return false
+    const view = e.view
+    const person = !!view && (!!view.userData.skinned || !!view.userData.rig)
+    if (!person && !e.blocker) return false
+    const body = this.cfg.render.pickBody
+    const w = person ? body.radius : (e.blocker?.round ?? (e.blocker?.w ?? 1) / 2)
+    const d = person ? body.radius : (e.blocker?.round ?? (e.blocker?.d ?? 1) / 2)
+    out.x0 = t.x - w
+    out.x1 = t.x + w
+    out.z0 = t.z - d
+    out.z1 = t.z + d
+    out.y0 = t.y
+    out.y1 = t.y + (person ? body.height : (e.blocker?.h ?? 3))
+    return true
+  }
+
+  /** A mailbox is thinner and lower than its cell: no further than its model goes (what is drawn in batches has none here). */
+  private readonly fitThing = (e: Entity, box: Box3D): void => {
+    const view = e.view
+    if (!view || view.userData.skinned || view.userData.rig) return
+    const v = this.viewBox.setFromObject(view)
+    if (v.isEmpty()) return
+    box.x0 = Math.max(box.x0, v.min.x)
+    box.x1 = Math.min(box.x1, v.max.x)
+    box.y1 = Math.min(box.y1, v.max.y)
+    box.z0 = Math.max(box.z0, v.min.z)
+    box.z1 = Math.min(box.z1, v.max.z)
+  }
+
+  /** The thing or person under a screen point in front of the ground hit `within` away, of those `wants` says yes to. */
+  pickThing(clientX: number, clientY: number, within: number, wants: (hit: ThingHit) => boolean): ThingHit | null {
+    this.aim(clientX, clientY)
+    return pickThing(this.things, this.pickOrigin, this.pickDir, { within, curve: this.pickCurve(), boxOf: this.thingBox, fit: this.fitThing, wants })
+  }
+
+  pick(clientX: number, clientY: number): VoxelHit | null {
+    this.aim(clientX, clientY)
+    const o = this.pickOrigin
+    const d = this.pickDir
+    const curve = this.pickCurve()
     const voxel = pickCurved(o, d, this.pickHit, PICK_REACH, curve)
     if (!this.cfg.render.terrain.smoothPick || !this.active.round) return voxel
     const ground = castCurved(

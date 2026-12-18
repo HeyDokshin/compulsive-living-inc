@@ -19,6 +19,7 @@ import type { LoopHandle, LoopOptions, NoteOptions, PlayOptions } from '../audio
 import type { BurstOptions } from '../fx/Particles'
 import type { Fits, Site, SiteMark, SiteSpec } from '../world/Placement'
 import type { VoxelHit } from '../world/pick'
+import type { ThingHit } from '../world/pickThing'
 import type { GameDate, Season } from '../time/calendar'
 import type { Dispose } from '../util/disposables'
 import type { Logger } from '../util/log'
@@ -300,6 +301,11 @@ export interface PluginApi {
     /** The voxel under a screen point (client pixels), e.g. the mouse — curvature-corrected. */
     pick(clientX: number, clientY: number): VoxelHit | null
     /**
+     * The thing or person drawn under a screen point, nearer than `within` (the `t` of the ground `pick` found), of those
+     * `wants` says yes to. The hit tells the cell of it to walk up to: of a big thing, one on its edge.
+     */
+    pickThing(clientX: number, clientY: number, within: number, wants: (hit: ThingHit) => boolean): ThingHit | null
+    /**
      * Let `pick` pass through the blocks `skip` says yes to — solid but not drawn where they are
      * (a room's walls cut low for the camera). Called per block on the ray: keep it cheap. Returns
      * the undo; undone with the plugin too.
@@ -411,6 +417,8 @@ export interface PluginApi {
     open(id: string): void
     close(): void
     toggle(id: string): void
+    /** Take Esc when no window is open: `fn` returns true if it was for it (no menu then). Returns the undo. */
+    captureEscape(fn: () => boolean): Dispose
     /** A short message on top. `icon`: an image URL (an item icon) or a short text such as an emoji. */
     toast(text: string, opts?: { icon?: string; ms?: number }): void
     /** News for the phone instead of a toast (achievements, tasks, letters…): kept until read. */

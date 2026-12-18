@@ -49,6 +49,7 @@ export default definePlugin({
 | `api.input.device` | чем играют сейчас: `'keyboard'`, `'gamepad'` или `'touch'` (сигнал) |
 | `api.input.hold('jump_mod:jump', down)` | кнопка на экране держит действие, как клавиша |
 | `api.input.capturePad(fn)` | нажатия контроллера сначала получает `fn` (свой режим, как фоторежим); вернуть `true` — забрать нажатие |
+| `api.ui.captureEscape(fn)` | Esc без открытого окна сначала получает `fn`; вернуть `true` — забрать себе, и меню не откроется (фоторежим) |
 | `api.input.onGesture(fn)` | касание оказалось жестом двумя пальцами: отменить то, что оно начало |
 | `data-pad-layer` на оверлее | вне окон: контроллер выбирает кнопки внутри него; `="quiet"` — только когда игрок сам нажмёт направление; `data-pad-last` — не выбирать первым |
 | `<ui.Button tab>` | вкладка окна: LB и RB переключают соседние |
@@ -97,6 +98,7 @@ export default definePlugin({
 | `api.render.refreshView(entity)` / `api.render.setZoom(z)` | пересобрать модель сущности после смены `model` / плавный зум |
 | события `ui:opened` / `ui:closed` | окно открыто или закрыто |
 | `api.world.pick(clientX, clientY)` / `api.input.pointer` | клетка под мышью (с учётом изгиба мира) |
+| `api.world.pickThing(clientX, clientY, within, wants)` | предмет или житель, нарисованный под мышью ближе `within` (это `t` из `pick`), из тех, кому `wants` говорит «да»; в ответе — клетка, к которой идти |
 | `api.render.stylize(material, { sway, flowUv })` | дать своему материалу стиль игры: изгиб мира, покачивание, течение |
 | `api.render.blockSurface(blockId, rects, y, { depth? })` | плоская поверхность с текстурой блока; у воды `depth` — глубина для цвета (так сделано море вокруг острова) |
 | компонент `blocker: { w, d, h, round? }` / `api.world.blockerAt(x, z)` / `updateBlocker(entity)` (после переезда сущности) | персонажи обходят сущность; `w × d` клеток вокруг её центра (дерево 1×1, музей 5×5); `round` — радиус ствола или камня в середине клетки, мимо которого проходят боком; взаимодействие находит её из любой клетки |

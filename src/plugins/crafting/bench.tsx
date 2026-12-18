@@ -1,5 +1,5 @@
 /** The workbench window: craft known recipes (pick a color for decor), or repaint a piece. */
-import { have, plan, t, tally, ui, useState, type ComponentChildren, type Entity, type PluginApi, type Services } from '@sdk'
+import { have, plan, t, tally, ui, useState, type ComponentChildren, type Entity, type PluginApi, type Services, type Signal } from '@sdk'
 import type { Crafting, CraftingConfig, RecipeDef } from './index'
 import { repaint } from './repaint'
 import './strings'
@@ -11,17 +11,19 @@ interface Props {
   api: PluginApi
   cfg: CraftingConfig
   recipes: () => RecipeDef[]
+  /** Just learned and not made yet: the bench opens on it. */
+  fresh: Signal<string | null>
   book: Crafting
   resultName: (r: RecipeDef) => string
 }
 
-export function Bench({ api, cfg, recipes, book, resultName }: Props) {
+export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
   const inv = api.services.get('items:inventory')
   inv.version.value // re-render on pocket changes
   const decor = api.services.get('decor:pieces')
   const items = api.registry('items')
   const [tab, setTab] = useState<'craft' | 'paint'>('craft')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(fresh.peek())
   const [variant, setVariant] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const actor = [...api.entities.world.with('player', 'transform')][0]

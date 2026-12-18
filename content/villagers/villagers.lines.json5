@@ -58,7 +58,7 @@
     ] },
     { id: 'villagers:chat_summer', topic: 'chat', when: { seasons: ['summer'] }, lines: ['Летом море такое тёплое, {phrase}!', '[happy] Слышишь цикад? Значит, лето, {phrase}.'] },
     { id: 'villagers:chat_autumn', topic: 'chat', when: { seasons: ['autumn'] }, lines: ['[happy] Листья такие рыжие — прямо как шарфик, {phrase}.', '[thinking] Осенью щука клюёт, говорят. Не проверял{a}, {phrase}.'] },
-    { id: 'villagers:chat_winter', topic: 'chat', when: { seasons: ['winter'] }, lines: ['[worried] Бр-р, холодно! Пойду домой греться, {phrase}.', '[happy] Снег скрипит под лапами — красота, {phrase}.'] },
+    { id: 'villagers:chat_winter', topic: 'chat', when: { seasons: ['winter'] }, lines: ['[worried] Бр-р, холодно! Пойду домой греться, {phrase}.', '[happy] Снег скрипит под лапами — красота, {phrase}.', '[happy] Я вчера слепил{a} снежный ком. Он вышел больше меня, {phrase}!', '[thinking] Зимой звёзды ближе. Я проверял{a}, {phrase}.', 'У меня чайник с утра не остывает, {phrase}. Вот это жизнь.'] },
     { id: 'villagers:chat_spring', topic: 'chat', when: { seasons: ['spring'] }, lines: ['Всё цветёт! У меня от этого настроение, {phrase}.', 'Весной на цветах так много бабочек, {phrase}!'] },
     { id: 'villagers:chat_rain', topic: 'chat', when: { weather: 'rain' }, lines: ['[surprised] В дождь на камни выползают улитки, {phrase}. Представляешь?'] },
     { id: 'villagers:chat_friend', topic: 'chat', when: { minHearts: 4 }, lines: [
