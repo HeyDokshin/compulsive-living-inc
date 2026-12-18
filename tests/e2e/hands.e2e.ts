@@ -52,6 +52,20 @@ const watch = (page: Page) =>
   })
 const idle = (page: Page) => page.waitForFunction(() => ![...game.entities.world.with('player', 'transform')][0]!.biped?.action, null, { timeout: WAIT })
 
+/** The neighbours stay where they are (until let go): on a slow machine one strolls into the cell about to be dug, and a click talks to them. */
+const pin = (page: Page) =>
+  page.evaluate(() => {
+    const at = new WeakMap<Ent, T>()
+    ;(globalThis as unknown as { pin: unknown }).pin = setInterval(() => {
+      for (const e of game.entities.world.with('biped', 'transform')) {
+        if (e.player) continue
+        if (!at.has(e)) at.set(e, { ...e.transform })
+        Object.assign(e.transform, at.get(e))
+      }
+    }, 4)
+  })
+const unpin = (page: Page) => page.evaluate(() => clearInterval((globalThis as unknown as { pin: number }).pin))
+
 /** Stand the player west of a patch of level grass with nothing on it, facing it; null: there is none. */
 const atGrass = (page: Page) =>
   page.evaluate(() => {
@@ -122,6 +136,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await watch(page)
 
   // --- digging ------------------------------------------------------------------------------------
+  await pin(page)
   const strike = async (go: () => Promise<unknown>) => {
     const n = (await acts(page)).length
     await go()
@@ -212,6 +227,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, null)
   await digs('Digit1', 'key', 'after a load')
+  await unpin(page)
   await shot('dug')
 
   // --- people -------------------------------------------------------------------------------------
