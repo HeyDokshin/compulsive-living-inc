@@ -105,6 +105,7 @@ describe('experimental rendering profile', () => {
     for (const q of ['low', 'medium', 'high'] as const) {
       const values = effectiveValues(q, {}, '?living=1&volume=1')
       expect(values['fx.haze.volume']).toBe(false)
+      expect(values['fx.sky.cloudMode']).toBe('off')
       expect(values['render.vegetation.foliageLight']).toBe(0)
       expect(values['render.water.sceneReflections']).toBe(false)
       expect(values['render.maxPixels']).toBe(QUALITY_PRESETS[q]['render.maxPixels'])
@@ -117,6 +118,10 @@ describe('experimental rendering profile', () => {
     expect(base['fx.haze.volume']).toBe(false)
     const on = effectiveValues('ultra', {}, '?living=1')
     expect(on['fx.haze.volume']).toBe(true)
+    expect(base['fx.sky.cloudMode']).toBe('off')
+    expect(on['fx.sky.cloudMode']).toBe('volume')
+    expect(effectiveValues('ultra', {}, '?living=1&clouds=layers')['fx.sky.cloudMode']).toBe('layers')
+    expect(effectiveValues('ultra', {}, '?living=1&clouds=0')['fx.sky.cloudMode']).toBe('off')
     expect(on['render.water.sceneReflections']).toBe(true)
     expect(on['render.vegetation.foliageLight']).toBe(1)
     expect(on['fx.msaa']).toBe(0)

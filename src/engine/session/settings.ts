@@ -333,6 +333,8 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   const query = new URLSearchParams(search)
   const living = level === 'ultra' && query.get('living') === '1'
   values['fx.haze.volume'] = level === 'ultra' && (living ? query.get('volume') !== '0' : query.get('volume') === '1')
+  const clouds = query.get('clouds')
+  values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
   values['render.vegetation.foliageLight'] = living && query.get('leaves') !== '0' ? 1 : 0
   // Reset the governor when switching away from the experimental Ultra profile.

@@ -1,4 +1,5 @@
 import { HalfFloatType, NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
+import { CLOUD_PROJECT, cloudUniforms } from './cloudField'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 /** HEY-142. The directional shadow projection is affine. Transform the first point
@@ -60,6 +61,7 @@ varying vec2 screenUV;
 void main() { screenUV = uv; gl_Position = vec4(position.xy,0.0,1.0); }`
 
 const MARCH = `
+${CLOUD_PROJECT}
 uniform highp sampler2D volumeDepth, sceneDepth;
 uniform mat4 volumeMatrix, toWorld;
 uniform vec3 volumeSun, volumeLook, volumeEye;
@@ -100,7 +102,7 @@ void main() {
     float density = height * (0.77 + 0.32*sin(bank*1.7) + 0.18*sin(bank*4.5));
     bank += bankStep;
     float through = exp(-density * volumeLook.x * shaftStrength * stride * coverage);
-    light += transmission * (1.0 - through) * visibility;
+    light += transmission * (1.0 - through) * visibility * cloudLight(p);
     transmission *= through;
     shadow += stepShadow;
     p += delta;
@@ -121,7 +123,7 @@ export class SunAir {
   constructor(shared: Map<string, Uniform>) {
     this.quad = new FullScreenQuad(
       new ShaderMaterial({
-        uniforms: { ...Object.fromEntries(shared), clipRange: new Uniform(this.clip), sceneDepth: this.depth },
+        uniforms: { ...Object.fromEntries(shared), ...cloudUniforms, clipRange: new Uniform(this.clip), sceneDepth: this.depth },
         vertexShader: SCREEN_VERTEX,
         fragmentShader: MARCH,
         depthTest: false,

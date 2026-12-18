@@ -420,6 +420,8 @@ export const EngineConfigSchema = z.object({
       sky: z
         .object({
           enabled: z.boolean().default(true),
+          cloudMode: z.enum(['off', 'layers', 'volume']).default('off'),
+          cloudAltitude: z.number().min(6).max(40).default(11).meta({ step: 0.5 }),
           /** The horizon's colour between the day-cycle sky (0) and background (1). */
           horizonMix: z.number().min(0).max(1).default(0.55).meta({ label: 'horizon mix', step: 0.01 }),
           horizonFalloff: z.number().min(0.1).max(3).default(0.5).meta({ label: 'horizon falloff', step: 0.05 }),

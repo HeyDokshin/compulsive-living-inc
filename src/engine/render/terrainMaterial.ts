@@ -207,6 +207,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         `#include <common>
         ${NOISE_TEXTURE_GLSL}
         ${WATER_TRACE}
+        uniform vec3 uPuddleSky;
         uniform float uIce;
         uniform float uRain;
         uniform vec3 uIceColor;
@@ -380,6 +381,12 @@ export function createWaterMaterial(): MeshStandardMaterial {
           vec3 rayDir = reflect(-worldEye, waterN);
           vec3 surface = cameraPosition - vViewPosition * mat3(viewMatrix);
           vec4 bankHit = traceBank(surface, rayDir);
+          if(uCloudBase>0.0 && rayDir.y>0.08){
+            vec2 skyPoint=vWPos.xz+rayDir.xz*((uCloudBase+0.35*cloudDepth-vWPos.y)/rayDir.y);
+            vec3 cap=textureLod(uCloudField,cloudUV(skyPoint),0.0).rgb;
+            float skyMix=smoothstep(0.04,0.53,cap.r)*(1.0-ice)*(1.0-foam)*(1.0-bankHit.a);
+            outgoingLight=mix(outgoingLight,uPuddleSky*(0.75+0.55*cap.b),skyMix*(0.08+0.27*(1.0-worldEye.y)));
+          }
           float weight = bankHit.a * (1.0-ice) * (1.0-foam) * (0.38 + 0.52*pow(1.0-clamp(worldEye.y,0.0,1.0),2.0));
           outgoingLight = mix(outgoingLight, bankHit.rgb * vec3(0.82,0.96,1.0), weight);
           diffuseColor.a = mix(diffuseColor.a,1.0,weight);

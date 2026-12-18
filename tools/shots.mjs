@@ -6,6 +6,7 @@
  * Usage:
  *   npm run build && npm run shots
  *   node tools/shots.mjs --quality ultra --measure --volume --dpr 2 --only forest,shop-night
+ *   node tools/shots.mjs --quality ultra --measure --living --cloud-offset 32 --only sky-fair,cloud-ground
  *   node tools/shots.mjs --quality medium --out e2e-results/shots
  */
 import { chromium } from '@playwright/test'
@@ -27,6 +28,8 @@ function parseArgs(argv) {
     const a = argv[i]
     if (a === '--dist') opts.dist = argv[++i]
     else if (a === '--without') opts.without = argv[++i]
+    else if (a === '--cloud-offset') opts.cloudOffset = Number(argv[++i])
+    else if (a === '--layers') opts.layers = true
     else if (a === '--living') opts.living = true
     else if (a === '--volume') opts.volume = true
     else if (a === '--dpr') opts.dpr = Number(argv[++i])
@@ -53,6 +56,8 @@ function parseArgs(argv) {
 
 const opts = parseArgs(process.argv.slice(2))
 if (opts.orbit) opts.measure = true
+if (opts.layers && (!opts.living || opts.without === 'clouds')) throw new Error('--layers requires --living with clouds')
+if (opts.cloudOffset !== undefined && (!opts.living || !Number.isFinite(opts.cloudOffset))) throw new Error('--cloud-offset requires --living and a number')
 if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
 if ((opts.volume || opts.living) && opts.quality !== 'ultra') throw new Error('--volume and --living require --quality ultra')
 const want = (name) => !opts.only || opts.only.has(name)
@@ -64,9 +69,13 @@ if (!existsSync(distHtml)) {
   console.error(`Build artifact not found: ${distHtml} — run \`npm run build\` first.`)
   process.exit(1)
 }
-if (opts.without && (!opts.living || !['leaves', 'water', 'volume'].includes(opts.without))) throw new Error('--without requires --living and a feature name')
+if (opts.without && (!opts.living || !['leaves', 'water', 'volume', 'clouds'].includes(opts.without)))
+  throw new Error('--without requires --living and a feature name')
 const url =
-  pathToFileURL(distHtml).href + (opts.living ? '?test&living=1' : opts.volume ? '?test&volume=1' : '?test') + (opts.without ? '&' + opts.without + '=0' : '')
+  pathToFileURL(distHtml).href +
+  (opts.living ? '?test&living=1' : opts.volume ? '?test&volume=1' : '?test') +
+  (opts.without ? '&' + opts.without + '=0' : '') +
+  (opts.layers ? '&clouds=layers' : '')
 
 let commit = 'unknown'
 try {
@@ -139,6 +148,15 @@ try {
         r.drawnFrames = (r.drawnFrames ?? 0) + 1
       }
     })
+  if (opts.cloudOffset !== undefined)
+    await page.evaluate((offset) => {
+      const r = globalThis.game.renderer
+      const begin = r.gpu.begin.bind(r.gpu)
+      r.gpu.begin = () => {
+        r.cloudOffset.set(offset, offset * 0.35)
+        begin()
+      }
+    }, opts.cloudOffset)
   await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
@@ -162,6 +180,8 @@ try {
   await page.evaluate(() => globalThis.game.ui.close())
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
+  const skyViews = ['sky-clear', 'sky-fair', 'sky-cloudy', 'sky-dawn', 'sky-sunset', 'sky-wind']
+  const needCoast = !!opts.only && (want('coast') || skyViews.some(want))
   const spots = await page.evaluate(
     (findCoast) => {
       const g = globalThis.game
@@ -328,9 +348,10 @@ try {
           }
       return { coast, player, shore, oceanBeach, tree, house, stage, seaShore, museum }
     },
-    !!opts.only && want('coast'),
+    // Skip the beach search for the standard gallery.
+    needCoast,
   )
-  if (opts.only && want('coast') && !spots.coast) throw new Error('No open coastline on seed 7')
+  if (needCoast && !spots.coast) throw new Error('No open coastline on seed 7')
 
   const manifestShots = []
 
@@ -370,6 +391,13 @@ try {
                   wallFps: +(((r.drawnFrames - firstFrame) * 1000) / (performance.now() - wallStart)).toFixed(2),
                   drawnFps: +(((r.drawnFrames - firstFrame) * 1000) / (last - startTime)).toFixed(2),
                   orbit,
+                  cloudMode: fx.sky.cloudMode,
+                  cloudCover: r.cloudCover,
+                  cloudStrength: r.clouds,
+                  cloudDrift: r.cloudOffset?.toArray(),
+                  cloudActive: r.cloudLayer?.visible ?? false,
+                  cloudBase: r.cloudLayer?.view.uCloudBase.value ?? 0,
+                  cloudSlope: r.cloudLayer?.view.uCloudSlope.value.toArray(),
                   foliageLight: render.vegetation.foliageLight,
                   sceneReflections: render.water.sceneReflections,
                   camera: [r.iso.viewYaw, r.iso.viewPitch],
@@ -394,11 +422,42 @@ try {
                 stop()
               }
             },
-            Boolean(opts.orbit && ['coast', 'rays', 'leaves'].includes(name)),
+            Boolean(opts.orbit && ['coast', 'rays', 'leaves', ...skyViews].includes(name)),
           )
         : null
     if (metrics) {
       console.log(metrics)
+      if (opts.living && metrics.cloudMode && metrics.cloudMode !== (opts.without === 'clouds' ? 'off' : opts.layers ? 'layers' : 'volume'))
+        throw new Error('Cloud mode mismatch')
+      if (opts.living && opts.without !== 'clouds' && skyViews.includes(name) && !metrics.cloudActive) throw new Error('Cloud sky is missing')
+      if (name.startsWith('shop-night') && (metrics.cloudActive || metrics.cloudBase)) throw new Error('Clouds inside shop')
+      if (metrics.cloudMode && metrics.cloudMode !== 'off' && (name === 'sky-fair' || name === 'cloud-ground')) {
+        if (!metrics.cloudBase || !metrics.cloudStrength) throw new Error('Missing daytime cloud shadows')
+        // Read back only after the timed section. At midday the densest caps should
+        // occlude much more light than gaps, even allowing for the slanted sun.
+        metrics.cloudOcclusion = await page.evaluate(() => {
+          const r = globalThis.game.renderer
+          const tile = r.cloudLayer.tile
+          const pixels = new Uint8Array(tile.width * tile.height * 4)
+          r.renderer.readRenderTargetPixels(tile, 0, 0, tile.width, tile.height, pixels)
+          let dense = 0,
+            clear = 0,
+            caps = 0,
+            gaps = 0
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] > 160) {
+              dense += pixels[i + 1]
+              caps++
+            } else if (pixels[i] < 4) {
+              clear += pixels[i + 1]
+              gaps++
+            }
+          }
+          return { underCap: dense / (255 * caps), inGap: clear / (255 * gaps) }
+        })
+        const { underCap, inGap } = metrics.cloudOcclusion
+        if (!(underCap > inGap + 0.25)) throw new Error('Midday cloud and shadow tile mismatch')
+      }
       if (errors.length) throw new Error(errors.join('\n').slice(0, 3000))
       if (
         opts.living &&
@@ -501,6 +560,17 @@ try {
   }
 
   if (opts.only) {
+    if (skyViews.some(want)) {
+      const { pos, view } = spots.coast
+      const horizon = { pos, zoom: 2.5, month: 7, view: [view[0] + 180, 6, 0, 3.3, 0], wait: 8500 }
+      await snap('sky-clear', { ...horizon, hour: '12:30' })
+      await snap('sky-fair', { ...horizon, hour: '12:30', weather: 'fair' })
+      await snap('sky-cloudy', { ...horizon, hour: '12:30', weather: 'cloudy' })
+      await snap('sky-dawn', { ...horizon, hour: '06:40', weather: 'fair' })
+      await snap('sky-sunset', { ...horizon, hour: '17:30', weather: 'fair' })
+      await snap('sky-wind', { ...horizon, hour: '12:30', weather: 'windy' })
+    }
+    await snap('cloud-ground', { pos: spots.museum, hour: '12:30', month: 7, zoom: 1.8, weather: 'fair', wait: 8500 })
     const forest = ['forest', 'forest-close', 'rays', 'leaves'].some(want)
       ? await page.evaluate(() => {
           const g = globalThis.game

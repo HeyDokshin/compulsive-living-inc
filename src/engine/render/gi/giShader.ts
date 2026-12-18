@@ -1,4 +1,5 @@
-import { Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector2, Vector3 } from 'three'
+import { CLOUD_PROJECT, cloudUniforms } from '../cloudField'
+import { ShaderChunk, Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
 export const GI_RANGE = 1.5
@@ -21,8 +22,7 @@ export const giUniforms = {
   /** Sun colour × intensity × bounce strength × GI_RANGE: what one stored unit of bounce is worth. */
   uGISun: { value: new Color(0, 0, 0) },
   /** Shadows of passing clouds on the island: how dark (0 = none; rooms, icons), and where they have drifted (blocks). */
-  uClouds: { value: 0 },
-  uCloudAt: { value: new Vector2() },
+  ...cloudUniforms,
 }
 
 function emptyVolume(): Data3DTexture {
@@ -62,8 +62,7 @@ uniform vec3 uGIScale;
 uniform float uGIBias;
 uniform float uGISky;
 uniform vec3 uGISun;
-uniform float uClouds;
-uniform vec2 uCloudAt;
+${CLOUD_PROJECT}
 float cloudHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float cloudNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -72,11 +71,15 @@ float cloudNoise(vec2 p) {
 `
 
 /**
- * After `lights_fragment_begin`: the fill light (sky, hemisphere) scaled by how much sky the spot
+ * Extends `lights_fragment_begin`: the fill light (sky, hemisphere) scaled by how much sky the spot
  * sees, plus the sunlight bounced to it.
  */
 export const GI_FRAGMENT = `
-if (uClouds > 0.0) {
+float clSunLight = cloudLight(vGIWorld);
+// Attenuate only the directional light, before its BRDF and the custom water glints.
+// Point lights (including outdoor lamps at dusk) keep their full radiance.
+${ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', '$&\n directLight.color *= clSunLight;')}
+if (uCloudBase <= 0.0 && uClouds > 0.0) {
   // the sun dimmed where a cloud passes: broad soft shapes, drifting
   vec2 cp = vGIWorld.xz - uCloudAt;
   float cloud = cloudNoise(cp * 0.06) * 0.68 + cloudNoise(cp * 0.15 + 7.3) * 0.32;

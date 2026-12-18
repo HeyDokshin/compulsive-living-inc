@@ -145,7 +145,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('#include <project_vertex>', '#include <project_vertex>\n' + GI_VERTEX)
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
-        .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + GI_FRAGMENT)
+        .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
     }
     if (opts.flowUv) {
       shader.fragmentShader = shader.fragmentShader

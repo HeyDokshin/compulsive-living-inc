@@ -181,7 +181,7 @@ export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh'
           float rim = 1.0 - abs(dot(normal, geometryViewDir));
           float back = smoothstep(-0.2, 0.95, -dot(geometryViewDir, towardSun));
           vec3 scatterTint = sqrt(max(diffuseColor.rgb,vec3(0.0))) * vec3(1.0,0.98,0.55);
-          reflectedLight.indirectDiffuse += scatterTint * directionalLights[0].color * leafMask * uFoliageLight
+          reflectedLight.indirectDiffuse += scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
             * (0.05+back*0.32) * (through*0.75+rim*rim*0.65);
         }
         #endif`,

@@ -38,6 +38,8 @@ import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import { PostFX } from './PostFX'
+import { CloudLayer } from './CloudLayer'
+import { CLOUD_PERIOD } from './cloudField'
 import { HdrFX } from './HdrFX'
 import { GlassPass } from './GlassPass'
 import type { GlassView } from './glassShapes'
@@ -405,6 +407,11 @@ export class Renderer {
     const fx = this.cfg.fx
     const prevPipeline = this.pipeline
     this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
+    if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.scene)
+    else if (this.cloudLayer) {
+      this.cloudLayer.dispose()
+      this.cloudLayer = undefined
+    }
     const reflect = this.pipeline === 'hdr' && wa.reflections && wa.sceneReflections
     const water = this.island.roundWaterMaterial
     const defines = (water.defines ??= {})
@@ -596,6 +603,10 @@ export class Renderer {
   private lastFrame = { calls: 0, triangles: 0 }
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
+  cloudCover = 0
+  cloudGround = 8
+  readonly cloudOffset = giUniforms.uCloudAt.value
+  private cloudLayer?: CloudLayer
   /** How overcast the sky is (0…1): the colours are muted. */
   overcast = 0
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
@@ -662,7 +673,11 @@ export class Renderer {
     const at = giUniforms.uCloudAt.value
     const drift = ctx.dt * styleUniforms.uWind.value
     at.set(at.x + drift, at.y + drift * 0.35)
-    giUniforms.uClouds.value = outdoors ? this.clouds : 0
+    if (this.cloudLayer) {
+      at.x %= CLOUD_PERIOD
+      at.y %= CLOUD_PERIOD
+    }
+    giUniforms.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
@@ -678,6 +693,22 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
+    if (this.cloudLayer) {
+      if (onIsland && outdoors && this.scene.background instanceof Color) {
+        const sky = this.cfg.fx.sky
+        this.cloudLayer.draw(
+          this.renderer,
+          this.iso,
+          styleUniforms.uCurveDir.value,
+          this.cfg.style.curvature,
+          this.cloudGround + sky.cloudAltitude,
+          this.cloudCover,
+          this.lighting,
+          this.scene.background,
+          sky.cloudMode === 'layers',
+        )
+      } else this.cloudLayer.hide()
+    }
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.setIsland(onIsland)
       this.hdr.focus.copy(this.iso.target)
@@ -1068,6 +1099,7 @@ export class Renderer {
     this.hdr = null
     this.glass.dispose()
     liquidGlass.value = false
+    this.cloudLayer?.dispose()
     this.lighting.dispose()
     this.entityRenderer.dispose()
     this.detail?.dispose()
