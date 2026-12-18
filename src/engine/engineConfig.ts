@@ -464,6 +464,11 @@ export const EngineConfigSchema = z.object({
           start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
           range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
           /** Sun direction elevation (sin) where soft atmospheric shafts peak, span, minimum sun intensity, and strength. */
+          volume: z.boolean().default(false),
+          volumeDensity: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
+          volumeRadius: z.number().min(1).max(64).default(14),
+          lampScatter: z.number().min(0).max(0.1).default(0.013).meta({ step: 0.001 }),
+          volumePhase: z.number().min(0).max(0.8).default(0.28).meta({ step: 0.01 }),
           shaftElevation: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
           shaftElevationSpan: z.number().min(0.05).max(1).default(0.38).meta({ step: 0.01 }),
           shaftMinSun: z.number().min(0).max(2).default(0.25).meta({ step: 0.05 }),

@@ -678,3 +678,49 @@ describe('ground mist', () => {
     expect(haze.uniforms.get('mist')!.value).toBe(0)
   })
 })
+
+describe('experimental sun volume', () => {
+  it('leaves the base shader free of the march and its extra sampler', () => {
+    const effect = new HazeEffect()
+    expect(effect.getFragmentShader()).not.toContain('scatterSun')
+    expect(effect.uniforms.has('volumeDepth')).toBe(false)
+  })
+
+  it('binds the current raw depth only while available, including after a resize', async () => {
+    const { DirectionalLight, DepthTexture, WebGLRenderTarget, LessEqualCompare } = await import('three')
+    const sun = new DirectionalLight()
+    sun.castShadow = true
+    const effect = new HazeEffect(sun)
+    const depth = effect.uniforms.get('volumeDepth')!
+    effect.update()
+    expect(depth.value).toBeNull()
+    sun.shadow.map = new WebGLRenderTarget(16, 16)
+    sun.shadow.map.depthTexture = new DepthTexture(16, 16)
+    effect.update()
+    expect(depth.value).toBe(sun.shadow.map.depthTexture)
+    sun.shadow.map.depthTexture.compareFunction = LessEqualCompare
+    effect.update()
+    expect(depth.value).toBeNull()
+    sun.shadow.map.depthTexture = new DepthTexture(32, 32)
+    effect.update()
+    expect(depth.value).toBe(sun.shadow.map.depthTexture)
+    sun.castShadow = false
+    effect.update()
+    expect(depth.value).toBeNull()
+    sun.dispose()
+  })
+})
+
+it('clears the local scattering volume on room exit or when the light goes dark', async () => {
+  const { DirectionalLight, PointLight } = await import('three')
+  const effect = new HazeEffect(new DirectionalLight())
+  const lamp = new PointLight(0xffcc88, 1, 4)
+  const sphere = effect.uniforms.get('lampSphere')!.value
+  effect.setLamp(lamp, 0.01)
+  expect(sphere.w).toBe(2)
+  effect.setLamp(undefined, 0.01)
+  expect(sphere.w).toBe(0)
+  lamp.intensity = 0
+  effect.setLamp(lamp, 0.01)
+  expect(sphere.w).toBe(0)
+})

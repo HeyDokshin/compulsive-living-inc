@@ -411,8 +411,10 @@ function store(s: UserSettings): void {
 /** Push settings into the engine config (live). */
 export function applyUserSettings(game: Game, s = loadUserSettings()): void {
   try {
+    const level = resolveQuality(s, deviceInfo(game))
     game.config.setMany('engine', {
-      ...effectiveValues(resolveQuality(s, deviceInfo(game)), s.graphics ?? {}),
+      ...effectiveValues(level, s.graphics ?? {}),
+      'fx.haze.volume': level === 'ultra' && new URLSearchParams(globalThis.location?.search).get('volume') === '1',
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

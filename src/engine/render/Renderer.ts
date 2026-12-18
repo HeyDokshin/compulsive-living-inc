@@ -411,7 +411,7 @@ export class Renderer {
         this.postfx = null
       }
       if (!this.hdr) {
-        this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera)
+        this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera, this.sun)
         const w = this.container.clientWidth
         const h = this.container.clientHeight
         if (w > 0 && h > 0) this.hdr.setSize(w, h)

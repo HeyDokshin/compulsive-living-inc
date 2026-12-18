@@ -1,4 +1,14 @@
-import { Color, HalfFloatType, LinearFilter, Vector3, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import {
+  Color,
+  HalfFloatType,
+  LinearFilter,
+  Vector3,
+  type PointLight,
+  type DirectionalLight,
+  type PerspectiveCamera,
+  type Scene,
+  type WebGLRenderer,
+} from 'three'
 import {
   BloomEffect,
   EffectComposer,
@@ -70,6 +80,7 @@ export class HdrFX {
     renderer: WebGLRenderer,
     scene: Scene,
     private camera: PerspectiveCamera,
+    private sun?: DirectionalLight,
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -113,7 +124,7 @@ export class HdrFX {
       this.ao.setQualityMode(fx.ao.quality)
     }
 
-    const key = JSON.stringify([fx.smaa, fx.smaaPreset, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled])
+    const key = JSON.stringify([fx.smaa, fx.smaaPreset, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled, fx.haze.volume])
     if (key !== this.structure) {
       this.structure = key
       this.rebuild(fx)
@@ -125,6 +136,7 @@ export class HdrFX {
       this.bloom.mipmapBlurPass.radius = fx.bloom.radius
     }
     if (this.tone) this.tone.mode = TONE[fx.toneMapping]
+    this.haze?.setVolume(fx.haze.volumeDensity, fx.haze.volumeRadius, fx.haze.volumePhase)
     this.haze?.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     if (this.vignette) {
       this.vignette.darkness = fx.vignette.darkness
@@ -148,6 +160,10 @@ export class HdrFX {
   /** Soft directional sun shafts across the outdoor air (zero indoors or at night). */
   setSunShafts(r: number, g: number, b: number, dx: number, dy: number, strength: number, time: number): void {
     this.haze?.setSunShafts(r, g, b, dx, dy, this.hazeOn ? strength : 0, time)
+  }
+
+  setLamp(light?: PointLight): void {
+    if (this.cfg?.haze.volume) this.haze?.setLamp(light, this.cfg.haze.lampScatter)
   }
 
   /** Is there a pass for the mist to lie in? */
@@ -211,7 +227,7 @@ export class HdrFX {
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
     if (fx.haze.enabled) {
-      list.push((this.haze = new HazeEffect()))
+      list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     }
     if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))

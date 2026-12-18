@@ -1,10 +1,11 @@
 /**
  * Visual comparison shots (`npm run shots`, task 0.7 in docs/08-master-plan.md & HEY-90):
  * opens the built game (default: Medium shipping preset) and saves fixed-camera PNGs + manifest.json
- * for visual inspection against docs/concepts/. No assertions — purely for visual review.
+ * for visual inspection against docs/concepts/. Optional --measure checks runtime settings and records GPU and frame statistics.
  *
  * Usage:
  *   npm run build && npm run shots
+ *   node tools/shots.mjs --quality ultra --measure --volume --dpr 2 --only forest,shop-night
  *   node tools/shots.mjs --quality medium --out e2e-results/shots
  */
 import { chromium } from '@playwright/test'
@@ -25,6 +26,9 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--dist') opts.dist = argv[++i]
+    else if (a === '--volume') opts.volume = true
+    else if (a === '--dpr') opts.dpr = Number(argv[++i])
+    else if (a === '--measure') opts.measure = true
     else if (a === '--quality') opts.quality = argv[++i]
     else if (a === '--out') opts.out = argv[++i]
     else if (a === '--viewport') opts.viewport = argv[++i]
@@ -45,6 +49,8 @@ function parseArgs(argv) {
 }
 
 const opts = parseArgs(process.argv.slice(2))
+if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
+if (opts.volume && opts.quality !== 'ultra') throw new Error('--volume requires --quality ultra')
 const want = (name) => !opts.only || opts.only.has(name)
 const outDir = resolve(opts.out)
 mkdirSync(outDir, { recursive: true })
@@ -54,7 +60,7 @@ if (!existsSync(distHtml)) {
   console.error(`Build artifact not found: ${distHtml} — run \`npm run build\` first.`)
   process.exit(1)
 }
-const url = pathToFileURL(distHtml).href + '?test'
+const url = pathToFileURL(distHtml).href + (opts.volume ? '?test&volume=1' : '?test')
 
 let commit = 'unknown'
 try {
@@ -84,9 +90,14 @@ async function launch() {
 
 const browser = await launch()
 try {
-  const context = await browser.newContext({ viewport: { width: opts.width, height: opts.height } })
+  const context = await browser.newContext({ deviceScaleFactor: opts.dpr, viewport: { width: opts.width, height: opts.height } })
   const page = await context.newPage()
 
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && /shader|webgl/i.test(msg.text())) errors.push(msg.text())
+  })
   // Block external network requests (weather APIs) so shots are deterministic and instant.
   await page.route('**/*', (route) => {
     const u = route.request().url()
@@ -96,7 +107,18 @@ try {
   await page.addInitScript(() => {
     navigator.getGamepads = () => []
   })
-  await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false })), opts.quality)
+  await page.addInitScript(
+    ({ quality, measure }) =>
+      localStorage.setItem(
+        'cl-settings',
+        JSON.stringify({
+          quality,
+          showFps: false,
+          ...(measure && { dynamicResolution: false }),
+        }),
+      ),
+    { quality: opts.quality, measure: opts.measure },
+  )
 
   console.log(`[shots] boot ${opts.dist} (${opts.quality}, ${opts.width}x${opts.height})`)
   await page.goto(url)
@@ -266,6 +288,59 @@ try {
   const manifestShots = []
 
   async function recordShot(name, meta) {
+    const metrics =
+      opts.measure || opts.volume
+        ? await page.evaluate(async () => {
+            const {
+              renderer: r,
+              engineConfig: { fx, render },
+            } = globalThis.game
+            const stop = r.gpu.watch()
+            try {
+              const times = [],
+                gpu = []
+              let last
+              for (let i = 0; i < 80; ++i) {
+                const now = await new Promise(requestAnimationFrame)
+                if (i >= 20) {
+                  times.push(now - last)
+                  if (r.gpu.supported && r.gpu.gpuMs > 0) gpu.push(r.gpu.gpuMs)
+                }
+                last = now
+              }
+              const percentile = (a, p) => (a.length ? +a.sort((x, y) => x - y)[Math.floor(p * a.length)].toFixed(2) : null)
+              const haze = r.hdr?.haze?.uniforms
+              return {
+                ...r.canvasSize(),
+                renderer: r.gpuRendererInfo(),
+                memory: r.memoryStats(),
+                frameMedianMs: percentile(times, 0.5),
+                frameP95Ms: percentile(times, 0.95),
+                gpuMedianMs: percentile(gpu, 0.5),
+                dynamic: fx.dynamic.enabled,
+                shadow: r.sun.shadow.map?.width,
+                maxPixels: render.maxPixels,
+                fxSamples: r.hdr?.sceneTarget.samples,
+                smaa: fx.smaaPreset,
+                aoHalf: fx.ao.halfRes,
+                ao: fx.ao.quality,
+                lampRadius: haze?.get('lampSphere')?.value.w,
+                volume: fx.haze.volume,
+                ready: haze?.get('volumeReady')?.value,
+                strength: haze?.get('shaftStrength')?.value,
+              }
+            } finally {
+              stop()
+            }
+          })
+        : null
+    if (metrics) {
+      console.log(metrics)
+      if (errors.length) throw new Error(errors.join('\n').slice(0, 3000))
+      if (opts.quality === 'ultra' && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 4))
+        throw new Error('Ultra HDR settings not applied')
+      if (opts.volume && (!metrics.volume || (name.startsWith('shop-night') ? !metrics.lampRadius : !metrics.ready))) throw new Error('No volume shadow input')
+    }
     const file = resolve(outDir, `${name}.png`)
     let captured = false
     if (!meta.hud) {
@@ -294,7 +369,7 @@ try {
       const f = g.renderer.frameStats()
       return { calls: f.calls, triangles: f.triangles, pipeline: g.renderer.pipeline, renderScale: g.renderer.governor.scale }
     })
-    manifestShots.push({ name, file: `${name}.png`, ...meta, ...info })
+    manifestShots.push({ name, file: `${name}.png`, ...meta, ...info, ...metrics })
     console.log(`[shot] ${name}.png (${info.calls} calls, ${Math.round(info.triangles / 1000)}k tris)`)
   }
 
@@ -336,6 +411,42 @@ try {
     })
   }
 
+  if (opts.only) {
+    const forest =
+      want('forest') || want('forest-close')
+        ? await page.evaluate(() => {
+            const g = globalThis.game
+            const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
+            let best = 0,
+              pos
+            for (const t of trees) {
+              const x = Math.floor(t.x),
+                z = Math.floor(t.z) + 2
+              const y = g.world.surfaceY(x, z)
+              if (g.blockers.at(x, z) || g.world.getBlock(x, y - 1, z) !== 'core:grass') continue
+              const score = trees.filter((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 36).length
+              if (score > best) {
+                best = score
+                pos = { x: x + 0.5, y, z: z + 0.5 }
+              }
+            }
+            if (!pos) throw new Error('No forest landmark')
+            return pos
+          })
+        : null
+    const scenes = {
+      forest: { pos: forest, hour: '17:30', month: 5 },
+      grove: { pos: spots.tree, hour: '17:30', month: 5 },
+      village: { pos: spots.museum, hour: '17:30', month: 5 },
+      night: { pos: spots.stage, hour: '22:00', month: 7 },
+      rain: { pos: spots.seaShore, hour: '16:00', month: 5, weather: 'rain' },
+      snow: { pos: spots.museum, hour: '14:30', month: 1, weather: 'snowfall', hud: true },
+    }
+    for (const [name, scene] of Object.entries(scenes)) {
+      await snap(name, { ...scene, zoom: 2.6, wait: 9000 })
+      await snap(name + '-close', { ...scene, zoom: 4.8, wait: want(name) ? 1200 : 9000 })
+    }
+  }
   await snap('01-winter-closeup', { pos: spots.shore, hour: '17:00', month: 12, zoom: 5.0, hud: false, rotY: 0 })
   await snap('02-winter-hud', { pos: spots.shore, hour: '15:44', month: 12, zoom: 4.6, hud: true, rotY: 0 })
   await snap('03-spring-wide', { pos: spots.house, hour: '17:20', month: 4, zoom: 2.2, hud: false, rotY: 0 })
@@ -569,6 +680,33 @@ try {
     await at('15:30', '11-interior-shop-l5', true, { shopLevel: 5 })
     await at('21:30', '11-interior-shop-l5-night', true, { shopLevel: 5 })
     await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
+  }
+
+  if (opts.only && (want('shop-night') || want('shop-night-close'))) {
+    await cmd('weather clear')
+    await cmd('time 21:30')
+    await cmd('seasons 5')
+    await cmd('shop in')
+    await settle(1600, 'shop:room')
+    await page.evaluate(() => globalThis.game.ui.close())
+    for (const [name, zoom] of [
+      ['shop-night', 2],
+      ['shop-night-close', 4],
+    ]) {
+      if (!want(name)) continue
+      await page.evaluate((zoom) => {
+        const g = globalThis.game
+        const a = g.interiors.area('shop:room')
+        const p = [...g.entities.world.with('player', 'transform')][0].transform
+        const cam = g.renderer.iso
+        g.ui.cinema.value = true
+        cam.shot.target.set(a.x + Math.floor(a.w / 2), p.y + 1, a.z + Math.floor(a.d / 2))
+        Object.assign(cam.shot, { yaw: 45, pitch: g.engineConfig.camera.pitch, zoom, clip: 200 })
+        cam.cut(true, 0.05)
+      }, zoom)
+      await settle(1800, 'shop:room')
+      await recordShot(name, { scene: 'shop:room', hour: '21:30', month: 5, weather: 'clear', zoom, hud: false })
+    }
   }
 
   const manifest = {
