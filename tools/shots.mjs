@@ -543,19 +543,31 @@ try {
     await stand(false)
     await settle(1800, 'shop:room')
     await recordShot('11-interior-shop-hud', { ...meta, zoom: 4.6, hud: true })
-    await page.evaluate(() => {
-      const g = globalThis.game
-      const shop = g.services.get('shop:counter')
-      const pl = [...g.entities.world.with('player', 'transform')][0]
-      for (let n = shop.next(); n; n = shop.next()) {
-        g.services.get('economy:wallet').bells.value = n.bells
-        for (const it of n.items) g.services.get('items:inventory').add(pl, it.item, it.count, { quiet: true })
-        if (shop.upgrade(pl) !== 'ok') throw new Error(`shots: the shop stays at level ${shop.level()}`)
-      }
-    })
-    await stand(true)
-    await settle(1800, 'shop:room')
-    await recordShot('11-interior-shop-l5', { ...meta, zoom: 2, hud: false, shopLevel: 5 })
+    // the same at night, then by day and by night as it grows
+    const at = async (hour, name, whole, extra = {}) => {
+      await cmd(`time ${hour}`)
+      await stand(whole)
+      await settle(1800, 'shop:room')
+      await recordShot(name, { ...meta, hour, zoom: whole ? 2 : 4.6, hud: !whole, ...extra })
+    }
+    await at('21:30', '11-interior-shop-night', true)
+    await at('21:30', '11-interior-shop-night-hud', false)
+    const grow = (to) =>
+      page.evaluate((to) => {
+        const g = globalThis.game
+        const shop = g.services.get('shop:counter')
+        const pl = [...g.entities.world.with('player', 'transform')][0]
+        for (let n = shop.next(); n && n.level <= to; n = shop.next()) {
+          g.services.get('economy:wallet').bells.value = n.bells
+          for (const it of n.items) g.services.get('items:inventory').add(pl, it.item, it.count, { quiet: true })
+          if (shop.upgrade(pl) !== 'ok') throw new Error(`shots: the shop stays at level ${shop.level()}`)
+        }
+      }, to)
+    await grow(3)
+    await at('15:30', '11-interior-shop-l3', true, { shopLevel: 3 })
+    await grow(5)
+    await at('15:30', '11-interior-shop-l5', true, { shopLevel: 5 })
+    await at('21:30', '11-interior-shop-l5-night', true, { shopLevel: 5 })
     await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
