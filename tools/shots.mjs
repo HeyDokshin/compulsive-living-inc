@@ -239,6 +239,11 @@ try {
       ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
     }
 
+    const named = (name) => {
+      const e = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === name)
+      return e ? { x: e.transform.x, y: 0, z: e.transform.z + e.blocker.d / 2 + 1.2 } : { ...player }
+    }
+    const stall = named('Лавка Тоши')
     const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
     const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
 
@@ -291,7 +296,7 @@ try {
       return d > 60 ? -d : Math.min(24, around(x, z, 4, (a, b) => isWater(a, b) && !sea[a + b * sizeX])) - d * 0.1
     })
     const village = best((x, z) => -Math.abs(far(x, z, house) - 11) - far(x, z, museum) * -0.05)
-    return { player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village }
+    return { player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall }
   })
 
   const manifestShots = []
@@ -517,6 +522,33 @@ try {
       [1, 'january'],
     ])
       await snap(`${n}-${zone}-${when}`, { pos: spots[zone], hour: '15:30', month, zoom: 2.4, rotY: 0.4 })
+
+  // Fronts (HEY-83): the house at each of its sizes and the stall, in the golden hour and at night
+  for (const level of [1, 2, 3]) {
+    if (['golden', 'night', 'day'].some((t) => want(`40-house-${level}-${t}`))) await cmd(`house level ${level}`)
+    for (const [hour, t] of [
+      ['12:30', 'day'],
+      ['17:30', 'golden'],
+      ['21:30', 'night'],
+    ])
+      await snap(`40-house-${level}-${t}`, { pos: spots.house, hour, month: 5, zoom: 4, rotY: 0.4 })
+  }
+  await snap('41-stall-golden', { pos: spots.stall, hour: '17:30', month: 5, zoom: 4, rotY: 0.4 })
+  await snap('41-stall-night', { pos: spots.stall, hour: '21:30', month: 5, zoom: 4, rotY: 0.4 })
+  // …and the rooms of the house after dark
+  if (want('42-home-day') || want('42-home-night')) {
+    await cmd('house in')
+    for (const [hour, t] of [
+      ['15:30', 'day'],
+      ['21:30', 'night'],
+    ]) {
+      await cmd(`time ${hour}`)
+      await settle(1500, 'house:home')
+      if (want(`42-home-${t}`)) await recordShot(`42-home-${t}`, { scene: 'house:home', hour, month: 5, weather: 'clear', zoom: 4, hud: false })
+    }
+    await cmd('house out')
+    await settle(400)
+  }
 
   // The pair, standing and in mid-step
   for (const [name, speed] of [
