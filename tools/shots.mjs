@@ -265,7 +265,6 @@ try {
     }
     if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
 
-
     // The zones the pilot left out: the thickest of the forest, a lawn under a terrace, a river's bank, the village's edge.
     const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
     const free = (x, z) => w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:grass' && !blocked(x, z)
@@ -289,11 +288,23 @@ try {
     const forest = best((x, z) => trees.reduce((n, t) => n + (far(x, z, t) < 8 ? 1 : 0), 0) - far(x, z, house) * 0.001)
     const terrace = best((x, z) => {
       const y = w.surfaceY(x, z)
-      return Math.min(12, around(x, z - 3, 3, (a, b) => w.surfaceY(a, b) > y + 1)) - far(x, z, house) * 0.1
+      return (
+        Math.min(
+          12,
+          around(x, z - 3, 3, (a, b) => w.surfaceY(a, b) > y + 1),
+        ) -
+        far(x, z, house) * 0.1
+      )
     })
     const river = best((x, z) => {
       const d = far(x, z, museum)
-      return d > 60 ? -d : Math.min(24, around(x, z, 4, (a, b) => isWater(a, b) && !sea[a + b * sizeX])) - d * 0.1
+      return d > 60
+        ? -d
+        : Math.min(
+            24,
+            around(x, z, 4, (a, b) => isWater(a, b) && !sea[a + b * sizeX]),
+          ) -
+            d * 0.1
     })
     const village = best((x, z) => -Math.abs(far(x, z, house) - 11) - far(x, z, museum) * -0.05)
     return { player, shore, oceanBeach, tree, house, stage, seaShore, museum, forest, terrace, river, village, stall }

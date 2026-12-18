@@ -436,7 +436,12 @@ describe('shores drawn off their cells', () => {
   })
 
   it('meet the next chunk', () => {
-    const border = (cx: number) => new Set(points(cx, warped).filter(([x]) => Math.abs(x - 16.1667) < 0.3).map((q) => q.map((c) => c.toFixed(3)).join()))
+    const border = (cx: number) =>
+      new Set(
+        points(cx, warped)
+          .filter(([x]) => Math.abs(x - 16.1667) < 0.3)
+          .map((q) => q.map((c) => c.toFixed(3)).join()),
+      )
     const [a, b] = [border(0), border(1)]
     const both = [...a].filter((q) => b.has(q))
     expect(both.length).toBeGreaterThan(20)

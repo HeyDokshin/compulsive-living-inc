@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, commonKinds, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import {
+  cellsOf,
+  commonKinds,
+  growMeadow,
+  lawnEdges,
+  Kind,
+  kindOf,
+  STRIDE,
+  Took,
+  Top,
+  type MeadowGround,
+  type MeadowRules,
+} from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
