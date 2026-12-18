@@ -75,4 +75,49 @@
     { name: 'wingL', model: 'collection:damselfly_wing_l', pivot: [-1.0, 0, 6.5], at: [0.0, 2, 0.0] },
     { name: 'wingR', model: 'collection:damselfly_wing_r', pivot: [-1.0, 0, -0.5], at: [0.0, 2, 0.0] },
   ] },
+  { id: 'collection:red_admiral', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:red_admiral_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:red_admiral_wing_l', pivot: [5.0, 0, 7.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:red_admiral_wing_r', pivot: [5.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:mourning_cloak', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:mourning_cloak_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:mourning_cloak_wing_l', pivot: [5.0, 0, 7.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:mourning_cloak_wing_r', pivot: [5.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:apollo', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:apollo_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:apollo_wing_l', pivot: [5.0, 0, 8.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:apollo_wing_r', pivot: [5.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:orange_tip', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:orange_tip_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:orange_tip_wing_l', pivot: [5.0, 0, 6.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:orange_tip_wing_r', pivot: [5.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:six_spot_burnet', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:six_spot_burnet_body', pivot: [4.0, 0, 2.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:six_spot_burnet_wing_l', pivot: [6.0, 0, 6.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:six_spot_burnet_wing_r', pivot: [6.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:deaths_head_moth', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:deaths_head_moth_body', pivot: [6.0, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:deaths_head_moth_wing_l', pivot: [4.0, 0, 9.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:deaths_head_moth_wing_r', pivot: [4.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:lacewing', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:lacewing_body', pivot: [7.5, 0, 3.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:lacewing_wing_l', pivot: [6.5, 0, 8.5], at: [0.0, 1, 0.0] },
+    { name: 'wingR', model: 'collection:lacewing_wing_r', pivot: [6.5, 0, -0.5], at: [0.0, 1, 0.0] },
+  ] },
+  { id: 'collection:hoverfly', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:hoverfly_body', pivot: [4.5, 0, 1.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:hoverfly_wing_l', pivot: [1.5, 0, 5.5], at: [0.0, 2, 0.0] },
+    { name: 'wingR', model: 'collection:hoverfly_wing_r', pivot: [1.5, 0, -0.5], at: [0.0, 2, 0.0] },
+  ] },
+  { id: 'collection:antlion', scale: 0.0625, parts: [
+    { name: 'body', model: 'collection:antlion_body', pivot: [8.5, 0, 3.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:antlion_wing_l', pivot: [6.5, 0, 9.5], at: [0.0, 1, 0.0] },
+    { name: 'wingR', model: 'collection:antlion_wing_r', pivot: [6.5, 0, -0.5], at: [0.0, 1, 0.0] },
+  ] },
 ]

@@ -890,6 +890,383 @@ add_bug('expeditions:azure_ladybug', ladybug(), {'a': '#4a8ae8', 'k': '#1e2a3e',
 add_bug('expeditions:emerald_chafer', chafer(), {'a': '#3ac87a', 'b': '#228a52', 'c': '#a8f0c8', 'k': '#1e3a2a', 's': '#f0f8e8'})
 
 
+# ---------------------------------------------------------------------------------------------
+# stage 32: 24 fish and 16 insects, each with its own outline (references: docs/22-species-references.md)
+
+def curve(points):
+    """Piecewise-linear curve through (u, value) points."""
+    def at(u):
+        for (u0, v0), (u1, v1) in zip(points, points[1:]):
+            if u <= u1:
+                return v0 + (v1 - v0) * max(0.0, (u - u0) / (u1 - u0))
+        return points[-1][1]
+    return at
+
+
+class Shape:
+    """A fish seen from the side: the back and the belly are curves from the tail (0) to the nose (1),
+    the middle of the body is y = 0, z = 0. Fins are the palette's 'f' and 't' (a second colour), so shadows leave them out."""
+
+    def __init__(self, length, back, belly, wide, paint=None, shade=0.45):
+        self.g, self.L = Grid(), length
+        self.back, self.belly = curve(back), curve(belly)
+        for x in range(length):
+            u = (x + 0.5) / length
+            t, b = self.back(u), self.belly(u)
+            w = max(0.5, wide * min(1.0, 0.35 + 0.65 * (t + b) / (max(v for _, v in back) + max(v for _, v in belly))))
+            for y in range(-math.ceil(b), math.ceil(t) + 1):
+                h = t if y >= 0 else b
+                for z in range(-math.ceil(w), math.ceil(w) + 1):
+                    if (y / (h + 0.35)) ** 2 + (z / (w + 0.35)) ** 2 > 1:
+                        continue
+                    r = y / max(0.5, h)
+                    c = 'd' if r > shade else ('w' if r < -0.4 else 'b')
+                    self.g.set(x, y, z, (paint and paint(x, y, z, u, r)) or c)
+
+    def edge(self, x, up):
+        ys = [y for (xx, y, z) in self.g.v if xx == x and z == 0]
+        return (max(ys) if up else min(ys)) if ys else 0
+
+    def fin(self, x0, heights, up=True, lean=0.0, c='f'):
+        """A fin on the back or under the belly: a height per column, leaning back by `lean` per voxel."""
+        base = [self.edge(x0 + i, up) for i in range(len(heights))]
+        for i, h in enumerate(heights):
+            for k in range(1, h + 1):
+                y = base[i] + (k if up else -k)
+                out = y - min(base) if up else max(base) - y  # leaning by height, not by column: no gaps
+                self.g.set(math.floor(x0 + i - lean * out + 0.5), y, 0, c)
+        return self
+
+    def tips(self, c, *columns):
+        """Colour the lowest voxel of a column (the white edge of a fin)."""
+        for x in columns:
+            self.g.set(x, self.edge(x, False), 0, c)
+        return self
+
+    def side(self, x, y, n, back=1, drop=0, c='f', tall=1):
+        """A pair of fins standing out to the sides."""
+        w = max(z for (xx, yy, z) in self.g.v if xx == x and yy == y)
+        for i in range(1, n + 1):
+            for j in range(tall):
+                for s in (-1, 1):
+                    self.g.set(x - i * back - j, y - i * drop, s * (w + i), c)
+        return self
+
+    def tail(self, length, spread, kind='fork', c='f'):
+        for d in range(1, length + 1):
+            half = spread * (d / length) ** (0.7 if kind == 'round' else 1)
+            if kind == 'round' and d == length:
+                half *= 0.6
+            for y in range(-round(half), round(half) + 1):
+                if kind == 'fork' and d > length / 2 and abs(y) < half * 0.5:
+                    continue
+                if kind == 'moon' and abs(y) < half - 1.2:
+                    continue
+                self.g.set(-d, y, 0, c)
+        return self
+
+    def eye(self, x, y, c='e'):
+        zs = [z for (xx, yy, z) in self.g.v if xx == x and yy == y]
+        self.g.set(x, y, min(zs), c)
+        self.g.set(x, y, max(zs), c)
+        return self
+
+    def put(self, c, *cells):
+        for (x, y, z) in cells:
+            self.g.set(x, y, z, c)
+        return self
+
+
+def add_shape(name, shape, b, w, f, d, s='#ffffff', **more):
+    models.append(model(f'collection:{name}', shape.g, {'b': b, 'w': w, 'f': f, 'd': d, 's': s, 'e': FISH_EYE, **more}))
+
+
+SLIM = [(0, 0.8), (0.5, 1.6), (0.85, 1.3), (1, 0.5)]
+
+# --- batch 1: rivers ----------------------------------------------------------------------------
+add_shape('bleak', Shape(11, SLIM, [(0, 0.7), (0.5, 2.0), (0.85, 1.3), (1, 0.4)], 1, lambda x, y, z, u, r: 's' if y == 0 and u < 0.8 else None)
+          .fin(3, [1, 2], lean=0.5).fin(2, [1, 1, 1], up=False).tail(3, 2.6).eye(9, 0), '#cfdbe4', '#fbfdfe', '#b4c0c4', '#6f9a94', s='#eef6fa')
+add_shape('ide', Shape(13, [(0, 1), (0.5, 3), (0.85, 1.9), (1, 0.8)], [(0, 1), (0.5, 2.8), (0.85, 1.8), (1, 0.8)], 1.5, lambda x, y, z, u, r: 's' if abs(z) >= 1 and (x + 2 * y) % 4 == 0 and u < 0.78 else None)
+          .fin(5, [2, 3, 2], lean=0.4, c='t').fin(2, [1, 2, 1], up=False).fin(7, [1, 2], up=False).tail(3, 3.2, c='t').eye(11, 1), '#c9c096', '#f4f0dc', '#d8705a', '#7c7a50', s='#e6dfba', t='#a08a72')
+add_shape('chub', Shape(15, [(0, 1.1), (0.45, 2.2), (0.85, 2.1), (1, 1.3)], [(0, 1.1), (0.5, 2.2), (0.85, 1.9), (1, 1.1)], 2, lambda x, y, z, u, r: 'd' if abs(z) >= 1 and (x + y) % 3 == 0 and r > -0.4 and u < 0.78 else None, shade=0.6)
+          .fin(6, [2, 2, 1], lean=0.4, c='t').fin(3, [1, 2, 1], up=False).fin(8, [1, 2], up=False).tail(3, 2.8, c='t').eye(13, 1), '#aab08a', '#f2f0de', '#e0644a', '#6a7458', t='#4c5444')
+add_shape('grayling', Shape(14, [(0, 0.9), (0.55, 2.1), (0.85, 1.5), (1, 0.6)], [(0, 0.9), (0.5, 2), (0.85, 1.4), (1, 0.5)], 1.4, lambda x, y, z, u, r: 'k' if r > 0 and u > 0.5 and (x * 3 + y * 5) % 7 == 0 else None)
+          .fin(5, [3, 4, 5, 4, 4, 3], lean=0.5).fin(2, [1], c='t').fin(3, [1, 1], up=False).fin(7, [2, 1], up=False, lean=0.4).tail(3, 2.8, c='t').eye(12, 0), '#a9b6bc', '#eef2ee', '#b8506a', '#66727e', k='#38404c', t='#8a7c90')
+add_shape('zander', Shape(18, [(0, 1), (0.5, 2), (0.8, 1.6), (1, 0.4)], [(0, 1), (0.5, 1.7), (0.8, 1.4), (1, 0.5)], 1.5, lambda x, y, z, u, r: 's' if x % 4 < 2 and y >= 0 and u < 0.75 else None)
+          .fin(9, [2, 3, 3, 3, 2]).fin(4, [2, 2, 2, 1]).fin(4, [1, 2], up=False).fin(11, [1, 1], up=False).tail(3, 2.6).eye(15, 1, 'g'), '#b6b890', '#f3f1e2', '#8a8a66', '#7d8058', s='#5c6044', g='#e8ecc8')
+add_shape('burbot', Shape(19, [(0, 0.5), (0.4, 1.2), (0.8, 1.7), (1, 0.6)], [(0, 0.5), (0.4, 1.1), (0.75, 1.8), (1, 0.6)], 2, lambda x, y, z, u, r: 's' if r > -0.5 and h01(x // 2, y, z, 21) < 0.36 else None)
+          .fin(1, [1] * 9).fin(1, [1] * 8, up=False).fin(12, [1, 1]).side(13, 0, 2).tail(2, 1.6, 'round').eye(17, 1).put('w', (17, -2, 0), (17, -3, 0)), '#b49a5c', '#efe6c2', '#8c7844', '#8a7442', s='#5c4c2c')
+add_shape('gudgeon', Shape(11, [(0, 0.7), (0.55, 1.6), (0.85, 1.3), (1, 0.5)], [(0, 0.6), (0.6, 1.1), (1, 0.6)], 1.4, lambda x, y, z, u, r: 's' if y == 0 and x % 3 == 1 and u < 0.8 else None)
+          .fin(5, [2, 2, 1], lean=0.4).side(8, -1, 2).fin(3, [1], up=False).tail(2, 1.9).eye(9, 1).put('w', (10, -1, -1), (10, -1, 1), (10, -2, -1), (10, -2, 1)), '#b4aa8a', '#f1ecdc', '#c8bc98', '#847a5e', s='#4c5a6c')
+add_shape('arctic_char', Shape(16, [(0, 1), (0.5, 2.3), (0.85, 1.8), (1, 0.7)], [(0, 1), (0.5, 2.1), (0.85, 1.6), (1, 0.7)], 1.6, lambda x, y, z, u, r: 's' if abs(z) >= 1 and y >= 0 and h01(x, y, 0, 23) < 0.22 and u < 0.8 else None)
+          .fin(7, [2, 2, 1], lean=0.4, c='t').fin(3, [1], c='t').fin(4, [1, 2], up=False).fin(9, [1, 2], up=False).tips('i', 5, 10).tail(3, 2.8, c='t').eye(14, 1), '#6f8a86', '#f0683e', '#d85a3c', '#466460', s='#f6dcc4', i='#ffffff', t='#5c6e6a')
+
+# --- batch 2: rivers and ponds --------------------------------------------------------------------
+add_shape('rudd', Shape(12, [(0, 1), (0.5, 3.1), (0.85, 1.7), (1, 0.7)], [(0, 1), (0.5, 3), (0.85, 1.7), (1, 0.6)], 1.2, lambda x, y, z, u, r: 's' if abs(z) >= 1 and (x + y) % 3 == 0 and r > -0.4 and u < 0.8 else None)
+          .fin(3, [2, 3, 2], lean=0.5).fin(2, [2, 2, 1], up=False).fin(7, [2, 1], up=False, lean=0.4).tail(3, 3.2).eye(10, 1, 'g'), '#dcb45a', '#f8ecc4', '#e8452e', '#8a8242', s='#f0d080', g='#e88a2a')
+add_shape('stickleback', Shape(10, [(0, 0.4), (0.3, 0.8), (0.65, 1.6), (1, 0.5)], [(0, 0.4), (0.3, 0.8), (0.7, 1.4), (1, 0.4)], 1, lambda x, y, z, u, r: 's' if x % 2 and y >= 0 and u < 0.7 else None)
+          .fin(3, [1], c='t').fin(5, [2], c='t').fin(7, [2], c='t').fin(1, [1, 1]).fin(1, [1, 1], up=False).tail(2, 1.6, 'round').eye(8, 1, 'g'), '#8fb0a0', '#ec5a48', '#c4ccb4', '#4e7a78', s='#5a7f74', t='#e6ead6', g='#3ad0e8')
+add_shape('pumpkinseed', Shape(11, [(0, 1.1), (0.3, 3.2), (0.6, 3.9), (0.85, 2.4), (1, 0.8)], [(0, 1.1), (0.3, 3), (0.6, 3.6), (0.85, 2.2), (1, 0.7)], 1.3,
+          lambda x, y, z, u, r: 'k' if (x, y) in ((7, 1), (6, 1)) else 'r' if (x, y) == (5, 1) else 's' if (x * 2 + y * 3) % 5 == 0 else 'o' if r < -0.3 else None)
+          .fin(3, [2, 2, 2, 2, 1]).fin(2, [2, 2, 1], up=False).fin(7, [1, 2], up=False).side(6, -1, 2).tail(3, 2.8, 'round').eye(9, 1), '#7c9a5c', '#f4b44a', '#a8b45c', '#5a7a52', s='#4cb4d8', o='#f2a23c', k='#26303a', r='#e8402e')
+add_shape('grass_carp', Shape(18, [(0, 1.2), (0.45, 2.5), (0.85, 2), (1, 1)], [(0, 1.2), (0.45, 2.5), (0.85, 1.8), (1, 0.8)], 2, lambda x, y, z, u, r: 's' if (x + 2 * y) % 4 == 0 and r > -0.5 and u < 0.8 else None)
+          .fin(8, [2, 3, 2], lean=0.4).fin(3, [1, 2], up=False).fin(9, [2, 1], up=False, lean=0.4).side(13, -1, 2).tail(3, 3.4).eye(16, 0), '#b2aa74', '#efeacc', '#5c5a44', '#7c7a4e', s='#7a7248')
+add_shape('snakehead', Shape(20, [(0, 1), (0.5, 1.7), (0.8, 1.5), (1, 0.5)], [(0, 1), (0.5, 1.7), (0.85, 1.4), (1, 0.6)], 2, lambda x, y, z, u, r: 's' if r > -0.7 and (x // 3 + (1 if y > 0 else 0)) % 2 == 0 and u < 0.85 else None)
+          .fin(2, [2] * 12).fin(2, [1] * 8, up=False).side(14, -1, 2).tail(3, 2.2, 'round').eye(18, 1), '#a08c5e', '#e2d6b2', '#6e6040', '#7a6a44', s='#4a3c28')
+add_shape('longnose_gar', Shape(15, [(0, 1), (0.5, 1.4), (0.85, 1.2), (1, 0.6)], [(0, 1), (0.5, 1.4), (0.85, 1.1), (1, 0.5)], 1.4, lambda x, y, z, u, r: 's' if y <= 0 and (x * 5 + y * 3 + z) % 9 == 0 else None)
+          .fin(1, [2, 2, 1], lean=0.4).fin(1, [2, 2, 1], up=False, lean=0.4).fin(7, [1], up=False).tail(3, 2.2, 'round').eye(13, 0).put('b', *[(15 + i, 0, 0) for i in range(7)]).put('w', *[(15 + i, -1, 0) for i in range(6)]), '#a4a478', '#efe9d0', '#b88a4c', '#6c7250', s='#3c3c2c')
+add_shape('river_lamprey', Shape(21, [(0, 0.5), (0.5, 0.9), (1, 0.8)], [(0, 0.5), (0.5, 0.9), (1, 0.8)], 0.8)
+          .fin(1, [1, 1, 2, 2, 1, 1]).fin(9, [1, 1, 1]).tail(1, 1, 'round').eye(19, 0).put('k', *[(x, 0, z) for x in (12, 14, 16) for z in (-1, 1)]).put('r', (21, 0, 0), (21, -1, 0), (21, 1, 0)), '#8c8a66', '#e2dcc0', '#b0a67c', '#54583e', k='#34362a', r='#b8685a')
+add_shape('paddlefish', Shape(16, [(0, 0.9), (0.5, 1.9), (0.85, 2), (1, 0.9)], [(0, 0.8), (0.5, 1.8), (0.85, 1.6), (1, 0.5)], 2, lambda x, y, z, u, r: 's' if y > 0 and h01(x, y, z, 29) < 0.14 else None)
+          .fin(3, [3, 3, 2], lean=0.6).fin(3, [2, 2], up=False, lean=0.4).fin(7, [1, 1], up=False).side(11, -1, 2).tail(4, 3.6).eye(15, 0).put('d', *[(16 + i, 0, z) for i in range(9) for z in (-1, 0, 1) if not (i in (0, 8) and z)]), '#8794a0', '#e8ecec', '#6c7a88', '#5c6a78', s='#48545f')
+
+# --- batch 3: the sea ------------------------------------------------------------------------------
+def seahorse():
+    g = Grid()
+    for (y, x, r) in [(13, 4, 1.4), (12, 4, 1.5), (11, 3, 1.2), (10, 3, 1.4), (9, 4, 1.8), (8, 4, 2.1), (7, 4, 2.1), (6, 4, 1.8), (5, 3, 1.4), (4, 3, 1.0)]:
+        for dx in range(-2, 3):
+            for z in range(-1, 2):
+                if (dx / (r + 0.3)) ** 2 + (z / 1.4) ** 2 <= 1:
+                    g.set(x + dx, y, z, 'w' if dx >= 1 and 5 <= y <= 10 else ('d' if y % 2 else 'b'))
+    for (x, y) in [(2, 3), (2, 2), (2, 1), (3, 0), (4, 0), (5, 1), (4, 2)]:  # the curled tail
+        g.set(x, y, 0, 'd' if (x + y) % 2 else 'b')
+    for x in (6, 7, 8):  # snout
+        g.set(x, 12, 0, 'b')
+    for (x, y) in [(3, 15), (5, 15), (3, 14), (4, 14), (5, 14)]:  # crown
+        g.set(x, y, 0, 'd')
+    for y in (7, 8, 9):
+        g.set(1, y, 0, 'f')
+        g.set(0, y, 0, 'f')
+    g.set(5, 13, -1, 'e')
+    g.set(5, 13, 1, 'e')
+    return g
+
+
+def sunfish():
+    g = Grid()
+    for x in range(12):
+        for y in range(-5, 6):
+            r = math.hypot((x - 5.5) / 6.2, y / 5.2)
+            if r <= 1:
+                for z in range(-1, 2):
+                    if z == 0 or r < 0.82:
+                        g.set(x, y, z, 'd' if y > 2 else ('s' if h01(x, y, 0, 31) < 0.13 else ('w' if y < -2 else 'b')))
+    for i in range(6):  # the two tall fins at the back end
+        for k in range(3 if i < 3 else 2 if i < 5 else 1):
+            g.set(2 + k - i // 3, 5 + i, 0, 'f')
+            g.set(2 + k - i // 3, -5 - i, 0, 'f')
+    for y in range(-4, 5):  # the frill that stands in for a tail
+        g.set(-1, y, 0, 'f')
+        if y % 2 == 0 and abs(y) < 4:
+            g.set(-2, y, 0, 'f')
+    for s in (-2, 2):
+        g.set(7, 0, s, 'f')
+        g.set(6, 1, s, 'f')
+    g.set(9, 1, -1, 'e')
+    g.set(9, 1, 1, 'e')
+    return g
+
+
+models.append(model('collection:seahorse', seahorse(), {'b': '#d8943e', 'w': '#f2cf86', 'd': '#a8662c', 'f': '#f0d8a0', 'e': FISH_EYE}))
+models.append(model('collection:ocean_sunfish', sunfish(), {'b': '#9aa8b4', 'w': '#dfe6ea', 'd': '#667684', 's': '#c8d2d8', 'f': '#74848f', 'e': FISH_EYE}))
+add_shape('tub_gurnard', Shape(14, [(0, 0.7), (0.5, 1.6), (0.8, 2.3), (1, 0.7)], [(0, 0.7), (0.5, 1.3), (0.85, 1.4), (1, 0.8)], 1.8)
+          .fin(8, [2, 3, 2], lean=0.4).fin(2, [1, 1, 1, 1, 1]).fin(2, [1] * 5, up=False).side(10, -1, 5, back=1, c='p', tall=3).side(9, -1, 5, back=1, c='q', tall=1)
+          .put('w', (11, -2, -2), (11, -3, -2), (11, -2, 2), (11, -3, 2)).tail(3, 2.4).eye(11, 2), '#e07a4e', '#fbeadc', '#e8604a', '#b84e36', p='#3c78c8', q='#5cc8d0')
+add_shape('garfish', Shape(20, [(0, 0.6), (0.5, 1), (0.9, 0.9), (1, 0.4)], [(0, 0.6), (0.5, 1.1), (0.9, 0.9), (1, 0.5)], 0.9)
+          .fin(1, [1, 1, 2, 2], lean=0.3).fin(1, [1, 1, 2, 2], up=False, lean=0.3).tail(3, 2.3).eye(18, 0).put('d', *[(20 + i, 0, 0) for i in range(6)]).put('w', *[(20 + i, -1, 0) for i in range(7)]), '#8cc4c4', '#f6fafa', '#6a9c9e', '#2c7a82')
+add_shape('john_dory', Shape(11, [(0, 0.9), (0.3, 3.2), (0.6, 4), (0.85, 2.8), (1, 1)], [(0, 0.9), (0.3, 3), (0.6, 3.9), (0.85, 2.6), (1, 0.8)], 1,
+          lambda x, y, z, u, r: 'k' if math.hypot(x - 5, y) < 1.3 else 'i' if math.hypot(x - 5, y) < 2.2 else 's' if (y + x // 4) % 3 == 0 else None)
+          .fin(4, [5, 6, 5, 4], lean=0.6).fin(1, [1, 1, 1]).fin(1, [1, 1, 2, 2], up=False).fin(7, [3, 2], up=False, lean=0.5).tail(3, 2, 'round').eye(9, 2), '#b4a24e', '#d8cc8c', '#8c8048', '#7e7238', s='#d6c878', k='#2a2a2a', i='#f0e8c0')
+add_shape('lionfish', Shape(11, [(0, 0.9), (0.5, 2.2), (0.8, 2), (1, 0.8)], [(0, 0.9), (0.5, 2), (0.8, 1.7), (1, 0.7)], 1.5, lambda x, y, z, u, r: 's' if x % 2 == 0 else 'b')
+          .put('f', *[(x - k // 2, 2 + k, 0) for x in (4, 6, 8) for k in range(1, 6)]).put('s', *[(x - 1, 5, 0) for x in (4, 6, 8)])
+          .put('f', *[(7 - i - a, a - 1, s * (2 + i)) for i in range(5) for a in (-1, 1, 3) for s in (-1, 1)]).put('s', *[(5 - a, a - 1, s * 4) for a in (-1, 1, 3) for s in (-1, 1)])
+          .fin(2, [2, 2], up=False).fin(1, [2, 2]).tail(3, 2.4, 'round').eye(9, 1).put('b', (9, 3, 1), (9, 3, -1)), '#b4402e', '#fbeadc', '#c8583e', '#8c2e24', s='#fff4e6')
+add_shape('blue_tang', Shape(12, [(0, 0.9), (0.3, 2.9), (0.6, 3.3), (0.85, 2.2), (1, 0.8)], [(0, 0.9), (0.3, 2.7), (0.6, 3.1), (0.85, 1.9), (1, 0.6)], 1.1,
+          lambda x, y, z, u, r: 'f' if x == 0 else 'b' if (0 < y < 2 and 4 <= x <= 6) else 'k' if (y == 2 and x < 9) or (x in (2, 3) and 0 <= y < 3) or (y == 0 and 3 <= x <= 7) else 'b', shade=2)
+          .fin(2, [1] * 8, c='t').fin(2, [1] * 7, up=False, c='t').side(8, -1, 2).tail(3, 2.8).eye(10, 1, 'i'), '#2c62e0', '#4c80f0', '#ffd42e', '#2c62e0', k='#1c1e3a', i='#f4f6ff', t='#1e3ea0')
+add_shape('swordfish', Shape(19, [(0, 0.7), (0.5, 2), (0.8, 2.3), (1, 0.6)], [(0, 0.6), (0.5, 1.9), (0.8, 1.9), (1, 0.6)], 2)
+          .fin(11, [2, 4, 5, 3], lean=0.7).fin(2, [1]).fin(4, [2, 2], up=False, lean=0.5).side(13, -1, 4).tail(4, 4.4, 'moon').eye(17, 0, 'g').put('d', *[(19 + i, 0, 0) for i in range(9)], *[(19 + i, 0, z) for i in range(3) for z in (-1, 1)]), '#6c7f9c', '#e6ebf0', '#3c4c6a', '#37476a', g='#3a78c0')
+
+
+# --- batch 4: wings --------------------------------------------------------------------------------
+def lepid(fore, hind, paint, body=(1, 8), thick=0, stripes=False, clubs=False):
+    """Wings from two ellipses a side (cx, cz, rx, rz, lean: how far they sweep back along z);
+    paint(x, |z|, edge, is the cell in the forewing) → palette character."""
+    g = Grid()
+    inside = lambda w, x, z: ((x + 0.5 - w[0] + w[4] * (z + 0.5)) / w[2]) ** 2 + ((z + 0.5 - w[1]) / w[3]) ** 2 <= 1
+    cells = {(x, z): inside(fore, x, z) for x in range(-8, 14) for z in range(1, 11) if inside(fore, x, z) or inside(hind, x, z)}
+    for (x, z), front in cells.items():
+        edge = any((x + dx, z + dz) not in cells and z + dz != 0 for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        for s in (-1, 1):
+            g.set(x, 2 if z >= 4 else 1, s * z, paint(x, z, edge, front))
+    for x in range(*body):
+        c = 'y' if stripes and x % 2 == 0 and x < body[1] - 3 else 'k'
+        g.set(x, 1, 0, c)
+        for k in range(1, thick + 1):
+            g.set(x, 1 + k, 0, c)
+    head = body[1]
+    g.set(head, 2, 0, 'k')
+    for s in (-1, 1):
+        g.set(head + 1, 3, s, 'k')
+        if clubs:
+            g.set(head + 2, 4, s * 2, 'k')
+    return g
+
+
+def put_all(g, c, *cells):
+    for cell in cells:
+        g.set(*cell, c)
+    return g
+
+
+FORE, HIND = (6.0, 4.0, 2.5, 4.0, 0), (2.4, 3.2, 2.5, 3.0, 0)
+LEPID = set('abcorsuw')
+
+add_bug('red_admiral', lepid(FORE, HIND, lambda x, z, edge, front: ('w' if z >= 6 and x >= 6 else 'r' if abs(x - 10 + z) <= 1 and 2 <= z <= 6 else 'a') if front else ('r' if edge and x <= 2 else 'a')),
+        {'a': '#342a2e', 'r': '#f4622c', 'w': '#ffffff', 'k': '#4a3c38'}, wings=LEPID)
+add_bug('mourning_cloak', lepid(FORE, HIND, lambda x, z, edge, front: 'b' if edge and (z >= 5 or x <= 1) else 'u' if (z in (5, 6) or x == 1) and (x + z) % 2 else 'a'),
+        {'a': '#6e2430', 'b': '#f8e8b0', 'u': '#5a8cf0', 'k': '#3e2428'}, wings=LEPID)
+add_bug('apollo', lepid((6.2, 4.4, 2.5, 4.4, 0), (2.2, 3.4, 2.6, 3.3, 0), lambda x, z, edge, front: ('s' if (x, z) in ((7, 3), (6, 3), (7, 5), (6, 6)) else 'b' if z >= 7 else 'a') if front else ('r' if (x, z) in ((2, 4), (1, 4), (2, 5), (1, 5)) else 's' if (x, z) in ((3, 4), (0, 4), (3, 2)) else 'a')),
+        {'a': '#fbfbf2', 'b': '#c4ccd0', 's': '#2e3036', 'r': '#f0382e', 'k': '#6a6660'}, wings=LEPID)
+add_bug('orange_tip', lepid((5.8, 3.6, 2.4, 3.6, 0), (2.5, 2.9, 2.3, 2.7, 0), lambda x, z, edge, front: ('s' if edge and z >= 6 else 'o' if z >= 4 else 'a') if front else ('b' if edge else 'a')),
+        {'a': '#ffffff', 'b': '#dfe8cc', 'o': '#ff9420', 's': '#5a4a44', 'k': '#5a5c60'}, wings=LEPID)
+add_bug('six_spot_burnet', lepid((5.0, 3.6, 1.9, 3.6, 0.75), (2.4, 2.2, 1.6, 2.1, 0.5), lambda x, z, edge, front: ('r' if z % 2 == 0 and not edge else 'a') if front else 'r', thick=1, clubs=True),
+        {'a': '#1f4a48', 'r': '#ee2c34', 'k': '#20282e'}, wings=LEPID)
+deaths_head = lepid((6.2, 5.2, 2.2, 5.2, 0.35), (2.4, 3.2, 2.0, 3.0, 0.2), lambda x, z, edge, front: ('b' if h01(x, 0, z, 37) < 0.3 else 'a') if front else ('a' if z == 3 or (edge and z >= 5) else 'o'), body=(-2, 8), thick=2, stripes=True)
+add_bug('deaths_head_moth', put_all(deaths_head, 'y', (5, 3, 0), (6, 3, 0), (6, 4, 0)), {'a': '#40302a', 'b': '#8a6a48', 'o': '#f2b434', 'y': '#f4d070', 'k': '#342a28'}, wings=LEPID)
+
+
+def lacewing(long=9, spots=False, abdomen=8):
+    """Slim body, two pairs of long oval wings meeting over the back, long feelers."""
+    g = Grid()
+    for x in range(-abdomen + 5, 7):
+        g.set(x, 1, 0, 'b' if x % 3 == 0 else 'a')
+    g.set(5, 2, 0, 'a')
+    g.set(7, 1, 0, 'a')
+    for s in (-1, 1):
+        g.set(7, 2, s, 'e')
+        for i in range(1, 4 if spots else 5):
+            g.set(7 + i, 2 + i // 3, s * (1 + i // 2), 'b')
+        if spots:
+            g.set(11, 3, s * 3, 'a')
+        for (x0, lean) in ((5, 0.35), (3, 0.7)):
+            for z in range(1, long):
+                half = 1.1 * math.sin(math.pi * min(1, (z + 1) / long)) + 0.3
+                for x in range(-9, 8):
+                    if abs(x - x0 + z * lean) <= half:
+                        g.set(x, 3 if x0 == 5 else 2, s * z, 's' if spots and (x * 3 + z * 2) % 7 == 0 else 'g')
+    return g
+
+
+def hoverfly():
+    """One pair of wings, a flat banded abdomen, big red-brown eyes."""
+    g = Grid()
+    for x in range(0, 6):
+        for z in (-1, 0, 1):
+            if x == 0 and z:
+                continue
+            g.set(x, 1, z, 'k' if x % 2 == 0 else 'a')
+            if 1 <= x <= 4 and z == 0:
+                g.set(x, 2, z, 'k' if x % 2 == 0 else 'a')
+    ellipsoid(g, 7, 2, 0.5, 1.4, 1.3, 1.4, 'b')
+    for z in (-1, 0, 1):
+        g.set(8, 2, z, 'e' if z else 'a')
+        g.set(8, 1, z, 'e' if z else 'a')
+    for s in (-1, 1):
+        for z in range(1, 6):
+            for x in range(6 - z // 2 - (1 if 2 <= z <= 4 else 0), 7 - z // 2):
+                g.set(x, 3, s * z, 'g')
+    return g
+
+
+add_bug('lacewing', lacewing(), {'a': '#9ee86a', 'b': '#7cc850', 'e': '#f4c83a', 'g': '#e4fbe0'}, wings=set('g'))
+add_bug('hoverfly', hoverfly(), {'a': '#ffb936', 'k': '#3a2e2a', 'b': '#8a7440', 'e': '#8c3226', 'g': '#eef4fa'}, wings=WINGS['glass'])
+add_bug('antlion', lacewing(long=10, spots=True, abdomen=10), {'a': '#8a7c6c', 'b': '#5c5048', 'e': '#2c2626', 'g': '#f0ece0', 's': '#8a7460'}, wings=set('gs'))
+
+
+# --- batch 5: shells, legs and feelers ---------------------------------------------------------------
+def beetle(L, T, H, paint, head=2, legs=2, leg='l', feelers=3):
+    """A shell (paint(x, y, z from the middle)), a head, six legs reaching `legs` out, feelers."""
+    g = Grid()
+    ellipsoid(g, L / 2, 1, 0.5, L / 2, H, T / 2, lambda x, y, z: paint(x, y, z), only_top=True)
+    top = max(1, int(H * 0.5))
+    ellipsoid(g, L + head / 2 - 0.3, 1.5, 0.5, head / 2 + 0.6, 1.1, T / 4 + 0.6, 'b')
+    for s in (-1, 1):
+        g.set(L + head - 1, 1 + top // 2, s, 'e')
+        for (x, lean) in ((int(L * 0.25), -1), (int(L * 0.55), 0), (int(L * 0.85), 1)):
+            edge = max([abs(z) for (xx, y, z) in g.v if xx == x and z * s >= 0] or [1])
+            for i in range(1, legs + 1):
+                g.set(x + lean * (i // 2), 1 if i == 1 else 0, s * (edge + i), leg)
+        for i in range(feelers):
+            g.set(L + head + i, 2 + i // 2, s * (1 + i // 2), leg)
+    return g
+
+
+def rosalia():
+    g = beetle(10, 4, 2.4, lambda x, y, z: 'k' if x in (2, 3, 6, 7) and abs(z) <= 1 or x == 9 else 'a', legs=3, feelers=0)
+    for s in (-1, 1):  # feelers longer than the body, banded, swept back
+        for i, (x, y, z) in enumerate([(12, 2, 2), (12, 3, 3), (11, 3, 4), (10, 3, 5), (9, 3, 5), (8, 3, 6), (7, 3, 6), (6, 3, 6), (5, 3, 7), (4, 3, 7), (3, 3, 7), (2, 3, 7)]):
+            g.set(x, y, s * z, 'k' if i % 3 == 2 else 'a')
+    return g
+
+
+def earwig():
+    g = Grid()
+    for x in range(0, 11):
+        for z in (-1, 0, 1):
+            if x in (0, 10) and z:
+                continue
+            g.set(x, 1, z, 'b' if x < 5 and x % 2 else ('c' if 6 <= x <= 8 else 'a'))
+            if 2 <= x <= 8 and z == 0:
+                g.set(x, 2, z, 'a')
+    for s in (-1, 1):
+        for (x, z) in [(-1, 1), (-2, 2), (-3, 2), (-4, 1)]:  # the pincers
+            g.set(x, 1, s * z, 'p')
+        g.set(10, 2, s, 'e')
+        for i in range(1, 5):
+            g.set(10 + i, 1 + i // 2, s * (1 + i // 3), 'c')
+        for x in (5, 7, 9):
+            g.set(x, 1, s * 2, 'c')
+            g.set(x, 0, s * 3, 'c')
+    return g
+
+
+def stick():
+    g = Grid()
+    for x in range(0, 18):
+        g.set(x, 2, 0, 'b' if x % 5 == 0 else 'a')
+    g.set(18, 3, 0, 'a')
+    for s in (-1, 1):
+        g.set(18, 3, s, 'e')
+        for (x, lean) in ((6, -1), (11, -1), (16, 1)):
+            for i in range(1, 6):
+                g.set(x + lean * (i // 2), (2, 3, 2, 1, 0)[i - 1], s * i, 'b')
+        g.set(19, 4, s, 'b')
+        g.set(20, 4, s, 'b')
+    return g
+
+
+def diver():
+    g = beetle(10, 7, 3, lambda x, y, z: 'c' if abs(z) >= 3 or y <= 1 and abs(z) >= 2 else 'a', head=2, legs=0, feelers=2)
+    for s in (-1, 1):  # the hind legs are oars
+        for i in range(1, 6):
+            g.set(4 - i // 2, 1, s * (3 + i), 'l')
+            if i >= 3:
+                g.set(3 - i // 2, 1, s * (3 + i), 'l')
+        for (x, z) in ((7, 3), (8, 4), (9, 5)):
+            g.set(x, 1, s * z, 'l')
+    return g
+
+
+add_bug('rosalia_longicorn', rosalia(), {'a': '#8cb4d8', 'b': '#6c94bc', 'k': '#20242e', 'e': '#20242e', 'l': '#7aa2c8'})
+add_bug('golden_ground_beetle', beetle(10, 5, 3, lambda x, y, z: 'd' if abs(z) == 1 and x < 8 else 'c' if x >= 8 else 'a', legs=3), {'a': '#5cc83e', 'd': '#2e8a34', 'c': '#d89a3a', 'b': '#b8803a', 'e': '#2a2a22', 'l': '#e0683a'})
+add_bug('tiger_beetle', put_all(beetle(8, 5, 2.4, lambda x, y, z: 's' if (x, abs(z)) in ((2, 1), (4, 2), (6, 2), (1, 1)) else 'a', head=3, legs=4), 'j', (12, 1, -1), (12, 1, 1), (12, 1, 0)), {'a': '#2eb858', 's': '#fff6d8', 'b': '#2a9a5c', 'e': '#2c2424', 'l': '#c0643c', 'j': '#f4ead0'})
+add_bug('dor_beetle', beetle(8, 7, 4, lambda x, y, z: 'c' if h01(x, y, z, 41) < 0.12 else 'd' if z % 2 and x < 6 else 'a', legs=2, feelers=1), {'a': '#2b2e40', 'd': '#1d1f2c', 'c': '#5a64a8', 'b': '#242634', 'e': '#12131c', 'l': '#2e2c44'})
+add_bug('earwig', earwig(), {'a': '#8c4a28', 'b': '#6a341e', 'c': '#d8a04e', 'p': '#c4742e', 'e': '#2a1c16'})
+add_bug('stick_insect', stick(), {'a': '#9cc468', 'b': '#78a04a', 'e': '#3a4424'})
+add_bug('diving_beetle', diver(), {'a': '#3e4a32', 'c': '#e8c04a', 'b': '#36402c', 'e': '#1c2018', 'l': '#b88c3a'})
+
+
 def dump(ms):
     lines = ['// Generated by tools/models/collection.py — edit the generator, not this file.', '[']
     for m in ms:
