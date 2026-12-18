@@ -461,6 +461,27 @@ export function kindOf(tint: number, n: number, few: number, at: number, seed: n
   return (Math.floor(hash(at, 0, 190, seed) * n) + Math.min(few - 1, Math.floor(tint * few))) % n
 }
 
+/**
+ * In place of `kindOf` where patches should run on from one region into the next: each region keeps the `few` kinds
+ * most of its plants are of, and the rest become the nearest of those. `counts`: plants per region and kind
+ * (region · n + kind); returns the kind drawn for each.
+ */
+export function commonKinds(counts: Int32Array, n: number, few: number): Int32Array {
+  const to = new Int32Array(counts.length)
+  const kept: number[] = []
+  for (let r = 0; r < counts.length; r += n) {
+    kept.length = 0
+    while (kept.length < Math.min(few, n)) {
+      let best = -1
+      for (let k = 0; k < n; k++) if (!kept.includes(k) && (best < 0 || counts[r + k]! > counts[r + best]!)) best = k
+      if (kept.length && !counts[r + best]!) break
+      kept.push(best)
+    }
+    for (let k = 0; k < n; k++) to[r + k] = kept.reduce((a, b) => (Math.abs(b - k) < Math.abs(a - k) ? b : a))
+  }
+  return to
+}
+
 /** What stands in each cell (`Took` flags; a shell counts as a stone), so it can be taken. Reuses `out` when it fits. */
 export function cellsOf(m: Meadow, sizeX: number, sizeZ: number, out?: Uint8Array): Uint8Array {
   const n = sizeX * sizeZ

@@ -25,6 +25,8 @@ export interface LandParams {
   /** Shores: the edge sinks this far, and the bed runs out this far per block down. */
   shoreDrop: number
   shoreLean: number
+  /** How far (blocks) a shore is drawn off its cells: corners rounder, straight sides winding; none by default. */
+  shoreWarp?: number
   /** Soft swells of the ground (`swell.ts`): how high (blocks) and how many per block; none by default. */
   swell?: number
   swellScale?: number
@@ -72,6 +74,10 @@ const PIT_DEPTH = 1
 const PIT_REACH = 2
 /** What lies on a pit's edge (snow, worn earth) hangs down into it this many times shorter than over a bank. */
 const PIT_SHORT = 2.5
+/** Cells this near (blocks) have a say in which way a shore faces; with the half block samples reach out, within `LAND_PAD`. */
+const SHORE_SAY = 2
+/** Land reaches out into the corners of the water this many times further than it draws back (nobody walks there). */
+const SHORE_FILL = 1.8
 /** Shores' edges bend over this far (blocks). */
 const SHORE_WIDTH = 0.48
 
@@ -102,6 +108,18 @@ class Out {
       index: new Uint32Array(this.index),
     }
   }
+}
+
+/** Where the outline runs between two samples: the vertices there, the way out, and the shore seen softly (`softAt`). */
+interface Crossing {
+  top: number
+  wall: number
+  x: number
+  z: number
+  nx: number
+  nz: number
+  under: boolean
+  soft: { nx: number; nz: number; dx: number; dz: number }
 }
 
 export function meshLand(input: LandInput): MeshOutput {
@@ -267,6 +285,57 @@ export function meshLand(input: LandInput): MeshOutput {
         surfOf[i] = y + 1 - LIQUID_INSET
         break
       }
+  /**
+   * The shore at a point, seen softly: which way the water lies (a unit vector times how sure that is, 0…1), and how far
+   * the shore is drawn off its cells there. A function of the place alone: layers and chunks agree.
+   */
+  const soft = { nx: 0, nz: 0, dx: 0, dz: 0 }
+  const shoreWarp = p.shoreWarp ?? 0
+  // per cell: is there both land and water near enough to matter (0 — not asked yet, 1 — no, 2 — yes)?
+  const coast = new Uint8Array(LAYER)
+  const coastAt = (cx: number, cz: number): boolean => {
+    const i = cx + pad + (cz + pad) * PX
+    if (cx < -pad || cz < -pad || cx >= sx + pad || cz >= sz + pad) return true
+    if (coast[i]) return coast[i] === 2
+    let has = 0
+    for (let z = Math.max(-pad, cz - SHORE_SAY); z <= Math.min(sz + pad - 1, cz + SHORE_SAY); z++)
+      for (let x = Math.max(-pad, cx - SHORE_SAY); x <= Math.min(sx + pad - 1, cx + SHORE_SAY); x++) has |= surfOf[x + pad + (z + pad) * PX]! >= 0 ? 2 : 1
+    coast[i] = has === 3 ? 2 : 1
+    return has === 3
+  }
+  const softAt = (px: number, pz: number): void => {
+    soft.nx = soft.nz = soft.dx = soft.dz = 0
+    if (!coastAt(Math.floor(px), Math.floor(pz))) return
+    let sum = 0
+    let sea = 0
+    let gx = 0
+    let gz = 0
+    const cx = Math.floor(px)
+    const cz = Math.floor(pz)
+    for (let z = cz - SHORE_SAY; z <= cz + SHORE_SAY; z++)
+      for (let x = cx - SHORE_SAY; x <= cx + SHORE_SAY; x++) {
+        const ex = x + 0.5 - px
+        const ez = z + 0.5 - pz
+        const w = 1 - (ex * ex + ez * ez) / (SHORE_SAY * SHORE_SAY)
+        if (w <= 0 || x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
+        const in_ = surfOf[x + pad + (z + pad) * PX]! >= 0 ? 1 : 0
+        const ww = w * w
+        sum += ww
+        sea += ww * in_
+        gx += ww * ex * (2 * in_ - 1)
+        gz += ww * ez * (2 * in_ - 1)
+      }
+    const share = sea / sum
+    const l = Math.hypot(gx, gz) || 1
+    // (none of it in the open water or inland)
+    const sure = Math.min(1, share * (1 - share) * 8) * Math.min(1, (l / sum) * 3)
+    soft.nx = (gx / l) * sure
+    soft.nz = (gz / l) * sure
+    const wind = valueNoise((ox + px) * 0.55, (oz + pz) * 0.55, 131) - 0.5
+    const by = shoreWarp * Math.max(-1, Math.min(SHORE_FILL, (0.5 - share) * 7 + wind * 1.6))
+    soft.dx = soft.nx * by
+    soft.dz = soft.nz * by
+  }
   const wet = { under: 0, near: 0 }
   /**
    * How deep under water a point is (negative: how far above it, so that between two points it passes 0
@@ -378,7 +447,7 @@ export function meshLand(input: LandInput): MeshOutput {
   const crossX = new Int32Array(NX * NZ)
   const crossZ = new Int32Array(NX * NZ)
   // each crossing: its top vertex, the first vertex of its column down the bank, and whether the bank goes on up
-  const crossings: Array<{ top: number; wall: number; x: number; z: number; nx: number; nz: number; under: boolean }> = []
+  const crossings: Crossing[] = []
   const coord = (c: number) => (c + 0.5) / k
   const e: Edge = { d: 0, nx: 0, nz: 0 }
   const measure = (m: Uint8Array, px: number, pz: number): Edge => {
@@ -447,7 +516,14 @@ export function meshLand(input: LandInput): MeshOutput {
 
   /** A point of the bank below a crossing of layer y at height h, after `runAt` there: where it lies and faces. */
   const at0 = { x: 0, h: 0, z: 0, down: 0, nx: 0, ny: 0, nz: 0 }
-  const face = (c: { x: number; z: number; nx: number; nz: number; under: boolean }, y: number, h: number): void => {
+  const face = (c: Crossing, y: number, h: number): void => {
+    // a shore's bed faces the water as a whole, not cell by cell (else it folds at every one)
+    const sure = Math.hypot(c.soft.nx, c.soft.nz) * run.shore
+    let fx = c.nx + (c.soft.nx - c.nx) * sure
+    let fz = c.nz + (c.soft.nz - c.nz) * sure
+    const fl = Math.hypot(fx, fz) || 1
+    fx /= fl
+    fz /= fl
     const lip = h === y + 1 && !c.under
     // the lip: right at the outline, rounded over
     const o = lip ? 0 : outAt(h)
@@ -455,14 +531,14 @@ export function meshLand(input: LandInput): MeshOutput {
     // the turf's round shoulder at the top
     const ny = lip ? 4 / 3 : slope + 0.9 * Math.max(0, 1 - (run.top - h) / 0.4)
     const l = Math.hypot(1, ny)
-    at0.x = c.x + c.nx * o
+    at0.x = c.x + c.soft.dx + fx * o
     at0.h = lip ? h - bend(0) : h
-    at0.z = c.z + c.nz * o
+    at0.z = c.z + c.soft.dz + fz * o
     // (below the lip)
     at0.down = Math.max(0, (c.under ? run.top : y + 1) - bend(0) - at0.h)
-    at0.nx = c.nx / l
+    at0.nx = fx / l
     at0.ny = ny / l
-    at0.nz = c.nz / l
+    at0.nz = fz / l
   }
 
   readMasks(y0, masks)
@@ -507,7 +583,8 @@ export function meshLand(input: LandInput): MeshOutput {
           nz /= l
           ny = 1 / l
         }
-        return (lat[n] = topVertex(x, h, z, nx, ny, nz, y, shadeAt(n)))
+        softAt(x, z)
+        return (lat[n] = topVertex(x + soft.dx, h, z + soft.dz, nx, ny, nz, y, shadeAt(n)))
       }
       /** The outline between two samples, one on land and one off it. */
       const crossing = (ax: number, az: number, bx: number, bz: number): number => {
@@ -531,7 +608,8 @@ export function meshLand(input: LandInput): MeshOutput {
         runAt(y, x, z)
         // the ground ends exactly where the bank's first row lies, and faces the same way: snow lifts both alike
         const under = anyUp && measure(above, x, z).d > d - 1e-4
-        const c = { top: -1, wall: -1, x, z, nx, nz, under }
+        softAt(x, z)
+        const c: Crossing = { top: -1, wall: -1, x, z, nx, nz, under, soft: { ...soft } }
         face(c, y, y + 1)
         c.top = topVertex(at0.x, at0.h, at0.z, at0.nx, at0.ny, at0.nz, y, under ? 1 - p.ao : 1 + (p.rim ?? 0) * (1 - run.shore))
         crossings.push(c)
@@ -653,7 +731,8 @@ export function meshLand(input: LandInput): MeshOutput {
       water.normal.push(nx, ny, nz)
       // how far the water stands over the ground drawn at its edge: it thins out to nothing right where
       // the sand comes through (the land's own outline and bend, see `bend`)
-      const d = measure(masks, x, z).d
+      softAt(x, z)
+      const d = measure(masks, x - soft.dx, z - soft.dz).d
       const t = Math.max(0, 1 - d / SHORE_WIDTH)
       const over =
         p.shoreDrop - LIQUID_INSET + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / Math.max(0.1, p.shoreLean)) - swellAt(ox + x, oz + z, swell, swellScale)

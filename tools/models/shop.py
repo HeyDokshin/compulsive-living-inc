@@ -52,7 +52,7 @@ def write(path, models, header, first=''):
             if 'pivot' in m:
                 f.write(f"    pivot: {json.dumps(m['pivot'])},\n")
             f.write(f"    palette: {json.dumps(m['palette'])},\n")
-            for extra in ('round', 'glow', 'fur', 'fabric', 'face'):
+            for extra in ('round', 'glow', 'lights', 'fur', 'fabric', 'face'):
                 if extra in m:
                     f.write(f"    {extra}: {json.dumps(m[extra])},\n")
             f.write("    layers: [\n")
@@ -94,13 +94,20 @@ for x in range(3, W - 3):
         for k in range(3):
             for w in range(-1 + k // 2, 2 - (k + 1) // 2):
                 st.set(x + w, 21 - sag - k, D - 3, col)
+# two lanterns under the awning's edge, over the keeper and the counter
+for x in (9, 37):
+    st.box(x, x + 1, 30, 31, 7, 7, 'k')
+    st.box(x - 1, x + 2, 27, 29, 6, 8, 'L')
+    st.box(x - 1, x + 2, 26, 26, 6, 8, 'k')
 # sign board on top of the awning
 st.box(14, 33, 36, 40, 1, 2, 'b')
 for x in range(16, 32, 3):
     st.set(x, 38, 3, 'k').set(x + 1, 38, 3, 'k')
 stall = {'id': 'shop:stall', 'scale': 0.0625, 'palette': {
     'f': '#d9a56c', 'F': '#c99560', 'c': '#b07a50', 'C': '#d9a56c', 'k': '#9a6a48', 'p': '#8a5a3a',
-    'a': '#ff8fa8', 'A': '#fffaf0', 'b': '#7fcfb0', 'r': '#e8423a', 'o': '#ff9a3a', 'y': '#ffd23a', 'g': '#8fbf6a'},
+    'a': '#ff8fa8', 'A': '#fffaf0', 'b': '#7fcfb0', 'r': '#e8423a', 'o': '#ff9a3a', 'y': '#ffd23a', 'g': '#8fbf6a', 'L': '#ffe9a8'},
+    'glow': {'L': 1},
+    'lights': [{'at': [x, 25, 12], 'color': '#ffb469', 'intensity': 1.4, 'reach': 4} for x in (10, 38)],
     'layers': st.layers(((0, 0, 0), (W, 41, D)))}
 
 # --- the keeper: a red panda in a green apron -------------------------------------------------

@@ -153,6 +153,8 @@ export const EngineConfigSchema = z.object({
           /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
           shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
           shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
+          /** How far (blocks) shores are drawn off the block grid: corners rounder, straight sides winding (walking and clicking keep to the grid). */
+          shoreWarp: z.number().min(0).max(0.4).default(0.24).meta({ label: 'shore wander', step: 0.02 }),
           /** Soft swells of the open ground: how high (blocks) and how many per block across. */
           swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
           swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),
@@ -524,6 +526,9 @@ export const EngineConfigSchema = z.object({
           /** A film of colour over it, and how thick: the labels on it stay readable. */
           tint: z.string().default('#000000').meta({ color: true }),
           tintAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'tint amount', step: 0.01 }),
+          /** Over snow and bright sand the pane itself is darker: by how much over white, and from which brightness (0…1) on. */
+          brightShade: z.number().min(0).max(1).default(0.45).meta({ label: 'shade on bright', step: 0.01 }),
+          brightFrom: z.number().min(0).max(0.95).default(0.5).meta({ label: 'bright from', step: 0.01 }),
           /** The faint drawn pattern over it. */
           pattern: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
           /** The fine dark line around, and the soft shadow under it. */
@@ -647,6 +652,8 @@ export const EngineConfigSchema = z.object({
       orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
       /** Seconds of the slow zoom-in when the game starts. */
       glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
+      /** The village stands this far right of the middle (share of the picture's width): the logo and the menu have the left. Less in a narrow window, none in an upright one. */
+      shift: z.number().min(-0.4).max(0.4).default(0.17).meta({ step: 0.01 }),
       /** Light of the backdrop: this hour (sunset, windows lighting up); -1 — the clock's own. */
       hour: z.number().min(-1).max(24).default(18.1).meta({ step: 0.1 }),
       /** Circle the village (the buildings' middle) instead of the island's middle. */

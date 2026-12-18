@@ -859,7 +859,7 @@ export class ModelLibrary {
       }
     }
     if (!geo && (style === 'auto' || style === 'bevel')) {
-      const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette }, b)
+      const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette, glow: def.glow }, b)
       geo = toGeometry(data, resolveColors(model, def, palette))
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)

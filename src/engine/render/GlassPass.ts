@@ -74,6 +74,7 @@ void main() {
  * rim its surface curves down (a quarter circle), so a shape thinner than twice the depth is curved
  * all over. Where it slopes, what is behind is drawn from up to `uRefract × uDepth` px further in,
  * each colour a little differently (dispersion). The picture behind is frosted by `frost` px;
+ * over a bright one the pane darkens (`uShade`: how much at white, from which brightness on);
  * light from `uLight` catches the slopes facing it (and, weaker, the ones opposite); a fine noise
  * of dark and light grains lies over it.
  */
@@ -83,6 +84,7 @@ uniform sampler2D uScene;
 uniform sampler2D uFrost;
 uniform vec2 uSize;
 uniform float uDepth, uRefract, uDisperse, uFrostAmount, uShine, uNoise, uScale;
+uniform vec2 uShade;
 uniform vec2 uLight;
 in vec2 vPix;
 flat in vec4 vShape;
@@ -124,6 +126,8 @@ void main() {
   vec3 sharp = vec3(texture(uScene, ur).r, texture(uScene, ug).g, texture(uScene, ub).b);
   vec3 soft = vec3(texture(uFrost, ur).r, texture(uFrost, ug).g, texture(uFrost, ub).b);
   vec3 col = mix(sharp, soft, uFrostAmount);
+  // over snow or bright sand the pane is darker, so white labels on it still read
+  col *= 1.0 - uShade.x * smoothstep(uShade.y, 1.0, dot(soft, vec3(0.299, 0.587, 0.114)));
   // light on the slopes: strong facing it, half as strong on the far side, a hairline all round
   float facing = dot(n, uLight);
   float lit = max(facing, 0.0) + 0.5 * max(-facing, 0.0);
@@ -191,6 +195,7 @@ export class GlassPass {
         uFrostAmount: new Uniform(0),
         uShine: new Uniform(0),
         uNoise: new Uniform(0),
+        uShade: new Uniform(new Vector2(0, 0.5)),
         uScale: new Uniform(1),
         uLight: new Uniform(new Vector2(0, 1)),
       },
@@ -223,6 +228,7 @@ export class GlassPass {
     u.uFrostAmount!.value = Math.min(1, cfg.frost / 2)
     u.uShine!.value = cfg.lightIntensity
     u.uNoise!.value = cfg.noise
+    ;(u.uShade!.value as Vector2).set(cfg.brightShade, cfg.brightFrom)
     // the angle counts from the right, counter-clockwise (y up in the buffer)
     const a = (cfg.lightAngle * Math.PI) / 180
     ;(u.uLight!.value as Vector2).set(Math.cos(a), Math.sin(a))

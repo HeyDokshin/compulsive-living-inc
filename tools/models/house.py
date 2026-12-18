@@ -96,7 +96,14 @@ def house(level):
         for x in (11, 20):
             box(x, x, 2, 9, z1 + 4, z1 + 4, 't')
         box(11, 20, 10, 10, z1 + 1, z1 + 4, 'q')
+        put(19, 7, z1 + 3, 'L')
         put(19, 8, z1 + 3, 'L')
+        put(19, 9, z1 + 3, 'D')
+    else:
+        # a lantern on the wall by the door
+        put(18, 6, z1 + 1, 'L')
+        put(18, 7, z1 + 1, 'L')
+        put(18, 8, z1 + 1, 'D')
     # door awning (level 2)
     if level == 2:
         box(13, 18, 9, 9, z1 + 1, z1 + 2, 'q')
@@ -104,10 +111,10 @@ def house(level):
 
 
 PAL = {
-    1: {'f': '#b9bcc6', 'F': '#d8d2c8', 'w': '#c99560', 'W': '#b58450', 'W2': '#b58450', 'd': '#8f5e3c', 'D': '#6e4630', 'k': '#f2c14e',
-        'r': '#8a5a3a', 'g': '#a6d8f0', 'R': '#a8584a', 'q': '#c8705a', 't': '#8a5a3a', 'b': '#8a5a3a'},
+    1: {'f': '#b9bcc6', 'F': '#d8d2c8', 'w': '#c6a584', 'W': '#b39474', 'W2': '#b39474', 'd': '#8f5e3c', 'D': '#6e4630', 'k': '#f2c14e',
+        'r': '#8a5a3a', 'g': '#a6d8f0', 'R': '#a8584a', 'q': '#c8705a', 't': '#8a5a3a', 'b': '#8a5a3a', 'L': '#ffe9a8'},
     2: {'f': '#b9bcc6', 'F': '#d8d2c8', 'w': '#f7ecd6', 'W': '#f7ecd6', 'W2': '#f7ecd6', 'b': '#c99560', 't': '#c99560', 'd': '#7fbfa8', 'D': '#5aa596',
-        'k': '#f2c14e', 'r': '#fffaf0', 'g': '#a6d8f0', 'R': '#4f9a8a', 'q': '#6fb7a8', 'c': '#c8705a', 'C': '#a8584a', 'p': '#8a5a3a', 'l': '#ff8fa8', 'o': '#ffe08a'},
+        'k': '#f2c14e', 'r': '#fffaf0', 'g': '#a6d8f0', 'R': '#4f9a8a', 'q': '#6fb7a8', 'c': '#c8705a', 'C': '#a8584a', 'p': '#8a5a3a', 'l': '#ff8fa8', 'o': '#ffe08a', 'L': '#ffe9a8'},
     3: {'f': '#b9bcc6', 'F': '#d8d2c8', 'w': '#fff4e2', 'W': '#fff4e2', 'W2': '#fff4e2', 'b': '#a6cbea', 't': '#8f5e3c', 'd': '#e8645a', 'D': '#c8504a',
         'k': '#f2c14e', 'r': '#fffaf0', 'g': '#a6d8f0', 'R': '#5a6aa8', 'q': '#7a8ad0', 'c': '#b9bcc6', 'C': '#9a9ca6', 'p': '#8a5a3a', 'l': '#ff8fa8',
         'o': '#ffe08a', 'L': '#ffe9a8'},
@@ -142,22 +149,30 @@ mb[(12, 14, 11)] = 'r'
 models.append({'id': 'house:mailbox', 'scale': 0.0625, 'palette': {'q': '#8a5a3a', 'p': '#6aa0d8', 'r': '#e8645a'},
                'layers': [[''.join(mb.get((x, y, z), '.') for x in range(16)) for z in range(16)] for y in range(16)]})
 
+# Where the lantern shines from (a little in front of it, so the wall behind is lit too), like the museum's
+def lantern(x, y, z, intensity, reach):
+    return 'lights: ' + json.dumps([{'at': [x, y, z], 'color': '#ffb469', 'intensity': intensity, 'reach': reach}])
+
+
 # Lines written as they are after a model's palette (JSON5): what lights up at dusk (`glow`), materials
 # by palette character (`fabric`), shutters beside the windows (`shutters`).
 EXTRA = {
     'house:house_1': [
         "shutters: { glass: 'g', frame: 'r', key: 'h', color: '#6f9a62', width: 2 }",
-        "glow: { g: 1 }",
+        "glow: { g: 1, L: 1 }",
+        lantern(18.5, 7, 29.5, 1.5, 4),
         "fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:logs', W: 'house:logs', X: 'house:logs', h: 'core:planks' }, tile: 8, strength: 0.6, always: true }",
     ],
     'house:house_2': [
         "shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 }",
-        "glow: { g: 1 }",
+        "glow: { g: 1, L: 1 }",
+        lantern(18.5, 7, 29.5, 1.5, 4),
         "fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'core:plaster', W: 'core:plaster', X: 'core:plaster' }, tile: 8, strength: 0.6, always: true }",
     ],
     'house:house_3': [
         "shutters: { glass: 'g', frame: 'r', key: 'd', width: 2 }",
-        "glow: { g: 1 }",
+        "glow: { g: 1, L: 1 }",
+        lantern(19.5, 7, 31, 1.7, 4.5),
         "fabric: { keys: { R: 'house:shingles', q: 'house:shingles', w: 'house:timbered', W: 'house:timbered', X: 'house:timbered' }, tile: 8, strength: 0.6, always: true }",
     ],
 }

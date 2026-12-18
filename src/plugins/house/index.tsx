@@ -136,6 +136,9 @@ const Config = z.object({
   door: z.object({ material: z.string(), color: z.string() }).default({ material: 'core:wood', color: '#e9c9a3' }),
   curtain: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:curtain', color: '#fffaf2' }),
   mat: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:doormat', color: '#e8d2ae' }),
+  /** The rooms after dark, where their wall lamps don't reach across: the ambient light left, and how far it turns to the lamps' colour. */
+  nightAmbient: z.number().min(0).max(4).default(1.4).meta({ label: 'night ambient', step: 0.05 }),
+  nightWarm: z.number().min(0).max(1).default(0.6).meta({ label: 'night warmth', step: 0.05 }),
   /** With the lights off: share of the room light left. */
   dark: z.number().min(0).max(1).default(0.4).meta({ label: 'lights off', step: 0.05 }),
   /** Furniture put in the room the first time you come home. */
@@ -319,6 +322,7 @@ export default definePlugin({
         box: { x0: a.x + p.x0, z0: a.z + p.z0, w: p.w, d: p.d },
         floorY: cfg.floorY + 1,
         height: heightOf(room),
+        night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
         doors: room === HOME ? [cell(p.door)] : [],
         windows: under ? [] : windowsOf(p, hidden(room)).map(cell),
         look: {

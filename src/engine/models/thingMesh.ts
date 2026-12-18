@@ -20,6 +20,8 @@ export interface ThingDef {
   /** World units per voxel. */
   scale: number
   parts?: Record<string, string>
+  /** What lights up at dusk: never one piece with what doesn't, however alike their colours. */
+  glow?: Record<string, number>
   palette: Record<string, string>
 }
 
@@ -44,7 +46,7 @@ export function isSmall(model: VoxelModel, scale: number): boolean {
  * Per color index, the color index of its piece: the model's `parts`, else neighbouring shades of the
  * same material merged (the light and dark stripes of planks become one board).
  */
-export function partsOf(model: VoxelModel, def: Pick<ThingDef, 'parts' | 'palette'>, merge: number): number[] {
+export function partsOf(model: VoxelModel, def: Pick<ThingDef, 'parts' | 'palette' | 'glow'>, merge: number): number[] {
   const chars = Object.keys(def.palette)
   if (def.parts) {
     const out = model.colors.map((_, i) => i)
@@ -55,7 +57,8 @@ export function partsOf(model: VoxelModel, def: Pick<ThingDef, 'parts' | 'palett
     return out
   }
   const kind = model.colors.map((c) => surfaceFor(c))
-  return shadeParts(model.colors, merge, (x, y) => kind[x] === kind[y])
+  const lit = model.colors.map((_, i) => def.glow?.[chars[i - 1] ?? ''] ?? 0)
+  return shadeParts(model.colors, merge, (x, y) => kind[x] === kind[y] && lit[x] === lit[y])
 }
 
 /** The generated surface a painted color suggests (by hue, saturation and lightness). */

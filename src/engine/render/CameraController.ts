@@ -28,9 +28,8 @@ export class CameraController {
   follow: Entity | null = null
   /** False until the camera got a sensible place (island center or a followed entity). */
   placed = false
-  /** Title screen: a slow drift around the island instead of following and panning. */
-  /** The title's drifting camera: circles `center` (default: the island's middle). */
-  cinematic: { zoom: number; orbit: number; orbitSpeed: number; center?: { x: number; z: number } } | null = null
+  /** The title's drifting camera: circles `center` (default: the island's middle), seen `shift` of the picture's width right of its middle. */
+  cinematic: { zoom: number; orbit: number; orbitSpeed: number; shift: number; center?: { x: number; z: number } } | null = null
   /** Rooms are small: the drift holds still inside one. */
   insideRoom: () => boolean = () => false
   private angle = 0
@@ -121,6 +120,10 @@ export class CameraController {
       const x = cx + Math.cos(this.angle) * drift.orbit
       const z = cz + Math.sin(this.angle) * drift.orbit
       this.goal.set(x, this.world.surfaceY(Math.floor(cx), Math.floor(cz)), z)
+      // (a narrower picture has less room beside the menu: a square one shifts nothing)
+      const room = Math.min(1, Math.max(0, (iso.halfWidth / iso.halfHeight - 1) / 0.6))
+      iso.screenToWorldDir(1, 0, this.dir)
+      this.goal.addScaledVector(this.dir, -drift.shift * room * 2 * iso.halfWidth)
       // Far away (the title just opened): cut, don't sweep.
       if (iso.target.distanceToSquared(this.goal) > 9) iso.target.copy(this.goal)
       else iso.target.lerp(this.goal, Math.min(1, ctx.dt * 2))
