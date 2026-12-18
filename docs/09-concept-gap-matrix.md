@@ -88,3 +88,20 @@ Runs differ by up to 6 calls and 0.2 % of triangles (butterflies and motes are n
 Other budgets to hold: `03-spring-wide` 359 / 1,742k, `05-summer-shore` 273 / 1,487k, `25-sea-shore-closeup` 227 / 1,046k.
 
 **Corrected:** the matrix put the empty `07` / `08` close-ups down to a fade of the player near the camera. The cause was the place: the player starts right under a terrace two blocks high, and a low camera looked through it. Close-ups now stand on level open lawn.
+
+---
+
+## 6. Update after the rollout (HEY-83–88, on top of `v0.62.0`)
+
+Pictures, counts and what was not checked: [21-visual-pilot.md](21-visual-pilot.md).
+
+| Element | State now | Left |
+| :--- | :--- | :--- |
+| Meadow & wildflowers | **Done**: clumps and borders, Medium calls back at `v0.61.0` | Low in a blizzard: 253 calls against 231 |
+| Water & shoreline | **Done**: no block grid in the drowned bank or the waterline | Small ponds are still squarish: their cells are |
+| Houses & stall | **Done**: lanterns that light the ground, every window lit at night, calmer logs | Neighbours' houses have no lanterns |
+| Animal villagers & outfits | **Keep**: all 23 checked, nothing to fix | — |
+| HUD over snow | **Done**: glass darkens over bright ground | — |
+| Title composition | **Done**: the village right of the menu | — |
+| Tree crowns, snow caps, weather clothes | Not started: need new models | Separate tasks |
+| Apple M1 60 FPS | **Not measured** | `HEY-82`, `HEY-139` |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBevelGeometry, shadeParts, splitBoxes } from '../src/engine/models/bevelMesh'
-import { flatAxis, flatPicture } from '../src/engine/models/thingMesh'
+import { flatAxis, flatPicture, partsOf } from '../src/engine/models/thingMesh'
 import { parseLayers } from '../src/engine/models/voxelModel'
 
 // a little bench: two legs (q) under a seat of light and dark planks (p, P)
@@ -78,5 +78,16 @@ describe('flat things', () => {
     expect(corner[3]).toBe(0) // empty…
     expect(corner[0]).toBe(255) // …but red, like its neighbours: no dark fringe when scaled
     expect(pic.main).toBe(1) // red covers most
+  })
+})
+
+describe('pieces of a thing', () => {
+  it('never merge glass that lights up with a wall of nearly its colour', () => {
+    const palette = { g: '#a6d8f0', b: '#a6cbea' }
+    const model = parseLayers([['gb']], palette)
+    const dim = partsOf(model, { palette }, 70)
+    expect(dim[1]).toBe(dim[2])
+    const lit = partsOf(model, { palette, glow: { g: 1 } }, 70)
+    expect(lit[1]).not.toBe(lit[2])
   })
 })

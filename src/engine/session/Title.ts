@@ -41,7 +41,7 @@ export class Title {
   }
 
   /** The drifting camera while the title is up (its centre follows the village as it appears). */
-  private drift: { zoom: number; orbit: number; orbitSpeed: number; center?: { x: number; z: number } } | null = null
+  private drift: { zoom: number; orbit: number; orbitSpeed: number; shift: number; center?: { x: number; z: number } } | null = null
   private readonly center = { x: 0, z: 0 }
   private lookIn = 0
 
