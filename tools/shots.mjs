@@ -426,6 +426,46 @@ try {
     await settle(400)
   }
 
+  // Every neighbour (HEY-84), four at a time with the player, walking: from the front, and from behind (tails, bags, scarves)
+  const cast = await page.evaluate(() => [...globalThis.game.registries.get('villagers:villagers').all()].map((v) => v.id))
+  for (let i = 0; i < cast.length; i += 4) {
+    const name = `29-cast-${i / 4 + 1}`
+    if (!want(`${name}-front`) && !want(`${name}-back`)) continue
+    console.log(`[shots] capturing ${name}: ${cast.slice(i, i + 4).join(' ')}`)
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4, rotY: 0 })
+    await cmd(`lineup ${cast.slice(i, i + 4).join(' ')}`)
+    await page.evaluate(() => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl.inventory) pl.inventory.equipped = null
+      const all = [...g.entities.world.with('biped', 'transform')].filter((e) => Math.hypot(e.transform.x - pl.transform.x, e.transform.z - pl.transform.z) < 4)
+      const walk = () => {
+        if (globalThis.__castWalk !== walk) return
+        for (const e of all) if (e.biped) e.biped.speed = 1
+        requestAnimationFrame(walk)
+      }
+      globalThis.__castWalk = walk
+      walk()
+      g.renderer.iso.shot.zoom = 5.6
+    })
+    for (const [side, turn] of [
+      ['front', 0],
+      ['back', Math.PI * 0.8],
+    ]) {
+      if (!want(`${name}-${side}`)) continue
+      await page.evaluate((turn) => {
+        const g = globalThis.game
+        const p = [...g.entities.world.with('player', 'transform')][0].transform
+        for (const e of g.entities.world.with('biped', 'transform')) if (Math.hypot(e.transform.x - p.x, e.transform.z - p.z) < 4) e.transform.rotY = turn
+      }, turn)
+      await settle(900)
+      await recordShot(`${name}-${side}`, { scene: 'cast', hour: '15:30', month: 5, weather: 'clear', zoom: 5.6, hud: false })
+    }
+    await page.evaluate(() => (globalThis.__castWalk = null))
+    await cmd('lineup off')
+    await settle(300)
+  }
+
   if (want('09-human-outfits')) {
     console.log('[shots] capturing 09-human-outfits')
     await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
