@@ -6,7 +6,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
+import { gameUrl, NOISE, run, seen, settled, WAIT, type G } from './walk'
 
 type Smoke = Omit<G, 'entities' | 'world'> & {
   world: G['world'] & { voxels: { getId(x: number, y: number, z: number): string } }
@@ -84,8 +84,7 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
     return null
   })
   expect(spot).not.toBeNull()
-  // (the cell in front is looked at with the next frames, which take long here)
-  await page.waitForTimeout(1500)
+  await seen(page)
   const strike = async () => {
     const n = (await acts()).length
     await page.keyboard.press('KeyE')
