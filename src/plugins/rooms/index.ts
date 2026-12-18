@@ -56,6 +56,9 @@ export interface ShellSpec {
   lamps?: ReadonlyArray<Cell>
   /** Below the ground: the hour outside makes no difference, the lamps are always lit. */
   underground?: boolean
+  /** Its own light after dark, for a room its lamps don't reach across (default: the kit's `nightDim` and `evening`):
+   * how bright the ambient light is (1 = as it comes) and how far its color turns to the lamps' (0…1). */
+  night?: { ambient: number; warm: number }
 }
 
 export interface StairLook {
@@ -218,9 +221,11 @@ export default definePlugin({
           }
           if (!l.lights) continue
           warm.set(cfg.lamp)
-          st.sky.lerp(warm, cfg.evening * night)
-          st.ground.lerp(warm, cfg.evening * night * 0.6)
-          if (api.render.lampLights > 0) st.ambient *= 1 - cfg.nightDim * night
+          const warmth = (l.night?.warm ?? cfg.evening) * night
+          st.sky.lerp(warm, warmth)
+          st.ground.lerp(warm, warmth * 0.6)
+          if (l.night) st.ambient *= 1 + (l.night.ambient - 1) * night
+          else if (api.render.lampLights > 0) st.ambient *= 1 - cfg.nightDim * night
         }
         return st
       },
@@ -274,6 +279,7 @@ interface Textures {
 interface Live {
   lights: boolean
   underground: boolean
+  night: ShellSpec['night']
   update(
     time: number,
     yaw: number,
@@ -777,6 +783,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const state: Live = {
     lights: true,
     underground: !!spec.underground,
+    night: spec.night,
     update(time, yaw, sky, light, grey, night, rain, c) {
       // curtains glide (ease out) to where they were asked to be
       const dt = Math.min(0.1, Math.max(0, time - lastTime))

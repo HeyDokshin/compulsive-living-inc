@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
-import { dressingPlace, DressingSchema, wallIsCut } from '../src/plugins/shop/dressing'
+import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../src/plugins/shop/dressing'
 import { goodSpot, planShop, SHOP_D, SHOP_W } from '../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount } from '../src/plugins/shop/levels'
+import { eveningAt, layPools } from '../src/plugins/shop/pools'
 import { fit, ruleFor, ShowSchema } from '../src/plugins/shop/showing'
 
 describe('shop levels', () => {
@@ -178,9 +179,50 @@ describe('the dressing of the room', () => {
     expect(wrong).toEqual([])
   })
 
+  it('grows with every level, and nothing invisible stands in the way on any', () => {
+    const count = [1, 2, 3, 4, 5].map((l) => dressingAt(things, l).reduce((n, t) => n + t.at.length, 0))
+    for (let i = 1; i < 5; i++) expect(count[i], `level ${i + 1}`).toBeGreaterThan(count[i - 1]!)
+    expect(dressingAt(things, 5)).toHaveLength(things.length)
+    const first = boxes.filter(({ t }) => t.level === 1 && !t.flat)
+    const bare = p.props.filter((c) => !first.some(({ box }) => meets(box, [c.x, c.x + 1, 0, 1, c.z, c.z + 1])))
+    expect(bare).toEqual([])
+  })
+
+  it('hangs on shelves and rails that are there by then', () => {
+    const boards = boxes.filter(({ t }) => t.model === 'shop:board')
+    const onAir = boxes.filter(
+      ({ t, box }) =>
+        ['shop:jars_big', 'shop:tins_stack', 'shop:hamper', 'shop:crockery', 'shop:loaves_row', 'shop:loaves_row2'].includes(t.model) &&
+        !t.id.startsWith('shop:cabinet') &&
+        !boards.some((b) => b.t.wall === t.wall && b.t.level <= t.level && meets(b.box, [box[0], box[1], box[2] - 0.1, box[2] + 0.1, box[4], box[5]])),
+    )
+    expect(onAir.map(({ t }) => t.id)).toEqual([])
+  })
+
   it('goes out of sight with the wall it hangs on', () => {
     // the usual view, from the south-east: the south and east walls are low
     expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 45))).toEqual([false, false, true, true])
     expect((['north', 'west', 'south', 'east'] as const).map((w) => wallIsCut(w, 225))).toEqual([true, true, false, false])
+  })
+})
+
+describe('lamplight painted in the shop', () => {
+  it('is cut to the floor and the tops it falls on', () => {
+    const m = layPools([[6, 6, 3, 0.5]])
+    expect(m.index.length / 6).toBeGreaterThan(2)
+    for (let i = 0; i < m.position.length; i += 3) {
+      expect(m.position[i]).toBeGreaterThanOrEqual(1)
+      expect(m.position[i]).toBeLessThanOrEqual(SHOP_W - 1)
+      expect(m.position[i + 2]).toBeLessThanOrEqual(SHOP_D - 1)
+    }
+    for (const v of m.uv) expect(v >= 0 && v <= 1).toBe(true)
+    expect(layPools([[-9, -9, 1, 1]]).index).toEqual([])
+  })
+
+  it('comes on in the evening and is gone by day', () => {
+    expect(eveningAt(15.5, 17.5, 20)).toBe(0)
+    expect(eveningAt(11, 17.5, 20)).toBe(0)
+    expect(eveningAt(21.5, 17.5, 20)).toBe(1)
+    expect(eveningAt(2, 17.5, 20)).toBe(1)
   })
 })

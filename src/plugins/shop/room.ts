@@ -6,11 +6,12 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import type { Entity, PluginApi, ReadonlySignal, RegistryView, Services } from '@sdk'
-import { dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
+import { dressingAt, dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
 import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { Display } from './display'
 import { goodSpot, ISLAND_TOP, planShop, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay } from './levels'
+import { eveningAt, layPools, type Pool } from './pools'
 import type { ShowDef } from './showing'
 
 type Three = PluginApi['render']['three']
@@ -47,6 +48,9 @@ export function setupShopRoom(
     /** How goods are shown. */
     showing: RegistryView<ShowDef>
     lamps: { color: string; day: number; night: number; reach: number }
+    /** The room after dark (see the rooms kit), and the light painted on its floor and tops. */
+    night: { ambient: number; warm: number }
+    pools: { strength: number; from: number; full: number; at: Pool[]; lantern: [number, number] }
     onCounter: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
@@ -92,6 +96,7 @@ export function setupShopRoom(
     shell = api.services.get('rooms:kit').build({
       box: { x0: p.x0, z0: p.z0, w: W, d: D },
       floorY: FLOOR + 1,
+      night: opts.night,
       height: WALLS,
       doors: [p.door],
       windows: [p.z0 + D - 4, p.z0 + D - 3].flatMap((z) => [
@@ -118,20 +123,28 @@ export function setupShopRoom(
   const dressed: Array<{ wall: WallSide | undefined; obj: Obj }> = []
   const lanterns: Array<{ wall: WallSide | undefined; x: number; y: number; z: number }> = []
   const lampColor = new T.Color()
-  const undress = () => {
-    for (const d of dressed) {
-      d.obj.removeFromParent()
-      ;(d.obj.userData.dispose as () => void)()
+  /** The shop's level it is dressed for, and what the last level leaves: it goes when the new things are drawn. */
+  let dressedFor = 0
+  const leaving: Obj[] = []
+  const clearLeaving = () => {
+    for (const obj of leaving) {
+      obj.removeFromParent()
+      ;(obj.userData.dispose as () => void)()
     }
+    leaving.length = 0
+  }
+  const undress = () => {
+    for (const d of dressed) leaving.push(d.obj)
     dressed.length = 0
     lanterns.length = 0
   }
   const dress = () => {
     undress()
+    dressedFor = opts.shop.level()
     const p = plan()
     type Things = Parameters<PluginApi['render']['still']>[0][number][]
     const by = new Map<WallSide | undefined, Things>()
-    for (const def of opts.dressing.all()) {
+    for (const def of dressingAt(opts.dressing.all(), dressedFor)) {
       const wall = def.stays ? undefined : def.wall
       const things = by.get(wall) ?? []
       by.set(wall, things)
@@ -143,11 +156,70 @@ export function setupShopRoom(
       }
     }
     for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.still(things)) })
+    layLight()
+  }
+  // the light painted on the floor and the tops: it brightens what is under it, so the wood keeps its grain
+  let light: { mesh: InstanceType<Three['Mesh']>; geo: InstanceType<Three['BufferGeometry']>; mat: InstanceType<Three['MeshBasicMaterial']> } | null = null
+  let lightFor = -1
+  const round = document.createElement('canvas')
+  round.width = round.height = 128
+  const pen = round.getContext('2d')!
+  const fade = pen.createRadialGradient(64, 64, 0, 64, 64, 64)
+  for (let i = 0; i <= 8; i++) {
+    const k = Math.round(255 * (1 - i / 8) ** 2 * (1 + i / 4))
+    fade.addColorStop(i / 8, `rgb(${k},${k},${k})`)
+  }
+  pen.fillStyle = fade
+  pen.fillRect(0, 0, 128, 128)
+  const roundTex = new T.CanvasTexture(round)
+  api.onDispose(() => roundTex.dispose())
+  const noLight = () => {
+    light?.mesh.removeFromParent()
+    light?.geo.dispose()
+    light?.mat.dispose()
+    light = null
+  }
+  const layLight = () => {
+    noLight()
+    lightFor = api.render.lampLights
+    const p = plan()
+    const [r, k] = opts.pools.lantern
+    const under: Pool[] = lightFor > 0 ? [] : lanterns.map((l) => [l.x - p.x0, l.z - p.z0, r, k])
+    const m = layPools([...opts.pools.at, ...under])
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.BufferAttribute(m.position, 3))
+    geo.setAttribute('uv', new T.BufferAttribute(m.uv, 2))
+    geo.setAttribute('color', new T.BufferAttribute(m.color, 3))
+    geo.setIndex(m.index)
+    const mat = api.render.stylize(
+      new T.MeshBasicMaterial({
+        map: roundTex,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        blending: T.CustomBlending,
+        blendSrc: T.DstColorFactor,
+        blendDst: T.OneFactor,
+        blendSrcAlpha: T.ZeroFactor,
+        blendDstAlpha: T.OneFactor,
+      }),
+    )
+    const mesh = api.render.add(new T.Mesh(geo, mat))
+    mesh.position.set(p.x0, FLOOR + 1, p.z0)
+    mesh.renderOrder = 3
+    mesh.visible = false
+    light = { mesh, geo, mat }
   }
   const showDressing = () => {
     const cam = api.render.camera
     const yaw = cam.shotWeight > 0 ? cam.viewYaw : cam.targetYaw
     for (const d of dressed) d.obj.visible = !d.wall || !wallIsCut(d.wall, yaw)
+    if (lightFor !== api.render.lampLights) layLight()
+    if (light) {
+      const shine = eveningAt(api.time.hour, opts.pools.from, opts.pools.full) * opts.pools.strength
+      light.mesh.visible = shine > 0.005
+      light.mat.color.set(opts.lamps.color).multiplyScalar(shine)
+    }
     if (!api.render.lampLights) return
     const { day, night, reach, color } = opts.lamps
     const dark = (1 + Math.cos((api.time.hour / 24) * Math.PI * 2)) / 2
@@ -211,7 +283,10 @@ export function setupShopRoom(
     phase: 'render',
     run: ({ dt }) => {
       if (!inside()) return
+      clearLeaving()
       if (shownVersion !== opts.version.value) display()
+      // grown while you are inside: what the new level brings is put up at once
+      if (dressedFor !== opts.shop.level()) dress()
       showDressing()
       if (!tosha) {
         tosha = makeKeeper(api, opts.look)
@@ -283,6 +358,8 @@ export function setupShopRoom(
     shell?.dispose()
     shell = null
     undress()
+    clearLeaving()
+    noLight()
     group.visible = false
     clearDisplay()
     tosha?.remove()

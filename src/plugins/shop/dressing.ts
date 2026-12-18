@@ -15,6 +15,8 @@ export interface DressingDef extends RegistryEntry {
   model: string
   wall?: WallSide
   palette?: Record<string, string>
+  /** The shop's level from which it is there. */
+  level: number
   /** Stands by its wall, not on it: stays when the wall is cut low. */
   stays: boolean
   /** Gives light (see the plugin's `lamps`). */
@@ -29,11 +31,15 @@ export const DressingSchema = z.object({
   model: z.string(),
   wall: z.enum(['north', 'south', 'west', 'east']).optional(),
   palette: z.record(z.string(), z.string()).optional(),
+  level: z.number().int().min(1).max(5).default(1),
   stays: z.boolean().default(false),
   lamp: z.boolean().default(false),
   flat: z.boolean().default(false),
   at: z.array(z.tuple([z.number(), z.number(), z.number()]).rest(z.number())).min(1),
 })
+
+/** What dresses the room at a level: everything up to it. */
+export const dressingAt = <T extends { level: number }>(defs: readonly T[], level: number): T[] => defs.filter((d) => d.level <= level)
 
 export interface Place {
   x: number

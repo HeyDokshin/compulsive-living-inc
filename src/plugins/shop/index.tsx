@@ -102,6 +102,26 @@ const Config = z.object({
   lanternColor: z.string().default('#ffc27a').meta({ label: 'lantern color', color: true }),
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
   lanternNight: z.number().min(0).max(4).default(1.3).meta({ label: 'lanterns at night', step: 0.05 }),
+  /** After dark, as the lanterns by the wall don't reach across the room: how bright its ambient light is (1 = as the
+   * hour has it), how warm (0…1). */
+  nightAmbient: z.number().min(0).max(4).default(1.5).meta({ label: 'room at night', step: 0.05 }),
+  nightWarm: z.number().min(0).max(1).default(0.7).meta({ label: 'warm at night', step: 0.05 }),
+  /** Pools of lamplight painted on the floor and the tops: how bright, when they come on, when they are full. */
+  pools: z
+    .object({
+      strength: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
+      from: z.number().min(12).max(24).default(17.5).meta({ step: 0.1 }),
+      full: z.number().min(12).max(24).default(20).meta({ step: 0.1 }),
+      /** Over the island and the aisles: x and z from the room's corner, radius, brightness. */
+      at: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).default([
+        [6, 5.8, 3.2, 1],
+        [2.2, 5, 2.6, 0.7],
+        [9.8, 5, 2.6, 0.7],
+      ]),
+      /** Under each lantern too where the quality level gives lamps no light of their own: radius, brightness. */
+      lantern: z.tuple([z.number(), z.number()]).default([2.2, 0.8]),
+    })
+    .prefault({}),
   lanternReach: z.number().min(0.5).max(12).default(4).meta({ label: 'lantern reach', step: 0.1 }),
 })
 
@@ -332,6 +352,8 @@ export default definePlugin({
       dressing,
       showing,
       lamps: { color: cfg.lanternColor, day: cfg.lanternDay, night: cfg.lanternNight, reach: cfg.lanternReach },
+      night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
+      pools: cfg.pools,
       onCounter: () => void api.ui.open('shop:counter'),
       talking: () => talking,
     })
