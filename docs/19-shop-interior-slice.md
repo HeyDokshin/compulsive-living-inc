@@ -68,13 +68,42 @@ Budget: 170 calls, 300 k triangles. Frame time was not measured.
 
 **Not checked:** Apple M1 (the target device); a save file written by v0.60.0 itself (the old layout was put back by hand in the test; `tests/ci/save-compat` covers the last release on GitHub).
 
-## 6. Known limits
+## 6. Light at night (HEY-137)
 
-- On Medium lamps give no real light (an engine setting), so at night the lanterns glow but the room is dim.
+| 21:30 before | 21:30 after |
+|---|---|
+| ![](concepts/shop-night-before.jpg) | ![](concepts/shop-night-after.jpg) |
+
+The cause first written here was wrong: Medium does have real lamp light, 2 sources. Both go to the lanterns on the north wall and end before the island, while the rooms kit halves the ambient light at night.
+
+- A room may say how it looks after dark (`night` in `rooms:kit`); the other rooms are as they were. The shop's numbers are `nightAmbient` and `nightWarm` in its config.
+- `src/plugins/shop/pools.ts` (pure) cuts round pools of light to the floor, the counters and both steps of the island. They are one draw call, multiply what is under them and come up between 17:30 and 20:00 (`pools` in the config).
+- No point light was added. On Low, which has none, the lanterns get pools of their own.
+
+## 7. The shop grows with its level (HEY-138)
+
+| Level 1 | Level 3 | Level 5 |
+|---|---|---|
+| ![](concepts/shop-level-1.jpg) | ![](concepts/shop-level-3.jpg) | ![](concepts/shop-level-5.jpg) |
+
+Each entry of `shop.dressing.json5` has the `level` it shows from; level 5 is the whole set. Goods keep their places, and what makes a cell impassable is there from level 1. Bought while one is inside, a level is put up at once.
+
+| Shot, Medium | Calls | Triangles |
+|---|---|---|
+| Level 1, day / 21:30 | 97 / 98 | 168 k / 168 k |
+| Level 1 with HUD, day / 21:30 | 91 / 92 | 195 k / 195 k |
+| Level 3, day | 112 | 235 k |
+| Level 5, day / 21:30 | 152 / 153 | 253 k / 253 k |
+
+## 8. The epic walked through (HEY-133)
+
+Played in the built game on 2026-12-18 (Chrome; refusing, buying and the new day in WebKit and on a software GPU too): in and out, refuse, buy, too poor, sold out, a new day, level 3 to 5 from inside, Тоша alongside, an island saved by v0.62.0 at level 3. Two bugs turned up, both in v0.62.0 as well, both fixed:
+
+- In a conversation the player steps back to a set distance while Тоша kept following, so the two drifted across the room, and next to the door the player was put out of the shop in the middle of a purchase. This is the likely cause of the red `shop.e2e.ts` in Chromium. She now stands still, and only a step further out leaves.
+- An island saved inside the shop opened with Тоша invisible: the title screen asks for her model before the models are dropped once for mods and content.
+
+**Not checked:** the whole e2e set, frame time on Apple M1 (HEY-139). Why `shop.e2e.ts` timed out in WebKit on GitHub is not known: the same steps pass here.
+
+## 9. Known limits
+
 - At the default zoom the wall shelves are mostly out of the picture when one stands by the door.
-
-## 7. Next slices (proposed)
-
-1. **Light at night.** Pools of light under the lanterns where lamps have no real light. Done when goods read at 21:30 on Medium without more point lights.
-2. **The shop grows with its level.** Dressing entries with a level from which they show. Done when levels 1, 3 and 5 look different and the goods keep their places.
-3. **M1 sign-off.** Frame time in the shop on Apple M1 at Medium, levels 1 and 5, 60 FPS.
