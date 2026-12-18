@@ -21,6 +21,8 @@ type Shell = ReturnType<Services['rooms:kit']['build']>
 export const SHOP_ROOM = 'shop:room'
 const FLOOR = 8
 const WALLS = 4
+/** A step this far further out (blocks), from where a conversation left one in the doorway, is leaving. */
+const DOORWAY = 0.05
 /** The island's whitewashed planks; the tops of the island and the till. */
 const PLANKS = { material: 'house:panel', color: '#e9dfca' }
 const TOP = { material: 'core:wood', color: '#d8b48a' }
@@ -277,7 +279,12 @@ export function setupShopRoom(
       free(Math.floor(x + r), Math.floor(z + r))
     )
   }
-  const inScene = () => api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null
+  // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
+  const inScene = () =>
+    (api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null) ||
+    (api.services.has('cutscene:talk') && api.services.get('cutscene:talk').active)
+  /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
+  let leaveAt = -Infinity
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
@@ -306,7 +313,6 @@ export function setupShopRoom(
         const gz = goal.z - keeper.position.z
         const far = Math.hypot(gx, gz)
         const near = Math.hypot(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        // in a scene she stays put: the scene sets where the two stand
         const walking = spot && far > 0.15 && near > opts.follow.gap * 0.7 && !inScene()
         if (walking) {
           const step = Math.min(far, opts.follow.speed * dt)
@@ -321,7 +327,10 @@ export function setupShopRoom(
         keeper.rotation.y += d * Math.min(1, dt * 6)
         // out through the door
         const door = plan().door
-        if (!api.interiors.changing && Math.floor(pl.transform.x) === door.x && Math.floor(pl.transform.z) === door.z) {
+        const inDoor = Math.floor(pl.transform.x) === door.x && Math.floor(pl.transform.z) === door.z
+        if (!inDoor) leaveAt = door.z
+        else if (inScene()) leaveAt = pl.transform.z + DOORWAY
+        if (inDoor && !api.interiors.changing && pl.transform.z >= leaveAt) {
           api.interiors.exit(pl)
           api.audio.play('ui:close')
         }
