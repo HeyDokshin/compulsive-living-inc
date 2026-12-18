@@ -1,0 +1,106 @@
+/**
+ * A plugin API to test a real plugin with: real registries, hooks, events and schemas over flat ground, and
+ * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it).
+ */
+import { EventBus } from '../../src/engine/events/EventBus'
+import { Hooks } from '../../src/engine/events/Hooks'
+import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
+import { Registry } from '../../src/engine/registry/Registry'
+import type { Entity, GameEvents, GameHooks } from '../../src/engine/types'
+import type { PluginApi } from '../../src/sdk'
+
+/** Answers anything with more of itself. */
+export const nothing: never = new Proxy(function () {}, {
+  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : k === 'then' ? undefined : nothing),
+  apply: () => nothing,
+}) as never
+
+/** The ground is this high everywhere. */
+export const STAND = 5
+
+type Plugin = { id: string; setup?(api: PluginApi): void }
+
+export function fakeGame() {
+  const hooks = new Hooks<GameHooks>()
+  const events = new EventBus<GameEvents>()
+  const registries: Record<string, Registry<{ id: string }>> = {}
+  const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
+  const services: Record<string, unknown> = {}
+  const entities = new Set<Entity>()
+  const claims = new Set<string>()
+  const toasts: string[] = []
+  const time = {
+    dayIndex: 100,
+    hour: 12,
+    season: 'summer',
+    claimed: (k: string) => claims.has(k),
+    claim: (k: string) => !claims.has(k) && !!claims.add(k),
+  }
+  const spawn = (a: unknown, b?: unknown) => {
+    // a prefab's name, or the parts themselves
+    const e = { ...((typeof a === 'string' ? b : a) as object) } as Entity
+    entities.add(e)
+    return e
+  }
+  const ui = { modalOpen: { value: false }, toast: (text: string) => void toasts.push(text), itemIcon: () => Promise.resolve('') }
+  const own = {
+    config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
+    createRegistry: registry,
+    registry,
+    entities: {
+      world: { with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }) },
+      spawn,
+      despawn: (e: Entity) => entities.delete(e),
+    },
+    services: {
+      provide: (name: string, impl: unknown) => void (services[name] = impl),
+      get: (name: string) => services[name],
+      has: (name: string) => name in services,
+    },
+    world: {
+      sizeX: 64,
+      sizeZ: 64,
+      seed: 7,
+      AIR: 'air',
+      surfaceY: () => STAND,
+      getBlock: (_x: number, y: number) => (y < STAND ? 'core:grass' : 'air'),
+      isSolid: () => false,
+    },
+    interiors: { current: null, roomAt: () => null },
+    time,
+    events,
+    hooks,
+    ui: new Proxy(ui, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+  }
+
+  return {
+    hooks,
+    events,
+    registry,
+    services,
+    entities,
+    time,
+    toasts,
+    spawn,
+    load: (plugin: Plugin) =>
+      plugin.setup!(new Proxy({ ...own, id: plugin.id }, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as unknown as PluginApi),
+    items: (...defs: Array<{ id: string; name?: string; price?: number; stack?: number; tags?: string[] }>) =>
+      defs.forEach((d) => registry('items').register({ name: d.id, stack: 10, tags: [], ...d } as never, 'test')),
+    /** Someone with pockets of so many slots. */
+    player: (slots: number) =>
+      spawn({
+        player: {},
+        inventory: { slots: Array.from({ length: slots }, () => null), equipped: null },
+        transform: { x: 10.5, y: STAND, z: 10.5, rotY: 0 },
+      }),
+    /** What lies on the ground. */
+    drops: () => [...entities].filter((e) => e.item).map((e) => ({ id: e.item!.id, count: e.item!.count })),
+    act: (id: string, ctx: Partial<InteractionContext>) => (registry('interactions').get(id) as unknown as InteractionDef).run(ctx as InteractionContext),
+    /** The calendar moves to a day: the same event whichever way it went. */
+    day: (dayIndex: number) => {
+      const back = dayIndex < time.dayIndex
+      time.dayIndex = dayIndex
+      events.emit('time:day', { dayIndex, catchUp: false, back } as never)
+    },
+  }
+}

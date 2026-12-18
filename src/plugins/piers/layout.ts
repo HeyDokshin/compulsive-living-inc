@@ -1,0 +1,114 @@
+/** What a pier is put together from (pure, tested in tests/piers.test.ts), and the piers of older islands, built of plank blocks. */
+
+export interface Cell {
+  x: number
+  z: number
+}
+/** A cell of a pier's deck; one stands at `y`. */
+export interface DeckCell extends Cell {
+  y: number
+}
+export type Part = 'deck_1' | 'deck_2' | 'post' | 'mooring' | 'leg'
+export interface Piece {
+  part: Part
+  x: number
+  y: number
+  z: number
+  rotY: number
+}
+export interface Sizes {
+  /** A post every so many rows of the deck. */
+  postEvery: number
+  /** How far out of the deck's side a post's middle stands. */
+  postOut: number
+  /** How far below the deck's top the deck's, a post's and a leg's models begin. */
+  deckDrop: number
+  postDrop: number
+  legDrop: number
+}
+
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const
+
+/** Cells that touch (by a side), at one height. */
+export function groups<T extends DeckCell>(cells: readonly T[]): T[][] {
+  const left = new Map(cells.map((c) => [`${c.x},${c.z}`, c]))
+  const out: T[][] = []
+  for (const first of cells) {
+    if (!left.delete(`${first.x},${first.z}`)) continue
+    const group = [first]
+    for (const c of group)
+      for (const [dx, dz] of SIDES) {
+        const n = left.get(`${c.x + dx},${c.z + dz}`)
+        if (!n || n.y !== c.y) continue
+        left.delete(`${n.x},${n.z}`)
+        group.push(n)
+      }
+    out.push(group)
+  }
+  return out
+}
+
+/** The parts of every pier; `land`: can one step from the deck onto this cell? */
+export function pieces(cells: readonly DeckCell[], land: (x: number, z: number, y: number) => boolean, s: Sizes): Piece[] {
+  const out: Piece[] = []
+  for (const group of groups(cells)) {
+    const { y } = group[0]!
+    const xs = group.map((c) => c.x)
+    const zs = group.map((c) => c.z)
+    const wide = Math.max(...xs) - Math.min(...xs)
+    const deep = Math.max(...zs) - Math.min(...zs)
+    // it goes out from the land; a square one the way the land lies
+    const ashore = SIDES.filter(([dx, dz]) => group.some((c) => land(c.x + dx, c.z + dz, y)))
+    const alongX = wide === deep ? ashore.some(([dx]) => dx !== 0) : wide > deep
+    const way = (c: Cell) => (alongX ? c.x : c.z)
+    const across = (c: Cell) => (alongX ? c.z : c.x)
+    const back = ashore.some(([dx, dz]) => (alongX ? dx : dz) > 0) && !ashore.some(([dx, dz]) => (alongX ? dx : dz) < 0)
+    const rotY = alongX ? Math.PI / 2 : 0
+    const put = (part: Part, a: number, w: number, drop: number) => void out.push({ part, x: alongX ? w : a, y: y - drop, z: alongX ? a : w, rotY })
+    const rows = new Map<number, number[]>()
+    for (const c of group) rows.set(way(c), [...(rows.get(way(c)) ?? []), across(c)])
+    const order = [...rows.keys()].sort((a, b) => (back ? b - a : a - b))
+    order.forEach((w, k) => {
+      const row = rows.get(w)!.sort((a, b) => a - b)
+      for (let i = 0; i < row.length; i++) {
+        const pair = row[i + 1] === row[i]! + 1
+        put(pair ? 'deck_2' : 'deck_1', row[i]! + (pair ? 1 : 0.5), w + 0.5, s.deckDrop)
+        if (pair) i++
+      }
+      const last = k === order.length - 1
+      if (!last && (k + 1) % s.postEvery !== 0) return
+      // (the last pair at the very end of the deck)
+      const at = last ? w + (back ? 0 : 1) : w + 0.5
+      for (const a of [row[0]! - s.postOut, row.at(-1)! + 1 + s.postOut]) {
+        put(last ? 'mooring' : 'post', a, at, s.postDrop)
+        put('leg', a, at, s.legDrop)
+      }
+    })
+  }
+  return out
+}
+
+/** Columns of the island, as older piers are looked for in them. */
+export interface Columns {
+  sizeX: number
+  sizeZ: number
+  /** The sea's surface. */
+  sea: number
+  surfaceY(x: number, z: number): number
+  getBlock(x: number, y: number, z: number): string
+}
+
+/** Piers of plank blocks: decks in the sea's top layer, on posts of the same blocks (bridges have none). */
+export function oldPiers(w: Columns, planks: string): DeckCell[] {
+  const decks: DeckCell[] = []
+  for (let z = 0; z < w.sizeZ; z++)
+    for (let x = 0; x < w.sizeX; x++) if (w.surfaceY(x, z) === w.sea && w.getBlock(x, w.sea - 1, z) === planks) decks.push({ x, z, y: w.sea })
+  return groups(decks)
+    .filter((g) => g.some((c) => w.getBlock(c.x, c.y - 2, c.z) === planks))
+    .flat()
+}

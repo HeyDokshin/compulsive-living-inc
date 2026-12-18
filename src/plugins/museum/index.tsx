@@ -478,6 +478,8 @@ export default definePlugin({
         }
         if (what === 'all') {
           for (const s of catalog().all()) donated.set(s.id, api.time.dayIndex)
+          reconcileArchive(archiveState, archiveEntries(), donated)
+          archiveVersion.value++
           version.value++
           hall.refresh()
           return `подарено: ${donated.size}`

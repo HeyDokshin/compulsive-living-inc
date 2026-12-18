@@ -159,6 +159,8 @@ export class TimeService {
 
   /** Move the clock by `ms` (positive = forward). Days passed are lived through; going back starts the day again. */
   shift(ms: number): void {
+    // past the last date there is: the island would have no day at all from then on
+    if (Number.isNaN(new Date(this.nowMs() + ms).getTime())) throw new Error('такой даты не бывает')
     if (this.cfg.mode === 'scaled') this.scaledMs += ms
     else this.offsetMs += ms
     this.checkBoundaries()
