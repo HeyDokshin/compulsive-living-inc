@@ -316,6 +316,7 @@ export class Renderer {
             turfMax: tr.turfMax,
             shoreDrop: tr.shoreDrop,
             shoreLean: tr.shoreLean,
+            shoreWarp: tr.shoreWarp,
             swell: tr.swell,
             swellScale: tr.swellScale,
             ao: tr.ao,
