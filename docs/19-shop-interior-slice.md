@@ -57,7 +57,7 @@ The counter moved a row nearer the door (the user's call): one free row between 
 | As played, HUD | 93 → 92 | 125 k → 250 k |
 | Level 5 | 105 → 152 | 126 k → 258 k |
 
-Budget: 170 calls, 300 k triangles. Frame time was not measured.
+Budget: 170 calls, 300 k triangles. Frame time on Apple M1: section 9.
 
 ## 5. Checked
 
@@ -66,7 +66,7 @@ Budget: 170 calls, 300 k triangles. Frame time was not measured.
 - `npm run check`; the whole `npm run e2e` (Chromium and WebKit) and the GitHub-only walks run on the pull request.
 - No change to item ids, prices, stock rules or the save format.
 
-**Not checked:** Apple M1 (the target device); a save file written by v0.60.0 itself (the old layout was put back by hand in the test; `tests/ci/save-compat` covers the last release on GitHub).
+**Not checked:** a save file written by v0.60.0 itself (the old layout was put back by hand in the test; `tests/ci/save-compat` covers the last release on GitHub).
 
 ## 6. Light at night (HEY-137)
 
@@ -102,8 +102,28 @@ Played in the built game on 2026-12-18 (Chrome; refusing, buying and the new day
 - In a conversation the player steps back to a set distance while Тоша kept following, so the two drifted across the room, and next to the door the player was put out of the shop in the middle of a purchase. This is the likely cause of the red `shop.e2e.ts` in Chromium. She now stands still, and only a step further out leaves.
 - An island saved inside the shop opened with Тоша invisible: the title screen asks for her model before the models are dropped once for mods and content.
 
-**Not checked:** the whole e2e set, frame time on Apple M1 (HEY-139). Why `shop.e2e.ts` timed out in WebKit on GitHub is not known: the same steps pass here.
+**Not checked then:** the whole e2e set; frame time on Apple M1 (measured since, section 9). Why `shop.e2e.ts` timed out in WebKit on GitHub is not known: the same steps pass here.
 
-## 9. Known limits
+## 9. Frame time on Apple M1 (HEY-139)
+
+**The shop holds 60 FPS on Medium at levels 1 and 5, at full Retina resolution.**
+
+Build v0.64.1 (`c0312b8`), 2026-12-18. MacBook Pro 13" (M1, 8-core CPU, 8-core GPU, 16 GB), macOS 15.8.3, on mains power, headless Chrome 158 (ANGLE Metal). Seed 7, May, clear, 17:00, residents on. Window 1280 × 760 at 2×: Medium caps the ratio at 1.5, so the picture is 1920 × 1140. Each number is the median of three 8 s takes after 3 s of warm-up.
+
+| Level, view | 60 Hz: FPS | p50 / p95, ms | No frame limit, full scale: FPS | p50 / p95, ms | Calls | Triangles |
+|---|---|---|---|---|---|---|
+| 1, as played | 60 | 16.7 / 16.8 | 89 | 11.3 / 11.8 | 91 | 195 k |
+| 1, whole room | 60 | 16.7 / 16.8 | 95 | 10.3 / 11.5 | 99 | 168 k |
+| 5, as played | 60 | 16.7 / 16.8 | 88 | 11.5 / 12.0 | 139 | 267 k |
+| 5, whole room | 60 | 16.7 / 16.8 | 92 | 10.6 / 11.8 | 154 | 253 k |
+
+- At 60 Hz no frame came late in any take. Without the limit 2 frames of about 8,700 took more than 25 ms.
+- Level 5 costs about 0.2–0.3 ms a frame more than level 1.
+- At 1×, 1280 × 760, the shop runs at 175–191 FPS without the limit.
+- **Walking in from the island, the picture is softer at first.** The island does not hold 60 FPS at this resolution, so dynamic resolution has gone down to 0.5 by then; in the first take in the shop it was at 0.6–0.8 and then climbed to 1. That is the island's cost, not the shop's: see [21-visual-pilot.md](21-visual-pilot.md).
+
+Not measured: a visible window, WebKit and the macOS app, a long session on a warm machine.
+
+## 10. Known limits
 
 - At the default zoom the wall shelves are mostly out of the picture when one stands by the door.
