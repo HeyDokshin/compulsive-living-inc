@@ -95,6 +95,15 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
   expect(cost.triangles).toBeLessThan(BUDGET.triangles)
   await shot('shop')
 
+  // --- neighbours' photos are keepsakes, patterned ones too: no shelf (and no reward) takes them
+  const photos = await page.evaluate(() =>
+    (game.registries.get('items').all() as unknown as { id: string; tags?: string[] }[])
+      .filter((i) => i.id.startsWith('villagers:photo_'))
+      .map((i) => ({ id: i.id, kept: !!i.tags?.includes('decor:unique') && !i.tags.includes('decor:rare') })),
+  )
+  expect(photos.length).toBeGreaterThan(0)
+  expect(photos.filter((p) => !p.kept)).toEqual([])
+
   // --- every place sells what stands there; a yes takes the money, gives the thing and empties the place
   const before = await matches(page)
   expect(before.filter((p) => p.got)).toHaveLength(26)
@@ -115,6 +124,34 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     }, first)
   const [had, bells] = await owned()
   await ask()
+  // the answers are all on the screen and off the window's title, its close button and the HUD, on phones and tablets too
+  const desk = page.viewportSize()!
+  for (const size of [
+    { width: 812, height: 375 },
+    { width: 390, height: 844 },
+    { width: 1000, height: 640 },
+  ]) {
+    await page.setViewportSize(size)
+    const answers = page.locator('.cl-choices .cl-btn')
+    await expect(answers.first()).toBeVisible({ timeout: WAIT })
+    const badly = () =>
+      page.evaluate(() => {
+        const others = [
+          ...document.querySelectorAll('.cl-window-title, .cl-slot-hud\\.top > *, .cl-slot-hud\\.topRight > *, .cl-slot-hud\\.topLeft > *, .cl-dock-photo'),
+        ]
+          .filter((e) => getComputedStyle(e).visibility === 'visible')
+          .map((e) => e.getBoundingClientRect())
+        return [...document.querySelectorAll('.cl-choices .cl-btn')]
+          .filter((b) => {
+            const r = b.getBoundingClientRect()
+            const out = r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight
+            return out || others.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top)
+          })
+          .map((b) => b.textContent)
+      })
+    await expect.poll(badly, { message: `${size.width}×${size.height}` }).toEqual([])
+  }
+  await page.setViewportSize(desk)
   await page.getByText('Не надо', { exact: true }).click({ timeout: WAIT })
   expect(await owned()).toEqual([had, bells])
   await page.evaluate(() => game.ui.close())

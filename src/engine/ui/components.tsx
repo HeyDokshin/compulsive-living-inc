@@ -109,7 +109,7 @@ export function ItemSlot(props: {
 export function Grid({ columns, children }: { columns: number; children: ComponentChildren }) {
   return (
     // as many columns as fit, up to `columns`
-    <div class="cl-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, 64px)', width: `${columns * 72 - 8}px`, maxWidth: '100%' }}>
+    <div class="cl-grid" style={{ '--cl-columns': columns }}>
       {children}
     </div>
   )

@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl, NOISE, run, settled, WAIT, type G } from './walk'
+import { gameUrl, NOISE, run, seen, settled, WAIT, type G } from './walk'
 
 type T = { x: number; y: number; z: number; rotY: number }
 type Ent = {
@@ -52,6 +52,20 @@ const watch = (page: Page) =>
   })
 const idle = (page: Page) => page.waitForFunction(() => ![...game.entities.world.with('player', 'transform')][0]!.biped?.action, null, { timeout: WAIT })
 
+/** The neighbours stay where they are (until let go): on a slow machine one strolls into the cell about to be dug, and a click talks to them. */
+const pin = (page: Page) =>
+  page.evaluate(() => {
+    const at = new WeakMap<Ent, T>()
+    ;(globalThis as unknown as { pin: unknown }).pin = setInterval(() => {
+      for (const e of game.entities.world.with('biped', 'transform')) {
+        if (e.player) continue
+        if (!at.has(e)) at.set(e, { ...e.transform })
+        Object.assign(e.transform, at.get(e))
+      }
+    }, 4)
+  })
+const unpin = (page: Page) => page.evaluate(() => clearInterval((globalThis as unknown as { pin: number }).pin))
+
 /** Stand the player west of a patch of level grass with nothing on it, facing it; null: there is none. */
 const atGrass = (page: Page) =>
   page.evaluate(() => {
@@ -74,17 +88,20 @@ const atGrass = (page: Page) =>
         }
     return null
   })
-/** The camera has come to rest after a jump. */
-const still = (page: Page) =>
-  page.evaluate(async () => {
+/** The player is seen where they were put, and the camera has come to rest there. */
+const still = async (page: Page) => {
+  await seen(page)
+  await page.evaluate(async () => {
     const cam = game.renderer.iso
     for (let quiet = 0, x = 0, z = 0; quiet < 4;) {
       await new Promise((r) => setTimeout(r, 200))
+      await new Promise((r) => requestAnimationFrame(r))
       quiet = Math.hypot(cam.target.x - x, cam.target.z - z) < 0.01 ? quiet + 1 : 0
       x = cam.target.x
       z = cam.target.z
     }
   })
+}
 /** Where on the screen a cell is clicked. */
 const onScreen = (page: Page, c: { x: number; z: number }) =>
   page.evaluate(({ x, z }) => {
@@ -119,6 +136,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await watch(page)
 
   // --- digging ------------------------------------------------------------------------------------
+  await pin(page)
   const strike = async (go: () => Promise<unknown>) => {
     const n = (await acts(page)).length
     await go()
@@ -181,6 +199,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
         )
         if (!level) continue
         await page.waitForTimeout(1200)
+        await seen(page)
         const here = await me(page)
         if (Math.hypot(here.x - to.x, here.z - to.z) > 0.1) continue
         expect(await strike(() => page.keyboard.press('KeyE')), label).toBe('nature:dig_spot')
@@ -208,6 +227,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, null)
   await digs('Digit1', 'key', 'after a load')
+  await unpin(page)
   await shot('dug')
 
   // --- people -------------------------------------------------------------------------------------
@@ -264,6 +284,7 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
     c,
   )
   await page.waitForTimeout(800)
+  await seen(page)
   const was = await at()
   await page.keyboard.down('KeyE')
   const gripped = () => !![...game.entities.world.with('player', 'transform')][0]!.biped?.grip

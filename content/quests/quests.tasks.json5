@@ -19,7 +19,7 @@
     { id: 'quests:sell', text: 'Продать вещей на {count} 🪙', track: 'sell', count: [1000, 3000], step: 500, points: 50, weight: 2 },
     { id: 'quests:craft', text: 'Смастерить вещей: {count}', track: 'craft', count: [1, 3], points: 60, weight: 2 },
     { id: 'quests:talk', text: 'Поговорить с соседями: {count}', track: 'talk', count: [2, 3], points: 40, weight: 3 },
-    { id: 'quests:gift', text: 'Подарить подарков соседям: {count}', track: 'gift', count: [1, 2], points: 50, weight: 2 },
+    { id: 'quests:gift', text: 'Сделать подарки соседям: {count}', track: 'gift', count: [1, 2], points: 50, weight: 2 },
     { id: 'quests:help', text: 'Выполнить просьбу соседа', track: 'help', count: [1, 1], points: 80, weight: 1 },
     { id: 'quests:donate', text: 'Подарить экспонат музею', track: 'donate', count: [1, 1], points: 80, weight: 1 },
     { id: 'quests:place', text: 'Поставить поделок: {count}', track: 'place', count: [1, 3], points: 40, weight: 2 },

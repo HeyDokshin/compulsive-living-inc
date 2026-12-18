@@ -39,6 +39,25 @@ export async function settled(page: Page, place: string | null): Promise<void> {
   await page.evaluate(() => game.ui.close())
 }
 
+/**
+ * The game has drawn the player where a test has just put them: the cell in front (what the action key acts on) is
+ * worked out with a frame. By frames, not by the clock: on a CI runner a frame takes seconds, and a key pressed
+ * before it acts on the cell the player stood by earlier.
+ */
+export const seen = (page: Page): Promise<void> =>
+  page.evaluate(async () => {
+    const frame = () => new Promise((r) => requestAnimationFrame(r))
+    const [p] = game.entities.world.with('player', 'transform', 'view') as Iterable<{
+      transform: { x: number; z: number }
+      view: { position: { x: number; z: number } }
+    }>
+    const off = () => Math.hypot(p!.view.position.x - p!.transform.x, p!.view.position.z - p!.transform.z)
+    do await frame()
+    while (off() > 0.05)
+    // one more whole frame of the game, whichever of us is called first in it
+    for (let i = 0; i < 2; i++) await frame()
+  })
+
 /** The frame's cost once the scene has settled (models finish loading after the meshes). */
 export async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
   await page.waitForTimeout(3000)
