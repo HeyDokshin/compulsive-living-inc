@@ -152,6 +152,8 @@ export const EngineConfigSchema = z.object({
           /** Shores: the edge sinks this far under the water, the bed runs out this far per block down. */
           shoreDrop: z.number().min(0).max(0.6).default(0.3).meta({ label: 'shore drop', step: 0.02 }),
           shoreLean: z.number().min(0).max(1.5).default(0.75).meta({ label: 'shore lean', step: 0.05 }),
+          /** How far (blocks) shores are drawn off the block grid: corners rounder, straight sides winding (walking and clicking keep to the grid). */
+          shoreWarp: z.number().min(0).max(0.4).default(0.24).meta({ label: 'shore wander', step: 0.02 }),
           /** Soft swells of the open ground: how high (blocks) and how many per block across. */
           swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
           swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),

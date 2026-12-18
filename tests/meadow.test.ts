@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellsOf, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
+import { cellsOf, commonKinds, growMeadow, lawnEdges, Kind, kindOf, STRIDE, Took, Top, type MeadowGround, type MeadowRules } from '../src/plugins/meadow/scatter'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -429,6 +429,15 @@ describe('how the lawn grows', async () => {
     expect([...all].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     expect(new Set(tints.map((t) => kindOf(t, 4, 4, 5, 7)))).toEqual(new Set([0, 1, 2, 3]))
     expect(kindOf(0.999, 2, 3, 5, 7)).toBe(1)
+  })
+
+  it('keeps the commonest kinds of a place and turns the rest into the nearest of them', () => {
+    const counts = new Int32Array([0, 9, 1, 0, 4, 2, /* a place of one kind */ 0, 0, 0, 5, 0, 0, /* an empty one */ 0, 0, 0, 0, 0, 0])
+    const to = [...commonKinds(counts, 6, 2)]
+    expect(to.slice(0, 6)).toEqual([1, 1, 1, 4, 4, 4])
+    expect(to.slice(6, 12)).toEqual([3, 3, 3, 3, 3, 3])
+    expect(new Set(to.slice(12)).size).toBe(1)
+    expect([...commonKinds(new Int32Array([1, 2, 3]), 3, 5)]).toEqual([0, 1, 2])
   })
 
   it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {

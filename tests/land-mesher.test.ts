@@ -414,3 +414,39 @@ describe('terraces', () => {
     expect(open).toEqual([])
   })
 })
+
+describe('shores drawn off their cells', () => {
+  // a pond of 6 × 4 cells across the chunk border at x 16
+  const pond = (x: number, y: number, z: number) => (y < 4 ? SAND : y > 4 ? 0 : x >= 13 && x < 19 && z >= 5 && z < 9 ? WATER : GRASS)
+  const warped = { ...land0, shoreWarp: 0.24 }
+  const points = (cx: number, r: LandInput['land'], block = pond) => {
+    const m = meshLand(chunk(cx, block, r)).opaque
+    return Array.from({ length: m.position.length / 3 }, (_, i) => [m.position[i * 3]! + cx * 16, m.position[i * 3 + 1]!, m.position[i * 3 + 2]!] as const)
+  }
+
+  it('wind a little, and no further than they may', () => {
+    const [plain, wound] = [points(0, land0), points(0, warped)]
+    expect(wound).toHaveLength(plain.length)
+    // (the top of the ground; the bed below also faces the water as a whole)
+    const off = plain.map((a, i) => (a[1] > 4.6 ? Math.hypot(a[0] - wound[i]![0], a[2] - wound[i]![2]) : 0))
+    expect(Math.max(...off)).toBeGreaterThan(0.05)
+    expect(Math.max(...off)).toBeLessThanOrEqual(0.24 * 1.8 + 1e-4)
+    // inland nothing moves
+    expect(plain.every((a, i) => a[0] > 9 || off[i] === 0)).toBe(true)
+  })
+
+  it('meet the next chunk', () => {
+    const border = (cx: number) => new Set(points(cx, warped).filter(([x]) => Math.abs(x - 16.1667) < 0.3).map((q) => q.map((c) => c.toFixed(3)).join()))
+    const [a, b] = [border(0), border(1)]
+    const both = [...a].filter((q) => b.has(q))
+    expect(both.length).toBeGreaterThan(20)
+    // whatever lies on the shared line is in both
+    const line = (set: Set<string>) => [...set].filter((q) => Math.abs(Number(q.split(',')[0]) - 16.1667) < 0.002)
+    expect(line(a).length).toBeGreaterThan(5)
+    expect(line(a).sort()).toEqual(line(b).sort())
+  })
+
+  it('leave dry land as it is', () => {
+    expect(points(0, warped, land)).toEqual(points(0, land0, land))
+  })
+})
