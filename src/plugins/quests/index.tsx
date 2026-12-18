@@ -101,7 +101,7 @@ export default definePlugin({
   id: 'quests',
   version: '0.1.0',
   description: 'Задания дня, пабблы, достижения, рейтинг острова и проекты',
-  dependsOn: ['items'],
+  dependsOn: ['items', 'piers'],
   optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily', 'minimap'],
 
   setup(api) {
@@ -432,14 +432,7 @@ export default definePlugin({
         }
       if (!best) return false
       const { x, z, dx, dz, y } = best
-      for (let k = 1; k <= cfg.pierLength; k++)
-        for (const side of [0, 1]) {
-          const px = x + dx * k + dz * side
-          const pz = z + dz * k + dx * side
-          api.world.setBlock(px, y - 1, pz, 'core:planks')
-          // posts down to the sea bed every other step, on the outer edge
-          if (k % 2 === 0) for (let py = y - 2; py > 0 && !api.world.isSolid(px, py, pz); py--) api.world.setBlock(px, py, pz, 'core:planks')
-        }
+      for (let k = 1; k <= cfg.pierLength; k++) for (const side of [0, 1]) api.services.get('piers:deck').lay(x + dx * k + dz * side, y, z + dz * k + dx * side)
       return true
     }
     // a little sparkle over fountains near the player

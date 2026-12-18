@@ -58,6 +58,13 @@ function clock(mode: 'real' | 'scaled' | 'frozen', maxCatchUpDays = 30) {
 }
 
 describe('TimeService', () => {
+  it('does not go past the last date there is', () => {
+    const { t } = clock('real')
+    const before = t.now().dayIndex
+    expect(() => t.shift(1e17)).toThrow()
+    expect(t.now().dayIndex).toBe(before)
+  })
+
   it('scaled clock advances while playing and fires hour/day events', () => {
     const { t, days, hours } = clock('scaled')
     t.reset()

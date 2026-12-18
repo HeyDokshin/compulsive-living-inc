@@ -12,7 +12,7 @@ describe('crop growth', () => {
     p.watered = 5
     expect(growDay(tomato, p, 5, 'spring', dry)).toBe(false)
     expect(growDay(tomato, p, 5, 'summer', dry)).toBe(true)
-    expect(p).toEqual({ stage: 1, days: 0, watered: 5 })
+    expect(p).toMatchObject({ stage: 1, days: 0, watered: 5 })
   })
 
   it('takes rain for water and waits through dry days without withering', () => {
@@ -27,6 +27,15 @@ describe('crop growth', () => {
     const p: Plot = { stage: 0, days: 0, watered: 3 }
     expect(moist(potato, p, 5, dry)).toBe(true)
     expect(moist(potato, p, 6, dry)).toBe(false)
+  })
+
+  it('counts no day twice, also after a harvest', () => {
+    const p: Plot = { stage: 2, days: 1, watered: 5 }
+    expect(growDay(tomato, p, 5, 'summer', dry)).toBe(true)
+    const again = afterHarvest(tomato, p)!
+    expect(growDay(tomato, again, 5, 'summer', dry)).toBe(false)
+    again.watered = 6
+    expect(growDay(tomato, again, 6, 'summer', dry)).toBe(true)
   })
 
   it('counts the days left and stops at ripe', () => {

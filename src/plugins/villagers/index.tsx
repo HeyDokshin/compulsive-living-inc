@@ -784,7 +784,6 @@ export default definePlugin({
       const st = state.value
       for (const [id, r] of Object.entries(st.residents)) {
         if (r.leaving >= 0 && dayIndex >= r.leaving) moveOut(id)
-        r.gifts = 0
         if (!catchUp) wakeUp(id)
       }
       // the post, arrivals and departures happen once per date: going back to a day changes no one's plans

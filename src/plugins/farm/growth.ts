@@ -23,6 +23,8 @@ export interface Plot {
   days: number
   /** Day index it was last watered (−1: never). */
   watered: number
+  /** The last day that counted: the calendar going back and forth doesn't make it count again. */
+  grown?: number
 }
 
 export const RIPE = 3
@@ -41,6 +43,8 @@ export function moist(rule: CropRule, plot: Plot, day: number, rainedOn: (day: n
  */
 export function growDay(rule: CropRule, plot: Plot, day: number, season: Season, rainedOn: (day: number) => boolean): boolean {
   if (plot.stage >= RIPE || !inSeason(rule, season) || !moist(rule, plot, day, rainedOn)) return false
+  if (plot.grown !== undefined && day <= plot.grown) return false
+  plot.grown = day
   plot.days++
   if (plot.days >= (rule.stageDays[plot.stage] ?? 1)) {
     plot.stage++
@@ -59,7 +63,7 @@ export function daysToRipe(rule: CropRule, plot: Plot): number {
 /** After picking a ripe crop: the plot to keep (grows back) or null (dug out). */
 export function afterHarvest(rule: CropRule, plot: Plot): Plot | null {
   if (rule.regrow === undefined) return null
-  return { stage: Math.min(RIPE - 1, Math.max(0, rule.regrow)), days: 0, watered: plot.watered }
+  return { ...plot, stage: Math.min(RIPE - 1, Math.max(0, rule.regrow)), days: 0 }
 }
 
 /** How many a harvest gives: deterministic for a place and day (no lucky rolls). */

@@ -93,7 +93,7 @@ function Chest({
   const store = (id: string, count: number) => {
     const taken = inv.remove(actor, id, count)
     const left = putInto(slots, id, taken, stack(id))
-    if (left) inv.add(actor, id, left, { quiet: true }) // didn't fit: back to the pockets
+    if (left) inv.give(actor, id, left, { quiet: true }) // didn't fit: back to the pockets
     if (left === taken) api.ui.toast('Сундук полон.')
     api.audio.play('core:drop')
     changed()
