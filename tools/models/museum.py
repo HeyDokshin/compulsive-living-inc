@@ -399,6 +399,239 @@ props[-2]['fabric'] = {'keys': {'v': 'core:tweed', 't': 'core:linen'}, 'tile': 3
 props[-1]['fur'] = {'keys': {'b': 0.7, 's': 0.3, 'r': 0.5}, 'length': 0.55, 'density': 6, 'droop': 0.2}
 props[-1]['face'] = {'center': [5, 3], 'size': [9.6, 6.6], 'front': 9, 'erase': {'e': 'b', 'm': 's'},
                      'style': {'eyeGap': 2.5, 'eyeY': 4.5, 'eyeSize': 0.6, 'mouthY': 1.5, 'mouthWide': 0.9, 'lids': 0.35}}
+# --- the research chains' artifacts (on their pedestals) and the keepsakes ---------------------------
+
+def vbox(c, x0, x1, y0, y1, z0, z1, k):
+    """Filled, ends included; `k` a palette character or a function of (x, y, z)."""
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            for z in range(z0, z1 + 1):
+                c[(x, y, z)] = k(x, y, z) if callable(k) else k
+
+
+def vball(c, cx, cy, cz, r, k):
+    for x in range(math.floor(cx - r), math.ceil(cx + r) + 1):
+        for y in range(max(0, math.floor(cy - r)), math.ceil(cy + r) + 1):
+            for z in range(math.floor(cz - r), math.ceil(cz + r) + 1):
+                if (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r:
+                    c[(x, y, z)] = k(x, y, z) if callable(k) else k
+
+
+def vcoin(c, cx, cy, r, z0, z1, k):
+    """A disc standing on its edge, facing +z."""
+    for x in range(math.floor(cx - r), math.ceil(cx + r) + 1):
+        for y in range(max(0, math.floor(cy - r)), math.ceil(cy + r) + 1):
+            d = math.hypot(x - cx, y - cy)
+            if d <= r:
+                for z in range(z0, z1 + 1):
+                    c[(x, y, z)] = k(x, y, d) if callable(k) else k
+
+
+def thing(pid, c, palette, pivot=None, glow=None):
+    n, size, _ = norm(c)
+    prop(f'museum:{pid}', grid_layers(n, *size), palette)
+    if pivot == 'wall':
+        props[-1]['pivot'] = [size[0] / 2, 0, size[2] - 9]  # as decor.py hangs its wall pieces
+    if glow:
+        props[-1]['glow'] = glow
+
+
+def sheet(marks):
+    """A drawing on a little easel; `marks` (x, y) → palette character."""
+    c = {}
+    vbox(c, 0, 12, 0, 0, 0, 3, 'd')
+    vbox(c, 0, 12, 1, 10, 1, 1, 'd')
+    vbox(c, 1, 11, 2, 9, 2, 2, 'e')
+    for (x, y), k in marks.items():
+        c[(x, y, 2)] = k
+    return c
+
+
+# the tides: a copper gauge, a glass float in its net, a chart of the grottoes, a keeper's wax seal
+c = {}
+vbox(c, 0, 6, 0, 0, 0, 4, 'd')
+vbox(c, 2, 4, 1, 12, 2, 2, 'c')
+for y in range(2, 13, 2):
+    c[(4, y, 2)] = 'k'
+    if y % 4 == 0:
+        c[(3, y, 2)] = 'k'
+vbox(c, 1, 5, 6, 6, 3, 3, 'w')
+thing('art_tides_1', c, {'d': '#7a5236', 'c': '#d0825a', 'k': '#5a3426', 'w': '#62b8c8'})
+c = {}
+vball(c, 5, 6, 5, 4.6, lambda x, y, z: 'r' if x == 5 or z == 5 or y == 6 else 'g' if (x + y + z) % 5 else 'h')
+vbox(c, 4, 6, 11, 11, 5, 5, 'r')
+vbox(c, 2, 8, 0, 1, 2, 8, 'd')
+thing('art_tides_2', c, {'g': '#4fc0b8', 'h': '#a6ece2', 'r': '#c9ab78', 'd': '#7a5236'})
+marks = {(x, 3 + round(math.sin(x * 0.9) * 0.8)): 'b' for x in range(2, 11)}
+marks.update({(x, 6 + round(math.cos(x * 0.8))): 'b' for x in range(2, 11)})
+marks.update({(3, 8): 'r', (8, 8): 'r', (9, 4): 'r'})
+thing('art_tides_3', sheet(marks), {'d': '#8f5e3c', 'e': '#f5e6c4', 'b': '#4a8ab0', 'r': '#d8503e'})
+c = {}
+vbox(c, 2, 10, 0, 0, 0, 4, 'd')
+vcoin(c, 6, 6, 5, 2, 2, lambda x, y, d: 'R' if d > 4 else 'r')
+for x in range(3, 10):  # a scallop: ribs fanning up from the hinge
+    for y in range(3, 4 + round(5 - abs(x - 6) * 0.8)):
+        if y >= 3 + abs(x - 6) // 2:
+            c[(x, y, 3)] = 'p' if x % 2 else 'P'
+thing('art_tides_4', c, {'d': '#7a5236', 'r': '#c8443c', 'R': '#9c2f2c', 'p': '#e87a68', 'P': '#d65a4e'})
+
+# the old forest: a petal press, an amber lens, a plan of the alleys, a medallion
+c = {}
+vbox(c, 0, 10, 0, 1, 0, 8, 'd')
+vbox(c, 0, 10, 2, 3, 0, 8, 'e')
+vbox(c, 0, 10, 4, 5, 0, 8, 'w')
+for x in (1, 9):
+    for z in (1, 7):
+        vbox(c, x, x, 6, 8, z, z, 'k')
+for (x, z, k) in ((5, 4, 'y'), (4, 4, 'f'), (6, 4, 'f'), (5, 3, 'f'), (5, 5, 'f'), (3, 2, 'l'), (7, 6, 'l'), (7, 2, 'l')):
+    c[(x, 6, z)] = k
+thing('art_canopy_1', c, {'d': '#8f5e3c', 'e': '#f5ecd8', 'w': '#b98258', 'k': '#d8b04a', 'f': '#f09ac0', 'y': '#f6d24a', 'l': '#6cab54'})
+c = {}
+vbox(c, 3, 9, 0, 0, 0, 4, 'd')
+vbox(c, 6, 6, 1, 4, 2, 2, 'h')
+vcoin(c, 6, 9, 4.4, 2, 2, lambda x, y, d: 'k' if d > 3.2 else 'A' if x + y < 14 else 'a')
+thing('art_canopy_2', c, {'d': '#7a5236', 'h': '#8f5e3c', 'k': '#d8b04a', 'a': '#ffc45a', 'A': '#f09a34'})
+marks = {}
+for x in (3, 6, 9):
+    for y in (3, 7):
+        marks.update({(x, y): 't', (x, y + 1): 'l', (x - 1, y + 1): 'l', (x + 1, y + 1): 'l', (x, y + 2): 'f' if (x + y) % 2 else 'l'})
+marks.update({(x, 5): 'b' for x in range(2, 11) if x not in (3, 6, 9)})
+thing('art_canopy_3', sheet(marks), {'d': '#8f5e3c', 'e': '#f5e6c4', 't': '#8a5a3a', 'l': '#6cab54', 'f': '#f09ac0', 'b': '#d8b98a'})
+c = {}
+vbox(c, 2, 10, 0, 0, 0, 4, 'd')
+vcoin(c, 6, 6, 5, 2, 2, lambda x, y, d: 'K' if d > 4 else 'k')
+for y in range(3, 10):  # a fern leaf
+    c[(6, y, 3)] = 'l'
+    w = 2 if y in (4, 5, 6) else 1 if y in (7, 8) else 0
+    for i in range(1, w + 1):
+        if (y + i) % 2:
+            c[(6 - i, y, 3)] = c[(6 + i, y, 3)] = 'l'
+thing('art_canopy_4', c, {'d': '#7a5236', 'k': '#e8bc50', 'K': '#b98a30', 'l': '#5a9a58'})
+
+# the stones: a hammer, a box of samples, a slice of the layers, the crystal of memory
+c = {}
+vbox(c, 0, 10, 0, 0, 0, 4, 'd')
+vbox(c, 5, 6, 1, 9, 2, 2, 'h')
+vbox(c, 2, 8, 9, 11, 1, 3, 'm')
+vbox(c, 0, 1, 10, 10, 2, 2, 'M')
+vbox(c, 9, 9, 9, 11, 1, 3, 'M')
+thing('art_stone_1', c, {'d': '#8a8278', 'h': '#b98258', 'm': '#8c96a2', 'M': '#b8c2cc'})
+c = {}
+vbox(c, 0, 12, 0, 3, 0, 7, lambda x, y, z: 'd' if y == 0 or x in (0, 4, 8, 12) or z in (0, 7) else 'e')
+vbox(c, 0, 12, 4, 10, 0, 0, 'd')
+vbox(c, 1, 11, 5, 9, 1, 1, 'e')
+for x0, k in ((1, 'q'), (5, 'a'), (9, 's')):
+    vbox(c, x0, x0 + 2, 3, 4, 2, 5, k)
+    c[(x0 + 1, 5, 3)] = k
+thing('art_stone_2', c, {'d': '#8f5e3c', 'e': '#f0e2c8', 'q': '#f4e8f6', 'a': '#e08a4a', 's': '#5a86c8'})
+BAND = ['b', 'b', 'B', 'o', 'b', 'B', 'B', 'o', 'g', 'g']
+c = {}
+for x in range(0, 11):
+    for y in range(1, 11 - (x * 3 % 5 == 0) - (x > 8)):
+        for z in (2, 3):
+            c[(x, y, z)] = BAND[(y - 1 + (x + 1) // 4) % len(BAND)]
+vbox(c, 1, 9, 0, 0, 0, 5, 'd')
+thing('art_stone_3', c, {'d': '#7a5236', 'b': '#4a4652', 'B': '#625c6c', 'o': '#e0784a', 'g': '#a8a0a4'})
+
+
+def crystal(c, cx, cz, y0, h, r, light='a', dark='b'):
+    for y in range(h):
+        rr = r if y < h * 0.6 else r * (h - y) / (h * 0.4)
+        for x in range(math.floor(cx - r), math.ceil(cx + r) + 1):
+            for z in range(math.floor(cz - r), math.ceil(cz + r) + 1):
+                if abs(x - cx) + abs(z - cz) <= rr + 0.3:
+                    c[(x, y0 + y, z)] = light if x < cx or (x == cx and z > cz) else dark
+
+
+c = {}
+vbox(c, 1, 9, 0, 0, 1, 9, 'd')
+vbox(c, 2, 8, 1, 1, 2, 8, 'g')
+crystal(c, 5, 5, 1, 12, 3)
+crystal(c, 2, 6, 1, 6, 1.4)
+crystal(c, 8, 4, 1, 5, 1.4)
+thing('art_stone_4', c, {'d': '#7a5236', 'g': '#9a94a0', 'a': '#d8f4ff', 'b': '#9ad0f0'}, glow={'a': 0.35})
+
+# keepsakes. A globe: the sea, the home island and three islets with pins
+c = {}
+vbox(c, 3, 9, 0, 1, 3, 9, 'd')
+vbox(c, 5, 7, 2, 5, 5, 7, 'D')
+LAND = ((0, 0.2, 1, 0.55), (-0.8, 0.4, 0.4, 0.4), (0.8, -0.2, 0.5, 0.4), (0.1, 0.9, -0.4, 0.4), (-0.3, -0.6, -0.8, 0.5))
+def globe(x, y, z):
+    n = math.sqrt((x - 6) ** 2 + (y - 11) ** 2 + (z - 6) ** 2) or 1
+    p = ((x - 6) / n, (y - 11) / n, (z - 6) / n)
+    for (lx, ly, lz, size) in LAND:
+        m = math.sqrt(lx * lx + ly * ly + lz * lz)
+        if math.dist(p, (lx / m, ly / m, lz / m)) < size:
+            return 'l'
+    return 's' if y % 4 else 'S'
+vball(c, 6, 11, 6, 5.5, globe)
+for y in range(5, 18):  # the brass meridian
+    x = 6 + round(math.sqrt(max(0, 6.6 ** 2 - (y - 11) ** 2)))
+    vbox(c, x, x, y, y, 6, 6, 'k')
+vbox(c, 6, 6, 17, 18, 6, 6, 'k')
+for (x, y, z) in ((6, 12, 12), (2, 13, 10), (10, 10, 10)):
+    c[(x, y, z)] = 'r'
+thing('globe', c, {'d': '#8f5e3c', 'D': '#a87248', 's': '#5aaad0', 'S': '#7cc4e0', 'l': '#8cc46a', 'k': '#e0b04a', 'r': '#e8504a'})
+
+# a cabinet: six little lit windows, something of the island in each
+c = {}
+vbox(c, 0, 14, 0, 22, 0, 6, lambda x, y, z: 'd' if x in (0, 7, 14) or y in (0, 1, 8, 15, 22) or z == 0 else '.')
+c = {k: q for k, q in c.items() if q != '.'}
+vbox(c, 1, 13, 2, 21, 0, 0, 'w')
+for y in (8, 15):
+    vbox(c, 0, 14, y, y, 0, 6, 'd')
+vbox(c, 7, 7, 0, 22, 0, 6, 'd')
+vbox(c, 0, 14, 23, 23, 0, 7, 'D')
+vbox(c, 1, 13, 24, 24, 1, 6, 'D')
+vbox(c, 2, 5, 3, 4, 2, 4, 'b'); c[(6, 4, 3)] = c[(6, 3, 3)] = 'b'; c[(2, 4, 5)] = 'n'  # a fish
+vball(c, 10.5, 4, 3, 1.9, 'o'); c[(10, 4, 5)] = c[(11, 4, 5)] = 'e'  # an ammonite
+vbox(c, 3, 4, 9, 12, 3, 3, 'l'); vbox(c, 2, 5, 11, 11, 3, 3, 'l'); c[(3, 13, 3)] = 'l'  # a leaf
+vbox(c, 9, 12, 9, 10, 2, 4, 'a'); vbox(c, 10, 11, 11, 12, 3, 3, 'a')  # a crystal
+for (x, y) in ((2, 17), (2, 19), (3, 18), (5, 18), (6, 17), (6, 19)):
+    c[(x, y, 3)] = 'y'  # a butterfly
+vbox(c, 4, 4, 16, 20, 3, 3, 'n')
+vbox(c, 10, 11, 16, 16, 2, 4, 'r'); vbox(c, 10, 11, 17, 19, 3, 3, 'e'); vbox(c, 10, 11, 20, 20, 3, 3, 'r')  # the lighthouse
+thing('memory_cabinet', c, {'d': '#8f5e3c', 'D': '#a87248', 'w': '#fbe9c4', 'b': '#5aa8d8', 'n': '#3a2a2a', 'o': '#c98d5c', 'e': '#fff4dc',
+                            'l': '#6cab54', 'a': '#b48ae0', 'y': '#f6b43c', 'r': '#e0584a'})
+
+# a lamp made of a net float
+c = {}
+vbox(c, 2, 8, 0, 0, 2, 8, 'd')
+vbox(c, 3, 7, 1, 1, 3, 7, 'd')
+vball(c, 5, 6, 5, 4.4, lambda x, y, z: 'r' if x == 5 or z == 5 else 'g')
+vbox(c, 4, 6, 11, 11, 4, 6, 'd')
+for x, y in ((4, 12), (4, 13), (5, 14), (6, 13), (6, 12)):
+    c[(x, y, 5)] = 'r'
+thing('float_lamp', c, {'d': '#8f5e3c', 'g': '#8ff0e0', 'r': '#c9ab78'}, glow={'g': 1})
+
+# a framed herbarium (hangs on a wall)
+c = {}
+vbox(c, 0, 13, 0, 11, 0, 1, lambda x, y, z: 'f' if x in (0, 13) or y in (0, 11) else 'w')
+c = {k: q for k, q in c.items() if not (q == 'w' and k[2] == 1)}
+for y in range(2, 10):
+    c[(3, y, 1)] = 'l'
+    if y % 2 and y < 9:
+        c[(2, y, 1)] = c[(4, y, 1)] = 'l'
+for (x, y) in ((7, 8), (6, 7), (8, 7)):
+    c[(x, y, 1)] = 'c'
+vbox(c, 7, 7, 2, 6, 1, 1, 'L')
+for (x, y) in ((10, 8), (11, 7), (10, 7), (10, 6), (11, 6), (11, 5), (10, 5), (10, 4), (10, 3), (10, 2)):
+    c[(x, y, 1)] = 'o' if y > 4 else 'f'
+thing('herbarium', c, {'f': '#8f5e3c', 'w': '#f8eed6', 'l': '#5a9a58', 'L': '#7ab46a', 'c': '#8ccc6a', 'o': '#d8904a'}, pivot='wall')
+
+# a slice of the island: sand, clay, basalt, a crystal on top
+c = {}
+vbox(c, 0, 12, 0, 0, 0, 12, 'd')
+for y in range(1, 13):
+    k = 'b' if y < 5 else 'o' if y == 5 else 'c' if y < 9 else 's' if y < 12 else 'g'
+    for x in range(1, 12):
+        for z in range(1, 12):
+            if (x in (1, 11) and z in (1, 11)) or (y > 10 and (x in (1, 11) or z in (1, 11))):
+                continue
+            c[(x, y, z)] = 'B' if k == 'b' and (x * 3 + z * 5 + y) % 7 == 0 else 'f' if k == 'c' and (x * 5 + z * 3 + y) % 13 == 0 else k
+crystal(c, 6, 6, 13, 8, 2.2, dark='A')
+thing('strata', c, {'d': '#8f5e3c', 'b': '#4a4652', 'B': '#6a6474', 'o': '#e0784a', 'c': '#c07a54', 'f': '#f4e4c4', 's': '#ecd29a', 'g': '#8cc46a', 'a': '#d8f4ff', 'A': '#9ad0f0'}, glow={'a': 0.35})
+
 # rig: body pivot at its bottom center; the head sits on top, pivoting at its back-bottom (nods)
 body_pivot = [BW / 2 - bmin[0], 0, BD / 2 - bmin[2]]
 head_pivot = [HW / 2 - hmin[0], 0, HD / 2 - hmin[2]]
@@ -427,7 +660,7 @@ with open(OUT, 'w') as f:
         # the reading lamp's shade lights up
         if m['id'] == 'museum:lamp':
             f.write('    glow: { l: 1 },\n')
-        for extra in ('fur', 'fabric', 'face'):
+        for extra in ('fur', 'fabric', 'face', 'pivot', 'glow'):
             if extra in m:
                 f.write(f"    {extra}: {json.dumps(m[extra])},\n")
         f.write("    layers: [\n")

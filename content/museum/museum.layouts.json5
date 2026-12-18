@@ -5,7 +5,8 @@
 //   (walls on the side facing the camera are drawn low, like a dollhouse, and follow its turns)
 //   .  parquet            a / b / c  carpet (fish / bugs / fossils hall)
 //   F  fish tank          B  bug terrarium               O  fossil pedestal      M  mineral pedestal
-//   E  archive showcase   p  potted plant                L  lamp                 R  reception desk
+//   E  showcase (a run of them: one exhibit, a species per cell)   A  artifact pedestal
+//     p  potted plant                L  lamp                 R  reception desk
 //   C  where the curator stands (behind the desk)
 //   S  where you appear   D  door: step on it to go out
 {
@@ -41,16 +42,16 @@
       id: 'museum:hall_expeditions',
       rows: [
         '#####ww####ww#####',
-        '#paaaaacLCLcaaaap#',
+        '#paaaacLCCLcaaaap#',
         '#aaaaaaRRRRaaaaaa#',
         '#aaaaaaaaaaaaaaaa#',
-        '#aaEaaaaaaaEaaaaa#',
+        '#aaaEEaaaaaaEEaaa#',
         '#aaaaaaaaaaaaaaaa#',
         '#aaaaaaaaaaaaaaaa#',
-        '#aaEaaaaaaaEaaaaa#',
+        '#aaaEEaaaaaaEEaaa#',
         '#aaaaaaaaaaaaaaaa#',
         '#aaaaaaaaaaaaaaaa#',
-        '#aaEaaaaaaaEaaaaa#',
+        '#aaaEEaaaaaaEEaaa#',
         '#aaaaaaaaaaaaaaaa#',
         '#aaaaaaaaaaaaaaaa#',
         '#p..............p#',
@@ -59,24 +60,28 @@
       ],
     },
     {
+      // the artifacts: a row per research chain, in the order of museum.research.json5
       id: 'museum:hall_memory',
       rows: [
-        '#####ww####ww#####',
-        '#pccccccLCLcccccp#',
-        '#ccccccRRRRcccccc#',
-        '#cccccccccccccccc#',
-        '#ccEcccccccEccccc#',
-        '#cccccccccccccccc#',
-        '#cccccccccccccccc#',
-        '#ccEcccccccEccccc#',
-        '#cccccccccccccccc#',
-        '#cccccccccccccccc#',
-        '#ccEcccccccEccccc#',
-        '#cccccccccccccccc#',
-        '#cccccccccccccccc#',
-        '#p..............p#',
-        '#.......SS.......#',
-        '########DD########',
+        '#######ww####ww#######',
+        '#pcccccccLCCLcccccccp#',
+        '#ccccccccRRRRcccccccc#',
+        '#cccccccccccccccccccc#',
+        '#ccEEEcccAccAcccEEEcc#',
+        '#cccccccccccccccccccc#',
+        '#cccccccccAAccccccccc#',
+        '#cccccccccccccccccccc#',
+        '#ccEEEcccAccAcccEEEcc#',
+        '#cccccccccccccccccccc#',
+        '#cccccccccAAccccccccc#',
+        '#cccccccccccccccccccc#',
+        '#ccEEEcccAccAcccEEEcc#',
+        '#cccccccccccccccccccc#',
+        '#cccccccccAAccccccccc#',
+        '#cccccccccccccccccccc#',
+        '#p..................p#',
+        '#.........SS.........#',
+        '##########DD##########',
       ],
     },
   ],

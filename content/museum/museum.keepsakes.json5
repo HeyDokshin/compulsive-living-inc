@@ -1,0 +1,11 @@
+// What the museum gives to remember it by: one piece of decor (decor.pieces.json5) for each finished
+// hall (every exhibit in it complete) and each finished research chain.
+{
+  entries: [
+    { id: 'museum:keep_expeditions', goal: 'museum:hall_expeditions', item: 'museum:globe_default' },
+    { id: 'museum:keep_memory', goal: 'museum:hall_memory', item: 'museum:memory_cabinet_default' },
+    { id: 'museum:keep_tides', goal: 'museum:chain_tides', item: 'museum:float_lamp_default' },
+    { id: 'museum:keep_canopy', goal: 'museum:chain_canopy', item: 'museum:herbarium_default' },
+    { id: 'museum:keep_stone', goal: 'museum:chain_stone', item: 'museum:strata_default' },
+  ],
+}

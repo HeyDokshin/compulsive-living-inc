@@ -1,0 +1,10 @@
+// The museum's keepsakes (see content/decor/decor.pieces.json5 for the format): given once, never sold.
+{
+  entries: [
+    { id: 'museum:globe', name: 'Глобус экспедиций', description: 'Три островка отмечены булавками. Подарок Миры за зал экспедиций.', model: 'museum:globe', price: 2400, unique: true, blocker: true, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'museum:memory_cabinet', name: 'Шкафчик воспоминаний', description: 'За каждым стеклом — кусочек острова. Подарок Миры за зал памяти.', model: 'museum:memory_cabinet', price: 2400, unique: true, blocker: true, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'museum:float_lamp', name: 'Лампа-поплавок', description: 'Бирюзовое стекло помнит все приливы. За «Хронику приливов».', model: 'museum:float_lamp', price: 1600, unique: true, blocker: false, layer: 'top', glow: { color: '#8ff0e0', size: 2.2, y: 0.4 }, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'museum:herbarium', name: 'Гербарий в раме', description: 'Папоротник, клевер и один очень старый лист. За «Тайну старого леса».', model: 'museum:herbarium', price: 1600, unique: true, blocker: false, layer: 'wall', indoor: true, variants: [{ id: 'default', name: '', palette: {} }] },
+    { id: 'museum:strata', name: 'Срез острова', description: 'Песок, глина, базальт и кристалл на самом верху. За «Слои каменной памяти».', model: 'museum:strata', price: 1600, unique: true, blocker: true, variants: [{ id: 'default', name: '', palette: {} }] },
+  ],
+}

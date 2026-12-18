@@ -2,10 +2,11 @@
  * Talking to the curator: her lines (registry `museum:dialogue`) type out with a soft babble, then
  * a few choices — donate, identify a fossil, how's the museum, bye.
  */
-import { ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { t, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
 import { EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
 import { HALL_ID } from './interior'
+import type { KeepsakeDef } from './keepsakes'
 import { activeStepOf, type ResearchChainDef, type ResearchState } from './research'
 
 export interface DialogueDef extends RegistryEntry {
@@ -35,6 +36,10 @@ export interface CuratorDeps {
   researchState: () => ResearchState
   claimResearch: (stepId: string) => { claimed: boolean; bells: number }
   researchVersion: () => number
+  /** Keepsakes earned (given already or waiting). */
+  keepsakes: () => KeepsakeDef[]
+  hasKeepsake: (id: string) => boolean
+  claimKeepsake: (actor: Entity, k: KeepsakeDef) => 'given' | 'had' | 'locked' | 'full'
   enterHall: (actor: Entity, hallId: string) => void
   unknownFossil: string
   setTalking: (on: boolean) => void
@@ -88,6 +93,50 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     0,
   )
 
+  const progressOf = (ex: ThematicExhibitDef) => {
+    const missing = ex.speciesIds.filter((id) => !deps.donated(id))
+    const shown = t('mus.shown', { n: ex.speciesIds.length - missing.length, of: ex.speciesIds.length })
+    return missing.length ? `${shown}. ${t('mus.missing', { names: missing.map((id) => catalog.get(id)?.name ?? id).join(', ') })}` : shown
+  }
+  const keepsakes = deps.keepsakes()
+  const waiting = (of: KeepsakeDef[]) => of.filter((k) => !deps.hasKeepsake(k.id)).length
+  const isHallKeepsake = (k: KeepsakeDef) => EXTRA_HALLS.some((h) => h.id === k.goal)
+  const claimableHalls = claimableExhibits + waiting(keepsakes.filter(isHallKeepsake))
+  const claimableResearch = claimableSteps + waiting(keepsakes.filter((k) => !isHallKeepsake(k)))
+  const keepsakeRows = (which: (k: KeepsakeDef) => boolean) =>
+    keepsakes.filter(which).map((k) => {
+      const name = api.registry('items').get(k.item)?.name ?? k.item
+      const had = deps.hasKeepsake(k.id)
+      return (
+        <div
+          key={k.id}
+          style={{
+            padding: '6px 10px',
+            borderRadius: '8px',
+            background: 'rgba(255,236,190,0.8)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          <div style={{ fontWeight: 700 }}>🎁 {t('mus.keep', { name })}</div>
+          <button
+            type="button"
+            disabled={had}
+            onClick={() => {
+              const res = deps.claimKeepsake(actor, k)
+              if (res === 'given') setText(t('mus.keep_given', { name }))
+              else if (res === 'full') setText(t('mus.keep_full'))
+            }}
+            style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: had ? 0.6 : 1 }}
+          >
+            {had ? t('mus.keep_had') : t('mus.keep_take')}
+          </button>
+        </div>
+      )
+    })
+
   const choices: Array<[string, () => void]> =
     mode === 'donate' || mode === 'archive' || mode === 'halls' || mode === 'research'
       ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
@@ -114,7 +163,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
           ...(exhibits.length
             ? ([
                 [
-                  `Залы и экспозиции (${doneExhibits}/${exhibits.length}${claimableExhibits ? ` · +${claimableExhibits}` : ''})`,
+                  `Залы и экспозиции (${doneExhibits}/${exhibits.length}${claimableHalls ? ` · +${claimableHalls}` : ''})`,
                   () => {
                     setMode('halls')
                     setText('Выберите зал для прогулки или заберите награды за готовые экспозиции.')
@@ -125,7 +174,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
           ...(chains.length
             ? ([
                 [
-                  `Исследования (${doneSteps}/${totalSteps}${claimableSteps ? ` · +${claimableSteps}` : ''})`,
+                  `Исследования (${doneSteps}/${totalSteps}${claimableResearch ? ` · +${claimableResearch}` : ''})`,
                   () => {
                     setMode('research')
                     setText('Три независимые исследовательские цепочки раскрывают прошлое острова и открывают 12 архивных артефактов.')
@@ -253,6 +302,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                 </button>
               ))}
             </div>
+            {keepsakeRows(isHallKeepsake)}
             {exhibits.map((ex) => {
               const complete = deps.isExhibitComplete(ex.id)
               const claimed = deps.isExhibitClaimed(ex.id)
@@ -272,6 +322,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   <div>
                     <div style={{ fontWeight: 700 }}>{ex.title}</div>
                     <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{ex.curatorText}</div>
+                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{progressOf(ex)}</div>
                   </div>
                   {complete && ex.reward.bells > 0 && (
                     <button
@@ -293,6 +344,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
         )}
         {mode === 'research' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
+            {keepsakeRows((k) => !isHallKeepsake(k))}
             {chains.map((chain) => {
               const active = activeStepOf(rState, chain)
               const done = chain.steps.filter((s) => s.id in rState.completedSteps).length
@@ -316,6 +368,13 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       {chain.title} ({done}/{chain.steps.length} · артефакты {arts}/{chain.artifacts.length})
                     </div>
                     <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{active ? `${active.title}: ${active.description}` : 'Цепочка завершена!'}</div>
+                    {chain.artifacts
+                      .filter((a) => a.id in rState.unlockedArtifacts)
+                      .map((a) => (
+                        <div key={a.id} style={{ fontSize: '0.84em', marginTop: '4px' }}>
+                          <b>{a.title}.</b> {a.lore}
+                        </div>
+                      ))}
                   </div>
                   {claimable && (
                     <button
