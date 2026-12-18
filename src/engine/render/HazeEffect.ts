@@ -162,7 +162,7 @@ export class HazeEffect extends Effect {
     const sun = this.sun
     if (!sun) return
     const depth = sun.shadow.map?.depthTexture
-    const ready = sun.castShadow && depth && depth.compareFunction == null && (!renderer || this.air?.depth.value)
+    const ready = sun.castShadow && depth && depth.compareFunction === null && (!renderer || this.air?.depth.value)
     this.uniforms.get('volumeReady')!.value = ready ? 1 : 0
     this.uniforms.get('volumeDepth')!.value = ready ? depth : null
     if (ready) this.uniforms.get('volumeSun')!.value.subVectors(sun.position, sun.target.position).normalize()

@@ -756,7 +756,7 @@ describe('half resolution light buffers', () => {
     pass.setSize(64, 32)
     pass.render(renderer, input)
     expect(reflections.uSceneReflection.value).toBe(1)
-    expect((reflections.uPreviousScene.value?.image as { width: number }).width).toBe(32)
+    expect((reflections.uPreviousScene.value?.image as { width: number } | undefined)?.width).toBe(32)
     pass.setSize(100, 100)
     expect(reflections.uPreviousScene.value).toBeNull()
     pass.render(renderer, input)
