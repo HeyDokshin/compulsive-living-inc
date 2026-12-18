@@ -621,7 +621,8 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
           />
         ))}
       </ui.Grid>
-      <div style={{ minHeight: '64px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+      {/* as wide as the slots, whatever it says: the window keeps its size from one thing to the next */}
+      <div style={{ width: 0, minWidth: '100%', minHeight: '108px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
         {selStack && def ? (
           <>
             <div>
@@ -629,9 +630,9 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
                 {def.name}
                 {selStack.count > 1 ? ` ×${selStack.count}` : ''}
               </div>
-              <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', maxWidth: '260px' }}>{def.description ?? ' '}</div>
+              <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{def.description ?? ' '}</div>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
               {api
                 .registry('items:actions')
                 .all()
@@ -661,7 +662,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
             </div>
           </>
         ) : (
-          <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px', maxWidth: '340px' }}>
+          <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>
             {api.input.device.value === 'gamepad'
               ? 'B — выбрать, на другой ячейке — переложить. X — взять в руки.'
               : api.input.device.value === 'touch'

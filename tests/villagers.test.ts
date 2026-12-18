@@ -36,6 +36,20 @@ describe('villager lines', () => {
     expect(pickLine(defs, 'greet', { ...s, hearts: 4 }, never)).toBe('friend')
     expect(pickLine(defs, 'nothing', s, first)).toBeNull()
   })
+  it('keeps from repeating itself while there is something else to say', () => {
+    const winter: LineDef[] = [
+      { id: 'all', topic: 'chat', lines: ['tea', 'book', 'sea'] },
+      { id: 'cold', topic: 'chat', when: { seasons: ['winter'] }, lines: ['cold', 'snow'] },
+    ]
+    const here = { ...s, season: 'winter' }
+    const said: string[] = []
+    for (let i = 0; i < 5; i++) said.push(pickLine(winter, 'chat', here, never, undefined, said)!)
+    expect(said.slice(0, 2).sort()).toEqual(['cold', 'snow']) // the season first
+    expect(new Set(said).size).toBe(5) // then the rest, each once
+    // all said: anything but the very last one again
+    expect(pickLine(winter, 'chat', here, never, undefined, [...said.filter((l) => l !== 'snow'), 'snow'])).toBe('cold')
+    expect(pickLine([{ id: 'one', topic: 'chat', lines: ['only'] }], 'chat', here, never, undefined, ['only'])).toBe('only')
+  })
   it('fills placeholders', () => {
     expect(fill('Привет, {player}! {phrase}! {x}', { player: 'сосед', phrase: 'ква' })).toBe('Привет, сосед! ква! {x}')
   })

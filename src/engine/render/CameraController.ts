@@ -82,6 +82,8 @@ export class CameraController {
   snap(): void {
     const fe = this.follow
     if (!fe?.transform) return
+    // the drawn figure is what is chased, and it stands where it was until it is drawn again
+    fe.view?.position.set(fe.transform.x, fe.transform.y, fe.transform.z)
     this.iso.target.set(fe.transform.x, fe.transform.y + this.cfg.focusHeight, fe.transform.z)
     this.last.set(fe.transform.x, fe.transform.y, fe.transform.z)
     this.vel.set(0, 0, 0)

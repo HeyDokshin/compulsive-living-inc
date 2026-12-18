@@ -45,6 +45,17 @@ describe('conversation close-up', () => {
       }
     }
   })
+
+  it('does not cut into the ground in front of two who stand far apart', () => {
+    const p = (cfg.pitch * Math.PI) / 180
+    // half the picture's height for the close shot, when its lower edge just meets the ground at the cut
+    const half = (cfg.eyeHeight + cfg.clip * Math.sin(p)) / Math.cos(p)
+    for (const nx of [cfg.fit, 3, 4, 6]) {
+      const s = shotFor({ ...base, nx })
+      const edge = cfg.eyeHeight + s.clip * Math.sin(p) - ((half * cfg.zoom) / s.zoom) * Math.cos(p)
+      expect(edge).toBeGreaterThanOrEqual(-1e-9)
+    }
+  })
 })
 
 describe('talking distance', () => {

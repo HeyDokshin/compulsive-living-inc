@@ -74,7 +74,11 @@ export function shotFor(i: ShotInput): Shot {
   const toward = Math.max((i.px - out.x) * cx + (i.pz - out.z) * cz, (i.nx - out.x) * cx + (i.nz - out.z) * cz)
   // Portrait screens show much more foreground below the speakers: keep the near clip further back so water/ground never slice in half
   const portraitClip = i.aspect < 1 ? c.clip / Math.max(0.45, i.aspect) : c.clip
-  out.clip = Math.max(portraitClip, toward + c.clipMargin)
+  // The two far apart: the picture is `wide` times as high and reaches that much nearer ground. Scaling the cut alone
+  // isn't enough: the eyes stay as high over the ground as they were, so the rest comes from the camera's tilt.
+  const wide = Math.max(1, dist / c.fit)
+  const foreground = portraitClip * wide + ((wide - 1) * c.eyeHeight) / Math.sin(Math.max(1, c.pitch) / DEG)
+  out.clip = Math.max(foreground, toward + c.clipMargin)
   return out
 }
 

@@ -242,6 +242,13 @@ export const EngineConfigSchema = z.object({
           merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
         })
         .prefault({}),
+      /** How much room a person takes under the cursor (blocks): a click on their head is a click on them. */
+      pickBody: z
+        .object({
+          radius: z.number().min(0.1).max(1).default(0.4).meta({ label: 'pointing at people: radius', step: 0.05 }),
+          height: z.number().min(0.5).max(3).default(1.6).meta({ label: 'pointing at people: height', step: 0.1 }),
+        })
+        .prefault({}),
       /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
       lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */

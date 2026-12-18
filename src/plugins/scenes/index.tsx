@@ -303,10 +303,12 @@ export default definePlugin({
               cutscene()?.end()
               api.ui.cinema.value = false
               unlock()
-              await task(id, s, actors, opts.tasks?.[s.task!] ?? tasks.get(s.task!), pl)
-              if (wasSkipped()) break // skipped (or the plugins are reloading): nothing to lock again
-              control().stop() // wherever they were still walking to
-              unlock = control().lock(`scenes:${id}`)
+              // done: whatever they were still walking up to do would cut into the scene
+              await task(id, s, actors, opts.tasks?.[s.task!] ?? tasks.get(s.task!), pl, () => {
+                control().stop()
+                unlock = control().lock(`scenes:${id}`)
+              })
+              if (wasSkipped()) break
               api.ui.cinema.value = true
               runner.next()
               break
@@ -415,10 +417,10 @@ export default definePlugin({
         void waitUntil(() => answered).then(() => answer(undefined))
       })
 
-    const task = async (scene: string, s: Step, actors: Record<string, Target>, def: SceneTask | undefined, pl: Entity) => {
+    const task = async (scene: string, s: Step, actors: Record<string, Target>, def: SceneTask | undefined, pl: Entity, handsOff: () => void) => {
       if (!def) {
         api.log.warn(`scene ${scene}: no task "${s.task}"`)
-        return
+        return handsOff()
       }
       const ctx: TaskContext = { api, player: pl, who: s.who ? (actors[s.who] ?? null) : null, mem: {}, dt: 0 }
       def.start?.(ctx)
@@ -432,6 +434,7 @@ export default definePlugin({
         return !api.ui.modalOpen.value && def.check(ctx)
       })
       if (skipped) return
+      handsOff()
       api.audio.play('ui:pop')
       const t = pl.transform
       if (t) api.fx.burst('core:sparkle', { x: t.x, y: t.y + 1.2, z: t.z }, { amount: 0.6 })
@@ -566,6 +569,8 @@ const CSS = `
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 12px 18px; box-shadow: var(--ui-shadow); display: flex; flex-direction: column;
   gap: 8px; align-items: center; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.35; animation: cl-pop .3s cubic-bezier(.3,1.4,.5,1); }
 .cl-scene-hint[data-done] { background: var(--ui-accent); color: #fff; transition: background-color .2s; }
+/* toasts come in under the task's card, not over it */
+.cl-ui:has(.cl-scene-hint) .cl-toasts { top: calc(max(18px, env(safe-area-inset-top)) + 104px); }
 .cl-scene-keys { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 .cl-scene-skip { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); pointer-events: auto;
   border: 0; border-radius: 999px; padding: 8px 14px; background: rgba(30, 20, 30, .45); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; z-index: 2; }
@@ -575,7 +580,7 @@ const CSS = `
    bottom (toasts stand over it), skipping under the map */
 @media (max-width: 560px) and (max-aspect-ratio: 11/10) {
   .cl-scene-hint { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px); max-width: calc(100vw - 32px); font-size: 15px; padding: 10px 16px; }
-  .cl-ui:has(.cl-scene-hint) .cl-toasts { bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px + 112px); }
+  .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-bot, 12px) + var(--cl-dock-room, 0px) + 140px + 112px); }
   .cl-scene-skip { top: calc(var(--cl-row2, 72px) + var(--cl-map-size, 128px) + 28px); }
 }
 `

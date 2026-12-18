@@ -136,6 +136,8 @@ export class UiHost {
   private counter = 0
   /** Called when Esc is pressed with no window open (the engine opens its menu). */
   onIdleEscape?: () => void
+  /** Whoever wants Esc before the menu does (photo mode), the latest first. */
+  private escapes: Array<() => boolean> = []
   /** The keys of an action (the engine knows them). */
   keysOf?: (action: string) => readonly string[]
   /** UI sound hook: 'ui:click', 'ui:open', 'ui:close', 'ui:pop'. */
@@ -322,6 +324,12 @@ export class UiHost {
     return true
   }
 
+  /** Ask `fn` when Esc is pressed with no window open: true means it was for it, and no menu opens. */
+  captureEscape(fn: () => boolean): Dispose {
+    this.escapes.unshift(fn)
+    return () => void (this.escapes = this.escapes.filter((x) => x !== fn))
+  }
+
   /** Esc or A: out of the window, or the title's own way back. */
   back(): void {
     if (this.keyboard.value) return this.endTyping()
@@ -329,7 +337,7 @@ export class UiHost {
     else if (this.openId.value) {
       if (this.openWindow?.onBack?.()) return
       this.leave()
-    } else this.onIdleEscape?.()
+    } else if (!this.escapes.some((fn) => fn())) this.onIdleEscape?.()
   }
 
   /** Close the open window, if it may be closed. */

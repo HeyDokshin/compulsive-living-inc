@@ -17,6 +17,9 @@ interface Props {
   situation: (v: VillagerDef, r: Resident) => Situation
   raining: () => boolean
   lines: RegistryView<LineDef & RegistryEntry>
+  /** What they said lately (the latest last), and one more line of it. */
+  said: (id: string) => readonly string[]
+  remember: (id: string, line: string) => void
   questions: RegistryView<QuestionDef>
   requests: RegistryView<RequestDef>
   photoId: (v: VillagerDef) => string
@@ -39,7 +42,9 @@ export function Talk(props: Props) {
     if (!v || !r) return '…'
     const others = Object.keys(props.state.value.residents).filter((id) => id !== v.id)
     const other = props.defs.get(others[Math.floor(Math.random() * others.length)] ?? '')?.name ?? 'кто-то'
-    return tell(pickLine(props.lines.all(), topic, { ...props.situation(v, r), raining: props.raining() }, Math.random) ?? '…', { other, ...extra })
+    const line = pickLine(props.lines.all(), topic, { ...props.situation(v, r), raining: props.raining() }, Math.random, undefined, props.said(v.id))
+    if (line) props.remember(v.id, line)
+    return tell(line ?? '…', { other, ...extra })
   }
   /** Their words with the names filled in. */
   const tell = (line: string, extra: Record<string, string | number> = {}) => {

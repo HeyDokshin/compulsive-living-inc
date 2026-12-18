@@ -7,7 +7,7 @@
  * teaches a recipe card and the first thing made (`crafting:lesson`). The lesson is claimed, so going
  * back in time doesn't give it again; islands from before it simply have their bench.
  */
-import { definePlugin, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
 
 export interface RecipeDef extends RegistryEntry {
@@ -81,6 +81,8 @@ export default definePlugin({
     const recipes = api.createRegistry<RecipeDef>('crafting:recipes', RecipeSchema as never)
     const decor = () => api.services.get('decor:pieces')
     const known = new Set<string>()
+    /** The recipe learned last, until it is made: the bench opens on it. */
+    const fresh = signal<string | null>(null)
     /** An island from before the lesson (its bench was already there): the lesson counts as had. */
     let before = false
     api.save.register<{ known: string[]; before?: boolean }>({
@@ -90,6 +92,7 @@ export default definePlugin({
       migrate: (d) => ({ known: d as string[], before: true }),
       load: (d) => {
         known.clear()
+        fresh.value = null
         for (const id of d.known) known.add(id)
         before = !!d.before
       },
@@ -101,6 +104,7 @@ export default definePlugin({
       learn: (id) => {
         if (book.knows(id)) return false
         known.add(id)
+        fresh.value = id
         return true
       },
       cardOf: cardId,
@@ -177,10 +181,13 @@ export default definePlugin({
       run: (ctx) => decor().take(ctx.actor, ctx.target!),
     })
 
+    // a recipe card in hand is for learning: no choice between that and taking away or turning what stands there
+    api.hooks.tap('interaction:resolve', (found, ctx) => (ctx.button === 'secondary' && ctx.held && cards.has(ctx.held) ? null : found))
+
     api.ui.window({
       id: 'crafting:bench',
       title: 'Верстак',
-      component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} book={book} resultName={resultName} />,
+      component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} fresh={fresh} book={book} resultName={resultName} />,
     })
 
     // --- the workbench and the lesson ------------------------------------------------------------------
@@ -232,6 +239,9 @@ export default definePlugin({
           card: () => {
             const inv = inventory()
             if (!book.knows(cfg.lessonRecipe) && !inv.count(p, card)) inv.give(p, card, 1, { fresh: true })
+            // into the hands: learning it is one press away
+            const slot = p.inventory?.slots.findIndex((x) => x?.id === card) ?? -1
+            if (slot >= 0) inv.equip(p, slot)
             for (const ing of recipe?.ingredients ?? []) {
               const lack = ing.item ? ing.count - inv.count(p, ing.item) : 0
               if (ing.item && lack > 0) inv.give(p, ing.item, lack)
@@ -248,7 +258,10 @@ export default definePlugin({
     }
     /** Recipes made since the lesson began (its last task watches for its own). */
     const made = new Set<string>()
-    api.events.on('crafting:crafted', ({ recipe }) => void made.add(recipe))
+    api.events.on('crafting:crafted', ({ recipe }) => {
+      made.add(recipe)
+      if (fresh.value === recipe) fresh.value = null
+    })
     const later = () => {
       clearTimeout(lessonTimer)
       lessonTimer = setTimeout(() => void lesson(), cfg.lessonDelay * 1000)

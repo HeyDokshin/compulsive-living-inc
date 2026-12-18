@@ -229,6 +229,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         return game.world.sea
       },
       pick: (clientX, clientY) => game.renderer.pick(clientX, clientY),
+      pickThing: (clientX, clientY, within, wants) => game.renderer.pickThing(clientX, clientY, within, wants),
       pickThrough: (skip) => track(game.renderer.pickThrough(skip)),
       blockerAt: (x, z) => game.blockers.at(x, z),
       updateBlocker: (e) => game.blockers.update(e),
@@ -308,6 +309,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       open: (id) => game.ui.open(id),
       close: () => game.ui.close(),
       toggle: (id) => game.ui.toggle(id),
+      captureEscape: (fn) => track(game.ui.captureEscape(fn)),
       toast: (text, opts) => game.ui.toast(text, opts),
       notify: (text, opts) => game.ui.notify(text, opts),
       notices: game.ui.notices,

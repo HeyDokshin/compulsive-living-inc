@@ -264,6 +264,8 @@ const Config = z.object({
   levelGiftFrom: z.number().int().min(0).max(5).default(3).meta({ label: 'level gift from', step: 1 }),
   /** Never tucked into letters (tags). */
   letterSkip: z.array(z.string()).default(LETTER_SKIP),
+  /** A neighbour keeps from repeating this many of their last lines. */
+  recentLines: z.number().int().min(0).max(30).default(6).meta({ label: 'lines not repeated', step: 1 }),
   /** Chance that a chat lets slip their favourite or the thing they can't stand. */
   hintChance: z.number().min(0).max(1).default(0.25).meta({ label: 'hint chance', step: 0.05 }),
   giftsPerDay: z.number().int().min(1).max(10).default(2).meta({ label: 'gifts per day', step: 1 }),
@@ -1189,6 +1191,8 @@ export default definePlugin({
       talking.value = null
       talkingTo = null
     })
+    /** What each said lately (only until the page closes). */
+    const said = new Map<string, string[]>()
     // a conversation is a close-up of the two of you
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('villagers:talk', () => talking.value)
     api.ui.window({
@@ -1208,6 +1212,8 @@ export default definePlugin({
           situation={situation}
           raining={raining}
           lines={lines}
+          said={(id) => said.get(id) ?? []}
+          remember={(id, line) => void said.set(id, [...(said.get(id) ?? []).filter((l) => l !== line), line].slice(-cfg.recentLines))}
           questions={questions}
           requests={requests}
           photoId={photoId}
