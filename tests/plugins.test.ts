@@ -51,6 +51,21 @@ describe('PluginManager', () => {
     expect(pm.states.get('needs_broken')?.state).toBe('skipped')
   })
 
+  it('an optional dependency that leads back round is no fault: both load, whatever needs them too', async () => {
+    const { pm, def } = setup()
+    const warned = vi.mocked(console.warn)
+    warned.mockClear()
+    pm.register(def('bottles', ['crafting']))
+    pm.register(def('crafting', [], { optionalDependsOn: ['museum'] }))
+    pm.register(def('museum', [], { optionalDependsOn: ['economy'] }))
+    pm.register(def('economy', [], { optionalDependsOn: ['museum', 'tours'] }))
+    pm.register(def('tours', ['museum']))
+    await pm.loadAll()
+    expect(pm.loadedIds().sort()).toEqual(['bottles', 'crafting', 'economy', 'museum', 'tours'])
+    expect([...pm.states.values()].every((s) => s.state === 'loaded')).toBe(true)
+    expect(warned).not.toHaveBeenCalled()
+  })
+
   it('hot reload re-runs the plugin and its dependents only', async () => {
     const { pm, log, def } = setup()
     pm.register(def('core'))

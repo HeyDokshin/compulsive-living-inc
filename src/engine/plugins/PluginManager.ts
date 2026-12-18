@@ -66,7 +66,10 @@ export class PluginManager<Api> {
     return this.scopes.has(id)
   }
 
-  /** Topological order of all enabled plugins. Plugins with missing deps or cycles are reported and dropped. */
+  /**
+   * Topological order of all enabled plugins. Plugins with missing deps or cycles are reported and dropped. An optional
+   * dependency that leads back to a plugin still being ordered is let be: the two load one after the other, as they would without it.
+   */
   resolveOrder(): string[] {
     const out: string[] = []
     const visiting = new Set<string>()
@@ -99,7 +102,7 @@ export class PluginManager<Api> {
           return false
         }
       }
-      for (const dep of def.optionalDependsOn ?? []) if (this.defs.has(dep)) visit(dep, [...chain, id])
+      for (const dep of def.optionalDependsOn ?? []) if (this.defs.has(dep) && !this.leadsBack(dep, visiting, done)) visit(dep, [...chain, id])
       visiting.delete(id)
       done.add(id)
       out.push(id)
@@ -108,6 +111,14 @@ export class PluginManager<Api> {
 
     for (const id of [...this.defs.keys()].sort()) visit(id, [])
     return out
+  }
+
+  /** Does what the plugin can't do without (itself included) wait for one of those being ordered? */
+  private leadsBack(id: string, visiting: ReadonlySet<string>, done: ReadonlySet<string>, seen = new Set<string>()): boolean {
+    if (visiting.has(id)) return true
+    if (done.has(id) || seen.has(id)) return false
+    seen.add(id)
+    return (this.defs.get(id)?.dependsOn ?? []).some((dep) => this.leadsBack(dep, visiting, done, seen))
   }
 
   /** Load every plugin. `afterSetup` runs between setup and start (content packs load there). */

@@ -45,6 +45,8 @@ export interface PieceDef extends RegistryEntry {
   size?: [number, number]
   /** One of a kind (a neighbour's keepsake): tagged #decor:unique — not sold, not in letters, never in a rare pattern. */
   unique: boolean
+  /** Given by someone (a neighbour's photo): as `unique`, but pieces that got a rare pattern before stay what they are. */
+  given?: boolean
   /** `shade`: the light comes through its main part and takes its colour. */
   glow?: { color: string; size: number; y: number; flicker: boolean; shade?: boolean }
   /** A sound it makes over and over (a clock ticks, a fire crackles): every `every` s, ± `jitter`. */
@@ -138,6 +140,7 @@ const PieceSchema = z.looseObject({
   push: z.boolean().default(false),
   size: z.tuple([z.number().min(0.2).max(4), z.number().min(0.2).max(4)]).optional(),
   unique: z.boolean().default(false),
+  given: z.boolean().default(false),
   glow: z
     .object({
       color: z.string(),
@@ -286,7 +289,7 @@ export default definePlugin({
             name,
             description: piece.description,
             price: piece.price,
-            tags: ['decor:pieces', ...(piece.unique ? ['decor:unique'] : []), ...(v.combo ? ['decor:combo'] : [])],
+            tags: ['decor:pieces', ...(piece.unique || piece.given ? ['decor:unique'] : []), ...(v.combo ? ['decor:combo'] : [])],
           })
         for (const pat of rare) {
           const rareId = rareItemId(piece.id, v.id, pat.id)
@@ -298,7 +301,7 @@ export default definePlugin({
             name: `✦ ${name} ${pat.name}`,
             description: `${piece.description ?? ''} Редкая: такой узор попадается нечасто.`.trim(),
             price: Math.round(piece.price * cfg.rarePrice),
-            tags: ['decor:pieces', v.combo ? 'decor:combo_rare' : 'decor:rare'],
+            tags: ['decor:pieces', piece.given ? 'decor:unique' : v.combo ? 'decor:combo_rare' : 'decor:rare'],
           })
         }
       }
@@ -329,7 +332,7 @@ export default definePlugin({
     }
     api.hooks.tap('items:fresh', (id) => {
       const what = byItem.get(id)
-      if (!what || what.pattern || what.piece.unique) return id
+      if (!what || what.pattern || what.piece.unique || what.piece.given) return id
       const pat = roll()
       if (!pat) return id
       const rare = rareItemId(what.piece.id, what.variant.id, pat.id)

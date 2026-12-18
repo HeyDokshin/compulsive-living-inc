@@ -458,6 +458,7 @@ export default definePlugin({
           stack: 1,
           blocker: false,
           unique: false,
+          given: true,
           layer: 'top',
           surface: 0,
           indoor: false,

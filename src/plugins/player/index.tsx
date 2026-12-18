@@ -15,6 +15,7 @@
  * cursor while the button is held.
  */
 import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type InteractionButton, type WalkRules } from '@sdk'
+import { inView, spawnCell } from './spawn'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
 import { Taps } from './taps'
@@ -481,6 +482,11 @@ export default definePlugin({
     }
     api.render.follow(player)
     api.events.on('world:generated', () => placeAtSpawn(api, player))
+    // the buildings of a new island went up after that, maybe right in front (the introduction brings one ashore elsewhere)
+    api.events.on('session:created', ({ intro }) => {
+      const t = player.transform!
+      if (!intro && !inView(Math.floor(t.x), Math.floor(t.z), (x, z) => heightAt(api, x, z))) placeAtSpawn(api, player)
+    })
 
     const cursor = new Cursor(api, cfg)
     const st = stateOf(api)
@@ -838,10 +844,21 @@ function playerEntity(api: PluginApi): Entity | undefined {
   return undefined
 }
 
-/** Nearest dry, open spot to the island center. */
+/** The top of the land and of what stands on it. */
+const heightAt = (api: PluginApi, x: number, z: number) => api.world.surfaceY(x, z) + Math.ceil(api.world.blockerAt(x, z)?.blocker?.h ?? 0)
+
+/** The nearest dry, open spot to the island's middle where one isn't hidden behind a terrace, a building or a tree. */
 function placeAtSpawn(api: PluginApi, e: Entity): void {
-  // the middle of the island, or the nearest place to it with room to stand
-  const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { anywhere: true })
+  const { sizeX, sizeZ } = api.world
+  const at = api.placement.relax((fits) => {
+    const c = spawnCell(
+      { x: sizeX / 2, z: sizeZ / 2 },
+      Math.max(sizeX, sizeZ),
+      (x, z) => fits(x, z, { anywhere: true }) !== null,
+      (x, z) => heightAt(api, x, z),
+    )
+    return c && { ...c, y: fits(c.x, c.z, { anywhere: true })! }
+  })
   if (!at) return
   const t = e.transform!
   t.x = at.x + 0.5

@@ -282,7 +282,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
   const sel = selected ? catalog.get(selected) : undefined
   const c = catalog.conditions()
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(560px, 86vw)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(568px, 86vw)' }}>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {KINDS.map((k) => (
           <ui.Button key={k} tab secondary={k !== kind} onClick={() => (setKind(k), setSelected(null))}>
@@ -290,7 +290,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
           </ui.Button>
         ))}
       </div>
-      <ui.Grid columns={7}>
+      <ui.Grid columns={8}>
         {list.map((s) => {
           const known = catalog.has(s.id)
           return (

@@ -66,7 +66,7 @@ export function Bench({ api, cfg, recipes, book, resultName }: Props) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
       {tabs}
-      <ui.Grid columns={7}>
+      <ui.Grid columns={8}>
         {known.map((rec) => (
           <ui.ItemSlot
             key={rec.id}

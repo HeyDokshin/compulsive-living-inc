@@ -257,7 +257,9 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-btn.secondary:hover { filter: brightness(1.02); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .95), inset 0 0 0 1.5px rgba(94, 201, 167, .65), 0 4px 10px rgba(120, 90, 70, .14); }
 .cl-btn:disabled { opacity: .55; cursor: default; transform: none; filter: saturate(.65); box-shadow: none; animation: none; }
 
-.cl-grid { display: grid; gap: 8px; }
+/* as many columns as fit, up to --cl-columns */
+.cl-grid { --cl-cell: 64px; --cl-gap: 8px; display: grid; gap: var(--cl-gap); grid-template-columns: repeat(auto-fill, var(--cl-cell));
+  width: calc(var(--cl-columns) * (var(--cl-cell) + var(--cl-gap)) - var(--cl-gap)); max-width: 100%; }
 .cl-dialogue { border-radius: 22px; padding: 16px 18px; min-height: 84px; font-size: 15px; line-height: 1.5; }
 .cl-dialogue-speaker { font-weight: 900; font-size: 13px; color: var(--ui-accent-deep); margin-bottom: 4px; letter-spacing: .01em; }
 .cl-slotbox { position: relative; width: 64px; height: 64px; border-radius: 18px; background: var(--ui-bg-2);
@@ -325,7 +327,9 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 /* a whole sentence for an answer takes as many lines as it needs, within the screen */
 .cl-choices .cl-btn { text-align: center; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.25; border-radius: 20px; max-width: 100%; }
 @media (max-width: 1020px) {
-  .cl-choices { left: auto; right: 0; bottom: calc(100% + 12px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 92vw; }
+  .cl-choices { left: 0; right: 0; bottom: calc(100% + 12px); flex-direction: row; flex-wrap: wrap; justify-content: flex-end; width: auto; max-width: none; }
+  /* clear of the window's title and its close button */
+  .cl-window:has(.cl-window-title) .cl-choices { bottom: calc(100% + 80px); }
 }
 .cl-toast::before { inset: 4px; border-radius: 18px; -webkit-mask-box-image: none; }
 .cl-toast::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 22px; pointer-events: none;
@@ -431,7 +435,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-ui[data-touch] .cl-slotbox img { width: 54px; height: 54px; }
 .cl-ui[data-touch] .cl-input { min-height: 46px; font-size: 16px; }
 .cl-ui[data-touch] .cl-title-btn { padding: 15px 24px; }
-.cl-ui[data-touch] .cl-grid { gap: 10px; }
+.cl-ui[data-touch] .cl-grid { --cl-cell: 72px; --cl-gap: 10px; }
 .cl-ui[data-touch] .cl-phone-tile { width: 70px; height: 70px; font-size: 34px; }
 .cl-ui[data-touch] .cl-phone-back { width: 44px; height: 44px; }
 .cl-ui[data-touch] .cl-slot-hud\\.bottomLeft, .cl-ui[data-touch] .cl-slot-hud\\.bottomRight { bottom: max(18px, env(safe-area-inset-bottom)); }
@@ -521,6 +525,8 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets { padding: 12px; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-lg { display: none; }
   :is(.cl-ui, .cl-ui[data-layout][data-touch]) .cl-dock-pockets .cl-icon-sm { display: block; }
+  /* the answers of a talk reach up to the top: the clock, the camera and the weather step aside */
+  .cl-ui:has(.cl-choices) :is(.cl-slot-hud\\.top, .cl-slot-hud\\.topRight, .cl-dock-photo) { opacity: 0; visibility: hidden; }
   .cl-date-wrap { left: 50%; right: auto; transform: translateX(-50%); }
   .cl-date-wrap:not([data-open]) { transform: translate(-50%, -6px); }
   .cl-date-card { width: 420px; padding: 16px 28px; gap: 8px; }
