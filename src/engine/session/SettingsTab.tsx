@@ -155,6 +155,7 @@ function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Pa
     <div style={{ maxHeight: '62vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', paddingRight: '4px' }}>
       <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t('graphics.hint')}</div>
       {GRAPHICS_OPTIONS.map((o) => {
+        if (o.requiresHdr && values['fx.pipeline'] !== 'hdr') return null
         const now = activeChoice(o, values)
         return (
           <div key={o.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
