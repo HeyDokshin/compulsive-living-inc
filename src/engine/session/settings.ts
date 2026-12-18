@@ -226,6 +226,7 @@ export interface GraphicsOption {
   /** i18n key of the title. */
   label: string
   choices: GraphicsChoice[]
+  requiresHdr?: boolean
 }
 
 const choice = (id: string, values: PresetValues): GraphicsChoice => ({ id, label: `graphics.${id}`, values })
@@ -276,6 +277,12 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
     id: 'haze',
     label: 'graphics.haze',
     choices: [choice('hazeOff', { 'fx.haze.enabled': false }), choice('hazeOn', { 'fx.haze.enabled': true })],
+  },
+  {
+    id: 'clouds',
+    label: 'graphics.clouds',
+    requiresHdr: true,
+    choices: [choice('cloudsOff', { 'fx.sky.cloudMode': 'off' }), choice('cloudsOn', { 'fx.sky.cloudMode': 'volume' })],
   },
   {
     id: 'water',
@@ -344,6 +351,7 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
     values['fx.msaa'] = 0
   }
   for (const option of GRAPHICS_OPTIONS) {
+    if (option.requiresHdr && values['fx.pipeline'] !== 'hdr') continue
     const picked = option.choices.find((c) => c.id === graphics[option.id])
     if (picked) Object.assign(values, picked.values)
   }

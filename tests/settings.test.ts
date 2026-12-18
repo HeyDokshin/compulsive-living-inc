@@ -48,6 +48,15 @@ describe('graphics options', () => {
     expect(mine['fx.bloom.enabled']).toBe(false)
     expect(mine['render.shadowMapSize']).toBe(4096)
   })
+  it('applies saved cloud choices without a launch flag and only on the HDR pipeline', () => {
+    const option = GRAPHICS_OPTIONS.find((o) => o.id === 'clouds')!
+    for (const quality of ['medium', 'high', 'ultra'] as const) {
+      expect(activeChoice(option, effectiveValues(quality, {}, ''))).toBe('cloudsOff')
+      expect(activeChoice(option, effectiveValues(quality, { clouds: 'cloudsOn' }, ''))).toBe('cloudsOn')
+    }
+    expect(activeChoice(option, effectiveValues('low', { clouds: 'cloudsOn' }, ''))).toBe('cloudsOff')
+    expect(activeChoice(option, effectiveValues('ultra', { clouds: 'cloudsOff' }, '?living=1'))).toBe('cloudsOff')
+  })
 })
 
 describe('auto quality', () => {
