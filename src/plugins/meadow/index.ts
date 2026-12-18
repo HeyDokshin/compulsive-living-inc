@@ -13,7 +13,7 @@
  * How much of it is drawn is the quality level's `vegetationDensity`.
  */
 import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type Season } from '@sdk'
-import { cellsOf, growMeadow, lawnEdges, hash, Kind, kindOf, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
+import { cellsOf, commonKinds, growMeadow, lawnEdges, hash, Kind, kindOf, KINDS, STRIDE, Took, Top, type Meadow, type MeadowGround } from './scatter'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
 import {
   bloomShape,
@@ -116,8 +116,9 @@ const Config = z.object({
           'meadow:sagebrush',
           'meadow:bromeliad',
         ]),
-      /** How many of them (neighbours in the list) grow in one place (a `region`). */
+      /** How many of them (neighbours in the list) grow in one place: a region this large (blocks), as each is drawn again for its shadow. */
       kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+      region: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
     })
     .prefault({}),
   /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
@@ -151,6 +152,8 @@ const Config = z.object({
           'meadow:starflower',
           'meadow:strelitzia',
         ]),
+      /** How many of them grow in one place (a `region`): the commonest there. */
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
     })
     .prefault({}),
   /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
@@ -988,7 +991,7 @@ class MeadowView {
     const tint = new T.Color()
     for (let k = 0; k < KINDS; k++) {
       // (what is thin on the ground and simple goes by larger regions: fewer draws, hardly more triangles)
-      const region = SPARSE.has(k) ? this.cfg.regionSparse : this.cfg.region
+      const region = SPARSE.has(k) ? this.cfg.regionSparse : k === Kind.Bush ? this.cfg.bushes.region : this.cfg.region
       const rx = Math.ceil(this.api.world.sizeX / region)
       const rz = Math.ceil(this.api.world.sizeZ / region)
       const n = m.counts[k]!
@@ -1000,10 +1003,20 @@ class MeadowView {
       const nv = variants.length
       const buckets = (split ? rx * rz : 1) * nv
       const per = new Int32Array(buckets)
-      // bushes and lilies: only a few of their kinds in a region, each place its own (and fewer draws)
+      // only a few of their kinds in a region, each place its own (and fewer draws)
       const few = k === Kind.Bush ? this.cfg.bushes.kinds : k === Kind.Lily ? this.cfg.lily.kinds : nv
+      const place = (i: number) =>
+        split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0
+      // (flowers: the commonest of the region, so a patch runs on over its edge)
+      let common: Int32Array | null = null
+      if (k === Kind.Bloom && this.cfg.blooms.kinds < nv) {
+        for (let i = 0; i < n; i++) per[place(i) * nv + kindOf(a[i * STRIDE + 5]!, nv, nv, 0, 0)]!++
+        common = commonKinds(per, nv, this.cfg.blooms.kinds)
+        per.fill(0)
+      }
       const which = (i: number) => {
-        const at = split ? Math.min(rx - 1, Math.floor(a[i * STRIDE]! / region)) + Math.min(rz - 1, Math.floor(a[i * STRIDE + 2]! / region)) * rx : 0
+        const at = place(i)
+        if (common) return at * nv + common[at * nv + kindOf(a[i * STRIDE + 5]!, nv, nv, 0, 0)]!
         // which model: by the tint (a flower patch is mostly of one kind)
         return at * nv + kindOf(a[i * STRIDE + 5]!, nv, few, at, this.api.world.seed)
       }
