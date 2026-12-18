@@ -255,6 +255,7 @@ export function setupHall(
       }
     }
     dirty = true
+    group.visible = inside() // (a save made in here loads without `interior:changed`)
     showShell()
   }
 
@@ -312,9 +313,9 @@ export function setupHall(
   group.visible = inside()
   // The hall exists only while you're in it (its world is made fresh each time you go in).
   api.events.on('interior:changed', ({ id }) => {
-    group.visible = !!id && hallSet.has(id)
-    if (group.visible) build()
-    else showShell() // gone out: the shell goes too
+    if (id && hallSet.has(id)) return build()
+    group.visible = false
+    showShell() // gone out: the shell goes too
   })
   const waterGeo = new T.BoxGeometry(0.76, 0.5, 0.76)
   const waterMat = api.render.stylize(new T.MeshLambertMaterial({ color: cfg.waterColor, transparent: true, opacity: cfg.waterOpacity, depthWrite: false }))

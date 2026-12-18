@@ -12,10 +12,10 @@ paths; during work only `tsc --noEmit` and targeted `vitest run <file>`.
 - save made inside a hall whose plan changed → the player isn't walled in
 - starting a new island after another → no facts leak from the previous one
 
-- [ ] 1. `expeditions`: service `expeditions:progress` `{ arrived(), notes(), finished(): readonly string[] }`
-- [ ] 2. `museum/research.ts`: `reconcileResearch(state, chains, facts, day)` replaces `recordResearchEvent`
-- [ ] 3. `museum/exhibits.ts`: all species required by default; `HallPlan.showcases` (runs of `E`), one species per cell
-- [ ] 4. Artifacts: `model` per artifact, `A` cells in `museum:hall_memory`, lore at the pedestal and the desk
-- [ ] 5. `museum/keepsakes.ts` + `content/museum/museum.keepsakes.json5`: 5 unique decor pieces, claimed once
-- [ ] 6. Fish: no `months`/`hours`/`weather` on any fish; encyclopedia texts match; roster test guards it
-- [ ] 7. In-game check of both halls, the desk, reload inside a hall; roadmap and plugin docs
+- [x] 1. `expeditions`: service `expeditions:progress` `{ arrived(), notes(), finished(): readonly string[] }`
+- [x] 2. `museum/research.ts`: `reconcileResearch(state, chains, facts, day)` replaces `recordResearchEvent`
+- [x] 3. `museum/exhibits.ts`: all species required by default; `HallPlan.showcases` (runs of `E`), one species per cell
+- [x] 4. Artifacts: `model` per artifact, `A` cells in `museum:hall_memory`, lore at the pedestal and the desk
+- [x] 5. `museum/keepsakes.ts` + `content/museum/museum.keepsakes.json5`: 5 unique decor pieces, claimed once
+- [x] 6. Fish: no `months`/`hours`/`weather` on any fish; encyclopedia texts match; roster test guards it
+- [x] 7. In-game check of both halls, the desk, reload inside a hall; roadmap and plugin docs
