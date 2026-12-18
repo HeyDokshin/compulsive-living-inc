@@ -405,6 +405,14 @@ export class Renderer {
     const fx = this.cfg.fx
     const prevPipeline = this.pipeline
     this.pipeline = !style.postfx ? 'none' : fx.pipeline === 'hdr' && HdrFX.supported(this.renderer) ? 'hdr' : 'classic'
+    const reflect = this.pipeline === 'hdr' && wa.reflections && wa.sceneReflections
+    const water = this.island.roundWaterMaterial
+    const defines = (water.defines ??= {})
+    if (!!defines.SCENE_WATER !== reflect) {
+      if (reflect) defines.SCENE_WATER = 1
+      else delete defines.SCENE_WATER
+      water.needsUpdate = true
+    }
     if (this.pipeline === 'hdr') {
       if (this.postfx) {
         this.postfx.dispose()
@@ -417,7 +425,7 @@ export class Renderer {
         if (w > 0 && h > 0) this.hdr.setSize(w, h)
         this.needsResize = true
       }
-      this.hdr.apply(fx)
+      this.hdr.apply(fx, reflect)
       // the effect pass maps the tones: the scene itself stays linear
       this.renderer.toneMapping = NoToneMapping
       this.renderer.toneMappingExposure = fx.exposure
@@ -663,6 +671,7 @@ export class Renderer {
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
+    styleUniforms.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
     styleUniforms.uTime.value += ctx.dt
     styleUniforms.uCurve.value = this.cfg.style.curvature
     styleUniforms.uCurveCenter.value.copy(this.iso.target)
@@ -670,6 +679,7 @@ export class Renderer {
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
     if (this.pipeline === 'hdr' && this.hdr) {
+      this.hdr.setIsland(onIsland)
       this.hdr.focus.copy(this.iso.target)
       this.mistDrift += ctx.dt * styleUniforms.uWind.value * this.cfg.fx.mist.drift
       this.hdr.setMist(this.mist, this.mistDrift)

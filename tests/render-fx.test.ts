@@ -724,3 +724,47 @@ it('clears the local scattering volume on room exit or when the light goes dark'
   effect.setLamp(lamp, 0.01)
   expect(sphere.w).toBe(0)
 })
+
+describe('half resolution light buffers', () => {
+  it('rounds odd dimensions up and does not draw a sun pass at night', async () => {
+    const { DirectionalLight, DepthTexture, WebGLRenderTarget } = await import('three')
+    const sun = new DirectionalLight()
+    sun.castShadow = true
+    sun.shadow.map = new WebGLRenderTarget(16, 16)
+    sun.shadow.map.depthTexture = new DepthTexture(16, 16)
+    const haze = new HazeEffect(sun)
+    const target = new WebGLRenderTarget(901, 603)
+    const sizes: number[][] = []
+    const renderer = { setRenderTarget: (t: typeof target) => sizes.push([t.width, t.height]), render: () => {} } as unknown as WebGLRenderer
+    haze.setDepthTexture(new DepthTexture(901, 603))
+    haze.update(renderer, target)
+    expect(sizes).toHaveLength(0)
+    haze.setSunShafts(1, 1, 1, 1, 0, 0.1, 0)
+    haze.update(renderer, target)
+    expect(sizes).toEqual([[451, 302]])
+    haze.dispose()
+    sun.dispose()
+    target.dispose()
+  })
+  it('invalidates reflection history on a resize, room change or disposal', async () => {
+    const { WaterHistory, reflections } = await import('../src/engine/render/WaterHistory')
+    const { PerspectiveCamera, WebGLRenderTarget, DepthTexture } = await import('three')
+    const pass = new WaterHistory(new PerspectiveCamera())
+    const input = new WebGLRenderTarget(64, 32)
+    const renderer = { setRenderTarget: () => {}, render: () => {} } as unknown as WebGLRenderer
+    pass.setDepthTexture(new DepthTexture(64, 32))
+    pass.setSize(64, 32)
+    pass.render(renderer, input)
+    expect(reflections.uSceneReflection.value).toBe(1)
+    expect((reflections.uPreviousScene.value?.image as { width: number }).width).toBe(32)
+    pass.setSize(100, 100)
+    expect(reflections.uPreviousScene.value).toBeNull()
+    pass.render(renderer, input)
+    pass.resetHistory()
+    expect(reflections.uSceneReflection.value).toBe(0)
+    pass.render(renderer, input)
+    pass.dispose()
+    expect(reflections.uPreviousScene.value).toBeNull()
+    input.dispose()
+  })
+})

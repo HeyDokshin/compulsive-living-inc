@@ -9,6 +9,7 @@ import { NOISE_TEXTURE_GLSL, noiseUniforms } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize, styleUniforms } from './style'
+import { reflections, WATER_TRACE } from './WaterHistory'
 import { wearUniforms } from './wear'
 import { weatherUniforms } from './surfaceWeather'
 
@@ -190,7 +191,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.055, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, noiseUniforms, { uTime: styleUniforms.uTime })
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, noiseUniforms, { uTime: styleUniforms.uTime })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -205,6 +206,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         '#include <common>',
         `#include <common>
         ${NOISE_TEXTURE_GLSL}
+        ${WATER_TRACE}
         uniform float uIce;
         uniform float uRain;
         uniform vec3 uIceColor;
@@ -367,6 +369,23 @@ export function createWaterMaterial(): MeshStandardMaterial {
           reflectedLight.directSpecular += directLight.color * spark * uGlints * (1.0 - foam) * (1.0 - ice) * smoothstep(0.2, 0.6, vColor.r);
         }
         #endif`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+        #ifdef SCENE_WATER
+        if (uSceneReflection > 0.0 && vWNormal.y > 0.5 && ice < 0.95 && foam < 0.95) {
+          vec3 worldEye = normalize(vViewPosition) * mat3(viewMatrix);
+          vec3 waterN = normalize(mix(vec3(0.,1.,0.), normal * mat3(viewMatrix),0.22));
+          vec3 rayDir = reflect(-worldEye, waterN);
+          vec3 surface = cameraPosition - vViewPosition * mat3(viewMatrix);
+          vec4 bankHit = traceBank(surface, rayDir);
+          float weight = bankHit.a * (1.0-ice) * (1.0-foam) * (0.38 + 0.52*pow(1.0-clamp(worldEye.y,0.0,1.0),2.0));
+          outgoingLight = mix(outgoingLight, bankHit.rgb * vec3(0.82,0.96,1.0), weight);
+          diffuseColor.a = mix(diffuseColor.a,1.0,weight);
+        }
+        #endif
+        #include <opaque_fragment>`,
       )
       // the sky picture is for the mirror only: the sky's light on the water already comes from the light probe
       .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))

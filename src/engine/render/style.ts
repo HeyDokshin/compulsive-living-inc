@@ -18,6 +18,7 @@ export const styleUniforms = {
   uWaterSpeed: { value: 1 },
   /** How hard plants sway (1 = a light breeze). */
   uWind: { value: 1 },
+  uFoliageLight: { value: 0 },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
 }

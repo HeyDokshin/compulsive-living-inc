@@ -26,6 +26,7 @@ import {
 import { N8AOPostPass } from 'n8ao'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, type GradeSettings } from './gradeLut'
+import { WaterHistory } from './WaterHistory'
 import { HazeEffect } from './HazeEffect'
 
 type FxConfig = EngineConfig['fx']
@@ -108,7 +109,23 @@ export class HdrFX {
     this.composer.setSize(width, height, false)
   }
 
-  apply(fx: FxConfig): void {
+  private history?: WaterHistory
+
+  setIsland(active: boolean): void {
+    if (!this.history) return
+    this.history.enabled = active
+    if (!active) this.history.resetHistory()
+  }
+
+  apply(fx: FxConfig, reflect = false): void {
+    if (reflect && !this.history) {
+      this.history = new WaterHistory(this.camera)
+      this.composer.addPass(this.history, 2)
+    } else if (!reflect && this.history) {
+      this.composer.removePass(this.history)
+      this.history.dispose()
+      this.history = undefined
+    }
     this.cfg = fx
     if (this.composer.multisampling !== fx.msaa) this.composer.multisampling = fx.msaa
     // AO: n8ao measures in world units (a block is 1)

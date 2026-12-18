@@ -26,8 +26,11 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--dist') opts.dist = argv[++i]
+    else if (a === '--without') opts.without = argv[++i]
+    else if (a === '--living') opts.living = true
     else if (a === '--volume') opts.volume = true
     else if (a === '--dpr') opts.dpr = Number(argv[++i])
+    else if (a === '--orbit') opts.orbit = true
     else if (a === '--measure') opts.measure = true
     else if (a === '--quality') opts.quality = argv[++i]
     else if (a === '--out') opts.out = argv[++i]
@@ -49,8 +52,9 @@ function parseArgs(argv) {
 }
 
 const opts = parseArgs(process.argv.slice(2))
+if (opts.orbit) opts.measure = true
 if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
-if (opts.volume && opts.quality !== 'ultra') throw new Error('--volume requires --quality ultra')
+if ((opts.volume || opts.living) && opts.quality !== 'ultra') throw new Error('--volume and --living require --quality ultra')
 const want = (name) => !opts.only || opts.only.has(name)
 const outDir = resolve(opts.out)
 mkdirSync(outDir, { recursive: true })
@@ -60,7 +64,9 @@ if (!existsSync(distHtml)) {
   console.error(`Build artifact not found: ${distHtml} — run \`npm run build\` first.`)
   process.exit(1)
 }
-const url = pathToFileURL(distHtml).href + (opts.volume ? '?test&volume=1' : '?test')
+if (opts.without && (!opts.living || !['leaves', 'water', 'volume'].includes(opts.without))) throw new Error('--without requires --living and a feature name')
+const url =
+  pathToFileURL(distHtml).href + (opts.living ? '?test&living=1' : opts.volume ? '?test&volume=1' : '?test') + (opts.without ? '&' + opts.without + '=0' : '')
 
 let commit = 'unknown'
 try {
@@ -123,6 +129,16 @@ try {
   console.log(`[shots] boot ${opts.dist} (${opts.quality}, ${opts.width}x${opts.height})`)
   await page.goto(url)
   await page.waitForFunction(() => typeof globalThis.game !== 'undefined' && !!globalThis.game.sessions, null, { timeout: opts.timeoutMs })
+  if (opts.measure || opts.volume || opts.living)
+    await page.evaluate(() => {
+      const r = globalThis.game.renderer
+      r.renderer.debug.checkShaderErrors = true
+      const end = r.gpu.end.bind(r.gpu)
+      r.gpu.end = () => {
+        end()
+        r.drawnFrames = (r.drawnFrames ?? 0) + 1
+      }
+    })
   await page.evaluate(() => globalThis.game.title.create({ name: 'Снимки', player: 'Герой', seed: 7, intro: false }))
   await page.evaluate(() => globalThis.game.time.claim('crafting:lesson'))
   await page.evaluate(() => globalThis.game.scheduler.setEnabled('villagers:brains', false))
@@ -146,200 +162,262 @@ try {
   await page.evaluate(() => globalThis.game.ui.close())
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
-  const spots = await page.evaluate(() => {
-    const g = globalThis.game
-    const w = g.world
-    const p = [...g.entities.world.with('player', 'transform')][0].transform
-    const player = { x: p.x, y: p.y, z: p.z }
+  const spots = await page.evaluate(
+    (findCoast) => {
+      const g = globalThis.game
+      const w = g.world
+      const p = [...g.entities.world.with('player', 'transform')][0].transform
+      const player = { x: p.x, y: p.y, z: p.z }
 
-    const sizeX = w.voxels.sizeX
-    const sizeZ = w.voxels.sizeZ
-    let shore = { ...player }
-    let bestShore = Infinity
-    let oceanBeach = { ...player }
-    let bestBeach = Infinity
-    for (let z = 12; z < sizeZ - 12; z++) {
-      for (let x = 12; x < sizeX - 12; x++) {
-        const y = w.surfaceY(x, z)
-        const top = y > 0 ? w.getBlock(x, y - 1, z) : ''
-        if (top === 'core:grass') {
-          let hasWater = false
-          let hasSand = false
-          for (let dz = -4; dz <= 4; dz++) {
-            for (let dx = -4; dx <= 4; dx++) {
-              const ny = w.surfaceY(x + dx, z + dz)
-              const nb = w.getBlock(x + dx, ny, z + dz)
-              const nt = ny > 0 ? w.getBlock(x + dx, ny - 1, z + dz) : ''
-              if (nb === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') hasWater = true
-              if (nt === 'core:sand') hasSand = true
+      const sizeX = w.voxels.sizeX
+      const sizeZ = w.voxels.sizeZ
+      let shore = { ...player }
+      let bestShore = Infinity
+      let oceanBeach = { ...player }
+      let bestBeach = Infinity
+      for (let z = 12; z < sizeZ - 12; z++) {
+        for (let x = 12; x < sizeX - 12; x++) {
+          const y = w.surfaceY(x, z)
+          const top = y > 0 ? w.getBlock(x, y - 1, z) : ''
+          if (top === 'core:grass') {
+            let hasWater = false
+            let hasSand = false
+            for (let dz = -4; dz <= 4; dz++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const ny = w.surfaceY(x + dx, z + dz)
+                const nb = w.getBlock(x + dx, ny, z + dz)
+                const nt = ny > 0 ? w.getBlock(x + dx, ny - 1, z + dz) : ''
+                if (nb === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') hasWater = true
+                if (nt === 'core:sand') hasSand = true
+              }
             }
-          }
-          if (hasWater && hasSand) {
-            const d = Math.hypot(x - player.x, z - player.z)
-            if (d < bestShore) {
-              bestShore = d
-              shore = { x: x + 0.5, y, z: z + 0.5 }
+            if (hasWater && hasSand) {
+              const d = Math.hypot(x - player.x, z - player.z)
+              if (d < bestShore) {
+                bestShore = d
+                shore = { x: x + 0.5, y, z: z + 0.5 }
+              }
             }
-          }
-        } else if (top === 'core:sand') {
-          let waterCells = 0
-          for (let dz = -4; dz <= 4; dz++) {
-            for (let dx = -4; dx <= 4; dx++) {
-              const ny = w.surfaceY(x + dx, z + dz)
-              if (w.getBlock(x + dx, ny, z + dz) === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') waterCells++
+          } else if (top === 'core:sand') {
+            let waterCells = 0
+            for (let dz = -4; dz <= 4; dz++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const ny = w.surfaceY(x + dx, z + dz)
+                if (w.getBlock(x + dx, ny, z + dz) === 'core:water' || w.getBlock(x + dx, y - 1, z + dz) === 'core:water') waterCells++
+              }
             }
-          }
-          if (waterCells >= 14) {
-            const d = Math.hypot(x - player.x, z - player.z)
-            if (d < bestBeach) {
-              bestBeach = d
-              oceanBeach = { x: x + 0.5, y, z: z + 0.5 }
+            if (waterCells >= 14) {
+              const d = Math.hypot(x - player.x, z - player.z)
+              if (d < bestBeach) {
+                bestBeach = d
+                oceanBeach = { x: x + 0.5, y, z: z + 0.5 }
+              }
             }
           }
         }
       }
-    }
 
-    let tree = { ...player }
-    let bestTree = Infinity
-    for (const e of g.entities.world.with('tree', 'transform')) {
-      const t = e.transform
-      const d = Math.hypot(t.x - shore.x, t.z - shore.z)
-      if (d > 2 && d < bestTree) {
-        bestTree = d
-        tree = { x: t.x, y: t.y, z: t.z }
+      let tree = { ...player }
+      let bestTree = Infinity
+      for (const e of g.entities.world.with('tree', 'transform')) {
+        const t = e.transform
+        const d = Math.hypot(t.x - shore.x, t.z - shore.z)
+        if (d > 2 && d < bestTree) {
+          bestTree = d
+          tree = { x: t.x, y: t.y, z: t.z }
+        }
       }
-    }
 
-    let house = { ...player }
-    for (const e of g.entities.world.with('blocker', 'transform')) {
-      if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
-        house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
-        break
+      let house = { ...player }
+      for (const e of g.entities.world.with('blocker', 'transform')) {
+        if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
+          house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+          break
+        }
       }
-    }
 
-    // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
-    // (the place one starts at lies right under one).
-    const blocked = (x, z) => !!g.blockers.at(x, z)
-    let stage = null
-    let bestStage = Infinity
-    for (let z = 12; z < sizeZ - 20; z++) {
-      for (let x = 12; x < sizeX - 12; x++) {
-        const d = Math.hypot(x - player.x, z - player.z)
-        if (d >= bestStage) continue
-        const y = w.surfaceY(x, z)
-        let open = w.getBlock(x, y - 1, z) === 'core:grass'
-        for (let dz = -2; open && dz <= 9; dz++) {
-          for (let dx = -5; open && dx <= 5; dx++) {
-            const h = w.surfaceY(x + dx, z + dz)
-            const near = dz <= 1 && Math.abs(dx) <= 3
-            if (h > y || (near && h !== y) || blocked(x + dx, z + dz)) open = false
+      // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
+      // (the place one starts at lies right under one).
+      const blocked = (x, z) => !!g.blockers.at(x, z)
+      let stage = null
+      let bestStage = Infinity
+      for (let z = 12; z < sizeZ - 20; z++) {
+        for (let x = 12; x < sizeX - 12; x++) {
+          const d = Math.hypot(x - player.x, z - player.z)
+          if (d >= bestStage) continue
+          const y = w.surfaceY(x, z)
+          let open = w.getBlock(x, y - 1, z) === 'core:grass'
+          for (let dz = -2; open && dz <= 9; dz++) {
+            for (let dx = -5; open && dx <= 5; dx++) {
+              const h = w.surfaceY(x + dx, z + dz)
+              const near = dz <= 1 && Math.abs(dx) <= 3
+              if (h > y || (near && h !== y) || blocked(x + dx, z + dz)) open = false
+            }
+          }
+          if (open) {
+            bestStage = d
+            stage = { x: x + 0.5, y, z: z + 0.5 }
           }
         }
-        if (open) {
-          bestStage = d
-          stage = { x: x + 0.5, y, z: z + 0.5 }
+      }
+
+      // The sea: water joined to the edge of the map (a river's bank has sand too).
+      const isWater = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
+      const sea = new Uint8Array(sizeX * sizeZ)
+      const queue = []
+      const flood = (x, z) => {
+        if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea[x + z * sizeX] || !isWater(x, z)) return
+        sea[x + z * sizeX] = 1
+        queue.push(x, z)
+      }
+      for (let x = 0; x < sizeX; x++) (flood(x, 0), flood(x, sizeZ - 1))
+      for (let z = 0; z < sizeZ; z++) (flood(0, z), flood(sizeX - 1, z))
+      for (let q = 0; q < queue.length; q += 2) {
+        const x = queue[q]
+        const z = queue[q + 1]
+        ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
+      }
+
+      const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
+      const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
+
+      // where the land meets the open sea, nearest to the museum: much water around, sand or grass underfoot
+      let seaShore = null
+      let bestSea = Infinity
+      for (let z = 8; z < sizeZ - 8; z++) {
+        for (let x = 8; x < sizeX - 8; x++) {
+          const d = Math.hypot(x - museum.x, z - museum.z)
+          if (d >= bestSea || isWater(x, z) || blocked(x, z)) continue
+          let open = 0
+          for (let dz = -6; dz <= 6; dz++)
+            for (let dx = -6; dx <= 6; dx++) open += sea[Math.max(0, Math.min(sizeX - 1, x + dx)) + Math.max(0, Math.min(sizeZ - 1, z + dz)) * sizeX]
+          if (open >= 60) {
+            bestSea = d
+            seaShore = { x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+          }
         }
       }
-    }
+      if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
 
-    // The sea: water joined to the edge of the map (a river's bank has sand too).
-    const isWater = (x, z) => w.getBlock(x, w.surfaceY(x, z), z) === 'core:water'
-    const sea = new Uint8Array(sizeX * sizeZ)
-    const queue = []
-    const flood = (x, z) => {
-      if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ || sea[x + z * sizeX] || !isWater(x, z)) return
-      sea[x + z * sizeX] = 1
-      queue.push(x, z)
-    }
-    for (let x = 0; x < sizeX; x++) (flood(x, 0), flood(x, sizeZ - 1))
-    for (let z = 0; z < sizeZ; z++) (flood(0, z), flood(sizeX - 1, z))
-    for (let q = 0; q < queue.length; q += 2) {
-      const x = queue[q]
-      const z = queue[q + 1]
-      ;(flood(x + 1, z), flood(x - 1, z), flood(x, z + 1), flood(x, z - 1))
-    }
-
-    const hall = [...g.entities.world.with('blocker', 'transform')].find((e) => e.name === 'Музей')
-    const museum = hall ? { x: hall.transform.x + 3, y: 0, z: hall.transform.z + hall.blocker.d / 2 + 4 } : { ...player }
-
-    // where the land meets the open sea, nearest to the museum: much water around, sand or grass underfoot
-    let seaShore = null
-    let bestSea = Infinity
-    for (let z = 8; z < sizeZ - 8; z++) {
-      for (let x = 8; x < sizeX - 8; x++) {
-        const d = Math.hypot(x - museum.x, z - museum.z)
-        if (d >= bestSea || isWater(x, z) || blocked(x, z)) continue
-        let open = 0
-        for (let dz = -6; dz <= 6; dz++)
-          for (let dx = -6; dx <= 6; dx++) open += sea[Math.max(0, Math.min(sizeX - 1, x + dx)) + Math.max(0, Math.min(sizeZ - 1, z + dz)) * sizeX]
-        if (open >= 60) {
-          bestSea = d
-          seaShore = { x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
-        }
-      }
-    }
-    if (!stage || !seaShore || !hall) throw new Error(`shots: no place for ${!stage ? 'the stage' : !hall ? 'the museum' : 'the sea'} on this island`)
-
-    return { player, shore, oceanBeach, tree, house, stage, seaShore, museum }
-  })
+      // Look inland over open water toward the player on the nearest unobstructed beach.
+      let coast,
+        closestCoast = Infinity
+      if (findCoast)
+        for (let z = 8; z < sizeZ - 8; z++)
+          for (let x = 8; x < sizeX - 8; x++) {
+            const distance = (x - museum.x) ** 2 + (z - museum.z) ** 2
+            if (distance >= closestCoast || isWater(x, z) || blocked(x, z)) continue
+            const y = w.surfaceY(x, z)
+            if (w.getBlock(x, y - 1, z) !== 'core:sand') continue
+            for (const [dx, dz] of [
+              [1, 0],
+              [-1, 0],
+              [0, -1],
+              [0, 1],
+            ]) {
+              if (![1, 2, 3, 4, 5].every((i) => sea[x + i * dx + (z + i * dz) * sizeX])) continue
+              const shoreView = { pos: { x: x + 0.5, y, z: z + 0.5 }, view: [(Math.atan2(dx, dz) * 180) / Math.PI, 19, dx * 1.4, 0, dz * 1.4] }
+              if (
+                distance < closestCoast &&
+                [-2, -1, 0, 1, 2].every((k) => [2, 3, 4, 5, 6].every((i) => sea[x + i * dx + k * dz + (z + i * dz - k * dx) * sizeX]))
+              ) {
+                coast = shoreView
+                closestCoast = distance
+              }
+            }
+          }
+      return { coast, player, shore, oceanBeach, tree, house, stage, seaShore, museum }
+    },
+    !!opts.only && want('coast'),
+  )
+  if (opts.only && want('coast') && !spots.coast) throw new Error('No open coastline on seed 7')
 
   const manifestShots = []
 
   async function recordShot(name, meta) {
     const metrics =
-      opts.measure || opts.volume
-        ? await page.evaluate(async () => {
-            const {
-              renderer: r,
-              engineConfig: { fx, render },
-            } = globalThis.game
-            const stop = r.gpu.watch()
-            try {
-              const times = [],
-                gpu = []
-              let last
-              for (let i = 0; i < 80; ++i) {
-                const now = await new Promise(requestAnimationFrame)
-                if (i >= 20) {
-                  times.push(now - last)
-                  if (r.gpu.supported && r.gpu.gpuMs > 0) gpu.push(r.gpu.gpuMs)
+      opts.measure || opts.volume || opts.living
+        ? await page.evaluate(
+            async (orbit) => {
+              const {
+                renderer: r,
+                engineConfig: { fx, render },
+              } = globalThis.game
+              const stop = r.gpu.watch()
+              try {
+                const times = [],
+                  gpu = []
+                const yaw = r.iso.shot.yaw
+                let last, firstFrame, startTime, wallStart
+                for (let i = 0; i < (orbit ? 390 : 210); ++i) {
+                  if (orbit) r.iso.shot.yaw = yaw + 18 * Math.sin((2 * Math.PI * (i - 29)) / 360)
+                  const now = await new Promise(requestAnimationFrame)
+                  if (i === 29) {
+                    firstFrame = r.drawnFrames
+                    startTime = now
+                    wallStart = performance.now()
+                  }
+                  if (i >= 30) {
+                    times.push(now - last)
+                    if (r.gpu.supported && r.gpu.gpuMs > 0) gpu.push(r.gpu.gpuMs)
+                  }
+                  last = now
                 }
-                last = now
+                const percentile = (a, p) => (a.length ? +a.sort((x, y) => x - y)[Math.floor(p * a.length)].toFixed(2) : null)
+                const haze = r.hdr?.haze?.uniforms
+                return {
+                  ...r.canvasSize(),
+                  wallFps: +(((r.drawnFrames - firstFrame) * 1000) / (performance.now() - wallStart)).toFixed(2),
+                  drawnFps: +(((r.drawnFrames - firstFrame) * 1000) / (last - startTime)).toFixed(2),
+                  orbit,
+                  foliageLight: render.vegetation.foliageLight,
+                  sceneReflections: render.water.sceneReflections,
+                  camera: [r.iso.viewYaw, r.iso.viewPitch],
+                  renderer: r.gpuRendererInfo(),
+                  memory: r.memoryStats(),
+                  frameMedianMs: percentile(times, 0.5),
+                  frameP95Ms: percentile(times, 0.95),
+                  gpuMedianMs: percentile(gpu, 0.5),
+                  dynamic: fx.dynamic.enabled,
+                  shadow: r.sun.shadow.map?.width,
+                  maxPixels: render.maxPixels,
+                  fxSamples: r.hdr?.sceneTarget.samples,
+                  smaa: fx.smaaPreset,
+                  aoHalf: fx.ao.halfRes,
+                  ao: fx.ao.quality,
+                  lampRadius: haze?.get('lampSphere')?.value.w,
+                  volume: fx.haze.volume,
+                  ready: haze?.get('volumeReady')?.value,
+                  strength: haze?.get('shaftStrength')?.value,
+                }
+              } finally {
+                stop()
               }
-              const percentile = (a, p) => (a.length ? +a.sort((x, y) => x - y)[Math.floor(p * a.length)].toFixed(2) : null)
-              const haze = r.hdr?.haze?.uniforms
-              return {
-                ...r.canvasSize(),
-                renderer: r.gpuRendererInfo(),
-                memory: r.memoryStats(),
-                frameMedianMs: percentile(times, 0.5),
-                frameP95Ms: percentile(times, 0.95),
-                gpuMedianMs: percentile(gpu, 0.5),
-                dynamic: fx.dynamic.enabled,
-                shadow: r.sun.shadow.map?.width,
-                maxPixels: render.maxPixels,
-                fxSamples: r.hdr?.sceneTarget.samples,
-                smaa: fx.smaaPreset,
-                aoHalf: fx.ao.halfRes,
-                ao: fx.ao.quality,
-                lampRadius: haze?.get('lampSphere')?.value.w,
-                volume: fx.haze.volume,
-                ready: haze?.get('volumeReady')?.value,
-                strength: haze?.get('shaftStrength')?.value,
-              }
-            } finally {
-              stop()
-            }
-          })
+            },
+            Boolean(opts.orbit && ['coast', 'rays', 'leaves'].includes(name)),
+          )
         : null
     if (metrics) {
       console.log(metrics)
       if (errors.length) throw new Error(errors.join('\n').slice(0, 3000))
-      if (opts.quality === 'ultra' && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 4))
+      if (
+        opts.living &&
+        (metrics.fxSamples !== 0 ||
+          metrics.maxPixels !== 1.3 ||
+          metrics.shadow !== 4096 ||
+          metrics.sceneReflections !== (opts.without !== 'water') ||
+          Boolean(metrics.foliageLight) !== (opts.without !== 'leaves') ||
+          metrics.volume !== (opts.without !== 'volume'))
+      )
+        throw new Error('Experimental Ultra settings not applied')
+      if (opts.quality === 'ultra' && !opts.living && (metrics.shadow !== 4096 || metrics.ao !== 'High' || metrics.fxSamples !== 2 || metrics.maxPixels !== 4))
         throw new Error('Ultra HDR settings not applied')
-      if (opts.volume && (!metrics.volume || (name.startsWith('shop-night') ? !metrics.lampRadius : !metrics.ready))) throw new Error('No volume shadow input')
+      if (
+        (opts.volume || opts.living) &&
+        opts.without !== 'volume' &&
+        (!metrics.volume || (name.startsWith('shop-night') ? !metrics.lampRadius : !metrics.ready))
+      )
+        throw new Error('No volume shadow input')
     }
     const file = resolve(outDir, `${name}.png`)
     let captured = false
@@ -401,6 +479,16 @@ try {
     if (!want(name)) return
     console.log(`[shots] capturing ${name}`)
     await setupScene(shotOpts)
+    if (shotOpts.view) {
+      await page.evaluate(({ pos, zoom, view }) => {
+        const g = globalThis.game,
+          camera = g.renderer.iso
+        camera.shot.target.set(pos.x + view[2], g.world.surfaceY(Math.floor(pos.x), Math.floor(pos.z)) + view[3], pos.z + view[4])
+        Object.assign(camera.shot, { yaw: view[0], pitch: view[1], zoom, clip: 200 })
+        camera.cut(true, 0.05)
+      }, shotOpts)
+      await settle(1500)
+    }
     await recordShot(name, {
       scene: name,
       hour: shotOpts.hour,
@@ -409,31 +497,34 @@ try {
       zoom: shotOpts.zoom,
       hud: !!shotOpts.hud,
     })
+    if (shotOpts.view) await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
   if (opts.only) {
-    const forest =
-      want('forest') || want('forest-close')
-        ? await page.evaluate(() => {
-            const g = globalThis.game
-            const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
-            let best = 0,
-              pos
-            for (const t of trees) {
-              const x = Math.floor(t.x),
-                z = Math.floor(t.z) + 2
-              const y = g.world.surfaceY(x, z)
-              if (g.blockers.at(x, z) || g.world.getBlock(x, y - 1, z) !== 'core:grass') continue
-              const score = trees.filter((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 36).length
-              if (score > best) {
-                best = score
-                pos = { x: x + 0.5, y, z: z + 0.5 }
-              }
+    const forest = ['forest', 'forest-close', 'rays', 'leaves'].some(want)
+      ? await page.evaluate(() => {
+          const g = globalThis.game
+          const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
+          let best = 0,
+            pos
+          for (const t of trees) {
+            const x = Math.floor(t.x),
+              z = Math.floor(t.z) + 2
+            const y = g.world.surfaceY(x, z)
+            if (g.blockers.at(x, z) || g.world.getBlock(x, y - 1, z) !== 'core:grass') continue
+            const score = trees.filter((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 36).length
+            if (score > best) {
+              best = score
+              pos = { x: x + 0.5, y, z: z + 0.5 }
             }
-            if (!pos) throw new Error('No forest landmark')
-            return pos
-          })
-        : null
+          }
+          if (!pos) throw new Error('No forest landmark')
+          return pos
+        })
+      : null
+    await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
+    await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
+    await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
     const scenes = {
       forest: { pos: forest, hour: '17:30', month: 5 },
       grove: { pos: spots.tree, hour: '17:30', month: 5 },
@@ -713,6 +804,7 @@ try {
     commit,
     generatedAt: new Date().toISOString(),
     quality: opts.quality,
+    ...(opts.living && { living: true, without: opts.without }),
     pipeline: manifestShots[0]?.pipeline ?? 'unknown',
     viewport: { width: opts.width, height: opts.height },
     seed: 7,

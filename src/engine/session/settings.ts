@@ -328,8 +328,19 @@ export function activeChoice(option: GraphicsOption, values: PresetValues): stri
 }
 
 /** What the level's preset says, with the player's own choices over it (unknown ids are ignored). */
-export function effectiveValues(level: Quality, graphics: Record<string, string>): PresetValues {
+export function effectiveValues(level: Quality, graphics: Record<string, string>, search = globalThis.location?.search): PresetValues {
   const values: PresetValues = { ...QUALITY_PRESETS[level] }
+  const query = new URLSearchParams(search)
+  const living = level === 'ultra' && query.get('living') === '1'
+  values['fx.haze.volume'] = level === 'ultra' && (living ? query.get('volume') !== '0' : query.get('volume') === '1')
+  values['render.water.sceneReflections'] = living && query.get('water') !== '0'
+  values['render.vegetation.foliageLight'] = living && query.get('leaves') !== '0' ? 1 : 0
+  // Reset the governor when switching away from the experimental Ultra profile.
+  if (query.get('living') === '1') values['fx.dynamic.targetFps'] = living ? 60 : 55
+  if (living) {
+    values['render.maxPixels'] = 1.3
+    values['fx.msaa'] = 0
+  }
   for (const option of GRAPHICS_OPTIONS) {
     const picked = option.choices.find((c) => c.id === graphics[option.id])
     if (picked) Object.assign(values, picked.values)
@@ -414,7 +425,6 @@ export function applyUserSettings(game: Game, s = loadUserSettings()): void {
     const level = resolveQuality(s, deviceInfo(game))
     game.config.setMany('engine', {
       ...effectiveValues(level, s.graphics ?? {}),
-      'fx.haze.volume': level === 'ultra' && new URLSearchParams(globalThis.location?.search).get('volume') === '1',
       'fx.dynamic.enabled': s.dynamicResolution,
       'audio.master': s.master,
       'audio.sfx': s.sfx,

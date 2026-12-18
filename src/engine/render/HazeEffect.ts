@@ -1,6 +1,18 @@
-import { Matrix4, Uniform, Vector2, Vector3, Vector4, type PointLight, type DirectionalLight, type PerspectiveCamera } from 'three'
+import {
+  Matrix4,
+  Uniform,
+  Vector2,
+  Vector3,
+  Vector4,
+  type Texture,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+  type PointLight,
+  type DirectionalLight,
+  type PerspectiveCamera,
+} from 'three'
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing'
-import { VOLUME_GLSL } from './volume'
+import { SunAir, VOLUME_GLSL } from './volume'
 import { MIST_GLSL, type MistLook } from './mist'
 
 /**
@@ -77,6 +89,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 `
 
 export class HazeEffect extends Effect {
+  private air?: SunAir
   constructor(private readonly sun?: DirectionalLight) {
     super('HazeEffect', fragment(!!sun), {
       blendFunction: BlendFunction.NORMAL,
@@ -112,6 +125,8 @@ export class HazeEffect extends Effect {
       this.uniforms.set('volumeSun', new Uniform(new Vector3()))
       this.uniforms.set('volumeEye', new Uniform(new Vector3()))
       this.uniforms.set('volumeReady', new Uniform(0))
+      this.air = new SunAir(this.uniforms)
+      this.uniforms.set('sunAir', new Uniform(this.air.target.texture))
     }
   }
 
@@ -133,15 +148,25 @@ export class HazeEffect extends Effect {
     this.uniforms.get('volumeLook')!.value.set(density, radius, phase)
   }
 
+  override setDepthTexture(texture: Texture): void {
+    if (this.air) this.air.depth.value = texture
+  }
+
+  override dispose(): void {
+    this.air?.dispose()
+    super.dispose()
+  }
+
   /** Called after RenderPass, including on the first frame of a resized shadow map. */
-  override update(): void {
+  override update(renderer?: WebGLRenderer, input?: WebGLRenderTarget): void {
     const sun = this.sun
     if (!sun) return
     const depth = sun.shadow.map?.depthTexture
-    const ready = sun.castShadow && depth && depth.compareFunction == null
+    const ready = sun.castShadow && depth && depth.compareFunction == null && (!renderer || this.air?.depth.value)
     this.uniforms.get('volumeReady')!.value = ready ? 1 : 0
     this.uniforms.get('volumeDepth')!.value = ready ? depth : null
     if (ready) this.uniforms.get('volumeSun')!.value.subVectors(sun.position, sun.target.position).normalize()
+    if (ready && renderer && input && this.uniforms.get('shaftStrength')!.value > 0.001) this.air?.draw(renderer, input.width, input.height)
   }
 
   /** Haze settings: how thick at most (0…1), from how far beyond the focus (blocks), over how deep. */
@@ -184,6 +209,7 @@ export class HazeEffect extends Effect {
   setFocus(z: number, y: number, camera: PerspectiveCamera): void {
     this.uniforms.get('focusZ')!.value = z
     this.uniforms.get('focusY')!.value = y
+    this.air?.clip.set(camera.near, camera.far)
     if (this.sun) this.uniforms.get('volumeEye')!.value.setFromMatrixPosition(camera.matrixWorld)
     if (this.sun || this.uniforms.get('mist')!.value > 0)
       (this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)

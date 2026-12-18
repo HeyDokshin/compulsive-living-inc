@@ -99,3 +99,35 @@ describe('WorldService', () => {
     await expect(ws.regenerate()).resolves.toBeUndefined()
   })
 })
+
+describe('experimental rendering profile', () => {
+  it('cannot turn on the extra effects below Ultra, including after a quality downgrade', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const values = effectiveValues(q, {}, '?living=1&volume=1')
+      expect(values['fx.haze.volume']).toBe(false)
+      expect(values['render.vegetation.foliageLight']).toBe(0)
+      expect(values['render.water.sceneReflections']).toBe(false)
+      expect(values['render.maxPixels']).toBe(QUALITY_PRESETS[q]['render.maxPixels'])
+      expect(values['fx.dynamic.targetFps']).toBe(55)
+    }
+  })
+  it('keeps standard Ultra and explicit AA choices, and isolates the experiments', () => {
+    const base = effectiveValues('ultra', {}, '')
+    expect(base['render.maxPixels']).toBe(4)
+    expect(base['fx.haze.volume']).toBe(false)
+    const on = effectiveValues('ultra', {}, '?living=1')
+    expect(on['fx.haze.volume']).toBe(true)
+    expect(on['render.water.sceneReflections']).toBe(true)
+    expect(on['render.vegetation.foliageLight']).toBe(1)
+    expect(on['fx.msaa']).toBe(0)
+    expect(on['fx.dynamic.targetFps']).toBe(60)
+    expect(on['render.maxPixels']).toBe(1.3)
+    const override = effectiveValues('ultra', { aa: 'aaMsaa2' }, '?living=1&water=0&leaves=0')
+    expect(override['fx.msaa']).toBe(2)
+    expect(override['render.water.sceneReflections']).toBe(false)
+    expect(override['render.vegetation.foliageLight']).toBe(0)
+    const cfg = new ConfigService()
+    cfg.define('engine', EngineConfigSchema, 'engine')
+    expect(() => cfg.setMany('engine', on)).not.toThrow()
+  })
+})
