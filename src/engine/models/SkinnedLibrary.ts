@@ -116,6 +116,7 @@ export class SkinnedLibrary {
   private templates = new Map<string, Promise<Template | null>>()
   private loaded: Template[] = []
   private epoch = 0
+  private closed = false
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
@@ -131,6 +132,7 @@ export class SkinnedLibrary {
   }
 
   dispose(): void {
+    this.closed = true
     this.clear()
   }
 
@@ -144,10 +146,19 @@ export class SkinnedLibrary {
     group.name = id
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
+    this.fill(id, group, anim)
+    return group
+  }
+
+  /** Put the character into its view once its file is there. */
+  private fill(id: string, group: Group, anim: Anim): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
     const epoch = this.epoch
     void this.template(id, lighter).then((t) => {
-      if (!t || epoch !== this.epoch || anim.disposed) return
+      if (anim.disposed || this.closed) return
+      // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
+      if (epoch !== this.epoch) return this.fill(id, group, anim)
+      if (!t) return
       const body = cloneSkinned(t.scene)
       body.scale.setScalar(t.scale)
       body.traverse((o) => {
@@ -162,7 +173,6 @@ export class SkinnedLibrary {
       group.add(body)
       anim.bind(body, t)
     })
-    return group
   }
 
   /** The character `id`, from the file of model `file` (its lighter one) or its own. */
