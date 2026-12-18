@@ -53,6 +53,8 @@ const Config = z.object({
   startBells: z.number().int().min(0).max(1_000_000).default(0).meta({ label: 'bells on a new island', step: 100 }),
   /** Share of the item price the box pays (before the market). */
   sellRate: z.number().min(0).max(2).default(1).meta({ label: 'sell rate', step: 0.05 }),
+  /** What one can only have bought or been given: the box pays this share of its price. */
+  secondHand: z.object({ tags: z.array(z.string()), share: z.number().min(0).max(1) }).default({ tags: ['#crafting:cards'], share: 0.5 }),
   /** Seconds the HUD takes to count up to a new sum. */
   countUp: z.number().min(0).max(3).default(0.7).meta({ label: 'count up (s)', step: 0.05 }),
   /** Days in one market wave. */
@@ -123,7 +125,8 @@ export default definePlugin({
       categoryOf: (id) => categoryOf(cats.all(), (c) => items.isTagged(id, c.tag)),
       sellPrice: (id) => {
         const cat = market.categoryOf(id)
-        return Math.round((items.get(id)?.price ?? 0) * cfg.sellRate * (cat ? market.demand(cat) : 1))
+        const used = cfg.secondHand.tags.some((t) => items.isTagged(id, t)) ? cfg.secondHand.share : 1
+        return Math.round((items.get(id)?.price ?? 0) * cfg.sellRate * used * (cat ? market.demand(cat) : 1))
       },
     }
     api.services.provide('economy:market', market)

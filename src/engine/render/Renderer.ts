@@ -779,18 +779,23 @@ export class Renderer {
 
   /** The voxel under a screen point (client pixels), corrected for world curvature. */
   private snowLook: SnowLook = { snow: 0, depth: 0, edge: 0.05 }
+  /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */
+  flat: ReadonlySet<number> | null = null
+  private isFlat(x: number, z: number): boolean {
+    return this.flat !== null && this.flat.has(Math.floor(x) + Math.floor(z) * this.island.world.sizeX)
+  }
   /**
    * How far the drawn ground lies above the blocks' tops at world (x, z): its swells and the snow's slabs on the
    * island (0 in rooms, with flat blocks, and without snow). Things stand on it, the marker lies on it.
    */
   readonly groundLift = (x: number, z: number): number => {
-    if (this.world !== this.island.world || !this.island.round) return 0
+    if (this.world !== this.island.world || !this.island.round || this.isFlat(x, z)) return 0
     const tr = this.cfg.render.terrain
     return this.snowDepthAt(x, z) + swellAt(x, z, tr.swell, tr.swellScale)
   }
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => {
-    if (this.world !== this.island.world || !this.island.round) return 0
+    if (this.world !== this.island.world || !this.island.round || this.isFlat(x, z)) return 0
     const s = this.snowLook
     s.snow = terrainUniforms.uSnow.value
     s.depth = terrainUniforms.uSnowDepth.value

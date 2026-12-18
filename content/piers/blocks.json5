@@ -1,0 +1,10 @@
+// A pier's deck: one walks on it, the sea is drawn in its place (no `core:liquid` tag: it isn't water to the game),
+// and the `piers` plugin stands the model over it.
+{
+  entries: [
+    {
+      id: 'piers:deck', name: 'Причал', color: '#e2b27f', textures: { all: 'core:water' },
+      transparent: true, liquid: true, sounds: { step: 'core:step_wood' }, tags: ['core:wood', 'core:deck'],
+    },
+  ],
+}

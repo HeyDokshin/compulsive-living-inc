@@ -212,6 +212,11 @@ export interface PluginApi {
      * things a plugin draws itself on the ground add it.
      */
     groundLift(x: number, z: number): number
+    /**
+     * Island cells (x + z · sizeX) whose surface you draw yourself, a pier's deck: the ground doesn't swell
+     * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
+     */
+    setFlat(cells: ReadonlySet<number> | null): void
     /** How deep the snow lies at world (x, z) (blocks; 0 in rooms). */
     snowDepth(x: number, z: number): number
     /** Is a plant at world (x, z) wholly under the snow (a `stylize` one with `hideUnderSnow`: it need not be drawn)? */

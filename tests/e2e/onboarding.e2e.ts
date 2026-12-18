@@ -115,16 +115,24 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await page.waitForSelector('.cl-scene', { timeout: WAIT })
   // the two stand at talking distance: the player steps up to Капа (or back), never into her
   await talking(page, 'welcome')
-  // …and then stands: once two systems pulled at them, and they ran on the spot all through it
-  await page.waitForTimeout(3000)
+  // …and then stands: once two systems pulled at them, and they ran on the spot all through it. Timed in the game's
+  // own seconds, of which a frame is at most 0.25 (`GameLoop`): on a CI runner, where one takes seconds, they are
+  // still stepping up long after three seconds by the clock
   const legs = await page.evaluate(async () => {
     const p = [...game.entities.world.with('player', 'transform')][0] as unknown as { transform: { x: number; z: number }; biped: { speed: number } }
+    const frame = () => new Promise<number>((r) => requestAnimationFrame(r))
+    const play = async (seconds: number, each?: () => void) => {
+      for (let last = await frame(), lived = 0; lived < seconds;) {
+        const now = await frame()
+        lived += Math.min(0.25, (now - last) / 1000)
+        last = now
+        each?.()
+      }
+    }
+    await play(3)
     const was = { ...p.transform }
     let most = 0
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 50))
-      most = Math.max(most, p.biped.speed, Math.hypot(p.transform.x - was.x, p.transform.z - was.z))
-    }
+    await play(2, () => (most = Math.max(most, p.biped.speed, Math.hypot(p.transform.x - was.x, p.transform.z - was.z))))
     return most
   })
   expect(legs).toBeLessThan(0.02)

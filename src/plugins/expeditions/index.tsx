@@ -104,7 +104,7 @@ export default definePlugin({
   id: 'expeditions',
   version: '0.1.0',
   description: 'Экспедиции: Ося отвозит на три островка — пещеры, мыс и сад у источника',
-  dependsOn: ['items', 'collection'],
+  dependsOn: ['items', 'collection', 'piers'],
   optionalDependsOn: ['onboarding', 'scenes', 'economy', 'weather', 'lighthouse', 'nature', 'minimap'],
 
   setup(api) {
@@ -289,7 +289,7 @@ export default definePlugin({
           if (t0 === Top.Water || t0 === Top.Planks) {
             for (let y = g - 6; y < g - 1 - h; y++) w.setBlock(wx, y, wz, 'core:sand')
             for (let y = g - 1 - h; y < g; y++) w.setBlock(wx, y, wz, 'core:water')
-            if (t0 === Top.Planks) w.setBlock(wx, g - 1, wz, 'core:planks')
+            if (t0 === Top.Planks) api.services.get('piers:deck').lay(wx, g, wz)
             continue
           }
           const top = g - 2 + h
@@ -306,7 +306,7 @@ export default definePlugin({
 
       // Ося's boat at the pier: stepping onto the pier takes you home
       const dockAt = at(l.dock)
-      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z + 0.4, { rot: Math.PI / 2 })
+      put('onboarding:boat', dockAt.x + 1.6, g - 0.35, dockAt.z - 0.2)
       for (let z = l.shore.z + 1; z <= l.dock.z; z++) things.set(cellKey(ox + l.dock.x, oz + z), { kind: 'dock' })
 
       // the goal

@@ -642,7 +642,7 @@ export default definePlugin({
           const w = ch.task.ways[i]!
           const p = player()
           if (w.do === 'bring' && p)
-            inventory().add(p, w.item!.startsWith('#') ? items.tagged(w.item!)[0]!.id : w.item!, w.count - have(w.item!), { quiet: true })
+            inventory().give(p, w.item!.startsWith('#') ? items.tagged(w.item!)[0]!.id : w.item!, w.count - have(w.item!), { quiet: true })
           else advance(mine(a), ch.task.ways, w.do, w.count, (x) => x === w)
           void finish(a, i)
         }

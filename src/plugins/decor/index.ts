@@ -658,7 +658,7 @@ export default definePlugin({
       run: ([what]) => {
         if (what === 'all') {
           const actor = [...api.entities.world.with('player', 'transform')][0]
-          if (actor) for (const [id, what] of byItem) if (!what.variant.combo) inventory().add(actor, id, 1, { quiet: true })
+          if (actor) for (const [id, what] of byItem) if (!what.variant.combo) void inventory().add(actor, id, 1, { quiet: true })
         }
         return pieces
           .all()
