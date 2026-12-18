@@ -147,6 +147,7 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 
 /* the clock: a glass pill — under the map (big screens), at the top right (phones); a tap shows the calendar */
 .cl-clock { border: 0; cursor: pointer; border-radius: 999px; padding: 12px 24px; font: 800 24px/1 var(--ui-font); color: #fff; font-variant-numeric: tabular-nums; }
+.cl-clock.cl-lg { --lg-film: var(--lg-film-dim); } /* (it lies on the map's white rim) */
 .cl-clock-top { display: none; }
 /* two sizes of an icon: the big one here, the small one on phones */
 .cl-icon-sm { display: none; }

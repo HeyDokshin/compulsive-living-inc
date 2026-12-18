@@ -590,6 +590,9 @@ try {
     await settle(400)
   }
 
+  // The HUD over bright snow at noon (HEY-85)
+  await snap('43-hud-snow', { pos: spots.village, hour: '12:30', month: 1, zoom: 3.4, hud: true, rotY: 0.4 })
+
   // The pair, standing and in mid-step
   for (const [name, speed] of [
     ['27-pair-idle', 0],
