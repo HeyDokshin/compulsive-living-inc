@@ -171,7 +171,7 @@ export default definePlugin({
   id: 'onboarding',
   version: '0.1.0',
   description: 'Первый день: ателье, лодка к острову, встреча с Капой, вещи у Тоши',
-  dependsOn: ['player', 'scenes', 'items', 'visitors'],
+  dependsOn: ['player', 'scenes', 'items', 'visitors', 'piers'],
   optionalDependsOn: ['wardrobe', 'shop', 'cutscene', 'terrain', 'minimap'],
 
   setup(api) {
@@ -266,11 +266,7 @@ export default definePlugin({
       const l = findLanding({ sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf }, { length: cfg.pierLength, clear: cfg.clear, near })
       if (!l) return null
       const y = api.world.surfaceY(l.x, l.z)
-      for (const c of pierCells(l)) {
-        api.world.setBlock(c.x, y - 1, c.z, 'core:planks')
-        // posts down to the sea bed every other step
-        if (c.k % 2 === 0) for (let py = y - 2; py > 0 && !api.world.isSolid(c.x, py, c.z); py--) api.world.setBlock(c.x, py, c.z, 'core:planks')
-      }
+      for (const c of pierCells(l)) api.services.get('piers:deck').lay(c.x, y, c.z)
       // a sign at the foot of the pier, on the beach beside it
       const sx = l.x - l.dz
       const sz = l.z - l.dx
@@ -502,7 +498,7 @@ export default definePlugin({
       ride = null
       api.ui.cinema.value = false
       api.audio.play('core:step_wood')
-      void welcome()
+      if (state.stage === 'arrive') void welcome() // (not when all of it was skipped on the way)
     }
 
     /** The newcomer on the way in: looks round at the sea, then waves to Капа, who waves back. */
@@ -622,7 +618,7 @@ export default definePlugin({
             const z = Math.floor(kapa.z) + dz
             const y = api.world.surfaceY(x, z)
             if (y <= 0 || liquid(x, y, z) || liquid(x, y - 1, z) || api.world.blockerAt(x, z) || Math.abs(y - kapa.y) > 0.5) continue
-            if (api.world.getBlock(x, y - 1, z) === 'core:planks' || api.placement.fits(x, z, { shore: true }) === null) continue
+            if (blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:deck') || api.placement.fits(x, z, { shore: true }) === null) continue
             inventory().spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
             api.fx.burst('core:splash', { x: x + 0.5, y: y + 0.2, z: z + 0.5 }, { amount: 0.5, scale: 0.7 })
             return
@@ -740,7 +736,7 @@ export default definePlugin({
       api.ui.cinema.value = true
       for (const k of kit) {
         if (skipping()) break // the rest goes into the pockets at once
-        inv.add(p, k.id, k.count, { quiet: true, moved: true })
+        inv.give(p, k.id, k.count, { quiet: true, moved: true })
         state.kit = state.kit.filter((x) => x !== k)
         // into the hands: raised for everyone to see
         const slot = inv.of(p)?.slots.findIndex((s) => s?.id === k.id) ?? -1
@@ -801,7 +797,7 @@ export default definePlugin({
     const giveAll = () => {
       const p = player()
       if (!p) return
-      for (const k of state.kit) inventory().add(p, k.id, k.count, { quiet: true, moved: true })
+      for (const k of state.kit) inventory().give(p, k.id, k.count, { quiet: true, moved: true })
       state.kit = []
     }
 

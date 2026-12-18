@@ -149,6 +149,7 @@ export default definePlugin({
       usage: '[seed]',
       run: async ([s]) => {
         const seed = s ? Number(s) : Math.floor(Math.random() * 2 ** 31)
+        if (!Number.isSafeInteger(seed)) throw new Error(`не число: ${s}`)
         await api.world.regenerate(seed)
         return `seed = ${seed}`
       },

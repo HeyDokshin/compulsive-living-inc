@@ -18,7 +18,7 @@ export function repaint(inv: RepaintInventory, paint: string, from: string, to: 
   inv.remove(paint, 1)
   inv.remove(from, 1)
   if (inv.add(to, 1) === 0) return 'done'
-  inv.add(from, 1)
-  inv.add(paint, 1)
+  void inv.add(from, 1)
+  void inv.add(paint, 1)
   return 'full'
 }

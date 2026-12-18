@@ -821,7 +821,7 @@ export default definePlugin({
         }
         inventory().remove(ctx.actor, f.id, 1)
         set({ [FINISH[room][f.kind]]: f.id })
-        inventory().add(ctx.actor, old, 1, { quiet: true }) // the old one comes back
+        inventory().give(ctx.actor, old, 1, { quiet: true }) // the old one comes back
         build()
       },
     })

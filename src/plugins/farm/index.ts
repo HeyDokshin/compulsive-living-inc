@@ -70,7 +70,13 @@ export default definePlugin({
     const inventory = () => api.services.get('items:inventory')
     api.components.define(
       'crop',
-      z.object({ crop: z.string(), stage: z.number().int().default(0), days: z.number().int().default(0), watered: z.number().int().default(-1) }),
+      z.object({
+        crop: z.string(),
+        stage: z.number().int().default(0),
+        days: z.number().int().default(0),
+        watered: z.number().int().default(-1),
+        grown: z.number().int().optional(),
+      }),
     )
 
     // Harvest and seed bags for every crop — generated from the crop data.
@@ -202,7 +208,7 @@ export default definePlugin({
         const e = ctx.target!
         const c = crops.get(e.crop!.crop)
         // a seed not yet up comes back as a seed
-        if (c && e.crop!.stage === 0) inventory().add(ctx.actor, seedsItem(c), 1)
+        if (c && e.crop!.stage === 0) inventory().give(ctx.actor, seedsItem(c), 1)
         api.entities.despawn(e)
       },
     })
@@ -269,7 +275,7 @@ export default definePlugin({
       run: ([what]) => {
         const all = [...api.entities.world.with('crop')]
         const player = [...api.entities.world.with('player')][0]
-        if (what === 'seeds' && player) for (const c of crops.all()) inventory().add(player, seedsItem(c), 5)
+        if (what === 'seeds' && player) for (const c of crops.all()) inventory().give(player, seedsItem(c), 5)
         for (const e of all) {
           const c = crops.get(e.crop.crop)
           if (!c) continue

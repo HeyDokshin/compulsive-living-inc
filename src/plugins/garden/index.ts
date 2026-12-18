@@ -192,6 +192,8 @@ export default definePlugin({
 
     // --- each morning: breeding ---------------------------------------------------------------
     api.events.on('time:day', ({ dayIndex }) => {
+      // once per date: going back to a day already lived brings up nothing twice
+      if (!api.time.claim(`garden:morning:${dayIndex}`)) return
       const yesterday = dayIndex - 1
       const forecast = api.services.has('weather:forecast') ? api.services.get('weather:forecast') : null
       const rained = !!forecast?.rainedOn(yesterday)

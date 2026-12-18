@@ -231,10 +231,10 @@ export default definePlugin({
           },
           card: () => {
             const inv = inventory()
-            if (!book.knows(cfg.lessonRecipe) && !inv.count(p, card)) inv.add(p, card, 1, { fresh: true })
+            if (!book.knows(cfg.lessonRecipe) && !inv.count(p, card)) inv.give(p, card, 1, { fresh: true })
             for (const ing of recipe?.ingredients ?? []) {
               const lack = ing.item ? ing.count - inv.count(p, ing.item) : 0
-              if (ing.item && lack > 0) inv.add(p, ing.item, lack)
+              if (ing.item && lack > 0) inv.give(p, ing.item, lack)
             }
           },
           done: finishLesson,

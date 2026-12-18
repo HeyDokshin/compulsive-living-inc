@@ -46,8 +46,8 @@ const Config = z.object({
   bare: z.string().default('core:dirt'),
   /** The bare ground's colour (empty: the block's). */
   color: z.string().default('#ead6b0').meta({ color: true }),
-  /** Bridges and piers: their deck block (trails lead to both ends). */
-  deck: z.string().default('core:planks'),
+  /** Bridges and piers: their deck blocks, a tag (trails lead to both ends). */
+  deck: z.string().default('#core:deck'),
 })
 type Config = z.infer<typeof Config>
 
@@ -292,7 +292,7 @@ function anchors(api: PluginApi, cfg: Config, g: Ground): Anchor[] {
   const seen = new Uint8Array(sizeX * sizeZ)
   const isDeck = (x: number, z: number) => {
     const y = w.surfaceY(x, z)
-    return y > 0 && w.getBlock(x, y - 1, z) === cfg.deck
+    return y > 0 && api.registry('blocks').isTagged(w.getBlock(x, y - 1, z), cfg.deck)
   }
   for (let z = 0; z < sizeZ; z++)
     for (let x = 0; x < sizeX; x++) {

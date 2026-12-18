@@ -48,6 +48,8 @@ export interface InventoryService {
   of(actor: Entity): Inventory | undefined
   /** Returns how many did NOT fit. Shows a toast unless `quiet`; `moved` = it was theirs already (not a find). */
   add(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; fresh?: boolean }): number
+  /** As `add`, for what must not be lost: what doesn't fit is laid down beside them. */
+  give(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; fresh?: boolean }): void
   remove(actor: Entity, id: string, count?: number): number
   count(actor: Entity, id: string): number
   held(actor: Entity): string | null
@@ -177,7 +179,8 @@ export default definePlugin({
       add(actor, idAsked, count = 1, opts) {
         if (!actor.inventory) return count
         // something new to the island (bought, made, given): plugins may turn it into something rarer
-        const id = opts?.fresh ? api.hooks.run('items:fresh', idAsked, { actor }) : idAsked
+        // (it needs a slot of its own then: without one nothing is rolled for)
+        const id = opts?.fresh && actor.inventory.slots.includes(null) ? api.hooks.run('items:fresh', idAsked, { actor }) : idAsked
         if (!items.has(id)) api.log.warn(`unknown item "${id}"`)
         const left = addItems(actor.inventory, id, count, maxStack(id))
         const got = count - left
@@ -190,6 +193,13 @@ export default definePlugin({
           }
         }
         return left
+      },
+      give(actor, id, count = 1, opts) {
+        const left = service.add(actor, id, count, opts)
+        const t = actor.transform
+        if (left <= 0 || !t) return
+        const e = service.spawnDrop(id, left, t.x, t.y, t.z)
+        if (opts?.quiet || opts?.moved) e.item!.dropped = true
       },
       remove(actor, id, count = 1) {
         if (!actor.inventory) return 0

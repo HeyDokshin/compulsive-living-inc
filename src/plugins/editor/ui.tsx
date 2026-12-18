@@ -225,7 +225,7 @@ function Form(p: FormProps) {
   }
   const give = () => {
     const actor = [...api.entities.world.with('player', 'transform')][0]
-    if (actor && api.services.has('items:inventory')) api.services.get('items:inventory').add(actor, p.entry.id, 1)
+    if (actor && api.services.has('items:inventory')) api.services.get('items:inventory').give(actor, p.entry.id, 1)
   }
 
   return (
