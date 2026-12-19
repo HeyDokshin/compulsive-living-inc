@@ -157,20 +157,28 @@ async function playScene(page: Page): Promise<string[]> {
       await page.waitForTimeout(200)
       continue
     }
+    // on to the next line with the use key, as a player does; an answer by its button. A frame takes long on a
+    // software GPU, so a click waiting for the button to stand still times out: the click is sent to it instead
+    if (n === 1) {
+      await page.keyboard.press('KeyE')
+      await page.waitForTimeout(300)
+      continue
+    }
     const first = await answers
       .first()
       .innerText({ timeout: 2000 })
       .catch(() => '')
-    if (
-      await answers
-        .first()
-        .click({ timeout: 2000 })
-        .then(
-          () => true,
-          (e: Error) => ((missed = e.message.split('\n').slice(0, 12).join(' | ')), false),
-        )
-    )
-      if (n > 1) chosen.push(first)
+    const sent = await answers
+      .first()
+      .dispatchEvent('click', undefined, { timeout: 5000 })
+      .then(
+        () => true,
+        (e: Error) => ((missed = e.message.split('\n').slice(0, 12).join(' | ')), false),
+      )
+    if (sent) {
+      chosen.push(first)
+      await page.waitForTimeout(300)
+    }
   }
   // where it stopped, when it does not end: the line shown, a task's hint, the window over it
   const stuck = await page.evaluate(() => ({
