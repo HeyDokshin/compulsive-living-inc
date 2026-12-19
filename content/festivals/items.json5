@@ -1,0 +1,9 @@
+// The festival stories add no items of their own (their things are decor pieces and a dish), only tags:
+// what «Зимние огни» gives is `#festivals:winter`, and wood for the lanterns' frames is `#core:wood`.
+{
+  entries: [],
+  tags: {
+    'festivals:winter': ['festivals:lights_lantern_default', 'festivals:garland_default', 'festivals:snow_globe_default', 'festivals:pip_photo_default'],
+    'core:wood': ['core:wood'],
+  },
+}
