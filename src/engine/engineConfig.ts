@@ -25,10 +25,12 @@ export const EngineConfigSchema = z.object({
           ao: z.number().min(0).max(1).default(0.5).meta({ label: 'crease shade', step: 0.05 }),
         })
         .prefault({}),
-      /** The loading veil: seconds to cover the screen and to uncover it, and the longest wait for the room. */
+      /** The loading veil: seconds to cover the screen and to uncover it, and how long meshing may show no
+       * progress before its workers count as stalled and are replaced. A slow machine (software GL, an old
+       * phone) can take several seconds over one chunk: a short wait ends workers that were only busy. */
       veilIn: z.number().min(0).max(2).default(0.35).meta({ label: 'veil in (s)', step: 0.05 }),
       veilOut: z.number().min(0).max(2).default(0.5).meta({ label: 'veil out (s)', step: 0.05 }),
-      maxWait: z.number().min(0.2).max(10).default(3).meta({ label: 'max wait (s)', step: 0.1 }),
+      maxWait: z.number().min(0.2).max(60).default(12).meta({ label: 'max wait (s)', step: 0.1 }),
       /** How much a room echoes when its definition doesn't say (0 none … 1 a stone hall). */
       echo: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
       /** Minimum cozy zoom inside rooms, and how smoothly the camera glides into it. */
@@ -658,7 +660,7 @@ export const EngineConfigSchema = z.object({
       orbit: z.number().min(0).max(60).default(6).meta({ step: 1 }),
       orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
       /** Seconds of the slow zoom-in when the game starts. */
-      maxWait: z.number().min(1).max(60).default(10),
+      maxWait: z.number().min(1).max(120).default(30),
       glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
       /** The village stands this far right of the middle (share of the picture's width): the logo and the menu have the left. Less in a narrow window, none in an upright one. */
       shift: z.number().min(-0.4).max(0.4).default(0.22).meta({ step: 0.01 }),
