@@ -2,8 +2,9 @@
  * Bugs around the player: butterflies on flowers, dragonflies in the air, cicadas on trees, crickets in
  * the grass, pill bugs by rocks, pond skaters on water. Which species appear depends on the place,
  * season, hour and weather (collection plugin). How close one may come depends on the player's gait:
- * sneaking (use key or mouse button held) never scares them, walking does from a block away, running
- * from three. A missed swing scares the ones around. Bugs are not saved — new ones keep arriving.
+ * standing, sneaking and walking don't scare them, running does from `runScareRadius` blocks (config,
+ * walking has its own radius, 0 by default). A missed swing scares the ones around. Bugs are not
+ * saved — new ones keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding, type BugFleeMode } from './behavior'
