@@ -5,7 +5,7 @@
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
 import { definePlugin, signal, ui, useState, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
-import { describeHours, describeMonths, isAvailable, pickByRarity, type Conditions } from './availability'
+import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
 export const KINDS: readonly Kind[] = ['fish', 'bug', 'fossil', 'mineral']
@@ -136,7 +136,7 @@ export default definePlugin({
           model: s.model,
           price: s.price,
           // where it lives is a tag too (`collection:fish_sea`, `collection:bugs_air`): a mechanic may ask for any of those
-          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : []), ...s.place.map((p) => `${KIND_TAG[s.kind]}_${p}`)],
+          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : []), ...s.place.map((p) => habitatTag(KIND_TAG[s.kind], p))],
           held: { tilt: 0, scale: 1 },
           ground: { lie: false },
         })
