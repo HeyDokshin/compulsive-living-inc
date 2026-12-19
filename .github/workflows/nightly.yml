@@ -78,7 +78,14 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npm run e2e:ci -- --project ${{ matrix.browser }}
+      - if: matrix.browser != 'firefox'
+        run: npm run e2e:ci -- --project ${{ matrix.browser }}
+        env:
+          CI_SUITE: all
+      # headless Firefox gets no WebGL context without a GPU (HEY-166): run it in a window on a
+      # virtual display, where Mesa gives it software OpenGL
+      - if: matrix.browser == 'firefox'
+        run: xvfb-run -a npm run e2e:ci -- --project firefox --headed
         env:
           CI_SUITE: all
       - uses: actions/upload-artifact@v7
