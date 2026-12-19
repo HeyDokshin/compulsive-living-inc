@@ -45,6 +45,12 @@ const Config = z.object({
   inviteNext: z.boolean().default(true).meta({ label: 'invite the next' }),
   /** Seconds between glints over a place one is looking for. */
   glint: z.number().min(0.5).max(10).default(2).meta({ step: 0.1 }),
+  /** Seconds between looks at whether one has come to a place. */
+  checkEvery: z.number().min(0.1).max(2).default(0.5).meta({ label: 'check every (s)', step: 0.1 }),
+  /** A place glints when one is closer than this (blocks). */
+  glintFrom: z.number().min(1).max(64).default(16).meta({ label: 'glint from', step: 1 }),
+  /** Seconds the map keeps who has a story to tell before it looks again (what one carries may change it). */
+  peopleEvery: z.number().min(0.1).max(5).default(0.5).meta({ label: 'map people every (s)', step: 0.1 }),
 })
 
 const RewardSchema = z.object({
@@ -511,10 +517,10 @@ export default definePlugin({
       outdoors: true,
       run: ({ dt }) => {
         if ((wait -= dt) > 0) return
-        wait = 0.5
+        wait = cfg.checkEvery
         const p = player()?.transform
         if (!p) return
-        const glint = (shine -= 0.5) <= 0
+        const glint = (shine -= cfg.checkEvery) <= 0
         if (glint) shine = cfg.glint
         for (const a of order) {
           const goals = state.value.goals[a.id]
@@ -531,7 +537,7 @@ export default definePlugin({
               api.fx.burst('core:sparkle', { x: c.x + 0.5, y: p.y + 0.6, z: c.z + 0.5 })
               chime([67, 72])
               touch()
-            } else if (glint && d < 16) api.fx.burst('core:glint', { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z) + 0.8, z: c.z + 0.5 })
+            } else if (glint && d < cfg.glintFrom) api.fx.burst('core:glint', { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z) + 0.8, z: c.z + 0.5 })
           }
         }
       },
@@ -585,7 +591,9 @@ export default definePlugin({
           return marks
         },
       })
+      // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
       const people: Array<{ x: number; z: number }> = []
+      let peopleAt = -Infinity
       api.registry('minimap:marks').register({
         id: 'stories:people',
         color: '#f2b84a',
@@ -594,6 +602,9 @@ export default definePlugin({
         quiet: true,
         order: 6,
         places: () => {
+          const now = performance.now()
+          if (now - peopleAt < cfg.peopleEvery * 1000) return people
+          peopleAt = now
           people.length = 0
           for (const a of order) {
             if (over(a) || (peek(a).started && !done(a).length)) continue

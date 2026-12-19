@@ -229,6 +229,9 @@ declare module '@sdk' {
   }
 }
 
+/** What shows over a neighbour's head on an ordinary day (a note twice as often). */
+const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
+
 const Config = z.object({
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
@@ -241,6 +244,14 @@ const Config = z.object({
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
   /** Daily chance that a villager with few hearts thinks about moving. */
   leaveChance: z.number().min(0).max(1).default(0.12).meta({ label: 'leave chance', step: 0.01 }),
+  /** How often what shows over a neighbour's head is the rain, the cold or their mood of the day. */
+  emoteChance: z
+    .object({
+      rain: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+      cold: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+      mood: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+    })
+    .prefault({}),
   walkSpeed: z.number().min(0.3).max(6).default(1.7).meta({ label: 'walk speed', step: 0.1 }),
   /** Nodes one path search may look at (paths are found one per tick). */
   pathNodes: z.number().int().min(100).max(20000).default(2500).meta({ label: 'path nodes', step: 100 }),
@@ -934,12 +945,12 @@ export default definePlugin({
       return fill(text ?? '', { name: v.name, phrase: v.phrase, animal: v.animal, player: api.session.player || cfg.playerName, ...endings(v.she) })
     }
     const moodOf = (id: string, b: Brain): string => {
-      if (raining() && Math.random() < 0.6) return 'emotes:rain'
-      if (api.time.season === 'winter' && Math.random() < 0.3) return 'emotes:cold'
+      if (raining() && Math.random() < cfg.emoteChance.rain) return 'emotes:rain'
+      if (api.time.season === 'winter' && Math.random() < cfg.emoteChance.cold) return 'emotes:cold'
       if (b.activity === 'garden') return 'emotes:flower'
       const own = moodDefOf(id)?.emotes
-      if (own?.length && Math.random() < 0.6) return own[Math.floor(Math.random() * own.length)]!
-      return ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note'][Math.floor(Math.random() * 4)]!
+      if (own?.length && Math.random() < cfg.emoteChance.mood) return own[Math.floor(Math.random() * own.length)]!
+      return IDLE_EMOTES[Math.floor(Math.random() * IDLE_EMOTES.length)]!
     }
     // Neighbours who see the player's emote turn and answer a moment later.
     const answers: Array<{ npc: Entity; id: string; in: number }> = []

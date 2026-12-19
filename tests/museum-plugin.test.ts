@@ -231,7 +231,7 @@ describe('collection journal (HEY-161)', () => {
     Object.assign(g.api, { save: { hasData: false, register: (s: Saver) => void (saver = s) } })
     Object.assign(g.api.config as object, { onChange: () => {} })
     g.load(collection)
-    for (const sp of SPECIES.slice(0, 3)) g.registry('collection:species').register({ months: [], hours: [], place: [], rarity: 1, ...sp } as never, 'test')
+    for (const sp of SPECIES.slice(0, 3)) g.registry('collection:species').register(sp as never, 'test')
     const catalog = g.services['collection:catalog'] as { record(id: string): boolean; has(id: string): boolean; version: { value: number } }
     const [a, b, c] = SPECIES.map((s) => s.id)
     g.time.dayIndex = 4
