@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boatAt, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../src/plugins/onboarding/arrival'
-import { disembarkAt, disembarkSeconds, oarAim, oarPoint, type Disembark, type OarAim, type Step } from '../src/plugins/onboarding/ashore'
+import { disembarkAt, disembarkSeconds, oarPoint, oarSwing, type Disembark, type Step } from '../src/plugins/onboarding/ashore'
 import { findLanding, pierCells, pierPoint, type Cell } from '../src/plugins/onboarding/landing'
 
 /** A map from rows of text: `.` sea, `s` sand, `#` other land. */
@@ -167,31 +167,26 @@ describe('out of the boat', () => {
 })
 
 describe('the oars', () => {
-  const lock = { x: 0.78, y: 0.8, z: -0.66 }
-  const aim: OarAim = { yaw: 0, pitch: 0 }
-  const at = { x: 0, y: 0, z: 0 }
+  it('the blade goes the other way from the hand, as far on either side, and no wider than it may', () => {
+    // hands towards the stern of the rowlock: the blades towards the bow (yaw of the +x oar negative)
+    expect(oarSwing(-0.5, -0.8, 1, 0.6, 0.7)).toBeCloseTo(-Math.asin(0.5))
+    expect(oarSwing(-0.5, -0.8, -1, 0.6, 0.7)).toBeCloseTo(Math.asin(0.5))
+    expect(oarSwing(-0.5, -0.5, 1, 0.6, 0.7)).toBeCloseTo(0)
+    expect(oarSwing(-0.5, 0.4, 1, 0.6, 0.7)).toBeCloseTo(0.7)
+    expect(oarSwing(-0.5, -3, -1, 0.6, 0.7)).toBeCloseTo(0.7)
+  })
 
-  it('an oar goes through its rowlock, away from the hand on its grip', () => {
+  it('a blade is outboard of its rowlock and lower when the oar is tipped down', () => {
+    const lock = { x: 0.78, y: 0.8, z: -0.5 }
+    const at = { x: 0, y: 0, z: 0 }
     for (const side of [1, -1]) {
       const l = { ...lock, x: side * lock.x }
-      const hand = { x: side * 0.2, y: 1, z: -0.9 }
-      oarAim(l, hand, side, aim)
-      // the grip's end of the line is where the hand is
-      const reach = Math.hypot(l.x - hand.x, l.y - hand.y, l.z - hand.z)
-      oarPoint(l, aim, side, -reach, at)
-      expect(at.x).toBeCloseTo(hand.x)
-      expect(at.y).toBeCloseTo(hand.y)
-      expect(at.z).toBeCloseTo(hand.z)
-      // the blade is outboard, lower than the rowlock (the hand is above it), and the other way along the boat
-      oarPoint(l, aim, side, 1.35, at)
+      const yaw = oarSwing(l.z, -0.8, side, 0.6, 0.7)
+      oarPoint(l, { yaw, pitch: -0.5 }, side, 1.35, at)
       expect(at.x * side).toBeGreaterThan(l.x * side)
       expect(at.y).toBeLessThan(l.y)
       expect(at.z).toBeGreaterThan(l.z)
+      expect(oarPoint(l, { yaw, pitch: 0.1 }, side, 1.35, at).y).toBeGreaterThan(l.y)
     }
-  })
-
-  it('hands pushed down lift the blades', () => {
-    oarAim(lock, { x: 0.2, y: 0.7, z: -0.66 }, 1, aim)
-    expect(oarPoint(lock, aim, 1, 1.35, at).y).toBeGreaterThan(lock.y)
   })
 })

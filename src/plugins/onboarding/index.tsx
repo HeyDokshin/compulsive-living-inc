@@ -11,7 +11,7 @@
  * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
 import { definePlugin, signal, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
-import { disembarkAt, oarAim, oarPoint, type Disembark, type OarAim, type Spot, type Step } from './ashore'
+import { disembarkAt, oarPoint, oarSwing, type Disembark, type OarAim, type Spot, type Step } from './ashore'
 import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
 import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
 
@@ -96,7 +96,7 @@ const Config = z.object({
   hips: z.object({ player: z.number().default(0.4), osya: z.number().default(0.36) }).default({ player: 0.4, osya: 0.36 }),
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
-   * middle is, how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
+   * middle is, the grip's length and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
    * let go (1/s), how far the blades dip on the pull and rise on the way back (radians) and how fast they turn from
    * one to the other (1/s), and the splash of a blade going in.
    */
@@ -109,6 +109,8 @@ const Config = z.object({
       blade: z.number().default(1.35),
       restYaw: z.number().default(0.5),
       restPitch: z.number().default(0.12),
+      inboard: z.number().default(0.6),
+      sweep: z.number().default(0.7),
       take: z.number().default(5),
       dip: z.number().default(0.5),
       lift: z.number().default(0.1),
@@ -123,6 +125,8 @@ const Config = z.object({
       blade: 1.35,
       restYaw: 0.5,
       restPitch: 0.12,
+      inboard: 0.6,
+      sweep: 0.7,
       take: 5,
       dip: 0.5,
       lift: 0.1,
@@ -359,7 +363,6 @@ export default definePlugin({
       if (e) api.services.get('characters:pose').set(e, pose)
     }
     const hand = new T.Vector3()
-    const aimed: OarAim = { yaw: 0, pitch: 0 }
     const blade: Spot = { x: 0, y: 0, z: 0 }
     let handsOf: Obj | null = null
     /**
@@ -382,8 +385,7 @@ export default definePlugin({
         let pitch = cfg.oars.restPitch
         if (o.hand && o.held > 0.001) {
           boat.worldToLocal(o.hand.getWorldPosition(hand))
-          oarAim(o.lock, hand, o.side, aimed)
-          yaw += (aimed.yaw - yaw) * o.held
+          yaw += (oarSwing(o.lock.z, hand.z, o.side, cfg.oars.inboard, cfg.oars.sweep) - yaw) * o.held
           // the hands coming back to her (towards the bow) pull: the blades go down; going out again, they clear the water
           const pulls = hand.z > o.handZ
           if (hand.z !== o.handZ) o.stroke += ((pulls ? -cfg.oars.dip : cfg.oars.lift) - o.stroke) * Math.min(1, cfg.oars.feather * dt)
@@ -392,7 +394,7 @@ export default definePlugin({
         }
         o.aim.yaw = yaw
         o.aim.pitch = pitch
-        o.oar.rotation.set(0, yaw, pitch, 'YZX')
+        o.oar.rotation.set(0, yaw, o.side * pitch, 'YZX')
         // a blade going into the sea: a little splash, and the stroke is heard
         oarPoint(o.lock, o.aim, o.side, cfg.oars.blade, blade)
         const wet = boat.localToWorld(hand.set(blade.x, blade.y, blade.z)).y < level

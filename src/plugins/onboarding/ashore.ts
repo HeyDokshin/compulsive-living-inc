@@ -1,7 +1,7 @@
 /**
  * Getting out of Ося's boat and working her oars (pure, tested in tests/onboarding.test.ts): the newcomer
  * gets up from the seat, walks to the foredeck and steps over onto the pier; an oar lies in its rowlock
- * and points wherever the hand on its grip puts it.
+ * and swings with the hand on its grip.
  */
 
 export interface Spot {
@@ -73,31 +73,25 @@ export function disembarkAt(d: Disembark, t: number, out: Step): Step {
 }
 
 export interface OarAim {
-  /** Turn about the boat's up axis and tilt (radians), for an oar lying along the boat's x with its blade outboard. */
+  /** Turn about the boat's up axis, and how far the blade is tipped up (radians), for an oar lying across the boat. */
   yaw: number
   pitch: number
 }
 
 /**
- * An oar on side `side` (1: the boat's +x, −1: −x) in a rowlock at `lock`, its grip in a hand at `hand`
- * (both in the boat's own space): the blade goes the other way from the hand. Writes into `out`.
+ * How far an oar on side `side` (1: the boat's +x, −1: −x) is swung about its rowlock (radians) by a hand at
+ * `handZ` along the boat, somewhere on a grip `inboard` long: the blade goes the other way from the hand.
  */
-export function oarAim(lock: Spot, hand: Spot, side: number, out: OarAim): OarAim {
-  const dx = lock.x - hand.x
-  const dy = lock.y - hand.y
-  const dz = lock.z - hand.z
-  const len = Math.hypot(dx, dy, dz) || 1
-  // (the model of the −x oar is turned round: aim it as if it were the +x one)
-  out.yaw = Math.atan2((-side * dz) / len, (side * dx) / len)
-  out.pitch = Math.asin(Math.max(-1, Math.min(1, (side * dy) / len)))
-  return out
+export function oarSwing(lockZ: number, handZ: number, side: number, inboard: number, most: number): number {
+  const turn = Math.asin(Math.max(-1, Math.min(1, (lockZ - handZ) / Math.max(0.01, inboard))))
+  return -side * Math.max(-most, Math.min(most, turn))
 }
 
 /** Where a point `along` the oar from its rowlock is (boat space), for an aim. Writes into `out`. */
 export function oarPoint(lock: Spot, aim: OarAim, side: number, along: number, out: Spot): Spot {
   const c = Math.cos(aim.pitch)
   out.x = lock.x + side * Math.cos(aim.yaw) * c * along
-  out.y = lock.y + side * Math.sin(aim.pitch) * along
+  out.y = lock.y + Math.sin(aim.pitch) * along
   out.z = lock.z - side * Math.sin(aim.yaw) * c * along
   return out
 }
