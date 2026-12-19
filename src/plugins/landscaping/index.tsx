@@ -93,7 +93,7 @@ export default definePlugin({
         block: z.string(),
         price: z.number().int().min(0).default(50),
         look: z.object({ material: z.string(), color: z.string() }).optional(),
-      }) as never,
+      }),
     )
     const inventory = () => api.services.get('items:inventory')
     /** The paths by their blocks. */

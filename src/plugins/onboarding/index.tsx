@@ -251,7 +251,7 @@ export default definePlugin({
       const y = api.world.surfaceY(x, z)
       if (y <= 0) return 'other'
       if (liquid(x, y, z)) return 'sea'
-      return api.world.getBlock(x, y - 1, z) === 'core:sand' && !api.world.blockerAt(x, z) ? 'sand' : 'other'
+      return blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:beach') && !api.world.blockerAt(x, z) ? 'sand' : 'other'
     }
     let stallE: Entity | undefined
     const stall = (): Entity | undefined => {

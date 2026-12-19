@@ -298,13 +298,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const { box, floorY: Y, height: H, look } = spec
   const runs = planWalls(box, spec.doors, spec.windows, cfg.thick)
   const disposables: Array<{ dispose(): void }> = []
-  const surfaceMaterial = (s: Surface, opts: { side?: number; vertexColors?: boolean } = {}) => {
+  const surfaceMaterial = (s: Surface, opts: { side?: InstanceType<Three['MeshLambertMaterial']>['side']; vertexColors?: boolean } = {}) => {
     const m = api.render.stylize(
       new T.MeshLambertMaterial({
         map: api.render.material(s.material, cfg.textureSize),
         color: s.color,
         vertexColors: opts.vertexColors ?? false,
-        side: (opts.side ?? T.FrontSide) as never,
+        side: opts.side ?? T.FrontSide,
       }),
     )
     disposables.push(m)

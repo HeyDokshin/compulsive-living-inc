@@ -45,7 +45,7 @@ export default definePlugin({
         icon: z.string().default('📄'),
         order: z.number().default(1000),
         fields: z.record(z.string(), z.string()).default({}),
-      }) as never,
+      }),
     )
     const key = api.input.action('open', ['F4'], 'Редактор контента')
     api.input.on(key, () => api.ui.toggle('editor:main'))

@@ -25,6 +25,8 @@ export function fakeGame() {
   const events = new EventBus<GameEvents>()
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
+  /** A plugin's own registry checks what is registered with the plugin's schema, as in the game. */
+  const createRegistry = (name: string, schema?: never) => (registries[name] ??= new Registry<{ id: string }>(name, schema))
   const services: Record<string, unknown> = {}
   const entities = new Set<Entity>()
   const claims = new Set<string>()
@@ -45,7 +47,7 @@ export function fakeGame() {
   const ui = { modalOpen: { value: false }, toast: (text: string) => void toasts.push(text), itemIcon: () => Promise.resolve('') }
   const own = {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
-    createRegistry: registry,
+    createRegistry,
     registry,
     entities: {
       world: { with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }) },
@@ -74,6 +76,8 @@ export function fakeGame() {
   }
 
   return {
+    /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */
+    api: own as Record<string, unknown>,
     hooks,
     events,
     registry,

@@ -156,10 +156,10 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const dishes = api.createRegistry<DishDef>('kitchen:dishes', DishSchema as never)
-    const errands = api.createRegistry<ErrandDef>('kitchen:errands', ErrandSchema as never)
-    const tastings = api.createRegistry<TastingDef>('kitchen:tastings', TastingSchema as never)
-    const orders = api.createRegistry<OrderSetDef>('kitchen:orders', OrderSchema as never)
+    const dishes = api.createRegistry<DishDef>('kitchen:dishes', DishSchema)
+    const errands = api.createRegistry<ErrandDef>('kitchen:errands', ErrandSchema)
+    const tastings = api.createRegistry<TastingDef>('kitchen:tastings', TastingSchema)
+    const orders = api.createRegistry<OrderSetDef>('kitchen:orders', OrderSchema)
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')
     const decor = () => api.services.get('decor:pieces')

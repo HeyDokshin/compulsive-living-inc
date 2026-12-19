@@ -14,8 +14,17 @@ type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Shell = ReturnType<Services['rooms:kit']['build']>
+type SlotKind = 'fish' | 'bug' | 'fossil' | 'mineral'
+const SLOT_KINDS: readonly SlotKind[] = ['fish', 'bug', 'fossil', 'mineral']
 
 const Surface = z.object({ material: z.string(), color: z.string() })
+
+/** The showcases that hold catalog species, in the order `slotAt` looks through them. */
+/** Where (x, z) is in a list of cells, -1 if nowhere (no closure: asked every frame). */
+const cellIndex = (cells: readonly Cell[], x: number, z: number): number => {
+  for (let i = 0; i < cells.length; i++) if (cells[i]!.x === x && cells[i]!.z === z) return i
+  return -1
+}
 
 export const HALL_ID = 'museum:hall'
 export const ALL_HALL_IDS: readonly string[] = [HALL_ID, ...EXTRA_HALLS.map((h) => h.id)]
@@ -107,6 +116,12 @@ export const HallConfig = z
     waterOpacity: z.number().min(0).max(1).default(0.32).meta({ label: 'water opacity', step: 0.01 }),
     swimSpeed: z.number().min(0).max(3).default(0.6).meta({ label: 'exhibit swim', step: 0.05 }),
     curatorScale: z.number().min(0.3).max(3).default(1.25).meta({ label: 'curator scale', step: 0.05 }),
+    /** Species with these tags are shown in a hall of their own (the islets' ones, in the expeditions
+     * hall): the main hall's rows leave them out, so its places go to the island's species. */
+    elsewhere: z.array(z.string()).default(['#expeditions:islet']),
+    /** How long a pedestal's note stays up (ms): a story (artifact, showcase, archive), a plain name. */
+    storyToastMs: z.number().int().min(500).max(20000).default(4200).meta({ label: 'story note (ms)', step: 100 }),
+    plainToastMs: z.number().int().min(500).max(20000).default(3600).meta({ label: 'plain note (ms)', step: 100 }),
   })
   .prefault({})
 type HallConfig = z.infer<typeof HallConfig>
@@ -160,8 +175,8 @@ export function setupHall(
   cfg: HallConfig,
   opts: {
     donated: (id: string) => boolean
-    archiveEntries: () => ArchiveEntryDef[]
-    isArchiveUnlocked: (id: string) => boolean
+    /** The archive entries on show, one per archive cell: the ones opened, newest first. */
+    archiveShown: () => readonly ArchiveEntryDef[]
     thematicExhibits: (hallId: string) => ThematicExhibitDef[]
     /** Every chain's artifacts in order: they fill the `A` pedestals. */
     artifacts: () => ShownArtifact[]
@@ -171,7 +186,7 @@ export function setupHall(
   },
 ): Hall {
   const T = api.render.three
-  const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema as never)
+  const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema)
   const catalog = () => api.services.get('collection:catalog')
   const hallSet = new Set(ALL_HALL_IDS)
   const activeHallId = () => (api.interiors.current && hallSet.has(api.interiors.current) ? api.interiors.current : HALL_ID)
@@ -224,6 +239,7 @@ export function setupHall(
 
   // --- voxels -----------------------------------------------------------------------------------
   const build = () => {
+    slotLists.clear()
     const l = layout()
     const p = getPlan()
     if (!l || !p) return
@@ -329,7 +345,20 @@ export function setupHall(
   let dirty = true
   let built = 0 // bumps on each rebuild: async model fits from an older rebuild are dropped
 
-  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil' | 'mineral') => catalog().all(kind)
+  /** The main hall's species of a kind, in slot order: those shown in a hall of their own left out. */
+  // the species of each kind of slot, worked out as the hall is built (not as the cursor moves over it)
+  const slotLists = new Map<SlotKind, SpeciesDef[]>()
+  const slotSpecies = (kind: SlotKind) => {
+    let list = slotLists.get(kind)
+    if (!list) {
+      const away = cfg.elsewhere.map((t) => t.replace(/^#/, ''))
+      list = catalog()
+        .all(kind)
+        .filter((s) => !s.tags?.some((t) => away.includes(t.replace(/^#/, ''))))
+      slotLists.set(kind, list)
+    }
+    return list
+  }
   const fitModel = (id: string, fit: number, parent: Obj, at: { x: number; y: number; z: number }, rotY: number, gen: number): Obj => {
     const holder = new T.Group()
     holder.position.set(at.x, at.y, at.z)
@@ -405,10 +434,10 @@ export function setupHall(
           show(id && opts.donated(id) ? catalog().get(id) : undefined, c, ex.slotIndex * 3 + i)
         })
     else {
-      const archiveList = opts.archiveEntries()
+      const archiveList = opts.archiveShown()
       p.slots.archive.forEach((c, i) => {
         const entry = archiveList[i]
-        show(entry && opts.isArchiveUnlocked(entry.id) ? catalog().get(entry.speciesId) : undefined, c, i)
+        show(entry ? catalog().get(entry.speciesId) : undefined, c, i)
       })
     }
     const artifacts = opts.artifacts()
@@ -507,8 +536,8 @@ export function setupHall(
       const p = getPlan()
       const pl = player()
       if (!p || !pl) return
-      const l = local(Math.floor(pl.transform.x), Math.floor(pl.transform.z))
-      if (p.doors.some((d) => d.x === l.x && d.z === l.z)) {
+      const a = area()
+      if (cellIndex(p.doors, Math.floor(pl.transform.x) - a.x, Math.floor(pl.transform.z) - a.z) >= 0) {
         if (api.interiors.changing) return
         api.interiors.exit(pl) // out of the door, facing away from it
         api.audio.play('ui:close')
@@ -519,28 +548,33 @@ export function setupHall(
   const slotAt = (x: number, z: number): ReturnType<Hall['slotAt']> => {
     const p = getPlan()
     if (!p) return null
-    const l = local(x, z)
-    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
-      const i = p.slots[kind].findIndex((c) => c.x === l.x && c.z === l.z)
+    const a = area()
+    const lx = x - a.x
+    const lz = z - a.z
+    for (let k = 0; k < SLOT_KINDS.length; k++) {
+      const kind = SLOT_KINDS[k]!
+      const i = cellIndex(p.slots[kind], lx, lz)
       if (i < 0) continue
       const s = slotSpecies(kind)[i]
       return { kind, species: s && opts.donated(s.id) ? s : undefined }
     }
-    const is = (c: Cell) => c.x === l.x && c.z === l.z
-    const art = opts.artifacts()[p.slots.artifact.findIndex(is)]
+    const art = opts.artifacts()[cellIndex(p.slots.artifact, lx, lz)]
     if (art) return { kind: 'artifact', artifact: art }
-    const ai = p.slots.archive.findIndex(is)
+    const ai = cellIndex(p.slots.archive, lx, lz)
     if (ai >= 0) {
-      const si = p.showcases.findIndex((run) => run.some(is))
+      let si = -1
+      for (let r = 0; r < p.showcases.length; r++)
+        if (cellIndex(p.showcases[r]!, lx, lz) >= 0) {
+          si = r
+          break
+        }
       const thematic = opts.thematicExhibits(activeHallId()).find((e) => e.slotIndex === si)
       if (thematic) {
-        const id = thematic.speciesIds[p.showcases[si]!.findIndex(is)]
+        const id = thematic.speciesIds[cellIndex(p.showcases[si]!, lx, lz)]
         return { kind: 'thematic', species: id && opts.donated(id) ? catalog().get(id) : undefined, thematic }
       }
-      const entry = opts.archiveEntries()[ai]
-      const s = entry ? catalog().get(entry.speciesId) : undefined
-      const unlocked = !!entry && opts.isArchiveUnlocked(entry.id)
-      return { kind: 'archive', species: unlocked ? s : undefined, archive: unlocked ? entry : undefined }
+      const entry = opts.archiveShown()[ai]
+      return { kind: 'archive', species: entry ? catalog().get(entry.speciesId) : undefined, archive: entry }
     }
     return null
   }
@@ -563,7 +597,7 @@ export function setupHall(
       if (!s) return false
       if (s.artifact) {
         const { def, chain, found } = s.artifact
-        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: 4200 })
+        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: cfg.storyToastMs })
         return
       }
       if (s.thematic) {
@@ -571,15 +605,17 @@ export function setupHall(
           s.species
             ? `${s.thematic.title} — ${s.species.name}. ${s.thematic.curatorText}`
             : `${s.thematic.title}. ${s.thematic.curatorText} Подарите подходящий экспонат у стойки.`,
-          { ms: 4200 },
+          { ms: cfg.storyToastMs },
         )
         return
       }
       if (s.archive && s.species) {
-        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: 4200 })
+        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: cfg.storyToastMs })
         return
       }
-      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: 3600 })
+      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', {
+        ms: cfg.plainToastMs,
+      })
     },
   })
   interactions.register({

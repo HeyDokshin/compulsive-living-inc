@@ -53,12 +53,15 @@ const Config = z.object({
   enabled: z.boolean().default(true),
 })
 
+/** The phone app where missed bottles wait (also named in the morning note). */
+const APP_NAME = 'Бутылки с берега'
+
 export default definePlugin({
   id: 'bottles',
   version: '0.1.0',
   description: 'Бутылки с рецептами на берегу и восстановление пропущенных бутылок',
   dependsOn: ['items', 'crafting'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -86,7 +89,7 @@ export default definePlugin({
         for (let zPos = 3; zPos < api.world.sizeZ - 3; zPos += 2) {
           const y = surfaceY(x, zPos)
           const b = api.world.getBlock(x, y, zPos)
-          if (b === 'core:sand' || blocks.isTagged(b, '#core:sand')) candidates.push({ x, z: zPos })
+          if (blocks.isTagged(b, '#core:beach')) candidates.push({ x, z: zPos })
         }
       }
       if (candidates.length) return candidates[Math.abs(seedOffset) % candidates.length]!
@@ -99,7 +102,11 @@ export default definePlugin({
       }
     }
 
+    /** Bottles are put on the shore once the player is back on the island (in a room the world is the room's). */
+    let shoreDue = false
     const syncShoreVisuals = () => {
+      shoreDue = !!api.interiors.current
+      if (shoreDue) return
       const active = new Map(shoreBottles(state).map((r) => [r.recipeId, r]))
       const present = new Set<string>()
       for (const e of [...api.entities.world.with('recipeBottle')]) {
@@ -120,6 +127,7 @@ export default definePlugin({
     }
 
     const washUp = (): BottleRecord | null => {
+      if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
       if (!rec) return null
@@ -166,13 +174,18 @@ export default definePlugin({
       version,
     })
 
-    api.save.register<BottleState>({
-      version: 1,
-      save: () => state,
+    /** The day's bottle is still to come: the day started while the player was away from the island. */
+    let morningDue = false
+    api.save.register<BottleState & { morningDue?: boolean }>({
+      version: 2,
+      save: () => (morningDue ? { ...state, morningDue } : state),
       load: (data) => {
         state = loadBottleState(data)
+        morningDue = !!data?.morningDue
         version.value++
       },
+      // version 1 had no `morningDue`
+      migrate: (d) => d as BottleState,
     })
 
     api.events.on('session:started', () => {
@@ -183,9 +196,21 @@ export default definePlugin({
       syncShoreVisuals()
     })
 
+    // Once per date (`claim`: moving the calendar back and forth washes up no second one), and on the island:
+    // a day that starts while the player is in a room brings its bottle when they are back.
+    const morning = () => {
+      morningDue = !!api.interiors.current
+      if (morningDue || state.lastSpawnDay === api.time.dayIndex) return
+      if (api.time.claim(`bottles:day:${api.time.dayIndex}`)) washUp()
+    }
     api.events.on('time:day', ({ catchUp }) => {
       if (catchUp || !cfg.enabled || api.testing) return
-      if (state.lastSpawnDay !== api.time.dayIndex) washUp()
+      morning()
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      if (id !== null) return
+      if (shoreDue) syncShoreVisuals()
+      if (morningDue) morning()
     })
 
     api.registry('interactions').register({
@@ -209,12 +234,27 @@ export default definePlugin({
           const missed = recoverableBottles(state).length
           const onShore = shoreBottles(state).length
           if (!missed && !onShore) return null
-          if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} (команда: bottle recover).` }
+          if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} — откройте их в телефоне («${APP_NAME}»).` }
           return { icon: '🍾', text: 'На берегу ждёт бутылка с рецептом.' }
         },
       })
     } catch {
       // daily plugin not installed
+    }
+
+    // missed bottles are opened from the phone (keyboard, gamepad and touch alike); shown only while some wait
+    try {
+      api.registry('phone:apps').register({
+        id: 'bottles:missed',
+        name: APP_NAME,
+        icon: '🍾',
+        color: '#cde9f2',
+        order: 2, // first: it is there only while something waits
+        window: 'bottles:recovery',
+        waiting: () => (version.value, recoverableBottles(state).length),
+      })
+    } catch {
+      // phone plugin not installed: the console command still opens the window
     }
 
     api.ui.window({

@@ -196,7 +196,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const types = api.createRegistry<WeatherDef>('weather:types', TypeSchema as never)
+    const types = api.createRegistry<WeatherDef>('weather:types', TypeSchema)
     const all = () => types.all()
 
     /** Seconds to the next look at the forecast. */
@@ -545,6 +545,9 @@ class Precipitation {
   private rainSound: LoopHandle | null = null
   private windSound: LoopHandle | null = null
   private soundIn = 0
+  /** How rain and snow move this frame (reused). */
+  private readonly rainMotion = { fall: 15, drift: 0, sway: 0 }
+  private readonly snowMotion = { fall: 1.6, drift: 0, sway: 0.6 }
   private splashIn = 0
   private time = 0
 
@@ -570,9 +573,11 @@ class Precipitation {
     const r = this.cfg.radius
     const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
     this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
-    this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, { fall: 15, drift: 0.5 + gust * 5, sway: 0 })
+    this.rainMotion.drift = 0.5 + gust * 5
+    this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)
     this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
-    this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, { fall: 1.6, drift: 0.15 + gust * 2.4, sway: 0.6 })
+    this.snowMotion.drift = 0.15 + gust * 2.4
+    this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, this.snowMotion)
     this.mist.update(dt, look.mist * (this.api.render.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
 
     if (this.api.audio.ready && (this.soundIn -= dt) <= 0) {

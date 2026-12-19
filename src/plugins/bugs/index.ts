@@ -2,11 +2,21 @@
  * Bugs around the player: butterflies on flowers, dragonflies in the air, cicadas on trees, crickets in
  * the grass, pill bugs by rocks, pond skaters on water. Which species appear depends on the place,
  * season, hour and weather (collection plugin). How close one may come depends on the player's gait:
- * sneaking (use key or mouse button held) never scares them, walking does from a block away, running
- * from three. A missed swing scares the ones around. Bugs are not saved — new ones keep arriving.
+ * standing, sneaking and walking don't scare them, running does from `runScareRadius` blocks (config,
+ * walking has its own radius, 0 by default). A missed swing scares the ones around. Bugs are not
+ * saved — new ones keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
-import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding, type BugFleeMode } from './behavior'
+import {
+  bugFleeModeForPlace,
+  bugScaleForSpecies,
+  computeBugPosture,
+  shouldScareBug,
+  smoothBugHeading,
+  stepSmoothLanding,
+  type BugFleeMode,
+  type BugPosture,
+} from './behavior'
 
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Three = PluginApi['render']['three']
@@ -161,16 +171,20 @@ export default definePlugin({
               continue
             }
             if (liquid) continue
-            if (place === 'ground' && top.block === 'core:grass') return spot
-            if (place === 'beach' && top.block === 'core:sand') return spot
-            if (place === 'air' && (top.block === 'core:grass' || top.block === 'core:sand')) return { ...spot, y: top.y + 1.3 + Math.random() }
+            const grass = blocks.isTagged(top.block, '#core:grassland')
+            const sand = blocks.isTagged(top.block, '#core:beach')
+            if (place === 'ground' && grass) return spot
+            if (place === 'beach' && sand) return spot
+            if (place === 'air' && (grass || sand)) return { ...spot, y: top.y + 1.3 + Math.random() }
           }
           return null
         }
       }
     }
 
-    const flies = (s: SpeciesDef, place: Place) => place === 'air' || (place === 'flowers' && s.model !== 'collection:ladybug')
+    // on a flower, bugs that crawl (#collection:crawlers) stay put instead of hovering
+    const species = api.registry('collection:species')
+    const flies = (s: SpeciesDef, place: Place) => place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers'))
 
     const spawn = (px: number, pz: number) => {
       const order = [...PLACES].sort(() => Math.random() - 0.5)
@@ -306,6 +320,7 @@ export default definePlugin({
 
     // --- per frame -------------------------------------------------------------------------------
     let spawnIn = 0
+    const scare = { runRadius: 0, walkRadius: 0 }
     api.systems.add({
       id: 'bugs',
       outdoors: true, // the island waits while you're in a room
@@ -323,6 +338,8 @@ export default definePlugin({
           if (bugs.length < cfg.maxBugs) spawn(px, pz)
         }
 
+        scare.runRadius = cfg.runScareRadius
+        scare.walkRadius = cfg.walkScareRadius
         for (let i = bugs.length - 1; i >= 0; i--) {
           const b = bugs[i]!
           b.t += dt
@@ -333,7 +350,7 @@ export default definePlugin({
             remove(b)
             continue
           }
-          if (!b.fleeing && shouldScareBug(b.x, b.z, px, pz, gait, { runRadius: cfg.runScareRadius, walkRadius: cfg.walkScareRadius }, b.scareCooldown)) {
+          if (!b.fleeing && shouldScareBug(b.x, b.z, px, pz, gait, scare, b.scareCooldown)) {
             flee(b)
           }
           update(b, dt)
@@ -450,9 +467,10 @@ export default definePlugin({
       return d - step
     }
 
+    const posture: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 }
     const place = (b: Bug, s: number, flying: boolean) => {
       const o = b.obj
-      const posture = computeBugPosture(b.place, flying, b.fleeing, b.species.flap, b.t)
+      computeBugPosture(b.place, flying, b.fleeing, b.species.flap, b.t, posture)
       o.position.set(b.x, b.y + posture.bobY, b.z)
       o.rotation.set(posture.roll, b.heading - Math.PI / 2, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
       o.scale.setScalar(s)

@@ -27,9 +27,15 @@ export interface OrganicSwimOpts {
   direct?: boolean
 }
 
+/** One swimming step's result: distance still to go and the tail's swish (-1..1). */
+export interface SwimStep {
+  dist: number
+  tailSwish: number
+}
+
 /**
  * Advance a fish one step along a smooth, curved, shoreline-safe swimming path.
- * Never steps into a non-water cell when `isWater` returns false.
+ * Never steps into a non-water cell when `isWater` returns false. Writes into `out` (reused per frame) and returns it.
  */
 export function stepOrganicSwim(
   body: SwimBody,
@@ -38,7 +44,8 @@ export function stepOrganicSwim(
   opts: OrganicSwimOpts,
   isWater: (cellX: number, cellZ: number) => boolean,
   dt: number,
-): { dist: number; tailSwish: number } {
+  out: SwimStep = { dist: 0, tailSwish: 0 },
+): SwimStep {
   const dx = tx - body.x
   const dz = tz - body.z
   const dist = Math.hypot(dx, dz)
@@ -48,10 +55,12 @@ export function stepOrganicSwim(
 
   body.phase += dt * (swayFreq + body.speed * 2.2)
   const tailSwish = Math.sin(body.phase)
+  out.tailSwish = tailSwish
 
   if (dist < 1e-3) {
     body.speed = Math.max(0, body.speed - dt * 2.5)
-    return { dist: 0, tailSwish }
+    out.dist = 0
+    return out
   }
 
   const desired = Math.atan2(dx, dz) + (dist > 0.45 ? tailSwish * swayAmp : 0)
@@ -77,7 +86,21 @@ export function stepOrganicSwim(
     body.speed *= 0.4
   }
 
-  return { dist: Math.hypot(tx - body.x, tz - body.z), tailSwish }
+  out.dist = Math.hypot(tx - body.x, tz - body.z)
+  return out
+}
+
+/**
+ * Whether a fish can swim straight from (x0, z0) to (x1, z1) without leaving the water: the steering above
+ * goes straight for its target and stops at a bank, so a fish across land never arrives.
+ */
+export function clearSwimLine(x0: number, z0: number, x1: number, z1: number, isWater: (cellX: number, cellZ: number) => boolean, step = 0.25): boolean {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step))
+  for (let i = 0; i <= n; i++) {
+    const k = i / n
+    if (!isWater(Math.floor(x0 + (x1 - x0) * k), Math.floor(z0 + (z1 - z0) * k))) return false
+  }
+  return true
 }
 
 /**

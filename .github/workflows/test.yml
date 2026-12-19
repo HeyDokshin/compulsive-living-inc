@@ -4,6 +4,8 @@
 # the engine of the macOS app and Safari — and the GitHub-only walks: the one file needs nothing
 # else on the disk, a year on one island, an island of the previous release still loads; and how
 # much the game file grew, as a comment on the pull request. The game is built once and handed on.
+# Pull requests into main: also the release rule (a raised version, described in CHANGELOG.md).
+# By hand only: the Medium visual captures.
 name: Test
 
 on:
@@ -20,6 +22,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-rule:
+    name: Release rule
+    # every pull request into main raises the version and describes it in CHANGELOG.md (docs/02-architecture.md §13)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: git fetch --depth=1 origin "$BASE" && node tools/release.mjs FETCH_HEAD
+        env:
+          BASE: ${{ github.base_ref }}
+
   check:
     name: Check
     if: github.event_name != 'pull_request'
@@ -154,8 +170,10 @@ jobs:
       - name: The previous release
         id: old
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          tag=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$version" | head -1)
+          # the newest release this commit comes after, not one made from it: past v0.64.1 with the same
+          # version that is v0.64.1 itself, and on the release commit it is the one before
+          here=$(git tag --points-at HEAD --list 'v*')
+          tag=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -vxF "${here:-none}" | head -1)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Previous release: ${tag:-none}" >> "$GITHUB_STEP_SUMMARY"
       - name: Build the previous release
@@ -226,7 +244,8 @@ jobs:
 
   visuals:
     name: Visual captures (Medium)
-    if: github.event_name == 'pull_request'
+    # by hand only (Actions → Test → Run workflow): the shots take long and nothing reads them on every push
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -261,7 +280,7 @@ jobs:
               "### Visual Captures (" + m.quality + " / " + m.pipeline + ")",
               "",
               "- Commit: `" + m.commit + "` · Seed: `" + m.seed + "` · Viewport: `" + m.viewport.width + "x" + m.viewport.height + "`",
-              "- Base branch captures: unavailable in PR workflow (compare visually with attached `visuals-medium` artifact and `docs/concepts/`). See the **Size** job comment for the `tools/size.mjs` bundle table.",
+              "- Base branch captures: not taken (compare visually with attached `visuals-medium` artifact and `docs/concepts/`). See the **Size** job comment for the `tools/size.mjs` bundle table.",
               "",
               "| Shot | Hour | Month | Weather | Calls | Triangles | Scale |",
               "|---|---:|---:|---|---:|---:|---:|",

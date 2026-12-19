@@ -81,7 +81,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const showers = api.createRegistry<ShowerDef>('sky:showers', ShowerSchema as never)
+    const showers = api.createRegistry<ShowerDef>('sky:showers', ShowerSchema)
     const meteors = new Meteors(api, cfg)
     const weather = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined)
 

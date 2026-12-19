@@ -18,11 +18,12 @@ export interface IslandMap {
   flower?(x: number, z: number): boolean
 }
 
-/** The map of an island from its world: heights and blocks, the water in it, what grows where. */
+/** The map of an island from its world: heights and blocks, the water in it, what grows where; `beach` — is a block beach sand (`#core:beach`). */
 export function islandMap(
   w: { sizeX: number; sizeZ: number; surfaceY(x: number, z: number): number; getBlock(x: number, y: number, z: number): string },
   water: ((x: number, z: number) => WaterKind | null) | null,
   grows: { trees: Iterable<{ x: number; z: number }>; flowers: Iterable<{ x: number; z: number }> },
+  beach: (block: string) => boolean,
 ): IslandMap {
   const cells = (at: Iterable<{ x: number; z: number }>) => {
     const set = new Set<number>()
@@ -42,7 +43,7 @@ export function islandMap(
       const y = w.surfaceY(x, z)
       return y > 0 ? y : null
     },
-    sand: (x, z) => inside(x, z) && w.getBlock(x, w.surfaceY(x, z) - 1, z) === 'core:sand',
+    sand: (x, z) => inside(x, z) && beach(w.getBlock(x, w.surfaceY(x, z) - 1, z)),
     tree: (x, z) => trees.has(z * w.sizeX + x),
     flower: (x, z) => flowers.has(z * w.sizeX + x),
   }

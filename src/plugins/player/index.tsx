@@ -205,6 +205,8 @@ const Config = z.object({
   /** The cell in front changes only once the spot ahead is this far (blocks) into the next one: no flicker walking along a row. */
   targetHold: z.number().min(0).max(0.45).default(0.18).meta({ label: 'target hold', step: 0.01 }),
   markerMaxRise: z.number().min(0.5).max(10).default(1.6).meta({ label: 'marker max rise', step: 0.1 }),
+  /** One starts on a new island where the land doesn't rise for this many cells towards the camera. */
+  spawnView: z.number().int().min(0).max(16).default(4).meta({ label: 'spawn view (cells)', step: 1 }),
   cursorColor: z.string().default('#ffffff').meta({ color: true }),
 })
 type Config = z.infer<typeof Config>
@@ -451,7 +453,7 @@ export default definePlugin({
       run: ([a, b]) => {
         const e = playerEntity(api)
         if (!e) throw new Error('no player')
-        if (a === 'spawn') placeAtSpawn(api, e)
+        if (a === 'spawn') placeAtSpawn(api, e, cfg.spawnView)
         else {
           const x = Number(a)
           const z = Number(b)
@@ -472,7 +474,7 @@ export default definePlugin({
     let e = playerEntity(api)
     if (!e) {
       e = api.entities.spawn('player:player', { transform: { x: 0, y: 0, z: 0, rotY: Math.PI / 4 } })
-      placeAtSpawn(api, e)
+      placeAtSpawn(api, e, cfg.spawnView)
     }
     const player = e
     // a body the prefab gained after this save was made (a skinned character) is put on; the look of the
@@ -483,11 +485,11 @@ export default definePlugin({
       api.render.refreshView(player)
     }
     api.render.follow(player)
-    api.events.on('world:generated', () => placeAtSpawn(api, player))
+    api.events.on('world:generated', () => placeAtSpawn(api, player, cfg.spawnView))
     // the buildings of a new island went up after that, maybe right in front (the introduction brings one ashore elsewhere)
     api.events.on('session:created', ({ intro }) => {
       const t = player.transform!
-      if (!intro && !inView(Math.floor(t.x), Math.floor(t.z), (x, z) => heightAt(api, x, z))) placeAtSpawn(api, player)
+      if (!intro && !inView(Math.floor(t.x), Math.floor(t.z), (x, z) => heightAt(api, x, z), cfg.spawnView)) placeAtSpawn(api, player, cfg.spawnView)
     })
 
     const cursor = new Cursor(api, cfg)
@@ -867,7 +869,7 @@ function playerEntity(api: PluginApi): Entity | undefined {
 const heightAt = (api: PluginApi, x: number, z: number) => api.world.surfaceY(x, z) + Math.ceil(api.world.blockerAt(x, z)?.blocker?.h ?? 0)
 
 /** The nearest dry, open spot to the island's middle where one isn't hidden behind a terrace, a building or a tree. */
-function placeAtSpawn(api: PluginApi, e: Entity): void {
+function placeAtSpawn(api: PluginApi, e: Entity, view: number): void {
   const { sizeX, sizeZ } = api.world
   const at = api.placement.relax((fits) => {
     const c = spawnCell(
@@ -875,6 +877,7 @@ function placeAtSpawn(api: PluginApi, e: Entity): void {
       Math.max(sizeX, sizeZ),
       (x, z) => fits(x, z, { anywhere: true }) !== null,
       (x, z) => heightAt(api, x, z),
+      view,
     )
     return c && { ...c, y: fits(c.x, c.z, { anywhere: true })! }
   })

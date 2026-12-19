@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oldPiers, pieces, type Columns, type DeckCell } from '../src/plugins/piers/layout'
+import { oldPiers, pieces, renewOldPiers, type Columns, type DeckCell } from '../src/plugins/piers/layout'
 
 const sizes = { postEvery: 2, postOut: 0.1, deckDrop: 0.25, postDrop: 0.5, legDrop: 4 }
 const run = (w: number, length: number, at: (k: number, lane: number) => { x: number; z: number }): DeckCell[] =>
@@ -65,6 +65,32 @@ describe('piers of older islands', () => {
 
   it('are found whole by their posts', () => {
     expect(oldPiers(island(pier), 'core:planks')).toHaveLength(10)
+  })
+
+  it('are rebuilt when an older island loads: a deck on top, the sea where the posts stood, once', () => {
+    // the island as blocks that can be changed: what was set, else what the columns say
+    const base = island(pier)
+    const set = new Map<string, string>()
+    const getBlock = (x: number, y: number, z: number) => set.get(`${x},${y},${z}`) ?? base.getBlock(x, y, z)
+    const w = {
+      ...base,
+      getBlock,
+      surfaceY: (x: number, z: number) => {
+        for (let y = 15; y >= 0; y--) if (!['air', 'core:water'].includes(getBlock(x, y, z))) return y + 1
+        return 0
+      },
+      setBlock: (x: number, y: number, z: number, id: string) => void set.set(`${x},${y},${z}`, id),
+    }
+    expect(renewOldPiers(w, 'core:planks', 'core:water', 'piers:deck')).toBe(10)
+    for (let x = 4; x <= 8; x++)
+      for (const z of [5, 6]) {
+        expect(getBlock(x, 7, z)).toBe('piers:deck')
+        for (let y = 3; y < 7; y++) expect(getBlock(x, y, z)).toBe('core:water')
+        expect(getBlock(x, 2, z)).toBe('core:sand') // the sea bed stays
+        expect(w.surfaceY(x, z)).toBe(8)
+      }
+    // a second load finds no old piers left
+    expect(renewOldPiers(w, 'core:planks', 'core:water', 'piers:deck')).toBe(0)
   })
 
   it('a bridge stays a bridge', () => {

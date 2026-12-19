@@ -69,8 +69,8 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const projects = api.createRegistry<ProjectDef>('projects:projects', ProjectSchema as never)
-    const stages = api.createRegistry<StageDef>('projects:stages', StageSchema as never)
+    const projects = api.createRegistry<ProjectDef>('projects:projects', ProjectSchema)
+    const stages = api.createRegistry<StageDef>('projects:stages', StageSchema)
     api.components.define('projectProp', z.object({ project: z.string(), part: z.enum(['sign', 'marker', 'bench', 'lamp']) }))
     api.placement.mark('projectProp', 'building')
 
@@ -144,7 +144,8 @@ export default definePlugin({
     // --- where it goes ---------------------------------------------------------------------------------------
     const map = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: [], flowers: [] })
+      const blocks = api.registry('blocks')
+      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: [], flowers: [] }, (b) => blocks.isTagged(b, '#core:beach'))
     }
     const cell = { x: 0, y: 0, z: 0 }
     /** The island as it is now. People and things lying about don't count: they will not stay there. */

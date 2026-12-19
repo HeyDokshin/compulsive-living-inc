@@ -85,7 +85,7 @@ export default definePlugin({
         hours: z.tuple([z.number(), z.number()]).default([8, 20]),
         decor: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([]),
         shop: z.array(z.object({ item: z.string(), price: z.number().int().min(0) })).default([]),
-      }) as never,
+      }),
     )
     const guests = api.createRegistry<GuestDef>(
       'events:guests',
@@ -100,7 +100,7 @@ export default definePlugin({
         speed: z.number().default(0.028),
         colors: z.record(z.string(), z.string()).default({}),
         lines: z.record(z.string(), z.array(z.string())).default({}),
-      }) as never,
+      }),
     )
     api.components.define('guest', z.object({ id: z.string(), event: z.string() }))
     api.components.define('eventDecor', z.object({ event: z.string() }))

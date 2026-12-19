@@ -76,7 +76,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const looks = api.createRegistry<LookDef>('seasons:looks', LookSchema as never)
+    const looks = api.createRegistry<LookDef>('seasons:looks', LookSchema)
     const falling = new Falling(api, cfg)
 
     // --- the season's light: today's mix of the seasons' looks, worked out with the cover -------------
