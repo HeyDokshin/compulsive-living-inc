@@ -140,6 +140,7 @@ async function playScene(page: Page): Promise<string[]> {
   const playing = () => page.evaluate(() => game.services.get('scenes:play').current.value !== null)
   await expect.poll(playing, { timeout: WAIT }).toBe(true)
   const chosen: string[] = []
+  let missed = ''
   const until = Date.now() + WAIT
   while ((await playing()) && Date.now() < until) {
     const typing = page.locator('.cl-scene .cl-dialogue[data-typing]')
@@ -166,7 +167,7 @@ async function playScene(page: Page): Promise<string[]> {
         .click({ timeout: 2000 })
         .then(
           () => true,
-          () => false,
+          (e: Error) => ((missed = e.message.split('\n').slice(0, 12).join(' | ')), false),
         )
     )
       if (n > 1) chosen.push(first)
@@ -178,7 +179,7 @@ async function playScene(page: Page): Promise<string[]> {
     hint: document.querySelector<HTMLElement>('.cl-scene-hint')?.innerText ?? null,
     window: game.ui.openId.value,
   }))
-  expect(await playing(), `the scene ends: ${JSON.stringify(stuck)}`).toBe(false)
+  expect(await playing(), `the scene ends: ${JSON.stringify(stuck)}; last missed click: ${missed}`).toBe(false)
   return chosen
 }
 
