@@ -81,6 +81,19 @@ export function stepOrganicSwim(
 }
 
 /**
+ * Whether a fish can swim straight from (x0, z0) to (x1, z1) without leaving the water: the steering above
+ * goes straight for its target and stops at a bank, so a fish across land never arrives.
+ */
+export function clearSwimLine(x0: number, z0: number, x1: number, z1: number, isWater: (cellX: number, cellZ: number) => boolean, step = 0.25): boolean {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step))
+  for (let i = 0; i <= n; i++) {
+    const k = i / n
+    if (!isWater(Math.floor(x0 + (x1 - x0) * k), Math.floor(z0 + (z1 - z0) * k))) return false
+  }
+  return true
+}
+
+/**
  * Find a valid water destination when a fish flees away from a running player or cancelled cast.
  * Fan-searches around `awayHeading` so fleeing fish always stay inside valid water space.
  */
