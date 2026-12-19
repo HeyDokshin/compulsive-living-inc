@@ -119,6 +119,19 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
       spawnLantern(l)
     }
   }
+  /** As many are alight as the story counts: the ones lit by hand, then the next in order. */
+  const relight = (done: number) => {
+    let lit = 0
+    for (const l of lanterns) if (l.lit) lit++
+    for (const l of lanterns) {
+      if (lit >= done) return
+      if (l.lit) continue
+      l.lit = true
+      lit++
+      api.entities.despawn(l.entity!)
+      spawnLantern(l)
+    }
+  }
   const clearLanterns = () => {
     for (const e of [...api.entities.world.with('festLantern', 'transform')]) api.entities.despawn(e)
     lanterns.length = 0
@@ -208,6 +221,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
         const light = story.open('light')
         if (light && !lanterns.length) setLanterns(light.count, light.done)
         else if (!light && lanterns.length) clearLanterns()
+        else if (light) relight(light.done)
         catching = !!story.open('catch')
         if (!catching && snow.length) clearSnow()
         while (snow.length < (catching ? cfg.snow.count : 0))
