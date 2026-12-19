@@ -17,7 +17,7 @@ describe('museum hall plan', () => {
 
   it('has a slot for every species, and fits in a room', () => {
     const plan = parseHall(hall.rows)
-    expect(plan.width).toBe(24)
+    expect(plan.width).toBe(32)
     expect(plan.depth).toBe(22)
     expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
     expect(plan.slots.fish.length).toBeGreaterThanOrEqual(count('fish'))
@@ -49,15 +49,15 @@ describe('museum hall plan', () => {
 
   it('finds the entrance, doors, desk and blocked cells', () => {
     const plan = parseHall(hall.rows)
-    expect(plan.spawn).toEqual({ x: 12, z: 20.5 })
+    expect(plan.spawn).toEqual({ x: 16, z: 20.5 })
     expect(plan.doors).toEqual([
-      { x: 11, z: 21 },
-      { x: 12, z: 21 },
+      { x: 15, z: 21 },
+      { x: 16, z: 21 },
     ])
     expect(plan.desks.length).toBe(4)
-    expect(plan.curator).toEqual({ x: 12, z: 1.5 }) // behind the desk
+    expect(plan.curator).toEqual({ x: 16, z: 1.5 }) // behind the desk
     expect(plan.blocked.has('1,2')).toBe(true) // a fish tank
-    expect(plan.blocked.has('11,20')).toBe(false) // where you appear
+    expect(plan.blocked.has('15,20')).toBe(false) // where you appear
     expect(plan.slots.fish[0]).toEqual({ x: 1, z: 1 }) // reading order
   })
 
