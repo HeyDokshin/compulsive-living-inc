@@ -411,11 +411,12 @@ export default definePlugin({
       if (!water) return false
       const cx = api.world.sizeX / 2
       const cz = api.world.sizeZ / 2
+      const blocks = api.registry('blocks')
       let best: { x: number; z: number; dx: number; dz: number; y: number; d: number } | null = null
       for (let z = 2; z < api.world.sizeZ - 2; z++)
         for (let x = 2; x < api.world.sizeX - 2; x++) {
           const y = api.world.surfaceY(x, z)
-          if (y <= 0 || api.world.getBlock(x, y - 1, z) !== 'core:sand' || water.kindAt(x, z)) continue
+          if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:beach') || water.kindAt(x, z)) continue
           for (const [dx, dz] of [
             [1, 0],
             [-1, 0],

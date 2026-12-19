@@ -280,7 +280,10 @@ export default definePlugin({
       if (finder) return finder
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
       const spots = (c: 'tree' | 'flower') => [...api.entities.world.with(c, 'transform')].map((e) => e.transform)
-      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
+      const blocks = api.registry('blocks')
+      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
+        blocks.isTagged(b, '#core:beach'),
+      )
       return (finder = new PlaceFinder(map, api.world.seed | 0, 1 + api.engineConfig.placement.edge))
     }
     // the island changes under our hands: looked at anew for each search

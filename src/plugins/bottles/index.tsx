@@ -89,7 +89,7 @@ export default definePlugin({
         for (let zPos = 3; zPos < api.world.sizeZ - 3; zPos += 2) {
           const y = surfaceY(x, zPos)
           const b = api.world.getBlock(x, y, zPos)
-          if (b === 'core:sand' || blocks.isTagged(b, '#core:sand')) candidates.push({ x, z: zPos })
+          if (blocks.isTagged(b, '#core:beach')) candidates.push({ x, z: zPos })
         }
       }
       if (candidates.length) return candidates[Math.abs(seedOffset) % candidates.length]!

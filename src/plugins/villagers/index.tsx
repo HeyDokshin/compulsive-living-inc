@@ -513,7 +513,7 @@ export default definePlugin({
     const placeHome = (v: VillagerDef): Entity | null => {
       const cx = Math.floor(api.world.sizeX / 2)
       const cz = Math.floor(api.world.sizeZ / 2)
-      const spec = { w: 3, d: 3, front: 1, ground: ['core:grass'], level: api.world.ground, apart: cfg.homeClearance }
+      const spec = { w: 3, d: 3, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
       const first = (api.world.seed ^ Math.imul(v.id.length * 977 + v.id.charCodeAt(v.id.length - 1), 0x9e3779b1)) >>> 0
       const plot = api.placement.relax((fits) => {
         const ok = (x: number, z: number) => {

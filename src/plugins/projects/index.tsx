@@ -144,7 +144,8 @@ export default definePlugin({
     // --- where it goes ---------------------------------------------------------------------------------------
     const map = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: [], flowers: [] })
+      const blocks = api.registry('blocks')
+      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: [], flowers: [] }, (b) => blocks.isTagged(b, '#core:beach'))
     }
     const cell = { x: 0, y: 0, z: 0 }
     /** The island as it is now. People and things lying about don't count: they will not stay there. */

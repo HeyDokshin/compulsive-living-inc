@@ -210,7 +210,7 @@ const Config = z.object({
   regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
   /** Top blocks that make a lawn, and a beach. */
   lawn: z.string().default('#core:flora_soil'),
-  beach: z.string().default('core:sand'),
+  beach: z.string().default('#core:beach'),
   /** What lies or grows there becomes: a pebble, a shell, a bush dug up, flowers dug up (one of these). */
   stoneItem: z.string().default('core:stone'),
   shellItem: z.string().default('core:shell'),

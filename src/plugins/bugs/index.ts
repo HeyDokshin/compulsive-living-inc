@@ -162,16 +162,20 @@ export default definePlugin({
               continue
             }
             if (liquid) continue
-            if (place === 'ground' && top.block === 'core:grass') return spot
-            if (place === 'beach' && top.block === 'core:sand') return spot
-            if (place === 'air' && (top.block === 'core:grass' || top.block === 'core:sand')) return { ...spot, y: top.y + 1.3 + Math.random() }
+            const grass = blocks.isTagged(top.block, '#core:grassland')
+            const sand = blocks.isTagged(top.block, '#core:beach')
+            if (place === 'ground' && grass) return spot
+            if (place === 'beach' && sand) return spot
+            if (place === 'air' && (grass || sand)) return { ...spot, y: top.y + 1.3 + Math.random() }
           }
           return null
         }
       }
     }
 
-    const flies = (s: SpeciesDef, place: Place) => place === 'air' || (place === 'flowers' && s.model !== 'collection:ladybug')
+    // on a flower, bugs that crawl (#collection:crawlers) stay put instead of hovering
+    const species = api.registry('collection:species')
+    const flies = (s: SpeciesDef, place: Place) => place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers'))
 
     const spawn = (px: number, pz: number) => {
       const order = [...PLACES].sort(() => Math.random() - 0.5)

@@ -168,6 +168,7 @@ export default definePlugin({
     api.config.onChange(() => refreshAll())
     const rules = (): GrowthRules => ({ daysPerStage: cfg.daysPerStage, fruitDays: cfg.fruitDays, fruitMax: cfg.fruitMax, woodPerDay: cfg.woodPerDay })
     const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema as never)
+    const blocks = api.registry('blocks')
     const items = () => api.services.get('items:inventory')
 
     const obj = z.object({}).strict()
@@ -361,7 +362,7 @@ export default definePlugin({
           z > 2 &&
           x < ctx.sizeX - 3 &&
           z < ctx.sizeZ - 3 &&
-          ctx.surface[i] === 'core:grass' &&
+          blocks.isTagged(ctx.surface[i]!, '#core:grassland') &&
           !t?.river[i] &&
           !t?.stairs?.[i] &&
           !t?.bridge?.[i] &&
@@ -424,7 +425,7 @@ export default definePlugin({
       const today = api.time.dayIndex
       // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
       // come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['core:grass'] })
+      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['#core:grassland'] })
       for (const p of planned.trees) {
         const y = ground(p.x, p.z)
         if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z })
@@ -447,7 +448,7 @@ export default definePlugin({
       for (let tries = 0; tries < 2000 && placed < cfg.digSpots; tries++) {
         const x = 3 + Math.floor(rand() * (w.sizeX - 6))
         const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
-        const y = api.placement.fits(x, z, { ground: ['core:grass', 'core:sand'] })
+        const y = api.placement.fits(x, z, { ground: ['#core:grassland', '#core:beach'] })
         if (y === null) continue
         api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
         placed++

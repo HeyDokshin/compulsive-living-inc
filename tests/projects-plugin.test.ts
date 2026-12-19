@@ -43,6 +43,7 @@ function island() {
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
   for (const id of ['core:stick', 'core:shell', 'core:wood', 'core:stone', 'nature:iron', 'garden:tulip', 'garden:tulip_blue', 'decor:stone_lantern_default'])
     registry('items').register({ id, name: id, tags: TAGS[id] ?? [] } as never, 'x')
+  registry('blocks').register({ id: 'core:sand', tags: ['core:beach'] } as never, 'x')
 
   const grid = new Map<string, string>()
   const rowOf = (z: number) => (z < 6 ? 'core:grass' : z < 9 ? 'core:sand' : 'core:water')

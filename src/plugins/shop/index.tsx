@@ -278,7 +278,7 @@ export default definePlugin({
       // no map
     }
     const placeStall = () => {
-      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
       if (!plot) return null
       api.placement.clear(plot, spec)

@@ -263,7 +263,10 @@ export default definePlugin({
     const spots = (component: 'tree' | 'flower') => [...api.entities.world.with(component, 'transform')].map((e) => e.transform)
     const map = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
+      const blocks = api.registry('blocks')
+      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
+        blocks.isTagged(b, '#core:beach'),
+      )
     }
     let finder: PlaceFinder | null = null
     const placeFinder = () => (finder ??= new PlaceFinder(map(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))

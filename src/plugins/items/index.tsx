@@ -517,7 +517,7 @@ function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): 
     for (let x = 2; x < w.sizeX - 2; x++) {
       const y = w.surfaceY(x, z)
       // dry sand only: sand on top and nothing (no water) above it
-      if (y <= 0 || w.getBlock(x, y - 1, z) !== 'core:sand' || w.getBlock(x, y, z) !== w.AIR) continue
+      if (y <= 0 || !blocks.isTagged(w.getBlock(x, y - 1, z), '#core:beach') || w.getBlock(x, y, z) !== w.AIR) continue
       let nearWater = false
       for (let dz = -2; dz <= 2 && !nearWater; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
