@@ -74,6 +74,8 @@ export function fakeGame() {
   }
 
   return {
+    /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */
+    api: own as Record<string, unknown>,
     hooks,
     events,
     registry,

@@ -123,6 +123,8 @@ export default definePlugin({
     }
 
     const spawnBalloon = (): BalloonRewardRecord | null => {
+      // in a room `api.world` is the room's own small world: a balloon flies over the island only
+      if (api.interiors.current) return null
       const defs = rewardsReg.all()
       const rec = scheduleBalloon(state, defs, api.time.dayIndex)
       if (!rec) return null
@@ -130,7 +132,7 @@ export default definePlugin({
       spawnVisual(rec, def)
       version.value++
       api.events.emit('balloons:spawned', { id: rec.id, rewardId: rec.rewardId })
-      if (!api.interiors.current) api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
+      api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
       return rec
     }
 
@@ -178,13 +180,18 @@ export default definePlugin({
       version,
     })
 
-    api.save.register<BalloonState>({
-      version: 1,
-      save: () => state,
+    /** The day's balloon is still to come: the day started while the player was away from the island. */
+    let morningDue = false
+    api.save.register<BalloonState & { morningDue?: boolean }>({
+      version: 2,
+      save: () => (morningDue ? { ...state, morningDue } : state),
       load: (data) => {
         state = loadBalloonState(data)
+        morningDue = !!data?.morningDue
         version.value++
       },
+      // version 1 had no `morningDue`
+      migrate: (d) => d as BalloonState,
     })
 
     api.events.on('session:started', () => {
@@ -195,16 +202,26 @@ export default definePlugin({
     })
 
     // Live day changes spawn a fresh surprise balloon; catch-up days do not spam live entities.
+    // Once per date (`claim`: moving the calendar back and forth sends no second one), and over the island:
+    // a day that starts while the player is in a room sends its balloon when they are back.
+    const morning = () => {
+      morningDue = !!api.interiors.current
+      if (morningDue || state.lastSpawnDay === api.time.dayIndex) return
+      if (api.time.claim(`balloons:day:${api.time.dayIndex}`)) spawnBalloon()
+    }
     api.events.on('time:day', ({ catchUp }) => {
       if (catchUp || !cfg.enabled || api.testing) return
-      if (state.lastSpawnDay !== api.time.dayIndex) spawnBalloon()
+      morning()
     })
+    api.events.on('interior:changed', ({ id }) => id === null && morningDue && morning())
 
     // Drift live visual balloons across the island; despawning transitions them to `'missed'` (recoverable).
     api.systems.add({
       id: 'drift',
       phase: 'update',
       run: ({ dt, time }) => {
+        // away from the island they wait where they are: the world's edge here is not the island's
+        if (api.interiors.current) return
         for (const e of [...api.entities.world.with('balloon', 'transform')]) {
           const b = e.balloon!
           const t = e.transform!

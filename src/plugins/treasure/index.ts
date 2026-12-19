@@ -5,14 +5,17 @@
  *   records (`tools:holes`) so refilling or revisiting a dug tile never resets discovery.
  * - Switching to another island loads that island's own save state, keeping discoveries isolated.
  * - Does not alter general shovel behavior: registers a targeted interaction on `treasureSpot` markers.
+ * - Markers are put on the island only while the player is on it: in a room `api.world` is the room's
+ *   own small world. Each takes the ground nearest to its location, once, and stays there (HEY-156).
  */
-import { definePlugin, signal, z, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
 import {
   TreasureLocationSchema,
   discoverTreasure,
   freshTreasureState,
   isTreasureDiscovered,
   loadTreasureState,
+  migrateTreasureState,
   resolveLocationCoords,
   undiscoveredLocations,
   type DiscoverResult,
@@ -44,6 +47,13 @@ declare module '@sdk' {
   }
 }
 
+const Config = z.object({
+  /** How far from its location a marker may look for ground to stand on (cells). */
+  reach: z.number().int().min(0).max(16).default(6).meta({ label: 'marker reach' }),
+  /** What a marker may stand on: block ids and `#tags`. */
+  ground: z.array(z.string()).default(['#core:ground']),
+})
+
 export default definePlugin({
   id: 'treasure',
   version: '0.1.0',
@@ -52,6 +62,7 @@ export default definePlugin({
   optionalDependsOn: ['economy', 'daily'],
 
   setup(api) {
+    const cfg = api.config.define(Config)
     const locationsReg = api.createRegistry<TreasureLocationDef>('treasure:locations', TreasureLocationSchema)
     const version = signal(0)
     let state: TreasureState = freshTreasureState()
@@ -59,7 +70,15 @@ export default definePlugin({
     api.components.define('treasureSpot', z.object({ locationId: z.string() }))
 
     const items = () => api.services.get('items:inventory')
-    const coordsOf = (def: TreasureLocationDef) => resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ)
+    const onIsland = () => api.interiors.current === null
+    /** Where a location's marker stands, or would (on the island only: elsewhere the world is not the island's). */
+    const coordsOf = (def: TreasureLocationDef) => state.placed[def.id] ?? resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ)
+    /** The ground nearest to a location: its own cell may be water, a path or under a building. */
+    const groundFor = (def: TreasureLocationDef): { x: number; z: number } => {
+      const at = resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ)
+      const site = api.placement.find(at, { ground: cfg.ground }, 0, cfg.reach)
+      return site ? { x: site.x, z: site.z } : at
+    }
 
     const surfaceY = (x: number, zPos: number): number => {
       for (let y = api.world.height - 1; y >= 0; y--) {
@@ -68,21 +87,26 @@ export default definePlugin({
       return api.world.ground
     }
 
+    /** Markers are due once the player is back on the island. */
+    let markersDue = false
     const syncMarkers = () => {
-      // Remove any stale markers (discovered or obsolete).
-      const existing = new Map<string, boolean>()
+      markersDue = !onIsland()
+      if (markersDue) return
+      // Remove any stale markers (discovered, obsolete or doubled).
+      const standing = new Map<string, Entity>()
       for (const e of [...api.entities.world.with('treasureSpot')]) {
         const id = e.treasureSpot!.locationId
-        if (isTreasureDiscovered(state, id) || !locationsReg.has(id)) {
-          api.entities.despawn(e)
-        } else {
-          existing.set(id, true)
-        }
+        if (isTreasureDiscovered(state, id) || !locationsReg.has(id) || standing.has(id)) api.entities.despawn(e)
+        else standing.set(id, e)
       }
-      // Spawn markers for undiscovered locations.
+      // Each undiscovered location has its marker in its own cell: one standing elsewhere (put there by a
+      // version that placed them while in a room) is moved.
       for (const def of undiscoveredLocations(state, locationsReg.all())) {
-        if (existing.has(def.id)) continue
-        const { x, z: zPos } = coordsOf(def)
+        const at = (state.placed[def.id] ??= groundFor(def))
+        const { x, z: zPos } = at
+        const old = standing.get(def.id)
+        if (old?.transform && Math.floor(old.transform.x) === x && Math.floor(old.transform.z) === zPos) continue
+        if (old) api.entities.despawn(old)
         const y = surfaceY(x, zPos)
         api.entities.spawn({
           name: def.title,
@@ -141,12 +165,13 @@ export default definePlugin({
     })
 
     api.save.register<TreasureState>({
-      version: 1,
+      version: 2,
       save: () => state,
       load: (data) => {
         state = loadTreasureState(data)
         version.value++
       },
+      migrate: migrateTreasureState,
     })
 
     api.events.on('session:started', () => {
@@ -156,6 +181,7 @@ export default definePlugin({
       }
       syncMarkers()
     })
+    api.events.on('interior:changed', ({ id }) => id === null && markersDue && syncMarkers())
 
     api.registry('interactions').register({
       id: 'treasure:dig',
@@ -193,6 +219,7 @@ export default definePlugin({
       usage: '[list | dig <id>]',
       run: ([sub, id]) => {
         if (sub === 'dig' && id) {
+          if (!onIsland()) return 'клады копают на острове'
           const res = discover(id)
           if (!res) return `неизвестный клад: ${id}`
           return res.discovered ? `выкопан: ${id}` : `уже найден: ${id}`

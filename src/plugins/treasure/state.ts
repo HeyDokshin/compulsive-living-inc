@@ -28,16 +28,28 @@ export interface TreasureDiscovery {
 
 export interface TreasureState {
   discovered: Record<string, TreasureDiscovery>
+  /** The island cell each marker was put in (ground found near its location, once): it stays there. */
+  placed: Record<string, { x: number; z: number }>
 }
 
 export const freshTreasureState = (): TreasureState => ({
   discovered: {},
+  placed: {},
 })
+
+/** Version 1 did not remember where markers stood: they are checked against the island and put right. */
+export const migrateTreasureState = (data: unknown): TreasureState => ({ ...loadTreasureState(data), placed: {} })
 
 /** Load persisted treasure state safely; older saves with no data produce zero discoveries. */
 export function loadTreasureState(data: unknown): TreasureState {
   const out = freshTreasureState()
   if (!data || typeof data !== 'object') return out
+  const placed = (data as Partial<TreasureState>).placed
+  if (placed && typeof placed === 'object') {
+    for (const [id, cell] of Object.entries(placed)) {
+      if (cell && typeof cell.x === 'number' && typeof cell.z === 'number') out.placed[id] = { x: Math.floor(cell.x), z: Math.floor(cell.z) }
+    }
+  }
   const raw = (data as Partial<TreasureState>).discovered
   if (!raw || typeof raw !== 'object') return out
   for (const [id, entry] of Object.entries(raw)) {

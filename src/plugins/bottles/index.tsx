@@ -99,7 +99,11 @@ export default definePlugin({
       }
     }
 
+    /** Bottles are put on the shore once the player is back on the island (in a room the world is the room's). */
+    let shoreDue = false
     const syncShoreVisuals = () => {
+      shoreDue = !!api.interiors.current
+      if (shoreDue) return
       const active = new Map(shoreBottles(state).map((r) => [r.recipeId, r]))
       const present = new Set<string>()
       for (const e of [...api.entities.world.with('recipeBottle')]) {
@@ -120,6 +124,7 @@ export default definePlugin({
     }
 
     const washUp = (): BottleRecord | null => {
+      if (api.interiors.current) return null
       const spot = findShoreSpot(api.time.dayIndex + Object.keys(state.records).length * 7)
       const rec = washUpBottle(state, poolReg.all(), (id) => book().knows(id), spot, api.time.dayIndex)
       if (!rec) return null
@@ -166,13 +171,18 @@ export default definePlugin({
       version,
     })
 
-    api.save.register<BottleState>({
-      version: 1,
-      save: () => state,
+    /** The day's bottle is still to come: the day started while the player was away from the island. */
+    let morningDue = false
+    api.save.register<BottleState & { morningDue?: boolean }>({
+      version: 2,
+      save: () => (morningDue ? { ...state, morningDue } : state),
       load: (data) => {
         state = loadBottleState(data)
+        morningDue = !!data?.morningDue
         version.value++
       },
+      // version 1 had no `morningDue`
+      migrate: (d) => d as BottleState,
     })
 
     api.events.on('session:started', () => {
@@ -183,9 +193,21 @@ export default definePlugin({
       syncShoreVisuals()
     })
 
+    // Once per date (`claim`: moving the calendar back and forth washes up no second one), and on the island:
+    // a day that starts while the player is in a room brings its bottle when they are back.
+    const morning = () => {
+      morningDue = !!api.interiors.current
+      if (morningDue || state.lastSpawnDay === api.time.dayIndex) return
+      if (api.time.claim(`bottles:day:${api.time.dayIndex}`)) washUp()
+    }
     api.events.on('time:day', ({ catchUp }) => {
       if (catchUp || !cfg.enabled || api.testing) return
-      if (state.lastSpawnDay !== api.time.dayIndex) washUp()
+      morning()
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      if (id !== null) return
+      if (shoreDue) syncShoreVisuals()
+      if (morningDue) morning()
     })
 
     api.registry('interactions').register({
