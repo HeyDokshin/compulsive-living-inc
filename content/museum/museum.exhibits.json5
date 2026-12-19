@@ -123,9 +123,10 @@
       id: 'museum:exhibit_twilight_insects',
       hallId: 'museum:hall_memory',
       slotIndex: 3,
-      title: 'Вечерние крылья',
-      curatorText: 'На закате у воды появляются стрекозы, а к фонарям слетаются тихие мотыльки.',
-      speciesIds: ['collection:dragonfly', 'collection:red_dragonfly', 'collection:moth'],
+      title: 'Вечерние гости',
+      curatorText: 'На закате у воды появляются стрекозы, к фонарям слетаются тихие мотыльки, а из-под камней выходят мокрицы.',
+      // species of most of the year, so the hall's keepsake never waits for one season (HEY-161)
+      speciesIds: ['collection:dragonfly', 'collection:pill_bug', 'collection:moth'],
       reward: { bells: 120 },
     },
     {

@@ -10,6 +10,7 @@ import {
   claimArchiveReward,
   freshArchive,
   loadArchive,
+  newestOpened,
   reconcileArchive,
   unlockForSpecies,
   type ArchiveEntryDef,
@@ -38,6 +39,7 @@ import {
   migrateResearchState,
   reconcileResearch,
   ResearchChainSchema,
+  type ResearchArtifactDef,
   type ResearchChainDef,
   type ResearchState,
 } from './research'
@@ -167,6 +169,14 @@ export default definePlugin({
     const researchVersion = signal(0)
 
     const archiveEntries = () => archiveReg.all()
+    // the archive showcase: opened entries, newest first, worked out again only when the archive changes
+    const shownArchive: ArchiveEntryDef[] = []
+    let shownAt = -1
+    const archiveShown = () => {
+      if (shownAt !== archiveVersion.value) newestOpened(archiveState, archiveEntries(), shownArchive)
+      shownAt = archiveVersion.value
+      return shownArchive
+    }
     const isArchiveUnlocked = (id: string) => id in archiveState.unlocked
     const isArchiveClaimed = (id: string) => id in archiveState.claimed
     const claimArchive = (id: string): { claimed: boolean; bells: number } => {
@@ -181,7 +191,15 @@ export default definePlugin({
       return res
     }
 
-    const allExhibits = (hallId?: string) => (hallId ? exhibitsReg.all().filter((e) => e.hallId === hallId) : exhibitsReg.all())
+    // exhibits by hall, kept until the content changes: the hall asks as the cursor moves over a showcase
+    const exhibitsOf = new Map<string, ThematicExhibitDef[]>()
+    exhibitsReg.onChange(() => exhibitsOf.clear())
+    const allExhibits = (hallId?: string) => {
+      if (!hallId) return exhibitsReg.all()
+      let list = exhibitsOf.get(hallId)
+      if (!list) exhibitsOf.set(hallId, (list = exhibitsReg.all().filter((e) => e.hallId === hallId)))
+      return list
+    }
     const isExhibitDone = (id: string) => {
       const ex = exhibitsReg.get(id)
       return !!ex && isExhibitComplete(ex, (sid) => donated.has(sid))
@@ -200,6 +218,16 @@ export default definePlugin({
     }
 
     const allChains = () => researchReg.all()
+    // the artifacts on their pedestals, worked out again only when the research changes
+    let artifactsAt = -1
+    let artifactList: Array<{ def: ResearchArtifactDef; chain: string; found: boolean }> = []
+    researchReg.onChange(() => (artifactsAt = -1))
+    const shownArtifacts = () => {
+      if (artifactsAt !== researchVersion.value)
+        artifactList = allChains().flatMap((c) => c.artifacts.map((def) => ({ def, chain: c.title, found: def.id in researchState.unlockedArtifacts })))
+      artifactsAt = researchVersion.value
+      return artifactList
+    }
     /** Take the chains as far as what's been done on the island allows (old saves too: see reconcileResearch). */
     const advanceResearch = () => {
       const exp = api.services.has('expeditions:progress') ? api.services.get('expeditions:progress') : null
@@ -209,7 +237,7 @@ export default definePlugin({
         {
           donated: [...donated.keys()].map((id) => ({ id, kind: catalog().get(id)?.kind ?? '' })),
           arrived: exp?.arrived() ?? [],
-          notes: exp?.notes() ?? [],
+          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.registry('expeditions:notes').get(id)?.place ?? '' })),
           finished: exp?.finished() ?? [],
         },
         api.time.dayIndex,
@@ -277,10 +305,9 @@ export default definePlugin({
     })
     const hall = setupHall(api, cfg.hall, {
       donated: (id) => donated.has(id),
-      archiveEntries,
-      isArchiveUnlocked,
+      archiveShown,
       thematicExhibits: allExhibits,
-      artifacts: () => allChains().flatMap((c) => c.artifacts.map((def) => ({ def, chain: c.title, found: def.id in researchState.unlockedArtifacts }))),
+      artifacts: shownArtifacts,
       onDesk: () => void api.ui.open('museum:desk'),
       size: (hallId, w, d) => {
         hallSizes.set(hallId, { w, d })
@@ -380,7 +407,7 @@ export default definePlugin({
         exhibitVersion.value++
         researchVersion.value++
       } else {
-        reconcileArchive(archiveState, archiveEntries(), donated)
+        if (reconcileArchive(archiveState, archiveEntries(), donated).length) archiveVersion.value++
         advanceResearch()
       }
       if (!museumEntity()) place()

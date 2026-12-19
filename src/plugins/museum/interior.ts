@@ -14,6 +14,8 @@ type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
 type Shell = ReturnType<Services['rooms:kit']['build']>
+type SlotKind = 'fish' | 'bug' | 'fossil' | 'mineral'
+const SLOT_KINDS: readonly SlotKind[] = ['fish', 'bug', 'fossil', 'mineral']
 
 const Surface = z.object({ material: z.string(), color: z.string() })
 
@@ -163,8 +165,8 @@ export function setupHall(
   cfg: HallConfig,
   opts: {
     donated: (id: string) => boolean
-    archiveEntries: () => ArchiveEntryDef[]
-    isArchiveUnlocked: (id: string) => boolean
+    /** The archive entries on show, one per archive cell: the ones opened, newest first. */
+    archiveShown: () => readonly ArchiveEntryDef[]
     thematicExhibits: (hallId: string) => ThematicExhibitDef[]
     /** Every chain's artifacts in order: they fill the `A` pedestals. */
     artifacts: () => ShownArtifact[]
@@ -227,6 +229,7 @@ export function setupHall(
 
   // --- voxels -----------------------------------------------------------------------------------
   const build = () => {
+    slotLists.clear()
     const l = layout()
     const p = getPlan()
     if (!l || !p) return
@@ -333,11 +336,18 @@ export function setupHall(
   let built = 0 // bumps on each rebuild: async model fits from an older rebuild are dropped
 
   /** The main hall's species of a kind, in slot order: those shown in a hall of their own left out. */
-  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil' | 'mineral') => {
-    const away = cfg.elsewhere.map((t) => t.replace(/^#/, ''))
-    return catalog()
-      .all(kind)
-      .filter((s) => !s.tags?.some((t) => away.includes(t.replace(/^#/, ''))))
+  // the species of each kind of slot, worked out as the hall is built (not as the cursor moves over it)
+  const slotLists = new Map<SlotKind, SpeciesDef[]>()
+  const slotSpecies = (kind: SlotKind) => {
+    let list = slotLists.get(kind)
+    if (!list) {
+      const away = cfg.elsewhere.map((t) => t.replace(/^#/, ''))
+      list = catalog()
+        .all(kind)
+        .filter((s) => !s.tags?.some((t) => away.includes(t.replace(/^#/, ''))))
+      slotLists.set(kind, list)
+    }
+    return list
   }
   const fitModel = (id: string, fit: number, parent: Obj, at: { x: number; y: number; z: number }, rotY: number, gen: number): Obj => {
     const holder = new T.Group()
@@ -414,10 +424,10 @@ export function setupHall(
           show(id && opts.donated(id) ? catalog().get(id) : undefined, c, ex.slotIndex * 3 + i)
         })
     else {
-      const archiveList = opts.archiveEntries()
+      const archiveList = opts.archiveShown()
       p.slots.archive.forEach((c, i) => {
         const entry = archiveList[i]
-        show(entry && opts.isArchiveUnlocked(entry.id) ? catalog().get(entry.speciesId) : undefined, c, i)
+        show(entry ? catalog().get(entry.speciesId) : undefined, c, i)
       })
     }
     const artifacts = opts.artifacts()
@@ -529,7 +539,7 @@ export function setupHall(
     const p = getPlan()
     if (!p) return null
     const l = local(x, z)
-    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
+    for (const kind of SLOT_KINDS) {
       const i = p.slots[kind].findIndex((c) => c.x === l.x && c.z === l.z)
       if (i < 0) continue
       const s = slotSpecies(kind)[i]
@@ -546,10 +556,8 @@ export function setupHall(
         const id = thematic.speciesIds[p.showcases[si]!.findIndex(is)]
         return { kind: 'thematic', species: id && opts.donated(id) ? catalog().get(id) : undefined, thematic }
       }
-      const entry = opts.archiveEntries()[ai]
-      const s = entry ? catalog().get(entry.speciesId) : undefined
-      const unlocked = !!entry && opts.isArchiveUnlocked(entry.id)
-      return { kind: 'archive', species: unlocked ? s : undefined, archive: unlocked ? entry : undefined }
+      const entry = opts.archiveShown()[ai]
+      return { kind: 'archive', species: entry ? catalog().get(entry.speciesId) : undefined, archive: entry }
     }
     return null
   }

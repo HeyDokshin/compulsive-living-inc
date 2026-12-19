@@ -13,7 +13,8 @@ export interface ResearchStepDef {
   title: string
   description: string
   event: ResearchEventKind
-  /** Optional filter: for `museum:donated` matches species `kind` or exact `id`; for `expeditions:*` matches `place` or `note`. */
+  /** Optional filter: for `museum:donated` matches species `kind` or exact `id`; for `expeditions:note` the note's
+   * `id` or its islet (`place`); for the other `expeditions:*` the `place`. */
   filter?: string
   count: number
   /** Optional archival artifact ID unlocked when this step completes. */
@@ -120,16 +121,17 @@ export function isChainComplete(state: ResearchState, chain: ResearchChainDef): 
 /** What has been done on the island, whenever it was done. */
 export interface ResearchFacts {
   donated: ReadonlyArray<{ id: string; kind: string }>
-  /** Expedition places visited, notes read, places whose route is finished. */
+  /** Expedition places visited, notes read (and on which islet), places whose route is finished. */
   arrived: readonly string[]
-  notes: readonly string[]
+  notes: ReadonlyArray<{ id: string; place: string }>
   finished: readonly string[]
 }
 
 function matching(step: ResearchStepDef, facts: ResearchFacts): number {
   const ok = (id: string) => !step.filter || step.filter === id
   if (step.event === 'museum:donated') return facts.donated.filter((d) => ok(d.id) || ok(d.kind)).length
-  return (step.event === 'expeditions:arrived' ? facts.arrived : step.event === 'expeditions:note' ? facts.notes : facts.finished).filter(ok).length
+  if (step.event === 'expeditions:note') return facts.notes.filter((n) => ok(n.id) || ok(n.place)).length
+  return (step.event === 'expeditions:arrived' ? facts.arrived : facts.finished).filter(ok).length
 }
 
 /**
