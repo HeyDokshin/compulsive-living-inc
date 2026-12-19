@@ -315,10 +315,22 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   clean('the museum')
 
   // --- a neighbour's story: the talk and its question, the deed, the reward ---------------------------
+  // the neighbours stand still while one is walked up to: a slow browser gives them time to wander off to
+  // where nobody can stand beside them (a doorway, the water's edge)
+  expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   const story = await page.evaluate(() => {
     const bond = game.services.get('villagers:bond')
     const arcs = (game.registries.get('stories:arcs').all() as Array<{ id: string; villager: string; order: number }>).sort((a, b) => a.order - b.order)
-    const arc = arcs.find((a) => bond.get(a.villager) && bond.body(a.villager))
+    const reachable = (id: string) => {
+      const t = bond.body(id)?.transform
+      if (!t) return false
+      const x = Math.floor(t.x)
+      const z = Math.floor(t.z)
+      return (
+        game.walk.stand(x, z + 1) !== null || game.walk.stand(x, z - 1) !== null || game.walk.stand(x + 1, z) !== null || game.walk.stand(x - 1, z) !== null
+      )
+    }
+    const arc = arcs.find((a) => bond.get(a.villager) && reachable(a.villager))
     if (!arc) return null
     type Way = { do: string; item?: string; count: number; minHearts?: number; hand: string }
     type Chapter = { arc: string; order: number; title: string; task: { title: string; ways: Way[] }; reward: { bells?: number; items?: Item[] } }
@@ -357,6 +369,7 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
     game.services.get('items:inventory').add(p, w.item!, w.count, { quiet: true })
   }, s.way)
   await useAt(page, s.at, talk, 'back to the neighbour')
+  await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', true))
   await choose(page, `📖 ${s.way.hand}`)
   await playScene(page)
   await expect.poll(storyLine).toMatch(/ 1\/3 /)
