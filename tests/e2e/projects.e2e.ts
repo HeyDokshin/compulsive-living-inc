@@ -20,6 +20,9 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
     if (game.title.visible.value) throw new Error(game.title.note.value)
     game.time.claim('crafting:lesson')
   })
+  // the neighbours stay at their homes: one wandering onto the way to the door stops the walk for good
+  // on some nights (the walk past people is hands.e2e's)
+  expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   await settled(page, null)
   await run(page, 'scene skip')
   await page.waitForFunction(() => game.renderer.iso.shotWeight === 0, null, { timeout: WAIT * 2 })
@@ -57,6 +60,13 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
           }),
           velocity: (({ vx, vz, gait }) => ({ vx, vz, gait }))([...game.entities.world.with('player', 'transform')][0]!.player),
           position: [...game.entities.world.with('player', 'transform')][0]?.transform,
+          // who stands closest: somebody in the way is the usual reason
+          nearest: (() => {
+            const p = [...game.entities.world.with('player', 'transform')][0]!.transform
+            return [...game.entities.world.with('villager', 'transform')]
+              .map((v) => ({ id: v.villager.id, d: Math.round(Math.hypot(v.transform.x - p.x, v.transform.z - p.z) * 10) / 10 }))
+              .sort((a, b) => a.d - b.d)[0]
+          })(),
           locked: game.services.get<Services['player:control']>('player:control').locked,
           modal: game.ui.modalOpen.value,
           scene: game.services.get<Services['scenes:play']>('scenes:play').current.value,
@@ -67,6 +77,17 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
     const p = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
     expect(Math.hypot(p.x - at.x - 0.5, p.z - z - 0.5)).toBeLessThan(0.8)
   }
+  // a run across the island takes minutes on a software GPU (under a frame a second with the glasshouse
+  // in view): the player starts a few cells off the door and walks up from there
+  await page.evaluate(({ x, z }) => {
+    const p = [...game.entities.world.with('player', 'transform')][0]!.transform
+    for (const k of [11, 10, 9, 8]) {
+      const y = game.walk.stand(x, z + k)
+      if (y === null) continue
+      Object.assign(p, { x: x + 0.5, y, z: z + k + 0.5 })
+      return
+    }
+  }, at)
   await walk(at.z + 5)
   await shot('exterior')
   await walk(at.z + 2)
