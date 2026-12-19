@@ -304,7 +304,7 @@ export default definePlugin({
             moving = true
           } else stood = true
         }
-        if (moving && p.biped) p.biped.speed = cfg.stepSpeed / cfg.stepPace
+        if (p.biped) p.biped.speed = moving ? cfg.stepSpeed / cfg.stepPace : 0
         const k = Math.min(1, cfg.turnSpeed * dt)
         turn(pt, service.cheat(Math.atan2(dx, dz)), k)
         if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)

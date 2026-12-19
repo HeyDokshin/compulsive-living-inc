@@ -1,6 +1,10 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 
+export function shotNear(distance: number, clip: number, weight: number): number {
+  return MathUtils.lerp(Math.max(0.4, distance * 0.08), Math.max(0.4, distance - clip), weight)
+}
+
 /** Looking up, the ground is checked at this many points between the focus and the camera. */
 const CLEAR_STEPS = 6
 
@@ -101,7 +105,7 @@ export class IsoCamera {
     let need = 0
     for (let i = 1; i <= CLEAR_STEPS; i++) {
       const d = (dist * i) / CLEAR_STEPS
-      const rise = this.groundAt(this.look.x + Math.sin(yaw) * d, this.look.z + Math.cos(yaw) * d) + this.cfg.clearance - this.look.y
+      const rise = this.groundAt(this.viewTarget.x + Math.sin(yaw) * d, this.viewTarget.z + Math.cos(yaw) * d) + this.cfg.clearance - this.viewTarget.y
       if (rise > 0) need = Math.max(need, Math.atan2(rise, d))
     }
     return need
@@ -139,7 +143,8 @@ export class IsoCamera {
   private shakeLeft = 0
   private shakeFor = 0
   private shakeTime = 0
-  private look = new Vector3()
+  /** The focus of the rendered camera, including tilt and cinematic framing. */
+  readonly viewTarget = new Vector3()
 
   /** A short camera shake (blocks of amplitude, fading out over `seconds`). */
   shake(amplitude: number, seconds: number): void {
@@ -175,18 +180,19 @@ export class IsoCamera {
     const yaw = MathUtils.degToRad(this.viewYaw)
     const dist = miniatureDistance(half, c.fov)
     this.viewDistance = dist
-    this.look.copy(this.target)
+    this.viewTarget.copy(this.target)
     // tilted up: the focus sinks in the picture, the sky comes in over it; hills don't get in between
     const up = c.pitch > c.minPitch ? this.tiltNow / (c.pitch - c.minPitch) : 0
-    this.look.y += up * up * half * c.skyLift
+    this.viewTarget.y += up * up * half * c.skyLift
     const floor = this.tiltNow > 0.5 ? Math.min(c.pitch, MathUtils.radToDeg(this.clearPitch(yaw, dist))) : 0
     this.floor += (floor - this.floor) * (1 - Math.exp(-c.tiltSmoothing * dt))
     const usual = Math.max(base, this.floor)
     this.viewPitch = usual + (s.pitch - usual) * w
     const pitch = MathUtils.degToRad(this.viewPitch)
-    if (w > 0) this.look.lerp(s.target, w)
-    // in a shot outdoors, the near plane cuts away what stands between the camera and the focus
-    const near = Math.max(0.4, !this.cutsAway ? 0.4 : w > 0 ? dist - s.clip : dist * 0.08)
+    if (w > 0) this.viewTarget.lerp(s.target, w)
+    // Blend the close-up cut with the framing. A portrait cut applied at
+    // full strength during a wide shot slices through the foreground.
+    const near = this.cutsAway ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
     const far = dist + 240
     const p = this.camera
     if (p.fov !== c.fov || p.aspect !== this.aspect || p.near !== near || p.far !== far) {
@@ -200,16 +206,16 @@ export class IsoCamera {
       this.shakeLeft = Math.max(0, this.shakeLeft - dt)
       this.shakeTime += dt
       const a = this.shakeAmp * (this.shakeLeft / this.shakeFor)
-      this.look.x += Math.sin(this.shakeTime * 61) * a
-      this.look.y += Math.sin(this.shakeTime * 47 + 1.3) * a * 0.6
-      this.look.z += Math.cos(this.shakeTime * 53) * a
+      this.viewTarget.x += Math.sin(this.shakeTime * 61) * a
+      this.viewTarget.y += Math.sin(this.shakeTime * 47 + 1.3) * a * 0.6
+      this.viewTarget.z += Math.cos(this.shakeTime * 53) * a
     }
     const cam = this.camera
     cam.position.set(
-      this.look.x + dist * Math.cos(pitch) * Math.sin(yaw),
-      this.look.y + dist * Math.sin(pitch),
-      this.look.z + dist * Math.cos(pitch) * Math.cos(yaw),
+      this.viewTarget.x + dist * Math.cos(pitch) * Math.sin(yaw),
+      this.viewTarget.y + dist * Math.sin(pitch),
+      this.viewTarget.z + dist * Math.cos(pitch) * Math.cos(yaw),
     )
-    cam.lookAt(this.look)
+    cam.lookAt(this.viewTarget)
   }
 }

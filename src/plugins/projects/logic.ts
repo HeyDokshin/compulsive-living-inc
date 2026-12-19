@@ -4,6 +4,7 @@
  * celebrated (`shown`) later, when the player is out on the island.
  */
 
+import { Change, Site } from './site'
 export interface Cell {
   x: number
   z: number
@@ -36,6 +37,9 @@ export interface ProjectState {
   given: number
   helpers: string[]
   route: Cell[]
+  site?: Site
+  deck?: Site['cells']
+  blocked?: boolean
 }
 
 export const freshProject = (): ProjectState => ({ started: false, stage: 0, shown: 0, given: 0, helpers: [], route: [] })
@@ -51,6 +55,8 @@ export function loadProject(raw: unknown, needs: readonly number[]): ProjectStat
   const d = (raw ?? {}) as Partial<ProjectState>
   const within = (n: unknown, max: number) => (Number.isInteger(n) ? Math.max(0, Math.min(max, n as number)) : 0)
   const s = freshProject()
+  if (d.deck) s.deck = Change.array().safeParse(d.deck).data
+  if (d.site) s.site = Site.safeParse(d.site).data
   s.started = d.started === true
   s.stage = within(d.stage, needs.length)
   s.shown = within(d.shown, s.stage)

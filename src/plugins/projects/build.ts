@@ -1,7 +1,7 @@
 /** What a project's stages put on the island: the deck in the ground, the things beside it. */
 import type { PluginApi } from '@sdk'
 import type { StageDef } from './defs'
-import type { Cell } from './logic'
+import type { Cell, ProjectState } from './logic'
 import { besides, keepsWay, layable, widen, type Shore } from './route'
 
 /** Every so many cells of the trail, and at which one the first stands. */
@@ -67,19 +67,25 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
 
   return {
     /** Planks on every cell of the route that can take them. */
-    deck(route: readonly Cell[], shore: Shore): void {
+    deck(state: ProjectState, shore: Shore): void {
+      const { route } = state
       for (const c of layable(widen(route), shore)) {
-        api.placement.clear(c, {})
-        api.world.setBlock(c.x, shore.land(c.x, c.z)! - 1, c.z, DECK)
+        const y = shore.land(c.x, c.z)! - 1
+        const before = api.world.getBlock(c.x, y, c.z)
+        if (api.world.setBlock(c.x, y, c.z, DECK)) {
+          api.placement.clear(c, {})
+          ;(state.deck ??= []).push({ ...c, y, before, after: DECK })
+        }
       }
     },
     roomAt,
     /** The things the stages done so far put beside the trail; those that stand already stay as they are. */
-    props(project: string, built: readonly StageDef[], route: readonly Cell[], shore: Shore): void {
+    props(project: string, built: readonly StageDef[], route: readonly Cell[], shore: Shore, bench = 'natural'): void {
       const wanted = standing(built)
       const here = new Set<Part>()
       for (const e of propsOf(project)) {
         const { part } = e.projectProp
+        if (part === 'glasshouse' || part === 'wall' || part === 'landmark') continue
         if (part === 'sign' || wanted.includes(part)) here.add(part)
         else api.entities.despawn(e)
       }
@@ -89,7 +95,7 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
       }
       lay('marker', cfg.markerEvery, 0, stake(project))
       lay('lamp', cfg.lampEvery, cfg.lampFirst, piece(project, 'lamp', 'decor:lamp', 'white'))
-      lay('bench', cfg.benchEvery, cfg.benchFirst, piece(project, 'bench', 'decor:bench', 'natural'))
+      lay('bench', cfg.benchEvery, cfg.benchFirst, piece(project, 'bench', 'decor:bench', bench))
     },
   }
 }

@@ -1,3 +1,4 @@
+import { waitForTerrain } from '../render/ChunkRenderer'
 import { signal } from '@preact/signals'
 import { h } from 'preact'
 import type { Game } from '../Game'
@@ -52,7 +53,7 @@ export class Title {
     this.findVillage()
   }
 
-  /** Circle the middle of the island's buildings (things standing on several cells), if there are any. */
+  /** Frame the player's home when available, falling back to the village center. */
   private findVillage(): void {
     const d = this.drift
     const t = this.game.engineConfig.title
@@ -62,6 +63,12 @@ export class Title {
     let n = 0
     if (t.village)
       for (const e of this.game.entities.world.with('blocker', 'transform')) {
+        if (e.home) {
+          x = e.transform.x
+          z = e.transform.z
+          n = 1
+          break
+        }
         if ((e.blocker.w ?? 1) * (e.blocker.d ?? 1) < t.buildingCells) continue
         x += e.transform.x
         z += e.transform.z
@@ -83,16 +90,31 @@ export class Title {
     g.renderer.iso.glide(g.engineConfig.title.glide)
   }
 
+  private pathReady(): boolean {
+    const chunks = this.game.renderer.chunks
+    for (const { transform } of this.game.entities.world.with('player', 'transform')) return chunks.readyThrough(transform.x, transform.z)
+    return true
+  }
+
+  /** The camera can glide across the whole island as the title closes. */
+  private async reveal(): Promise<void> {
+    const chunks = this.game.renderer.chunks
+    if (!(await waitForTerrain(chunks, this.game.engineConfig.title.maxWait, () => this.pathReady())))
+      throw new Error('Не удалось подготовить поверхность острова. Попробуйте ещё раз.')
+    this.play()
+  }
+
   /** Back to the island — it may already be the backdrop. */
   async resume(): Promise<void> {
-    if (!this.game.sessions.session.demo) this.play()
-    else await this.load()
+    if (this.game.sessions.session.demo) await this.load()
+    else if (this.game.renderer.chunks.terrainReady && this.pathReady()) this.play()
+    else await this.work('Плывём на остров…', () => this.reveal())
   }
 
   load(): Promise<void> {
     return this.work('Плывём на остров…', async () => {
       await this.game.sessions.load()
-      if (!this.game.sessions.session.demo) this.play()
+      if (!this.game.sessions.session.demo) await this.reveal()
     })
   }
 
@@ -104,7 +126,7 @@ export class Title {
   create(opts: NewSessionOptions): Promise<void> {
     return this.work('Поднимаем остров из моря…', async () => {
       await this.game.sessions.newGame(opts)
-      this.play()
+      await this.reveal()
       this.game.events.emit('session:created', { slot: this.game.sessions.session.slot, intro: opts.intro !== false })
     })
   }

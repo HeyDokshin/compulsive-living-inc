@@ -592,6 +592,14 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
   const a = owner()
   const inv = a?.inventory
   if (!a || !inv) return <div>Нет карманов.</div>
+  if (!inv.slots.some(Boolean))
+    return (
+      <p>
+        {api.services.has('onboarding:stage') && ['create', 'arrive', 'shop'].includes(api.services.get('onboarding:stage').value)
+          ? 'Пока пусто. Инструменты ждут у Тоши в лавке.'
+          : 'Карманы пусты. Здесь появятся ваши находки.'}
+      </p>
+    )
   const items = api.registry('items')
   const sel = selected.value
   const selStack = sel !== null ? inv.slots[sel] : null
@@ -606,23 +614,24 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
     }
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <ui.Grid columns={5}>
-        {inv.slots.map((s, i) => (
-          <ui.ItemSlot
-            key={i}
-            icon={s ? api.ui.itemIcon(s.id) : undefined}
-            count={s?.count}
-            title={s ? items.get(s.id)?.name : undefined}
-            selected={sel === i}
-            equipped={inv.equipped === i}
-            onClick={() => click(i)}
-            onContextMenu={() => s && service.equip(a, inv.equipped === i ? null : i)}
-          />
-        ))}
-      </ui.Grid>
-      {/* as wide as the slots, whatever it says: the window keeps its size from one thing to the next */}
-      <div style={{ width: 0, minWidth: '100%', minHeight: '108px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
+    <div class="cl-window-layout">
+      <div class="cl-window-scroll">
+        <ui.Grid columns={5}>
+          {inv.slots.map((s, i) => (
+            <ui.ItemSlot
+              key={i}
+              icon={s ? api.ui.itemIcon(s.id) : undefined}
+              count={s?.count}
+              title={s ? items.get(s.id)?.name : undefined}
+              selected={sel === i}
+              equipped={inv.equipped === i}
+              onClick={() => click(i)}
+              onContextMenu={() => s && service.equip(a, inv.equipped === i ? null : i)}
+            />
+          ))}
+        </ui.Grid>
+      </div>
+      <div class="cl-window-actions" style={{ width: 0, minWidth: '100%', minHeight: '108px', flexDirection: 'column', alignItems: 'stretch' }}>
         {selStack && def ? (
           <>
             <div>
@@ -632,7 +641,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
               </div>
               <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{def.description ?? ' '}</div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {api
                 .registry('items:actions')
                 .all()

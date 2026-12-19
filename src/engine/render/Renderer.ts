@@ -1,3 +1,4 @@
+import { shapeBed, surfaceQuad, type SurfaceEdge } from './surfaceGrid'
 import {
   Box3,
   ACESFilmicToneMapping,
@@ -62,6 +63,14 @@ import { SceneLighting, type LightingUpdateContext } from './SceneLighting'
 
 /** [x0, z0, x1, z1] or [x0, z0, x1, z1, cellSize] in world units. */
 export type SurfaceRect = [number, number, number, number] | [number, number, number, number, number]
+
+interface BlockSurface {
+  mesh: Mesh
+  blockId: string
+  transparent: boolean
+  bedY?: number
+  cull?: { x: number; y: number; z: number; r: number }
+}
 
 /** How far a pick ray reaches (blocks). */
 const PICK_REACH = 1200
@@ -148,7 +157,7 @@ export class Renderer {
   private gpuPanel: (() => void) | null = null
   /** Even the smallest render scale can't keep the frame rate: a lower quality would (auto quality listens). */
   onTooSlow?: () => void
-  private surfaces = new Set<{ mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } }>()
+  private surfaces = new Set<BlockSurface>()
   private palette: VoxelWorld['palette']
   readonly entityRenderer: EntityRenderer
   private unsubBlockers: Array<() => void> = []
@@ -551,12 +560,16 @@ export class Renderer {
   /** What the camera sees, refreshed every frame. */
   private cull: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
 
+  private readonly curveCenter = new Vector3()
+
   private updateCull(): void {
     const c = this.cull
     const f = this.iso.forwardXZ()
-    c.x = this.iso.target.x
-    c.y = this.iso.target.y
-    c.z = this.iso.target.z
+    const focus = this.iso.viewTarget
+    c.x = focus.x
+    c.y = focus.y
+    c.z = focus.z
+    c.curveOffset = (focus.x - this.curveCenter.x) * f.x + (focus.z - this.curveCenter.z) * f.z
     c.fx = f.x
     c.fz = f.z
     c.halfW = this.iso.halfWidth
@@ -632,7 +645,11 @@ export class Renderer {
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
+    this.iso.update(ctx.dt)
+    // The follow camera can still be catching up after a room exit while a shot is already outdoors.
+    this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
     this.updateCull()
+    this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
     this.entityRenderer.focusX = this.iso.target.x
@@ -646,7 +663,6 @@ export class Renderer {
     // layers, not `visible`: the owner decides whether a surface is shown at all
     for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
 
-    this.iso.update(ctx.dt)
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
@@ -658,7 +674,6 @@ export class Renderer {
       this.detailSettings.fade = d.fade
       this.detail.update(ppb, this.detailSettings, ctx.dt)
     }
-    this.active.update(this.iso.target.x, this.iso.target.z)
     const lc = (this.lightingCtx ??= {
       dt: ctx.dt,
       cull: this.cull,
@@ -695,7 +710,7 @@ export class Renderer {
     styleUniforms.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
     styleUniforms.uTime.value += ctx.dt
     styleUniforms.uCurve.value = this.cfg.style.curvature
-    styleUniforms.uCurveCenter.value.copy(this.iso.target)
+    styleUniforms.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
@@ -878,7 +893,7 @@ export class Renderer {
   }
 
   private pickCurve() {
-    return { k: this.cfg.style.curvature, center: this.iso.target, forward: this.iso.forwardXZ() }
+    return { k: this.cfg.style.curvature, center: this.curveCenter, forward: this.iso.forwardXZ() }
   }
 
   private readonly viewBox = new Box3()
@@ -954,7 +969,7 @@ export class Renderer {
    * Flat surfaces textured like a block's top face (e.g. the endless sea around the island).
    * Rects are [x0, z0, x1, z1] in world units. Kept in sync with atlas rebuilds.
    */
-  createBlockSurface(blockId: string, rects: SurfaceRect[], y: number, transparent: boolean, cull = false, depth = 0): Mesh {
+  createBlockSurface(blockId: string, rects: SurfaceRect[], y: number, transparent: boolean, cull = false, depth = 0, edge?: SurfaceEdge): Mesh {
     const pos: number[] = []
     const uv: number[] = []
     const idx: number[] = []
@@ -962,16 +977,16 @@ export class Renderer {
     // world curvature can bend it smoothly.
     for (const [x0, z0, x1, z1, cell] of rects) {
       const step = cell && cell > 0 ? cell : Math.max(x1 - x0, z1 - z0)
-      for (let cz = z0; cz < z1; cz += step) {
-        for (let cx = x0; cx < x1; cx += step) {
-          const ax = cx
-          const az = cz
-          const bx = Math.min(x1, cx + step)
-          const bz = Math.min(z1, cz + step)
-          const s = pos.length / 3
-          pos.push(ax, y, az, bx, y, az, bx, y, bz, ax, y, bz)
-          uv.push(ax, az, bx, az, bx, bz, ax, bz)
-          idx.push(s, s + 2, s + 1, s, s + 3, s + 2)
+      // Index the samples so fractional cell sizes neither accumulate drift nor grow a sliver at the far edge.
+      const nx = Math.ceil((x1 - x0) / step - 1e-9)
+      const nz = Math.ceil((z1 - z0) / step - 1e-9)
+      for (let cz = 0; cz < nz; cz++) {
+        for (let cx = 0; cx < nx; cx++) {
+          const ax = x0 + cx * step
+          const az = z0 + cz * step
+          const bx = cx + 1 === nx ? x1 : x0 + (cx + 1) * step
+          const bz = cz + 1 === nz ? z1 : z0 + (cz + 1) * step
+          surfaceQuad(pos, uv, idx, ax, az, bx, bz, y, edge)
         }
       }
     }
@@ -1001,14 +1016,15 @@ export class Renderer {
     const mesh = new Mesh(geo, transparent ? this.island.water : this.island.ground)
     mesh.receiveShadow = true
     mesh.frustumCulled = false
-    const entry: { mesh: Mesh; blockId: string; transparent: boolean; cull?: { x: number; y: number; z: number; r: number } } = { mesh, blockId, transparent }
+    const entry: BlockSurface = { mesh, blockId, transparent }
+    if (!transparent && depth > 0) entry.bedY = y
+    this.updateSurfaceTiles(entry)
     if (cull) {
       geo.computeBoundingSphere()
       const b = geo.boundingSphere!
       entry.cull = { x: b.center.x, y: b.center.y, z: b.center.z, r: b.radius }
     }
     this.surfaces.add(entry)
-    this.updateSurfaceTiles(entry)
     mesh.addEventListener('removed', () => this.surfaces.delete(entry))
     return mesh
   }
@@ -1126,7 +1142,7 @@ export class Renderer {
     }
   }
 
-  private updateSurfaceTiles(s: { mesh: Mesh; blockId: string; transparent: boolean }): void {
+  private updateSurfaceTiles(s: BlockSurface): void {
     const table = this.atlas.table
     const t = table.tiles
     const num = this.palette.peek(s.blockId)
@@ -1136,6 +1152,19 @@ export class Renderer {
     attr.needsUpdate = true
     // the rounded island: the block's own color and detail instead of the pixel tile (water is white: the shader colors it)
     const round = !!this.island.round
+    const geo = s.mesh.geometry
+    if (s.bedY !== undefined) {
+      const pos = geo.getAttribute('position')
+      const normal = geo.getAttribute('normal')
+      const tr = this.cfg.render.terrain
+      shapeBed(pos.array as Float32Array, normal.array as Float32Array, s.bedY, round ? tr.swell : 0, tr.swellScale)
+      pos.needsUpdate = normal.needsUpdate = true
+      if (s.cull) {
+        geo.computeBoundingSphere()
+        const b = geo.boundingSphere!
+        s.cull = { x: b.center.x, y: b.center.y, z: b.center.z, r: b.radius }
+      }
+    }
     s.mesh.material = s.transparent ? this.island.water : this.island.ground
     const col = s.mesh.geometry.getAttribute('color') as BufferAttribute
     const det = s.mesh.geometry.getAttribute('detail') as BufferAttribute

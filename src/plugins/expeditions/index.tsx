@@ -52,6 +52,9 @@ export interface PuzzleDef extends RegistryEntry {
 }
 
 declare module '@sdk' {
+  interface Services {
+    'expeditions:call': () => void
+  }
   interface Registries {
     'expeditions:places': PlaceDef
     'expeditions:notes': NoteDef
@@ -678,6 +681,13 @@ export default definePlugin({
       return wet(c.x + 1, c.z) || wet(c.x - 1, c.z) || wet(c.x, c.z + 1) || wet(c.x, c.z - 1)
     }
     const settled = () => !api.services.has('onboarding:stage') || api.services.get('onboarding:stage').value === 'done'
+    const callBoat = () => {
+      if (!settled()) return void api.ui.toast(t('exp.locked'))
+      // Ося knows the way once the lighthouse shines again
+      if (api.services.has('lighthouse:story') && !api.services.get('lighthouse:story').has('ferry')) return void api.ui.toast(t('exp.ferry'))
+      api.ui.open('expeditions:boat')
+    }
+    api.services.provide('expeditions:call', callBoat)
     interactions.register({
       id: 'expeditions:call',
       button: 'secondary',
@@ -686,12 +696,7 @@ export default definePlugin({
       anim: 'none',
       label: () => t('exp.call'),
       when: (ctx) => api.interiors.current === null && atPier(ctx),
-      run: () => {
-        if (!settled()) return void api.ui.toast(t('exp.locked'))
-        // Ося knows the way once the lighthouse shines again
-        if (api.services.has('lighthouse:story') && !api.services.get('lighthouse:story').has('ferry')) return void api.ui.toast(t('exp.ferry'))
-        api.ui.open('expeditions:boat')
-      },
+      run: callBoat,
     })
     const go = (actor: Entity, id: string) => {
       const place = places.get(id)

@@ -53,6 +53,7 @@ export class ChunkRenderer {
   tint?: Omit<TintParams, 'origin'>
   private meshes = new Map<number, ChunkMeshes>()
   private inFlight = new Set<number>()
+  private failures = new Map<number, number>()
   private epoch = 0
   private borders?: LineSegments
   /** Chunks meshed since start (debug stat). */
@@ -94,6 +95,7 @@ export class ChunkRenderer {
   /** Forget all meshes (world was recreated). */
   reset(): void {
     this.epoch++
+    this.failures.clear()
     for (const m of this.meshes.values()) this.disposeChunk(m)
     this.meshes.clear()
     this.inFlight.clear()
@@ -163,6 +165,7 @@ export class ChunkRenderer {
           meshes.opaque = this.replace(meshes.opaque, out.opaque, this.ground, c.cx, c.cz)
           meshes.transparent = this.replace(meshes.transparent, out.transparent, this.water, c.cx, c.cz)
           this.meshes.set(ci, meshes)
+          this.failures.delete(ci)
           this.meshedCount++
           // Keep the pipeline full without waiting for the next frame (matters in background tabs).
           this.update()
@@ -170,7 +173,9 @@ export class ChunkRenderer {
         .catch((e) => {
           if (epoch !== this.epoch) return
           this.inFlight.delete(ci)
-          world.dirty.add(ci) // retry on the next update
+          const failures = (this.failures.get(ci) ?? 0) + 1
+          this.failures.set(ci, failures)
+          if (failures < 3) world.dirty.add(ci)
           console.error('[chunks] meshing failed', e)
         })
     }
@@ -215,6 +220,42 @@ export class ChunkRenderer {
       this.chunkSphere.radius = r
       opaque.castShadow = this.shadowFrustum.intersectsSphere(this.chunkSphere)
     }
+  }
+
+  /** Cover the glide corridor even when a saved player is far from the title camera. */
+  readyThrough(x: number, z: number): boolean {
+    const { world, focus } = this
+    const dx = x - focus.x,
+      dz = z - focus.z
+    const length = dx * dx + dz * dz
+    return world.chunks.every(({ cx, cz }, i) => {
+      if (this.meshes.has(i) || !this.isVisible(cx, cz)) return true
+      const rx = world.originX + cx * 16 + 8 - focus.x,
+        rz = world.originZ + cz * 16 + 8 - focus.z
+      const k = length ? Math.max(0, Math.min(1, (rx * dx + rz * dz) / length)) : 0
+      return Math.hypot(rx - dx * k, rz - dz * k) > 32
+    })
+  }
+
+  /** Empty (all-air) chunks also get a record. Edits keep their last good mesh. */
+  get terrainReady(): boolean {
+    const { world } = this
+    if (this.meshes.size === world.chunks.length) return true
+    const half = world.height / 2
+    // Include a chunk of runway around the visible footprint for camera motion.
+    const radius = Math.hypot(8, half, 8) + 16
+    return world.chunks.every(
+      ({ cx, cz }, i) => this.meshes.has(i) || !this.isVisible(cx, cz) || !this.inView(world.originX + cx * 16 + 8, half, world.originZ + cz * 16 + 8, radius),
+    )
+  }
+
+  recoverStalled(): void {
+    this.pool.recoverStalled()
+  }
+
+  retryFailed(): void {
+    for (const ci of this.failures.keys()) this.world.dirty.add(ci)
+    this.failures.clear()
   }
 
   get pending(): number {
@@ -348,4 +389,38 @@ function distSq(world: VoxelWorld, ci: number, x: number, z: number): number {
   const dx = world.originX + c.cx * 16 + 8 - x
   const dz = world.originZ + c.cz * 16 + 8 - z
   return dx * dx + dz * dz
+}
+
+/** Keep a loading cover up until a complete view has actually been drawn.
+ * The timeout measures lack of meshing progress, not the duration of the transition. */
+export async function waitForTerrain(
+  chunks: Pick<ChunkRenderer, 'terrainReady' | 'retryFailed' | 'recoverStalled' | 'meshedCount' | 'pending'>,
+  maxWait: number,
+  pathReady: () => boolean = () => true,
+): Promise<boolean> {
+  const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+  chunks.retryFailed()
+  let since = await frame()
+  let progress = chunks.meshedCount
+  let stalledFrames = 0
+  let recovered = false
+  let ready = false
+  for (;;) {
+    const now = await frame()
+    const complete = chunks.terrainReady && pathReady()
+    if (ready && complete) return true
+    ready = complete
+    // One long shader compile or a backgrounded tab isn't a dead worker.
+    if (complete || progress !== chunks.meshedCount || document.hidden) {
+      stalledFrames = 0
+      progress = chunks.meshedCount
+      since = now
+    } else if (++stalledFrames >= 4 && now - since > maxWait * 1000) {
+      if (recovered || !chunks.pending) return false
+      recovered = true
+      chunks.recoverStalled()
+      stalledFrames = 0
+      since = now
+    }
+  }
 }
