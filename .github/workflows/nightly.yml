@@ -60,8 +60,9 @@ jobs:
       - name: The previous release, built (for the save check)
         if: matrix.browser == 'chromium'
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          tag=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$version" | head -1)
+          # the newest release this commit comes after, not one made from it (as in test.yml)
+          here=$(git tag --points-at HEAD --list 'v*')
+          tag=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -vxF "${here:-none}" | head -1)
           if [ -n "$tag" ]; then
             git worktree add --detach old "$tag"
             (cd old && npm ci && npm run build)

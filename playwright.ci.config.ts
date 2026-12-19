@@ -24,6 +24,11 @@ export default defineConfig({
       use: { browserName: 'chromium', launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },
     },
     { name: 'webkit', use: { browserName: 'webkit' } },
-    { name: 'firefox', use: { browserName: 'firefox' } },
+    // runners have no GPU: Firefox turns WebGL off on software rendering, and the game cannot start without
+    // it (the renderer is made with the game). Chromium is given SwiftShader above for the same reason.
+    {
+      name: 'firefox',
+      use: { browserName: 'firefox', launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } },
+    },
   ],
 })
