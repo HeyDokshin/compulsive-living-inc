@@ -191,12 +191,12 @@ models.append({'id': 'onboarding:boat', 'scale': 0.0625, 'pivot': [MID, 0, L / 2
 
 # --- an oar (along x, the blade at +x) at 1/16: a dark grip, a leather collar where it lies in the rowlock, a painted blade
 o = G()
-o.box(0, 5, 1, 1, 1, 1, 'd').box(6, 29, 1, 1, 1, 1, 'o').box(10, 12, 0, 2, 0, 2, 'c')
+o.box(0, 4, 1, 1, 1, 1, 'd').box(5, 29, 1, 1, 1, 1, 'o').box(6, 8, 0, 2, 0, 2, 'c')
 o.box(28, 29, 1, 2, 1, 1, 'o').box(30, 37, 0, 3, 1, 1, 'o').box(35, 37, 0, 3, 1, 1, 'T')
 for y in (0, 3):
     del o.v[(37, y, 1)]
     del o.v[(30, y, 1)]
-OAR_PIVOT = [11.5, 1.5, 1.5]
+OAR_PIVOT = [7.5, 1.5, 1.5]
 models.append({
     'id': 'onboarding:oar', 'scale': 0.0625, 'pivot': OAR_PIVOT,
     'palette': {'o': '#e0b47c', 'd': '#8f5e3c', 'c': '#5a3a2c', 'T': '#3f9aa8'}, 'layers': o.layers(),
