@@ -47,7 +47,15 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
     await page
       .waitForFunction(() => !game.services.get<Services['player:control']>('player:control').walking, null, { timeout: WAIT * 2 })
       .catch(async (error) => {
-        const state = await page.evaluate(() => ({
+        const state = await page.evaluate(async () => ({
+          // what the walk was doing when it ran out of time: how fast frames come, and whether the player moves
+          frames: await new Promise<number>((done) => {
+            let n = 0
+            const end = performance.now() + 3000
+            const tick = () => (++n, performance.now() < end ? requestAnimationFrame(tick) : done(n))
+            requestAnimationFrame(tick)
+          }),
+          velocity: (({ vx, vz, gait }) => ({ vx, vz, gait }))([...game.entities.world.with('player', 'transform')][0]!.player),
           position: [...game.entities.world.with('player', 'transform')][0]?.transform,
           locked: game.services.get<Services['player:control']>('player:control').locked,
           modal: game.ui.modalOpen.value,

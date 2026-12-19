@@ -73,6 +73,25 @@ const said = (page: Page, name: string) =>
     name,
   )
 const notices = (page: Page) => page.evaluate(() => game.ui.notices.value.map((n) => n.text))
+/** Keep every toast the screen shows: one stays a few seconds, and a slow frame can take as long. */
+const keepToasts = (page: Page) =>
+  page.evaluate(() => {
+    const kept: string[] = []
+    ;(window as unknown as { toasts: string[] }).toasts = kept
+    const take = (n: Node) => {
+      if (!(n instanceof HTMLElement)) return
+      for (const el of n.matches('.cl-toast') ? [n] : n.querySelectorAll<HTMLElement>('.cl-toast')) kept.push(el.textContent ?? '')
+    }
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(take))).observe(document.body, { childList: true, subtree: true })
+  })
+/** A toast with these words was shown since `keepToasts`. */
+const toasted = (page: Page, words: string) =>
+  expect
+    .poll(() => page.evaluate((w) => (window as unknown as { toasts: string[] }).toasts.some((x) => x.includes(w)), words), {
+      message: `a toast with «${words}»`,
+      timeout: WAIT,
+    })
+    .toBe(true)
 const holding = (page: Page) =>
   page.evaluate(() => {
     const p = [...game.entities.world.with('player', 'transform')][0]!
@@ -249,6 +268,7 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   await settled(page, null)
   await page.evaluate(() => game.devConsole.execute('time 10:00'))
   await skipLesson(page)
+  await keepToasts(page)
   // the neighbours stand where they are: one walks up to them
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   clean('the start')
@@ -413,7 +433,7 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   await expect.poll(() => holding(page)).toBe('core:shovel')
   const bells = await wallet()
   await useAt(page, tr.at, () => page.evaluate((id) => game.services.get('treasure:service').isDiscovered(id), tr.id), 'digging the treasure')
-  await expect(page.locator('.cl-toast', { hasText: 'Найден клад' }).first()).toBeVisible({ timeout: WAIT })
+  await toasted(page, 'Найден клад')
   expect(await wallet()).toBeGreaterThan(bells)
   expect(await page.evaluate((id) => [...game.entities.world.with('treasureSpot')].some((e) => e.treasureSpot!.locationId === id), tr.id)).toBe(false)
   await shot('treasure')
@@ -436,7 +456,7 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   const balloon = await page.evaluate(() => game.services.get('balloons:service').spawn())
   expect(balloon, 'a balloon with a gift').not.toBeNull()
   const bl = balloon!
-  await expect(page.locator('.cl-toast', { hasText: 'воздушный шарик' }).first()).toBeVisible({ timeout: WAIT })
+  await toasted(page, 'воздушный шарик')
   // past the island's edge (it drifts there by itself in a minute or so)
   await page.evaluate((id) => {
     const e = [...game.entities.world.with('balloon', 'transform')].find((x) => x.balloon!.recordId === id)!
@@ -451,7 +471,7 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   await shot('balloon gifts in the phone')
   await page.locator('.cl-btn', { hasText: 'Забрать' }).first().click({ timeout: WAIT })
   await expect.poll(() => owned(bl.itemId)).toBe(gifts + bl.count)
-  await expect(page.locator('.cl-toast', { hasText: 'Подарок:' }).first()).toBeVisible({ timeout: WAIT })
+  await toasted(page, 'Подарок:')
   expect(await page.evaluate(() => game.services.get('balloons:service').recoverable().length)).toBe(0)
   await page.evaluate(() => game.ui.close())
   clean('the balloon')
