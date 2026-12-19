@@ -5,7 +5,7 @@
  * become such piers when the island is loaded.
  */
 import { definePlugin, z } from '@sdk'
-import { oldPiers, pieces, type DeckCell, type Part } from './layout'
+import { pieces, renewOldPiers, type DeckCell, type Part } from './layout'
 
 export interface PierDeck {
   /** A cell of a pier: one stands on it at `y`. */
@@ -81,11 +81,7 @@ export default definePlugin({
     let checked = true
     const renew = () => {
       checked = true
-      const w = api.world
-      for (const c of oldPiers(w, cfg.planks)) {
-        for (let y = c.y - 2; y > 0 && w.getBlock(c.x, y, c.z) === cfg.planks; y--) w.setBlock(c.x, y, c.z, cfg.water)
-        w.setBlock(c.x, c.y - 1, c.z, DECK)
-      }
+      renewOldPiers(api.world, cfg.planks, cfg.water, DECK)
     }
 
     api.events.on('world:generated', touch)
