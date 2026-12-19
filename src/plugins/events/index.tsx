@@ -2,6 +2,11 @@
  * Calendar events: fairs and festivals on dates or weekdays (content/events/events.calendar.json5).
  * While one is on, a guest (content/events/events.guests.json5) stands on the plaza with a small
  * shop of their own, and decor goes up around them. When it's over, they pack up.
+ *
+ * A seasonal event (`season`) follows the season: in the south its dates are half a year later. An
+ * event with `prep` has its guest come that many days early — no decor, no shop yet. Other plugins
+ * ask what is going on through `events:now` and add their own buttons to the guest's dialogue with
+ * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
 import {
   definePlugin,
@@ -17,7 +22,7 @@ import {
   type RegistryView,
   type Signal,
 } from '@sdk'
-import { isOn, type When } from './calendar'
+import { phaseOf, yearOf, type When } from './calendar'
 
 export interface EventDef extends RegistryEntry, When {
   name: string
@@ -40,6 +45,25 @@ export interface GuestDef extends RegistryEntry {
   lines: Record<string, string[]>
 }
 
+export type EventPhase = 'prep' | 'on'
+/** A button another plugin adds to the guest's dialogue; what `run` returns the guest says. */
+export interface GuestChoice {
+  id: string
+  label: string
+  run(): string | void
+}
+/** What is going on at the plaza today. */
+export interface EventsNow {
+  /** The event that is on or being prepared. */
+  event(): EventDef | undefined
+  /** How far today's event is; with an id — that event by the calendar, whoever has the plaza today. */
+  phase(id?: string): EventPhase | null
+  /** The year of the current or the latest festival `id` (a window over the new year is one year's). */
+  year(id: string): number
+  /** The guest, while they stand on the plaza. */
+  guest(): Entity | undefined
+}
+
 declare module '@sdk' {
   interface Components {
     guest?: { id: string; event: string }
@@ -49,8 +73,20 @@ declare module '@sdk' {
     'events:calendar': EventDef
     'events:guests': GuestDef
   }
+  interface Services {
+    'events:now': EventsNow
+  }
   interface GameEvents {
+    /** The guest has come to the plaza (to prepare the event, or for the event itself). */
     'events:started': { id: string }
+    /** The player began to talk to the guest. */
+    'events:talked': { guest: string; event: string }
+  }
+  interface GameHooks {
+    /** More to do at the guest: buttons shown in the dialogue before the shop. */
+    'events:choices': { value: GuestChoice[]; ctx: { guest: GuestDef; event: EventDef; phase: EventPhase } }
+    /** What the guest says first (null: one of their own `greet` lines). */
+    'events:greet': { value: string | null; ctx: { guest: GuestDef; event: EventDef; phase: EventPhase } }
   }
 }
 
@@ -81,6 +117,8 @@ export default definePlugin({
         from: z.tuple([z.number(), z.number()]).optional(),
         to: z.tuple([z.number(), z.number()]).optional(),
         weekdays: z.array(z.number()).optional(),
+        season: z.enum(['spring', 'summer', 'autumn', 'winter']).optional(),
+        prep: z.number().int().min(0).max(60).optional(),
         guest: z.string().optional(),
         hours: z.tuple([z.number(), z.number()]).default([8, 20]),
         decor: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([]),
@@ -105,11 +143,36 @@ export default definePlugin({
     api.components.define('guest', z.object({ id: z.string(), event: z.string() }))
     api.components.define('eventDecor', z.object({ event: z.string() }))
 
-    /** Today's event, if any. */
-    const today = (): EventDef | undefined => {
-      if (cfg.force) return calendar.get(cfg.force) ?? undefined
+    const dayNow = () => {
       const d = api.time.now()
-      return calendar.all().find((e) => isOn(e, { month: d.month + 1, day: d.day, weekday: d.weekday }))
+      return { month: d.month + 1, day: d.day, weekday: d.weekday, year: d.year }
+    }
+    /** Today's event and how far it is, if any: the first that is on, else the first being prepared. */
+    let now: { ev: EventDef; phase: EventPhase } | null = null
+    let nowDay = NaN
+    let nowForce: string | null = null
+    const current = () => {
+      const d = api.time.now()
+      if (d.dayIndex === nowDay && cfg.force === nowForce) return now
+      nowDay = d.dayIndex
+      nowForce = cfg.force
+      now = null
+      if (cfg.force) {
+        const ev = calendar.get(cfg.force)
+        return (now = ev ? { ev, phase: 'on' } : null)
+      }
+      const day = dayNow()
+      const hemisphere = api.engineConfig.time.hemisphere
+      for (const want of ['on', 'prep'] as const) {
+        const ev = calendar.all().find((e) => phaseOf(e, day, e.prep ?? 0, hemisphere) === want)
+        if (ev) return (now = { ev, phase: want })
+      }
+      return null
+    }
+    calendar.onChange(() => (nowDay = NaN))
+    const today = (): EventDef | undefined => {
+      const c = current()
+      return c?.phase === 'on' ? c.ev : undefined
     }
     const present = () => [...api.entities.world.with('guest', 'transform')]
     const decorUp = () => [...api.entities.world.with('eventDecor', 'transform')]
@@ -120,7 +183,10 @@ export default definePlugin({
     api.hooks.tap('decor:canTake', (ok, { entity }) => ok && !entity.eventDecor)
     api.hooks.tap('decor:canPush', (ok, { entity }) => ok && !entity.eventDecor)
 
-    const setUp = (ev: EventDef) => {
+    /** What the plaza is set up for (a guest who came to prepare has no decor around yet). */
+    let stage: EventPhase | null = null
+    const setUp = (ev: EventDef, phase: EventPhase) => {
+      const pieces = phase === 'on' ? ev.decor : []
       const g = ev.guest ? guests.get(ev.guest) : undefined
       if (!g || !api.services.has('decor:pieces')) return
       const decor = api.services.get('decor:pieces')
@@ -132,7 +198,7 @@ export default definePlugin({
         ringSearch(cx, cz, 0, cfg.plazaRange, (x, z) => {
           // where one can walk to, all of it on one level
           const level = fits(x, z, { front: 1, ground, anywhere: true })
-          return level !== null && ev.decor.every((d) => fits(x + d.dx, z + d.dz, { ground, level }) !== null)
+          return level !== null && pieces.every((d) => fits(x + d.dx, z + d.dz, { ground, level }) !== null)
         }),
       )
       if (!at) return
@@ -146,27 +212,48 @@ export default definePlugin({
         blocker: { w: 1, d: 1, h: 2 },
         guest: { id: g.id, event: ev.id },
       })
-      for (const d of ev.decor) {
+      for (const d of pieces) {
         const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
         if (e) api.entities.world.addComponent(e, 'eventDecor', { event: ev.id })
       }
+      stage = phase
       api.events.emit('events:started', { id: ev.id })
     }
     // Keep the plaza in step with the calendar and the clock (checked every few seconds).
     let checkIn = 0
     const sync = () => {
-      const ev = today()
+      const c = current()
+      const ev = c?.ev
       const h = api.time.hour
       const open = !!ev && (ev.hours[0] <= ev.hours[1] ? h >= ev.hours[0] && h < ev.hours[1] : h >= ev.hours[0] || h < ev.hours[1])
       const here = present()[0]
-      if (!open || !ev) {
+      if (!open || !c) {
         if (here || decorUp().length) packUp()
         return
       }
-      if (here && here.guest!.event === ev.id) return
+      if (here && here.guest!.event === c.ev.id && stage === c.phase) return
       packUp()
-      setUp(ev)
+      setUp(c.ev, c.phase)
     }
+    api.services.provide('events:now', {
+      event: () => current()?.ev,
+      phase: (id) => {
+        const c = current()
+        if (!id || c?.ev.id === id) return c?.phase ?? null
+        // another event has the plaza today (a market on a day of preparation): the calendar still says
+        const ev = cfg.force ? undefined : calendar.get(id)
+        return ev ? phaseOf(ev, dayNow(), ev.prep ?? 0, api.engineConfig.time.hemisphere) : null
+      },
+      year: (id) => {
+        const ev = calendar.get(id)
+        const day = dayNow()
+        return ev ? yearOf(ev, day, api.engineConfig.time.hemisphere) : day.year
+      },
+      guest: () => {
+        for (const e of guestQuery) return e
+        return undefined
+      },
+    })
     api.events.on('session:started', () => {
       packUp() // set up fresh from the calendar
       checkIn = 0
@@ -212,6 +299,7 @@ export default definePlugin({
       label: (ctx) => `Поговорить: ${guests.get(ctx.target!.guest!.id)?.name ?? ''}`,
       run: (ctx) => {
         talking.value = ctx.target!
+        api.events.emit('events:talked', { guest: ctx.target!.guest!.id, event: ctx.target!.guest!.event })
         api.ui.open('events:guest')
       },
     })
@@ -221,7 +309,7 @@ export default definePlugin({
       title: 'Гость острова',
       backdrop: 'clear',
       align: 'bottom',
-      component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} />,
+      component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} phase={() => stage ?? 'on'} />,
     })
 
     try {
@@ -261,11 +349,13 @@ function GuestTalk({
   who,
   guests,
   calendar,
+  phase,
 }: {
   api: PluginApi
   who: Signal<Entity | null>
   guests: RegistryView<GuestDef>
   calendar: RegistryView<EventDef>
+  phase: () => EventPhase
 }) {
   const e = who.value
   const g = e?.guest ? guests.get(e.guest.id) : undefined
@@ -274,7 +364,8 @@ function GuestTalk({
     const l = g?.lines[topic] ?? ['…']
     return l[Math.floor(Math.random() * l.length)]!
   }
-  const [text, setText] = useState(() => line('greet'))
+  const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
+  const [text, setText] = useState(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
   const [shopping, setShopping] = useState(false)
   const actor = [...api.entities.world.with('player', 'transform')][0]
   const items = api.registry('items')
@@ -290,6 +381,9 @@ function GuestTalk({
     api.audio.play('economy:coins')
     setText(line('thanks'))
   }
+  // what other plugins have to do here; a guest who came to prepare sells nothing yet
+  const more = api.hooks.run('events:choices', [], ctx!)
+  const selling = ctx!.phase === 'on' && ev.shop.length > 0
   const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
   return (
     <div style={{ width: 'min(600px, 90vw)' }}>
@@ -316,7 +410,8 @@ function GuestTalk({
         )}
         <ui.Choices
           items={[
-            shopping ? ['Назад', () => setShopping(false)] : ['Купить', () => setShopping(true)],
+            ...(shopping ? [] : more).map((c): [string, () => void] => [c.label, () => setText(c.run() ?? text)]),
+            shopping ? ['Назад', () => setShopping(false)] : selling && ['Купить', () => setShopping(true)],
             !shopping && ['Поболтать', () => setText(line('chat'))],
             ['Пока!', () => (setText(line('bye')), api.ui.close())],
           ]}
