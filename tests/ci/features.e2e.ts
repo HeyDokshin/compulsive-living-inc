@@ -171,7 +171,14 @@ async function playScene(page: Page): Promise<string[]> {
     )
       if (n > 1) chosen.push(first)
   }
-  expect(await playing(), 'the scene ends').toBe(false)
+  // where it stopped, when it does not end: the line shown, a task's hint, the window over it
+  const stuck = await page.evaluate(() => ({
+    scene: game.services.get('scenes:play').current.value,
+    line: document.querySelector<HTMLElement>('.cl-scene')?.innerText ?? null,
+    hint: document.querySelector<HTMLElement>('.cl-scene-hint')?.innerText ?? null,
+    window: game.ui.openId.value,
+  }))
+  expect(await playing(), `the scene ends: ${JSON.stringify(stuck)}`).toBe(false)
   return chosen
 }
 
