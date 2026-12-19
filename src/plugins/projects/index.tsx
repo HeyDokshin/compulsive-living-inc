@@ -541,7 +541,7 @@ export default definePlugin({
           if (kind === 'dock') return api.services.get('expeditions:call')()
           if (observing) return leaveView()
           const status = api.services.get('sky:observation')()
-          api.ui.toast(t('pr.sky.' + status))
+          api.ui.toast(t(`pr.sky.${status}`))
           const pos = ctx.actor.transform
           if (!pos || status === 'day' || status === 'clouds') return
           const camera = api.render.camera
