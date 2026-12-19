@@ -30,6 +30,9 @@ export type PluginState = 'loaded' | 'failed' | 'skipped'
 
 const log = createLogger('plugins')
 
+/** An error as a line of text: a browser's console may show an Error object as its name alone. */
+const why = (e: unknown): string => (e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e))
+
 /** Dependency-ordered plugin lifecycle with hot reload of a plugin and everything that depends on it. */
 export class PluginManager<Api> {
   private defs = new Map<string, PluginDefinition<Api>>()
@@ -189,7 +192,7 @@ export class PluginManager<Api> {
       } catch (e) {
         scope.dispose()
         this.states.set(id, { state: 'failed', reason: String(e instanceof Error ? e.message : e) })
-        log.error(`setup of "${id}" failed:`, e)
+        log.error(`setup of "${id}" failed: ${why(e)}`, e)
         console.error(e)
       }
     }
@@ -208,7 +211,7 @@ export class PluginManager<Api> {
         const idx = this.order.indexOf(id)
         if (idx >= 0) this.order.splice(idx, 1)
         this.states.set(id, { state: 'failed', reason: String(e instanceof Error ? e.message : e) })
-        log.error(`start of "${id}" failed:`, e)
+        log.error(`start of "${id}" failed: ${why(e)}`, e)
         console.error(e)
       }
     }
