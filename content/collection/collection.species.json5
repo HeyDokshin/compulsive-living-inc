@@ -11,6 +11,7 @@
 //   size     fish shadow size 1…6
 //   glow     bugs: { color, size, pulse } — a soft light after dark
 //   flap     winged bugs: flutter (butterflies) | buzz (bees, dragonflies)
+//   tags     #collection:crawlers — a bug that crawls about a flower instead of hovering over it
 {
   entries: [
     // --- fish ---------------------------------------------------------------------------------
@@ -44,7 +45,7 @@
     { id: 'collection:clownfish', kind: 'fish', name: 'Рыба-клоун', description: 'Оранжевая в белую полоску, живёт среди актиний.', price: 650, place: ['sea'], size: 1, rarity: 2 },
     { id: 'collection:squid', kind: 'fish', name: 'Кальмар', description: 'Десять щупалец и большие глаза. Плывёт задом наперёд.', price: 500, place: ['sea'], size: 3, rarity: 2 },
 
-    // stage 32 (what each looks like and where it lives: docs/22-species-references.md)
+    // stage 32 (what each looks like and where it lives: docs/24-species-references.md)
     { id: 'collection:bleak', kind: 'fish', name: 'Уклейка', description: 'Живёт у самой поверхности и ловит мошек. Блестит, как монетка.', price: 130, place: ['river'], size: 1, rarity: 1 },
     { id: 'collection:ide', kind: 'fish', name: 'Язь', description: 'Осторожный, с серебристой чешуёй и красноватыми плавниками.', price: 420, place: ['river'], size: 3, rarity: 2 },
     { id: 'collection:chub', kind: 'fish', name: 'Голавль', description: 'Лобастый любитель перекатов. Ест всё, что упало в воду.', price: 380, place: ['river'], size: 3, rarity: 1 },
@@ -73,7 +74,7 @@
     { id: 'collection:cabbage_white', kind: 'bug', name: 'Капустница', description: 'Белая бабочка — первая весенняя гостья.', price: 160, place: ['flowers'], rarity: 1, months: [3, 4, 5, 6, 9, 10], hours: [4, 19] },
     { id: 'collection:peacock_eye', kind: 'bug', name: 'Павлиний глаз', description: 'На крыльях — яркие «глаза», чтобы пугать птиц.', price: 2500, place: ['flowers'], rarity: 4, months: [3, 4, 5, 6], hours: [4, 19] },
     { id: 'collection:bumblebee', kind: 'bug', name: 'Шмель', description: 'Пушистый и деловитый, жужжит над цветами.', price: 400, place: ['flowers'], rarity: 2, months: [3, 4, 5, 6, 7, 8, 9, 10, 11], hours: [8, 17], flap: 'buzz' },
-    { id: 'collection:ladybug', kind: 'bug', name: 'Божья коровка', description: 'Красная в чёрный горошек, приносит хорошую погоду.', price: 200, place: ['flowers'], rarity: 1, months: [3, 4, 5, 6, 10, 11], hours: [8, 17] },
+    { id: 'collection:ladybug', kind: 'bug', name: 'Божья коровка', description: 'Красная в чёрный горошек, приносит хорошую погоду.', price: 200, place: ['flowers'], rarity: 1, months: [3, 4, 5, 6, 10, 11], hours: [8, 17], tags: ['collection:crawlers'] },
     { id: 'collection:dragonfly', kind: 'bug', name: 'Стрекоза', description: 'Носится над водой и травой на прозрачных крыльях.', price: 500, place: ['air'], rarity: 2, months: [4, 5, 6, 7, 8, 9, 10], hours: [8, 19], flap: 'buzz' },
     { id: 'collection:red_dragonfly', kind: 'bug', name: 'Красная стрекоза', description: 'Осенняя стрекоза цвета рябины.', price: 180, place: ['air'], rarity: 1, months: [9, 10, 11], hours: [8, 19], flap: 'buzz' },
     { id: 'collection:firefly', kind: 'bug', name: 'Светлячок', description: 'Летними ночами светится, как маленький фонарик.', price: 600, place: ['air'], rarity: 3, months: [6, 7], hours: [19, 4], glow: { color: '#eaff6a', size: 1.2, pulse: true } },

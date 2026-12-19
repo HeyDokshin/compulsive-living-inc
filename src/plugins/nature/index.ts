@@ -132,6 +132,10 @@ const Config = z.object({
     .prefault({}),
   digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
+  /** Chance a hit on a rock gives iron instead of stone. */
+  ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),
+  /** Chance a dig spot holds a fossil (otherwise iron). */
+  fossilChance: z.number().min(0).max(1).default(0.75).meta({ label: 'dig spot fossil chance', step: 0.05 }),
   daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
   fruitDays: z.number().int().min(1).max(30).default(DEFAULT_RULES.fruitDays).meta({ label: 'days per fruit', step: 1 }),
   /** As many fruit as a tree holds (the models have three places for them). */
@@ -163,7 +167,8 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     api.config.onChange(() => refreshAll())
     const rules = (): GrowthRules => ({ daysPerStage: cfg.daysPerStage, fruitDays: cfg.fruitDays, fruitMax: cfg.fruitMax, woodPerDay: cfg.woodPerDay })
-    const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema as never)
+    const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema)
+    const blocks = api.registry('blocks')
     const items = () => api.services.get('items:inventory')
 
     const obj = z.object({}).strict()
@@ -357,7 +362,7 @@ export default definePlugin({
           z > 2 &&
           x < ctx.sizeX - 3 &&
           z < ctx.sizeZ - 3 &&
-          ctx.surface[i] === 'core:grass' &&
+          blocks.isTagged(ctx.surface[i]!, '#core:grassland') &&
           !t?.river[i] &&
           !t?.stairs?.[i] &&
           !t?.bridge?.[i] &&
@@ -420,7 +425,7 @@ export default definePlugin({
       const today = api.time.dayIndex
       // The plan knows the land; what stands on it by now (buildings, the player) it doesn't. Heights
       // come from the actual world (a loaded island may differ from a fresh generation).
-      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['core:grass'] })
+      const ground = (x: number, z: number) => api.placement.fits(x, z, { ground: ['#core:grassland'] })
       for (const p of planned.trees) {
         const y = ground(p.x, p.z)
         if (y !== null) trees.grow(p.kind, { x: p.x, y, z: p.z })
@@ -443,7 +448,7 @@ export default definePlugin({
       for (let tries = 0; tries < 2000 && placed < cfg.digSpots; tries++) {
         const x = 3 + Math.floor(rand() * (w.sizeX - 6))
         const z = 3 + Math.floor(rand() * (w.sizeZ - 6))
-        const y = api.placement.fits(x, z, { ground: ['core:grass', 'core:sand'] })
+        const y = api.placement.fits(x, z, { ground: ['#core:grassland', '#core:beach'] })
         if (y === null) continue
         api.entities.spawn('nature:dig_spot', { transform: { x: x + 0.5, y: y + 0.01, z: z + 0.5, rotY: 0 } })
         placed++
@@ -713,7 +718,7 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(Math.random() < 0.2 ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().spawnDrop(Math.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
       },
     })
 
@@ -728,7 +733,7 @@ export default definePlugin({
       particleColor: 'block',
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
-        const id = Math.random() < 0.75 ? 'nature:fossil' : 'nature:iron'
+        const id = Math.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
         items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },

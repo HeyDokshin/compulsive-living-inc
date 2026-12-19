@@ -102,7 +102,7 @@ Played in the built game on 2026-12-18 (Chrome; refusing, buying and the new day
 - In a conversation the player steps back to a set distance while Тоша kept following, so the two drifted across the room, and next to the door the player was put out of the shop in the middle of a purchase. This is the likely cause of the red `shop.e2e.ts` in Chromium. She now stands still, and only a step further out leaves.
 - An island saved inside the shop opened with Тоша invisible: the title screen asks for her model before the models are dropped once for mods and content.
 
-**Not checked then:** the whole e2e set; frame time on Apple M1 (measured since, section 9). Why `shop.e2e.ts` timed out in WebKit on GitHub is not known: the same steps pass here.
+**Not checked then:** the whole e2e set; frame time on Apple M1 (measured since, section 9). Why `shop.e2e.ts` timed out in WebKit on GitHub was not known then. **Since explained (HEY-166):** in the nightly run of 2026-12-18 (`0501813`, before the fix) it waited 150 s for «Не надо» in the conversation with Тоша (`shop.e2e.ts:118`) — the conversation had been walked out of the door, the first bug above. With the fix merged (`39bd462`) the walk passed in WebKit the next night (`393979d`, 2.4 min).
 
 ## 9. Frame time on Apple M1 (HEY-139)
 

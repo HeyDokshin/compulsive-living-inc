@@ -103,6 +103,24 @@ export interface Columns {
   getBlock(x: number, y: number, z: number): string
 }
 
+/**
+ * An island from before the pier model (HEY-152): each old pier's top planks become the deck block, and the
+ * plank posts under them give way to the sea. Bridges are left alone. Returns how many deck cells were made.
+ */
+export function renewOldPiers(
+  w: Columns & { setBlock(x: number, y: number, z: number, id: string): void },
+  planks: string,
+  water: string,
+  deck: string,
+): number {
+  const cells = oldPiers(w, planks)
+  for (const c of cells) {
+    for (let y = c.y - 2; y > 0 && w.getBlock(c.x, y, c.z) === planks; y--) w.setBlock(c.x, y, c.z, water)
+    w.setBlock(c.x, c.y - 1, c.z, deck)
+  }
+  return cells.length
+}
+
 /** Piers of plank blocks: decks in the sea's top layer, on posts of the same blocks (bridges have none). */
 export function oldPiers(w: Columns, planks: string): DeckCell[] {
   const decks: DeckCell[] = []

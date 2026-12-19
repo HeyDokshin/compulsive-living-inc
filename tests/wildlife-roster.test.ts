@@ -107,62 +107,29 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     expect(bugSlots.length).toBeGreaterThanOrEqual(bugs.length)
   })
 
-  it('traces one pilot fish and one pilot insect from model & availability through capture and museum display reload', () => {
-    const pilotFish = fish[0]!
-    const pilotBug = bugs[0]!
+  // A catch recorded, given to the museum and kept through a reload is played by the real plugins:
+  // tests/fishing-plugin.test.ts (the fish that bit is the one caught), tests/museum-plugin.test.ts
+  // (the journal through a save, gifts at the desk and their rewards through a reload).
 
-    // 1. Authored models exist and pilot fish produces a valid non-empty shadow silhouette.
-    const fishModel = modelMap.get(pilotFish.model ?? pilotFish.id)!
-    expect(fishModel).toBeDefined()
-    if (fishModel.layers) {
-      const shadow = outlineMesh(sideProfile(fishModel.layers), 1.3, 0.05)
-      expect(shadow.index.length).toBeGreaterThan(0)
+  it('lets every fish and insect be met: in each of its places there is a month, an hour and a weather for it', () => {
+    const hours = Array.from({ length: 48 }, (_, i) => i / 2)
+    for (const s of [...fish, ...bugs]) {
+      const habitat = { place: s.place ?? [], months: s.months ?? [], hours: s.hours, weather: s.weather ?? 'any', rarity: s.rarity ?? 1 }
+      expect(habitat.place.length, s.id).toBeGreaterThan(0)
+      for (const place of habitat.place) {
+        const met = Array.from({ length: 12 }, (_, month) => month).some((month) =>
+          hours.some((hour) => [false, true].some((raining) => isAvailable(habitat, { month, hour, raining, hemisphere: 'north' }, place))),
+        )
+        expect(met, `${s.id} in ${place}`).toBe(true)
+      }
     }
-    const bugRef = pilotBug.model ?? pilotBug.id
-    expect(modelMap.has(bugRef) || rigMap.has(bugRef)).toBe(true)
+  })
 
-    // 2. Both pilots are eligible in at least one valid month/hour/place.
-    const fishPlace = pilotFish.place?.[0]
-    const fishMonth = pilotFish.months?.[0] ?? 6
-    const fishHour = pilotFish.hours?.[0] ?? 12
-    expect(
-      isAvailable(
-        {
-          place: pilotFish.place ?? [],
-          months: pilotFish.months ?? [],
-          hours: pilotFish.hours,
-          weather: pilotFish.weather ?? 'any',
-          rarity: pilotFish.rarity ?? 1,
-        },
-        { month: fishMonth, hour: fishHour, raining: pilotFish.weather === 'rain', hemisphere: 'north' },
-        fishPlace,
-      ),
-    ).toBe(true)
-
-    const bugPlace = pilotBug.place?.[0]
-    const bugMonth = pilotBug.months?.[0] ?? 6
-    const bugHour = pilotBug.hours?.[0] ?? 12
-    expect(
-      isAvailable(
-        {
-          place: pilotBug.place ?? [],
-          months: pilotBug.months ?? [],
-          hours: pilotBug.hours,
-          weather: pilotBug.weather ?? 'any',
-          rarity: pilotBug.rarity ?? 1,
-        },
-        { month: bugMonth, hour: bugHour, raining: pilotBug.weather === 'rain', hemisphere: 'north' },
-        bugPlace,
-      ),
-    ).toBe(true)
-
-    // 3. Donation maps each pilot ID to a stable museum slot and persists across reload.
-    const donated = new Map<string, number>([
-      [pilotFish.id, 1],
-      [pilotBug.id, 1],
-    ])
-    const reloaded = new Map<string, number>(Object.entries(JSON.parse(JSON.stringify(Object.fromEntries(donated))) as Record<string, number>))
-    expect(reloaded.has(pilotFish.id)).toBe(true)
-    expect(reloaded.has(pilotBug.id)).toBe(true)
+  it('gives every fish a shadow in the water of its own outline', () => {
+    for (const f of fish) {
+      const layers = modelMap.get(f.model ?? f.id)?.layers
+      if (!layers) continue // a rig: drawn as it is
+      expect(outlineMesh(sideProfile(layers), 1.3, 0.05).index.length, f.id).toBeGreaterThan(0)
+    }
   })
 })

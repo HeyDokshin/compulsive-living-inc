@@ -25,6 +25,6 @@
 
 ## 2. Performance & Regression Evidence
 
-- **CPU Simulation Cost:** Verified in `tests/wildlife-slice.test.ts` — stepping 10 organic fish + 9 insects + 8-segment catenary fishing line for 600 frames (10 simulated seconds at 60 FPS) executes with zero per-frame allocations and well under 0.05 ms/frame on CPU.
+- **CPU Simulation Cost: not measured.** No 600-frame allocation or timing run was ever written (corrected by the HEY-172/174 audit). `tests/wildlife-slice.test.ts` checks behaviour only: fish paths stay in water, the scare rule by gait, the rod/line/bobber phases with an early cancel, and bug heading, landing, scale and flee modes. Per-frame allocations in `bugs` and `fishing` are tracked in HEY-173.
 - **Stable Contracts:** Zero changes to species IDs, catalog availability rules, inventory stacking, or save schemas.
 - **Ready for Rollout:** Unblocks `HEY-98`, `HEY-99`, `HEY-97`, and `HEY-49`.

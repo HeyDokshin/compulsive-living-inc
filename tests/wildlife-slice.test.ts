@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding } from '../src/plugins/bugs/behavior'
-import { bobberArcPosition, freshRodAnim, resetRodAnim, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from '../src/plugins/fishing/rodAnim'
+import {
+  bobberArcPosition,
+  freshRodAnim,
+  resetRodAnim,
+  RodConfig,
+  startCastAnim,
+  startReelAnim,
+  updateRodAnim,
+  writeFishingLine,
+} from '../src/plugins/fishing/rodAnim'
 import { pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from '../src/plugins/fishing/swim'
 
 describe('wildlife vertical-slice prototypes (HEY-118)', () => {
@@ -36,39 +45,40 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
   })
 
   it('synchronizes rod/line/bobber phases and resets cleanly on early cancel', () => {
+    const rod = RodConfig.parse({})
     const anim = freshRodAnim()
-    startCastAnim(anim)
+    startCastAnim(anim, rod)
     expect(anim.phase).toBe('casting')
 
     // Mid-cast bobber arcs above the straight line between rod tip and water.
     const tip = { x: 0, y: 2, z: 0 }
     const water = { x: 0, y: 1, z: 3 }
-    const mid = bobberArcPosition(tip, water, 0.5, 0)
+    const mid = bobberArcPosition(tip, water, 0.5, 0, rod)
     expect(mid.y).toBeGreaterThan(1.5)
 
     // Finish cast -> floating -> nibbling -> biting -> reeling -> idle.
-    updateRodAnim(anim, { hasCast: true, hasFish: false, biting: false, dip: 0 }, 0.35)
+    updateRodAnim(anim, { hasCast: true, hasFish: false, biting: false, dip: 0 }, 0.35, rod)
     expect(anim.phase).toBe('floating')
-    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: false, dip: 0.35 }, 0.1)
+    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: false, dip: 0.35 }, 0.1, rod)
     expect(anim.phase).toBe('nibbling')
-    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: true, dip: 1 }, 0.1)
+    updateRodAnim(anim, { hasCast: true, hasFish: true, biting: true, dip: 1 }, 0.1, rod)
     expect(anim.phase).toBe('biting')
     expect(anim.lineTension).toBeGreaterThan(0.75)
 
     // Catenary line writes finite coordinates into preallocated buffer.
     const buf = new Float32Array((8 + 1) * 3)
-    writeFishingLine(buf, 8, tip, water, anim.lineTension, 1.0)
+    writeFishingLine(buf, 8, tip, water, anim.lineTension, 1.0, rod)
     expect(buf[0]).toBe(0)
     expect(buf[buf.length - 1]).toBe(3)
     for (const v of buf) expect(Number.isFinite(v)).toBe(true)
 
     // Early cancel or reel resets cleanly to idle.
-    startReelAnim(anim)
-    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, 0.3)
+    startReelAnim(anim, rod)
+    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, 0.3, rod)
     expect(anim.phase).toBe('idle')
     expect(anim.lineTension).toBe(0)
 
-    startCastAnim(anim)
+    startCastAnim(anim, rod)
     resetRodAnim(anim)
     expect(anim.phase).toBe('idle')
   })

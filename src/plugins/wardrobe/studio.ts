@@ -29,8 +29,8 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
   const group = api.render.add(new T.Group())
   group.name = 'studio'
   group.visible = false
-  const lambert = (color: string, opts: { vertexColors?: boolean; side?: number } = {}) =>
-    api.render.stylize(new T.MeshLambertMaterial({ color, vertexColors: opts.vertexColors ?? false, side: (opts.side as never) ?? T.FrontSide }))
+  const lambert = (color: string, opts: { vertexColors?: boolean; side?: InstanceType<typeof T.MeshLambertMaterial>['side'] } = {}) =>
+    api.render.stylize(new T.MeshLambertMaterial({ color, vertexColors: opts.vertexColors ?? false, side: opts.side ?? T.FrontSide }))
 
   // the backdrop: half a cylinder behind the podium (away from the camera), sweeping into the floor
   const yaw = (STUDIO_YAW * Math.PI) / 180

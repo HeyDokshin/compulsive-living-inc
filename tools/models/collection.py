@@ -891,7 +891,7 @@ add_bug('expeditions:emerald_chafer', chafer(), {'a': '#3ac87a', 'b': '#228a52',
 
 
 # ---------------------------------------------------------------------------------------------
-# stage 32: 24 fish and 16 insects, each with its own outline (references: docs/22-species-references.md)
+# stage 32: 24 fish and 16 insects, each with its own outline (references: docs/24-species-references.md)
 
 def curve(points):
     """Piecewise-linear curve through (u, value) points."""

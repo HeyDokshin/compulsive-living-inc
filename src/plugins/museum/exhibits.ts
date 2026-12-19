@@ -20,6 +20,9 @@ export interface ThematicExhibitDef extends RegistryEntry {
   /** Catalog species on show, one per cell of the showcase; all of them donated completes it. */
   speciesIds: string[]
   reward: { bells: number }
+  /** A showcase of rarities: its species may be rare (the others hold common ones only, so anyone can
+   * complete them), its reward is bigger, and the hall's keepsake does not wait for it. */
+  rare: boolean
 }
 
 export const ThematicExhibitSchema = z.looseObject({
@@ -30,7 +33,14 @@ export const ThematicExhibitSchema = z.looseObject({
   curatorText: z.string(),
   speciesIds: z.array(z.string()).min(1),
   reward: z.object({ bells: z.number().int().min(0).default(0) }).default({ bells: 0 }),
+  rare: z.boolean().default(false),
 })
+
+/** A hall is done when every thematic exhibit in it is; rarity showcases are a bonus, not a requirement. */
+export function isHallDone(inHall: readonly ThematicExhibitDef[], isExhibitDone: (id: string) => boolean): boolean {
+  const required = inHall.filter((e) => !e.rare)
+  return required.length > 0 && required.every((e) => isExhibitDone(e.id))
+}
 
 export interface ExhibitRewardState {
   /** Exhibit ID → dayIndex when its completion reward was claimed. */

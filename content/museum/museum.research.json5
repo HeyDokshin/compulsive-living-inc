@@ -30,8 +30,9 @@
         {
           id: 'museum:q_tides_3',
           title: 'Заметки у прибоя',
-          description: 'Найдите полевую заметку в экспедиции.',
+          description: 'Найдите полевую заметку в Приливных пещерах.',
           event: 'expeditions:note',
+          filter: 'expeditions:caves',
           count: 1,
           reward: { bells: 120 },
         },
@@ -122,8 +123,9 @@
         {
           id: 'museum:q_canopy_3',
           title: 'Листок из гербария',
-          description: 'Прочитайте полевую заметку исследователя.',
+          description: 'Прочитайте полевую заметку исследователя в Саду у источника.',
           event: 'expeditions:note',
+          filter: 'expeditions:spring',
           count: 1,
           reward: { bells: 120 },
         },
@@ -214,8 +216,9 @@
         {
           id: 'museum:q_stone_3',
           title: 'Каменный дневник',
-          description: 'Найдите полевую заметку на экспедиционном островке.',
+          description: 'Найдите полевую заметку на Туманном мысу.',
           event: 'expeditions:note',
+          filter: 'expeditions:cape',
           count: 1,
           reward: { bells: 120 },
         },

@@ -27,6 +27,26 @@ describe('museum hall plan', () => {
     expect(plan.slots.fossil.length).toBeGreaterThanOrEqual(count('fossil'))
   })
 
+  it('every species that can be donated has a place: the island’s in the main hall, the islets’ in their showcases (HEY-160)', () => {
+    const read = (path: string) =>
+      (JSON5.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { entries: Array<{ id: string; kind: string; tags?: string[] }> }).entries
+    const all = ['collection', 'expeditions', 'minerals'].flatMap((d) => read(`../content/${d}/collection.species.json5`))
+    // the islets' species are tagged: the main hall leaves them out (museum config `hall.elsewhere`)
+    const islets = all.filter((s) => s.tags?.includes('expeditions:islet'))
+    const island = all.filter((s) => !islets.includes(s))
+    const plan = parseHall(hall.rows)
+    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const)
+      expect(plan.slots[kind].length, kind).toBeGreaterThanOrEqual(island.filter((s) => s.kind === kind).length)
+    const exhibits = (
+      JSON5.parse(readFileSync(new URL('../content/museum/museum.exhibits.json5', import.meta.url), 'utf8')) as {
+        entries: Array<{ hallId: string; speciesIds: string[] }>
+      }
+    ).entries
+    const shown = new Set(exhibits.filter((e) => e.hallId === 'museum:hall_expeditions').flatMap((e) => e.speciesIds))
+    expect(islets.length).toBeGreaterThan(0)
+    expect(islets.filter((s) => !shown.has(s.id)).map((s) => s.id)).toEqual([])
+  })
+
   it('finds the entrance, doors, desk and blocked cells', () => {
     const plan = parseHall(hall.rows)
     expect(plan.spawn).toEqual({ x: 16, z: 20.5 })
@@ -69,7 +89,7 @@ describe('interiors', () => {
   })
 })
 
-describe('museum living memory archive pilot (HEY-21)', async () => {
+describe('museum living memory archive (HEY-21, HEY-161)', async () => {
   const { ArchiveEntrySchema, claimArchiveReward, freshArchive, loadArchive, reconcileArchive, unlockForSpecies } =
     await import('../src/plugins/museum/archive')
 
@@ -83,7 +103,7 @@ describe('museum living memory archive pilot (HEY-21)', async () => {
     entries: Array<{ id: string; kind: string; place: string[] }>
   }
 
-  it('links the pilot archive entry to an existing expedition specimen and has an archive display slot', () => {
+  it('links every archive entry to an islet specimen, and has an archive showcase in the hall', () => {
     const entries = archiveFile.entries.map((e) => ArchiveEntrySchema.parse(e))
     expect(entries.length).toBeGreaterThanOrEqual(1)
     const pilot = entries.find((e) => e.id === 'museum:archive_tide_goby')
@@ -94,8 +114,14 @@ describe('museum living memory archive pilot (HEY-21)', async () => {
     expect(species).toBeDefined()
     expect(species!.place).toContain('expeditions:caves')
 
+    for (const e of entries)
+      expect(
+        expeditionSpecies.entries.some((s) => s.id === e.speciesId),
+        e.id,
+      ).toBe(true)
+    // the showcase holds the newest entries opened; the whole archive is read at the desk
     const plan = parseHall(layoutFile.entries.find((e) => e.id === 'museum:hall')!.rows)
-    expect(plan.slots.archive.length).toBeGreaterThanOrEqual(entries.length)
+    expect(plan.slots.archive.length).toBeGreaterThanOrEqual(1)
   })
 
   it('validates find -> donate -> display -> unlock -> claim, duplicate donation, old save, and reload without duplicate rewards', () => {
@@ -223,11 +249,12 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   ]
   const speciesById = new Map(allSpecies.map((s) => [s.id, s]))
 
-  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits and 12 thematic exhibit slots', () => {
+  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits, 12 thematic exhibit slots and 3 of rarities', () => {
     expect(EXTRA_HALLS.length).toBe(2)
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
-    expect(exhibits.length).toBe(12)
-    expect(new Set(exhibits.map((e) => e.id)).size).toBe(12)
+    expect(exhibits.filter((e) => !e.rare).length).toBe(12)
+    expect(exhibits.filter((e) => e.rare).length).toBe(3) // the islets' rarities (HEY-160)
+    expect(new Set(exhibits.map((e) => e.id)).size).toBe(15)
 
     for (const hall of EXTRA_HALLS) {
       const def = layoutFile.entries.find((e) => e.id === hall.id)
@@ -239,7 +266,9 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
       expect(plan.blocked.has(`${Math.floor(plan.spawn.x)},${Math.floor(plan.spawn.z)}`)).toBe(false)
 
       const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
-      expect(hallExhibits.length).toBe(6)
+      // 6 thematic exhibits per hall; the expedition hall adds 3 rarity showcases
+      expect(hallExhibits.filter((e) => !e.rare).length).toBe(6)
+      expect(hallExhibits.filter((e) => e.rare).length).toBe(hall.id === 'museum:hall_expeditions' ? 3 : 0)
       // a showcase per exhibit, a cell per species
       expect(plan.showcases.length).toBe(hallExhibits.length)
       for (const e of hallExhibits) expect(plan.showcases[e.slotIndex]?.length, e.id).toBe(e.speciesIds.length)
@@ -257,18 +286,21 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
     }
   })
 
-  it('ensures every exhibit can be completed with common reproducible species (rarity <= 2) and claims rewards once', () => {
+  it('ensures every exhibit but a showcase of rarities can be completed with common species (rarity <= 2) and claims rewards once', () => {
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
     let donated = new Set<string>()
     const state = freshExhibitState()
 
     for (const ex of exhibits) {
       donated = new Set() // (a species may be in two exhibits)
-      // Every species in the exhibit exists and is common (rarity <= 2)
+      // Every species in the exhibit exists and is common (rarity <= 2), but in a showcase of rarities
       for (const sid of ex.speciesIds) {
         const s = speciesById.get(sid)
         expect(s).toBeDefined()
-        expect(s!.rarity ?? 1).toBeLessThanOrEqual(2)
+        if (!ex.rare) expect(s!.rarity ?? 1, `${ex.id} ${sid}`).toBeLessThanOrEqual(2)
+        // ... and about most of the year: the hall's keepsake never waits for one season (HEY-161)
+        const months = (s as { months?: number[] }).months?.length ?? 12
+        if (!ex.rare) expect(months, `${ex.id} ${sid} months`).toBeGreaterThanOrEqual(6)
       }
       // Each gift goes on show beside the others; the last one completes the exhibit
       ex.speciesIds.forEach((sid, i) => {
@@ -329,6 +361,8 @@ describe('museum three research chains (HEY-37)', async () => {
 
   const none: ResearchFacts = { donated: [], arrived: [], notes: [], finished: [] }
   const gift = (id: string, kind: string) => ({ id, kind })
+  /** The first note read on an islet. */
+  const note = (islet: string) => ({ id: `expeditions:n_${islet}1`, place: `expeditions:${islet}` })
 
   it('plays a chain step by step, through a reload, and pays each reward once', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
@@ -340,7 +374,7 @@ describe('museum three research chains (HEY-37)', async () => {
     const facts: ResearchFacts = {
       donated: [gift('collection:crucian', 'fish')],
       arrived: ['expeditions:caves'],
-      notes: ['expeditions:n_caves1'],
+      notes: [note('caves')],
       finished: [],
     }
     expect(reconcileResearch(state, chains, facts, 1).map((s) => s.id)).toEqual(['museum:q_tides_1', 'museum:q_tides_2', 'museum:q_tides_3'])
@@ -366,6 +400,32 @@ describe('museum three research chains (HEY-37)', async () => {
     expect(claimResearchReward(state, chains, 'museum:q_tides_6', 4)).toEqual({ claimed: false, bells: 0 })
   })
 
+  it('completes each chain on its own: the second and the third need nothing of the others (HEY-37, HEY-161)', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    const [c1, c2, c3] = chains as [(typeof chains)[0], (typeof chains)[0], (typeof chains)[0]]
+    const facts = (kinds: string[], islet: string): ResearchFacts => ({
+      donated: kinds.flatMap((k) => [1, 2, 3].map((n) => gift(`x:${k}${n}`, k))),
+      arrived: [`expeditions:${islet}`],
+      notes: [note(islet)],
+      finished: [`expeditions:${islet}`],
+    })
+    const canopy = freshResearchState()
+    reconcileResearch(canopy, chains, facts(['bug'], 'spring'), 1)
+    expect([c1, c2, c3].map((c) => isChainComplete(canopy, c))).toEqual([false, true, false])
+    const stone = freshResearchState()
+    reconcileResearch(stone, chains, facts(['fossil', 'mineral'], 'cape'), 1)
+    expect([c1, c2, c3].map((c) => isChainComplete(stone, c))).toEqual([false, false, true])
+    // one note no longer opens the note step of every chain: only its own islet's
+    const one = freshResearchState()
+    const done = reconcileResearch(
+      one,
+      chains,
+      { ...facts(['fish', 'bug', 'fossil', 'mineral'], 'caves'), arrived: [...['caves', 'cape', 'spring'].map((p) => `expeditions:${p}`)] },
+      1,
+    )
+    expect(done.filter((s) => s.event === 'expeditions:note').map((s) => s.id)).toEqual(['museum:q_tides_3'])
+  })
+
   it('never gets stuck: an island that did it all before the chains existed has them all done', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
     const state = freshResearchState()
@@ -374,7 +434,12 @@ describe('museum three research chains (HEY-37)', async () => {
     reconcileResearch(
       state,
       chains,
-      { donated: kinds.flatMap((k) => [1, 2, 3].map((n) => gift(`x:${k}${n}`, k))), arrived: places, notes: ['expeditions:n_caves1'], finished: places },
+      {
+        donated: kinds.flatMap((k) => [1, 2, 3].map((n) => gift(`x:${k}${n}`, k))),
+        arrived: places,
+        notes: ['caves', 'cape', 'spring'].map(note),
+        finished: places,
+      },
       9,
     )
     for (const c of chains) expect(isChainComplete(state, c), c.id).toBe(true)
@@ -437,5 +502,16 @@ describe('museum keepsakes', async () => {
     const again = loadKeepsakes(JSON.parse(JSON.stringify(state)))
     expect(claimKeepsake(again, k, true, give, 3)).toBe('had')
     expect(given).toBe(1)
+  })
+
+  it('opens a hall keepsake on the thematic exhibits alone, not waiting for the rarity showcases', async () => {
+    const { isHallDone, ThematicExhibitSchema } = await import('../src/plugins/museum/exhibits')
+    const inHall = read<unknown>('museum.exhibits')
+      .map((e) => ThematicExhibitSchema.parse(e))
+      .filter((e) => e.hallId === 'museum:hall_expeditions')
+    expect(inHall.some((e) => e.rare)).toBe(true)
+    expect(isHallDone(inHall, (id) => !inHall.find((e) => e.id === id)!.rare)).toBe(true)
+    expect(isHallDone(inHall, (id) => id !== inHall.find((e) => !e.rare)!.id)).toBe(false)
+    expect(isHallDone([], () => true)).toBe(false)
   })
 })

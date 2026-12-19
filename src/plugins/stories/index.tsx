@@ -14,7 +14,21 @@ import { definePlugin, islandMap, PLACE_KINDS, PlaceFinder, signal, t, z, type E
 import type { ArcDef, Cell, ChapterDef, Reward, Saved } from './defs'
 import { Journal } from './journal'
 import { closingId, openingId, scenesOf } from './script'
-import { advance, begin, close, freshArc, loadArc, progressOf, talkedWith, waysDone, type ArcState, type Circumstances, type Ending, type Fit } from './story'
+import {
+  advance,
+  anyWayDone,
+  begin,
+  close,
+  freshArc,
+  loadArc,
+  progressOf,
+  talkedWith,
+  waysDone,
+  type ArcState,
+  type Circumstances,
+  type Ending,
+  type Fit,
+} from './story'
 import './strings'
 
 export type { ArcDef, ChapterDef } from './defs'
@@ -45,6 +59,12 @@ const Config = z.object({
   inviteNext: z.boolean().default(true).meta({ label: 'invite the next' }),
   /** Seconds between glints over a place one is looking for. */
   glint: z.number().min(0.5).max(10).default(2).meta({ step: 0.1 }),
+  /** Seconds between looks at whether one has come to a place. */
+  checkEvery: z.number().min(0.1).max(2).default(0.5).meta({ label: 'check every (s)', step: 0.1 }),
+  /** A place glints when one is closer than this (blocks). */
+  glintFrom: z.number().min(1).max(64).default(16).meta({ label: 'glint from', step: 1 }),
+  /** Seconds the map keeps who has a story to tell before it looks again (what one carries may change it). */
+  peopleEvery: z.number().min(0.1).max(5).default(0.5).meta({ label: 'map people every (s)', step: 0.1 }),
 })
 
 const RewardSchema = z.object({
@@ -85,7 +105,7 @@ export default definePlugin({
         keepsake: z.string(),
         recipe: z.string(),
         endings: z.object({ a: EndingSchema, b: EndingSchema }),
-      }) as never,
+      }),
     )
     const chapters = api.createRegistry<ChapterDef>(
       'stories:chapters',
@@ -126,7 +146,7 @@ export default definePlugin({
         }),
         letter: z.string(),
         reward: RewardSchema,
-      }) as never,
+      }),
     )
     api.components.define('storySpot', z.object({ arc: z.string() }))
     api.placement.mark('storySpot', 'building')
@@ -207,7 +227,14 @@ export default definePlugin({
     const have = (what: string): number => {
       const p = player()
       if (!p) return 0
-      return (inventory().of(p)?.slots ?? []).reduce((n, s) => n + (s && isOf(what, s.id) ? s.count : 0), 0)
+      const slots = inventory().of(p)?.slots
+      if (!slots) return 0
+      let n = 0
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i]
+        if (s && isOf(what, s.id)) n += s.count
+      }
+      return n
     }
     const take = (what: string, count: number) => {
       const p = player()
@@ -229,6 +256,36 @@ export default definePlugin({
     const done = (a: ArcDef): number[] => {
       const ch = current(a)
       return ch ? waysDone(peek(a) as ArcState, ch.task.ways, circumstances(a)) : []
+    }
+    /** `circumstances` for the per-frame check, reused: what it is about is `liveArc`. */
+    let liveArc: ArcDef | null = null
+    const live: Circumstances = {
+      hearts: 0,
+      have,
+      get neighbours() {
+        const villager = liveArc!.villager
+        const ids = bond().ids()
+        let n = 0
+        for (let i = 0; i < ids.length; i++) if (ids[i] !== villager) n++
+        return n
+      },
+      reachable: (place) => {
+        const a = liveArc!
+        if (place === 'spot') return !!state.value.spots[a.id]
+        const goals = state.value.goals[a.id]
+        if (goals) for (const i in goals) if (current(a)?.task.ways[+i]?.place === place) return true
+        return false
+      },
+    }
+    /** Is any way of the chapter done? (`done(a).length > 0` without making anything.) */
+    const anyDone = (a: ArcDef): boolean => {
+      const ch = current(a)
+      if (!ch) return false
+      liveArc = a
+      live.hearts = bond().get(a.villager)?.hearts ?? 0
+      const yes = anyWayDone(peek(a) as ArcState, ch.task.ways, live)
+      liveArc = null
+      return yes
     }
     const chime = (notes: number[]) =>
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
@@ -274,7 +331,10 @@ export default definePlugin({
       if (finder) return finder
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
       const spots = (c: 'tree' | 'flower') => [...api.entities.world.with(c, 'transform')].map((e) => e.transform)
-      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
+      const blocks = api.registry('blocks')
+      const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
+        blocks.isTagged(b, '#core:beach'),
+      )
       return (finder = new PlaceFinder(map, api.world.seed | 0, 1 + api.engineConfig.placement.edge))
     }
     // the island changes under our hands: looked at anew for each search
@@ -511,10 +571,10 @@ export default definePlugin({
       outdoors: true,
       run: ({ dt }) => {
         if ((wait -= dt) > 0) return
-        wait = 0.5
+        wait = cfg.checkEvery
         const p = player()?.transform
         if (!p) return
-        const glint = (shine -= 0.5) <= 0
+        const glint = (shine -= cfg.checkEvery) <= 0
         if (glint) shine = cfg.glint
         for (const a of order) {
           const goals = state.value.goals[a.id]
@@ -531,7 +591,7 @@ export default definePlugin({
               api.fx.burst('core:sparkle', { x: c.x + 0.5, y: p.y + 0.6, z: c.z + 0.5 })
               chime([67, 72])
               touch()
-            } else if (glint && d < 16) api.fx.burst('core:glint', { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z) + 0.8, z: c.z + 0.5 })
+            } else if (glint && d < cfg.glintFrom) api.fx.burst('core:glint', { x: c.x + 0.5, y: api.world.surfaceY(c.x, c.z) + 0.8, z: c.z + 0.5 })
           }
         }
       },
@@ -567,6 +627,7 @@ export default definePlugin({
       ),
     })
     const marks: Array<{ x: number; z: number }> = []
+    const markPool: Array<{ x: number; z: number }> = []
     try {
       api.registry('minimap:marks').register({
         id: 'stories:goals',
@@ -577,15 +638,26 @@ export default definePlugin({
         always: true,
         places: () => {
           marks.length = 0
-          for (const a of order) {
+          let n = 0
+          for (let k = 0; k < order.length; k++) {
+            const a = order[k]!
             const s = peek(a)
             const goals = state.value.goals[a.id]
-            if (s.started && goals) for (const i in goals) if (!s.progress[+i]) marks.push({ x: goals[i]!.x + 0.5, z: goals[i]!.z + 0.5 })
+            if (s.started && goals)
+              for (const i in goals)
+                if (!s.progress[+i]) {
+                  const m = (markPool[n++] ??= { x: 0, z: 0 })
+                  m.x = goals[i]!.x + 0.5
+                  m.z = goals[i]!.z + 0.5
+                  marks.push(m)
+                }
           }
           return marks
         },
       })
+      // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
       const people: Array<{ x: number; z: number }> = []
+      let peopleAt = -Infinity
       api.registry('minimap:marks').register({
         id: 'stories:people',
         color: '#f2b84a',
@@ -594,9 +666,13 @@ export default definePlugin({
         quiet: true,
         order: 6,
         places: () => {
+          const now = performance.now()
+          if (now - peopleAt < cfg.peopleEvery * 1000) return people
+          peopleAt = now
           people.length = 0
-          for (const a of order) {
-            if (over(a) || (peek(a).started && !done(a).length)) continue
+          for (let k = 0; k < order.length; k++) {
+            const a = order[k]!
+            if (over(a) || (peek(a).started && !anyDone(a))) continue
             const at = bond().get(a.villager) && bond().body(a.villager)?.transform
             if (at) people.push(at)
           }

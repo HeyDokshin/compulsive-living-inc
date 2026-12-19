@@ -13,6 +13,7 @@ import { DisposableStack } from '../util/disposables'
 import { createLogger } from '../util/log'
 import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { PluginApi } from './PluginApi'
+import type { Registries } from '../types'
 import type { PluginScope } from './PluginManager'
 
 const coverColor = new THREE.Color()
@@ -33,7 +34,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     engineConfig: game.engineConfig,
     testing: game.testing,
 
-    registry: (name) => game.registries.get<never>(name).view(owner, track) as never,
+    registry: <K extends keyof Registries & string>(name: K) => game.registries.get<Registries[K] & RegistryEntry>(name).view(owner, track),
     createRegistry: <T extends RegistryEntry>(name: string, schema?: ZodType<T>) => {
       if (!name.startsWith(owner + ':')) throw new Error(`Registry "${name}" must be namespaced "${owner}:…"`)
       return game.registries.create<T>(name, schema, owner).view(owner, track)
