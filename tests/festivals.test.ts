@@ -63,6 +63,10 @@ describe('festival arc', () => {
     expect(openActivities(order, s).map((a) => a.id)).toEqual(['x1'])
     expect(bump(order, s, 'catch', 1)).toBeNull()
     expect(s.progress.x1).toBe(1)
+    // …unless the plugin says the evening has not come
+    expect(bump(order, s, 'catch', 1, undefined, (x) => x.part !== 'evening')).toBeNull()
+    expect(bump(order, s, 'guest', 1, undefined, (x) => x.part !== 'evening')).toBeNull()
+    expect(s.progress).toEqual({ x1: 1 })
     expect(partDone(order, 'evening', s.done)).toBe(false)
     complete(s, step('b1'))
     expect(partDone(order, 'evening', s.done)).toBe(true) // without x1

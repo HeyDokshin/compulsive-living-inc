@@ -46,12 +46,12 @@ export const freshArc = (): ArcState => ({ year: 0, mode: null, done: [], progre
 const rank = (p: Part) => PARTS.indexOf(p)
 
 /** The arc's steps in the order they're played: by part (prep, evening, after), then by their order in it. */
-export function stepOrder(steps: readonly StepDef[], arc: string): StepDef[] {
+export function stepOrder<S extends StepDef>(steps: readonly S[], arc: string): S[] {
   return steps.filter((s) => s.arc === arc).sort((a, b) => rank(a.part) - rank(b.part) || a.order - b.order || (a.id < b.id ? -1 : 1))
 }
 
 /** The step to do now: the first required one not done (null: not begun, or all done). */
-export function activeStep(order: readonly StepDef[], s: Pick<ArcState, 'mode' | 'done'>): StepDef | null {
+export function activeStep<S extends StepDef>(order: readonly S[], s: Pick<ArcState, 'mode' | 'done'>): S | null {
   if (!s.mode) return null
   return order.find((x) => !x.optional && !s.done.includes(x.id)) ?? null
 }
@@ -61,7 +61,7 @@ export function activeStep(order: readonly StepDef[], s: Pick<ArcState, 'mode' |
  * part just played until the next one's first step is done (the evening's activities last until
  * the morning after, though its story is told).
  */
-export function openActivities(order: readonly StepDef[], s: Pick<ArcState, 'mode' | 'done'>): StepDef[] {
+export function openActivities<S extends StepDef>(order: readonly S[], s: Pick<ArcState, 'mode' | 'done'>): S[] {
   const active = activeStep(order, s)
   if (!active) return []
   const now = rank(active.part)
@@ -77,21 +77,23 @@ export function tracked(step: StepDef, s: Pick<ArcState, 'mode'>): { track: stri
 
 /**
  * Move on the active step, or else an open activity, that counts this (`track` and a matching
- * `params`). Returns the step when this finished it (the caller completes it).
+ * `params`) and may be done now (`open`: the plugin knows whether the evening has come). Returns
+ * the step when this finished it (the caller completes it).
  */
-export function bump(
-  order: readonly StepDef[],
+export function bump<S extends StepDef>(
+  order: readonly S[],
   s: ArcState,
   track: string,
   by: number,
   match: (params: Record<string, unknown>) => boolean = () => true,
-): StepDef | null {
+  open: (step: S) => boolean = () => true,
+): S | null {
   if (by <= 0) return null
   const active = activeStep(order, s)
   if (!active) return null
   for (const step of [active, ...openActivities(order, s)]) {
     const t = tracked(step, s)
-    if (t.track !== track || !match(t.params)) continue
+    if (t.track !== track || !open(step) || !match(t.params)) continue
     s.progress[step.id] = Math.min(t.count, (s.progress[step.id] ?? 0) + by)
     return s.progress[step.id]! >= t.count ? step : null
   }
