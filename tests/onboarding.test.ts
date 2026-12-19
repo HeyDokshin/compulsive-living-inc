@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { boatAt, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../src/plugins/onboarding/arrival'
+import { disembarkAt, disembarkSeconds, oarAim, oarPoint, type Disembark, type OarAim, type Step } from '../src/plugins/onboarding/ashore'
 import { findLanding, pierCells, pierPoint, type Cell } from '../src/plugins/onboarding/landing'
 
 /** A map from rows of text: `.` sea, `s` sand, `#` other land. */
@@ -122,5 +123,75 @@ describe('arrival', () => {
       const yaw = ((45 + q * 90) * Math.PI) / 180
       expect(quarterFacing(Math.atan2(-Math.sin(yaw), -Math.cos(yaw)))).toBe(q)
     }
+  })
+})
+
+describe('out of the boat', () => {
+  const d: Disembark = {
+    seat: { x: 0, y: 0.2, z: 0 },
+    way: [
+      { x: 0, y: 0.4, z: 0.2 },
+      { x: 0, y: 0.75, z: 0.6 },
+      { x: 0, y: 1, z: 1.8 },
+    ],
+    rise: 0.6,
+    pace: 1.5,
+    lift: 0.14,
+  }
+  const step: Step = { x: 0, y: 0, z: 0, walking: false, done: false }
+
+  it('gets up from the seat first, then walks, and ends standing on the pier', () => {
+    expect(disembarkAt(d, 0, step)).toMatchObject({ y: 0.2, z: 0, walking: false, done: false })
+    expect(disembarkAt(d, 0.3, step).walking).toBe(false)
+    expect(step.y).toBeGreaterThan(0.2)
+    expect(step.y).toBeLessThan(0.4)
+    expect(disembarkAt(d, 0.7, step).walking).toBe(true)
+    const all = disembarkSeconds(d)
+    expect(all).toBeCloseTo(0.6 + (0.4 + 1.2) / 1.5)
+    expect(disembarkAt(d, all + 0.01, step)).toEqual({ x: 0, y: 1, z: 1.8, walking: false, done: true })
+  })
+
+  it('never goes back, never jumps, and lifts the feet over each step', () => {
+    let last = disembarkAt(d, 0, { ...step })
+    let high = 0
+    for (let t = 0.02; t <= disembarkSeconds(d); t += 0.02) {
+      const now = disembarkAt(d, t, { ...step })
+      expect(now.z).toBeGreaterThanOrEqual(last.z - 1e-9)
+      expect(Math.hypot(now.z - last.z, now.y - last.y)).toBeLessThan(0.08)
+      high = Math.max(high, now.y)
+      last = now
+    }
+    // over the pier's edge, not through it
+    expect(high).toBeGreaterThan(1)
+  })
+})
+
+describe('the oars', () => {
+  const lock = { x: 0.78, y: 0.8, z: -0.66 }
+  const aim: OarAim = { yaw: 0, pitch: 0 }
+  const at = { x: 0, y: 0, z: 0 }
+
+  it('an oar goes through its rowlock, away from the hand on its grip', () => {
+    for (const side of [1, -1]) {
+      const l = { ...lock, x: side * lock.x }
+      const hand = { x: side * 0.2, y: 1, z: -0.9 }
+      oarAim(l, hand, side, aim)
+      // the grip's end of the line is where the hand is
+      const reach = Math.hypot(l.x - hand.x, l.y - hand.y, l.z - hand.z)
+      oarPoint(l, aim, side, -reach, at)
+      expect(at.x).toBeCloseTo(hand.x)
+      expect(at.y).toBeCloseTo(hand.y)
+      expect(at.z).toBeCloseTo(hand.z)
+      // the blade is outboard, lower than the rowlock (the hand is above it), and the other way along the boat
+      oarPoint(l, aim, side, 1.35, at)
+      expect(at.x * side).toBeGreaterThan(l.x * side)
+      expect(at.y).toBeLessThan(l.y)
+      expect(at.z).toBeGreaterThan(l.z)
+    }
+  })
+
+  it('hands pushed down lift the blades', () => {
+    oarAim(lock, { x: 0.2, y: 0.7, z: -0.66 }, 1, aim)
+    expect(oarPoint(lock, aim, 1, 1.35, at).y).toBeGreaterThan(lock.y)
   })
 })
