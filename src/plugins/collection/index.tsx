@@ -29,6 +29,8 @@ export interface SpeciesDef extends RegistryEntry {
   glow?: { color: string; size: number; pulse: boolean }
   /** Winged bugs (with a rig): 'flutter' — big slow beats (butterflies), 'buzz' — small fast ones. */
   flap: 'flutter' | 'buzz'
+  /** Bugs: how the body plan moves (the bugs plugin's `gaits`); by default told from the wings. */
+  gait?: 'butterfly' | 'moth' | 'bee' | 'dragonfly' | 'beetle' | 'hopper' | 'skater' | 'creeper'
 }
 
 export interface Catalog {
@@ -80,6 +82,7 @@ const SpeciesSchema = z
     size: z.number().int().min(1).max(6).default(2),
     glow: z.object({ color: z.string(), size: z.number().min(0.1).max(4).default(1), pulse: z.boolean().default(false) }).optional(),
     flap: z.enum(['flutter', 'buzz']).default('flutter'),
+    gait: z.enum(['butterfly', 'moth', 'bee', 'dragonfly', 'beetle', 'hopper', 'skater', 'creeper']).optional(),
   })
   .transform((s) => ({ ...s, model: s.model ?? s.id }))
 

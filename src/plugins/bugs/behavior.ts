@@ -32,6 +32,58 @@ export function bugFleeModeForPlace(place: string, canFly: boolean): BugFleeMode
   return 'skitter'
 }
 
+/**
+ * How a body plan moves (the `gaits` block of the bugs config holds one of these per gait): butterflies
+ * flap slow and deep and bob, dragonflies hover and dart on a fast shallow beat, beetles crawl in short
+ * runs with pauses, grasshoppers hop.
+ */
+export type BugGaitName = 'butterfly' | 'moth' | 'bee' | 'dragonfly' | 'beetle' | 'hopper' | 'skater' | 'creeper'
+
+export interface BugGait {
+  /** Multiplier on the plugin's fly speed (fliers) or crawl speed (crawlers). */
+  speed: number
+  /** Seconds it stays put between moves: a hover in the air, a pause on the ground. */
+  pauseMin: number
+  pauseMax: number
+  /** Wing beat in flight: speed (rad/s) and how far the wings swing (rad). */
+  wingRate: number
+  wingSwing: number
+  /** How far the wings stand open at rest (rad). */
+  wingRest: number
+  /** Bobbing in flight: height (blocks) and speed (rad/s). */
+  bob: number
+  bobRate: number
+  /** Body sway (rad): roll in flight, the rocking of a stride on the ground. */
+  lean: number
+  /** Height of a hop between two spots (blocks); 0 walks. */
+  hop: number
+}
+
+/** The gait of a species: its own, or by what it has — clapping wings, buzzing wings, none. */
+export function bugGaitFor(gait: BugGaitName | undefined, flap: 'flutter' | 'buzz', winged: boolean): BugGaitName {
+  return gait ?? (!winged ? 'beetle' : flap === 'buzz' ? 'bee' : 'butterfly')
+}
+
+/** Seconds of the next pause, from a random number in [0, 1). */
+export const bugPause = (g: BugGait, rand: number): number => g.pauseMin + rand * Math.max(0, g.pauseMax - g.pauseMin)
+
+/**
+ * Share of the full speed (0…1] on the way to a spot `left` blocks away, `since` seconds after setting off:
+ * eases in over `ramp` seconds and out over the last `arrive` blocks, so a dart neither jerks off nor stops dead.
+ */
+export function easeBugSpeed(left: number, since: number, arrive: number, ramp: number, floor: number): number {
+  const out = arrive > 0 ? Math.min(1, left / arrive) : 1
+  const into = ramp > 0 ? Math.min(1, since / ramp) : 1
+  return Math.max(floor, Math.min(out, into))
+}
+
+/** Height above the ground part-way through a hop of `total` blocks with `left` still to go: an arc, 0 at both ends. */
+export function bugHopHeight(left: number, total: number, hop: number): number {
+  if (hop <= 0 || total <= 1e-3) return 0
+  const k = Math.max(0, Math.min(1, 1 - left / total))
+  return hop * 4 * k * (1 - k)
+}
+
 export interface BugPosture {
   pitch: number
   roll: number
@@ -39,8 +91,15 @@ export interface BugPosture {
   wingAmp: number
 }
 
+/** How much faster the wings beat and the body shakes on the run. */
+const FLEE_RATE = 1.35
+/** Stride rocking of a crawler (rad/s) and the share of its sway that goes into pitch. */
+const STRIDE_RATE = 11
+const STRIDE_PITCH = 0.8
+
 /**
  * Compute smooth body pitch, roll, bob, and wing-beat amplitude for idle, crawl, flight, and flee states.
+ * `moving`: on its way somewhere (a crawler rocks only while it walks, a flier leans into a dart).
  * Writes into `out` (reused every frame by the plugin) and returns it.
  */
 export function computeBugPosture(
@@ -48,30 +107,33 @@ export function computeBugPosture(
   flying: boolean,
   fleeing: number,
   flap: 'flutter' | 'buzz',
+  gait: BugGait,
+  moving: boolean,
   t: number,
   out: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 },
 ): BugPosture {
   const buzz = flap === 'buzz'
-  if (fleeing > 0) {
-    out.pitch = flying ? -0.32 : -0.1
-    out.roll = Math.sin(t * 16) * (flying ? 0.24 : 0.08)
-    out.bobY = flying ? Math.sin(t * 14) * 0.04 : 0
-    out.wingAmp = flying ? (buzz ? 0.45 + 0.4 * Math.sin(t * 85) : 0.2 + 0.9 * Math.abs(Math.sin(t * 18))) : 0
-  } else if (flying) {
-    out.pitch = -0.14 + Math.sin(t * 4.2) * 0.06
-    out.roll = Math.sin(t * 3.1) * 0.14
-    out.bobY = Math.sin(t * 5.2) * 0.035
-    out.wingAmp = buzz ? 0.35 + 0.35 * Math.sin(t * 70) : 0.15 + 0.85 * Math.abs(Math.sin(t * 13))
-  } else if (place === 'trees') {
-    out.pitch = 0
-    out.roll = 0
-    out.bobY = Math.sin(t * 0.9) * 0.02
-    out.wingAmp = buzz ? 0 : 0.25 + 0.2 * Math.sin(t * 1.4)
-  } else {
-    out.pitch = Math.sin(t * 6.5) * 0.04
-    out.roll = Math.sin(t * 5.0) * 0.05
+  if (flying) {
+    const rate = gait.wingRate * (fleeing > 0 ? FLEE_RATE : 1)
+    // clapping wings open from nearly shut; buzzing wings blur about a half-open middle
+    out.wingAmp = buzz ? gait.wingSwing * (1 + Math.sin(t * rate)) : gait.wingRest * 0.5 + gait.wingSwing * Math.abs(Math.sin(t * rate))
+    const lean = gait.lean * (fleeing > 0 ? 2 : moving ? 1 : 0.4)
+    out.pitch = -lean + Math.sin(t * gait.bobRate * 0.8) * gait.lean * 0.4
+    out.roll = Math.sin(t * gait.bobRate * 0.6) * lean
+    // a second, slower wave keeps a butterfly's bobbing from looking like a metronome
+    out.bobY = Math.sin(t * gait.bobRate) * gait.bob + (buzz ? 0 : Math.sin(t * gait.bobRate * 0.37 + 1.3) * gait.bob * 0.6)
+  } else if (fleeing > 0) {
+    out.pitch = -gait.lean
+    out.roll = Math.sin(t * STRIDE_RATE * FLEE_RATE) * gait.lean * 1.5
     out.bobY = 0
-    out.wingAmp = buzz ? 0 : 0.35 + 0.3 * Math.sin(t * 1.7)
+    out.wingAmp = 0
+  } else {
+    const stride = moving ? Math.sin(t * STRIDE_RATE) * gait.lean : 0
+    out.pitch = place === 'trees' ? 0 : stride * STRIDE_PITCH
+    out.roll = place === 'trees' ? 0 : moving ? Math.cos(t * STRIDE_RATE) * gait.lean : 0
+    out.bobY = 0
+    // perched: clapping wings breathe slowly open and shut, buzzing wings fold
+    out.wingAmp = buzz ? 0 : gait.wingRest * (1 + 0.6 * Math.sin(t * 1.5))
   }
   return out
 }

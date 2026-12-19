@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScareBug, smoothBugHeading, stepSmoothLanding } from '../src/plugins/bugs/behavior'
+import {
+  bugFleeModeForPlace,
+  bugGaitFor,
+  bugHopHeight,
+  bugPause,
+  bugScaleForSpecies,
+  computeBugPosture,
+  easeBugSpeed,
+  shouldScareBug,
+  smoothBugHeading,
+  stepSmoothLanding,
+  type BugGait,
+} from '../src/plugins/bugs/behavior'
 import {
   bobberArcPosition,
   freshRodAnim,
@@ -11,6 +23,23 @@ import {
   writeFishingLine,
 } from '../src/plugins/fishing/rodAnim'
 import { pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from '../src/plugins/fishing/swim'
+
+const gait = (g: Partial<BugGait>): BugGait => ({
+  speed: 1,
+  pauseMin: 0,
+  pauseMax: 0,
+  wingRate: 0,
+  wingSwing: 0,
+  wingRest: 0,
+  bob: 0,
+  bobRate: 0,
+  lean: 0,
+  hop: 0,
+  ...g,
+})
+const BUTTERFLY = gait({ speed: 0.8, wingRate: 9, wingSwing: 1, wingRest: 0.4, bob: 0.07, bobRate: 4.6, lean: 0.14 })
+const DRAGONFLY = gait({ speed: 2.6, pauseMin: 0.7, pauseMax: 2, wingRate: 55, wingSwing: 0.16, bob: 0.012, bobRate: 3, lean: 0.07 })
+const BEETLE = gait({ pauseMin: 0.6, pauseMax: 2.6, lean: 0.05 })
 
 describe('wildlife vertical-slice prototypes (HEY-118)', () => {
   it('steers fish along curved water-safe paths and keeps fleeing fish inside water', () => {
@@ -99,7 +128,65 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
     expect(bugFleeModeForPlace('flowers', true)).toBe('takeoff')
     expect(bugFleeModeForPlace('ground', false)).toBe('skitter')
 
-    const flight = computeBugPosture('air', true, 0, 'flutter', 0.5)
+    const flight = computeBugPosture('air', true, 0, 'flutter', BUTTERFLY, true, 0.5)
     expect(flight.wingAmp).toBeGreaterThan(0)
+  })
+
+  it('moves each body plan its own way: deep slow flaps, a fast shallow beat, a crawl that rocks only while walking', () => {
+    const peak = (flap: 'flutter' | 'buzz', gait: BugGait) => {
+      let max = 0
+      let bob = 0
+      for (let t = 0; t < 4; t += 0.004) {
+        const p = computeBugPosture('air', true, 0, flap, gait, true, t)
+        max = Math.max(max, p.wingAmp)
+        bob = Math.max(bob, Math.abs(p.bobY))
+      }
+      return { max, bob }
+    }
+    const butterfly = peak('flutter', BUTTERFLY)
+    const dragonfly = peak('buzz', DRAGONFLY)
+    expect(butterfly.max).toBeGreaterThan(dragonfly.max * 2.5)
+    expect(butterfly.bob).toBeGreaterThan(dragonfly.bob * 3)
+    expect(DRAGONFLY.wingRate).toBeGreaterThan(BUTTERFLY.wingRate * 4)
+    // a hovering dragonfly holds level, a darting one leans into it
+    const hover = computeBugPosture('air', true, 0, 'buzz', DRAGONFLY, false, 0)
+    const dart = computeBugPosture('air', true, 0, 'buzz', DRAGONFLY, true, 0)
+    expect(Math.abs(dart.pitch)).toBeGreaterThan(Math.abs(hover.pitch))
+
+    // a beetle has no wing beat and no bob; it rocks while it walks and holds still in a pause
+    for (let t = 0.05; t < 2; t += 0.13) {
+      const still = computeBugPosture('ground', false, 0, 'flutter', BEETLE, false, t)
+      expect(still).toMatchObject({ pitch: 0, roll: 0, bobY: 0, wingAmp: 0 })
+    }
+    let rock = 0
+    for (let t = 0; t < 2; t += 0.01) rock = Math.max(rock, Math.abs(computeBugPosture('ground', false, 0, 'flutter', BEETLE, true, t).roll))
+    expect(rock).toBeGreaterThan(0.03)
+    // the posture is written into the object given (no allocation per frame)
+    const out = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 }
+    expect(computeBugPosture('air', true, 0, 'buzz', DRAGONFLY, true, 1, out)).toBe(out)
+  })
+
+  it('tells the gait from the species or its wings, pauses within the gait, eases a dart and arcs a hop', () => {
+    expect(bugGaitFor('dragonfly', 'buzz', true)).toBe('dragonfly')
+    expect(bugGaitFor(undefined, 'buzz', true)).toBe('bee')
+    expect(bugGaitFor(undefined, 'flutter', true)).toBe('butterfly')
+    expect(bugGaitFor(undefined, 'flutter', false)).toBe('beetle')
+
+    expect(bugPause(DRAGONFLY, 0)).toBe(DRAGONFLY.pauseMin)
+    expect(bugPause(DRAGONFLY, 0.999)).toBeLessThan(DRAGONFLY.pauseMax)
+    expect(bugPause(BUTTERFLY, 0.7)).toBe(0)
+
+    // slow off the mark, full speed mid-way, slow again on arrival, never below the floor
+    expect(easeBugSpeed(3, 0.05, 0.7, 0.25, 0.12)).toBeCloseTo(0.2)
+    expect(easeBugSpeed(3, 1, 0.7, 0.25, 0.12)).toBe(1)
+    expect(easeBugSpeed(0.35, 1, 0.7, 0.25, 0.12)).toBeCloseTo(0.5)
+    expect(easeBugSpeed(0, 0, 0.7, 0.25, 0.12)).toBe(0.12)
+    expect(easeBugSpeed(0.01, 1, 0, 0, 0.12)).toBe(1)
+
+    expect(bugHopHeight(2, 2, 0.4)).toBe(0)
+    expect(bugHopHeight(1, 2, 0.4)).toBeCloseTo(0.4)
+    expect(bugHopHeight(0, 2, 0.4)).toBe(0)
+    expect(bugHopHeight(1, 2, 0)).toBe(0)
+    expect(bugHopHeight(0, 0, 0.4)).toBe(0)
   })
 })

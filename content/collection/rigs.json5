@@ -25,20 +25,10 @@
     { name: 'wingL', model: 'collection:bumblebee_wing_l', pivot: [2.5, 0, 3.5], at: [0.0, 5, 0.0] },
     { name: 'wingR', model: 'collection:bumblebee_wing_r', pivot: [2.5, 0, -1.5], at: [0.0, 5, 0.0] },
   ] },
-  { id: 'collection:dragonfly', scale: 0.0625, parts: [
-    { name: 'body', model: 'collection:dragonfly_body', pivot: [7.0, 0, 1.5], at: [0.0, 0, 0.0] },
-    { name: 'wingL', model: 'collection:dragonfly_wing_l', pivot: [-1.0, 0, 6.5], at: [0.0, 2, 0.0] },
-    { name: 'wingR', model: 'collection:dragonfly_wing_r', pivot: [-1.0, 0, -0.5], at: [0.0, 2, 0.0] },
-  ] },
   { id: 'collection:red_dragonfly', scale: 0.0625, parts: [
     { name: 'body', model: 'collection:red_dragonfly_body', pivot: [7.0, 0, 1.5], at: [0.0, 0, 0.0] },
     { name: 'wingL', model: 'collection:red_dragonfly_wing_l', pivot: [-1.0, 0, 6.5], at: [0.0, 2, 0.0] },
     { name: 'wingR', model: 'collection:red_dragonfly_wing_r', pivot: [-1.0, 0, -0.5], at: [0.0, 2, 0.0] },
-  ] },
-  { id: 'collection:swallowtail', scale: 0.0625, parts: [
-    { name: 'body', model: 'collection:swallowtail_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
-    { name: 'wingL', model: 'collection:swallowtail_wing_l', pivot: [5.0, 0, 6.5], at: [0.0, 0, 0.0] },
-    { name: 'wingR', model: 'collection:swallowtail_wing_r', pivot: [5.0, 0, -0.5], at: [0.0, 0, 0.0] },
   ] },
   { id: 'collection:brimstone', scale: 0.0625, parts: [
     { name: 'body', model: 'collection:brimstone_body', pivot: [4.0, 0, 1.5], at: [0.0, 0, 0.0] },
@@ -119,5 +109,15 @@
     { name: 'body', model: 'collection:antlion_body', pivot: [8.5, 0, 3.5], at: [0.0, 0, 0.0] },
     { name: 'wingL', model: 'collection:antlion_wing_l', pivot: [6.5, 0, 9.5], at: [0.0, 1, 0.0] },
     { name: 'wingR', model: 'collection:antlion_wing_r', pivot: [6.5, 0, -0.5], at: [0.0, 1, 0.0] },
+  ] },
+  { id: 'collection:swallowtail', scale: 0.041666666666666664, parts: [
+    { name: 'body', model: 'collection:swallowtail_body', pivot: [6.0, 0, 2.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:swallowtail_wing_l', pivot: [8.0, 0, 11.5], at: [0.0, 0, 0.0] },
+    { name: 'wingR', model: 'collection:swallowtail_wing_r', pivot: [8.0, 0, -0.5], at: [0.0, 0, 0.0] },
+  ] },
+  { id: 'collection:dragonfly', scale: 0.041666666666666664, parts: [
+    { name: 'body', model: 'collection:dragonfly_body', pivot: [10.0, 0, 2.5], at: [0.0, 0, 0.0] },
+    { name: 'wingL', model: 'collection:dragonfly_wing_l', pivot: [-2.0, 0, 10.5], at: [0.0, 3, 0.0] },
+    { name: 'wingR', model: 'collection:dragonfly_wing_r', pivot: [-2.0, 0, -1.5], at: [0.0, 3, 0.0] },
   ] },
 ]

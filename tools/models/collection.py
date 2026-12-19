@@ -759,14 +759,16 @@ rigs = []
 WINGS = {'butterfly': set('abce'), 'glass': set('g')}
 
 
-def add_bug(name, g, pal, wings=None, glossy=True):
+def add_bug(name, g, pal, wings=None, glossy=True, scale=0.0625, rounding=None, gloss=None):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
-    so the bugs plugin can flap them (hinge along the body line z = 0)."""
+    so the bugs plugin can flap them (hinge along the body line z = 0).
+    scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (the benchmark bugs)."""
     mid = name if ':' in name else f'collection:{name}'
-    extra = {'round': {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
+    extra = {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
     if glossy:
         extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y') else 0.36) for k in pal}
-    models.append({**model(mid, g, pal), **extra})
+        extra['gloss'].update(gloss or {})
+    models.append({**model(mid, g, pal, scale), **extra})
     if not wings:
         return
     xs = [k[0] for k in g.v]; ys = [k[1] for k in g.v]; zs = [k[2] for k in g.v]
@@ -789,17 +791,15 @@ def add_bug(name, g, pal, wings=None, glossy=True):
         anchor = origin if pname == 'body' else hinge
         pivot = [round(anchor[i] - pmin[i], 3) for i in range(3)]
         at = [round(anchor[i] - origin[i], 3) for i in range(3)]
-        models.append({**model(part_id, pg, pal), **extra})
+        models.append({**model(part_id, pg, pal, scale), **extra})
         rig_parts.append({'name': pname, 'model': part_id, 'pivot': pivot, 'at': at})
-    rigs.append({'id': mid, 'scale': 0.0625, 'parts': rig_parts})
+    rigs.append({'id': mid, 'scale': scale, 'parts': rig_parts})
 
 add_bug('cabbage_white', butterfly(), {'a': '#fffef6', 'b': '#e8f0d8', 'c': '#54687a', 'k': '#5a5058'}, wings=WINGS['butterfly'])
 add_bug('peacock_eye', butterfly(eyespot=True), {'a': '#e85242', 'b': '#6e2e36', 'c': '#5ea4f5', 'e': '#ffe88a', 'k': '#48343a'}, wings=WINGS['butterfly'])
 add_bug('moth', butterfly(moth=True), {'a': '#e4cfb4', 'b': '#b49272', 'c': '#f2b880', 'k': '#7a6250'}, wings=WINGS['butterfly'])
 add_bug('winter_moth', butterfly(moth=True), {'a': '#f4f8ff', 'b': '#c2d8f0', 'c': '#94b8e4', 'k': '#7c8ca4'}, wings=WINGS['butterfly'])
 add_bug('bumblebee', bee(), {'a': '#ffda42', 'k': '#463834', 'g': '#f0f8ff'}, wings=WINGS['glass'])
-add_bug('ladybug', ladybug(), {'a': '#f54842', 'k': '#382c32', 'e': '#ffffff'})
-add_bug('dragonfly', dragonfly(), {'a': '#42c4e8', 'b': '#2e88b8', 'e': '#2a4a6a', 'g': '#e8f8ff'}, wings=WINGS['glass'])
 add_bug('red_dragonfly', dragonfly(), {'a': '#f46246', 'b': '#c43e32', 'e': '#5a2e30', 'g': '#fff4ec'}, wings=WINGS['glass'])
 add_bug('firefly', firefly(), {'k': '#4c4654', 'a': '#f4845a', 'y': '#f8ff92'})
 add_bug('cicada', cicada(), {'a': '#7eb862', 'b': '#547e42', 'e': '#e05846', 'g': '#eaf8f0'})
@@ -812,7 +812,6 @@ add_bug('ant', ant(), {'a': '#8c4a38', 'b': '#643226', 'e': '#c47458'})
 add_bug('snail', snail(), {'a': '#e8b478', 'c': '#bc8254', 'b': '#dcd4c4', 'e': '#4a3e3c'})
 
 # stage 16: more bugs
-add_bug('swallowtail', butterfly(eyespot=True), {'a': '#ffe86e', 'b': '#383440', 'c': '#64a8f8', 'e': '#f46c54', 'k': '#3c343e'}, wings=WINGS['butterfly'])
 add_bug('brimstone', butterfly(), {'a': '#f8f48e', 'b': '#e0dc6c', 'c': '#f4aa4e', 'k': '#6a6a42'}, wings=WINGS['butterfly'])
 add_bug('common_blue', butterfly(), {'a': '#7eb8ff', 'b': '#f6f8ff', 'c': '#5286ec', 'k': '#444662'}, wings=WINGS['butterfly'])
 add_bug('tortoiseshell', butterfly(eyespot=True), {'a': '#ff9642', 'b': '#382a32', 'c': '#ffe254', 'e': '#5a82f0', 'k': '#443236'}, wings=WINGS['butterfly'])
@@ -1265,6 +1264,136 @@ add_bug('dor_beetle', beetle(8, 7, 4, lambda x, y, z: 'c' if h01(x, y, z, 41) < 
 add_bug('earwig', earwig(), {'a': '#8c4a28', 'b': '#6a341e', 'c': '#d8a04e', 'p': '#c4742e', 'e': '#2a1c16'})
 add_bug('stick_insect', stick(), {'a': '#9cc468', 'b': '#78a04a', 'e': '#3a4424'})
 add_bug('diving_beetle', diver(), {'a': '#3e4a32', 'c': '#e8c04a', 'b': '#36402c', 'e': '#1c2018', 'l': '#b88c3a'})
+
+
+# --- batch 6: the insect benchmark (HEY-97 pilot): one butterfly, one beetle, one dragonfly --------------
+# Rules these three follow (docs/11-wildlife-vertical-slice.md, «Эталон насекомого»): a 1/24-block grid,
+# three body segments, eyes and feelers, legs only where they show, wings shaped and painted per species,
+# every pattern mirrored across the body line (z = 0).
+FINE = 1 / 24
+CRISP = {'subdiv': 2, 'smooth': 1, 'iso': 0.38}
+
+
+def in_poly(poly, px, pz):
+    inside = False
+    for i in range(len(poly)):
+        (x1, z1), (x2, z2) = poly[i], poly[(i + 1) % len(poly)]
+        if (z1 > pz) != (z2 > pz) and px < x1 + (pz - z1) / (z2 - z1) * (x2 - x1):
+            inside = not inside
+    return inside
+
+
+def mirror(g, x, y, z, c):
+    g.set(x, y, z, c)
+    g.set(x, y, -z, c)
+
+
+def swallowtail():
+    """Triangular forewings with dark bars, scalloped hindwings with a blue band, a red spot and tails."""
+    g = Grid()
+    fore = [(11.2, 0), (14.2, 10.4), (13.2, 12.2), (11.0, 12.0), (7.6, 8.2), (7.6, 0)]
+    hind = [(8.4, 0), (8.4, 7.2), (6.0, 8.6), (3.2, 7.4), (2.0, 4.6), (3.2, 1.6), (5.0, 0)]
+    cells = {}
+    for x in range(-2, 16):
+        for z in range(1, 13):
+            f, h = in_poly(fore, x + 0.5, z + 0.5), in_poly(hind, x + 0.5, z + 0.5)
+            if f or h:
+                cells[(x, z)] = f
+    for tail in ((2, 5), (1, 5), (0, 5), (-1, 5)):
+        cells[tail] = False
+    out = lambda x, z: z >= 1 and (x, z) not in cells
+    for (x, z), front in cells.items():
+        edge = any(out(x + dx, z + dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        near = any(out(x + dx, z + dz) for dx in range(-2, 3) for dz in range(-2, 3) if abs(dx) + abs(dz) <= 2)
+        if front:
+            lead = out(x + 1, z) or out(x + 2, z)  # along the leading edge
+            c = 'b' if edge else 'b' if lead and z in (3, 6, 9) else 'c' if near and not lead and (x + z) % 2 else 'b' if near and not lead else 'a'
+            if z == 1 and x <= 9:
+                c = 'b'  # the dusky wing base
+        else:
+            rear = x <= 5
+            c = 'b' if edge else 'r' if (x, z) in ((4, 1), (4, 2), (5, 1)) else 'u' if near and rear else 'b' if near else 'a'
+            if x <= 2 and z >= 5 and (x, z) not in ((2, 6),):
+                c = 'b'  # the tails
+        mirror(g, x, 2, z, c)
+    # the body rides on the wings: ringed abdomen, furry thorax a voxel wider, head with eyes, clubbed feelers
+    for x in range(1, 8):
+        g.set(x, 2, 0, 'k')
+        g.set(x, 3, 0, 'y' if x % 2 == 0 and x < 7 else 'k')
+    for x in range(8, 11):
+        g.set(x, 2, 0, 'k')
+        g.set(x, 3, 0, 'f')
+        mirror(g, x, 3, 1, 'y' if x < 10 else 'k')
+    g.set(11, 2, 0, 'k')
+    g.set(11, 3, 0, 'k')
+    mirror(g, 11, 3, 1, 'e')
+    for cell in ((12, 3, 1), (13, 3, 1), (14, 3, 2)):
+        mirror(g, *cell, 'k')
+    return g
+
+
+def ladybug7():
+    """A round red shell with seven mirrored spots, a narrow black shield with two pale marks, a small head, six legs."""
+    g = Grid()
+    spots = {(7, 0), (8, 0), (6, 2), (6, 3), (7, 2), (3, 1), (4, 1), (3, 2), (4, 2), (1, 2), (1, 3), (0, 2)}  # (x, |z|) columns
+    ellipsoid(g, 4.4, 1.5, 0.5, 4.5, 3.7, 4.4, lambda x, y, z: 'k' if (x, abs(z)) in spots else 'd' if z == 0 else 'a', only_top=True)
+    for z in range(-2, 3):
+        for y in (1, 2, 3):
+            if abs(z) == 2 and y == 3:
+                continue
+            g.set(9, y, z, 'w' if abs(z) == 2 and y == 2 else 'k')
+    for z in (-1, 0, 1):
+        g.set(10, 1, z, 'k')
+        g.set(10, 2, z, 'w' if z else 'k')
+    mirror(g, 11, 2, 1, 'l')
+    for x, reach in ((1, 5), (4, 5), (7, 4)):  # legs: out from under the rim, then down to the foot
+        mirror(g, x, 1, reach, 'l')
+        mirror(g, x, 0, reach, 'l')
+        mirror(g, x + (1 if x == 7 else -1 if x == 1 else 0), 0, reach + 1, 'l')
+    return g
+
+
+def darter():
+    """A long ringed abdomen, a stout thorax, a head that is mostly eyes, two pairs of narrow veined wings."""
+    g = Grid()
+    for x in range(-2, 12):
+        ring = x % 3 == 0
+        g.set(x, 2, 0, 'b' if ring else 'a')
+        if x >= 7:
+            g.set(x, 1, 0, 'b' if ring else 'w')
+    for x in range(12, 16):  # thorax: three wide, dark saddle on top
+        for z in (-1, 0, 1):
+            for y in (1, 2, 3):
+                if abs(z) == 1 and y == 3 and x in (12, 15):
+                    continue
+                g.set(x, y, z, 'b' if y == 3 and z == 0 else 'w' if y == 1 else 'a')
+    for y in (1, 2):  # head: a pale face between two big eyes that meet on top
+        g.set(16, y, 0, 'a')
+        g.set(17, y, 0, 'w')
+    for x in (16, 17):
+        for y in (2, 3):
+            mirror(g, x, y, 1, 'e')
+    mirror(g, 16, 2, 2, 'e')
+    g.set(16, 3, 0, 'e')
+    for x in (13, 14, 15):  # legs held in a basket under the thorax
+        mirror(g, x + 1, 0, 1, 'l')
+    # wings: the fore pair swept forward, the hind pair broader at the root; a darker leading vein and a mark near each tip
+    for z in range(2, 11):
+        for x, lead, root in ((14, 15, None), (11, 12, 10)):
+            if z < 10:
+                mirror(g, x, 3, z, 'g')
+            mirror(g, lead, 3, z, 'p' if z == 8 else 'v')
+            if root is not None and 3 <= z <= 6:
+                mirror(g, root, 3, z, 'g')
+    return g
+
+
+add_bug('swallowtail', swallowtail(), {'a': '#ffe45c', 'b': '#2e2a36', 'c': '#fff3a8', 'u': '#4f8ff2', 'r': '#f2553e', 'k': '#2c2832', 'y': '#f0cc4a', 'f': '#4a4038', 'e': '#7a4030'},
+        wings=set('abcur'), scale=FINE, rounding=CRISP)
+add_bug('ladybug', ladybug7(), {'a': '#f23c34', 'd': '#c92a2a', 'k': '#2a2228', 'w': '#fff6e8', 'l': '#3a2e30'},
+        scale=FINE, rounding=CRISP, gloss={'a': 0.7, 'd': 0.7, 'k': 0.6})
+add_bug('dragonfly', darter(), {'a': '#3cc2ea', 'b': '#1f6f9e', 'w': '#b8ecf6', 'e': '#1d8a74', 'l': '#22323e', 'g': '#e2f4fc', 'v': '#b4d8ec', 'p': '#4a6076'},
+        wings=set('gvp'), scale=FINE, rounding=CRISP, gloss={'e': 0.8})
 
 
 def dump(ms):
