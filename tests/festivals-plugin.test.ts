@@ -35,6 +35,7 @@ function game() {
   g.services['crafting:book'] = { learn: (id: string) => !!learned.push(id) }
   g.services['mail:box'] = { send: (l: (typeof letters)[number]) => void letters.push(l) }
   g.load(festivals as never)
+  g.registry('crafting:recipes').register({ id: 'fest:recipe', item: 'fest:garland' } as never, 'test')
   g.registry('festivals:arcs').register(
     {
       id: ARC,

@@ -1,7 +1,7 @@
 /** The festival journal: each festival's three parts, their steps with progress, and the evening's activities. */
 import { t, type Signal } from '@sdk'
 import { PARTS, activeStep, tracked, type ArcState } from './arc'
-import type { ArcDef, ArcStatus, FestStepDef, Saved } from './defs'
+import { titleKey, type ArcDef, type ArcStatus, type FestStepDef, type Saved } from './defs'
 
 interface Props {
   state: Signal<Saved>
@@ -46,7 +46,7 @@ function Arc({ def, s, ...props }: Props & { def: ArcDef; s: ArcState | undefine
       <div key={step.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', opacity: done ? 0.6 : 1 }}>
         <span style={{ width: '20px' }}>{done ? '✅' : step.optional ? '✨' : '▸'}</span>
         <div style={{ flex: 1, fontSize: '14px', fontWeight: done ? 500 : 700 }}>
-          {t(step.title, { count: need })}
+          {t(titleKey(step, st), { count: need })}
           {!done && need > 1 && bar(have / need)}
         </div>
         {!done && need > 1 && <span style={soft}>{t('fest.progress', { have, need })}</span>}

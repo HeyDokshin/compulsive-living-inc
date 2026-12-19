@@ -31,7 +31,7 @@ import {
   type ArcState,
   type Part,
 } from './arc'
-import { ArcSchema, StepSchema, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
+import { ArcSchema, StepSchema, titleKey, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
 import { Journal } from './journal'
 import './strings'
 
@@ -67,7 +67,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Праздники с историей: подготовка, вечер и послевкусие; пропущенный можно пройти по памяти',
   dependsOn: ['items', 'events'],
-  optionalDependsOn: ['scenes', 'economy', 'crafting', 'villagers', 'mail', 'daily', 'phone', 'decor', 'onboarding', 'museum'],
+  optionalDependsOn: ['scenes', 'economy', 'crafting', 'kitchen', 'villagers', 'mail', 'daily', 'phone', 'decor'],
 
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
@@ -107,9 +107,20 @@ export default definePlugin({
       return undefined
     }
     const items = api.registry('items')
-    const itemName = (id: string) => items.get(id)?.name ?? id
+    const itemName = (id: string) => t(items.get(id)?.name ?? id)
+    /** A recipe is the workbench's or the kitchen's: whichever has it teaches it. */
+    const bookOf = (recipe: string) => {
+      if (api.services.has('crafting:book') && api.registry('crafting:recipes').has(recipe)) return api.services.get('crafting:book')
+      if (api.services.has('kitchen:book') && api.registry('kitchen:dishes').has(recipe)) return api.services.get('kitchen:book')
+      return null
+    }
+    /** What a recipe makes: a decor piece, an item, or a dish (which is an item of the same id). */
+    const recipeName = (id: string) => {
+      const r = api.registry('crafting:recipes').get(id)
+      return r?.piece ? t(api.registry('decor:pieces').get(r.piece)?.name ?? r.piece) : itemName(r?.item ?? id)
+    }
     const pockets = () => api.services.get('items:inventory')
-    const stepTitle = (s: FestStepDef, st: ArcState) => t(s.title, { count: tracked(s, st).count })
+    const stepTitle = (s: FestStepDef, st: ArcState) => t(titleKey(s, st), { count: tracked(s, st).count })
 
     /** How the current or latest holding of the festival stands. */
     const statusOf = (def: ArcDef): ArcStatus => {
@@ -149,7 +160,7 @@ export default definePlugin({
     const rewardText = (r: Reward): string =>
       [
         ...(r.items ?? []).map((it) => `${itemName(it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
-        ...(r.recipes ?? []).map((id) => t('fest.reward.recipe', { name: itemName(api.registry('crafting:recipes').get(id)?.item ?? id) })),
+        ...(r.recipes ?? []).map((id) => t('fest.reward.recipe', { name: recipeName(id) })),
         ...(r.bells ? [t('fest.reward.bells', { n: r.bells.toLocaleString(t('fest.numLocale')) })] : []),
       ].join(', ')
     /** Pay a part's or an activity's reward, once. False: the pockets have no room for it, nothing was given or claimed. */
@@ -173,7 +184,7 @@ export default definePlugin({
       }
       api.time.claim(key)
       if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
-      if (r.recipes && api.services.has('crafting:book')) for (const id of r.recipes) api.services.get('crafting:book').learn(id)
+      for (const id of r.recipes ?? []) bookOf(id)?.learn(id)
       api.ui.notify(t('fest.reward', { what: rewardText(r) }), { icon: '🎁' })
       return true
     }
@@ -311,6 +322,15 @@ export default definePlugin({
       const s = arcState(def.id)
       if (def.intro && api.time.claim(claimKey(def, s.year, 'intro'))) queue(s, def.intro)
       trackArc(def, 'guest', 1)
+    })
+    // the neighbours have a word about a festival whose evening was played (their lines' `when.flag`)
+    api.hooks.tap('villagers:flags', (flags) => {
+      let out = flags
+      for (const def of defs) {
+        const s = state.value.arcs[def.id]
+        if (s?.mode && partDone(orderOf(def.id), 'evening', s.done)) out = [...out, `${def.id}_evening`]
+      }
+      return out
     })
     // at the guest: their words for the part being played, and a button to hand over what the step asks
     api.hooks.tap('events:greet', (line, { event }) => {

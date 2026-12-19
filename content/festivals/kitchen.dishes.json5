@@ -1,0 +1,8 @@
+// Dishes the festival guests teach (see content/kitchen/kitchen.dishes.json5 for the format): `learn: gift`,
+// named by a key of their own.
+{
+  entries: [
+    { id: 'festivals:spiced_tea', short: 'spiced_tea', name: 'fest.item.spiced_tea', kind: 'drink', ware: 'cup', f: '#c8743a', F: '#c8743a', learn: 'gift', seasons: ['winter'], price: 320,
+      ingredients: [{ tag: '#garden:flowers', count: 1 }, { tag: '#core:fruits', count: 1 }] },
+  ],
+}

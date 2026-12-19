@@ -1,0 +1,25 @@
+// Festival stories: the arc of a calendar event (`event`), in three parts — preparation (the guest comes
+// early), the evening (the days of the event) and the aftermath. Every text is a key (src/plugins/festivals/
+// strings.ts: ru and en). A part: `title`, `greet` (the guest's first words while it is played), `scene`
+// (played when its steps are done), `reward` (items, bells, recipes — of the workbench or the kitchen; paid
+// once) and `letter` (comes the morning after). `intro` plays when the guest is first talked to that year;
+// `memoryNote` is what the museum's keeper says of playing the festival from memory.
+[
+  {
+    id: 'festivals:winter_lights', event: 'events:winter_lights', name: 'fest.wl.name', intro: 'festivals:wl_intro', memoryNote: 'fest.wl.memory',
+    parts: {
+      prep: {
+        title: 'fest.wl.prep', greet: 'fest.wl.greet.prep', scene: 'festivals:wl_prep_done',
+        reward: { recipes: ['festivals:paper_lantern'], items: [{ item: 'festivals:garland_default', count: 1 }] },
+      },
+      evening: {
+        title: 'fest.wl.evening', greet: 'fest.wl.greet.evening',
+        reward: { items: [{ item: 'festivals:lights_lantern_default', count: 1 }, { item: 'festivals:snow_globe_default', count: 1 }] },
+      },
+      after: {
+        title: 'fest.wl.after',
+        letter: { from: 'fest.wl.pip', text: 'fest.wl.letter', gift: { item: 'festivals:pip_photo_default', count: 1 } },
+      },
+    },
+  },
+]

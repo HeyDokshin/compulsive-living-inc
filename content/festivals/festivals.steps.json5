@@ -1,0 +1,22 @@
+// Steps of the festival stories, played one at a time, part by part (prep → evening → after), by `order`.
+// track: deliver {tag | item, name: a text key} (handed to the guest) · craft {recipe} · talk (different
+// neighbours) · guest (talk to the guest) · visit {place} · light (lanterns lit) · catch (snow lights caught) ·
+// morning (a new day starts). `optional`: an activity of the evening — not needed for the story, open in the
+// evening's hours, with a `reward` of its own. `memory`: what replaces the step when the festival is played
+// from memory in the museum (`track`, `params`, `count`, `title`), where the plaza or the guest is needed.
+[
+  // --- «Зимние огни»: preparation
+  { id: 'festivals:wl_materials', arc: 'festivals:winter_lights', part: 'prep', order: 1, title: 'fest.wl.q.materials', track: 'deliver', params: { tag: '#core:wood', name: 'fest.wl.wood' }, count: 6 },
+  { id: 'festivals:wl_neighbours', arc: 'festivals:winter_lights', part: 'prep', order: 2, title: 'fest.wl.q.neighbours', track: 'talk', count: 3 },
+  // --- the evening
+  { id: 'festivals:wl_craft', arc: 'festivals:winter_lights', part: 'evening', order: 1, title: 'fest.wl.q.craft', track: 'craft', params: { recipe: 'festivals:paper_lantern' }, count: 1 },
+  {
+    id: 'festivals:wl_big_lantern', arc: 'festivals:winter_lights', part: 'evening', order: 2, title: 'fest.wl.q.big_lantern', track: 'guest', count: 1, scene: 'festivals:wl_lighting',
+    memory: { track: 'visit', params: { place: 'museum' }, count: 1, title: 'fest.wl.q.big_lantern.memory' },
+  },
+  // --- its activities
+  { id: 'festivals:wl_island_lights', arc: 'festivals:winter_lights', part: 'evening', order: 10, title: 'fest.wl.q.island_lights', track: 'light', count: 5, optional: true, reward: { recipes: ['festivals:spiced_tea'] } },
+  { id: 'festivals:wl_snow_lights', arc: 'festivals:winter_lights', part: 'evening', order: 11, title: 'fest.wl.q.snow_lights', track: 'catch', count: 12, optional: true, reward: { bells: 300 } },
+  // --- the aftermath: Pip's letter comes with the morning
+  { id: 'festivals:wl_letter', arc: 'festivals:winter_lights', part: 'after', order: 1, title: 'fest.wl.q.letter', track: 'morning', count: 1 },
+]

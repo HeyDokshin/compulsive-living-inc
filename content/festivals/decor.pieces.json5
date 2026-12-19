@@ -1,0 +1,17 @@
+// What the festival stories give (see content/decor/decor.pieces.json5 for the format). Names and
+// descriptions are text keys (src/plugins/festivals/strings.ts). `unique`: never sold, never in ordinary
+// letters. The paper lantern is made at the workbench once Pip has shared its recipe.
+{
+  entries: [
+    { id: 'festivals:paper_lantern', name: 'fest.item.paper_lantern', description: 'fest.item.paper_lantern.about', model: 'festivals:paper_lantern', price: 380, unique: true, blocker: false, layer: 'top', glow: { color: '#ffd27a', size: 2, y: 0.4 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:lights_lantern', name: 'fest.item.lights_lantern', description: 'fest.item.lights_lantern.about', model: 'festivals:lights_lantern', price: 1200, unique: true, round: 0.22, glow: { color: '#ffe08a', size: 2.6, y: 0.7 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:garland', name: 'fest.item.garland', description: 'fest.item.garland.about', model: 'festivals:garland', price: 900, unique: true, glow: { color: '#ffd27a', size: 2.4, y: 0.55 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:snow_globe', name: 'fest.item.snow_globe', description: 'fest.item.snow_globe.about', model: 'festivals:snow_globe', price: 800, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:pip_photo', name: 'fest.item.pip_photo', description: 'fest.item.pip_photo.about', model: 'festivals:pip_photo', price: 0, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+  ],
+}

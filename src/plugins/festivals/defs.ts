@@ -1,6 +1,6 @@
 /** A festival story's data shapes, the saved state and the service (shared by the plugin, its journal and its activities). */
 import { z, type RegistryEntry } from '@sdk'
-import type { ArcState, Part, StepDef } from './arc'
+import type { ArcState, Part, StepDef, Tracked } from './arc'
 
 export interface Reward {
   items?: Array<{ item: string; count: number }>
@@ -35,6 +35,8 @@ export interface ArcDef extends RegistryEntry {
 }
 export interface FestStepDef extends RegistryEntry, StepDef {
   title: string
+  /** From memory the step may be worded its own way (`title`). */
+  memory?: Tracked & { title?: string }
   scene?: string
   /** An activity's own reward (a story step's reward is its part's). */
   reward?: Reward
@@ -58,6 +60,9 @@ export interface FestivalArcs {
   /** Hand it over from the pockets; how many were taken. */
   deliver(arc: string): number
 }
+
+/** A step's words: its own for a festival played from memory, if it has them. */
+export const titleKey = (step: FestStepDef, s: Pick<ArcState, 'mode'>) => (s.mode === 'memory' && step.memory?.title) || step.title
 
 export interface Saved {
   arcs: Record<string, ArcState>
@@ -97,7 +102,7 @@ export const StepSchema = z.looseObject({
   title: z.string(),
   ...TrackedSchema,
   optional: z.boolean().optional(),
-  memory: z.object(TrackedSchema).optional(),
+  memory: z.object({ ...TrackedSchema, title: z.string().optional() }).optional(),
   scene: z.string().optional(),
   reward: RewardSchema.optional(),
 })
