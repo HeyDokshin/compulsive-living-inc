@@ -62,9 +62,9 @@ const all = <T>(name: string): T[] =>
       return Array.isArray(d) ? d : (d.entries ?? [])
     })
 
-describe('the shoreline trail as shipped', () => {
+describe.each(['projects:shore_trail', 'projects:stars', 'projects:greenhouse', 'projects:pier'])('%s as shipped', (project) => {
   const stages = all<StageRules & { project: string; order: number; build: string }>('projects.stages')
-    .filter((s) => s.project === 'projects:shore_trail')
+    .filter((s) => s.project === project)
     .sort((a, b) => a.order - b.order)
   it('has four stages, in the order they are built', () => {
     expect(stages.map((s) => s.build)).toEqual(['markers', 'deck', 'furnish', 'open'])
@@ -95,7 +95,7 @@ describe('the shoreline trail as shipped', () => {
 /** `s` sand, `x` sand with something on it, `#` grass, anything else water. */
 const shoreOf = (rows: string[]): Shore => {
   const at = (x: number, z: number) => rows[z]?.[x] ?? '~'
-  return { land: (x, z) => ('sx#'.includes(at(x, z)) ? 8 : null), sand: (x, z) => 'sx'.includes(at(x, z)), free: (x, z) => 's#'.includes(at(x, z)) }
+  return { land: (x, z) => ('sx#'.includes(at(x, z)) ? 8 : null), suitable: (x, z) => 'sx'.includes(at(x, z)), free: (x, z) => 's#'.includes(at(x, z)) }
 }
 const inRow = (r: { x: number; z: number }[]) => r.every((c, i) => !i || Math.abs(c.x - r[i - 1]!.x) + Math.abs(c.z - r[i - 1]!.z) === 1)
 
@@ -105,7 +105,7 @@ describe('the trail along the beach', () => {
     const r = planRoute(beach, [{ x: 0, z: 1 }], 8)
     expect(r).toHaveLength(8)
     expect(inRow(r)).toBe(true)
-    expect(r.every((c) => beach.sand(c.x, c.z) && beach.free(c.x, c.z))).toBe(true)
+    expect(r.every((c) => beach.suitable(c.x, c.z) && beach.free(c.x, c.z))).toBe(true)
     expect(planRoute(beach, [{ x: 0, z: 1 }], 8)).toEqual(r)
   })
   it('prefers a start with room for all of it, else takes the longest there is', () => {
@@ -137,13 +137,13 @@ describe('the trail along the beach', () => {
     ])
     expect(wide).toHaveLength(5)
     for (const z of [0, 1]) for (const x of [0, 1]) expect(wide).toContainEqual({ x, z })
-    const step: Shore = { land: (_x, z) => (z ? 9 : 8), sand: () => true, free: () => true }
+    const step: Shore = { land: (_x, z) => (z ? 9 : 8), suitable: () => true, free: () => true }
     expect(layable(wide, step).every((c) => c.z === 0)).toBe(true)
   })
   it('is laid all the same when its first cell was dug up, raised or flooded', () => {
     const route = Array.from({ length: 8 }, (_, x) => ({ x, z: 0 }))
     for (const first of [7, 9, null]) {
-      const dug: Shore = { land: (x) => (x ? 8 : first), sand: () => true, free: (x) => x > 0 || first === 9 }
+      const dug: Shore = { land: (x) => (x ? 8 : first), suitable: () => true, free: (x) => x > 0 || first === 9 }
       expect(layable(route, dug)).toEqual(route.slice(1))
     }
   })
@@ -156,7 +156,7 @@ describe('the trail along the beach', () => {
     expect(at(['xxx', 'sss', '~~~'], 1, 1)).toBe(false)
     expect(at(['xsx', 'xss', '~~~'], 1, 1)).toBe(false)
     // two high steps between its neighbours: no way round there
-    const hill: Shore = { land: (x, z) => (z === 2 ? null : z === 0 ? [7, 9, 9][x]! : 8), sand: () => true, free: () => true }
+    const hill: Shore = { land: (x, z) => (z === 2 ? null : z === 0 ? [7, 9, 9][x]! : 8), suitable: () => true, free: () => true }
     expect(keepsWay({ x: 1, z: 1 }, hill, 1)).toBe(false)
   })
   it('puts things beside the trail, where nothing stands', () => {

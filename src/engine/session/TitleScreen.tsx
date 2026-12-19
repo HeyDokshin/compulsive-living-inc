@@ -28,7 +28,7 @@ export function TitleScreen({ game }: { game: Game }) {
   const go = (v: typeof view) => () => (t.view.value = t.view.value === v ? 'main' : v)
 
   return (
-    <div class="cl-title">
+    <div class="cl-title" style={t.busy.value ? { backgroundColor: '#d9ede3' } : undefined}>
       <div class="cl-title-side">
         <h1 class="cl-title-logo">
           Compulsive
@@ -126,32 +126,37 @@ function NewIsland({ game, metas }: { game: Game; metas: SaveMeta[] }) {
   const value = (e: Event) => (e.target as HTMLInputElement).value
   return (
     <form
-      style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: 'min(380px, 84vw)' }}
+      class="cl-window-layout cl-title-form"
       onSubmit={(e) => {
         e.preventDefault()
         create()
       }}
     >
-      <Field label="Как назовём остров?">
-        <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
-      </Field>
-      <Field label="Как вас зовут?" hint="Так вас будут звать соседи.">
-        <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder="Ваше имя" onInput={(e) => setPlayer(value(e))} />
-      </Field>
-      <Field label="Сид" hint="Необязательно: одинаковый сид — одинаковый остров.">
-        <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
-      </Field>
-      {old && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
-          <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
-          <span>
-            <Button secondary onClick={() => void backup()}>
-              {tr('island.download')}
-            </Button>
-          </span>
-        </div>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+      <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <Field label="Как назовём остров?">
+          <input class="cl-input" maxLength={MAX_NAME} value={island} placeholder={DEFAULT_ISLAND} onInput={(e) => setIsland(value(e))} />
+        </Field>
+        <Field label="Как вас зовут?" hint="Так вас будут звать соседи.">
+          <input class="cl-input" maxLength={MAX_NAME} value={player} placeholder="Ваше имя" onInput={(e) => setPlayer(value(e))} />
+        </Field>
+        <details>
+          <summary tabIndex={0}>Дополнительные настройки</summary>
+          <Field label="Код острова" hint="Оставьте пустым для случайного острова. Тот же код создаёт остров той же формы.">
+            <input class="cl-input" maxLength={40} value={seed} placeholder="случайный" onInput={(e) => setSeed(value(e))} />
+          </Field>
+        </details>
+        {old && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#c96f4a', fontWeight: 700 }}>
+            <span>{sure ? tr('newIsland.sure', { name: old.name }) : tr('newIsland.replaces', { name: old.name })}</span>
+            <span>
+              <Button secondary onClick={() => void backup()}>
+                {tr('island.download')}
+              </Button>
+            </span>
+          </div>
+        )}
+      </div>
+      <div class="cl-window-actions" style={{ justifyContent: 'flex-end' }}>
         {sure && (
           <Button secondary onClick={() => setSure(false)}>
             Нет

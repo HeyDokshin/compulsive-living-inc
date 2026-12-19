@@ -6,6 +6,8 @@ import type { Accept, ProjectState } from './logic'
 interface Props {
   /** Read to follow every change. */
   state: Signal<Record<string, ProjectState>>
+  choices: ProjectDef[]
+  select: (p: ProjectDef) => void
   project: Signal<ProjectDef | null>
   stagesOf: (p: ProjectDef) => StageDef[]
   /** What the player has of this, in units. */
@@ -29,8 +31,22 @@ export function ProjectWindow(props: Props) {
   const now = stages[s.stage]
   return (
     <div style={{ ...column, gap: '14px', width: 'min(460px, 88vw)', maxHeight: '68vh', overflowY: 'auto' }}>
+      <div
+        role="tablist"
+        aria-label={t('pr.title')}
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))', gap: '6px' }}
+      >
+        {props.choices.map((choice) => {
+          const count = props.stagesOf(choice).length
+          const done = props.state.value[choice.id]?.shown ?? 0
+          return (
+            <ui.Button key={choice.id} tab secondary={choice.id !== p.id} onClick={() => props.select(choice)}>
+              {t(choice.title)} {done === count ? '✓' : `${done}/${count}`}
+            </ui.Button>
+          )
+        })}
+      </div>
       <div style={column}>
-        <div style={{ fontWeight: 800, fontSize: '18px' }}>{t(p.title)}</div>
         <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(p.about)}</div>
       </div>
       <ol style={{ ...column, gap: '4px', margin: 0, padding: 0, listStyle: 'none', fontSize: '14px' }}>
@@ -40,11 +56,12 @@ export function ProjectWindow(props: Props) {
           </li>
         ))}
       </ol>
-      {s.shown < s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.soon')}</div>}
+      {s.blocked && <div role="alert">{t(p.site?.kind === 'house' ? 'pr.greenhouse.space' : 'pr.space')}</div>}
+      {!s.blocked && s.shown < s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.soon')}</div>}
       {now ? (
         <Help {...props} def={p} stage={now} given={s.given} />
       ) : (
-        s.shown === s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.done')}</div>
+        !s.blocked && s.shown === s.stage && <div style={{ fontSize: '14px', fontWeight: 700 }}>{t('pr.done')}</div>
       )}
       {now && <div style={soft}>{t('pr.reward', { what: props.rewardText(p) })}</div>}
     </div>

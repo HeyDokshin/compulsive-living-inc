@@ -666,3 +666,16 @@ export function waterKindAt(t: Pick<TerrainData, 'land' | 'river'>, i: number): 
   if (r) return 'river'
   return t.land[i] ? 'pond' : 'sea' // water on land that wasn't carved (rare): treat as still water
 }
+
+/** Number of intervals on a tile edge abutting a finer offshore ring. */
+export function seaEdges(sx: number, sz: number, offset: number, step: number) {
+  return (ax: number, az: number, bx: number, bz: number) => {
+    const x = (ax + bx) * 0.5 - offset,
+      z = (az + bz) * 0.5 - offset
+    const radius = Math.max(-x, -z, x - sx, z - sz)
+    const r = Math.round(radius)
+    if (Math.abs(radius - r) > 1e-6) return 1
+    const fine = r === 1 ? step : r === 24 ? 1 : r === 64 ? 2 : r === 160 ? 4 : 0
+    return fine ? Math.max(1, Math.round((bx - ax + bz - az) / fine)) : 1
+  }
+}

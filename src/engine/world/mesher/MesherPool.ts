@@ -30,16 +30,8 @@ export class MesherPool {
         break
       }
       w.onmessage = (e: MessageEvent<MeshResponse>) => this.onResult(w, e.data)
-      w.onerror = (e) => {
-        console.error('[mesher] worker error', e.message)
-        // Fail its jobs so callers re-queue them instead of waiting forever.
-        for (const [id, p] of this.pending) {
-          if (p.worker !== w) continue
-          this.pending.delete(id)
-          p.reject(new Error(`mesher worker crashed: ${e.message}`))
-        }
-        this.busy.set(w, 0)
-      }
+      w.onerror = (e) => this.retire(w, new Error('mesher worker crashed: ' + e.message))
+      w.onmessageerror = () => this.retire(w, new Error('unreadable mesher response'))
       this.workers.push(w)
       this.busy.set(w, 0)
     }
@@ -61,7 +53,7 @@ export class MesherPool {
   mesh(input: MeshJobInput, version?: number, table?: BlockTable): Promise<MeshOutput> {
     if (!this.workers.length) {
       const resolved = input.table ? input : { ...input, table }
-      return Promise.resolve(runMeshJob(resolved as MeshJob))
+      return Promise.resolve().then(() => runMeshJob(resolved as MeshJob))
     }
     const id = this.nextId++
     let worker = this.workers[0]!
@@ -75,14 +67,35 @@ export class MesherPool {
       }
     }
     this.busy.set(worker, minBusy + 1)
-    if (version !== undefined && table && this.tableVer.get(worker) !== version) {
-      this.tableVer.set(worker, version)
-      worker.postMessage({ kind: 'table', table: cloneTable(table) } satisfies MeshRequest)
-    }
     return new Promise((resolve, reject) => {
       this.pending.set(id, { worker, resolve, reject })
-      worker.postMessage({ kind: 'mesh', id, input } satisfies MeshRequest, [input.vol.buffer as ArrayBuffer])
+      try {
+        if (version !== undefined && table && this.tableVer.get(worker) !== version) {
+          worker.postMessage({ kind: 'table', table: cloneTable(table) } satisfies MeshRequest)
+          this.tableVer.set(worker, version)
+        }
+        worker.postMessage({ kind: 'mesh', id, input } satisfies MeshRequest, [input.vol.buffer as ArrayBuffer])
+      } catch (e) {
+        this.retire(worker, e instanceof Error ? e : new Error(String(e)))
+      }
     })
+  }
+
+  /** Called only after the loading screen has measured a sustained lack of progress. */
+  recoverStalled(): void {
+    for (const worker of new Set([...this.pending.values()].map((job) => job.worker))) this.retire(worker, new Error('mesher worker stopped responding'))
+  }
+
+  private retire(worker: Worker, reason: Error) {
+    this.workers = this.workers.filter((w) => w !== worker)
+    this.busy.delete(worker)
+    this.tableVer.delete(worker)
+    worker.terminate()
+    for (const [id, p] of this.pending) {
+      if (p.worker !== worker) continue
+      this.pending.delete(id)
+      p.reject(reason)
+    }
   }
 
   dispose(): void {

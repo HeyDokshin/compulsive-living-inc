@@ -1,3 +1,4 @@
+import { waitForTerrain } from './render/ChunkRenderer'
 import JSON5 from 'json5'
 import { NOTICES_VERSION } from './ui/notices'
 import type { ZodType } from 'zod'
@@ -354,12 +355,9 @@ export class Game {
         }
       }
       this.events.emit('interior:changed', { id })
-      const until = performance.now() + c.maxWait * 1000
-      const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
-      while (this.renderer.chunks.pending > 0 && performance.now() < until) await frame()
-      // a couple of frames drawn with the meshes (shaders compiled) before the veil opens
-      await frame()
-      await frame()
+      if (!(await waitForTerrain(this.renderer.chunks, c.maxWait))) {
+        this.title.show('main', 'Не удалось подготовить поверхность. Нажмите «Продолжить», чтобы повторить попытку.')
+      }
     } finally {
       if (veiled) this.ui.unveil(c.veilOut * 1000)
       this.moving = false
@@ -677,8 +675,9 @@ export class Game {
         this.renderer.tintSeed = seed
         this.renderer.applyConfig()
       }
-      // Same size: old meshes stay visible until replaced. New size: start clean.
-      if (this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()
+      // A new session can have the same dimensions but entirely different terrain.
+      // Discard the old island and invalidate outstanding worker results.
+      if (this.sessions.switching || this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()
       chunkCount = this.world.island.chunks.length
       if (!this.camera.placed) this.camera.center()
       if (!this.sessions.switching) this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)

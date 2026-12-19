@@ -5,6 +5,12 @@
  */
 import { definePlugin, z } from '@sdk'
 
+declare module '@sdk' {
+  interface GameEvents {
+    'snow:roof': null | { x: number; z: number; w: number; d: number }
+  }
+}
+
 const Config = z.object({
   /** Cells beside a cleared one whose snow is nowhere thicker than this (blocks) are cleared with it. */
   rim: z.number().min(0).max(1).default(0.16).meta({ label: 'rim goes too', step: 0.01 }),
@@ -31,10 +37,19 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     let gone = new Uint8Array(0)
 
+    let combined = new Uint8Array(0)
+    let roof: { x: number; z: number; w: number; d: number } | null = null
+    const refresh = () => {
+      combined.set(gone)
+      if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.world.sizeX] = BARE
+      api.render.snowGoneChanged()
+    }
     const fresh = () => {
       const { sizeX, sizeZ } = api.world
       gone = new Uint8Array(sizeX * sizeZ)
-      api.render.setSnowGone({ sizeX, sizeZ, data: gone })
+      roof = null
+      combined = gone.slice()
+      api.render.setSnowGone({ sizeX, sizeZ, data: combined })
     }
     api.events.on('world:generated', fresh)
     if (api.world.sizeX) fresh()
@@ -50,7 +65,7 @@ export default definePlugin({
       load: (data) => {
         gone.fill(0)
         for (const [i, v] of data) if (i! < gone.length) gone[i!] = v!
-        api.render.snowGoneChanged()
+        refresh()
       },
     })
 
@@ -62,7 +77,7 @@ export default definePlugin({
       if (snow > 0 && more <= 0) return
       const by = snow > 0 ? Math.ceil((more / cfg.bury) * BARE) : BARE
       for (let i = 0; i < gone.length; i++) gone[i] = Math.max(0, gone[i]! - by)
-      api.render.snowGoneChanged()
+      refresh()
     })
 
     /** Any snow lies on the cell, be it the thinnest rim: the most of nine spots within it (blocks). */
@@ -74,6 +89,10 @@ export default definePlugin({
     const clear = (x: number, z: number) => {
       if (x >= 0 && z >= 0 && x < api.world.sizeX && z < api.world.sizeZ) gone[x + z * api.world.sizeX] = BARE
     }
+    api.events.on('snow:roof', (area) => {
+      roof = area
+      refresh()
+    })
     /** The ground drops away beside the cell (whose ground is at `y`). */
     const brink = (x: number, z: number, y: number) => {
       const low = (nx: number, nz: number) => api.world.surfaceY(nx, nz) < y
@@ -87,7 +106,7 @@ export default definePlugin({
       label: 'Расчистить снег',
       sound: 'core:dig',
       particles: 'core:dust',
-      when: (ctx) => api.interiors.outdoors && gone[ctx.x + ctx.z * api.world.sizeX] !== BARE && most(ctx.x, ctx.z) > 0,
+      when: (ctx) => api.interiors.outdoors && combined[ctx.x + ctx.z * api.world.sizeX] !== BARE && most(ctx.x, ctx.z) > 0,
       run: (ctx) => {
         // the thin rim around goes with it: no slivers are left to chase
         // and what hangs on the edge of a drop beside it slides off: it's hard to reach
@@ -99,7 +118,7 @@ export default definePlugin({
             if ((dx || dz) && (most(x, z) < cfg.rim || (cfg.edges && api.world.surfaceY(x, z) === y && brink(x, z, y)))) clear(x, z)
           }
         clear(ctx.x, ctx.z)
-        api.render.snowGoneChanged()
+        refresh()
       },
     })
     api.events.on('interaction:performed', ({ id, ctx }) => {
@@ -109,7 +128,7 @@ export default definePlugin({
         for (let x = Math.max(0, ctx.x - 1); x <= Math.min(sizeX - 1, ctx.x + 1); x++)
           gone[x + z * sizeX] = Math.max(gone[x + z * sizeX]!, Math.round(cfg.trodden * BARE))
       clear(ctx.x, ctx.z)
-      api.render.snowGoneChanged()
+      refresh()
     })
   },
 })

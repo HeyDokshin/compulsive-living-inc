@@ -177,7 +177,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       },
       blockSurface: (blockId, rects, y, opts) => {
         const block = game.blocks.get(blockId)
-        const mesh = game.renderer.createBlockSurface(blockId, rects, y, opts?.transparent ?? !!block?.transparent, opts?.cull, opts?.depth)
+        const mesh = game.renderer.createBlockSurface(blockId, rects, y, opts?.transparent ?? !!block?.transparent, opts?.cull, opts?.depth, opts?.edge)
         game.renderer.scene.add(mesh)
         track(() => {
           mesh.removeFromParent()

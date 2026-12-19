@@ -1,3 +1,4 @@
+import { shapeBed } from '../src/engine/render/surfaceGrid'
 import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../src/engine/world/land/contour'
 import { LAND_PAD, meshLand, type LandInput } from '../src/engine/world/land/landMesher'
@@ -338,6 +339,25 @@ describe('terraces', () => {
     expect(low.length).toBeGreaterThan(0)
     for (const v of high) expect(m.mat2![v * 2 + 1]!).toBeLessThan(0.5)
     for (const v of low) expect(m.mat2![v * 2 + 1]!).toBeGreaterThan(0.5)
+  })
+
+  it('joins the offshore bed to the submerged edge without a gap when the ground swells', () => {
+    const wavy = { ...land0, swell: 0.1, swellScale: 0.22 }
+    const island = meshLand(chunk(0, (_x, y) => (y < 4 ? SAND : y < 8 ? WATER : 0), wavy)).opaque
+    const pos = new Float32Array(3),
+      normal = new Float32Array(3)
+    let checked = 0
+    for (let v = 0; v < island.position.length; v += 3) {
+      if (island.position[v]! > 0.17) continue
+      pos.set([island.position[v]!, 4, island.position[v + 2]!])
+      shapeBed(pos, normal, 4, wavy.swell, wavy.swellScale)
+      expect(pos[1]).toBeCloseTo(island.position[v + 1]!, 5)
+      for (let c = 0; c < 3; c++) expect(normal[c]).toBeCloseTo(island.normal[v + c]!, 5)
+      shapeBed(pos, normal, 4, 0, wavy.swellScale)
+      expect(pos[1]).toBe(4)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(10)
   })
 
   it('run the swells of the ground through, the same either side of a chunk border', () => {

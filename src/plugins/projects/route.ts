@@ -1,5 +1,5 @@
 /**
- * Where a trail goes (pure, tested in tests/projects.test.ts): cells side by side over the free sand of
+ * Where a trail goes (pure, tested in tests/projects.test.ts): cells side by side on the chosen ground of
  * one beach, level all the way. The same island always gives the same trail; with little beach it is short.
  */
 import type { Cell } from './logic'
@@ -7,7 +7,7 @@ import type { Cell } from './logic'
 export interface Shore {
   /** Height one stands at; null: water or off the island. */
   land(x: number, z: number): number | null
-  sand(x: number, z: number): boolean
+  suitable(x: number, z: number): boolean
   free(x: number, z: number): boolean
 }
 
@@ -19,7 +19,7 @@ const AROUND = [
 ] as const
 
 const key = (x: number, z: number) => `${x},${z}`
-const open = (shore: Shore, x: number, z: number) => shore.land(x, z) !== null && shore.sand(x, z) && shore.free(x, z)
+const open = (shore: Shore, x: number, z: number) => shore.land(x, z) !== null && shore.suitable(x, z) && shore.free(x, z)
 
 /** The way from `start` to the furthest cell of its beach, at most `length` cells. `seen` collects the beach. */
 function wayFrom(shore: Shore, start: Cell, length: number, seen: Set<string>): Cell[] {
@@ -46,7 +46,7 @@ function wayFrom(shore: Shore, start: Cell, length: number, seen: Set<string>): 
 }
 
 /** Cells side by side along the beach, at one height. Empty: no beach at all. */
-export function planRoute(shore: Shore, starts: readonly Cell[], length: number): Cell[] {
+export function planRoute(shore: Shore, starts: Iterable<Cell>, length: number): Cell[] {
   let best: Cell[] = []
   // a beach looked over from one cell is hardly better from the next: each is tried once
   const seen = new Set<string>()
@@ -132,7 +132,7 @@ function levelOf(cells: readonly Cell[], shore: Shore): number | null {
   return best
 }
 
-/** Cells that can be laid now: still sand, at the trail's level, nothing put on them since. */
+/** Cells that can be laid now: still suitable, at the trail's level, nothing put on them since. */
 export const layable = (cells: readonly Cell[], shore: Shore): Cell[] => {
   const level = levelOf(cells, shore)
   return cells.filter((c) => open(shore, c.x, c.z) && shore.land(c.x, c.z) === level)

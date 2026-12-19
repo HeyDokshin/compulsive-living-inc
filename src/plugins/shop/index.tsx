@@ -273,7 +273,15 @@ export default definePlugin({
     // --- the stall -----------------------------------------------------------------------------
     const stalls = () => [...api.entities.world.with('shopStall', 'transform')]
     try {
-      api.registry('minimap:marks').register({ id: 'shop:stall', color: '#d9a23c', icon: '🛒', label: 'Лавка', order: 12, of: 'shopStall' })
+      api.registry('minimap:marks').register({
+        id: 'shop:stall',
+        color: '#d9a23c',
+        icon: '🛒',
+        label: 'Лавка Тоши',
+        order: 12,
+        of: 'shopStall',
+        always: () => api.services.has('onboarding:stage') && api.services.get('onboarding:stage').value === 'shop',
+      })
     } catch {
       // no map
     }

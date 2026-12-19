@@ -17,6 +17,8 @@ export interface CullView {
   /** Camera pitch (radians). */
   pitch: number
   curvature: number
+  /** Forward offset from the curvature origin to the camera focus. */
+  curveOffset?: number
   /** How far the camera stands from the focus: far things look smaller, so more of them fit. */
   dist?: number
   /** Extra world units around the picture (shadows of things just outside it). */
@@ -30,7 +32,8 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
   const fwd = dx * v.fx + dz * v.fz
   const right = dx * -v.fz + dz * v.fx
   const pad = r + v.margin
-  const drop = v.curvature * fwd * fwd
+  const fromCurveOrigin = fwd + (v.curveOffset ?? 0)
+  const drop = v.curvature * fromCurveOrigin * fromCurveOrigin
   const deep = fwd * Math.cos(v.pitch) - (y - v.y - drop) * Math.sin(v.pitch)
   const wider = v.dist && deep > 0 ? 1 + deep / v.dist : 1
   if (Math.abs(right) > v.halfW * wider + pad) return false

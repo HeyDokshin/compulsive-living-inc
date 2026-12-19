@@ -21,5 +21,53 @@
       id: 'projects:shore_open', project: 'projects:shore_trail', order: 4, title: 'pr.shore.open', build: 'open', scene: 'projects:shore_open', need: 30,
       accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 3 }, { do: 'talk', per: 1, worth: 10 }],
     },
+    {
+      id: 'projects:greenhouse_markers', project: 'projects:greenhouse', order: 1, title: 'pr.greenhouse.markers', build: 'markers', scene: 'projects:greenhouse_markers', need: 30,
+      accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:greenhouse_deck', project: 'projects:greenhouse', order: 2, title: 'pr.greenhouse.deck', build: 'deck', scene: 'projects:greenhouse_deck', need: 60,
+      accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:greenhouse_furnish', project: 'projects:greenhouse', order: 3, title: 'pr.greenhouse.furnish', build: 'furnish', scene: 'projects:greenhouse_furnish', need: 60,
+      accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:greenhouse_open', project: 'projects:greenhouse', order: 4, title: 'pr.greenhouse.open', build: 'open', scene: 'projects:greenhouse_open', need: 30,
+      accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:stars_markers', project: 'projects:stars', order: 1, title: 'pr.stars.markers', build: 'markers', scene: 'projects:stars_markers', need: 30,
+      accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:stars_deck', project: 'projects:stars', order: 2, title: 'pr.stars.deck', build: 'deck', scene: 'projects:stars_deck', need: 60,
+      accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:stars_furnish', project: 'projects:stars', order: 3, title: 'pr.stars.furnish', build: 'furnish', scene: 'projects:stars_furnish', need: 60,
+      accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:stars_open', project: 'projects:stars', order: 4, title: 'pr.stars.open', build: 'open', scene: 'projects:stars_open', need: 30,
+      accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:pier_markers', project: 'projects:pier', order: 1, title: 'pr.pier.markers', build: 'markers', scene: 'projects:pier_markers', need: 30,
+      accepts: [{ do: 'item', item: 'core:shell', per: 1, worth: 3 }, { do: 'item', item: 'core:wood', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
+    {
+      id: 'projects:pier_deck', project: 'projects:pier', order: 2, title: 'pr.pier.deck', build: 'deck', scene: 'projects:pier_deck', need: 60,
+      accepts: [{ do: 'item', item: 'core:wood', per: 1, worth: 3 }, { do: 'item', item: 'core:stone', per: 1, worth: 5 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:pier_furnish', project: 'projects:pier', order: 3, title: 'pr.pier.furnish', build: 'furnish', scene: 'projects:pier_furnish', need: 60,
+      accepts: [{ do: 'item', item: 'core:stick', per: 1, worth: 3 }, { do: 'item', item: 'nature:iron', per: 1, worth: 10 }, { do: 'bells', per: 100, worth: 3 }],
+    },
+    {
+      id: 'projects:pier_open', project: 'projects:pier', order: 4, title: 'pr.pier.open', build: 'open', scene: 'projects:pier_open', need: 30,
+      accepts: [{ do: 'item', item: 'core:stone', per: 1, worth: 3 }, { do: 'item', item: '#garden:wild', label: 'pr.flowers', per: 1, worth: 5 }, { do: 'talk', per: 1, worth: 10 }],
+    },
   ],
 }
