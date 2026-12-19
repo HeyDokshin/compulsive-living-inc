@@ -10,53 +10,11 @@ import json
 import math
 import os
 
+import insects
+from voxgrid import Grid, ellipsoid, h01
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'collection', 'models.json5')
-
-
-class Grid:
-    def __init__(self):
-        self.v = {}
-
-    def set(self, x, y, z, c):
-        self.v[(int(x), int(y), int(z))] = c
-
-    def get(self, x, y, z):
-        return self.v.get((int(x), int(y), int(z)))
-
-    def has(self, x, y, z):
-        return (int(x), int(y), int(z)) in self.v
-
-    def layers(self):
-        xs = [k[0] for k in self.v]
-        ys = [k[1] for k in self.v]
-        zs = [k[2] for k in self.v]
-        x0, x1, y0, y1, z0, z1 = min(xs), max(xs), min(ys), max(ys), min(zs), max(zs)
-        out = []
-        for y in range(y0, y1 + 1):
-            rows = []
-            for z in range(z0, z1 + 1):
-                rows.append(''.join(self.v.get((x, y, z), '.') for x in range(x0, x1 + 1)))
-            out.append(rows)
-        return out
-
-
-def h01(x, y, z, s=0):
-    """Deterministic hash → [0, 1)."""
-    n = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1442695041) & 0xFFFFFFFF
-    n = (n ^ (n >> 13)) * 1274126177 & 0xFFFFFFFF
-    return ((n ^ (n >> 16)) & 0xFFFF) / 65536
-
-
-def ellipsoid(g, cx, cy, cz, rx, ry, rz, color, only_top=False):
-    for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
-        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
-            if only_top and y + 0.5 < cy:
-                continue
-            for z in range(int(cz - rz) - 1, int(cz + rz) + 2):
-                d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rz) ** 2
-                if d <= 1:
-                    g.set(x, y, z, color(x, y, z) if callable(color) else color)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -161,53 +119,6 @@ def octopus():
 # ---------------------------------------------------------------------------------------------
 # Bugs
 
-def butterfly(eyespot=False, moth=False):
-    g = Grid()
-    # body along x
-    for x in range(1, 8):
-        g.set(x, 1, 0, 'k')
-    if moth:
-        for x in range(2, 7):
-            g.set(x, 2, 0, 'k')
-    g.set(8, 2, 0, 'k')
-    g.set(9, 3, -1, 'k')
-    g.set(9, 3, 1, 'k')
-    lobes = [(5.6, 3.6, 2.7, 3.2), (2.4, 3.0, 2.2, 2.6)]  # (cx, cz, rx, rz)
-    cells = set()
-    for side in (-1, 1):
-        for x in range(-1, 10):
-            for zz in range(1, 8):
-                for (cx, cz, rx, rz) in lobes:
-                    if ((x + 0.5 - cx) / rx) ** 2 + ((zz + 0.5 - cz) / rz) ** 2 <= 1:
-                        cells.add((x, zz * side))
-    for (x, z) in cells:
-        edge = any((x + dx, z + dz) not in cells and (z + dz) != 0 for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        c = 'b' if edge else 'a'
-        if eyespot:
-            d = math.hypot(x + 0.5 - 6.2, abs(z) + 0.5 - 4.0)
-            if d < 0.8:
-                c = 'e'
-            elif d < 1.7:
-                c = 'c'
-        elif not edge and h01(x, 0, abs(z), 5) < 0.1:
-            c = 'c'
-        y = 1 + (1 if abs(z) >= 4 else 0)
-        g.set(x, y, z, c)
-    return g
-
-
-def bee():
-    g = Grid()
-    ellipsoid(g, 4, 2.5, 3, 3.6, 2.4, 2.4, lambda x, y, z: 'k' if x in (1, 4) else 'a')
-    ellipsoid(g, 8, 2.5, 3, 1.3, 1.3, 1.3, 'k')
-    for x in (3, 4, 5):
-        g.set(x, 5, 1, 'g')
-        g.set(x, 5, 5, 'g')
-        g.set(x - 1, 5, 0, 'g')
-        g.set(x - 1, 5, 6, 'g')
-    return g
-
-
 def dome(L, T, H, color_fn, legs=True):
     g = Grid()
     ellipsoid(g, L / 2, 0.5, T / 2, L / 2, H, T / 2, color_fn, only_top=True)
@@ -239,43 +150,6 @@ def rhino():
     return g
 
 
-def dragonfly():
-    g = Grid()
-    for x in range(0, 10):
-        g.set(x, 1, 0, 'a' if x % 2 else 'b')
-    ellipsoid(g, 11, 1.5, 0.5, 1.6, 1.1, 1.1, 'a')
-    g.set(13, 2, -1, 'e')
-    g.set(13, 2, 1, 'e')
-    g.set(13, 1, 0, 'a')
-    for wx in (9, 11):
-        for z in range(1, 7):
-            for s in (-1, 1):
-                g.set(wx, 2, z * s, 'g')
-                if 2 <= z <= 5:
-                    g.set(wx + (1 if wx == 11 else -1), 2, z * s, 'g')
-    return g
-
-
-def firefly():
-    g = Grid()
-    ellipsoid(g, 3.5, 1.5, 1.5, 3, 1.4, 1.4, lambda x, y, z: 'y' if x <= 1 else ('a' if x >= 5 else 'k'))
-    g.set(7, 2, 1, 'a')
-    return g
-
-
-def cicada():
-    g = Grid()
-    ellipsoid(g, 4, 1.8, 2.5, 4, 1.8, 2.3, lambda x, y, z: 'b' if x >= 6 else 'a')
-    g.set(8, 2, 0, 'e')
-    g.set(8, 2, 4, 'e')
-    for x in range(-2, 7):
-        for z in (0, 1, 3, 4):
-            if x < 0 and z in (0, 4):
-                continue
-            g.set(x, 4, z, 'g')
-    return g
-
-
 def hopper():
     g = Grid()
     ellipsoid(g, 5, 2, 1.5, 5, 1.6, 1.4, lambda x, y, z: 'b' if y >= 3 else 'a')
@@ -299,18 +173,6 @@ def pillbug():
         return 'b' if x % 2 == 0 else 'a'
     g = dome(7, 5, 2.6, col)
     g.set(7, 0, 2, 'k')
-    return g
-
-
-def strider():
-    g = Grid()
-    for x in range(2, 7):
-        g.set(x, 1, 0, 'a')
-    g.set(7, 1, 0, 'b')
-    for (x0, dx, n) in [(6, 1, 3), (4, 0, 5), (3, -1, 6)]:
-        for s in (-1, 1):
-            for i in range(1, n + 1):
-                g.set(x0 + dx * i // 2, 0, s * i, 'b')
     return g
 
 
@@ -498,16 +360,6 @@ def squid():
     return g
 
 
-def stag():
-    g = dome(9, 6, 3.4, lambda x, y, z: 'c' if (y >= 3 and h01(x, y, z, 7) < 0.2) else 'a')
-    ellipsoid(g, 9.5, 1.5, 3, 1.5, 1.4, 1.9, 'b')
-    # antler-like jaws
-    for z, side in ((1, -1), (5, 1)):
-        for i, (x, dz) in enumerate([(10, 0), (11, 0), (12, side), (13, side), (13, 0)]):
-            g.set(x, 2, z + dz, 'b')
-    return g
-
-
 def chafer(spots=False):
     def col(x, y, z):
         if x >= 6:
@@ -518,72 +370,6 @@ def chafer(spots=False):
     g = dome(7, 6, 3.0, col)
     g.set(7, 1, 2, 'k')
     g.set(7, 1, 3, 'k')
-    return g
-
-
-def firebug():
-    def col(x, y, z):
-        if x >= 6:
-            return 'k'
-        if (x, z) in ((2, 1), (2, 4), (4, 2), (4, 3)) and y >= 1:
-            return 'k'
-        return 'a'
-    return dome(7, 5, 2.4, col)
-
-
-def mantis():
-    g = Grid()
-    for x in range(0, 9):
-        g.set(x, 2, 1, 'a' if x < 6 else 'b')
-    for y in range(2, 6):
-        g.set(9, y, 1, 'a')
-    ellipsoid(g, 9.5, 6.3, 1.5, 1.3, 1.0, 1.4, 'a')
-    g.set(10, 7, 0, 'e')
-    g.set(10, 7, 2, 'e')
-    # folded front legs
-    for (x, y) in [(10, 4), (11, 4), (11, 3), (10, 3)]:
-        g.set(x, y, 0, 'b')
-        g.set(x, y, 2, 'b')
-    for z in (-1, 3):
-        for (x, y) in [(3, 1), (2, 0), (6, 1), (7, 0)]:
-            g.set(x, y, z, 'b')
-    for x in range(1, 7):
-        g.set(x, 3, 0, 'g')
-        g.set(x, 3, 2, 'g')
-    return g
-
-
-def caterpillar():
-    g = Grid()
-    for i in range(6):
-        ellipsoid(g, 1.5 + i * 1.8, 1.6, 1.5, 1.2, 1.5, 1.4, 'a' if i % 2 else 'b')
-        g.set(1 + int(i * 1.8), 0, 1, 'k')
-    g.set(11, 2, 0, 'e')
-    g.set(11, 2, 2, 'e')
-    return g
-
-
-def spider():
-    g = Grid()
-    ellipsoid(g, 3, 2.5, 3.5, 2.8, 2.2, 2.6, lambda x, y, z: 'c' if (x == 3 or z == 3) and y >= 3 else 'a')
-    ellipsoid(g, 6.6, 2, 3.5, 1.4, 1.2, 1.4, 'b')
-    g.set(8, 2, 3, 'e')
-    g.set(8, 2, 4, 'e')
-    for i, x in enumerate((5, 6, 7, 8)):
-        for side in (-1, 1):
-            zc = 3.5 + side * 1.5
-            for k in range(1, 4):
-                g.set(x - 1 + (k if i >= 2 else -k + 1) // 2, max(0, 2 - k), zc + side * k, 'b')
-    return g
-
-
-def springtail():
-    g = Grid()
-    ellipsoid(g, 2.5, 1.2, 1, 2.5, 1.2, 1.1, 'a')
-    g.set(5, 1, 0, 'b')
-    g.set(5, 1, 1, 'b')
-    g.set(6, 2, 0, 'b')
-    g.set(6, 2, 1, 'b')
     return g
 
 
@@ -756,17 +542,20 @@ add_fish('clownfish', (8, 5, 3), '#ff8a2a', '#ffd0a0', '#ff8a2a', s='#ffffff', p
 models.append(model('collection:squid', squid(), {'b': '#f0c8c0', 'w': '#fbe8e4', 's': '#c87a6a', 'e': FISH_EYE}))
 
 rigs = []
-WINGS = {'butterfly': set('abce'), 'glass': set('g')}
 
 
-def add_bug(name, g, pal, wings=None, glossy=True):
+def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
-    so the bugs plugin can flap them (hinge along the body line z = 0)."""
+    so the bugs plugin can flap them (hinge along the body line z = 0).
+    scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (tools/models/insects.py)."""
     mid = name if ':' in name else f'collection:{name}'
-    extra = {'round': {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
-    if glossy:
-        extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y') else 0.36) for k in pal}
-    models.append({**model(mid, g, pal), **extra})
+    missing = set(g.v.values()) - set(pal)
+    if missing:
+        raise ValueError(f'{mid}: no colour for {sorted(missing)}')
+    extra = {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
+    extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y', 'G', 'V') else 0.36) for k in pal}
+    extra['gloss'].update(gloss or {})
+    models.append({**model(mid, g, pal, scale), **extra})
     if not wings:
         return
     xs = [k[0] for k in g.v]; ys = [k[1] for k in g.v]; zs = [k[2] for k in g.v]
@@ -789,46 +578,15 @@ def add_bug(name, g, pal, wings=None, glossy=True):
         anchor = origin if pname == 'body' else hinge
         pivot = [round(anchor[i] - pmin[i], 3) for i in range(3)]
         at = [round(anchor[i] - origin[i], 3) for i in range(3)]
-        models.append({**model(part_id, pg, pal), **extra})
+        models.append({**model(part_id, pg, pal, scale), **extra})
         rig_parts.append({'name': pname, 'model': part_id, 'pivot': pivot, 'at': at})
-    rigs.append({'id': mid, 'scale': 0.0625, 'parts': rig_parts})
+    rigs.append({'id': mid, 'scale': scale, 'parts': rig_parts})
 
-add_bug('cabbage_white', butterfly(), {'a': '#fffef6', 'b': '#e8f0d8', 'c': '#54687a', 'k': '#5a5058'}, wings=WINGS['butterfly'])
-add_bug('peacock_eye', butterfly(eyespot=True), {'a': '#e85242', 'b': '#6e2e36', 'c': '#5ea4f5', 'e': '#ffe88a', 'k': '#48343a'}, wings=WINGS['butterfly'])
-add_bug('moth', butterfly(moth=True), {'a': '#e4cfb4', 'b': '#b49272', 'c': '#f2b880', 'k': '#7a6250'}, wings=WINGS['butterfly'])
-add_bug('winter_moth', butterfly(moth=True), {'a': '#f4f8ff', 'b': '#c2d8f0', 'c': '#94b8e4', 'k': '#7c8ca4'}, wings=WINGS['butterfly'])
-add_bug('bumblebee', bee(), {'a': '#ffda42', 'k': '#463834', 'g': '#f0f8ff'}, wings=WINGS['glass'])
-add_bug('ladybug', ladybug(), {'a': '#f54842', 'k': '#382c32', 'e': '#ffffff'})
-add_bug('dragonfly', dragonfly(), {'a': '#42c4e8', 'b': '#2e88b8', 'e': '#2a4a6a', 'g': '#e8f8ff'}, wings=WINGS['glass'])
-add_bug('red_dragonfly', dragonfly(), {'a': '#f46246', 'b': '#c43e32', 'e': '#5a2e30', 'g': '#fff4ec'}, wings=WINGS['glass'])
-add_bug('firefly', firefly(), {'k': '#4c4654', 'a': '#f4845a', 'y': '#f8ff92'})
-add_bug('cicada', cicada(), {'a': '#7eb862', 'b': '#547e42', 'e': '#e05846', 'g': '#eaf8f0'})
-add_bug('rhino_beetle', rhino(), {'a': '#8a4c38', 'b': '#623428', 'c': '#c88c6c', 'k': '#4e2c22'})
-add_bug('grasshopper', hopper(), {'a': '#86dc64', 'b': '#5eb042', 'e': '#2e4624'})
-add_bug('cricket', hopper(), {'a': '#946848', 'b': '#6c4832', 'e': '#38261c'})
-add_bug('pill_bug', pillbug(), {'a': '#9ea4bc', 'b': '#7c829c', 'k': '#5a6078'})
-add_bug('pond_skater', strider(), {'a': '#647694', 'b': '#42526c'})
-add_bug('ant', ant(), {'a': '#8c4a38', 'b': '#643226', 'e': '#c47458'})
-add_bug('snail', snail(), {'a': '#e8b478', 'c': '#bc8254', 'b': '#dcd4c4', 'e': '#4a3e3c'})
 
-# stage 16: more bugs
-add_bug('swallowtail', butterfly(eyespot=True), {'a': '#ffe86e', 'b': '#383440', 'c': '#64a8f8', 'e': '#f46c54', 'k': '#3c343e'}, wings=WINGS['butterfly'])
-add_bug('brimstone', butterfly(), {'a': '#f8f48e', 'b': '#e0dc6c', 'c': '#f4aa4e', 'k': '#6a6a42'}, wings=WINGS['butterfly'])
-add_bug('common_blue', butterfly(), {'a': '#7eb8ff', 'b': '#f6f8ff', 'c': '#5286ec', 'k': '#444662'}, wings=WINGS['butterfly'])
-add_bug('tortoiseshell', butterfly(eyespot=True), {'a': '#ff9642', 'b': '#382a32', 'c': '#ffe254', 'e': '#5a82f0', 'k': '#443236'}, wings=WINGS['butterfly'])
-add_bug('hawk_moth', butterfly(moth=True), {'a': '#cab4c4', 'b': '#886c80', 'c': '#ff9eba', 'k': '#6a5464'}, wings=WINGS['butterfly'])
-add_bug('stag_beetle', stag(), {'a': '#7c4234', 'b': '#a85642', 'c': '#c47c62', 'k': '#4e2820'})
-add_bug('cockchafer', chafer(spots=True), {'a': '#c47848', 'b': '#583e34', 'c': '#fff8ee', 'k': '#422e26'})
-add_bug('rose_chafer', chafer(), {'a': '#44dc7a', 'b': '#2ea458', 'c': '#b8f8ce', 'k': '#225e36'})
-add_bug('firebug', firebug(), {'a': '#f44c42', 'k': '#342c30'})
-add_bug('locust', hopper(), {'a': '#d8c468', 'b': '#9e8c44', 'e': '#4c3824'})
-add_bug('mantis', mantis(), {'a': '#94e468', 'b': '#6ec046', 'e': '#344c22', 'g': '#ecfae0'})
-add_bug('wasp', bee(), {'a': '#ffe838', 'k': '#342c2e', 'g': '#f6faff'}, wings=WINGS['glass'])
-add_bug('honeybee', bee(), {'a': '#f4b042', 'k': '#5c3c28', 'g': '#f6faff'}, wings=WINGS['glass'])
-add_bug('damselfly', dragonfly(), {'a': '#428cf4', 'b': '#2a58b8', 'e': '#223862', 'g': '#dcf0ff'}, wings=WINGS['glass'])
-add_bug('caterpillar', caterpillar(), {'a': '#94e468', 'b': '#6ec446', 'k': '#485c34', 'e': '#2a3c1c'})
-add_bug('garden_spider', spider(), {'a': '#cc9656', 'b': '#926c40', 'c': '#fff6e4', 'e': '#342c2c'})
-add_bug('springtail', springtail(), {'a': '#7a94d8', 'b': '#546eb0'})
+# the insects of the collection: every family has its builder in insects.py; UPPERCASE palette characters are wings
+for name, grid, pal, options in insects.ROSTER:
+    wings = options.pop('wings', {k for k in pal if k.isupper()})
+    add_bug(name, grid, pal, wings=wings, scale=insects.FINE, rounding=insects.CRISP, **options)
 
 BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
 STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}
@@ -1086,185 +844,6 @@ add_shape('blue_tang', Shape(12, [(0, 0.9), (0.3, 2.9), (0.6, 3.3), (0.85, 2.2),
           .fin(2, [1] * 8, c='t').fin(2, [1] * 7, up=False, c='t').side(8, -1, 2).tail(3, 2.8).eye(10, 1, 'i'), '#2c62e0', '#4c80f0', '#ffd42e', '#2c62e0', k='#1c1e3a', i='#f4f6ff', t='#1e3ea0')
 add_shape('swordfish', Shape(19, [(0, 0.7), (0.5, 2), (0.8, 2.3), (1, 0.6)], [(0, 0.6), (0.5, 1.9), (0.8, 1.9), (1, 0.6)], 2)
           .fin(11, [2, 4, 5, 3], lean=0.7).fin(2, [1]).fin(4, [2, 2], up=False, lean=0.5).side(13, -1, 4).tail(4, 4.4, 'moon').eye(17, 0, 'g').put('d', *[(19 + i, 0, 0) for i in range(9)], *[(19 + i, 0, z) for i in range(3) for z in (-1, 1)]), '#6c7f9c', '#e6ebf0', '#3c4c6a', '#37476a', g='#3a78c0')
-
-
-# --- batch 4: wings --------------------------------------------------------------------------------
-def lepid(fore, hind, paint, body=(1, 8), thick=0, stripes=False, clubs=False):
-    """Wings from two ellipses a side (cx, cz, rx, rz, lean: how far they sweep back along z);
-    paint(x, |z|, edge, is the cell in the forewing) → palette character."""
-    g = Grid()
-    inside = lambda w, x, z: ((x + 0.5 - w[0] + w[4] * (z + 0.5)) / w[2]) ** 2 + ((z + 0.5 - w[1]) / w[3]) ** 2 <= 1
-    cells = {(x, z): inside(fore, x, z) for x in range(-8, 14) for z in range(1, 11) if inside(fore, x, z) or inside(hind, x, z)}
-    for (x, z), front in cells.items():
-        edge = any((x + dx, z + dz) not in cells and z + dz != 0 for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        for s in (-1, 1):
-            g.set(x, 2 if z >= 4 else 1, s * z, paint(x, z, edge, front))
-    for x in range(*body):
-        c = 'y' if stripes and x % 2 == 0 and x < body[1] - 3 else 'k'
-        g.set(x, 1, 0, c)
-        for k in range(1, thick + 1):
-            g.set(x, 1 + k, 0, c)
-    head = body[1]
-    g.set(head, 2, 0, 'k')
-    for s in (-1, 1):
-        g.set(head + 1, 3, s, 'k')
-        if clubs:
-            g.set(head + 2, 4, s * 2, 'k')
-    return g
-
-
-def put_all(g, c, *cells):
-    for cell in cells:
-        g.set(*cell, c)
-    return g
-
-
-FORE, HIND = (6.0, 4.0, 2.5, 4.0, 0), (2.4, 3.2, 2.5, 3.0, 0)
-LEPID = set('abcorsuw')
-
-add_bug('red_admiral', lepid(FORE, HIND, lambda x, z, edge, front: ('w' if z >= 6 and x >= 6 else 'r' if abs(x - 10 + z) <= 1 and 2 <= z <= 6 else 'a') if front else ('r' if edge and x <= 2 else 'a')),
-        {'a': '#342a2e', 'r': '#f4622c', 'w': '#ffffff', 'k': '#4a3c38'}, wings=LEPID)
-add_bug('mourning_cloak', lepid(FORE, HIND, lambda x, z, edge, front: 'b' if edge and (z >= 5 or x <= 1) else 'u' if (z in (5, 6) or x == 1) and (x + z) % 2 else 'a'),
-        {'a': '#6e2430', 'b': '#f8e8b0', 'u': '#5a8cf0', 'k': '#3e2428'}, wings=LEPID)
-add_bug('apollo', lepid((6.2, 4.4, 2.5, 4.4, 0), (2.2, 3.4, 2.6, 3.3, 0), lambda x, z, edge, front: ('s' if (x, z) in ((7, 3), (6, 3), (7, 5), (6, 6)) else 'b' if z >= 7 else 'a') if front else ('r' if (x, z) in ((2, 4), (1, 4), (2, 5), (1, 5)) else 's' if (x, z) in ((3, 4), (0, 4), (3, 2)) else 'a')),
-        {'a': '#fbfbf2', 'b': '#c4ccd0', 's': '#2e3036', 'r': '#f0382e', 'k': '#6a6660'}, wings=LEPID)
-add_bug('orange_tip', lepid((5.8, 3.6, 2.4, 3.6, 0), (2.5, 2.9, 2.3, 2.7, 0), lambda x, z, edge, front: ('s' if edge and z >= 6 else 'o' if z >= 4 else 'a') if front else ('b' if edge else 'a')),
-        {'a': '#ffffff', 'b': '#dfe8cc', 'o': '#ff9420', 's': '#5a4a44', 'k': '#5a5c60'}, wings=LEPID)
-add_bug('six_spot_burnet', lepid((5.0, 3.6, 1.9, 3.6, 0.75), (2.4, 2.2, 1.6, 2.1, 0.5), lambda x, z, edge, front: ('r' if z % 2 == 0 and not edge else 'a') if front else 'r', thick=1, clubs=True),
-        {'a': '#1f4a48', 'r': '#ee2c34', 'k': '#20282e'}, wings=LEPID)
-deaths_head = lepid((6.2, 5.2, 2.2, 5.2, 0.35), (2.4, 3.2, 2.0, 3.0, 0.2), lambda x, z, edge, front: ('b' if h01(x, 0, z, 37) < 0.3 else 'a') if front else ('a' if z == 3 or (edge and z >= 5) else 'o'), body=(-2, 8), thick=2, stripes=True)
-add_bug('deaths_head_moth', put_all(deaths_head, 'y', (5, 3, 0), (6, 3, 0), (6, 4, 0)), {'a': '#40302a', 'b': '#8a6a48', 'o': '#f2b434', 'y': '#f4d070', 'k': '#342a28'}, wings=LEPID)
-
-
-def lacewing(long=9, spots=False, abdomen=8):
-    """Slim body, two pairs of long oval wings meeting over the back, long feelers."""
-    g = Grid()
-    for x in range(-abdomen + 5, 7):
-        g.set(x, 1, 0, 'b' if x % 3 == 0 else 'a')
-    g.set(5, 2, 0, 'a')
-    g.set(7, 1, 0, 'a')
-    for s in (-1, 1):
-        g.set(7, 2, s, 'e')
-        for i in range(1, 4 if spots else 5):
-            g.set(7 + i, 2 + i // 3, s * (1 + i // 2), 'b')
-        if spots:
-            g.set(11, 3, s * 3, 'a')
-        for (x0, lean) in ((5, 0.35), (3, 0.7)):
-            for z in range(1, long):
-                half = 1.1 * math.sin(math.pi * min(1, (z + 1) / long)) + 0.3
-                for x in range(-9, 8):
-                    if abs(x - x0 + z * lean) <= half:
-                        g.set(x, 3 if x0 == 5 else 2, s * z, 's' if spots and (x * 3 + z * 2) % 7 == 0 else 'g')
-    return g
-
-
-def hoverfly():
-    """One pair of wings, a flat banded abdomen, big red-brown eyes."""
-    g = Grid()
-    for x in range(0, 6):
-        for z in (-1, 0, 1):
-            if x == 0 and z:
-                continue
-            g.set(x, 1, z, 'k' if x % 2 == 0 else 'a')
-            if 1 <= x <= 4 and z == 0:
-                g.set(x, 2, z, 'k' if x % 2 == 0 else 'a')
-    ellipsoid(g, 7, 2, 0.5, 1.4, 1.3, 1.4, 'b')
-    for z in (-1, 0, 1):
-        g.set(8, 2, z, 'e' if z else 'a')
-        g.set(8, 1, z, 'e' if z else 'a')
-    for s in (-1, 1):
-        for z in range(1, 6):
-            for x in range(6 - z // 2 - (1 if 2 <= z <= 4 else 0), 7 - z // 2):
-                g.set(x, 3, s * z, 'g')
-    return g
-
-
-add_bug('lacewing', lacewing(), {'a': '#9ee86a', 'b': '#7cc850', 'e': '#f4c83a', 'g': '#e4fbe0'}, wings=set('g'))
-add_bug('hoverfly', hoverfly(), {'a': '#ffb936', 'k': '#3a2e2a', 'b': '#8a7440', 'e': '#8c3226', 'g': '#eef4fa'}, wings=WINGS['glass'])
-add_bug('antlion', lacewing(long=10, spots=True, abdomen=10), {'a': '#8a7c6c', 'b': '#5c5048', 'e': '#2c2626', 'g': '#f0ece0', 's': '#8a7460'}, wings=set('gs'))
-
-
-# --- batch 5: shells, legs and feelers ---------------------------------------------------------------
-def beetle(L, T, H, paint, head=2, legs=2, leg='l', feelers=3):
-    """A shell (paint(x, y, z from the middle)), a head, six legs reaching `legs` out, feelers."""
-    g = Grid()
-    ellipsoid(g, L / 2, 1, 0.5, L / 2, H, T / 2, lambda x, y, z: paint(x, y, z), only_top=True)
-    top = max(1, int(H * 0.5))
-    ellipsoid(g, L + head / 2 - 0.3, 1.5, 0.5, head / 2 + 0.6, 1.1, T / 4 + 0.6, 'b')
-    for s in (-1, 1):
-        g.set(L + head - 1, 1 + top // 2, s, 'e')
-        for (x, lean) in ((int(L * 0.25), -1), (int(L * 0.55), 0), (int(L * 0.85), 1)):
-            edge = max([abs(z) for (xx, y, z) in g.v if xx == x and z * s >= 0] or [1])
-            for i in range(1, legs + 1):
-                g.set(x + lean * (i // 2), 1 if i == 1 else 0, s * (edge + i), leg)
-        for i in range(feelers):
-            g.set(L + head + i, 2 + i // 2, s * (1 + i // 2), leg)
-    return g
-
-
-def rosalia():
-    g = beetle(10, 4, 2.4, lambda x, y, z: 'k' if x in (2, 3, 6, 7) and abs(z) <= 1 or x == 9 else 'a', legs=3, feelers=0)
-    for s in (-1, 1):  # feelers longer than the body, banded, swept back
-        for i, (x, y, z) in enumerate([(12, 2, 2), (12, 3, 3), (11, 3, 4), (10, 3, 5), (9, 3, 5), (8, 3, 6), (7, 3, 6), (6, 3, 6), (5, 3, 7), (4, 3, 7), (3, 3, 7), (2, 3, 7)]):
-            g.set(x, y, s * z, 'k' if i % 3 == 2 else 'a')
-    return g
-
-
-def earwig():
-    g = Grid()
-    for x in range(0, 11):
-        for z in (-1, 0, 1):
-            if x in (0, 10) and z:
-                continue
-            g.set(x, 1, z, 'b' if x < 5 and x % 2 else ('c' if 6 <= x <= 8 else 'a'))
-            if 2 <= x <= 8 and z == 0:
-                g.set(x, 2, z, 'a')
-    for s in (-1, 1):
-        for (x, z) in [(-1, 1), (-2, 2), (-3, 2), (-4, 1)]:  # the pincers
-            g.set(x, 1, s * z, 'p')
-        g.set(10, 2, s, 'e')
-        for i in range(1, 5):
-            g.set(10 + i, 1 + i // 2, s * (1 + i // 3), 'c')
-        for x in (5, 7, 9):
-            g.set(x, 1, s * 2, 'c')
-            g.set(x, 0, s * 3, 'c')
-    return g
-
-
-def stick():
-    g = Grid()
-    for x in range(0, 18):
-        g.set(x, 2, 0, 'b' if x % 5 == 0 else 'a')
-    g.set(18, 3, 0, 'a')
-    for s in (-1, 1):
-        g.set(18, 3, s, 'e')
-        for (x, lean) in ((6, -1), (11, -1), (16, 1)):
-            for i in range(1, 6):
-                g.set(x + lean * (i // 2), (2, 3, 2, 1, 0)[i - 1], s * i, 'b')
-        g.set(19, 4, s, 'b')
-        g.set(20, 4, s, 'b')
-    return g
-
-
-def diver():
-    g = beetle(10, 7, 3, lambda x, y, z: 'c' if abs(z) >= 3 or y <= 1 and abs(z) >= 2 else 'a', head=2, legs=0, feelers=2)
-    for s in (-1, 1):  # the hind legs are oars
-        for i in range(1, 6):
-            g.set(4 - i // 2, 1, s * (3 + i), 'l')
-            if i >= 3:
-                g.set(3 - i // 2, 1, s * (3 + i), 'l')
-        for (x, z) in ((7, 3), (8, 4), (9, 5)):
-            g.set(x, 1, s * z, 'l')
-    return g
-
-
-add_bug('rosalia_longicorn', rosalia(), {'a': '#8cb4d8', 'b': '#6c94bc', 'k': '#20242e', 'e': '#20242e', 'l': '#7aa2c8'})
-add_bug('golden_ground_beetle', beetle(10, 5, 3, lambda x, y, z: 'd' if abs(z) == 1 and x < 8 else 'c' if x >= 8 else 'a', legs=3), {'a': '#5cc83e', 'd': '#2e8a34', 'c': '#d89a3a', 'b': '#b8803a', 'e': '#2a2a22', 'l': '#e0683a'})
-add_bug('tiger_beetle', put_all(beetle(8, 5, 2.4, lambda x, y, z: 's' if (x, abs(z)) in ((2, 1), (4, 2), (6, 2), (1, 1)) else 'a', head=3, legs=4), 'j', (12, 1, -1), (12, 1, 1), (12, 1, 0)), {'a': '#2eb858', 's': '#fff6d8', 'b': '#2a9a5c', 'e': '#2c2424', 'l': '#c0643c', 'j': '#f4ead0'})
-add_bug('dor_beetle', beetle(8, 7, 4, lambda x, y, z: 'c' if h01(x, y, z, 41) < 0.12 else 'd' if z % 2 and x < 6 else 'a', legs=2, feelers=1), {'a': '#2b2e40', 'd': '#1d1f2c', 'c': '#5a64a8', 'b': '#242634', 'e': '#12131c', 'l': '#2e2c44'})
-add_bug('earwig', earwig(), {'a': '#8c4a28', 'b': '#6a341e', 'c': '#d8a04e', 'p': '#c4742e', 'e': '#2a1c16'})
-add_bug('stick_insect', stick(), {'a': '#9cc468', 'b': '#78a04a', 'e': '#3a4424'})
-add_bug('diving_beetle', diver(), {'a': '#3e4a32', 'c': '#e8c04a', 'b': '#36402c', 'e': '#1c2018', 'l': '#b88c3a'})
 
 
 def dump(ms):
