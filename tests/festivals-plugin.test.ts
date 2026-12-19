@@ -8,9 +8,10 @@ import festivals from '../src/plugins/festivals'
 import type { FestivalArcs } from '../src/plugins/festivals/defs'
 import items from '../src/plugins/items'
 import type { Entity } from '../src/sdk'
-import { fakeGame } from './helpers/fakeApi'
+import { fakeGame, STAND } from './helpers/fakeApi'
 
 type Saver = { version: number; save(): unknown; load(d: unknown): void }
+type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Choice = { id: string; label: string; run(): string | void }
 
 const ARC = 'festivals:test'
@@ -20,12 +21,15 @@ const part = (title: string, more: object = {}) => ({ title, ...more })
 function game() {
   const g = fakeGame()
   const savers: Saver[] = []
+  const systems: System[] = []
   const calendar = { phase: null as 'prep' | 'on' | null, year: 2026 }
   const wallet = { bells: 0, add: (n: number) => void (wallet.bells += n) }
   const learned: string[] = []
   const letters: Array<{ from: string; gift?: { item: string; count: number } }> = []
   Object.assign(g.api, {
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
+    systems: { add: (s: System) => void systems.push(s) },
+    placement: { find: (near: { x: number; z: number }) => ({ x: Math.floor(near.x), z: Math.floor(near.z), y: STAND }) },
     config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
   })
   g.items({ id: 'core:wood', tags: ['core:wood'] }, { id: 'core:stone' }, { id: 'fest:garland', stack: 1 }, { id: 'fest:globe', stack: 1 }, { id: 'fest:hat' })
@@ -55,6 +59,7 @@ function game() {
   step('fest:wood', 'prep', 1, 'deliver', { params: { tag: '#core:wood' }, count: 3 })
   step('fest:lantern', 'evening', 1, 'guest', { memory: { track: 'visit', params: { place: 'museum' }, count: 1 } })
   step('fest:snow', 'evening', 5, 'catch', { count: 2, optional: true, reward: { bells: 50 } })
+  step('fest:lights', 'evening', 6, 'light', { count: 3, optional: true })
   step('fest:letter', 'after', 1, 'morning')
 
   const inv = () =>
@@ -73,6 +78,10 @@ function game() {
     saver: savers[savers.length - 1]!,
     arcs,
     inv,
+    /** A second of the evening's activities goes by. */
+    tick: () => systems.find((x) => x.id === 'activities')!.run({ dt: 1, time: 0 }),
+    lanterns: () => [...g.entities].filter((e) => e.festLantern),
+    snowLights: () => [...g.entities].filter((e) => e.snowLight),
     state: () => arcs().list()[0]!.state,
     /** The calendar turns: the guest comes (or has gone) and a day starts. */
     turn: (phase: 'prep' | 'on' | null, dayIndex: number, year = calendar.year) => {
@@ -148,10 +157,66 @@ describe('festival stories', () => {
         .arcs()
         .active()
         ?.activities.map((a) => a.id),
-    ).toEqual(['fest:snow'])
+    ).toEqual(['fest:snow', 'fest:lights'])
     s.arcs().track('catch', 2)
     expect(s.wallet.bells).toBe(150)
-    expect(s.arcs().active()?.activities).toEqual([])
+    expect(
+      s
+        .arcs()
+        .active()
+        ?.activities.map((a) => a.id),
+    ).toEqual(['fest:lights'])
+  })
+
+  it('the evening sets lanterns out to light and snow lights to catch, and takes them away after', () => {
+    const s = game()
+    const p = s.g.player(6)
+    playLive(s, p)
+    s.g.time.hour = 12
+    s.tick()
+    expect(s.lanterns()).toEqual([])
+    expect(s.snowLights()).toEqual([])
+    s.g.time.hour = 19
+    s.tick()
+    // as many as the config says (more than the step asks), all dark, apart from each other
+    const dark = s.lanterns()
+    expect(dark).toHaveLength(5)
+    expect(dark.every((e) => e.festLantern!.lit === false)).toBe(true)
+    for (const a of dark)
+      for (const b of dark) if (a !== b) expect(Math.hypot(a.transform!.x - b.transform!.x, a.transform!.z - b.transform!.z)).toBeGreaterThanOrEqual(12)
+    s.g.act('festivals:light', { actor: p, target: dark[0] })
+    s.g.act('festivals:light', { actor: p, target: dark[1] })
+    expect(s.arcs().progress('fest:lights')).toBe(2)
+    expect(s.lanterns().filter((e) => e.festLantern!.lit)).toHaveLength(2)
+    expect(s.lanterns()).toHaveLength(5)
+    // a snow light appears by the player; a net swung next to it catches it
+    s.tick()
+    const [light] = s.snowLights()
+    expect(light).toBeDefined()
+    const at = light!.transform!
+    Object.assign(p.transform!, { x: at.x + 0.5, z: at.z })
+    s.g.act('festivals:catch', { actor: p, x: Math.floor(at.x), z: Math.floor(at.z) })
+    expect(s.arcs().progress('fest:snow')).toBe(1)
+    expect(s.snowLights()).not.toContain(light)
+    // a session starts anew in the evening: the lanterns lit before are lit
+    s.g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
+    expect(s.lanterns()).toEqual([])
+    s.tick()
+    expect(s.lanterns().filter((e) => e.festLantern!.lit)).toHaveLength(2)
+    // the third finishes the activity: the lanterns go when it is closed
+    s.g.act('festivals:light', { actor: p, target: s.lanterns().find((e) => !e.festLantern!.lit) })
+    expect(
+      s
+        .arcs()
+        .active()
+        ?.activities.map((a) => a.id),
+    ).toEqual(['fest:snow'])
+    s.tick()
+    expect(s.lanterns()).toEqual([])
+    // the morning after: nothing is left of the evening
+    s.turn('on', 109)
+    s.tick()
+    expect(s.snowLights()).toEqual([])
   })
 
   it('pay a reward once: the date set back into the window restarts nothing', () => {
@@ -242,7 +307,7 @@ describe('festival stories', () => {
         .arcs()
         .active()
         ?.activities.map((a) => a.id),
-    ).toEqual(['fest:snow']) // at any hour
+    ).toEqual(['fest:snow', 'fest:lights']) // at any hour
     s.turn(null, 141)
     expect(s.state()).toBe('finished')
     expect(s.letters).toHaveLength(1)

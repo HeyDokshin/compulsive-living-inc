@@ -15,6 +15,7 @@
  * finished one stays finished, and a reward that found the pockets full waits until there is room.
  */
 import { definePlugin, signal, t, z, type Entity, type Signal } from '@sdk'
+import { activities } from './activities'
 import {
   PARTS,
   activeStep,
@@ -52,10 +53,37 @@ declare module '@sdk' {
   }
 }
 
+/** Two numbers from… to: hours of the day, heights. */
 const Hours = z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)])
 const Config = z.object({
   /** Hours of the festival evening: its activities are out from… to (may wrap over midnight). */
   evening: Hours.default([17, 24]),
+  /** «Огни по острову»: lanterns to light, how far apart they stand (cells), their size (blocks per voxel), seconds between a lit one's twinkles. */
+  lights: z
+    .object({
+      count: z.number().int().min(1).max(20).default(5).meta({ label: 'lanterns', step: 1 }),
+      apart: z.number().min(2).max(60).default(12).meta({ label: 'lanterns apart', step: 1 }),
+      scale: z.number().min(0.03).max(0.3).default(0.11).meta({ label: 'lantern size', step: 0.01 }),
+      sparkle: z.number().min(0.2).max(20).default(2.5).meta({ label: 'lantern twinkle (s)', step: 0.1 }),
+    })
+    .prefault({}),
+  /**
+   * «Снежные светлячки»: how many drift around the player, within what radius and at what height
+   * (blocks), seconds until a caught one's place is taken, how near the net must come, how fast one
+   * drifts (blocks a second) and bobs (turns a second), its size (blocks per voxel).
+   */
+  snow: z
+    .object({
+      count: z.number().int().min(1).max(24).default(6).meta({ label: 'snow lights', step: 1 }),
+      radius: z.number().min(4).max(40).default(14).meta({ label: 'snow lights within', step: 1 }),
+      height: Hours.default([1.2, 2.2]),
+      respawn: z.number().min(0).max(300).default(20).meta({ label: 'snow light returns (s)', step: 1 }),
+      reach: z.number().min(0.3).max(4).default(1.1).meta({ label: 'catch reach', step: 0.1 }),
+      drift: z.number().min(0).max(3).default(0.5).meta({ label: 'drift speed', step: 0.05 }),
+      bob: z.number().min(0).max(3).default(0.35).meta({ label: 'bob speed', step: 0.05 }),
+      scale: z.number().min(0.01).max(0.2).default(0.045).meta({ label: 'snow light size', step: 0.005 }),
+    })
+    .prefault({}),
 })
 export type Cfg = z.infer<typeof Config>
 
@@ -423,6 +451,20 @@ export default definePlugin({
           return
         }
       },
+    })
+
+    // --- the evening's activities -------------------------------------------------------------------------
+    activities(api, cfg, {
+      open: (kind) => {
+        for (const def of defs) {
+          const s = state.value.arcs[def.id]
+          if (!s?.mode || !playing(def)) continue
+          const act = activitiesNow(def, s).find((a) => tracked(a, s).track === kind)
+          if (act) return { count: tracked(act, s).count, done: s.progress[act.id] ?? 0 }
+        }
+        return null
+      },
+      track,
     })
 
     // --- the journal, the phone, the morning card ---------------------------------------------------------
