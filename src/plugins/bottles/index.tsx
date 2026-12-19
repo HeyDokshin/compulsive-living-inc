@@ -53,12 +53,15 @@ const Config = z.object({
   enabled: z.boolean().default(true),
 })
 
+/** The phone app where missed bottles wait (also named in the morning note). */
+const APP_NAME = 'Бутылки с берега'
+
 export default definePlugin({
   id: 'bottles',
   version: '0.1.0',
   description: 'Бутылки с рецептами на берегу и восстановление пропущенных бутылок',
   dependsOn: ['items', 'crafting'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -231,12 +234,27 @@ export default definePlugin({
           const missed = recoverableBottles(state).length
           const onShore = shoreBottles(state).length
           if (!missed && !onShore) return null
-          if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} (команда: bottle recover).` }
+          if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} — откройте их в телефоне («${APP_NAME}»).` }
           return { icon: '🍾', text: 'На берегу ждёт бутылка с рецептом.' }
         },
       })
     } catch {
       // daily plugin not installed
+    }
+
+    // missed bottles are opened from the phone (keyboard, gamepad and touch alike); shown only while some wait
+    try {
+      api.registry('phone:apps').register({
+        id: 'bottles:missed',
+        name: APP_NAME,
+        icon: '🍾',
+        color: '#cde9f2',
+        order: 2, // first: it is there only while something waits
+        window: 'bottles:recovery',
+        waiting: () => (version.value, recoverableBottles(state).length),
+      })
+    } catch {
+      // phone plugin not installed: the console command still opens the window
     }
 
     api.ui.window({

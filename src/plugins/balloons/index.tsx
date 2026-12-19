@@ -72,12 +72,15 @@ const Config = z.object({
   noteCooldown: z.number().min(0).max(30).default(3).meta({ step: 0.5 }),
 })
 
+/** The phone app where missed gifts wait (also named in the morning note). */
+const APP_NAME = 'Подарки шариков'
+
 export default definePlugin({
   id: 'balloons',
   version: '0.1.0',
   description: 'Воздушные шарики с подарками и восстановление пропущенных наград',
   dependsOn: ['items'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -373,11 +376,26 @@ export default definePlugin({
         line: () => {
           const missed = recoverableBalloons(state)
           if (!missed.length) return null
-          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} (команда: balloon recover).` }
+          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
         },
       })
     } catch {
       // daily plugin not installed
+    }
+
+    // missed gifts are collected from the phone (keyboard, gamepad and touch alike); shown only while some wait
+    try {
+      api.registry('phone:apps').register({
+        id: 'balloons:missed',
+        name: APP_NAME,
+        icon: '🎈',
+        color: '#ffd6e0',
+        order: 1, // first: it is there only while something waits
+        window: 'balloons:recovery',
+        waiting: () => (version.value, recoverableBalloons(state).length),
+      })
+    } catch {
+      // phone plugin not installed: the console command still opens the window
     }
 
     api.ui.window({

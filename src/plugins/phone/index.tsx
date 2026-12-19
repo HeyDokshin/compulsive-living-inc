@@ -5,7 +5,8 @@
  * screen of the phone itself. While the phone is out, the quiet parts of the HUD show (bells,
  * leaves, weather). News (`api.ui.notify`: achievements, tasks, letters…) waits behind the bell, on a
  * screen of its own; the button and the bell count the unread ones, and they are read once that
- * screen was looked at.
+ * screen was looked at. An app can also show only while something waits in it (`waiting`), with the number on
+ * its tile: that is how missed balloon gifts and bottles are collected without the console.
  */
 import { definePlugin, signal, ui, z, type RegistryEntry } from '@sdk'
 import { Phone, useStyle, type Screen } from './phone'
@@ -22,6 +23,9 @@ export interface PhoneApp extends RegistryEntry {
   screen?: Screen
   /** Or something a plugin does (apps registered from code): the phone is put away first. */
   open?: () => void
+  /** How many things wait in it (apps registered from code): the number shows on its tile, and with
+   * nothing waiting the app is not shown at all — say, missed gifts to collect. */
+  waiting?: () => number
 }
 
 declare module '@sdk' {
@@ -41,6 +45,7 @@ const AppSchema = z.object({
   window: z.string().optional(),
   screen: z.enum(['milestones']).optional(),
   open: z.custom<() => void>((f) => typeof f === 'function').optional(),
+  waiting: z.custom<() => number>((f) => typeof f === 'function').optional(),
 })
 
 export default definePlugin({

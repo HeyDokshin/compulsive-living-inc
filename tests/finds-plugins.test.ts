@@ -227,3 +227,43 @@ describe('bottles by the day (HEY-157)', () => {
     expect([...g.entities].filter((e) => e.recipeBottle)).toHaveLength(1)
   })
 })
+
+describe('missed finds are collected from the phone, not the console (HEY-158)', () => {
+  type App = { window: string; waiting(): number }
+  const app = (g: ReturnType<typeof island>, id: string) => g.registry('phone:apps').get(id) as unknown as App
+  const note = (g: ReturnType<typeof island>, id: string) => (g.registry('daily:sections').get(id) as unknown as { line(): { text: string } | null }).line()
+
+  it('a missed balloon gift waits in a phone app, and the morning note says so', () => {
+    const g = island()
+    g.items({ id: 'core:shell' })
+    g.load(balloons)
+    g.registry('balloons:rewards').register({ id: 'balloons:r1', title: 'Подарок', itemId: 'core:shell', count: 1, weight: 1 } as never, 'test')
+    g.start()
+    expect(app(g, 'balloons:missed').window).toBe('balloons:recovery')
+    expect(app(g, 'balloons:missed').waiting()).toBe(0) // nothing missed: the app is not shown
+    g.day(101)
+    // the balloon flew off unclaimed: a reload finds it missed
+    g.savers[0]!.load(JSON.parse(JSON.stringify(g.savers[0]!.save())))
+    expect(app(g, 'balloons:missed').waiting()).toBe(1)
+    const text = note(g, 'balloons:missed')!.text
+    expect(text).not.toMatch(/команд/)
+    expect(text).toMatch(/телефон/)
+  })
+
+  it('a missed bottle waits in a phone app, and the morning note says so', () => {
+    const g = island()
+    g.services['crafting:book'] = { knows: () => false, learn: () => true }
+    g.load(bottles)
+    g.registry('bottles:recipes').register({ id: 'bottles:a', recipeId: 'crafting:a', sender: 'Капа', note: 'Держи' } as never, 'test')
+    g.registry('bottles:recipes').register({ id: 'bottles:b', recipeId: 'crafting:b', sender: 'Капа', note: 'Держи' } as never, 'test')
+    g.start()
+    g.day(101)
+    expect(app(g, 'bottles:missed').waiting()).toBe(0)
+    g.day(102) // yesterday's bottle was left on the shore
+    expect(app(g, 'bottles:missed').window).toBe('bottles:recovery')
+    expect(app(g, 'bottles:missed').waiting()).toBe(1)
+    const text = note(g, 'bottles:today')!.text
+    expect(text).not.toMatch(/команд/)
+    expect(text).toMatch(/телефон/)
+  })
+})
