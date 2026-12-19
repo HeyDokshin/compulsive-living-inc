@@ -4,6 +4,7 @@
 //   kind     fish | bug | fossil
 //   place    fish: river · pond · sea;  bugs: flowers · trees · air · ground · rocks · water · beach
 //            (fish have neither months, hours nor weather: they bite all year, only rarity decides how often)
+//            each place is a tag of the item too: #collection:fish_sea, #collection:bugs_air…
 //   months   1–12 for the northern hemisphere (the south is shifted by half a year); [] = all year
 //   hours    [from, to) in game hours, wraps over midnight ([19, 4] = evening to early morning); omit = all day
 //   weather  any | rain | dry

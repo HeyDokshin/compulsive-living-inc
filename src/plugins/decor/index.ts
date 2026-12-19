@@ -297,7 +297,8 @@ export default definePlugin({
             name,
             description: piece.description,
             price: piece.price,
-            tags: ['decor:pieces', ...(piece.unique || piece.given ? ['decor:unique'] : []), ...(v.combo ? ['decor:combo'] : [])],
+            // the piece's own id is a tag of its plain finishes: `#decor:stool` is a stool of any colour
+            tags: ['decor:pieces', ...(piece.unique || piece.given ? ['decor:unique'] : []), ...(v.combo ? ['decor:combo'] : []), piece.id],
           })
         for (const pat of rare) {
           const rareId = rareItemId(piece.id, v.id, pat.id)

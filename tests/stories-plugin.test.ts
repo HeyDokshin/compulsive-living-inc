@@ -75,6 +75,12 @@ function island(over: Record<string, unknown> = {}) {
   // the decor pieces' variants are items too (the decor plugin registers them in the game)
   for (const p of file('stories/decor.pieces') as Array<{ id: string; variants?: Array<{ id: string }> }>)
     for (const v of p.variants ?? []) g.registry('items').register({ id: `${p.id}_${v.id}`, name: p.id, stack: 1, tags: [] } as never, 'test')
+  // a fish of the pond, as the collection plugin tags what it makes of its species; and one thing of every other kind asked for
+  g.registry('items').register({ id: POND_FISH, name: 'x', stack: 1, tags: ['collection:fish', 'collection:fish_pond'] } as never, 'test')
+  for (const ch of file('stories/stories.chapters') as unknown as Array<{ task: { ways: Array<{ item?: string }> } }>)
+    for (const { item } of ch.task.ways)
+      if (item?.startsWith('#') && !g.registry('items').tagged(item).length)
+        g.registry('items').register({ id: `${item.slice(1)}_any`, name: 'x', stack: 1, tags: [item.slice(1)] } as never, 'test')
 
   loading = 'villagers'
   g.load(villagers)
@@ -131,6 +137,7 @@ type Chapter = { id: string; arc: string; order: number; title: string; task: { 
 const CHAPTERS = file('stories/stories.chapters') as unknown as Chapter[]
 const chapter = (id: string) => CHAPTERS.find((c) => c.id === id)!
 const PONCHIK = 'villagers:ponchik'
+const POND_FISH = 'collection:crucian'
 type Saved = { arcs: Record<string, { done: number; started: boolean; answers: Record<string, string>; ending?: string }> }
 type Villagers = {
   residents: Record<string, { points: number; leaving: number; since: number; today?: { day: number; mood?: string } }>
@@ -168,9 +175,10 @@ describe('stories as a plugin (HEY-163)', () => {
     expect(g.played).toHaveLength(1)
     expect(stories_(g).arcs['stories:ponchik']).toMatchObject({ done: 0, started: true })
 
-    g.pockets.set('core:wood', 3)
+    expect(ch1.task.ways[1]).toMatchObject({ do: 'bring', item: '#collection:fish_pond', count: 1 })
+    g.pockets.set(POND_FISH, 1)
     await choose(g, PONCHIK, ch1.task.ways[1]!.hand)
-    expect(g.pockets.get('core:wood')).toBe(0) // brought
+    expect(g.pockets.get(POND_FISH)).toBe(0) // brought
     expect(g.wallet.bells).toBe(ch1.reward.bells)
     expect(g.pockets.get('stories:night_lantern_amber')).toBe(1)
     expect(g.letters).toHaveLength(1)
@@ -212,7 +220,7 @@ describe('stories as a plugin (HEY-163)', () => {
     expect(stories_(bad).arcs['stories:ponchik']).toMatchObject({ started: true, answers: { 'stories:ponchik_1': 'bad' } })
     expect(gained).toBeLessThan(before)
     // and the chapter goes on: what to do is still there
-    bad.pockets.set('core:wood', 3)
+    bad.pockets.set(POND_FISH, 1)
     await choose(bad, PONCHIK, chapter('stories:ponchik_1').task.ways[1]!.hand)
     expect(stories_(bad).arcs['stories:ponchik']!.done).toBe(1)
   })
