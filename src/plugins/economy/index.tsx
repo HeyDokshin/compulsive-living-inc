@@ -301,14 +301,12 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
     return Math.abs(m - 1) < 0.01 ? '' : ` · ${m > 1 ? '📈' : '📉'} ${formatDemand(m)}`
   }
 
-  // one row per item id (stacks of the same item are summed)
-  const counts = new Map<string, number>()
-  for (const s of inv.of(actor)?.slots ?? []) {
-    if (!s || price(s.id) <= 0 || cfg.keepTags.some((t) => items.isTagged(s.id, t))) continue
-    counts.set(s.id, (counts.get(s.id) ?? 0) + s.count)
-  }
-  const sell = (id: string, n: number) => {
-    const got = inv.remove(actor, id, n)
+  // A sale must remove the exact finish shown in the selected row.
+  const slots = inv.of(actor)?.slots ?? []
+  const counts = slots.flatMap((s, index) => (s && price(s.id) > 0 && !cfg.keepTags.some((t) => items.isTagged(s.id, t)) ? [{ ...s, index }] : []))
+  const sell = (id: string, n: number, index: number) => {
+    if (slots[index]?.id !== id) return 0
+    const got = inv.take(actor, index, n)?.count
     if (!got) return 0
     const pay = price(id) * got
     wallet.add(pay)
@@ -322,18 +320,18 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   }
   const sellAll = () => {
     let pay = 0
-    for (const [id, n] of counts) if (!(cfg.keepUndonated && missing(id))) pay += sell(id, n)
+    for (const { id, count: n, index } of counts) if (!(cfg.keepUndonated && missing(id))) pay += sell(id, n, index)
     done(pay, 'Продано всё')
   }
-  const total = [...counts].reduce((s, [id, n]) => s + (cfg.keepUndonated && missing(id) ? 0 : price(id) * n), 0)
+  const total = counts.reduce((s, { id, count: n }) => s + (cfg.keepUndonated && missing(id) ? 0 : price(id) * n), 0)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(520px, 86vw)' }}>
-      {counts.size ? (
+      {counts.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '50vh', overflowY: 'auto' }}>
-          {[...counts].map(([id, n]) => (
-            <div key={id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <ui.ItemSlot icon={api.ui.itemIcon(id)} count={n} />
+          {counts.map(({ id, count: n, index, finish }) => (
+            <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <ui.ItemSlot finish={finish} icon={api.ui.itemIcon(id)} count={n} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 800 }}>{items.get(id)?.name ?? id}</div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
@@ -341,11 +339,11 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
                   {missing(id) ? ' · 🏛 этого ещё нет в музее' : ''}
                 </div>
               </div>
-              <ui.Button secondary onClick={() => done(sell(id, 1), items.get(id)?.name ?? id)}>
+              <ui.Button secondary onClick={() => done(sell(id, 1, index), items.get(id)?.name ?? id)}>
                 Продать 1
               </ui.Button>
               {n > 1 && (
-                <ui.Button secondary onClick={() => done(sell(id, n), `${items.get(id)?.name ?? id} ×${n}`)}>
+                <ui.Button secondary onClick={() => done(sell(id, n, index), `${items.get(id)?.name ?? id} ×${n}`)}>
                   Все
                 </ui.Button>
               )}

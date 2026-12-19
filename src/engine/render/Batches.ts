@@ -247,6 +247,7 @@ export class ModelBatches {
         spec.palette,
         (geo, scale, key, material, lod) => add(geo, spec.scale ?? scale, key, HERE, material, NO_PART, lod),
         spec.pattern,
+        spec.finish,
       )
     return pieces
   }

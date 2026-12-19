@@ -1,3 +1,5 @@
+import { FinishMaterials } from './finishMaterial'
+import type { Finish } from '../items/finish'
 import {
   BufferGeometry,
   CanvasTexture,
@@ -75,6 +77,7 @@ export class ModelLibrary {
   private characterMaterial = createCharacterMaterial()
   /** Fabric detail textures (set by the game once materials exist). */
   fabrics: FabricTextures | null = null
+  private finishes = new FinishMaterials()
   private fabricMaterials = new Map<string, Material>()
   /** Materials picked from a model's colors (null: none). */
   private autoFabric = new WeakMap<ModelDef, NonNullable<ModelDef['fabric']> | null>()
@@ -113,6 +116,7 @@ export class ModelLibrary {
       m.dispose()
     }
     this.fabricMaterials.clear()
+    this.finishes.clear()
     for (const mm of this.meshModels.values()) {
       disposeWeathered(mm.material)
       mm.geometry.dispose()
@@ -150,11 +154,14 @@ export class ModelLibrary {
   }
 
   /** A single voxel model, scaled to world units. Empty group first if it is still loading. */
-  createVoxel(id: string, opts: { scale?: number; palette?: Record<string, string>; pattern?: Pattern; shadow?: boolean; weather?: boolean } = {}): Object3D {
+  createVoxel(
+    id: string,
+    opts: { scale?: number; palette?: Record<string, string>; finish?: Finish; pattern?: Pattern; shadow?: boolean; weather?: boolean } = {},
+  ): Object3D {
     const group = new Group()
     group.name = id
     this.withModel(id, (model, def) => {
-      const mesh = this.mesh(id, model, def.pivot ?? defaultPivot(model), opts.palette, def, opts.pattern)
+      const mesh = this.mesh(id, model, def.pivot ?? defaultPivot(model), opts.palette, def, opts.pattern, opts.finish)
       if (!mesh) return
       const s = opts.scale ?? def.scale
       mesh.scale.setScalar(s)
@@ -251,7 +258,13 @@ export class ModelLibrary {
   /** A rig: one pivot group per part (named after the part) holding that part's mesh. */
   createRig(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string>; face?: Record<string, string | number | boolean> } = {},
+    opts: {
+      scale?: number
+      palette?: Record<string, string>
+      clothing?: ModelSpec['clothing']
+      parts?: Record<string, string>
+      face?: Record<string, string | number | boolean>
+    } = {},
   ): Object3D {
     const root = new Group()
     root.name = id
@@ -289,10 +302,14 @@ export class ModelLibrary {
         const castShadow = !TINY_NO_SHADOW_PARTS.has(part.name)
         if (round && !def.mesh) {
           // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
-          for (const o of this.roundPart(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) g.add(o)
+          for (const o of this.roundPart(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) {
+            const f = opts.clothing?.[part.name]
+            if (f && o instanceof Mesh) o.material = this.finishes.get(o.material, f)
+            g.add(o)
+          }
           return
         }
-        const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def)
+        const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])
         if (mesh) {
           mesh.castShadow = castShadow
           g.add(mesh)
@@ -639,23 +656,24 @@ export class ModelLibrary {
     palette: Record<string, string> | undefined,
     cb: (geo: BufferGeometry, scale: number, key: string, material: Material, lod?: { geo: BufferGeometry; key: string }) => void,
     pattern?: Pattern,
+    finish?: Finish,
   ): void {
     this.withModel(id, (model, def) => {
       const pivot = def.pivot ?? defaultPivot(model)
       const { geo, key } = this.geometry(id, model, pivot, palette, def)
       if (!geo.index!.count) return
-      const fullKey = pattern ? `${key}|${JSON.stringify(pattern)}` : key
+      const fullKey = key + (pattern ? JSON.stringify(pattern) : '') + (finish ? JSON.stringify(finish) : '')
       const lod = this.lodGeometry(id, model, pivot, palette, def, undefined, geo, fullKey)
       const look = leafKey(def, palette) + paintKey(def, palette)
       if (look && lod) lod.key += look
-      cb(geo, def.scale, fullKey + look, this.materialOf(id, def, geo, pattern, palette), lod)
+      cb(geo, def.scale, fullKey + look, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish), lod)
     })
   }
 
   /** Every part of a rig standing still: geometry, scale, key and where it goes (world units) — for instancing. */
   rigGeometry(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> },
+    opts: { scale?: number; palette?: Record<string, string>; clothing?: ModelSpec['clothing']; parts?: Record<string, string> },
     cb: (
       geo: BufferGeometry,
       scale: number,
@@ -680,9 +698,10 @@ export class ModelLibrary {
         const { geo, key } = this.geometry(modelId, model, part.pivot, opts.palette, def, rig.round)
         if (!geo.index!.count) return
         const lod = this.lodGeometry(modelId, model, part.pivot, opts.palette, def, rig.round, geo, key)
-        const look = leafKey(def, opts.palette) + paintKey(def, opts.palette)
+        const f = opts.clothing?.[part.name]
+        const look = leafKey(def, opts.palette) + paintKey(def, opts.palette) + (f ? JSON.stringify(f) : '')
         if (look && lod) lod.key += look
-        const material = this.materialOf(modelId, def, geo, undefined, opts.palette)
+        const material = this.finishes.get(this.materialOf(modelId, def, geo, undefined, opts.palette), f)
         cb(geo, scale, key + look, [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale], material, where, lod)
       })
     }
@@ -885,10 +904,11 @@ export class ModelLibrary {
     palette: Record<string, string> | undefined,
     def: ModelDef,
     pattern?: Pattern,
+    finish?: Finish,
   ): Mesh | null {
     const { geo } = this.geometry(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
-    const mesh = new Mesh(geo, this.materialOf(id, def, geo, pattern, palette))
+    const mesh = new Mesh(geo, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish))
     mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
     mesh.receiveShadow = true
     return mesh

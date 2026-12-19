@@ -3,7 +3,7 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { definePlugin, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import { FinishSchema, type Finish, definePlugin, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -32,7 +32,7 @@ const SpeciesSchema = z.looseObject({
 
 declare module '@sdk' {
   interface Components {
-    flower?: { species: string; color: string; watered: number; planted: number }
+    flower?: { finish?: Finish; species: string; color: string; watered: number; planted: number }
   }
   interface Registries {
     'garden:species': Species
@@ -80,7 +80,10 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const species = api.createRegistry<Species>('garden:species', SpeciesSchema)
     const items = () => api.services.get('items:inventory')
-    api.components.define('flower', z.object({ species: z.string(), color: z.string(), watered: z.number().default(-1), planted: z.number().default(0) }))
+    api.components.define(
+      'flower',
+      z.object({ finish: FinishSchema.optional(), species: z.string(), color: z.string(), watered: z.number().default(-1), planted: z.number().default(0) }),
+    )
 
     // Items for every species × color, plus seed bags — generated from the species data.
     const registerItems = () => {
@@ -125,6 +128,7 @@ export default definePlugin({
       api.render.setModel(e, {
         shape: 'voxel',
         ref: s.model,
+        finish: f.finish,
         palette: { p: s.colors[f.color] ?? '#ff00ff', ...s.palette?.[f.color] },
         size: [1, 1, 1],
         color: '#ccc',
@@ -133,10 +137,10 @@ export default definePlugin({
       })
       e.name = `${s.name}, ${COLOR_NAMES[f.color] ?? f.color}`
     }
-    const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number) => {
+    const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish) => {
       const e = api.entities.spawn({
         transform: { x: x + 0.5, y, z: z + 0.5, rotY: Math.random() * Math.PI * 2 },
-        flower: { species: speciesId, color, watered: -1, planted: api.time.dayIndex },
+        flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex },
         blobShadow: { radius: 0.18, opacity: 0.2 },
       })
       look(e)
@@ -265,7 +269,7 @@ export default definePlugin({
       const e = ctx.target!
       const s = species.get(e.flower!.species)
       if (!s) return false
-      if (items().add(ctx.actor, flowerItem(s, e.flower!.color), 1) > 0) {
+      if (items().add(ctx.actor, flowerItem(s, e.flower!.color), 1, { finish: e.flower!.finish }) > 0) {
         api.ui.toast('Карманы полны')
         return false
       }
@@ -296,8 +300,9 @@ export default definePlugin({
 
     const plantable = (ctx: InteractionContext) => !ctx.entities.length && ctx.y >= 0 && soilAt(ctx.x, ctx.z) !== null
     const plant = (ctx: InteractionContext, speciesId: string, color: string) => {
-      if (items().remove(ctx.actor, ctx.held!, 1) !== 1) return false
-      spawnFlower(speciesId, color, ctx.x, ctx.y + 1, ctx.z)
+      const unit = items().takeHeld(ctx.actor, ctx.held!)
+      if (!unit) return false
+      spawnFlower(speciesId, color, ctx.x, ctx.y + 1, ctx.z, unit.finish)
     }
     const fromFlowerItem = (held: string | null) => {
       for (const s of species.all()) for (const c of Object.keys(s.colors)) if (flowerItem(s, c) === held) return { s, c }

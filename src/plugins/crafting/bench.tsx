@@ -8,6 +8,8 @@ type ChoiceRow = ReturnType<DecorPieces['choices']>[number]
 type DecorPieces = Services['decor:pieces']
 
 interface Props {
+  embedded?: boolean
+  store?: (id: string, count: number) => void
   api: PluginApi
   cfg: CraftingConfig
   recipes: () => RecipeDef[]
@@ -17,7 +19,7 @@ interface Props {
   resultName: (r: RecipeDef) => string
 }
 
-export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
+export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultName }: Props) {
   const inv = api.services.get('items:inventory')
   inv.version.value // re-render on pocket changes
   const decor = api.services.get('decor:pieces')
@@ -43,17 +45,25 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
     if (!take) return
     for (const [id, n] of take) inv.remove(actor, id, n)
     const out = resultItem(rec, v?.id)
-    inv.give(actor, out, rec.count, { quiet: true, fresh: true }) // the note below says what was made
+    if (store) {
+      const left = inv.add(actor, out, rec.count, { quiet: true, fresh: true })
+      if (left) store(out, left)
+    } else inv.give(actor, out, rec.count, { quiet: true, fresh: true }) // the note below says what was made
     api.audio.play('crafting:hammer')
     api.events.emit('crafting:crafted', { actor, recipe: rec.id, item: out, count: rec.count })
     setNote(`${t('Готово')}: ${t(items.get(out)?.name ?? out)}${rec.count > 1 ? ` ×${rec.count}` : ''}!`)
   }
 
-  const tabs = (
+  const tabs = embedded ? null : (
     <div style={{ display: 'flex', gap: '8px' }}>
       <ui.Button tab secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
         🔨 {t('Мастерить')}
       </ui.Button>
+      {api.ui.hasWindow('workshops:studio') && (
+        <ui.Button secondary onClick={() => api.ui.open('workshops:studio')}>
+          {t('Мастерские')}
+        </ui.Button>
+      )}
       <ui.Button tab secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
         🎨 {t('Перекрасить')} ({inv.count(actor, cfg.paint)})
       </ui.Button>
@@ -65,7 +75,7 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
   const choices = piece && <Choices rows={decor.choices(piece.id, v?.id ?? '')} onPick={setVariant} />
   const take = r ? plan(r.ingredients, pocket, hasTag) : null
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)', maxWidth: '100%' }}>
       {tabs}
       <ui.Grid columns={8}>
         {known.map((rec) => (
@@ -110,7 +120,7 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
       )}
       {piece?.parts && choices}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', minHeight: '16px' }}>
-        {note || t('Известно рецептов: {n} из {total}. Новые — на открытках в магазине.', { n: known.length, total: recipes().length })}
+        {note || (!embedded && t('Известно рецептов: {n} из {total}. Новые — на открытках в магазине.', { n: known.length, total: recipes().length }))}
       </div>
     </div>
   )
@@ -123,17 +133,18 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
   const [note, setNote] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const paints = inv.count(actor, cfg.paint)
-  const ids = [...tally(inv.of(actor)?.slots ?? []).keys()].filter((id) => (decor.of(id)?.piece.variants.length ?? 0) > 1)
-  const change = (from: string, to: string) => {
+  const ids = (inv.of(actor)?.slots ?? []).flatMap((s, index) => (s && (decor.of(s.id)?.piece.variants.length ?? 0) > 1 ? [{ ...s, index }] : []))
+  const change = (from: string, to: string, index: number) => {
+    const finish = inv.of(actor)?.slots[index]?.finish
     const at = actor.transform
     const result = repaint(
       {
         count: (id) => inv.count(actor, id),
-        remove: (id, n) => inv.remove(actor, id, n),
+        remove: (id, n) => (id === from ? (inv.take(actor, index, n)?.count ?? 0) : inv.remove(actor, id, n)),
         add: (id, n) => {
-          const left = inv.add(actor, id, n, { quiet: true })
+          const left = inv.add(actor, id, n, { quiet: true, finish })
           if (!left || !at) return left
-          inv.spawnDrop(id, left, at.x, at.y, at.z) // full pockets: beside the player
+          inv.spawnDrop(id, left, at.x, at.y, at.z, finish) // full pockets: beside the player
           return 0
         },
       },
@@ -148,20 +159,21 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
     setNote(`${t('Перекрашено')}: ${t(items.get(to)?.name ?? to)}`)
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)', maxWidth: '100%' }}>
       {tabs}
       {ids.length ? (
-        ids.map((id) => {
+        ids.map(({ id, index, count, finish }) => {
           const d = decor.of(id)!
-          const pick = (variant: string) => change(id, decor.itemId(d.piece.id, variant, d.pattern?.id))
+          const pick = (variant: string) => change(id, decor.itemId(d.piece.id, variant, d.pattern?.id), index)
           const rows = decor.choices(d.piece.id, d.variant.id)
           const parts = !!d.piece.parts
           return (
-            <div key={id} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <ui.ItemSlot
                   icon={api.ui.itemIcon(id)}
-                  count={inv.count(actor, id)}
+                  finish={finish}
+                  count={count}
                   title={t(items.get(id)?.name ?? id)}
                   selected={id === open}
                   onClick={parts ? () => setOpen(id === open ? null : id) : undefined}
@@ -178,7 +190,7 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
         <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('В карманах нет поделок, которые можно перекрасить.')}</div>
       )}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-        {ids.some((id) => decor.of(id)?.piece.parts) && <div>{t('cr.pick')}</div>}
+        {ids.some(({ id }) => decor.of(id)?.piece.parts) && <div>{t('cr.pick')}</div>}
         {note || (paints ? t('Одна краска — одна перекраска. Краски: {n}.', { n: paints }) : t('Нужна краска: её делают на верстаке из двух цветов.'))}
       </div>
     </div>

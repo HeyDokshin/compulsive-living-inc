@@ -1,0 +1,29 @@
+[
+  {
+    "id": "workshops:smock",
+    "kind": "style",
+    "slot": "top",
+    "name": "Блуза красильщицы",
+    "parts": {
+      "top": "workshops:smock"
+    }
+  },
+  {
+    "id": "workshops:cape",
+    "kind": "style",
+    "slot": "top",
+    "name": "Накидка стеклодува",
+    "parts": {
+      "top": "workshops:cape"
+    }
+  },
+  {
+    "id": "workshops:gilet",
+    "kind": "style",
+    "slot": "top",
+    "name": "Жилет плетельщика",
+    "parts": {
+      "top": "workshops:gilet"
+    }
+  }
+]

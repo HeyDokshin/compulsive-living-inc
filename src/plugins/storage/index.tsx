@@ -2,7 +2,7 @@
  * Chests: a decor piece (`decor:chest`, crafted at the workbench) that keeps things for you. Each chest
  * has its own slots, saved with it. A chest with things in it can't be picked up.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { FinishSchema, definePlugin, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { isEmpty, putInto, takeFrom, type Slot } from './slots'
 
 declare module '@sdk' {
@@ -27,7 +27,10 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    api.components.define('storage', z.object({ slots: z.array(z.object({ id: z.string(), count: z.number().int().min(1) }).nullable()) }))
+    api.components.define(
+      'storage',
+      z.object({ slots: z.array(z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1) }).nullable()) }),
+    )
     const open = signal<Entity | null>(null)
     const version = signal(0)
 
@@ -90,10 +93,12 @@ function Chest({
   const stack = (id: string) => items.get(id)?.stack ?? 10
   const changed = () => void version.value++
 
-  const store = (id: string, count: number) => {
-    const taken = inv.remove(actor, id, count)
-    const left = putInto(slots, id, taken, stack(id))
-    if (left) inv.give(actor, id, left, { quiet: true }) // didn't fit: back to the pockets
+  const store = (i: number, count: number) => {
+    const s = inv.take(actor, i, count)
+    if (!s) return
+    const { id, count: taken } = s
+    const left = putInto(slots, id, taken, stack(id), s.finish)
+    if (left) inv.give(actor, id, left, { quiet: true, finish: s.finish }) // didn't fit: back to the pockets
     if (left === taken) api.ui.toast('Сундук полон.')
     api.audio.play('core:drop')
     changed()
@@ -103,15 +108,15 @@ function Chest({
     if (!s) return
     const id = s.id
     const n = takeFrom(slots, i, count)
-    const left = inv.add(actor, id, n, { quiet: true })
-    if (left) putInto(slots, id, left, stack(id))
+    const left = inv.add(actor, id, n, { quiet: true, finish: s.finish })
+    if (left) putInto(slots, id, left, stack(id), s.finish)
     if (left === n) api.ui.toast('Карманы полны.')
     api.audio.play('core:pickup')
     changed()
   }
   const storeAll = () => {
     const held = inv.held(actor)
-    for (const s of [...pocket]) if (s && s.id !== held && !cfg.keepTags.some((t) => items.isTagged(s.id, t))) store(s.id, s.count)
+    for (const s of [...pocket]) if (s && s.id !== held && !cfg.keepTags.some((t) => items.isTagged(s.id, t))) store(pocket.indexOf(s), s.count)
   }
   const fetchAll = () => slots.forEach((s, i) => s && fetch(i, s.count))
 
@@ -121,6 +126,7 @@ function Chest({
         <ui.ItemSlot
           key={i}
           icon={s ? api.ui.itemIcon(s.id) : undefined}
+          finish={s?.finish}
           count={s?.count}
           title={s ? items.get(s.id)?.name : undefined}
           onClick={() => s && onPick(i, s, false)}
@@ -135,7 +141,7 @@ function Chest({
       <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В сундуке</div>
       {grid(slots, (i, s, one) => fetch(i, one ? 1 : s.count))}
       <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах</div>
-      {grid(pocket, (_, s, one) => store(s.id, one ? 1 : s.count))}
+      {grid(pocket, (i, s, one) => store(i, one ? 1 : s.count))}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
         <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Клик — переложить всё, правый клик — одну штуку.</span>
         <span style={{ display: 'flex', gap: '8px' }}>

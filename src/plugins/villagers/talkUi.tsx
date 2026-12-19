@@ -114,7 +114,7 @@ export function Talk(props: Props) {
     if (api.services.has('economy:wallet')) api.services.get('economy:wallet').add(bells)
     return bells
   }
-  const give = (id: string) => {
+  const give = (id: string, index: number) => {
     const name = items.get(id)?.name ?? id
     if (wanted?.item === id) {
       // what they asked for is not a gift: all of it at once
@@ -123,7 +123,7 @@ export function Talk(props: Props) {
     }
     const asked = !!req?.tag && items.isTagged(id, req.tag)
     if (!asked && r.giftDay === today && r.gifts >= cfg.giftsPerDay) return setText(say('gift_full'))
-    if (inv.remove(actor, id, 1) < 1) return
+    if (inv.of(actor)?.slots[index]?.id !== id || !inv.take(actor, index, 1)) return
     if (asked) {
       r.request = null
       r.helped = id // a thank-you letter tomorrow
@@ -219,7 +219,9 @@ export function Talk(props: Props) {
   }
 
   const gifts = [
-    ...new Set((inv.of(actor)?.slots ?? []).filter((s) => s && (items.get(s.id)?.price ?? 0) > 0 && !items.isTagged(s.id, '#core:tools')).map((s) => s!.id)),
+    ...(inv.of(actor)?.slots ?? []).flatMap((s, index) =>
+      s && (items.get(s.id)?.price ?? 0) > 0 && !items.isTagged(s.id, '#core:tools') ? [{ ...s, index }] : [],
+    ),
   ]
   const leaving = r.leaving >= 0
   const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
@@ -235,8 +237,15 @@ export function Talk(props: Props) {
       >
         {mode === 'gift' && (
           <ui.Grid columns={8}>
-            {gifts.map((id) => (
-              <ui.ItemSlot key={id} icon={api.ui.itemIcon(id)} title={t(items.get(id)?.name ?? id)} count={inv.count(actor, id)} onClick={() => give(id)} />
+            {gifts.map(({ id, index, count, finish }) => (
+              <ui.ItemSlot
+                key={index}
+                finish={finish}
+                icon={api.ui.itemIcon(id)}
+                title={t(items.get(id)?.name ?? id)}
+                count={count}
+                onClick={() => give(id, index)}
+              />
             ))}
           </ui.Grid>
         )}

@@ -1,3 +1,4 @@
+import { FinishMaterials } from '../models/finishMaterial'
 import {
   BoxGeometry,
   CanvasTexture,
@@ -40,6 +41,7 @@ export class EntityRenderer {
   /** Things drawn away from where they are (a fruit on its way down). */
   private offsets = new WeakMap<Entity, { x: number; y: number; z: number; roll: number; wasX: number; wasZ: number }>()
   private boxGeometries = new Map<string, BoxGeometry>()
+  private boxFinishes = new FinishMaterials()
   private boxMaterials = new Map<string, MeshLambertMaterial>()
   private silhouetteMaterials = new Map<string, MeshBasicMaterial>()
   private silhouetted = new WeakSet<Mesh>()
@@ -315,7 +317,7 @@ export class EntityRenderer {
     if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
       return this.library.skinned.create(spec.skin, (slot) => {
         const id = spec.parts?.[slot]
-        if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette })
+        if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
       })
     }
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
@@ -330,7 +332,7 @@ export class EntityRenderer {
     }
     let mat = this.boxMaterials.get(spec.color)
     if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(new MeshLambertMaterial({ color: spec.color }), { weather: true })))
-    const mesh = new Mesh(geo, mat)
+    const mesh = new Mesh(geo, this.boxFinishes.get(mat, spec.finish))
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
   }
@@ -432,6 +434,7 @@ export class EntityRenderer {
     this.boxGeometries.clear()
     for (const m of this.boxMaterials.values()) m.dispose()
     this.boxMaterials.clear()
+    this.boxFinishes.clear()
     for (const m of this.silhouetteMaterials.values()) m.dispose()
     this.silhouetteMaterials.clear()
     for (const m of this.stencilWriterList) m.dispose()

@@ -1,0 +1,349 @@
+[
+  {
+    "id": "workshops:grove",
+    "name": "Плетёный двор",
+    "speaker": "Бобр Лукьян",
+    "pitch": 208,
+    "intro": "Согни прут, пока он влажный. Для ручки подойдёт ветка из-под дерева. Древесину руби топором, а фрукт для морилки стряхни с любой яблони или пальмы.",
+    "recipes": [
+      "workshops:basket",
+      "workshops:tray",
+      "workshops:stool",
+      "workshops:crib",
+      "workshops:rack",
+      "workshops:chair",
+      "workshops:trunk",
+      "workshops:canoe",
+      "workshops:trellis",
+      "workshops:arbor"
+    ],
+    "orders": [
+      {
+        "recipe": "workshops:basket",
+        "hint": "Один прут держит форму. Проверь дно корзины."
+      },
+      {
+        "recipe": "workshops:tray",
+        "hint": "Подбери ракушку на берегу, отполируй поднос до блеска.",
+        "quality": "whimsical"
+      },
+      {
+        "recipe": "workshops:stool",
+        "hint": "Любой фрукт даст морилку. Выбери цвет заката.",
+        "color": "#df795e"
+      },
+      {
+        "recipe": "workshops:crib",
+        "hint": "Повтори переплетение прутьев узором «Клетка».",
+        "quality": "patterned",
+        "pattern": "checks"
+      }
+    ],
+    "shows": [
+      {
+        "name": "Первый изгиб",
+        "works": [
+          "workshops:basket",
+          "workshops:tray",
+          "workshops:stool",
+          "workshops:crib"
+        ]
+      },
+      {
+        "name": "Дом у ручья",
+        "works": [
+          "workshops:rack",
+          "workshops:chair",
+          "workshops:trunk",
+          "workshops:canoe"
+        ]
+      }
+    ],
+    "project": "workshops:arbor",
+    "study": "workshops:trellis",
+    "accent": "#f9e5c3",
+    "mentor": "workshops:grove_mentor",
+    "lessons": [
+      {
+        "after": 0,
+        "until": 3,
+        "line": "Сначала собери донышко. Для тренировки хватит одной палки."
+      },
+      {
+        "after": 1,
+        "until": 6,
+        "line": "У люльки борта гнутся, а у стула держат спинку. Попробуй оба каркаса."
+      },
+      {
+        "after": 3,
+        "until": 9,
+        "line": "У лодки и сундука похожие рёбра. Укрепи края, пока держится изгиб."
+      },
+      {
+        "after": 6,
+        "until": 10,
+        "line": "Сплети крышу беседки. Решётка для роз послужит образцом."
+      }
+    ],
+    "benches": [
+      [
+        3,
+        3
+      ],
+      [
+        3,
+        7
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        11,
+        4
+      ],
+      [
+        12,
+        4
+      ],
+      [
+        12,
+        9
+      ]
+    ]
+  },
+  {
+    "id": "workshops:loom",
+    "name": "Красильня",
+    "speaker": "Овечка Руна",
+    "pitch": 385,
+    "intro": "Попробуй волокна из цветочных стеблей. С любого цветка получится сразу три рулона. Оставь один себе, а из двух сшей что-нибудь для дома.",
+    "recipes": [
+      "workshops:linen",
+      "workshops:cushion",
+      "workshops:banner",
+      "workshops:pouf",
+      "workshops:quilt",
+      "workshops:tent",
+      "workshops:bolster",
+      "workshops:screen",
+      "workshops:doll",
+      "workshops:loom"
+    ],
+    "orders": [
+      {
+        "recipe": "workshops:linen",
+        "hint": "Подойдут стебли любого цветка. Сотки первую партию."
+      },
+      {
+        "recipe": "workshops:cushion",
+        "hint": "Добейся перелива шёлка на подушке с фруктовой краской.",
+        "quality": "mythical"
+      },
+      {
+        "recipe": "workshops:banner",
+        "hint": "Натяни ткань на веточку и окрась в цвет моря.",
+        "color": "#4388bd"
+      },
+      {
+        "recipe": "workshops:pouf",
+        "hint": "Набей пуф цветами и повтори их на обивке узором «Цветы».",
+        "quality": "patterned",
+        "pattern": "flowers"
+      }
+    ],
+    "shows": [
+      {
+        "name": "Цвет на просвет",
+        "works": [
+          "workshops:linen",
+          "workshops:cushion",
+          "workshops:banner",
+          "workshops:pouf"
+        ]
+      },
+      {
+        "name": "Тихая комната",
+        "works": [
+          "workshops:quilt",
+          "workshops:tent",
+          "workshops:bolster",
+          "workshops:screen"
+        ]
+      }
+    ],
+    "project": "workshops:loom",
+    "study": "workshops:doll",
+    "accent": "#f9dbe0",
+    "mentor": "workshops:loom_mentor",
+    "lessons": [
+      {
+        "after": 0,
+        "until": 3,
+        "line": "Сотки полотно из стеблей. Оставь один рулон для вымпела."
+      },
+      {
+        "after": 1,
+        "until": 6,
+        "line": "Какой объём даст складка? Сшей пуф и сравни его с плоским одеялом."
+      },
+      {
+        "after": 3,
+        "until": 9,
+        "line": "Натяни ткань между стойками ширмы. Из обрезков получится кукла."
+      },
+      {
+        "after": 6,
+        "until": 10,
+        "line": "На станке нужны две нити. Подготовь два рулона и собери раму."
+      }
+    ],
+    "benches": [
+      [
+        11,
+        5
+      ],
+      [
+        3,
+        3
+      ],
+      [
+        4,
+        3
+      ],
+      [
+        5,
+        3
+      ],
+      [
+        11,
+        8
+      ],
+      [
+        11,
+        9
+      ],
+      [
+        11,
+        10
+      ]
+    ]
+  },
+  {
+    "id": "workshops:kiln",
+    "name": "Стекольная печь",
+    "speaker": "Выдра Ия",
+    "pitch": 296,
+    "intro": "Ударь лопатой по скале. Из каменной крошки я помогу замесить глину, а с ракушкой с пляжа сплавим стекло. Каждый обжиг даёт три заготовки.",
+    "recipes": [
+      "workshops:clay",
+      "workshops:glass",
+      "workshops:vase",
+      "workshops:bottle",
+      "workshops:bowl",
+      "workshops:urn",
+      "workshops:beaker",
+      "workshops:lantern",
+      "workshops:teapot",
+      "workshops:spire"
+    ],
+    "orders": [
+      {
+        "recipe": "workshops:clay",
+        "hint": "Просей крошку из одного камня. Остатки пригодятся для вазы."
+      },
+      {
+        "recipe": "workshops:glass",
+        "hint": "Заплавь ракушку в стекло и отполируй грань.",
+        "quality": "whimsical"
+      },
+      {
+        "recipe": "workshops:vase",
+        "hint": "Бери любой цветок для глазури. Нужен оттенок мха.",
+        "color": "#759959"
+      },
+      {
+        "recipe": "workshops:bottle",
+        "hint": "Для бутыли с фруктовым соком выбери узор «Волны».",
+        "quality": "patterned",
+        "pattern": "waves"
+      }
+    ],
+    "shows": [
+      {
+        "name": "До обжига",
+        "works": [
+          "workshops:clay",
+          "workshops:glass",
+          "workshops:vase",
+          "workshops:bottle"
+        ]
+      },
+      {
+        "name": "Свет сквозь воду",
+        "works": [
+          "workshops:bowl",
+          "workshops:urn",
+          "workshops:beaker",
+          "workshops:lantern"
+        ]
+      }
+    ],
+    "project": "workshops:spire",
+    "study": "workshops:teapot",
+    "accent": "#d4eeec",
+    "mentor": "workshops:kiln_mentor",
+    "lessons": [
+      {
+        "after": 0,
+        "until": 3,
+        "line": "Сравни глину и стекло. Ракушка меняет то, как проходит свет."
+      },
+      {
+        "after": 1,
+        "until": 6,
+        "line": "Сузь горлышко бутыли и раскрой края миски. Удержи одну толщину стенок."
+      },
+      {
+        "after": 3,
+        "until": 9,
+        "line": "В фонаре стекло держит свет, в чайнике глина держит тепло."
+      },
+      {
+        "after": 6,
+        "until": 10,
+        "line": "Теперь соедини три материала. Под стеклянный верх башни поставь основание из глины."
+      }
+    ],
+    "benches": [
+      [
+        8,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        5
+      ],
+      [
+        3,
+        6
+      ],
+      [
+        12,
+        4
+      ],
+      [
+        12,
+        5
+      ],
+      [
+        12,
+        6
+      ]
+    ]
+  }
+]

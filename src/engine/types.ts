@@ -1,3 +1,4 @@
+import { FinishSchema } from './items/finish'
 /**
  * Extensible type maps. Plugins extend them through module augmentation:
  *
@@ -44,6 +45,8 @@ export const ModelSchema = z.object({
   /** World units per voxel; overrides the model/rig default. */
   scale: z.number().positive().optional(),
   /** Recolor palette characters of layer-drawn models, e.g. `{ t: '#ffb3c7' }` for a pink shirt. */
+  finish: FinishSchema.optional(),
+  clothing: z.record(z.string(), FinishSchema).optional(),
   palette: z.record(z.string(), z.string()).optional(),
   /** Rig only: swap the model of named parts, e.g. `{ head: 'core:chibi_head_bob' }` (hairstyles, hats…). */
   parts: z.record(z.string(), z.string()).optional(),

@@ -6,7 +6,8 @@
  * - The big shovel (`#core:big_shovels`, sold by Тоша) shapes the land as it is set to: puts land on or takes it
  *   off (`terraform.ts` has the rules). What a shovel is about to do is drawn on the cell; where it can't, red and why.
  */
-import { definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
+import { pavingDyes } from './dyes'
+import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
 import { isJob, shovelJob, TERRAFORM_MODES, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
 
@@ -120,31 +121,39 @@ export default definePlugin({
     registerItems()
 
     // What each paved cell was before (to give it back), saved with the island.
+    const dyes = new Map<string, Finish>()
+    const repaint = pavingDyes(api, dyes, (id) => byBlock().get(id)?.look?.material)
     const under = new Map<string, string>()
     const key = (x: number, z: number) => `${x},${z}`
     /** What the big shovel is set to. */
     const mode = signal<TerraformMode>('raise')
     const isTerraform = (m: unknown): m is TerraformMode => TERRAFORM_MODES.includes(m as TerraformMode)
     interface Saved {
+      dyes?: Array<[string, Finish]>
       under: Array<[string, string]>
       /** Older islands may say 'hole': that is the small shovel's now. */
       mode: ShovelMode
     }
     api.save.register<Saved>({
-      version: 2,
-      save: () => ({ under: [...under], mode: mode.value }),
+      version: 3,
+      save: () => ({ dyes: [...dyes], under: [...under], mode: mode.value }),
       load: (d) => {
         under.clear()
+        dyes.clear()
+        repaint()
+        for (const [k, f] of d.dyes ?? []) dyes.set(k, f)
         for (const [k, v] of d.under) under.set(k, v)
         mode.value = isTerraform(d.mode) ? d.mode : 'raise'
       },
-      migrate: (d) => ({ under: d as Saved['under'], mode: 'raise' }),
+      migrate: (d, from) => (from === 2 ? (d as Saved) : { under: d as Saved['under'], mode: 'raise' }),
     })
     api.events.on('world:generated', () => {
       const sx = api.world.sizeX
       original = new Int16Array(sx * api.world.sizeZ)
       for (let z = 0; z < api.world.sizeZ; z++) for (let x = 0; x < sx; x++) original[x + z * sx] = api.world.surfaceY(x, z)
       under.clear()
+      dyes.clear()
+      repaint()
     })
 
     const outdoors = () => !api.interiors.current
@@ -166,11 +175,18 @@ export default definePlugin({
       },
       run: (ctx) => {
         const p = paths.get(ctx.held!)!
-        if (inventory().remove(ctx.actor, p.id, 1) < 1) return false
+        const unit = inventory().takeHeld(ctx.actor, p.id)
+        if (!unit) return false
+        const cell = key(ctx.x, ctx.z),
+          finish = dyes.get(cell)
+        if (unit.finish) dyes.set(cell, unit.finish)
+        else dyes.delete(cell)
+        repaint()
         const prev = byBlock().get(ctx.block)
         if (prev) {
           // repaving gives the old kit back
-          if (inventory().add(ctx.actor, prev.id, 1, { quiet: true }) > 0) inventory().spawnDrop(prev.id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
+          if (inventory().add(ctx.actor, prev.id, 1, { quiet: true, finish }) > 0)
+            inventory().spawnDrop(prev.id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5, finish)
         } else under.set(key(ctx.x, ctx.z), ctx.block)
         api.world.setBlock(ctx.x, ctx.y, ctx.z, p.block)
       },
@@ -187,12 +203,14 @@ export default definePlugin({
       when: (ctx) => outdoors() && byBlock().has(ctx.block),
       run: (ctx) => {
         const p = byBlock().get(ctx.block)!
-        if (inventory().add(ctx.actor, p.id, 1, { quiet: true }) > 0) {
+        if (inventory().add(ctx.actor, p.id, 1, { quiet: true, finish: dyes.get(key(ctx.x, ctx.z)) }) > 0) {
           api.ui.toast('Карманы полны')
           return false
         }
         api.world.setBlock(ctx.x, ctx.y, ctx.z, under.get(key(ctx.x, ctx.z)) ?? cfg.top)
         under.delete(key(ctx.x, ctx.z))
+        dyes.delete(key(ctx.x, ctx.z))
+        repaint()
       },
     })
 
