@@ -3,6 +3,8 @@ import { bugFleeModeForPlace, bugScaleForSpecies, computeBugPosture, shouldScare
 import {
   bobberArcPosition,
   freshRodAnim,
+  reelBobberPosition,
+  reelProgress,
   resetRodAnim,
   RodConfig,
   startCastAnim,
@@ -44,6 +46,14 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
     expect(shouldScareBug(5, 5, 5.5, 5, 'walk', opts, 0)).toBe(false)
   })
 
+  it('a walking step scares a bug only from close by, a sneaking one never (HEY-162)', () => {
+    const opts = { runRadius: 2.0, walkRadius: 0.45 }
+    expect(shouldScareBug(5, 5, 5.4, 5, 'walk', opts, 0)).toBe(true)
+    expect(shouldScareBug(5, 5, 5.5, 5, 'walk', opts, 0)).toBe(false)
+    expect(shouldScareBug(5, 5, 5.1, 5, 'sneak', opts, 0)).toBe(false)
+    expect(shouldScareBug(5, 5, 5.1, 5, undefined, opts, 0)).toBe(false)
+  })
+
   it('synchronizes rod/line/bobber phases and resets cleanly on early cancel', () => {
     const rod = RodConfig.parse({})
     const anim = freshRodAnim()
@@ -74,8 +84,19 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
 
     // Early cancel or reel resets cleanly to idle.
     startReelAnim(anim, rod)
-    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, 0.3, rod)
+    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, rod.reelSeconds / 2, rod)
+    // (the reel-in is seen: half way through the rod still leans back and the bobber is between water and rod)
+    expect(anim.phase).toBe('reeling')
+    expect(anim.rodPitch).toBeGreaterThan(0)
+    expect(reelProgress(anim, rod)).toBeCloseTo(0.5)
+    const back = reelBobberPosition(water, tip, 0.5, rod, { x: 0, y: 0, z: 0 })
+    expect(back.z).toBeCloseTo(1.5)
+    expect(back.y).toBeCloseTo(1.5 + rod.reelLift)
+    expect(reelBobberPosition(water, tip, 0, rod, back)).toEqual(water)
+    expect(reelBobberPosition(water, tip, 1, rod, back).y).toBeCloseTo(tip.y)
+    updateRodAnim(anim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, rod.reelSeconds, rod)
     expect(anim.phase).toBe('idle')
+    expect(reelProgress(anim, rod)).toBe(1)
     expect(anim.lineTension).toBe(0)
 
     startCastAnim(anim, rod)

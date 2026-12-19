@@ -5,13 +5,25 @@
  * bites. Press the action key right on the bite to hook it — the fish that bit is the one caught: too
  * early and it goes on nibbling, and once it bites it holds on until it is hooked. Only a running player
  * scares it off (the bite goes with it), and one that cannot reach the bobber gives up and swims away.
- * Walking away reels the line in.
+ * Walking away reels the line in. The rod in the hand bends with the cast, the nibble and the bite, and the
+ * line is reeled in for all to see: the bobber swings back to the rod's tip before both are put away.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
-import { bobberArcPosition, freshRodAnim, resetRodAnim, RodConfig, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
+import {
+  bobberArcPosition,
+  freshRodAnim,
+  reelBobberPosition,
+  reelProgress,
+  resetRodAnim,
+  RodConfig,
+  startCastAnim,
+  startReelAnim,
+  updateRodAnim,
+  writeFishingLine,
+} from './rodAnim'
 import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep } from './swim'
 
 const Config = z.object({
@@ -342,22 +354,38 @@ export default definePlugin({
     const lineMat = new T.LineBasicMaterial({ color: '#f4f0e6', transparent: true, opacity: 0.85 })
     api.onDispose(() => (lineGeo.dispose(), lineMat.dispose(), mat.dispose()))
 
-    const endCast = (mood?: 'neutral' | 'joy') => {
+    const held = () => api.services.get('items:held')
+    /** The line being reeled in after a cast is over: the bobber comes back to the rod, then both are put away. */
+    let reeled: { actor: Entity; bobber: Obj; line: Obj } | null = null
+    const reelFrom = { x: 0, y: 0, z: 0 }
+    const putAway = () => {
+      if (!reeled) return
+      reeled.bobber.removeFromParent()
+      reeled.line.removeFromParent()
+      held().lean(reeled.actor, 0)
+      reeled = null
+    }
+    /** The cast is over. The line is reeled in for all to see, unless the place itself is gone (`atOnce`). */
+    const endCast = (mood?: 'neutral' | 'joy', atOnce = false) => {
+      if (atOnce) (putAway(), resetRodAnim(rodAnim))
       if (!cast) return
       const actor = cast.actor
-      cast.bobber.removeFromParent()
-      cast.line.removeFromParent()
       fx.hideMark()
       if (cast.fish && cast.fish.state !== 'flee') cast.fish.state = 'swim'
+      putAway()
+      reeled = { actor, bobber: cast.bobber, line: cast.line }
+      reelFrom.x = cast.bobber.position.x
+      reelFrom.y = cast.bobber.position.y
+      reelFrom.z = cast.bobber.position.z
       cast = null
-      if (mood === 'joy') startReelAnim(rodAnim, cfg.rod)
-      else resetRodAnim(rodAnim)
+      if (atOnce) (putAway(), resetRodAnim(rodAnim))
+      else startReelAnim(rodAnim, cfg.rod)
       if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
       else faces()?.show(actor, 'neutral', 0.15)
     }
-    api.onDispose(() => endCast())
-    api.events.on('session:started', () => endCast())
-    api.events.on('interior:changed', () => endCast())
+    api.onDispose(() => endCast(undefined, true))
+    api.events.on('session:started', () => endCast(undefined, true))
+    api.events.on('interior:changed', () => endCast(undefined, true))
 
     const scare = (f: Fish | null, awayFrom?: { x: number; z: number }) => {
       if (!f || f.state === 'flee') return
@@ -398,6 +426,8 @@ export default definePlugin({
       }
       const y = waterTop(cx, cz)
       if (y < 0) return false
+      // (a line still coming in from the last cast is put away first)
+      putAway()
       const bobber = api.render.voxelModel('fishing:bobber')
       group.add(bobber)
       bobber.position.set(cx + 0.5, y + 0.82, cz + 0.5)
@@ -505,6 +535,15 @@ export default definePlugin({
 
     // --- per frame -----------------------------------------------------------------------------
     let spawnIn = 0
+    /** Where the line leaves the rod: its tip as it is drawn, or (no rod drawn in the hand) a spot before the angler. */
+    const rodTip = (actor: Entity) => {
+      if (held().tip(actor, tip)) return
+      const t = actor.transform!
+      const reach = cfg.rod.tipReach + Math.sin(rodAnim.rodPitch) * cfg.rod.tipSwing
+      tip.x = t.x + Math.sin(t.rotY) * reach
+      tip.y = t.y + cfg.rod.tipHeight - Math.sin(rodAnim.rodPitch) * cfg.rod.tipDrop
+      tip.z = t.z + Math.cos(t.rotY) * reach
+    }
     let time = 0
     api.systems.add({
       id: 'fishing',
@@ -572,6 +611,18 @@ export default definePlugin({
           rodAuth.biting = false
           rodAuth.dip = 0
           updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
+          if (!reeled) return
+          if (rodAnim.phase !== 'reeling') return putAway()
+          // the line comes in: the rod leans back, the bobber swings up to its tip
+          held().lean(reeled.actor, rodAnim.rodPitch)
+          rodTip(reeled.actor)
+          const back = reelBobberPosition(reelFrom, tip, reelProgress(rodAnim, cfg.rod), cfg.rod, bobAt)
+          reeled.bobber.position.set(back.x, back.y, back.z)
+          lineEnd.x = back.x
+          lineEnd.y = back.y + 0.25
+          lineEnd.z = back.z
+          writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
+          lineGeo.attributes.position!.needsUpdate = true
           return
         }
         // walking away reels in
@@ -657,10 +708,9 @@ export default definePlugin({
         rodAuth.biting = c.bit
         rodAuth.dip = c.dip
         updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
-        const t = p.transform
-        tip.x = t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
-        tip.y = t.y + 1.75 - Math.sin(rodAnim.rodPitch) * 0.22
-        tip.z = t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
+        // the rod itself bends with the cast, the nibble and the bite; the line starts at its tip
+        held().lean(c.actor, rodAnim.rodPitch)
+        rodTip(c.actor)
         const bobOffsetY = Math.sin(c.t * 2.2) * 0.02 - c.dip * 0.22
         castAt.x = c.x
         castAt.y = c.y

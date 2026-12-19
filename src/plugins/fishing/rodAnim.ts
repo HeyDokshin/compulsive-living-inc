@@ -12,14 +12,20 @@ export const RodConfig = z
   .object({
     /** Seconds the cast flies and the reel-in springs back. */
     castSeconds: z.number().min(0.05).max(2).default(0.28).meta({ step: 0.01 }),
-    reelSeconds: z.number().min(0.05).max(2).default(0.24).meta({ step: 0.01 }),
+    reelSeconds: z.number().min(0.05).max(2).default(0.4).meta({ step: 0.01 }),
     /** Cast: rod pitch at the start (rad), the flick on top of it, line tension at the start and how much it slackens in flight. */
     castPitch: z.number().min(-1.5).max(1.5).default(-0.35).meta({ step: 0.01 }),
     castFlick: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
     castTension: z.number().min(0).max(1).default(0.65).meta({ step: 0.05 }),
     castSlack: z.number().min(0).max(1).default(0.4).meta({ step: 0.05 }),
-    /** Rod pitch (rad) as the line is reeled in. */
+    /** Rod pitch (rad) as the line is reeled in, and how high (blocks) the bobber swings on its way back to the rod. */
     reelPitch: z.number().min(-1.5).max(1.5).default(0.45).meta({ step: 0.01 }),
+    reelLift: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+    /** Where the line starts when no rod is drawn in the hand: so far before the angler and so high (blocks), swinging and dropping with the pitch. */
+    tipReach: z.number().min(0).max(3).default(0.85).meta({ step: 0.05 }),
+    tipSwing: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+    tipHeight: z.number().min(0).max(4).default(1.75).meta({ step: 0.05 }),
+    tipDrop: z.number().min(0).max(1).default(0.22).meta({ step: 0.01 }),
     /** On a bite: line tension and rod bend, each shaking by so much at so many rad/s. */
     biteTension: z.number().min(0).max(1).default(0.9).meta({ step: 0.05 }),
     biteTensionShake: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
@@ -140,6 +146,28 @@ export function updateRodAnim(
     anim.lineTension = tune.floatTension
     anim.rodPitch = tune.floatSway * Math.sin(anim.phaseT * tune.floatSwaySpeed)
   }
+}
+
+/** How far the reel-in has got, 0 to 1 (1 when nothing is being reeled). */
+export const reelProgress = (anim: RodAnimState, tune: RodTuning): number => (anim.phase === 'reeling' ? Math.min(1, anim.phaseT / tune.reelSeconds) : 1)
+
+/**
+ * The bobber on its way back from the water (`from`) to the rod's tip as the line is reeled in: slow off the
+ * water, quick to the hand, a little up in between. Writes into `out` (reused per frame) and returns it.
+ */
+export function reelBobberPosition(
+  from: { x: number; y: number; z: number },
+  rodTip: { x: number; y: number; z: number },
+  progress: number,
+  tune: RodTuning,
+  out: { x: number; y: number; z: number },
+): { x: number; y: number; z: number } {
+  const t = Math.max(0, Math.min(1, progress))
+  const k = t * t * (3 - 2 * t)
+  out.x = from.x + (rodTip.x - from.x) * k
+  out.y = from.y + (rodTip.y - from.y) * k + Math.sin(t * Math.PI) * tune.reelLift
+  out.z = from.z + (rodTip.z - from.z) * k
+  return out
 }
 
 /**

@@ -47,6 +47,7 @@ declare module '@sdk' {
   }
   interface Services {
     'items:inventory': InventoryService
+    'items:held': HeldService
   }
   interface GameHooks {
     /** Something new comes into pockets (bought, made, given — `fresh`): return another id to give instead (a rare version). */
@@ -57,6 +58,14 @@ declare module '@sdk' {
     /** Found or gathered (not bought, crafted into place or taken from a chest). */
     'items:picked': { actor: Entity; id: string; count: number }
   }
+}
+
+/** The thing in someone's hand, for the plugin whose tool it is (a rod bends, a line starts at its tip). */
+export interface HeldService {
+  /** Lean the held thing this much more (radians, forward is positive) until told otherwise; 0 — as it is carried. */
+  lean(actor: Entity, radians: number): void
+  /** Where the far end of the held thing is in the world, written into `out`; false when nothing is drawn in the hand. */
+  tip(actor: Entity, out: { x: number; y: number; z: number }): boolean
 }
 
 export interface InventoryService {
@@ -406,7 +415,30 @@ export default definePlugin({
     })
 
     // --- held item in the hand -----------------------------------------------------------
-    const holders = new WeakMap<object, { id: string | null; obj?: InstanceType<PluginApi['render']['three']['Object3D']> }>()
+    type Holder = {
+      id: string | null
+      obj?: InstanceType<PluginApi['render']['three']['Object3D']>
+      /** The tilt it is carried or worked with, eased; a plugin's lean is added on top at once. */
+      tilt: number
+      /** How far its far end is from the fist, along the thing (rig units); known once the model is. */
+      reach?: number
+    }
+    const holders = new WeakMap<object, Holder>()
+    const leans = new WeakMap<Entity, number>()
+    const tipAt = new api.render.three.Vector3()
+    api.services.provide('items:held', {
+      lean: (actor, radians) => void leans.set(actor, radians),
+      tip(actor, out) {
+        const h = actor.view && holders.get(actor.view)
+        if (!h?.obj || h.reach === undefined || !h.obj.visible) return false
+        h.obj.updateWorldMatrix(true, false)
+        h.obj.localToWorld(tipAt.set(0, h.reach, 0))
+        out.x = tipAt.x
+        out.y = tipAt.y
+        out.z = tipAt.z
+        return true
+      },
+    })
     /** How the thing in someone's hand is tilted now: to work with it, shown to everyone, or carried. */
     const tiltOf = (e: Entity, id: string): number => {
       if (shownModel(id) === PARCEL) return 0
@@ -425,15 +457,19 @@ export default definePlugin({
       run: ({ dt }) => {
         for (const e of heldViews) {
           const id = heldItem(e.inventory)
-          const h = holders.get(e.view) ?? { id: null }
+          const h = holders.get(e.view) ?? { id: null, tilt: 0 }
           // both hands are on something else
           if (h.obj) h.obj.visible = !e.biped?.grip
           if (h.id === id && (h.obj || !id)) {
-            if (h.obj && id) h.obj.rotation.x += (tiltOf(e, id) - h.obj.rotation.x) * (1 - Math.exp(-dt / cfg.heldTurn))
+            if (h.obj && id) {
+              h.tilt += (tiltOf(e, id) - h.tilt) * (1 - Math.exp(-dt / cfg.heldTurn))
+              h.obj.rotation.x = h.tilt + (leans.get(e) ?? 0)
+            }
             continue
           }
           h.obj?.removeFromParent()
           h.obj = undefined
+          h.reach = undefined
           h.id = id
           holders.set(e.view, h)
           const hand = e.view.getObjectByName('armR')
@@ -451,18 +487,19 @@ export default definePlugin({
           const size = own === 1 && !items.isTagged(id!, '#core:tools') ? cfg.smallScale : own
           const scale = ((1 / 16) * cfg.heldScale * size) / rigScale
           holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
-          holder.rotation.set(tiltOf(e, id!), hold?.turn ?? 0, 0)
+          h.tilt = tiltOf(e, id!)
+          holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
           const obj = api.render.voxelModel(model, { scale, palette: items.get(id!)?.palette })
           holder.add(obj)
           // Put the grip voxel in the fist (e.g. a shovel by the top of its handle).
           const grip = hold?.grip
-          if (grip) {
-            void api.render.modelInfo(model).then((info) => {
-              if (!info) return
-              const [px, py, pz] = info.pivot
-              obj.position.set(-(grip[0] - px) * scale, -(grip[1] - py) * scale, -(grip[2] - pz) * scale)
-            })
-          }
+          void api.render.modelInfo(model).then((info) => {
+            if (!info) return
+            const [px, py, pz] = info.pivot
+            if (grip) obj.position.set(-(grip[0] - px) * scale, -(grip[1] - py) * scale, -(grip[2] - pz) * scale)
+            // (still this thing in this hand: the model's size came a moment later)
+            if (h.obj === holder) h.reach = (info.size[1] - (grip ? grip[1] : py)) * scale
+          })
           hand.add(holder)
           h.obj = holder
         }

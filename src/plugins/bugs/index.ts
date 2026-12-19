@@ -2,8 +2,8 @@
  * Bugs around the player: butterflies on flowers, dragonflies in the air, cicadas on trees, crickets in
  * the grass, pill bugs by rocks, pond skaters on water. Which species appear depends on the place,
  * season, hour and weather (collection plugin). How close one may come depends on the player's gait:
- * standing, sneaking and walking don't scare them, running does from `runScareRadius` blocks (config,
- * walking has its own radius, 0 by default). A missed swing scares the ones around. Bugs are not
+ * standing and sneaking don't scare them, walking does from `walkScareRadius` blocks and running from
+ * `runScareRadius` (config): the last step up to a bug is taken sneaking. A missed swing scares the ones around. Bugs are not
  * saved — new ones keep arriving.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
@@ -28,8 +28,8 @@ const Config = z.object({
   spawnEvery: z.number().min(0.1).max(30).default(1.6).meta({ label: 'spawn every (s)', step: 0.1 }),
   /** Bugs never appear closer than this to the player. */
   minSpawnDistance: z.number().min(0).max(20).default(5).meta({ label: 'min spawn distance', step: 0.5 }),
-  /** A walking player scares bugs closer than this (blocks); 0 means walking/standing does not spook bugs. */
-  walkScareRadius: z.number().min(0).max(10).default(0).meta({ label: 'scare radius: walking', step: 0.1 }),
+  /** A walking player scares bugs closer than this (blocks): closer than that one sneaks. 0: walking never scares. */
+  walkScareRadius: z.number().min(0).max(10).default(0.45).meta({ label: 'scare radius: walking', step: 0.1 }),
   /** A running player scares bugs closer than this (blocks). */
   runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
   /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
@@ -330,7 +330,7 @@ export default definePlugin({
         if (!p || dt <= 0) return
         const px = p.transform.x
         const pz = p.transform.z
-        // how far the player's steps carry: running within runScareRadius scares; walking/standing is non-disruptive by default
+        // how far the player's steps carry: running scares from runScareRadius, walking from walkScareRadius, sneaking never
         const gait = p.player?.gait
 
         if ((spawnIn -= dt) <= 0) {
