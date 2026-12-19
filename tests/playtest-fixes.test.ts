@@ -215,6 +215,7 @@ describe('wallpaper (HEY-152)', () => {
     const me = g.player(3)
     fill(me, { id: 't:chair', count: 1 })
     me.inventory!.slots[0] = { id: 'house:wall_sky', count: 2 }
+    me.inventory!.equipped = 0
     g.act('house:finish', { actor: me, held: 'house:wall_sky' })
     expect(g.inv.count(me, 'house:wall_sky')).toBe(1)
     expect(g.drops()).toEqual([{ id: 'house:wall_cream', count: 1 }])
