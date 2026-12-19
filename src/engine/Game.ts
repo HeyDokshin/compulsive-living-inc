@@ -444,6 +444,7 @@ export class Game {
     }
     // Registered after the initial file load so it only reacts to later edits.
     this.config.onChange('world', () => this.world.regenerateSoon())
+    this.prepared()
     const latest = await this.sessions.latest()
     const title = this.engineConfig.title.enabled
     if (title) this.title.show() // before the island: plugins shouldn't open windows over it
@@ -458,7 +459,12 @@ export class Game {
   }
 
   /** Session switches and hot reloads run one at a time (two quick file saves must not interleave). */
-  private queue: Promise<unknown> = Promise.resolve()
+  /**
+   * Called by boot once the files of the game and of its mods are in. The queue waits for it: an island
+   * asked for earlier (a script, a test on a slow machine) would be built out of no content at all.
+   */
+  private prepared: () => void = () => undefined
+  private queue: Promise<unknown> = new Promise<void>((done) => (this.prepared = done))
   serial<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.queue.then(fn, fn)
     this.queue = next.catch(() => undefined)
