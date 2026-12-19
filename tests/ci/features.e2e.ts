@@ -141,7 +141,9 @@ async function playScene(page: Page): Promise<string[]> {
   await expect.poll(playing, { timeout: WAIT }).toBe(true)
   const chosen: string[] = []
   let missed = ''
-  const until = Date.now() + WAIT
+  // a talk is a dozen lines, and each takes a few slow frames to come up
+  const until = Date.now() + 4 * WAIT
+  const lines = new Set<string>()
   while ((await playing()) && Date.now() < until) {
     const typing = page.locator('.cl-scene .cl-dialogue[data-typing]')
     if (await typing.count()) {
@@ -153,6 +155,15 @@ async function playScene(page: Page): Promise<string[]> {
     }
     const answers = page.locator('.cl-scene .cl-choices .cl-btn')
     const n = await answers.count()
+    lines.add(
+      (
+        await page
+          .locator('.cl-scene .cl-dialogue')
+          .first()
+          .innerText({ timeout: 2000 })
+          .catch(() => '')
+      ).slice(0, 40),
+    )
     if (!n) {
       await page.waitForTimeout(200)
       continue
@@ -187,7 +198,7 @@ async function playScene(page: Page): Promise<string[]> {
     hint: document.querySelector<HTMLElement>('.cl-scene-hint')?.innerText ?? null,
     window: game.ui.openId.value,
   }))
-  expect(await playing(), `the scene ends: ${JSON.stringify(stuck)}; last missed click: ${missed}`).toBe(false)
+  expect(await playing(), `the scene ends: ${JSON.stringify(stuck)}; last missed click: ${missed}; lines seen: ${lines.size}`).toBe(false)
   return chosen
 }
 
