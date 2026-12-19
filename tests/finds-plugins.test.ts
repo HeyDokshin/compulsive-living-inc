@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import balloons from '../src/plugins/balloons'
 import bottles from '../src/plugins/bottles'
+import items from '../src/plugins/items'
 import treasure from '../src/plugins/treasure'
 import { resolveLocationCoords, TreasureLocationSchema } from '../src/plugins/treasure/state'
 import { fakeGame, STAND } from './helpers/fakeApi'
@@ -125,6 +126,58 @@ describe('treasure markers (HEY-156)', () => {
     expect(saver.version).toBe(2)
     g.save.hasData = true
     saver.load(saver.migrate!({ discovered: { 'treasure:cove_chest': { locationId: 'treasure:cove_chest', day: 3, x: 52, z: 74 } } }, 1))
+    g.start()
+    expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
+  })
+
+  /** A treasure dug up with the shovel: what it gives lies where it was dug. */
+  const dig = (g: ReturnType<typeof setup>['g'], id: string) => {
+    const spot = [...g.entities].find((e) => e.treasureSpot?.locationId === id)!
+    const t = spot.transform!
+    g.act('treasure:dig', { actor: g.player(4), target: spot, x: Math.floor(t.x), y: STAND, z: Math.floor(t.z) })
+  }
+  const withPockets = () => {
+    const s = setup()
+    s.g.items({ id: 'core:shell' }, { id: 'core:stone' })
+    s.g.load(items as never)
+    return s
+  }
+
+  it('found stays found: the hole filled in, the island left and come back to, saved and loaded (HEY-56)', () => {
+    const { g, markers } = withPockets()
+    g.start()
+    dig(g, 'treasure:cove_chest')
+    expect(g.drops()).toEqual([{ id: 'core:shell', count: 1 }])
+    expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
+    // the hole is filled in, the player goes indoors and out again
+    const at = onIsland(0)
+    g.events.emit('world:blockChanged', { x: at.x, y: STAND - 1, z: at.z, id: 'core:grass' } as never)
+    g.place(HOUSE)
+    g.place(null)
+    expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
+    // the island saved and opened again
+    const saved = JSON.parse(JSON.stringify(g.savers[0]!.save()))
+    g.save.hasData = true
+    g.savers[0]!.load(saved)
+    g.start()
+    expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
+    const service = g.services['treasure:service'] as { discover(id: string): unknown }
+    expect(service.discover('treasure:cove_chest')).toEqual({ discovered: false, alreadyFound: true })
+    expect(g.drops()).toHaveLength(1)
+  })
+
+  it('what one island found is not found on another, and is still found on coming back (HEY-56)', () => {
+    const { g, markers, expected } = withPockets()
+    g.start()
+    dig(g, 'treasure:cove_chest')
+    const islandA = JSON.parse(JSON.stringify(g.savers[0]!.save()))
+    // a new island, with its treasure in the same places
+    g.save.hasData = false
+    g.start()
+    expect(markers()).toEqual(expected())
+    // and island A again
+    g.save.hasData = true
+    g.savers[0]!.load(islandA)
     g.start()
     expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
   })
