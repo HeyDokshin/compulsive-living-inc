@@ -252,6 +252,10 @@ const Config = z.object({
       mood: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
     })
     .prefault({}),
+  /** Who may think about moving: at most this many hearts, living here at least so many days; they go so many days after saying so. */
+  leaveMaxHearts: z.number().int().min(0).max(5).default(1).meta({ label: 'leave max hearts', step: 1 }),
+  leaveAfterDays: z.number().int().min(0).max(60).default(5).meta({ label: 'leave after (days)', step: 1 }),
+  leaveNoticeDays: z.number().int().min(1).max(30).default(2).meta({ label: 'leave notice (days)', step: 1 }),
   walkSpeed: z.number().min(0.3).max(6).default(1.7).meta({ label: 'walk speed', step: 0.1 }),
   /** Nodes one path search may look at (paths are found one per tick). */
   pathNodes: z.number().int().min(100).max(20000).default(2500).meta({ label: 'path nodes', step: 100 }),
@@ -280,6 +284,9 @@ const Config = z.object({
   /** Chance that a chat lets slip their favourite or the thing they can't stand. */
   hintChance: z.number().min(0).max(1).default(0.25).meta({ label: 'hint chance', step: 0.05 }),
   giftsPerDay: z.number().int().min(1).max(10).default(2).meta({ label: 'gifts per day', step: 1 }),
+  /** Chance that a gift they love brings a piece of furniture back, from this many hearts on. */
+  giftBackChance: z.number().min(0).max(1).default(0.35).meta({ label: 'gift back chance', step: 0.05 }),
+  giftBackFrom: z.number().int().min(0).max(5).default(2).meta({ label: 'gift back from (hearts)', step: 1 }),
   /** Points for an answer that fits them, says nothing, or hurts a little. */
   answerPoints: z.object({ good: z.number().default(4), neutral: z.number().default(1), bad: z.number().default(-3) }).prefault({}),
   /** Chance that a villager has a question for the player today. */
@@ -815,9 +822,11 @@ export default definePlugin({
       }
       // someone who never really made friends may think about moving (one at a time)
       if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && Math.random() < cfg.leaveChance) {
-        const lonely = living.filter(([id, r]) => hearts(r.points) <= 1 && dayIndex - r.since >= 5 && api.hooks.run('villagers:mayLeave', true, { id }))
+        const lonely = living.filter(
+          ([id, r]) => hearts(r.points) <= cfg.leaveMaxHearts && dayIndex - r.since >= cfg.leaveAfterDays && api.hooks.run('villagers:mayLeave', true, { id }),
+        )
         const pick = lonely[Math.floor(Math.random() * lonely.length)]
-        if (pick) pick[1].leaving = dayIndex + 2
+        if (pick) pick[1].leaving = dayIndex + cfg.leaveNoticeDays
       }
       touch()
     })

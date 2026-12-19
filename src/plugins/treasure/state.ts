@@ -8,6 +8,12 @@
  */
 import { z } from '@sdk'
 
+/** The treasure plugin's config. */
+export const TreasureConfig = z.object({
+  /** Treasure is buried at least this many cells in from the island's edge. */
+  edgeMargin: z.number().int().min(0).max(30).default(4).meta({ label: 'edge margin (cells)', step: 1 }),
+})
+
 export const TreasureLocationSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -67,12 +73,12 @@ export function loadTreasureState(data: unknown): TreasureState {
   return out
 }
 
-/** Deterministic integer surface coordinates for a treasure location on an island of size (sizeX, sizeZ). */
-export function resolveLocationCoords(def: TreasureLocationDef, sizeX: number, sizeZ: number): { x: number; z: number } {
-  const minX = 4
-  const maxX = Math.max(minX, sizeX - 5)
-  const minZ = 4
-  const maxZ = Math.max(minZ, sizeZ - 5)
+/** Deterministic integer surface coordinates for a treasure location on an island of size (sizeX, sizeZ), `margin` cells in from the edge. */
+export function resolveLocationCoords(def: TreasureLocationDef, sizeX: number, sizeZ: number, margin: number): { x: number; z: number } {
+  const minX = margin
+  const maxX = Math.max(minX, sizeX - 1 - margin)
+  const minZ = margin
+  const maxZ = Math.max(minZ, sizeZ - 1 - margin)
   const cx = Math.floor(sizeX / 2)
   const cz = Math.floor(sizeZ / 2)
   return {

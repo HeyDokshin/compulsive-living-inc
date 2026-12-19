@@ -112,6 +112,9 @@ export const HallConfig = z
     /** Species with these tags are shown in a hall of their own (the islets' ones, in the expeditions
      * hall): the main hall's rows leave them out, so its places go to the island's species. */
     elsewhere: z.array(z.string()).default(['#expeditions:islet']),
+    /** How long a pedestal's note stays up (ms): a story (artifact, showcase, archive), a plain name. */
+    storyToastMs: z.number().int().min(500).max(20000).default(4200).meta({ label: 'story note (ms)', step: 100 }),
+    plainToastMs: z.number().int().min(500).max(20000).default(3600).meta({ label: 'plain note (ms)', step: 100 }),
   })
   .prefault({})
 type HallConfig = z.infer<typeof HallConfig>
@@ -580,7 +583,7 @@ export function setupHall(
       if (!s) return false
       if (s.artifact) {
         const { def, chain, found } = s.artifact
-        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: 4200 })
+        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: cfg.storyToastMs })
         return
       }
       if (s.thematic) {
@@ -588,15 +591,17 @@ export function setupHall(
           s.species
             ? `${s.thematic.title} — ${s.species.name}. ${s.thematic.curatorText}`
             : `${s.thematic.title}. ${s.thematic.curatorText} Подарите подходящий экспонат у стойки.`,
-          { ms: 4200 },
+          { ms: cfg.storyToastMs },
         )
         return
       }
       if (s.archive && s.species) {
-        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: 4200 })
+        api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: cfg.storyToastMs })
         return
       }
-      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: 3600 })
+      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', {
+        ms: cfg.plainToastMs,
+      })
     },
   })
   interactions.register({

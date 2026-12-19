@@ -60,6 +60,17 @@ const Config = z.object({
   speed: z.number().min(0.2).max(8).default(1.4),
   /** Height above ground level. */
   altitude: z.number().min(2).max(12).default(4.2),
+  /** The flight across: starts this many blocks in from the side, is gone this close to the other; its lane keeps this far from the shores and wanders up to `laneSpread` off the middle; it bobs so high (blocks), so fast (rad/s). */
+  flight: z
+    .object({
+      startInset: z.number().int().min(0).max(20).default(2).meta({ step: 1 }),
+      exitInset: z.number().int().min(0).max(20).default(1).meta({ step: 1 }),
+      laneMargin: z.number().int().min(0).max(30).default(4).meta({ step: 1 }),
+      laneSpread: z.number().int().min(0).max(30).default(5).meta({ step: 1 }),
+      bobHeight: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+      bobSpeed: z.number().min(0).max(10).default(2.1).meta({ step: 0.1 }),
+    })
+    .prefault({}),
   /** What a balloon looks like (a `models` entry) and how tall it is drawn (blocks; picking and aiming). */
   model: z.string().default('balloons:balloon'),
   height: z.number().min(0.5).max(4).default(1.5).meta({ label: 'balloon height', step: 0.1 }),
@@ -68,6 +79,8 @@ const Config = z.object({
   /** Pebble speed (blocks per second) and the share of the balloon's height it aims at (from the bottom). */
   pebbleSpeed: z.number().min(2).max(60).default(18).meta({ label: 'pebble speed', step: 1 }),
   aimAt: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+  /** A pebble this close to its balloon (blocks) pops it. */
+  hitRadius: z.number().min(0.05).max(2).default(0.3).meta({ label: 'pebble hit radius', step: 0.05 }),
   /** A slingshot note (no balloon near) is shown at most once per this many seconds. */
   noteCooldown: z.number().min(0).max(30).default(3).meta({ step: 0.5 }),
 })
@@ -114,8 +127,10 @@ export default definePlugin({
 
     const spawnVisual = (rec: BalloonRewardRecord, def: BalloonRewardDef | undefined) => {
       const dir: 1 | -1 = state.seq % 2 === 0 ? 1 : -1
-      const x = dir === 1 ? 2 : Math.max(2, api.world.sizeX - 3)
-      const zPos = Math.max(4, Math.min(api.world.sizeZ - 5, Math.floor(api.world.sizeZ * 0.5) + ((state.seq * 7) % 11) - 5))
+      const { startInset, laneMargin, laneSpread } = cfg.flight
+      const x = dir === 1 ? startInset : Math.max(startInset, api.world.sizeX - 1 - startInset)
+      const lane = ((state.seq * 7) % (laneSpread * 2 + 1)) - laneSpread
+      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
         name: def?.title ?? 'Воздушный подарок',
@@ -229,8 +244,8 @@ export default definePlugin({
           const b = e.balloon!
           const t = e.transform!
           t.x += b.dir * b.speed * dt
-          t.y = b.baseY + Math.sin(time * 2.1 + b.phase) * 0.3
-          if (t.x < 1 || t.x > api.world.sizeX - 2) missBalloon(b.recordId)
+          t.y = b.baseY + Math.sin(time * cfg.flight.bobSpeed + b.phase) * cfg.flight.bobHeight
+          if (t.x < cfg.flight.exitInset || t.x > api.world.sizeX - 1 - cfg.flight.exitInset) missBalloon(b.recordId)
         }
       },
     })
@@ -306,7 +321,7 @@ export default definePlugin({
           const dz = bt.z - pt.z
           const d = Math.hypot(dx, dy, dz)
           const step = cfg.pebbleSpeed * dt
-          if (d <= Math.max(step, 0.3)) {
+          if (d <= Math.max(step, cfg.hitRadius)) {
             const actor = shooters.get(id) ?? playerEntity()
             aimed.delete(id)
             shooters.delete(id)

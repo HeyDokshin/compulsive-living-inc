@@ -56,6 +56,14 @@ const Config = z.object({
   wildPatches: z.number().int().min(0).max(40).default(7).meta({ label: 'wild patches', step: 1 }),
   /** Breeding stops when this many flowers are on the island. */
   maxFlowers: z.number().int().min(10).max(2000).default(400).meta({ label: 'max flowers', step: 10 }),
+  /** Shop prices (bells): a flower in a wild color, a bred color, a bag of seeds. */
+  price: z
+    .object({
+      wild: z.number().int().min(0).max(10000).default(40).meta({ step: 10 }),
+      bred: z.number().int().min(0).max(10000).default(160).meta({ step: 10 }),
+      seeds: z.number().int().min(0).max(10000).default(40).meta({ step: 10 }),
+    })
+    .prefault({}),
 })
 
 const flowerItem = (s: Species, color: string) => `garden:${s.short}_${color}`
@@ -88,7 +96,7 @@ export default definePlugin({
             model: s.model,
             palette: { p: hex, ...s.palette?.[color] },
             tags: s.base.includes(color) ? ['garden:flowers', 'garden:wild'] : ['garden:flowers'],
-            price: s.base.includes(color) ? 40 : 160,
+            price: s.base.includes(color) ? cfg.price.wild : cfg.price.bred,
             held: { grip: [2.5, 2, 2.5], tilt: 0, scale: 1 },
           })
         }
@@ -101,7 +109,7 @@ export default definePlugin({
             model: 'garden:seeds',
             pictures: flowerItem(s, s.base[0]!),
             tags: ['garden:seeds'],
-            price: 40,
+            price: cfg.price.seeds,
             held: { tilt: 0, scale: 1 },
           })
         }

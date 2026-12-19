@@ -10,6 +10,7 @@
  */
 import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
 import {
+  TreasureConfig,
   TreasureLocationSchema,
   discoverTreasure,
   freshTreasureState,
@@ -47,7 +48,7 @@ declare module '@sdk' {
   }
 }
 
-const Config = z.object({
+const Config = TreasureConfig.extend({
   /** How far from its location a marker may look for ground to stand on (cells). */
   reach: z.number().int().min(0).max(16).default(6).meta({ label: 'marker reach' }),
   /** What a marker may stand on: block ids and `#tags`. */
@@ -72,10 +73,10 @@ export default definePlugin({
     const items = () => api.services.get('items:inventory')
     const onIsland = () => api.interiors.current === null
     /** Where a location's marker stands, or would (on the island only: elsewhere the world is not the island's). */
-    const coordsOf = (def: TreasureLocationDef) => state.placed[def.id] ?? resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ)
+    const coordsOf = (def: TreasureLocationDef) => state.placed[def.id] ?? resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ, cfg.edgeMargin)
     /** The ground nearest to a location: its own cell may be water, a path or under a building. */
     const groundFor = (def: TreasureLocationDef): { x: number; z: number } => {
-      const at = resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ)
+      const at = resolveLocationCoords(def, api.world.sizeX, api.world.sizeZ, cfg.edgeMargin)
       const site = api.placement.find(at, { ground: cfg.ground }, 0, cfg.reach)
       return site ? { x: site.x, z: site.z } : at
     }

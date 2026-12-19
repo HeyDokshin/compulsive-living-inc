@@ -11,7 +11,7 @@ import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sd
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
-import { bobberArcPosition, freshRodAnim, resetRodAnim, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
+import { bobberArcPosition, freshRodAnim, resetRodAnim, RodConfig, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
 import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from './swim'
 
 const Config = z.object({
@@ -63,6 +63,10 @@ const Config = z.object({
   runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
   /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
   scareCooldown: z.number().min(0).max(5).default(0.6).meta({ label: 'scare cooldown (s)', step: 0.1 }),
+  /** Stepping this far (blocks) from where the rod was cast reels the line in. */
+  reelOffDistance: z.number().min(0.05).max(4).default(0.35).meta({ label: 'reel in when moved', step: 0.05 }),
+  /** How the rod, line and bobber move. */
+  rod: RodConfig,
 })
 type Config = z.infer<typeof Config>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
@@ -334,7 +338,7 @@ export default definePlugin({
       fx.hideMark()
       if (cast.fish && cast.fish.state !== 'flee') cast.fish.state = 'swim'
       cast = null
-      if (mood === 'joy') startReelAnim(rodAnim)
+      if (mood === 'joy') startReelAnim(rodAnim, cfg.rod)
       else resetRodAnim(rodAnim)
       if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
       else faces()?.show(actor, 'neutral', 0.15)
@@ -409,7 +413,7 @@ export default definePlugin({
         hintAt: 0,
         approachFor: 0,
       }
-      startCastAnim(rodAnim)
+      startCastAnim(rodAnim, cfg.rod)
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.35, 0.85)
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.95, 1.0, 0.14)
       api.audio.play('fishing:cast', { at: { x: cx + 0.5, z: cz + 0.5 } })
@@ -550,11 +554,11 @@ export default definePlugin({
 
         const c = cast
         if (!c) {
-          updateRodAnim(rodAnim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, dt)
+          updateRodAnim(rodAnim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, dt, cfg.rod)
           return
         }
         // walking away reels in
-        if (Math.hypot(p.transform.x - c.from.x, p.transform.z - c.from.z) > 0.35 && c.actor === p) {
+        if (Math.hypot(p.transform.x - c.from.x, p.transform.z - c.from.z) > cfg.reelOffDistance && c.actor === p) {
           scare(c.fish, { x: p.transform.x, z: p.transform.z })
           endCast()
           return
@@ -631,7 +635,7 @@ export default definePlugin({
 
         // bobber & curved line synchronized with authoritative fishing state
         c.dip = c.bit ? 1 : Math.max(0, c.dip - dt * 2.5)
-        updateRodAnim(rodAnim, { hasCast: true, hasFish: !!c.fish, biting: c.bit, dip: c.dip }, dt)
+        updateRodAnim(rodAnim, { hasCast: true, hasFish: !!c.fish, biting: c.bit, dip: c.dip }, dt, cfg.rod)
         const t = p.transform
         const tip = {
           x: t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
@@ -639,9 +643,9 @@ export default definePlugin({
           z: t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
         }
         const bobOffsetY = Math.sin(c.t * 2.2) * 0.02 - c.dip * 0.22
-        const bob = bobberArcPosition(tip, { x: c.x, y: c.y, z: c.z }, rodAnim.castProgress, bobOffsetY)
+        const bob = bobberArcPosition(tip, { x: c.x, y: c.y, z: c.z }, rodAnim.castProgress, bobOffsetY, cfg.rod)
         c.bobber.position.set(bob.x, bob.y, bob.z)
-        writeFishingLine(linePos, LINE_SEGMENTS, tip, { x: bob.x, y: bob.y + 0.25, z: bob.z }, rodAnim.lineTension, time)
+        writeFishingLine(linePos, LINE_SEGMENTS, tip, { x: bob.x, y: bob.y + 0.25, z: bob.z }, rodAnim.lineTension, time, cfg.rod)
         lineGeo.attributes.position!.needsUpdate = true
       },
     })

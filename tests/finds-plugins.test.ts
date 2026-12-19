@@ -7,7 +7,7 @@ import balloons from '../src/plugins/balloons'
 import bottles from '../src/plugins/bottles'
 import items from '../src/plugins/items'
 import treasure from '../src/plugins/treasure'
-import { resolveLocationCoords, TreasureLocationSchema } from '../src/plugins/treasure/state'
+import { resolveLocationCoords, TreasureConfig, TreasureLocationSchema } from '../src/plugins/treasure/state'
 import { fakeGame, STAND } from './helpers/fakeApi'
 
 type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
@@ -56,7 +56,8 @@ const SPOTS = [
   { id: 'treasure:cove_chest', title: 'Сундук', itemId: 'core:shell', offsetX: -12, offsetZ: 10 },
   { id: 'treasure:cliff_box', title: 'Шкатулка', itemId: 'core:stone', offsetX: 14, offsetZ: -2 },
 ].map((d) => TreasureLocationSchema.parse(d))
-const onIsland = (i: number) => resolveLocationCoords(SPOTS[i]!, ISLAND, ISLAND)
+const MARGIN = TreasureConfig.parse({}).edgeMargin
+const onIsland = (i: number) => resolveLocationCoords(SPOTS[i]!, ISLAND, ISLAND, MARGIN)
 
 describe('treasure markers (HEY-156)', () => {
   const setup = () => {
@@ -94,7 +95,7 @@ describe('treasure markers (HEY-156)', () => {
   it('move back to the island cells if an earlier version put them at the room’s', () => {
     const { g, markers, expected } = setup()
     for (const d of SPOTS) {
-      const wrong = resolveLocationCoords(d, ROOM, ROOM)
+      const wrong = resolveLocationCoords(d, ROOM, ROOM, MARGIN)
       g.spawn({ transform: { x: wrong.x + 0.5, y: STAND, z: wrong.z + 0.5, rotY: 0 }, treasureSpot: { locationId: d.id } })
     }
     g.save.hasData = true

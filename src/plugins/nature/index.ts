@@ -132,6 +132,10 @@ const Config = z.object({
     .prefault({}),
   digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
   rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
+  /** Chance a hit on a rock gives iron instead of stone. */
+  ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),
+  /** Chance a dig spot holds a fossil (otherwise iron). */
+  fossilChance: z.number().min(0).max(1).default(0.75).meta({ label: 'dig spot fossil chance', step: 0.05 }),
   daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
   fruitDays: z.number().int().min(1).max(30).default(DEFAULT_RULES.fruitDays).meta({ label: 'days per fruit', step: 1 }),
   /** As many fruit as a tree holds (the models have three places for them). */
@@ -713,7 +717,7 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(Math.random() < 0.2 ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().spawnDrop(Math.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
       },
     })
 
@@ -728,7 +732,7 @@ export default definePlugin({
       particleColor: 'block',
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
-        const id = Math.random() < 0.75 ? 'nature:fossil' : 'nature:iron'
+        const id = Math.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
         items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },
