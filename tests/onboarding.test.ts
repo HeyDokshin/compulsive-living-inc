@@ -37,6 +37,12 @@ describe('landing', () => {
     expect(pierCells(l!)).toHaveLength(6)
   })
 
+  it('chooses another beach if the closest one does not have a route inland', () => {
+    const l = findLanding(map, { length: 3, clear: 2, near: { x: 7, z: 3 }, accept: ({ x }) => x < 7 })
+    expect(l).not.toBeNull()
+    expect(l!.x).toBeLessThan(7)
+  })
+
   it('outside the island is open sea; too little room is no landing', () => {
     const l = findLanding(map, { length: 3, clear: 20, near: { x: 2, z: 2 } })
     expect(l).not.toBeNull() // the sea goes on past the map

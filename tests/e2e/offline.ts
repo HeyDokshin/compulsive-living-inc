@@ -7,5 +7,7 @@ import type { Page } from '@playwright/test'
  */
 export const offline = (page: Page) =>
   page.route(/^https?:\/\//, (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"success":false}' }),
+    new URL(r.request().url()).hostname === '127.0.0.1'
+      ? r.continue()
+      : r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"success":false}' }),
   )

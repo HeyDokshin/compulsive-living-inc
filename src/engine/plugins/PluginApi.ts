@@ -33,6 +33,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import type { PatternFn } from '../render/textures'
 import type { StyleOptions } from '../render/style'
 import type { SurfaceRect } from '../render/Renderer'
+import type { SurfaceEdge } from '../render/surfaceGrid'
 
 /**
  * Everything a plugin can do. Every registration made through this object belongs to the plugin
@@ -272,7 +273,12 @@ export interface PluginApi {
      * Water and its bed: `depth`, how deep it is (blocks), for their colour.
      * Added to the scene and removed on unload.
      */
-    blockSurface(blockId: string, rects: SurfaceRect[], y: number, opts?: { transparent?: boolean; cull?: boolean; depth?: number }): THREE.Mesh
+    blockSurface(
+      blockId: string,
+      rects: SurfaceRect[],
+      y: number,
+      opts?: { transparent?: boolean; cull?: boolean; depth?: number; edge?: SurfaceEdge },
+    ): THREE.Mesh
   }
 
   /** The voxel island. Coordinates are block units; a block occupies [x, x+1). */

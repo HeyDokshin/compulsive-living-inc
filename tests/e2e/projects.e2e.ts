@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test'
+import type { Game } from '../../src/engine/Game'
+import type { Services } from '../../src/sdk'
+import { offline } from './offline'
+import { gameUrl, run, settled, WAIT } from './walk'
+
+declare const game: Game
+
+test('walk into the greenhouse and grow a crop with ordinary mouse actions', async ({ page }, info) => {
+  test.setTimeout(900000)
+  await offline(page)
+  await page.setViewportSize({ width: 850, height: 510 })
+  await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low', instantText: true })))
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto(gameUrl())
+  await page.waitForFunction(() => typeof game !== 'undefined' && !document.querySelector('#splash') && game.title.visible.value, null, { timeout: WAIT * 2 })
+  await page.evaluate(async () => {
+    await game.title.create({ name: 'Island', player: 'Test', seed: 4242, intro: false })
+    if (game.title.visible.value) throw new Error(game.title.note.value)
+    game.time.claim('crafting:lesson')
+  })
+  await settled(page, null)
+  await run(page, 'scene skip')
+  await page.waitForFunction(() => game.renderer.iso.shotWeight === 0, null, { timeout: WAIT * 2 })
+  const shot = async (name: string) => info.attach(name, { body: await page.screenshot({ path: info.outputPath(name + '.png') }), contentType: 'image/png' })
+  await shot('arrival')
+  // Seed only the construction progress. The actor must reach the door on foot.
+  for (let n = 0; n < 4; n++) {
+    await run(page, 'projects fill greenhouse')
+    await page.waitForFunction(() => game.services.get<Services['scenes:play']>('scenes:play').current.value?.startsWith('projects:'), null, {
+      timeout: WAIT * 2,
+    })
+    await run(page, 'scene skip')
+    await page.waitForFunction(() => !game.services.get<Services['scenes:play']>('scenes:play').current.value)
+  }
+  const at = await page.evaluate(() => {
+    game.engineConfig.camera.zoom = 2
+    const back = [...game.entities.world.with('projectProp', 'transform')].find((e) => e.projectProp.part === 'glasshouse')!.transform
+    return { x: Math.floor(back.x), z: Math.floor(back.z) }
+  })
+
+  const walk = async (z: number) => {
+    expect(
+      await page.evaluate(({ x, z }) => game.services.get<Services['player:control']>('player:control').walkTo(x, z, { gait: 'run' }), { x: at.x, z }),
+    ).toBe(true)
+    await page
+      .waitForFunction(() => !game.services.get<Services['player:control']>('player:control').walking, null, { timeout: WAIT * 2 })
+      .catch(async (error) => {
+        const state = await page.evaluate(() => ({
+          position: [...game.entities.world.with('player', 'transform')][0]?.transform,
+          locked: game.services.get<Services['player:control']>('player:control').locked,
+          modal: game.ui.modalOpen.value,
+          scene: game.services.get<Services['scenes:play']>('scenes:play').current.value,
+        }))
+        throw new Error(JSON.stringify({ state, target: { x: at.x, z } }), { cause: error })
+      })
+    await page.waitForTimeout(1800)
+    const p = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
+    expect(Math.hypot(p.x - at.x - 0.5, p.z - z - 0.5)).toBeLessThan(0.8)
+  }
+  await walk(at.z + 5)
+  await shot('exterior')
+  await walk(at.z + 2)
+  await shot('interior')
+  await page.evaluate(() => {
+    const actor = [...game.entities.world.with('player')][0]!
+    game.services.get<Services['items:inventory']>('items:inventory').add(actor, 'farm:seeds_tomato', 1)
+  })
+  const click = async (item: string | null) => {
+    const hit = await page.evaluate(
+      ({ item, at }) => {
+        const actor = [...game.entities.world.with('player', 'inventory')][0]!
+        const inv = game.services.get<Services['items:inventory']>('items:inventory')
+        if (inv.held(actor) !== item) inv.equip(actor, item ? actor.inventory.slots.findIndex((s) => s?.id === item) : null)
+        if (inv.held(actor) !== item) throw Error('missing ' + item)
+        const points = []
+        for (let y = 80; y < innerHeight - 100; y += 5)
+          for (let x = 100; x < innerWidth - 100; x += 5) {
+            const cell = game.renderer.pick(x, y)
+            if (cell?.x === at.x + 1 && cell.z === at.z + 2) points.push({ x, y })
+          }
+        return points[Math.floor(points.length / 2)]
+      },
+      { item, at },
+    )
+    expect(hit).toBeTruthy()
+    await page.mouse.click(hit!.x, hit!.y)
+  }
+  await click('farm:seeds_tomato')
+  await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.sheltered))
+  for (let d = 0; d < 5; d++) {
+    await click('core:watering_can')
+    await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.watered === game.time.now().dayIndex))
+    await run(page, 'day next')
+    await page.waitForTimeout(900)
+    await page.evaluate(() => game.ui.close())
+  }
+  const snow = await page.evaluate(({ x, z }) => {
+    const depths = []
+    for (const dx of [-2, -1, 1, 2]) for (const dz of [1, 2, 3]) depths.push(game.renderer.snowDepthAt(x + dx + 0.5, z + dz + 0.5))
+    return Math.max(...depths)
+  }, at)
+  expect(snow).toBe(0)
+  await shot('ripe')
+  await click(null)
+  await page.waitForFunction(
+    () => game.services.get<Services['items:inventory']>('items:inventory').count([...game.entities.world.with('player')][0]!, 'farm:tomato') > 0,
+  )
+  await page.evaluate(async () => {
+    await game.sessions.save()
+    await game.sessions.load()
+  })
+  await settled(page, null)
+  await run(page, 'scene skip')
+  expect(await page.evaluate(() => [...game.entities.world.with('projectProp')].filter((e) => e.projectProp.part === 'glasshouse').length)).toBe(1)
+  expect(errors).toEqual([])
+})

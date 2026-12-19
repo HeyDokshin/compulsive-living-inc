@@ -255,12 +255,12 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema as never)
-    const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema as never)
+    const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema)
+    const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema)
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
     api.components.define('decor', z.object({ piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
 
-    const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema as never)
+    const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema)
 
     // Pieces with all their combinations, worked out once each.
     let full = new WeakMap<PieceDef, PieceDef>()

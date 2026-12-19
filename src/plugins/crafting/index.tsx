@@ -78,7 +78,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const recipes = api.createRegistry<RecipeDef>('crafting:recipes', RecipeSchema as never)
+    const recipes = api.createRegistry<RecipeDef>('crafting:recipes', RecipeSchema)
     const decor = () => api.services.get('decor:pieces')
     const known = new Set<string>()
     /** The recipe learned last, until it is made: the bench opens on it. */
@@ -224,7 +224,7 @@ export default definePlugin({
       if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return
       // no scenes (a mod took them away): just the bench
       if (!s) return finishLesson()
-      if (s.current.value) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
+      if (s.current.value || (!again && api.hooks.run('daily:wait', false, {}))) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
       const bench = benches()[0] ?? placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
       if (!bench) return api.log.warn('no place for the workbench')
       lessonOn = true

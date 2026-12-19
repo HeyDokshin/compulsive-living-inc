@@ -21,6 +21,8 @@ export interface Plot {
   stage: number
   /** Good days gathered towards the next stage. */
   days: number
+  /** Greenhouse beds permit growth in every season. */
+  sheltered?: boolean
   /** Day index it was last watered (−1: never). */
   watered: number
   /** The last day that counted: the calendar going back and forth doesn't make it count again. */
@@ -33,7 +35,7 @@ export const inSeason = (rule: CropRule, season: Season): boolean => rule.season
 
 /** Had it water recently enough to grow on `day`? */
 export function moist(rule: CropRule, plot: Plot, day: number, rainedOn: (day: number) => boolean): boolean {
-  for (let d = day; d >= day - rule.thirst; d--) if (plot.watered === d || rainedOn(d)) return true
+  for (let d = day; d >= day - rule.thirst; d--) if (plot.watered === d || (!plot.sheltered && rainedOn(d))) return true
   return false
 }
 
@@ -42,7 +44,7 @@ export function moist(rule: CropRule, plot: Plot, day: number, rainedOn: (day: n
  * Returns true when the plot changed (a good day was counted).
  */
 export function growDay(rule: CropRule, plot: Plot, day: number, season: Season, rainedOn: (day: number) => boolean): boolean {
-  if (plot.stage >= RIPE || !inSeason(rule, season) || !moist(rule, plot, day, rainedOn)) return false
+  if (plot.stage >= RIPE || (!plot.sheltered && !inSeason(rule, season)) || !moist(rule, plot, day, rainedOn)) return false
   if (plot.grown !== undefined && day <= plot.grown) return false
   plot.grown = day
   plot.days++

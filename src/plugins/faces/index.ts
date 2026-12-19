@@ -36,7 +36,8 @@ declare module '@sdk' {
   }
 }
 
-const Expr = z.enum(EXPRESSIONS)
+/** Emotes say which face they make by a tag: `faces:joy` on an emote → the joy expression. */
+const EMOTE_TAGS = EXPRESSIONS.map((e) => [e, `#faces:${e}`] as const)
 const Config = z.object({
   /** Seconds between blinks (random in this range). */
   blinkMin: z.number().min(0.5).max(20).default(2.2).meta({ label: 'blink every (min s)', step: 0.1 }),
@@ -47,24 +48,6 @@ const Config = z.object({
   minSize: z.number().int().min(16).max(256).default(32).meta({ label: 'min size', step: 16 }),
   /** How far the eyes turn towards what they look at (0…1). */
   lookAmount: z.number().min(0).max(1).default(0.8).meta({ step: 0.05 }),
-  /** Expressions for emotes shown over a head (`emotes:show`). */
-  emotes: z.record(z.string(), Expr).default({
-    'emotes:hello': 'happy',
-    'emotes:joy': 'joy',
-    'emotes:love': 'love',
-    'emotes:clap': 'joy',
-    'emotes:surprise': 'surprised',
-    'emotes:question': 'thinking',
-    'emotes:sad': 'sad',
-    'emotes:sleepy': 'sleepy',
-    'emotes:note': 'happy',
-    'emotes:idea': 'surprised',
-    'emotes:shy': 'shy',
-    'emotes:flower': 'happy',
-    'emotes:rain': 'worried',
-    'emotes:cold': 'worried',
-    'emotes:gift': 'joy',
-  }),
   /** Seconds an emote's expression stays. */
   emoteSeconds: z.number().min(0.2).max(20).default(2.4).meta({ step: 0.1 }),
 })
@@ -164,9 +147,15 @@ export default definePlugin({
       control.talk(entity, true)
       saying.set(entity, time + Math.min(2.5, 0.4 + stripTag(text).length * 0.05))
     })
+    // an emote shown over a head: the face takes the expression its `#faces:<expression>` tag names
+    let emotes: ReturnType<typeof api.registry<'emotes:emotes'>> | null = null
     api.events.on('emotes:shown', ({ entity, id }) => {
-      const expr = cfg.emotes[id]
-      if (expr) control.show(entity, expr, cfg.emoteSeconds)
+      emotes ??= api.registry('emotes:emotes')
+      for (const [expr, tag] of EMOTE_TAGS)
+        if (emotes.isTagged(id, tag)) {
+          control.show(entity, expr, cfg.emoteSeconds)
+          return
+        }
     })
 
     // --- every frame: pose, then repaint the faces whose picture changed -----------------------------

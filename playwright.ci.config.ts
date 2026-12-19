@@ -24,6 +24,12 @@ export default defineConfig({
       use: { browserName: 'chromium', launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } },
     },
     { name: 'webkit', use: { browserName: 'webkit' } },
-    { name: 'firefox', use: { browserName: 'firefox' } },
+    // runners have no GPU: Firefox turns WebGL off on software rendering, and without WebGL the game
+    // cannot start, as its renderer is made with the game. Chromium is given SwiftShader above for this;
+    // headless Firefox still gets no context (HEY-166), so nightly.yml runs it headed under xvfb-run.
+    {
+      name: 'firefox',
+      use: { browserName: 'firefox', launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } },
+    },
   ],
 })

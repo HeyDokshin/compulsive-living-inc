@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { locale, registerStrings, setLocale, t } from '../src/engine/i18n/i18n'
 import { Input } from '../src/engine/input/Input'
 import { GameLoop } from '../src/engine/loop/GameLoop'
 import { Scheduler } from '../src/engine/loop/Scheduler'
-import { pickNearestChunks } from '../src/engine/render/ChunkRenderer'
+import { VoxelWorld } from '../src/engine/world/VoxelWorld'
+import { ChunkRenderer, pickNearestChunks, waitForTerrain } from '../src/engine/render/ChunkRenderer'
 import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
 import { clampPhotoShot, PHOTO_FILTERS } from '../src/plugins/hud/photo'
 
@@ -262,4 +263,93 @@ describe('GameLoop & Scheduler hardening (Phase 3)', () => {
       Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: orig })
     }
   })
+})
+
+it('rejects old terrain jobs after a same-size island switch and keeps the ground during edits', async () => {
+  const world = new VoxelWorld()
+  world.reset(2, 1, 8)
+  const finish: Array<() => void> = []
+  const empty = { index: new Uint16Array() }
+  const pool = {
+    capacity: 2,
+    stats: () => ({ workers: 2 }),
+    mesh: () => new Promise((resolve) => finish.push(() => resolve({ opaque: empty, transparent: empty }))),
+  }
+  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  chunks.update()
+  world.reset(2, 1, 8)
+  chunks.reset()
+  chunks.update()
+  expect(finish).toHaveLength(4)
+  finish[0]!()
+  finish[1]!()
+  finish[2]!()
+  await Promise.resolve()
+  expect(chunks.terrainReady).toBe(false)
+  finish[3]!()
+  await Promise.resolve()
+  expect(chunks.terrainReady).toBe(true)
+  chunks.remeshAll()
+  expect(chunks.pending).toBe(2)
+  expect(chunks.terrainReady).toBe(true)
+  chunks.dispose()
+})
+
+it('waits only for the visible terrain and bounds failures until an explicit retry', async () => {
+  const world = new VoxelWorld()
+  world.reset(2, 1, 8)
+  const empty = { index: new Uint16Array() }
+  let calls = 0
+  const pool = {
+    capacity: 1,
+    stats: () => ({ workers: 1 }),
+    mesh: async () => {
+      calls++
+      if (calls > 1 && calls <= 4) throw Error('failed job')
+      return { opaque: empty, transparent: empty }
+    },
+  }
+  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  chunks.inView = (x) => x < 16
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    chunks.update(8, 8)
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 0))
+      chunks.update()
+    }
+    expect(calls).toBe(4)
+    expect(chunks.terrainReady).toBe(true)
+    chunks.inView = () => true
+    expect(chunks.terrainReady).toBe(false)
+    chunks.retryFailed()
+    chunks.update()
+    await Promise.resolve()
+    expect(chunks.terrainReady).toBe(true)
+  } finally {
+    error.mockRestore()
+    chunks.dispose()
+  }
+})
+
+it('holds the veil through slow progress, recovers one stall and requires two complete frames', async () => {
+  let frames = 0
+  const chunks = { meshedCount: 0, pending: 1, terrainReady: false, retryFailed: vi.fn(), recoverStalled: vi.fn() }
+  vi.stubGlobal('document', { hidden: false })
+  vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => {
+    frames++
+    if (frames <= 6) chunks.meshedCount++
+    if (frames === 11) chunks.terrainReady = true
+    next(frames * 2000)
+  })
+  try {
+    expect(await waitForTerrain(chunks, 1, () => frames !== 12)).toBe(true)
+    expect(chunks.recoverStalled).toHaveBeenCalledTimes(1)
+    expect(frames).toBe(14)
+    chunks.terrainReady = false
+    expect(await waitForTerrain(chunks, 1)).toBe(false)
+    expect(chunks.recoverStalled).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

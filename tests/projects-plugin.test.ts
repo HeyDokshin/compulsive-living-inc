@@ -12,7 +12,7 @@ import { Registry } from '../src/engine/registry/Registry'
 import type { Entity, GameEvents, GameHooks } from '../src/engine/types'
 import projects from '../src/plugins/projects'
 import type { ProjectState } from '../src/plugins/projects/logic'
-import type { PluginApi } from '../src/sdk'
+import { findPath, type Cell, type PluginApi } from '../src/sdk'
 import projectData from '../content/projects/projects.projects.json5?raw'
 import stageData from '../content/projects/projects.stages.json5?raw'
 
@@ -23,7 +23,7 @@ const nothing: never = new Proxy(function () {}, {
 }) as never
 
 const W = 40
-const D = 12
+const D = 18
 const STAND = 5
 const TRAIL = 'projects:shore_trail'
 
@@ -32,18 +32,32 @@ const TAGS: Record<string, string[]> = { 'garden:tulip': ['garden:flowers', 'gar
 
 interface Win {
   id: string
-  component(): { props: { give(project: string, accept: number): void } }
+  component(): { props: { choices: { id: string }[]; select(p: { id: string }): void; give(project: string, accept: number): void } }
 }
 
 /** Grass to the north, three rows of sand, the sea. */
-function island() {
+function island(seed = 7) {
   const hooks = new Hooks<GameHooks>()
   const events = new EventBus<GameEvents>()
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
-  for (const id of ['core:stick', 'core:shell', 'core:wood', 'core:stone', 'nature:iron', 'garden:tulip', 'garden:tulip_blue', 'decor:stone_lantern_default'])
+  for (const id of [
+    'core:stick',
+    'core:shell',
+    'core:wood',
+    'core:stone',
+    'nature:iron',
+    'garden:tulip',
+    'garden:tulip_blue',
+    'decor:stone_lantern_default',
+    'decor:bench_white',
+    'decor:bench_blue',
+    'decor:bench_mint',
+  ])
     registry('items').register({ id, name: id, tags: TAGS[id] ?? [] } as never, 'x')
+  registry('blocks').register({ id: 'core:sand', tags: ['core:beach'] } as never, 'x')
 
+  registry('blocks').register({ id: 'core:water', tags: ['core:liquid'] } as never, 'x')
   const grid = new Map<string, string>()
   const rowOf = (z: number) => (z < 6 ? 'core:grass' : z < 9 ? 'core:sand' : 'core:water')
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) grid.set(`${x},${STAND - 1},${z}`, rowOf(z))
@@ -53,11 +67,11 @@ function island() {
   const world = {
     sizeX: W,
     sizeZ: D,
-    seed: 7,
+    seed,
     AIR: 'air',
     getBlock: (x: number, y: number, z: number) => grid.get(`${x},${y},${z}`) ?? 'air',
     setBlock: (x: number, y: number, z: number, id: string) => !!grid.set(`${x},${y},${z}`, id),
-    surfaceY: () => STAND,
+    surfaceY: (x: number, z: number) => (grid.get(`${x},${STAND - 1},${z}`) === 'core:water' ? STAND - 1 : STAND),
     blockerAt: (x: number, z: number) => [...entities].find((e) => e.blocker && cellOf(e) === `${x},${z}`),
   }
   const dry = (x: number, z: number) => x >= 0 && x < W && z >= 0 && z < 9
@@ -115,18 +129,33 @@ function island() {
   const modal = signal(false)
   const inside = { current: null as string | null, outdoors: true }
   const claims = new Set<string>()
-  const systems: Array<{ id: string; run(c: { dt: number }): void }> = []
+  const systems: Array<{ phase: string; id: string; run(c: { dt: number }): void }> = []
   const windows: Win[] = []
   let command!: { run(args: string[]): unknown }
   const save = { hasData: false }
   let saver!: { save(): unknown; load(d: never): void }
+  const camera = {
+    tilt: 4,
+    tiltBy(degrees: number) {
+      this.tilt += degrees
+    },
+  }
   const own: Record<string, unknown> = {
+    render: { camera },
     id: 'projects',
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     engineConfig: { placement: { edge: 0, clearance: 1, step: 1 } },
     createRegistry: (name: string) => registry(name),
     registry,
     components: { define: () => {} },
+    walk: {
+      path: (start: Cell, { to, avoid }: { to: Cell; avoid?: (x: number, z: number) => boolean }) =>
+        findPath(start, {
+          target: to,
+          isGoal: (c) => c.x === to.x && c.z === to.z,
+          canStep: (_a, { x, z }) => dry(x, z) && !avoid?.(x, z) && !world.blockerAt(x, z),
+        }),
+    },
     placement: {
       mark: () => {},
       clear: () => {},
@@ -159,7 +188,7 @@ function island() {
   for (const s of (JSON5.parse(stageData) as { entries: [] }).entries) registry('projects:stages').register(s, 'x')
 
   const start = () => events.emit('session:started', {} as never)
-  const props = (part?: string) => [...entities].filter((e) => e.projectProp && (!part || e.projectProp.part === part))
+  const props = (part?: string, project = TRAIL) => [...entities].filter((e) => e.projectProp?.project === project && (!part || e.projectProp.part === part))
   const read = () => {
     const ctx = { target: props('sign')[0], actor: me } as never
     ;(registry('interactions').get('projects:sign') as unknown as InteractionDef).run(ctx)
@@ -169,6 +198,7 @@ function island() {
       far,
       registry,
       services,
+      camera,
       events,
       hooks,
       world,
@@ -189,13 +219,18 @@ function island() {
       spawn,
       at,
     },
+    day: (dayIndex: number) => {
+      ;(own.time as { dayIndex: number }).dayIndex = dayIndex
+      events.emit('time:day', {} as never)
+    },
+    board: () => windows[0]!.component().props,
     full: () => void (room = 0),
-    state: () => (saver.save() as { projects: Record<string, ProjectState> }).projects[TRAIL]!,
+    state: (project = TRAIL) => (saver.save() as { projects: Record<string, ProjectState> }).projects[project]!,
     command: (args: string[]) => command.run(args),
     /** The button in the window: the n-th kind of help of the stage. */
     give: (n: number) => windows[0]!.component().props.give(TRAIL, n),
     talk: (id: string) => events.emit('villagers:talked', { id } as never),
-    tick: () => systems.forEach((s) => inside.outdoors && s.run({ dt: 1 })),
+    tick: () => systems.forEach((s) => inside.outdoors && s.phase === 'update' && s.run({ dt: 1 })),
     out: () => ((inside.current = null), (inside.outdoors = true), events.emit('interior:changed', { id: null } as never)),
     in: () => ((inside.current = 'house'), (inside.outdoors = false), events.emit('interior:changed', { id: 'house' } as never)),
     saved: () => JSON.parse(JSON.stringify(saver.save())) as never,
@@ -345,9 +380,16 @@ describe('what a filled stage brings', () => {
     expect(i.hooks.run('decor:fixed', false, { entity: mine })).toBe(false)
   })
   it('follows what the data say each stage builds, whatever its number', () => {
-    const stages = i.registry('projects:stages') as unknown as { all(): Array<{ order: number; build: string }>; get(id: string): { build: string } }
+    const stages = i.registry('projects:stages') as unknown as {
+      all(): Array<{ project: string; order: number; build: string }>
+      get(id: string): { build: string }
+    }
     const kinds = ['deck', 'furnish', 'open', 'markers']
-    ;[...stages.all()].sort((a, b) => a.order - b.order).forEach((s, n) => (s.build = kinds[n]!))
+    stages
+      .all()
+      .filter((s) => s.project === TRAIL)
+      .sort((a, b) => a.order - b.order)
+      .forEach((s, n) => (s.build = kinds[n]!))
     const next = () => (fill(), i.tick())
     next()
     expect(i.deck().length).toBeGreaterThan(24)
@@ -452,6 +494,26 @@ describe('the island and the trail', () => {
     }
   }
 
+  it('rotates the evening walks through every finished site', () => {
+    const projects = [TRAIL, 'projects:greenhouse', 'projects:stars', 'projects:pier']
+    for (const id of projects)
+      for (let n = 0; n < 4; n++) {
+        i.command(['fill', id])
+        i.tick()
+      }
+    const visited = new Set<string>()
+    for (let d = 0; d < 4; d++) {
+      i.day(d)
+      for (const id of NEIGHBOURS)
+        if (doing(id, 18) === 'own') {
+          const at = spot(id)!
+          const back = i.props('glasshouse', 'projects:greenhouse')[0]!.transform!
+          if (at.x === back.x && at.z === back.z + 2) visited.add('projects:greenhouse')
+          for (const project of projects) if (i.state(project).route.some((c) => c.x === Math.floor(at.x) && c.z === Math.floor(at.z))) visited.add(project)
+        }
+    }
+    expect(visited).toEqual(new Set(projects))
+  })
   it('has a few neighbours stroll there in the evening once it is open', () => {
     expect(NEIGHBOURS.filter((id) => doing(id, 18) === 'own')).toEqual([])
     all()
@@ -487,7 +549,7 @@ describe('the island and the trail', () => {
     // one is sent there: seen through the fog of a beach nobody has been to
     expect(mark.always).toBe(true)
     const note = i.registry('daily:sections').get('projects:today') as unknown as { line(): { text: string } | null }
-    expect(mark.places()).toHaveLength(1)
+    expect(mark.places()).toHaveLength(4)
     const before = note.line()!.text
     i.read()
     expect(note.line()!.text).not.toBe(before)
@@ -495,11 +557,18 @@ describe('the island and the trail', () => {
       fill()
       i.tick()
     }
+    expect(mark.places()).toHaveLength(3)
+    expect(note.line()).not.toBeNull()
+    for (const p of ['stars', 'pier', 'greenhouse'])
+      for (let n = 0; n < 4; n++) {
+        i.command(['fill', p])
+        i.tick()
+      }
     expect(mark.places()).toEqual([])
     expect(note.line()).toBeNull()
   })
   it('tells other plugins how far it is', () => {
-    const progress = () => (i.services['projects:progress'] as { all(): unknown }).all()
+    const progress = () => (i.services['projects:progress'] as { all(): { id: string }[] }).all().filter((p) => p.id === TRAIL)
     expect(progress()).toEqual([{ id: TRAIL, stage: 0, stages: 4, done: false }])
     all()
     expect(progress()).toEqual([{ id: TRAIL, stage: 4, stages: 4, done: true }])
@@ -515,4 +584,250 @@ describe('the island and the trail', () => {
     expect(i.state()).toMatchObject({ started: false, stage: 0, shown: 0 })
     expect(i.props()).toHaveLength(1)
   })
+})
+
+describe('the four community projects', () => {
+  it('uses one board for contributions and adds new sites to a trail-only save', () => {
+    i.read()
+    put('core:stick', 2)
+    i.give(0)
+    const trail = structuredClone(i.state())
+    i = island()
+    i.load({ projects: { [TRAIL]: trail } } as never)
+    i.start()
+    expect(i.state()).toEqual(trail)
+    i.read()
+    const board = i.board()
+    expect(board.choices).toHaveLength(4)
+    const garden = board.choices.find((p) => p.id === 'projects:greenhouse')!
+    board.select(garden)
+    put('core:stick', 4)
+    board.give(garden.id, 0)
+    expect(i.state(garden.id)).toMatchObject({ started: true, given: 12 })
+    expect(i.state()).toEqual(trail)
+    expect(left('core:stick')).toBe(0)
+  })
+  it('builds in reverse order with independent routes and keeps landmarks and rewards on reload', () => {
+    const ids = ['projects:pier', 'projects:stars', 'projects:greenhouse', TRAIL]
+    const cells = new Set<string>()
+    for (const id of ids) {
+      const route = i.state(id).route
+      expect(route.length, id).toBeGreaterThan(0)
+      for (const c of route) {
+        expect(cells.has(key(c))).toBe(false)
+        cells.add(key(c))
+      }
+      for (let n = 0; n < 4; n++) {
+        i.command(['fill', id])
+        i.load(i.saved())
+        i.tick()
+        expect(i.state(id).shown).toBe(n + 1)
+      }
+      if (id !== TRAIL) expect(i.props('sign', id)[0]?.model?.ref).toBe('decor:sign')
+    }
+    const progress = () => (i.services['projects:progress'] as { all(): { done: boolean }[] }).all()
+    expect(progress().map((p) => p.done)).toEqual([true, true, true, true])
+    expect(new Set(i.played).size).toBe(16)
+    expect(i.bells.value).toBe(14000)
+    expect(i.given).toHaveLength(4)
+    i.load(i.saved())
+    i.start()
+    i.out()
+    i.tick()
+    expect(i.played).toHaveLength(16)
+    expect(i.given).toHaveLength(4)
+    for (const id of ids.slice(0, 3)) expect(i.props('sign', id).map((e) => e.model?.ref)).toEqual(['decor:sign'])
+  })
+})
+
+describe('walk-in greenhouse', () => {
+  const id = 'projects:greenhouse'
+  it('upgrades the miniature once without covering the doorway or duplicating beds on reload', () => {
+    const roofs: unknown[] = []
+    i.events.on('snow:roof', (area) => {
+      roofs.push(area)
+    })
+    const sign = i.props('sign', id)[0]!
+    sign.model!.ref = id
+    const old = i.state(id)
+    old.started = true
+    old.stage = old.shown = 4
+    i.load(i.saved())
+    i.start()
+    const back = i.props('glasshouse', id)[0]!
+    expect(back.blocker).toMatchObject({ w: 7, d: 1 })
+    const x = Math.floor(back.transform!.x),
+      z = Math.floor(back.transform!.z)
+    expect(i.props('sign', id)[0]!.model!.ref).toBe('decor:sign')
+    const covered = new Set<string>()
+    for (const e of [back, ...i.props('wall', id)]) {
+      const { w, d } = e.blocker!
+      for (let ix = 0; ix < w!; ix++) for (let iz = 0; iz < d!; iz++) covered.add(key({ x: e.transform!.x - w! / 2 + ix, z: e.transform!.z - d! / 2 + iz }))
+    }
+    expect(roofs.at(-1)).toEqual({ x: x - 3, z, w: 7, d: 5 })
+    expect(covered.size).toBe(19)
+    for (let dz = 1; dz <= 4; dz++) {
+      const aisle = key({ x, z: z + dz })
+      expect(i.grid.get(aisle)).toBe('projects:boardwalk')
+      expect(covered.has(aisle)).toBe(false)
+      if (dz < 4)
+        for (const dx of [-2, -1, 1, 2]) {
+          const bed = key({ x: x + dx, z: z + dz })
+          expect(i.grid.get(bed)).toBe('projects:bed')
+          expect(covered.has(bed)).toBe(false)
+        }
+    }
+    i.load(i.saved())
+    i.start()
+    i.out()
+    expect(i.props('glasshouse', id)).toHaveLength(1)
+    expect(i.props('wall', id)).toHaveLength(4)
+    expect(i.given).toHaveLength(0)
+    expect(i.played).toHaveLength(0)
+  })
+})
+
+describe('construction failures', () => {
+  const garden = 'projects:greenhouse'
+  it('does not take items when no reachable plot is available', () => {
+    i.read()
+    const board = i.board()
+    board.select(board.choices.find((p) => p.id === garden)!)
+    i.far.from = 0
+    put('core:stick', 10)
+    board.give(garden, 0)
+    expect(i.state(garden)).toMatchObject({ blocked: true, stage: 0, given: 0 })
+    expect(left('core:stick')).toBe(10)
+    i.far.from = W
+    board.give(garden, 0)
+    expect(i.state(garden).stage).toBe(1)
+    expect(left('core:stick')).toBe(0)
+  })
+  it('rolls back a refused bed, keeps paid work and retries once without duplicate rewards', () => {
+    for (let n = 0; n < 2; n++) {
+      i.command(['fill', garden])
+      i.tick()
+    }
+    const grid = new Map(i.grid)
+    const set = i.world.setBlock
+    i.world.setBlock = (x, y, z, id) => id !== 'projects:bed' && set(x, y, z, id)
+    i.command(['fill', garden])
+    i.tick()
+    expect(i.grid).toEqual(grid)
+    expect(i.props('glasshouse', garden)).toHaveLength(0)
+    expect(i.state(garden)).toMatchObject({ stage: 3, shown: 2, blocked: true })
+    i.command(['fill', garden])
+    i.tick()
+    expect(i.given).toHaveLength(0)
+    i.world.setBlock = set
+    for (let n = 0; n < 8; n++) i.tick()
+    expect(i.props('wall', garden)).toHaveLength(4)
+    expect(i.given).toHaveLength(1)
+    i.command(['reset', garden])
+    expect([...i.grid.values()].includes('projects:bed')).toBe(false)
+    expect(i.props('wall', garden)).toHaveLength(0)
+  })
+  it('repairs a missing wall without replaying the opening', () => {
+    for (let n = 0; n < 4; n++) {
+      i.command(['fill', garden])
+      i.tick()
+    }
+    i.entities.delete(i.props('wall', garden)[0]!)
+    i.load(i.saved())
+    i.start()
+    i.out()
+    expect(i.props('wall', garden)).toHaveLength(4)
+    expect(i.given).toHaveLength(1)
+  })
+  it('makes an actual two-lane berth and forwards boarding to the ferry service', () => {
+    const id = 'projects:pier'
+    let calls = 0
+    i.services['expeditions:call'] = () => {
+      calls++
+    }
+    for (let n = 0; n < 4; n++) {
+      i.command(['fill', id])
+      i.tick()
+    }
+    const cells = i.state(id).site!.cells
+    expect(cells).toHaveLength(10)
+    for (const c of cells) expect(i.world.getBlock(c.x, c.y, c.z)).toBe('projects:boardwalk')
+    const call = i.registry('interactions').get('projects:dock') as unknown as InteractionDef
+    const ctx = { ...cells[0], actor: i.me } as never
+    expect(call.when!(ctx)).toBe(true)
+    call.run(ctx)
+    expect(calls).toBe(1)
+    expect(i.props('landmark', id)).toHaveLength(1)
+  })
+})
+
+it('observes the current sky only after opening and restores the previous tilt when walking away', () => {
+  const id = 'projects:stars'
+  let sky = 'day'
+  i.services['sky:observation'] = () => sky
+  for (let n = 0; n < 3; n++) {
+    i.command(['fill', id])
+    i.tick()
+  }
+  const observe = i.registry('interactions').get('projects:lookout') as unknown as InteractionDef
+  const ctx = { ...i.state(id).site!.cells[1], actor: i.me } as never
+  expect(observe.when!(ctx)).toBe(false)
+  i.command(['fill', id])
+  i.tick()
+  expect(observe.when!(ctx)).toBe(true)
+  for (sky of ['day', 'clouds']) {
+    observe.run(ctx)
+    expect(i.camera.tilt).toBe(4)
+  }
+  for (sky of ['clear', 'shower']) {
+    observe.run(ctx)
+    expect(i.camera.tilt).toBeGreaterThan(4)
+    i.me.transform!.x += 2
+    i.tick()
+    expect(i.camera.tilt).toBe(4)
+  }
+})
+
+it.each([7, 42, 4242, 67890])('provides disjoint reachable sites on the constrained beach for seed %i', (seed) => {
+  i = island(seed)
+  i.start()
+  const used = new Set<string>()
+  for (const p of ['stars', 'greenhouse', 'pier']) {
+    for (let n = 0; n < 4; n++) {
+      i.command(['fill', p])
+      i.tick()
+    }
+    const site = i.state('projects:' + p).site!
+    expect(site.built).toBe(true)
+    for (const cell of site.cells) {
+      expect(used.has(key(cell))).toBe(false)
+      used.add(key(cell))
+    }
+    expect(i.world.blockerAt(site.entrance.x, site.entrance.z)).toBeUndefined()
+  }
+})
+
+it('credits one conversation to the selected project when several are underway', () => {
+  i.read()
+  const board = i.board()
+  const garden = board.choices.find((p) => p.id === 'projects:greenhouse')!
+  board.select(garden)
+  i.talk('neighbour')
+  expect(i.state(garden.id).helpers).toEqual(['neighbour'])
+  expect(i.state().helpers).toHaveLength(0)
+})
+
+it('does not celebrate a trail deck when world edits are refused', () => {
+  i.read()
+  fill()
+  i.tick()
+  const write = i.world.setBlock
+  i.world.setBlock = () => false
+  fill()
+  i.tick()
+  expect(i.state()).toMatchObject({ stage: 2, shown: 1, blocked: true })
+  i.world.setBlock = write
+  for (let n = 0; n < 8; n++) i.tick()
+  expect(i.state().shown).toBe(2)
+  expect(i.deck().length).toBeGreaterThan(0)
 })

@@ -119,6 +119,18 @@ jobs:
           - **Любая система:** CompulsiveLiving-$version.html — весь остров в одном файле, открывается двойным щелчком.
 
           Собрано из ${GITHUB_SHA::7}."
+          # what changed: this version's section of CHANGELOG.md
+          changes=$(awk -v h="## $version" '$0 == h {on = 1; next} /^## / {on = 0} on' CHANGELOG.md)
+          [ -n "${changes//[[:space:]]/}" ] && notes="$notes
+
+          $changes"
+          # a merge that did not raise the version must not overwrite the release of another commit
+          # (docs/02-architecture.md §13); re-running the same commit is fine
+          at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null || true)
+          if [ -n "$at" ] && [ "$at" != "$GITHUB_SHA" ]; then
+            echo "::error::$tag is already released from ${at::7}; raise the version in package.json and CHANGELOG.md"
+            exit 1
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --clobber
             gh release edit "$tag" --notes "$notes"

@@ -19,7 +19,7 @@ const CSS = `
 .cl-phone-app { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: none; cursor: pointer;
   font: inherit; color: inherit; padding: 4px; border-radius: 18px; }
 .cl-phone-app:hover .cl-phone-tile, .cl-phone-app:focus-visible .cl-phone-tile { transform: translateY(-3px) scale(1.05); }
-.cl-phone-tile { width: 62px; height: 62px; display: grid; place-items: center; font-size: 30px;
+.cl-phone-tile { position: relative; width: 62px; height: 62px; display: grid; place-items: center; font-size: 30px;
   border-radius: 34%; transition: transform 0.15s ease; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.08), 0 4px 10px rgba(90, 60, 30, 0.15); }
 .cl-phone-label { font-size: 12px; font-weight: 700; text-align: center; line-height: 1.15; }
 .cl-phone-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; font-weight: 800; font-size: 16px; }
@@ -182,7 +182,7 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
 function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneApp>; screen: { value: Screen } }) {
   const list = apps
     .all()
-    .filter((a) => a.open || a.screen || (a.window && api.ui.hasWindow(a.window)))
+    .filter((a) => (a.open || a.screen || (a.window && api.ui.hasWindow(a.window))) && (!a.waiting || a.waiting() > 0))
     .sort((a, b) => a.order - b.order)
   return (
     <>
@@ -202,6 +202,7 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
           >
             <span class="cl-phone-tile" style={{ background: a.color }}>
               {a.icon}
+              {a.waiting && <span class="cl-phonebtn-badge">{Math.min(99, a.waiting())}</span>}
             </span>
             <span class="cl-phone-label">{t(a.name)}</span>
           </button>

@@ -1,13 +1,137 @@
-// Living Memory Archive entries (Stage 32 / HEY-21 pilot).
-// Each entry links a donated specimen (catalog species ID) to a curated archival memory and a one-time reward.
+// Living Memory Archive (Stage 32 / HEY-21 pilot, HEY-161): an entry for every islet species. Giving the
+// specimen to the museum opens its entry: a page of the curator's archive that ties it to the notebooks
+// of Нора Пескарь, and a one-time reward (more for a rarer find). The archive is read at the desk; the
+// archive showcase in the main hall shows the newest entries opened.
 {
   entries: [
+    // Приливные пещеры
     {
       id: 'museum:archive_tide_goby',
       speciesId: 'expeditions:tide_goby',
       title: 'Приливные пещеры · Живой след',
       curatorNote: 'Приливный бычок пережидает отлив в каменных лужицах — точно так же, как описывала Нора Пескарь в первых полевых тетрадях.',
       reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_rock_blenny',
+      speciesId: 'expeditions:rock_blenny',
+      title: 'Приливные пещеры · Хозяин расщелины',
+      curatorNote: 'Нора рисовала скальную собачку на полях тетради: одна голова с бровками из щели. Подпись — «опять недовольна».',
+      reward: { bells: 200 },
+    },
+    {
+      id: 'museum:archive_cave_blindfish',
+      speciesId: 'expeditions:cave_blindfish',
+      title: 'Приливные пещеры · Тихий шаг',
+      curatorNote: 'Нора видела слепушку лишь однажды и записала: «Нужно терпение и тихий шаг». Вы оказались терпеливее.',
+      reward: { bells: 400 },
+    },
+    {
+      id: 'museum:archive_pool_crab',
+      speciesId: 'expeditions:pool_crab',
+      title: 'Приливные пещеры · Свой прилив',
+      curatorNote: 'Крабик носит лужицу в панцире. Нора считала, что так он помнит прилив, даже когда море далеко.',
+      reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_cave_cricket',
+      speciesId: 'expeditions:cave_cricket',
+      title: 'Приливные пещеры · Песня с эхом',
+      curatorNote: 'В тетради Норы есть ноты: она записала песню пещерного сверчка — и отдельно то, что подпевало эхо.',
+      reward: { bells: 200 },
+    },
+    {
+      id: 'museum:archive_glow_snail',
+      speciesId: 'expeditions:glow_snail',
+      title: 'Приливные пещеры · Огоньки в темноте',
+      curatorNote: 'По бирюзовым огонькам светоулиток Нора находила дорогу к сердцу пещеры. Теперь один такой огонёк светит у нас.',
+      reward: { bells: 400 },
+    },
+    // Туманный мыс
+    {
+      id: 'museum:archive_mist_herring',
+      speciesId: 'expeditions:mist_herring',
+      title: 'Туманный мыс · Серебро в тумане',
+      curatorNote: 'Нора писала, что туманную сельдь не отличить от тумана, пока она не плеснёт. Рыбаки мыса звали её «утренней».',
+      reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_cape_wrasse',
+      speciesId: 'expeditions:cape_wrasse',
+      title: 'Туманный мыс · Полосатый чистильщик',
+      curatorNote: 'Губан чистит камни мыса от водорослей. Нора отмечала: где он живёт, там и крачкам удобнее гнездиться.',
+      reward: { bells: 200 },
+    },
+    {
+      id: 'museum:archive_fog_flounder',
+      speciesId: 'expeditions:fog_flounder',
+      title: 'Туманный мыс · Взгляд со дна',
+      curatorNote: 'Камбала смотрит наверх обоими глазами. Нора шутила, что это единственный житель мыса, который видит туман снизу.',
+      reward: { bells: 400 },
+    },
+    {
+      id: 'museum:archive_dune_beetle',
+      speciesId: 'expeditions:dune_beetle',
+      title: 'Туманный мыс · Утренняя роса',
+      curatorNote: 'Тот самый дюнный жук, что собирает туман спинкой. Нора называла его смешным — и, кажется, любила больше всех.',
+      reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_heather_pillbug',
+      speciesId: 'expeditions:heather_pillbug',
+      title: 'Туманный мыс · Цвет вереска',
+      curatorNote: 'Вересковая мокрица сворачивается в шарик от похвалы. Нора проверяла это трижды и все три раза хвалила.',
+      reward: { bells: 200 },
+    },
+    {
+      id: 'museum:archive_salt_ant',
+      speciesId: 'expeditions:salt_ant',
+      title: 'Туманный мыс · Соляная крепость',
+      curatorNote: 'Муравейник солевых муравьёв Нора зарисовала крупинку к крупинке. Рисунок занял у неё целый штормовой день.',
+      reward: { bells: 300 },
+    },
+    // Сад у источника
+    {
+      id: 'museum:archive_spring_minnow',
+      speciesId: 'expeditions:spring_minnow',
+      title: 'Сад у источника · У самого ключа',
+      curatorNote: 'Родниковый гольян живёт там, где вода холоднее всего. Нора мерила её рукой и записывала: «пальцы сводит».',
+      reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_jade_loach',
+      speciesId: 'expeditions:jade_loach',
+      title: 'Сад у источника · Предсказатель погоды',
+      curatorNote: 'Нора проверяла, правда ли вьюн вертится к перемене погоды. Записи сходятся в семи случаях из десяти.',
+      reward: { bells: 200 },
+    },
+    {
+      id: 'museum:archive_lantern_carp',
+      speciesId: 'expeditions:lantern_carp',
+      title: 'Сад у источника · Старый фонарь',
+      curatorNote: 'Фонарный карп живёт в пруду у источника дольше, чем стоит сад. По словам Норы, садовники сажали цветы при его свете.',
+      reward: { bells: 500 },
+    },
+    {
+      id: 'museum:archive_moss_snail',
+      speciesId: 'expeditions:moss_snail',
+      title: 'Сад у источника · Сад на спине',
+      curatorNote: 'На раковине моховой улитки Нора насчитала три вида мха. Маленький сад внутри большого.',
+      reward: { bells: 150 },
+    },
+    {
+      id: 'museum:archive_azure_ladybug',
+      speciesId: 'expeditions:azure_ladybug',
+      title: 'Сад у источника · Голубой горошек',
+      curatorNote: 'Лазурную коровку Нора не встречала больше нигде на свете. Теперь её можно увидеть и в музее.',
+      reward: { bells: 300 },
+    },
+    {
+      id: 'museum:archive_emerald_chafer',
+      speciesId: 'expeditions:emerald_chafer',
+      title: 'Сад у источника · Капля росы',
+      curatorNote: 'Нора приняла изумрудного хрущика за каплю росы на листе — и поняла ошибку, только когда капля улетела.',
+      reward: { bells: 300 },
     },
   ],
 }

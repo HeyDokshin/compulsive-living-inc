@@ -33,7 +33,7 @@ const CropSchema = z.looseObject({
 
 declare module '@sdk' {
   interface Components {
-    crop?: { crop: string; stage: number; days: number; watered: number }
+    crop?: { crop: string; stage: number; days: number; sheltered?: boolean; watered: number }
   }
   interface Registries {
     'farm:crops': CropDef
@@ -66,7 +66,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const crops = api.createRegistry<CropDef>('farm:crops', CropSchema as never)
+    const crops = api.createRegistry<CropDef>('farm:crops', CropSchema)
     const inventory = () => api.services.get('items:inventory')
     api.components.define(
       'crop',
@@ -74,6 +74,7 @@ export default definePlugin({
         crop: z.string(),
         stage: z.number().int().default(0),
         days: z.number().int().default(0),
+        sheltered: z.boolean().optional(),
         watered: z.number().int().default(-1),
         grown: z.number().int().optional(),
       }),
@@ -144,11 +145,21 @@ export default definePlugin({
 
     // --- sowing, watering, picking -------------------------------------------------------------
     const blocks = api.registry('blocks')
+    api.events.on('session:started', () => {
+      if (api.interiors.current) return
+      for (const { crop, transform } of api.entities.world.with('crop', 'transform')) {
+        const x = Math.floor(transform.x),
+          z = Math.floor(transform.z)
+        crop.sheltered = blocks.isTagged(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), '#farm:sheltered')
+      }
+    })
     const soilFree = (ctx: InteractionContext) => {
       if (ctx.entities.length || ctx.y < 0) return false
       const { x, z } = ctx
       const y = api.world.surfaceY(x, z)
-      if (y <= 0 || !blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:flora_soil') || api.world.getBlock(x, y, z) !== api.world.AIR) return false
+      if (y <= 0 || api.world.getBlock(x, y, z) !== api.world.AIR) return false
+      const ground = api.world.getBlock(x, y - 1, z)
+      if (!blocks.isTagged(ground, '#core:flora_soil') && !blocks.isTagged(ground, '#farm:sheltered')) return false
       if (api.hooks.run('movement:blocked', false, { x, y, z }) || api.hooks.run('place:blocked', false, { x, y, z })) return false
       for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
       return true
@@ -158,7 +169,6 @@ export default definePlugin({
     interactions.register({
       id: 'farm:sow',
       tool: '#farm:seeds',
-      block: '#core:flora_soil',
       priority: 13,
       label: () => t('farm.sow'),
       sound: 'core:dig',
@@ -167,7 +177,8 @@ export default definePlugin({
       when: (ctx) => !!fromSeeds(ctx.held) && soilFree(ctx),
       run: (ctx) => {
         const c = fromSeeds(ctx.held)!
-        if (!inSeason(c, api.time.season)) {
+        const sheltered = blocks.isTagged(ctx.block, '#farm:sheltered')
+        if (!sheltered && !inSeason(c, api.time.season)) {
           api.ui.toast(t('farm.sow.off', { name: cropName(c), seasons: seasonsText(c.seasons) }))
           return false
         }
@@ -175,7 +186,7 @@ export default definePlugin({
         if (inventory().remove(ctx.actor, ctx.held!, 1) !== 1) return false
         const e = api.entities.spawn({
           transform: { x: ctx.x + 0.5, y: ctx.y + 1, z: ctx.z + 0.5, rotY: harvestYield([0, 3], ctx.x, ctx.z, 0) * (Math.PI / 2) },
-          crop: { crop: c.id, stage: 0, days: 0, watered: -1 },
+          crop: { crop: c.id, sheltered, stage: 0, days: 0, watered: -1 },
           blobShadow: { radius: 0.2, opacity: 0.15 },
         })
         look(e)
@@ -222,7 +233,7 @@ export default definePlugin({
         const p = ctx.target!.crop!
         const c = crops.get(p.crop)
         if (!c || p.stage >= RIPE) return t('farm.pick')
-        if (!inSeason(c, api.time.season)) return t('farm.waiting', { name: cropName(c), seasons: seasonsText(c.seasons) })
+        if (!p.sheltered && !inSeason(c, api.time.season)) return t('farm.waiting', { name: cropName(c), seasons: seasonsText(c.seasons) })
         return t('farm.growing', { name: cropName(c), days: daysToRipe(c, p) })
       },
       when: (ctx) => {

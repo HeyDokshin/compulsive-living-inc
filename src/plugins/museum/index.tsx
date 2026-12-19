@@ -10,6 +10,7 @@ import {
   claimArchiveReward,
   freshArchive,
   loadArchive,
+  newestOpened,
   reconcileArchive,
   unlockForSpecies,
   type ArchiveEntryDef,
@@ -22,6 +23,7 @@ import {
   EXTRA_HALLS,
   freshExhibitState,
   isExhibitComplete,
+  isHallDone,
   loadExhibitState,
   ThematicExhibitSchema,
   type ExhibitRewardState,
@@ -34,8 +36,10 @@ import {
   freshResearchState,
   isChainComplete,
   loadResearchState,
+  migrateResearchState,
   reconcileResearch,
   ResearchChainSchema,
+  type ResearchArtifactDef,
   type ResearchChainDef,
   type ResearchState,
 } from './research'
@@ -152,10 +156,10 @@ export default definePlugin({
     api.components.define('museum', z.object({}))
     const donated = new Map<string, number>() // id → day
     const version = signal(0)
-    const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
-    const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema as never)
-    const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema as never)
-    const keepsakesReg = api.createRegistry<KeepsakeDef>('museum:keepsakes', KeepsakeSchema as never)
+    const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema)
+    const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema)
+    const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema)
+    const keepsakesReg = api.createRegistry<KeepsakeDef>('museum:keepsakes', KeepsakeSchema)
     let keepsakes: KeepsakeState = {}
     let archiveState: ArchiveState = freshArchive()
     let exhibitState: ExhibitRewardState = freshExhibitState()
@@ -165,6 +169,14 @@ export default definePlugin({
     const researchVersion = signal(0)
 
     const archiveEntries = () => archiveReg.all()
+    // the archive showcase: opened entries, newest first, worked out again only when the archive changes
+    const shownArchive: ArchiveEntryDef[] = []
+    let shownAt = -1
+    const archiveShown = () => {
+      if (shownAt !== archiveVersion.value) newestOpened(archiveState, archiveEntries(), shownArchive)
+      shownAt = archiveVersion.value
+      return shownArchive
+    }
     const isArchiveUnlocked = (id: string) => id in archiveState.unlocked
     const isArchiveClaimed = (id: string) => id in archiveState.claimed
     const claimArchive = (id: string): { claimed: boolean; bells: number } => {
@@ -179,7 +191,15 @@ export default definePlugin({
       return res
     }
 
-    const allExhibits = (hallId?: string) => (hallId ? exhibitsReg.all().filter((e) => e.hallId === hallId) : exhibitsReg.all())
+    // exhibits by hall, kept until the content changes: the hall asks as the cursor moves over a showcase
+    const exhibitsOf = new Map<string, ThematicExhibitDef[]>()
+    exhibitsReg.onChange(() => exhibitsOf.clear())
+    const allExhibits = (hallId?: string) => {
+      if (!hallId) return exhibitsReg.all()
+      let list = exhibitsOf.get(hallId)
+      if (!list) exhibitsOf.set(hallId, (list = exhibitsReg.all().filter((e) => e.hallId === hallId)))
+      return list
+    }
     const isExhibitDone = (id: string) => {
       const ex = exhibitsReg.get(id)
       return !!ex && isExhibitComplete(ex, (sid) => donated.has(sid))
@@ -198,6 +218,16 @@ export default definePlugin({
     }
 
     const allChains = () => researchReg.all()
+    // the artifacts on their pedestals, worked out again only when the research changes
+    let artifactsAt = -1
+    let artifactList: Array<{ def: ResearchArtifactDef; chain: string; found: boolean }> = []
+    researchReg.onChange(() => (artifactsAt = -1))
+    const shownArtifacts = () => {
+      if (artifactsAt !== researchVersion.value)
+        artifactList = allChains().flatMap((c) => c.artifacts.map((def) => ({ def, chain: c.title, found: def.id in researchState.unlockedArtifacts })))
+      artifactsAt = researchVersion.value
+      return artifactList
+    }
     /** Take the chains as far as what's been done on the island allows (old saves too: see reconcileResearch). */
     const advanceResearch = () => {
       const exp = api.services.has('expeditions:progress') ? api.services.get('expeditions:progress') : null
@@ -207,7 +237,7 @@ export default definePlugin({
         {
           donated: [...donated.keys()].map((id) => ({ id, kind: catalog().get(id)?.kind ?? '' })),
           arrived: exp?.arrived() ?? [],
-          notes: exp?.notes() ?? [],
+          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.registry('expeditions:notes').get(id)?.place ?? '' })),
           finished: exp?.finished() ?? [],
         },
         api.time.dayIndex,
@@ -217,12 +247,11 @@ export default definePlugin({
       hall.refresh()
       for (const step of completed) api.events.emit('museum:research_step', { stepId: step.id, artifactId: step.artifactId })
     }
-    /** Is a keepsake's goal reached: every exhibit of the hall, or the whole chain? */
+    /** Is a keepsake's goal reached: the whole hall (see `isHallDone`), or the whole chain? */
     const isGoalDone = (goal: string) => {
       const chain = researchReg.get(goal)
       if (chain) return isChainComplete(researchState, chain)
-      const inHall = allExhibits(goal)
-      return inHall.length > 0 && inHall.every((e) => isExhibitDone(e.id))
+      return isHallDone(allExhibits(goal), isExhibitDone)
     }
     const claimKeep = (actor: Entity, k: KeepsakeDef) => {
       if (!api.registry('items').has(k.item)) return 'locked'
@@ -276,10 +305,9 @@ export default definePlugin({
     })
     const hall = setupHall(api, cfg.hall, {
       donated: (id) => donated.has(id),
-      archiveEntries,
-      isArchiveUnlocked,
+      archiveShown,
       thematicExhibits: allExhibits,
-      artifacts: () => allChains().flatMap((c) => c.artifacts.map((def) => ({ def, chain: c.title, found: def.id in researchState.unlockedArtifacts }))),
+      artifacts: shownArtifacts,
       onDesk: () => void api.ui.open('museum:desk'),
       size: (hallId, w, d) => {
         hallSizes.set(hallId, { w, d })
@@ -326,8 +354,9 @@ export default definePlugin({
     )
     api.save.register<ResearchState>(
       {
-        version: 1,
+        version: 2,
         save: () => researchState,
+        migrate: migrateResearchState,
         load: (data) => {
           researchState = loadResearchState(data)
           researchVersion.value++
@@ -350,7 +379,7 @@ export default definePlugin({
     }
     const place = () => {
       // on the ground level only: buildings never go on raised land
-      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground }
+      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec)
       if (!plot) {
         api.log.warn('no flat plot for the museum on this island')
@@ -378,7 +407,7 @@ export default definePlugin({
         exhibitVersion.value++
         researchVersion.value++
       } else {
-        reconcileArchive(archiveState, archiveEntries(), donated)
+        if (reconcileArchive(archiveState, archiveEntries(), donated).length) archiveVersion.value++
         advanceResearch()
       }
       if (!museumEntity()) place()
@@ -455,7 +484,7 @@ export default definePlugin({
       },
     })
     // The curator: her lines are data; whether you've met is saved with the island.
-    api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }) as never)
+    api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }))
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you

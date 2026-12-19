@@ -10,6 +10,9 @@ type Three = PluginApi['render']['three']
 type ShowerDef = RegistryEntry & Shower
 
 declare module '@sdk' {
+  interface Services {
+    'sky:observation': () => 'day' | 'clouds' | 'clear' | 'shower'
+  }
   interface Registries {
     'sky:showers': ShowerDef
   }
@@ -81,7 +84,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const showers = api.createRegistry<ShowerDef>('sky:showers', ShowerSchema as never)
+    const showers = api.createRegistry<ShowerDef>('sky:showers', ShowerSchema)
     const meteors = new Meteors(api, cfg)
     const weather = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined)
 
@@ -97,6 +100,12 @@ export default definePlugin({
     let check = 0
     /** 0…1: daylight; by night there are no cloud shadows (they would dim the lamps too). */
     let daylight = 1
+    api.services.provide('sky:observation', () => {
+      if (daylight >= 1) return 'day'
+      const w = weather()
+      if (w && (w.precipitation !== 'none' || w.light.sun < CLEAR)) return 'clouds'
+      return rate > 0 ? 'shower' : 'clear'
+    })
     const cover = { clouds: 0, cloudCover: 0 }
 
     const sun = new api.render.three.Color()

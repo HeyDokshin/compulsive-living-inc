@@ -135,7 +135,7 @@ export function builtinCommands(game: Game): Cmd[] {
       usage: '[level]',
       run: ([level]) => {
         if (level) {
-          if (level !== 'auto' && !QUALITY_LEVELS.includes(level as never)) throw new Error(`no quality "${level}"`)
+          if (level !== 'auto' && !(QUALITY_LEVELS as readonly string[]).includes(level)) throw new Error(`no quality "${level}"`)
           updateUserSettings(game, { quality: level as QualityChoice })
         }
         const s = loadUserSettings()

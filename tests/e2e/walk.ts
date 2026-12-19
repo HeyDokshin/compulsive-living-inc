@@ -26,7 +26,9 @@ export type G = {
 declare const game: G
 
 /** The built game as players open it; `test` adds `?test` (no day's summary popping up, see Game.testing). */
-export const gameUrl = (test = true): string => pathToFileURL(resolve('dist/index.html')).href + (test ? '?test' : '')
+export const gameUrl = (test = true): string =>
+  (process.env.GAME_TEST_PORT ? 'http://127.0.0.1:' + Number(process.env.GAME_TEST_PORT) + '/' : pathToFileURL(resolve('dist/index.html')).href) +
+  (test ? '?test' : '')
 
 export const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
 // the software GPU of a shared CI runner draws the HDR picture in seconds a frame: waits are in minutes

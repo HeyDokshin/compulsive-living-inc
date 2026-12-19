@@ -157,7 +157,7 @@ export function Talk(props: Props) {
         r.photo = true
         reply = `${reply} ${say('photo')}`
       }
-    } else if ((taste === 'love' || taste === 'favourite') && h >= 2 && Math.random() < 0.35 && api.services.has('decor:pieces')) {
+    } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && Math.random() < cfg.giftBackChance && api.services.has('decor:pieces')) {
       // something back: a piece of furniture
       const pieces = api.services
         .get('decor:pieces')

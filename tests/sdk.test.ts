@@ -20,6 +20,9 @@ const PUBLIC = [
   'downloadFile',
   'effect',
   'findPath',
+  'findLanding',
+  'pierCells',
+  'pierPoint',
   'h',
   'hash01',
   'have',
@@ -45,6 +48,7 @@ const PUBLIC = [
   'useSignal',
   'useState',
   'voiceBlip',
+  'voiceLine',
   'z',
 ]
 

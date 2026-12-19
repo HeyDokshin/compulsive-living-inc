@@ -113,3 +113,4 @@ export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/w
 export { locale, registerStrings, t, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
 export type { People, WalkRules, Walking } from '../engine/world/land/walk'
+export { findLanding, pierCells, pierPoint, type Landing, type Cell as LandingCell } from './landing'

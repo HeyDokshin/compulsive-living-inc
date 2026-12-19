@@ -102,7 +102,7 @@ export default definePlugin({
         opens: z.enum(['atlas', 'hints', 'tower', 'light']).optional(),
         reward: RewardSchema.optional(),
         letter: z.object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() }).optional(),
-      }) as never,
+      }),
     )
     const quests = api.createRegistry<QuestDef>(
       'lighthouse:quests',
@@ -115,15 +115,15 @@ export default definePlugin({
         params: z.record(z.string(), z.unknown()).optional(),
         count: z.number().int().min(1).default(1),
         scene: z.string().optional(),
-      }) as never,
+      }),
     )
     const finds = api.createRegistry<FindDef>(
       'lighthouse:finds',
-      z.looseObject({ id: z.string(), kind: z.enum(PLACE_KINDS), page: z.string(), title: z.string(), note: z.string() }) as never,
+      z.looseObject({ id: z.string(), kind: z.enum(PLACE_KINDS), page: z.string(), title: z.string(), note: z.string() }),
     )
     const pages = api.createRegistry<PageDef>(
       'lighthouse:pages',
-      z.looseObject({ id: z.string(), order: z.number(), title: z.string(), text: z.string(), reward: RewardSchema.optional() }) as never,
+      z.looseObject({ id: z.string(), order: z.number(), title: z.string(), text: z.string(), reward: RewardSchema.optional() }),
     )
     api.components.define('lighthouse', z.object({}))
     api.components.define('storyFind', z.object({ id: z.string() }))
@@ -263,7 +263,10 @@ export default definePlugin({
     const spots = (component: 'tree' | 'flower') => [...api.entities.world.with(component, 'transform')].map((e) => e.transform)
     const map = () => {
       const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') })
+      const blocks = api.registry('blocks')
+      return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
+        blocks.isTagged(b, '#core:beach'),
+      )
     }
     let finder: PlaceFinder | null = null
     const placeFinder = () => (finder ??= new PlaceFinder(map(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))

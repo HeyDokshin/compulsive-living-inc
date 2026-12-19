@@ -171,7 +171,7 @@ export default definePlugin({
         attic: z.object({ w: z.number().int(), d: z.number().int() }).optional(),
         basement: z.object({ w: z.number().int(), d: z.number().int(), cost: z.number().int().min(0) }).optional(),
         cost: z.number().int().min(0),
-      }) as never,
+      }),
     )
     const finishes = api.createRegistry<FinishDef>(
       'house:finishes',
@@ -183,7 +183,7 @@ export default definePlugin({
         price: z.number().int().min(0).default(500),
         look: z.object({ material: z.string(), color: z.string() }),
         wainscot: z.object({ material: z.string(), color: z.string(), height: z.number().min(0.1).max(3) }).optional(),
-      }) as never,
+      }),
     )
     api.interiors.define(HOME, { name: 'Мой дом', icon: '🏠' })
     api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
@@ -218,9 +218,12 @@ export default definePlugin({
     }
     let shell: Shell | null = null
     api.save.register<HouseState>({
-      version: 1,
+      version: 2,
       save: () => state.value,
       load: (d) => (state.value = { ...fresh(), ...d }),
+      // v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
+      // after the basement came, still marked v1, keep theirs)
+      migrate: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }),
     })
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
@@ -649,7 +652,7 @@ export default definePlugin({
     }
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
-      const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.size / 2, z: api.world.sizeZ / 2 - cfg.size / 2 }, spec, 4)
       if (!plot) return null
       api.placement.clear(plot, spec)

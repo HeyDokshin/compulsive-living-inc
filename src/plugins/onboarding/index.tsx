@@ -1,9 +1,8 @@
 /**
  * The first day. A new island starts in the atelier (the `wardrobe` studio), then Ося rows the new
  * islander in to a pier on the beach — the camera comes in from a wide look at the island and ends
- * exactly in the usual view — where Капа meets them and shows how to walk, run, sneak, turn and
- * zoom the view and pick things up (the scene `onboarding:welcome`). Their things wait in the shop:
- * a marker over the stall shows the way, and inside Тоша hands them over one by one
+ * exactly in the usual view — where Капа meets them and points them toward a first find and the shop (the scene `onboarding:welcome`). Their things wait in the shop:
+ * a marker over the stall shows the way, and inside Тоша returns the starter kit together
  * (`onboarding:kit`). Outside Капа waits and walks them home (`onboarding:home`), stopping when they
  * fall behind. Every part can be skipped; old islands are simply done.
  *
@@ -57,8 +56,8 @@ const Config = z.object({
   settleFrom: z.number().min(0).max(1).default(0.7).meta({ label: 'camera settles from', step: 0.01 }),
   /** The camera's way: offsets from the usual view (degrees, × zoom), and what it looks at (0 land … 1 boat). */
   shot: z.array(KeySchema).default([
-    { at: 0, yaw: 40, pitch: -10, zoom: 0.26, focus: 0.45 },
-    { at: 0.38, yaw: 26, pitch: -10, zoom: 0.46, focus: 0.78 },
+    { at: 0, yaw: 32, pitch: -7, zoom: 0.43, focus: 0.95 },
+    { at: 0.38, yaw: 24, pitch: -8, zoom: 0.58, focus: 0.96 },
     { at: 0.72, yaw: 10, pitch: -5, zoom: 1.05, focus: 1 },
     { at: 1, yaw: 0, pitch: 0, zoom: 1, focus: 1 },
   ]),
@@ -108,21 +107,8 @@ const Config = z.object({
   /** Where the player stands to be handed the kit: this far in front of Тоша (blocks). */
   counterGap: z.number().min(0.5).max(5).default(1.6).meta({ step: 0.1 }),
   /** Seconds the kit scene waits in the shop for Тоша to be standing there (a slow first frame), then plays without her. */
+  practiceSeconds: z.number().min(1).max(300).default(30),
   keeperWait: z.number().min(0).max(120).default(30).meta({ label: 'keeper wait (s)', step: 1 }),
-  /** The handover close-up: the player turns to the camera, a little aside. */
-  giveShot: z
-    .object({
-      yaw: z.number().default(18),
-      pitch: z.number().default(22),
-      zoom: z.number().default(6.5),
-      height: z.number().default(0.85),
-      stepBack: z.number().default(0.6),
-      follow: z.number().default(2.4),
-      blend: z.number().default(0.8),
-    })
-    .default({ yaw: 18, pitch: 22, zoom: 6.5, height: 0.85, stepBack: 0.6, follow: 2.4, blend: 0.8 }),
-  /** Each thing Тоша hands over shows this long (the use key goes on sooner). */
-  giveSeconds: z.number().min(0.5).max(8).default(2.6).meta({ label: 'each gift (s)', step: 0.1 }),
   /** The marker over the stall: height over its roof, bobbing, color. */
   markerHeight: z.number().min(1).max(10).default(4.4).meta({ step: 0.1 }),
   /** …and over Капа walking home: height over her feet, size. */
@@ -184,6 +170,10 @@ export default definePlugin({
     /** False once the plugin is unloaded (scenes it awaited end then: don't act on their endings). */
     let alive = true
     const stage = signal<Stage>('done')
+    const shellPrompt = signal(false)
+    const practice = signal<{ x: number; z: number } | null>(null)
+    const practiceShown = signal(false)
+    let practiceLeft = 0
     api.services.provide('onboarding:stage', stage)
     api.services.provide('onboarding:pier', () =>
       state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null,
@@ -244,14 +234,14 @@ export default definePlugin({
     const liquid = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
 
     // the HUD's first-days card and the morning card wait until the island is the player's own
-    api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done')
+    api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done' || !!practice.value)
 
     // --- the landing: a pier on a beach, close to the shop ---------------------------------------------
     const cellOf = (x: number, z: number): Cell => {
       const y = api.world.surfaceY(x, z)
       if (y <= 0) return 'other'
       if (liquid(x, y, z)) return 'sea'
-      return api.world.getBlock(x, y - 1, z) === 'core:sand' && !api.world.blockerAt(x, z) ? 'sand' : 'other'
+      return blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:beach') && !api.world.blockerAt(x, z) ? 'sand' : 'other'
     }
     let stallE: Entity | undefined
     const stall = (): Entity | undefined => {
@@ -260,16 +250,31 @@ export default definePlugin({
       for (const e of api.entities.world.with('shopStall', 'transform')) return (stallE = e)
       return undefined
     }
+    const routeToShop = (from: { x: number; z: number }) => {
+      const shop = stall()
+      if (!shop?.transform) return null
+      const to = { x: Math.floor(shop.transform.x), z: Math.floor(shop.transform.z) }
+      const x0 = Math.floor(shop.transform.x - (shop.blocker?.w ?? 1) / 2 + 0.001)
+      const z0 = Math.floor(shop.transform.z - (shop.blocker?.d ?? 1) / 2 + 0.001)
+      const x1 = x0 + (shop.blocker?.w ?? 1) - 1
+      const z1 = z0 + (shop.blocker?.d ?? 1) - 1
+      const goal = (x: number, z: number) => Math.max(x0 - x, x - x1, 0) + Math.max(z0 - z, z - z1, 0) === 1
+      return api.walk.path(from, { to, goal, links: true })
+    }
+
     const buildLanding = (): Landing | null => {
       const s = stall()?.transform
       const near = s ? { x: s.x, z: s.z } : { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
-      const l = findLanding({ sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf }, { length: cfg.pierLength, clear: cfg.clear, near })
+      const l = findLanding(
+        { sizeX: api.world.sizeX, sizeZ: api.world.sizeZ, cell: cellOf },
+        { length: cfg.pierLength, clear: cfg.clear, near, accept: ({ x, z }) => api.walk.stand(x, z) !== null && (!s || !!routeToShop({ x, z })) },
+      )
       if (!l) return null
       const y = api.world.surfaceY(l.x, l.z)
       for (const c of pierCells(l)) api.services.get('piers:deck').lay(c.x, y, c.z)
-      // a sign at the foot of the pier, on the beach beside it
-      const sx = l.x - l.dz
-      const sz = l.z - l.dx
+      // A sign beside the entrance, clear of the route out of the pier.
+      const sx = l.x - 2 * l.dz
+      const sz = l.z - 2 * l.dx
       if (cellOf(sx, sz) === 'sand' && api.placement.fits(sx, sz, { shore: true }) !== null)
         api.entities.spawn({
           name: 'Табличка у причала',
@@ -602,27 +607,21 @@ export default definePlugin({
     }
 
     // --- Капа's welcome -----------------------------------------------------------------------------------
-    const shellTask = {
-      start: (ctx: { player: Entity; mem: Record<string, number> }) => void (ctx.mem.n = inventory().count(ctx.player, 'core:shell')),
-      check: (ctx: { player: Entity; mem: Record<string, number> }) => inventory().count(ctx.player, 'core:shell') > ctx.mem.n!,
+    const shore = (l: Landing) => {
+      const path = routeToShop(l)
+      return path?.[1] ?? path?.[0] ?? { x: l.x, z: l.z }
     }
-    const dropShell = () => {
-      const kapa = actor('kapa')?.transform ?? player()?.transform
-      if (!kapa) return
-      // a free sandy (or any dry) cell a couple of steps from her
-      for (let r = 2; r <= 4; r++)
-        for (let dz = -r; dz <= r; dz++)
-          for (let dx = -r; dx <= r; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
-            const x = Math.floor(kapa.x) + dx
-            const z = Math.floor(kapa.z) + dz
-            const y = api.world.surfaceY(x, z)
-            if (y <= 0 || liquid(x, y, z) || liquid(x, y - 1, z) || api.world.blockerAt(x, z) || Math.abs(y - kapa.y) > 0.5) continue
-            if (blocks.isTagged(api.world.getBlock(x, y - 1, z), '#core:deck') || api.placement.fits(x, z, { shore: true }) === null) continue
-            inventory().spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
-            api.fx.burst('core:splash', { x: x + 0.5, y: y + 0.2, z: z + 0.5 }, { amount: 0.5, scale: 0.7 })
-            return
-          }
+
+    const dropShell = (at: { x: number; z: number }) => {
+      if (!api.registry('items').get('core:shell')) return false
+      const path = routeToShop(at)
+      for (const c of path?.slice(1, 5) ?? []) {
+        const y = api.walk.stand(c.x, c.z)
+        if (y === null || api.world.blockerAt(c.x, c.z) || blocks.isTagged(api.world.getBlock(c.x, y - 1, c.z), '#core:deck')) continue
+        inventory().spawnDrop('core:shell', 1, c.x + 0.5, y, c.z + 0.5)
+        return true
+      }
+      return false
     }
 
     const welcome = async () => {
@@ -639,19 +638,37 @@ export default definePlugin({
         const at = api.placement.find({ x, z }, { anywhere: true }) ?? { x, z, y: api.world.surfaceY(x, z) }
         kapa = visitors().put('kapa', { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: Math.atan2(-fx, -fz) }, { stay: true })
       }
-      if (!kapa) return
-      const osya = actor('osya')
-      const res = await scenes().play('onboarding:welcome', {
-        actors: { kapa, ...(osya ? { osya } : {}) },
-        actions: { shell: dropShell, sail: sailAway },
-        tasks: { 'onboarding:shell': shellTask },
-      })
+      const l = state.landing
+      const at = l ? shore(l) : undefined
+      if (actor('osya') && !leaving) sailAway()
+      if (at && l) {
+        const y = api.walk.stand(at.x, at.z)
+        if (y !== null) {
+          // Hand the scene over from the clear beach, outside the boat's silhouette.
+          Object.assign(p.transform, { x: at.x + 0.5, y, z: at.z + 0.5, rotY: Math.atan2(-l.dx, -l.dz) })
+          cam.target.set(p.transform.x, y + api.engineConfig.camera.focusHeight, p.transform.z)
+        }
+      }
+      if (kapa) {
+        // The talk system moves the listener to speaking distance. Crowd avoidance must
+        // not push them back towards the boat on each simulation tick.
+        const release = control().lock('onboarding:welcome', { freeze: true })
+        try {
+          await scenes().play('onboarding:welcome', { actors: { kapa } })
+        } finally {
+          release()
+        }
+      }
       if (!alive) return // the plugins are reloading (an island loads): nothing more to do here
-      // skipped halfway: Ося still sails off
-      if (res.skipped && actor('osya') && !leaving) sailAway()
       visitors().release('kapa')
       homeView()
-      if (state.stage === 'arrive') setStage('shop')
+      if (state.stage === 'arrive') {
+        const t = p.transform
+        if (at && l) t.rotY = Math.atan2(-l.dx, -l.dz)
+        shellPrompt.value = dropShell({ x: Math.floor(t.x), z: Math.floor(t.z) })
+        setStage(stall() ? 'shop' : 'home')
+        if (!stall()) escortSoon()
+      }
       void api.save.saveNow()
     }
 
@@ -672,6 +689,7 @@ export default definePlugin({
     const ndc = new T.Vector3()
     /** The arrow at the edge of the screen (moved by hand: no re-render per frame). */
     let edge: HTMLElement | null = null
+    let shopLabel: HTMLElement | null = null
     const shopHint = signal(false)
 
     api.systems.add({
@@ -679,7 +697,7 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         // over the stall, or over Капа leading the way home
-        const toShop = stage.value === 'shop' && !scenes().current.value
+        const toShop = stage.value === 'shop' && !scenes().current.value && !api.interiors.changing && !cam.shotWeight
         const s = toShop ? stall() : leading ? actor('kapa') : undefined
         const hinted = toShop && !!s && api.interiors.current === null
         if (shopHint.value !== hinted) shopHint.value = hinted
@@ -687,6 +705,7 @@ export default definePlugin({
         marker.visible = on
         if (!on || !s?.transform) {
           if (edge) edge.style.opacity = '0'
+          if (shopLabel) shopLabel.style.opacity = '0'
           return
         }
         markerTime += dt
@@ -699,6 +718,11 @@ export default definePlugin({
         ndc.copy(marker.position).project(cam.camera)
         const inside = Math.abs(ndc.x) < 0.92 && Math.abs(ndc.y) < 0.88
         edge.style.opacity = inside ? '0' : '1'
+        if (shopLabel) {
+          shopLabel.style.opacity = toShop ? '1' : '0'
+          shopLabel.style.left = `clamp(102px, ${(ndc.x * 0.5 + 0.5) * 100}%, calc(100% - 102px))`
+          shopLabel.style.top = `clamp(130px, ${(-ndc.y * 0.5 + 0.5) * 100}%, calc(100% - 100px))`
+        }
         if (inside) return
         const m = Math.max(Math.abs(ndc.x) / 0.9, Math.abs(ndc.y) / 0.84)
         const ex = ndc.x / m
@@ -709,96 +733,21 @@ export default definePlugin({
       },
     })
 
-    // the kit, handed over one thing at a time
-    const gift = signal<{ icon: string; name: string; text: string; count: number } | null>(null)
-    let nextGift: (() => void) | null = null
-    for (const a of ['player:use', 'player:click']) api.input.on(a, () => nextGift?.())
-    /** The handover should stop: the scene is being skipped, or everything is unloading. */
-    const skipping = () => !alive || scenes().skipping
-    const give = async () => {
-      const p = player()
-      if (!p) return
-      const inv = inventory()
-      const items = api.registry('items')
-      const kit = state.kit.slice()
-      // the player turns from the counter to the camera
-      if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').end()
-      giving = p
-      // a step back from the counter
-      const pt = p.transform
-      if (pt) {
-        const bx = pt.x - Math.sin(pt.rotY) * cfg.giveShot.stepBack
-        const bz = pt.z - Math.cos(pt.rotY) * cfg.giveShot.stepBack
-        const free = Math.abs(api.world.surfaceY(Math.floor(bx), Math.floor(bz)) - pt.y) < 0.01 && !api.world.blockerAt(Math.floor(bx), Math.floor(bz))
-        backTo.set(free ? bx : pt.x, pt.y, free ? bz : pt.z)
-      }
-      cam.cut(true, cfg.giveShot.blend)
-      api.ui.cinema.value = true
-      for (const k of kit) {
-        if (skipping()) break // the rest goes into the pockets at once
-        inv.give(p, k.id, k.count, { quiet: true, moved: true })
-        state.kit = state.kit.filter((x) => x !== k)
-        // into the hands: raised for everyone to see
-        const slot = inv.of(p)?.slots.findIndex((s) => s?.id === k.id) ?? -1
-        inv.equip(p, slot >= 0 ? slot : null)
-        if (p.biped) p.biped.action = { name: 'present', t: 0 }
-        api.audio.play('onboarding:gift')
-        const t = p.transform
-        if (t) api.fx.burst('core:sparkle', { x: t.x, y: t.y + 1.6, z: t.z }, { amount: 0.8 })
-        const def = items.get(k.id)
-        gift.value = { icon: await api.ui.itemIcon(k.id), name: def?.name ?? k.id, text: def?.description ?? '', count: k.count }
-        // shown for a while; the use key hurries it on (after a moment: not by a key still held), a skip ends it
-        await new Promise<void>((done) => {
-          const start = performance.now()
-          const timer = setInterval(() => {
-            const t = (performance.now() - start) / 1000
-            if (t >= 0.4) nextGift = go
-            if (t >= cfg.giveSeconds || skipping()) go()
-          }, 100)
-          function go() {
-            clearInterval(timer)
-            nextGift = null
-            done()
-          }
-        })
-      }
-      gift.value = null
-      inv.equip(p, null)
-      giving = null
-    }
-    /** Whom the handover shot looks at (null: no handover now). */
-    let giving: Entity | null = null
-    const giveLook = new T.Vector3()
-    const backTo = new T.Vector3()
-    api.systems.add({
-      id: 'giveShot',
-      phase: 'render',
-      priority: 101, // after the conversation shot
-      run: ({ dt }) => {
-        const t = giving?.transform
-        if (!t || !api.interiors.current) return
-        const g = cfg.giveShot
-        const k = 1 - Math.exp(-g.follow * dt)
-        const step = Math.min(1, dt * 4)
-        t.x += (backTo.x - t.x) * step
-        t.z += (backTo.z - t.z) * step
-        giveLook.set(t.x, t.y + g.height, t.z)
-        cam.shot.target.lerp(giveLook, k)
-        // the player turns to the camera, which stays on the room's open side (a wall behind it would be in the picture)
-        const yaw = cam.targetYaw
-        const turn = ((yaw - g.yaw) * Math.PI) / 180 - t.rotY
-        t.rotY += Math.atan2(Math.sin(turn), Math.cos(turn)) * k
-        cam.shot.yaw += (((((yaw - cam.shot.yaw) % 360) + 540) % 360) - 180) * k
-        cam.shot.pitch += (g.pitch - cam.shot.pitch) * k
-        cam.shot.zoom *= Math.pow(g.zoom / cam.shot.zoom, k)
-      },
-    })
-    /** Everything still kept goes back to the pockets at once (skipped, or the command). */
+    /** Keep overflow in the saved kit until the player is safely back outdoors. */
     const giveAll = () => {
       const p = player()
-      if (!p) return
-      for (const k of state.kit) inventory().give(p, k.id, k.count, { quiet: true, moved: true })
-      state.kit = []
+      if (!p?.transform) return
+      const { x, y, z } = p.transform
+      const remaining: Saved['kit'] = []
+      for (const k of state.kit) {
+        const left = inventory().add(p, k.id, k.count, { quiet: true, moved: true })
+        if (left && api.interiors.current) remaining.push({ ...k, count: left })
+        else if (left) {
+          const drop = inventory().spawnDrop(k.id, left, x, y, z)
+          if (drop.item) drop.item.dropped = true
+        }
+      }
+      state.kit = remaining
     }
 
     const kitScene = async (since = performance.now()) => {
@@ -827,14 +776,18 @@ export default definePlugin({
         ]
         spots.counter = tries.find((t) => clear(t.x, t.z)) ?? tries[0]!
       }
-      const res = await scenes().play('onboarding:kit', { actors: tosha ? { tosha } : {}, spots, actions: { give } })
+      await scenes().play('onboarding:kit', {
+        actors: tosha ? { tosha } : {},
+        spots,
+        actions: {
+          give: () => {
+            giveAll()
+            api.audio.play('onboarding:gift')
+          },
+        },
+      })
       if (!alive) return
-      if (giving) {
-        giving = null
-        cam.cut(false, 0.6)
-      }
-      gift.value = null
-      if (res.skipped || state.kit.length) giveAll()
+      giveAll()
       setStage('home')
       void api.save.saveNow()
     }
@@ -869,7 +822,10 @@ export default definePlugin({
             },
           },
         })
-        if (alive && state.stage === 'home') finish()
+        if (alive && state.stage === 'home') {
+          finish()
+          startPractice()
+        }
       } finally {
         escorting = leading = false
       }
@@ -947,7 +903,76 @@ export default definePlugin({
       }
     })
 
-    api.ui.slot('screen', () => <Overlay title={title} riding={riding} skip={skipRide} gift={gift} shopHint={shopHint} edgeRef={(el) => (edge = el)} />)
+    const startPractice = () => {
+      const p = player()
+      if (!p?.transform || inventory().count(p, 'core:shovel') === 0) return
+      const from = { x: Math.floor(p.transform.x), z: Math.floor(p.transform.z) }
+      for (let r = 1; r <= 4; r++)
+        for (let dz = -r; dz <= r; dz++)
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
+            const x = from.x + dx
+            const z = from.z + dz
+            const ctx = api.interactions.at(p, x, z)
+            if (api.interactions.find({ ...ctx, held: 'core:shovel', via: 'click' })?.id !== 'landscaping:hole') continue
+            if (!api.walk.path(from, { to: { x, z } })) continue
+            practice.value = { x, z }
+            practiceLeft = cfg.practiceSeconds
+            return
+          }
+    }
+    const endPractice = () => {
+      practice.value = null
+      practiceShown.value = false
+    }
+    api.events.on('interaction:performed', ({ id, ctx }) => {
+      if (ctx.actor.player && id === 'landscaping:hole') endPractice()
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      if (id) endPractice()
+    })
+    api.events.on('session:started', () => {
+      endPractice()
+      shellPrompt.value = false
+    })
+    api.events.on('items:picked', ({ actor, id }) => {
+      if (actor.player && id === 'core:shell') shellPrompt.value = false
+    })
+    api.ui.slot('screen', () => (
+      <Overlay
+        title={title}
+        riding={riding}
+        skip={skipRide}
+        shopHint={shopHint}
+        edgeRef={(el) => (edge = el)}
+        labelRef={(el) => (shopLabel = el)}
+        device={api.input.device.value}
+        moveKey={api.input.keyLabel('player:up')}
+        pickupKey={api.input.keyLabel('player:pickUp')}
+        shellPrompt={shellPrompt.value}
+        practice={practiceShown.value}
+        dismiss={endPractice}
+        useKey={api.input.keyLabel('player:use')}
+      />
+    ))
+    api.systems.add({
+      id: 'practice-marker',
+      phase: 'render',
+      priority: 1,
+      run: ({ dt }) => {
+        const cell = practice.value
+        if (!cell) return
+        if (api.interiors.current || api.interiors.changing || api.ui.cinema.value || cam.shotWeight) return
+        if (!api.ui.modalOpen.value && (practiceLeft -= dt) <= 0) return endPractice()
+        const { x, z } = cell
+        marker.position.set(x + 0.5, api.world.surfaceY(x, z) + 1.25, z + 0.5)
+        ndc.copy(marker.position).project(cam.camera)
+        const visible = Math.abs(ndc.x) < 0.9 && Math.abs(ndc.y) < 0.8 && Math.abs(ndc.z) < 1
+        if (visible) practiceShown.value = true
+        marker.visible = visible
+        marker.scale.setScalar(cfg.leadScale)
+      },
+    })
 
     api.commands.register({
       name: 'intro',
@@ -997,13 +1022,11 @@ const CSS = `
   border-radius: 999px; padding: 8px 14px; background: rgba(255, 255, 255, .18); color: #fff; font: 800 13px var(--ui-font); cursor: pointer; }
 .cl-intro-skip:hover { background: rgba(255, 255, 255, .3); }
 .cl-ui[data-touch] .cl-intro-skip { padding: 12px 18px; }
-.cl-intro-gift { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(9vh, 60px); display: flex; gap: 14px; align-items: center;
-  background: rgba(255, 250, 240, .97); border-radius: 24px; padding: 12px 20px 12px 12px; box-shadow: var(--ui-shadow); max-width: min(520px, 92vw);
-  animation: cl-pop .35s cubic-bezier(.3, 1.5, .5, 1); }
-.cl-intro-gift img { width: 64px; height: 64px; border-radius: 18px; background: #fff1dc; padding: 6px; flex: none; }
-.cl-intro-gift b { display: block; font: 900 20px var(--ui-font); }
-.cl-intro-gift span { display: block; font: 600 14px/1.35 var(--ui-font); opacity: .8; }
-.cl-intro-gift i { font-style: normal; color: var(--ui-accent); }
+.cl-intro-label { position: absolute; transform: translate(-50%, -135%); pointer-events: none; opacity: 0;
+  background: #fff9ed; border-radius: 999px; padding: 4px 10px; white-space: nowrap; font: 800 13px var(--ui-font); }
+.cl-intro-hint small { display: block; font-weight: 500; }
+.cl-intro-hint.cl-intro-practice { pointer-events: auto; display: flex; gap: 8px; align-items: center; }
+.cl-intro-practice .cl-close { flex: none; }
 .cl-intro-hint { position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; top: max(18px, env(safe-area-inset-top)); max-width: min(460px, 90vw);
   background: rgba(255, 250, 240, .95); border-radius: 22px; padding: 10px 18px; box-shadow: var(--ui-shadow); font: 700 15px/1.35 var(--ui-font);
   text-align: center; animation: cl-pop .3s ease-out; pointer-events: none; }
@@ -1031,15 +1054,24 @@ function Overlay(props: {
   title: Signal<string | null>
   riding: Signal<boolean>
   skip: () => void
-  gift: Signal<{ icon: string; name: string; text: string; count: number } | null>
   shopHint: Signal<boolean>
   edgeRef: (el: HTMLElement | null) => void
+  labelRef: (el: HTMLElement | null) => void
+  device: string
+  moveKey: string
+  pickupKey: string
+  shellPrompt: boolean
+  practice: boolean
+  dismiss: () => void
+  useKey: string
 }) {
   useStyle()
-  const g = props.gift.value
   return (
     <>
       <div class="cl-intro-edge" ref={props.edgeRef} />
+      <div class="cl-intro-label" ref={props.labelRef} aria-hidden="true">
+        Лавка Тоши
+      </div>
       {props.riding.value && (
         <div class="cl-intro-bars" data-pad-layer="quiet" style={{ position: 'absolute', inset: 0 }}>
           {props.title.value && (
@@ -1053,17 +1085,32 @@ function Overlay(props: {
           </button>
         </div>
       )}
-      {props.shopHint.value && <div class="cl-intro-hint">🛍 Забеги в лавку к Тоше — она хранит твои вещи</div>}
-      {g && (
-        <div class="cl-intro-gift" key={g.name}>
-          <img src={g.icon} alt="" />
+      {props.shopHint.value && (
+        <div class="cl-intro-hint">
+          🛍 Забери инструменты в лавке Тоши
+          {props.shellPrompt && (
+            <small>
+              {props.device === 'touch'
+                ? 'Коснись земли, чтобы идти, или ракушки, чтобы подобрать её.'
+                : props.device === 'gamepad'
+                  ? `Иди левым стиком. ${props.pickupKey} рядом с ракушкой — подобрать.`
+                  : `Щёлкни по земле или иди клавишами (${props.moveKey} — вперёд). Щёлкни по ракушке или нажми ${props.pickupKey} рядом.`}
+            </small>
+          )}
+        </div>
+      )}
+      {props.practice && (
+        <div class="cl-intro-hint cl-intro-practice">
           <div>
-            <b>
-              {g.name}
-              {g.count > 1 && <i> ×{g.count}</i>}
-            </b>
-            {g.text && <span>{g.text}</span>}
+            Попробуй лопату
+            <small>
+              Возьми лопату с панели.{' '}
+              {props.device === 'touch' ? 'Коснись отмеченной земли.' : `Укажи на отмеченную землю или подойди и нажми ${props.useKey}.`}
+            </small>
           </div>
+          <button class="cl-close" aria-label="Скрыть подсказку" onClick={props.dismiss}>
+            ×
+          </button>
         </div>
       )}
     </>

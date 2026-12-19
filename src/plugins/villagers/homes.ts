@@ -58,7 +58,7 @@ export function setupHomes(
     setFurnished(villagerId: string): void
   },
 ): Homes {
-  const looks = api.createRegistry<HomeLook>('villagers:homes', HomeLookSchema as never)
+  const looks = api.createRegistry<HomeLook>('villagers:homes', HomeLookSchema)
   const owners = new Map<string, string>()
   const defineRooms = () => {
     for (const v of opts.defs.all()) {

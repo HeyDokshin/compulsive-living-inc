@@ -31,7 +31,7 @@ export interface MapMark extends RegistryEntry {
   /** Only on the full map. */
   minor?: boolean
   /** Shown through fog, and at the round map's edge when further out: where one is being sent. */
-  always?: boolean
+  always?: boolean | (() => boolean)
   /** Where, in world coordinates (asked every frame: keep it cheap)… */
   places?(): ReadonlyArray<MapPlace>
   /** …or every entity with this component, under its own name. */
@@ -109,6 +109,7 @@ const ground = (key: string): Ground => ({
 
 /** Is a point on this map and out of the fog (or shown through it)? */
 const shown = (m: MapData, fog: Fog, x: number, z: number, always = false) => inBounds(m, x, z) && (always || fog.seen(x - m.x, z - m.z))
+const tracked = (mark: MapMark) => (typeof mark.always === 'function' ? mark.always() : !!mark.always)
 
 class Maps {
   private island = ground(ISLAND)
@@ -320,16 +321,17 @@ class Maps {
     for (const e of this.villagers) if (shown(m, fog, e.transform.x, e.transform.z)) people.push(e.transform)
     for (const mark of this.sort()) {
       if (mark.minor && !full) continue
+      const always = tracked(mark)
       const name = full && !mark.quiet ? t(mark.label ?? '') : ''
       if (mark.of)
         for (const e of this.placesOf(mark))
-          if (shown(m, fog, e.transform.x, e.transform.z, mark.always)) this.pin(mark, e.transform, e.name ? t(e.name) : name)
-      if (mark.places) for (const at of mark.places()) if (shown(m, fog, at.x, at.z, mark.always)) this.pin(mark, at, name)
+          if (shown(m, fog, e.transform.x, e.transform.z, always)) this.pin(mark, e.transform, e.name ? t(e.name) : name, always)
+      if (mark.places) for (const at of mark.places()) if (shown(m, fog, at.x, at.z, always)) this.pin(mark, at, name, always)
     }
     return view
   }
 
-  private pin(mark: MapMark, at: MapPlace, label: string): void {
+  private pin(mark: MapMark, at: MapPlace, label: string, always: boolean): void {
     const p = (this.pool[this.pins.length] ??= { x: 0, z: 0, color: '', icon: '', label: '', ring: 0, always: false })
     p.x = at.x
     p.z = at.z
@@ -337,7 +339,7 @@ class Maps {
     p.icon = mark.icon ?? ''
     p.label = label
     p.ring = at.ring ?? 0
-    p.always = !!mark.always
+    p.always = always
     this.pins.push(p)
   }
 
@@ -351,8 +353,9 @@ class Maps {
       for (const mark of this.sort()) {
         if (!mark.label) continue
         let n = 0
-        if (mark.of) for (const e of this.placesOf(mark)) if (shown(m, fog, e.transform.x, e.transform.z, mark.always)) n++
-        for (const at of mark.places?.() ?? []) if (shown(m, fog, at.x, at.z, mark.always)) n++
+        const always = tracked(mark)
+        if (mark.of) for (const e of this.placesOf(mark)) if (shown(m, fog, e.transform.x, e.transform.z, always)) n++
+        for (const at of mark.places?.() ?? []) if (shown(m, fog, at.x, at.z, always)) n++
         if (n) marks.push({ mark, n })
       }
     }
