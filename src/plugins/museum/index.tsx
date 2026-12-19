@@ -16,6 +16,7 @@ import {
   type ArchiveState,
 } from './archive'
 import { Curator, type DialogueDef } from './curator'
+import './strings'
 import {
   claimExhibitReward,
   EXTRA_HALLS,
@@ -27,15 +28,15 @@ import {
   type ThematicExhibitDef,
 } from './exhibits'
 import { ALL_HALL_IDS, HALL_ID, HallConfig, setupHall } from './interior'
+import { claimKeepsake, KeepsakeSchema, loadKeepsakes, type KeepsakeDef, type KeepsakeState } from './keepsakes'
 import {
   claimResearchReward,
   freshResearchState,
   isChainComplete,
   loadResearchState,
-  recordResearchEvent,
+  reconcileResearch,
   ResearchChainSchema,
   type ResearchChainDef,
-  type ResearchEventKind,
   type ResearchState,
 } from './research'
 
@@ -54,6 +55,7 @@ declare module '@sdk' {
     'museum:archive': ArchiveEntryDef
     'museum:exhibits': ThematicExhibitDef
     'museum:research': ResearchChainDef
+    'museum:keepsakes': KeepsakeDef
   }
   interface GameEvents {
     'museum:donated': { id: string; kind: string }
@@ -153,6 +155,8 @@ export default definePlugin({
     const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
     const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema as never)
     const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema as never)
+    const keepsakesReg = api.createRegistry<KeepsakeDef>('museum:keepsakes', KeepsakeSchema as never)
+    let keepsakes: KeepsakeState = {}
     let archiveState: ArchiveState = freshArchive()
     let exhibitState: ExhibitRewardState = freshExhibitState()
     let researchState: ResearchState = freshResearchState()
@@ -194,11 +198,40 @@ export default definePlugin({
     }
 
     const allChains = () => researchReg.all()
-    const advanceResearch = (event: ResearchEventKind, tags: readonly string[]) => {
-      const res = recordResearchEvent(researchState, allChains(), event, tags, api.time.dayIndex)
-      if (!res.completedSteps.length && !res.unlockedArtifacts.length) return
+    /** Take the chains as far as what's been done on the island allows (old saves too: see reconcileResearch). */
+    const advanceResearch = () => {
+      const exp = api.services.has('expeditions:progress') ? api.services.get('expeditions:progress') : null
+      const completed = reconcileResearch(
+        researchState,
+        allChains(),
+        {
+          donated: [...donated.keys()].map((id) => ({ id, kind: catalog().get(id)?.kind ?? '' })),
+          arrived: exp?.arrived() ?? [],
+          notes: exp?.notes() ?? [],
+          finished: exp?.finished() ?? [],
+        },
+        api.time.dayIndex,
+      )
+      if (!completed.length) return
       researchVersion.value++
-      for (const step of res.completedSteps) api.events.emit('museum:research_step', { stepId: step.id, artifactId: step.artifactId })
+      hall.refresh()
+      for (const step of completed) api.events.emit('museum:research_step', { stepId: step.id, artifactId: step.artifactId })
+    }
+    /** Is a keepsake's goal reached: every exhibit of the hall, or the whole chain? */
+    const isGoalDone = (goal: string) => {
+      const chain = researchReg.get(goal)
+      if (chain) return isChainComplete(researchState, chain)
+      const inHall = allExhibits(goal)
+      return inHall.length > 0 && inHall.every((e) => isExhibitDone(e.id))
+    }
+    const claimKeep = (actor: Entity, k: KeepsakeDef) => {
+      if (!api.registry('items').has(k.item)) return 'locked'
+      const res = claimKeepsake(keepsakes, k, isGoalDone(k.goal), () => inventory().add(actor, k.item, 1) === 0, api.time.dayIndex)
+      if (res === 'given') {
+        exhibitVersion.value++
+        jingle()
+      }
+      return res
     }
     const claimResearch = (stepId: string): { claimed: boolean; bells: number } => {
       const res = claimResearchReward(researchState, allChains(), stepId, api.time.dayIndex)
@@ -211,10 +244,10 @@ export default definePlugin({
       api.events.emit('museum:research_claimed', { stepId, bells: res.bells })
       return res
     }
-    api.events.on('museum:donated', ({ id, kind }) => advanceResearch('museum:donated', [id, kind]))
-    api.events.on('expeditions:arrived', ({ place }) => advanceResearch('expeditions:arrived', [place]))
-    api.events.on('expeditions:note', ({ note }) => advanceResearch('expeditions:note', [note]))
-    api.events.on('expeditions:finished', ({ place }) => advanceResearch('expeditions:finished', [place]))
+    api.events.on('museum:donated', advanceResearch)
+    api.events.on('expeditions:arrived', advanceResearch)
+    api.events.on('expeditions:note', advanceResearch)
+    api.events.on('expeditions:finished', advanceResearch)
 
     api.services.provide('museum:donations', { has: (id) => donated.has(id), version })
     api.services.provide('museum:archive', {
@@ -246,6 +279,7 @@ export default definePlugin({
       archiveEntries,
       isArchiveUnlocked,
       thematicExhibits: allExhibits,
+      artifacts: () => allChains().flatMap((c) => c.artifacts.map((def) => ({ def, chain: c.title, found: def.id in researchState.unlockedArtifacts }))),
       onDesk: () => void api.ui.open('museum:desk'),
       size: (hallId, w, d) => {
         hallSizes.set(hallId, { w, d })
@@ -297,10 +331,12 @@ export default definePlugin({
         load: (data) => {
           researchState = loadResearchState(data)
           researchVersion.value++
+          hall.refresh()
         },
       },
       'research',
     )
+    api.save.register<KeepsakeState>({ version: 1, save: () => keepsakes, load: (data) => void (keepsakes = loadKeepsakes(data)) }, 'keepsakes')
 
     // --- placing the building ------------------------------------------------------------------
     const museumEntity = () => {
@@ -336,15 +372,24 @@ export default definePlugin({
         archiveState = freshArchive()
         exhibitState = freshExhibitState()
         researchState = freshResearchState()
+        keepsakes = {}
         version.value++
         archiveVersion.value++
         exhibitVersion.value++
         researchVersion.value++
       } else {
         reconcileArchive(archiveState, archiveEntries(), donated)
+        advanceResearch()
       }
       if (!museumEntity()) place()
-      if (api.interiors.current && ALL_HALL_IDS.includes(api.interiors.current)) hall.build() // a save made inside any hall
+      if (api.interiors.current && ALL_HALL_IDS.includes(api.interiors.current)) {
+        hall.build() // a save made inside any hall
+        // the hall may have been laid out anew since: nobody stays walled in
+        for (const p of api.entities.world.with('player', 'transform')) {
+          const at = hall.freeSpot(p.transform.x, p.transform.z)
+          if (at) Object.assign(p.transform, at)
+        }
+      }
     })
 
     // --- donating ------------------------------------------------------------------------------
@@ -449,6 +494,9 @@ export default definePlugin({
             researchChains: allChains,
             researchState: () => researchState,
             claimResearch,
+            keepsakes: () => keepsakesReg.all().filter((k) => isGoalDone(k.goal) || k.id in keepsakes),
+            hasKeepsake: (id) => id in keepsakes,
+            claimKeepsake: claimKeep,
             researchVersion: () => researchVersion.value,
             enterHall,
             unknownFossil: cfg.unknownFossil,
@@ -479,6 +527,7 @@ export default definePlugin({
         if (what === 'all') {
           for (const s of catalog().all()) donated.set(s.id, api.time.dayIndex)
           reconcileArchive(archiveState, archiveEntries(), donated)
+          advanceResearch()
           archiveVersion.value++
           version.value++
           hall.refresh()

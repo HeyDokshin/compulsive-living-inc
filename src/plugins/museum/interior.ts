@@ -4,10 +4,11 @@
  * drawn by the rooms kit. Pedestals hold tanks, terrariums and fossils for everything donated; empty
  * slots show a placard. The reception desk opens the donation window, the door takes you back out.
  */
-import { z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import { t, z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
-import { displayedSpecies, EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
-import { floorBlock, parseHall, WALLS, type Cell, type HallPlan } from './layout'
+import { EXTRA_HALLS, type ThematicExhibitDef } from './exhibits'
+import { floorBlock, parseHall, PEDESTALS, WALLS, type Cell, type HallPlan } from './layout'
+import type { ResearchArtifactDef } from './research'
 
 type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
@@ -41,6 +42,7 @@ export const LayoutSchema = z.looseObject({
     O: 'museum:carpet_fossils',
     M: 'museum:carpet_fossils',
     E: 'museum:carpet_fossils',
+    A: 'museum:carpet_fossils',
     D: 'museum:mat',
   }),
   blocks: z
@@ -86,6 +88,7 @@ export const LayoutSchema = z.looseObject({
         O: { material: 'museum:carpet', color: '#eed8aa' },
         M: { material: 'museum:carpet', color: '#eed8aa' },
         E: { material: 'museum:carpet', color: '#eed8aa' },
+        A: { material: 'museum:carpet', color: '#eed8aa' },
       }),
     })
     .prefault({}),
@@ -122,6 +125,8 @@ export interface Hall {
   plan(hallId?: string): HallPlan | null
   /** Where the player appears inside (world coordinates). */
   entrance(hallId?: string): { x: number; y: number; z: number; rotY: number } | null
+  /** Where to put someone standing in a wall or a pedestal of the current hall (its entrance); null if they're fine. */
+  freeSpot(x: number, z: number): { x: number; y: number; z: number } | null
   /** Build the room's voxels (on the way in, or loading a save made inside). */
   build(): void
   /** Exhibits changed (a donation): rebuild them next time they are seen. */
@@ -135,11 +140,19 @@ export interface Hall {
     x: number,
     z: number,
   ): {
-    kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive' | 'thematic'
+    kind: 'fish' | 'bug' | 'fossil' | 'mineral' | 'archive' | 'thematic' | 'artifact'
     species?: SpeciesDef
     archive?: ArchiveEntryDef
     thematic?: ThematicExhibitDef
+    artifact?: ShownArtifact
   } | null
+}
+
+/** An artifact's pedestal: whose it is, and whether the research has got to it. */
+export interface ShownArtifact {
+  def: ResearchArtifactDef
+  chain: string
+  found: boolean
 }
 
 export function setupHall(
@@ -150,6 +163,8 @@ export function setupHall(
     archiveEntries: () => ArchiveEntryDef[]
     isArchiveUnlocked: (id: string) => boolean
     thematicExhibits: (hallId: string) => ThematicExhibitDef[]
+    /** Every chain's artifacts in order: they fill the `A` pedestals. */
+    artifacts: () => ShownArtifact[]
     onDesk: (actor: Entity) => void
     /** The hall's size from its layout (cells, walls included): the room is defined that big. */
     size: (hallId: string, w: number, d: number) => void
@@ -230,7 +245,7 @@ export function setupHall(
             else if (y > F) {
               const h = y - F
               if (WALLS.includes(ch)) id = h <= cfg.wallHeight ? l.blocks.wall : w.AIR
-              else if (h === 1 && (ch === 'F' || ch === 'B' || ch === 'O' || ch === 'E')) id = l.blocks.pedestal
+              else if (h === 1 && PEDESTALS.includes(ch)) id = l.blocks.pedestal
               else if (h === 1 && ch === 'R') id = l.blocks.desk
               else if (h === 1 && ch === 'C') id = floorBlock('.', l.floors) // a little stage behind the desk
             }
@@ -240,6 +255,7 @@ export function setupHall(
       }
     }
     dirty = true
+    group.visible = inside() // (a save made in here loads without `interior:changed`)
     showShell()
   }
 
@@ -275,7 +291,7 @@ export function setupHall(
       },
       floorAt: (x, z) => floors[p.at(x - a.x, z - a.z)] ?? null,
       builtIns: [
-        { cells: cells((ch) => ch === 'F' || ch === 'B' || ch === 'O' || ch === 'E'), body: l.look.pedestal, top: l.look.pedestalTop, height: 1 },
+        { cells: cells((ch) => PEDESTALS.includes(ch)), body: l.look.pedestal, top: l.look.pedestalTop, height: 1 },
         { cells: cells((ch) => ch === 'R'), body: l.look.desk, top: l.look.deskTop, height: 1 },
       ],
     })
@@ -297,9 +313,9 @@ export function setupHall(
   group.visible = inside()
   // The hall exists only while you're in it (its world is made fresh each time you go in).
   api.events.on('interior:changed', ({ id }) => {
-    group.visible = !!id && hallSet.has(id)
-    if (group.visible) build()
-    else showShell() // gone out: the shell goes too
+    if (id && hallSet.has(id)) return build()
+    group.visible = false
+    showShell() // gone out: the shell goes too
   })
   const waterGeo = new T.BoxGeometry(0.76, 0.5, 0.76)
   const waterMat = api.render.stylize(new T.MeshLambertMaterial({ color: cfg.waterColor, transparent: true, opacity: cfg.waterOpacity, depthWrite: false }))
@@ -362,47 +378,10 @@ export function setupHall(
       list.push({ x: wx(c), y, z: wz(c), rotY })
     }
     const waters: Cell[] = []
-    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
-      const list = slotSpecies(kind)
-      p.slots[kind].forEach((c, i) => {
-        const s = list[i]
-        const rot = facing(c)
-        if (!s || !opts.donated(s.id)) {
-          prop(l.props.placard, c, top, rot)
-          return
-        }
-        if (kind === 'fish') {
-          prop(l.props.tank, c, top, rot)
-          waters.push(c)
-          const obj = fitModel(s.model, cfg.fitFish, group, { x: wx(c), y: top + 0.18, z: wz(c) }, rot, built)
-          exhibits.push({ obj, kind, x: wx(c), y: top + 0.18, z: wz(c), facing: rot, phase: i * 1.7 })
-        } else if (kind === 'bug') {
-          prop(l.props.terrarium, c, top, rot)
-          const obj = fitModel(s.model, cfg.fitBug, group, { x: wx(c), y: top + 0.14, z: wz(c) }, rot, built)
-          exhibits.push({ obj, kind, x: wx(c), y: top + 0.14, z: wz(c), facing: rot, phase: i * 2.3 })
-        } else {
-          fitModel(s.model, cfg.fitFossil, group, { x: wx(c), y: top, z: wz(c) }, rot + 0.5, built)
-        }
-      })
-    }
-    const currentHall = activeHallId()
-    const thematicList = opts.thematicExhibits(currentHall)
-    const archiveList = opts.archiveEntries()
-    p.slots.archive.forEach((c, i) => {
+    /** A species in its case on a pedestal (or a placard while there is none); `i` sets its animation off from its neighbours'. */
+    const show = (s: SpeciesDef | undefined, c: Cell, i: number) => {
       const rot = facing(c)
-      let s: SpeciesDef | undefined
-      if (thematicList.length > 0) {
-        const ex = thematicList.find((e) => e.slotIndex === i)
-        const sid = ex ? displayedSpecies(ex, opts.donated) : null
-        s = sid ? catalog().get(sid) : undefined
-      } else {
-        const entry = archiveList[i]
-        s = entry && opts.isArchiveUnlocked(entry.id) ? catalog().get(entry.speciesId) : undefined
-      }
-      if (!s) {
-        prop(l.props.placard, c, top, rot)
-        return
-      }
+      if (!s) return prop(l.props.placard, c, top, rot)
       if (s.kind === 'fish') {
         prop(l.props.tank, c, top, rot)
         waters.push(c)
@@ -412,9 +391,32 @@ export function setupHall(
         prop(l.props.terrarium, c, top, rot)
         const obj = fitModel(s.model, cfg.fitBug, group, { x: wx(c), y: top + 0.14, z: wz(c) }, rot, built)
         exhibits.push({ obj, kind: 'bug', x: wx(c), y: top + 0.14, z: wz(c), facing: rot, phase: i * 2.3 })
-      } else {
-        fitModel(s.model, cfg.fitFossil, group, { x: wx(c), y: top, z: wz(c) }, rot + 0.5, built)
-      }
+      } else fitModel(s.model, cfg.fitFossil, group, { x: wx(c), y: top, z: wz(c) }, rot + 0.5, built)
+    }
+    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const) {
+      const list = slotSpecies(kind)
+      p.slots[kind].forEach((c, i) => show(list[i] && opts.donated(list[i].id) ? list[i] : undefined, c, i))
+    }
+    const thematicList = opts.thematicExhibits(activeHallId())
+    if (thematicList.length)
+      for (const ex of thematicList)
+        p.showcases[ex.slotIndex]?.forEach((c, i) => {
+          const id = ex.speciesIds[i]
+          show(id && opts.donated(id) ? catalog().get(id) : undefined, c, ex.slotIndex * 3 + i)
+        })
+    else {
+      const archiveList = opts.archiveEntries()
+      p.slots.archive.forEach((c, i) => {
+        const entry = archiveList[i]
+        show(entry && opts.isArchiveUnlocked(entry.id) ? catalog().get(entry.speciesId) : undefined, c, i)
+      })
+    }
+    const artifacts = opts.artifacts()
+    p.slots.artifact.forEach((c, i) => {
+      const a = artifacts[i]
+      // they have a front: towards the way in
+      if (a?.found) fitModel(a.def.model, cfg.fitFossil, group, { x: wx(c), y: top, z: wz(c) }, 0, built)
+      else prop(l.props.placard, c, top, 0)
     })
     for (const [id, places] of props) {
       const o = api.render.instanced(id, places)
@@ -524,13 +526,16 @@ export function setupHall(
       const s = slotSpecies(kind)[i]
       return { kind, species: s && opts.donated(s.id) ? s : undefined }
     }
-    const ai = p.slots.archive.findIndex((c) => c.x === l.x && c.z === l.z)
+    const is = (c: Cell) => c.x === l.x && c.z === l.z
+    const art = opts.artifacts()[p.slots.artifact.findIndex(is)]
+    if (art) return { kind: 'artifact', artifact: art }
+    const ai = p.slots.archive.findIndex(is)
     if (ai >= 0) {
-      const thematic = opts.thematicExhibits(activeHallId()).find((e) => e.slotIndex === ai)
+      const si = p.showcases.findIndex((run) => run.some(is))
+      const thematic = opts.thematicExhibits(activeHallId()).find((e) => e.slotIndex === si)
       if (thematic) {
-        const sid = displayedSpecies(thematic, opts.donated)
-        const s = sid ? catalog().get(sid) : undefined
-        return { kind: 'thematic', species: s, thematic }
+        const id = thematic.speciesIds[p.showcases[si]!.findIndex(is)]
+        return { kind: 'thematic', species: id && opts.donated(id) ? catalog().get(id) : undefined, thematic }
       }
       const entry = opts.archiveEntries()[ai]
       const s = entry ? catalog().get(entry.speciesId) : undefined
@@ -547,6 +552,7 @@ export function setupHall(
     anim: 'none',
     label: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
+      if (s?.artifact) return s.artifact.found ? t('mus.artifact_look', { name: s.artifact.def.title }) : t('mus.artifact_empty')
       if (s?.thematic) return s.species ? `Экспозиция: ${s.thematic.title}` : `Витрина: ${s.thematic.title}`
       if (s?.archive && s.species) return `Архив: ${s.species.name}`
       return s?.species ? `Посмотреть: ${s.species.name}` : 'Пустая витрина'
@@ -555,6 +561,11 @@ export function setupHall(
     run: (ctx) => {
       const s = slotAt(ctx.x, ctx.z)
       if (!s) return false
+      if (s.artifact) {
+        const { def, chain, found } = s.artifact
+        api.ui.toast(found ? `${def.title}. ${def.lore}` : t('mus.artifact_hint', { chain }), { ms: 4200 })
+        return
+      }
       if (s.thematic) {
         api.ui.toast(
           s.species
@@ -588,6 +599,14 @@ export function setupHall(
       const p = getPlan(hallId)
       const a = area(hallId)
       return p ? { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI } : null
+    },
+    freeSpot: (x, z) => {
+      const p = getPlan()
+      if (!p) return null
+      const a = area()
+      const l = { x: Math.floor(x - a.x), z: Math.floor(z - a.z) }
+      const out = l.x < 0 || l.z < 0 || l.x >= p.width || l.z >= p.depth
+      return out || p.blocked.has(`${l.x},${l.z}`) ? { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z } : null
     },
     build,
     refresh: () => void (dirty = true),

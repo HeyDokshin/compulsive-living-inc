@@ -1,6 +1,6 @@
 /**
  * Thematic exhibits for the museum's additional halls (Stage 32 / HEY-29).
- * Keeps placement (`hallId`, `slotIndex`), display identity (`displayedSpecies`), and reward
+ * Keeps placement (`hallId`, `slotIndex`), display identity (`donatedForExhibit`), and reward
  * eligibility (`isExhibitComplete`, `claimExhibitReward`) cleanly separated from rendering.
  */
 import { z, type RegistryEntry } from '@sdk'
@@ -13,13 +13,12 @@ export const EXTRA_HALLS = [
 export interface ThematicExhibitDef extends RegistryEntry {
   /** Layout / interior ID where this exhibit is placed (`museum:hall_expeditions`, `museum:hall_memory`, …). */
   hallId: string
-  /** Reading-order `E` slot index within `hallId`. */
+  /** Which showcase (run of `E` cells, in reading order) of `hallId` it fills. */
   slotIndex: number
   title: string
   curatorText: string
-  /** Reproducible catalog species IDs that satisfy this exhibit (any `requiredCount` donated completes it). */
+  /** Catalog species on show, one per cell of the showcase; all of them donated completes it. */
   speciesIds: string[]
-  requiredCount: number
   reward: { bells: number }
 }
 
@@ -30,7 +29,6 @@ export const ThematicExhibitSchema = z.looseObject({
   title: z.string(),
   curatorText: z.string(),
   speciesIds: z.array(z.string()).min(1),
-  requiredCount: z.number().int().min(1).default(1),
   reward: z.object({ bells: z.number().int().min(0).default(0) }).default({ bells: 0 }),
 })
 
@@ -60,14 +58,9 @@ export function donatedForExhibit(exhibit: ThematicExhibitDef, donated: (id: str
   return exhibit.speciesIds.filter((id) => donated(id))
 }
 
-/** First donated species ID to display on the exhibit's pedestal, or null if none donated yet. */
-export function displayedSpecies(exhibit: ThematicExhibitDef, donated: (id: string) => boolean): string | null {
-  return donatedForExhibit(exhibit, donated)[0] ?? null
-}
-
-/** True when enough species from `exhibit.speciesIds` have been donated. */
+/** True when every species of the exhibit has been donated. */
 export function isExhibitComplete(exhibit: ThematicExhibitDef, donated: (id: string) => boolean): boolean {
-  return donatedForExhibit(exhibit, donated).length >= exhibit.requiredCount
+  return exhibit.speciesIds.every(donated)
 }
 
 /** Claim the one-time completion reward for a thematic exhibit. Idempotent across reloads. */

@@ -51,6 +51,11 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     expect(new Set(bugs.map((b) => b.id)).size).toBe(bugs.length)
   })
 
+  it('keeps every fish in the water all year, at any hour and in any weather: rarity alone decides', () => {
+    const away = loadEntries<RawSpecies>('content/expeditions/collection.species.json5').filter((s) => s.kind === 'fish')
+    for (const f of [...fish, ...away]) expect([f.months, f.hours, f.weather], f.id).toEqual([undefined, undefined, undefined])
+  })
+
   it('ensures every fish and insect resolves to an authored model or rig', () => {
     for (const s of [...fish, ...bugs]) {
       const ref = s.model ?? s.id

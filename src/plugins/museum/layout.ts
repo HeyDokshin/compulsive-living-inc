@@ -9,7 +9,9 @@ export interface HallPlan {
   width: number
   depth: number
   /** Exhibit slots in reading order, per kind. */
-  slots: { fish: Cell[]; bug: Cell[]; fossil: Cell[]; mineral: Cell[]; archive: Cell[] }
+  slots: { fish: Cell[]; bug: Cell[]; fossil: Cell[]; mineral: Cell[]; archive: Cell[]; artifact: Cell[] }
+  /** Runs of `E` cells side by side, in reading order: a thematic exhibit fills one. */
+  showcases: Cell[][]
   /** Where the player appears (center of the S cells). */
   spawn: { x: number; z: number }
   doors: Cell[]
@@ -23,9 +25,11 @@ export interface HallPlan {
   at(x: number, z: number): string
 }
 
-const SLOT: Record<string, keyof HallPlan['slots']> = { F: 'fish', B: 'bug', O: 'fossil', M: 'mineral', E: 'archive' }
+const SLOT: Record<string, keyof HallPlan['slots']> = { F: 'fish', B: 'bug', O: 'fossil', M: 'mineral', E: 'archive', A: 'artifact' }
+/** Characters standing on a pedestal. */
+export const PEDESTALS = Object.keys(SLOT).join('')
 export const WALLS = '#w='
-const SOLID = 'FBOMEpLRC' + WALLS
+const SOLID = PEDESTALS + 'pLRC' + WALLS
 
 export function parseHall(rows: readonly string[]): HallPlan {
   const depth = rows.length
@@ -34,7 +38,8 @@ export function parseHall(rows: readonly string[]): HallPlan {
   const plan: HallPlan = {
     width,
     depth,
-    slots: { fish: [], bug: [], fossil: [], mineral: [], archive: [] },
+    slots: { fish: [], bug: [], fossil: [], mineral: [], archive: [], artifact: [] },
+    showcases: [],
     spawn: { x: width / 2, z: depth / 2 },
     doors: [],
     desks: [],
@@ -49,6 +54,10 @@ export function parseHall(rows: readonly string[]): HallPlan {
     [...row].forEach((ch, x) => {
       const kind = SLOT[ch]
       if (kind) plan.slots[kind].push({ x, z })
+      if (ch === 'E') {
+        if (row[x - 1] === 'E') plan.showcases.at(-1)!.push({ x, z })
+        else plan.showcases.push([{ x, z }])
+      }
       if (ch === 'S') spawn.push({ x, z })
       if (ch === 'D') plan.doors.push({ x, z })
       if (ch === 'R') plan.desks.push({ x, z })

@@ -1,3 +1,4 @@
+import type { ResearchFacts } from '../src/plugins/museum/research'
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
@@ -173,8 +174,28 @@ describe('museum living memory archive pilot (HEY-21)', async () => {
   })
 })
 
+/** Cells one can walk to from where one appears. */
+function reach(plan: ReturnType<typeof parseHall>): Set<string> {
+  const todo = [{ x: Math.floor(plan.spawn.x), z: Math.floor(plan.spawn.z) }]
+  const seen = new Set([`${todo[0]!.x},${todo[0]!.z}`])
+  for (let c = todo.pop(); c; c = todo.pop())
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const n = { x: c.x + dx, z: c.z + dz }
+      const key = `${n.x},${n.z}`
+      if (n.x < 0 || n.z < 0 || n.x >= plan.width || n.z >= plan.depth || seen.has(key) || plan.blocked.has(key)) continue
+      seen.add(key)
+      todo.push(n)
+    }
+  return seen
+}
+
 describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
-  const { claimExhibitReward, displayedSpecies, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
+  const { claimExhibitReward, donatedForExhibit, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
     await import('../src/plugins/museum/exhibits')
 
   const layoutFile = JSON5.parse(readFileSync(new URL('../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
@@ -219,29 +240,43 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
 
       const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
       expect(hallExhibits.length).toBe(6)
-      expect(plan.slots.archive.length).toBeGreaterThanOrEqual(hallExhibits.length)
+      // a showcase per exhibit, a cell per species
+      expect(plan.showcases.length).toBe(hallExhibits.length)
+      for (const e of hallExhibits) expect(plan.showcases[e.slotIndex]?.length, e.id).toBe(e.speciesIds.length)
+      // every showcase cell, pedestal and the desk can be walked up to from the door
+      const seen = reach(plan)
+      const beside = (c: { x: number; z: number }) =>
+        [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ].some(([dx, dz]) => seen.has(`${c.x + dx!},${c.z + dz!}`))
+      for (const c of [...plan.showcases.flat(), ...plan.slots.artifact, plan.desks[0]!]) expect(beside(c), `${hall.id} ${c.x},${c.z}`).toBe(true)
       expect(new Set(hallExhibits.map((e) => e.slotIndex)).size).toBe(hallExhibits.length)
     }
   })
 
   it('ensures every exhibit can be completed with common reproducible species (rarity <= 2) and claims rewards once', () => {
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
-    const donated = new Set<string>()
+    let donated = new Set<string>()
     const state = freshExhibitState()
 
     for (const ex of exhibits) {
+      donated = new Set() // (a species may be in two exhibits)
       // Every species in the exhibit exists and is common (rarity <= 2)
       for (const sid of ex.speciesIds) {
         const s = speciesById.get(sid)
         expect(s).toBeDefined()
         expect(s!.rarity ?? 1).toBeLessThanOrEqual(2)
       }
-      expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(false)
-      expect(displayedSpecies(ex, (id) => donated.has(id))).toBeNull()
-
-      // Donate the first common species: exhibit displays & becomes claimable
-      donated.add(ex.speciesIds[0]!)
-      expect(displayedSpecies(ex, (id) => donated.has(id))).toBe(ex.speciesIds[0])
+      // Each gift goes on show beside the others; the last one completes the exhibit
+      ex.speciesIds.forEach((sid, i) => {
+        expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(false)
+        expect(claimExhibitReward(state, exhibits, ex.id, (id) => donated.has(id), 10)).toEqual({ claimed: false, bells: 0 })
+        donated.add(sid)
+        expect(donatedForExhibit(ex, (id) => donated.has(id))).toEqual(ex.speciesIds.slice(0, i + 1))
+      })
       expect(isExhibitComplete(ex, (id) => donated.has(id))).toBe(true)
 
       const c1 = claimExhibitReward(state, exhibits, ex.id, (id) => donated.has(id), 10)
@@ -251,7 +286,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
 
     // Reloading state preserves claimed rewards and prevents duplicate payouts
     const reloaded = loadExhibitState(JSON.parse(JSON.stringify(state)))
-    expect(claimExhibitReward(reloaded, exhibits, exhibits[0]!.id, (id) => donated.has(id), 11)).toEqual({ claimed: false, bells: 0 })
+    expect(claimExhibitReward(reloaded, exhibits, exhibits[0]!.id, () => true, 11)).toEqual({ claimed: false, bells: 0 })
   })
 
   it('reopens a save made inside either new museum hall', () => {
@@ -269,7 +304,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
 })
 
 describe('museum three research chains (HEY-37)', async () => {
-  const { activeStepOf, claimResearchReward, freshResearchState, isChainComplete, loadResearchState, recordResearchEvent, ResearchChainSchema } =
+  const { activeStepOf, claimResearchReward, freshResearchState, isChainComplete, loadResearchState, reconcileResearch, ResearchChainSchema } =
     await import('../src/plugins/museum/research')
 
   const researchFile = JSON5.parse(readFileSync(new URL('../content/museum/museum.research.json5', import.meta.url), 'utf8')) as {
@@ -292,64 +327,115 @@ describe('museum three research chains (HEY-37)', async () => {
     }
   })
 
-  it('plays Chain 1 end-to-end with mid-chain reload, replay protection, and independent Chain 2 / Chain 3 completion', () => {
+  const none: ResearchFacts = { donated: [], arrived: [], notes: [], finished: [] }
+  const gift = (id: string, kind: string) => ({ id, kind })
+
+  it('plays a chain step by step, through a reload, and pays each reward once', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
     const [c1, c2, c3] = chains as [(typeof chains)[0], (typeof chains)[0], (typeof chains)[0]]
-
-    // Old save loads cleanly
     let state = loadResearchState(undefined)
     expect(state).toEqual(freshResearchState())
-    expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_1')
+    expect(reconcileResearch(state, chains, none, 1)).toEqual([])
 
-    // Advance Chain 1 steps 1..3
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:crucian', 'fish'], 1)
-    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:caves'], 1)
-    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_caves1'], 1)
-    expect('museum:art_tides_1' in state.unlockedArtifacts).toBe(true)
+    const facts: ResearchFacts = {
+      donated: [gift('collection:crucian', 'fish')],
+      arrived: ['expeditions:caves'],
+      notes: ['expeditions:n_caves1'],
+      finished: [],
+    }
+    expect(reconcileResearch(state, chains, facts, 1).map((s) => s.id)).toEqual(['museum:q_tides_1', 'museum:q_tides_2', 'museum:q_tides_3'])
+    // one fish is one fish: the next step waits for another
     expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_4')
+    expect('museum:art_tides_1' in state.unlockedArtifacts).toBe(true)
 
-    // Reload mid-chain
     state = loadResearchState(JSON.parse(JSON.stringify(state)))
-    expect(activeStepOf(state, c1)?.id).toBe('museum:q_tides_4')
-    expect('museum:art_tides_1' in state.unlockedArtifacts).toBe(true)
-
-    // Complete Chain 1 steps 4..6
-    recordResearchEvent(state, chains, 'museum:donated', ['expeditions:tide_goby', 'fish'], 2)
-    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:caves'], 2)
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:perch', 'fish'], 2)
+    expect(reconcileResearch(state, chains, facts, 2)).toEqual([])
+    const more: ResearchFacts = {
+      ...facts,
+      donated: [...facts.donated, gift('collection:perch', 'fish'), gift('collection:roach', 'fish')],
+      finished: ['expeditions:caves'],
+    }
+    reconcileResearch(state, chains, more, 2)
     expect(isChainComplete(state, c1)).toBe(true)
-    expect(c1.artifacts.every((a) => a.id in state.unlockedArtifacts)).toBe(true)
-
-    // Claim final step reward once; reload & replay completion event grants no second reward
-    const r1 = claimResearchReward(state, chains, 'museum:q_tides_6', 3)
-    expect(r1).toEqual({ claimed: true, bells: 220 })
-    state = loadResearchState(JSON.parse(JSON.stringify(state)))
-    const replay = recordResearchEvent(state, chains, 'museum:donated', ['collection:roach', 'fish'], 4)
-    expect(replay.completedSteps).toEqual([])
-    expect(claimResearchReward(state, chains, 'museum:q_tides_6', 4)).toEqual({ claimed: false, bells: 0 })
-
-    // Chain 2 and Chain 3 are still completely independent and uncompleted
     expect(isChainComplete(state, c2)).toBe(false)
     expect(isChainComplete(state, c3)).toBe(false)
 
-    // Complete Chain 3 independently (without touching Chain 2)
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:ammonite', 'fossil'], 5)
-    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:cape'], 5)
-    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_cape1'], 5)
-    recordResearchEvent(state, chains, 'museum:donated', ['minerals:agate', 'mineral'], 5)
-    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:cape'], 5)
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:trilobite', 'fossil'], 5)
-    expect(isChainComplete(state, c3)).toBe(true)
-    expect(isChainComplete(state, c2)).toBe(false)
+    expect(claimResearchReward(state, chains, 'museum:q_tides_6', 3)).toEqual({ claimed: true, bells: 220 })
+    state = loadResearchState(JSON.parse(JSON.stringify(state)))
+    reconcileResearch(state, chains, more, 4)
+    expect(claimResearchReward(state, chains, 'museum:q_tides_6', 4)).toEqual({ claimed: false, bells: 0 })
+  })
 
-    // Complete Chain 2 independently
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:ladybug', 'bug'], 6)
-    recordResearchEvent(state, chains, 'expeditions:arrived', ['expeditions:spring'], 6)
-    recordResearchEvent(state, chains, 'expeditions:note', ['expeditions:n_spring1'], 6)
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:bumblebee', 'bug'], 6)
-    recordResearchEvent(state, chains, 'expeditions:finished', ['expeditions:spring'], 6)
-    recordResearchEvent(state, chains, 'museum:donated', ['collection:moth', 'bug'], 6)
-    expect(isChainComplete(state, c2)).toBe(true)
+  it('never gets stuck: an island that did it all before the chains existed has them all done', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    const state = freshResearchState()
+    const kinds = ['fish', 'bug', 'fossil', 'mineral']
+    const places = ['expeditions:caves', 'expeditions:cape', 'expeditions:spring']
+    reconcileResearch(
+      state,
+      chains,
+      { donated: kinds.flatMap((k) => [1, 2, 3].map((n) => gift(`x:${k}${n}`, k))), arrived: places, notes: ['expeditions:n_caves1'], finished: places },
+      9,
+    )
+    for (const c of chains) expect(isChainComplete(state, c), c.id).toBe(true)
     expect(Object.keys(state.unlockedArtifacts).length).toBe(12)
+  })
+
+  it('keeps steps done before, even when the facts behind them are gone', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    const state = loadResearchState({
+      progress: { 'museum:q_tides_1': 1 },
+      completedSteps: { 'museum:q_tides_1': 4 },
+      claimedRewards: { 'museum:q_tides_1': 4 },
+    })
+    reconcileResearch(state, chains, none, 9)
+    expect(state.completedSteps).toEqual({ 'museum:q_tides_1': 4 })
+    expect(claimResearchReward(state, chains, 'museum:q_tides_1', 9).claimed).toBe(false)
+  })
+
+  it('shows every artifact: a model and a pedestal of its own', () => {
+    const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
+    const layouts = JSON5.parse(readFileSync(new URL('../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+      entries: Array<{ id: string; rows: string[] }>
+    }
+    const pedestals = layouts.entries.reduce((n, l) => n + parseHall(l.rows).slots.artifact.length, 0)
+    const models = chains.flatMap((c) => c.artifacts.map((a) => a.model))
+    expect(pedestals).toBe(models.length)
+    expect(new Set(models).size).toBe(12)
+    for (const m of models) expect(museumModels.has(m), m).toBe(true)
+  })
+})
+
+const museumModels = new Set(
+  (JSON5.parse(readFileSync(new URL('../content/museum/models.json5', import.meta.url), 'utf8')) as Array<{ id: string }>).map((m) => m.id),
+)
+
+describe('museum keepsakes', async () => {
+  const { KeepsakeSchema, claimKeepsake, loadKeepsakes } = await import('../src/plugins/museum/keepsakes')
+  const read = <T>(file: string) => (JSON5.parse(readFileSync(new URL(`../content/museum/${file}.json5`, import.meta.url), 'utf8')) as { entries: T[] }).entries
+  const keepsakes = read<unknown>('museum.keepsakes').map((k) => KeepsakeSchema.parse(k))
+
+  it('has one unique piece of decor for each hall and each chain', () => {
+    const goals = [...new Set(read<{ hallId: string }>('museum.exhibits').map((e) => e.hallId)), ...read<{ id: string }>('museum.research').map((c) => c.id)]
+    expect(keepsakes.map((k) => k.goal).sort()).toEqual(goals.sort())
+    const pieces = new Map(read<{ id: string; unique?: boolean; model: string; variants: Array<{ id: string }> }>('decor.pieces').map((p) => [p.id, p]))
+    for (const k of keepsakes) {
+      const piece = [...pieces.values()].find((p) => p.variants.some((v) => `${p.id}_${v.id}` === k.item))
+      expect(piece?.unique, k.item).toBe(true)
+      expect(museumModels.has(piece!.model), piece!.model).toBe(true)
+    }
+  })
+
+  it('is given once, only for a finished goal, and not lost to full pockets', () => {
+    const k = keepsakes[0]!
+    const state = loadKeepsakes(undefined)
+    let given = 0
+    const give = () => (given++, true)
+    expect(claimKeepsake(state, k, false, give, 1)).toBe('locked')
+    expect(claimKeepsake(state, k, true, () => false, 1)).toBe('full')
+    expect(claimKeepsake(state, k, true, give, 2)).toBe('given')
+    const again = loadKeepsakes(JSON.parse(JSON.stringify(state)))
+    expect(claimKeepsake(again, k, true, give, 3)).toBe('had')
+    expect(given).toBe(1)
   })
 })

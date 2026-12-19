@@ -25,6 +25,8 @@ export interface ResearchArtifactDef {
   id: string
   title: string
   lore: string
+  /** Its model on the pedestal. */
+  model: string
 }
 
 export interface ResearchChainDef extends RegistryEntry {
@@ -58,14 +60,13 @@ export const ResearchChainSchema = z.looseObject({
         id: z.string(),
         title: z.string(),
         lore: z.string(),
+        model: z.string(),
       }),
     )
     .min(1),
 })
 
 export interface ResearchState {
-  /** Step ID → current progress count. */
-  progress: Record<string, number>
   /** Step ID → dayIndex when completed. */
   completedSteps: Record<string, number>
   /** Artifact ID → dayIndex when unlocked. */
@@ -75,7 +76,7 @@ export interface ResearchState {
 }
 
 export function freshResearchState(): ResearchState {
-  return { progress: {}, completedSteps: {}, unlockedArtifacts: {}, claimedRewards: {} }
+  return { completedSteps: {}, unlockedArtifacts: {}, claimedRewards: {} }
 }
 
 export function loadResearchState(raw: unknown): ResearchState {
@@ -88,7 +89,6 @@ export function loadResearchState(raw: unknown): ResearchState {
       if (typeof v === 'number' && Number.isFinite(v)) dst[k] = v
     }
   }
-  copyNums(r.progress, out.progress)
   copyNums(r.completedSteps, out.completedSteps)
   copyNums(r.unlockedArtifacts, out.unlockedArtifacts)
   copyNums(r.claimedRewards, out.claimedRewards)
@@ -107,39 +107,42 @@ export function isChainComplete(state: ResearchState, chain: ResearchChainDef): 
   return chain.steps.every((s) => s.id in state.completedSteps)
 }
 
+/** What has been done on the island, whenever it was done. */
+export interface ResearchFacts {
+  donated: ReadonlyArray<{ id: string; kind: string }>
+  /** Expedition places visited, notes read, places whose route is finished. */
+  arrived: readonly string[]
+  notes: readonly string[]
+  finished: readonly string[]
+}
+
+function matching(step: ResearchStepDef, facts: ResearchFacts): number {
+  const ok = (id: string) => !step.filter || step.filter === id
+  if (step.event === 'museum:donated') return facts.donated.filter((d) => ok(d.id) || ok(d.kind)).length
+  return (step.event === 'expeditions:arrived' ? facts.arrived : step.event === 'expeditions:note' ? facts.notes : facts.finished).filter(ok).length
+}
+
 /**
- * Record a gameplay event against all independent research chains.
- * Only each chain's currently active step advances; already-completed steps and artifacts are never
- * re-triggered on replay.
+ * Complete, in order, every step the facts already allow; returns the newly completed ones. Working from
+ * facts (not from events as they happen) means nothing done earlier is missed: gifts and routes can't be
+ * repeated. Within a chain a fact counts once: the third «give a fish» needs three fish.
  */
-export function recordResearchEvent(
-  state: ResearchState,
-  chains: readonly ResearchChainDef[],
-  event: ResearchEventKind,
-  tags: readonly string[],
-  dayIndex: number,
-): { completedSteps: ResearchStepDef[]; unlockedArtifacts: ResearchArtifactDef[] } {
-  const completedSteps: ResearchStepDef[] = []
-  const unlockedArtifacts: ResearchArtifactDef[] = []
+export function reconcileResearch(state: ResearchState, chains: readonly ResearchChainDef[], facts: ResearchFacts, dayIndex: number): ResearchStepDef[] {
+  const completed: ResearchStepDef[] = []
   for (const chain of chains) {
-    const step = activeStepOf(state, chain)
-    if (!step || step.event !== event) continue
-    if (step.filter && !tags.includes(step.filter)) continue
-    const next = Math.min(step.count, (state.progress[step.id] ?? 0) + 1)
-    state.progress[step.id] = next
-    if (next >= step.count && !(step.id in state.completedSteps)) {
+    const needed = new Map<string, number>()
+    for (const step of chain.steps) {
+      const key = `${step.event}|${step.filter ?? ''}`
+      const need = (needed.get(key) ?? 0) + step.count
+      needed.set(key, need)
+      if (step.id in state.completedSteps) continue
+      if (matching(step, facts) < need) break
       state.completedSteps[step.id] = dayIndex
-      completedSteps.push(step)
-      if (step.artifactId && !(step.artifactId in state.unlockedArtifacts)) {
-        const art = chain.artifacts.find((a) => a.id === step.artifactId)
-        if (art) {
-          state.unlockedArtifacts[art.id] = dayIndex
-          unlockedArtifacts.push(art)
-        }
-      }
+      if (step.artifactId) state.unlockedArtifacts[step.artifactId] ??= dayIndex
+      completed.push(step)
     }
   }
-  return { completedSteps, unlockedArtifacts }
+  return completed
 }
 
 /** Claim the one-time bells reward for a completed research step. Idempotent across reloads. */

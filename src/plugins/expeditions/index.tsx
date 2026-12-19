@@ -57,6 +57,10 @@ declare module '@sdk' {
     'expeditions:notes': NoteDef
     'expeditions:puzzles': PuzzleDef
   }
+  interface Services {
+    /** What's been done on the expeditions so far (ids of places and notes). */
+    'expeditions:progress': { arrived(): readonly string[]; notes(): readonly string[]; finished(): readonly string[] }
+  }
   interface GameEvents {
     'expeditions:arrived': { place: string }
     'expeditions:solved': { puzzle: string; place: string }
@@ -166,6 +170,7 @@ export default definePlugin({
     let progress: Progress = freshProgress()
     const version = signal(0)
     const touched = () => void version.value++
+    api.services.provide('expeditions:progress', { arrived: () => Object.keys(progress.visits), notes: () => progress.notes, finished: () => progress.goals })
     api.save.register<Progress>({
       version: 1,
       save: () => progress,
