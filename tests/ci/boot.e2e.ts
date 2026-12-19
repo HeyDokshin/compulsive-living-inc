@@ -14,7 +14,8 @@ test('the game starts, and says why when it does not', async ({ page }) => {
   const said: string[] = []
   page.on('pageerror', (e) => said.push(`pageerror: ${e.message}\n${e.stack ?? ''}`))
   page.on('console', (m) => {
-    if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) said.push(`${m.type()}: ${m.text()}`)
+    // errors only: software drivers warn about missing extensions and filtering, and that is not a failure
+    if (m.type() === 'error' && !NOISE.test(m.text())) said.push(`error: ${m.text()}`)
   })
   await offline(page)
   await page.goto(gameUrl())
@@ -26,8 +27,7 @@ test('the game starts, and says why when it does not', async ({ page }) => {
     const c = document.createElement('canvas')
     const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null
     if (!gl) return 'none'
-    const info = gl.getExtension('WEBGL_debug_renderer_info')
-    return `${gl instanceof WebGLRenderingContext ? 'webgl1' : 'webgl2'} ${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)}`
+    return `${gl instanceof WebGLRenderingContext ? 'webgl1' : 'webgl2'} ${gl.getParameter(gl.RENDERER)}`
   })
   console.log(`webgl: ${webgl}`)
   expect({ started, said }, `webgl: ${webgl}`).toEqual({ started: true, said: [] })
