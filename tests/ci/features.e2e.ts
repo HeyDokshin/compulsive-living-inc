@@ -364,7 +364,11 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
     game.services.get('items:inventory').add(me, p.item, p.per * 2, { quiet: true })
   }, pr)
   const had = await owned(pr.item)
-  await useAt(page, pr.at, () => page.evaluate(() => game.ui.openId.value === 'projects:project'), 'the project sign')
+  // the sign may stand where something else is in reach too (Ося's pier): then the game asks what to do
+  await useAt(page, pr.at, () => page.evaluate(() => /^(projects:project|player:choice)$/.test(game.ui.openId.value ?? '')), 'the project sign')
+  if (await page.evaluate(() => game.ui.openId.value === 'player:choice'))
+    await page.getByRole('button', { name: 'Общий проект', exact: true }).dispatchEvent('click')
+  await expect.poll(() => page.evaluate(() => game.ui.openId.value), { timeout: WAIT }).toBe('projects:project')
   const bar = page.locator('[role="progressbar"]')
   await expect(bar).toHaveAttribute('aria-valuenow', '0')
   await page
