@@ -5,7 +5,7 @@
 import { registerStrings } from '@sdk'
 
 registerStrings('ru', {
-  // --- the plugin's own words
+  // --- words of the plugin itself
   'fest.numLocale': 'ru-RU',
   'fest.journal': 'Праздники',
   'fest.journal.empty': 'Праздников с историей пока нет.',
