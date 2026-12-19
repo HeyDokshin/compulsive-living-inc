@@ -258,7 +258,10 @@ export default definePlugin({
       packUp() // set up fresh from the calendar
       checkIn = 0
     })
-    api.config.onChange(() => (checkIn = 0))
+    api.config.onChange(() => {
+      checkIn = 0
+      nowDay = NaN // the hemisphere or the forced event may have changed
+    })
     api.systems.add({
       id: 'calendar',
       outdoors: true,
