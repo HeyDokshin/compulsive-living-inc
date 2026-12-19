@@ -66,3 +66,12 @@ describe('crop growth', () => {
     expect(harvestYield([1, 1], 1, 2, 3)).toBe(1)
   })
 })
+
+it('grows sheltered crops out of season, still needs water and retains shelter after picking', () => {
+  const p: Plot = { stage: 0, days: 0, watered: -1, sheltered: true }
+  expect(growDay(tomato, p, 10, 'winter', dry)).toBe(false)
+  expect(growDay(tomato, p, 10, 'winter', () => true)).toBe(false)
+  p.watered = 10
+  expect(growDay(tomato, p, 10, 'winter', dry)).toBe(true)
+  expect(afterHarvest(tomato, { ...p, stage: RIPE })).toMatchObject({ stage: 2, sheltered: true })
+})

@@ -409,79 +409,83 @@ function Editor({
   const faceOn = (o: WardrobeOption) => Object.entries(o.style ?? {}).every(([k, v]) => same(face[k] ?? FACE_DEFAULTS[k], v))
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(360px, 86vw)' }}>
-      {creating.value && (
-        <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Скоро лодка отвезёт тебя на остров «{api.session.name}». Но сначала — кто туда поплывёт?</div>
-      )}
-      <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-        {pages.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', minHeight: '220px' }}>
-        {page === 'me' && (
-          <>
-            <Section label="Имя">
-              <input
-                class="cl-input"
-                maxLength={20}
-                value={api.session.player}
-                placeholder="Как тебя зовут?"
-                onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
-              />
-            </Section>
-            {looks.length > 0 &&
-              chips(
-                'Готовые образы',
-                looks,
-                (o) => !!o.skin && o.skin === p.model!.skin,
-                (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }, true),
+    <div class="cl-window-layout" style={{ width: 'min(360px, 86vw)' }}>
+      <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {creating.value && (
+          <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Скоро лодка отвезёт тебя на остров «{api.session.name}». Но сначала — кто туда поплывёт?</div>
+        )}
+        <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+          {pages.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {page === 'me' && (
+            <>
+              {!creating.value && (
+                <Section label="Имя">
+                  <input
+                    class="cl-input"
+                    maxLength={20}
+                    value={api.session.player}
+                    placeholder="Как тебя зовут?"
+                    onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
+                  />
+                </Section>
               )}
-            {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Причёску, лицо и одежду можно менять в облике «Свой стиль».</div>}
-          </>
-        )}
-        {page === 'hair' && (
-          <>
-            {chips(
-              'Причёска',
-              styles,
-              (s) => (parts[s.part!] ?? 'core:chibi_head') === s.model,
-              (s) => apply({ parts: { [s.part!]: s.model! } }),
-            )}
-            {chips('Головной убор', slotStyles('hat'), slotActive, (s) => apply({ parts: s.parts }))}
-            {chips('Усы и борода', slotStyles('facial'), slotActive, (s) => apply({ parts: s.parts }))}
-            {swatchRow('h')}
-          </>
-        )}
-        {page === 'face' && (
-          <>
-            {swatchRow('e')}
-            {chips('Очки', slotStyles('glasses'), slotActive, (s) => apply({ parts: s.parts }))}
-            {FACE_GROUPS.map(([g, label]) => {
-              const list = options.filter((o) => o.kind === 'face' && o.group === g && o.style)
-              return list.length ? chips(label, list, faceOn, (o) => apply({ face: o.style })) : null
-            })}
-            {swatchRow('s')}
-          </>
-        )}
-        {page === 'clothes' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '46vh', overflowY: 'auto', paddingRight: '4px' }}>
-            {chips('Свитер / рубашка', slotStyles('top'), slotActive, (s) => apply({ parts: s.parts }))}
-            {swatchRow('t')}
-            {chips('Верхняя одежда', slotStyles('outer'), slotActive, (s) => apply({ parts: s.parts }))}
-            {swatchRow('u')}
-            {chips('Шарф / бант', slotStyles('neck'), slotActive, (s) => apply({ parts: s.parts }))}
-            {chips('Сумка / рюкзак', slotStyles('bag'), slotActive, (s) => apply({ parts: s.parts }))}
-            {swatchRow('a')}
-            {swatchRow('p')}
-            {chips('Обувь', slotStyles('shoes'), slotActive, (s) => apply({ parts: s.parts }))}
-            {swatchRow('o')}
-          </div>
-        )}
+              {looks.length > 0 &&
+                chips(
+                  'Готовые образы',
+                  looks,
+                  (o) => !!o.skin && o.skin === p.model!.skin,
+                  (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }, true),
+                )}
+              {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Причёску, лицо и одежду можно менять в облике «Свой стиль».</div>}
+            </>
+          )}
+          {page === 'hair' && (
+            <>
+              {chips(
+                'Причёска',
+                styles,
+                (s) => (parts[s.part!] ?? 'core:chibi_head') === s.model,
+                (s) => apply({ parts: { [s.part!]: s.model! } }),
+              )}
+              {chips('Головной убор', slotStyles('hat'), slotActive, (s) => apply({ parts: s.parts }))}
+              {chips('Усы и борода', slotStyles('facial'), slotActive, (s) => apply({ parts: s.parts }))}
+              {swatchRow('h')}
+            </>
+          )}
+          {page === 'face' && (
+            <>
+              {swatchRow('e')}
+              {chips('Очки', slotStyles('glasses'), slotActive, (s) => apply({ parts: s.parts }))}
+              {FACE_GROUPS.map(([g, label]) => {
+                const list = options.filter((o) => o.kind === 'face' && o.group === g && o.style)
+                return list.length ? chips(label, list, faceOn, (o) => apply({ face: o.style })) : null
+              })}
+              {swatchRow('s')}
+            </>
+          )}
+          {page === 'clothes' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingRight: '4px' }}>
+              {chips('Свитер / рубашка', slotStyles('top'), slotActive, (s) => apply({ parts: s.parts }))}
+              {swatchRow('t')}
+              {chips('Верхняя одежда', slotStyles('outer'), slotActive, (s) => apply({ parts: s.parts }))}
+              {swatchRow('u')}
+              {chips('Шарф / бант', slotStyles('neck'), slotActive, (s) => apply({ parts: s.parts }))}
+              {chips('Сумка / рюкзак', slotStyles('bag'), slotActive, (s) => apply({ parts: s.parts }))}
+              {swatchRow('a')}
+              {swatchRow('p')}
+              {chips('Обувь', slotStyles('shoes'), slotActive, (s) => apply({ parts: s.parts }))}
+              {swatchRow('o')}
+            </div>
+          )}
+        </div>
       </div>
-      <div class="cl-window-foot" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'nowrap' }}>
+      <div class="cl-window-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '6px', flex: '0 0 auto' }}>
           <ui.Button secondary onClick={() => (turn.value -= (cfg.turnStep * Math.PI) / 180)}>
             ↺

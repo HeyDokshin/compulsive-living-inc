@@ -2,6 +2,8 @@
 import { PLACE_KINDS, z } from '@sdk'
 import type { RegistryEntry } from '@sdk'
 
+export const HOUSE_SIZE = { w: 7, d: 5 } as const
+
 export const ProjectSchema = z.looseObject({
   id: z.string(),
   order: z.number(),
@@ -11,6 +13,16 @@ export const ProjectSchema = z.looseObject({
   /** The kind of place it is laid along, and for how many cells at most. */
   place: z.enum(PLACE_KINDS),
   length: z.number().int().min(1),
+  ground: z.string().optional(),
+  landmark: z.string().optional(),
+  site: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('house'), w: z.literal(HOUSE_SIZE.w), d: z.literal(HOUSE_SIZE.d) }),
+      z.object({ kind: z.literal('lookout'), w: z.literal(5), d: z.literal(3) }),
+      z.object({ kind: z.literal('dock'), length: z.number().int().min(3).max(12) }),
+    ])
+    .optional(),
+  bench: z.string().optional(),
   reward: z.object({
     bells: z.number().int().min(0).default(0),
     items: z.array(z.object({ item: z.string(), count: z.number().int().min(1).default(1) })).default([]),

@@ -2,6 +2,7 @@
 // `landscaping:paved`, so the trail doesn't count towards the island's stars (that is for HEY-20 to decide).
 {
   entries: [
+    { id: 'projects:bed', name: 'Грядка оранжереи', color: '#986142', textures: { all: 'core:dirt' }, sounds: { step: 'core:step_grass' }, tags: ['core:ground', 'farm:sheltered'] },
     { id: 'projects:boardwalk', name: 'Береговой настил', color: '#e2b27f', textures: { all: 'core:planks' }, sounds: { step: 'core:step_wood' }, tags: ['core:ground'] },
   ],
 }

@@ -222,7 +222,7 @@ export default definePlugin({
       if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return
       // no scenes (a mod took them away): just the bench
       if (!s) return finishLesson()
-      if (s.current.value) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
+      if (s.current.value || (!again && api.hooks.run('daily:wait', false, {}))) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
       const bench = benches()[0] ?? placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
       if (!bench) return api.log.warn('no place for the workbench')
       lessonOn = true

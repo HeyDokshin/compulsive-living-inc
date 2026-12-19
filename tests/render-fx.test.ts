@@ -748,7 +748,7 @@ describe('half resolution light buffers', () => {
   })
   it('invalidates reflection history on a resize, room change or disposal', async () => {
     const { WaterHistory, reflections } = await import('../src/engine/render/WaterHistory')
-    const { PerspectiveCamera, WebGLRenderTarget, DepthTexture } = await import('three')
+    const { PerspectiveCamera, WebGLRenderTarget, DepthTexture, NearestFilter } = await import('three')
     const pass = new WaterHistory(new PerspectiveCamera())
     const input = new WebGLRenderTarget(64, 32)
     const renderer = { setRenderTarget: () => {}, render: () => {} } as unknown as WebGLRenderer
@@ -757,6 +757,8 @@ describe('half resolution light buffers', () => {
     pass.render(renderer, input)
     expect(reflections.uSceneReflection.value).toBe(1)
     expect((reflections.uPreviousScene.value?.image as { width: number } | undefined)?.width).toBe(32)
+    expect(reflections.uPreviousScene.value?.minFilter).toBe(NearestFilter)
+    expect(reflections.uPreviousScene.value?.magFilter).toBe(NearestFilter)
     pass.setSize(100, 100)
     expect(reflections.uPreviousScene.value).toBeNull()
     pass.render(renderer, input)

@@ -25,10 +25,12 @@ export const EngineConfigSchema = z.object({
           ao: z.number().min(0).max(1).default(0.5).meta({ label: 'crease shade', step: 0.05 }),
         })
         .prefault({}),
-      /** The loading veil: seconds to cover the screen and to uncover it, and the longest wait for the room. */
+      /** The loading veil: seconds to cover the screen and to uncover it, and how long meshing may show no
+       * progress before its workers count as stalled and are replaced. A slow machine (software GL, an old
+       * phone) can take several seconds over one chunk: a short wait ends workers that were only busy. */
       veilIn: z.number().min(0).max(2).default(0.35).meta({ label: 'veil in (s)', step: 0.05 }),
       veilOut: z.number().min(0).max(2).default(0.5).meta({ label: 'veil out (s)', step: 0.05 }),
-      maxWait: z.number().min(0.2).max(10).default(3).meta({ label: 'max wait (s)', step: 0.1 }),
+      maxWait: z.number().min(0.2).max(60).default(12).meta({ label: 'max wait (s)', step: 0.1 }),
       /** How much a room echoes when its definition doesn't say (0 none … 1 a stone hall). */
       echo: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
       /** Minimum cozy zoom inside rooms, and how smoothly the camera glides into it. */
@@ -106,17 +108,17 @@ export const EngineConfigSchema = z.object({
           /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
           clarity: z.number().min(0.2).max(6).default(2.2).meta({ step: 0.1 }),
           shallowAlpha: z.number().min(0).max(1).default(0.44).meta({ label: 'shallow alpha', step: 0.01 }),
-          deepAlpha: z.number().min(0).max(1).default(0.86).meta({ label: 'deep alpha', step: 0.01 }),
+          deepAlpha: z.number().min(0).max(1).default(0.92).meta({ label: 'deep alpha', step: 0.01 }),
           foam: z.number().min(0).max(1).default(0.95).meta({ step: 0.05 }),
           /** How far out the foam reaches (blocks of depth). */
-          foamWidth: z.number().min(0.05).max(2).default(0.56).meta({ label: 'foam width', step: 0.05 }),
+          foamWidth: z.number().min(0.05).max(2).default(0.44).meta({ label: 'foam width', step: 0.05 }),
           foamColor: z.string().default('#f6fcff').meta({ color: true }),
           /** Waves per block (larger = smaller waves) and how steep they get. */
           waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
           waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
-          roughness: z.number().min(0).max(1).default(0.06).meta({ step: 0.01 }),
+          roughness: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
           /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
-          glints: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
+          glints: z.number().min(0).max(10).default(0.38).meta({ step: 0.1 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
           reflections: z.boolean().default(true),
           reflectionStrength: z.number().min(0).max(3).default(1.05).meta({ label: 'reflection strength', step: 0.05 }),
@@ -655,12 +657,13 @@ export const EngineConfigSchema = z.object({
       enabled: z.boolean().default(true),
       zoom: z.number().min(0.1).max(8).default(1.15).meta({ step: 0.05 }),
       /** The camera drifts in a circle around the island middle (blocks, degrees per second). */
-      orbit: z.number().min(0).max(60).default(16).meta({ step: 1 }),
+      orbit: z.number().min(0).max(60).default(6).meta({ step: 1 }),
       orbitSpeed: z.number().min(0).max(30).default(2.5).meta({ label: 'orbit speed°', step: 0.1 }),
       /** Seconds of the slow zoom-in when the game starts. */
+      maxWait: z.number().min(1).max(120).default(30),
       glide: z.number().min(0).max(6).default(2).meta({ label: 'glide-in (s)', step: 0.1 }),
       /** The village stands this far right of the middle (share of the picture's width): the logo and the menu have the left. Less in a narrow window, none in an upright one. */
-      shift: z.number().min(-0.4).max(0.4).default(0.17).meta({ step: 0.01 }),
+      shift: z.number().min(-0.4).max(0.4).default(0.22).meta({ step: 0.01 }),
       /** Light of the backdrop: this hour (sunset, windows lighting up); -1 — the clock's own. */
       hour: z.number().min(-1).max(24).default(18.1).meta({ step: 0.1 }),
       /** Circle the village (the buildings' middle) instead of the island's middle. */

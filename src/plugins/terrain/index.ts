@@ -5,7 +5,23 @@
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
 import { definePlugin, type PluginApi, type SurfaceRect } from '@sdk'
-import { Config, connect, ponds, rivers, seaBedY, seaRing, shape, tileRects, surface, td, voxels, waterKindAt, type TerrainData, type WaterKind } from './gen'
+import {
+  Config,
+  connect,
+  ponds,
+  rivers,
+  seaBedY,
+  seaEdges,
+  seaRing,
+  shape,
+  tileRects,
+  surface,
+  td,
+  voxels,
+  waterKindAt,
+  type TerrainData,
+  type WaterKind,
+} from './gen'
 
 export type { TerrainData, WaterKind } from './gen'
 
@@ -78,21 +94,25 @@ export default definePlugin({
       if (!cfg.seaBackdrop || !api.world.sizeX) return
       const sx = api.world.sizeX
       const sz = api.world.sizeZ
-      // Rings around the world, finer near the island and coarser towards the horizon.
+      const round = api.engineConfig.render.terrain.style === 'round'
+      const step = round ? 1 / (api.engineConfig.render.terrain.subdiv | 1) : 1
+      // Match the chunk mesh along the first offshore strip. A coarser edge bends differently and opens a crack.
       const rings: SurfaceRect[] = [
-        ...seaRing(sx, sz, 0, 24, 1),
+        ...seaRing(sx, sz, 0, 1, step),
+        ...seaRing(sx, sz, 1, 24, 1),
         ...seaRing(sx, sz, 24, 64, 2),
         ...seaRing(sx, sz, 64, 160, 4),
         ...seaRing(sx, sz, 160, 480, 16),
       ]
       const depth = api.world.sea - seaBedY(api.world.sea, cfg)
       // the island's own ground and water are sampled in the middles of fine cells: it lies that half a cell off
-      const off = 0.5 / api.engineConfig.render.terrain.subdiv
+      const off = round ? step * 0.5 : 0
+      const edge = seaEdges(sx, sz, off, step)
       // in tiles, so only the sea in the picture is drawn
       for (const [x0, z0, x1, z1, cell] of tileRects(rings, cfg.seaTile)) {
         const tile: SurfaceRect = [x0 + off, z0 + off, x1 + off, z1 + off, cell ?? 1]
-        sea.push(api.render.blockSurface(cfg.blocks.sand, [tile], seaBedY(api.world.sea, cfg), { cull: true, depth }))
-        sea.push(api.render.blockSurface(cfg.blocks.water, [tile], api.world.sea - 0.125, { cull: true, depth }))
+        sea.push(api.render.blockSurface(cfg.blocks.sand, [tile], seaBedY(api.world.sea, cfg), { cull: true, depth, edge }))
+        sea.push(api.render.blockSurface(cfg.blocks.water, [tile], api.world.sea - 0.125, { cull: true, depth, edge }))
       }
       showSea()
     }

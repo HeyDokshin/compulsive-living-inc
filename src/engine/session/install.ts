@@ -23,6 +23,7 @@ export function setupInstall(): void {
     head.appendChild(el)
   }
   add('link', { rel: 'manifest', href: 'manifest.webmanifest' })
+  add('link', { rel: 'icon', type: 'image/png', href: 'icon-192.png' })
   add('link', { rel: 'apple-touch-icon', href: 'icon-192.png' })
   add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' })
   add('meta', { name: 'mobile-web-app-capable', content: 'yes' })

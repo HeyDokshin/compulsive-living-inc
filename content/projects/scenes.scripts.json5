@@ -33,4 +33,64 @@
       { say: 'kapa', text: 'pr.s.shore_open.2' },
     ],
   },
+  {
+    id: 'projects:greenhouse_markers',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.greenhouse_markers' }],
+  },
+  {
+    id: 'projects:greenhouse_deck',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.greenhouse_deck' }],
+  },
+  {
+    id: 'projects:greenhouse_furnish',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.greenhouse_furnish' }],
+  },
+  {
+    id: 'projects:greenhouse_open',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.greenhouse_open' }],
+  },
+  {
+    id: 'projects:stars_markers',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.stars_markers' }],
+  },
+  {
+    id: 'projects:stars_deck',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.stars_deck' }],
+  },
+  {
+    id: 'projects:stars_furnish',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.stars_furnish' }],
+  },
+  {
+    id: 'projects:stars_open',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.stars_open' }],
+  },
+  {
+    id: 'projects:pier_markers',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.pier_markers' }],
+  },
+  {
+    id: 'projects:pier_deck',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.pier_deck' }],
+  },
+  {
+    id: 'projects:pier_furnish',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.pier_furnish' }],
+  },
+  {
+    id: 'projects:pier_open',
+    cast: { kapa: { name: 'pr.cast.kapa', title: 'pr.cast.kapa.title', voice: 300, speed: 0.024 } },
+    steps: [{ say: 'kapa', text: 'pr.s.pier_open' }],
+  },
 ]
