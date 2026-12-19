@@ -68,7 +68,7 @@ export default definePlugin({
         anim: z.enum(['wave', 'cheer', 'nod', 'sad', 'clap']).optional(),
         sound: z.string().optional(),
         reply: z.array(z.string()).default([]),
-      }) as never,
+      }),
     )
     const group = api.render.add(new T.Group())
     type Sprite = InstanceType<typeof T.Sprite>

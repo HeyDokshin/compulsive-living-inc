@@ -156,10 +156,10 @@ export default definePlugin({
     api.components.define('museum', z.object({}))
     const donated = new Map<string, number>() // id → day
     const version = signal(0)
-    const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema as never)
-    const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema as never)
-    const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema as never)
-    const keepsakesReg = api.createRegistry<KeepsakeDef>('museum:keepsakes', KeepsakeSchema as never)
+    const archiveReg = api.createRegistry<ArchiveEntryDef>('museum:archive', ArchiveEntrySchema)
+    const exhibitsReg = api.createRegistry<ThematicExhibitDef>('museum:exhibits', ThematicExhibitSchema)
+    const researchReg = api.createRegistry<ResearchChainDef>('museum:research', ResearchChainSchema)
+    const keepsakesReg = api.createRegistry<KeepsakeDef>('museum:keepsakes', KeepsakeSchema)
     let keepsakes: KeepsakeState = {}
     let archiveState: ArchiveState = freshArchive()
     let exhibitState: ExhibitRewardState = freshExhibitState()
@@ -484,7 +484,7 @@ export default definePlugin({
       },
     })
     // The curator: her lines are data; whether you've met is saved with the island.
-    api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }) as never)
+    api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }))
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you

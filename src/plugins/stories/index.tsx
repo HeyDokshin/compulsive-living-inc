@@ -14,7 +14,21 @@ import { definePlugin, islandMap, PLACE_KINDS, PlaceFinder, signal, t, z, type E
 import type { ArcDef, Cell, ChapterDef, Reward, Saved } from './defs'
 import { Journal } from './journal'
 import { closingId, openingId, scenesOf } from './script'
-import { advance, begin, close, freshArc, loadArc, progressOf, talkedWith, waysDone, type ArcState, type Circumstances, type Ending, type Fit } from './story'
+import {
+  advance,
+  anyWayDone,
+  begin,
+  close,
+  freshArc,
+  loadArc,
+  progressOf,
+  talkedWith,
+  waysDone,
+  type ArcState,
+  type Circumstances,
+  type Ending,
+  type Fit,
+} from './story'
 import './strings'
 
 export type { ArcDef, ChapterDef } from './defs'
@@ -91,7 +105,7 @@ export default definePlugin({
         keepsake: z.string(),
         recipe: z.string(),
         endings: z.object({ a: EndingSchema, b: EndingSchema }),
-      }) as never,
+      }),
     )
     const chapters = api.createRegistry<ChapterDef>(
       'stories:chapters',
@@ -132,7 +146,7 @@ export default definePlugin({
         }),
         letter: z.string(),
         reward: RewardSchema,
-      }) as never,
+      }),
     )
     api.components.define('storySpot', z.object({ arc: z.string() }))
     api.placement.mark('storySpot', 'building')
@@ -213,7 +227,14 @@ export default definePlugin({
     const have = (what: string): number => {
       const p = player()
       if (!p) return 0
-      return (inventory().of(p)?.slots ?? []).reduce((n, s) => n + (s && isOf(what, s.id) ? s.count : 0), 0)
+      const slots = inventory().of(p)?.slots
+      if (!slots) return 0
+      let n = 0
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i]
+        if (s && isOf(what, s.id)) n += s.count
+      }
+      return n
     }
     const take = (what: string, count: number) => {
       const p = player()
@@ -235,6 +256,36 @@ export default definePlugin({
     const done = (a: ArcDef): number[] => {
       const ch = current(a)
       return ch ? waysDone(peek(a) as ArcState, ch.task.ways, circumstances(a)) : []
+    }
+    /** `circumstances` for the per-frame check, reused: what it is about is `liveArc`. */
+    let liveArc: ArcDef | null = null
+    const live: Circumstances = {
+      hearts: 0,
+      have,
+      get neighbours() {
+        const villager = liveArc!.villager
+        const ids = bond().ids()
+        let n = 0
+        for (let i = 0; i < ids.length; i++) if (ids[i] !== villager) n++
+        return n
+      },
+      reachable: (place) => {
+        const a = liveArc!
+        if (place === 'spot') return !!state.value.spots[a.id]
+        const goals = state.value.goals[a.id]
+        if (goals) for (const i in goals) if (current(a)?.task.ways[+i]?.place === place) return true
+        return false
+      },
+    }
+    /** Is any way of the chapter done? (`done(a).length > 0` without making anything.) */
+    const anyDone = (a: ArcDef): boolean => {
+      const ch = current(a)
+      if (!ch) return false
+      liveArc = a
+      live.hearts = bond().get(a.villager)?.hearts ?? 0
+      const yes = anyWayDone(peek(a) as ArcState, ch.task.ways, live)
+      liveArc = null
+      return yes
     }
     const chime = (notes: number[]) =>
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
@@ -576,6 +627,7 @@ export default definePlugin({
       ),
     })
     const marks: Array<{ x: number; z: number }> = []
+    const markPool: Array<{ x: number; z: number }> = []
     try {
       api.registry('minimap:marks').register({
         id: 'stories:goals',
@@ -586,10 +638,19 @@ export default definePlugin({
         always: true,
         places: () => {
           marks.length = 0
-          for (const a of order) {
+          let n = 0
+          for (let k = 0; k < order.length; k++) {
+            const a = order[k]!
             const s = peek(a)
             const goals = state.value.goals[a.id]
-            if (s.started && goals) for (const i in goals) if (!s.progress[+i]) marks.push({ x: goals[i]!.x + 0.5, z: goals[i]!.z + 0.5 })
+            if (s.started && goals)
+              for (const i in goals)
+                if (!s.progress[+i]) {
+                  const m = (markPool[n++] ??= { x: 0, z: 0 })
+                  m.x = goals[i]!.x + 0.5
+                  m.z = goals[i]!.z + 0.5
+                  marks.push(m)
+                }
           }
           return marks
         },
@@ -609,8 +670,9 @@ export default definePlugin({
           if (now - peopleAt < cfg.peopleEvery * 1000) return people
           peopleAt = now
           people.length = 0
-          for (const a of order) {
-            if (over(a) || (peek(a).started && !done(a).length)) continue
+          for (let k = 0; k < order.length; k++) {
+            const a = order[k]!
+            if (over(a) || (peek(a).started && !anyDone(a))) continue
             const at = bond().get(a.villager) && bond().body(a.villager)?.transform
             if (at) people.push(at)
           }

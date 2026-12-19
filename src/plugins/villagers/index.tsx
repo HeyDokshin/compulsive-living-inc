@@ -357,7 +357,7 @@ export default definePlugin({
         schedule: z.array(z.tuple([z.number(), z.number(), z.string()])).default([]),
         moods: z.record(z.string(), z.number().min(0)).default({}),
         wardrobe: z.array(z.string()).default([]),
-      }) as never,
+      }),
     )
     const outfits = api.createRegistry<OutfitDef>(
       'villagers:outfits',
@@ -367,7 +367,7 @@ export default definePlugin({
         parts: z.record(z.string(), z.string()).default({}),
         colors: z.record(z.string(), z.string()).default({}),
         prop: z.string().optional(),
-      }) as never,
+      }),
     )
     const defs = api.createRegistry<VillagerDef>(
       'villagers:villagers',
@@ -390,7 +390,7 @@ export default definePlugin({
         house: z.record(z.string(), z.string()).default({}),
         favourite: z.object({ of: z.string(), label: z.string() }).optional(),
         hated: z.object({ of: z.string(), label: z.string() }).optional(),
-      }) as never,
+      }),
     )
     const lines = api.createRegistry<LineDef & RegistryEntry>(
       'villagers:lines',
@@ -411,11 +411,11 @@ export default definePlugin({
           })
           .optional(),
         lines: z.array(z.string()).min(1),
-      }) as never,
+      }),
     )
     const moods = api.createRegistry<MoodDef>(
       'villagers:moods',
-      z.looseObject({ id: z.string(), name: z.string(), face: z.string().default('neutral'), emotes: z.array(z.string()).default([]) }) as never,
+      z.looseObject({ id: z.string(), name: z.string(), face: z.string().default('neutral'), emotes: z.array(z.string()).default([]) }),
     )
     const questions = api.createRegistry<QuestionDef>(
       'villagers:questions',
@@ -425,7 +425,7 @@ export default definePlugin({
         villager: z.string().optional(),
         text: z.string(),
         answers: z.array(z.object({ text: z.string(), fit: z.enum(FITS), reply: z.string() })),
-      }) as never,
+      }),
     )
     questions.onChange(() => {
       for (const q of questions.all()) for (const p of checkAnswers(q.answers)) api.log.warn(`question ${q.id}: ${p}`)
@@ -441,7 +441,7 @@ export default definePlugin({
         label: z.string(),
         text: z.string(),
         reward: z.object({ bells: z.number().int().min(0).optional(), item: z.string().optional(), count: z.number().int().min(1).optional() }),
-      }) as never,
+      }),
     )
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))

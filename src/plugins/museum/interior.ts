@@ -19,6 +19,13 @@ const SLOT_KINDS: readonly SlotKind[] = ['fish', 'bug', 'fossil', 'mineral']
 
 const Surface = z.object({ material: z.string(), color: z.string() })
 
+/** The showcases that hold catalog species, in the order `slotAt` looks through them. */
+/** Where (x, z) is in a list of cells, -1 if nowhere (no closure: asked every frame). */
+const cellIndex = (cells: readonly Cell[], x: number, z: number): number => {
+  for (let i = 0; i < cells.length; i++) if (cells[i]!.x === x && cells[i]!.z === z) return i
+  return -1
+}
+
 export const HALL_ID = 'museum:hall'
 export const ALL_HALL_IDS: readonly string[] = [HALL_ID, ...EXTRA_HALLS.map((h) => h.id)]
 
@@ -179,7 +186,7 @@ export function setupHall(
   },
 ): Hall {
   const T = api.render.three
-  const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema as never)
+  const layouts = api.createRegistry<LayoutDef>('museum:layouts', LayoutSchema)
   const catalog = () => api.services.get('collection:catalog')
   const hallSet = new Set(ALL_HALL_IDS)
   const activeHallId = () => (api.interiors.current && hallSet.has(api.interiors.current) ? api.interiors.current : HALL_ID)
@@ -529,8 +536,8 @@ export function setupHall(
       const p = getPlan()
       const pl = player()
       if (!p || !pl) return
-      const l = local(Math.floor(pl.transform.x), Math.floor(pl.transform.z))
-      if (p.doors.some((d) => d.x === l.x && d.z === l.z)) {
+      const a = area()
+      if (cellIndex(p.doors, Math.floor(pl.transform.x) - a.x, Math.floor(pl.transform.z) - a.z) >= 0) {
         if (api.interiors.changing) return
         api.interiors.exit(pl) // out of the door, facing away from it
         api.audio.play('ui:close')
@@ -541,22 +548,29 @@ export function setupHall(
   const slotAt = (x: number, z: number): ReturnType<Hall['slotAt']> => {
     const p = getPlan()
     if (!p) return null
-    const l = local(x, z)
-    for (const kind of SLOT_KINDS) {
-      const i = p.slots[kind].findIndex((c) => c.x === l.x && c.z === l.z)
+    const a = area()
+    const lx = x - a.x
+    const lz = z - a.z
+    for (let k = 0; k < SLOT_KINDS.length; k++) {
+      const kind = SLOT_KINDS[k]!
+      const i = cellIndex(p.slots[kind], lx, lz)
       if (i < 0) continue
       const s = slotSpecies(kind)[i]
       return { kind, species: s && opts.donated(s.id) ? s : undefined }
     }
-    const is = (c: Cell) => c.x === l.x && c.z === l.z
-    const art = opts.artifacts()[p.slots.artifact.findIndex(is)]
+    const art = opts.artifacts()[cellIndex(p.slots.artifact, lx, lz)]
     if (art) return { kind: 'artifact', artifact: art }
-    const ai = p.slots.archive.findIndex(is)
+    const ai = cellIndex(p.slots.archive, lx, lz)
     if (ai >= 0) {
-      const si = p.showcases.findIndex((run) => run.some(is))
+      let si = -1
+      for (let r = 0; r < p.showcases.length; r++)
+        if (cellIndex(p.showcases[r]!, lx, lz) >= 0) {
+          si = r
+          break
+        }
       const thematic = opts.thematicExhibits(activeHallId()).find((e) => e.slotIndex === si)
       if (thematic) {
-        const id = thematic.speciesIds[p.showcases[si]!.findIndex(is)]
+        const id = thematic.speciesIds[cellIndex(p.showcases[si]!, lx, lz)]
         return { kind: 'thematic', species: id && opts.donated(id) ? catalog().get(id) : undefined, thematic }
       }
       const entry = opts.archiveShown()[ai]

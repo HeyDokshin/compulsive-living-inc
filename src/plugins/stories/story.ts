@@ -113,6 +113,27 @@ export function progressOf(s: ArcState, w: Way, i: number, c: Circumstances): { 
   return { have: done, need: w.count }
 }
 
+/** Is any open way done? The same test as `waysDone`, without making the list (asked every frame by the map). */
+export function anyWayDone(s: ArcState, ways: readonly Way[], c: Circumstances): boolean {
+  if (!s.started) return false
+  for (let i = 0; i < ways.length; i++) {
+    const w = ways[i]!
+    if (!isOpen(w, c.hearts)) continue
+    const done = s.progress[i] ?? 0
+    if (
+      w.do === 'bring'
+        ? c.have(w.item ?? '') >= w.count
+        : w.do === 'talk'
+          ? done >= Math.min(w.count, c.neighbours)
+          : w.do === 'visit' && !c.reachable(w.place ?? '')
+            ? true
+            : done >= w.count
+    )
+      return true
+  }
+  return false
+}
+
 /** Ways that are done: any of them closes the chapter, the player picks which. */
 export function waysDone(s: ArcState, ways: readonly Way[], c: Circumstances): number[] {
   if (!s.started) return []

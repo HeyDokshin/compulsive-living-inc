@@ -148,9 +148,9 @@ export default definePlugin({
         stock: z.number().int().min(0).default(0),
         markup: z.number().min(0).default(1),
         order: z.number().default(0),
-      }) as never,
+      }),
     )
-    api.createRegistry<DialogueDef>('shop:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }) as never)
+    api.createRegistry<DialogueDef>('shop:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }))
     const levels = api.createRegistry<LevelDef>(
       'shop:levels',
       z.looseObject({
@@ -158,10 +158,10 @@ export default definePlugin({
         level: z.number().int().min(2).max(5),
         bells: z.number().int().min(0),
         items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
-      }) as never,
+      }),
     )
-    const dressing = api.createRegistry<DressingDef>('shop:dressing', DressingSchema as never)
-    const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema as never)
+    const dressing = api.createRegistry<DressingDef>('shop:dressing', DressingSchema)
+    const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema)
     api.components.define('shopStall', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
     const inventory = () => api.services.get('items:inventory')

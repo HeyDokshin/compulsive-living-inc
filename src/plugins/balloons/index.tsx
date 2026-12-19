@@ -234,13 +234,20 @@ export default definePlugin({
     api.events.on('interior:changed', ({ id }) => id === null && morningDue && morning())
 
     // Drift live visual balloons across the island; despawning transitions them to `'missed'` (recoverable).
+    // A missed balloon is despawned mid-loop, so walk a snapshot (same order as the query's own iterator).
+    const flying = api.entities.world.with('balloon', 'transform')
+    const drifting: Entity[] = []
     api.systems.add({
       id: 'drift',
       phase: 'update',
       run: ({ dt, time }) => {
         // away from the island they wait where they are: the world's edge here is not the island's
         if (api.interiors.current) return
-        for (const e of [...api.entities.world.with('balloon', 'transform')]) {
+        const list = flying.entities
+        drifting.length = 0
+        for (let i = list.length - 1; i >= 0; i--) drifting.push(list[i]!)
+        for (let i = 0; i < drifting.length; i++) {
+          const e = drifting[i]!
           const b = e.balloon!
           const t = e.transform!
           t.x += b.dir * b.speed * dt

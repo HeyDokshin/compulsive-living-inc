@@ -167,7 +167,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     api.config.onChange(() => refreshAll())
     const rules = (): GrowthRules => ({ daysPerStage: cfg.daysPerStage, fruitDays: cfg.fruitDays, fruitMax: cfg.fruitMax, woodPerDay: cfg.woodPerDay })
-    const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema as never)
+    const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema)
     const blocks = api.registry('blocks')
     const items = () => api.services.get('items:inventory')
 

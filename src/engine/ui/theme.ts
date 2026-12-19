@@ -128,7 +128,6 @@ ${waveEdgeCss('ui-paper', '#fffdf8', '#fdf9f0', '#faf1e2', 'paper', 140, 16)}
 .cl-flip { transform: scaleX(-1); }
 /* a round glass button: 80 px in the tool bar, 48 px by the clock */
 .cl-dock-btn.small { padding: 24px; }
-.cl-dock-btn.small .cl-glyph { width: 32px; height: 32px; }
 .cl-slot-hud\\.time .cl-dock-btn.small { padding: 12px; }
 /* the tools: a glass pill of 60 px wells, the one in hand ringed */
 /* many tools: the pill keeps clear of the map and scrolls */

@@ -116,7 +116,7 @@ export default definePlugin({
         icon: z.string().default('•'),
         tag: z.string(),
         amplitude: z.number().min(0).max(0.95).default(0.3),
-      }) as never,
+      }),
     )
     const items = api.registry('items')
     const market: Market = {

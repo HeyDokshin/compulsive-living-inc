@@ -144,11 +144,11 @@ export default definePlugin({
           story: z.array(z.string()).min(1),
           reward: z.object({ bells: z.number().int().min(0).default(0) }),
         }),
-      }) as never,
+      }),
     )
     const notes = api.createRegistry<NoteDef>(
       'expeditions:notes',
-      z.looseObject({ id: z.string(), place: z.string(), order: z.number().default(0), title: z.string(), text: z.string() }) as never,
+      z.looseObject({ id: z.string(), place: z.string(), order: z.number().default(0), title: z.string(), text: z.string() }),
     )
     const puzzles = api.createRegistry<PuzzleDef>(
       'expeditions:puzzles',
@@ -164,7 +164,7 @@ export default definePlugin({
         label: z.string(),
         colors: z.array(z.object({ name: z.string(), color: z.string().optional(), scale: z.number().optional() })).optional(),
         done: z.string(),
-      }) as never,
+      }),
     )
     const placeList = () => places.all().sort((a, b) => a.order - b.order)
     const puzzlesOf = (place: string) => puzzles.all().filter((p) => p.place === place)
@@ -214,9 +214,9 @@ export default definePlugin({
         osya: { name: t('exp.osya'), title: t('exp.osya_title'), voice: 520, speed: 0.024 },
         nora: { name: t('exp.nora'), title: p.name, voice: 380, speed: 0.03 },
       }
-      if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] } as never)
+      if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] })
       if (!reg.has(`expeditions:story_${short}`))
-        reg.register({ id: `expeditions:story_${short}`, cast, steps: p.goal.story.map((text) => ({ say: 'nora', text })) } as never)
+        reg.register({ id: `expeditions:story_${short}`, cast, steps: p.goal.story.map((text) => ({ say: 'nora', text })) })
     }
     const play = async (p: PlaceDef, what: 'arrive' | 'story') => {
       scriptsFor(p)

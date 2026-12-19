@@ -12,7 +12,7 @@ import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
 import { bobberArcPosition, freshRodAnim, resetRodAnim, RodConfig, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
-import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from './swim'
+import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep } from './swim'
 
 const Config = z.object({
   maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max shadows', step: 1 }),
@@ -312,10 +312,15 @@ export default definePlugin({
     }
 
     /** Move towards (tx, tz) along a smooth, shoreline-safe swimming path; returns remaining distance. */
+    // reused every step: no objects or closures per fish per frame
+    const swimOpts = { maxSpeed: 0, direct: false }
+    const swimStep: SwimStep = { dist: 0, tailSwish: 0 }
     const swimTo = (f: Fish, tx: number, tz: number, speed: number, dt: number, direct = false) => {
-      const res = stepOrganicSwim(f, tx, tz, { maxSpeed: speed, direct }, f.inWater, dt)
-      f.tailSwish = res.tailSwish
-      return res.dist
+      swimOpts.maxSpeed = speed
+      swimOpts.direct = direct
+      stepOrganicSwim(f, tx, tz, swimOpts, f.inWater, dt, swimStep)
+      f.tailSwish = swimStep.tailSwish
+      return swimStep.dist
     }
 
     const fx = new WaterFx(api, group)
@@ -324,6 +329,13 @@ export default definePlugin({
     const LINE_SEGMENTS = 8
     let cast: Cast | null = null
     const rodAnim = freshRodAnim()
+    // scratch for the per-frame rod, bobber and line update
+    const rodAuth = { hasCast: false, hasFish: false, biting: false, dip: 0 }
+    const tip = { x: 0, y: 0, z: 0 }
+    const castAt = { x: 0, y: 0, z: 0 }
+    const bobAt = { x: 0, y: 0, z: 0 }
+    const lineEnd = { x: 0, y: 0, z: 0 }
+    const scareOpts = { runRadius: 0, walkRadius: 0 }
     const lineGeo = new T.BufferGeometry()
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
     lineGeo.setAttribute('position', new T.BufferAttribute(linePos, 3))
@@ -512,6 +524,7 @@ export default definePlugin({
         }
 
         const gait = p.player?.gait
+        scareOpts.runRadius = cfg.runScareRadius
         for (let i = fish.length - 1; i >= 0; i--) {
           const f = fish[i]!
           if (f.scareCooldown > 0) f.scareCooldown = Math.max(0, f.scareCooldown - dt)
@@ -520,7 +533,7 @@ export default definePlugin({
             removeFish(f)
             continue
           }
-          if (f.state !== 'flee' && shouldScareByPlayer(f.x, f.z, px, pz, gait, { runRadius: cfg.runScareRadius, walkRadius: 0 }, f.scareCooldown)) {
+          if (f.state !== 'flee' && shouldScareByPlayer(f.x, f.z, px, pz, gait, scareOpts, f.scareCooldown)) {
             if (cast?.fish === f) loseFish(cast)
             scare(f, { x: px, z: pz })
           }
@@ -554,7 +567,11 @@ export default definePlugin({
 
         const c = cast
         if (!c) {
-          updateRodAnim(rodAnim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, dt, cfg.rod)
+          rodAuth.hasCast = false
+          rodAuth.hasFish = false
+          rodAuth.biting = false
+          rodAuth.dip = 0
+          updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
           return
         }
         // walking away reels in
@@ -635,17 +652,25 @@ export default definePlugin({
 
         // bobber & curved line synchronized with authoritative fishing state
         c.dip = c.bit ? 1 : Math.max(0, c.dip - dt * 2.5)
-        updateRodAnim(rodAnim, { hasCast: true, hasFish: !!c.fish, biting: c.bit, dip: c.dip }, dt, cfg.rod)
+        rodAuth.hasCast = true
+        rodAuth.hasFish = !!c.fish
+        rodAuth.biting = c.bit
+        rodAuth.dip = c.dip
+        updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
         const t = p.transform
-        const tip = {
-          x: t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
-          y: t.y + 1.75 - Math.sin(rodAnim.rodPitch) * 0.22,
-          z: t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
-        }
+        tip.x = t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
+        tip.y = t.y + 1.75 - Math.sin(rodAnim.rodPitch) * 0.22
+        tip.z = t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
         const bobOffsetY = Math.sin(c.t * 2.2) * 0.02 - c.dip * 0.22
-        const bob = bobberArcPosition(tip, { x: c.x, y: c.y, z: c.z }, rodAnim.castProgress, bobOffsetY, cfg.rod)
+        castAt.x = c.x
+        castAt.y = c.y
+        castAt.z = c.z
+        const bob = bobberArcPosition(tip, castAt, rodAnim.castProgress, bobOffsetY, cfg.rod, bobAt)
         c.bobber.position.set(bob.x, bob.y, bob.z)
-        writeFishingLine(linePos, LINE_SEGMENTS, tip, { x: bob.x, y: bob.y + 0.25, z: bob.z }, rodAnim.lineTension, time, cfg.rod)
+        lineEnd.x = bob.x
+        lineEnd.y = bob.y + 0.25
+        lineEnd.z = bob.z
+        writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
         lineGeo.attributes.position!.needsUpdate = true
       },
     })

@@ -144,6 +144,7 @@ export function updateRodAnim(
 
 /**
  * Compute bobber world position along a parabolic cast arc from `rodTip` to `waterPos`.
+ * Writes into `out` (reused per frame) and returns it.
  */
 export function bobberArcPosition(
   rodTip: { x: number; y: number; z: number },
@@ -151,14 +152,14 @@ export function bobberArcPosition(
   progress: number,
   bobOffsetY: number,
   tune: RodTuning,
+  out: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
 ): { x: number; y: number; z: number } {
   const t = Math.max(0, Math.min(1, progress))
   const arcH = 4 * t * (1 - t) * tune.arcHeight
-  return {
-    x: rodTip.x + (waterPos.x - rodTip.x) * t,
-    y: rodTip.y + (waterPos.y - rodTip.y) * t + arcH + (t >= 1 ? bobOffsetY : 0),
-    z: rodTip.z + (waterPos.z - rodTip.z) * t,
-  }
+  out.x = rodTip.x + (waterPos.x - rodTip.x) * t
+  out.y = rodTip.y + (waterPos.y - rodTip.y) * t + arcH + (t >= 1 ? bobOffsetY : 0)
+  out.z = rodTip.z + (waterPos.z - rodTip.z) * t
+  return out
 }
 
 /**

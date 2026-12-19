@@ -78,7 +78,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const species = api.createRegistry<Species>('garden:species', SpeciesSchema as never)
+    const species = api.createRegistry<Species>('garden:species', SpeciesSchema)
     const items = () => api.services.get('items:inventory')
     api.components.define('flower', z.object({ species: z.string(), color: z.string(), watered: z.number().default(-1), planted: z.number().default(0) }))
 

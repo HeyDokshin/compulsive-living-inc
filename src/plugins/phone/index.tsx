@@ -55,7 +55,7 @@ export default definePlugin({
 
   setup(api) {
     useStyle()
-    const apps = api.createRegistry<PhoneApp>('phone:apps', AppSchema as never)
+    const apps = api.createRegistry<PhoneApp>('phone:apps', AppSchema)
     const screen = signal<Screen>('home')
     const key = api.input.action('open', ['KeyQ', 'Pad6'], 'Телефон')
     const open = () => {

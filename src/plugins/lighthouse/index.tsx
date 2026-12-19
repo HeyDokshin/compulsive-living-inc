@@ -102,7 +102,7 @@ export default definePlugin({
         opens: z.enum(['atlas', 'hints', 'tower', 'light']).optional(),
         reward: RewardSchema.optional(),
         letter: z.object({ from: z.string(), text: z.string(), gift: z.object({ item: z.string(), count: z.number().int().min(1) }).optional() }).optional(),
-      }) as never,
+      }),
     )
     const quests = api.createRegistry<QuestDef>(
       'lighthouse:quests',
@@ -115,15 +115,15 @@ export default definePlugin({
         params: z.record(z.string(), z.unknown()).optional(),
         count: z.number().int().min(1).default(1),
         scene: z.string().optional(),
-      }) as never,
+      }),
     )
     const finds = api.createRegistry<FindDef>(
       'lighthouse:finds',
-      z.looseObject({ id: z.string(), kind: z.enum(PLACE_KINDS), page: z.string(), title: z.string(), note: z.string() }) as never,
+      z.looseObject({ id: z.string(), kind: z.enum(PLACE_KINDS), page: z.string(), title: z.string(), note: z.string() }),
     )
     const pages = api.createRegistry<PageDef>(
       'lighthouse:pages',
-      z.looseObject({ id: z.string(), order: z.number(), title: z.string(), text: z.string(), reward: RewardSchema.optional() }) as never,
+      z.looseObject({ id: z.string(), order: z.number(), title: z.string(), text: z.string(), reward: RewardSchema.optional() }),
     )
     api.components.define('lighthouse', z.object({}))
     api.components.define('storyFind', z.object({ id: z.string() }))

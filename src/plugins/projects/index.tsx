@@ -69,8 +69,8 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const projects = api.createRegistry<ProjectDef>('projects:projects', ProjectSchema as never)
-    const stages = api.createRegistry<StageDef>('projects:stages', StageSchema as never)
+    const projects = api.createRegistry<ProjectDef>('projects:projects', ProjectSchema)
+    const stages = api.createRegistry<StageDef>('projects:stages', StageSchema)
     api.components.define('projectProp', z.object({ project: z.string(), part: z.enum(['sign', 'marker', 'bench', 'lamp']) }))
     api.placement.mark('projectProp', 'building')
 

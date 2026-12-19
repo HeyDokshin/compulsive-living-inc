@@ -117,7 +117,7 @@ export default definePlugin({
         step: z.number().int().min(1).optional(),
         points: z.number().int().min(0),
         weight: z.number().min(0).default(1),
-      }) as never,
+      }),
     )
     const achievements = api.createRegistry<AchievementDef>(
       'quests:achievements',
@@ -129,7 +129,7 @@ export default definePlugin({
         tiers: z.array(z.number()),
         points: z.array(z.number()),
         icon: z.string().default('⭐'),
-      }) as never,
+      }),
     )
     const rewards = api.createRegistry<RewardDef>(
       'quests:rewards',
@@ -141,7 +141,7 @@ export default definePlugin({
         cost: z.number().int().min(0),
         tag: z.string().optional(),
         pick: z.number().int().min(1).default(1),
-      }) as never,
+      }),
     )
     const projects = api.createRegistry<ProjectDef>(
       'quests:projects',
@@ -153,7 +153,7 @@ export default definePlugin({
         bells: z.number().int().min(0),
         items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
         build: z.enum(['fountain', 'pier']),
-      }) as never,
+      }),
     )
     api.components.define('questBoard', z.object({}))
     api.components.define('fountain', z.object({}))
