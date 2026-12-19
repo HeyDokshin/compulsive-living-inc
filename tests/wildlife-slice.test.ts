@@ -125,6 +125,7 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
     expect(bugScaleForSpecies(1, 6)).toBeGreaterThan(bugScaleForSpecies(1, 1))
     expect(bugFleeModeForPlace('rocks', false)).toBe('hide')
     expect(bugFleeModeForPlace('water', false)).toBe('dart')
+    expect(bugFleeModeForPlace('water', true)).toBe('takeoff')
     expect(bugFleeModeForPlace('flowers', true)).toBe('takeoff')
     expect(bugFleeModeForPlace('ground', false)).toBe('skitter')
 

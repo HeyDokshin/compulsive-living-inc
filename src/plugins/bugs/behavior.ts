@@ -27,17 +27,18 @@ export type BugFleeMode = 'takeoff' | 'dart' | 'skitter' | 'hide'
 /** Habitat-appropriate flee reaction so insects don't share one generic escape animation. */
 export function bugFleeModeForPlace(place: string, canFly: boolean): BugFleeMode {
   if (place === 'rocks') return 'hide'
-  if (place === 'water') return 'dart'
+  if (place === 'water' && !canFly) return 'dart'
   if (canFly || place === 'air' || place === 'flowers' || place === 'trees') return 'takeoff'
   return 'skitter'
 }
 
 /**
  * How a body plan moves (the `gaits` block of the bugs config holds one of these per gait): butterflies
- * flap slow and deep and bob, dragonflies hover and dart on a fast shallow beat, beetles crawl in short
- * runs with pauses, grasshoppers hop.
+ * flap slow and deep and bob, moths flutter faster, bees hang on a blur of wings, dragonflies hover and dart
+ * on a fast shallow beat, beetles crawl in short runs with pauses, ants scurry, grasshoppers hop, pond skaters
+ * glide, snails creep.
  */
-export type BugGaitName = 'butterfly' | 'moth' | 'bee' | 'dragonfly' | 'beetle' | 'hopper' | 'skater' | 'creeper'
+export type BugGaitName = 'butterfly' | 'moth' | 'bee' | 'dragonfly' | 'beetle' | 'scurry' | 'hopper' | 'skater' | 'creeper'
 
 export interface BugGait {
   /** Multiplier on the plugin's fly speed (fliers) or crawl speed (crawlers). */

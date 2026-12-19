@@ -118,6 +118,9 @@ const Config = z.object({
   perchRadius: z.number().min(0).max(1).default(0.2).meta({ label: 'perch radius', step: 0.01 }),
   /** A flier slows down over the last blocks before the spot it flies to, and takes this long (s) to pick up speed. */
   arriveRadius: z.number().min(0).max(3).default(0.7).meta({ label: 'arrive radius', step: 0.05 }),
+  /** A winged bug of the water (a damselfly) flies this low over it: the least height and how much more at random (blocks). */
+  skimHeight: z.number().min(0).max(2).default(0.25).meta({ label: 'skim height', step: 0.05 }),
+  skimSpan: z.number().min(0).max(2).default(0.5).meta({ label: 'skim span', step: 0.05 }),
   speedRamp: z.number().min(0).max(2).default(0.25).meta({ label: 'speed ramp (s)', step: 0.05 }),
   /** The slowest a flier gets while easing in and out (share of its speed). */
   easeFloor: z.number().min(0.01).max(1).default(0.12).meta({ label: 'ease floor', step: 0.01 }),
@@ -129,6 +132,7 @@ const Config = z.object({
       bee: gait({ speed: 0.9, pause: [0.3, 1.2], wing: [70, 0.35, 0], bob: [0.02, 6], lean: 0.1 }),
       dragonfly: gait({ speed: 2.6, pause: [0.7, 2], wing: [55, 0.16, 0], bob: [0.012, 3], lean: 0.07 }),
       beetle: gait({ speed: 1, pause: [0.6, 2.6], lean: 0.05 }),
+      scurry: gait({ speed: 2.2, pause: [0.2, 1], lean: 0.04 }),
       hopper: gait({ speed: 5, pause: [1.2, 3.5], lean: 0.04, hop: 0.4 }),
       skater: gait({ speed: 2.2, pause: [0.3, 1.4] }),
       creeper: gait({ speed: 0.3, pause: [0, 0.6] }),
@@ -145,6 +149,8 @@ interface Bug {
   place: Place
   obj: Obj
   gait: BugGaitName
+  /** Lives on the wing here: in the air, about a flower, or — with wings — over the water. */
+  flier: boolean
   /** On its way to (tx, tz), and for how long (s). */
   moving: boolean
   since: number
@@ -278,9 +284,10 @@ export default definePlugin({
       }
     }
 
-    // on a flower, bugs that crawl (#collection:crawlers) stay put instead of hovering
+    // on a flower, bugs that crawl (#collection:crawlers) walk about it instead of hovering; over water only the winged fly
     const species = api.registry('collection:species')
-    const flies = (s: SpeciesDef, place: Place) => place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers'))
+    const flies = (s: SpeciesDef, place: Place, winged: boolean) =>
+      place === 'air' || (place === 'flowers' && !species.isTagged(s.id, '#collection:crawlers')) || (place === 'water' && winged)
 
     const spawn = (px: number, pz: number) => {
       const order = [...PLACES].sort(() => Math.random() - 0.5)
@@ -309,11 +316,13 @@ export default definePlugin({
           halo.scale.setScalar(species.glow.size)
           group.add(halo)
         }
+        const flier = flies(species, place, !!(wingL && wingR))
         const b: Bug = {
           species,
           place,
           obj,
           gait: bugGaitFor(species.gait, species.flap, !!(wingL && wingR)),
+          flier,
           moving: false,
           since: 0,
           leg: 0,
@@ -333,10 +342,10 @@ export default definePlugin({
           rest: 1 + Math.random() * 3,
           t: Math.random() * 10,
           life: cfg.lifeMin + Math.random() * Math.max(0, cfg.lifeMax - cfg.lifeMin),
-          flying: place === 'air',
+          flying: place === 'air' || (flier && place === 'water'),
           landing: false,
           fleeing: 0,
-          fleeMode: bugFleeModeForPlace(place, flies(species, place)),
+          fleeMode: bugFleeModeForPlace(place, flier),
           scareCooldown: cfg.scareCooldown,
         }
         if (b.host) hosts.add(b.host)
@@ -369,7 +378,7 @@ export default definePlugin({
       if (b.fleeing) return
       b.fleeing = 0.001
       b.scareCooldown = cfg.scareCooldown
-      b.fleeMode = bugFleeModeForPlace(b.place, flies(b.species, b.place))
+      b.fleeMode = bugFleeModeForPlace(b.place, b.flier)
       if (b.host) hosts.delete(b.host)
       b.host = null
       const p = player()
@@ -463,7 +472,7 @@ export default definePlugin({
 
     const update = (b: Bug, dt: number) => {
       const s = bugScaleForSpecies(cfg.scale, b.species.size)
-      const flyer = flies(b.species, b.place)
+      const flyer = b.flier
       if (b.fleeing) {
         b.landing = false
         b.fleeing += dt
@@ -494,7 +503,8 @@ export default definePlugin({
       }
       const g = cfg.gaits[b.gait]
       b.since += dt
-      switch (b.place) {
+      const skims = b.flier && b.place === 'water'
+      switch (skims ? 'air' : b.place) {
         case 'air': {
           // fly to a spot, hover there (dragonflies, bees) and dart to the next; butterflies and moths never stop
           if (b.rest > 0) {
@@ -505,7 +515,10 @@ export default definePlugin({
             b.tx = b.home.x + (Math.random() * 2 - 1) * 3.5
             b.tz = b.home.z + (Math.random() * 2 - 1) * 3.5
             const ground = api.world.surfaceY(b.tx, b.tz)
-            b.ty = Math.max(ground, b.home.y - 1.3) + 1.1 + Math.random() * 1.2
+            // over the water it keeps low, and clears the bank where the spot is ashore
+            b.ty = skims
+              ? Math.max(ground, b.home.y) + cfg.skimHeight + Math.random() * cfg.skimSpan
+              : Math.max(ground, b.home.y - 1.3) + 1.1 + Math.random() * 1.2
             setOff(b)
           }
           if (b.moving) b.leg = Math.hypot(b.tx - b.x, b.tz - b.z)
