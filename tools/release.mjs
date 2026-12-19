@@ -36,7 +36,7 @@ export function releaseProblems({ version, lockVersion, base, changelog }) {
   if (order === null) problems.push(`version ${version} (or ${base} on the base branch) is not x.y.z`)
   else if (order <= 0) problems.push(`version ${version} is not above ${base} on the base branch: raise it in package.json`)
   if (lockVersion !== version) problems.push(`package-lock.json says ${lockVersion}, package.json ${version}: run npm install`)
-  const heading = new RegExp(`^## ${version.replace(/\./g, '\\.')}(\\s|$)`, 'm')
+  const heading = new RegExp(`^## ${version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'm')
   if (!heading.test(changelog)) problems.push(`CHANGELOG.md has no "## ${version}" section`)
   return problems
 }

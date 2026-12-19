@@ -372,7 +372,7 @@ function toastsOver(rules: Rule[], hint: string): string[] {
   const over: string[] = []
   // at the top of the screen: from where the card starts, and lower
   const top = rule(hint, null)?.top ?? '?'
-  const under = new RegExp(`^calc\\(${top.replace(/[()]/g, '\\$&')} \\+ [1-9]\\d*px\\)$`)
+  const under = new RegExp(`^calc\\(${top.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\+ [1-9]\\d*px\\)$`)
   if (!under.test(rule(toasts, null)?.top ?? '')) over.push(`top: ${rule(toasts, null)?.top} for a card at ${top}`)
   // where the card goes to the bottom (a phone held upright), toasts stand over it, no longer held at the top
   const media = [...new Set(rules.filter((r) => r.selector === hint && r.media && r.decls.top === 'auto').map((r) => r.media!))]
