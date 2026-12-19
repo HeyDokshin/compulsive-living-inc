@@ -1,9 +1,10 @@
-// 12 thematic exhibits across the 2 new museum halls (Stage 32 / HEY-29).
+// 12 thematic exhibits across the 2 new museum halls (Stage 32 / HEY-29), and 3 showcases of the islets'
+// rarities in the expeditions hall (HEY-160): every islet species has a place.
 // Every exhibit uses common, reproducible species (rarity <= 2), so finishing an
 // exhibit (all its species donated) never depends on rare random finds.
 {
   entries: [
-    // --- Hall 1: Зал экспедиций (6 exhibits) ---
+    // --- Hall 1: Зал экспедиций (6 exhibits and 3 of rarities) ---
     {
       id: 'museum:exhibit_caves_tide',
       hallId: 'museum:hall_expeditions',
@@ -57,6 +58,37 @@
       curatorText: 'Маленькие хранители влажных камней и листьев у родника.',
       speciesIds: ['expeditions:moss_snail', 'collection:ladybug'],
       reward: { bells: 150 },
+    },
+    // the islets' rarities: one showcase per islet, by the way out (rare: their species may be rare)
+    {
+      id: 'museum:exhibit_caves_rare',
+      hallId: 'museum:hall_expeditions',
+      slotIndex: 6,
+      rare: true,
+      title: 'Редкости пещер',
+      curatorText: 'Те, кого в пещерах видели лишь немногие: слепая рыбка из тёмной воды и улитка, что светит путникам.',
+      speciesIds: ['expeditions:cave_blindfish', 'expeditions:glow_snail'],
+      reward: { bells: 500 },
+    },
+    {
+      id: 'museum:exhibit_cape_rare',
+      hallId: 'museum:hall_expeditions',
+      slotIndex: 7,
+      rare: true,
+      title: 'Редкости мыса',
+      curatorText: 'Камбала, что прячется в тумане, и муравей, который любит соль больше сахара.',
+      speciesIds: ['expeditions:fog_flounder', 'expeditions:salt_ant'],
+      reward: { bells: 500 },
+    },
+    {
+      id: 'museum:exhibit_spring_rare',
+      hallId: 'museum:hall_expeditions',
+      slotIndex: 8,
+      rare: true,
+      title: 'Редкости родника',
+      curatorText: 'Карп с фонариком и два жука цвета неба и листвы — у родника их встретит только терпеливый.',
+      speciesIds: ['expeditions:lantern_carp', 'expeditions:azure_ladybug', 'expeditions:emerald_chafer'],
+      reward: { bells: 750 },
     },
 
     // --- Hall 2: Зал памяти острова (6 exhibits) ---

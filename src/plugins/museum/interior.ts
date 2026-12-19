@@ -107,6 +107,9 @@ export const HallConfig = z
     waterOpacity: z.number().min(0).max(1).default(0.32).meta({ label: 'water opacity', step: 0.01 }),
     swimSpeed: z.number().min(0).max(3).default(0.6).meta({ label: 'exhibit swim', step: 0.05 }),
     curatorScale: z.number().min(0.3).max(3).default(1.25).meta({ label: 'curator scale', step: 0.05 }),
+    /** Species with these tags are shown in a hall of their own (the islets' ones, in the expeditions
+     * hall): the main hall's rows leave them out, so its places go to the island's species. */
+    elsewhere: z.array(z.string()).default(['#expeditions:islet']),
   })
   .prefault({})
 type HallConfig = z.infer<typeof HallConfig>
@@ -329,7 +332,13 @@ export function setupHall(
   let dirty = true
   let built = 0 // bumps on each rebuild: async model fits from an older rebuild are dropped
 
-  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil' | 'mineral') => catalog().all(kind)
+  /** The main hall's species of a kind, in slot order: those shown in a hall of their own left out. */
+  const slotSpecies = (kind: 'fish' | 'bug' | 'fossil' | 'mineral') => {
+    const away = cfg.elsewhere.map((t) => t.replace(/^#/, ''))
+    return catalog()
+      .all(kind)
+      .filter((s) => !s.tags?.some((t) => away.includes(t.replace(/^#/, ''))))
+  }
   const fitModel = (id: string, fit: number, parent: Obj, at: { x: number; y: number; z: number }, rotY: number, gen: number): Obj => {
     const holder = new T.Group()
     holder.position.set(at.x, at.y, at.z)

@@ -27,6 +27,26 @@ describe('museum hall plan', () => {
     expect(plan.slots.fossil.length).toBeGreaterThanOrEqual(count('fossil'))
   })
 
+  it('every species that can be donated has a place: the island’s in the main hall, the islets’ in their showcases (HEY-160)', () => {
+    const read = (path: string) =>
+      (JSON5.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { entries: Array<{ id: string; kind: string; tags?: string[] }> }).entries
+    const all = ['collection', 'expeditions', 'minerals'].flatMap((d) => read(`../content/${d}/collection.species.json5`))
+    // the islets' species are tagged: the main hall leaves them out (museum config `hall.elsewhere`)
+    const islets = all.filter((s) => s.tags?.includes('expeditions:islet'))
+    const island = all.filter((s) => !islets.includes(s))
+    const plan = parseHall(hall.rows)
+    for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const)
+      expect(plan.slots[kind].length, kind).toBeGreaterThanOrEqual(island.filter((s) => s.kind === kind).length)
+    const exhibits = (
+      JSON5.parse(readFileSync(new URL('../content/museum/museum.exhibits.json5', import.meta.url), 'utf8')) as {
+        entries: Array<{ hallId: string; speciesIds: string[] }>
+      }
+    ).entries
+    const shown = new Set(exhibits.filter((e) => e.hallId === 'museum:hall_expeditions').flatMap((e) => e.speciesIds))
+    expect(islets.length).toBeGreaterThan(0)
+    expect(islets.filter((s) => !shown.has(s.id)).map((s) => s.id)).toEqual([])
+  })
+
   it('finds the entrance, doors, desk and blocked cells', () => {
     const plan = parseHall(hall.rows)
     expect(plan.spawn).toEqual({ x: 12, z: 20.5 })
@@ -223,11 +243,12 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   ]
   const speciesById = new Map(allSpecies.map((s) => [s.id, s]))
 
-  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits and 12 thematic exhibit slots', () => {
+  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits, 12 thematic exhibit slots and 3 of rarities', () => {
     expect(EXTRA_HALLS.length).toBe(2)
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
-    expect(exhibits.length).toBe(12)
-    expect(new Set(exhibits.map((e) => e.id)).size).toBe(12)
+    expect(exhibits.filter((e) => !e.rare).length).toBe(12)
+    expect(exhibits.filter((e) => e.rare).length).toBe(3) // the islets' rarities (HEY-160)
+    expect(new Set(exhibits.map((e) => e.id)).size).toBe(15)
 
     for (const hall of EXTRA_HALLS) {
       const def = layoutFile.entries.find((e) => e.id === hall.id)
@@ -239,7 +260,9 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
       expect(plan.blocked.has(`${Math.floor(plan.spawn.x)},${Math.floor(plan.spawn.z)}`)).toBe(false)
 
       const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
-      expect(hallExhibits.length).toBe(6)
+      // 6 thematic exhibits per hall; the expedition hall adds 3 rarity showcases
+      expect(hallExhibits.filter((e) => !e.rare).length).toBe(6)
+      expect(hallExhibits.filter((e) => e.rare).length).toBe(hall.id === 'museum:hall_expeditions' ? 3 : 0)
       // a showcase per exhibit, a cell per species
       expect(plan.showcases.length).toBe(hallExhibits.length)
       for (const e of hallExhibits) expect(plan.showcases[e.slotIndex]?.length, e.id).toBe(e.speciesIds.length)
@@ -257,18 +280,18 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
     }
   })
 
-  it('ensures every exhibit can be completed with common reproducible species (rarity <= 2) and claims rewards once', () => {
+  it('ensures every exhibit but a showcase of rarities can be completed with common species (rarity <= 2) and claims rewards once', () => {
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
     let donated = new Set<string>()
     const state = freshExhibitState()
 
     for (const ex of exhibits) {
       donated = new Set() // (a species may be in two exhibits)
-      // Every species in the exhibit exists and is common (rarity <= 2)
+      // Every species in the exhibit exists and is common (rarity <= 2), but in a showcase of rarities
       for (const sid of ex.speciesIds) {
         const s = speciesById.get(sid)
         expect(s).toBeDefined()
-        expect(s!.rarity ?? 1).toBeLessThanOrEqual(2)
+        if (!ex.rare) expect(s!.rarity ?? 1, `${ex.id} ${sid}`).toBeLessThanOrEqual(2)
       }
       // Each gift goes on show beside the others; the last one completes the exhibit
       ex.speciesIds.forEach((sid, i) => {
@@ -437,5 +460,16 @@ describe('museum keepsakes', async () => {
     const again = loadKeepsakes(JSON.parse(JSON.stringify(state)))
     expect(claimKeepsake(again, k, true, give, 3)).toBe('had')
     expect(given).toBe(1)
+  })
+
+  it('opens a hall keepsake on the thematic exhibits alone, not waiting for the rarity showcases', async () => {
+    const { isHallDone, ThematicExhibitSchema } = await import('../src/plugins/museum/exhibits')
+    const inHall = read<unknown>('museum.exhibits')
+      .map((e) => ThematicExhibitSchema.parse(e))
+      .filter((e) => e.hallId === 'museum:hall_expeditions')
+    expect(inHall.some((e) => e.rare)).toBe(true)
+    expect(isHallDone(inHall, (id) => !inHall.find((e) => e.id === id)!.rare)).toBe(true)
+    expect(isHallDone(inHall, (id) => id !== inHall.find((e) => !e.rare)!.id)).toBe(false)
+    expect(isHallDone([], () => true)).toBe(false)
   })
 })

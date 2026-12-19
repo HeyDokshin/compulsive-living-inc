@@ -22,6 +22,7 @@ import {
   EXTRA_HALLS,
   freshExhibitState,
   isExhibitComplete,
+  isHallDone,
   loadExhibitState,
   ThematicExhibitSchema,
   type ExhibitRewardState,
@@ -218,12 +219,11 @@ export default definePlugin({
       hall.refresh()
       for (const step of completed) api.events.emit('museum:research_step', { stepId: step.id, artifactId: step.artifactId })
     }
-    /** Is a keepsake's goal reached: every exhibit of the hall, or the whole chain? */
+    /** Is a keepsake's goal reached: the whole hall (see `isHallDone`), or the whole chain? */
     const isGoalDone = (goal: string) => {
       const chain = researchReg.get(goal)
       if (chain) return isChainComplete(researchState, chain)
-      const inHall = allExhibits(goal)
-      return inHall.length > 0 && inHall.every((e) => isExhibitDone(e.id))
+      return isHallDone(allExhibits(goal), isExhibitDone)
     }
     const claimKeep = (actor: Entity, k: KeepsakeDef) => {
       if (!api.registry('items').has(k.item)) return 'locked'
