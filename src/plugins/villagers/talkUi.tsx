@@ -2,7 +2,7 @@
  * A conversation with a villager: chat, their question of the day (three answers), gifts, requests,
  * the talk about moving away, and whatever other plugins add (`villagers:choices`: their story).
  */
-import { hash01, pickDaily, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import { t, hash01, pickDaily, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
 import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
 import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
 
@@ -49,14 +49,14 @@ export function Talk(props: Props) {
   /** Their words with the names filled in. */
   const tell = (line: string, extra: Record<string, string | number> = {}) => {
     if (!v || !r) return '…'
-    return fill(line, {
-      name: v.name,
-      phrase: v.phrase,
-      animal: v.animal,
-      player: api.session.player || cfg.playerName,
+    return fill(t(line), {
+      name: t(v.name),
+      phrase: t(v.phrase),
+      animal: t(v.animal),
+      player: api.session.player || t(cfg.playerName),
       ...endings(v.she),
       hearts: hearts(r.points),
-      ...extra,
+      ...Object.fromEntries(Object.entries(extra).map(([key, value]) => [key, typeof value === 'string' ? t(value) : value])),
     })
   }
   const add = (n: number) => {
@@ -88,7 +88,7 @@ export function Talk(props: Props) {
   /** What they give for what they asked: said before, so it's clear what it's for. */
   const rewardText = (q: RequestDef) =>
     [
-      q.reward.item && `${items.get(q.reward.item)?.name ?? q.reward.item}${(q.reward.count ?? 1) > 1 ? ` ×${q.reward.count}` : ''}`,
+      q.reward.item && `${t(items.get(q.reward.item)?.name ?? q.reward.item)}${(q.reward.count ?? 1) > 1 ? ` ×${q.reward.count}` : ''}`,
       q.reward.bells && `${q.reward.bells.toLocaleString('ru-RU')} 🪙`,
     ]
       .filter(Boolean)
@@ -215,7 +215,7 @@ export function Talk(props: Props) {
     r.request = { id: wish.id, label: wish.label }
     r.requestDay = today
     props.touch()
-    setText(`${tell(wish.text)} (За это: ${rewardText(wish)})`)
+    setText(`${tell(wish.text)} (${t('За это')}: ${rewardText(wish)})`)
   }
 
   const gifts = [
@@ -226,7 +226,7 @@ export function Talk(props: Props) {
   return (
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue
-        speaker={`${v.name} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${cfg.levels[h]}`}
+        speaker={`${t(v.name)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)} · ${t(cfg.levels[h] ?? '')}`}
         text={text}
         typeSpeed={pers?.speed ?? 0.028}
         onBlip={(i, s) => voiceBlip(api, pers?.voice ?? 320, i, s)}
@@ -236,7 +236,7 @@ export function Talk(props: Props) {
         {mode === 'gift' && (
           <ui.Grid columns={8}>
             {gifts.map((id) => (
-              <ui.ItemSlot key={id} icon={api.ui.itemIcon(id)} title={items.get(id)?.name} count={inv.count(actor, id)} onClick={() => give(id)} />
+              <ui.ItemSlot key={id} icon={api.ui.itemIcon(id)} title={t(items.get(id)?.name ?? id)} count={inv.count(actor, id)} onClick={() => give(id)} />
             ))}
           </ui.Grid>
         )}
@@ -251,16 +251,16 @@ export function Talk(props: Props) {
               : leaving
                 ? [
                     [
-                      'Оставайся!',
+                      t('Оставайся!'),
                       () => {
                         r.leaving = -1
                         add(10)
                         setText(say('stay'))
                       },
                     ],
-                    ['Решать тебе, я пойму', () => setText(say('leaving_think'))],
+                    [t('Решать тебе, я пойму'), () => setText(say('leaving_think'))],
                     [
-                      'Удачи на новом месте',
+                      t('Удачи на новом месте'),
                       () => {
                         r.leaving = today + 1
                         props.touch()
@@ -269,12 +269,12 @@ export function Talk(props: Props) {
                     ],
                   ]
                 : [
-                    mode === 'gift' ? ['Назад', () => setMode('talk')] : ['Поболтать', chat],
+                    mode === 'gift' ? [t('Назад'), () => setMode('talk')] : [t('Поболтать'), chat],
                     ...(mode === 'talk' ? api.hooks.run('villagers:choices', [], { id: v.id, npc }) : []),
-                    mode === 'talk' && !!wanted && inv.count(actor, wanted.item) >= wanted.count && [`Отдать ${wanted.label}`, bring],
-                    mode === 'talk' && gifts.length > 0 && ['Подарить', () => setMode('gift')],
-                    mode === 'talk' && [req ? 'Что принести?' : 'Помочь чем-нибудь?', ask],
-                    ['Пока!', () => api.ui.close()],
+                    mode === 'talk' && !!wanted && inv.count(actor, wanted.item) >= wanted.count && [`${t('Отдать')} ${t(wanted.label)}`, bring],
+                    mode === 'talk' && gifts.length > 0 && [t('Подарить'), () => setMode('gift')],
+                    mode === 'talk' && [req ? t('Что принести?') : t('Помочь чем-нибудь?'), ask],
+                    [t('Пока!'), () => api.ui.close()],
                   ]
           }
         />

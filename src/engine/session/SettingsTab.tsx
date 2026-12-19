@@ -129,16 +129,16 @@ export function SettingsTab({ game }: { game: Game }) {
             const hint = typeof o.hint === 'function' ? o.hint() : o.hint
             return (
               <div key={o.id}>
-                <Row label={o.label}>
+                <Row label={t(o.label)}>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {o.choices.map(([v, label]) => (
                       <Button key={label} secondary={v !== value} onClick={() => set({ options: { ...s.options, [o.id]: v } })}>
-                        {label}
+                        {t(label)}
                       </Button>
                     ))}
                   </div>
                 </Row>
-                {hint && <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{hint}</div>}
+                {hint && <div style={{ color: 'var(--ui-text-soft)', fontSize: '12px', lineHeight: 1.45 }}>{t(hint)}</div>}
               </div>
             )
           })}

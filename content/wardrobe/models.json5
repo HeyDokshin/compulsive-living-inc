@@ -786,6 +786,7 @@
   // 1. Striped postman knit scarf with hanging chest tail (Fox in Concept 07!)
   {
     id: 'wardrobe:neck_scarf_striped',
+    pivot: [3, 3.92, 2.15],
     palette: { k: '#b8322c', c: '#f6eedc' },
     sdf: {
       res: 2.3,
@@ -807,6 +808,7 @@
   // 2. Plump solid wool wrap scarf (Kid 4 in Concept 09, Penguin, Deer)
   {
     id: 'wardrobe:neck_scarf_cozy',
+    pivot: [3, 3.92, 2.15],
     palette: { k: '#e58872' },
     sdf: {
       res: 2.2,

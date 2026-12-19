@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { SkinnedLibrary } from '../src/engine/models/SkinnedLibrary'
 
 /** A library whose files arrive when the test says so. */
-function library() {
+function library(attachment?: unknown) {
   const arrive: Array<() => void> = []
-  const lib = new SkinnedLibrary({ get: () => ({ skinned: {} }) } as never)
+  const lib = new SkinnedLibrary({ get: () => ({ skinned: { attachment } }) } as never)
   const template = () => {
     const scene = new Group()
-    scene.add(new Mesh())
+    const joint = new Group()
+    joint.name = 'joint'
+    joint.position.y = 1
+    joint.rotation.x = Math.PI / 2
+    scene.add(new Mesh(), joint)
     const none = { hold: [], grab: [], breath: [], lean: [], pitch: [], glance: [], sway: [] }
     return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), ...none }
   }
@@ -50,4 +54,19 @@ describe('skinned characters', () => {
     expect(arrive).toHaveLength(2)
     expect(meshes(gone) + meshes(late)).toBe(0)
   })
+})
+
+it('attaches clothing to one clone in bind space and follows its bone', async () => {
+  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1] })
+  const wrap = new Group()
+  const dressed = lib.create('a:b', (slot) => (slot === 'wrap' ? wrap : undefined))
+  const plain = lib.create('a:b')
+  arrive[0]!()
+  await settle()
+  const joint = dressed.getObjectByName('joint')!
+  expect(wrap.parent).toBe(joint)
+  expect(plain.getObjectByName('joint')!.children).toHaveLength(0)
+  joint.position.y += 1
+  dressed.updateMatrixWorld()
+  expect(wrap.matrixWorld.elements[13]).toBeCloseTo(3)
 })

@@ -48,6 +48,7 @@ const PUBLIC = [
   'useSignal',
   'useState',
   'voiceBlip',
+  'voiceLine',
   'z',
 ]
 

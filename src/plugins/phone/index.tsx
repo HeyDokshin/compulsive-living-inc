@@ -8,9 +8,29 @@
  * screen was looked at. An app can also show only while something waits in it (`waiting`), with the number on
  * its tile: that is how missed balloon gifts and bottles are collected without the console.
  */
-import { definePlugin, signal, ui, z, type RegistryEntry } from '@sdk'
+import { registerStrings, definePlugin, t, signal, ui, z, type RegistryEntry } from '@sdk'
 import { Phone, useStyle, type Screen } from './phone'
 import phoneArt from './assets/phone.png'
+
+registerStrings('en', {
+  Телефон: 'Phone',
+  Карта: 'Map',
+  Вехи: 'Milestones',
+  Задания: 'Tasks',
+  Атлас: 'Atlas',
+  Энциклопедия: 'Encyclopaedia',
+  'Цены дня': 'Daily prices',
+  Гардероб: 'Wardrobe',
+  Эмоции: 'Emotes',
+  Меню: 'Menu',
+  'новых уведомлений': 'unread notifications',
+  Уведомления: 'Notifications',
+  'Пока тихо. Письма, задания и достижения будут приходить сюда.': 'All quiet. Letters, tasks and achievements will appear here.',
+  сейчас: 'now',
+  мин: 'min',
+  ч: 'h',
+  д: 'd',
+})
 
 export interface PhoneApp extends RegistryEntry {
   name: string
@@ -69,7 +89,9 @@ export default definePlugin({
     api.ui.window({
       id: WINDOW,
       key,
-      title: 'Телефон',
+      get title() {
+        return t('Телефон')
+      },
       bare: true,
       align: 'left',
       backdrop: 'clear',
@@ -89,7 +111,13 @@ export default definePlugin({
     // the phone itself, leaning in the top left corner in a glass frame
     api.ui.slot(
       'hud.topLeft',
-      () => <PhoneButton title={`Телефон (${api.input.keyLabel('phone:open')})`} unread={api.ui.notices.value.filter((n) => !n.read).length} onClick={open} />,
+      () => (
+        <PhoneButton
+          title={`${t('Телефон')} (${api.input.keyLabel('phone:open')})`}
+          unread={api.ui.notices.value.filter((n) => !n.read).length}
+          onClick={open}
+        />
+      ),
       { order: 0 },
     )
   },
@@ -97,7 +125,7 @@ export default definePlugin({
 
 function PhoneButton({ title, unread, onClick }: { title: string; unread: number; onClick: () => void }) {
   const glass = ui.useGlass()
-  const label = unread ? `${title}: новых уведомлений — ${unread}` : title
+  const label = unread ? `${title}: ${t('новых уведомлений')} — ${unread}` : title
   return (
     <button type="button" class="cl-phone-button" title={label} aria-label={label} data-unread={unread || undefined} onClick={onClick}>
       <span class="cl-phonebtn-body cl-lg" ref={glass}>

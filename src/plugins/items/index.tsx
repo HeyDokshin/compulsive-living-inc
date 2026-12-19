@@ -7,10 +7,25 @@
  * - the held item appears in the character's hand
  * - shells washed up on beaches
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Signal } from '@sdk'
+import { registerStrings, t as tr, definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Signal } from '@sdk'
 import { addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
+
+registerStrings('en', {
+  'Новое в карманах': 'New in your pockets',
+  Подобрать: 'Pick up',
+  Карманы: 'Pockets',
+  'Нажмите на предмет, чтобы выбрать; на другую ячейку — чтобы переложить. Правый клик — взять в руки.':
+    'Click an item to select it, then another slot to move it. Right-click to hold.',
+  'Коснитесь предмета, чтобы выбрать; другой ячейки — чтобы переложить.': 'Tap an item to select it, then tap another slot to move it.',
+  'B — выбрать, на другой ячейке — переложить. X — взять в руки.': 'Press B to select, then B on another slot to move. Press X to hold.',
+  Выбросить: 'Drop',
+  'Убрать из рук': 'Put away',
+  'В руки': 'Hold',
+  'Карманы полны': 'Your pockets are full',
+  'Здесь ничего не положить': 'You can’t put anything here',
+})
 
 export type { Inventory, Stack } from './inventory'
 
@@ -125,7 +140,7 @@ export default definePlugin({
     api.events.on('session:started', () => void version.value++)
     api.events.on('entity:spawned', ({ entity }) => entity.inventory && void version.value++)
     const maxStack = (id: string) => items.get(id)?.stack ?? 10
-    const nameOf = (id: string) => items.get(id)?.name ?? id
+    const nameOf = (id: string) => tr(items.get(id)?.name ?? id)
 
     api.components.define(
       'inventory',
@@ -161,7 +176,7 @@ export default definePlugin({
         if (kitGiven.has(k.id) || !items.has(k.id)) continue
         if (service.count(owner, k.id) === 0) {
           if (service.add(owner, k.id, k.count, { quiet: true }) === k.count) continue // no room: next time
-          void api.ui.itemIcon(k.id).then((icon) => api.ui.toast(`Новое в карманах: ${nameOf(k.id)}`, { icon }))
+          void api.ui.itemIcon(k.id).then((icon) => api.ui.toast(`${tr('Новое в карманах')}: ${nameOf(k.id)}`, { icon }))
         }
         kitGiven.add(k.id)
       }
@@ -260,7 +275,7 @@ export default definePlugin({
         }
         // nowhere to put it down (weeds underfoot too): it stays in the pockets
         if (api.hooks.run('place:blocked', false, { x, y: Math.floor(y), z })) {
-          api.ui.toast('Здесь ничего не положить')
+          api.ui.toast(tr('Здесь ничего не положить'))
           return null
         }
         const taken = takeFromSlot(inv, slot, count ?? s.count)!
@@ -296,13 +311,13 @@ export default definePlugin({
       anim: 'pickup',
       sound: 'core:pickup',
       particles: 'core:sparkle',
-      label: (ctx) => `Подобрать: ${nameOf(ctx.target!.item!.id)}`,
+      label: (ctx) => `${tr('Подобрать')}: ${nameOf(ctx.target!.item!.id)}`,
       run: (ctx) => {
         const target = ctx.target!
         const it = target.item!
         const left = service.add(ctx.actor, it.id, it.count, { moved: it.dropped })
         if (left === it.count) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(tr('Карманы полны'))
           return false
         }
         if (left > 0) it.count = left
@@ -346,7 +361,9 @@ export default definePlugin({
     api.ui.window({
       id: 'items:pockets',
       key: pocketsKey,
-      title: 'Карманы',
+      get title() {
+        return tr('Карманы')
+      },
       component: () => <Pockets api={api} service={service} owner={owner} selected={selected} />,
     })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
@@ -356,7 +373,12 @@ export default definePlugin({
       // (a gamepad has a button of its own for it)
       () =>
         api.input.device.value === 'gamepad' ? null : (
-          <ui.DockButton title={`Карманы (${api.input.keyLabel('items:pockets')})`} extra place="pockets" onClick={() => api.ui.toggle('items:pockets')}>
+          <ui.DockButton
+            title={`${tr('Карманы')} (${api.input.keyLabel('items:pockets')})`}
+            extra
+            place="pockets"
+            onClick={() => api.ui.toggle('items:pockets')}
+          >
             <img class="cl-icon cl-icon-lg" src={grid} width={32} height={32} alt="" />
             <img class="cl-icon cl-icon-sm" src={gridSmall} width={24} height={24} alt="" />
           </ui.DockButton>
@@ -550,7 +572,7 @@ function HeldHud({ api, service, owner }: Props) {
   const a = owner()
   const id = a ? service.held(a) : null
   if (!id || api.registry('items').isTagged(id, '#core:tools')) return null
-  const name = api.registry('items').get(id)?.name ?? id
+  const name = tr(api.registry('items').get(id)?.name ?? id)
   return (
     <ui.Pill title={name}>
       <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} />
@@ -575,7 +597,7 @@ function DockTools({ api, service, owner }: Props) {
           <ui.DockButton
             key={i}
             kind="tool"
-            title={items.get(s.id)?.name ?? s.id}
+            title={tr(items.get(s.id)?.name ?? s.id)}
             selected={inv.equipped === i}
             onClick={() => service.equip(a, inv.equipped === i ? null : i)}
           >
@@ -622,7 +644,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
               key={i}
               icon={s ? api.ui.itemIcon(s.id) : undefined}
               count={s?.count}
-              title={s ? items.get(s.id)?.name : undefined}
+              title={s ? tr(items.get(s.id)?.name ?? s.id) : undefined}
               selected={sel === i}
               equipped={inv.equipped === i}
               onClick={() => click(i)}
@@ -636,10 +658,10 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
           <>
             <div>
               <div style={{ fontWeight: 800, fontSize: '16px' }}>
-                {def.name}
+                {tr(def.name)}
                 {selStack.count > 1 ? ` ×${selStack.count}` : ''}
               </div>
-              <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{def.description ?? ' '}</div>
+              <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{tr(def.description ?? ' ')}</div>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {api
@@ -657,7 +679,9 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
                     {x.label()}
                   </ui.Button>
                 ))}
-              <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>{inv.equipped === sel ? 'Убрать из рук' : 'В руки'}</ui.Button>
+              <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>
+                {inv.equipped === sel ? tr('Убрать из рук') : tr('В руки')}
+              </ui.Button>
               <ui.Button
                 secondary
                 onClick={() => {
@@ -666,17 +690,17 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
                   api.ui.close()
                 }}
               >
-                Выбросить
+                {tr('Выбросить')}
               </ui.Button>
             </div>
           </>
         ) : (
           <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>
             {api.input.device.value === 'gamepad'
-              ? 'B — выбрать, на другой ячейке — переложить. X — взять в руки.'
+              ? tr('B — выбрать, на другой ячейке — переложить. X — взять в руки.')
               : api.input.device.value === 'touch'
-                ? 'Коснитесь предмета, чтобы выбрать; другой ячейки — чтобы переложить.'
-                : 'Нажмите на предмет, чтобы выбрать; на другую ячейку — чтобы переложить. Правый клик — взять в руки.'}
+                ? tr('Коснитесь предмета, чтобы выбрать; другой ячейки — чтобы переложить.')
+                : tr('Нажмите на предмет, чтобы выбрать; на другую ячейку — чтобы переложить. Правый клик — взять в руки.')}
           </div>
         )}
       </div>

@@ -1,0 +1,251 @@
+import { expect, it, vi } from 'vitest'
+import JSON5 from 'json5'
+import type { ZodType } from 'zod'
+import { EventBus } from '../src/engine/events/EventBus'
+import { Hooks } from '../src/engine/events/Hooks'
+import { Registry } from '../src/engine/registry/Registry'
+import type { GameEvents, GameHooks } from '../src/engine/types'
+import type { PluginApi } from '../src/sdk'
+import villagers from '../src/plugins/villagers'
+import stories from '../src/plugins/stories'
+
+const data = import.meta.glob<string>('../content/{stories,villagers}/*.json5', { query: '?raw', import: 'default', eager: true })
+const id = 'villagers:ponchik'
+const arc = 'stories:ponchik'
+const stub: never = new Proxy(function () {}, { get: (_, key) => (key === Symbol.iterator ? () => [][Symbol.iterator]() : stub), apply: () => stub }) as never
+interface Save<T> {
+  save(): T
+  load(d: unknown): void
+  migrate(d: unknown): T
+}
+type People = {
+  residents: Record<string, { points: number; level: number; today: { day: number; mood: string; outfit?: string } }>
+  past: Record<string, unknown>
+}
+type Progress = {
+  arcs: Record<string, { started: boolean; done: number; ending?: string; answers: Record<string, string>; progress: number[] }>
+  goals: Record<string, Record<number, { x: number; z: number }>>
+}
+
+function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
+  const send = vi.fn(),
+    learn = vi.fn(() => true),
+    remove = vi.fn()
+  const slots: Array<{ id: string; count: number }> = []
+  const actor = { transform: { x: 15, y: 3, z: 15 } }
+  let visit: ((ctx: { dt: number }) => void) | undefined
+  const walkTo = (goal: { x: number; z: number }) => {
+    actor.transform.x = goal.x + 0.5
+    actor.transform.z = goal.z + 0.5
+    visit!({ dt: 1 })
+  }
+  const hooks = new Hooks<GameHooks>(),
+    events = new EventBus<GameEvents>()
+  const regs = new Map<string, Registry<{ id: string }>>()
+  const registry = (key: string, schema?: ZodType<{ id: string }>) => {
+    if (!regs.has(key)) regs.set(key, new Registry(key, schema))
+    return regs.get(key)!.view('test', () => {})
+  }
+  const add = vi.fn(),
+    claims = new Set<string>()
+  const services = new Map<string, unknown>([
+    ['economy:wallet', { add }],
+    ['items:inventory', { of: () => ({ slots }), add: vi.fn(() => 0), remove }],
+    [
+      'scenes:play',
+      {
+        play: async (_scene: string, opts: { actions: Record<string, () => void> }) => {
+          if (reply) opts.actions['fit:' + reply]!()
+        },
+      },
+    ],
+    ['mail:box', { send }],
+    ['crafting:book', { learn }],
+  ])
+  const saves: unknown[] = []
+  const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
+  const own: Record<string, unknown> = {
+    save,
+    session: { player: 'Test' },
+    hooks,
+    events,
+    registry,
+    createRegistry: registry,
+    config: { define: (schema: ZodType) => schema.parse({ leaveChance: 0 }) },
+    services: {
+      get: (name: string) => services.get(name),
+      has: (name: string) => services.has(name),
+      provide: (key: string, value: unknown) => services.set(key, value),
+    },
+    time: { dayIndex: 7, claim: (key: string) => !claims.has(key) && !!claims.add(key) },
+    world: { sizeX: 30, sizeZ: 30, seed: 24, surfaceY: () => 3, getBlock: () => 'core:grass' },
+    engineConfig: { placement: { edge: 0 } },
+    systems: {
+      add: (s: { id: string; run: typeof visit }) => {
+        if (s.id === 'visits') visit = s.run
+      },
+    },
+    placement: {
+      mark: vi.fn(),
+      clear: vi.fn(),
+      relax: realSites ? (attempt: (fits: () => number) => unknown) => attempt(() => 3) : () => ({ x: 4, z: 5, y: 3 }),
+      find: () => ({ x: 4, z: 7, y: 3 }),
+    },
+    entities: { world: { with: (key: string) => (key === 'player' ? [actor] : []) }, spawn: (x: unknown) => x },
+  }
+  const api = new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : stub) }) as unknown as PluginApi
+  villagers.setup!(api)
+  stories.setup!(api)
+  for (const [path, raw] of Object.entries(data)) {
+    const key = path.split('/').pop()!.replace('.json5', '').replace('.', ':')
+    if (!regs.has(key) && key !== 'models') continue
+    const parsed = JSON5.parse(raw)
+    for (const row of Array.isArray(parsed) ? parsed : parsed.entries) registry(key).register(row)
+  }
+  const people = saves[0] as Save<People>,
+    story = saves[1] as Save<Progress>
+  const enter = () => events.emit('session:started', { loaded: save.hasData, slot: 'test' })
+  const choices = (who = id) => hooks.run('villagers:choices', [], { id: who, npc: {} as never })
+  const choose = async (who = id) => {
+    choices(who)[0]![1]()
+    await new Promise((resolve) => setTimeout(resolve))
+  }
+  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove }
+}
+
+it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
+  const { people, enter, hooks } = island()
+  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  enter()
+  const state = JSON.parse(JSON.stringify(people.save()))
+  expect(state.past).toEqual({})
+  expect(state.residents[id].points).toBe(42)
+  expect(state.residents[id].level).toBeDefined()
+  expect(state.residents[id].today.day).toBe(7)
+  state.residents[id].today.mood = 'villagers:calm'
+  state.residents[id].today.outfit = 'villagers:outfit_moss'
+  people.load(state)
+  enter()
+  expect(people.save().residents[id]!.today).toEqual({ day: 7, mood: 'villagers:calm', outfit: 'villagers:outfit_moss' })
+  expect(hooks.run('villagers:mayWake', false, { id })).toBe(true)
+  expect(hooks.run('villagers:mayLeave', true, { id })).toBe(false)
+})
+
+it('counts a skipped scene as neutral, restores progress and pays only once across a replay', async () => {
+  const { people, story, choose, add } = island()
+  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  await choose()
+  const saved = JSON.parse(JSON.stringify(story.save()))
+  expect(saved.arcs[arc].answers[arc + '_1']).toBe('neutral')
+  expect(people.save().residents[id]!.points).toBe(43)
+  saved.arcs[arc].progress = [1]
+  for (let i = 0; i < 2; i++) {
+    story.load(structuredClone(saved))
+    expect(story.save().arcs[arc]!.started).toBe(true)
+    await choose()
+    expect(story.save().arcs[arc]!.done).toBe(1)
+  }
+  expect(add).toHaveBeenCalledExactlyOnceWith(600)
+})
+
+it('starts with a mix of neighbours and still admits every story neighbour beyond eight', () => {
+  const { save, enter, people, hooks, events } = island()
+  save.hasData = false
+  enter()
+  const first = hooks.run('villagers:first', [], {} as never)
+  const starters = Object.keys(people.save().residents)
+  expect(starters.filter((k) => first.includes(k))).toHaveLength(2)
+  expect(starters).toHaveLength(3)
+  for (let dayIndex = 10; dayIndex <= 100; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  expect(Object.keys(people.save().residents)).toEqual(expect.arrayContaining(first))
+})
+
+it('adds destinations to an old finale without replacing an existing marker or answer', () => {
+  const { story, enter } = island(true)
+  story.load({ arcs: { [arc]: { done: 2, started: true, answers: { [arc + '_3']: 'bad' } } }, goals: { [arc]: { 2: { x: 8, z: 9 } } } })
+  enter()
+  expect(story.save().goals[arc]).toMatchObject({ 2: { x: 8, z: 9 }, 3: { fallback: true } })
+  expect(story.save().arcs[arc]!.answers[arc + '_3']).toBe('bad')
+})
+
+it('keeps the bond after moving out and back in', () => {
+  const { people, events } = island()
+  people.load(people.migrate({ residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
+  events.emit('time:day', { dayIndex: 8, catchUp: true } as never)
+  expect(people.save().past[id]).toMatchObject({ points: 42 })
+  expect(people.save().residents[id]).toBeUndefined()
+  for (let dayIndex = 30; dayIndex <= 110; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  expect(people.save().residents[id]!.points).toBe(42)
+})
+
+it('requires a separate visit for each ending even on an island without groves, rivers or flowers', async () => {
+  const { story, enter, choose, hooks, walkTo } = island(true)
+  const residents = hooks.run('villagers:first', [], {} as never)
+  expect(residents).toHaveLength(8)
+  for (const who of residents) {
+    const key = who.replace('villagers:', 'stories:')
+    for (const ending of ['a', 'b']) {
+      story.load({ arcs: { [key]: { done: 2, started: true } } })
+      enter()
+      const goals = story.save().goals[key]!
+      expect(Object.keys(goals), key).toEqual(['2', '3'])
+      const index = ending === 'a' ? 2 : 3
+      walkTo(goals[index]!)
+      const saved = JSON.parse(JSON.stringify(story.save()))
+      expect(saved.arcs[key].progress[index]).toBe(1)
+      expect(saved.arcs[key].progress[5 - index] ?? 0).toBe(0)
+      story.load(saved)
+      enter()
+      expect(story.save().goals[key]).toEqual(goals)
+      await choose(who)
+      expect(story.save().arcs[key], key).toMatchObject({ done: 3, ending })
+      expect(hooks.run('villagers:mayLeave', true, { id: who })).toBe(true)
+    }
+  }
+})
+
+it('completes all 24 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
+  const { people, story, enter, choose, walkTo, hooks, events, learn, send } = island(true, 'bad')
+  const ids = hooks.run('villagers:first', [], {} as never)
+  people.load(people.migrate({ residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
+  for (const who of ids) {
+    const key = who.replace('villagers:', 'stories:')
+    for (let n = 1; n <= 3; n++) {
+      await choose(who)
+      const progress = JSON.parse(JSON.stringify(story.save()))
+      const residents = JSON.parse(JSON.stringify(people.save()))
+      people.load(residents)
+      story.load(progress)
+      enter()
+      expect(people.save().residents[who]!.points).toBe(12 - n * 3)
+      expect(story.save().arcs[key]!.answers[key + '_' + n]).toBe('bad')
+      const goal = Object.values(story.save().goals[key]!)[0]
+      if (goal) walkTo(goal)
+      else for (let i = 0; i < 3; i++) events.emit('interaction:performed', { id: 'nature:shake', ctx: { actor: { player: true } } } as never)
+      await choose(who)
+      expect(story.save().arcs[key]!.done, key).toBe(n)
+    }
+  }
+  expect(send).toHaveBeenCalledTimes(24)
+  expect(new Set(learn.mock.calls.map((call) => call.at(0))).size).toBe(8)
+})
+
+it('does not offer to spend materials when a visit already earned that ending', async () => {
+  const { story, choose, choices, slots, remove } = island()
+  slots.push({ id: 'core:stick', count: 4 })
+  story.load({ arcs: { [arc]: { done: 2, started: true, progress: [0, 0, 1, 0] } }, goals: { [arc]: { 2: { x: 1, z: 2 }, 3: { x: 10, z: 8 } } } })
+  expect(choices()).toHaveLength(1)
+  await choose()
+  expect(story.save().arcs[arc]!.ending).toBe('a')
+  expect(remove).not.toHaveBeenCalled()
+})
+
+it('resumes story arrivals on a full legacy island with no arrival date, without evicting anyone', () => {
+  const { people, enter, events, hooks } = island()
+  const original = ['kryak', 'kudryashka', 'plombir', 'shishka', 'pyatnyshko', 'pirozhok', 'ugu', 'tuchka'].map((name) => 'villagers:' + name)
+  people.load(people.migrate({ residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
+  enter()
+  const first = hooks.run('villagers:first', [], {} as never)
+  for (let dayIndex = 10; dayIndex <= 100; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  expect(Object.keys(people.save().residents).sort()).toEqual([...original, ...first].sort())
+})

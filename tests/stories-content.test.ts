@@ -150,3 +150,23 @@ describe('conversation rules content', () => {
     for (const m of JSON.stringify(chapters).matchAll(/\{(\w*|…)\}/g)) expect(m[1]).toBe('player')
   })
 })
+
+it('offers a non-delivery route without a friendship requirement for every chapter and both endings', () => {
+  for (const ch of chapters) {
+    const routes = ch.task.ways.filter((w) => !w.minHearts && (w.do === 'visit' || w.do === 'act'))
+    expect(routes.length, ch.id).toBeGreaterThan(0)
+    if (ch.order === 3) expect(new Set(routes.map((w) => w.ending)), ch.id).toEqual(new Set(['a', 'b']))
+  }
+})
+
+it('does not consistently give away the fitting reply by length', () => {
+  for (const group of [chapters.map((ch) => ch.opening.answers), all<QuestionDef>('villagers.questions').map((q) => q.answers)]) {
+    const ranks = [0, 0, 0]
+    for (const answers of group) {
+      const good = answers.find((a) => a.fit === 'good')!
+      const rank = answers.filter((a) => a.text.length < good.text.length).length
+      ranks[rank]!++
+    }
+    expect(Math.max(...ranks)).toBeLessThanOrEqual(group.length / 2)
+  }
+})

@@ -4,8 +4,17 @@
  * here it is sung: a buzz through two resonances and a puff or a tap before it); plain notes; or
  * nothing. Every dialogue gets it through `voiceBlip` of the SDK. No sound files: works offline.
  */
-import { definePlugin, z } from '@sdk'
+import { registerStrings, definePlugin, z } from '@sdk'
 import { syllableAt } from './babble'
+
+registerStrings('en', {
+  Голоса: 'Voices',
+  Речь: 'Speech',
+  Звуки: 'Notes',
+  Выключены: 'Off',
+  'Речь — персонажи бормочут на своём языке. Звуки — короткие ноты, пока печатается реплика.':
+    'Speech lets characters chatter in their own language. Notes play short tones as the text appears.',
+})
 
 export interface Voices {
   /** Letter `at` of a line has just been typed by someone with a voice of this pitch (Hz). */

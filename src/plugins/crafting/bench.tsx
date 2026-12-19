@@ -46,16 +46,16 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
     inv.give(actor, out, rec.count, { quiet: true, fresh: true }) // the note below says what was made
     api.audio.play('crafting:hammer')
     api.events.emit('crafting:crafted', { actor, recipe: rec.id, item: out, count: rec.count })
-    setNote(`Готово: ${items.get(out)?.name ?? out}${rec.count > 1 ? ` ×${rec.count}` : ''}!`)
+    setNote(`${t('Готово')}: ${t(items.get(out)?.name ?? out)}${rec.count > 1 ? ` ×${rec.count}` : ''}!`)
   }
 
   const tabs = (
     <div style={{ display: 'flex', gap: '8px' }}>
       <ui.Button tab secondary={tab !== 'craft'} onClick={() => setTab('craft')}>
-        🔨 Мастерить
+        🔨 {t('Мастерить')}
       </ui.Button>
       <ui.Button tab secondary={tab !== 'paint'} onClick={() => setTab('paint')}>
-        🎨 Перекрасить ({inv.count(actor, cfg.paint)})
+        🎨 {t('Перекрасить')} ({inv.count(actor, cfg.paint)})
       </ui.Button>
     </div>
   )
@@ -72,7 +72,7 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
           <ui.ItemSlot
             key={rec.id}
             icon={api.ui.itemIcon(resultItem(rec))}
-            title={resultName(rec)}
+            title={t(resultName(rec))}
             selected={rec.id === r?.id}
             onClick={() => (setSelected(rec.id), setVariant(null), setNote(''))}
           />
@@ -83,14 +83,14 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
           <ui.ItemSlot icon={api.ui.itemIcon(resultItem(r, v?.id))} count={r.count} />
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <div style={{ fontWeight: 800, fontSize: '16px' }}>
-              {resultName(r)}
+              {t(resultName(r))}
               {r.count > 1 ? ` ×${r.count}` : ''}
             </div>
             {piece && !piece.parts && piece.variants.length > 1 && choices}
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               {r.ingredients.map((ing, i) => {
                 const n = have(ing, pocket, hasTag)
-                const label = ing.item ? (items.get(ing.item)?.name ?? ing.item) : tagName(ing.tag ?? '')
+                const label = ing.item ? t(items.get(ing.item)?.name ?? ing.item) : t(tagName(ing.tag ?? ''))
                 return (
                   <span
                     key={i}
@@ -104,13 +104,13 @@ export function Bench({ api, cfg, recipes, fresh, book, resultName }: Props) {
             </div>
           </div>
           <ui.Button disabled={!take} onClick={() => craft(r)}>
-            Смастерить
+            {t('Смастерить')}
           </ui.Button>
         </div>
       )}
       {piece?.parts && choices}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', minHeight: '16px' }}>
-        {note || `Известно рецептов: ${known.length} из ${recipes().length}. Новые — на открытках в магазине.`}
+        {note || t('Известно рецептов: {n} из {total}. Новые — на открытках в магазине.', { n: known.length, total: recipes().length })}
       </div>
     </div>
   )
@@ -145,7 +145,7 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
     if (result !== 'done') return
     if (open === from) setOpen(to)
     api.audio.play('crafting:hammer')
-    setNote(`Перекрашено: ${items.get(to)?.name ?? to}`)
+    setNote(`${t('Перекрашено')}: ${t(items.get(to)?.name ?? to)}`)
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(580px, 88vw)' }}>
@@ -162,24 +162,24 @@ function Paint({ api, cfg, actor, tabs }: { api: PluginApi; cfg: CraftingConfig;
                 <ui.ItemSlot
                   icon={api.ui.itemIcon(id)}
                   count={inv.count(actor, id)}
-                  title={items.get(id)?.name}
+                  title={t(items.get(id)?.name ?? id)}
                   selected={id === open}
                   onClick={parts ? () => setOpen(id === open ? null : id) : undefined}
                 />
-                <span style={{ flex: 1, fontWeight: 700 }}>{items.get(id)?.name}</span>
+                <span style={{ flex: 1, fontWeight: 700 }}>{t(items.get(id)?.name ?? id)}</span>
                 {!parts &&
-                  rows[0]?.options.map((o) => <Swatch key={o.variant} color={o.color} title={o.name} active={o.active} onClick={() => pick(o.variant)} />)}
+                  rows[0]?.options.map((o) => <Swatch key={o.variant} color={o.color} title={t(o.name)} active={o.active} onClick={() => pick(o.variant)} />)}
               </div>
               {parts && id === open && <Choices rows={rows} onPick={pick} />}
             </div>
           )
         })
       ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах нет поделок, которые можно перекрасить.</div>
+        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('В карманах нет поделок, которые можно перекрасить.')}</div>
       )}
       <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
         {ids.some((id) => decor.of(id)?.piece.parts) && <div>{t('cr.pick')}</div>}
-        {note || (paints ? `Одна краска — одна перекраска. Краски: ${paints}.` : 'Нужна краска: её делают на верстаке из двух цветов.')}
+        {note || (paints ? t('Одна краска — одна перекраска. Краски: {n}.', { n: paints }) : t('Нужна краска: её делают на верстаке из двух цветов.'))}
       </div>
     </div>
   )
@@ -193,11 +193,11 @@ function Choices({ rows, onPick }: { rows: ChoiceRow[]; onPick: (variant: string
         <div key={row.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
             {row.label && `${t(row.label)}: `}
-            {row.options.find((o) => o.active)?.name}
+            {t(row.options.find((o) => o.active)?.name ?? '')}
           </span>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             {row.options.map((o) => (
-              <Swatch key={o.variant} color={o.color} title={o.name} active={o.active} onClick={() => onPick(o.variant)} />
+              <Swatch key={o.variant} color={o.color} title={t(o.name)} active={o.active} onClick={() => onPick(o.variant)} />
             ))}
           </div>
         </div>

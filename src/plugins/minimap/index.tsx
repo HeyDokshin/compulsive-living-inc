@@ -324,7 +324,8 @@ class Maps {
       const always = tracked(mark)
       const name = full && !mark.quiet ? t(mark.label ?? '') : ''
       if (mark.of)
-        for (const e of this.placesOf(mark)) if (shown(m, fog, e.transform.x, e.transform.z, always)) this.pin(mark, e.transform, e.name ?? name, always)
+        for (const e of this.placesOf(mark))
+          if (shown(m, fog, e.transform.x, e.transform.z, always)) this.pin(mark, e.transform, e.name ? t(e.name) : name, always)
       if (mark.places) for (const at of mark.places()) if (shown(m, fog, at.x, at.z, always)) this.pin(mark, at, name, always)
     }
     return view

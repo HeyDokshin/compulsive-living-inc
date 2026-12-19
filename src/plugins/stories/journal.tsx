@@ -32,7 +32,7 @@ export function Journal(props: Props) {
           return (
             <ui.Button key={x.id} tab secondary={x !== a} onClick={() => (props.picked.value = x.id)}>
               {over ? '✓ ' : ''}
-              {props.person(x).def?.name ?? x.villager}
+              {t(props.person(x).def?.name ?? x.villager)}
             </ui.Button>
           )
         })}
@@ -52,18 +52,18 @@ function Intro({ arc: a, person, state }: Props & { arc: ArcDef }) {
   const { ending } = state.value.arcs[a.id] ?? {}
   return (
     <div style={column}>
-      <div style={{ fontWeight: 800, fontSize: '18px' }}>{a.title}</div>
+      <div style={{ fontWeight: 800, fontSize: '18px' }}>{t(a.title)}</div>
       <div style={soft}>
-        {p.def?.name}, {p.def?.animal} · {'♥'.repeat(p.hearts) + '♡'.repeat(5 - p.hearts)}
+        {t(p.def?.name ?? '')}, {t(p.def?.animal ?? '')} · {'♥'.repeat(p.hearts) + '♡'.repeat(5 - p.hearts)}
       </div>
-      <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{p.def?.bio}</div>
-      <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{a.about}</div>
-      {state.value.spots[a.id] && <div style={soft}>🪑 {t('st.place', { name: a.place.name })}</div>}
+      <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(p.def?.bio ?? '')}</div>
+      <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(a.about)}</div>
+      {state.value.spots[a.id] && <div style={soft}>🪑 {t('st.place', { name: t(a.place.name) })}</div>}
       {!p.here && <div style={{ ...soft, fontWeight: 700 }}>{t('st.away')}</div>}
       {ending && (
         <div style={{ ...column, gap: '2px' }}>
-          <div style={{ fontWeight: 700, fontSize: '14px' }}>✿ {t('st.ending', { title: a.endings[ending].title })}</div>
-          <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{a.endings[ending].text}</div>
+          <div style={{ fontWeight: 700, fontSize: '14px' }}>✿ {t('st.ending', { title: t(a.endings[ending].title) })}</div>
+          <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(a.endings[ending].text)}</div>
         </div>
       )}
     </div>
@@ -77,7 +77,7 @@ function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
   const done = n < at
   const now = n === at
   const p = props.person(a)
-  const title = t('st.chapter', { n: n + 1, title: ch.title })
+  const title = t('st.chapter', { n: n + 1, title: t(ch.title) })
   if (!done && !now)
     return (
       <div style={{ opacity: 0.5 }}>
@@ -92,21 +92,23 @@ function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
         {done ? '✅ ' : '▸ '}
         {title}
       </div>
-      {now && !s?.started && <div style={{ fontSize: '14px' }}>{t('st.talk', { name: p.def?.name ?? '', title: ch.title })}</div>}
+      {now && !s?.started && <div style={{ fontSize: '14px' }}>{t('st.talk', { name: t(p.def?.name ?? ''), title: t(ch.title) })}</div>}
       {now && s?.started && (
         <>
-          <div style={{ fontSize: '14px', fontWeight: 700 }}>{ch.task.title}</div>
+          <div style={{ fontSize: '14px', fontWeight: 700 }}>{t(ch.task.title)}</div>
           {ch.task.ways.length > 1 && <div style={soft}>{t('st.any')}</div>}
           {ch.task.ways.map((w, i) => {
             if ((w.minHearts ?? 0) > p.hearts) return null
+            const goal = props.state.value.goals[a.id]?.[i]
+            if (w.do === 'visit' && w.ending && !goal && !s.progress[i]) return null
             const { have, need } = props.progress(a, i)
             return (
               <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '14px' }}>
                 <span>{ready.includes(i) ? '✓' : '•'}</span>
                 <div style={{ flex: 1 }}>
-                  {w.label}
+                  {goal?.fallback ? t('st.alternate', { task: t(w.label) }) : t(w.label)}
                   {w.minHearts ? ` (${t('st.friend')})` : ''}
-                  {w.hint && <div style={soft}>{w.hint}</div>}
+                  {w.hint && <div style={soft}>{t(w.hint)}</div>}
                 </div>
                 {need > 1 && (
                   <span style={soft}>
@@ -117,7 +119,7 @@ function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
             )
           })}
           {ready.length > 0 && (
-            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ui-accent-text, inherit)' }}>{t('st.ready', { name: p.def?.name ?? '' })}</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ui-accent-text, inherit)' }}>{t('st.ready', { name: t(p.def?.name ?? '') })}</div>
           )}
         </>
       )}

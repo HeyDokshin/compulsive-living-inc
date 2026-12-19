@@ -3,6 +3,11 @@
 // so any villager can swap into any outfit (`villagers outfit <villager> <outfit>`) while keeping their species head, tail, and fur colors.
 {
   entries: [
+    { id: 'villagers:outfit_amber', name: 'Медовый шарф', parts: { wrap: 'wardrobe:neck_scarf_cozy' }, colors: { k: '#f2ac39' } },
+    { id: 'villagers:outfit_moss', name: 'Шарф цвета мха', parts: { wrap: 'wardrobe:neck_scarf_cozy' }, colors: { k: '#397664' } },
+    { id: 'villagers:outfit_wine', name: 'Брусничный шарф в полоску', parts: { wrap: 'wardrobe:neck_scarf_striped' }, colors: { k: '#b63750', c: '#ffdfb3' } },
+    { id: 'villagers:outfit_sea', name: 'Морской шарф в полоску', parts: { wrap: 'wardrobe:neck_scarf_striped' }, colors: { k: '#226995', c: '#e6ffff' } },
+    { id: 'villagers:outfit_lilac', name: 'Сиреневый шарф', parts: { wrap: 'wardrobe:neck_scarf_cozy' }, colors: { k: '#aa7ac7' } },
     {
       id: 'villagers:outfit_postman',
       name: 'Почтальон',

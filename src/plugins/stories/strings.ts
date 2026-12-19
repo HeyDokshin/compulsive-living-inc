@@ -1,7 +1,8 @@
-/** UI texts of the neighbours' stories (the stories themselves are content, in Russian). */
+/** UI texts of the neighbours' stories. */
 import { registerStrings } from '@sdk'
 
 registerStrings('ru', {
+  'st.alternate': '«{task}» — вместо этого места посетите запасную точку на карте.',
   'st.title': 'Истории соседей',
   'st.none': 'Пока никто не рассказал о себе. Познакомьтесь с соседями — кому-то есть о чём поговорить.',
   'st.chapter': 'Глава {n}. {title}',
@@ -31,6 +32,7 @@ registerStrings('ru', {
 })
 
 registerStrings('en', {
+  'st.alternate': '“{task}” — visit the alternate location marked on your map.',
   'st.title': "Neighbours' stories",
   'st.none': 'Nobody has told you about themselves yet. Meet the neighbours — someone has a story on their mind.',
   'st.chapter': 'Chapter {n}. {title}',

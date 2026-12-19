@@ -109,7 +109,7 @@ export function progressOf(s: ArcState, w: Way, i: number, c: Circumstances): { 
   const done = s.progress[i] ?? 0
   if (w.do === 'bring') return { have: Math.min(w.count, c.have(w.item ?? '')), need: w.count }
   if (w.do === 'talk') return { have: done, need: Math.min(w.count, c.neighbours) }
-  if (w.do === 'visit' && !c.reachable(w.place ?? '')) return { have: 1, need: 1 }
+  if (w.do === 'visit' && !w.ending && !c.reachable(w.place ?? '')) return { have: 1, need: 1 }
   return { have: done, need: w.count }
 }
 

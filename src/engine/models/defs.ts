@@ -161,6 +161,15 @@ export const ModelDefSchema = z.looseObject({
   skinned: z
     .object({
       height: z.number().positive().default(1.4),
+      /** Modular part in bind-pose model coordinates, following a named bone. */
+      attachment: z
+        .object({
+          slot: z.string().min(1),
+          bone: z.string().min(1),
+          at: Vec3,
+          scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+        })
+        .optional(),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),

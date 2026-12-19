@@ -1,5 +1,5 @@
 /** The phone's screens: home (apps), notifications (the bell), milestones. */
-import { ui, useEffect, useState, type PluginApi, type RegistryView } from '@sdk'
+import { t, ui, useEffect, useState, type PluginApi, type RegistryView } from '@sdk'
 import type { PhoneApp } from './index'
 
 export type Screen = 'home' | 'notices' | 'milestones'
@@ -118,10 +118,10 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
 /** How long ago, short. */
 function ago(at: number, now: number): string {
   const min = Math.floor((now - at) / 60_000)
-  if (min < 1) return 'сейчас'
-  if (min < 60) return `${min} мин`
+  if (min < 1) return t('сейчас')
+  if (min < 60) return `${min} ${t('мин')}`
   const h = Math.floor(min / 60)
-  return h < 24 ? `${h} ч` : `${Math.floor(h / 24)} д`
+  return h < 24 ? `${h} ${t('ч')}` : `${Math.floor(h / 24)} ${t('д')}`
 }
 
 function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: () => void }) {
@@ -130,8 +130,8 @@ function Bell({ unread, on, onClick }: { unread: number; on: boolean; onClick: (
       type="button"
       class="cl-phone-bell"
       data-pad-last
-      title="Уведомления"
-      aria-label={unread ? `Уведомления, новых: ${unread}` : 'Уведомления'}
+      title={t('Уведомления')}
+      aria-label={unread ? `${t('Уведомления')}, ${t('новых')}: ${unread}` : t('Уведомления')}
       aria-pressed={on}
       onClick={onClick}
     >
@@ -150,16 +150,20 @@ function Notices({ api, back }: { api: PluginApi; back: () => void }) {
   return (
     <div>
       <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" data-pad-last aria-label="Назад" onClick={back}>
+        <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
           ←
         </button>
-        <span>Уведомления</span>
-        {unread > 0 && <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>новых: {unread}</span>}
+        <span>{t('Уведомления')}</span>
+        {unread > 0 && (
+          <span style={{ marginLeft: 'auto', fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+            {t('новых')}: {unread}
+          </span>
+        )}
       </div>
       {!list.length && (
         <div class="cl-notes-empty">
           <span>🔕</span>
-          Пока тихо. Письма, задания и достижения будут приходить сюда.
+          {t('Пока тихо. Письма, задания и достижения будут приходить сюда.')}
         </div>
       )}
       <div class="cl-notes">
@@ -200,7 +204,7 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
               {a.icon}
               {a.waiting && <span class="cl-phonebtn-badge">{Math.min(99, a.waiting())}</span>}
             </span>
-            <span class="cl-phone-label">{a.name}</span>
+            <span class="cl-phone-label">{t(a.name)}</span>
           </button>
         ))}
       </div>
@@ -218,7 +222,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
   return (
     <div>
       <div class="cl-phone-head">
-        <button type="button" class="cl-phone-back" data-pad-last aria-label="Назад" onClick={back}>
+        <button type="button" class="cl-phone-back" data-pad-last aria-label={t('Назад')} onClick={back}>
           ←
         </button>
         <span>Вехи</span>
@@ -256,7 +260,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
       })}
       <div style={{ padding: '8px', textAlign: 'center' }}>
         <ui.Button secondary onClick={back}>
-          Назад
+          {t('Назад')}
         </ui.Button>
       </div>
     </div>
