@@ -34,6 +34,7 @@ import {
   freshResearchState,
   isChainComplete,
   loadResearchState,
+  migrateResearchState,
   reconcileResearch,
   ResearchChainSchema,
   type ResearchChainDef,
@@ -326,8 +327,9 @@ export default definePlugin({
     )
     api.save.register<ResearchState>(
       {
-        version: 1,
+        version: 2,
         save: () => researchState,
+        migrate: migrateResearchState,
         load: (data) => {
           researchState = loadResearchState(data)
           researchVersion.value++

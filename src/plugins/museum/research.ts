@@ -79,6 +79,16 @@ export function freshResearchState(): ResearchState {
   return { completedSteps: {}, unlockedArtifacts: {}, claimedRewards: {} }
 }
 
+/**
+ * Version 1 counted each step's progress as events came (`progress`); now steps are worked out from what was
+ * done, so that count is dropped. Completed steps, artifacts and rewards stay.
+ */
+export function migrateResearchState(raw: unknown): ResearchState {
+  if (!raw || typeof raw !== 'object') return freshResearchState()
+  const { progress: _counted, ...rest } = raw as Record<string, unknown>
+  return { ...freshResearchState(), ...(rest as Partial<ResearchState>) }
+}
+
 export function loadResearchState(raw: unknown): ResearchState {
   const out = freshResearchState()
   if (!raw || typeof raw !== 'object') return out

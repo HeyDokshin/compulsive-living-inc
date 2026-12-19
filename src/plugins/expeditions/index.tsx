@@ -13,7 +13,7 @@
  */
 import { definePlugin, signal, t, ui, z, type Entity, type PluginApi, type RegistryEntry, type Season } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
-import { freshProgress, goalOpen, loadProgress, putRight, touch, type Progress } from './progress'
+import { freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import './strings'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -172,10 +172,11 @@ export default definePlugin({
     const touched = () => void version.value++
     api.services.provide('expeditions:progress', { arrived: () => Object.keys(progress.visits), notes: () => progress.notes, finished: () => progress.goals })
     api.save.register<Progress>({
-      version: 1,
+      version: 2,
       save: () => progress,
       // a broken or partial save loses only what's broken
       load: (d) => void (progress = loadProgress(d)),
+      migrate: migrateProgress,
     })
     api.events.on('session:started', () => {
       if (!api.save.hasData) progress = freshProgress()

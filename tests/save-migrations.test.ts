@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import balloons from '../src/plugins/balloons'
 import bottles from '../src/plugins/bottles'
 import crafting from '../src/plugins/crafting'
+import { loadProgress, migrateProgress } from '../src/plugins/expeditions/progress'
+import house from '../src/plugins/house'
 import landscaping from '../src/plugins/landscaping'
+import { loadResearchState, migrateResearchState } from '../src/plugins/museum/research'
 import nature from '../src/plugins/nature'
 import shop from '../src/plugins/shop'
 import villagers from '../src/plugins/villagers'
@@ -101,5 +104,52 @@ describe('saves of older versions', () => {
       'crafting:b': { recipeId: 'crafting:b', entryId: 'bottles:b', day: 39, x: 30, z: 120, status: 'missed' },
     }
     expect(fromV1({ lastSpawnDay: 40, records })).toEqual({ lastSpawnDay: 40, records })
+  })
+
+  it('house: a house from before the basement has none, dug or being dug, and keeps all it had', () => {
+    const { fromV1 } = saverOf(house)
+    const v1 = {
+      level: 3,
+      debt: 1200,
+      readyDay: -1,
+      wall: 'house:wall_rose',
+      floor: 'house:floor_oak',
+      atticWall: 'house:wall_mint',
+      atticFloor: 'house:floor_oak',
+      lights: false,
+      curtains: true,
+      furnished: true,
+    }
+    const after = fromV1(v1)
+    expect(after).toMatchObject({ ...v1, basement: false, digging: false })
+    expect(after.basementWall).toBeTypeOf('string')
+    expect(after.basementFloor).toBeTypeOf('string')
+    // saved after the basement came while still marked v1: its own basement stays
+    expect(fromV1({ ...v1, basement: true, basementWall: 'house:wall_rose' })).toMatchObject({ basement: true, basementWall: 'house:wall_rose' })
+  })
+
+  it('expeditions: notes, riddles, routes and visits stay; islet trees and fruit start none', () => {
+    const v1 = {
+      notes: ['expeditions:n1'],
+      done: { 'expeditions:p1': [0, 2] },
+      solved: ['expeditions:p2'],
+      goals: ['expeditions:caves'],
+      visits: { 'expeditions:caves': 3 },
+    }
+    expect(loadProgress(migrateProgress(JSON.parse(JSON.stringify(v1))))).toEqual({ ...v1, grown: [], fruits: [] })
+    // saved after trees came while still marked v1: they stay grown
+    expect(migrateProgress({ ...v1, grown: ['expeditions:caves'] }).grown).toEqual(['expeditions:caves'])
+  })
+
+  it('museum research: completed steps, artifacts and rewards stay; the old event counts go', () => {
+    const v1 = {
+      progress: { 'museum:fish_2': 1 },
+      completedSteps: { 'museum:fish_1': 40 },
+      unlockedArtifacts: { 'museum:old_hook': 40 },
+      claimedRewards: { 'museum:fish_1': 41 },
+    }
+    const after = loadResearchState(migrateResearchState(JSON.parse(JSON.stringify(v1))))
+    expect(after).toEqual({ completedSteps: v1.completedSteps, unlockedArtifacts: v1.unlockedArtifacts, claimedRewards: v1.claimedRewards })
+    expect('progress' in migrateResearchState(v1)).toBe(false)
   })
 })
