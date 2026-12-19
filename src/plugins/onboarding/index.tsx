@@ -350,7 +350,7 @@ export default definePlugin({
       const view = (actor('osya')?.view as Obj | undefined) ?? null
       if (view !== handsOf) {
         handsOf = view
-        for (const o of oars) o.hand = view?.getObjectByName(o.side > 0 ? 'handL' : 'handR') ?? null
+        for (const o of oars) o.hand = view?.getObjectByName(o.side > 0 ? 'handR' : 'handL') ?? null
       }
       boat.updateWorldMatrix(true, false)
       const k = Math.min(1, cfg.oars.take * dt)
