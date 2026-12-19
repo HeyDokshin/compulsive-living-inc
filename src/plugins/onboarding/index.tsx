@@ -97,21 +97,38 @@ const Config = z.object({
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
    * middle is, how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
-   * let go (1/s), and the splash of a blade going in.
+   * let go (1/s), how far the blades dip on the pull and rise on the way back (radians) and how fast they turn from
+   * one to the other (1/s), and the splash of a blade going in.
    */
   oars: z
     .object({
       model: z.string().default('onboarding:oar'),
       apart: z.number().default(0.78),
       height: z.number().default(0.8),
-      along: z.number().default(-0.66),
+      along: z.number().default(-0.53),
       blade: z.number().default(1.35),
       restYaw: z.number().default(0.5),
       restPitch: z.number().default(0.12),
       take: z.number().default(5),
+      dip: z.number().default(0.5),
+      lift: z.number().default(0.1),
+      feather: z.number().default(8),
       splash: z.number().default(0.18),
     })
-    .default({ model: 'onboarding:oar', apart: 0.78, height: 0.8, along: -0.66, blade: 1.35, restYaw: 0.5, restPitch: 0.12, take: 5, splash: 0.18 }),
+    .default({
+      model: 'onboarding:oar',
+      apart: 0.78,
+      height: 0.8,
+      along: -0.53,
+      blade: 1.35,
+      restYaw: 0.5,
+      restPitch: 0.12,
+      take: 5,
+      dip: 0.5,
+      lift: 0.1,
+      feather: 8,
+      splash: 0.18,
+    }),
   /** Getting out: seconds to get up from the seat, walking pace (blocks/s), how high the feet go over a step (blocks). */
   ashore: z
     .object({ rise: z.number().default(0.6), pace: z.number().default(1.5), lift: z.number().default(0.14) })
@@ -333,6 +350,9 @@ export default definePlugin({
       held: number
       wet: boolean
       hand: Obj | null
+      /** Where the hand was along the boat a frame ago, and the blade's tilt for the stroke (down on the pull). */
+      handZ: number
+      stroke: number
     }
     const oars: Oar[] = []
     const sit = (e: Entity | undefined, pose: 'seated' | 'rowing' | 'seatedWave' | null) => {
@@ -348,7 +368,8 @@ export default definePlugin({
      */
     const pull = (dt: number, rowing: boolean, level: number) => {
       const view = (actor('osya')?.view as Obj | undefined) ?? null
-      if (view !== handsOf) {
+      // (her body may still be loading when she is first seen: looked for until it is there)
+      if (view !== handsOf || (view && !oars[0]?.hand)) {
         handsOf = view
         for (const o of oars) o.hand = view?.getObjectByName(o.side > 0 ? 'handR' : 'handL') ?? null
       }
@@ -363,7 +384,11 @@ export default definePlugin({
           boat.worldToLocal(o.hand.getWorldPosition(hand))
           oarAim(o.lock, hand, o.side, aimed)
           yaw += (aimed.yaw - yaw) * o.held
-          pitch += (aimed.pitch - pitch) * o.held
+          // the hands coming back to her (towards the bow) pull: the blades go down; going out again, they clear the water
+          const pulls = hand.z > o.handZ
+          if (hand.z !== o.handZ) o.stroke += ((pulls ? -cfg.oars.dip : cfg.oars.lift) - o.stroke) * Math.min(1, cfg.oars.feather * dt)
+          o.handZ = hand.z
+          pitch += (o.stroke - pitch) * o.held
         }
         o.aim.yaw = yaw
         o.aim.pitch = pitch
@@ -391,7 +416,17 @@ export default definePlugin({
           if (side < 0) model.rotation.y = Math.PI
           oar.add(model)
           boat.add(oar)
-          oars.push({ oar, side, lock: { x: side * c.apart, y: c.height, z: c.along }, aim: { yaw: 0, pitch: 0 }, held: 0, wet: false, hand: null })
+          oars.push({
+            oar,
+            side,
+            lock: { x: side * c.apart, y: c.height, z: c.along },
+            aim: { yaw: 0, pitch: 0 },
+            held: 0,
+            wet: false,
+            hand: null,
+            handZ: 0,
+            stroke: c.restPitch,
+          })
         }
       }
       boat.visible = on

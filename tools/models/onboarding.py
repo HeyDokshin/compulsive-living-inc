@@ -170,7 +170,7 @@ for x, z in ((12, 50), (13, 50), (11, 51), (14, 51), (11, 52), (14, 52), (12, 53
 b.box(12, 13, rim(L - 1) + 1, rim(L - 1) + 2, L - 2, L - 1, 'R')
 # rowlocks on the gunwale, ahead of the rower
 for x in (0, W - 1):
-    b.set(x, RIM + 1, 18, 'm').set(x, RIM + 1, 19, 'm').set(x, RIM + 1, 20, 'm').set(x, RIM + 2, 18, 'm').set(x, RIM + 2, 20, 'm')
+    b.set(x, RIM + 1, 20, 'm').set(x, RIM + 1, 21, 'm').set(x, RIM + 1, 22, 'm').set(x, RIM + 2, 20, 'm').set(x, RIM + 2, 22, 'm')
 # the newcomer's things on the stern sheets: a suitcase with straps, a rolled blanket, a plant in a pot
 b.box(5, 12, SEAT + 1, SEAT + 5, 3, 6, 'c').box(7, 7, SEAT + 1, SEAT + 5, 3, 6, 's').box(10, 10, SEAT + 1, SEAT + 5, 3, 6, 's')
 b.box(8, 9, SEAT + 6, SEAT + 6, 4, 5, 's')
