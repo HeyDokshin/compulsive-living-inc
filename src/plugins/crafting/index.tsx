@@ -7,7 +7,7 @@
  * teaches a recipe card and the first thing made (`crafting:lesson`). The lesson is claimed, so going
  * back in time doesn't give it again; islands from before it simply have their bench.
  */
-import { definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
+import { t, definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
 
 export interface RecipeDef extends RegistryEntry {
@@ -154,7 +154,7 @@ export default definePlugin({
           return false
         }
         inventory().remove(ctx.actor, ctx.held!, 1)
-        api.ui.notify(`Новый рецепт: ${resultName(r)}! Смастерить можно на верстаке.`, { icon: '📜' })
+        api.ui.notify(`${t('Новый рецепт')}: ${t(resultName(r))}! ${t('Смастерить можно на верстаке.')}`, { icon: '📜' })
         api.audio.play('ui:pop')
       },
     })
@@ -164,7 +164,7 @@ export default definePlugin({
       priority: 40,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Мастерить',
+      label: () => t('Мастерить'),
       when: (ctx) => ctx.target?.decor?.piece === cfg.benchPiece,
       run: () => void api.ui.open('crafting:bench'),
     })
@@ -186,7 +186,9 @@ export default definePlugin({
 
     api.ui.window({
       id: 'crafting:bench',
-      title: 'Верстак',
+      get title() {
+        return t('Верстак')
+      },
       component: () => <Bench api={api} cfg={cfg} recipes={() => recipes.all()} fresh={fresh} book={book} resultName={resultName} />,
     })
 

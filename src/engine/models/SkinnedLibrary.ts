@@ -141,25 +141,36 @@ export class SkinnedLibrary {
     return !!this.models.get(id)?.skinned
   }
 
-  create(id: string): Object3D {
+  create(id: string, part?: (slot: string) => Object3D | undefined): Object3D {
     const group = new Group()
     group.name = id
     const anim = new Anim(this.blending)
     group.userData.skinned = anim
-    this.fill(id, group, anim)
+    this.fill(id, group, anim, part)
     return group
   }
 
   /** Put the character into its view once its file is there. */
-  private fill(id: string, group: Group, anim: Anim): void {
+  private fill(id: string, group: Group, anim: Anim, part?: (slot: string) => Object3D | undefined): void {
     const lighter = this.light ? this.models.get(id)?.skinned?.light : undefined
     const epoch = this.epoch
     void this.template(id, lighter).then((t) => {
       if (anim.disposed || this.closed) return
       // the models were dropped while it loaded (mods, content): ask again, or a view nobody rebuilds stays empty
-      if (epoch !== this.epoch) return this.fill(id, group, anim)
+      if (epoch !== this.epoch) return this.fill(id, group, anim, part)
       if (!t) return
       const body = cloneSkinned(t.scene)
+      const fit = this.models.get(id)?.skinned?.attachment
+      if (fit && part) {
+        const bone = body.getObjectByName(fit.bone)
+        const accessory = bone && part(fit.slot)
+        if (bone && accessory) {
+          accessory.position.set(...fit.at)
+          accessory.scale.set(...fit.scale)
+          // Preserve model-space placement while converting to the bone's local axes.
+          bone.attach(accessory)
+        }
+      }
       body.scale.setScalar(t.scale)
       body.traverse((o) => {
         if ((o as Mesh).isMesh) {

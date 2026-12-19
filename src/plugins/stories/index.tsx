@@ -201,7 +201,8 @@ export default definePlugin({
       return undefined
     }
     const outdoors = () => api.interiors.current === null
-    const nameOf = (a: ArcDef) => bond().def(a.villager)?.name ?? a.villager
+    const rawName = (a: ArcDef) => bond().def(a.villager)?.name ?? a.villager
+    const nameOf = (a: ArcDef) => t(rawName(a))
     const inventory = () => api.services.get('items:inventory')
     const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const have = (what: string): number => {
@@ -236,7 +237,7 @@ export default definePlugin({
     const recipeName = (id: string) => {
       const r = api.services.has('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
       if (!r) return id
-      return (r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id
+      return t((r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
     }
     /** Everything a chapter gives; the last one gives the big piece as it stands in their place now, and the keepsake. */
     const rewardOf = (a: ArcDef, ch: ChapterDef, ending?: Ending): Reward => {
@@ -247,7 +248,7 @@ export default definePlugin({
     }
     const rewardText = (r: Reward): string =>
       [
-        ...(r.items ?? []).map((it) => `${items.get(it.item)?.name ?? it.item}${it.count > 1 ? ` ×${it.count}` : ''}`),
+        ...(r.items ?? []).map((it) => `${t(items.get(it.item)?.name ?? it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
         ...(r.recipe ? [t('st.recipe', { name: recipeName(r.recipe) })] : []),
         ...(r.bells ? [`${r.bells.toLocaleString('ru-RU')} 🪙`] : []),
       ].join(', ')
@@ -283,14 +284,22 @@ export default definePlugin({
       const mid = Math.hypot(api.world.sizeX / 2 - x, api.world.sizeZ / 2 - z)
       return mid >= cfg.spacing && Object.values(state.value.spots).every((s) => Math.hypot(s.x - x, s.z - z) >= cfg.spacing)
     }
-    /** A cell one can walk to at a place of this kind (none: the island hasn't got one). */
-    const goalAt = (kind: (typeof PLACE_KINDS)[number]): { x: number; z: number } | null => {
+    // A missing landmark must not grant a finale. Keep its substitute outside the
+    // other marker's trigger radius, even on an island without trees or water.
+    const goalAt = (map: PlaceFinder, kind: (typeof PLACE_KINDS)[number], goals: Saved['goals'][string]) => {
       const spec = { ground: GROUND, anywhere: true }
-      const all = look().rank(kind)
-      return api.placement.relax((fits) => {
-        const p = all.find((c) => fits(c.x, c.z, spec) !== null)
-        return p ? { x: p.x, z: p.z } : null
-      })
+      const taken = Object.values(goals)
+      const find = (target: (typeof PLACE_KINDS)[number]) => {
+        const all = map.rank(target)
+        return api.placement.relax((fits) => {
+          const p = all.find((c) => taken.every((g) => Math.hypot(g.x - c.x, g.z - c.z) > 2 * cfg.near) && fits(c.x, c.z, spec) !== null)
+          return p ? { x: p.x, z: p.z } : null
+        })
+      }
+      const exact = find(kind)
+      if (exact) return exact
+      const other = kind !== 'far' && find('far')
+      return other ? { ...other, fallback: true } : null
     }
     const spec = { w: 2, d: 1, front: 1, ground: GROUND }
     /** Room for a neighbour's place: of its kind, else anywhere quiet; null — nowhere, and the story does without. */
@@ -350,10 +359,26 @@ export default definePlugin({
       refreshSpots()
       touch()
     }
+    // Append new routes to chapters already in progress without moving saved destinations.
+    const ensureGoals = (a: ArcDef, ch: ChapterDef) => {
+      const goals = state.value.goals[a.id] ?? {}
+      let map: PlaceFinder | undefined
+      ch.task.ways.forEach((w, i) => {
+        if (goals[i] || w.do !== 'visit' || !w.place) return
+        const spot = state.value.spots[a.id]
+        const c = w.place === 'spot' ? spot && { x: spot.x, z: spot.z + 1 } : goalAt((map ??= look()), w.place as (typeof PLACE_KINDS)[number], goals)
+        if (c) goals[i] = c
+      })
+      state.value.goals[a.id] = goals
+    }
     api.events.on('world:generated', () => (finder = null))
     api.events.on('session:started', () => {
       if (!api.save.hasData) state.value = fresh()
       layOut()
+      for (const a of order) {
+        const ch = current(a)
+        if (ch && peek(a).started) ensureGoals(a, ch)
+      }
     })
     api.events.on('interior:changed', ({ id }) => {
       if (!id && !spotEntities().length && Object.keys(state.value.spots).length) layOut()
@@ -368,7 +393,7 @@ export default definePlugin({
         const a = arcs.get(ctx.target?.storySpot?.arc ?? '')
         if (!a) return false
         const { ending } = peek(a)
-        api.ui.toast(`${a.place.name}. ${ending ? a.endings[ending].look : a.place.look}`)
+        api.ui.toast(`${t(a.place.name)}. ${t(ending ? a.endings[ending].look : a.place.look)}`)
       },
     })
 
@@ -393,7 +418,7 @@ export default definePlugin({
       }
       return fit
     }
-    const friendLine = (a: ArcDef, ch: ChapterDef) => ((bond().get(a.villager)?.hearts ?? 0) >= cfg.friendHearts ? (ch.closing.friend ?? '') : '')
+    const friendLine = (a: ArcDef, ch: ChapterDef) => ((bond().get(a.villager)?.hearts ?? 0) >= cfg.friendHearts ? t(ch.closing.friend ?? '') : '')
 
     /** The chapter's first talk: their trouble, the choice, what there is to do. */
     const open = async (a: ArcDef) => {
@@ -406,15 +431,8 @@ export default definePlugin({
     const start = (a: ArcDef, ch: ChapterDef, fit: Fit) => {
       const counted = begin(mine(a), ch.id, fit)
       if (counted) bond().respond(a.villager, counted)
-      const goals: Record<number, { x: number; z: number }> = {}
-      ch.task.ways.forEach((w, i) => {
-        if (w.do !== 'visit' || !w.place) return
-        const spot = state.value.spots[a.id]
-        const c = w.place === 'spot' ? spot && { x: spot.x, z: spot.z + 1 } : goalAt(w.place as (typeof PLACE_KINDS)[number])
-        if (c) goals[i] = { x: c.x, z: c.z }
-      })
-      state.value.goals[a.id] = goals
-      api.ui.notify(t('st.task_new', { name: nameOf(a), task: ch.task.title }), { icon: '📖' })
+      ensureGoals(a, ch)
+      api.ui.notify(t('st.task_new', { name: nameOf(a), task: t(ch.task.title) }), { icon: '📖' })
       touch()
       void api.save.saveNow()
     }
@@ -431,14 +449,14 @@ export default definePlugin({
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
       if (api.services.has('mail:box'))
-        api.services.get('mail:box').send({ from: nameOf(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+        api.services.get('mail:box').send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       layOut()
       void api.save.saveNow()
       chime(ending ? [67, 71, 74, 79, 83] : [72, 76, 79])
       await talk(a, closingId(ch.id, ending ?? undefined), friend)
-      api.ui.notify(t(ending ? 'st.arc_done' : 'st.chapter_done', { title: ending ? a.title : ch.title }), { icon: '📖' })
+      api.ui.notify(t(ending ? 'st.arc_done' : 'st.chapter_done', { title: t(ending ? a.title : ch.title) }), { icon: '📖' })
       if (ending && cfg.inviteNext) {
         const next = order.find((x) => !over(x) && !bond().get(x.villager))
         if (next) bond().invite(next.villager)
@@ -456,10 +474,14 @@ export default definePlugin({
         api.ui.close()
         f()
       }
-      if (!peek(a).started) return [...list, [`📖 ${ch.title}`, then(() => void open(a))]]
-      const ready = done(a)
+      if (!peek(a).started) return [...list, [`📖 ${t(ch.title)}`, then(() => void open(a))]]
+      // A completed visit takes precedence over spending supplies for the same ending.
+      const ready = done(a).filter((i, _, all) => {
+        const w = ch.task.ways[i]!
+        return w.do !== 'bring' || !w.ending || !all.some((j) => ch.task.ways[j]!.do === 'visit' && ch.task.ways[j]!.ending === w.ending)
+      })
       if (!ready.length) return [...list, [`📖 ${t('st.reminder')}`, then(() => journal(a))]]
-      return [...list, ...ready.map((i): [string, () => void] => [`📖 ${ch.task.ways[i]!.hand}`, then(() => void finish(a, i))])]
+      return [...list, ...ready.map((i): [string, () => void] => [`📖 ${t(ch.task.ways[i]!.hand)}`, then(() => void finish(a, i))])]
     })
     // someone with a story to tell comes first, stays till it's told, and gets up for a knock at night
     api.hooks.tap('villagers:first', (list) => [...list, ...order.filter((a) => !over(a)).map((a) => a.villager)])
@@ -545,7 +567,9 @@ export default definePlugin({
     }
     api.ui.window({
       id: 'stories:journal',
-      title: t('st.title'),
+      get title() {
+        return t('st.title')
+      },
       pattern: 'leaves',
       component: () => (
         <Journal
@@ -572,7 +596,9 @@ export default definePlugin({
         id: 'stories:goals',
         color: '#8a6ad0',
         icon: '⭐',
-        label: 'Место из истории',
+        get label() {
+          return t('Место из истории')
+        },
         order: 5,
         always: true,
         places: () => {
@@ -590,7 +616,9 @@ export default definePlugin({
         id: 'stories:people',
         color: '#f2b84a',
         icon: '💬',
-        label: 'Сосед с историей',
+        get label() {
+          return t('Сосед с историей')
+        },
         quiet: true,
         order: 6,
         places: () => {
@@ -613,9 +641,9 @@ export default definePlugin({
         line: () => {
           const here = order.filter((a) => !over(a) && bond().get(a.villager))
           const busy = here.find((a) => peek(a).started)
-          if (busy) return { icon: '📖', text: t('st.daily_task', { task: current(busy)!.task.title }) }
+          if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
           const next = here[0]
-          return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: current(next)!.title }) } : null
+          return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: t(current(next)!.title) }) } : null
         },
       })
     } catch {

@@ -1,18 +1,18 @@
 // Plush SDF villager species heads, bodies, paws, wings, talons, tails, quills, held props, and houses.
 [
   // Skinned residents (content/villagers/models/*.glb, made by tools/models/rig_fit.py): they play the player's clips.
-  { id: 'villagers:bublik', skinned: { height: 1.45, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' } } },
-  { id: 'villagers:gvozdik', skinned: { height: 1.52, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' } } },
-  { id: 'villagers:iriska', skinned: { height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
-  { id: 'villagers:khlyastik', skinned: { height: 1.42, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
-  { id: 'villagers:klever', skinned: { height: 1.5, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' } } },
-  { id: 'villagers:klyaksa', skinned: { height: 1.4, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' } } },
-  { id: 'villagers:kolyuchka', skinned: { height: 1.42, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy' } },
-  { id: 'villagers:kuvshinka', skinned: { height: 1.36, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
-  { id: 'villagers:ponchik', skinned: { height: 1.45, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
-  { id: 'villagers:pugovka', skinned: { height: 1.42, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
-  { id: 'villagers:ryabinka', skinned: { height: 1.42, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' } } },
-  { id: 'villagers:zefirka', skinned: { height: 1.56, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
+  { id: 'villagers:bublik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.064, -0.065], scale: [0.127, 0.112, 0.13] }, height: 1.45, light: 'villagers:bublik_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' } } },
+  { id: 'villagers:gvozdik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.205, 0], scale: [0.145, 0.112, 0.139] }, height: 1.52, light: 'villagers:gvozdik_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' } } },
+  { id: 'villagers:iriska', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.096, 0.064], scale: [0.12, 0.112, 0.124] }, height: 1.55, light: 'villagers:iriska_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
+  { id: 'villagers:khlyastik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.103, 0.018], scale: [0.121, 0.112, 0.116] }, height: 1.42, light: 'villagers:khlyastik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
+  { id: 'villagers:klever', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.212, 0], scale: [0.115, 0.112, 0.103] }, height: 1.5, light: 'villagers:klever_light', clipsFrom: 'player:boy', clips: { walk: 'Thoughtful_Walk' } } },
+  { id: 'villagers:klyaksa', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.118, -0.045], scale: [0.132, 0.112, 0.136] }, height: 1.4, light: 'villagers:klyaksa_light', clipsFrom: 'player:boy', clips: { walk: 'Funky_Walk' } } },
+  { id: 'villagers:kolyuchka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.012, -0.056], scale: [0.17, 0.112, 0.189] }, height: 1.42, light: 'villagers:kolyuchka_light', clipsFrom: 'player:boy' } },
+  { id: 'villagers:kuvshinka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.077, -0.025], scale: [0.13, 0.112, 0.14] }, height: 1.36, light: 'villagers:kuvshinka_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
+  { id: 'villagers:ponchik', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.043, 0], scale: [0.12, 0.112, 0.122] }, height: 1.45, light: 'villagers:ponchik_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
+  { id: 'villagers:pugovka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.138, -0.038], scale: [0.126, 0.112, 0.125] }, height: 1.42, light: 'villagers:pugovka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
+  { id: 'villagers:ryabinka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.185, -0.045], scale: [0.147, 0.112, 0.17] }, height: 1.42, light: 'villagers:ryabinka_light', clipsFrom: 'player:boy', clips: { walk: 'Quick_Walk' } } },
+  { id: 'villagers:zefirka', skinned: { attachment: { slot: 'wrap', bone: 'spine003', at: [0, 1.003, 0], scale: [0.122, 0.112, 0.119] }, height: 1.56, light: 'villagers:zefirka_light', clipsFrom: 'player:boy', clips: { walk: 'Walking_Woman' } } },
   // 1. Rabbit: wide plush cheeks, tall cupped ears with pink inner hollows, glossy nose, animal ω smile
   {
     id: 'villagers:head_rabbit',

@@ -70,5 +70,5 @@ export interface Saved {
   /** Where each story's place stands (its left cell). */
   spots: Record<string, Cell>
   /** Where a `visit` way of the current chapter leads (arc → way → cell). */
-  goals: Record<string, Record<number, { x: number; z: number }>>
+  goals: Record<string, Record<number, { x: number; z: number; fallback?: boolean }>>
 }

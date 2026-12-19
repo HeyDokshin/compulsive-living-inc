@@ -7,7 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Services } from '@sdk'
+import { t, definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Services } from '@sdk'
 import {
   approach,
   atticWell,
@@ -731,7 +731,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'Почтовый ящик ✉️' : 'Почтовый ящик'),
+      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
       // new letters first; the loan and the house from there
       run: () => void api.ui.open(api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'mail:letters' : 'house:mailbox'),
     })
@@ -828,7 +828,9 @@ export default definePlugin({
 
     api.ui.window({
       id: 'house:mailbox',
-      title: 'Почтовый ящик',
+      get title() {
+        return t('Почтовый ящик')
+      },
       component: () => <Mailbox api={api} state={state} set={set} levelDef={levelDef} />,
     })
 
@@ -924,7 +926,8 @@ function Mailbox(props: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
       {mail && (
         <ui.Button secondary onClick={() => api.ui.open('mail:letters')}>
-          ✉️ Письма{mail.waiting() ? ` · новых: ${mail.waiting()}` : ''}
+          ✉️ {t('Письма')}
+          {mail.waiting() ? ` · ${t('новых')}: ${mail.waiting()}` : ''}
         </ui.Button>
       )}
       <div>

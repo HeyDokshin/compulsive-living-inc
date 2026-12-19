@@ -312,7 +312,12 @@ export class EntityRenderer {
 
   create(spec: ModelSpec): Object3D {
     if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true })
-    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) return this.library.skinned.create(spec.skin)
+    if (spec.shape === 'rig' && spec.skin && this.library.skinned.has(spec.skin)) {
+      return this.library.skinned.create(spec.skin, (slot) => {
+        const id = spec.parts?.[slot]
+        if (id && id !== 'none') return this.library.createVoxel(id, { scale: 1, palette: spec.palette })
+      })
+    }
     if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
     const [w, h, d] = spec.size
     const gKey = `${w}x${h}x${d}:${spec.anchor}`

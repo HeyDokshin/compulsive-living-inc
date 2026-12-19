@@ -1,4 +1,5 @@
 /** Who can live on the island: every neighbour's model, parts, home and tastes are really there. */
+import { ModelDefSchema } from '../src/engine/models/defs'
 import { existsSync, readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
@@ -74,4 +75,25 @@ describe('neighbours', () => {
       expect(homes.has(v.personality), v.id).toBe(true)
     }
   })
+})
+
+it('fits daily wraps to a bone present in both versions of every skinned neighbour', () => {
+  const wardrobe = all<{ id: string; wardrobe: string[] }>('villagers.personalities')
+  const outfits = all<{ id: string; parts: Record<string, string> }>('villagers.outfits')
+  for (const v of villagers) {
+    if (!v.skin) continue
+    const skin = ModelDefSchema.parse(models.get(v.skin)).skinned!
+    const socket = skin.attachment!
+    expect(socket.slot).toBe('wrap')
+    const options = wardrobe.find((p) => p.id === v.personality)!.wardrobe
+    const wraps = outfits.filter((o) => options.includes(o.id) && o.parts.wrap)
+    expect(wraps.length, v.id).toBeGreaterThanOrEqual(2)
+    for (const wrap of wraps) expect(models.has(wrap.parts.wrap!)).toBe(true)
+    for (const key of [v.skin, skin.light!]) {
+      const file = readFileSync('content/' + key.replace(':', '/models/') + '.glb')
+      const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString())
+      const bones = json.skins[0].joints.map((i: number) => json.nodes[i].name.replaceAll('.', ''))
+      expect(bones, key).toContain(socket.bone)
+    }
+  }
 })

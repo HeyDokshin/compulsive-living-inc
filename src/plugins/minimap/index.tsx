@@ -322,7 +322,8 @@ class Maps {
       if (mark.minor && !full) continue
       const name = full && !mark.quiet ? t(mark.label ?? '') : ''
       if (mark.of)
-        for (const e of this.placesOf(mark)) if (shown(m, fog, e.transform.x, e.transform.z, mark.always)) this.pin(mark, e.transform, e.name ?? name)
+        for (const e of this.placesOf(mark))
+          if (shown(m, fog, e.transform.x, e.transform.z, mark.always)) this.pin(mark, e.transform, e.name ? t(e.name) : name)
       if (mark.places) for (const at of mark.places()) if (shown(m, fog, at.x, at.z, mark.always)) this.pin(mark, at, name)
     }
     return view

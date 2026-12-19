@@ -7,11 +7,19 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import { definePlugin, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import { registerStrings, definePlugin, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
 import './strings'
+
+registerStrings('en', {
+  Поставить: 'Place',
+  Забрать: 'Take',
+  Повернуть: 'Rotate',
+  'Сначала заберите то, что стоит сверху.': 'Take the item on top first.',
+  'Здесь не развернуть: мало места.': 'Not enough space to turn it here.',
+})
 
 export type { ChoiceRow, FinishDef, PartDef }
 
@@ -484,16 +492,16 @@ export default definePlugin({
       if (!e.decor || fixed(e) || !api.hooks.run('decor:canTake', true, { entity: e, actor })) return false
       // a table with something on it: take that first
       if (layerOf(e) === 'floor' && topOf(e)) {
-        api.ui.toast('Сначала заберите то, что стоит сверху.')
+        api.ui.toast(tr('Сначала заберите то, что стоит сверху.'))
         return false
       }
       const id = e.decor.pattern ? rareItemId(e.decor.piece, e.decor.variant, e.decor.pattern) : variantItemId(e.decor.piece, e.decor.variant)
       if (inventory().add(actor, id, 1, { quiet: true }) > 0) {
-        api.ui.toast('Карманы полны')
+        api.ui.toast(tr('Карманы полны'))
         return false
       }
       const name = api.registry('items').get(id)?.name ?? id
-      void api.ui.itemIcon(id).then((icon) => api.ui.toast(name, { icon }))
+      void api.ui.itemIcon(id).then((icon) => api.ui.toast(tr(name), { icon }))
       api.entities.despawn(e)
       return true
     }
@@ -585,7 +593,7 @@ export default definePlugin({
       id: 'decor:place',
       tool: '#decor:pieces',
       priority: 30,
-      label: (ctx) => `Поставить: ${api.registry('items').get(ctx.held ?? '')?.name ?? ''}`,
+      label: (ctx) => `${tr('Поставить')}: ${tr(api.registry('items').get(ctx.held ?? '')?.name ?? '')}`,
       sound: 'core:drop',
       anim: 'pickup',
       when: (ctx) => {
@@ -604,7 +612,7 @@ export default definePlugin({
       id: 'decor:take',
       entity: 'decor',
       priority: 12,
-      label: 'Забрать',
+      label: () => tr('Забрать'),
       when: movable,
       sound: 'core:pickup',
       anim: 'pickup',
@@ -618,7 +626,7 @@ export default definePlugin({
       entity: 'decor',
       button: 'secondary',
       priority: 10,
-      label: 'Повернуть',
+      label: () => tr('Повернуть'),
       when: movable,
       anim: 'none',
       sound: 'core:drop',
@@ -632,7 +640,7 @@ export default definePlugin({
           // a long one needs room to turn: here, or half a cell to some side
           const at = TURNS.find(([x, z]) => roomFor(size, t.x + x, t.z + z, rotY, t.y, e))
           if (!at) {
-            api.ui.toast('Здесь не развернуть: мало места.')
+            api.ui.toast(tr('Здесь не развернуть: мало места.'))
             return false
           }
           t.x += at[0]

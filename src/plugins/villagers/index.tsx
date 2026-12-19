@@ -8,7 +8,8 @@
  *
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
-import { definePlugin, ringSearch, signal, voiceBlip, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
+import { letterText } from './language'
+import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { setupHomes } from './homes'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
@@ -107,7 +108,7 @@ export interface VillagerDef extends RegistryEntry {
   anatomy?: Record<string, string>
   /** Skinned model drawn instead of the rig while they wear their own outfit. */
   skin?: string
-  /** Skinned models for other outfits (outfit id → model id); without one, a skinned villager keeps to their own clothes. */
+  /** Skinned models for other outfits (outfit id → model id); wraps layer over the original model. */
   skins?: Record<string, string>
   /** Where they come from and what they're like, in a few sentences (shown in their story). */
   bio?: string
@@ -161,6 +162,7 @@ export interface Bond {
   get(id: string): { hearts: number; met: boolean; since: number } | null
   def(id: string): VillagerDef | undefined
   /** Their voice: pitch (Hz) and seconds per letter. */
+  letterText(text: string): string
   voice(id: string): { voice: number; speed: number }
   ids(): string[]
   body(id: string): Entity | undefined
@@ -483,9 +485,17 @@ export default definePlugin({
       return undefined
     }
     try {
-      api
-        .registry('minimap:marks')
-        .register({ id: 'villagers:homes', color: '#7fa86a', icon: '🏡', label: 'Дом соседа', order: 30, minor: true, of: 'villagerHome' })
+      api.registry('minimap:marks').register({
+        id: 'villagers:homes',
+        color: '#7fa86a',
+        icon: '🏡',
+        get label() {
+          return t('Дом соседа')
+        },
+        order: 30,
+        minor: true,
+        of: 'villagerHome',
+      })
     } catch {
       // no map
     }
@@ -531,6 +541,9 @@ export default definePlugin({
     const dressOf = (v: VillagerDef, outfitId?: string) => {
       const chosenId = outfitId ?? v.outfit
       const out = chosenId ? outfits.get(chosenId) : undefined
+      if (v.skin && out?.parts.wrap) {
+        return { parts: out.parts, palette: out.colors, prop: v.prop, skin: v.skin }
+      }
       const swapped = !!outfitId && outfitId !== v.outfit
       // Start with neutral rig slots, apply species anatomy (tail, paws, talons, fur chest), then layer modular clothing items!
       const parts: Record<string, string> = {
@@ -574,8 +587,12 @@ export default definePlugin({
       if (!v || !r || r.today?.day === day) return
       const p = personalities.get(v.personality)
       const was = wornBy(id)
-      // a skinned villager only changes into what they have a model for
-      const wardrobe = (p?.wardrobe ?? []).filter((o) => outfits.has(o) && (!v.skin || !!v.skins?.[o]))
+      const wardrobe = (p?.wardrobe ?? []).filter((o) => {
+        const outfit = outfits.get(o)
+        if (!outfit) return false
+        if (outfit.parts.wrap) return !!v.skin && api.registry('models').get(v.skin)?.skinned?.attachment?.slot === 'wrap'
+        return !v.skin || !!v.skins?.[o]
+      })
       r.today = dayLook(v, { moods: p?.moods ?? {}, wardrobe, changeChance: cfg.changeChance, seed: api.world.seed, day })
       const npc = npcOf(id)
       if (npc && wornBy(id) !== was) applyOutfit(npc, v, wornBy(id))
@@ -642,7 +659,7 @@ export default definePlugin({
       wakeUp(v.id)
       if (!quiet) {
         state.value.news = [...state.value.news, `К нам переехал${v.she ? 'а' : ''} ${v.name} (${v.animal})! Загляните познакомиться.`]
-        api.ui.notify(`На остров переехал${v.she ? 'а' : ''} ${v.name}!`, { icon: '🏡' })
+        api.ui.notify(t('На остров переехал{a} {name}!', { ...endings(v.she), name: t(v.name) }), { icon: '🏡' })
       }
       touch()
       api.events.emit('villagers:movedIn', { id: v.id })
@@ -757,7 +774,16 @@ export default definePlugin({
         }
         const first = api.hooks.run('villagers:first', [], NO_CTX)
         const ranked = skinnedFirst(pool.sort((a, b) => Number(first.includes(b.id)) - Number(first.includes(a.id))))
-        for (const v of ranked.slice(0, cfg.startResidents)) moveIn(v, true)
+        const starters = ranked.slice(0, cfg.startResidents)
+        // Keep a place for a neighbour without a story when all story residents can still arrive.
+        if (cfg.firstOverLimit && starters.length > 1 && starters.every((v) => first.includes(v.id))) {
+          const guest = ranked.find((v) => !first.includes(v.id))
+          if (guest) starters[starters.length - 1] = guest
+        }
+        for (const v of starters) moveIn(v, true)
+      }
+      // Older saves may contain residents but no scheduled arrival. Preserve a valid date.
+      if (state.value.nextArrival < 0) {
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
       }
@@ -921,6 +947,13 @@ export default definePlugin({
       if (c) b.path = pathTo(npc, c) ?? []
     }
 
+    let stopHail: (() => void) | undefined
+    const silenceHail = () => {
+      stopHail?.()
+      stopHail = undefined
+    }
+    api.onDispose(silenceHail)
+    api.events.on('session:started', silenceHail)
     let talkingTo: Entity | null = null
     /** Those in a scene: they stay where they are. */
     const held = new Set<string>()
@@ -931,7 +964,13 @@ export default definePlugin({
     /** A line for a moment outside a conversation. */
     const line = (v: VillagerDef, r: Resident, topic: string) => {
       const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, Math.random)
-      return fill(text ?? '', { name: v.name, phrase: v.phrase, animal: v.animal, player: api.session.player || cfg.playerName, ...endings(v.she) })
+      return fill(t(text ?? ''), {
+        name: t(v.name),
+        phrase: t(v.phrase),
+        animal: t(v.animal),
+        player: api.session.player || t(cfg.playerName),
+        ...endings(v.she),
+      })
     }
     const moodOf = (id: string, b: Brain): string => {
       if (raining() && Math.random() < 0.6) return 'emotes:rain'
@@ -1070,9 +1109,11 @@ export default definePlugin({
               if (pl && r && Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) < 4) {
                 t.rotY = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
                 r.hailDay = api.time.dayIndex
-                emotes()?.say(npc, line(v, r, 'hail'))
+                const greeting = line(v, r, 'hail')
+                emotes()?.say(npc, greeting)
                 npc.biped!.action = { name: 'wave', t: 0 }
-                voiceBlip(api, pers?.voice ?? 320)
+                silenceHail()
+                stopHail = voiceLine(api, pers?.voice ?? 320, pers?.speed ?? 0.028, greeting)
               }
               continue
             }
@@ -1143,6 +1184,7 @@ export default definePlugin({
     const talkTo = (npc: Entity) => {
       wakeUp(npc.villager!.id)
       wearMood(npc)
+      silenceHail()
       talking.value = npc
       talkingTo = npc
       api.ui.open('villagers:talk')
@@ -1153,7 +1195,7 @@ export default definePlugin({
       entity: 'villager',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${defs.get(ctx.target!.villager!.id)?.name ?? ''}`,
+      label: (ctx) => `${t('Поговорить')}: ${t(defs.get(ctx.target!.villager!.id)?.name ?? '')}`,
       when: (ctx) => !!ctx.actor.player && !brains.get(ctx.target!)?.asleep && !held.has(ctx.target!.villager!.id),
       run: (ctx) => talkTo(ctx.target!),
     })
@@ -1163,7 +1205,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'core:dig',
-      label: 'Постучать',
+      label: () => t('Постучать'),
       run: (ctx) => {
         const id = ctx.target!.villagerHome!.id
         const v = defs.get(id)
@@ -1183,7 +1225,11 @@ export default definePlugin({
           talkTo(npc)
           return
         }
-        api.ui.toast(b?.asleep ? `Тишина… ${v?.name ?? 'Кто-то'} спит. Zzz` : `${v?.name ?? 'Хозяин'} сейчас гуляет где-то на острове.`)
+        api.ui.toast(
+          b?.asleep
+            ? t('Тишина… {name} спит. Zzz', { name: t(v?.name ?? 'Кто-то') })
+            : t('{name} сейчас гуляет где-то на острове.', { name: t(v?.name ?? 'Хозяин') }),
+        )
       },
     })
     api.events.on('ui:closed', ({ id }) => {
@@ -1197,7 +1243,9 @@ export default definePlugin({
     if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('villagers:talk', () => talking.value)
     api.ui.window({
       id: 'villagers:talk',
-      title: 'Разговор',
+      get title() {
+        return t('Разговор')
+      },
       backdrop: 'clear',
       align: 'bottom',
       component: () => (
@@ -1227,6 +1275,7 @@ export default definePlugin({
         return r ? { hearts: hearts(r.points), met: r.met, since: r.since } : null
       },
       def: (id) => defs.get(id),
+      letterText,
       voice: (id) => {
         const p = personalities.get(defs.get(id)?.personality ?? '')
         return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
@@ -1256,11 +1305,11 @@ export default definePlugin({
           const st = state.value
           const news = st.news
           st.news = []
-          if (news.length) return { icon: '🏡', text: news.join(' ') }
+          if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
           const asks = Object.entries(st.residents)
             .filter(([, r]) => r.request)
-            .map(([id]) => defs.get(id)?.name)
-          return asks.length ? { icon: '📝', text: `Ждут вашей помощи: ${asks.join(', ')}.` } : null
+            .map(([id]) => t(defs.get(id)?.name ?? id))
+          return asks.length ? { icon: '📝', text: `${t('Ждут вашей помощи')}: ${asks.join(', ')}.` } : null
         },
       })
     } catch {
@@ -1286,17 +1335,21 @@ export default definePlugin({
             )
             .join('\n')
         if (what === 'outfit') {
-          const allOutfits = outfits.all()
-          if (!full) return allOutfits.map((o) => `${o.id.padEnd(26)} ${o.name}`).join('\n')
+          if (!full)
+            return outfits
+              .all()
+              .map((o) => `${o.id.padEnd(26)} ${o.name}`)
+              .join('\n')
           const v = defs.get(full)
           const r = resident(full)
           const npc = npcOf(full)
           if (!v || !r || !npc) throw new Error('такой сосед здесь не живёт')
+          const allOutfits = outfits.all().filter((o) => !o.parts.wrap || !!v.skin)
           const pick =
             !n || n === 'random'
               ? allOutfits[Math.floor(Math.random() * allOutfits.length)]
               : outfits.get(n.includes(':') ? n : n.startsWith('outfit_') ? `villagers:${n}` : `villagers:outfit_${n}`)
-          if (!pick) throw new Error(`нет наряда "${n}"`)
+          if (!pick || !allOutfits.includes(pick)) throw new Error(`нет наряда "${n}"`)
           r.outfit = pick.id
           applyOutfit(npc, v, pick.id)
           touch()

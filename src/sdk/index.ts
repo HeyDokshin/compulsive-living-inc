@@ -88,6 +88,20 @@ export function voiceBlip(api: PluginApi, pitch: number, at = 1, text = ''): voi
   api.audio.note({ wave: 'triangle', freq: pitch * (0.85 + Math.random() * 0.35), duration: 0.045, gain: 0.05, attack: 0.004, bus: 'ui' })
 }
 
+/** For text shown all at once (a letter or a greeting). The caller owns the stop function. */
+export function voiceLine(api: PluginApi, pitch: number, speed: number, line: string, done?: () => void): () => void {
+  const text = line.replace(/\[[a-z]+\]\s*/g, '').trim()
+  let i = 0
+  const timer = setInterval(() => {
+    if (/\p{L}/u.test(text[i] ?? '')) voiceBlip(api, pitch, i, text)
+    if (++i >= text.length) {
+      clearInterval(timer)
+      done?.()
+    }
+  }, speed * 1000)
+  return () => clearInterval(timer)
+}
+
 // Pure helpers plugins share.
 export { downloadFile } from '../engine/ui/files'
 export { deepMerge } from '../engine/util/objects'

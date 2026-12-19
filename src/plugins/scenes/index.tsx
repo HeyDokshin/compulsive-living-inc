@@ -8,8 +8,28 @@
  * walks go to, what its `run` steps do and its own tasks. Common tasks are in `scenes:tasks`.
  * While a scene plays the player's controls are taken (`player:control`) and the HUD steps aside.
  */
-import { definePlugin, signal, t, ui, useEffect, voiceBlip, z, type Entity, type PluginApi, type RegistryEntry, type Services, type Signal } from '@sdk'
+import {
+  registerStrings,
+  definePlugin,
+  signal,
+  t,
+  ui,
+  useEffect,
+  voiceBlip,
+  z,
+  type Entity,
+  type PluginApi,
+  type RegistryEntry,
+  type Services,
+  type Signal,
+} from '@sdk'
 import { ScriptSchema, SceneRunner, checkScript, fill, forDevice, kindOf, textFor, type Cast, type Script, type Step } from './script'
+
+registerStrings('en', {
+  Пропустить: 'Skip',
+  Дальше: 'Next',
+  'Получилось!': 'You did it!',
+})
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** Someone in a scene: an entity, or a rig a plugin placed itself (the shopkeeper). */
@@ -262,7 +282,7 @@ export default definePlugin({
       api.events.emit('scenes:started', { id })
       const actors: Record<string, Target> = { ...opts.actors, player: pl }
       lastPartner = null
-      const vars = { player: api.session.player || 'друг', island: api.session.name, ...opts.vars }
+      const vars = { player: api.session.player || t('друг'), island: api.session.name, ...opts.vars }
       let unlock = control().lock(`scenes:${id}`)
       api.ui.cinema.value = true
       const runner = new SceneRunner(script.steps)
@@ -410,7 +430,7 @@ export default definePlugin({
           line.value = null
           resolve(goto)
         }
-        const name = fill(t(cast.name), vars, keyLabel)
+        const name = s.say === 'player' && !script.cast.player ? vars.player! : fill(t(cast.name), vars, keyLabel)
         const ask = (s.ask ?? []).map((c) => ({ ...c, label: fill(t(c.label), vars, keyLabel) }))
         line.value = { speaker: cast.title ? `${name}, ${t(cast.title)}` : name, text, cast, ask, answer }
         // skipping the scene answers too
@@ -616,12 +636,12 @@ function Overlay(props: {
     <div style={{ position: 'absolute', inset: 0 }} data-pad-layer={l ? '' : undefined}>
       {props.skippable.value && !api.ui.modalOpen.value && (
         <button class="cl-scene-skip" data-pad-last onClick={props.skip}>
-          Пропустить ▸▸
+          {t('Пропустить')} ▸▸
         </button>
       )}
       {h && !api.ui.modalOpen.value && (
         <div class="cl-scene-hint" data-done={h.done || undefined}>
-          <div>{h.done ? 'Получилось! ✿' : h.text}</div>
+          <div>{h.done ? t('Получилось!') + ' ✿' : h.text}</div>
           {keys.length > 0 && (
             <div class="cl-scene-keys">
               {keys.map((k, i) => (
@@ -651,7 +671,9 @@ function Talk({ api, line, scene, onTyping }: { api: PluginApi; line: Line; scen
       >
         <ui.Choices
           even={line.ask.length > 2}
-          items={line.ask.length ? line.ask.map((c) => [c.label, () => line.answer(c.goto)] as [string, () => void]) : [[`Дальше ▸`, () => line.answer()]]}
+          items={
+            line.ask.length ? line.ask.map((c) => [c.label, () => line.answer(c.goto)] as [string, () => void]) : [[t('Дальше') + ' ▸', () => line.answer()]]
+          }
         />
       </ui.Dialogue>
     </div>
