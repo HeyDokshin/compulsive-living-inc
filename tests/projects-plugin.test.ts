@@ -55,6 +55,7 @@ function island(seed = 7) {
     'decor:bench_mint',
   ])
     registry('items').register({ id, name: id, tags: TAGS[id] ?? [] } as never, 'x')
+  registry('blocks').register({ id: 'core:sand', tags: ['core:beach'] } as never, 'x')
 
   registry('blocks').register({ id: 'core:water', tags: ['core:liquid'] } as never, 'x')
   const grid = new Map<string, string>()

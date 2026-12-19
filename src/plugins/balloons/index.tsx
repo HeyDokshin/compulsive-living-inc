@@ -60,6 +60,17 @@ const Config = z.object({
   speed: z.number().min(0.2).max(8).default(1.4),
   /** Height above ground level. */
   altitude: z.number().min(2).max(12).default(4.2),
+  /** The flight across: starts this many blocks in from the side, is gone this close to the other; its lane keeps this far from the shores and wanders up to `laneSpread` off the middle; it bobs so high (blocks), so fast (rad/s). */
+  flight: z
+    .object({
+      startInset: z.number().int().min(0).max(20).default(2).meta({ step: 1 }),
+      exitInset: z.number().int().min(0).max(20).default(1).meta({ step: 1 }),
+      laneMargin: z.number().int().min(0).max(30).default(4).meta({ step: 1 }),
+      laneSpread: z.number().int().min(0).max(30).default(5).meta({ step: 1 }),
+      bobHeight: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+      bobSpeed: z.number().min(0).max(10).default(2.1).meta({ step: 0.1 }),
+    })
+    .prefault({}),
   /** What a balloon looks like (a `models` entry) and how tall it is drawn (blocks; picking and aiming). */
   model: z.string().default('balloons:balloon'),
   height: z.number().min(0.5).max(4).default(1.5).meta({ label: 'balloon height', step: 0.1 }),
@@ -68,16 +79,21 @@ const Config = z.object({
   /** Pebble speed (blocks per second) and the share of the balloon's height it aims at (from the bottom). */
   pebbleSpeed: z.number().min(2).max(60).default(18).meta({ label: 'pebble speed', step: 1 }),
   aimAt: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+  /** A pebble this close to its balloon (blocks) pops it. */
+  hitRadius: z.number().min(0.05).max(2).default(0.3).meta({ label: 'pebble hit radius', step: 0.05 }),
   /** A slingshot note (no balloon near) is shown at most once per this many seconds. */
   noteCooldown: z.number().min(0).max(30).default(3).meta({ step: 0.5 }),
 })
+
+/** The phone app where missed gifts wait (also named in the morning note). */
+const APP_NAME = 'Подарки шариков'
 
 export default definePlugin({
   id: 'balloons',
   version: '0.1.0',
   description: 'Воздушные шарики с подарками и восстановление пропущенных наград',
   dependsOn: ['items'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -111,8 +127,10 @@ export default definePlugin({
 
     const spawnVisual = (rec: BalloonRewardRecord, def: BalloonRewardDef | undefined) => {
       const dir: 1 | -1 = state.seq % 2 === 0 ? 1 : -1
-      const x = dir === 1 ? 2 : Math.max(2, api.world.sizeX - 3)
-      const zPos = Math.max(4, Math.min(api.world.sizeZ - 5, Math.floor(api.world.sizeZ * 0.5) + ((state.seq * 7) % 11) - 5))
+      const { startInset, laneMargin, laneSpread } = cfg.flight
+      const x = dir === 1 ? startInset : Math.max(startInset, api.world.sizeX - 1 - startInset)
+      const lane = ((state.seq * 7) % (laneSpread * 2 + 1)) - laneSpread
+      const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
         name: def?.title ?? 'Воздушный подарок',
@@ -123,6 +141,8 @@ export default definePlugin({
     }
 
     const spawnBalloon = (): BalloonRewardRecord | null => {
+      // in a room `api.world` is the room's own small world: a balloon flies over the island only
+      if (api.interiors.current) return null
       const defs = rewardsReg.all()
       const rec = scheduleBalloon(state, defs, api.time.dayIndex)
       if (!rec) return null
@@ -130,7 +150,7 @@ export default definePlugin({
       spawnVisual(rec, def)
       version.value++
       api.events.emit('balloons:spawned', { id: rec.id, rewardId: rec.rewardId })
-      if (!api.interiors.current) api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
+      api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
       return rec
     }
 
@@ -178,13 +198,18 @@ export default definePlugin({
       version,
     })
 
-    api.save.register<BalloonState>({
-      version: 1,
-      save: () => state,
+    /** The day's balloon is still to come: the day started while the player was away from the island. */
+    let morningDue = false
+    api.save.register<BalloonState & { morningDue?: boolean }>({
+      version: 2,
+      save: () => (morningDue ? { ...state, morningDue } : state),
       load: (data) => {
         state = loadBalloonState(data)
+        morningDue = !!data?.morningDue
         version.value++
       },
+      // version 1 had no `morningDue`
+      migrate: (d) => d as BalloonState,
     })
 
     api.events.on('session:started', () => {
@@ -195,22 +220,39 @@ export default definePlugin({
     })
 
     // Live day changes spawn a fresh surprise balloon; catch-up days do not spam live entities.
+    // Once per date (`claim`: moving the calendar back and forth sends no second one), and over the island:
+    // a day that starts while the player is in a room sends its balloon when they are back.
+    const morning = () => {
+      morningDue = !!api.interiors.current
+      if (morningDue || state.lastSpawnDay === api.time.dayIndex) return
+      if (api.time.claim(`balloons:day:${api.time.dayIndex}`)) spawnBalloon()
+    }
     api.events.on('time:day', ({ catchUp }) => {
       if (catchUp || !cfg.enabled || api.testing) return
-      if (state.lastSpawnDay !== api.time.dayIndex) spawnBalloon()
+      morning()
     })
+    api.events.on('interior:changed', ({ id }) => id === null && morningDue && morning())
 
     // Drift live visual balloons across the island; despawning transitions them to `'missed'` (recoverable).
+    // A missed balloon is despawned mid-loop, so walk a snapshot (same order as the query's own iterator).
+    const flying = api.entities.world.with('balloon', 'transform')
+    const drifting: Entity[] = []
     api.systems.add({
       id: 'drift',
       phase: 'update',
       run: ({ dt, time }) => {
-        for (const e of [...api.entities.world.with('balloon', 'transform')]) {
+        // away from the island they wait where they are: the world's edge here is not the island's
+        if (api.interiors.current) return
+        const list = flying.entities
+        drifting.length = 0
+        for (let i = list.length - 1; i >= 0; i--) drifting.push(list[i]!)
+        for (let i = 0; i < drifting.length; i++) {
+          const e = drifting[i]!
           const b = e.balloon!
           const t = e.transform!
           t.x += b.dir * b.speed * dt
-          t.y = b.baseY + Math.sin(time * 2.1 + b.phase) * 0.3
-          if (t.x < 1 || t.x > api.world.sizeX - 2) missBalloon(b.recordId)
+          t.y = b.baseY + Math.sin(time * cfg.flight.bobSpeed + b.phase) * cfg.flight.bobHeight
+          if (t.x < cfg.flight.exitInset || t.x > api.world.sizeX - 1 - cfg.flight.exitInset) missBalloon(b.recordId)
         }
       },
     })
@@ -286,7 +328,7 @@ export default definePlugin({
           const dz = bt.z - pt.z
           const d = Math.hypot(dx, dy, dz)
           const step = cfg.pebbleSpeed * dt
-          if (d <= Math.max(step, 0.3)) {
+          if (d <= Math.max(step, cfg.hitRadius)) {
             const actor = shooters.get(id) ?? playerEntity()
             aimed.delete(id)
             shooters.delete(id)
@@ -356,11 +398,26 @@ export default definePlugin({
         line: () => {
           const missed = recoverableBalloons(state)
           if (!missed.length) return null
-          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} (команда: balloon recover).` }
+          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
         },
       })
     } catch {
       // daily plugin not installed
+    }
+
+    // missed gifts are collected from the phone (keyboard, gamepad and touch alike); shown only while some wait
+    try {
+      api.registry('phone:apps').register({
+        id: 'balloons:missed',
+        name: APP_NAME,
+        icon: '🎈',
+        color: '#ffd6e0',
+        order: 1, // first: it is there only while something waits
+        window: 'balloons:recovery',
+        waiting: () => (version.value, recoverableBalloons(state).length),
+      })
+    } catch {
+      // phone plugin not installed: the console command still opens the window
     }
 
     api.ui.window({

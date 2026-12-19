@@ -50,7 +50,7 @@ const Config = z.object({
   mossAmount: z.number().min(0).max(1).default(0.35).meta({ label: 'moss', step: 0.05 }),
   toneJitter: z.number().min(0).max(0.5).default(0.12).meta({ label: 'tone jitter', step: 0.01 }),
   /** Top blocks that make a beach. */
-  beachBlocks: z.string().default('core:sand'),
+  beachBlocks: z.string().default('#core:beach'),
   castShadow: z.boolean().default(true),
   /** Side (blocks) of the pieces the island's rocks are drawn in: those off screen are skipped. */
   region: z.number().int().min(8).max(128).default(24).meta({ step: 8 }),

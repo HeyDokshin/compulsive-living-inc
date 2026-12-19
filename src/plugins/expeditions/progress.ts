@@ -20,6 +20,12 @@ export interface Progress {
 
 export const freshProgress = (): Progress => ({ notes: [], done: {}, solved: [], goals: [], visits: {}, grown: [], fruits: [] })
 
+/**
+ * Version 1 had no islet trees and no islet fruit: none grown, none found (saves made after they came,
+ * still marked v1, keep theirs).
+ */
+export const migrateProgress = (d: unknown): Progress => ({ ...freshProgress(), ...(d && typeof d === 'object' ? (d as Partial<Progress>) : {}) })
+
 /** Data from a save, made safe: unknown or broken parts are dropped rather than failing the load. */
 export function loadProgress(d: unknown): Progress {
   const p = freshProgress()

@@ -1,8 +1,10 @@
 /**
  * An island from the previous release keeps playing in this one (GitHub only; the workflow builds
- * the latest release tag into `OLD_DIST`). The old game makes an island, lives a few days on it and
- * saves; this build takes that file, loads it and saves it again. Nothing may be lost on the way:
- * the island's name and player, its days, every plugin's data and every entity — and no errors.
+ * the newest release this commit comes after into `OLD_DIST`). The old game makes an island and plays it:
+ * the encyclopedia and the museum filled, a chapter of every neighbour's story, a step of a project, a trip
+ * to an islet with its riddles solved, a few days lived — then saves. This build takes that file, loads it
+ * and saves it again. Nothing may be lost on the way: the island's name and player, its days, every
+ * plugin's data (the played ones no smaller than they were) and every entity — and no errors.
  *
  *   OLD_DIST=old/dist/index.html npm run e2e:ci -- save-compat --project chromium
  */
@@ -20,8 +22,12 @@ type Compat = G & {
     load(slot?: string): Promise<void>
   }
   time: { now(): { dayIndex: number } }
+  registries: { get(name: string): { all(): Array<{ id: string }> } }
 }
 declare const game: Compat
+
+/** Plugins a played island has data in: what a save loses there is the player's progress. */
+const PLAYED = ['collection', 'museum', 'stories', 'projects', 'expeditions']
 
 interface Summary {
   name: string
@@ -30,7 +36,11 @@ interface Summary {
   plugins: string[]
   entities: number
   days: number
+  /** How much each played plugin holds: its data's values, counted. */
+  played: Record<string, number>
 }
+/** The values in a piece of data, however deep (a lost record or entry makes it smaller). */
+const values = (v: unknown): number => (v && typeof v === 'object' ? Object.values(v).reduce((n: number, x) => n + values(x), 0) : 1)
 const summary = (text: string): Summary => {
   const d = JSON.parse(text) as {
     format: number
@@ -46,7 +56,20 @@ const summary = (text: string): Summary => {
     plugins: Object.keys(d.plugins).sort(),
     entities: d.entities.length,
     days: time?.lastDayIndex ?? -1,
+    played: Object.fromEntries(PLAYED.map((p) => [p, d.plugins[p] ? values(d.plugins[p].data) : 0])),
   }
+}
+
+/** Console lines on the old game; one it does not know (an older release) is passed by. */
+async function play(page: Page, lines: string[]): Promise<void> {
+  for (const line of lines)
+    await page.evaluate(async (l) => {
+      try {
+        await game.devConsole.execute(l)
+      } catch {
+        // not in this release
+      }
+    }, line)
 }
 
 async function open(browser: Browser, url: string): Promise<{ page: Page; errors: string[]; close(): Promise<void> }> {
@@ -73,7 +96,28 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   const old = await open(browser, pathToFileURL(resolve(oldDist!)).href + '?test')
   await old.page.evaluate(() => game.title.create({ name: 'Старый', player: 'Тест', seed: 5, intro: false }))
   await settled(old.page, null)
-  for (const line of ['bells 12345', 'time 10:00', 'time +3d']) await old.page.evaluate((l) => game.devConsole.execute(l), line)
+  await play(old.page, ['bells 12345', 'time 10:00', 'catch all', 'museum all', 'projects fill'])
+  // a chapter of each story (one that cannot go on yet is passed by)
+  const arcs = await old.page.evaluate(() => {
+    try {
+      return game.registries
+        .get('stories:arcs')
+        .all()
+        .map((a) => a.id)
+    } catch {
+      return []
+    }
+  })
+  await play(
+    old.page,
+    arcs.map((a) => `stories next ${a}`),
+  )
+  // an islet: there, its riddles solved, and back
+  await play(old.page, ['expedition caves'])
+  await settled(old.page, 'expeditions:caves')
+  await play(old.page, ['expedition solve', 'expedition home'])
+  await settled(old.page, null)
+  await play(old.page, ['time +3d'])
   await old.page.waitForTimeout(1500)
   await old.page.evaluate(() => game.sessions.save())
   const before = await old.page.evaluate(() => game.sessions.exportSlot(game.sessions.session.slot))
@@ -81,6 +125,8 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   await old.close()
   const was = summary(before)
   console.log(`[compat] previous release: ${JSON.stringify({ ...was, plugins: was.plugins.length })}`)
+  // the island was played: there is progress to lose
+  for (const p of PLAYED) expect(was.played[p], `${p} has data on the old island`).toBeGreaterThan(0)
 
   // --- this build loads it ---------------------------------------------------------------------
   const now = await open(browser, gameUrl())
@@ -100,6 +146,8 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   console.log(`[compat] this build: ${JSON.stringify({ ...after, plugins: after.plugins.length })}`)
   expect(after.format).toBeGreaterThanOrEqual(was.format)
   expect(was.plugins.filter((p) => !after.plugins.includes(p))).toEqual([])
+  // migrations may add fields, never drop what was played
+  for (const p of PLAYED) expect(after.played[p], `${p} keeps its data`).toBeGreaterThanOrEqual(was.played[p]!)
   // plants grow, weeds come up, villagers move: a few may come and go, but nothing is wiped
   expect(after.entities).toBeGreaterThanOrEqual(Math.floor(was.entities * 0.9))
   expect(now.errors).toEqual([])

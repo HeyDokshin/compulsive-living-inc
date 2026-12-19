@@ -41,34 +41,39 @@ export interface BugPosture {
 
 /**
  * Compute smooth body pitch, roll, bob, and wing-beat amplitude for idle, crawl, flight, and flee states.
+ * Writes into `out` (reused every frame by the plugin) and returns it.
  */
-export function computeBugPosture(place: string, flying: boolean, fleeing: number, flap: 'flutter' | 'buzz', t: number): BugPosture {
+export function computeBugPosture(
+  place: string,
+  flying: boolean,
+  fleeing: number,
+  flap: 'flutter' | 'buzz',
+  t: number,
+  out: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 },
+): BugPosture {
   const buzz = flap === 'buzz'
   if (fleeing > 0) {
-    return {
-      pitch: flying ? -0.32 : -0.1,
-      roll: Math.sin(t * 16) * (flying ? 0.24 : 0.08),
-      bobY: flying ? Math.sin(t * 14) * 0.04 : 0,
-      wingAmp: flying ? (buzz ? 0.45 + 0.4 * Math.sin(t * 85) : 0.2 + 0.9 * Math.abs(Math.sin(t * 18))) : 0,
-    }
+    out.pitch = flying ? -0.32 : -0.1
+    out.roll = Math.sin(t * 16) * (flying ? 0.24 : 0.08)
+    out.bobY = flying ? Math.sin(t * 14) * 0.04 : 0
+    out.wingAmp = flying ? (buzz ? 0.45 + 0.4 * Math.sin(t * 85) : 0.2 + 0.9 * Math.abs(Math.sin(t * 18))) : 0
+  } else if (flying) {
+    out.pitch = -0.14 + Math.sin(t * 4.2) * 0.06
+    out.roll = Math.sin(t * 3.1) * 0.14
+    out.bobY = Math.sin(t * 5.2) * 0.035
+    out.wingAmp = buzz ? 0.35 + 0.35 * Math.sin(t * 70) : 0.15 + 0.85 * Math.abs(Math.sin(t * 13))
+  } else if (place === 'trees') {
+    out.pitch = 0
+    out.roll = 0
+    out.bobY = Math.sin(t * 0.9) * 0.02
+    out.wingAmp = buzz ? 0 : 0.25 + 0.2 * Math.sin(t * 1.4)
+  } else {
+    out.pitch = Math.sin(t * 6.5) * 0.04
+    out.roll = Math.sin(t * 5.0) * 0.05
+    out.bobY = 0
+    out.wingAmp = buzz ? 0 : 0.35 + 0.3 * Math.sin(t * 1.7)
   }
-  if (flying) {
-    return {
-      pitch: -0.14 + Math.sin(t * 4.2) * 0.06,
-      roll: Math.sin(t * 3.1) * 0.14,
-      bobY: Math.sin(t * 5.2) * 0.035,
-      wingAmp: buzz ? 0.35 + 0.35 * Math.sin(t * 70) : 0.15 + 0.85 * Math.abs(Math.sin(t * 13)),
-    }
-  }
-  if (place === 'trees') {
-    return { pitch: 0, roll: 0, bobY: Math.sin(t * 0.9) * 0.02, wingAmp: buzz ? 0 : 0.25 + 0.2 * Math.sin(t * 1.4) }
-  }
-  return {
-    pitch: Math.sin(t * 6.5) * 0.04,
-    roll: Math.sin(t * 5.0) * 0.05,
-    bobY: 0,
-    wingAmp: buzz ? 0 : 0.35 + 0.3 * Math.sin(t * 1.7),
-  }
+  return out
 }
 
 /**

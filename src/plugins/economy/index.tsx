@@ -116,7 +116,7 @@ export default definePlugin({
         icon: z.string().default('•'),
         tag: z.string(),
         amplitude: z.number().min(0).max(0.95).default(0.3),
-      }) as never,
+      }),
     )
     const items = api.registry('items')
     const market: Market = {
@@ -176,7 +176,7 @@ export default definePlugin({
     }
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
-      const spec = { building: true, ground: ['core:grass'], level: api.world.ground, apart: cfg.clearance }
+      const spec = { building: true, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
       const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, spec, 2)
       if (!at) return null
       api.placement.clear(at, spec)

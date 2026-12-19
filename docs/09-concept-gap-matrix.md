@@ -1,5 +1,7 @@
 # 09 · Current-Build Concept Gap Matrix (`v0.55.0`, Medium Preset)
 
+> **Historical snapshot.** This matrix describes v0.55.0 (`a1afdd6`) and has not been redone since. The visual rollout (HEY-69, 0.56–0.64) and the Ultra prototypes (HEY-140) changed most rows; do not read it as the current state. Current visual status: [21-visual-pilot.md](21-visual-pilot.md), [hey-140-rendering.md](hey-140-rendering.md), [22-audit-linear-vs-code.md](22-audit-linear-vs-code.md) §4.7.
+
 > **Scope:** Linear `HEY-72` (*Build a current-build concept gap matrix*).
 > **Baseline build:** `main` (`a1afdd6`, `v0.55.0`), **Medium** shipping preset (`HdrFX`, half-res Performance `n8ao`, SMAA, bloom, haze, 1024px shadows, GI, rounded terrain/models, fabric, 8 fur shells), deterministic seed `7`, `scale = 1.0`.
 > **Target reference set:** `docs/concepts/01`–`09`, `docs/concepts/ui-*.jpg`, and art-direction rules in [docs/07-graphics.md](07-graphics.md). Historical `phase*` / versioned screenshots in `docs/concepts/` and the legacy "Сейчас" column in `docs/07-graphics.md` are treated as historical records only, not proof of current appearance.

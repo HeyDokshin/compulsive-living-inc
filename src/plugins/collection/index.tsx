@@ -116,7 +116,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const species = api.createRegistry<SpeciesDef>('collection:species', SpeciesSchema as never)
+    const species = api.createRegistry<SpeciesDef>('collection:species', SpeciesSchema)
     const version = signal(0)
     const caught = new Map<string, number>() // id → day first caught
 

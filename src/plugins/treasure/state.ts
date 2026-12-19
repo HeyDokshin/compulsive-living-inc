@@ -8,6 +8,12 @@
  */
 import { z } from '@sdk'
 
+/** The treasure plugin's config. */
+export const TreasureConfig = z.object({
+  /** Treasure is buried at least this many cells in from the island's edge. */
+  edgeMargin: z.number().int().min(0).max(30).default(4).meta({ label: 'edge margin (cells)', step: 1 }),
+})
+
 export const TreasureLocationSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -28,16 +34,28 @@ export interface TreasureDiscovery {
 
 export interface TreasureState {
   discovered: Record<string, TreasureDiscovery>
+  /** The island cell each marker was put in (ground found near its location, once): it stays there. */
+  placed: Record<string, { x: number; z: number }>
 }
 
 export const freshTreasureState = (): TreasureState => ({
   discovered: {},
+  placed: {},
 })
+
+/** Version 1 did not remember where markers stood: they are checked against the island and put right. */
+export const migrateTreasureState = (data: unknown): TreasureState => ({ ...loadTreasureState(data), placed: {} })
 
 /** Load persisted treasure state safely; older saves with no data produce zero discoveries. */
 export function loadTreasureState(data: unknown): TreasureState {
   const out = freshTreasureState()
   if (!data || typeof data !== 'object') return out
+  const placed = (data as Partial<TreasureState>).placed
+  if (placed && typeof placed === 'object') {
+    for (const [id, cell] of Object.entries(placed)) {
+      if (cell && typeof cell.x === 'number' && typeof cell.z === 'number') out.placed[id] = { x: Math.floor(cell.x), z: Math.floor(cell.z) }
+    }
+  }
   const raw = (data as Partial<TreasureState>).discovered
   if (!raw || typeof raw !== 'object') return out
   for (const [id, entry] of Object.entries(raw)) {
@@ -55,12 +73,12 @@ export function loadTreasureState(data: unknown): TreasureState {
   return out
 }
 
-/** Deterministic integer surface coordinates for a treasure location on an island of size (sizeX, sizeZ). */
-export function resolveLocationCoords(def: TreasureLocationDef, sizeX: number, sizeZ: number): { x: number; z: number } {
-  const minX = 4
-  const maxX = Math.max(minX, sizeX - 5)
-  const minZ = 4
-  const maxZ = Math.max(minZ, sizeZ - 5)
+/** Deterministic integer surface coordinates for a treasure location on an island of size (sizeX, sizeZ), `margin` cells in from the edge. */
+export function resolveLocationCoords(def: TreasureLocationDef, sizeX: number, sizeZ: number, margin: number): { x: number; z: number } {
+  const minX = margin
+  const maxX = Math.max(minX, sizeX - 1 - margin)
+  const minZ = margin
+  const maxZ = Math.max(minZ, sizeZ - 1 - margin)
   const cx = Math.floor(sizeX / 2)
   const cz = Math.floor(sizeZ / 2)
   return {

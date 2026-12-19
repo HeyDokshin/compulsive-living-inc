@@ -103,3 +103,14 @@ export function claimArchiveReward(
   state.claimed[entry.id] = dayIndex
   return { claimed: true, bells: entry.reward.bells }
 }
+
+/**
+ * The entries opened so far, newest first (by the day opened, then by their order in the archive): what the
+ * archive showcase in the hall shows, one per cell. Fills and returns `out`, so a cached array can be reused.
+ */
+export function newestOpened(state: ArchiveState, entries: readonly ArchiveEntryDef[], out: ArchiveEntryDef[] = []): ArchiveEntryDef[] {
+  out.length = 0
+  for (const e of entries) if (e.id in state.unlocked) out.push(e)
+  const at = (e: ArchiveEntryDef) => entries.indexOf(e)
+  return out.sort((a, b) => state.unlocked[b.id]! - state.unlocked[a.id]! || at(b) - at(a))
+}

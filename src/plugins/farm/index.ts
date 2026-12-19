@@ -66,7 +66,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const crops = api.createRegistry<CropDef>('farm:crops', CropSchema as never)
+    const crops = api.createRegistry<CropDef>('farm:crops', CropSchema)
     const inventory = () => api.services.get('items:inventory')
     api.components.define(
       'crop',

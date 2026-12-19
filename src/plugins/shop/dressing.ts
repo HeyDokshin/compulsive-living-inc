@@ -35,7 +35,7 @@ export const DressingSchema = z.object({
   stays: z.boolean().default(false),
   lamp: z.boolean().default(false),
   flat: z.boolean().default(false),
-  at: z.array(z.tuple([z.number(), z.number(), z.number()]).rest(z.number())).min(1),
+  at: z.array(z.tuple([z.number(), z.number(), z.number(), z.number().optional(), z.number().optional()])).min(1),
 })
 
 /** What dresses the room at a level: everything up to it. */

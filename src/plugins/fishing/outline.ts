@@ -7,16 +7,16 @@
 
 /**
  * How tall (voxels) the fish's body is at each column along its length, tail first — fins
- * (`fin`, a palette character) left out, since from above a back fin hides on the back; but where
+ * (`fin`, the palette characters they use) left out, since from above a back fin hides on the back; but where
  * there is only fin (the tail, beyond the body) it counts `tail` × its height: a tail fans out flat.
  * Empty columns are dropped.
  */
-export function sideProfile(layers: readonly (readonly string[])[], fin = 'f', tail = 0.45): number[] {
+export function sideProfile(layers: readonly (readonly string[])[], fin = 'ft', tail = 0.45): number[] {
   let width = 0
   for (const rows of layers) for (const row of rows) width = Math.max(width, row.length)
   const out: number[] = []
   for (let x = 0; x < width; x++) {
-    const body = span(layers, x, (c) => c !== fin)
+    const body = span(layers, x, (c) => !fin.includes(c))
     const all = span(layers, x, () => true)
     if (body > 0) out.push(body)
     else if (all > 0) out.push(all * tail)
@@ -66,6 +66,8 @@ export function outlineMesh(profile: readonly number[], width: number, feather: 
     alpha.push(a)
     return alpha.length - 1
   }
+  // a fish taller than it is long (a seahorse, a sunfish) casts a shadow no wider than it is long
+  const fit = Math.min(1, n / (Math.max(...profile) * width))
   const half = (i: number) => {
     // a little smoothing: the voxel steps would show as a saw edge
     const a = profile[Math.max(0, i - 1)]!
@@ -73,7 +75,7 @@ export function outlineMesh(profile: readonly number[], width: number, feather: 
     const c = profile[Math.min(n - 1, i + 1)]!
     // and a round snout: the last stretch of the body narrows to the nose
     const snout = Math.min(1, Math.sqrt((n - i - 0.25) / (n * SNOUT)))
-    return ((((a + 2 * b + c) / 4) * width) / n / 2) * snout
+    return ((((a + 2 * b + c) / 4) * width * fit) / n / 2) * snout
   }
   // five across each column: rim, edge, middle, edge, rim
   const cols: number[] = []

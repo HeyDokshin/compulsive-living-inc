@@ -1,6 +1,4 @@
 /** What one is given never gets lost, and what one pays for comes whole: the real items plugin. */
-import { readdirSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Entity } from '../src/engine/types'
 import farm from '../src/plugins/farm'
@@ -81,19 +79,5 @@ describe('the garden beds', () => {
   })
 })
 
-describe('every plugin', () => {
-  it('looks at what did not fit when it puts something in the pockets', () => {
-    const dir = resolve(import.meta.dirname, '../src/plugins')
-    const bad: string[] = []
-    for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
-      if (!/\.tsx?$/.test(f)) continue
-      readFileSync(resolve(dir, f), 'utf8')
-        .split('\n')
-        .forEach((line, n) => {
-          // a statement of its own: nobody asks how many are left over
-          if (/^\s*(?:(?:if|for) \(.*\) )?(?:inventory\(\)|items\(\)|inv|api\.services\.get\('items:inventory'\))\.add\(/.test(line)) bad.push(`${f}:${n + 1}`)
-        })
-    }
-    expect(bad).toEqual([])
-  })
-})
+// What plugins give with full pockets is played through them: the island board, wallpaper, a neighbour's gift back
+// and the bench lesson in tests/playtest-fixes.test.ts, a crop dug up above.

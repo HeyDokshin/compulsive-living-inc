@@ -132,7 +132,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const scripts = api.createRegistry<Script>('scenes:scripts', ScriptSchema as never)
+    const scripts = api.createRegistry<Script>('scenes:scripts', ScriptSchema)
     const tasks = api.createRegistry<SceneTaskEntry>('scenes:tasks')
     const comers = api.createRegistry<SceneActorEntry>('scenes:actors')
     scripts.onChange(() => {

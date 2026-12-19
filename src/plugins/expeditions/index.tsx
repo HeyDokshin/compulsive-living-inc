@@ -13,7 +13,7 @@
  */
 import { definePlugin, signal, t, ui, z, type Entity, type PluginApi, type RegistryEntry, type Season } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
-import { freshProgress, goalOpen, loadProgress, putRight, touch, type Progress } from './progress'
+import { freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import './strings'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -86,6 +86,16 @@ const Config = z.object({
   treeGap: z.number().int().min(2).max(8).default(3).meta({ label: 'tree gap', step: 1 }),
   /** A lit order-puzzle thing grows by this much. */
   litScale: z.number().min(1).max(2).default(1.25).meta({ step: 0.05 }),
+  /** What the islets are built of. */
+  blocks: z
+    .object({
+      grass: z.string().default('core:grass'),
+      dirt: z.string().default('core:dirt'),
+      sand: z.string().default('core:sand'),
+      stone: z.string().default('core:stone'),
+      water: z.string().default('core:water'),
+    })
+    .prefault({}),
 })
 
 /** What stands in a cell of the islet the player is on. */
@@ -137,11 +147,11 @@ export default definePlugin({
           story: z.array(z.string()).min(1),
           reward: z.object({ bells: z.number().int().min(0).default(0) }),
         }),
-      }) as never,
+      }),
     )
     const notes = api.createRegistry<NoteDef>(
       'expeditions:notes',
-      z.looseObject({ id: z.string(), place: z.string(), order: z.number().default(0), title: z.string(), text: z.string() }) as never,
+      z.looseObject({ id: z.string(), place: z.string(), order: z.number().default(0), title: z.string(), text: z.string() }),
     )
     const puzzles = api.createRegistry<PuzzleDef>(
       'expeditions:puzzles',
@@ -157,7 +167,7 @@ export default definePlugin({
         label: z.string(),
         colors: z.array(z.object({ name: z.string(), color: z.string().optional(), scale: z.number().optional() })).optional(),
         done: z.string(),
-      }) as never,
+      }),
     )
     const placeList = () => places.all().sort((a, b) => a.order - b.order)
     const puzzlesOf = (place: string) => puzzles.all().filter((p) => p.place === place)
@@ -175,10 +185,11 @@ export default definePlugin({
     const touched = () => void version.value++
     api.services.provide('expeditions:progress', { arrived: () => Object.keys(progress.visits), notes: () => progress.notes, finished: () => progress.goals })
     api.save.register<Progress>({
-      version: 1,
+      version: 2,
       save: () => progress,
       // a broken or partial save loses only what's broken
       load: (d) => void (progress = loadProgress(d)),
+      migrate: migrateProgress,
     })
     api.events.on('session:started', () => {
       if (!api.save.hasData) progress = freshProgress()
@@ -206,9 +217,9 @@ export default definePlugin({
         osya: { name: t('exp.osya'), title: t('exp.osya_title'), voice: 520, speed: 0.024 },
         nora: { name: t('exp.nora'), title: p.name, voice: 380, speed: 0.03 },
       }
-      if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] } as never)
+      if (!reg.has(`expeditions:arrive_${short}`)) reg.register({ id: `expeditions:arrive_${short}`, cast, steps: [{ say: 'osya', text: p.arrive }] })
       if (!reg.has(`expeditions:story_${short}`))
-        reg.register({ id: `expeditions:story_${short}`, cast, steps: p.goal.story.map((text) => ({ say: 'nora', text })) } as never)
+        reg.register({ id: `expeditions:story_${short}`, cast, steps: p.goal.story.map((text) => ({ say: 'nora', text })) })
     }
     const play = async (p: PlaceDef, what: 'arrive' | 'story') => {
       scriptsFor(p)
@@ -274,17 +285,18 @@ export default definePlugin({
       const oz = a.z + Math.floor((a.d - l.d) / 2)
       const w = api.world
       const g = w.ground
+      const { grass, dirt, sand, stone, water } = cfg.blocks
       // the sea round the islet fills its whole world, and flat sea is drawn on beyond it
       const b = api.interiors.bounds(place.id)
       for (let z = b.z; z < b.z + b.d; z++)
         for (let x = b.x; x < b.x + b.w; x++) {
           if (x >= ox && z >= oz && x < ox + l.w && z < oz + l.d) continue
-          for (let y = g - 6; y < g - 3; y++) w.setBlock(x, y, z, 'core:sand')
-          for (let y = g - 3; y < g; y++) w.setBlock(x, y, z, 'core:water')
+          for (let y = g - 6; y < g - 3; y++) w.setBlock(x, y, z, sand)
+          for (let y = g - 3; y < g; y++) w.setBlock(x, y, z, water)
         }
       for (const tile of seaAround(b, cfg.seaFar, 32)) {
-        backdrop.push(api.render.blockSurface('core:sand', [tile], g - 3, { cull: true, depth: 3 }))
-        backdrop.push(api.render.blockSurface('core:water', [tile], g - 0.125, { cull: true, depth: 3 }))
+        backdrop.push(api.render.blockSurface(sand, [tile], g - 3, { cull: true, depth: 3 }))
+        backdrop.push(api.render.blockSurface(water, [tile], g - 0.125, { cull: true, depth: 3 }))
       }
       // the sea floor two blocks down, the land up to its height, the passage's roof
       for (let z = 0; z < l.d; z++)
@@ -295,15 +307,15 @@ export default definePlugin({
           const wz = oz + z
           const h = l.height[i]!
           if (t0 === Top.Water || t0 === Top.Planks) {
-            for (let y = g - 6; y < g - 1 - h; y++) w.setBlock(wx, y, wz, 'core:sand')
-            for (let y = g - 1 - h; y < g; y++) w.setBlock(wx, y, wz, 'core:water')
+            for (let y = g - 6; y < g - 1 - h; y++) w.setBlock(wx, y, wz, sand)
+            for (let y = g - 1 - h; y < g; y++) w.setBlock(wx, y, wz, water)
             if (t0 === Top.Planks) api.services.get('piers:deck').lay(wx, g, wz)
             continue
           }
           const top = g - 2 + h
-          for (let y = g - 6; y < top; y++) w.setBlock(wx, y, wz, t0 === Top.Stone ? 'core:stone' : 'core:dirt')
-          w.setBlock(wx, top, wz, t0 === Top.Grass ? 'core:grass' : t0 === Top.Stone ? 'core:stone' : 'core:sand')
-          if (l.roof[i]) for (let y = g + 1; y <= g - 2 + l.roof[i]!; y++) w.setBlock(wx, y, wz, 'core:stone')
+          for (let y = g - 6; y < top; y++) w.setBlock(wx, y, wz, t0 === Top.Stone ? stone : dirt)
+          w.setBlock(wx, top, wz, t0 === Top.Grass ? grass : t0 === Top.Stone ? stone : sand)
+          if (l.roof[i]) for (let y = g + 1; y <= g - 2 + l.roof[i]!; y++) w.setBlock(wx, y, wz, stone)
         }
       const things = new Map<string, Thing>()
       const taken: Pt[] = [l.shore, l.goal, l.dock]
@@ -677,7 +689,7 @@ export default definePlugin({
     const atPier = (c: { x: number; z: number }) => {
       const p = pier()
       if (p) return p.cells.some((q) => q.x === c.x && q.z === c.z)
-      if (wet(c.x, c.z) || api.world.getBlock(c.x, api.world.surfaceY(c.x, c.z) - 1, c.z) !== 'core:sand') return false
+      if (wet(c.x, c.z) || !blocks.isTagged(api.world.getBlock(c.x, api.world.surfaceY(c.x, c.z) - 1, c.z), '#core:beach')) return false
       return wet(c.x + 1, c.z) || wet(c.x - 1, c.z) || wet(c.x, c.z + 1) || wet(c.x, c.z - 1)
     }
     const settled = () => !api.services.has('onboarding:stage') || api.services.get('onboarding:stage').value === 'done'

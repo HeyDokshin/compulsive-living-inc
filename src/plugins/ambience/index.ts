@@ -69,7 +69,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const music = new MusicPlayer(api, cfg)
     api.config.onChange(() => music.retune())
-    const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema as never))
+    const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema))
     api.systems.add({
       id: 'soundscape',
       phase: 'render',
@@ -169,6 +169,8 @@ class Nature {
   /** Seconds until each is heard again. */
   private readonly wait = new Map<string, number>()
   private steerIn = 0
+  /** The calls, listed once and again only when the registry changes (`all()` makes a new array). */
+  private list: CallDef[] | null = null
 
   constructor(
     private api: PluginApi,
@@ -176,6 +178,7 @@ class Nature {
     private calls: RegistryView<CallDef>,
   ) {
     api.onDispose(() => this.surf?.stop())
+    calls.onChange(() => (this.list = null))
   }
 
   update(dt: number): void {
@@ -186,7 +189,9 @@ class Nature {
     const weather = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast').current() : undefined
     const dry = !weather || weather.precipitation === 'none'
     const heard = this.api.interiors.outdoors ? 1 : this.cfg.indoors
-    for (const c of this.calls.all()) {
+    const list = (this.list ??= this.calls.all())
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i]!
       const rate = this.cfg[c.kind] ? callRate(c, season, h, dry) : 0
       if (rate <= 0) continue
       // counted down faster the more often it is heard now

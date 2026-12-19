@@ -1,16 +1,18 @@
 /**
  * Fishing. Fish shadows swim in rivers, ponds and the sea around the player (which species depends on
- * the water, season, hour and weather — see the collection plugin). Cast the rod at water: a shadow
- * notices the bobber, comes closer, nibbles a few times and then bites. Press the action key right on
- * the bite to hook it: a fish that took an interest never gets away — too early and it goes on
- * nibbling, and once it bites it holds on until it is hooked. Walking away reels the line in.
+ * the water — fish bite at any hour and season, see the collection plugin). Cast the rod at water: a
+ * shadow that can swim straight to the bobber notices it, comes closer, nibbles a few times and then
+ * bites. Press the action key right on the bite to hook it — the fish that bit is the one caught: too
+ * early and it goes on nibbling, and once it bites it holds on until it is hooked. Only a running player
+ * scares it off (the bite goes with it), and one that cannot reach the bobber gives up and swims away.
+ * Walking away reels the line in.
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { WaterFx } from './fx'
 import { outlineMesh, sideProfile } from './outline'
-import { bobberArcPosition, freshRodAnim, resetRodAnim, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
-import { pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim } from './swim'
+import { bobberArcPosition, freshRodAnim, resetRodAnim, RodConfig, startCastAnim, startReelAnim, updateRodAnim, writeFishingLine } from './rodAnim'
+import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep } from './swim'
 
 const Config = z.object({
   maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max shadows', step: 1 }),
@@ -38,6 +40,8 @@ const Config = z.object({
   seaNeighbours: z.number().int().min(0).max(4).default(3).meta({ label: 'sea neighbours', step: 1 }),
   /** If no fish noticed the bobber after this many seconds, one swims in from nearby (deterministic). */
   helpAfter: z.number().min(0).max(60).default(4.5).meta({ label: 'fish swims in after (s)', step: 0.5 }),
+  /** A fish that has not reached the bobber in this many seconds gives up and swims away. */
+  approachTimeout: z.number().min(1).max(60).default(8).meta({ label: 'approach gives up after (s)', step: 0.5 }),
   /** A click on water this far away (cells) casts there from the nearest bank. */
   castReach: z.number().min(1).max(8).default(4).meta({ label: 'cast reach', step: 0.5 }),
   /** Reeling in too soon is answered with a hint, at most this often (s). */
@@ -59,6 +63,10 @@ const Config = z.object({
   runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
   /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
   scareCooldown: z.number().min(0).max(5).default(0.6).meta({ label: 'scare cooldown (s)', step: 0.1 }),
+  /** Stepping this far (blocks) from where the rod was cast reels the line in. */
+  reelOffDistance: z.number().min(0.05).max(4).default(0.35).meta({ label: 'reel in when moved', step: 0.05 }),
+  /** How the rod, line and bobber move. */
+  rod: RodConfig,
 })
 type Config = z.infer<typeof Config>
 type SpeciesDef = NonNullable<ReturnType<Services['collection:catalog']['get']>>
@@ -87,6 +95,8 @@ interface Fish {
   speed: number
   phase: number
   tailSwish: number
+  /** Whether a cell holds this fish's water (made once: asked every frame). */
+  inWater: (cellX: number, cellZ: number) => boolean
 }
 
 interface Cast {
@@ -111,6 +121,8 @@ interface Cast {
   dip: number
   /** When the last "too soon" hint may be said again (like `t`). */
   hintAt: number
+  /** Seconds the fish has been swimming towards the bobber. */
+  approachFor: number
 }
 
 export default definePlugin({
@@ -227,14 +239,7 @@ export default definePlugin({
       spawnAt(x, z, kind)
     }
     const spawnAt = (x: number, z: number, kind: string): Fish | null => {
-      // nobody about at this hour, in this weather: whoever lives in this water at all
-      const species =
-        catalog().pick('fish', kind) ??
-        catalog().weighted(
-          catalog()
-            .all('fish')
-            .filter((s) => s.place.includes(kind)),
-        )
+      const species = catalog().pick('fish', kind)
       if (!species) return null
       const y = waterTop(x, z)
       const len = cfg.shadowMin + ((species.size - 1) / 5) * (cfg.shadowMax - cfg.shadowMin)
@@ -261,18 +266,22 @@ export default definePlugin({
         speed: 0,
         phase: Math.random() * Math.PI * 2,
         tailSwish: 0,
+        inWater: (cx, cz) => water().kindAt(cx, cz) === kind,
       }
       fish.push(f)
       return f
     }
-    /** A fish swims in towards a bobber in water too small for regular spawns. */
+    /** A fish swims in towards a bobber in water too small for regular spawns — from where it can reach it. */
     const spawnNear = (cx: number, cz: number, kind: string, maxR: number): Fish | null => {
       const cells: Array<[number, number]> = []
       const r = Math.ceil(maxR)
+      const inKind = (x: number, z: number) => water().kindAt(x, z) === kind
       for (let dz = -r; dz <= r; dz++)
         for (let dx = -r; dx <= r; dx++) {
+          const x = Math.floor(cx) + dx
+          const z = Math.floor(cz) + dz
           const d = Math.hypot(dx, dz)
-          if (d >= 1.5 && d <= maxR && water().kindAt(Math.floor(cx) + dx, Math.floor(cz) + dz) === kind) cells.push([Math.floor(cx) + dx, Math.floor(cz) + dz])
+          if (d >= 1.5 && d <= maxR && inKind(x, z) && clearSwimLine(x + 0.5, z + 0.5, cx, cz, inKind)) cells.push([x, z])
         }
       // a puddle of water: right where the bobber is
       const cell = cells[Math.floor(Math.random() * cells.length)] ?? [Math.floor(cx), Math.floor(cz)]
@@ -303,10 +312,15 @@ export default definePlugin({
     }
 
     /** Move towards (tx, tz) along a smooth, shoreline-safe swimming path; returns remaining distance. */
+    // reused every step: no objects or closures per fish per frame
+    const swimOpts = { maxSpeed: 0, direct: false }
+    const swimStep: SwimStep = { dist: 0, tailSwish: 0 }
     const swimTo = (f: Fish, tx: number, tz: number, speed: number, dt: number, direct = false) => {
-      const res = stepOrganicSwim(f, tx, tz, { maxSpeed: speed, direct }, (cx, cz) => water().kindAt(cx, cz) === f.kind, dt)
-      f.tailSwish = res.tailSwish
-      return res.dist
+      swimOpts.maxSpeed = speed
+      swimOpts.direct = direct
+      stepOrganicSwim(f, tx, tz, swimOpts, f.inWater, dt, swimStep)
+      f.tailSwish = swimStep.tailSwish
+      return swimStep.dist
     }
 
     const fx = new WaterFx(api, group)
@@ -315,6 +329,13 @@ export default definePlugin({
     const LINE_SEGMENTS = 8
     let cast: Cast | null = null
     const rodAnim = freshRodAnim()
+    // scratch for the per-frame rod, bobber and line update
+    const rodAuth = { hasCast: false, hasFish: false, biting: false, dip: 0 }
+    const tip = { x: 0, y: 0, z: 0 }
+    const castAt = { x: 0, y: 0, z: 0 }
+    const bobAt = { x: 0, y: 0, z: 0 }
+    const lineEnd = { x: 0, y: 0, z: 0 }
+    const scareOpts = { runRadius: 0, walkRadius: 0 }
     const lineGeo = new T.BufferGeometry()
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
     lineGeo.setAttribute('position', new T.BufferAttribute(linePos, 3))
@@ -329,7 +350,7 @@ export default definePlugin({
       fx.hideMark()
       if (cast.fish && cast.fish.state !== 'flee') cast.fish.state = 'swim'
       cast = null
-      if (mood === 'joy') startReelAnim(rodAnim)
+      if (mood === 'joy') startReelAnim(rodAnim, cfg.rod)
       else resetRodAnim(rodAnim)
       if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
       else faces()?.show(actor, 'neutral', 0.15)
@@ -343,12 +364,26 @@ export default definePlugin({
       f.state = 'flee'
       f.scareCooldown = cfg.scareCooldown
       const away = awayFrom ? Math.atan2(f.x - awayFrom.x, f.z - awayFrom.z) : f.heading + Math.PI
-      const target = pickWaterFleeTarget(f.x, f.z, away, 6, (cx, cz) => water().kindAt(cx, cz) === f.kind)
+      const target = pickWaterFleeTarget(f.x, f.z, away, 6, f.inWater)
       f.heading = target.heading
       f.tx = target.x
       f.tz = target.z
       fx.ripple(f.x, f.y + 0.24, f.z, 1.3, 0.7)
       api.fx.burst('core:splash', { x: f.x, y: f.y + 0.18, z: f.z }, { amount: 0.45, scale: 0.6 })
+    }
+
+    /** The fish leaves the line, and its nibbles and bite with it: the next one starts afresh. */
+    const loseFish = (c: Cast) => {
+      c.fish = null
+      c.plan = null
+      c.bit = false
+      c.since = 0
+      c.nextNibble = 0
+      c.tugAt = 0
+      c.dip = 0
+      c.approachFor = 0
+      c.noticeAt = c.t + 1
+      fx.hideMark()
     }
 
     const startCast = (actor: Entity, cx: number, cz: number, kind: string) => {
@@ -388,8 +423,9 @@ export default definePlugin({
         line,
         dip: 0,
         hintAt: 0,
+        approachFor: 0,
       }
-      startCastAnim(rodAnim)
+      startCastAnim(rodAnim, cfg.rod)
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.35, 0.85)
       fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.95, 1.0, 0.14)
       api.audio.play('fishing:cast', { at: { x: cx + 0.5, z: cz + 0.5 } })
@@ -488,6 +524,7 @@ export default definePlugin({
         }
 
         const gait = p.player?.gait
+        scareOpts.runRadius = cfg.runScareRadius
         for (let i = fish.length - 1; i >= 0; i--) {
           const f = fish[i]!
           if (f.scareCooldown > 0) f.scareCooldown = Math.max(0, f.scareCooldown - dt)
@@ -496,8 +533,8 @@ export default definePlugin({
             removeFish(f)
             continue
           }
-          if (f.state !== 'flee' && shouldScareByPlayer(f.x, f.z, px, pz, gait, { runRadius: cfg.runScareRadius, walkRadius: 0 }, f.scareCooldown)) {
-            if (cast?.fish === f) cast.fish = null
+          if (f.state !== 'flee' && shouldScareByPlayer(f.x, f.z, px, pz, gait, scareOpts, f.scareCooldown)) {
+            if (cast?.fish === f) loseFish(cast)
             scare(f, { x: px, z: pz })
           }
           if (f.state === 'swim') {
@@ -530,11 +567,15 @@ export default definePlugin({
 
         const c = cast
         if (!c) {
-          updateRodAnim(rodAnim, { hasCast: false, hasFish: false, biting: false, dip: 0 }, dt)
+          rodAuth.hasCast = false
+          rodAuth.hasFish = false
+          rodAuth.biting = false
+          rodAuth.dip = 0
+          updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
           return
         }
         // walking away reels in
-        if (Math.hypot(p.transform.x - c.from.x, p.transform.z - c.from.z) > 0.35 && c.actor === p) {
+        if (Math.hypot(p.transform.x - c.from.x, p.transform.z - c.from.z) > cfg.reelOffDistance && c.actor === p) {
           scare(c.fish, { x: p.transform.x, z: p.transform.z })
           endCast()
           return
@@ -546,20 +587,28 @@ export default definePlugin({
           for (const f of fish) {
             if (f.state !== 'swim' || f.kind !== c.kind) continue
             const d = Math.hypot(f.x - c.x, f.z - c.z)
-            if (d < bestD) ((best = f), (bestD = d))
+            if (d < bestD && clearSwimLine(f.x, f.z, c.x, c.z, f.inWater)) ((best = f), (bestD = d))
           }
           if (!best && c.t >= cfg.helpAfter) best = spawnNear(c.x, c.z, c.kind, cfg.noticeRadius)
           if (best) {
             best.state = 'approach'
             c.fish = best
+            c.approachFor = 0
           } else c.noticeAt = c.t + 1 // look again a bit later
         }
         const f = c.fish
-        if (f && f.state === 'approach') {
-          // stop with the nose at the bobber
+        if (f && f.state === 'approach' && (c.approachFor += dt) > cfg.approachTimeout) {
+          // it could not get round the bank: it gives up, and another one is looked for
+          loseFish(c)
+          scare(f)
+        } else if (f && f.state === 'approach') {
+          // stop with the nose at the bobber (or at the bobber itself, when that spot is on the bank)
           const len = f.len * 0.5
           const ang = Math.atan2(f.x - c.x, f.z - c.z)
-          if (swimTo(f, c.x + Math.sin(ang) * len, c.z + Math.cos(ang) * len, cfg.approachSpeed, dt, true) < 0.05) {
+          let tx = c.x + Math.sin(ang) * len
+          let tz = c.z + Math.cos(ang) * len
+          if (!f.inWater(Math.floor(tx), Math.floor(tz))) ((tx = c.x), (tz = c.z))
+          if (swimTo(f, tx, tz, cfg.approachSpeed, dt, true) < 0.05) {
             f.state = 'nibble'
             f.heading = Math.atan2(c.x - f.x, c.z - f.z)
             c.plan = planBite(cfg, Math.random)
@@ -603,17 +652,25 @@ export default definePlugin({
 
         // bobber & curved line synchronized with authoritative fishing state
         c.dip = c.bit ? 1 : Math.max(0, c.dip - dt * 2.5)
-        updateRodAnim(rodAnim, { hasCast: true, hasFish: !!c.fish, biting: c.bit, dip: c.dip }, dt)
+        rodAuth.hasCast = true
+        rodAuth.hasFish = !!c.fish
+        rodAuth.biting = c.bit
+        rodAuth.dip = c.dip
+        updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
         const t = p.transform
-        const tip = {
-          x: t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
-          y: t.y + 1.75 - Math.sin(rodAnim.rodPitch) * 0.22,
-          z: t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14),
-        }
+        tip.x = t.x + Math.sin(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
+        tip.y = t.y + 1.75 - Math.sin(rodAnim.rodPitch) * 0.22
+        tip.z = t.z + Math.cos(t.rotY) * (0.85 + Math.sin(rodAnim.rodPitch) * 0.14)
         const bobOffsetY = Math.sin(c.t * 2.2) * 0.02 - c.dip * 0.22
-        const bob = bobberArcPosition(tip, { x: c.x, y: c.y, z: c.z }, rodAnim.castProgress, bobOffsetY)
+        castAt.x = c.x
+        castAt.y = c.y
+        castAt.z = c.z
+        const bob = bobberArcPosition(tip, castAt, rodAnim.castProgress, bobOffsetY, cfg.rod, bobAt)
         c.bobber.position.set(bob.x, bob.y, bob.z)
-        writeFishingLine(linePos, LINE_SEGMENTS, tip, { x: bob.x, y: bob.y + 0.25, z: bob.z }, rodAnim.lineTension, time)
+        lineEnd.x = bob.x
+        lineEnd.y = bob.y + 0.25
+        lineEnd.z = bob.z
+        writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
         lineGeo.attributes.position!.needsUpdate = true
       },
     })
