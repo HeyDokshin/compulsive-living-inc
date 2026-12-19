@@ -35,8 +35,8 @@ export interface ArcDef extends RegistryEntry {
 }
 export interface FestStepDef extends RegistryEntry, StepDef {
   title: string
-  /** From memory the step may be worded its own way (`title`). */
-  memory?: Tracked & { title?: string }
+  /** From memory the step may be worded its own way (`title`); `note` is what the museum's keeper reads out when it is done there. */
+  memory?: Tracked & { title?: string; note?: string }
   scene?: string
   /** An activity's own reward (a story step's reward is its part's). */
   reward?: Reward
@@ -102,7 +102,7 @@ export const StepSchema = z.looseObject({
   title: z.string(),
   ...TrackedSchema,
   optional: z.boolean().optional(),
-  memory: z.object({ ...TrackedSchema, title: z.string().optional() }).optional(),
+  memory: z.object({ ...TrackedSchema, title: z.string().optional(), note: z.string().optional() }).optional(),
   scene: z.string().optional(),
   reward: RewardSchema.optional(),
 })

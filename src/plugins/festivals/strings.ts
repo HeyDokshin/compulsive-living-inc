@@ -47,6 +47,8 @@ registerStrings('ru', {
   'fest.wl.q.craft': 'Смастерить на верстаке бумажный фонарь',
   'fest.wl.q.big_lantern': 'Зажечь большой фонарь на площади: поговорить с Пип',
   'fest.wl.q.big_lantern.memory': 'Прочитать в архиве музея письмо Пип о большом фонаре',
+  'fest.wl.q.big_lantern.note':
+    '«…а потом мы досчитали до одного, и большой фонарь загорелся. Соседи вышли на крыльцо и махали нам, пип! Жаль, тебя не было рядом — но теперь ты знаешь, как это было». Пип.',
   'fest.wl.q.island_lights': 'Огни по острову: зажечь фонари ({count})',
   'fest.wl.q.snow_lights': 'Снежные светлячки: поймать ({count})',
   'fest.wl.q.letter': 'Дождаться утра',
@@ -123,6 +125,8 @@ registerStrings('en', {
   'fest.wl.q.craft': 'Make a paper lantern at the workbench',
   'fest.wl.q.big_lantern': 'Light the big lantern on the plaza: talk to Pip',
   'fest.wl.q.big_lantern.memory': 'Read Pip’s letter about the big lantern in the museum archive',
+  'fest.wl.q.big_lantern.note':
+    '“…then we counted down to one, and the big lantern lit up. The neighbours came out on their porches and waved to us, pip! A pity you were not there — but now you know how it was.” Pip.',
   'fest.wl.q.island_lights': 'Lights across the island: light the lanterns ({count})',
   'fest.wl.q.snow_lights': 'Snow lights: catch them ({count})',
   'fest.wl.q.letter': 'Wait for the morning',

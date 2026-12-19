@@ -3,7 +3,8 @@
 // neighbours) · guest (talk to the guest) · visit {place} · light (lanterns lit) · catch (snow lights caught) ·
 // morning (a new day starts). `optional`: an activity of the evening — not needed for the story, open in the
 // evening's hours, with a `reward` of its own. `memory`: what replaces the step when the festival is played
-// from memory in the museum (`track`, `params`, `count`, `title`), where the plaza or the guest is needed.
+// from memory in the museum (`track`, `params`, `count`, `title`, and `note` — what the keeper reads out when
+// the step is done at her desk), where the plaza or the guest is needed.
 [
   // --- «Зимние огни»: preparation
   { id: 'festivals:wl_materials', arc: 'festivals:winter_lights', part: 'prep', order: 1, title: 'fest.wl.q.materials', track: 'deliver', params: { tag: '#core:wood', name: 'fest.wl.wood' }, count: 6 },
@@ -12,7 +13,7 @@
   { id: 'festivals:wl_craft', arc: 'festivals:winter_lights', part: 'evening', order: 1, title: 'fest.wl.q.craft', track: 'craft', params: { recipe: 'festivals:paper_lantern' }, count: 1 },
   {
     id: 'festivals:wl_big_lantern', arc: 'festivals:winter_lights', part: 'evening', order: 2, title: 'fest.wl.q.big_lantern', track: 'guest', count: 1, scene: 'festivals:wl_lighting',
-    memory: { track: 'visit', params: { place: 'museum' }, count: 1, title: 'fest.wl.q.big_lantern.memory' },
+    memory: { track: 'visit', params: { place: 'museum' }, count: 1, title: 'fest.wl.q.big_lantern.memory', note: 'fest.wl.q.big_lantern.note' },
   },
   // --- its activities
   { id: 'festivals:wl_island_lights', arc: 'festivals:winter_lights', part: 'evening', order: 10, title: 'fest.wl.q.island_lights', track: 'light', count: 5, optional: true, reward: { recipes: ['festivals:spiced_tea'] } },

@@ -14,7 +14,9 @@ import { ThematicExhibitSchema } from '../src/plugins/museum/exhibits'
 import { LayoutSchema } from '../src/plugins/museum/interior'
 import { KeepsakeSchema } from '../src/plugins/museum/keepsakes'
 import { ResearchChainSchema } from '../src/plugins/museum/research'
+import '../src/plugins/museum/strings'
 import type { Entity } from '../src/sdk'
+import { button, mount, walk } from './helpers/component'
 import { fakeGame, nothing } from './helpers/fakeApi'
 
 type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
@@ -58,7 +60,13 @@ function withMuseum() {
     all: (kind?: string) => SPECIES.filter((s) => !kind || s.kind === kind),
     record: () => {},
   }
-  g.services['items:inventory'] = { remove: () => 1, add: (_a: Entity, id: string) => (given.push(id), 0), count: () => 0 }
+  g.services['items:inventory'] = {
+    remove: () => 1,
+    add: (_a: Entity, id: string) => (given.push(id), 0),
+    count: () => 0,
+    of: () => ({ slots: [] }),
+    version: { value: 0 },
+  }
   g.services['economy:wallet'] = wallet
   g.services['expeditions:progress'] = { arrived: () => expeditions.arrived, notes: () => expeditions.notes, finished: () => expeditions.finished }
   g.services['rooms:kit'] = { build: () => ({ dispose: () => {} }) }
@@ -84,7 +92,20 @@ function withMuseum() {
     save.hasData = true
     g.events.emit('session:started', { loaded: true, slot: 'test' } as never)
   }
-  return { ...g, savers, save, scene, interiors, wallet, expeditions, given, player, desk, reload }
+  /** The curator's window as drawn now, and one of her answers pressed. */
+  const curator = () => {
+    const vnode = windows['museum:desk']!.component() as unknown as { type: (p: object) => never; props: object }
+    const view = mount(vnode.type, vnode.props)
+    const choose = (label: string) => {
+      for (const v of walk(view.render())) {
+        const hit = (v.props.items as Array<[string, () => void]> | undefined)?.find((c) => c && c[0].includes(label))
+        if (hit) return hit[1]()
+      }
+      throw new Error(`no answer "${label}"`)
+    }
+    return { ...view, choose }
+  }
+  return { ...g, savers, save, scene, interiors, wallet, expeditions, given, player, desk, curator, reload }
 }
 
 type Desk = {
@@ -225,6 +246,72 @@ describe('museum plugin (HEY-161)', () => {
     const out: typeof entries = []
     expect(newestOpened(state, entries, out).map((e) => e.id)).toEqual([entries[7]!.id, entries[1]!.id, entries[3]!.id])
     expect(newestOpened({ unlocked: {}, claimed: {} }, entries, out)).toEqual([])
+  })
+})
+
+describe('past festivals in the archive (stage 34)', () => {
+  const WINTER = 'festivals:winter_lights'
+  /** The festival stories, as the curator sees them: one festival in this state. */
+  const festivals = (g: ReturnType<typeof withMuseum>, state: string) => {
+    const calls: string[] = []
+    const fake = {
+      state,
+      step: null as object | null,
+      list: () => [{ id: WINTER, name: 'Зимние огни', year: 2026, state: fake.state }],
+      active: () => (fake.state === 'memory' ? { arc: WINTER, step: fake.step, activities: [] } : null),
+      remember: (id: string) => (calls.push(`remember ${id}`), (fake.state = 'memory'), true),
+      progress: () => 0,
+      wanted: () => (fake.step ? { what: 'древесина', left: 6, have: 6 } : null),
+      deliver: (id: string) => (calls.push(`deliver ${id}`), 6),
+      track: (kind: string, _by?: number, match?: (p: object) => boolean) => void calls.push(`track ${kind} ${match?.({ place: 'museum' })}`),
+    }
+    g.services['festivals:arcs'] = fake
+    g.registry('festivals:arcs').register(
+      { id: WINTER, memoryNote: 'note', parts: { prep: { title: 'Подготовка' }, evening: { title: 'Вечер огней' }, after: { title: 'Наутро' } } } as never,
+      'test',
+    )
+    return { fake, calls }
+  }
+
+  it('has no «Праздники» without the festival stories', () => {
+    const g = withMuseum()
+    expect(() => g.curator().choose('Праздники')).toThrow()
+  })
+
+  it('offers to play a missed festival from memory, and takes what its step asks right there', () => {
+    const g = withMuseum()
+    const { fake, calls } = festivals(g, 'missed')
+    const view = g.curator()
+    view.choose('Праздники')
+    button(view.render(), 'Пройти по памяти')()
+    expect(calls).toEqual([`remember ${WINTER}`])
+    // being remembered: no such button any more; the step that asks for things is handed over here
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    fake.step = { id: 'festivals:wl_materials', title: 'Принести древесину', track: 'deliver', count: 6 }
+    button(view.render(), 'Отдать')()
+    expect(calls).toEqual([`remember ${WINTER}`, `deliver ${WINTER}`])
+    // a step that needed the plaza is read about in the archive instead
+    fake.step = {
+      id: 'festivals:wl_big_lantern',
+      title: 'Зажечь фонарь',
+      track: 'guest',
+      count: 1,
+      memory: { track: 'visit', params: { place: 'museum' }, count: 1 },
+    }
+    button(view.render(), 'Прочитать')()
+    expect(calls[2]).toBe('track visit true')
+  })
+
+  it('retells a finished festival and offers nothing for one that is on', () => {
+    const g = withMuseum()
+    const { fake } = festivals(g, 'finished')
+    const view = g.curator()
+    view.choose('Праздники')
+    const said = [...walk(view.render())].map((v) => (typeof v.props.children === 'string' ? v.props.children : '')).join(' ')
+    expect(said).toContain('Подготовка → Вечер огней → Наутро')
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    fake.state = 'live'
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
   })
 })
 
