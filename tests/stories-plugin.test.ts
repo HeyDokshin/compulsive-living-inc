@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import stories from '../src/plugins/stories'
 import villagers from '../src/plugins/villagers'
 import type { Entity } from '../src/sdk'
@@ -153,6 +153,10 @@ async function choose(g: ReturnType<typeof island>, who: string, text: string) {
 }
 const stories_ = (g: ReturnType<typeof island>) => g.savers['stories']!.save() as Saved
 const folk = (g: ReturnType<typeof island>) => g.savers['villagers']!.save() as Villagers
+
+// some plugins write styles and paint on a canvas when they are set up; other test files get the real `document` back
+vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
+afterAll(() => vi.unstubAllGlobals())
 
 describe('stories as a plugin (HEY-163)', () => {
   it('plays a chapter: the talk, the deed, the reward and the letter — once, through a reload', async () => {
@@ -313,5 +317,3 @@ describe('three answers on screen (HEY-163)', () => {
     expect(rule).not.toMatch(/white-space:\s*nowrap/)
   })
 })
-
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import * as THREE from 'three'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import collection from '../src/plugins/collection'
 import museum from '../src/plugins/museum'
 import { ArchiveEntrySchema } from '../src/plugins/museum/archive'
@@ -102,6 +102,10 @@ const species = (kind: string, n: number) =>
   SPECIES.filter((s) => s.kind === kind && !s.tags?.includes('expeditions:islet'))
     .slice(0, n)
     .map((s) => s.id)
+
+// some plugins write styles and paint on a canvas when they are set up; other test files get the real `document` back
+vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
+afterAll(() => vi.unstubAllGlobals())
 
 describe('museum plugin (HEY-161)', () => {
   it('opens an old island: donations of version 1, research saved with its old counts', () => {
@@ -251,5 +255,3 @@ describe('collection journal (HEY-161)', () => {
     expect(saver!.version).toBe(1)
   })
 })
-
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
