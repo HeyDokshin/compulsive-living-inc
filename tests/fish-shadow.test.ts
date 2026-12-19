@@ -39,6 +39,13 @@ describe('fish shadows', () => {
     expect(Math.abs(area(carp))).toBeGreaterThan(Math.abs(area(pike)) * 1.15)
   })
 
+  it('never gets wider than long: the seahorse stands upright', () => {
+    const m = outlineMesh(sideProfile(layers('seahorse')), 1.3, 0)
+    let wide = 0
+    for (let v = 2; v < m.position.length; v += 3) wide = Math.max(wide, Math.abs(m.position[v]!) * 2)
+    expect(wide).toBeLessThanOrEqual(1.001)
+  })
+
   it('is a sound flat mesh, one unit long, faded at the rim and facing up', () => {
     const m = outlineMesh(sideProfile(layers('salmon')), 0.6, 0.05)
     const n = m.position.length / 3

@@ -44,9 +44,9 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
   const fish = species.filter((s) => s.kind === 'fish')
   const bugs = species.filter((s) => s.kind === 'bug')
 
-  it('meets overall roster targets (>= 24 fish and >= 16 insects) with distinct stable IDs', () => {
-    expect(fish.length).toBeGreaterThanOrEqual(24)
-    expect(bugs.length).toBeGreaterThanOrEqual(16)
+  it('has 52 fish and 50 insects with distinct stable IDs (stage 32 added 24 and 16)', () => {
+    expect(fish.length).toBe(52)
+    expect(bugs.length).toBe(50)
     expect(new Set(fish.map((f) => f.id)).size).toBe(fish.length)
     expect(new Set(bugs.map((b) => b.id)).size).toBe(bugs.length)
   })
@@ -69,6 +69,33 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
         }
       }
     }
+  })
+
+  it('draws every stage 32 species in one piece, each with its own outline', () => {
+    const from = { fish: 'collection:bleak', bug: 'collection:red_admiral' }
+    const added = [fish.slice(fish.findIndex((s) => s.id === from.fish)), bugs.slice(bugs.findIndex((s) => s.id === from.bug))].flat()
+    expect(added).toHaveLength(40)
+    const outlines = new Set<string>()
+    for (const s of added) {
+      const layers = modelMap.get(s.id)!.layers!
+      const cells = new Set<string>()
+      layers.forEach((rows, y) => rows.forEach((row, z) => [...row].forEach((c, x) => c !== '.' && cells.add(`${x},${y},${z}`))))
+      outlines.add([...cells].join(' '))
+      const open = [cells.values().next().value!]
+      cells.delete(open[0]!)
+      while (open.length) {
+        const [x, y, z] = open.pop()!.split(',').map(Number) as [number, number, number]
+        for (let dx = -1; dx <= 1; dx++)
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dz = -1; dz <= 1; dz++) {
+              const next = `${x + dx},${y + dy},${z + dz}`
+              if (cells.delete(next)) open.push(next)
+            }
+      }
+      expect([...cells], `${s.id}: loose voxels`).toEqual([])
+    }
+    // butterflies of one build share an outline; nothing else does
+    expect(outlines.size).toBeGreaterThanOrEqual(39)
   })
 
   it('verifies museum hall has adequate F and B display slots for the full fish and insect roster', () => {
