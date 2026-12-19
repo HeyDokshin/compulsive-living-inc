@@ -462,6 +462,14 @@ export default definePlugin({
           const act = activitiesNow(def, s).find((a) => tracked(a, s).track === kind)
           if (act) return { count: tracked(act, s).count, done: s.progress[act.id] ?? 0 }
         }
+        // lanterns that are all lit stay out, alight, for as long as the evening lasts
+        if (kind === 'light')
+          for (const def of defs) {
+            const s = state.value.arcs[def.id]
+            if (!s?.mode || !playing(def) || !(s.mode === 'memory' || evening())) continue
+            const lit = orderOf(def.id).find((a) => a.optional && tracked(a, s).track === kind && s.done.includes(a.id) && openNow(def, s)(a))
+            if (lit) return { count: tracked(lit, s).count, done: tracked(lit, s).count }
+          }
         return null
       },
       track,

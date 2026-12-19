@@ -203,7 +203,7 @@ describe('festival stories', () => {
     expect(s.lanterns()).toEqual([])
     s.tick()
     expect(s.lanterns().filter((e) => e.festLantern!.lit)).toHaveLength(2)
-    // the third finishes the activity: the lanterns go when it is closed
+    // the third finishes the activity: the lanterns stay alight for the rest of the evening
     s.g.act('festivals:light', { actor: p, target: s.lanterns().find((e) => !e.festLantern!.lit) })
     expect(
       s
@@ -212,11 +212,12 @@ describe('festival stories', () => {
         ?.activities.map((a) => a.id),
     ).toEqual(['fest:snow'])
     s.tick()
-    expect(s.lanterns()).toEqual([])
+    expect(s.lanterns().filter((e) => e.festLantern!.lit)).toHaveLength(3)
     // the morning after: nothing is left of the evening
     s.turn('on', 109)
     s.tick()
     expect(s.snowLights()).toEqual([])
+    expect(s.lanterns()).toEqual([])
   })
 
   it('pay a reward once: the date set back into the window restarts nothing', () => {
