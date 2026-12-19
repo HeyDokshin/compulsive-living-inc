@@ -126,7 +126,8 @@ jobs:
           $changes"
           # a merge that did not raise the version must not overwrite the release of another commit
           # (docs/02-architecture.md §13); re-running the same commit is fine
-          at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null || true)
+          # on a tag that does not exist yet gh prints the error body to stdout: drop it
+          at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null) || at=""
           if [ -n "$at" ] && [ "$at" != "$GITHUB_SHA" ]; then
             echo "::error::$tag is already released from ${at::7}; raise the version in package.json and CHANGELOG.md"
             exit 1
