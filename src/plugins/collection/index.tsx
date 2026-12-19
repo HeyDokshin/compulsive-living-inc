@@ -132,7 +132,8 @@ export default definePlugin({
           stack: cfg.stack,
           model: s.model,
           price: s.price,
-          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : [])],
+          // where it lives is a tag too (`collection:fish_sea`, `collection:bugs_air`): a mechanic may ask for any of those
+          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : []), ...s.place.map((p) => `${KIND_TAG[s.kind]}_${p}`)],
           held: { tilt: 0, scale: 1 },
           ground: { lie: false },
         })

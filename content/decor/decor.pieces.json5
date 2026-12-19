@@ -1,5 +1,6 @@
 // Things you can put anywhere on the island. Each variant becomes an item: decor:<piece>_<variant>
-// (tagged #decor:pieces). `palette` recolors the model ('p' = the paint, 'P' its shade).
+// (tagged #decor:pieces, and with the piece's own id: #decor:stool is a stool of any colour; the rare patterned ones are not).
+// `palette` recolors the model ('p' = the paint, 'P' its shade).
 //   blocker  characters walk around it (round: … in a circle this big)       glow  a soft light after dark { color, size, y, flicker, shade: coloured by the main part }
 //   layer    floor (furniture) · rug (under furniture) · top (on a table) · wall (hangs on a wall, indoors)
 //   surface  tables: height of the top in blocks       indoor  only inside your house

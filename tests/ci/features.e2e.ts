@@ -7,7 +7,7 @@
  *
  * The player walks (as a click walks them) and acts with the use key on the cell in front. What a test
  * can't do by input in reasonable time is done through the game's own services, as the day would do it:
- * the wood for the story's deed is put in the pockets, the morning's bottle and balloon are sent
+ * what the story's deed asks for is put in the pockets, the morning's bottle and balloon are sent
  * (`?test` keeps the days quiet), the balloon is moved to the island's edge, and Ося's boat window opens
  * without the lighthouse's third chapter that she waits for.
  */
@@ -51,7 +51,7 @@ type Game = Omit<G, 'entities' | 'ui' | 'registries' | 'interiors'> & {
   interactions: { find(ctx: object): { id: string } | null }
   commands: { all(): Array<{ name: string; run(args: string[], ctx: object): unknown }> }
   ui: { close(): void; open(id: string): void; openId: { value: string | null }; notices: { value: ReadonlyArray<{ text: string }> } }
-  registries: { get(name: string): { all(): Array<Record<string, unknown>>; has(id: string): boolean } }
+  registries: { get(name: string): { all(): Array<Record<string, unknown>>; has(id: string): boolean; tagged(tag: string): Array<{ id: string }> } }
 }
 declare const game: Game
 test.setTimeout(900_000)
@@ -323,9 +323,12 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
     type Way = { do: string; item?: string; count: number; minHearts?: number; hand: string }
     type Chapter = { arc: string; order: number; title: string; task: { title: string; ways: Way[] }; reward: { bells?: number; items?: Item[] } }
     const ch = (game.registries.get('stories:chapters').all() as unknown as Chapter[]).filter((c) => c.arc === arc.id).sort((a, b) => a.order - b.order)[0]!
-    const way = ch.task.ways.find((w) => w.do === 'bring' && !w.minHearts && !w.item!.startsWith('#'))!
+    const way = ch.task.ways.find((w) => w.do === 'bring' && !w.minHearts)!
+    // what is asked for may be a kind of thing (`#collection:fish_pond`): the first item of that kind will do
+    const things = game.registries.get('items')
+    const item = way.item!.startsWith('#') ? things.tagged(way.item!)[0]!.id : way.item!
     const t = bond.body(arc.villager)!.transform
-    return { arc: arc.id, at: { x: Math.floor(t.x), z: Math.floor(t.z) }, title: ch.title, task: ch.task.title, way, reward: ch.reward }
+    return { arc: arc.id, at: { x: Math.floor(t.x), z: Math.floor(t.z) }, title: ch.title, task: ch.task.title, way: { ...way, item }, reward: ch.reward }
   })
   expect(story, 'a neighbour with a story on the island').not.toBeNull()
   const s = story!
