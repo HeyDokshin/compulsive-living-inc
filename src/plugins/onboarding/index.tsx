@@ -109,7 +109,7 @@ const Config = z.object({
       blade: z.number().default(1.35),
       restYaw: z.number().default(0.5),
       restPitch: z.number().default(0.12),
-      inboard: z.number().default(0.6),
+      inboard: z.number().default(0.4),
       sweep: z.number().default(0.7),
       take: z.number().default(5),
       dip: z.number().default(0.5),
@@ -125,7 +125,7 @@ const Config = z.object({
       blade: 1.35,
       restYaw: 0.5,
       restPitch: 0.12,
-      inboard: 0.6,
+      inboard: 0.4,
       sweep: 0.7,
       take: 5,
       dip: 0.5,
@@ -384,12 +384,14 @@ export default definePlugin({
         let yaw = o.side * cfg.oars.restYaw
         let pitch = cfg.oars.restPitch
         if (o.hand && o.held > 0.001) {
-          boat.worldToLocal(o.hand.getWorldPosition(hand))
-          yaw += (oarSwing(o.lock.z, hand.z, o.side, cfg.oars.inboard, cfg.oars.sweep) - yaw) * o.held
+          // where the hand is along the boat, from where she sits (she faces the stern): the boat and she are
+          // drawn a frame apart, which must not show in the oars
+          const along = cfg.boat.rowSeat - view!.worldToLocal(o.hand.getWorldPosition(hand)).z
+          yaw += (oarSwing(o.lock.z, along, o.side, cfg.oars.inboard, cfg.oars.sweep) - yaw) * o.held
           // the hands coming back to her (towards the bow) pull: the blades go down; going out again, they clear the water
-          const pulls = hand.z > o.handZ
-          if (hand.z !== o.handZ) o.stroke += ((pulls ? -cfg.oars.dip : cfg.oars.lift) - o.stroke) * Math.min(1, cfg.oars.feather * dt)
-          o.handZ = hand.z
+          const pulls = along > o.handZ
+          if (along !== o.handZ) o.stroke += ((pulls ? -cfg.oars.dip : cfg.oars.lift) - o.stroke) * Math.min(1, cfg.oars.feather * dt)
+          o.handZ = along
           pitch += (o.stroke - pitch) * o.held
         }
         o.aim.yaw = yaw
