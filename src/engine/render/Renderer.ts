@@ -376,6 +376,8 @@ export class Renderer {
     terrainUniforms.uPuddles.value = tr.puddles
     if (snowUniforms.uSnowTrail.value !== tr.snowTrail) this.snowGoneCount++
     snowUniforms.uSnowTrail.value = this.snowLook.thin = tr.snowTrail
+    if (snowUniforms.uSnowShelter.value !== tr.snowShelter) this.snowGoneCount++
+    snowUniforms.uSnowShelter.value = this.snowLook.sheltered = tr.snowShelter
     terrainUniforms.uSoaked.value = tr.soaked
     terrainUniforms.uSnowBreak.value = tr.snowBreak
     terrainUniforms.uSnowRelief.value = tr.snowRelief
@@ -1113,6 +1115,8 @@ export class Renderer {
       this.shelterTexture = null
       u.uShelterMap.value = null
       u.uShelterOn.value = 0
+      this.snowLook.shelter = null
+      this.snowGoneCount++
       return
     }
     if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
@@ -1129,10 +1133,14 @@ export class Renderer {
     u.uShelterOrigin.value = [this.island.world.originX, this.island.world.originZ]
     u.uShelterSize.value = [map.sizeX, map.sizeZ]
     u.uShelterOn.value = 1
+    // (the snow lies thinner there: what stands in it is looked at again)
+    this.snowLook.shelter = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+    this.snowGoneCount++
   }
 
   shelterChanged(): void {
     if (this.shelterTexture) this.shelterTexture.needsUpdate = true
+    this.snowGoneCount++
   }
 
   wearChanged(): void {

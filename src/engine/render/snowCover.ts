@@ -101,20 +101,31 @@ export function goneAt(m: SnowGone, x: number, z: number): number {
   return smoothstep(GONE_FROM, GONE_FULL, goneSoft(m, x, z))
 }
 
+/** Is (x, z) on the map? (the shelter is the island's: an islet far off it has none) */
+function onMap(m: SnowGone, x: number, z: number): boolean {
+  return x >= m.originX && z >= m.originZ && x <= m.originX + m.sizeX && z <= m.originZ + m.sizeZ
+}
+
 /**
  * On a trail the snow is trodden down: no drift there stands higher over its line than this (drift units), so it
  * thins out, and the ground shows, the way it does at any rim (mirrors `snowTrod` in GLSL).
  */
 function trod(x: number, z: number, s: SnowLook): number {
   const thin = s.thin ?? 0
-  if (!s.trail || thin <= 0) return s.edge
-  return s.edge * (1 - thin * smoothstep(TRAIL_FROM, TRAIL_FULL, goneSoft(s.trail, x, z)))
+  const sheltered = s.sheltered ?? 0
+  const onTrail = s.trail && thin > 0 ? thin * smoothstep(TRAIL_FROM, TRAIL_FULL, goneSoft(s.trail, x, z)) : 0
+  // (less of it falls under a crown and at the foot of a wall: thin there as well, whichever thins it more)
+  const under = s.shelter && sheltered > 0 && onMap(s.shelter, x, z) ? sheltered * smoothstep(TRAIL_FROM, TRAIL_FULL, goneSoft(s.shelter, x, z)) : 0
+  return s.edge * (1 - Math.max(onTrail, under))
 }
 
 export interface SnowLook {
   /** Worn ground (trails), and how much thinner the snow lies on it (0…1). */
   trail?: SnowGone | null
   thin?: number
+  /** Ground that crowns and walls shelter, and how much thinner the snow lies there (0…1). */
+  shelter?: SnowGone | null
+  sheltered?: number
   /** Shovelled off here and there. */
   gone?: SnowGone | null
   /** Cover 0…1 (the season's `snow`). */
@@ -163,6 +174,12 @@ export const snowUniforms = {
   uSnowGoneSize: { value: [1, 1] as [number, number] },
   /** How much thinner it lies on trails (0…1; where they are: wearUniforms). */
   uSnowTrail: { value: 0 },
+  /** Ground that crowns and walls shelter: one byte per island column (see `Renderer.setShelter`), off when 0; and how much thinner the snow lies there (0…1). */
+  uShelterMap: { value: null as unknown },
+  uShelterOn: { value: 0 },
+  uShelterOrigin: { value: [0, 0] as [number, number] },
+  uShelterSize: { value: [1, 1] as [number, number] },
+  uSnowShelter: { value: 0 },
 }
 
 /** GLSL mirror of `hash12` / `noise2` / `patch` / `snowDrift` / `snowSlab`, shared by terrain and foliage shaders. */
@@ -175,6 +192,11 @@ uniform float uSnowGoneOn;
 uniform vec2 uSnowGoneOrigin;
 uniform vec2 uSnowGoneSize;
 uniform float uSnowTrail;
+uniform sampler2D uShelterMap;
+uniform float uShelterOn;
+uniform vec2 uShelterOrigin;
+uniform vec2 uShelterSize;
+uniform float uSnowShelter;
 uniform sampler2D uWear;
 uniform float uWearOn;
 uniform vec2 uWearOrigin;
@@ -195,11 +217,19 @@ float snowGoneSoft(vec2 xz) {
 }
 /** How high over its line a drift may stand: less on a trodden trail (mirrors trod). */
 float snowTrodTap(vec2 xz) { return textureLod(uWear, (xz - uWearOrigin) / uWearSize, 0.0).r; }
+float snowShelterTap(vec2 xz) { vec2 uv = (xz - uShelterOrigin) / uShelterSize; return uv == clamp(uv, 0.0, 1.0) ? textureLod(uShelterMap, uv, 0.0).r : 0.0; }
 float snowTrod(vec2 xz) {
-  if (uWearOn < 0.5 || uSnowTrail <= 0.0) return uSnowEdge;
   const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
-  float worn = (snowTrodTap(xz + q.xx) + snowTrodTap(xz + q.xy) + snowTrodTap(xz + q.yx) + snowTrodTap(xz + q.yy)) * 0.25;
-  return uSnowEdge * (1.0 - uSnowTrail * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, worn));
+  float thin = 0.0;
+  if (uWearOn > 0.5 && uSnowTrail > 0.0) {
+    float worn = (snowTrodTap(xz + q.xx) + snowTrodTap(xz + q.xy) + snowTrodTap(xz + q.yx) + snowTrodTap(xz + q.yy)) * 0.25;
+    thin = uSnowTrail * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, worn);
+  }
+  if (uShelterOn > 0.5 && uSnowShelter > 0.0) {
+    float under = (snowShelterTap(xz + q.xx) + snowShelterTap(xz + q.xy) + snowShelterTap(xz + q.yx) + snowShelterTap(xz + q.yy)) * 0.25;
+    thin = max(thin, uSnowShelter * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, under));
+  }
+  return uSnowEdge * (1.0 - thin);
 }
 float snowDrifts(vec2 xz) { return vPatch(xz * 0.17 + 3.7) * 0.72 + vPatch(xz * 0.48) * 0.28; }
 float snowBare(float gone) { return smoothstep(${GONE_FROM}, ${GONE_FULL}, gone) * 2.0; }

@@ -1,4 +1,4 @@
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture, type Texture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
@@ -60,6 +60,11 @@ export const terrainUniforms = {
   uSnowDepth: snowUniforms.uSnowDepth,
   uSnowEdge: snowUniforms.uSnowEdge,
   uSnowGone: snowUniforms.uSnowGone,
+  uShelterMap: snowUniforms.uShelterMap,
+  uShelterOn: snowUniforms.uShelterOn,
+  uShelterOrigin: snowUniforms.uShelterOrigin,
+  uShelterSize: snowUniforms.uShelterSize,
+  uSnowShelter: snowUniforms.uSnowShelter,
   uSnowGoneOn: snowUniforms.uSnowGoneOn,
   uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
   uSnowGoneSize: snowUniforms.uSnowGoneSize,
@@ -121,11 +126,7 @@ export const terrainUniforms = {
   uWetShade: puddleUniforms.uWetShade,
   /** Sheltered ground stays wet longest. By walls and cliffs: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
   uShelter: { value: [0.2, 0.42] as [number, number] },
-  /** Under crowns: one byte per island column (see `Renderer.setShelter`); off when 0. */
-  uShelterMap: { value: null as Texture | null },
-  uShelterOn: { value: 0 },
-  uShelterOrigin: { value: [0, 0] as [number, number] },
-  uShelterSize: { value: [1, 1] as [number, number] },
+  /** (under crowns and at walls: the shelter map of snowCover.ts, `snowUniforms`) */
   /** Sheltered ground still damp when the open ground has dried: how much darker it shows (× its wetness over the open ground's). */
   uShelterDark: { value: 2.5 },
   uPuddles: puddleUniforms.uPuddles,

@@ -200,6 +200,8 @@ export const EngineConfigSchema = z.object({
           snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
           /** How much thinner it lies on trodden trails: they show through it (0 = not at all). */
           snowTrail: z.number().min(0).max(1).default(0.88).meta({ label: 'trails in snow', step: 0.05 }),
+          /** How much thinner the snow lies under crowns and at the foot of walls (0 = as in the open … 1 = barely any). */
+          snowShelter: z.number().min(0).max(1).default(0.8).meta({ label: 'shelter in snow', step: 0.05 }),
           snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */

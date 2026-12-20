@@ -114,4 +114,33 @@ describe('snow slabs on the CPU', () => {
       expect(snowBuries(0.2, 9.5, on(0.9))).toBe(true)
     })
   })
+
+  describe('under crowns and at walls', () => {
+    /** A crown over the middle of a 9 × 9 island. */
+    const shelter = { data: new Uint8Array(81), sizeX: 9, sizeZ: 9, originX: 0, originZ: 0 }
+    for (let z = 3; z <= 5; z++) for (let x = 3; x <= 5; x++) shelter.data[x + z * 9] = 255
+    const on = (sheltered: number) => ({ ...look(1), shelter, sheltered })
+
+    it('lies as it did when shelter is not to show', () => {
+      expect(snowLift(4.5, 4.5, on(0))).toBe(snowLift(4.5, 4.5, look(1)))
+    })
+
+    it('is thinner than in the open, thinner still on a trail there, and never below the ground', () => {
+      const open = snowLift(4.5, 4.5, look(1))
+      const under = snowLift(4.5, 4.5, on(0.7))
+      expect(open).toBeGreaterThan(0)
+      expect(under).toBeLessThan(open)
+      expect(under).toBeGreaterThanOrEqual(0)
+      expect(snowLift(0.5, 0.5, on(0.7))).toBe(snowLift(0.5, 0.5, look(1)))
+      const trail = { data: new Uint8Array(81).fill(255), sizeX: 9, sizeZ: 9, originX: 0, originZ: 0 }
+      expect(snowLift(4.5, 4.5, { ...on(0.5), trail, thin: 0.9 })).toBeLessThanOrEqual(snowLift(4.5, 4.5, on(0.5)))
+    })
+
+    it('slopes down under the crown without a step, and buries nothing there', () => {
+      let worst = 0
+      for (let x = 0; x < 9; x += 0.01) worst = Math.max(worst, Math.abs(snowLift(x + 0.01, 4.5, on(0.8)) - snowLift(x, 4.5, on(0.8))))
+      expect(worst).toBeLessThan(0.02)
+      expect(snowBuries(4.5, 4.5, on(0.9))).toBe(false)
+    })
+  })
 })
