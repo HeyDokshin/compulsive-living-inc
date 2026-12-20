@@ -25,6 +25,8 @@ interface Stand {
   mentor?: boolean
   /** What the mentor works on: stands on the floor, just past the work end of the aisle. */
   tool?: boolean
+  /** A cell of a big piece of the room's own; the first one carries the piece and where its middle stands. */
+  prop?: { x: number; z: number; turn: number } | true
 }
 /** Reserve fixed places even for works not yet submitted, so a new exhibition never traps a visitor. */
 export function layout(trades: Trade[], room: string, book: Album): Stand[] {
@@ -44,6 +46,9 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
     if (!b) return []
     cells.push({ x: 7, z: 5, mentor: true, model: b.mentor, label: t(b.speaker) })
     cells.push({ x: WORK_END + 1, z: 5, tool: true, model: b.tool, label: t(b.name) })
+    for (const piece of b.scene)
+      for (const [i, [x, z]] of piece.cells.entries())
+        cells.push({ x, z, label: t(b.name), model: i ? undefined : piece.model, prop: i ? true : { x: piece.x, z: piece.z, turn: piece.turn ?? 0 } })
     for (const x of [6, 7, 8]) cells.push({ x, z: 6, desk: true, model: x === 6 ? b.recipes[0] : x === 8 ? b.recipes[1] : undefined, label: t(b.name) })
     for (const [i, [x, z]] of b.benches.entries()) cells.push({ x, z, model: i === 0 ? b.project : b.recipes[i + 2], label: t(b.name) })
   }
@@ -117,6 +122,14 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     for (const s of layout(trades(), active, book.peek())) {
       stands.set(cell(s.x, s.z), s)
       const id = s.model
+      if (s.prop) {
+        if (s.prop === true || !id) continue
+        const piece = api.render.voxelModel(id)
+        piece.position.set(ox + s.prop.x, floor, oz + s.prop.z)
+        piece.rotation.y = (s.prop.turn * Math.PI) / 180
+        group.add(piece)
+        continue
+      }
       const ref = active === hall && id ? api.registry('items').get(id)?.model : id
       const rigged = s.mentor || s.tool
       const obj = rigged ? api.render.rigModel(id!) : api.render.voxelModel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
@@ -169,7 +182,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         const stand = stands.get(cell(x, z))
         api.world.setBlock(wx, floor - 1, wz, exit ? 'museum:mat' : 'museum:parquet')
         if (edge && !exit) for (let h = 0; h < height; h++) api.world.setBlock(wx, floor + h, wz, 'museum:wall')
-        else if (stand && !stand.mentor && !stand.tool) {
+        else if (stand && !stand.mentor && !stand.tool && !stand.prop) {
           api.world.setBlock(wx, floor, wz, id === hall ? 'museum:pedestal' : 'museum:desk')
           tables.push(at(x, z))
         }

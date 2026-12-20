@@ -1095,6 +1095,23 @@ try {
     }, room)
     await settle(1200, room)
     await page.evaluate(() => globalThis.game.ui.close())
+    // the whole room from the way in: is it this workshop and no other, with nobody named?
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      const p = [...g.entities.world.with('player', 'transform')][0].transform
+      g.ui.cinema.value = true
+      const cam = g.renderer.iso
+      cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
+      cam.shot.target.set(a.x + 8, p.y + 1, a.z + 6.5)
+      cam.shot.yaw = 45
+      cam.shot.pitch = g.engineConfig.camera.pitch
+      cam.shot.zoom = 2.3
+      cam.shot.clip = 200
+      cam.cut(true, 0.05)
+    }, room)
+    await settle(2200, room)
+    await recordShot(`craft-${trade}-room`, { scene: room, hour: '16:00', zoom: 2.3, hud: false })
     await stand(false, 45)
     await settle(2600, room)
     await recordShot(`craft-${trade}`, { scene: room, hour: '16:00', zoom: 7, hud: false })

@@ -223,3 +223,51 @@ it("shapes the workshops' goods smoothly, inside the room their voxels take and 
     expect(new Set(g.colorIndex).size, name).toBeGreaterThanOrEqual(plain.has(name) ? 2 : 3)
   }
 })
+
+it('gives each workshop a shape of its own: big pieces by the back wall that leave the aisle, the counter and the way out clear', async () => {
+  const models = new Registry('models', ModelDefSchema)
+  const library = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  for (const def of file('models')) models.register(def, 'workshops')
+  const outlines: number[][] = []
+  const seen = new Set<string>()
+  for (const b of trades) {
+    expect(b.scene.length, b.id).toBeGreaterThanOrEqual(2)
+    const taken = new Set(layout(trades, b.id, albumSchema.parse({})).map((s) => s.x + ',' + s.z))
+    // every cell is one stand: the pieces share none with the benches, the counter, the mentor or the tool
+    expect(taken.size).toBe(layout(trades, b.id, albumSchema.parse({})).length)
+    // how high the room stands over each column of the back rows, whatever its colours
+    const outline = Array.from({ length: 16 }, () => 0)
+    for (const piece of b.scene) {
+      expect(seen.has(piece.model), piece.model).toBe(false)
+      seen.add(piece.model)
+      await library.getModel(piece.model)
+      const obj = library.createVoxel(piece.model)
+      obj.rotation.y = ((piece.turn ?? 0) * Math.PI) / 180
+      const box = new THREE.Box3().setFromObject(obj, true)
+      const size = box.getSize(new THREE.Vector3())
+      expect(size.y, piece.model).toBeGreaterThan(0.4)
+      expect(size.y, piece.model).toBeLessThan(3.6)
+      const xs = piece.cells.map((c) => c[0])
+      const zs = piece.cells.map((c) => c[1])
+      // it stands inside the cells it takes
+      expect(piece.x + box.min.x, piece.model).toBeGreaterThan(Math.min(...xs) - 0.05)
+      expect(piece.x + box.max.x, piece.model).toBeLessThan(Math.max(...xs) + 1.05)
+      expect(piece.z + box.min.z, piece.model).toBeGreaterThan(Math.min(...zs) - 0.05)
+      expect(piece.z + box.max.z, piece.model).toBeLessThan(Math.max(...zs) + 1.05)
+      for (const [x, z] of piece.cells) {
+        // behind the aisle, off the walls' cells, out of the way from the door to the counter
+        expect(z, piece.model).toBeLessThan(4)
+        expect(x > 0 && x < 15 && z > 0, piece.model).toBe(true)
+        outline[x] = Math.max(outline[x]!, size.y)
+      }
+    }
+    outlines.push(outline)
+  }
+  // no two rooms have the same outline: somewhere one stands a good deal higher than the other
+  for (let i = 0; i < outlines.length; i++)
+    for (let j = i + 1; j < outlines.length; j++) {
+      const apart = outlines[i]!.filter((h, x) => Math.abs(h - outlines[j]![x]!) > 0.5).length
+      expect(apart, `${trades[i]!.id} / ${trades[j]!.id}`).toBeGreaterThanOrEqual(3)
+    }
+  library.clear()
+})
