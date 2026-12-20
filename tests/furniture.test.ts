@@ -165,10 +165,13 @@ describe('the set as items', () => {
   it('tags combinations apart from what the shop always had', () => {
     const { items } = shop()
     const tags = (id: string) => items.get(id)!.tags
-    expect(tags('decor:bed_mint')).toEqual(['decor:pieces'])
+    expect(tags('decor:bed_mint')).toEqual(['decor:pieces', 'decor:bed'])
     expect(tags('decor:bed_mint_rare_stars')).toEqual(['decor:pieces', 'decor:rare'])
-    expect(tags('decor:bed_walnut_navy')).toEqual(['decor:pieces', 'decor:combo'])
+    expect(tags('decor:bed_walnut_navy')).toEqual(['decor:pieces', 'decor:combo', 'decor:bed'])
     expect(tags('decor:bed_walnut_navy_rare_stars')).toEqual(['decor:pieces', 'decor:combo_rare'])
+    // any plain finish of a piece answers to the piece's id as a tag; the rare ones are not given away by it
+    expect(items.isTagged('decor:bed_mint', '#decor:bed')).toBe(true)
+    expect(items.isTagged('decor:bed_mint_rare_stars', '#decor:bed')).toBe(false)
   })
 
   it('names a thing by what it is made of', () => {

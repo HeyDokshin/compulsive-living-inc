@@ -1,0 +1,4 @@
+// What the neighbours say about a festival once its evening has been played (`flag` <arc>_evening), in its season.
+[
+  { id: 'festivals:l_wl_chat', topic: 'chat', when: { flag: 'festivals:winter_lights_evening', seasons: ['winter'] }, lines: ['fest.wl.l.chat.1', 'fest.wl.l.chat.2', 'fest.wl.l.chat.3'] },
+]

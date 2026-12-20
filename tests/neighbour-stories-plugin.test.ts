@@ -110,7 +110,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     choices(who)[0]![1]()
     await new Promise((resolve) => setTimeout(resolve))
   }
-  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove }
+  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove, registry }
 }
 
 it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
@@ -231,10 +231,16 @@ it('completes all 24 chapters despite every hurtful answer, retaining penalties,
 })
 
 it('does not offer to spend materials when a visit already earned that ending', async () => {
-  const { story, choose, choices, slots, remove } = island()
-  slots.push({ id: 'core:stick', count: 4 })
-  story.load({ arcs: { [arc]: { done: 2, started: true, progress: [0, 0, 1, 0] } }, goals: { [arc]: { 2: { x: 1, z: 2 }, 3: { x: 10, z: 8 } } } })
-  expect(choices()).toHaveLength(1)
+  const { story, choose, choices, slots, remove, registry } = island()
+  // what the first way asks for: a pouf of any colour (`#decor:pouf`), as the decor plugin tags its pieces
+  registry('items').register({ id: 'decor:pouf_yellow', tags: ['decor:pieces', 'decor:pouf'] } as never)
+  slots.push({ id: 'decor:pouf_yellow', count: 1 })
+  const goals = { [arc]: { 2: { x: 1, z: 2 }, 3: { x: 10, z: 8 } } }
+  const ways = (registry('stories:chapters').get(arc + '_3') as unknown as { task: { ways: Array<{ hand: string }> } }).task.ways
+  story.load({ arcs: { [arc]: { done: 2, started: true, progress: [] } }, goals })
+  expect(choices().map(([label]) => label)).toEqual([`📖 ${ways[0]!.hand}`])
+  story.load({ arcs: { [arc]: { done: 2, started: true, progress: [0, 0, 1, 0] } }, goals })
+  expect(choices().map(([label]) => label)).toEqual([`📖 ${ways[2]!.hand}`])
   await choose()
   expect(story.save().arcs[arc]!.ending).toBe('a')
   expect(remove).not.toHaveBeenCalled()

@@ -10,6 +10,8 @@ import { angleDelta, stepSpring, type SpringState } from './spring'
 
 const ACTIONS = ['swing', 'chop', 'dig', 'water', 'pickup', 'wave', 'cheer', 'nod', 'sad', 'clap', 'present', 'row', 'climb'] as const
 export type BipedAction = (typeof ACTIONS)[number]
+/** What one keeps doing instead of standing or walking: sitting, sitting and rowing, sitting and waving. */
+export type BipedPose = 'seated' | 'rowing' | 'seatedWave'
 /** Seconds an action lasts. */
 const LASTS: Record<BipedAction, number> = {
   swing: 0.42,
@@ -28,6 +30,10 @@ const LASTS: Record<BipedAction, number> = {
 }
 
 declare module '@sdk' {
+  interface Services {
+    /** Someone sits (rows, waves from the seat) until told otherwise: `null` stands them up. Not saved. */
+    'characters:pose': { set(e: Entity, pose: BipedPose | null): void }
+  }
   interface Components {
     biped?: {
       speed: number
@@ -59,6 +65,16 @@ const Config = z.object({
   gripReach: z.number().min(0).max(2).default(1.35).meta({ label: 'grip arms (rad)', step: 0.05 }),
   holdBend: z.number().min(0).max(1).default(0.32).meta({ label: 'held tool arm bend (rad)', step: 0.02 }),
   idleSway: z.number().min(0).max(0.2).default(0.025).meta({ label: 'idle hip sway (rad)', step: 0.005 }),
+  /** A rig that sits: the legs out in front (rad), the arms' reach and pull at the oars (rad), strokes a second. */
+  seat: z
+    .object({
+      legs: z.number().default(1.45),
+      reach: z.number().default(1.1),
+      pull: z.number().default(0.6),
+      strokes: z.number().default(0.5),
+      waveArm: z.number().default(2.7),
+    })
+    .default({ legs: 1.45, reach: 1.1, pull: 0.6, strokes: 0.5, waveArm: 2.7 }),
 })
 
 interface Parts {
@@ -106,6 +122,10 @@ export default definePlugin({
       }),
     )
     const cache = new WeakMap<object, Parts>()
+    const poses = new WeakMap<object, BipedPose>()
+    api.services.provide('characters:pose', {
+      set: (e, pose) => void (pose ? poses.set(e, pose) : poses.delete(e)),
+    })
 
     const partsOf = (e: Entity): Parts => {
       const view = e.view!
@@ -155,8 +175,9 @@ export default definePlugin({
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.skinned(e.view)
+          const pose = poses.get(e)
           if (clips) {
-            clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
+            if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action
             if (act) {
@@ -195,6 +216,21 @@ export default definePlugin({
           if (b.grip) {
             if (p.armL) p.armL.obj.rotation.x = -cfg.gripReach
             if (p.armR) p.armR.obj.rotation.x = -cfg.gripReach
+          }
+          if (pose) {
+            // sitting: the legs out in front; at the oars both arms reach and pull, the body with them
+            const seat = cfg.seat
+            if (p.legL) p.legL.obj.rotation.x = -seat.legs
+            if (p.legR) p.legR.obj.rotation.x = -seat.legs
+            if (pose === 'rowing') {
+              const stroke = Math.sin(time * seat.strokes * Math.PI * 2)
+              if (p.armL) p.armL.obj.rotation.x = -seat.reach + stroke * seat.pull
+              if (p.armR) p.armR.obj.rotation.x = -seat.reach + stroke * seat.pull
+            }
+            if (pose === 'seatedWave' && p.armR) {
+              p.armR.obj.rotation.x = -seat.waveArm
+              p.armR.obj.rotation.z = Math.sin(time * 16) * 0.35
+            }
           }
           const breath = Math.sin(time * 2.2 + uid) * cfg.breathe * idle
           if (p.body) {

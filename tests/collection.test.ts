@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeHours, describeMonths, hourOk, isAvailable, monthOk, pickByRarity, type Habitat } from '../src/plugins/collection/availability'
+import { describeHours, describeMonths, habitatTag, hourOk, isAvailable, monthOk, pickByRarity, type Habitat } from '../src/plugins/collection/availability'
 import { planBite, reelDoes } from '../src/plugins/fishing/bite'
 import { WATER_POND, WATER_RIVER, waterKindAt } from '../src/plugins/terrain/gen'
 import { Blockers } from '../src/engine/world/Blockers'
@@ -60,6 +60,13 @@ describe('species availability', () => {
     expect(describeMonths([3, 4, 5, 6, 9, 10])).toBe('мар–июн, сен–окт')
     expect(describeHours([19, 4])).toBe('19:00–04:00')
     expect(describeHours(undefined)).toBe('весь день')
+  })
+})
+
+describe('habitat tags', () => {
+  it('stay a namespace and a name for a place of another pack', () => {
+    expect(habitatTag('collection:fish', 'sea')).toBe('collection:fish_sea')
+    expect(habitatTag('collection:fish', 'expeditions:caves')).toBe('collection:fish_expeditions_caves')
   })
 })
 

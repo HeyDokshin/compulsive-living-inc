@@ -76,3 +76,12 @@ export function describeHours(hours: [number, number] | undefined): string {
   const f = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
   return `${f(hours[0])}–${f(hours[1])}`
 }
+
+/**
+ * The tag of a kind living in a place: `collection:fish` in `sea` is `collection:fish_sea`. A place of
+ * another pack carries its namespace (`expeditions:caves`), and a tag has only one colon, so it joins
+ * with an underscore: `collection:fish_expeditions_caves`.
+ */
+export function habitatTag(kindTag: string, place: string): string {
+  return `${kindTag}_${place.replace(':', '_')}`
+}

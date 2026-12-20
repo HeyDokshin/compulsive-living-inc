@@ -4,7 +4,8 @@
  */
 import { have, matches, type HasTag, type Ingredient, type Season } from '@sdk'
 
-export type LearnWay = 'start' | 'errand' | 'villager' | 'explore'
+/** `gift`: taught by another plugin (a festival's guest) through `kitchen:book`. */
+export type LearnWay = 'start' | 'errand' | 'villager' | 'explore' | 'gift'
 
 export interface Want {
   item?: string

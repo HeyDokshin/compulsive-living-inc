@@ -11,6 +11,7 @@
  * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
 import { definePlugin, signal, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
+import { disembarkAt, oarPoint, oarSwing, type Disembark, type OarAim, type Spot, type Step } from './ashore'
 import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
 import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
 
@@ -64,33 +65,78 @@ const Config = z.object({
   /** Waves under the boat: up and down (blocks), rolling (radians). */
   bob: z.number().min(0).max(0.5).default(0.05).meta({ step: 0.005 }),
   roll: z.number().min(0).max(0.3).default(0.035).meta({ step: 0.005 }),
-  /** The boat model: deck height over its bottom, how deep it sits, where the two stand (along it, blocks from the middle). */
+  /**
+   * The boat model (blocks; along it from the middle, the bow at +): the floor and the seats over its bottom, how deep
+   * it sits, its length, where the newcomer and Ося sit, where one stands on the foredeck and how high that is.
+   */
   boat: z
     .object({
       model: z.string().default('onboarding:boat'),
       deck: z.number().default(0.375),
+      seat: z.number().default(0.625),
       draft: z.number().default(0.22),
-      length: z.number().default(3),
-      bow: z.number().default(0.85),
-      stern: z.number().default(-0.95),
+      length: z.number().default(3.75),
+      bowSeat: z.number().default(0.78),
+      rowSeat: z.number().default(-0.34),
+      foredeck: z.number().default(1.34),
+      foredeckHeight: z.number().default(0.75),
     })
-    .default({ model: 'onboarding:boat', deck: 0.375, draft: 0.22, length: 3, bow: 0.85, stern: -0.95 }),
-  /** Ося's oars: how far apart, how high and how far ahead of her the rowlocks are, the oars' length (blocks), their swing (radians). */
+    .default({
+      model: 'onboarding:boat',
+      deck: 0.375,
+      seat: 0.625,
+      draft: 0.22,
+      length: 3.75,
+      bowSeat: 0.78,
+      rowSeat: -0.34,
+      foredeck: 1.34,
+      foredeckHeight: 0.75,
+    }),
+  /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat. */
+  hips: z.object({ player: z.number().default(0.4), osya: z.number().default(0.36) }).default({ player: 0.4, osya: 0.36 }),
+  /**
+   * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
+   * middle is, the grip's length and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
+   * let go (1/s), how far the blades dip on the pull and rise on the way back (radians) and how fast they turn from
+   * one to the other (1/s), and the splash of a blade going in.
+   */
   oars: z
     .object({
-      apart: z.number().default(0.66),
-      height: z.number().default(0.66),
-      ahead: z.number().default(0.5),
-      length: z.number().default(1.7),
-      inboard: z.number().default(0.42),
-      sweep: z.number().default(0.5),
-      dip: z.number().default(0.28),
-      lift: z.number().default(0.16),
-      color: z.string().default('#d9a56c'),
+      model: z.string().default('onboarding:oar'),
+      apart: z.number().default(0.78),
+      height: z.number().default(0.8),
+      along: z.number().default(-0.53),
+      blade: z.number().default(1.6),
+      restYaw: z.number().default(0.5),
+      restPitch: z.number().default(0.12),
+      inboard: z.number().default(0.4),
+      sweep: z.number().default(0.7),
+      take: z.number().default(5),
+      dip: z.number().default(0.5),
+      lift: z.number().default(0.1),
+      feather: z.number().default(8),
+      splash: z.number().default(0.18),
     })
-    .default({ apart: 0.66, height: 0.66, ahead: 0.5, length: 1.7, inboard: 0.42, sweep: 0.5, dip: 0.28, lift: 0.16, color: '#d9a56c' }),
-  hopSeconds: z.number().min(0.1).max(2).default(0.55).meta({ label: 'hop ashore (s)', step: 0.05 }),
-  hopHeight: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
+    .default({
+      model: 'onboarding:oar',
+      apart: 0.78,
+      height: 0.8,
+      along: -0.53,
+      blade: 1.6,
+      restYaw: 0.5,
+      restPitch: 0.12,
+      inboard: 0.4,
+      sweep: 0.7,
+      take: 5,
+      dip: 0.5,
+      lift: 0.1,
+      feather: 8,
+      splash: 0.18,
+    }),
+  /** Getting out: seconds to get up from the seat, walking pace (blocks/s), how high the feet go over a step (blocks). */
+  ashore: z
+    .object({ rise: z.number().default(0.6), pace: z.number().default(1.5), lift: z.number().default(0.14) })
+    .default({ rise: 0.6, pace: 1.5, lift: 0.14 }),
   /** Ося leaving: seconds, and the share of them spent turning round. */
   departSeconds: z.number().min(2).max(40).default(13).meta({ label: 'boat leaves (s)', step: 0.5 }),
   departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
@@ -101,6 +147,9 @@ const Config = z.object({
   lookTurns: z.number().min(0).max(10).default(2.5).meta({ label: 'look round (times)', step: 0.5 }),
   waveFrom: z.number().min(0).max(1).default(0.6).meta({ label: 'wave from', step: 0.01 }),
   waveEvery: z.number().min(0.5).max(20).default(3).meta({ label: 'wave every (s)', step: 0.1 }),
+  /** How long one wave from the seat lasts (s), and the moment of the ride (0…1) from which Ося lets the boat run in, oars up. */
+  waveSeconds: z.number().min(0.2).max(10).default(1.6).meta({ label: 'a wave lasts (s)', step: 0.1 }),
+  shipOars: z.number().min(0).max(1).default(0.93).meta({ label: 'oars up from', step: 0.01 }),
   /** Home: the walk is over with the player this near Капа (blocks); seconds outdoors before she comes up. */
   homeNear: z.number().min(1).max(8).default(2.6).meta({ label: 'home near', step: 0.1 }),
   homeDelay: z.number().min(0).max(10).default(0.8).meta({ label: 'home delay (s)', step: 0.1 }),
@@ -137,19 +186,16 @@ type Saved = z.infer<typeof SavedSchema>
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
-/** The rowing animation's pace (radians a second): the oars keep to it. */
-const OAR_BEAT = 3.2
-
 /** What the ride is doing right now. */
 interface RideState {
-  phase: 'ride' | 'hop'
+  phase: 'ride' | 'ashore'
   t: number
   /** Ride time at the start of this tick (the boat is drawn between the two). */
   prevT: number
   ride: Ride
   level: number
-  hopFrom: { x: number; y: number; z: number }
-  hopTo: { x: number; y: number; z: number }
+  /** The way out of the boat (filled in as it touches the pier). */
+  out: Disembark
   unlock: () => void
 }
 
@@ -157,7 +203,7 @@ export default definePlugin({
   id: 'onboarding',
   version: '0.1.0',
   description: 'Первый день: ателье, лодка к острову, встреча с Капой, вещи у Тоши',
-  dependsOn: ['player', 'scenes', 'items', 'visitors', 'piers'],
+  dependsOn: ['player', 'scenes', 'items', 'visitors', 'piers', 'characters'],
   optionalDependsOn: ['wardrobe', 'shop', 'cutscene', 'terrain', 'minimap'],
 
   setup(api) {
@@ -299,35 +345,92 @@ export default definePlugin({
     boat.name = 'onboarding:boat'
     boat.visible = false
     let hull: Obj | null = null
-    const oars: Array<{ oar: Obj; side: number }> = []
-    /** The oars go with Ося's arms; at rest they lie level. */
-    const pull = () => {
-      const act = actor('osya')?.biped?.action
-      const rowing = act?.name === 'row'
-      const beat = rowing ? act.t * OAR_BEAT : 0
-      for (const { oar, side } of oars) {
-        oar.rotation.y = rowing ? side * Math.sin(beat) * cfg.oars.sweep : 0
-        oar.rotation.z = -side * (rowing ? cfg.oars.dip + Math.cos(beat) * cfg.oars.lift : 0.05)
+    interface Oar {
+      oar: Obj
+      side: number
+      lock: Spot
+      aim: OarAim
+      /** How much of it is in Ося's hand (0 let go … 1 held). */
+      held: number
+      wet: boolean
+      hand: Obj | null
+      /** Where the hand was along the boat a frame ago, and the blade's tilt for the stroke (down on the pull). */
+      handZ: number
+      stroke: number
+    }
+    const oars: Oar[] = []
+    const sit = (e: Entity | undefined, pose: 'seated' | 'rowing' | 'seatedWave' | null) => {
+      if (e) api.services.get('characters:pose').set(e, pose)
+    }
+    const hand = new T.Vector3()
+    const blade: Spot = { x: 0, y: 0, z: 0 }
+    let handsOf: Obj | null = null
+    /**
+     * The oars lie in their rowlocks with the grips in Ося's hands: wherever her arms put them, the blades
+     * go the other way — into the water as she pulls, out of it as she reaches. Let go, they trail.
+     */
+    const pull = (dt: number, rowing: boolean, level: number) => {
+      const view = (actor('osya')?.view as Obj | undefined) ?? null
+      // (her body may still be loading when she is first seen: looked for until it is there)
+      if (view !== handsOf || (view && !oars[0]?.hand)) {
+        handsOf = view
+        for (const o of oars) o.hand = view?.getObjectByName(o.side > 0 ? 'handR' : 'handL') ?? null
+      }
+      boat.updateWorldMatrix(true, false)
+      const k = Math.min(1, cfg.oars.take * dt)
+      for (const o of oars) {
+        const holds = rowing && !!o.hand
+        o.held += ((holds ? 1 : 0) - o.held) * k
+        let yaw = o.side * cfg.oars.restYaw
+        let pitch = cfg.oars.restPitch
+        if (o.hand && o.held > 0.001) {
+          // where the hand is along the boat, from where she sits (she faces the stern): the boat and she are
+          // drawn a frame apart, which must not show in the oars
+          const along = cfg.boat.rowSeat - view!.worldToLocal(o.hand.getWorldPosition(hand)).z
+          yaw += (oarSwing(o.lock.z, along, o.side, cfg.oars.inboard, cfg.oars.sweep) - yaw) * o.held
+          // the hands coming back to her (towards the bow) pull: the blades go down; going out again, they clear the water
+          const pulls = along > o.handZ
+          if (along !== o.handZ) o.stroke += ((pulls ? -cfg.oars.dip : cfg.oars.lift) - o.stroke) * Math.min(1, cfg.oars.feather * dt)
+          o.handZ = along
+          pitch += (o.stroke - pitch) * o.held
+        }
+        o.aim.yaw = yaw
+        o.aim.pitch = pitch
+        o.oar.rotation.set(0, yaw, o.side * pitch, 'YZX')
+        // a blade going into the sea: a little splash, and the stroke is heard
+        oarPoint(o.lock, o.aim, o.side, cfg.oars.blade, blade)
+        const wet = boat.localToWorld(hand.set(blade.x, blade.y, blade.z)).y < level
+        if (wet && !o.wet && rowing) {
+          api.fx.burst('core:splash', { x: hand.x, y: level, z: hand.z }, { amount: cfg.oars.splash, scale: 0.45 })
+          if (o.side > 0) api.audio.play('onboarding:oar', { at: { x: hand.x, z: hand.z } })
+        }
+        o.wet = wet
       }
     }
     const showBoat = (on: boolean) => {
       if (on && !hull) {
         hull = api.render.voxelModel(cfg.boat.model, { shadow: true })
         boat.add(hull)
-        // Ося's oars, in the rowlocks either side of her (the blade end out over the water)
-        const o = cfg.oars
-        const wood = api.render.stylize(new T.MeshLambertMaterial({ color: o.color }))
+        // Ося's oars, in the rowlocks ahead of her (she faces the stern)
+        const c = cfg.oars
         for (const side of [1, -1]) {
           const oar = new T.Group()
-          oar.position.set(side * o.apart, o.height, cfg.boat.stern + o.ahead)
-          const shaft = new T.Mesh(new T.BoxGeometry(o.length, 0.07, 0.07), wood)
-          shaft.position.x = side * (o.length / 2 - o.inboard)
-          const blade = new T.Mesh(new T.BoxGeometry(0.42, 0.22, 0.05), wood)
-          blade.position.x = side * (o.length - o.inboard)
-          shaft.castShadow = blade.castShadow = true
-          oar.add(shaft, blade)
+          oar.position.set(side * c.apart, c.height, c.along)
+          const model = api.render.voxelModel(c.model, { shadow: true })
+          if (side < 0) model.rotation.y = Math.PI
+          oar.add(model)
           boat.add(oar)
-          oars.push({ oar, side })
+          oars.push({
+            oar,
+            side,
+            lock: { x: side * c.apart, y: c.height, z: c.along },
+            aim: { yaw: 0, pitch: 0 },
+            held: 0,
+            wet: false,
+            hand: null,
+            handZ: 0,
+            stroke: c.restPitch,
+          })
         }
       }
       boat.visible = on
@@ -341,40 +444,33 @@ export default definePlugin({
       boat.position.set(p.x, level - cfg.boat.draft + Math.sin(waveTime * 1.7) * cfg.bob, p.z)
       boat.rotation.set(Math.sin(waveTime * 1.3) * cfg.roll * 0.5, p.heading, Math.sin(waveTime * 1.1) * cfg.roll)
     }
-    /** A spot on the boat (blocks along it from the middle) in the world. */
-    const onBoat = (p: BoatPose, along: number, level: number, out: { x: number; y: number; z: number }) => {
+    /** A spot on the boat (blocks along it from the middle, `up` over its bottom) in the world. */
+    const onBoat = (p: BoatPose, along: number, up: number, level: number, out: Spot) => {
       out.x = p.x + Math.sin(p.heading) * along
       out.z = p.z + Math.cos(p.heading) * along
-      out.y = level - cfg.boat.draft + cfg.boat.deck + Math.sin(waveTime * 1.7) * cfg.bob
+      out.y = level - cfg.boat.draft + up + Math.sin(waveTime * 1.7) * cfg.bob
       return out
     }
-    const spot = { x: 0, y: 0, z: 0 }
-    /** Keep someone standing on the boat (Ося rows facing the stern, as rowers do). */
-    const carry = (e: Entity | undefined, p: BoatPose, along: number, level: number, back = false) => {
+    const spot: Spot = { x: 0, y: 0, z: 0 }
+    const step: Step = { x: 0, y: 0, z: 0, walking: false, done: false }
+    /** Keep someone on their seat in the boat (Ося faces the stern, as rowers do). */
+    const carry = (e: Entity | undefined, p: BoatPose, along: number, hips: number, level: number, back = false) => {
       const t = e?.transform
       if (!t) return
-      onBoat(p, along, level, spot)
+      onBoat(p, along, cfg.boat.seat - hips, level, spot)
       t.x = spot.x
       t.y = spot.y
       t.z = spot.z
       t.rotY = back ? p.heading + Math.PI : p.heading
     }
-    const row = (e: Entity | undefined) => {
-      if (e?.biped && !e.biped.action) e.biped.action = { name: 'row', t: 0 }
-    }
+    const carryOsya = (osya: Entity | undefined, p: BoatPose, level: number) => carry(osya, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
     let wake = 0
-    let stroke = 0
     const splashes = (p: BoatPose, level: number, dt: number, moving: boolean) => {
       if (!moving) return
       if ((wake -= dt) <= 0) {
         wake = cfg.wakeEvery
         const back = -cfg.boat.length / 2
         api.fx.burst('core:splash', { x: p.x + Math.sin(p.heading) * back, y: level, z: p.z + Math.cos(p.heading) * back }, { amount: 0.25, scale: 0.6 })
-      }
-      // an oar stroke about every two seconds (the rowing animation's beat)
-      if ((stroke -= dt) <= 0) {
-        stroke = 1.96
-        api.audio.play('onboarding:oar', { at: { x: p.x, z: p.z } })
       }
     }
 
@@ -438,8 +534,15 @@ export default definePlugin({
         prevT: 0,
         ride: r,
         level,
-        hopFrom: { x: 0, y: 0, z: 0 },
-        hopTo: { x: tip.x, y: deckY, z: tip.z },
+        out: {
+          seat: { x: 0, y: 0, z: 0 },
+          way: [
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            { x: tip.x, y: deckY, z: tip.z },
+          ],
+          ...cfg.ashore,
+        },
         unlock: control().lock('onboarding:ride', { freeze: true }),
       }
       // the camera: the view at the end looks the way the boat comes in (the usual one comes back after the welcome)
@@ -451,9 +554,11 @@ export default definePlugin({
       waveTime = 0
       showBoat(true)
       placeBoat(pose, level)
-      carry(p, pose, cfg.boat.bow, level)
+      carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, level)
+      sit(p, 'seated')
       const osya = spawnOsya({ x: pose.x, y: level, z: pose.z, rotY: pose.heading })
-      carry(osya, pose, cfg.boat.stern, level, true)
+      carryOsya(osya, pose, level)
+      sit(osya, 'rowing')
       const kapaAt = pierPoint(l, -0.35)
       visitors().put('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) }, { stay: true })
       waveIn = 0
@@ -492,15 +597,23 @@ export default definePlugin({
       cam.cut(false, 0.35)
       riding.value = false
       title.value = null
-      ride.phase = 'hop'
+      ride.phase = 'ashore'
       ride.t = 0
-      if (p?.transform) ride.hopFrom = { x: p.transform.x, y: p.transform.y, z: p.transform.z }
+      // the way out: up from the seat, onto the foredeck, over onto the pier
+      boatAt(ride.ride, 1, pose)
+      const o = ride.out
+      onBoat(pose, cfg.boat.bowSeat, cfg.boat.seat - cfg.hips.player, ride.level, o.seat)
+      onBoat(pose, cfg.boat.bowSeat + (cfg.boat.foredeck - cfg.boat.bowSeat) * 0.4, cfg.boat.deck, ride.level, o.way[0])
+      onBoat(pose, cfg.boat.foredeck, cfg.boat.foredeckHeight, ride.level, o.way[1])
+      sit(p, null)
+      sit(actor('osya'), 'seated')
     }
 
     const ashore = () => {
       if (!ride) return
       ride.unlock()
       ride = null
+      sit(player(), null)
       api.ui.cinema.value = false
       api.audio.play('core:step_wood')
       if (state.stage === 'arrive') void welcome() // (not when all of it was skipped on the way)
@@ -515,9 +628,9 @@ export default definePlugin({
         p.transform.rotY += Math.sin((u / cfg.waveFrom) * cfg.lookTurns * Math.PI * 2) * cfg.lookRound * calm
         return
       }
-      if ((waveIn -= dt) > 0) return
+      if ((waveIn -= dt) > 0) return void (waveIn < cfg.waveEvery - cfg.waveSeconds && sit(p, 'seated'))
       waveIn = cfg.waveEvery
-      if (p.biped) p.biped.action = { name: 'wave', t: 0 }
+      sit(p, 'seatedWave')
       const kapa = actor('kapa')
       if (kapa?.biped) kapa.biped.action = { name: u > 0.9 ? 'cheer' : 'wave', t: 0 }
     }
@@ -535,9 +648,8 @@ export default definePlugin({
           r.t = Math.min(cfg.rideSeconds, r.t + dt)
           const u = r.t / cfg.rideSeconds
           boatAt(r.ride, u, pose)
-          carry(p, pose, cfg.boat.bow, r.level)
-          carry(osya, pose, cfg.boat.stern, r.level, true)
-          row(osya)
+          carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, r.level)
+          carryOsya(osya, pose, r.level)
           if (p?.biped) p.biped.speed = 0
           aboard(p, u, dt)
           const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
@@ -545,17 +657,19 @@ export default definePlugin({
           if (r.t >= cfg.rideSeconds) docked()
           return
         }
-        // the hop ashore: up and over onto the pier's end
+        // out of the boat: up from the seat, along it and over onto the pier's end
         r.t += dt
-        const k = Math.min(1, r.t / cfg.hopSeconds)
+        disembarkAt(r.out, r.t, step)
         const t = p?.transform
         if (t) {
-          t.x = r.hopFrom.x + (r.hopTo.x - r.hopFrom.x) * k
-          t.z = r.hopFrom.z + (r.hopTo.z - r.hopFrom.z) * k
-          t.y = r.hopFrom.y + (r.hopTo.y - r.hopFrom.y) * k + Math.sin(Math.PI * k) * cfg.hopHeight
+          t.x = step.x
+          t.y = step.y
+          t.z = step.z
+          t.rotY = pose.heading
         }
-        carry(osya, pose, cfg.boat.stern, r.level, true)
-        if (k >= 1) ashore()
+        if (p?.biped) p.biped.speed = step.walking ? 1 : 0
+        carryOsya(osya, pose, r.level)
+        if (step.done) ashore()
       },
     })
 
@@ -567,12 +681,12 @@ export default definePlugin({
       run: ({ dt, alpha }) => {
         if (!boat.visible) return
         waveTime += dt
-        pull()
         if (ride) {
           const u = (ride.phase === 'ride' ? ride.prevT + (ride.t - ride.prevT) * alpha : cfg.rideSeconds) / cfg.rideSeconds
           boatAt(ride.ride, u, pose)
           placeBoat(pose, ride.level)
           splashes(pose, ride.level, dt, ride.phase === 'ride' && u < 0.97)
+          pull(dt, ride.phase === 'ride' && u < cfg.shipOars, ride.level)
           if (ride.phase === 'ride') shotFor(u)
           return
         }
@@ -582,9 +696,9 @@ export default definePlugin({
           departAt(leaving.ride, u, cfg.departTurn, pose)
           placeBoat(pose, leaving.level)
           const osya = actor('osya')
-          carry(osya, pose, cfg.boat.stern, leaving.level, true)
-          row(osya)
+          carryOsya(osya, pose, leaving.level)
           splashes(pose, leaving.level, dt, u > cfg.departTurn)
+          pull(dt, true, leaving.level)
           if (u >= 1) {
             leaving = null
             showBoat(false)
@@ -595,7 +709,8 @@ export default definePlugin({
         // lying at the pier (Ося rocks with it; she may turn to talk)
         placeBoat(pose, seaLevelCache)
         const osya = actor('osya')?.transform
-        if (osya) osya.y = onBoat(pose, cfg.boat.stern, seaLevelCache, spot).y
+        if (osya) osya.y = onBoat(pose, cfg.boat.rowSeat, cfg.boat.seat - cfg.hips.osya, seaLevelCache, spot).y
+        pull(dt, false, seaLevelCache)
       },
     })
 
@@ -603,6 +718,7 @@ export default definePlugin({
       const l = state.landing
       if (!l || !boat.visible) return
       const from = pierPoint(l, l.length + cfg.boat.length / 2 + 0.05)
+      sit(actor('osya'), 'rowing')
       leaving = { t: 0, ride: { from, to: pierPoint(l, l.length + cfg.boat.length / 2 + cfg.approach), sway: 0 }, level: seaLevel(l) }
     }
 

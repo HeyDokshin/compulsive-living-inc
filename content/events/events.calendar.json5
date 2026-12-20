@@ -2,10 +2,12 @@
 // While one is on, its guest stands on the plaza from `hours` with a little shop, and its decor
 // (decor pieces, offsets from the guest) goes up around them. No price below what the sell box pays on its
 // best day (tests/economy.test.ts). The first event that is on wins.
+// `season` marks a seasonal festival: its dates are the north's, in the south it comes half a year later.
+// `prep`: the guest comes this many days early to prepare (no decor, no shop yet).
 {
   entries: [
     {
-      id: 'events:harvest', name: 'Ярмарка урожая', from: [11, 15], to: [11, 30], guest: 'events:bruno', hours: [8, 20],
+      id: 'events:harvest', season: 'autumn', name: 'Ярмарка урожая', from: [11, 15], to: [11, 30], guest: 'events:bruno', hours: [8, 20],
       note: 'На площади ярмарка урожая! Барсук Бруно привёз саженцы и тыквенные пироги… то есть поделки.',
       decor: [{ piece: 'decor:crate', variant: 'natural', dx: -1, dz: 0 }, { piece: 'decor:crate', variant: 'green', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [
@@ -14,7 +16,7 @@
       ],
     },
     {
-      id: 'events:winter_lights', name: 'Зимние огни', from: [12, 15], to: [1, 7], guest: 'events:pip', hours: [10, 23],
+      id: 'events:winter_lights', season: 'winter', prep: 7, name: 'Зимние огни', from: [12, 15], to: [1, 7], guest: 'events:pip', hours: [10, 23],
       note: 'Зимние огни! Пингвин Пип привёз светящиеся украшения.',
       decor: [{ piece: 'decor:lamp', variant: 'white', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'white', dx: 1, dz: 0 }, { piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }],
       shop: [
@@ -23,13 +25,13 @@
       ],
     },
     {
-      id: 'events:spring_bloom', name: 'Весенний цвет', from: [4, 1], to: [4, 14], guest: 'events:bruno', hours: [8, 19],
+      id: 'events:spring_bloom', season: 'spring', name: 'Весенний цвет', from: [4, 1], to: [4, 14], guest: 'events:bruno', hours: [8, 19],
       note: 'Весенний цвет! Бруно продаёт семена и цветочные горшки.',
       decor: [{ piece: 'decor:flower_pot', variant: 'clay', dx: -1, dz: 0 }, { piece: 'decor:flower_pot', variant: 'blue', dx: 1, dz: 0 }],
       shop: [{ item: 'garden:seeds_tulip', price: 60 }, { item: 'garden:seeds_rose', price: 60 }, { item: 'garden:seeds_cosmos', price: 60 }, { item: 'decor:flower_pot_white', price: 360 }],
     },
     {
-      id: 'events:summer_fest', name: 'Летний фестиваль', from: [7, 20], to: [8, 5], guest: 'events:pip', hours: [14, 24],
+      id: 'events:summer_fest', season: 'summer', name: 'Летний фестиваль', from: [7, 20], to: [8, 5], guest: 'events:pip', hours: [14, 24],
       note: 'Летний фестиваль! Вечером на площади костёр и фонарики.',
       decor: [{ piece: 'decor:bonfire', variant: 'default', dx: 0, dz: 3 }, { piece: 'decor:lamp', variant: 'mint', dx: -1, dz: 0 }, { piece: 'decor:lamp', variant: 'mint', dx: 1, dz: 0 }],
       shop: [{ item: 'decor:rug_round_sun', price: 510 }, { item: 'decor:lamp_mint', price: 1080 }, { item: 'crafting:bait', price: 50 }],

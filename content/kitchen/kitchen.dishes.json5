@@ -1,6 +1,7 @@
 // What the shared kitchen's stove cooks. Each dish is an item too (kitchen:<short>), named by the key
 // kitchen.d.<short>. kind: dish or drink; ware: the dishware model (bowl, plate, cup, pie, jar, bread)
 // recolored with the food (f) and its shade (F). Ingredients name an item or a tag.
+// A dish of another pack may have a `name` key of its own and `learn: 'gift'` (taught through `kitchen:book`).
 // learn: start — known from the beginning · errand — an errand's reward · villager — told by a neighbour
 // when they're given something from the garden or the kitchen · explore — written down on the island's
 // finds (atlas pages, museum donations). seasons: which seasonal table it belongs to; tags: extra tags (soups).

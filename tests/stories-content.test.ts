@@ -28,6 +28,27 @@ const items = new Map(all<{ id: string; model?: string; price?: number; tags?: s
 const hasItem = (id: string) => items.has(id) || [...pieces.values()].some((p) => p.variants.some((v) => `${p.id}_${v.id}` === id))
 const emotes = new Set(all<{ id: string }>('emotes.emotes').map((e) => e.id))
 const ACTS = ['wave', 'cheer', 'nod', 'sad', 'clap', 'present']
+/** What the stories asked for at first: the basics any ordinary request is made of. */
+const BASICS = ['core:wood', 'core:stick', 'core:stone', 'core:shell', 'crafting:paint', '#garden:flowers', '#core:fruits']
+/** Item ids and tags the game makes out of its content, the way the plugins name them. */
+const KIND_TAG = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils', mineral: 'collection:minerals' }
+const species = all<{ id: string; kind: keyof typeof KIND_TAG; place?: string[] }>('collection.species')
+const dishes = all<{ id: string; kind: string }>('kitchen.dishes')
+const crops = all<{ id: string }>('farm.crops')
+const itemIds = new Set([...items.keys(), ...species.map((s) => s.id), ...dishes.map((d) => d.id), ...crops.map((c) => c.id)])
+const itemTags = new Set([
+  ...[...items.values()].flatMap((i) => i.tags ?? []),
+  ...species.flatMap((s) => [KIND_TAG[s.kind], ...(s.place ?? []).map((p) => `${KIND_TAG[s.kind]}_${p}`)]),
+  ...dishes.map((d) => (d.kind === 'drink' ? 'kitchen:drinks' : 'kitchen:dishes')),
+  ...[...pieces.keys()], // a piece of any colour
+  'farm:crops',
+  'farm:seeds',
+  'garden:flowers',
+  'garden:wild',
+  'garden:seeds',
+])
+const carried = (what: string) => (what.startsWith('#') ? itemTags.has(what.slice(1)) : itemIds.has(what))
+const plugins = Object.values(import.meta.glob<string>('../src/plugins/*/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).join('\n')
 
 describe("neighbours' stories content", () => {
   it('tells eight different neighbours three chapters each, with nothing to get stuck on', () => {
@@ -50,16 +71,39 @@ describe("neighbours' stories content", () => {
         }
       }
   })
-  it('asks only for what any island has, whatever the season', () => {
-    // wood, sticks and stones from trees and boulders; shells from the beach; flowers, fruit of any kind; paint is made of flowers
-    const ANY = ['core:wood', 'core:stick', 'core:stone', 'core:shell', 'crafting:paint', '#garden:flowers', '#core:fruits']
+  it('asks for things, places and deeds the game has', () => {
     for (const ch of chapters)
       for (const w of ch.task.ways) {
-        if (w.do === 'bring') expect(ANY, `${ch.id}: ${w.item}`).toContain(w.item)
+        if (w.do === 'bring') expect(carried(w.item ?? ''), `${ch.id}: ${w.item}`).toBe(true)
         if (w.do === 'visit') expect([...PLACE_KINDS, 'spot'], ch.id).toContain(w.place)
-        if (w.do === 'act') expect(w.ids?.length, ch.id).toBeGreaterThan(0)
+        if (w.do === 'act') {
+          expect(w.ids?.length, ch.id).toBeGreaterThan(0)
+          for (const id of w.ids ?? []) expect(plugins, `${ch.id}: ${id}`).toContain(`id: '${id}'`)
+        }
+        expect(w.count ?? 1, ch.id).toBeLessThanOrEqual(3)
         expect(w.label && w.hand, ch.id).toBeTruthy()
       }
+  })
+  it('asks each neighbour for something of their own, never for what an ordinary request does (HEY-165)', () => {
+    // what every neighbour asks for now and then, and what the stories used to ask for
+    const ordinary = new Set([...all<RequestDef>('villagers.requests').map((r) => r.item), ...BASICS])
+    const askedBy = new Map<string, Set<string>>()
+    for (const a of arcs) {
+      const own = new Set(
+        of(a)
+          .flatMap((ch) => ch.task.ways)
+          .flatMap((w) => (w.do === 'bring' ? [w.item!] : [])),
+      )
+      // a thing of their own in every chapter
+      for (const ch of of(a)) expect(ch.task.ways.filter((w) => w.do !== 'visit' && w.do !== 'talk').length, ch.id).toBeGreaterThan(0)
+      expect(own.size, a.id).toBeGreaterThanOrEqual(3)
+      for (const item of own) {
+        expect(ordinary.has(item), `${a.id}: ${item}`).toBe(false)
+        askedBy.set(item, (askedBy.get(item) ?? new Set()).add(a.id))
+      }
+    }
+    // and no two stories ask for the same
+    for (const [item, who] of askedBy) expect([...who], item).toHaveLength(1)
   })
   it('gives each neighbour a place, a keepsake, two pieces and a recipe of their own', () => {
     const recipes = new Map(all<{ id: string; piece?: string; learned?: string }>('crafting.recipes').map((r) => [r.id, r]))

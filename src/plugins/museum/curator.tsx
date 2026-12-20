@@ -1,6 +1,7 @@
 /**
  * Talking to the curator: her lines (registry `museum:dialogue`) type out with a soft babble, then
- * a few choices — donate, identify a fossil, how's the museum, bye.
+ * a few choices — donate, identify a fossil, how's the museum, bye. With the festival stories
+ * (plugin `festivals`) she also keeps past festivals: one that was missed is played from memory.
  */
 import { t, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
 import type { ArchiveEntryDef } from './archive'
@@ -71,7 +72,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     deps.meet()
     return say(first ? 'greet_first' : 'greet')
   })
-  const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls' | 'research'>('talk')
+  const [mode, setMode] = useState<'talk' | 'donate' | 'archive' | 'halls' | 'research' | 'festivals'>('talk')
 
   if (!actor) return null
   const pocket = inv.of(actor)?.slots ?? []
@@ -137,8 +138,79 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
       )
     })
 
+  // past festivals: only with the festival stories, and only when there is one to tell of
+  const stories = api.services.has('festivals:arcs') ? api.services.get('festivals:arcs') : null
+  const festivals = stories?.list() ?? []
+  const remembered = stories?.active()
+  const festivalRows = festivals.map((f) => {
+    const def = api.registry('festivals:arcs').get(f.id)
+    const step = remembered?.arc === f.id && f.state === 'memory' ? remembered.step : null
+    const need = step && stories!.wanted(f.id)
+    const reads = step?.memory?.track === 'visit' && step.memory.params?.place === 'museum'
+    const act = { whiteSpace: 'nowrap', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer' }
+    return (
+      <div
+        key={f.id}
+        style={{
+          padding: '8px 10px',
+          borderRadius: '10px',
+          background: 'rgba(255,250,240,0.72)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 700 }}>{t('fest.memory.row', { name: f.name, year: f.year, state: t(`fest.memory.state.${f.state}`) })}</div>
+          {f.state === 'finished' && def && (
+            <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{[def.parts.prep, def.parts.evening, def.parts.after].map((p) => t(p.title)).join(' → ')}</div>
+          )}
+          {step && <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t(step.memory?.title ?? step.title, { count: step.memory?.count ?? step.count })}</div>}
+          {f.state === 'memory' && !step && <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{t('fest.memory.wait')}</div>}
+        </div>
+        {(f.state === 'missed' || f.state === 'never') && (
+          <button
+            type="button"
+            onClick={() =>
+              setText(stories!.remember(f.id) ? `${t('fest.memory.begin', { name: f.name })} ${def ? t(def.memoryNote) : ''}` : t('fest.memory.no'))
+            }
+            style={act}
+          >
+            {t('fest.memory.play')}
+          </button>
+        )}
+        {need && (
+          <button
+            type="button"
+            onClick={() => {
+              const given = stories!.deliver(f.id)
+              setText(given > 0 ? t('fest.memory.given', { what: need.what, count: given }) : t('fest.memory.short', { what: need.what, count: need.left }))
+            }}
+            style={act}
+          >
+            {t('fest.memory.give', { what: need.what, count: need.left })}
+          </button>
+        )}
+        {reads && (
+          <button
+            type="button"
+            onClick={() => {
+              const note = step.memory?.note
+              stories!.track('visit', 1, (p) => p.place === 'museum')
+              setText(note ? t(note) : t('fest.memory.read.done'))
+            }}
+            style={act}
+          >
+            {t('fest.memory.read')}
+          </button>
+        )}
+      </div>
+    )
+  })
+
   const choices: Array<[string, () => void]> =
-    mode === 'donate' || mode === 'archive' || mode === 'halls' || mode === 'research'
+    mode === 'donate' || mode === 'archive' || mode === 'halls' || mode === 'research' || mode === 'festivals'
       ? [['Назад', () => (setMode('talk'), setText(say('greet')))]]
       : [
           [
@@ -157,6 +229,17 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   () => {
                     setMode('archive')
                     setText(say('archive_intro'))
+                  },
+                ],
+              ] as Array<[string, () => void]>)
+            : []),
+          ...(festivals.length
+            ? ([
+                [
+                  t('fest.memory.tab'),
+                  () => {
+                    setMode('festivals')
+                    setText(t('fest.memory.intro'))
                   },
                 ],
               ] as Array<[string, () => void]>)
@@ -287,6 +370,9 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               )
             })}
           </div>
+        )}
+        {mode === 'festivals' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>{festivalRows}</div>
         )}
         {mode === 'halls' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>

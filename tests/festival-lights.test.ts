@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { lanternSpots, snowSpot } from '../src/plugins/festivals/lights'
+
+const grid = Array.from({ length: 64 }, (_, i) => ({ x: (i % 8) * 6, z: Math.floor(i / 8) * 6 }))
+const apartOf = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
+
+describe('lanterns across the island', () => {
+  it('stand in the same places for the same seed, and elsewhere for another', () => {
+    const a = lanternSpots(grid, 5, 12, 7)
+    expect(a).toHaveLength(5)
+    expect(lanternSpots([...grid].reverse(), 5, 12, 7)).toEqual(a) // whatever order the places were found in
+    expect(lanternSpots(grid, 5, 12, 8)).not.toEqual(a)
+  })
+
+  it('keep apart', () => {
+    for (const seed of [1, 2, 3, 99]) {
+      const spots = lanternSpots(grid, 5, 12, seed)
+      for (let i = 0; i < spots.length; i++) for (let k = i + 1; k < spots.length; k++) expect(apartOf(spots[i]!, spots[k]!)).toBeGreaterThanOrEqual(12)
+    }
+  })
+
+  it('are fewer when there is no room for more', () => {
+    const far = [
+      { x: 0, z: 0 },
+      { x: 40, z: 0 },
+      { x: 0, z: 40 },
+    ]
+    expect(lanternSpots(far, 5, 12, 7)).toHaveLength(3)
+    expect(
+      lanternSpots(
+        [
+          { x: 0, z: 0 },
+          { x: 3, z: 0 },
+          { x: 0, z: 3 },
+        ],
+        5,
+        12,
+        7,
+      ),
+    ).toHaveLength(1)
+    expect(lanternSpots([], 5, 12, 7)).toEqual([])
+    expect(lanternSpots(grid, 0, 12, 7)).toEqual([])
+  })
+})
+
+describe('snow lights', () => {
+  it('fly around a point, within reach of a net, written into the same record', () => {
+    const out = { x: 0, y: 0, z: 0 }
+    let n = 0
+    const rnd = () => ((n = (n * 9301 + 49297) % 233280), n / 233280)
+    for (let i = 0; i < 200; i++) {
+      snowSpot(out, 30, 40, 14, [1.2, 2.2], rnd)
+      expect(Math.hypot(out.x - 30, out.z - 40)).toBeLessThanOrEqual(14)
+      expect(out.y).toBeGreaterThanOrEqual(1.2)
+      expect(out.y).toBeLessThanOrEqual(2.2)
+    }
+  })
+})

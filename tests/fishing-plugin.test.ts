@@ -25,13 +25,21 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     getBlock: (x: number, y: number, z: number) => (y < STAND ? 'core:grass' : y === STAND && wet(x, z) ? 'core:water' : 'air'),
   }
   g.api.config = { define: (s: { parse(v: unknown): unknown }) => s.parse({ maxFish: 0, ...config }), onChange: () => {} }
+  const bobbers: THREE.Object3D[] = []
   g.api.render = {
     three: THREE,
     add: <O>(o: O) => o,
     stylize: <M>(m: M) => m,
-    voxelModel: () => new THREE.Object3D(),
+    voxelModel: () => {
+      const o = new THREE.Object3D()
+      bobbers.push(o)
+      return o
+    },
     shake: () => {},
   }
+  // the rod in the hand: how far it leans (no model is drawn here, so the line starts before the angler)
+  const leans: number[] = []
+  g.services['items:held'] = { lean: (_a: Entity, r: number) => void leans.push(r), tip: () => false }
   const systems: Array<{ id: string; run(c: { dt: number }): void }> = []
   g.api.systems = { add: (s: (typeof systems)[0]) => void systems.push(s) }
   const commands: Record<string, { run(): string }> = {}
@@ -65,6 +73,8 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     wait,
     shadows,
     caught,
+    bobbers,
+    leans,
     cast: (x: number, z: number) => g.act('fishing:cast', { actor: player, x, z }),
     reel: () => g.act('fishing:reel', { actor: player }),
   }
@@ -102,6 +112,34 @@ describe('fishing', () => {
     expect(bit).toBeTruthy()
     expect(f.reel()).toBe(true)
     expect(f.caught).toEqual([bit])
+  })
+
+  it('the rod bends with the cast, and the line is reeled in before it is put away (HEY-162)', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    const bobber = f.bobbers.at(-1)!
+    f.frame()
+    // the cast flicks the rod: it leans, and not as it is carried
+    expect(f.leans.at(-1)).not.toBe(0)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    const afloat = bobber.position.clone()
+    f.reel()
+    // caught, and the bobber is still there: it comes back to the rod, up off the water
+    f.frame()
+    expect(bobber.parent).not.toBeNull()
+    expect(bobber.position.y).toBeGreaterThan(afloat.y)
+    expect(f.leans.at(-1)).toBeGreaterThan(0)
+    // then line and bobber are put away and the rod is carried as before
+    expect(f.wait(() => bobber.parent === null, 2)).toBe(true)
+    expect(f.leans.at(-1)).toBe(0)
+    // a new cast while the last line is still coming in puts that one away at once
+    f.cast(12, 11)
+    const second = f.bobbers.at(-1)!
+    f.frame()
+    f.player.transform!.x += 1
+    f.frame()
+    f.cast(12, 11)
+    expect(second.parent).toBeNull()
   })
 
   it('a scare takes the bite with it: the next fish is not caught at once, and the one caught is the one that bit', () => {

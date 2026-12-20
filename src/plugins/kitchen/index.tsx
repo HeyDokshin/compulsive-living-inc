@@ -30,8 +30,16 @@ export interface Reward {
   recipe?: string
   items?: Array<{ item: string; count: number }>
 }
+/** The island's cookbook, for other plugins. */
+export interface KitchenBook {
+  knows(dish: string): boolean
+  /** Teach a dish; false: unknown dish, or known already. */
+  learn(dish: string): boolean
+}
 export interface DishDef extends RegistryEntry {
   short: string
+  /** A text key of its own (a dish of another pack); otherwise `kitchen.d.<short>`. */
+  name?: string
   kind: 'dish' | 'drink'
   ware: string
   f: string
@@ -89,11 +97,12 @@ const Want = z.object({ item: z.string().optional(), tag: z.string().optional(),
 const DishSchema = z.looseObject({
   id: z.string(),
   short: z.string(),
+  name: z.string().optional(),
   kind: z.enum(['dish', 'drink']).default('dish'),
   ware: z.string(),
   f: z.string(),
   F: z.string(),
-  learn: z.enum(['start', 'errand', 'villager', 'explore']).default('start'),
+  learn: z.enum(['start', 'errand', 'villager', 'explore', 'gift']).default('start'),
   seasons: z.array(Season).default([]),
   tags: z.array(z.string()).optional(),
   price: z.number().int().min(0).default(200),
@@ -114,6 +123,9 @@ declare module '@sdk' {
     'kitchen:errands': ErrandDef
     'kitchen:tastings': TastingDef
     'kitchen:orders': OrderSetDef
+  }
+  interface Services {
+    'kitchen:book': KitchenBook
   }
   interface GameEvents {
     'kitchen:cooked': { dish: string }
@@ -171,7 +183,7 @@ export default definePlugin({
     })
 
     // --- dishes are items -----------------------------------------------------------------------
-    const dishName = (d: DishDef) => t(`kitchen.d.${d.short}`)
+    const dishName = (d: DishDef) => t(d.name ?? `kitchen.d.${d.short}`)
     const registerItems = () => {
       for (const d of dishes.all()) {
         if (items.has(d.id)) continue
@@ -219,6 +231,8 @@ export default definePlugin({
       api.ui.notify(text ?? t('kitchen.learned', { name: dishName(d) }), { icon: '📜' })
       return true
     }
+    // someone else teaches a dish (a festival's guest shares a recipe)
+    api.services.provide('kitchen:book', { knows, learn: (id) => learn(id, 'gift') })
     // a neighbour given something from the garden or the kitchen tells a recipe (a few a day)
     api.events.on('villagers:gifted', ({ id, item }) => {
       if (!items.isTagged(item, '#farm:crops') && !items.isTagged(item, '#kitchen:dishes') && !items.isTagged(item, '#kitchen:drinks')) return

@@ -8,6 +8,7 @@ import balloons from '../src/plugins/balloons'
 import bottles from '../src/plugins/bottles'
 import crafting from '../src/plugins/crafting'
 import { loadProgress, migrateProgress } from '../src/plugins/expeditions/progress'
+import festivals from '../src/plugins/festivals'
 import house from '../src/plugins/house'
 import landscaping from '../src/plugins/landscaping'
 import { loadResearchState, migrateResearchState } from '../src/plugins/museum/research'
@@ -153,5 +154,29 @@ describe('saves of older versions', () => {
     const after = loadResearchState(migrateResearchState(JSON.parse(JSON.stringify(v1))))
     expect(after).toEqual({ completedSteps: v1.completedSteps, unlockedArtifacts: v1.unlockedArtifacts, claimedRewards: v1.claimedRewards })
     expect('progress' in migrateResearchState(v1)).toBe(false)
+  })
+
+  it('festivals: the first version of the save round-trips, and an island without one starts fresh', () => {
+    const { saver } = saverOf(festivals)
+    expect(saver.version).toBe(1)
+    const v1 = {
+      arcs: {
+        'festivals:winter_lights': {
+          year: 2026,
+          mode: 'live',
+          done: ['festivals:wl_materials'],
+          progress: { 'festivals:wl_neighbours': 2 },
+          talked: ['villagers:rue', 'villagers:moss'],
+          owed: ['2026:prep'],
+          scenes: ['festivals:wl_prep_done'],
+          finished: [2025],
+        },
+      },
+    }
+    saver.load(JSON.parse(JSON.stringify(v1)))
+    expect(JSON.parse(JSON.stringify(saver.save()))).toEqual(v1)
+    // an island saved before the plugin existed
+    saver.load(undefined)
+    expect(saver.save()).toEqual({ arcs: {} })
   })
 })

@@ -11,6 +11,7 @@
 import { letterText } from './language'
 import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
+import { nextArrival } from './arrivals'
 import { setupHomes } from './homes'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
@@ -240,7 +241,7 @@ const Config = z.object({
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
   maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
-  /** Those who come first (they have a story to tell) may move in though the island is full. */
+  /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
   firstOverLimit: z.boolean().default(true).meta({ label: 'first over the limit' }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
@@ -836,10 +837,20 @@ export default definePlugin({
       if (!api.time.claim(`villagers:morning:${dayIndex}`)) return touch()
       morningPost()
       const living = Object.entries(st.residents)
-      const first = firstOnes()
-      const room = living.length < cfg.maxResidents
-      if ((room || (cfg.firstOverLimit && first.length)) && st.nextArrival >= 0 && dayIndex >= st.nextArrival) {
-        const all = first.length ? first : newcomers()
+      if (st.nextArrival >= 0 && dayIndex >= st.nextArrival) {
+        const first = firstOnes()
+        const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
+        const others = newcomers().filter((v) => !firstIds.includes(v.id))
+        const firstHere = living.filter(([id]) => firstIds.includes(id)).length
+        const turn = nextArrival({
+          firstHere,
+          othersHere: living.length - firstHere,
+          firstWaiting: first.length,
+          othersWaiting: others.length,
+          room: living.length < cfg.maxResidents,
+          firstOverLimit: cfg.firstOverLimit,
+        })
+        const all = turn === 'first' ? first : turn === 'other' ? others : []
         const skinned = all.filter((v) => v.skin)
         const from = skinned.length ? skinned : all
         const v = from[Math.floor(Math.random() * from.length)]

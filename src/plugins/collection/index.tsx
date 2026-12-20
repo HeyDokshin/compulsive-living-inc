@@ -5,7 +5,7 @@
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
 import { definePlugin, signal, ui, useState, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
-import { describeHours, describeMonths, isAvailable, pickByRarity, type Conditions } from './availability'
+import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
 export const KINDS: readonly Kind[] = ['fish', 'bug', 'fossil', 'mineral']
@@ -29,6 +29,8 @@ export interface SpeciesDef extends RegistryEntry {
   glow?: { color: string; size: number; pulse: boolean }
   /** Winged bugs (with a rig): 'flutter' — big slow beats (butterflies), 'buzz' — small fast ones. */
   flap: 'flutter' | 'buzz'
+  /** Bugs: how the body plan moves (the bugs plugin's `gaits`); by default told from the wings. */
+  gait?: 'butterfly' | 'moth' | 'bee' | 'dragonfly' | 'beetle' | 'scurry' | 'hopper' | 'skater' | 'creeper'
 }
 
 export interface Catalog {
@@ -80,6 +82,7 @@ const SpeciesSchema = z
     size: z.number().int().min(1).max(6).default(2),
     glow: z.object({ color: z.string(), size: z.number().min(0.1).max(4).default(1), pulse: z.boolean().default(false) }).optional(),
     flap: z.enum(['flutter', 'buzz']).default('flutter'),
+    gait: z.enum(['butterfly', 'moth', 'bee', 'dragonfly', 'beetle', 'scurry', 'hopper', 'skater', 'creeper']).optional(),
   })
   .transform((s) => ({ ...s, model: s.model ?? s.id }))
 
@@ -132,7 +135,8 @@ export default definePlugin({
           stack: cfg.stack,
           model: s.model,
           price: s.price,
-          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : [])],
+          // where it lives is a tag too (`collection:fish_sea`, `collection:bugs_air`): a mechanic may ask for any of those
+          tags: [KIND_TAG[s.kind], ...(alive(s.kind) ? ['collection:critters'] : []), ...s.place.map((p) => habitatTag(KIND_TAG[s.kind], p))],
           held: { tilt: 0, scale: 1 },
           ground: { lie: false },
         })

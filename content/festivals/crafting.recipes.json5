@@ -1,0 +1,4 @@
+// Recipes the festival guests share (`learned: shared` — no cards).
+[
+  { id: 'festivals:paper_lantern', piece: 'festivals:paper_lantern', ingredients: [{ item: 'core:wood', count: 2 }, { tag: '#garden:flowers', count: 1 }], learned: 'shared' },
+]

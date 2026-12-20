@@ -1,0 +1,36 @@
+// Scenes of the festival stories. Lines and names are text keys (src/plugins/festivals/strings.ts: ru and en).
+// The plugin plays them when nothing else is going on; the cast member `guest` is the event's guest when
+// they stand on the plaza (a voice otherwise — a festival played from memory). Every scene can be skipped.
+[
+  {
+    id: 'festivals:wl_intro',
+    cast: { guest: { name: 'fest.wl.pip', title: 'fest.wl.pip.title', voice: 520, speed: 0.024 } },
+    steps: [
+      { say: 'guest', text: 'fest.wl.s.intro.1' },
+      { say: 'guest', text: 'fest.wl.s.intro.2' },
+      { say: 'guest', text: 'fest.wl.s.intro.3' },
+      { say: 'guest', text: 'fest.wl.s.intro.4' },
+    ],
+  },
+  {
+    id: 'festivals:wl_prep_done',
+    cast: { guest: { name: 'fest.wl.pip', title: 'fest.wl.pip.title', voice: 520, speed: 0.024 } },
+    steps: [
+      { say: 'guest', text: 'fest.wl.s.prep_done.1' },
+      { say: 'guest', text: 'fest.wl.s.prep_done.2' },
+      { say: 'guest', text: 'fest.wl.s.prep_done.3' },
+    ],
+  },
+  {
+    id: 'festivals:wl_lighting',
+    cast: { guest: { name: 'fest.wl.pip', title: 'fest.wl.pip.title', voice: 520, speed: 0.024 } },
+    steps: [
+      { say: 'guest', text: 'fest.wl.s.lighting.1' },
+      { say: 'guest', text: 'fest.wl.s.lighting.2' },
+      { wait: 0.8 },
+      { say: 'guest', text: 'fest.wl.s.lighting.3' },
+      { say: 'guest', text: 'fest.wl.s.lighting.4' },
+      { say: 'guest', text: 'fest.wl.s.lighting.5' },
+    ],
+  },
+]
