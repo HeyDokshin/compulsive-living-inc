@@ -114,6 +114,30 @@ describe('fishing', () => {
     expect(f.caught).toEqual([bit])
   })
 
+  it.each(['room', 'world', 'load'])('clears a biting fish and its float on %s, then permits a fresh cast', (mode) => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    const float = f.bobbers.at(-1)!
+    const group = float.parent!
+    const previous = f.shadows()
+    if (mode === 'world') f.g.events.emit('world:generated', { seed: 9, ms: 1 })
+    if (mode === 'load') f.g.events.emit('session:started', { loaded: true, slot: 'new' })
+    if (mode === 'room') {
+      f.g.events.emit('interior:changed', { id: 'test:room' })
+      expect(group.visible).toBe(false)
+      f.g.events.emit('interior:changed', { id: null })
+    }
+    expect(float.parent).toBeNull()
+    expect(f.shadows()).toBe('рядом нет рыб')
+    expect(f.caught).toEqual([])
+    expect(f.cast(12, 11)).toBe(true)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.shadows()).not.toBe(previous)
+    expect(f.reel()).toBe(true)
+    expect(f.caught).toHaveLength(1)
+  })
+
   it('the rod bends with the cast, and the line is reeled in before it is put away (HEY-162)', () => {
     const f = game(pond(12, 18, 8, 14))
     f.cast(12, 11)

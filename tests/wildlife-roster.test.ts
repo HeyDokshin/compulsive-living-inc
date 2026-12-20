@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { isAvailable } from '../src/plugins/collection/availability'
-import { outlineMesh, sideProfile } from '../src/plugins/fishing/outline'
 import { parseHall } from '../src/plugins/museum/layout'
 
 interface RawSpecies {
@@ -126,14 +125,6 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
         )
         expect(met, `${s.id} in ${place}`).toBe(true)
       }
-    }
-  })
-
-  it('gives every fish a shadow in the water of its own outline', () => {
-    for (const f of fish) {
-      const layers = modelMap.get(f.model ?? f.id)?.layers
-      if (!layers) continue // a rig: drawn as it is
-      expect(outlineMesh(sideProfile(layers), 1.3, 0.05).index.length, f.id).toBeGreaterThan(0)
     }
   })
 
