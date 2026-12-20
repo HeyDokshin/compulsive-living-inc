@@ -674,22 +674,34 @@ try {
       await snap('materials-row', { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
-    // the kiln's vessels close up: smooth shapes with lips, bands and handles, glaze catching the sun
-    if (want('goods-kiln')) {
-      await page.evaluate(({ x, z }) => {
-        const g = globalThis.game
-        globalThis.__row = ['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker'].map((id, i) => {
-          // (the camera looks along the diagonal: a row across the screen runs along +x −z, nearer rows are +x +z)
-          const d = 0.3 + Math.floor(i / 3) * 0.7
-          const t = ((i % 3) - 1) * 0.72
-          const at = { x: x + d + t, z: z + d - t }
-          return g.entities.spawn({
-            transform: { ...at, y: g.world.surfaceY(Math.floor(at.x), Math.floor(at.z)), rotY: 0.8 },
-            model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+    // the workshops' goods close up: smooth shapes with lips, bands, coils and handles
+    const goods = {
+      'goods-kiln': ['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker'],
+      'goods-kiln-more': ['lantern', 'spire', 'clay', 'glass'],
+      'goods-wicker': ['basket', 'crib', 'stool', 'chair', 'tray', 'trunk', 'canoe', 'rack'],
+      'goods-cloth': ['cushion', 'pouf', 'bolster', 'doll', 'linen', 'quilt'],
+      'goods-cloth-tall': ['banner', 'screen', 'tent', 'loom'],
+    }
+    for (const [name, ids] of Object.entries(goods)) {
+      if (!want(name)) continue
+      const per = ids.length > 6 ? 4 : 3
+      await page.evaluate(
+        ({ at, ids, per }) => {
+          const g = globalThis.game
+          globalThis.__row = ids.map((id, i) => {
+            // (the camera looks along the diagonal: a row across the screen runs along +x −z, nearer rows are +x +z)
+            const d = 0.3 + Math.floor(i / per) * 0.75
+            const t = ((i % per) - (per - 1) / 2) * 0.78
+            const p = { x: at.x + d + t, z: at.z + d - t }
+            return g.entities.spawn({
+              transform: { ...p, y: g.world.surfaceY(Math.floor(p.x), Math.floor(p.z)), rotY: 0.8 },
+              model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+            })
           })
-        })
-      }, spots.stage)
-      await snap('goods-kiln', { pos: spots.stage, hour: '15:30', month: 6, zoom: 7.5, wait: 4000 })
+        },
+        { at: spots.stage, ids, per },
+      )
+      await snap(name, { pos: spots.stage, hour: '15:30', month: 6, zoom: ids.length > 6 ? 6.2 : 7.5, wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot

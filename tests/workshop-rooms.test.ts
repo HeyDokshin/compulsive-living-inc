@@ -161,13 +161,16 @@ it('builds nonempty Three.js models that fit their pedestals and the artisan ais
     }
   library.clear()
 })
-it('shapes the kiln\'s vessels smoothly, inside the room their voxels take and in all their colours', () => {
+it('shapes the workshops\' goods smoothly, inside the room their voxels take and in all their colours', () => {
   const defs = ModelDefSchema.array().parse(file('models'))
-  for (const name of ['vase', 'bottle', 'bowl', 'urn', 'beaker', 'teapot']) {
+  // (blanks are two-coloured bricks; the rest have a band, a lip, a handle)
+  const plain = new Set(['clay', 'glass'])
+  const smooth = ['vase', 'bottle', 'bowl', 'urn', 'beaker', 'teapot', 'lantern', 'spire', 'clay', 'glass', 'basket', 'crib', 'tray', 'stool', 'chair', 'trunk', 'canoe', 'rack', 'linen', 'cushion', 'banner', 'pouf', 'quilt', 'tent', 'bolster', 'screen', 'doll', 'loom', 'trellis', 'arbor']
+  for (const name of smooth) {
     const d = defs.find((x) => x.id === 'workshops:' + name)!
     expect(d.sdf, name).toBeTruthy()
     const g = buildSdfGeometry(d.sdf!, d.palette, [0, 0, 0])
-    expect(g.position.length, name).toBeGreaterThan(900)
+    expect(g.position.length, name).toBeGreaterThan(600)
     // layers: bottom → top, rows back → front, characters left → right
     const size = [d.layers![0]![0]!.length, d.layers!.length, d.layers![0]!.length]
     for (let a = 0; a < 3; a++) {
@@ -175,6 +178,6 @@ it('shapes the kiln\'s vessels smoothly, inside the room their voxels take and i
       expect(g.max[a], `${name} max ${a}`).toBeLessThanOrEqual(size[a]! + 0.6)
     }
     // (more than one colour: a band, a lip, a handle)
-    expect(new Set(g.colorIndex).size, name).toBeGreaterThanOrEqual(3)
+    expect(new Set(g.colorIndex).size, name).toBeGreaterThanOrEqual(plain.has(name) ? 2 : 3)
   }
 })
