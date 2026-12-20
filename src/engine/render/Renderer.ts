@@ -1100,6 +1100,39 @@ export class Renderer {
     if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
   }
 
+  private shelterTexture: DataTexture | null = null
+
+  /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
+  setShelter(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
+    const u = terrainUniforms
+    const t = this.shelterTexture
+    if (!map) {
+      t?.dispose()
+      this.shelterTexture = null
+      u.uShelterMap.value = null
+      u.uShelterOn.value = 0
+      return
+    }
+    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
+      t?.dispose()
+      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+      tex.magFilter = LinearFilter
+      tex.minFilter = LinearFilter
+      tex.unpackAlignment = 1
+      tex.needsUpdate = true
+      this.shelterTexture = tex
+      u.uShelterMap.value = tex
+    }
+    // the island's, even while a room is shown
+    u.uShelterOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    u.uShelterSize.value = [map.sizeX, map.sizeZ]
+    u.uShelterOn.value = 1
+  }
+
+  shelterChanged(): void {
+    if (this.shelterTexture) this.shelterTexture.needsUpdate = true
+  }
+
   wearChanged(): void {
     if (this.wearTexture) this.wearTexture.needsUpdate = true
   }
@@ -1195,6 +1228,8 @@ export class Renderer {
     this.detail?.dispose()
     this.wearTexture?.dispose()
     this.wearTexture = null
+    this.shelterTexture?.dispose()
+    this.shelterTexture = null
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null
     this.grid?.removeFromParent()

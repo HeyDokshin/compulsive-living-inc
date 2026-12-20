@@ -126,6 +126,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
       },
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
+      setShelter: (map) => game.renderer.setShelter(map),
+      shelterChanged: () => game.renderer.shelterChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
       setFlat: (cells) => void (game.renderer.flat = cells),
       snowBuries: (x, z) => game.renderer.snowBuriesAt(x, z),

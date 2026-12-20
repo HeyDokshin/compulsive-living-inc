@@ -44,6 +44,11 @@ uniform vec3 uPuddleSky;
 uniform float uWetSheen;
 uniform float uSoaked;
 uniform vec2 uShelter;
+uniform sampler2D uShelterMap;
+uniform float uShelterOn;
+uniform vec2 uShelterOrigin;
+uniform vec2 uShelterSize;
+uniform float uShelterDark;
 ${LAMP_DECLS}
 uniform float uFrost;
 uniform float uFrostWhite;

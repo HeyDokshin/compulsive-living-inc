@@ -209,6 +209,13 @@ export interface PluginApi {
     /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
     wearChanged(): void
     /**
+     * Ground that crowns shelter: one byte per island column (x + z · sizeX, 0 = open … 255 = right under
+     * a crown). It stays wet longest after rain (`setCover`'s `wetShade`). Keep the array and call
+     * `shelterChanged()` after changing it; `null` removes it.
+     */
+    setShelter(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void
+    shelterChanged(): void
+    /**
      * Where the snow has been shovelled off: one byte per island column (x + z · sizeX, 255 = bare).
      * Keep the array and call `snowGoneChanged()` after changing it; `null` — nowhere.
      */

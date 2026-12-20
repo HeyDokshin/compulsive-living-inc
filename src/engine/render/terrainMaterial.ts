@@ -1,4 +1,4 @@
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture, type Texture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
@@ -118,8 +118,15 @@ export const terrainUniforms = {
   uWetness: puddleUniforms.uWetness,
   uWetOpen: puddleUniforms.uWetOpen,
   uWetShade: puddleUniforms.uWetShade,
-  /** Sheltered ground stays wet longest: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
-  uShelter: { value: [0.35, 0.8] as [number, number] },
+  /** Sheltered ground stays wet longest. By walls and cliffs: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
+  uShelter: { value: [0.3, 0.55] as [number, number] },
+  /** Under crowns: one byte per island column (see `Renderer.setShelter`); off when 0. */
+  uShelterMap: { value: null as Texture | null },
+  uShelterOn: { value: 0 },
+  uShelterOrigin: { value: [0, 0] as [number, number] },
+  uShelterSize: { value: [1, 1] as [number, number] },
+  /** Sheltered ground still damp when the open ground has dried: how much darker it shows (× its wetness over the open ground's). */
+  uShelterDark: { value: 2.5 },
   uPuddles: puddleUniforms.uPuddles,
   uRain: { value: 0 },
   uPuddleSky: weatherUniforms.uPuddleSky,

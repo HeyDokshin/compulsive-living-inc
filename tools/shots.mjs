@@ -576,6 +576,7 @@ try {
       { pos, zoom, hud, rotY, month },
     )
     await cmd(`weather ${weather}`)
+    if (shotOpts.dried != null) await cmd(`weather dried ${shotOpts.dried}`)
     await cmd(`time ${hour}`)
     await cmd(`seasons ${month}`)
     await settle(wait)
@@ -642,6 +643,16 @@ try {
     await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
     await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
     await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
+    // rain memory (V06): one spot dry, an hour and four hours after a downpour, and in the rain
+    // (the rain last of all: the look of the weather takes seconds to settle after it)
+    const dried = [['village', spots.museum], ['shore', spots.seaShore], ['grove', spots.tree]].map(([place, pos]) => [place, { pos, hour: '13:00', month: 6, zoom: 3.4, wait: 3000 }])
+    for (const [place, at] of dried) {
+      await snap(`rain-memory-${place}-0-dry`, at)
+      await snap(`rain-memory-${place}-2-after-1h`, { ...at, dried: 1 })
+      await snap(`rain-memory-${place}-3-after-4h`, { ...at, dried: 4 })
+    }
+    await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })
+    for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {
       forest: { pos: forest, hour: '17:30', month: 5 },
       grove: { pos: spots.tree, hour: '17:30', month: 5 },

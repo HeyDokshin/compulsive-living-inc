@@ -8,6 +8,7 @@
  */
 import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
 import { dripRate } from './drip'
+import { stampCrown } from './shelter'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -121,9 +122,11 @@ const Config = z.object({
       perTree: z.number().min(0).max(4).default(0.5).meta({ label: 'drops per tree', step: 0.05 }),
       reach: z.number().min(0.3).max(3).default(1.3).meta({ label: 'reach', step: 0.1 }),
       range: z.number().min(4).max(40).default(14).meta({ label: 'range', step: 1 }),
+      /** How far from the trunk a crown keeps the ground damp (blocks). */
+      shade: z.number().min(0.5).max(5).default(2.6).meta({ label: 'shade', step: 0.1 }),
       most: z.number().min(0).max(200).default(40).meta({ label: 'most', step: 5 }),
     })
-    .default({ perTree: 0.5, reach: 1.3, range: 14, most: 40 }),
+    .prefault({}),
   /** Area around the camera where it rains (blocks). */
   radius: z.number().min(4).max(40).default(15).meta({ step: 1 }),
   /** What weather leaves on the ground: per hour of plain rain or snow (see ground.ts). */
@@ -136,7 +139,7 @@ const Config = z.object({
       dryInSun: z.number().min(0).max(4).default(0.3).meta({ label: 'dries in sun', step: 0.02 }),
       /** Sand dries this many times faster; the ground under crowns and by walls this much of the usual speed. */
       dryOpen: z.number().min(1).max(6).default(2.5).meta({ label: 'sand dries ×', step: 0.1 }),
-      dryShade: z.number().min(0.05).max(1).default(0.3).meta({ label: 'shelter dries ×', step: 0.05 }),
+      dryShade: z.number().min(0.05).max(1).default(0.2).meta({ label: 'shelter dries ×', step: 0.05 }),
       pile: z.number().min(0).max(4).default(0.4).meta({ label: 'snow piles up', step: 0.02 }),
       melt: z.number().min(0).max(4).default(0.05).meta({ label: 'snow melts', step: 0.01 }),
       meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),
@@ -327,6 +330,8 @@ export default definePlugin({
     const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0, wetOpen: 0, wetShade: 0 }
     let hours: HourSky[] = []
     let hoursKey = ''
+    /** For looking at how the ground dries (`weather dried <hours>`): this long since a downpour, or null. Not saved. */
+    let dried: number | null = null
     /** The weather of an hour, `back` hours ago. */
     const skyBack = (back: number): HourSky => {
       const now = api.time.now()
@@ -346,12 +351,15 @@ export default definePlugin({
     }
     const lie = () => {
       const now = api.time.now()
-      const key = `${api.world.seed} ${now.dayIndex} ${Math.floor(now.hour)} ${cfg.force} ${wanted() ? live.updatedAt : ''} ${cfg.ground.hours}`
+      const key = `${api.world.seed} ${now.dayIndex} ${Math.floor(now.hour)} ${cfg.force} ${wanted() ? live.updatedAt : ''} ${cfg.ground.hours} ${dried}`
       if (key !== hoursKey) {
         hoursKey = key
-        hours = Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
+        hours =
+          dried === null
+            ? Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
+            : Array.from({ length: DOWNPOUR + Math.ceil(dried) }, (_, i) => (i < DOWNPOUR ? { rain: 1, snow: 0, frost: 0, sun: 0 } : { rain: 0, snow: 0, frost: 0, sun: 1 }))
       }
-      groundAfter(hours, now.hour % 1, cfg.ground, ground)
+      groundAfter(hours, dried === null ? now.hour % 1 : dried - Math.ceil(dried) + 1, cfg.ground, ground)
     }
 
     let checkedAt = 0
@@ -512,11 +520,16 @@ export default definePlugin({
     }
     api.commands.register({
       name: 'weather',
-      description: 'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto',
-      usage: '[id | auto]',
-      run: ([id]) => {
-        if (id === 'auto') cfg.force = ''
+      description: 'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto · weather dried <часы | off> (земля через столько часов после ливня)',
+      usage: '[id | auto | dried <hours | off>]',
+      run: ([id, arg]) => {
+        if (id === 'dried') {
+          const h = Number(arg)
+          if (arg !== 'off' && !(h >= 0)) throw new Error('weather dried <часы | off>')
+          dried = arg === 'off' ? null : h
+        } else if (id === 'auto') cfg.force = ''
         else if (id) {
+          dried = null
           const full = id.includes(':') ? id : `weather:${id}`
           if (!types.has(full)) throw new Error(`нет погоды "${id}": ${types.ids().join(', ')}`)
           cfg.force = full
@@ -526,11 +539,14 @@ export default definePlugin({
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
+        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} (песок ${ground.wetOpen.toFixed(2)}, укрытие ${ground.wetShade.toFixed(2)}) · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
       },
     })
   },
 })
+
+/** Hours of plain rain before `weather dried` starts counting. */
+const DOWNPOUR = 3
 
 /** The hiss of rain outdoors (Hz, the band its noise is filtered to). */
 const RAIN_HISS = 1700
@@ -570,6 +586,10 @@ class Precipitation {
   private readonly dripping: number[] = []
   private drippingIn = 0
   private dripOwed = 0
+  /** The ground the crowns shelter (see shelter.ts), which trees it was drawn for, and when to look again. */
+  private shelter: { sizeX: number; sizeZ: number; data: Uint8Array } | null = null
+  private shelterOf = ''
+  private shelterIn = 0
 
   constructor(
     private api: PluginApi,
@@ -581,6 +601,7 @@ class Precipitation {
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
     api.onDispose(() => {
+      api.render.setShelter(null)
       this.rainSound?.stop()
       this.windSound?.stop()
     })
@@ -613,6 +634,7 @@ class Precipitation {
     }
     // drops burst on the ground all round, a few kick up more
     this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
+    if ((this.shelterIn -= dt) <= 0) this.shade()
     this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree), c)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
@@ -622,6 +644,26 @@ class Precipitation {
       const y = this.api.world.surfaceY(x, z)
       if (y > 0) this.api.fx.burst('core:splash', { x, y: y - 0.1, z }, { amount: 0.25, scale: 0.6 })
     }
+  }
+
+  /** Draw the shelter of the crowns again if trees came, went or the island changed (looked at now and then). */
+  private shade(): void {
+    this.shelterIn = SHELTER_EVERY
+    const { sizeX, sizeZ } = this.api.world
+    let count = 0
+    let sum = 0
+    for (const e of this.api.entities.world.with(...DRIPPERS)) {
+      count++
+      sum += e.transform.x * 31 + e.transform.z * 17
+    }
+    const of = `${sizeX} ${sizeZ} ${count} ${sum} ${this.cfg.drip.shade}`
+    if (of === this.shelterOf) return
+    this.shelterOf = of
+    if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
+    else this.shelter.data.fill(0)
+    for (const e of this.api.entities.world.with(...DRIPPERS)) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
+    this.api.render.setShelter(this.shelter)
+    this.api.render.shelterChanged()
   }
 
   /** Crowns near the camera keep dripping: `rate` drops a second from each. */
@@ -650,6 +692,9 @@ class Precipitation {
     }
   }
 }
+
+/** Seconds between looks at whether the trees changed. */
+const SHELTER_EVERY = 2
 
 /** Component names of what drips after the rain. */
 const DRIPPERS = ['tree', 'transform'] as const

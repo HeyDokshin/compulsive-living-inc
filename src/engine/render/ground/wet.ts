@@ -30,12 +30,16 @@ export const GROUND_PUDDLES = `
         float flatUp = smoothstep(0.2, 0.7, wy);
         float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
         // which wetness this spot has: sand that drinks the rain dries first, what the sky can't see dries last
+        // (by walls and cliffs little of the sky is seen; under crowns the map says so, its edge ragged)
         float sheltered = 0.0;
-        if (uGIOn > 0.5) sheltered = (1.0 - smoothstep(uShelter.x, uShelter.y, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a)) * (1.0 - uSnow);
+        if (uGIOn > 0.5) sheltered = 1.0 - smoothstep(uShelter.x, uShelter.y, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a);
+        if (uShelterOn > 0.5 && uWeatherDetail > 0.5) sheltered = max(sheltered, smoothstep(0.3, 0.62, texture2D(uShelterMap, (vWPos.xz - uShelterOrigin) / uShelterSize).r + (tNoise(vWPos.xz * 2.9 + 5.0) - 0.5) * 0.3));
+        sheltered *= 1.0 - uSnow;
         float wetHere = mix(mix(uWetness, uWetOpen, smoothstep(0.0, 0.1, drinks)), uWetShade, sheltered);
         // (bare earth soaks darker than turf, and shines)
         damp = wetHere * flatUp * (0.35 + 0.65 * bare);
-        diffuseColor.rgb *= 1.0 - uSoaked * wetHere * flatUp * (0.75 + 0.5 * bare);
+        // (what stays damp once the rest has dried shows the darker for it)
+        diffuseColor.rgb *= 1.0 - uSoaked * (wetHere + uShelterDark * sheltered * max(0.0, uWetShade - uWetness)) * flatUp * (0.75 + 0.5 * bare);
         float field = puddleField(vWPos.xz) + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
         // it stands neither on a slope nor by the water, and some ground drinks it up: the hollows are
         // shallower there, so a puddle's own outline goes round them
