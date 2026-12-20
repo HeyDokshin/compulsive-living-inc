@@ -19,3 +19,10 @@ export function stampCrown(data: Uint8Array, sizeX: number, sizeZ: number, x: nu
     }
   }
 }
+
+/** A building whose footprint starts at cell (x0, z0) and is w × d cells: the ground one cell round its walls stays damp (and what is under it, unseen). */
+export function stampWalls(data: Uint8Array, sizeX: number, sizeZ: number, x0: number, z0: number, w: number, d: number): void {
+  const x1 = Math.min(sizeX - 1, x0 + w)
+  const z1 = Math.min(sizeZ - 1, z0 + d)
+  for (let cz = Math.max(0, z0 - 1); cz <= z1; cz++) for (let cx = Math.max(0, x0 - 1); cx <= x1; cx++) data[cx + cz * sizeX] = 255
+}

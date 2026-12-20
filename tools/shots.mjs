@@ -656,6 +656,9 @@ try {
       await snap(`rain-memory-${place}-2-after-1h`, { ...at, dried: 1 })
       await snap(`rain-memory-${place}-3-after-4h`, { ...at, dried: 4 })
     }
+    // (the second step: the seam at the museum's walls and its eaves dripping, close)
+    await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
+    await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
     await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })
     for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {

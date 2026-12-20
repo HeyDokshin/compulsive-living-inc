@@ -7,8 +7,10 @@
  * rained — the garden counts that as watering.
  */
 import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
-import { dripRate } from './drip'
-import { stampCrown } from './shelter'
+import { dripRate, eaveRate } from './drip'
+import { EaveDrops } from './eaveDrops'
+import { eavePoints } from './eaves'
+import { stampCrown, stampWalls } from './shelter'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -125,6 +127,23 @@ const Config = z.object({
       /** How far from the trunk a crown keeps the ground damp (blocks). */
       shade: z.number().min(0.5).max(5).default(2.6).meta({ label: 'shade', step: 0.1 }),
       most: z.number().min(0).max(200).default(40).meta({ label: 'most', step: 5 }),
+    })
+    .prefault({}),
+  /** Roofs shed their water at fixed points round a building: drops a second from one point in a plain rain,
+   * blocks between points and out from the wall, how high the eave is (share of the building's height), what
+   * counts as a building (cells of footprint, blocks tall), how far from the camera they drip, the most drops
+   * a second in all, and how fast a drop falls (blocks a second squared). */
+  eaves: z
+    .object({
+      perPoint: z.number().min(0).max(6).default(1.4).meta({ label: 'drops per point', step: 0.1 }),
+      step: z.number().min(0.5).max(6).default(1.6).meta({ step: 0.1 }),
+      over: z.number().min(0).max(1.5).default(0.35).meta({ step: 0.05 }),
+      height: z.number().min(0.1).max(1).default(0.62).meta({ step: 0.02 }),
+      building: z.number().int().min(2).max(64).default(6).meta({ step: 1 }),
+      tall: z.number().min(1).max(12).default(3).meta({ step: 1 }),
+      range: z.number().min(4).max(40).default(16).meta({ step: 1 }),
+      most: z.number().min(0).max(120).default(30).meta({ step: 5 }),
+      gravity: z.number().min(2).max(40).default(14).meta({ step: 1 }),
     })
     .prefault({}),
   /** Area around the camera where it rains (blocks). */
@@ -594,6 +613,14 @@ class Precipitation {
   private shelter: { sizeX: number; sizeZ: number; data: Uint8Array } | null = null
   private shelterOf = ''
   private shelterIn = 0
+  /** Where the roofs drip (x, z and the eave's height of each point; drawn with the shelter), the drops they owe and the drops themselves. */
+  private readonly eavesAt: number[] = []
+  private readonly eaveXZ: number[] = []
+  private eaveOwed = 0
+  /** How many of the points are near the camera (counted now and then). */
+  private eavesNear = 0
+  private eavesNearIn = 0
+  private eaveDrops: EaveDrops
 
   constructor(
     private api: PluginApi,
@@ -604,6 +631,7 @@ class Precipitation {
     this.snow = new Field(api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
+    this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
     api.onDispose(() => {
       api.render.setShelter(null)
       this.rainSound?.stop()
@@ -640,6 +668,7 @@ class Precipitation {
     // drops burst on the ground all round, a few kick up more
     this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
     if ((this.shelterIn -= dt) <= 0) this.shade()
+    this.eave(dt, eaveRate(wetShade, look.rain, out, this.cfg.eaves.perPoint, snow), c)
     this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree, snow), c)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
@@ -665,14 +694,68 @@ class Precipitation {
       count++
       sum += e.transform.x * 31 + e.transform.z * 17
     }
-    const of = `${sizeX} ${sizeZ} ${count} ${sum} ${this.cfg.drip.shade}`
+    const ev = this.cfg.eaves
+    for (const e of this.api.entities.world.with(...ROOFED)) {
+      if (!this.roofed(e.blocker)) continue
+      count++
+      sum += e.transform.x * 13 + e.transform.z * 7 + (e.blocker.w ?? 1) * 3 + (e.blocker.d ?? 1)
+    }
+    const of = `${sizeX} ${sizeZ} ${count} ${sum} ${this.cfg.drip.shade} ${ev.step} ${ev.over} ${ev.height} ${ev.building} ${ev.tall}`
     if (of === this.shelterOf) return
     this.shelterOf = of
     if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
     else this.shelter.data.fill(0)
     for (const e of this.api.entities.world.with(...DRIPPERS)) if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
+    // buildings: a damp seam at the foot of their walls, and the points their eaves drip at
+    this.eavesAt.length = 0
+    for (const e of this.api.entities.world.with(...ROOFED)) {
+      if (!this.roofed(e.blocker)) continue
+      const w = e.blocker.w ?? 1
+      const d = e.blocker.d ?? 1
+      const x0 = Math.floor(e.transform.x - w / 2 + 0.001)
+      const z0 = Math.floor(e.transform.z - d / 2 + 0.001)
+      stampWalls(this.shelter.data, sizeX, sizeZ, x0, z0, w, d)
+      this.eaveXZ.length = 0
+      eavePoints(x0, z0, w, d, ev.step, ev.over, this.eaveXZ)
+      for (let i = 0; i < this.eaveXZ.length; i += 2) this.eavesAt.push(this.eaveXZ[i]!, this.eaveXZ[i + 1]!, e.transform.y + (e.blocker.h ?? 1) * ev.height)
+    }
     this.api.render.setShelter(this.shelter)
     this.api.render.shelterChanged()
+  }
+
+  /** Is this a building with a roof to drip from? */
+  private roofed(b: { w?: number; d?: number; h?: number; loose?: boolean }): boolean {
+    return !b.loose && (b.w ?? 1) * (b.d ?? 1) >= this.cfg.eaves.building && (b.h ?? 1) >= this.cfg.eaves.tall
+  }
+
+  /** The eaves near the camera drip, each point into its own spot: `rate` drops a second from each. */
+  private eave(dt: number, rate: number, c: { x: number; z: number }): void {
+    this.eaveDrops.update(dt)
+    const points = this.eavesAt.length / 3
+    if (rate <= 0 || !points || this.api.render.weatherDetail < 2 || this.api.interiors.current !== null) {
+      this.eaveOwed = 0
+      return
+    }
+    const ev = this.cfg.eaves
+    if ((this.eavesNearIn -= dt) <= 0) {
+      this.eavesNearIn = 1
+      this.eavesNear = 0
+      for (let i = 0; i < this.eavesAt.length; i += 3) if (Math.abs(this.eavesAt[i]! - c.x) <= ev.range && Math.abs(this.eavesAt[i + 1]! - c.z) <= ev.range) this.eavesNear++
+    }
+    if (!this.eavesNear) return
+    this.eaveOwed = Math.min(EAVE_BURST, this.eaveOwed + Math.min(ev.most, rate * this.eavesNear) * dt)
+    for (; this.eaveOwed >= 1; this.eaveOwed--) {
+      // (one of those in sight: a few tries find it, or this drop is let go)
+      for (let n = 0; n < EAVE_TRIES; n++) {
+        const i = Math.floor(Math.random() * points) * 3
+        const x = this.eavesAt[i]!
+        const z = this.eavesAt[i + 1]!
+        if (Math.abs(x - c.x) > ev.range || Math.abs(z - c.z) > ev.range) continue
+        const y = this.api.world.surfaceY(x, z)
+        if (y > 0) this.eaveDrops.spawn(x, this.eavesAt[i + 2]!, z, y + this.api.render.groundLift(x, z), ev.gravity)
+        break
+      }
+    }
   }
 
   /** Crowns near the camera keep dripping: `rate` drops a second from each. */
@@ -707,6 +790,13 @@ const GROWN = 2
 
 /** Seconds between looks at whether the trees changed. */
 const SHELTER_EVERY = 2
+
+/** Component names of what may have a roof. */
+const ROOFED = ['blocker', 'transform'] as const
+
+/** The most eave drops owed at once, and tries at finding a drip point near the camera for one. */
+const EAVE_BURST = 8
+const EAVE_TRIES = 6
 
 /** Component names of what drips after the rain. */
 const DRIPPERS = ['tree', 'transform'] as const

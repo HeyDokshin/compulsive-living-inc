@@ -120,7 +120,7 @@ export const terrainUniforms = {
   uWetOpen: puddleUniforms.uWetOpen,
   uWetShade: puddleUniforms.uWetShade,
   /** Sheltered ground stays wet longest. By walls and cliffs: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
-  uShelter: { value: [0.3, 0.55] as [number, number] },
+  uShelter: { value: [0.2, 0.42] as [number, number] },
   /** Under crowns: one byte per island column (see `Renderer.setShelter`); off when 0. */
   uShelterMap: { value: null as Texture | null },
   uShelterOn: { value: 0 },
