@@ -36,14 +36,16 @@ jobs:
           if-no-files-found: error
 
   walks:
-    name: All walks (${{ matrix.browser }})
+    # every walk, shared out among runners side by side in each browser (see test.yml's Play)
+    name: All walks (${{ matrix.browser }} ${{ matrix.shard }}/6)
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit, firefox]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,6 +59,7 @@ jobs:
         with:
           name: dist
           path: dist
+      # (on each Chromium share: whichever one the save check falls to; the others skip it)
       - name: The previous release, built (for the save check)
         if: matrix.browser == 'chromium'
         run: |
@@ -79,19 +82,19 @@ jobs:
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
       - if: matrix.browser != 'firefox'
-        run: npm run e2e:ci -- --project ${{ matrix.browser }}
+        run: npm run e2e:ci -- --project ${{ matrix.browser }} --shard ${{ matrix.shard }}/6
         env:
           CI_SUITE: all
       # headless Firefox gets no WebGL context without a GPU (HEY-166): run it in a window on a
       # virtual display, where Mesa gives it software OpenGL
       - if: matrix.browser == 'firefox'
-        run: xvfb-run -a npm run e2e:ci -- --project firefox --headed
+        run: xvfb-run -a npm run e2e:ci -- --project firefox --headed --shard ${{ matrix.shard }}/6
         env:
           CI_SUITE: all
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: nightly-${{ matrix.browser }}
+          name: nightly-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             e2e-report
             e2e-results

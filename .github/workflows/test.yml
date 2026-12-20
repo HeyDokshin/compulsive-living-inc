@@ -70,13 +70,17 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: Play (${{ matrix.browser }})
+    # the walks are slow on a software GPU: each browser's are shared out among runners side by side
+    # (a share is a few whole walks; `fullyParallel` in playwright.config.ts lets one file's walks go apart)
+    name: Play (${{ matrix.browser }} ${{ matrix.shard }}/5)
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,11 +102,11 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npm run e2e -- --project ${{ matrix.browser }}
+      - run: npm run e2e -- --project ${{ matrix.browser }} --shard ${{ matrix.shard }}/5
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: e2e-${{ matrix.browser }}
+          name: e2e-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             e2e-report
             e2e-results

@@ -3,7 +3,7 @@
  * after a load as well; taking hold of furniture, pushing and pulling it by half cells; a bed lying over two cells; not
  * walking through people.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { offline } from './offline'
 import { gameUrl, NOISE, run, seen, settled, WAIT, type G } from './walk'
 
@@ -116,9 +116,8 @@ const onScreen = (page: Page, c: { x: number; z: number }) =>
     return n ? { x: sx / n, y: sy / n } : null
   }, c)
 
-test('digging, moving furniture, people in the way', async ({ page, browserName }, info) => {
-  // SwiftShader can exhaust 15 minutes at the last screenshot before the save round trip.
-  if (browserName === 'chromium') test.setTimeout(25 * 60_000)
+/** A new island, the lesson done; what the player does is watched. Returns the errors the browser wrote and a picture of a step. */
+async function start(page: Page, info: TestInfo) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
@@ -137,8 +136,25 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await settled(page, null)
   await watch(page)
 
-  // --- digging ------------------------------------------------------------------------------------
-  await pin(page)
+  return { errors, shot }
+}
+
+/** The keys that walk east and west, whichever way the camera looks. */
+const directions = (page: Page) =>
+  page.evaluate(() => {
+    const cam = game.renderer.iso
+    const all = [
+      ['KeyW', 0, 1],
+      ['KeyS', 0, -1],
+      ['KeyA', -1, 0],
+      ['KeyD', 1, 0],
+    ] as const
+    const by = all.map(([k, r, u]) => ({ k, x: cam.screenToWorldDir(r, u, cam.target.clone()).x })).sort((a, b) => b.x - a.x)
+    return [by[0]!.k, by[3]!.k]
+  })
+
+/** Digging by real keys and clicks: with the small shovel or the big one, at a dig spot. */
+function digging(page: Page) {
   const strike = async (go: () => Promise<unknown>) => {
     const n = (await acts(page)).length
     await go()
@@ -210,43 +226,53 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
       }
     throw new Error(`${label}: no spot one can stand at`)
   }
-  for (const [y, m, d, season] of [
-    [2027, 1, 20, 'winter'],
-    [2027, 7, 10, 'summer'],
-  ] as const) {
-    await page.evaluate((to) => game.time.setDate(...(to as [number, number, number])), [y, m, d])
-    await page.waitForTimeout(2000)
-    await settled(page, null)
-    await run(page, 'time 11:00')
-    await page.waitForTimeout(2500)
-    await page.evaluate(() => game.ui.close())
-    await digs('Digit1', 'key', `${season}, shovel, key`)
-    await digs('Digit1', 'click', `${season}, shovel, click`)
-    await digs('Digit6', 'key', `${season}, big shovel, key`)
-    await spots(`${season}, dig spot`)
-  }
+  return { digs, spots }
+}
+
+/** A date and the hour of the day: the island redrawn for its season. */
+async function season(page: Page, date: readonly [number, number, number]) {
+  await page.evaluate((to) => game.time.setDate(...(to as [number, number, number])), date)
+  await page.waitForTimeout(2000)
+  await settled(page, null)
+  await run(page, 'time 11:00')
+  await page.waitForTimeout(2500)
+  await page.evaluate(() => game.ui.close())
+}
+
+for (const [label, date] of [
+  ['winter', [2027, 1, 20]],
+  ['summer', [2027, 7, 10]],
+] as const)
+  test(`digging in ${label}: either shovel, by key and by click, and a dig spot`, async ({ page }, info) => {
+    const { errors } = await start(page, info)
+    await pin(page)
+    const { digs, spots } = digging(page)
+    await season(page, date)
+    await digs('Digit1', 'key', `${label}, shovel, key`)
+    await digs('Digit1', 'click', `${label}, shovel, click`)
+    await digs('Digit6', 'key', `${label}, big shovel, key`)
+    await spots(`${label}, dig spot`)
+    expect(errors).toEqual([])
+  })
+
+test('digging after a save and a load', async ({ page }, info) => {
+  const { errors, shot } = await start(page, info)
+  await pin(page)
+  const { digs } = digging(page)
   await page.evaluate(() => game.sessions.save())
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, null)
   await digs('Digit1', 'key', 'after a load')
   await unpin(page)
   await shot('dug')
+  expect(errors).toEqual([])
+})
 
-  // --- people -------------------------------------------------------------------------------------
+test('a neighbour in the way: one stops or goes round, never through, and is never shut in', async ({ page }, info) => {
+  const { errors, shot } = await start(page, info)
   const lane = (await atGrass(page))!
   await still(page)
-  // the keys that walk east and west, whichever way the camera looks
-  const [east, west] = await page.evaluate(() => {
-    const cam = game.renderer.iso
-    const all = [
-      ['KeyW', 0, 1],
-      ['KeyS', 0, -1],
-      ['KeyA', -1, 0],
-      ['KeyD', 1, 0],
-    ] as const
-    const by = all.map(([k, r, u]) => ({ k, x: cam.screenToWorldDir(r, u, cam.target.clone()).x })).sort((a, b) => b.x - a.x)
-    return [by[0]!.k, by[3]!.k]
-  })
+  const [east] = await directions(page)
   // a neighbour stands in the way: one stops at them or goes round, never through…
   const npc = await page.evaluate((c) => {
     const n = [...game.entities.world.with('biped', 'transform')].find((e) => !e.player)!
@@ -265,8 +291,12 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x + 0.6, npc.x, { timeout: WAIT })
   await page.keyboard.up(east!)
   await page.evaluate(() => clearInterval((globalThis as unknown as { hold: number }).hold))
+  expect(errors).toEqual([])
+})
 
-  // --- furniture ------------------------------------------------------------------------------------
+test('furniture: held, pushed and pulled by half cells; a bed over two cells, also from an old save', async ({ page }, info) => {
+  const { errors, shot } = await start(page, info)
+  const [east, west] = await directions(page)
   const c = (await atGrass(page))!
   const thing = (piece: string, dx = 0) =>
     page.evaluate(
@@ -344,5 +374,4 @@ test('digging, moving furniture, people in the way', async ({ page, browserName 
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThanOrEqual(0.5)
 
   expect(errors).toEqual([])
-  expect(browserName).toBeTruthy()
 })
