@@ -23,7 +23,7 @@ import {
   type WaterKind,
 } from './gen'
 
-export type { TerrainData, WaterKind } from './gen'
+export type { ElevationLayout, IslandArchetype, TerrainData, WaterKind } from './gen'
 
 export interface TerrainWater {
   /** Kind of water in a column, or null when the column has no water on top. */
@@ -157,7 +157,8 @@ export default definePlugin({
         const cells = api.world.sizeX * api.world.sizeZ
         const f = last?.landFraction ?? 0
         return (
-          `world ${api.world.sizeX}×${api.world.sizeZ}, land ${(f * 100).toFixed(1)}% ≈ ${Math.round(f * cells)} cells\n` +
+          `world ${api.world.sizeX}×${api.world.sizeZ}, land ${(f * 100).toFixed(1)}% ≈ ${Math.round(f * cells)} cells` +
+          `, shape ${last?.archetype ?? '?'}, layout ${last?.elevation ?? '?'}, falls ${last?.waterfalls ?? 0}\n` +
           `stairs ${last?.stairsBuilt ?? 0}, bridges ${last?.bridgesBuilt ?? 0}, walkable regions ${last?.regions ?? '?'}`
         )
       },

@@ -74,7 +74,12 @@ export class MesherPool {
           worker.postMessage({ kind: 'table', table: cloneTable(table) } satisfies MeshRequest)
           this.tableVer.set(worker, version)
         }
-        worker.postMessage({ kind: 'mesh', id, input } satisfies MeshRequest, [input.vol.buffer as ArrayBuffer])
+        const transfer: ArrayBuffer[] = [input.vol.buffer as ArrayBuffer]
+        if (input.mode === 'round' && input.hills) {
+          const buf = input.hills.heights.buffer as ArrayBuffer
+          if (buf !== transfer[0]) transfer.push(buf)
+        }
+        worker.postMessage({ kind: 'mesh', id, input } satisfies MeshRequest, transfer)
       } catch (e) {
         this.retire(worker, e instanceof Error ? e : new Error(String(e)))
       }

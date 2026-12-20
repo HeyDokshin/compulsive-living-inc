@@ -69,6 +69,9 @@ class PrintPool {
   private readonly mat4: InstanceType<Three['Matrix4']>
   private readonly pos: InstanceType<Three['Vector3']>
   private readonly quat: InstanceType<Three['Quaternion']>
+  private readonly yaw: InstanceType<Three['Quaternion']>
+  private readonly tilt: InstanceType<Three['Quaternion']>
+  private readonly slopeNorm: InstanceType<Three['Vector3']>
   private readonly one: InstanceType<Three['Vector3']>
   private readonly up: InstanceType<Three['Vector3']>
 
@@ -77,6 +80,9 @@ class PrintPool {
     this.mat4 = new T.Matrix4()
     this.pos = new T.Vector3()
     this.quat = new T.Quaternion()
+    this.yaw = new T.Quaternion()
+    this.tilt = new T.Quaternion()
+    this.slopeNorm = new T.Vector3()
     this.one = new T.Vector3(1, 1, 1)
     this.up = new T.Vector3(0, 1, 0)
     const geo = new T.PlaneGeometry(0.32, 0.4)
@@ -129,7 +135,7 @@ class PrintPool {
     this.mesh.visible = this.on && this.active > 0
   }
 
-  add(x: number, y: number, z: number, rotY: number, strength: number): void {
+  add(x: number, y: number, z: number, rotY: number, strength: number, nx = 0, ny = 1, nz = 0): void {
     const i = this.cursor
     const p = this.prints[i]!
     this.cursor = (i + 1) % MAX_PRINTS
@@ -142,7 +148,13 @@ class PrintPool {
     p.age = 0
     p.alive = true
     this.pos.set(x, y, z)
-    this.quat.setFromAxisAngle(this.up, rotY)
+    this.yaw.setFromAxisAngle(this.up, rotY)
+    if (Math.abs(nx) > 1e-4 || Math.abs(nz) > 1e-4) {
+      this.tilt.setFromUnitVectors(this.up, this.slopeNorm.set(nx, ny, nz).normalize())
+      this.quat.copy(this.tilt).multiply(this.yaw)
+    } else {
+      this.quat.copy(this.yaw)
+    }
     this.mesh.setMatrixAt(i, this.mat4.compose(this.pos, this.quat, this.one))
     this.mesh.instanceMatrix.needsUpdate = true
     this.shown.setX(i, strength)
@@ -231,12 +243,18 @@ export class Footprints {
     // left and right of where the body goes
     const fx = x + Math.cos(rotY) * FOOT_OFFSET * this.side
     const fz = z - Math.sin(rotY) * FOOT_OFFSET * this.side
-    const lift = this.api.render.groundLift(fx, fz)
+    const liftFn = this.api.render.groundLift
+    const lift = liftFn(fx, fz)
     const puddle = this.api.render.puddleAt(fx, fz)
     const snowy = this.api.render.snowDepth(fx, fz) > 0.002
     const left = this.shoes.step(puddle, snowy, this.cfg.wetSteps)
-    if (snowy) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1)
-    else if (left > 0) this.wet.add(fx, y + lift + ABOVE, fz, rotY, left)
+    if (snowy || left > 0) {
+      const eps = 0.15
+      const gx = (liftFn(fx + eps, fz) - liftFn(fx - eps, fz)) / (2 * eps)
+      const gz = (liftFn(fx, fz + eps) - liftFn(fx, fz - eps)) / (2 * eps)
+      if (snowy) this.snow.add(fx, y + lift + ABOVE, fz, rotY, 1, -gx, 1, -gz)
+      else this.wet.add(fx, y + lift + ABOVE, fz, rotY, left, -gx, 1, -gz)
+    }
     return puddle
   }
 

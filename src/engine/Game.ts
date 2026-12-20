@@ -183,6 +183,7 @@ export class Game {
     this.loop = new GameLoop(this.scheduler, { tickRate: this.engineConfig.loop.tickRate, onTickEnd: () => this.input.endTick() })
     this.modelLibrary = new ModelLibrary(this.models, this.rigs)
     this.renderer = new Renderer(container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
+    this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.materials)
@@ -681,12 +682,27 @@ export class Game {
         this.renderer.tintSeed = seed
         this.renderer.applyConfig()
       }
+      this.renderer.hillsChanged()
       // A new session can have the same dimensions but entirely different terrain.
       // Discard the old island and invalidate outstanding worker results.
       if (this.sessions.switching || this.world.island.chunks.length !== chunkCount) this.renderer.island.reset()
       chunkCount = this.world.island.chunks.length
       if (!this.camera.placed) this.camera.center()
-      if (!this.sessions.switching) this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
+      if (!this.sessions.switching) {
+        this.renderer.syncHills(false)
+        this.renderer.island.update(this.renderer.iso.target.x, this.renderer.iso.target.z)
+      }
+    })
+    this.events.on('world:blockChanged', ({ from, to }) => {
+      if (!this.world.onIsland) return
+      if (
+        this.blocks.isTagged(from, '#core:liquid') ||
+        this.blocks.isTagged(to, '#core:liquid') ||
+        this.blocks.isTagged(from, '#core:deck') ||
+        this.blocks.isTagged(to, '#core:deck')
+      ) {
+        this.renderer.hillsChanged()
+      }
     })
   }
 
