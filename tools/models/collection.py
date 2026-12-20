@@ -11,6 +11,7 @@ import math
 import os
 
 import insects
+from fish_detail import detail, join_details, fine_grid
 from voxgrid import Grid, ellipsoid, h01
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -352,9 +353,13 @@ def squid():
     for z in (0, 1, 5, 6):
         g.set(1, 3, z, 'w')
         g.set(2, 3, z, 'w')
-    for k in range(6):
-        for i in range(5):
-            g.set(12 + i, 2 + (k % 2), 1 + k, 'w' if i % 2 else 'b')
+    for z in range(1, 6):
+        for y in (2, 3, 4):
+            g.set(10, y, z, 'b')
+        for i in range(1, 9 if z in (1, 5) else 6):
+            g.set(10+i, 2 + z%2, z, 'w' if i%2 else 'b')
+            if i >= 7:
+                g.set(10+i, 4, z, 's')
     g.set(10, 4, 1, 'e')
     g.set(10, 4, 5, 'e')
     return g
@@ -500,7 +505,22 @@ def imprint():
 
 
 def model(mid, g, palette, scale=0.0625):
+    if mid in ('collection:seahorse', 'collection:ocean_sunfish', 'collection:octopus', 'collection:squid'):
+        return fish_model(mid,g,palette)
     return {'id': mid, 'scale': scale, 'palette': palette, 'layers': g.layers()}
+
+
+def fish_model(mid, g, palette):
+    original = g.layers()
+    detail(g,mid,palette)
+    join_details(g)
+    fine_grid(g, mid, palette)
+    layers = g.layers()
+    # The squid's trailing arms grew by two cells. Keep its original one-block footprint.
+    length = 16 if mid == 'collection:squid' else len(original[0][0])
+    scale = 0.0625 * length / len(layers[0][0])
+    return {'id':mid, 'scale':round(scale,6), 'layers':layers, 'palette':palette,
+            'style': 'blocks'}
 
 
 FISH_EYE = '#2a2230'
@@ -508,7 +528,7 @@ models = []
 
 def add_fish(name, args, b, w, f, s='#ffffff', d=None, **kw):
     pal = {'b': b, 'w': w, 'f': f, 'e': FISH_EYE, 's': s, 'd': d or b}
-    models.append(model(name if ':' in name else f'collection:{name}', fish(*args, **kw), pal))
+    models.append(fish_model(name if ':' in name else f'collection:{name}', fish(*args, **kw), pal))
 
 add_fish('crucian', (11, 6, 3), '#c9a35a', '#efe0b0', '#b8864a', pattern='back', d='#a8823e')
 add_fish('carp', (15, 7, 4), '#d98a4a', '#f4e1c0', '#e06a3a', s='#f7f1e6', pattern='spots', d='#c96a2a', whiskers=True)
@@ -736,7 +756,7 @@ class Shape:
 
 
 def add_shape(name, shape, b, w, f, d, s='#ffffff', **more):
-    models.append(model(f'collection:{name}', shape.g, {'b': b, 'w': w, 'f': f, 'd': d, 's': s, 'e': FISH_EYE, **more}))
+    models.append(fish_model(f'collection:{name}', shape.g, {'b': b, 'w': w, 'f': f, 'd': d, 's': s, 'e': FISH_EYE, **more}))
 
 
 SLIM = [(0, 0.8), (0.5, 1.6), (0.85, 1.3), (1, 0.5)]
@@ -853,6 +873,8 @@ def dump(ms):
         lines.append(f"    id: '{m['id']}',")
         lines.append(f"    scale: {m['scale']},")
         lines.append(f"    palette: {json.dumps(m['palette'])},")
+        if 'style' in m:
+            lines.append(f"    style: '{m['style']}',")
         if 'round' in m:
             lines.append(f"    round: {json.dumps(m['round'])},")
         if 'gloss' in m:

@@ -1,3 +1,4 @@
+import { CAUSTIC_GLSL } from '../waterLight'
 import { NOISE_TEXTURE_GLSL } from './noise'
 import { PUDDLE_GLSL } from '../puddles'
 import { SNOW_NOISE_GLSL } from '../snowCover'
@@ -82,13 +83,7 @@ varying vec3 vColor2;
 varying vec2 vMat2;
 varying vec3 vWPos;
 varying vec3 vWNormal;
-/** Bright lines the waves focus on the bed: the ridges of two drifting, warped noises. */
-float caustic(vec2 p, float t) {
-  vec2 q = p + vec2(tNoise(p * 0.7 + t * 0.21), tNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
-  float a = 1.0 - abs(tNoise(q * 1.9 + t * 0.13) * 2.0 - 1.0);
-  float b = 1.0 - abs(tNoise(q * 2.7 - t * 0.11 + 9.1) * 2.0 - 1.0);
-  return pow(a, 7.0) + pow(b, 9.0) * 0.7;
-}
+${CAUSTIC_GLSL}
 /** 0…1 along a bank: how long the tongues hanging over it are there, rounded. */
 float tongue(vec2 xz) {
   float n = tNoise(xz * 1.2 + 5.0) * 0.55 + tNoise(xz * 2.7 + 9.0) * 0.45;

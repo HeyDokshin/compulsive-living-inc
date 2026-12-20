@@ -1,3 +1,4 @@
+import { waterLightUniforms } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
@@ -96,7 +97,7 @@ export const terrainUniforms = {
   uPebbles: { value: 0.5 },
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
-  uIce: { value: 0 },
+  uIce: waterLightUniforms.uIce,
   uIceColor: { value: [0.36, 0.74, 1.0] as [number, number, number] },
   /** How opaque clear ice is. */
   uIceAlpha: { value: 0.64 },
@@ -105,11 +106,11 @@ export const terrainUniforms = {
   uLitterA: { value: [0.85, 0.35, 0.1] as [number, number, number] },
   uLitterB: { value: [0.95, 0.6, 0.15] as [number, number, number] },
   /** Night (0…1): stars twinkle in the water. */
-  uStars: { value: 0 },
+  uStars: waterLightUniforms.uStars,
   /** Caustics: the light the waves focus on the shallow bed (0…1), their size (per block), how fast they fade with depth. */
-  uCaustics: { value: 0.6 },
-  uCausticScale: { value: 0.8 },
-  uCausticFade: { value: 0.8 },
+  uCaustics: waterLightUniforms.uCaustics,
+  uCausticScale: waterLightUniforms.uCausticScale,
+  uCausticFade: waterLightUniforms.uCausticFade,
   /** How strongly the water over the bed takes its light's red away (per block of depth): the bed turns turquoise. */
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
@@ -117,7 +118,7 @@ export const terrainUniforms = {
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
   uWetness: puddleUniforms.uWetness,
   uPuddles: puddleUniforms.uPuddles,
-  uRain: { value: 0 },
+  uRain: waterLightUniforms.uRain,
   uPuddleSky: weatherUniforms.uPuddleSky,
   uSoaked: { value: 0.14 },
   /** How white rime at its thickest is (`styleUniforms.uFrost` says how thick). */
@@ -402,7 +403,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
           vec3 waterN = normalize(mix(vec3(0.,1.,0.), normal * mat3(viewMatrix),0.22));
           vec3 rayDir = reflect(-worldEye, waterN);
           vec3 surface = cameraPosition - vViewPosition * mat3(viewMatrix);
-          vec4 bankHit = traceBank(surface, rayDir);
+          // A grazing wave can redirect the ray into the pond and mirror submerged swimmers.
+          vec4 bankHit = rayDir.y > 0.0 ? traceBank(surface, rayDir) : vec4(0.0);
           if(uCloudBase>0.0 && rayDir.y>0.08){
             vec2 skyPoint=vWPos.xz+rayDir.xz*((uCloudBase+0.35*cloudDepth-vWPos.y)/rayDir.y);
             vec3 cap=textureLod(uCloudField,cloudUV(skyPoint),0.0).rgb;
