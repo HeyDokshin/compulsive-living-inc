@@ -88,6 +88,8 @@ export interface InventoryService {
   add(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; finish?: Finish; fresh?: boolean }): number
   /** As `add`, for what must not be lost: what doesn't fit is laid down beside them. */
   give(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; finish?: Finish; fresh?: boolean }): void
+  /** Leave one stack at the actor's feet and put the new item directly in its slot. */
+  exchange(actor: Entity, slot: number, id: string): boolean
   takeHeld(actor: Entity, id: string): Stack | null
   take(actor: Entity, index: number, count: number): Stack | null
   finish(actor: Entity, index: number, value: Finish | undefined, pay: () => boolean, store?: (s: Stack) => void): ReturnType<typeof refinish>
@@ -244,6 +246,18 @@ export default definePlugin({
         if (left <= 0 || !t) return
         const e = service.spawnDrop(id, left, t.x, t.y, t.z, opts?.finish)
         if (opts?.quiet || opts?.moved) e.item!.dropped = true
+      },
+      exchange(actor, slot, id) {
+        const inv = actor.inventory,
+          t = actor.transform,
+          old = inv?.slots[slot]
+        if (!inv || !old || !t || !items.has(id)) return false
+        const drop = service.spawnDrop(old.id, old.count, t.x, t.y, t.z, old.finish)
+        drop.item!.dropped = true
+        if (inv.equipped === slot) inv.equipped = null
+        inv.slots[slot] = { id, count: 1 }
+        changed(actor)
+        return true
       },
       takeHeld(actor, id) {
         const i = actor.inventory?.equipped
@@ -462,7 +476,12 @@ export default definePlugin({
     const leans = new WeakMap<Entity, number>()
     const tipAt = new api.render.three.Vector3()
     api.services.provide('items:held', {
-      lean: (actor, radians) => void leans.set(actor, radians),
+      lean: (actor, radians) => {
+        leans.set(actor, radians)
+        // Fishing reads the tip immediately after changing the angle.
+        const h = actor.view && holders.get(actor.view)
+        if (h?.obj) h.obj.rotation.x = h.tilt + radians
+      },
       tip(actor, out) {
         const h = actor.view && holders.get(actor.view)
         if (!h?.obj || h.reach === undefined || !h.obj.visible) return false

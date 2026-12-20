@@ -139,6 +139,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
   return {
     body,
     height,
+    radius: layers?.length ? (length * z) / (2 * x) : length * 0.16,
     update(phase: number, speed: number, fade: number, power = 0.047 + Math.min(speed, 1.5) * 0.065, depth = 0, turn = 0) {
       bend.value = turn
       motion.set(phase, power, fade)

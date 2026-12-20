@@ -1,3 +1,4 @@
+import { approachRoute, swimApproach } from '../src/plugins/fishing/swim'
 import { expect, it } from 'vitest'
 import { newPose, poseFish, fitSpine } from '../src/plugins/fishing/pose'
 import { createWaterMaterial } from '../src/engine/render/terrainMaterial'
@@ -127,4 +128,88 @@ it('closes the last gap smoothly and reaches the float on the scheduled frame', 
     previous = p.x
   }
   expect(p.x + f.len / 2).toBeCloseTo(bob.x, 6)
+})
+
+const approaching = (z: number) => ({ x: 0.5, z, heading: Math.PI / 2, speed: 0, phase: 0 })
+it('curves and brakes at the same bait position across frame rates', () => {
+  const times = [30, 60, 120].map((fps) => {
+    const f = approaching(0.5)
+    const r = approachRoute(f, 3.5, 0.5, 0.92, 1.2, stream)
+    let deviation = 0
+    for (let i = 1; i <= fps * 6; i++) {
+      const arrived = swimApproach(f, r, stream, 1 / fps)
+      deviation = Math.max(deviation, Math.abs(f.z - 0.5))
+      if (arrived) {
+        expect(deviation).toBeGreaterThan(0.15)
+        expect(f.speed).toBeLessThan(0.05)
+        expect(f.x).toBeCloseTo(3.5 - 0.58)
+        expect(f.z).toBeCloseTo(0.5)
+        expect(f.heading).toBeCloseTo(Math.PI / 2)
+        return i / fps
+      }
+    }
+    throw new Error('approach timed out')
+  })
+  expect(Math.max(...times) - Math.min(...times)).toBeLessThan(0.06)
+})
+it('keeps a straight approach when both arcs cross the bank', () => {
+  const f = approaching(0.999)
+  const r = approachRoute(f, 5, 0.999, 0.92, 1.5, stream)
+  expect(r.arc).toBe(0)
+  for (let i = 0; i < 240; i++) {
+    const arrived = swimApproach(f, r, stream, 1 / 60)
+    expect(f.z).toBeCloseTo(0.999)
+    if (arrived) return
+  }
+  throw new Error('approach timed out')
+})
+it('backs away from a bobber over the body without reversing its heading', () => {
+  const f = approaching(0.5)
+  f.x = 2
+  const r = approachRoute(f, 2, 0.5, 0.92, 1.5, stream)
+  for (let i = 0; i < 60; i++) if (swimApproach(f, r, stream, 1 / 60)) break
+  expect(f.x).toBeCloseTo(2 - 0.58)
+  expect(f.heading).toBeCloseTo(Math.PI / 2)
+})
+it('resumes without jumping ahead after the water path was obstructed', () => {
+  const f = approaching(0.5)
+  const route = approachRoute(f, 3, 0.5, 0.92, 1, stream)
+  for (let i = 0; i < 100; i++) swimApproach(f, route, () => false, 1 / 60)
+  swimApproach(f, route, stream, 1 / 60)
+  expect(Math.hypot(f.x - 0.5, f.z - 0.5)).toBeLessThan(0.01)
+})
+
+it('interpolates moving positions and headings across uneven frame times and the pi seam', () => {
+  function run(frames: number[]) {
+    const f = { ...swimmer(), heading: 3, inWater: () => true }
+    const p = newPose('collection:koi', 0, 3)
+    poseFish(p, f, 0.3, 0)
+    let t = 0
+    for (const dt of frames) {
+      t += dt
+      f.x = 0.55 + 0.6 * t
+      f.z = 0.5 - 0.8 * t
+      f.heading = Math.atan2(Math.sin(3 + t), Math.cos(3 + t))
+      poseFish(p, f, 0.3, dt)
+    }
+    return p
+  }
+  const expected = run(Array(120).fill(1 / 120))
+  expect(expected.yaw).toBeGreaterThan(Math.PI)
+  for (const frames of [Array(30).fill(1 / 30), Array.from({ length: 40 }, (_, i) => (i % 2 ? 0.008 : 0.042))]) {
+    const p = run(frames)
+    for (const axis of ['x', 'z', 'yaw'] as const) expect(p[axis]).toBeCloseTo(expected[axis], 9)
+  }
+})
+it('releases the nose from a bite without snapping back to the simulation centre', () => {
+  const f = { ...swimmer(), x: 1.73, speed: 0 }
+  const p = newPose('collection:koi', 0, f.heading)
+  poseFish(p, { ...f, state: 'nibble' }, 0.25, 1 / 60, { x: 2.5, y: 0.82, z: 0.5 }, true)
+  expect(p.x).toBeCloseTo(1.85)
+  const before = p.x
+  for (let i = 0; i < 30; i++) {
+    poseFish(p, { ...f, state: 'flee' }, 0.25, 1 / 60)
+    if (i === 0) expect(Math.abs(p.x - before)).toBeLessThan(0.002)
+  }
+  expect(p.x).toBeCloseTo(f.x, 4)
 })
