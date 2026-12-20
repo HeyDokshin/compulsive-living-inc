@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { MeshLambertMaterial } from 'three'
 import { clothShare, fuzz, glazeShare, highlight, SHEEN_GLSL, formShade } from '../src/engine/render/sheen'
+import { plushUniforms, withFormShade } from '../src/engine/render/characterMaterial'
 
 const CLOTH = 0
 const WOOD = 0.4
@@ -67,5 +69,35 @@ describe('how a thing answers the light', () => {
     expect(SHEEN_GLSL).toContain('float sheenHighlight(float gloss, float ndh, float ndl)')
     expect(SHEEN_GLSL).toContain('float sheenForm(float ndl, float shadow, float sun, float strength)')
     expect(SHEEN_GLSL).not.toMatch(/[^.\d]\d+[,)]/) // no bare ints where floats are meant
+  })
+})
+
+describe('form shade on a plain material (skinned characters)', () => {
+  const compile = (mat: MeshLambertMaterial) => {
+    const shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>',
+      fragmentShader: '#include <common>\n#include <lights_fragment_begin>\n#include <lights_fragment_end>\n#include <opaque_fragment>',
+    }
+    mat.onBeforeCompile(shader as never, {} as never)
+    return shader
+  }
+
+  it('shades the lit colour by the sun and its shadow, with the depth every figure shares', () => {
+    const mat = withFormShade(new MeshLambertMaterial())
+    const shader = compile(mat)
+    expect(shader.uniforms.uShade).toBe(plushUniforms.uShade)
+    expect(shader.fragmentShader).toContain('float sheenFormOf(')
+    // after the lights (the sun with its shadow is known), before the colour is written out
+    const at = (s: string) => shader.fragmentShader.indexOf(s)
+    expect(at('outgoingLight *= sheenFormOf(')).toBeGreaterThan(at('#include <lights_fragment_end>'))
+    expect(at('outgoingLight *= sheenFormOf(')).toBeLessThan(at('#include <opaque_fragment>'))
+    mat.dispose()
+  })
+
+  it('is its own program: not shared with the same material left plain', () => {
+    const mat = withFormShade(new MeshLambertMaterial())
+    expect(mat.customProgramCacheKey()).not.toBe(new MeshLambertMaterial().customProgramCacheKey())
+    mat.dispose()
   })
 })
