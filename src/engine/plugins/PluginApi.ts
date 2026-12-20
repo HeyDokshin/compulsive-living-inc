@@ -242,6 +242,8 @@ export interface PluginApi {
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
     setWind(strength: number): void
+    /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
+    gust(x: number, z: number): number
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */

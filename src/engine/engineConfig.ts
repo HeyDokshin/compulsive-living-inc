@@ -254,6 +254,14 @@ export const EngineConfigSchema = z.object({
       /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
       lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
+      /** The gusts of the wind crossing the island (crowns, grass, fur, water, rain): blocks between two fronts, blocks a second they move, and how much calmer the lulls are (0 = a steady wind). */
+      wind: z
+        .object({
+          gustLength: z.number().min(4).max(120).default(22).meta({ label: 'gust length', step: 1 }),
+          gustSpeed: z.number().min(0).max(30).default(5).meta({ label: 'gust speed', step: 0.5 }),
+          gustDepth: z.number().min(0).max(1).default(0.7).meta({ label: 'gust depth', step: 0.05 }),
+        })
+        .prefault({}),
       vegetation: z
         .object({
           foliageLight: z.number().min(0).max(2).default(0),

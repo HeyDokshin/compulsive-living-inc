@@ -1,0 +1,50 @@
+/**
+ * The gusts of the wind: one front after another crossing the island, the same for the crowns, the
+ * grass, fur, the water and the rain — each answers a little later than the one above it. One
+ * function for the shaders and, line for line, for the CPU (as puddles.ts does for puddles).
+ *
+ * Pure: no three.js, no allocations, tested in tests/wind.test.ts.
+ */
+
+/** Where the wind blows to (x, z; unit length). */
+const TOWARDS = Math.hypot(0.93, 0.37)
+export const WIND_DIR: readonly [number, number] = [0.93 / TOWARDS, 0.37 / TOWARDS]
+
+/** Seconds after the crowns that each layer answers a gust. */
+export const WIND_DELAY = { crowns: 0, plants: 0.25, grass: 0.4, fur: 0.55, water: 0.8 } as const
+
+/** A gust at its mean (0…1): gains are scaled so that the wind's strength stays what it was on average. */
+const MEAN = 0.3625
+
+/** The wave of the gusts: [kx, kz, ω, depth] for fronts `length` blocks apart moving `speed` blocks a second, the lulls calmer by `depth` (0…1). */
+export function gustWave(length: number, speed: number, depth: number): [number, number, number, number] {
+  const k = (Math.PI * 2) / Math.max(1, length)
+  return [WIND_DIR[0] * k, WIND_DIR[1] * k, k * speed, depth]
+}
+
+/** 0…1: how hard it gusts at world (x, z) at `time` seconds, for a layer answering `delay` seconds late. */
+export function gustAt(x: number, z: number, time: number, wave: readonly number[], delay = 0): number {
+  const along = x * wave[0]! + z * wave[1]! - (time - delay) * wave[2]!
+  // (the front is bowed, and every few of them a lull passes)
+  const across = (z * wave[0]! - x * wave[1]!) * 0.31
+  const front = 0.5 + 0.5 * Math.sin(along + 0.8 * Math.sin(across))
+  return front * (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(along * 0.37 + 1.7)))
+}
+
+/** What a gust of `g` (0…1) does to a sway: × this (1 on average; `1 − depth` in a lull). */
+export function gustGain(g: number, depth: number): number {
+  return 1 - depth + (depth * g) / MEAN
+}
+
+/** GLSL mirror (needs `uTime`): `windGust(xz, delay)` 0…1 and `windGain(xz, delay)`; `WIND_GRASS_DELAY` for the grass, drawn by a plugin. */
+export const WIND_GLSL = `
+uniform vec4 uGust;
+#define WIND_GRASS_DELAY ${WIND_DELAY.grass.toFixed(2)}
+float windGust(vec2 xz, float delay) {
+  float along = dot(xz, uGust.xy) - (uTime - delay) * uGust.z;
+  float across = (xz.y * uGust.x - xz.x * uGust.y) * 0.31;
+  float front = 0.5 + 0.5 * sin(along + 0.8 * sin(across));
+  return front * (0.45 + 0.55 * (0.5 + 0.5 * sin(along * 0.37 + 1.7)));
+}
+float windGain(vec2 xz, float delay) { return 1.0 - uGust.w + uGust.w * windGust(xz, delay) / ${MEAN}; }
+`

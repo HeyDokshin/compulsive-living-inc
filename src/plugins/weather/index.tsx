@@ -616,7 +616,8 @@ class Precipitation {
     this.time += dt
     const c = this.api.render.camera.target
     const r = this.cfg.radius
-    const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
+    // (the island's gust passing over the camera: rain and snow slant with it)
+    const gust = look.wind * this.api.render.gust(c.x, c.z)
     this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rainMotion.drift = 0.5 + gust * 5
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)

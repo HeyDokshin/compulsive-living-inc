@@ -7,6 +7,7 @@ import type { SaverDef } from '../save/SaveService'
 import type { PatternFn } from '../render/textures'
 import { styleUniforms } from '../render/style'
 import { weatherUniforms } from '../render/surfaceWeather'
+import { gustAt, gustGain } from '../render/wind'
 import { terrainUniforms } from '../render/terrainMaterial'
 import { AIR } from '../world/BlockPalette'
 import { cellContext } from '../interact/cellContext'
@@ -162,6 +163,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
       setWind: (strength) => void (styleUniforms.uWind.value = strength),
+      gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
       setZoom: (zoom) => {
         const c = game.engineConfig.camera
         game.config.set('engine', 'camera.zoom', Math.min(c.maxZoom, Math.max(c.minZoom, zoom)))

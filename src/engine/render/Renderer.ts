@@ -53,6 +53,7 @@ import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
+import { gustWave } from './wind'
 import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import type { LandParams } from '../world/land/landMesher'
@@ -382,6 +383,7 @@ export class Renderer {
     weatherUniforms.uWetSheen.value = tr.wetSheen
     weatherUniforms.uThingSnow.value = tr.thingSnow
     weatherUniforms.uWeatherDetail.value = render.weatherDetail
+    styleUniforms.uGust.value = gustWave(render.wind.gustLength, render.wind.gustSpeed, render.wind.gustDepth)
     terrainUniforms.uFrostWhite.value = tr.frost
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint

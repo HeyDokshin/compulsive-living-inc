@@ -643,6 +643,11 @@ try {
     await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
     await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
     await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
+    // one wind field (V09): a windy day over the meadow and by the water, twice — the front has moved on
+    for (const n of [0, 1]) {
+      await snap(`wind-meadow-${n}`, { pos: spots.tree, hour: '13:00', month: 6, zoom: 2.2, weather: 'windy', wait: n ? 700 : 9000 })
+      await snap(`wind-shore-${n}`, { pos: spots.seaShore, hour: '13:00', month: 6, zoom: 2.6, weather: 'windy', wait: 700 })
+    }
     // rain memory (V06): one spot dry, an hour and four hours after a downpour, and in the rain
     // (the rain last of all: the look of the weather takes seconds to settle after it)
     const dried = [['village', spots.museum], ['shore', spots.seaShore], ['grove', spots.tree]].map(([place, pos]) => [place, { pos, hour: '13:00', month: 6, zoom: 3.4, wait: 3000 }])

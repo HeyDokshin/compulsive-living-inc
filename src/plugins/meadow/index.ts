@@ -643,9 +643,9 @@ const VERTEX_BODY = `
   #endif
   vec3 off = vec3(0.0);
   float b2 = bend * bend;
-  // wind: a sway and slow gusts rolling across
+  // wind: a sway, and the island's gusts rolling across (the grass answers after the crowns)
   float ph = uTime * 1.9 + base.x * 0.45 + base.z * 0.31;
-  float gust = 0.55 + 0.45 * sin(uTime * 0.6 + base.x * 0.11 - base.z * 0.08);
+  float gust = windGain(base.xz, WIND_GRASS_DELAY);
   float w = uWind * uSwayAmp * b2 * gust * grow;
   off.x += (sin(ph) * 0.6 + 0.45) * w;
   off.z += cos(ph * 0.83) * 0.45 * w;

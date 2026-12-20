@@ -1,6 +1,7 @@
 import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Texture } from 'three'
 import { fabricUniforms } from './fabric'
 import { stylize } from './style'
+import { WIND_DELAY } from './wind'
 
 /**
  * Materials for round characters:
@@ -373,7 +374,9 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
           vec3 down = normalize(transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0));
           float ph = uTime * (1.7 + uWind * 0.55) + position.x * 0.9 + position.z * 0.7;
           vec3 windDir = normalize(transpose(mat3(modelMatrix)) * vec3(1.0, 0.0, 0.35));
-          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (0.07 * uWind * sin(uTime * 1.4 + position.y * 0.6));
+          // (the island's gust presses it downwind as it passes, see wind.ts)
+          float furGust = windGust(modelMatrix[3].xz, ${WIND_DELAY.fur.toFixed(2)});
+          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (uWind * (0.07 * sin(uTime * 1.4 + position.y * 0.6) + uGust.w * 0.16 * furGust));
           transformed += normal * shell * len + (down * uFurDroop + sway) * shell * shell * len;
         }`,
       )

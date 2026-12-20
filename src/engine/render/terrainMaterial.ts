@@ -11,6 +11,7 @@ import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
 import { stylize, styleUniforms } from './style'
 import { reflections, WATER_TRACE } from './WaterHistory'
 import { wearUniforms } from './wear'
+import { WIND_DELAY, WIND_GLSL } from './wind'
 import { weatherUniforms } from './surfaceWeather'
 
 /**
@@ -202,7 +203,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.14, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, noiseUniforms, { uTime: styleUniforms.uTime })
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, noiseUniforms, { uTime: styleUniforms.uTime, uGust: styleUniforms.uGust })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -239,6 +240,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         uniform float uGlints;
         uniform float uTime;
         uniform float uWind;
+        ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
         float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -381,7 +383,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
             + crossDir * (0.59 * cos(phase.y));
           vec2 g = ripple * 0.72 + swell * mix(0.22, 0.82, deep);
           // the weather's wind (1 = a light breeze) roughens them
-          float ws = uWaveStrength * (0.6 + 0.4 * uWind) * (1.0 - foam) * (1.0 - ice * 0.9);
+          // (and each gust ruffles the water as it crosses it, after the crowns and the grass)
+          float ws = uWaveStrength * (0.6 + 0.4 * uWind * windGain(vWPos.xz, ${WIND_DELAY.water.toFixed(2)})) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec3 nw = normalize(vec3(-g.x * ws, 1.0, -g.y * ws));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
