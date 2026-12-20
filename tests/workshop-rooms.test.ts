@@ -75,12 +75,20 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
         return obj
       },
       voxelModel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
+      rigModel: (name: string) => {
+        const rig = Object.assign(new THREE.Group(), { name })
+        const inner = new THREE.Group()
+        inner.scale.setScalar(0.0625)
+        rig.add(inner)
+        for (const part of ['body', 'head', 'armL', 'armR', 'work', 'beam']) inner.add(Object.assign(new THREE.Group(), { name: part }))
+        return rig
+      },
     },
   })
   g.services['rooms:kit'] = { build: () => ({ dispose: despawn }) }
   const api = g.api as unknown as PluginApi
   const book = signal(albumSchema.parse({}))
-  installRooms(api, book, speak)
+  installRooms(api, book, speak, { craft: { cycle: 4, settle: 0.5, headTurn: 1.1, reach: 7 } })
   g.events.emit('content:loaded', {} as never)
   expect(interiors.define).toHaveBeenCalledTimes(4)
   for (const b of trades) {
@@ -141,15 +149,18 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
 
 it('builds nonempty Three.js models that fit their pedestals and the artisan aisle', async () => {
   const models = new Registry('models', ModelDefSchema)
-  const library = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  const rigs = new Registry('rigs', RigDefSchema)
+  const library = new ModelLibrary(models, rigs)
   for (const def of file('models')) models.register(def, 'workshops')
+  for (const def of file('rigs')) rigs.register(def, 'workshops')
   for (const b of trades)
-    for (const id of [...b.recipes, b.mentor]) {
-      await library.getModel(id)
-      const obj = library.createVoxel(id, { finish: { quality: 'mythical', color: '#d76589' } })
+    for (const id of [...b.recipes, b.mentor, b.tool]) {
+      const rig = rigs.get(id)
+      for (const part of rig?.parts ?? [{ model: id }]) await library.getModel(part.model!)
+      const obj = rig ? library.createRig(id) : library.createVoxel(id, { finish: { quality: 'mythical', color: '#d76589' } })
       const size = new THREE.Box3().setFromObject(obj, true).getSize(new THREE.Vector3())
       expect(size.x * size.y * size.z, id).toBeGreaterThan(0)
-      const scale = id === b.mentor ? 1 : 0.62
+      const scale = rig ? 1 : 0.62
       if (id === b.mentor) {
         for (let i = 0; i < 24; i++) {
           obj.rotation.y = (i * Math.PI) / 12

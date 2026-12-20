@@ -7,6 +7,9 @@ export const tradeSchema = z
     name: id,
     speaker: id,
     mentor: id,
+    /** What the mentor does at the work end of the aisle, and the tool (a rig with a `work` part) it is done on. */
+    craft: z.enum(['throw', 'weave', 'plait']),
+    tool: id,
     benches: z
       .array(z.tuple([z.number().int().min(1).max(14), z.number().int().min(1).max(14)]))
       .min(1)

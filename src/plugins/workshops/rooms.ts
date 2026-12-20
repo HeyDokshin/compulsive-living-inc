@@ -1,5 +1,6 @@
 import { t, locale, type Finish, type PluginApi, type Services, type Signal } from '@sdk'
 import type { Album, Trade } from './progress'
+import { CRAFTS, LOOM, POT, WITHY, craftPose, freshCraft, freshPose, headTurn, stepCraft } from './craft'
 export const hall = 'workshops:hall'
 const floor = 8,
   height = 4
@@ -22,6 +23,8 @@ interface Stand {
   label: string
   desk?: boolean
   mentor?: boolean
+  /** What the mentor works on: stands on the floor, just past the work end of the aisle. */
+  tool?: boolean
 }
 /** Reserve fixed places even for works not yet submitted, so a new exhibition never traps a visitor. */
 export function layout(trades: Trade[], room: string, book: Album): Stand[] {
@@ -40,6 +43,7 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
     const b = trades.find((r) => r.id === room)
     if (!b) return []
     cells.push({ x: 7, z: 5, mentor: true, model: b.mentor, label: t(b.speaker) })
+    cells.push({ x: WORK_END + 1, z: 5, tool: true, model: b.tool, label: t(b.name) })
     for (const x of [6, 7, 8]) cells.push({ x, z: 6, desk: true, model: x === 6 ? b.recipes[0] : x === 8 ? b.recipes[1] : undefined, label: t(b.name) })
     for (const [i, [x, z]] of b.benches.entries()) cells.push({ x, z, model: i === 0 ? b.project : b.recipes[i + 2], label: t(b.name) })
   }
@@ -47,12 +51,23 @@ export function layout(trades: Trade[], room: string, book: Album): Stand[] {
 }
 // The aisle behind the counter stays clear of furniture. One stop at each
 // end for materials and finishing, with teaching at the centre.
+const WORK_END = 9
 export function workstation(hour: number) {
   if (hour >= 6 && hour < 10) return 5
-  if (hour >= 15 && hour < 19) return 9
+  if (hour >= 15 && hour < 19) return WORK_END
   return 7
 }
-export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void) {
+export interface CraftPace {
+  /** Seconds one cycle of the work takes. */
+  cycle: number
+  /** Seconds the tool takes to stop for a talk, and to start again. */
+  settle: number
+  /** How far the head turns to the hero before the body follows (radians). */
+  headTurn: number
+  /** How fast the paws go to the tool and back to the sides (1/s). */
+  reach: number
+}
+export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace }) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
   const define = () => {
@@ -70,16 +85,28 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     oz = 0
   const stands = new Map<number, Stand>()
   let shell: ReturnType<Services['rooms:kit']['build']> | undefined
-  let mentor: (typeof group.children)[number] | undefined
+  type Obj = (typeof group.children)[number]
+  let mentor: Obj | undefined
+  let tool: Obj | undefined
+  let trade: Trade | undefined
   let elapsed = 0
   let artisan: Stand | undefined
+  // the work at the tool: where it is in its cycle, how much of the pose the mentor has taken up
+  const craft = freshCraft()
+  const pose = freshPose()
+  const turn = { head: 0, body: 0 }
+  let atWork = 0
+  let look = 0
   const clear = () => {
     shell?.dispose()
     shell = undefined
     group.clear()
     stands.clear()
     mentor = undefined
+    tool = undefined
+    trade = undefined
     artisan = undefined
+    atWork = 0
     elapsed = 0
     active = ''
   }
@@ -91,9 +118,18 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       stands.set(cell(s.x, s.z), s)
       const id = s.model
       const ref = active === hall && id ? api.registry('items').get(id)?.model : id
-      const obj = api.render.voxelModel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
-      obj.position.set(ox + s.x + 0.5, floor + (s.mentor ? 0 : 1), oz + s.z + 0.5)
-      if (s.mentor) {
+      const rigged = s.mentor || s.tool
+      const obj = rigged ? api.render.rigModel(id!) : api.render.voxelModel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
+      obj.position.set(ox + s.x + 0.5, floor + (rigged ? 0 : 1), oz + s.z + 0.5)
+      if (s.tool) {
+        // in front of the mentor as they stand at the work end, turned the way they face
+        trade = trades().find((b) => b.id === active)
+        obj.position.set(ox + WORK_END + 0.5 + (trade ? CRAFTS[trade.craft].at : 0), floor, oz + s.z + 0.5 - aisleOffset)
+        obj.rotation.y = Math.PI / 2
+        tool = obj
+      } else if (s.mentor) {
+        // lean over the work in their own frame: forward, whichever way they face
+        obj.rotation.order = 'YXZ'
         obj.position.z -= aisleOffset
         artisan = s
         mentor = obj
@@ -133,7 +169,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         const stand = stands.get(cell(x, z))
         api.world.setBlock(wx, floor - 1, wz, exit ? 'museum:mat' : 'museum:parquet')
         if (edge && !exit) for (let h = 0; h < height; h++) api.world.setBlock(wx, floor + h, wz, 'museum:wall')
-        else if (stand && !stand.mentor) {
+        else if (stand && !stand.mentor && !stand.tool) {
           api.world.setBlock(wx, floor, wz, id === hall ? 'museum:pedestal' : 'museum:desk')
           tables.push(at(x, z))
         }
@@ -233,14 +269,43 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
             ? (Math.sign(step) * Math.PI) / 2
             : artisan.x === 5
               ? -Math.PI / 2
-              : artisan.x === 9
+              : artisan.x === WORK_END
                 ? Math.PI / 2
                 : 0
-        const turn = facing - mentor.rotation.y
-        mentor.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 9))
+        // at the tool the work goes on; a talk stops it where it is, and only the head comes round
+        const pace = cfg.craft
+        const working = !!trade && !moving && delta === 0 && destination === WORK_END
+        const kind = trade?.craft ?? 'throw'
+        stepCraft(craft, dt, talking || !working, pace)
+        craftPose(kind, craft, pose)
+        atWork += ((working ? 1 : 0) - atWork) * (1 - Math.exp(-dt * pace.reach))
+        if (working && talking) look = Math.atan2(dx, dz) - Math.PI / 2
+        headTurn(look, pace.headTurn, turn)
+        const heed = working ? craft.hold * craft.hold * (3 - 2 * craft.hold) : 0
+        const want = working ? Math.PI / 2 + turn.body * heed : facing
+        const off = want - mentor.rotation.y
+        mentor.rotation.y += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 9))
         mentor.position.y = floor + (moving ? 0.047 * Math.abs(Math.sin(elapsed * 8)) : 0)
-        mentor.rotation.x = !moving && !talking && artisan.x !== 7 ? 0.12 * (1 + Math.sin(elapsed * 4)) : 0
+        const sorting = !moving && !talking && artisan.x === 5 ? 0.12 * (1 + Math.sin(elapsed * 4)) : 0
+        mentor.rotation.x = sorting + pose.lean * atWork
         mentor.scale.y = 1 + 0.016 * Math.sin(elapsed * 3)
+        const head = mentor.getObjectByName('head')
+        if (head) head.rotation.set(pose.nod * atWork, turn.head * heed, 0)
+        mentor.getObjectByName('armL')?.rotation.set(pose.armL.pitch * atWork, 0, pose.armL.spread * atWork)
+        mentor.getObjectByName('armR')?.rotation.set(pose.armR.pitch * atWork, 0, pose.armR.spread * atWork)
+        const part = tool?.getObjectByName('work')
+        if (part) {
+          // the tool's parts are placed in its own voxels
+          const voxel = 1 / (part.parent?.scale.x ?? 1)
+          if (kind === 'throw') {
+            part.scale.y = (POT.low + (POT.high - POT.low) * pose.work) / POT.drawn
+            part.rotation.y = pose.spin
+          } else if (kind === 'weave') {
+            part.position.x = pose.slide * LOOM.reach * voxel
+            const beam = tool!.getObjectByName('beam')
+            if (beam) beam.position.z = -pose.work * LOOM.beat * voxel
+          } else part.rotation.z = WITHY.up + (WITHY.down - WITHY.up) * pose.work
+        }
       }
       if (Math.floor(p.transform.x) === ox + door && Math.floor(p.transform.z) === oz + 15) api.interiors.exit(p)
     },

@@ -63,6 +63,8 @@
     "study": "workshops:trellis",
     "accent": "#f9e5c3",
     "mentor": "workshops:grove_mentor",
+    "craft": "plait",
+    "tool": "workshops:plait",
     "lessons": [
       {
         "after": 0,
@@ -176,6 +178,8 @@
     "study": "workshops:doll",
     "accent": "#f9dbe0",
     "mentor": "workshops:loom_mentor",
+    "craft": "weave",
+    "tool": "workshops:frame",
     "lessons": [
       {
         "after": 0,
@@ -293,6 +297,8 @@
     "study": "workshops:teapot",
     "accent": "#d4eeec",
     "mentor": "workshops:kiln_mentor",
+    "craft": "throw",
+    "tool": "workshops:wheel",
     "lessons": [
       {
         "after": 0,

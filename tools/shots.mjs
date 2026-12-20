@@ -1061,6 +1061,58 @@ try {
   }
 
   // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
+  // the mentors at their tools: mid-cycle, and stopped for a talk with the head turned to the hero
+  for (const trade of ['kiln', 'loom', 'grove']) {
+    if (!want(`craft-${trade}`)) continue
+    console.log(`[shots] capturing craft-${trade}`)
+    const room = `workshops:${trade}`
+    await cmd('weather clear')
+    await cmd('time 16:00')
+    const stand = (near, yaw, pitch = 0) =>
+      page.evaluate(
+        ({ room, near, yaw, pitch }) => {
+          const g = globalThis.game
+          const a = g.interiors.area(room)
+          const actor = [...g.entities.world.with('player', 'transform')][0]
+          const p = actor.transform
+          Object.assign(p, near ? { x: a.x + 10.6, z: a.z + 7.6, rotY: Math.PI } : { x: a.x + 8.5, z: a.z + 13.5, rotY: Math.PI })
+          g.ui.cinema.value = true
+          const cam = g.renderer.iso
+          cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
+          cam.shot.target.set(a.x + 9.8, p.y + 0.55, a.z + 5.2)
+          cam.shot.yaw = yaw
+          cam.shot.pitch = pitch || g.engineConfig.camera.pitch
+          cam.shot.zoom = pitch ? 11 : 7
+          cam.shot.clip = 200
+          cam.cut(true, 0.05)
+        },
+        { room, near, yaw, pitch },
+      )
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      void g.changePlace([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+    }, room)
+    await settle(1200, room)
+    await page.evaluate(() => globalThis.game.ui.close())
+    await stand(false, 45)
+    await settle(2600, room)
+    await recordShot(`craft-${trade}`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await settle(1700, room)
+    await recordShot(`craft-${trade}-later`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    // level with the work, from the side: do the paws rest on it?
+    await stand(false, 0, 14)
+    await settle(1500, room)
+    await recordShot(`craft-${trade}-side`, { scene: room, hour: '16:00', zoom: 11, hud: false })
+    await stand(true, 45)
+    await settle(2600, room)
+    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await page.evaluate(() => {
+      const g = globalThis.game
+      void g.changePlace([...g.entities.world.with('player', 'transform')][0], null)
+    })
+    await settle(1200)
+  }
   if (want('11-interior-shop')) {
     console.log('[shots] capturing 11-interior-shop')
     const meta = { scene: 'shop:room', hour: '15:30', month: 5, weather: 'clear' }
