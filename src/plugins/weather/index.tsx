@@ -123,6 +123,9 @@ const Config = z.object({
       soak: z.number().min(0).max(8).default(1.4).meta({ label: 'gets wet', step: 0.1 }),
       dry: z.number().min(0).max(4).default(0.22).meta({ label: 'dries', step: 0.02 }),
       dryInSun: z.number().min(0).max(4).default(0.3).meta({ label: 'dries in sun', step: 0.02 }),
+      /** Sand dries this many times faster; the ground under crowns and by walls this much of the usual speed. */
+      dryOpen: z.number().min(1).max(6).default(2.5).meta({ label: 'sand dries ×', step: 0.1 }),
+      dryShade: z.number().min(0.05).max(1).default(0.3).meta({ label: 'shelter dries ×', step: 0.05 }),
       pile: z.number().min(0).max(4).default(0.4).meta({ label: 'snow piles up', step: 0.02 }),
       melt: z.number().min(0).max(4).default(0.05).meta({ label: 'snow melts', step: 0.01 }),
       meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),
@@ -310,7 +313,7 @@ export default definePlugin({
     const amount = (mm: number) => Math.min(cfg.real.most, cfg.real.least + mm * cfg.real.perMm)
 
     // --- what the last hours left on the ground -----------------------------------------------------
-    const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0 }
+    const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0, wetOpen: 0, wetShade: 0 }
     let hours: HourSky[] = []
     let hoursKey = ''
     /** The weather of an hour, `back` hours ago. */
