@@ -674,34 +674,41 @@ try {
       await snap('materials-row', { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
-    // the workshops' goods close up: smooth shapes with lips, bands, coils and handles
+    // the workshops' goods and the decor close up: smooth shapes with lips, bands, coils and handles
+    const ws = (ids) => ({ refs: ids.map((id) => `workshops:${id}`) })
+    const decor = (ids, o = {}) => ({ refs: ids.map((id) => `decor:${id}`), step: 1.5, zoom: 5.2, month: 11, ...o })
     const goods = {
-      'goods-kiln': ['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker'],
-      'goods-kiln-more': ['lantern', 'spire', 'clay', 'glass'],
-      'goods-wicker': ['basket', 'crib', 'stool', 'chair', 'tray', 'trunk', 'canoe', 'rack'],
-      'goods-cloth': ['cushion', 'pouf', 'bolster', 'doll', 'linen', 'quilt'],
-      'goods-cloth-tall': ['banner', 'screen', 'tent', 'loom'],
+      'goods-kiln': ws(['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker']),
+      'goods-kiln-more': ws(['lantern', 'spire', 'clay', 'glass']),
+      'goods-wicker': ws(['basket', 'crib', 'stool', 'chair', 'tray', 'trunk', 'canoe', 'rack']),
+      'goods-cloth': ws(['cushion', 'pouf', 'bolster', 'doll', 'linen', 'quilt']),
+      'goods-cloth-tall': ws(['banner', 'screen', 'tent', 'loom']),
+      'decor-yard': decor(['bench', 'crate', 'sign', 'fence', 'barrel', 'planter', 'workbench', 'flower_pot']),
+      'decor-tall': decor(['lamp', 'birdhouse', 'wind_chime', 'stone_lantern', 'bonfire', 'bookshelf'], { per: 3 }),
+      'decor-room': decor(['chair', 'armchair', 'rug_round', 'rug_square', 'books', 'gift_box', 'fossil_stand', 'candle']),
+      // (wall pieces show their face to −z: turned round to the camera)
+      'decor-wall': decor(['painting', 'wall_clock', 'wall_shelf', 'fish_trophy', 'butterfly_frame', 'wreath'], { per: 3, rotY: Math.PI + 0.8, lift: 0.5 }),
     }
-    for (const [name, ids] of Object.entries(goods)) {
+    for (const [name, set] of Object.entries(goods)) {
       if (!want(name)) continue
-      const per = ids.length > 6 ? 4 : 3
+      const per = set.per ?? (set.refs.length > 6 ? 4 : 3)
       await page.evaluate(
-        ({ at, ids, per }) => {
+        ({ at, refs, per, step, rotY, lift }) => {
           const g = globalThis.game
-          globalThis.__row = ids.map((id, i) => {
+          globalThis.__row = refs.map((ref, i) => {
             // (the camera looks along the diagonal: a row across the screen runs along +x −z, nearer rows are +x +z)
-            const d = 0.3 + Math.floor(i / per) * 0.75
-            const t = ((i % per) - (per - 1) / 2) * 0.78
+            const d = 0.3 + Math.floor(i / per) * step
+            const t = ((i % per) - (per - 1) / 2) * step
             const p = { x: at.x + d + t, z: at.z + d - t }
             return g.entities.spawn({
-              transform: { ...p, y: g.world.surfaceY(Math.floor(p.x), Math.floor(p.z)), rotY: 0.8 },
-              model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+              transform: { ...p, y: g.world.surfaceY(Math.floor(p.x), Math.floor(p.z)) + lift, rotY },
+              model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
             })
           })
         },
-        { at: spots.stage, ids, per },
+        { at: spots.stage, refs: set.refs, per, step: set.step ?? 0.78, rotY: set.rotY ?? 0.8, lift: set.lift ?? 0 },
       )
-      await snap(name, { pos: spots.stage, hour: '15:30', month: 6, zoom: ids.length > 6 ? 6.2 : 7.5, wait: 4000 })
+      await snap(name, { pos: spots.stage, hour: '15:30', month: set.month ?? 6, zoom: set.zoom ?? (set.refs.length > 6 ? 6.2 : 7.5), wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
