@@ -268,32 +268,6 @@ test('digging after a save and a load', async ({ page }, info) => {
   expect(errors).toEqual([])
 })
 
-test('a neighbour in the way: one stops or goes round, never through, and is never shut in', async ({ page }, info) => {
-  const { errors, shot } = await start(page, info)
-  const lane = (await atGrass(page))!
-  await still(page)
-  const [east] = await directions(page)
-  // a neighbour stands in the way: one stops at them or goes round, never through…
-  const npc = await page.evaluate((c) => {
-    const n = [...game.entities.world.with('biped', 'transform')].find((e) => !e.player)!
-    const g = globalThis as unknown as { npc: Ent; hold: unknown }
-    g.npc = n
-    g.hold = setInterval(() => Object.assign(n.transform, { x: c.x + 1.5, y: c.y + 1, z: c.z + 0.5 }), 4)
-    return { x: c.x + 1.5, z: c.z + 0.5 }
-  }, lane)
-  await page.waitForFunction(() => (globalThis as unknown as { npc: Ent }).npc.view?.visible, null, { timeout: WAIT })
-  await page.keyboard.down(east!)
-  await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x - 0.7, npc.x, { timeout: WAIT })
-  const p = await me(page)
-  await shot('in the way')
-  expect(Math.hypot(p.x - npc.x, p.z - npc.z)).toBeGreaterThan(0.5)
-  // …but nobody shuts them in: a while of it, and they are past
-  await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x + 0.6, npc.x, { timeout: WAIT })
-  await page.keyboard.up(east!)
-  await page.evaluate(() => clearInterval((globalThis as unknown as { hold: number }).hold))
-  expect(errors).toEqual([])
-})
-
 test('furniture: held, pushed and pulled by half cells; a bed over two cells, also from an old save', async ({ page }, info) => {
   const { errors, shot } = await start(page, info)
   const [east, west] = await directions(page)
@@ -373,5 +347,31 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
   expect(after.blocker).toMatchObject({ w: 1, d: 2, loose: true })
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThanOrEqual(0.5)
 
+  expect(errors).toEqual([])
+})
+
+test('a neighbour in the way: one stops or goes round, never through, and is never shut in', async ({ page }, info) => {
+  const { errors, shot } = await start(page, info)
+  const lane = (await atGrass(page))!
+  await still(page)
+  const [east] = await directions(page)
+  // a neighbour stands in the way: one stops at them or goes round, never through…
+  const npc = await page.evaluate((c) => {
+    const n = [...game.entities.world.with('biped', 'transform')].find((e) => !e.player)!
+    const g = globalThis as unknown as { npc: Ent; hold: unknown }
+    g.npc = n
+    g.hold = setInterval(() => Object.assign(n.transform, { x: c.x + 1.5, y: c.y + 1, z: c.z + 0.5 }), 4)
+    return { x: c.x + 1.5, z: c.z + 0.5 }
+  }, lane)
+  await page.waitForFunction(() => (globalThis as unknown as { npc: Ent }).npc.view?.visible, null, { timeout: WAIT })
+  await page.keyboard.down(east!)
+  await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x - 0.7, npc.x, { timeout: WAIT })
+  const p = await me(page)
+  await shot('in the way')
+  expect(Math.hypot(p.x - npc.x, p.z - npc.z)).toBeGreaterThan(0.5)
+  // …but nobody shuts them in: a while of it, and they are past
+  await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x + 0.6, npc.x, { timeout: WAIT })
+  await page.keyboard.up(east!)
+  await page.evaluate(() => clearInterval((globalThis as unknown as { hold: number }).hold))
   expect(errors).toEqual([])
 })
