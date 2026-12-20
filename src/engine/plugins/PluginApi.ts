@@ -171,7 +171,8 @@ export interface PluginApi {
     meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
-     * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
+     * `wet` — rain soaked into the ground, standing in puddles (`wetOpen` — the same for sand, which dries
+     * first, `wetShade` — for ground under crowns and by walls, which dries last), `rain` — how hard it rains into them now (may
      * pass 1), `frost` — rime on the ground and the grass;
      * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
      * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
@@ -183,6 +184,8 @@ export interface PluginApi {
       litterColors?: [string, string]
       stars?: number
       wet?: number
+      wetOpen?: number
+      wetShade?: number
       rain?: number
       frost?: number
       clouds?: number

@@ -10,6 +10,9 @@ import { noise2, patch } from './snowCover'
 /** Shared puddle uniforms (plain objects): how wet the ground is (0…1) and how far puddles spread at 1. */
 export const puddleUniforms = {
   uWetness: { value: 0 },
+  /** The same for sand that drinks the rain (it dries first) and for ground the sky can't see (last): only how dark and shiny the ground is, puddles go by `uWetness`. */
+  uWetOpen: { value: 0 },
+  uWetShade: { value: 0 },
   uPuddles: { value: 0.26 },
 }
 
@@ -44,6 +47,8 @@ export function puddleSky(bg: readonly [number, number, number], gloom: number, 
 /** GLSL mirror of the field and the mask (needs `SNOW_NOISE_GLSL`). */
 export const PUDDLE_GLSL = `
 uniform float uWetness;
+uniform float uWetOpen;
+uniform float uWetShade;
 uniform float uPuddles;
 float puddleField(vec2 xz) { return vPatch(xz * 0.29 + vec2(21.3, 8.9)) * 0.7 + vNoise(xz * 0.9 + 3.1) * 0.3; }
 float puddleLine() { return 1.0 - uWetness * uPuddles; }

@@ -25,16 +25,20 @@ export const GROUND_PUDDLES = `
       float puddle = 0.0;
       float damp = 0.0;
       vec2 rippleSlope = vec2(0.0);
-      if (uWetness > 0.0 && vWet.x <= 0.0) {
+      if (max(uWetness, uWetShade) > 0.0 && vWet.x <= 0.0) {
         float wy = normalize(vWNormal).y;
         float flatUp = smoothstep(0.2, 0.7, wy);
+        float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
+        // which wetness this spot has: sand that drinks the rain dries first, what the sky can't see dries last
+        float sheltered = 0.0;
+        if (uGIOn > 0.5) sheltered = (1.0 - smoothstep(uShelter.x, uShelter.y, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a)) * (1.0 - uSnow);
+        float wetHere = mix(mix(uWetness, uWetOpen, smoothstep(0.0, 0.1, drinks)), uWetShade, sheltered);
         // (bare earth soaks darker than turf, and shines)
-        damp = uWetness * flatUp * (0.35 + 0.65 * bare);
-        diffuseColor.rgb *= 1.0 - uSoaked * uWetness * flatUp * (0.75 + 0.5 * bare);
+        damp = wetHere * flatUp * (0.35 + 0.65 * bare);
+        diffuseColor.rgb *= 1.0 - uSoaked * wetHere * flatUp * (0.75 + 0.5 * bare);
         float field = puddleField(vWPos.xz) + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
         // it stands neither on a slope nor by the water, and some ground drinks it up: the hollows are
         // shallower there, so a puddle's own outline goes round them
-        float drinks = mix(soakOf(vDetail), soakOf(vMat2.x), smoothstep(0.3, 0.7, vMat2.y));
         field -= drinks + smoothstep(0.0, 0.3, vWet.y) * 0.4 + (1.0 - smoothstep(0.9, 0.995, wy)) * 0.5 + onBank;
         // ruts and footprints fill first, turf keeps its own blades dry longest
         field += bare * 0.01 - lawn * (1.0 - bare) * 0.04;

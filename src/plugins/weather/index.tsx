@@ -405,7 +405,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
+    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -432,6 +432,8 @@ export default definePlugin({
         }
         if (thunderIn > 0 && (thunderIn -= dt) <= 0) api.audio.play('weather:thunder', { volume: out ? 1 : 0.35 })
         cover.wet = ground.wet * out
+        cover.wetOpen = ground.wetOpen * out
+        cover.wetShade = ground.wetShade * out
         cover.frost = ground.frost * out
         cover.rain = look.rain * out
         // (half the sun hidden: as grey as it gets)
@@ -450,7 +452,7 @@ export default definePlugin({
     })
     api.onDispose(() => {
       api.render.setWind(1)
-      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
+      api.render.setCover({ wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
     })
 
     api.ui.slot(

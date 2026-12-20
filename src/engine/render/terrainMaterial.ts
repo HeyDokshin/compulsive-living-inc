@@ -116,6 +116,10 @@ export const terrainUniforms = {
   uWetDark: { value: 0.45 },
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
   uWetness: puddleUniforms.uWetness,
+  uWetOpen: puddleUniforms.uWetOpen,
+  uWetShade: puddleUniforms.uWetShade,
+  /** Sheltered ground stays wet longest: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
+  uShelter: { value: [0.35, 0.8] as [number, number] },
   uPuddles: puddleUniforms.uPuddles,
   uRain: { value: 0 },
   uPuddleSky: weatherUniforms.uPuddleSky,
