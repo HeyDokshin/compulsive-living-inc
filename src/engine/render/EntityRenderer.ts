@@ -27,6 +27,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
 import { lodFurShells, TREE_LOD_DISTANCE, useLodMesh } from './lod'
 import type { LampList } from './lamps'
+import type { LitZones } from './litZones'
 import { stylize } from './style'
 
 /**
@@ -108,6 +109,8 @@ export class EntityRenderer {
   /** Where lamps on models tell they shine, and how brightly they do now (0…1; set by the Renderer). */
   lamps: LampList | null = null
   lampGlow = 0
+  /** Houses with a light of their own: their lamps follow their windows. */
+  lit: LitZones | null = null
   /** Camera focus XZ used for tree/bush LOD and character fur-shell distance LOD. */
   focusX = 0
   /** Characters show through what hides them (not while the camera films a scene). */
@@ -184,8 +187,9 @@ export class EntityRenderer {
       if (this.lampGlow > 0.01 && this.lamps && spec.shape === 'voxel' && spec.ref) {
         const c = Math.cos(rotY)
         const s = Math.sin(rotY)
-        for (const l of this.library.lampsOf(spec.ref))
-          this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * this.lampGlow, l.reach)
+        const glow = this.lampGlow * (this.lit?.of(e) ?? 1)
+        if (glow > 0.01)
+          for (const l of this.library.lampsOf(spec.ref)) this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)

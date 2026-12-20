@@ -306,6 +306,8 @@ export const EngineConfigSchema = z.object({
           gloomFrom: z.number().min(0).max(1).default(0.25).meta({ label: 'gloom from', step: 0.05 }),
           gloomFull: z.number().min(0).max(1).default(0.55).meta({ label: 'gloom full', step: 0.05 }),
           gloomy: z.number().min(0).max(1).default(0.8).meta({ label: 'in gloom', step: 0.05 }),
+          /** A house whose light is its own (somebody in, out, asleep) goes lit and dark over so many seconds. */
+          switch: z.number().min(0.05).max(10).default(1.2).meta({ label: 'window switch', step: 0.05 }),
           /** In a room the lamps are on, day or night. */
           indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
         })

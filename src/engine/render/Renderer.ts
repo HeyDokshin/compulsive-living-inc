@@ -36,6 +36,7 @@ import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import type { LightState } from './dayCycle'
 import { glowUniforms } from './glow'
+import { LitZones } from './litZones'
 import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
@@ -74,6 +75,8 @@ interface BlockSurface {
 }
 
 /** How far a pick ray reaches (blocks). */
+/** A house's own light reaches this far past its walls (blocks): the lamp by the door, the shutters. */
+const LIT_MARGIN = 0.75
 const PICK_REACH = 1200
 /**
  * The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters: past
@@ -218,6 +221,8 @@ export class Renderer {
     this.unsubBlockers.push(
       blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged()),
       blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged()),
+      // (a house that is gone takes its own light with it)
+      entities.world.onEntityRemoved.subscribe((e) => this.lit.set(e, null, 0)),
     )
 
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
@@ -661,6 +666,10 @@ export class Renderer {
     this.entityRenderer.lamps = this.lamps
     const outdoors = this.lighting.outdoors
     const onIsland = this.active === this.island
+    this.lit.update(ctx.dt, this.cfg.render.glow.switch)
+    glowUniforms.uLitZone.value = this.lit.data
+    this.entityRenderer.lit = this.lit
+    glowUniforms.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
     this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.render(ctx)
     this.active.cull()
@@ -1105,6 +1114,14 @@ export class Renderer {
   }
 
   private shelterTexture: DataTexture | null = null
+  /** Houses whose windows and lamps have a light of their own. */
+  private readonly lit = new LitZones()
+
+  /** Dim a house's windows and lamps to `k` of the hour's light (1: as usual; null: the house is gone). */
+  setLit(e: Entity, k: number | null): void {
+    const b = e.blocker
+    this.lit.set(e, k, Math.max(b?.w ?? 1, b?.d ?? 1) / 2 + LIT_MARGIN)
+  }
 
   /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
   setShelter(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {

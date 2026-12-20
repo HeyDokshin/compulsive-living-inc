@@ -13,6 +13,7 @@ import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Enti
 import { Talk } from './talkUi'
 import { nextArrival } from './arrivals'
 import { setupHomes } from './homes'
+import { windowLight } from './windows'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
 import {
@@ -236,6 +237,13 @@ declare module '@sdk' {
 const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
 
 const Config = z.object({
+  /** A house's windows and door lamp, as a share of the evening's light: while its villager is out, while they sleep (lit in full while they are in and awake). */
+  windows: z
+    .object({
+      away: z.number().min(0).max(1).default(0.04).meta({ step: 0.02 }),
+      asleep: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
+    })
+    .prefault({}),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
@@ -333,6 +341,8 @@ interface Brain {
   hail?: boolean
   /** Seconds left awake after a knock at night. */
   up?: number
+  /** How lit their windows were last told to be. */
+  lit?: number
   emoteIn: number
   steps: number
 }
@@ -763,6 +773,7 @@ export default definePlugin({
       const npc = npcOf(id)
       const home = homeOf(id)
       if (npc) api.entities.despawn(npc)
+      if (home) api.render.setLit(home, null)
       if (home) api.entities.despawn(home)
       visits.clear(id)
       if (gone) state.value.past[id] = { points: gone.points, met: gone.met, photo: gone.photo, level: gone.level, answers: gone.answers }
@@ -1069,6 +1080,8 @@ export default definePlugin({
           }
           const busy = talkingTo === npc || held.has(npc.villager.id)
           if (b.up && !busy) b.up = Math.max(0, b.up - dt)
+          const lit = windowLight(b, cfg.windows)
+          if (lit !== b.lit) api.render.setLit(home, (b.lit = lit))
           activityCtx.id = npc.villager.id
           activityCtx.hour = hour
           const activity = b.up ? 'up' : api.hooks.run('villagers:activity', activityAt(pers?.schedule ?? [], hour), activityCtx)

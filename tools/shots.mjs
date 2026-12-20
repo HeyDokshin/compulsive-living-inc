@@ -659,6 +659,30 @@ try {
     // (the second step: the seam at the museum's walls and its eaves dripping, close)
     await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
     await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
+    // windows of their own: each villager's house in the evening (some in, some out) and at night (asleep)
+    if ([0, 1, 2].some((i) => want(`windows-${i}-evening`) || want(`windows-${i}-night`))) {
+      const homes = await page.evaluate(() =>
+        [...globalThis.game.entities.world.with('villagerHome', 'transform')].map((e) => ({ x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 })),
+      )
+      const zones = () => page.evaluate(() => [globalThis.game.renderer.lit.count, ...globalThis.game.renderer.lit.data].map((v) => +v.toFixed(2)).join(' '))
+      for (const [i, pos] of homes.slice(0, 3).entries()) {
+        await snap(`windows-${i}-evening`, { pos, hour: '19:30', month: 6, zoom: 4.2, wait: 14000 })
+        if (want(`windows-${i}-evening`)) console.log(`[shots] lit zones: ${await zones()}`)
+        await snap(`windows-${i}-night`, { pos, hour: '23:30', month: 6, zoom: 4.2, wait: 14000 })
+        if (want(`windows-${i}-night`)) console.log(`[shots] lit zones: ${await zones()}`)
+      }
+    }
+    // the same house as it looks lit and with a night-light (set by hand: nobody walks home within a shot)
+    for (const [name, k, hour] of [['windows-look-lit', 1, '19:30'], ['windows-look-asleep', 0.3, '23:30']]) {
+      if (!want(name)) continue
+      const pos = await page.evaluate((k) => {
+        const g = globalThis.game
+        const e = [...g.entities.world.with('villagerHome', 'transform')][0]
+        g.renderer.setLit(e, k)
+        return { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+      }, k)
+      await snap(name, { pos, hour, month: 6, zoom: 4.2, wait: 5000 })
+    }
     await snap('snow-shelter-grove', { pos: spots.tree, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
     await snap('snow-shelter-village', { pos: spots.museum, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
     await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })

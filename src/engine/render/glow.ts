@@ -1,4 +1,5 @@
 import { Color, type Material } from 'three'
+import { LIT_GLSL, LIT_ZONES } from './litZones'
 
 /**
  * Things that light up at dusk: windows, lanterns, lamps. A model lists the palette characters that
@@ -11,7 +12,21 @@ export const glowUniforms = {
   uGlowColor: { value: new Color('#ffc57a') },
   /** How much of the light is the warm lamp colour (the rest is the thing's own colour). */
   uGlowWarm: { value: 0.6 },
+  /** Houses with a light of their own (`litZones.ts`): x, z, reach, share of the light; how many. */
+  uLitZone: { value: new Float32Array(LIT_ZONES * 4) },
+  uLitZones: { value: 0 },
 }
+
+/** A house's own light, by where it stands (its origin: one house, one light). */
+const LIT_VERTEX = /* glsl */ `
+if (glow > 0.0 && uLitZones > 0) {
+  #ifdef USE_INSTANCING
+    vGlow *= litAt((modelMatrix * instanceMatrix[3]).xz);
+  #else
+    vGlow *= litAt(modelMatrix[3].xz);
+  #endif
+}
+`
 
 /** Add the glow to a Lambert or standard material (keeps its own `onBeforeCompile`). */
 export function withGlow<T extends Material>(material: T): T {
@@ -21,8 +36,8 @@ export function withGlow<T extends Material>(material: T): T {
     prev.call(material, shader, renderer)
     Object.assign(shader.uniforms, glowUniforms)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;')
+      .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;\n${LIT_GLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = glow;\n${LIT_VERTEX}`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uGlow;\nuniform vec3 uGlowColor;\nuniform float uGlowWarm;\nvarying float vGlow;')
       .replace(

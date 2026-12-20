@@ -242,6 +242,12 @@ export interface PluginApi {
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
     setWind(strength: number): void
+    /**
+     * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
+     * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.
+     * Only a dozen houses can be dimmed at a time: the rest stay lit.
+     */
+    setLit(entity: Entity, k: number | null): void
     /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
     gust(x: number, z: number): number
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */
