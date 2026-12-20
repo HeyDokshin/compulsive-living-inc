@@ -1,19 +1,25 @@
 /** «Истории соседей»: who they are, what happened so far, what there is to do, and the talks again. */
 import { t, ui, type Signal } from '@sdk'
-import type { ArcDef, ChapterDef, Saved } from './defs'
+import { isArc, type ChapterDef, type Saved, type Tale } from './defs'
 
 interface Props {
   state: Signal<Saved>
   picked: Signal<string | null>
   /** Stories the player has heard of. */
-  arcs: () => ArcDef[]
-  chaptersOf: (a: ArcDef) => ChapterDef[]
-  person: (a: ArcDef) => { def: { name: string; animal: string; bio?: string } | undefined; here: boolean; hearts: number }
-  progress: (a: ArcDef, way: number) => { have: number; need: number }
-  done: (a: ArcDef) => number[]
-  rewardText: (a: ArcDef, ch: ChapterDef) => string
-  replay: (a: ArcDef, ch: ChapterDef, which: 'open' | 'close') => void
+  arcs: () => Tale[]
+  chaptersOf: (a: Tale) => ChapterDef[]
+  person: (a: Tale) => { def: Who | undefined; guest?: Who; here: boolean; hearts: number }
+  /** Nobody who tells it is on the island: it is read and answered by letter. */
+  byLetter: (a: Tale) => boolean
+  read: (a: Tale) => void
+  answer: (a: Tale, way: number) => void
+  progress: (a: Tale, way: number) => { have: number; need: number }
+  done: (a: Tale) => number[]
+  rewardText: (a: Tale, ch: ChapterDef) => string
+  replay: (a: Tale, ch: ChapterDef, which: 'open' | 'close') => void
 }
+
+type Who = { name: string; animal: string; bio?: string }
 
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)', lineHeight: 1.4 }
 const column = { display: 'flex', flexDirection: 'column', gap: '6px' } as const
@@ -33,6 +39,7 @@ export function Journal(props: Props) {
             <ui.Button key={x.id} tab secondary={x !== a} onClick={() => (props.picked.value = x.id)}>
               {over ? '✓ ' : ''}
               {t(props.person(x).def?.name ?? x.villager)}
+              {isArc(x) ? '' : ` + ${t(props.person(x).guest?.name ?? x.guest)}`}
             </ui.Button>
           )
         })}
@@ -47,20 +54,24 @@ export function Journal(props: Props) {
   )
 }
 
-function Intro({ arc: a, person, state }: Props & { arc: ArcDef }) {
+function Intro({ arc: a, person, state }: Props & { arc: Tale }) {
   const p = person(a)
-  const { ending } = state.value.arcs[a.id] ?? {}
+  const ending = isArc(a) ? state.value.arcs[a.id]?.ending : undefined
   return (
     <div style={column}>
       <div style={{ fontWeight: 800, fontSize: '18px' }}>{t(a.title)}</div>
       <div style={soft}>
         {t(p.def?.name ?? '')}, {t(p.def?.animal ?? '')} · {'♥'.repeat(p.hearts) + '♡'.repeat(5 - p.hearts)}
       </div>
-      <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(p.def?.bio ?? '')}</div>
+      {isArc(a) ? (
+        <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(p.def?.bio ?? '')}</div>
+      ) : (
+        <div style={soft}>{t('st.with', { name: t(p.guest?.name ?? '') })}</div>
+      )}
       <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(a.about)}</div>
-      {state.value.spots[a.id] && <div style={soft}>🪑 {t('st.place', { name: t(a.place.name) })}</div>}
+      {isArc(a) && state.value.spots[a.id] && <div style={soft}>🪑 {t('st.place', { name: t(a.place.name) })}</div>}
       {!p.here && <div style={{ ...soft, fontWeight: 700 }}>{t('st.away')}</div>}
-      {ending && (
+      {isArc(a) && ending && (
         <div style={{ ...column, gap: '2px' }}>
           <div style={{ fontWeight: 700, fontSize: '14px' }}>✿ {t('st.ending', { title: t(a.endings[ending].title) })}</div>
           <div style={{ fontSize: '14px', lineHeight: 1.45 }}>{t(a.endings[ending].text)}</div>
@@ -70,7 +81,7 @@ function Intro({ arc: a, person, state }: Props & { arc: ArcDef }) {
   )
 }
 
-function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
+function Chapter(props: Props & { arc: Tale; ch: ChapterDef; n: number }) {
   const { arc: a, ch, n } = props
   const s = props.state.value.arcs[a.id]
   const at = s?.done ?? 0
@@ -92,7 +103,15 @@ function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
         {done ? '✅ ' : '▸ '}
         {title}
       </div>
-      {now && !s?.started && <div style={{ fontSize: '14px' }}>{t('st.talk', { name: t(p.def?.name ?? ''), title: t(ch.title) })}</div>}
+      {now && !s?.started && !props.byLetter(a) && <div style={{ fontSize: '14px' }}>{t('st.talk', { name: t(p.def?.name ?? ''), title: t(ch.title) })}</div>}
+      {now && !s?.started && props.byLetter(a) && (
+        <div style={column}>
+          <div style={{ fontSize: '14px' }}>{t('st.by_letter', { name: t(p.def?.name ?? '') })}</div>
+          <div>
+            <ui.Button onClick={() => props.read(a)}>✉ {t('st.read_letter')}</ui.Button>
+          </div>
+        </div>
+      )}
       {now && s?.started && (
         <>
           <div style={{ fontSize: '14px', fontWeight: 700 }}>{t(ch.task.title)}</div>
@@ -118,8 +137,17 @@ function Chapter(props: Props & { arc: ArcDef; ch: ChapterDef; n: number }) {
               </div>
             )
           })}
-          {ready.length > 0 && (
+          {ready.length > 0 && !props.byLetter(a) && (
             <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ui-accent-text, inherit)' }}>{t('st.ready', { name: t(p.def?.name ?? '') })}</div>
+          )}
+          {props.byLetter(a) && (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {ready.map((i) => (
+                <ui.Button key={i} onClick={() => props.answer(a, i)}>
+                  ✉ {t(ch.task.ways[i]!.hand)}
+                </ui.Button>
+              ))}
+            </div>
           )}
         </>
       )}

@@ -22,6 +22,8 @@ registerStrings('ru', {
   'fest.memory.state.missed': 'пропущен',
   'fest.memory.state.finished': 'пройден',
   'fest.memory.play': 'Пройти по памяти',
+  'museum.letters': 'Письма уехавших соседей: историй ждёт ответа — {n}',
+  'museum.letters.open': 'Открыть журнал',
   'fest.memory.begin': 'Хорошо, вспомним «{name}» вместе. Шаги те же, что были бы на площади; что нужно сделать, записано в журнале праздников.',
   'fest.memory.no': 'Этот праздник сейчас не вспомнить: он идёт на острове или уже пройден.',
   'fest.memory.wait': 'Осталось дождаться утра.',
@@ -52,6 +54,8 @@ registerStrings('en', {
   'fest.memory.state.missed': 'missed',
   'fest.memory.state.finished': 'played',
   'fest.memory.play': 'Play from memory',
+  'museum.letters': 'Letters from neighbours who moved away: stories waiting for an answer — {n}',
+  'museum.letters.open': 'Open the journal',
   'fest.memory.begin':
     'All right, let us remember “{name}” together. The steps are the ones you would take on the plaza; the festival journal says what to do.',
   'fest.memory.no': 'This festival cannot be remembered now: it is going on, or it has been played.',

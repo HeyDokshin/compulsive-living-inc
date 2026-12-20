@@ -8,4 +8,13 @@
   { id: 'stories:cloud_jar', piece: 'stories:cloud_jar', ingredients: [{ item: 'core:shell', count: 3 }], learned: 'shared' },
   { id: 'stories:tool_box', piece: 'stories:tool_box', ingredients: [{ item: 'core:wood', count: 3 }, { item: 'core:stone', count: 2 }], learned: 'shared' },
   { id: 'stories:ink_lamp', piece: 'stories:ink_lamp', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'crafting:paint', count: 1 }], learned: 'shared' },
+  // part II (stage 37): told for a thing they need (stories.exchanges.json5), or by the day's lucky roll
+  { id: 'stories:found_bell', piece: 'stories:found_bell', ingredients: [{ item: 'nature:iron', count: 2 }, { item: 'core:stick', count: 1 }], learned: 'shared' },
+  { id: 'stories:nail_jar', piece: 'stories:nail_jar', ingredients: [{ item: 'nature:iron', count: 2 }, { item: 'core:wood', count: 1 }], learned: 'shared' },
+  { id: 'stories:leaf_frame', piece: 'stories:leaf_frame', ingredients: [{ item: 'core:stick', count: 3 }, { tag: '#garden:flowers', count: 1 }], learned: 'shared' },
+  { id: 'stories:pin_cushion', piece: 'stories:pin_cushion', ingredients: [{ tag: '#garden:flowers', count: 2 }, { item: 'nature:iron', count: 1 }, { item: 'crafting:paint', count: 1 }], learned: 'shared' },
+  { id: 'stories:trail_marker', piece: 'stories:trail_marker', ingredients: [{ item: 'core:stick', count: 2 }, { item: 'core:stone', count: 1 }, { item: 'crafting:paint', count: 1 }], learned: 'shared' },
+  { id: 'stories:date_calendar', piece: 'stories:date_calendar', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'crafting:paint', count: 1 }], learned: 'shared' },
+  { id: 'stories:paint_jars', piece: 'stories:paint_jars', ingredients: [{ item: 'core:shell', count: 2 }, { item: 'crafting:paint', count: 1 }, { item: 'core:stick', count: 1 }], learned: 'shared' },
+  { id: 'stories:rain_gauge', piece: 'stories:rain_gauge', ingredients: [{ item: 'core:shell', count: 2 }, { item: 'core:stick', count: 1 }, { item: 'core:wood', count: 1 }], learned: 'shared' },
 ]

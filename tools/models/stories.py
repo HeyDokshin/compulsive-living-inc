@@ -419,6 +419,502 @@ def last_page():
     return v
 
 
+# --- part II: khlyastik ------------------------------------------------------------
+
+# --- Хлястик: the lost-and-found shelf, the «Found!» bell, the odd mitten -------------------------
+
+
+def lost_shelf():
+    v = {}
+    for x in (0, 15):  # uprights
+        for z in (5, 10):
+            box(v, x, x, 0, 15, z, z, 'd')
+    for y in (1, 6, 11):  # three shelves, a shaded lip in front and a rail behind
+        box(v, 0, 15, y, y, 5, 10, 'p')
+        box(v, 1, 14, y, y, 10, 10, 'P')
+        box(v, 1, 14, y + 2, y + 2, 5, 5, 'P')
+    box(v, 0, 15, 15, 15, 5, 10, 'p')
+    box(v, 0, 15, 15, 15, 10, 10, 'P')
+    # bottom: a lonely boot and a crate of umbrellas
+    box(v, 2, 5, 2, 2, 7, 8, 'n')
+    box(v, 2, 3, 3, 5, 7, 8, 'n')
+    box(v, 9, 13, 2, 3, 6, 9, 'd')
+    for x, c in ((10, 'b'), (12, 'y')):
+        box(v, x, x, 4, 5, 7, 7, c)
+    # middle: a lamp nobody came for, three books
+    ball(v, 4, 8.5, 7.5, 1.7, 'y')
+    box(v, 3, 4, 10, 10, 7, 7, 'n')
+    box(v, 8, 12, 7, 7, 6, 9, 'b')
+    box(v, 8, 12, 8, 8, 6, 9, 'e')
+    box(v, 9, 12, 9, 9, 6, 9, 'r')
+    # top: the mitten, number one in the register, and a folded umbrella
+    box(v, 3, 5, 12, 13, 7, 8, 'r')
+    v[(6, 12, 8)] = 'r'
+    box(v, 3, 5, 14, 14, 7, 8, 'e')
+    box(v, 9, 13, 12, 12, 8, 8, 'b')
+    v[(14, 12, 8)] = v[(14, 13, 8)] = 'd'
+    # tags on strings
+    for x, y in ((4, 10), (11, 10), (7, 5), (12, 5)):
+        v[(x, y, 10)] = 'e'
+    return v
+
+
+def found_bell():
+    v = {}
+    disc(v, 4, 4, 0, 3.8, 'w')
+    for y, r, c in ((1, 3.4, 'P'), (2, 3.2, 'p'), (3, 2.7, 'p'), (4, 1.9, 'p')):
+        disc(v, 4, 4, y, r, c)
+    disc(v, 4, 4, 5, 1.0, 'P')  # the button
+    v[(7, 1, 6)] = 'r'  # a tag on a red string: «Нашлось!»
+    box(v, 8, 9, 0, 0, 6, 7, 'e')
+    v[(8, 0, 5)] = 'r'
+    return v
+
+
+def odd_mitten():
+    v = {}
+    box(v, 0, 4, 0, 0, 2, 8, 'r')
+    box(v, 1, 3, 0, 0, 9, 9, 'r')
+    box(v, 5, 6, 0, 0, 4, 5, 'r')  # the thumb: a left one
+    box(v, 1, 3, 1, 1, 3, 8, 'r')
+    box(v, 0, 4, 0, 1, 0, 1, 'e')  # the cuff
+    v[(2, 2, 5)] = v[(1, 1, 5)] = v[(3, 1, 5)] = v[(2, 1, 4)] = v[(2, 1, 6)] = 'e'  # a snowflake
+    return v
+
+
+
+# --- part II: gvozdik ------------------------------------------------------------
+
+# --- Гвоздик: the gazebo, the jar of future parts, the first nail --------------------------------
+
+
+def gazebo():
+    v = {}
+    box(v, 1, 14, 0, 0, 1, 14, 'd')  # the floor
+    for x in (1, 14):
+        for z in (1, 14):
+            box(v, x, x, 1, 9, z, z, 'w')
+    # rails on three sides, the front is open to anyone passing by
+    box(v, 1, 14, 4, 4, 1, 1, 'w')
+    box(v, 1, 1, 4, 4, 1, 14, 'w')
+    box(v, 14, 14, 4, 4, 1, 14, 'w')
+    for i in range(3, 14, 2):
+        box(v, i, i, 1, 3, 1, 1, 'd')
+        box(v, 1, 1, 1, 3, i, i, 'd')
+        box(v, 14, 14, 1, 3, i, i, 'd')
+    box(v, 3, 12, 2, 2, 2, 4, 'w')  # a bench along the back
+    box(v, 3, 3, 1, 1, 2, 4, 'd')
+    box(v, 12, 12, 1, 1, 2, 4, 'd')
+    # the roof, in painted courses
+    for y, m, c in ((10, 0, 'P'), (11, 1, 'p'), (12, 3, 'P'), (13, 4, 'p'), (14, 6, 'P')):
+        box(v, m, 15 - m, y, y, m, 15 - m, c)
+    box(v, 7, 8, 15, 15, 7, 8, 'y')
+    lantern(v, 8, 5, 8)  # hangs from the ridge
+    box(v, 12, 13, 1, 2, 11, 12, 'y')  # a box of nails, never far away
+    return v
+
+
+def nail_jar():
+    v = {}
+    for y in range(0, 6):
+        disc(v, 4, 4, y, 3.2, 'p')
+    disc(v, 4, 4, 6, 3.2, 'P')
+    disc(v, 4, 4, 6, 2.3, 'n')
+    box(v, 3, 4, 2, 3, 6, 6, 'e')  # the label: «будущие»
+    for x, z, h in ((3, 3, 2), (5, 4, 3), (4, 5, 2), (2, 4, 1)):
+        box(v, x, x, 7, 6 + h, z, z, 'm')
+    v[(6, 9, 4)] = 'm'  # a bent one, the most promising
+    return v
+
+
+def first_nail():
+    v = {}
+    box(v, 0, 5, 0, 0, 0, 9, 'w')  # an offcut it has always been kept on
+    box(v, 1, 1, 0, 0, 0, 9, 'd')
+    box(v, 4, 4, 0, 0, 0, 9, 'd')
+    box(v, 1, 3, 1, 1, 1, 1, 'm')  # the head
+    v[(2, 2, 1)] = 'm'
+    box(v, 2, 2, 1, 1, 2, 5, 'm')
+    v[(3, 1, 6)] = v[(4, 1, 7)] = v[(4, 1, 8)] = 'm'  # bent, of course
+    v[(1, 1, 4)] = v[(3, 1, 4)] = v[(2, 2, 4)] = 'r'  # a thread, so it is not lost
+    return v
+
+
+
+# --- part II: klever ------------------------------------------------------------
+
+# --- Клевер -------------------------------------------------------------------------------------
+
+
+def press_desk():
+    v = {}
+    legs(v, 1, 14, 4, 11, 7, 'd')
+    box(v, 0, 15, 7, 7, 3, 12, 'w')
+    box(v, 1, 14, 8, 8, 4, 11, 'p')  # the cloth and its edge
+    for x in range(1, 15):
+        v[(x, 8, 11)] = v[(x, 8, 4)] = 'P'
+    for z in range(4, 12):
+        v[(1, 8, z)] = v[(14, 8, z)] = 'P'
+    box(v, 2, 7, 9, 9, 5, 10, 'w')  # the press: two boards, blotting paper between, four screws
+    box(v, 2, 7, 10, 11, 5, 10, 'e')
+    box(v, 2, 7, 12, 12, 5, 10, 'w')
+    for x in (2, 7):
+        for z in (5, 10):
+            box(v, x, x, 9, 14, z, z, 'm')
+    v[(8, 10, 7)] = v[(8, 10, 8)] = v[(8, 11, 8)] = 'g'  # a leaf that would not fit
+    box(v, 9, 13, 9, 9, 6, 10, 'e')  # the last sheet: a blade of grass and an empty label
+    for z in (7, 8, 9):
+        v[(11, 9, z)] = 'g'
+    v[(10, 9, 7)] = v[(12, 9, 8)] = 'g'
+    box(v, 12, 13, 9, 11, 4, 5, 'c')  # a jar with a sprig
+    box(v, 12, 12, 12, 14, 4, 4, 'g')
+    v[(13, 13, 4)] = v[(11, 14, 4)] = v[(12, 15, 5)] = 'g'
+    return v
+
+
+def leaf_frame():
+    v = {}
+    box(v, 0, 8, 0, 0, 0, 2, 'w')
+    box(v, 0, 8, 1, 10, 1, 1, 'w')
+    box(v, 1, 7, 2, 9, 1, 1, 'e')
+    box(v, 4, 4, 1, 4, 0, 0, 'w')  # the prop behind
+    for y, r in ((3, 1), (4, 2), (5, 1), (6, 2), (7, 1), (8, 0)):  # a lobed leaf
+        box(v, 4 - r, 4 + r, y, y, 1, 1, 'p')
+    box(v, 4, 4, 2, 7, 1, 1, 'P')  # its stalk and midrib
+    return v
+
+
+def blank_label():
+    v = {}
+    for x in range(0, 6):
+        for z in range(2, 11):
+            if z == 2 and x in (0, 5):
+                continue
+            v[(x, 0, z)] = 'e'
+    for z in (6, 8):  # ruled, and never written on
+        box(v, 1, 4, 0, 0, z, z, 'b')
+    v[(2, 0, 3)] = v[(3, 0, 3)] = 'n'  # the eyelet and its string
+    v[(3, 0, 1)] = v[(4, 0, 0)] = v[(5, 0, 0)] = v[(2, 0, 2)] = 'r'
+    v[(3, 0, 2)] = 'r'
+    return v
+
+
+
+# --- part II: pugovka ------------------------------------------------------------
+
+# --- Пуговка ------------------------------------------------------------------------------------
+
+
+def dress_form():
+    v = {}
+    disc(v, 8, 8, 0, 3.4, 'd')  # the stand
+    box(v, 7, 8, 1, 2, 7, 8, 'd')
+    for y in range(2, 9):  # the skirt: wide at the hem, gathered at the waist
+        disc(v, 8, 8, y, 6.4 - (y - 2) * 0.6, 'P' if y == 2 else 'p')
+    for k in range(8):  # folds
+        a = k / 8 * math.tau
+        for y in range(3, 7):
+            r = 6.4 - (y - 2) * 0.6 - 0.4
+            v[(int(8 + math.cos(a) * r), y, int(8 + math.sin(a) * r))] = 'P'
+    disc(v, 8, 8, 9, 2.6, 's')  # a silver sash
+    for y in range(10, 13):
+        disc(v, 8, 8, y, 2.6 + (y - 10) * 0.4, 'p')
+    box(v, 4, 11, 12, 12, 7, 8, 'p')  # the shoulders
+    box(v, 11, 12, 10, 12, 7, 8, 'p')  # one sleeve is sewn in
+    box(v, 3, 3, 11, 12, 7, 8, 'e')  # the other is only tacked
+    box(v, 7, 8, 13, 14, 7, 8, 'w')  # the neck and its knob
+    disc(v, 8, 8, 15, 1.5, 'd')
+    v[(7, 11, 10)] = v[(7, 10, 10)] = 's'  # buttons; the top one is still in her pocket
+    for x, y, z in ((5, 13, 7), (5, 13, 8), (5, 13, 9), (5, 12, 10), (5, 11, 10), (5, 12, 5), (5, 11, 5)):  # the tape measure over a shoulder
+        v[(x, y, z)] = 'y'
+    return v
+
+
+def pin_cushion():
+    v = {}
+    disc(v, 4, 4, 0, 2.6, 'w')
+    ball(v, 4, 3.4, 4, 3.6, 'p', 0.7)
+    for i in range(0, 8):  # the stitches that part it like a tomato
+        for x, z in ((i, i), (i, 7 - i)):
+            ys = [y for (a, y, b) in v if a == x and b == z and y > 0]
+            if ys:
+                v[(x, max(ys), z)] = 'P'
+    for x, z, h, c in ((3, 2, 2, 'r'), (5, 3, 3, 'y'), (2, 4, 3, 'e'), (4, 5, 2, 'r')):  # pins
+        top = max(y for (a, y, b) in v if a == x and b == z)
+        box(v, x, x, top + 1, top + h, z, z, 'm')
+        v[(x, top + h + 1, z)] = c
+    return v
+
+
+def spare_button():
+    v = {}
+    disc(v, 4, 4, 0, 3.6, 'b')
+    disc(v, 4, 4, 1, 3.6, 'b')
+    disc(v, 4, 4, 1, 2.6, 'e')
+    v[(3, 1, 3)] = v[(4, 1, 4)] = 'n'
+    for x, y, z in ((5, 1, 5), (6, 1, 6), (7, 0, 7), (8, 0, 7), (8, 0, 6)):  # the thread it was held by
+        v[(x, y, z)] = 't'
+    return v
+
+
+
+# --- part II: ryabinka ------------------------------------------------------------
+
+# Stage 37 · Рябинка: fragment for tools/models/stories.py (helpers box, disc, ball, legs, lantern, math).
+
+
+def trail_camp():
+    v = {}
+    # four poles: the front ones (z = 13) are taller, so the cloth runs down to the back
+    for x in (1, 14):
+        box(v, x, x, 0, 7, 2, 2, 'd')
+        box(v, x, x, 0, 11, 13, 13, 'd')
+    for z in range(1, 15):
+        y = 8 + round((z - 1) * 4 / 13)
+        for x in range(0, 16):
+            v[(x, y, z)] = 'p' if (x // 2) % 2 else 'P'
+    for x in range(0, 16):  # a scalloped front edge
+        if (x // 2) % 2:
+            v[(x, 11, 14)] = 'p'
+    # the flag that is seen from below
+    box(v, 14, 14, 12, 15, 13, 13, 'd')
+    box(v, 10, 13, 13, 15, 13, 13, 'r')
+    v[(10, 14, 13)] = 'e'
+    # a log to sit on, with the old map unfolded on it
+    box(v, 2, 8, 0, 2, 5, 7, 'w')
+    box(v, 2, 2, 0, 2, 5, 7, 'd')
+    box(v, 8, 8, 0, 2, 5, 7, 'd')
+    box(v, 3, 7, 3, 3, 5, 7, 'e')
+    for x, z in ((3, 7), (4, 6), (6, 6), (7, 5)):
+        v[(x, 3, z)] = 'r'
+    # the backpack, always packed
+    box(v, 11, 13, 0, 4, 5, 7, 'g')
+    box(v, 11, 13, 5, 5, 5, 6, 'g')
+    box(v, 11, 13, 2, 3, 8, 8, 'g')
+    v[(12, 4, 8)] = 'e'
+    # the kettle on three stones
+    for x, z in ((4, 10), (7, 10), (5, 12)):
+        v[(x, 0, z)] = 'n'
+    box(v, 5, 6, 1, 2, 10, 11, 'n')
+    v[(7, 2, 11)] = v[(5, 3, 10)] = v[(6, 3, 11)] = 'n'
+    return v
+
+
+def trail_marker():
+    v = {}
+    disc(v, 4.5, 2.5, 0, 2.4, 's')
+    box(v, 4, 5, 0, 10, 2, 3, 'w')
+    box(v, 4, 5, 10, 10, 2, 3, 'P')
+    box(v, 1, 7, 6, 8, 3, 3, 'p')  # the arrow board
+    v[(8, 7, 3)] = v[(9, 7, 3)] = v[(8, 6, 3)] = v[(8, 8, 3)] = 'p'
+    box(v, 0, 0, 6, 8, 3, 3, 'P')
+    v[(1, 7, 3)] = 'P'
+    return v
+
+
+def map_corner():
+    v = {}
+    for x in range(0, 8):  # torn off along the diagonal
+        for z in range(0, 8):
+            if x + z <= 8 + (x % 2):
+                v[(x, 0, z)] = 'e'
+    for i in range(0, 8):  # the frame of the map, on its two whole sides
+        v[(i, 0, 0)] = v[(0, 0, i)] = 'n'
+    v[(2, 0, 6)] = v[(3, 0, 5)] = 'r'  # where the dotted line stops
+    v[(1, 1, 1)] = 'e'  # a dog-ear
+    return v
+
+
+
+# --- part II: zefirka ------------------------------------------------------------
+
+# Stage 37 · Зефирка: fragment for tools/models/stories.py (helpers box, disc, ball, legs, lantern, math).
+
+
+def party_table():
+    v = {}
+    legs(v, 1, 14, 5, 12, 7, 'd')
+    box(v, 0, 15, 7, 7, 4, 13, 'w')
+    box(v, 0, 15, 8, 8, 4, 13, 'p')
+    for x in range(0, 16):  # the cloth hangs in scallops at the front
+        v[(x, 7, 14)] = 'P' if (x // 2) % 2 else 'p'
+        if (x // 2) % 2:
+            v[(x, 6, 14)] = 'P'
+    # the cake: two tiers, pink icing, berries, one candle
+    disc(v, 8, 9, 9, 3.6, 'c')
+    disc(v, 8, 9, 10, 3.6, 'c')
+    disc(v, 8, 9, 11, 3.6, 'k')
+    disc(v, 8, 9, 12, 2.4, 'c')
+    disc(v, 8, 9, 13, 2.4, 'k')
+    for x, z in ((5, 9), (10, 8), (8, 6), (7, 11)):
+        v[(x, 12, z)] = 'r'
+    v[(7, 14, 8)] = 'k'
+    v[(7, 15, 8)] = 'y'
+    # two cups; the place at the head of the table is free
+    box(v, 2, 3, 9, 10, 10, 11, 'c')
+    box(v, 12, 13, 9, 10, 10, 11, 'c')
+    # bunting between two poles at the back
+    for x in (0, 15):
+        box(v, x, x, 0, 15, 2, 2, 'd')
+    for x in range(1, 15):
+        y = 15 - round(3 * (1 - ((x - 7.5) / 7.5) ** 2))
+        v[(x, y, 2)] = 'd'
+        if x % 2:
+            v[(x, y - 1, 2)] = v[(x, y - 2, 2)] = ('p', 'k', 'y')[(x // 2) % 3]
+    return v
+
+
+def date_calendar():
+    v = {}
+    box(v, 0, 7, 0, 0, 0, 4, 'P')
+    box(v, 0, 7, 1, 9, 1, 1, 'P')
+    box(v, 0, 7, 1, 7, 2, 2, 'e')
+    box(v, 0, 7, 8, 9, 2, 2, 'p')
+    v[(2, 10, 1)] = v[(5, 10, 1)] = 'm'
+    for x, y in ((1, 6), (3, 6), (6, 5), (2, 4), (4, 2), (6, 2)):  # ordinary days
+        v[(x, y, 2)] = 'n'
+    v[(4, 4, 2)] = v[(5, 4, 2)] = v[(4, 5, 2)] = v[(5, 5, 2)] = 'p'  # a circled one
+    v[(1, 2, 2)] = 'r'
+    return v
+
+
+def birthday_candle():
+    v = {}
+    for x in range(0, 7):  # lies on its side, twisted pink and white
+        for y in range(0, 2):
+            for z in range(0, 2):
+                v[(x, y, z)] = 'k' if (x + y + z) % 2 else 'c'
+    box(v, 7, 7, 0, 1, 0, 1, 'y')
+    v[(8, 1, 1)] = 'n'
+    return v
+
+
+
+# --- part II: klyaksa ------------------------------------------------------------
+
+# Клякса: the wall over the sea, her paint jars, the rag with the very first blot.
+# Fragment for tools/models/stories.py (uses its helpers box, disc and math).
+
+
+def mural_wall():
+    v = {}
+    box(v, 0, 15, 0, 1, 5, 9, 'S')  # a plinth of darker stones
+    for x in range(16):  # the wall itself, its top worn uneven
+        h = 11 + (1 if x % 5 in (1, 2) else 0) + (1 if 7 <= x <= 9 else 0)
+        box(v, x, x, 2, h, 6, 8, 's')
+        if x % 5 == 1 or x == 8:
+            box(v, x, x, h, h, 6, 7, 'g')  # moss
+    for x in range(16):  # the line, from edge to edge
+        y = 6 + round(1.5 * math.sin(x / 15 * math.tau))
+        v[(x, y, 8)] = v[(x, y + 1, 8)] = 'p'
+    # what the whole island adds: a sun, a fish, a paw, a bird
+    for x, y in ((12, 8), (11, 9), (12, 9), (13, 9), (12, 10)):
+        v[(x, y, 8)] = 'P'
+    for x, y in ((1, 3), (2, 3), (3, 3), (4, 3), (2, 4), (3, 4), (2, 2), (3, 2), (5, 2), (5, 4)):
+        v[(x, y, 8)] = 'P'
+    box(v, 7, 8, 10, 11, 8, 8, 'P')
+    for x, y in ((12, 3), (13, 2), (14, 3)):
+        v[(x, y, 8)] = 'P'
+    # a bucket and a brush at its foot
+    box(v, 11, 13, 0, 2, 10, 12, 'm')
+    box(v, 11, 13, 2, 2, 11, 11, 'y')
+    v[(12, 2, 10)] = v[(12, 2, 12)] = 'y'
+    box(v, 5, 8, 0, 0, 11, 11, 'w')
+    v[(4, 0, 11)] = 'y'
+    return v
+
+
+def paint_jars():
+    v = {}
+    box(v, 0, 8, 0, 0, 0, 4, 'w')
+    box(v, 0, 2, 1, 3, 1, 3, 'p')  # a short jar, open
+    box(v, 0, 2, 4, 4, 1, 3, 'c')
+    v[(1, 4, 2)] = 'p'
+    box(v, 3, 5, 1, 4, 1, 3, 'P')  # a tall one
+    box(v, 3, 5, 5, 5, 1, 3, 'c')
+    v[(4, 5, 2)] = 'P'
+    box(v, 6, 8, 1, 2, 1, 3, 'e')  # white, with the brush in it
+    box(v, 6, 8, 3, 3, 1, 3, 'c')
+    box(v, 7, 7, 3, 6, 2, 2, 'w')
+    v[(7, 7, 2)] = 'n'
+    v[(4, 0, 4)] = v[(5, 0, 4)] = 'P'  # and a blot, of course
+    v[(1, 0, 0)] = 'p'
+    return v
+
+
+def first_blot():
+    v = {}
+    for x in range(0, 8):
+        for z in range(0, 7):
+            if (x, z) in ((0, 0), (7, 6)):
+                continue
+            v[(x, 0, z)] = 'r' if z == 1 else 'e'
+    disc(v, 3.5, 3.5, 1, 2.1, 'b')
+    v[(3, 1, 3)] = v[(4, 1, 3)] = 'n'
+    v[(6, 1, 1)] = v[(1, 1, 5)] = v[(6, 1, 4)] = 'b'
+    return v
+
+
+
+# --- part II: tuchka ------------------------------------------------------------
+
+# Тучка: the bench under the lighthouse umbrella, her rain gauge, the last match from the lighthouse.
+# Fragment for tools/models/stories.py (uses its helpers box, disc, legs and math).
+
+
+def umbrella_bench():
+    v = {}
+    legs(v, 2, 13, 8, 11, 4, 'd')
+    box(v, 2, 13, 4, 4, 8, 11, 'w')
+    for y in (6, 8):  # the back
+        box(v, 2, 13, y, y, 8, 8, 'w')
+    for x in (2, 13):
+        box(v, x, x, 5, 8, 8, 8, 'd')
+    box(v, 10, 12, 5, 5, 9, 11, 'p')  # a folded blanket for whoever sits at the edge
+    box(v, 8, 8, 0, 14, 6, 6, 'm')
+    rings = ((11, 6.6), (12, 5.4), (13, 4.0), (14, 2.4), (15, 1.0))
+    for i, (y, r) in enumerate(rings):  # the umbrella, gore by gore
+        inner = rings[i + 1][1] - 1 if i + 1 < len(rings) else 0
+        for x in range(1, 15):
+            for z in range(0, 14):
+                q = (x + 0.5 - 8) ** 2 + (z + 0.5 - 6.5) ** 2
+                if inner * inner <= q <= r * r:
+                    k = int((math.atan2(z + 0.5 - 6.5, x + 0.5 - 8) + math.pi) / math.tau * 8) % 8
+                    v[(x, y, z)] = 'p' if k % 2 else 'P'
+    # the garden, three pots of it so far
+    for x, z, h in ((0, 9, 2), (14, 9, 3), (14, 12, 1)):
+        box(v, x, x + 1, 0, 1, z, z + 1, 't')
+        box(v, x, x + 1, 2, 1 + h, z, z + 1, 'g')
+        v[(x, 2 + h, z + 1)] = 'f'
+    return v
+
+
+def rain_gauge():
+    v = {}
+    disc(v, 3, 3, 0, 2.6, 'w')
+    box(v, 2, 3, 1, 3, 2, 3, 'b')  # what the sky gave today
+    box(v, 2, 3, 4, 8, 2, 3, 'p')
+    disc(v, 3, 3, 9, 1.8, 'p')
+    disc(v, 3, 3, 10, 2.6, 'p')
+    box(v, 4, 4, 1, 8, 2, 3, 'e')  # the scale
+    for y in (2, 4, 6):
+        v[(4, y, 3)] = 'n'
+    box(v, 3, 3, 1, 8, 1, 1, 'w')
+    return v
+
+
+def lighthouse_match():
+    v = {}
+    box(v, 0, 5, 0, 1, 0, 8, 'b')  # the box it came from
+    for x in (0, 5):
+        box(v, x, x, 0, 1, 0, 8, 'n')
+    box(v, 2, 3, 1, 1, 3, 6, 'e')  # a little lighthouse on the label
+    box(v, 2, 3, 1, 1, 2, 2, 'r')
+    for i, (x, z) in enumerate(((4, 0), (4, 1), (3, 2), (3, 3), (2, 4), (2, 5), (1, 6), (1, 7))):
+        v[(x, 2, z)] = 'r' if i == 0 else 'w'
+    return v
+
+
 def model(mid, v, palette):
     return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'round': ROUND, 'layers': layers(v)}
 
@@ -449,6 +945,35 @@ models = [
     model('pocket_clock', pocket_clock(), {'m': '#c8ccd4', 'e': '#fffaf0', 'n': '#2a2a32', 'r': '#c8504a'}),
     model('last_page', last_page(), {'e': '#fff6e0', 'n': '#2a2a4a'}),
 ]
+
+# part II (stage 37): (id, function, palette)
+PART_TWO = [
+    ("lost_shelf", lost_shelf, {'d': '#8f5e3c', 'p': '#c4ae88', 'P': '#a48e68', 'n': '#4a4450', 'y': '#e8b84a', 'b': '#5a8ad0', 'e': '#fffaf0', 'r': '#d8483e'}),
+    ("found_bell", found_bell, {'w': '#c99560', 'p': '#e2b24c', 'P': '#b8862e', 'e': '#fffaf0', 'r': '#d8483e'}),
+    ("odd_mitten", odd_mitten, {'r': '#d8483e', 'e': '#fff6e4'}),
+    ("gazebo", gazebo, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#cdb892', 'P': '#ad9872', 'y': '#e8b84a', 'm': '#8a6a3a', 'l': '#ffd27a'}),
+    ("nail_jar", nail_jar, {'p': '#aeb8c4', 'P': '#8a94a2', 'n': '#3a3a44', 'e': '#fffaf0', 'm': '#c8ccd4'}),
+    ("first_nail", first_nail, {'w': '#c99560', 'd': '#a87848', 'm': '#aab0ba', 'r': '#d8483e'}),
+    ('press_desk', press_desk, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#c8b890', 'P': '#a89870', 'e': '#fff6e0', 'm': '#a8843a', 'g': '#6a9a4a', 'c': '#cfe6ea'}),
+    ('leaf_frame', leaf_frame, {'w': '#c99560', 'e': '#fff6e0', 'p': '#c98a3a', 'P': '#9a6424'}),
+    ('blank_label', blank_label, {'e': '#fff6e0', 'b': '#b8cce0', 'n': '#a8843a', 'r': '#c8743a'}),
+    ('dress_form', dress_form, {'d': '#8f5e3c', 'w': '#e8d8bc', 'p': '#c4ccd8', 'P': '#a8b2c2', 's': '#e4e8f0', 'e': '#fffaf0', 'y': '#f2c84e'}),
+    ('pin_cushion', pin_cushion, {'w': '#c99560', 'p': '#e88aa0', 'P': '#c86a84', 'm': '#c8ccd4', 'r': '#c8504a', 'y': '#f2c84e', 'e': '#fffaf0'}),
+    ('spare_button', spare_button, {'b': '#7ab0ec', 'e': '#f4f8ff', 'n': '#5a6a8a', 't': '#e4e8f0'}),
+    ("trail_camp", trail_camp, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#c8b88c', 'P': '#a8986c', 'r': '#d8503a', 'e': '#fff6e0', 'g': '#6a8a5a', 'n': '#4a4a54'}),
+    ("trail_marker", trail_marker, {'w': '#c99560', 's': '#a8a8a0', 'p': '#d8503a', 'P': '#b03c2a'}),
+    ("map_corner", map_corner, {'e': '#fff2d8', 'n': '#8a7a5a', 'r': '#d8503a'}),
+    ("party_table", party_table, {'d': '#8f5e3c', 'w': '#c99560', 'p': '#f4ecdc', 'P': '#d8ccb4', 'c': '#fffaf0', 'k': '#f4a0b8', 'y': '#f2c14e', 'r': '#c8403a'}),
+    ("date_calendar", date_calendar, {'p': '#8ed0b4', 'P': '#6eb496', 'e': '#fffaf0', 'n': '#c8c0b0', 'r': '#e8645a', 'm': '#a8b0bc'}),
+    ("birthday_candle", birthday_candle, {'k': '#f4a0b8', 'c': '#fffaf0', 'y': '#f2c14e', 'n': '#5a4a3a'}),
+    ('mural_wall', mural_wall, {'s': '#a6acb4', 'S': '#868c96', 'g': '#7a9a5a', 'p': '#b6bcc4', 'P': '#a6acb4', 'm': '#8a929e', 'y': '#f2c14e', 'w': '#c99560'}),
+    ('paint_jars', paint_jars, {'w': '#c99560', 'c': '#e8f4f4', 'p': '#f08a4a', 'P': '#e85a7a', 'e': '#fff6e4', 'n': '#4a3a32'}),
+    ('first_blot', first_blot, {'e': '#f4ecd8', 'r': '#d87a6a', 'b': '#3a6ac0', 'n': '#2a4a9a'}),
+    ('umbrella_bench', umbrella_bench, {'w': '#c99560', 'd': '#8f5e3c', 'm': '#8a8f9c', 'p': '#d4d8e0', 'P': '#aab0be', 't': '#c8744a', 'g': '#6aa86a', 'f': '#f2a0b8'}),
+    ('rain_gauge', rain_gauge, {'w': '#c99560', 'p': '#cfe8ee', 'b': '#6aa8e0', 'e': '#fff6e4', 'n': '#4a4a5a'}),
+    ('lighthouse_match', lighthouse_match, {'b': '#3a5a8a', 'n': '#5a4636', 'e': '#fff6e4', 'r': '#c8403a', 'w': '#e8cf9a'}),
+]
+models += [model(mid, f(), palette) for mid, f, palette in PART_TWO]
 
 
 def dump(ms):

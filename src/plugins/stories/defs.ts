@@ -59,6 +59,49 @@ export interface ArcDef extends RegistryEntry {
   endings: Record<Ending, EndingDef>
 }
 
+/** A story of two neighbours: one chapter, open once both their own stories are over, however those ended. */
+export interface CrossDef extends RegistryEntry {
+  host: string
+  guest: string
+  /** Arcs that must be over. */
+  needs: string[]
+  order: number
+  title: string
+  about: string
+  /** Afterwards the guest spends these hours at the host's place ([from, to)). */
+  hours: [number, number]
+  chapter: Omit<ChapterDef, 'arc' | 'order'>
+}
+
+/** A recipe for a thing they need: asked for in their story, apart from the day's lucky roll (which may tell it for nothing). */
+export interface ExchangeDef extends RegistryEntry {
+  villager: string
+  recipe: string
+  /** An item id or a `#tag`. */
+  wants: string
+  count: number
+  /** Open once this many chapters of their story are done. */
+  after: number
+  /** The button: «Обменять комод на чертёж колокольчика». */
+  offer: string
+  need: string
+  thanks: string
+}
+
+/** A story as the plugin tells it: a neighbour's own arc, or a story of two (`guest`). */
+export type Tale = ArcDef | CrossTale
+export interface CrossTale extends RegistryEntry {
+  /** Who tells it (the host). */
+  villager: string
+  guest: string
+  needs: string[]
+  order: number
+  title: string
+  about: string
+  hours: [number, number]
+}
+export const isArc = (t: Tale): t is ArcDef => !('guest' in t)
+
 export interface Cell {
   x: number
   y: number
@@ -66,6 +109,7 @@ export interface Cell {
 }
 
 export interface Saved {
+  /** By story id: the neighbours' own arcs and the stories of two. */
   arcs: Record<string, ArcState>
   /** Where each story's place stands (its left cell). */
   spots: Record<string, Cell>
