@@ -13,4 +13,8 @@ describe('drops under the crowns', () => {
     expect(dripRate(1, 0.1, 1, 0.5)).toBeCloseTo(0.25)
     expect(dripRate(1, 0, 0, 0.5)).toBe(0)
   })
+  it('fewer onto fresh snow, none once it lies thick', () => {
+    expect(dripRate(1, 0, 1, 0.5, 0.5)).toBeCloseTo(0.25)
+    expect(dripRate(1, 0, 1, 0.5, 1)).toBe(0)
+  })
 })

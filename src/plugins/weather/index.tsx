@@ -459,7 +459,7 @@ export default definePlugin({
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out
         api.render.setCover(cover)
-        fx.update(dt, look, out, ground.wetShade)
+        fx.update(dt, look, out, ground.wetShade, ground.snow)
       },
     })
     api.config.onChange(() => (checkIn = 0))
@@ -525,9 +525,12 @@ export default definePlugin({
       run: ([id, arg]) => {
         if (id === 'dried') {
           const h = Number(arg)
-          if (arg !== 'off' && !(h >= 0)) throw new Error('weather dried <часы | off>')
+          if (arg !== 'off' && !(h >= 0 && h <= DRIED_MOST)) throw new Error('weather dried <часы | off>')
           dried = arg === 'off' ? null : h
-        } else if (id === 'auto') cfg.force = ''
+        } else if (id === 'auto') {
+          cfg.force = ''
+          dried = null
+        }
         else if (id) {
           dried = null
           const full = id.includes(':') ? id : `weather:${id}`
@@ -545,8 +548,9 @@ export default definePlugin({
   },
 })
 
-/** Hours of plain rain before `weather dried` starts counting. */
+/** Hours of plain rain before `weather dried` starts counting, and the most hours it counts. */
 const DOWNPOUR = 3
+const DRIED_MOST = 96
 
 /** The hiss of rain outdoors (Hz, the band its noise is filtered to). */
 const RAIN_HISS = 1700
@@ -607,8 +611,8 @@ class Precipitation {
     })
   }
 
-  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is. */
-  update(dt: number, look: Look, out: number, wetShade: number): void {
+  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is, `snow` — how much fresh snow lies. */
+  update(dt: number, look: Look, out: number, wetShade: number, snow: number): void {
     this.time += dt
     const c = this.api.render.camera.target
     const r = this.cfg.radius
@@ -635,7 +639,7 @@ class Precipitation {
     // drops burst on the ground all round, a few kick up more
     this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
     if ((this.shelterIn -= dt) <= 0) this.shade()
-    this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree), c)
+    this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree, snow), c)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
       this.splashIn = 0.06 / rain
@@ -649,10 +653,14 @@ class Precipitation {
   /** Draw the shelter of the crowns again if trees came, went or the island changed (looked at now and then). */
   private shade(): void {
     this.shelterIn = SHELTER_EVERY
+    // (the map is the island's: in a room or on an islet it is kept as it was)
+    if (this.api.interiors.current !== null) return
     const { sizeX, sizeZ } = this.api.world
+    if (!sizeX || !sizeZ) return
     let count = 0
     let sum = 0
     for (const e of this.api.entities.world.with(...DRIPPERS)) {
+      if (e.tree.stage < GROWN) continue
       count++
       sum += e.transform.x * 31 + e.transform.z * 17
     }
@@ -661,7 +669,7 @@ class Precipitation {
     this.shelterOf = of
     if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
     else this.shelter.data.fill(0)
-    for (const e of this.api.entities.world.with(...DRIPPERS)) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
+    for (const e of this.api.entities.world.with(...DRIPPERS)) if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
     this.api.render.setShelter(this.shelter)
     this.api.render.shelterChanged()
   }
@@ -678,7 +686,7 @@ class Precipitation {
       this.dripping.length = 0
       for (const e of this.api.entities.world.with(...DRIPPERS)) {
         const t = e.transform
-        if (Math.abs(t.x - c.x) <= d.range && Math.abs(t.z - c.z) <= d.range) this.dripping.push(t.x, t.z)
+        if (e.tree.stage >= GROWN && Math.abs(t.x - c.x) <= d.range && Math.abs(t.z - c.z) <= d.range) this.dripping.push(t.x, t.z)
       }
     }
     const trees = this.dripping.length / 2
@@ -692,6 +700,9 @@ class Precipitation {
     }
   }
 }
+
+/** The growth stage from which a tree has a crown (younger ones neither shelter nor drip). */
+const GROWN = 2
 
 /** Seconds between looks at whether the trees changed. */
 const SHELTER_EVERY = 2
