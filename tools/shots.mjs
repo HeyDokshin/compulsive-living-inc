@@ -659,6 +659,21 @@ try {
     // (the second step: the seam at the museum's walls and its eaves dripping, close)
     await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
     await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
+    // how things answer the light: glaze, glass, wicker and cloth side by side in the afternoon sun
+    if (want('materials-row')) {
+      await page.evaluate(({ x, z }) => {
+        const g = globalThis.game
+        globalThis.__row = ['vase', 'bottle', 'basket', 'cushion'].map((id, i) => {
+          const at = { x: x + (i - 1.5) * 0.95 + 0.4, z: z + 0.9 - (i - 1.5) * 0.35 }
+          return g.entities.spawn({
+            transform: { ...at, y: g.world.surfaceY(Math.floor(at.x), Math.floor(at.z)), rotY: 0.5 },
+            model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+          })
+        })
+      }, spots.stage)
+      await snap('materials-row', { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
+      await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
+    }
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
       const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }

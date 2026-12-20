@@ -1,5 +1,6 @@
 import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Texture } from 'three'
 import { fabricUniforms } from './fabric'
+import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
 import { WIND_DELAY } from './wind'
 
@@ -38,7 +39,7 @@ uniform float uRim;
 uniform float uRimBack;
 uniform float uSheen;
 uniform float uBump;
-`
+${SHEEN_GLSL}`
 
 /** The sun as it reaches this point, shadow included (none: no light, pointing up). Sets `sunDir`, `sunCol`. */
 const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
@@ -136,14 +137,15 @@ const RIM = `
     outgoingLight += sssTint * sunCol * (wrap * 0.28);
     outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.28) * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + velvet * 0.14);
     // crisp specular highlight on leather boots, raincoats, glasses, brass buttons & wet noses
+    // (glaze and glass: the same, with a clean-edged spark on top — \`sheen.ts\`)
     if (glossVal > 0.02) {
       vec3 hv = normalize(sunDir + rimV);
       float ndh = max(0.0, dot(normal, hv));
-      float shininess = mix(18.0, 96.0, glossVal * glossVal);
-      float spec = pow(ndh, shininess) * smoothstep(-0.05, 0.2, ndl) * glossVal;
-      float fres = pow(1.0 - ndv, 4.0) * glossVal * 0.16;
-      outgoingLight += sunCol * (spec * (0.25 + 0.85 * glossVal)) + vec3(fres);
+      float fres = pow(1.0 - ndv, 4.0) * glossVal * (0.16 + 0.2 * sheenGlaze(glossVal));
+      outgoingLight += sunCol * sheenHighlight(glossVal, ndh, ndl) + vec3(fres);
     }
+    // cloth: no highlight, a wide soft nap towards its edges where the sun reaches
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.35) * sunCol * sheenFuzz(glossVal, ndv, ndl);
   }
 `
 

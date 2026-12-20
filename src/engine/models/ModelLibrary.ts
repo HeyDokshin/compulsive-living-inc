@@ -874,6 +874,7 @@ export class ModelLibrary {
           always: true,
         }
         this.setFabric(geo, [pic.main, pic.main, pic.main, pic.main], model, { ...def, fabric })
+        geo.setAttribute('gloss', new Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(PLAIN_GLOSS), 1))
         this.geometries.set(key, geo)
       }
     }
@@ -1067,7 +1068,17 @@ function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
 export { surfaceFor } from './thingMesh'
 
 /** Per vertex, how much it lights up at dusk (the model's `glow`); nothing when none does. */
+/** The gloss of a part nobody marked. */
+const PLAIN_GLOSS = 0.12
+
+/** How each vertex answers the light: its palette character's `gloss` (unmarked: a plain matte thing), then its `glow`. */
 function setGlow(geo: BufferGeometry, colorIndex: ArrayLike<number>, def: ModelDef): void {
+  if (!geo.getAttribute('gloss')) {
+    const chars = Object.keys(def.palette)
+    const gloss = new Float32Array(colorIndex.length)
+    for (let i = 0; i < colorIndex.length; i++) gloss[i] = def.gloss?.[chars[colorIndex[i]! - 1] ?? ''] ?? PLAIN_GLOSS
+    geo.setAttribute('gloss', new Float32BufferAttribute(gloss, 1))
+  }
   const g = def.glow
   if (!g) return
   const chars = Object.keys(def.palette)
