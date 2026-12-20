@@ -71,6 +71,7 @@ export class ModelLibrary {
     rimBack: 0.35,
     sheen: 0.35,
     bump: 0.6,
+    shade: 0.3,
   }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
@@ -531,6 +532,7 @@ export class ModelLibrary {
     plushUniforms.uRimBack.value = l.rimBack
     plushUniforms.uSheen.value = l.sheen
     plushUniforms.uBump.value = l.bump
+    plushUniforms.uShade.value = l.shade
     // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     fabricUniforms.uMatFade.value = near
@@ -966,6 +968,8 @@ export interface CharacterLook {
   rimBack: number
   sheen: number
   bump: number
+  /** How deep the shade is on the far side and under a figure's own shadow. */
+  shade: number
 }
 
 const smoothstep = (a: number, b: number, v: number) => {

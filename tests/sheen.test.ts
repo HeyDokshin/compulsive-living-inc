@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clothShare, fuzz, glazeShare, highlight, SHEEN_GLSL } from '../src/engine/render/sheen'
+import { clothShare, fuzz, glazeShare, highlight, SHEEN_GLSL, formShade } from '../src/engine/render/sheen'
 
 const CLOTH = 0
 const WOOD = 0.4
@@ -42,8 +42,30 @@ describe('how a thing answers the light', () => {
     }
   })
 
+  it('shades the side turned from the sun, and what the figure shadows on itself, by the same amount', () => {
+    const DAY = 1
+    // facing the sun, in its light: untouched
+    expect(formShade(1, 1, DAY, 0.3)).toBe(1)
+    // turned away: darker by the whole strength
+    expect(formShade(-0.6, 1, DAY, 0.3)).toBeCloseTo(0.7)
+    // facing the sun under the shadow of its own head: as dark as the far side
+    expect(formShade(1, 0, DAY, 0.3)).toBeCloseTo(0.7)
+    // across the terminator it goes over smoothly
+    const mid = formShade(0.15, 1, DAY, 0.3)
+    expect(mid).toBeGreaterThan(0.7)
+    expect(mid).toBeLessThan(1)
+  })
+
+  it('shades less under a weak sun and not at all without one', () => {
+    expect(formShade(-0.6, 1, 0, 0.3)).toBe(1)
+    expect(formShade(-0.6, 1, 0.4, 0.3)).toBeCloseTo(1 - 0.3 * 0.4)
+    // (a sun brighter than full shades no deeper)
+    expect(formShade(-0.6, 1, 2.5, 0.3)).toBeCloseTo(0.7)
+  })
+
   it('the shader has the same numbers', () => {
     expect(SHEEN_GLSL).toContain('float sheenHighlight(float gloss, float ndh, float ndl)')
+    expect(SHEEN_GLSL).toContain('float sheenForm(float ndl, float shadow, float sun, float strength)')
     expect(SHEEN_GLSL).not.toMatch(/[^.\d]\d+[,)]/) // no bare ints where floats are meant
   })
 })

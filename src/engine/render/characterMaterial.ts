@@ -32,6 +32,8 @@ export const plushUniforms = {
   uSheen: { value: 0.35 },
   /** Relief of the weave (knit, denim…) close up. */
   uBump: { value: 0.6 },
+  /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
+  uShade: { value: 0.3 },
 }
 
 const PLUSH_DECLS = `
@@ -39,6 +41,7 @@ uniform float uRim;
 uniform float uRimBack;
 uniform float uSheen;
 uniform float uBump;
+uniform float uShade;
 ${SHEEN_GLSL}`
 
 /** The sun as it reaches this point, shadow included (none: no light, pointing up). Sets `sunDir`, `sunCol`. */
@@ -117,6 +120,7 @@ const FACE_SAMPLE = `
  * Tactile plush, velvet, subsurface warm scatter, crease AO & per-zone specular highlight:
  * - soft Charlie-style grazing fuzz rim + backlit sunlit halo (felt/wool silhouette);
  * - warm peach subsurface wrap across the terminator so dolls/muzzles never look cold grey;
+ * - deeper shade on the side turned from the sun and under the figure's own shadow, so its form reads;
  * - subtle screen-space curvature crease shade in folds, collars, pockets & boot soles;
  * - GGX-lite specular driven by per-vertex `vGloss` (matte wool vs semi-gloss leather vs glossy rubber/metal/nose).
  */
@@ -132,6 +136,8 @@ const RIM = `
     // subtle crease darkening in sharp folds (lapels, cuffs, pockets, boot welts)
     float curv = clamp(length(fwidth(normal)) * 1.35, 0.0, 0.22);
     outgoingLight *= 1.0 - curv * 0.55;
+    // the far side and what the figure shadows on itself lie in deeper shade (\`sheen.ts\`)
+    outgoingLight *= sheenFormOf(ndl, sunCol, sunFull, uShade);
     // warm subsurface bounce + grazing felt fuzz
     vec3 sssTint = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.94, 0.86) + vec3(0.05, 0.015, 0.01), 0.55 * (1.0 - glossVal));
     outgoingLight += sssTint * sunCol * (wrap * 0.28);

@@ -711,6 +711,9 @@ try {
       await snap(name, { pos: spots.stage, hour: '15:30', month: set.month ?? 6, zoom: set.zoom ?? (set.refs.length > 6 ? 6.2 : 7.5), wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
+    // a figure close up under a low and a high sun: morning, noon, evening and night: how the sun shades it and what it shadows on itself
+    for (const [name, hour] of [['figure-morning', '08:30'], ['figure-noon', '12:30'], ['figure-evening', '16:45'], ['figure-night', '23:00']])
+      if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, wait: 3000 })
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
       const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }

@@ -356,6 +356,8 @@ export const EngineConfigSchema = z.object({
           sheen: z.number().min(0).max(2).default(0.42).meta({ label: 'fur sheen', step: 0.01 }),
           /** Relief of the weave of clothes close up. */
           bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
+          /** How deep the shade is on the side turned from the sun and under a figure's own shadow. */
+          shade: z.number().min(0).max(0.8).default(0.3).meta({ label: 'form shade', step: 0.01 }),
         })
         .prefault({}),
       /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */
