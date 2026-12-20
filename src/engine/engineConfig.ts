@@ -160,6 +160,10 @@ export const EngineConfigSchema = z.object({
           /** Soft swells of the open ground: how high (blocks) and how many per block across. */
           swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
           swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),
+          /** Gentle walkable small hills (blocks; ~0.67 = 1/3 of a 2-block terrace), flattening near water and buildings. */
+          hills: z.number().min(0).max(1.2).default(0.67).meta({ label: 'small hills', step: 0.01 }),
+          hillScale: z.number().min(0.01).max(0.2).default(0.045).meta({ label: 'hill scale', step: 0.005 }),
+          hillCoverage: z.number().min(0).max(1).default(0.55).meta({ label: 'hill coverage', step: 0.02 }),
           /**
            * The cursor picks the block under the drawn ground (a ray against the smooth surface)
            * rather than the first block the ray enters: at rounded edges these differ.

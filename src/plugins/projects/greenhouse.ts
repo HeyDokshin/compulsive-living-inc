@@ -133,8 +133,8 @@ function makeHouse(api: PluginApi) {
   let previous = ''
   const fitFloor = () => {
     const { x, z } = house.position
-    const { style, swell, swellScale } = api.engineConfig.render.terrain
-    const key = `${x},${z},${style},${swell},${swellScale}`
+    const { style, swell, swellScale, hills, hillScale, hillCoverage } = api.engineConfig.render.terrain
+    const key = `${x},${z},${style},${swell},${swellScale},${hills},${hillScale},${hillCoverage}`
     if (previous === key) return
     previous = key
     floor.forEach(({ matrix }, i) => {
