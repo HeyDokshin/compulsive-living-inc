@@ -19,7 +19,7 @@ export interface StepDef extends Tracked {
   arc: string
   part: Part
   order: number
-  /** What counts: deliver {tag|item} · craft {recipe?} · talk (different neighbours) · guest (talk to the guest) · light (lanterns lit) · catch (snow lights caught) · visit {place} · morning (a new day). */
+  /** What counts: deliver {tag|item} · craft {recipe?} · talk (different neighbours) · guest (talk to the guest) · light (things set out and done by hand) · catch (things adrift caught with a net) · collect {tag?} (fish, bugs caught) · cook {dish?} · visit {place} · morning (a new day). */
   track: string
   /** Not needed for the story: an activity of the evening. */
   optional?: boolean

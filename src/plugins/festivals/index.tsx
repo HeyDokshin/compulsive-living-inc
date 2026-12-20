@@ -95,7 +95,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Праздники с историей: подготовка, вечер и послевкусие; пропущенный можно пройти по памяти',
   dependsOn: ['items', 'events'],
-  optionalDependsOn: ['scenes', 'economy', 'crafting', 'kitchen', 'villagers', 'mail', 'daily', 'phone', 'decor'],
+  optionalDependsOn: ['scenes', 'economy', 'crafting', 'kitchen', 'villagers', 'mail', 'daily', 'phone', 'decor', 'collection'],
 
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
@@ -172,14 +172,15 @@ export default definePlugin({
       return (step: { part: Part }) => step.part === 'after' || (step.part === 'evening' ? ph === 'on' : ph !== null)
     }
 
-    const evening = () => {
+    /** Is it the hour of the festival's activities (its own hours, or the config's evening)? */
+    const evening = (def: ArcDef) => {
       const h = api.time.hour
-      const [from, to] = cfg.evening
+      const [from, to] = def.hours ?? cfg.evening
       return from <= to ? h >= from && h < to : h >= from || h < to
     }
     /** The activities to do right now: live — in the evening's hours of the event's days; from memory — at any hour. */
     const activitiesNow = (def: ArcDef, s: ArcState): FestStepDef[] =>
-      s.mode === 'memory' || evening() ? openActivities(orderOf(def.id), s).filter(openNow(def, s)) : []
+      s.mode === 'memory' || evening(def) ? openActivities(orderOf(def.id), s).filter(openNow(def, s)) : []
 
     // --- rewards ----------------------------------------------------------------------------------------
     const claimKey = (def: ArcDef, year: number, what: string) => `festivals:${def.id}:${year}:${what}`
@@ -275,7 +276,10 @@ export default definePlugin({
     const trackArc = (def: ArcDef, kind: string, by: number, match?: (p: Record<string, unknown>) => boolean) => {
       const s = state.value.arcs[def.id]
       if (!s?.mode || !playing(def)) return
-      const step = bump(orderOf(def.id), s, kind, by, match, openNow(def, s))
+      // an activity counts in its hours only (a fish of the morning is not the night's bite)
+      const may = openNow(def, s)
+      const inHours = s.mode === 'memory' || evening(def)
+      const step = bump(orderOf(def.id), s, kind, by, match, (x) => may(x) && (!x.optional || inHours))
       if (step) finish(def, step)
       touch()
     }
@@ -333,6 +337,8 @@ export default definePlugin({
     api.events.on('session:started', refresh)
     api.events.on('events:started', refresh)
     api.events.on('crafting:crafted', ({ actor, recipe }) => actor.player && track('craft', 1, (p) => !p.recipe || p.recipe === recipe))
+    api.events.on('collection:caught', ({ actor, id }) => actor.player && track('collect', 1, (p) => typeof p.tag !== 'string' || items.isTagged(id, p.tag)))
+    api.events.on('kitchen:cooked', ({ dish }) => track('cook', 1, (p) => !p.dish || p.dish === dish))
     api.events.on('interior:changed', ({ id }) => id && track('visit', 1, (p) => typeof p.place === 'string' && id.startsWith(`${p.place}:`)))
     api.events.on('villagers:talked', ({ id }) => {
       for (const def of defs) {
@@ -460,15 +466,15 @@ export default definePlugin({
           const s = state.value.arcs[def.id]
           if (!s?.mode || !playing(def)) continue
           const act = activitiesNow(def, s).find((a) => tracked(a, s).track === kind)
-          if (act) return { count: tracked(act, s).count, done: s.progress[act.id] ?? 0 }
+          if (act) return { id: act.id, params: tracked(act, s).params, count: tracked(act, s).count, done: s.progress[act.id] ?? 0 }
         }
-        // lanterns that are all lit stay out, alight, for as long as the evening lasts
+        // things set out that are all done (lanterns alight) stay out for as long as the evening lasts
         if (kind === 'light')
           for (const def of defs) {
             const s = state.value.arcs[def.id]
-            if (!s?.mode || !playing(def) || !(s.mode === 'memory' || evening())) continue
+            if (!s?.mode || !playing(def) || !(s.mode === 'memory' || evening(def))) continue
             const lit = orderOf(def.id).find((a) => a.optional && tracked(a, s).track === kind && s.done.includes(a.id) && openNow(def, s)(a))
-            if (lit) return { count: tracked(lit, s).count, done: tracked(lit, s).count }
+            if (lit) return { id: lit.id, params: tracked(lit, s).params, count: tracked(lit, s).count, done: tracked(lit, s).count }
           }
         return null
       },

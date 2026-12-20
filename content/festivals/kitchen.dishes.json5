@@ -4,5 +4,11 @@
   entries: [
     { id: 'festivals:spiced_tea', short: 'spiced_tea', name: 'fest.item.spiced_tea', kind: 'drink', ware: 'cup', f: '#c8743a', F: '#c8743a', learn: 'gift', seasons: ['winter'], price: 320,
       ingredients: [{ tag: '#garden:flowers', count: 1 }, { tag: '#core:fruits', count: 1 }] },
+    { id: 'festivals:bloom_salad', short: 'bloom_salad', name: 'fest.item.bloom_salad', kind: 'dish', ware: 'plate', f: '#8fcf6a', F: '#ff9ec4', learn: 'gift', seasons: ['spring'], price: 300,
+      ingredients: [{ tag: '#garden:flowers', count: 2 }] },
+    { id: 'festivals:berry_lemonade', short: 'berry_lemonade', name: 'fest.item.berry_lemonade', kind: 'drink', ware: 'cup', f: '#ffd24a', F: '#ff8a8a', learn: 'gift', seasons: ['summer'], price: 300,
+      ingredients: [{ tag: '#core:fruits', count: 2 }] },
+    { id: 'festivals:harvest_pie', short: 'harvest_pie', name: 'fest.item.harvest_pie', kind: 'dish', ware: 'plate', f: '#d99a4a', F: '#f08a3a', learn: 'gift', seasons: ['autumn'], price: 380,
+      ingredients: [{ tag: '#core:fruits', count: 3 }] },
   ],
 }

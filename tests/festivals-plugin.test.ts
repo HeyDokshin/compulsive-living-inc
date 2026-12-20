@@ -18,7 +18,10 @@ const ARC = 'festivals:test'
 const EVENT = 'events:test'
 const part = (title: string, more: object = {}) => ({ title, ...more })
 
-function game() {
+type AddStep = (id: string, p: string, order: number, track: string, more?: object) => void
+
+/** `more`: what else the arc has (its own hours…) and extra steps. */
+function game(more: { arc?: object; steps?: (step: AddStep) => void } = {}) {
   const g = fakeGame()
   const savers: Saver[] = []
   const systems: System[] = []
@@ -32,7 +35,15 @@ function game() {
     placement: { find: (near: { x: number; z: number }) => ({ x: Math.floor(near.x), z: Math.floor(near.z), y: STAND }) },
     config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
   })
-  g.items({ id: 'core:wood', tags: ['core:wood'] }, { id: 'core:stone' }, { id: 'fest:garland', stack: 1 }, { id: 'fest:globe', stack: 1 }, { id: 'fest:hat' })
+  g.items(
+    { id: 'fish:carp', tags: ['collection:fish'] },
+    { id: 'bug:ant', tags: ['collection:bugs'] },
+    { id: 'core:wood', tags: ['core:wood'] },
+    { id: 'core:stone' },
+    { id: 'fest:garland', stack: 1 },
+    { id: 'fest:globe', stack: 1 },
+    { id: 'fest:hat' },
+  )
   g.load(items as never)
   g.services['events:now'] = { event: () => undefined, phase: () => calendar.phase, year: () => calendar.year, guest: () => undefined }
   g.services['economy:wallet'] = wallet
@@ -46,6 +57,7 @@ function game() {
       event: EVENT,
       name: 'Test lights',
       memoryNote: 'note',
+      ...more.arc,
       parts: {
         prep: part('Getting ready', { reward: { items: [{ item: 'fest:garland', count: 1 }], recipes: ['fest:recipe'] } }),
         evening: part('The evening', { reward: { items: [{ item: 'fest:globe', count: 1 }], bells: 100 } }),
@@ -54,13 +66,23 @@ function game() {
     } as never,
     'test',
   )
-  const step = (id: string, p: string, order: number, track: string, more: object = {}) =>
-    g.registry('festivals:steps').register({ id, arc: ARC, part: p, order, title: id, track, count: 1, ...more } as never, 'test')
+  const step: AddStep = (id, p, order, track, extra = {}) =>
+    void g.registry('festivals:steps').register({ id, arc: ARC, part: p, order, title: id, track, count: 1, ...extra } as never, 'test')
   step('fest:wood', 'prep', 1, 'deliver', { params: { tag: '#core:wood' }, count: 3 })
   step('fest:lantern', 'evening', 1, 'guest', { memory: { track: 'visit', params: { place: 'museum' }, count: 1 } })
-  step('fest:snow', 'evening', 5, 'catch', { count: 2, optional: true, reward: { bells: 50 } })
-  step('fest:lights', 'evening', 6, 'light', { count: 3, optional: true })
+  step('fest:snow', 'evening', 5, 'catch', {
+    count: 2,
+    optional: true,
+    reward: { bells: 50 },
+    params: { model: 'fest:snow', name: 'Snow light', label: 'Catch' },
+  })
+  step('fest:lights', 'evening', 6, 'light', {
+    count: 3,
+    optional: true,
+    params: { model: 'fest:lamp', done: 'fest:lamp_lit', dim: { p: '#888888' }, name: 'Lantern', label: 'Light' },
+  })
   step('fest:letter', 'after', 1, 'morning')
+  more.steps?.(step)
 
   const inv = () =>
     g.services['items:inventory'] as {
@@ -182,12 +204,18 @@ describe('festival stories', () => {
     const dark = s.lanterns()
     expect(dark).toHaveLength(5)
     expect(dark.every((e) => e.festLantern!.lit === false)).toBe(true)
+    // they look as the step says: its model in the colours it has until done, then the model of a done one
+    expect(dark[0]!.model).toMatchObject({ ref: 'fest:lamp', palette: { p: '#888888' } })
+    expect(dark[0]!.name).toBe('Lantern')
     for (const a of dark)
       for (const b of dark) if (a !== b) expect(Math.hypot(a.transform!.x - b.transform!.x, a.transform!.z - b.transform!.z)).toBeGreaterThanOrEqual(12)
     s.g.act('festivals:light', { actor: p, target: dark[0] })
     s.g.act('festivals:light', { actor: p, target: dark[1] })
     expect(s.arcs().progress('fest:lights')).toBe(2)
-    expect(s.lanterns().filter((e) => e.festLantern!.lit)).toHaveLength(2)
+    const lit = s.lanterns().filter((e) => e.festLantern!.lit)
+    expect(lit).toHaveLength(2)
+    expect(lit[0]!.model).toMatchObject({ ref: 'fest:lamp_lit' })
+    expect(lit[0]!.model!.palette).toBeUndefined()
     expect(s.lanterns()).toHaveLength(5)
     // a snow light appears by the player; a net swung next to it catches it
     s.tick()
@@ -218,6 +246,59 @@ describe('festival stories', () => {
     s.tick()
     expect(s.snowLights()).toEqual([])
     expect(s.lanterns()).toEqual([])
+  })
+
+  it('a festival of the day has its activities out in its own hours; catches and dishes count for them', () => {
+    const s = game({
+      arc: { hours: [9, 19] },
+      steps: (step) => {
+        step('fest:fish', 'evening', 7, 'collect', { params: { tag: '#collection:fish' }, count: 2, optional: true })
+        step('fest:dishes', 'evening', 8, 'cook', { count: 1, optional: true, reward: { bells: 40 } })
+      },
+    })
+    const p = s.g.player(6)
+    const open = () =>
+      s
+        .arcs()
+        .active()
+        ?.activities.map((a) => a.id)
+    const caught = (id: string) => s.g.events.emit('collection:caught' as never, { actor: p, id, isNew: false } as never)
+    // during the preparation nothing of the day counts
+    s.turn('prep', 101)
+    caught('fish:carp')
+    expect(s.arcs().progress('fest:fish')).toBe(0)
+    s.inv().add(p, 'core:wood', 3)
+    s.choices()[0]!.run()
+    s.turn('on', 108)
+    s.g.time.hour = 21
+    expect(open()).toEqual([])
+    caught('fish:carp')
+    expect(s.arcs().progress('fest:fish')).toBe(0)
+    s.g.time.hour = 12
+    expect(open()).toEqual(['fest:snow', 'fest:lights', 'fest:fish', 'fest:dishes'])
+    s.tick()
+    expect(s.lanterns()).toHaveLength(5)
+    // a bug is not a fish; another actor's catch is not the player's
+    caught('bug:ant')
+    s.g.events.emit('collection:caught' as never, { actor: {}, id: 'fish:carp', isNew: false } as never)
+    expect(s.arcs().progress('fest:fish')).toBe(0)
+    caught('fish:carp')
+    caught('fish:carp')
+    expect(s.arcs().progress('fest:fish')).toBe(2)
+    s.g.events.emit('kitchen:cooked' as never, { dish: 'kitchen:soup' } as never)
+    expect(open()).toEqual(['fest:snow', 'fest:lights'])
+    expect(s.wallet.bells).toBe(40)
+  })
+
+  it('an activity that puts things into the world must say what they look like', () => {
+    const s = game()
+    const add = (track: string, params?: object) =>
+      s.g
+        .registry('festivals:steps')
+        .register({ id: `fest:bad_${track}`, arc: ARC, part: 'evening', order: 20, title: 'x', track, optional: true, params } as never, 'test')
+    expect(() => add('light')).toThrow(/look/)
+    expect(() => add('catch', { model: 'fest:x' })).toThrow(/look/)
+    expect(() => add('collect')).not.toThrow()
   })
 
   it('pay a reward once: the date set back into the window restarts nothing', () => {

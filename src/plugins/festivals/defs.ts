@@ -30,6 +30,8 @@ export interface ArcDef extends RegistryEntry {
   /** Played once a year, when the guest is first talked to. */
   intro?: string
   parts: Record<Part, PartDef>
+  /** Hours its activities are out, from… to (may wrap over midnight); the config's evening if not given. */
+  hours?: [number, number]
   /** What the museum's keeper says of playing it from memory. */
   memoryNote: string
 }
@@ -41,6 +43,30 @@ export interface FestStepDef extends RegistryEntry, StepDef {
   /** An activity's own reward (a story step's reward is its part's). */
   reward?: Reward
 }
+
+const Palette = z.record(z.string(), z.string())
+/** What an activity's things set out around the island look like (the `params` of a `light` step). Texts are keys. */
+export const SetOutLook = z.object({
+  model: z.string(),
+  /** Its model once done (the same one if not given), and the colours it has until then. */
+  done: z.string().optional(),
+  dim: Palette.optional(),
+  name: z.string(),
+  label: z.string(),
+  /** Blocks per voxel (the config's if not given); done ones twinkle unless told not to. */
+  scale: z.number().min(0.01).max(0.5).optional(),
+  twinkle: z.boolean().optional(),
+})
+export type SetOutLook = z.infer<typeof SetOutLook>
+/** What an activity's things adrift look like (the `params` of a `catch` step). */
+export const DriftLook = z.object({
+  model: z.string(),
+  palette: Palette.optional(),
+  name: z.string(),
+  label: z.string(),
+  scale: z.number().min(0.005).max(0.3).optional(),
+})
+export type DriftLook = z.infer<typeof DriftLook>
 
 export type ArcStatus = 'never' | 'live' | 'memory' | 'missed' | 'finished'
 
@@ -86,23 +112,36 @@ export const ArcSchema = z.looseObject({
   name: z.string(),
   intro: z.string().optional(),
   parts: z.object({ prep: PartSchema, evening: PartSchema, after: PartSchema }),
+  hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]).optional(),
   memoryNote: z.string(),
 })
-export const TRACKS = ['deliver', 'craft', 'talk', 'guest', 'light', 'catch', 'visit', 'morning'] as const
+export const TRACKS = ['deliver', 'craft', 'talk', 'guest', 'light', 'catch', 'collect', 'cook', 'visit', 'morning'] as const
 const TrackedSchema = {
   track: z.enum(TRACKS),
   params: z.record(z.string(), z.unknown()).optional(),
   count: z.number().int().min(1).default(1),
 }
-export const StepSchema = z.looseObject({
-  id: z.string(),
-  arc: z.string(),
-  part: z.enum(['prep', 'evening', 'after']),
-  order: z.number(),
-  title: z.string(),
-  ...TrackedSchema,
-  optional: z.boolean().optional(),
-  memory: z.object({ ...TrackedSchema, title: z.string().optional(), note: z.string().optional() }).optional(),
-  scene: z.string().optional(),
-  reward: RewardSchema.optional(),
-})
+export const StepSchema = z
+  .looseObject({
+    id: z.string(),
+    arc: z.string(),
+    part: z.enum(['prep', 'evening', 'after']),
+    order: z.number(),
+    title: z.string(),
+    ...TrackedSchema,
+    optional: z.boolean().optional(),
+    memory: z.object({ ...TrackedSchema, title: z.string().optional(), note: z.string().optional() }).optional(),
+    scene: z.string().optional(),
+    reward: RewardSchema.optional(),
+  })
+  // an activity that puts things into the world says what they look like
+  .superRefine((step, ctx) => {
+    const look = step.track === 'light' ? SetOutLook : step.track === 'catch' ? DriftLook : null
+    const bad = look?.safeParse(step.params ?? {}).error
+    if (bad)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['params'],
+        message: `the look of a "${step.track}" step: ${bad.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`,
+      })
+  })

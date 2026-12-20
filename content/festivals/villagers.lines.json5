@@ -1,4 +1,7 @@
 // What the neighbours say about a festival once its evening has been played (`flag` <arc>_evening), in its season.
 [
   { id: 'festivals:l_wl_chat', topic: 'chat', when: { flag: 'festivals:winter_lights_evening', seasons: ['winter'] }, lines: ['fest.wl.l.chat.1', 'fest.wl.l.chat.2', 'fest.wl.l.chat.3'] },
+  { id: 'festivals:l_sb_chat', topic: 'chat', when: { flag: 'festivals:spring_bloom_evening', seasons: ['spring'] }, lines: ['fest.sb.l.chat.1', 'fest.sb.l.chat.2', 'fest.sb.l.chat.3'] },
+  { id: 'festivals:l_sf_chat', topic: 'chat', when: { flag: 'festivals:summer_fest_evening', seasons: ['summer'] }, lines: ['fest.sf.l.chat.1', 'fest.sf.l.chat.2', 'fest.sf.l.chat.3'] },
+  { id: 'festivals:l_hf_chat', topic: 'chat', when: { flag: 'festivals:harvest_evening', seasons: ['autumn'] }, lines: ['fest.hf.l.chat.1', 'fest.hf.l.chat.2', 'fest.hf.l.chat.3'] },
 ]

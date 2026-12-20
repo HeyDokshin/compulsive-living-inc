@@ -3,7 +3,8 @@
 // strings.ts: ru and en). A part: `title`, `greet` (the guest's first words while it is played), `scene`
 // (played when its steps are done), `reward` (items, bells, recipes — of the workbench or the kitchen; paid
 // once) and `letter` (comes the morning after). `intro` plays when the guest is first talked to that year;
-// `memoryNote` is what the museum's keeper says of playing the festival from memory.
+// `memoryNote` is what the museum's keeper says of playing the festival from memory. `hours`: when its
+// activities are out (the plugin's evening hours if not given).
 [
   {
     id: 'festivals:winter_lights', event: 'events:winter_lights', name: 'fest.wl.name', intro: 'festivals:wl_intro', memoryNote: 'fest.wl.memory',
@@ -19,6 +20,57 @@
       after: {
         title: 'fest.wl.after',
         letter: { from: 'fest.wl.pip', text: 'fest.wl.letter', gift: { item: 'festivals:pip_photo_default', count: 1 } },
+      },
+    },
+  },
+  {
+    id: 'festivals:spring_bloom', event: 'events:spring_bloom', name: 'fest.sb.name', intro: 'festivals:sb_intro', memoryNote: 'fest.sb.memory', hours: [9, 19],
+    parts: {
+      prep: {
+        title: 'fest.sb.prep', greet: 'fest.sb.greet.prep', scene: 'festivals:sb_prep_done',
+        reward: { recipes: ['festivals:flower_tub'], items: [{ item: 'festivals:flower_arch_default', count: 1 }] },
+      },
+      evening: {
+        title: 'fest.sb.evening', greet: 'fest.sb.greet.evening',
+        reward: { items: [{ item: 'festivals:bulb_crate_default', count: 1 }, { item: 'festivals:birdhouse_default', count: 1 }] },
+      },
+      after: {
+        title: 'fest.sb.after',
+        letter: { from: 'fest.sb.myata', text: 'fest.sb.letter', gift: { item: 'festivals:myata_photo_default', count: 1 } },
+      },
+    },
+  },
+  {
+    id: 'festivals:summer_fest', event: 'events:summer_fest', name: 'fest.sf.name', intro: 'festivals:sf_intro', memoryNote: 'fest.sf.memory',
+    parts: {
+      prep: {
+        title: 'fest.sf.prep', greet: 'fest.sf.greet.prep', scene: 'festivals:sf_prep_done',
+        reward: { recipes: ['festivals:paper_boat'], items: [{ item: 'festivals:bunting_default', count: 1 }] },
+      },
+      evening: {
+        title: 'fest.sf.evening', greet: 'fest.sf.greet.evening',
+        reward: { items: [{ item: 'festivals:guitar_default', count: 1 }, { item: 'festivals:firefly_jar_default', count: 1 }] },
+      },
+      after: {
+        title: 'fest.sf.after',
+        letter: { from: 'fest.sf.plyos', text: 'fest.sf.letter', gift: { item: 'festivals:plyos_photo_default', count: 1 } },
+      },
+    },
+  },
+  {
+    id: 'festivals:harvest', event: 'events:harvest', name: 'fest.hf.name', intro: 'festivals:hf_intro', memoryNote: 'fest.hf.memory', hours: [9, 20],
+    parts: {
+      prep: {
+        title: 'fest.hf.prep', greet: 'fest.hf.greet.prep', scene: 'festivals:hf_prep_done',
+        reward: { recipes: ['festivals:harvest_basket'], items: [{ item: 'festivals:sheaf_default', count: 1 }] },
+      },
+      evening: {
+        title: 'fest.hf.evening', greet: 'fest.hf.greet.evening',
+        reward: { items: [{ item: 'festivals:pumpkin_lantern_default', count: 1 }, { item: 'festivals:scarecrow_default', count: 1 }] },
+      },
+      after: {
+        title: 'fest.hf.after',
+        letter: { from: 'fest.hf.koritsa', text: 'fest.hf.letter', gift: { item: 'festivals:koritsa_photo_default', count: 1 } },
       },
     },
   },

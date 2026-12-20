@@ -1,4 +1,7 @@
 // Recipes the festival guests share (`learned: shared` — no cards).
 [
   { id: 'festivals:paper_lantern', piece: 'festivals:paper_lantern', ingredients: [{ item: 'core:wood', count: 2 }, { tag: '#garden:flowers', count: 1 }], learned: 'shared' },
+  { id: 'festivals:flower_tub', piece: 'festivals:flower_tub', ingredients: [{ item: 'core:wood', count: 2 }, { item: 'core:stone', count: 1 }, { tag: '#garden:flowers', count: 1 }], learned: 'shared' },
+  { id: 'festivals:paper_boat', piece: 'festivals:paper_boat', ingredients: [{ item: 'core:stick', count: 2 }, { item: 'core:shell', count: 1 }], learned: 'shared' },
+  { id: 'festivals:harvest_basket', piece: 'festivals:harvest_basket', ingredients: [{ item: 'core:stick', count: 3 }, { tag: '#core:fruits', count: 2 }], learned: 'shared' },
 ]
