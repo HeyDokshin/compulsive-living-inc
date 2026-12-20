@@ -1,6 +1,6 @@
 /**
  * Boulders along the banks of the sea, rivers and ponds and at the foot of high cliffs: sculpted
- * stones in a handful of shapes, drawn instanced, snow-capped in winter. Purely cosmetic — they
+ * stones in a handful of shapes, drawn instanced, snow-capped in winter. They
  * stand in the water or against a cliff face, never where one walks.
  *
  * Nothing is saved: the rocks follow from the world itself (`place.ts`, a hash per cell and the
@@ -8,8 +8,15 @@
  */
 import { definePlugin, z, type PluginApi } from '@sdk'
 import { placeBoulders, type Ground, type RockSite } from './place'
+import { RockClearance } from './clearance'
 import { rockShape } from './rockShape'
 import { STONE_COLOR, STONE_NOISE, STONE_RELIEF } from './stone'
+
+declare module '@sdk' {
+  interface Services {
+    'boulders:clearance': Pick<RockClearance, 'blocked'>
+  }
+}
 
 const Config = z.object({
   /** Chance of a rock per bank side: under a raised bank, along a level grassy shore, on a beach. */
@@ -67,6 +74,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const view = new BouldersView(api, cfg)
+    api.services.provide('boulders:clearance', view.clearance)
     let rocks: RockSite[] = []
     let dirty = true
     let rebuildDelay = 0
@@ -154,6 +162,7 @@ float fNoise(vec2 p) {
 `
 
 class BouldersView {
+  readonly clearance = new RockClearance(65536)
   private meshes: Mesh[] = []
   private foamMesh: InstancedMesh | null = null
   private foamGeo: Geometry
@@ -342,14 +351,21 @@ class BouldersView {
         const gp = g.getAttribute('position')
         const gn = g.getAttribute('normal')
         const gc = g.getAttribute('color')
-        q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
-        m.compose(p.set(r.x, r.y, r.z), q, sc.setScalar(r.size))
         const water = ground.water[Math.floor(r.x) + Math.floor(r.z) * ground.sizeX] ?? 0
+        const ry = water > 0 ? r.y : r.y + this.api.render.groundLift(r.x, r.z) - this.api.render.snowDepth(r.x, r.z)
+        q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
+        m.compose(p.set(r.x, ry, r.z), q, sc.setScalar(r.size))
         const k = 1 + (r.tone - 0.5) * 2 * this.cfg.toneJitter
+        let radiusSq = 0,
+          low = Infinity,
+          high = -Infinity
         for (let i = 0; i < gp.count; i++) {
           const o = (at + i) * 3
           v.fromBufferAttribute(gp, i).toArray(local, o)
           v.applyMatrix4(m).toArray(position, o)
+          radiusSq = Math.max(radiusSq, (v.x - r.x) ** 2 + (v.z - r.z) ** 2)
+          low = Math.min(low, v.y)
+          high = Math.max(high, v.y)
           above[at + i] = water > 0 ? v.y - water + WATER_SINK : DRY
           v.fromBufferAttribute(gn, i).applyQuaternion(q).toArray(normal, o)
           color[o] = gc.getX(i) * k
@@ -357,6 +373,7 @@ class BouldersView {
           color[o + 2] = gc.getZ(i) * k
         }
         for (let i = 0; i < g.index!.count; i++) index[ai++] = g.index!.getX(i) + at
+        this.clearance.add(r.x, r.z, Math.sqrt(radiusSq), low, high)
         at += gp.count
       }
       const geo: Geometry = new T.BufferGeometry()
@@ -409,6 +426,7 @@ class BouldersView {
   }
 
   private clear(): void {
+    this.clearance.clear()
     for (const m of this.meshes) {
       m.removeFromParent()
       m.geometry.dispose()

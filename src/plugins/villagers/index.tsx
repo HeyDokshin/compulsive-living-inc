@@ -16,6 +16,7 @@ import { setupHomes } from './homes'
 import { windowLight } from './windows'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
+import { giftOf, rollsFor } from './rolls'
 import {
   activityAt,
   befriend,
@@ -220,6 +221,11 @@ declare module '@sdk' {
     'villagers:mayWake': { value: boolean; ctx: { id: string } }
     /** Who moves in before the others (villager ids), and over the limit if `firstOverLimit`. */
     'villagers:first': { value: string[]; ctx: Record<string, never> }
+    /**
+     * The day's lucky roll came up: a recipe of theirs. Whoever has one to tell teaches it, says so and gives
+     * its name (null: nobody had anything new yet).
+     */
+    'villagers:recipe': { value: string | null; ctx: { id: string } }
     /** More to say in a conversation: a label and what it does. */
     'villagers:choices': { value: Array<[string, () => void]>; ctx: { id: string; npc: Entity } }
   }
@@ -230,6 +236,8 @@ declare module '@sdk' {
     'villagers:gifted': { id: string; item: string; taste: string }
     'villagers:helped': { id: string; item: string }
     'villagers:wrote': { id: string; topic: string }
+    /** The day's lucky roll: they gave a thing, or told a recipe (its name). */
+    'villagers:lucky': { id: string; item?: string; recipe?: string }
   }
 }
 
@@ -251,6 +259,8 @@ const Config = z.object({
   maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
   /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
   firstOverLimit: z.boolean().default(true).meta({ label: 'first over the limit' }),
+  /** How many may live here at most, those over the limit counted (every neighbour with a story fits by default). */
+  mostResidents: z.number().int().min(0).max(32).default(24).meta({ label: 'most residents (over the limit)', step: 1 }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
   /** Daily chance that a villager with few hearts thinks about moving. */
@@ -290,6 +300,9 @@ const Config = z.object({
   levelGiftFrom: z.number().int().min(0).max(5).default(3).meta({ label: 'level gift from', step: 1 }),
   /** Never tucked into letters (tags). */
   letterSkip: z.array(z.string()).default(LETTER_SKIP),
+  /** The day's first talk with a neighbour: the chance they give a thing, and — rolled apart — that they tell a recipe. */
+  talkGiftChance: z.number().min(0).max(1).default(0.1).meta({ label: 'talk gift chance', step: 0.05 }),
+  talkRecipeChance: z.number().min(0).max(1).default(0.1).meta({ label: 'talk recipe chance', step: 0.05 }),
   /** A neighbour keeps from repeating this many of their last lines. */
   recentLines: z.number().int().min(0).max(30).default(6).meta({ label: 'lines not repeated', step: 1 }),
   /** Chance that a chat lets slip their favourite or the thing they can't stand. */
@@ -859,7 +872,7 @@ export default definePlugin({
           firstWaiting: first.length,
           othersWaiting: others.length,
           room: living.length < cfg.maxResidents,
-          firstOverLimit: cfg.firstOverLimit,
+          firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
         })
         const all = turn === 'first' ? first : turn === 'other' ? others : []
         const skinned = all.filter((v) => v.skin)
@@ -1225,6 +1238,28 @@ export default definePlugin({
     // --- talking -------------------------------------------------------------------------------------
     const talking = signal<Entity | null>(null)
     const interactions = api.registry('interactions')
+    /** The day's rolls, on the first talk of the date: kept by the date, so nothing is rolled or given twice. */
+    const lucky = (id: string, actor: Entity | undefined) => {
+      const v = defs.get(id)
+      if (!v || !actor) return
+      const day = api.time.dayIndex
+      const seed = api.world.seed | 0
+      const rolls = rollsFor(seed, day, id, { item: cfg.talkGiftChance, recipe: cfg.talkRecipeChance })
+      const name = t(v.name)
+      if (rolls.item && api.time.claim(`villagers:lucky:${id}:${day}`)) {
+        const pool = letterGifts(api.registry('items'), personalities.get(v.personality)?.gives ?? [], cfg.letterSkip)
+        const item = giftOf(pool, seed, day, id)
+        if (item) {
+          api.services.get('items:inventory').give(actor, item.id, 1, { quiet: true, fresh: true })
+          api.ui.notify(t('{name} дарит вам: {item}', { name, item: t(item.name) }), { icon: '🎁' })
+          api.events.emit('villagers:lucky', { id, item: item.id })
+        }
+      }
+      if (rolls.recipe && api.time.claim(`villagers:told:${id}:${day}`)) {
+        const recipe = api.hooks.run('villagers:recipe', null, { id })
+        if (recipe) api.events.emit('villagers:lucky', { id, recipe })
+      }
+    }
     const talkTo = (npc: Entity) => {
       wakeUp(npc.villager!.id)
       wearMood(npc)
@@ -1233,6 +1268,9 @@ export default definePlugin({
       talkingTo = npc
       api.ui.open('villagers:talk')
       api.events.emit('villagers:talked', { id: npc.villager!.id })
+      let actor: Entity | undefined
+      for (const e of api.entities.world.with('player', 'transform')) actor = e
+      lucky(npc.villager!.id, actor)
     }
     interactions.register({
       id: 'villagers:talk',

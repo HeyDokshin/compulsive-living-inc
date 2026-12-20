@@ -17,7 +17,11 @@ describe('the gusts of the wind', () => {
     expect(hi).toBeGreaterThan(0.9)
   })
   it('travel downwind at their speed: the same gust is 5 blocks on a second later', () => {
-    for (const [x, z, t] of [[3, 8, 0], [-40, 12.5, 7.3], [100, -60, 31]] as const) {
+    for (const [x, z, t] of [
+      [3, 8, 0],
+      [-40, 12.5, 7.3],
+      [100, -60, 31],
+    ] as const) {
       expect(gustAt(x + WIND_DIR[0] * 5 * 2, z + WIND_DIR[1] * 5 * 2, t + 2, wave)).toBeCloseTo(gustAt(x, z, t, wave), 6)
     }
   })

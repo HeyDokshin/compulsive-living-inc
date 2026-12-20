@@ -244,6 +244,17 @@ export default definePlugin({
         return
       }
     })
+    // the day's lucky roll of a conversation: a dish, if nobody had a recipe of their own to tell (so: after them)
+    const LATER = { priority: 10 }
+    api.hooks.tap(
+      'villagers:recipe',
+      (told, { id }) => {
+        if (told) return told
+        const next = nextToLearn(dishes.all(), state.known, 'villager')
+        return next && learn(next.id, 'villager', t('kitchen.learned.villager', { who: villagerName(id), name: dishName(next) })) ? dishName(next) : null
+      },
+      LATER,
+    )
     // the island's finds have recipes written in their margins
     const explore = () => {
       const next = nextToLearn(dishes.all(), state.known, 'explore')

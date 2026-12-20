@@ -33,7 +33,13 @@ export function rgb(hex: string): RGB {
 export function* drawBase(
   canvas: HTMLCanvasElement,
   m: MapData,
-  look: { k: number; ground: number; color(block: string): RGB; trees: Iterable<{ x: number; z: number }> },
+  look: {
+    k: number
+    ground: number
+    color(block: string): RGB
+    trees: Iterable<{ x: number; z: number }>
+    relief?: (x: number, z: number) => number
+  },
 ): Generator<void, void> {
   const { k, ground } = look
   const { w, d } = m
@@ -110,6 +116,11 @@ export function* drawBase(
         }
         const up = low < high ? (sum / land - low) / (high - low) : 1
         let shade = 1 + Math.max(-1, Math.min(6, (up >= 0.5 ? high : low) - ground)) * 0.045
+        if (look.relief && !onPath) {
+          const h0 = look.relief(m.x + u + 0.5, m.z + v + 0.5)
+          const dh = look.relief(m.x + u, m.z + v) - look.relief(m.x + u + 1, m.z + v + 1)
+          shade *= Math.max(0.88, Math.min(1.12, 1 + h0 * 0.075 - dh * 0.22))
+        }
         if (low < high && Math.abs(up - 0.5) < 0.16) shade *= 0.74
         else if (land < 0.64) shade *= 0.9
         else if (onPath && paved < land * 0.66) shade *= 0.88

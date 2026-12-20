@@ -376,7 +376,9 @@ export default definePlugin({
         hours =
           dried === null
             ? Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
-            : Array.from({ length: DOWNPOUR + Math.ceil(dried) }, (_, i) => (i < DOWNPOUR ? { rain: 1, snow: 0, frost: 0, sun: 0 } : { rain: 0, snow: 0, frost: 0, sun: 1 }))
+            : Array.from({ length: DOWNPOUR + Math.ceil(dried) }, (_, i) =>
+                i < DOWNPOUR ? { rain: 1, snow: 0, frost: 0, sun: 0 } : { rain: 0, snow: 0, frost: 0, sun: 1 },
+              )
       }
       groundAfter(hours, dried === null ? now.hour % 1 : dried - Math.ceil(dried) + 1, cfg.ground, ground)
     }
@@ -539,7 +541,8 @@ export default definePlugin({
     }
     api.commands.register({
       name: 'weather',
-      description: 'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto · weather dried <часы | off> (земля через столько часов после ливня)',
+      description:
+        'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto · weather dried <часы | off> (земля через столько часов после ливня)',
       usage: '[id | auto | dried <hours | off>]',
       run: ([id, arg]) => {
         if (id === 'dried') {
@@ -549,8 +552,7 @@ export default definePlugin({
         } else if (id === 'auto') {
           cfg.force = ''
           dried = null
-        }
-        else if (id) {
+        } else if (id) {
           dried = null
           const full = id.includes(':') ? id : `weather:${id}`
           if (!types.has(full)) throw new Error(`нет погоды "${id}": ${types.ids().join(', ')}`)
@@ -705,7 +707,8 @@ class Precipitation {
     this.shelterOf = of
     if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
     else this.shelter.data.fill(0)
-    for (const e of this.api.entities.world.with(...DRIPPERS)) if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
+    for (const e of this.api.entities.world.with(...DRIPPERS))
+      if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
     // buildings: a damp seam at the foot of their walls, and the points their eaves drip at
     this.eavesAt.length = 0
     for (const e of this.api.entities.world.with(...ROOFED)) {
@@ -740,7 +743,8 @@ class Precipitation {
     if ((this.eavesNearIn -= dt) <= 0) {
       this.eavesNearIn = 1
       this.eavesNear = 0
-      for (let i = 0; i < this.eavesAt.length; i += 3) if (Math.abs(this.eavesAt[i]! - c.x) <= ev.range && Math.abs(this.eavesAt[i + 1]! - c.z) <= ev.range) this.eavesNear++
+      for (let i = 0; i < this.eavesAt.length; i += 3)
+        if (Math.abs(this.eavesAt[i]! - c.x) <= ev.range && Math.abs(this.eavesAt[i + 1]! - c.z) <= ev.range) this.eavesNear++
     }
     if (!this.eavesNear) return
     this.eaveOwed = Math.min(EAVE_BURST, this.eaveOwed + Math.min(ev.most, rate * this.eavesNear) * dt)

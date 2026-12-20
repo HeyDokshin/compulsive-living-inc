@@ -161,11 +161,42 @@ it('builds nonempty Three.js models that fit their pedestals and the artisan ais
     }
   library.clear()
 })
-it('shapes the workshops\' goods smoothly, inside the room their voxels take and in all their colours', () => {
+it("shapes the workshops' goods smoothly, inside the room their voxels take and in all their colours", () => {
   const defs = ModelDefSchema.array().parse(file('models'))
   // (blanks are two-coloured bricks; the rest have a band, a lip, a handle)
   const plain = new Set(['clay', 'glass'])
-  const smooth = ['vase', 'bottle', 'bowl', 'urn', 'beaker', 'teapot', 'lantern', 'spire', 'clay', 'glass', 'basket', 'crib', 'tray', 'stool', 'chair', 'trunk', 'canoe', 'rack', 'linen', 'cushion', 'banner', 'pouf', 'quilt', 'tent', 'bolster', 'screen', 'doll', 'loom', 'trellis', 'arbor']
+  const smooth = [
+    'vase',
+    'bottle',
+    'bowl',
+    'urn',
+    'beaker',
+    'teapot',
+    'lantern',
+    'spire',
+    'clay',
+    'glass',
+    'basket',
+    'crib',
+    'tray',
+    'stool',
+    'chair',
+    'trunk',
+    'canoe',
+    'rack',
+    'linen',
+    'cushion',
+    'banner',
+    'pouf',
+    'quilt',
+    'tent',
+    'bolster',
+    'screen',
+    'doll',
+    'loom',
+    'trellis',
+    'arbor',
+  ]
   for (const name of smooth) {
     const d = defs.find((x) => x.id === 'workshops:' + name)!
     expect(d.sdf, name).toBeTruthy()

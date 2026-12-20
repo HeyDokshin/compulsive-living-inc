@@ -189,7 +189,8 @@ export class EntityRenderer {
         const s = Math.sin(rotY)
         const glow = this.lampGlow * (this.lit?.of(e) ?? 1)
         if (glow > 0.01)
-          for (const l of this.library.lampsOf(spec.ref)) this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
+          for (const l of this.library.lampsOf(spec.ref))
+            this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)

@@ -30,7 +30,7 @@ export const EngineConfigSchema = z.object({
        * phone) can take several seconds over one chunk: a short wait ends workers that were only busy. */
       veilIn: z.number().min(0).max(2).default(0.35).meta({ label: 'veil in (s)', step: 0.05 }),
       veilOut: z.number().min(0).max(2).default(0.5).meta({ label: 'veil out (s)', step: 0.05 }),
-      maxWait: z.number().min(0.2).max(60).default(12).meta({ label: 'max wait (s)', step: 0.1 }),
+      maxWait: z.number().min(0.2).max(60).default(25).meta({ label: 'max wait (s)', step: 0.1 }),
       /** How much a room echoes when its definition doesn't say (0 none … 1 a stone hall). */
       echo: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
       /** Minimum cozy zoom inside rooms, and how smoothly the camera glides into it. */
@@ -166,6 +166,10 @@ export const EngineConfigSchema = z.object({
           /** Soft swells of the open ground: how high (blocks) and how many per block across. */
           swell: z.number().min(0).max(0.2).default(0.1).meta({ step: 0.01 }),
           swellScale: z.number().min(0.02).max(1).default(0.22).meta({ label: 'swell scale', step: 0.01 }),
+          /** Gentle walkable small hills (blocks; ~0.67 = 1/3 of a 2-block terrace), flattening near water and buildings. */
+          hills: z.number().min(0).max(1.2).default(0.67).meta({ label: 'small hills', step: 0.01 }),
+          hillScale: z.number().min(0.01).max(0.2).default(0.045).meta({ label: 'hill scale', step: 0.005 }),
+          hillCoverage: z.number().min(0).max(1).default(0.55).meta({ label: 'hill coverage', step: 0.02 }),
           /**
            * The cursor picks the block under the drawn ground (a ray against the smooth surface)
            * rather than the first block the ray enters: at rounded edges these differ.

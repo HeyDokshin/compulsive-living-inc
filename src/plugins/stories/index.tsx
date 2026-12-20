@@ -6,14 +6,19 @@
  * wrong words cost a little friendship and never a story, and a skipped scene can be seen again in
  * the journal.
  *
+ * Stage 37 adds stories of two (`stories:crossovers`: one chapter, open once both arcs are over,
+ * whatever their endings), recipes for a thing a neighbour needs (`stories:exchanges`; the day's lucky
+ * roll of a conversation may tell the same recipe for nothing), and stories by letter: when whoever
+ * tells a story has moved away, its talks are read and answered from the journal.
+ *
  * Content is data (content/stories): arcs and chapters; their talks are compiled into scenes
  * (script.ts). The state and its rules are pure (story.ts). Villagers join in through
  * `villagers:bond` and the `villagers:*` hooks, so neither knows the other's insides.
  */
 import { definePlugin, islandMap, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
-import type { ArcDef, Cell, ChapterDef, Reward, Saved } from './defs'
+import { isArc, type ArcDef, type Cell, type ChapterDef, type CrossDef, type CrossTale, type ExchangeDef, type Reward, type Saved, type Tale } from './defs'
 import { Journal } from './journal'
-import { closingId, openingId, scenesOf } from './script'
+import { closingId, exchangeId, exchangeScenes, openingId, scenesOf } from './script'
 import {
   advance,
   anyWayDone,
@@ -31,12 +36,18 @@ import {
 } from './story'
 import './strings'
 
-export type { ArcDef, ChapterDef } from './defs'
+export type { ArcDef, ChapterDef, CrossDef, ExchangeDef } from './defs'
 
 declare module '@sdk' {
   interface Registries {
     'stories:arcs': ArcDef
     'stories:chapters': ChapterDef
+    'stories:crossovers': CrossDef
+    'stories:exchanges': ExchangeDef
+  }
+  interface Services {
+    /** Stories whose tellers are away: they go on by letter, from the journal (the museum's keeper opens it too). */
+    'stories:archive': { waiting(): number; open(): void }
   }
   interface Components {
     storySpot?: { arc: string }
@@ -45,6 +56,8 @@ declare module '@sdk' {
     /** A chapter / a whole story is over. */
     'stories:chapter': { arc: string; chapter: string }
     'stories:finished': { arc: string; ending: Ending }
+    /** A recipe was given for the thing they needed. */
+    'stories:exchanged': { id: string; villager: string; recipe: string }
   }
 }
 
@@ -74,7 +87,13 @@ const RewardSchema = z.object({
 })
 const PieceRef = z.object({ piece: z.string(), variant: z.string() })
 const EndingSchema = z.object({ title: z.string(), text: z.string(), variant: z.string(), look: z.string() })
-const BeatSchema = z.union([z.string(), z.object({ me: z.string() }), z.object({ emote: z.string() }), z.object({ act: z.string() })])
+const BeatSchema = z.union([
+  z.string(),
+  z.object({ me: z.string() }),
+  z.object({ other: z.string() }),
+  z.object({ emote: z.string() }),
+  z.object({ act: z.string() }),
+])
 const FitSchema = z.enum(['good', 'neutral', 'bad'])
 
 export default definePlugin({
@@ -107,45 +126,69 @@ export default definePlugin({
         endings: z.object({ a: EndingSchema, b: EndingSchema }),
       }),
     )
-    const chapters = api.createRegistry<ChapterDef>(
-      'stories:chapters',
+    const chapterShape = {
+      id: z.string(),
+      title: z.string(),
+      opening: z.object({
+        lines: z.array(BeatSchema),
+        ask: z.string(),
+        answers: z.array(z.object({ text: z.string(), fit: FitSchema, reply: z.string() })).length(3),
+        after: z.array(BeatSchema),
+      }),
+      task: z.object({
+        title: z.string(),
+        ways: z
+          .array(
+            z.object({
+              do: z.enum(['bring', 'visit', 'act', 'talk']),
+              item: z.string().optional(),
+              place: z.string().optional(),
+              ids: z.array(z.string()).optional(),
+              count: z.number().int().min(1).default(1),
+              minHearts: z.number().int().min(0).max(5).optional(),
+              ending: z.enum(['a', 'b']).optional(),
+              label: z.string(),
+              hand: z.string(),
+              hint: z.string().optional(),
+            }),
+          )
+          .min(1),
+      }),
+      closing: z.object({
+        lines: z.array(BeatSchema),
+        byEnding: z.object({ a: z.array(BeatSchema).optional(), b: z.array(BeatSchema).optional() }).optional(),
+        friend: z.string().optional(),
+      }),
+      letter: z.string(),
+      reward: RewardSchema,
+    }
+    const chapters = api.createRegistry<ChapterDef>('stories:chapters', z.looseObject({ ...chapterShape, arc: z.string(), order: z.number() }))
+    const crossovers = api.createRegistry<CrossDef>(
+      'stories:crossovers',
       z.looseObject({
         id: z.string(),
-        arc: z.string(),
+        host: z.string(),
+        guest: z.string(),
+        needs: z.array(z.string()).min(1),
         order: z.number(),
         title: z.string(),
-        opening: z.object({
-          lines: z.array(BeatSchema),
-          ask: z.string(),
-          answers: z.array(z.object({ text: z.string(), fit: FitSchema, reply: z.string() })).length(3),
-          after: z.array(BeatSchema),
-        }),
-        task: z.object({
-          title: z.string(),
-          ways: z
-            .array(
-              z.object({
-                do: z.enum(['bring', 'visit', 'act', 'talk']),
-                item: z.string().optional(),
-                place: z.string().optional(),
-                ids: z.array(z.string()).optional(),
-                count: z.number().int().min(1).default(1),
-                minHearts: z.number().int().min(0).max(5).optional(),
-                ending: z.enum(['a', 'b']).optional(),
-                label: z.string(),
-                hand: z.string(),
-                hint: z.string().optional(),
-              }),
-            )
-            .min(1),
-        }),
-        closing: z.object({
-          lines: z.array(BeatSchema),
-          byEnding: z.object({ a: z.array(BeatSchema).optional(), b: z.array(BeatSchema).optional() }).optional(),
-          friend: z.string().optional(),
-        }),
-        letter: z.string(),
-        reward: RewardSchema,
+        about: z.string(),
+        hours: z.tuple([z.number(), z.number()]),
+        chapter: z.object(chapterShape),
+      }),
+    )
+    const exchanges = api.createRegistry<ExchangeDef>(
+      'stories:exchanges',
+      z.looseObject({
+        id: z.string(),
+        villager: z.string(),
+        recipe: z.string(),
+        wants: z.string(),
+        count: z.number().int().min(1).default(1),
+        after: z.number().int().min(0).default(2),
+        offer: z.string(),
+        need: z.string(),
+        thanks: z.string(),
       }),
     )
     api.components.define('storySpot', z.object({ arc: z.string() }))
@@ -156,15 +199,28 @@ export default definePlugin({
     const scripts = api.registry('scenes:scripts')
 
     // --- what there is to tell (kept sorted: asked for every tick) -----------------------------------------
-    let order: ArcDef[] = []
+    /** Every story: the neighbours' own first, then the stories of two. */
+    let order: Tale[] = []
+    let own: ArcDef[] = []
+    let crosses: CrossTale[] = []
     const byVillager = new Map<string, ArcDef>()
+    /** Stories a neighbour has a part in: their own and those of two. */
+    const partIn = new Map<string, Tale[]>()
+    const tradesOf = new Map<string, ExchangeDef[]>()
     const ofArc = new Map<string, ChapterDef[]>()
     const index = () => {
-      order = [...arcs.all()].sort((a, b) => a.order - b.order)
+      own = [...arcs.all()].sort((a, b) => a.order - b.order)
+      const twos = [...crossovers.all()].sort((a, b) => a.order - b.order)
+      crosses = twos.map(({ id, host, guest, needs, order: n, title, about, hours }) => ({ id, villager: host, guest, needs, order: n, title, about, hours }))
+      order = [...own, ...crosses]
       byVillager.clear()
+      partIn.clear()
+      tradesOf.clear()
       ofArc.clear()
-      for (const a of order) {
+      const part = (id: string, tale: Tale) => void partIn.set(id, [...(partIn.get(id) ?? []), tale])
+      for (const a of own) {
         byVillager.set(a.villager, a)
+        part(a.villager, a)
         ofArc.set(
           a.id,
           chapters
@@ -173,10 +229,18 @@ export default definePlugin({
             .sort((x, y) => x.order - y.order),
         )
       }
+      twos.forEach((x, i) => {
+        part(x.host, crosses[i]!)
+        part(x.guest, crosses[i]!)
+        ofArc.set(x.id, [{ ...x.chapter, arc: x.id, order: 1 }])
+      })
+      for (const x of exchanges.all()) tradesOf.set(x.villager, [...(tradesOf.get(x.villager) ?? []), x])
     }
     arcs.onChange(index)
     chapters.onChange(index)
-    const chaptersOf = (a: ArcDef) => ofArc.get(a.id) ?? []
+    crossovers.onChange(index)
+    exchanges.onChange(index)
+    const chaptersOf = (a: Tale) => ofArc.get(a.id) ?? []
     /** Chapters' talks join the scenes once there are voices to say them with. */
     const compile = () => {
       index()
@@ -186,8 +250,18 @@ export default definePlugin({
           api.log.warn(`story ${a.id}: nobody called "${a.villager}"`)
           continue
         }
+        const guest = isArc(a) ? undefined : bond().def(a.guest)
+        if (!isArc(a) && !guest) {
+          api.log.warn(`story ${a.id}: nobody called "${a.guest}"`)
+          continue
+        }
+        const second = guest && !isArc(a) ? { name: guest.name, ...bond().voice(a.guest) } : undefined
         for (const ch of chaptersOf(a))
-          for (const s of scenesOf(ch, { name: def.name, ...bond().voice(a.villager) })) if (!scripts.has(s.id)) scripts.register(s)
+          for (const s of scenesOf(ch, { name: def.name, ...bond().voice(a.villager) }, second)) if (!scripts.has(s.id)) scripts.register(s)
+      }
+      for (const x of exchanges.all()) {
+        const def = bond().def(x.villager)
+        if (def) for (const s of exchangeScenes(x, { name: def.name, ...bond().voice(x.villager) })) if (!scripts.has(s.id)) scripts.register(s)
       }
     }
     api.events.on('content:loaded', compile)
@@ -202,7 +276,7 @@ export default definePlugin({
       save: () => state.value,
       load: (d) => {
         const out = fresh()
-        for (const a of arcs.all()) if (d?.arcs?.[a.id]) out.arcs[a.id] = loadArc(d.arcs[a.id], chaptersOf(a).length)
+        for (const a of order) if (d?.arcs?.[a.id]) out.arcs[a.id] = loadArc(d.arcs[a.id], chaptersOf(a).length)
         Object.assign(out.spots, d?.spots)
         Object.assign(out.goals, d?.goals)
         state.value = out
@@ -210,10 +284,22 @@ export default definePlugin({
     })
     const FRESH: Readonly<ArcState> = Object.freeze(freshArc())
     /** To look at (never to change). */
-    const peek = (a: ArcDef): Readonly<ArcState> => state.value.arcs[a.id] ?? FRESH
-    const mine = (a: ArcDef): ArcState => (state.value.arcs[a.id] ??= freshArc())
-    const current = (a: ArcDef): ChapterDef | null => chaptersOf(a)[peek(a).done] ?? null
-    const over = (a: ArcDef) => peek(a).done >= chaptersOf(a).length
+    const peek = (a: Tale): Readonly<ArcState> => state.value.arcs[a.id] ?? FRESH
+    const mine = (a: Tale): ArcState => (state.value.arcs[a.id] ??= freshArc())
+    const over = (a: Tale) => peek(a).done >= chaptersOf(a).length
+    /** A story of two waits for both their own to be over (however they ended). */
+    const open2 = (a: Tale) => {
+      if (isArc(a)) return true
+      for (let i = 0; i < a.needs.length; i++) {
+        const need = arcs.get(a.needs[i]!)
+        if (!need || !over(need)) return false
+      }
+      return true
+    }
+    /** The chapter there is to tell or to do now (null: over, or not open yet). */
+    const current = (a: Tale): ChapterDef | null => (open2(a) ? (chaptersOf(a)[peek(a).done] ?? null) : null)
+    /** Is anyone who tells it on the island? (If not, it goes on by letter.) */
+    const here = (a: Tale) => !!bond().get(a.villager) || (!isArc(a) && !!bond().get(a.guest))
 
     // --- helpers -------------------------------------------------------------------------------------------
     const player = (): Entity | undefined => {
@@ -221,8 +307,8 @@ export default definePlugin({
       return undefined
     }
     const outdoors = () => api.interiors.current === null
-    const rawName = (a: ArcDef) => bond().def(a.villager)?.name ?? a.villager
-    const nameOf = (a: ArcDef) => t(rawName(a))
+    const rawName = (a: Tale) => bond().def(a.villager)?.name ?? a.villager
+    const nameOf = (a: Tale) => t(rawName(a))
     const inventory = () => api.services.get('items:inventory')
     const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const have = (what: string): number => {
@@ -245,29 +331,30 @@ export default definePlugin({
         count -= inventory().remove(p, id, count)
       }
     }
-    const circumstances = (a: ArcDef): Circumstances => ({
+    const circumstances = (a: Tale): Circumstances => ({
       hearts: bond().get(a.villager)?.hearts ?? 0,
       have,
       neighbours: bond()
         .ids()
-        .filter((id) => id !== a.villager).length,
+        .filter((id) => id !== a.villager && (isArc(a) || id !== a.guest)).length,
       reachable: (place) =>
         place === 'spot' ? !!state.value.spots[a.id] : Object.keys(state.value.goals[a.id] ?? {}).some((i) => current(a)?.task.ways[+i]?.place === place),
     })
-    const done = (a: ArcDef): number[] => {
+    const done = (a: Tale): number[] => {
       const ch = current(a)
       return ch ? waysDone(peek(a) as ArcState, ch.task.ways, circumstances(a)) : []
     }
     /** `circumstances` for the per-frame check, reused: what it is about is `liveArc`. */
-    let liveArc: ArcDef | null = null
+    let liveArc: Tale | null = null
     const live: Circumstances = {
       hearts: 0,
       have,
       get neighbours() {
-        const villager = liveArc!.villager
+        const a = liveArc!
+        const guest = isArc(a) ? '' : a.guest
         const ids = bond().ids()
         let n = 0
-        for (let i = 0; i < ids.length; i++) if (ids[i] !== villager) n++
+        for (let i = 0; i < ids.length; i++) if (ids[i] !== a.villager && ids[i] !== guest) n++
         return n
       },
       reachable: (place) => {
@@ -279,7 +366,7 @@ export default definePlugin({
       },
     }
     /** Is any way of the chapter done? (`done(a).length > 0` without making anything.) */
-    const anyDone = (a: ArcDef): boolean => {
+    const anyDone = (a: Tale): boolean => {
       const ch = current(a)
       if (!ch) return false
       liveArc = a
@@ -297,8 +384,8 @@ export default definePlugin({
       return t((r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
     }
     /** Everything a chapter gives; the last one gives the big piece as it stands in their place now, and the keepsake. */
-    const rewardOf = (a: ArcDef, ch: ChapterDef, ending?: Ending): Reward => {
-      if (ch !== chaptersOf(a)[chaptersOf(a).length - 1]) return ch.reward
+    const rewardOf = (a: Tale, ch: ChapterDef, ending?: Ending): Reward => {
+      if (!isArc(a) || ch !== chaptersOf(a)[chaptersOf(a).length - 1]) return ch.reward
       const last = [{ item: a.keepsake, count: 1 }]
       if (ending) last.push({ item: `${a.place.big.piece}_${a.endings[ending].variant}`, count: 1 })
       return { ...ch.reward, items: [...(ch.reward.items ?? []), ...last] }
@@ -406,12 +493,12 @@ export default definePlugin({
     }
     const refreshSpots = () => {
       for (const e of spotEntities()) api.entities.despawn(e)
-      for (const a of order) spawnSpot(a)
+      for (const a of own) spawnSpot(a)
     }
     /** The places as the story has them: after a load, and for stories that had no room before. */
     const layOut = () => {
       if (!outdoors()) return
-      for (const a of order) {
+      for (const a of own) {
         if (peek(a).done < 1 || state.value.spots[a.id]) continue
         const c = siteSpot(a)
         if (c) state.value.spots[a.id] = c
@@ -420,7 +507,7 @@ export default definePlugin({
       touch()
     }
     // Append new routes to chapters already in progress without moving saved destinations.
-    const ensureGoals = (a: ArcDef, ch: ChapterDef) => {
+    const ensureGoals = (a: Tale, ch: ChapterDef) => {
       const goals = state.value.goals[a.id] ?? {}
       let map: PlaceFinder | undefined
       ch.task.ways.forEach((w, i) => {
@@ -461,36 +548,78 @@ export default definePlugin({
     const scenes = () => api.services.get('scenes:play')
     let playing = false
     /** Play a talk with them; resolves to how the question was answered (a skipped one: neither here nor there). */
-    const talk = async (a: ArcDef, scene: string, friend = ''): Promise<Fit> => {
+    const talk = async (a: Tale, scene: string, friend = ''): Promise<Fit> => {
       let fit: Fit = 'neutral'
       const npc = bond().body(a.villager)
+      const second = isArc(a) ? undefined : bond().body(a.guest)
+      // whoever is away is read as a letter: the scene plays without them
+      const actors: Record<string, Entity> = {}
+      if (npc) actors.who = npc
+      if (second) actors.other = second
       playing = true
       bond().hold(a.villager, true)
+      if (!isArc(a)) bond().hold(a.guest, true)
       try {
         await scenes().play(scene, {
-          actors: npc ? { who: npc } : {},
+          actors,
           vars: { friend },
           actions: { 'fit:good': () => void (fit = 'good'), 'fit:neutral': () => void (fit = 'neutral'), 'fit:bad': () => void (fit = 'bad') },
         })
       } finally {
         bond().hold(a.villager, false)
+        if (!isArc(a)) bond().hold(a.guest, false)
         playing = false
       }
       return fit
     }
-    const friendLine = (a: ArcDef, ch: ChapterDef) => ((bond().get(a.villager)?.hearts ?? 0) >= cfg.friendHearts ? t(ch.closing.friend ?? '') : '')
+    const friendLine = (a: Tale, ch: ChapterDef) => ((bond().get(a.villager)?.hearts ?? 0) >= cfg.friendHearts ? t(ch.closing.friend ?? '') : '')
+
+    /** Stories that go on by letter: there is a chapter to hear or to answer, and nobody on the island to tell it. */
+    // (a neighbour's own story that has not begun waits for them to move in)
+    const byLetter = (a: Tale) => !!current(a) && !here(a) && (!isArc(a) || peek(a).done > 0 || peek(a).started)
+    const waiting = () => {
+      let n = 0
+      for (let i = 0; i < order.length; i++) if (byLetter(order[i]!)) n++
+      return n
+    }
+    /** Whoever is away writes once for each chapter that waits: it can be read and answered from the journal. */
+    const nudge = () => {
+      if (!api.services.has('mail:box')) return
+      for (const a of order) {
+        const ch = byLetter(a) && !peek(a).started ? current(a) : null
+        if (!ch || !api.time.claim(`stories:away:${ch.id}`)) continue
+        api.services.get('mail:box').send({
+          from: rawName(a),
+          fromId: a.villager,
+          text: t('st.away_letter', { player: api.session.player || t('st.neighbour'), title: t(ch.title), name: nameOf(a) }),
+        })
+      }
+    }
+    api.events.on('time:day', nudge)
+    api.events.on('villagers:movedOut', nudge)
+    api.services.provide('stories:archive', {
+      waiting,
+      open: () => {
+        const a = order.find(byLetter)
+        if (a) picked.value = a.id
+        api.ui.open('stories:journal')
+      },
+    })
 
     /** The chapter's first talk: their trouble, the choice, what there is to do. */
-    const open = async (a: ArcDef) => {
+    const open = async (a: Tale) => {
       const ch = current(a)
       if (!ch || playing || peek(a).started) return
       const fit = await talk(a, openingId(ch.id))
       if (current(a) !== ch || peek(a).started) return
       start(a, ch, fit)
     }
-    const start = (a: ArcDef, ch: ChapterDef, fit: Fit) => {
+    const start = (a: Tale, ch: ChapterDef, fit: Fit) => {
       const counted = begin(mine(a), ch.id, fit)
-      if (counted) bond().respond(a.villager, counted)
+      if (counted) {
+        bond().respond(a.villager, counted)
+        if (!isArc(a)) bond().respond(a.guest, counted)
+      }
       ensureGoals(a, ch)
       api.ui.notify(t('st.task_new', { name: nameOf(a), task: t(ch.task.title) }), { icon: '📖' })
       touch()
@@ -498,27 +627,30 @@ export default definePlugin({
     }
 
     /** The chapter is over, by this way: kept and paid for first, then talked about. */
-    const finish = async (a: ArcDef, way: number) => {
+    const finish = async (a: Tale, way: number) => {
       const list = chaptersOf(a)
       const ch = current(a)
       const w = ch?.task.ways[way]
       if (!ch || !w || playing || !done(a).includes(way)) return
       if (w.do === 'bring') take(w.item ?? '', w.count)
       const friend = friendLine(a, ch)
-      const ending = close(mine(a), list.length, w)
+      const closed = close(mine(a), list.length, w)
+      // a story of two has no endings: it is simply over
+      const ending = isArc(a) ? closed : null
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
       if (api.services.has('mail:box'))
         api.services.get('mail:box').send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
+      nudge()
       layOut()
       void api.save.saveNow()
       chime(ending ? [67, 71, 74, 79, 83] : [72, 76, 79])
       await talk(a, closingId(ch.id, ending ?? undefined), friend)
-      api.ui.notify(t(ending ? 'st.arc_done' : 'st.chapter_done', { title: t(ending ? a.title : ch.title) }), { icon: '📖' })
+      api.ui.notify(t(closed ? 'st.arc_done' : 'st.chapter_done', { title: t(closed ? a.title : ch.title) }), { icon: '📖' })
       if (ending && cfg.inviteNext) {
-        const next = order.find((x) => !over(x) && !bond().get(x.villager))
+        const next = own.find((x) => !over(x) && !bond().get(x.villager))
         if (next) bond().invite(next.villager)
       }
       touch()
@@ -526,25 +658,71 @@ export default definePlugin({
 
     // --- in an ordinary conversation, and through the day ----------------------------------------------------
     const arcOf = (id: string) => byVillager.get(id)
-    api.hooks.tap('villagers:choices', (list, { id }) => {
-      const a = arcOf(id)
-      const ch = a && current(a)
-      if (!a || !ch) return list
-      const then = (f: () => void) => () => {
-        api.ui.close()
-        f()
-      }
-      if (!peek(a).started) return [...list, [`📖 ${t(ch.title)}`, then(() => void open(a))]]
+    const then = (f: () => void) => () => {
+      api.ui.close()
+      f()
+    }
+    /** What a story adds to a talk with one of its tellers: the chapter to begin, a reminder, or what is done. */
+    const choicesOf = (a: Tale): Array<[string, () => void]> => {
+      const ch = current(a)
+      if (!ch) return []
+      if (!peek(a).started) return [[`📖 ${t(ch.title)}`, then(() => void open(a))]]
       // A completed visit takes precedence over spending supplies for the same ending.
       const ready = done(a).filter((i, _, all) => {
         const w = ch.task.ways[i]!
         return w.do !== 'bring' || !w.ending || !all.some((j) => ch.task.ways[j]!.do === 'visit' && ch.task.ways[j]!.ending === w.ending)
       })
-      if (!ready.length) return [...list, [`📖 ${t('st.reminder')}`, then(() => journal(a))]]
-      return [...list, ...ready.map((i): [string, () => void] => [`📖 ${t(ch.task.ways[i]!.hand)}`, then(() => void finish(a, i))])]
+      if (!ready.length) return [[`📖 ${t('st.reminder')}`, then(() => journal(a))]]
+      return ready.map((i): [string, () => void] => [`📖 ${t(ch.task.ways[i]!.hand)}`, then(() => void finish(a, i))])
+    }
+    // --- a recipe for a thing they need (and, for nothing, by the day's lucky roll) --------------------------
+    const book = () => (api.services.has('crafting:book') ? api.services.get('crafting:book') : null)
+    /** Their recipes not told yet, from the chapter that opens them on. */
+    const toTell = (id: string): ExchangeDef[] => {
+      const b = book()
+      const a = arcOf(id)
+      return b ? (tradesOf.get(id) ?? []).filter((x) => !b.knows(x.recipe) && (a ? peek(a).done : 0) >= x.after) : []
+    }
+    const tell = (x: ExchangeDef) => {
+      if (!book()?.learn(x.recipe)) return false
+      api.ui.notify(t('st.recipe_new', { name: recipeName(x.recipe) }), { icon: '📜' })
+      api.events.emit('stories:exchanged', { id: x.id, villager: x.villager, recipe: x.recipe })
+      void api.save.saveNow()
+      return true
+    }
+    const say = async (id: string, scene: string) => {
+      const npc = bond().body(id)
+      playing = true
+      bond().hold(id, true)
+      try {
+        await scenes().play(scene, { actors: npc ? { who: npc } : {} })
+      } finally {
+        bond().hold(id, false)
+        playing = false
+      }
+    }
+    const exchange = (x: ExchangeDef) => {
+      if (playing) return
+      if (have(x.wants) < x.count) return void say(x.villager, exchangeId(x.id, false))
+      take(x.wants, x.count)
+      if (tell(x)) void say(x.villager, exchangeId(x.id, true))
+    }
+    api.hooks.tap('villagers:recipe', (told, { id }) => {
+      if (told) return told
+      const x = toTell(id)[0]
+      return x && tell(x) ? recipeName(x.recipe) : null
+    })
+    api.hooks.tap('villagers:choices', (list, { id }) => {
+      const tales = partIn.get(id)
+      const trades = toTell(id)
+      if (!tales && !trades.length) return list
+      const out = [...list]
+      for (const a of tales ?? []) out.push(...choicesOf(a))
+      for (const x of trades) out.push([`🔁 ${t(x.offer)}${have(x.wants) >= x.count ? ' ✓' : ''}`, then(() => exchange(x))])
+      return out
     })
     // someone with a story to tell comes first, stays till it's told, and gets up for a knock at night
-    api.hooks.tap('villagers:first', (list) => [...list, ...order.filter((a) => !over(a)).map((a) => a.villager)])
+    api.hooks.tap('villagers:first', (list) => [...list, ...own.filter((a) => !over(a)).map((a) => a.villager)])
     api.hooks.tap('villagers:mayLeave', (may, { id }) => {
       const a = arcOf(id)
       return may && (!a || over(a))
@@ -553,22 +731,44 @@ export default definePlugin({
       const a = arcOf(id)
       return may || (!!a && !over(a))
     })
+    /** Is a festival on today? (Those who had a story together are there together.) */
+    const festive = () => api.services.has('events:now') && api.services.get('events:now').phase() === 'on'
     api.hooks.tap('villagers:flags', (flags, { id }) => {
       const a = arcOf(id)
       const s = a && peek(a)
-      if (!a || !s?.done) return flags
-      return [...flags, s.ending ? `${a.id}_${s.ending}` : `${a.id}_${s.done}`]
+      let out = flags
+      if (a && s?.done) out = [...out, s.ending ? `${a.id}_${s.ending}` : `${a.id}_${s.done}`]
+      for (let i = 0; i < crosses.length; i++) {
+        const x = crosses[i]!
+        if ((x.villager !== id && x.guest !== id) || !over(x)) continue
+        out = [...out, x.id]
+        if (festive()) out.push(`${x.id}_festival`)
+      }
+      return out
     })
+    /** The story of two that brings them to the other's place at this hour (after it is over). */
+    const visiting = (id: string, hour: number): CrossTale | undefined => {
+      for (let i = 0; i < crosses.length; i++) {
+        const x = crosses[i]!
+        if (x.guest !== id || !over(x) || !inHours(x.hours, hour)) continue
+        const host = arcOf(x.villager)
+        if (host && state.value.spots[host.id] && bond().get(x.villager)) return x
+      }
+      return undefined
+    }
     const inHours = ([from, to]: [number, number], h: number) => (from <= to ? h >= from && h < to : h >= from || h < to)
     api.hooks.tap('villagers:activity', (what, { id, hour }) => {
       if (what === 'sleep' || what === 'home') return what
+      if (visiting(id, hour)) return 'own'
       const a = arcOf(id)
       return a && state.value.spots[a.id] && inHours(a.place.hours, hour) ? 'own' : what
     })
     api.hooks.tap('villagers:spot', (spot, { id }) => {
-      const a = arcOf(id)
+      // a guest stands beside the host, at the host's place
+      const x = visiting(id, api.time.hour)
+      const a = x ? arcOf(x.villager) : arcOf(id)
       const c = a && state.value.spots[a.id]
-      return c ? { x: c.x + 0.5, z: c.z + 1.5, face: { x: c.x + 1, z: c.z + 0.5 } } : spot
+      return c ? { x: c.x + (x ? 1.5 : 0.5), z: c.z + 1.5, face: { x: c.x + 1, z: c.z + 0.5 } } : spot
     })
 
     // --- doing what was asked ------------------------------------------------------------------------------
@@ -581,7 +781,7 @@ export default definePlugin({
     })
     api.events.on('villagers:talked', ({ id }) => {
       for (const a of order) {
-        const ch = peek(a).started && a.villager !== id ? current(a) : null
+        const ch = peek(a).started && a.villager !== id && (isArc(a) || a.guest !== id) ? current(a) : null
         if (ch && talkedWith(mine(a), ch.task.ways, id)) touch()
       }
     })
@@ -621,7 +821,7 @@ export default definePlugin({
 
     // --- the journal, the map, the morning ------------------------------------------------------------------
     const picked = signal<string | null>(null)
-    const journal = (a?: ArcDef) => {
+    const journal = (a?: Tale) => {
       if (a) picked.value = a.id
       api.ui.open('stories:journal')
     }
@@ -635,9 +835,23 @@ export default definePlugin({
         <Journal
           state={state}
           picked={picked}
-          arcs={() => order.filter((a) => peek(a).done || peek(a).started || bond().get(a.villager)?.met)}
+          arcs={() => order.filter((a) => peek(a).done || peek(a).started || (isArc(a) ? bond().get(a.villager)?.met : open2(a)))}
           chaptersOf={chaptersOf}
-          person={(a) => ({ def: bond().def(a.villager), here: !!bond().get(a.villager), hearts: bond().get(a.villager)?.hearts ?? 0 })}
+          person={(a) => ({
+            def: bond().def(a.villager),
+            guest: isArc(a) ? undefined : bond().def(a.guest),
+            here: here(a),
+            hearts: bond().get(a.villager)?.hearts ?? 0,
+          })}
+          byLetter={byLetter}
+          read={(a) => {
+            api.ui.close()
+            void open(a)
+          }}
+          answer={(a, way) => {
+            api.ui.close()
+            void finish(a, way)
+          }}
           progress={(a, i) => progressOf(peek(a) as ArcState, current(a)!.task.ways[i]!, i, circumstances(a))}
           done={done}
           rewardText={(a, ch) => rewardText(rewardOf(a, ch, peek(a).ending))}
@@ -701,7 +915,8 @@ export default definePlugin({
           for (let k = 0; k < order.length; k++) {
             const a = order[k]!
             if (over(a) || (peek(a).started && !anyDone(a))) continue
-            const at = bond().get(a.villager) && bond().body(a.villager)?.transform
+            if (!current(a)) continue
+            const at = (bond().get(a.villager) && bond().body(a.villager)?.transform) || (!isArc(a) && bond().get(a.guest) && bond().body(a.guest)?.transform)
             if (at) people.push(at)
           }
           return people
@@ -715,7 +930,7 @@ export default definePlugin({
         id: 'stories:today',
         order: 26,
         line: () => {
-          const here = order.filter((a) => !over(a) && bond().get(a.villager))
+          const here = order.filter((a) => current(a) && bond().get(a.villager))
           const busy = here.find((a) => peek(a).started)
           if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
           const next = here[0]
@@ -729,15 +944,15 @@ export default definePlugin({
     api.commands.register({
       name: 'stories',
       description: t('st.command'),
-      usage: '[open | do | next | go | reset] <id> [way | a | b]',
+      usage: '[open | do | next | go | trade | reset] <id> [way | a | b]',
       run: ([what, id, arg]) => {
-        const a = id ? order.find((x) => x.id === id || x.id === `stories:${id}` || x.villager === `villagers:${id}`) : undefined
+        const a = id ? order.find((x) => x.id === id || x.id === `stories:${id}` || (isArc(x) && x.villager === `villagers:${id}`)) : undefined
         if (what && what !== 'reset' && !a) throw new Error(`no story "${id}"`)
         if (what === 'open' && a) void open(a)
         if (what === 'next' && a) {
           // straight through the talk and the deed: the closing scene plays
           const ch = current(a)
-          if (!ch) throw new Error('it is over')
+          if (!ch) throw new Error(over(a) ? 'it is over' : 'their own stories come first')
           if (!peek(a).started) start(a, ch, 'neutral')
           const i = Math.max(
             0,
@@ -751,6 +966,11 @@ export default definePlugin({
           void finish(a, i)
         }
         if (what === 'do' && a) void finish(a, Number(arg ?? done(a)[0] ?? 0))
+        if (what === 'trade' && a) {
+          const x = toTell(a.villager)[0]
+          if (!x) throw new Error('nothing to exchange')
+          exchange(x)
+        }
         if (what === 'go' && a) {
           const c = Object.values(state.value.goals[a.id] ?? {})[0] ?? state.value.spots[a.id]
           const p = player()
@@ -770,7 +990,8 @@ export default definePlugin({
           .map((x) => {
             const s = peek(x)
             const ch = current(x)
-            return `${x.id.padEnd(20)} ${s.done}/${chaptersOf(x).length} ${s.ending ? `ending ${s.ending}` : s.started ? `· ${ch!.task.title}` : ''}${bond().get(x.villager) ? '' : ' (away)'}`
+            const end = !isArc(x) ? (over(x) ? 'told' : open2(x) ? '' : '(waits)') : s.ending ? `ending ${s.ending}` : ''
+            return `${x.id.padEnd(26)} ${s.done}/${chaptersOf(x).length} ${end || (s.started && ch ? `· ${ch.task.title}` : '')}${here(x) ? '' : ' (away)'}`
           })
           .join('\n')
       },

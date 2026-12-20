@@ -5,7 +5,8 @@
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fishing from '../src/plugins/fishing'
-import { clearSwimLine } from '../src/plugins/fishing/swim'
+import { RockClearance } from '../src/plugins/boulders/clearance'
+import { clearSwimLine, stepOrganicSwim, pickWaterFleeTarget, type Wet } from '../src/plugins/fishing/swim'
 import type { Entity } from '../src/engine/types'
 import { fakeGame, nothing, STAND } from './helpers/fakeApi'
 
@@ -17,6 +18,11 @@ function pond(x0: number, x1: number, z0: number, z1: number, into = new Set<str
 
 function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   const g = fakeGame()
+  const rocks = new RockClearance(64)
+  g.services['boulders:clearance'] = rocks
+  const burst = vi.fn()
+  g.api.fx = { burst }
+
   const wet = (x: number, z: number) => cells.has(`${x},${z}`)
   g.registry('blocks').register({ id: 'core:water', tags: ['core:liquid'] } as never, 'test')
   g.api.world = {
@@ -75,6 +81,8 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     caught,
     bobbers,
     leans,
+    rocks,
+    burst,
     cast: (x: number, z: number) => g.act('fishing:cast', { actor: player, x, z }),
     reel: () => g.act('fishing:reel', { actor: player }),
   }
@@ -112,6 +120,30 @@ describe('fishing', () => {
     expect(bit).toBeTruthy()
     expect(f.reel()).toBe(true)
     expect(f.caught).toEqual([bit])
+  })
+
+  it.each(['room', 'world', 'load'])('clears a biting fish and its float on %s, then permits a fresh cast', (mode) => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    const float = f.bobbers.at(-1)!
+    const group = float.parent!
+    const previous = f.shadows()
+    if (mode === 'world') f.g.events.emit('world:generated', { seed: 9, ms: 1 })
+    if (mode === 'load') f.g.events.emit('session:started', { loaded: true, slot: 'new' })
+    if (mode === 'room') {
+      f.g.events.emit('interior:changed', { id: 'test:room' })
+      expect(group.visible).toBe(false)
+      f.g.events.emit('interior:changed', { id: null })
+    }
+    expect(float.parent).toBeNull()
+    expect(f.shadows()).toBe('рядом нет рыб')
+    expect(f.caught).toEqual([])
+    expect(f.cast(12, 11)).toBe(true)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.shadows()).not.toBe(previous)
+    expect(f.reel()).toBe(true)
+    expect(f.caught).toHaveLength(1)
   })
 
   it('the rod bends with the cast, and the line is reeled in before it is put away (HEY-162)', () => {
@@ -180,5 +212,68 @@ describe('fishing', () => {
     expect(f.wait(() => f.label() === 'Ждать поклёвки', 20)).toBe(true)
     expect(f.wait(() => f.label() === 'Вытянуть удочку', 3)).toBe(true)
     expect(f.shadows()).toMatch(/flee/)
+  })
+})
+describe('water clearance and cast alignment', () => {
+  it('checks overhanging stones across cell boundaries and clears old bounds on rebuild', () => {
+    const r = new RockClearance(64)
+    r.add(3.15, 4.5, 0.32, 4, 6)
+    expect(r.blocked(2.78, 4.5, 0.1, 5, 6)).toBe(true)
+    expect(r.blocked(2.78, 4.5, 0.02, 5, 6)).toBe(false)
+    expect(r.blocked(3.15, 4.5, 0.1, 7, 8)).toBe(false)
+    r.clear()
+    expect(r.blocked(3.15, 4.5, 0.1, 5, 6)).toBe(false)
+  })
+  it('steers around a submerged rock in a narrow channel without crossing it on long frames', () => {
+    const r = new RockClearance(64)
+    r.add(3, 1, 0.37, 0, 1)
+    const wet: Wet = (_i, _j, x = 0, z = 0) => z >= 0.14 && z <= 1.86 && !r.blocked(x, z, 0.14, 0, 1)
+    const f = { x: 0.6, z: 1, heading: Math.PI / 2, speed: 1, phase: 0 }
+    expect(clearSwimLine(f.x, f.z, 5, 1, wet)).toBe(false)
+    const goal = pickWaterFleeTarget(f.x, f.z, f.heading, 5, wet)
+    expect(clearSwimLine(f.x, f.z, goal.x, goal.z, wet)).toBe(true)
+    for (let i = 0; i < 240; i++) {
+      const { x, z } = f
+      stepOrganicSwim(f, 5, 1, { maxSpeed: 1.6, direct: true }, wet, i % 7 === 0 ? 0.1 : 1 / 60)
+      expect(clearSwimLine(x, z, f.x, f.z, wet, 0.01)).toBe(true)
+    }
+    expect(f.x).toBeGreaterThan(4.5)
+  })
+  it.each([30, 60, 120])('lands on the selected cell at %i fps and makes one splash only on contact', (fps) => {
+    const f = game(pond(12, 18, 8, 14), { noticeMin: 0, noticeMax: 0, helpAfter: 0, rod: { castSeconds: 0.5 } })
+    f.cast(14, 11)
+    const float = f.bobbers[0]!
+    for (let i = 0; i < fps / 2 - 1; i++) f.frame(1 / fps)
+    expect(f.burst).not.toHaveBeenCalled()
+    expect(f.shadows()).not.toContain('approach')
+    f.frame(1 / fps + 0.000001)
+    expect(float.position.x).toBe(14.5)
+    expect(float.position.z).toBe(11.5)
+    expect(float.position.y).toBeCloseTo(STAND + 0.75, 4)
+    f.frame()
+    expect(f.burst).toHaveBeenCalledTimes(1)
+    expect(f.burst.mock.calls[0]![1]).toEqual({ x: 14.5, y: STAND + 0.875, z: 11.5 })
+  })
+  it('redirects within a partly blocked tile and retracts when it becomes solid', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.rocks.add(14.5, 11.5, 0.18, STAND, STAND + 1)
+    expect(f.cast(14, 11)).toBe(true)
+    for (let i = 0; i < 8; i++) f.frame()
+    const b = f.bobbers[0]!
+    expect(Math.floor(b.position.x)).toBe(14)
+    expect(Math.floor(b.position.z)).toBe(11)
+    expect(f.rocks.blocked(b.position.x, b.position.z, 0.11, STAND, STAND + 1)).toBe(false)
+    f.rocks.add(14.5, 11.5, 0.7, STAND, STAND + 1)
+    expect(f.wait(() => !b.parent, 1)).toBe(true)
+    expect(f.cast(14, 11)).toBe(false)
+  })
+  it('cancels in midair without a splash or an invisible bite', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(13, 11)
+    f.frame(0.12)
+    f.reel()
+    expect(f.wait(() => !f.bobbers[0]!.parent, 1)).toBe(true)
+    expect(f.burst).not.toHaveBeenCalled()
+    expect(f.leans.at(-1)).toBe(0)
   })
 })

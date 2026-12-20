@@ -1,9 +1,9 @@
-/** The neighbours' stories as shipped (stage 33): eight arcs, three chapters each, nothing missing and no way to get stuck. */
+/** The neighbours' stories as shipped (stages 33 and 37): sixteen arcs, three chapters each, four stories of two — nothing missing and no way to get stuck. */
 import { describe, expect, it } from 'vitest'
 import JSON5 from 'json5'
 import { PLACE_KINDS } from '../src/engine/world/places'
-import type { ArcDef, ChapterDef } from '../src/plugins/stories/defs'
-import { checkArc, scenesOf } from '../src/plugins/stories/script'
+import type { ArcDef, ChapterDef, CrossDef, ExchangeDef } from '../src/plugins/stories/defs'
+import { checkArc, checkCross, exchangeScenes, scenesOf } from '../src/plugins/stories/script'
 import { checkScript } from '../src/plugins/scenes/script'
 import { checkAnswers, type LineDef } from '../src/plugins/villagers/talk'
 import type { PersonalityDef, QuestionDef, RequestDef, VillagerDef } from '../src/plugins/villagers'
@@ -19,6 +19,10 @@ const all = <T>(name: string): T[] =>
 
 const arcs = all<ArcDef>('stories.arcs')
 const chapters = all<ChapterDef>('stories.chapters')
+const crosses = all<CrossDef>('stories.crossovers')
+const exchanges = all<ExchangeDef>('stories.exchanges')
+/** Part II (stage 37): their recipe is told for a thing they need, not with the second chapter. */
+const traded = (a: ArcDef) => exchanges.find((x) => x.villager === a.villager)
 const of = (a: ArcDef) => chapters.filter((c) => c.arc === a.id).sort((x, y) => x.order - y.order)
 const villagers = new Map(all<VillagerDef>('villagers.villagers').map((v) => [v.id, v]))
 const lines = all<LineDef>('villagers.lines')
@@ -51,10 +55,10 @@ const carried = (what: string) => (what.startsWith('#') ? itemTags.has(what.slic
 const plugins = Object.values(import.meta.glob<string>('../src/plugins/*/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).join('\n')
 
 describe("neighbours' stories content", () => {
-  it('tells eight different neighbours three chapters each, with nothing to get stuck on', () => {
-    expect(arcs.length).toBe(8)
-    expect(new Set(arcs.map((a) => a.villager)).size).toBe(8)
-    expect(chapters.length).toBe(24)
+  it('tells sixteen different neighbours three chapters each, with nothing to get stuck on', () => {
+    expect(arcs.length).toBe(16)
+    expect(new Set(arcs.map((a) => a.villager)).size).toBe(16)
+    expect(chapters.length).toBe(48)
     for (const a of arcs) {
       expect(villagers.has(a.villager), a.id).toBe(true)
       expect(checkArc(of(a)), a.id).toEqual([])
@@ -128,7 +132,14 @@ describe("neighbours' stories content", () => {
       expect(recipes.get(a.recipe)?.learned, a.recipe).toBe('shared')
       // the recipe comes with the second chapter, the small piece with the first
       const [one, two] = of(a)
-      expect(two!.reward.recipe).toBe(a.recipe)
+      const x = traded(a)
+      if (x) {
+        expect(x.recipe, x.id).toBe(a.recipe)
+        expect(
+          chapters.some((ch) => ch.arc === a.id && ch.reward.recipe),
+          a.id,
+        ).toBe(false)
+      } else expect(two!.reward.recipe).toBe(a.recipe)
       expect(one!.reward.items?.[0]?.item).toBe(`${a.place.small.piece}_${a.place.small.variant}`)
     }
     for (const ch of chapters) for (const it of ch.reward.items ?? []) expect(hasItem(it.item), `${ch.id}: ${it.item}`).toBe(true)
@@ -140,6 +151,58 @@ describe("neighbours' stories content", () => {
           const said = lines.filter((l) => l.villager === a.villager && l.when?.flag === `${a.id}_${e}` && l.topic === topic)
           expect(said.length, `${a.id}_${e} ${topic}`).toBeGreaterThan(0)
         }
+  })
+})
+
+describe('stories of two and recipes for a thing (stage 37)', () => {
+  const cast = { name: 'x', voice: 300, speed: 0.03 }
+  it('tells four stories of two that play, ask for what the game has and cannot get stuck', () => {
+    expect(crosses).toHaveLength(4)
+    const used = new Set<string>()
+    for (const x of crosses) {
+      const ch = { ...x.chapter, arc: x.id, order: 1 }
+      expect(checkCross(ch), x.id).toEqual([])
+      expect(villagers.has(x.host) && villagers.has(x.guest), x.id).toBe(true)
+      for (const need of x.needs)
+        expect(
+          arcs.some((a) => a.id === need),
+          `${x.id}: ${need}`,
+        ).toBe(true)
+      expect(x.needs.map((n) => arcs.find((a) => a.id === n)!.villager).sort(), x.id).toEqual([x.host, x.guest].sort())
+      for (const who of [x.host, x.guest]) {
+        expect(used.has(who), who).toBe(false)
+        used.add(who)
+      }
+      for (const s of scenesOf(ch, cast, cast)) {
+        expect(checkScript(s as never), s.id).toEqual([])
+        for (const step of s.steps) {
+          if (step.emote) expect(emotes.has(step.id!), `${s.id}: ${step.id}`).toBe(true)
+          if (step.act) expect(ACTS, s.id).toContain(step.anim)
+        }
+      }
+      for (const w of ch.task.ways) {
+        if (w.do === 'bring') expect(carried(w.item ?? ''), `${x.id}: ${w.item}`).toBe(true)
+        if (w.do === 'visit') expect(PLACE_KINDS, x.id).toContain(w.place)
+        expect(w.count ?? 1, x.id).toBeLessThanOrEqual(3)
+      }
+      expect(x.chapter.reward.bells, x.id).toBeGreaterThan(0)
+      // both have a word about it afterwards, and on a festival day
+      for (const who of [x.host, x.guest])
+        for (const flag of [x.id, `${x.id}_festival`])
+          expect(lines.filter((l) => l.villager === who && l.when?.flag === flag && l.topic === 'chat').length, `${who} ${flag}`).toBeGreaterThan(0)
+      for (const m of JSON.stringify(x).matchAll(/\{(\w*|…)\}/g)) expect(m[1]).toBe('player')
+    }
+  })
+  it('exchanges each recipe of part II for a thing the game has, open before the story ends', () => {
+    expect(exchanges).toHaveLength(8)
+    for (const x of exchanges) {
+      const a = arcs.find((arc) => arc.villager === x.villager)
+      expect(a?.recipe, x.id).toBe(x.recipe)
+      expect(carried(x.wants), `${x.id}: ${x.wants}`).toBe(true)
+      expect(x.after, x.id).toBeLessThanOrEqual(3)
+      for (const s of exchangeScenes(x, cast)) expect(checkScript(s as never), s.id).toEqual([])
+      for (const text of [x.offer, x.need, x.thanks]) expect(text, x.id).not.toMatch(/\{/)
+    }
   })
 })
 

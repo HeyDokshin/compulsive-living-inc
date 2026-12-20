@@ -1,3 +1,4 @@
+import { applyWaterLight, type WaterEffect } from './waterLight'
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
 import { PUDDLE_GLSL, puddleUniforms } from './puddles'
@@ -27,6 +28,8 @@ export const styleUniforms = {
 }
 
 export interface StyleOptions {
+  /** Moving light on a submerged Lambert mesh, or weather on a translucent water mark. */
+  waterEffect?: WaterEffect
   /** Sway amplitude for plants (world units per unit of height). 0 = static. */
   sway?: number
   /** Scroll the texture over time (water). */
@@ -151,13 +154,17 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('#include <common>', '#include <common>\n' + GI_FRAGMENT_DECLS)
         .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
     }
+    if (opts.waterEffect) {
+      applyWaterLight(shader, opts.waterEffect)
+    }
     if (opts.flowUv) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + DECLS)
         .replace('fract(vMapUv)', 'fract(vMapUv + vec2(uTime * 0.045, uTime * 0.03) * uWaterSpeed)')
     }
   }
-  material.customProgramCacheKey = () => `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi`
+  material.customProgramCacheKey = () =>
+    `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(material) : material
 }

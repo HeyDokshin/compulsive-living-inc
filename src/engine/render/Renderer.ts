@@ -59,6 +59,7 @@ import { stylize, styleUniforms, type StyleOptions } from './style'
 import { gustWave } from './wind'
 import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
+import { buildHillField, HILL_SLICE_PAD, sampleHill, type HillField, type HillPad } from '../world/land/hills'
 import type { LandParams } from '../world/land/landMesher'
 import { swellAt } from '../world/land/swell'
 import { pickThing, type Box3D, type ThingHit } from '../world/pickThing'
@@ -171,6 +172,11 @@ export class Renderer {
   private readonly things: Iterable<Entity>
   /** Seed for lawn color patches (set from the world seed). */
   tintSeed = 1
+  /** Returns true if a block id is a deck surface (bridges, docks, stages) that stays flat under hills. */
+  isDeck: (blockId: string) => boolean = () => false
+  private hillField: HillField | null = null
+  private hillDirty = true
+  private readonly blockerEntities: Iterable<Entity>
 
   constructor(
     private container: HTMLElement,
@@ -198,6 +204,7 @@ export class Renderer {
 
     // the island's bounced light: blocks and the things that stand in the way (houses, rocks)
     const blockers = entities.world.with('blocker', 'transform')
+    this.blockerEntities = blockers
     this.gi = new IrradianceVolume(
       world,
       () => this.atlas.table,
@@ -220,9 +227,17 @@ export class Renderer {
         return out
       },
     )
+    const onBlocker = (e: Entity) => {
+      this.gi.boxesChanged()
+      const t = e.transform
+      const b = e.blocker
+      if (!t || !b || (b.w ?? 1) * (b.d ?? 1) <= 1) return
+      const iw = this.island.world
+      if (t.x >= 0 && t.z >= 0 && t.x < iw.sizeX && t.z < iw.sizeZ) this.hillDirty = true
+    }
     this.unsubBlockers.push(
-      blockers.onEntityAdded.subscribe(() => this.gi.boxesChanged()),
-      blockers.onEntityRemoved.subscribe(() => this.gi.boxesChanged()),
+      blockers.onEntityAdded.subscribe(onBlocker),
+      blockers.onEntityRemoved.subscribe(onBlocker),
       // (a house that is gone takes its own light with it)
       entities.world.onEntityRemoved.subscribe((e) => this.lit.set(e, null, 0)),
     )
@@ -348,7 +363,7 @@ export class Renderer {
             edgeScale: tr.edgeScale,
           }
         : null
-    const meshKey = JSON.stringify([curve, tint, maxMerge, round])
+    const meshKey = JSON.stringify([curve, tint, maxMerge, round, tr.hills, tr.hillScale, tr.hillCoverage])
     if (meshKey !== this.last.mesh) {
       const styleChanged = !!round !== !!this.island.round
       this.last.mesh = meshKey
@@ -356,6 +371,8 @@ export class Renderer {
       this.island.tint = tint
       this.island.maxMerge = maxMerge
       this.island.round = round
+      this.hillDirty = true
+      this.syncHills(false)
       // another style: the old meshes have other attributes, start over
       if (styleChanged) this.island.reset()
       else this.island.remeshAll()
@@ -664,6 +681,7 @@ export class Renderer {
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
     this.updateCull()
+    if (this.hillDirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
@@ -820,18 +838,132 @@ export class Renderer {
   /** The voxel under a screen point (client pixels), corrected for world curvature. */
   private snowLook: SnowLook = { snow: 0, depth: 0, edge: 0.05 }
   /** Island cells (x + z · sizeX) whose surface a plugin draws itself (`render.setFlat`). */
-  flat: ReadonlySet<number> | null = null
+  private _flat: ReadonlySet<number> | null = null
+  get flat(): ReadonlySet<number> | null {
+    return this._flat
+  }
+  set flat(cells: ReadonlySet<number> | null) {
+    if (this._flat === cells) return
+    this._flat = cells
+    this.hillDirty = true
+  }
   private isFlat(x: number, z: number): boolean {
-    return this.flat !== null && this.flat.has(Math.floor(x) + Math.floor(z) * this.island.world.sizeX)
+    return this._flat !== null && this._flat.has(Math.floor(x) + Math.floor(z) * this.island.world.sizeX)
+  }
+  /** Mark the smooth small-hill field for rebuilding (world regenerated, water edited, building moved). */
+  hillsChanged(): void {
+    this.hillDirty = true
+  }
+  /** Rebuild the smooth small-hill field from current world water, building pads, and flat cells. */
+  syncHills(markChunks: boolean): void {
+    this.hillDirty = false
+    const tr = this.cfg.render.terrain
+    const world = this.island.world
+    if (!this.island.round || tr.hills <= 0 || world.sizeX <= 0 || world.sizeZ <= 0) {
+      if (this.hillField !== null) {
+        this.hillField = this.island.hills = null
+        if (markChunks) this.island.remeshAll()
+      }
+      return
+    }
+    const { sizeX, sizeZ, height } = world
+    const pads: HillPad[] = []
+    for (const e of this.blockerEntities) {
+      const b = e.blocker
+      const t = e.transform
+      if (!b || !t) continue
+      const w = b.w ?? 1
+      const d = b.d ?? 1
+      if (w * d <= 1) continue
+      const x0 = Math.floor(t.x - w / 2 + 0.001)
+      const z0 = Math.floor(t.z - d / 2 + 0.001)
+      const x1 = x0 + w
+      const z1 = z0 + d
+      if (x1 <= 0 || z1 <= 0 || x0 >= sizeX || z0 >= sizeZ) continue
+      pads.push({ x0, z0, x1, z1 })
+    }
+    if (this._flat) {
+      for (const idx of this._flat) {
+        const cx = idx % sizeX
+        const cz = (idx / sizeX) | 0
+        pads.push({ x0: cx, z0: cz, x1: cx + 1, z1: cz + 1, margin: 1.0, apron: 2.2 })
+      }
+    }
+    const liquid = this.atlas.table.liquid
+    const deckCache = new Map<number, boolean>()
+    const isDeckNum = (num: number): boolean => {
+      let ok = deckCache.get(num)
+      if (ok === undefined) {
+        ok = this.isDeck(world.palette.id(num))
+        deckCache.set(num, ok)
+      }
+      return ok
+    }
+    for (let z = 0; z < sizeZ; z++) {
+      for (let x = 0; x < sizeX; x++) {
+        if (this._flat?.has(x + z * sizeX)) continue
+        for (let y = height - 1; y >= 0; y--) {
+          const num = world.get(x, y, z)
+          if (!num) continue
+          if (liquid !== undefined && num < liquid.length && liquid[num] === 1) break
+          if (isDeckNum(num)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
+          break
+        }
+      }
+    }
+    const isWater = (x: number, z: number): boolean => {
+      for (let y = height - 1; y >= 0; y--) {
+        const num = world.get(x, y, z)
+        if (!num) continue
+        return liquid !== undefined && num < liquid.length && liquid[num] === 1
+      }
+      return true
+    }
+    const prev = this.hillField
+    const next = buildHillField({
+      sizeX,
+      sizeZ,
+      isWater,
+      pads,
+      params: { height: tr.hills, scale: tr.hillScale, coverage: tr.hillCoverage, seed: this.tintSeed },
+    })
+    this.hillField = this.island.hills = next
+    if (!markChunks) return
+    if (!prev || prev.sizeX !== next.sizeX || prev.sizeZ !== next.sizeZ) {
+      this.island.remeshAll()
+      return
+    }
+    const FW = sizeX + 1
+    for (let cz = 0; cz < world.chunksZ; cz++) {
+      for (let cx = 0; cx < world.chunksX; cx++) {
+        const minX = Math.max(0, cx * 16 - HILL_SLICE_PAD)
+        const maxX = Math.min(sizeX, (cx + 1) * 16 + HILL_SLICE_PAD)
+        const minZ = Math.max(0, cz * 16 - HILL_SLICE_PAD)
+        const maxZ = Math.min(sizeZ, (cz + 1) * 16 + HILL_SLICE_PAD)
+        let changed = false
+        for (let vz = minZ; vz <= maxZ && !changed; vz++) {
+          const row = vz * FW
+          for (let vx = minX; vx <= maxX; vx++) {
+            const i = row + vx
+            if (Math.abs(prev.heights[i]! - next.heights[i]!) > 1e-4) {
+              changed = true
+              break
+            }
+          }
+        }
+        if (changed) world.dirty.add(world.chunkIndex(cx, cz))
+      }
+    }
   }
   /**
-   * How far the drawn ground lies above the blocks' tops at world (x, z): its swells and the snow's slabs on the
-   * island (0 in rooms, with flat blocks, and without snow). Things stand on it, the marker lies on it.
+   * How far the drawn ground lies above the blocks' tops at world (x, z): its swells, smooth small hills,
+   * and the snow's slabs on the island (0 in rooms, with flat blocks, and without snow).
    */
   readonly groundLift = (x: number, z: number): number => {
     if (this.world !== this.island.world || !this.island.round || this.isFlat(x, z)) return 0
+    if (this.hillDirty) this.syncHills(true)
     const tr = this.cfg.render.terrain
-    return this.snowDepthAt(x, z) + swellAt(x, z, tr.swell, tr.swellScale)
+    return this.snowDepthAt(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + (this.hillField ? sampleHill(this.hillField, x, z) : 0)
   }
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => {
@@ -968,9 +1100,14 @@ export class Renderer {
       (from) => {
         const top = this.world.height
         let h = castLand(from, d, this.landHit, top, PICK_REACH)
-        // the ground swells, and snow lies on it: meet the raised surface (as the curve is met)
-        const lift = h ? this.groundLift(h.point.x, h.point.z) : 0
-        if (lift > 0) h = castLand({ x: from.x, y: from.y - lift, z: from.z }, d, this.landHit, top, PICK_REACH) ?? h
+        // the ground swells, small hills rise, and snow lies on it: meet the raised surface (as the curve is met)
+        for (let it = 0; it < 2 && h; it++) {
+          const lift = this.groundLift(h.point.x, h.point.z)
+          if (lift <= 0) break
+          const next = castLand({ x: from.x, y: from.y - lift, z: from.z }, d, this.landHit, top, PICK_REACH)
+          if (!next) break
+          h = next
+        }
         return h && cellUnderSurface(h, d, this.landHit)
       },
       curve,

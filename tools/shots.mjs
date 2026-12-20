@@ -576,7 +576,7 @@ try {
       { pos, zoom, hud, rotY, month },
     )
     await cmd(`weather ${weather}`)
-    if (shotOpts.dried != null) await cmd(`weather dried ${shotOpts.dried}`)
+    if (shotOpts.dried !== undefined) await cmd(`weather dried ${shotOpts.dried}`)
     await cmd(`time ${hour}`)
     await cmd(`seasons ${month}`)
     await settle(wait)
@@ -650,7 +650,11 @@ try {
     }
     // rain memory (V06): one spot dry, an hour and four hours after a downpour, and in the rain
     // (the rain last of all: the look of the weather takes seconds to settle after it)
-    const dried = [['village', spots.museum], ['shore', spots.seaShore], ['grove', spots.tree]].map(([place, pos]) => [place, { pos, hour: '13:00', month: 6, zoom: 3.4, wait: 3000 }])
+    const dried = [
+      ['village', spots.museum],
+      ['shore', spots.seaShore],
+      ['grove', spots.tree],
+    ].map(([place, pos]) => [place, { pos, hour: '13:00', month: 6, zoom: 3.4, wait: 3000 }])
     for (const [place, at] of dried) {
       await snap(`rain-memory-${place}-0-dry`, at)
       await snap(`rain-memory-${place}-2-after-1h`, { ...at, dried: 1 })
@@ -712,10 +716,19 @@ try {
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
     // a figure close up under a low and a high sun: morning, noon, evening and night: how the sun shades it and what it shadows on itself
-    for (const [name, hour] of [['figure-morning', '08:30'], ['figure-noon', '12:30'], ['figure-evening', '16:45'], ['figure-night', '23:00']])
+    for (const [name, hour] of [
+      ['figure-morning', '08:30'],
+      ['figure-noon', '12:30'],
+      ['figure-evening', '16:45'],
+      ['figure-night', '23:00'],
+    ])
       if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, wait: 3000 })
     // (at eye level from two sides: the side the evening sun lights, the one turned from it, and under the high sun of noon)
-    for (const [name, yaw, hour] of [['figure-side', 60, '16:45'], ['figure-far', 240, '16:45'], ['figure-noon-side', 60, '12:30']])
+    for (const [name, yaw, hour] of [
+      ['figure-side', 60, '16:45'],
+      ['figure-far', 240, '16:45'],
+      ['figure-noon-side', 60, '12:30'],
+    ])
       if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, view: [yaw, 18, 0, 0.8, 0], wait: 3000 })
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
@@ -740,7 +753,7 @@ try {
           for (let x = 8; x < w.voxels.sizeX - 8; x++) {
             if (kind(x, z)) continue
             const n = { sea: 0, river: 0, pond: 0 }
-            for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)] ++
+            for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)]++
             const score = { pond: n.pond - n.river - n.sea, river: n.sea ? 0 : n.river, mouth: Math.min(n.sea, n.river * 2) }
             for (const k in score) if (score[k] > (best[k]?.score ?? 0)) best[k] = { score: score[k], x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
           }
@@ -762,7 +775,10 @@ try {
       }
     }
     // the same house as it looks lit and with a night-light (set by hand: nobody walks home within a shot)
-    for (const [name, k, hour] of [['windows-look-lit', 1, '19:30'], ['windows-look-asleep', 0.3, '23:30']]) {
+    for (const [name, k, hour] of [
+      ['windows-look-lit', 1, '19:30'],
+      ['windows-look-asleep', 0.3, '23:30'],
+    ]) {
       if (!want(name)) continue
       const pos = await page.evaluate((k) => {
         const g = globalThis.game

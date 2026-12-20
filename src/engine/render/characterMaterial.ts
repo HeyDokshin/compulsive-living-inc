@@ -70,10 +70,7 @@ export function withFormShade<T extends Material>(material: T): T {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uShade;\n' + SHEEN_GLSL)
       .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
-      .replace(
-        '#include <opaque_fragment>',
-        'outgoingLight *= sheenFormOf(dot(normal, sunDir), sunCol, sunFull, uShade);\n#include <opaque_fragment>',
-      )
+      .replace('#include <opaque_fragment>', 'outgoingLight *= sheenFormOf(dot(normal, sunDir), sunCol, sunFull, uShade);\n#include <opaque_fragment>')
   }
   material.customProgramCacheKey = () => prevKey() + '|form'
   return material

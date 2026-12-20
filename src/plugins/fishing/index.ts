@@ -1,7 +1,7 @@
 /**
- * Fishing. Fish shadows swim in rivers, ponds and the sea around the player (which species depends on
+ * Fishing. Fish swim in rivers, ponds and the sea around the player (which species depends on
  * the water — fish bite at any hour and season, see the collection plugin). Cast the rod at water: a
- * shadow that can swim straight to the bobber notices it, comes closer, nibbles a few times and then
+ * fish that can swim straight to the bobber notices it, comes closer, nibbles a few times and then
  * bites. Press the action key right on the bite to hook it — the fish that bit is the one caught: too
  * early and it goes on nibbling, and once it bites it holds on until it is hooked. Only a running player
  * scares it off (the bite goes with it), and one that cannot reach the bobber gives up and swims away.
@@ -10,8 +10,10 @@
  */
 import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
 import { planBite, reelDoes, type BitePlan } from './bite'
+import { waterMarks, wakeStrength } from './waterMarks'
 import { WaterFx } from './fx'
-import { outlineMesh, sideProfile } from './outline'
+import { newPose, poseFish } from './pose'
+import { fishBody } from './body'
 import {
   bobberArcPosition,
   freshRodAnim,
@@ -24,20 +26,20 @@ import {
   updateRodAnim,
   writeFishingLine,
 } from './rodAnim'
-import { clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep } from './swim'
+import { approachRoute, swimApproach, clearSwimLine, pickWaterFleeTarget, shouldScareByPlayer, stepOrganicSwim, type SwimStep, type Wet, wetAt } from './swim'
 
 const Config = z.object({
-  maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max shadows', step: 1 }),
-  /** At most this share of the shadows in one kind of water (sea, river, pond). */
+  maxFish: z.number().int().min(0).max(40).default(10).meta({ label: 'max fish', step: 1 }),
+  /** At most this share of the fish in one kind of water (sea, river, pond). */
   maxShare: z.number().min(0.1).max(1).default(0.6).meta({ label: 'max share per water', step: 0.05 }),
   /** Random cells looked at per spawn attempt. */
   spawnSamples: z.number().int().min(1).max(200).default(40).meta({ label: 'spawn samples', step: 1 }),
-  /** Shadows live within this many blocks of the player. */
+  /** Fish live within this many blocks of the player. */
   radius: z.number().min(4).max(40).default(14).meta({ step: 1 }),
   spawnEvery: z.number().min(0.1).max(20).default(1.2).meta({ label: 'spawn every (s)', step: 0.1 }),
   swimSpeed: z.number().min(0.05).max(4).default(0.45).meta({ label: 'swim speed', step: 0.05 }),
   approachSpeed: z.number().min(0.1).max(4).default(0.8).meta({ label: 'approach speed', step: 0.05 }),
-  /** A shadow this close to the bobber may notice it. */
+  /** A fish this close to the bobber may notice it. */
   noticeRadius: z.number().min(1).max(10).default(4.5).meta({ label: 'notice radius', step: 0.5 }),
   noticeMin: z.number().min(0).max(20).default(1).meta({ label: 'notice after min (s)', step: 0.1 }),
   noticeMax: z.number().min(0).max(20).default(3.5).meta({ label: 'notice after max (s)', step: 0.1 }),
@@ -47,7 +49,7 @@ const Config = z.object({
   gapMax: z.number().min(0.2).max(8).default(2.2).meta({ label: 'nibble gap max (s)', step: 0.1 }),
   /** Seconds between tugs on the line while a biting fish waits to be hooked. */
   tugEvery: z.number().min(0.3).max(10).default(1.4).meta({ label: 'tug every (s)', step: 0.1 }),
-  /** Neighbouring cells of the same water a shadow needs (rivers are narrow, the sea is wide). */
+  /** Neighbouring cells of the same water a fish needs (rivers are narrow, the sea is wide). */
   inlandNeighbours: z.number().int().min(0).max(4).default(2).meta({ label: 'inland neighbours', step: 1 }),
   seaNeighbours: z.number().int().min(0).max(4).default(3).meta({ label: 'sea neighbours', step: 1 }),
   /** If no fish noticed the bobber after this many seconds, one swims in from nearby (deterministic). */
@@ -58,19 +60,15 @@ const Config = z.object({
   castReach: z.number().min(1).max(8).default(4).meta({ label: 'cast reach', step: 0.5 }),
   /** Reeling in too soon is answered with a hint, at most this often (s). */
   hintEvery: z.number().min(0.5).max(20).default(3).meta({ label: 'hint every (s)', step: 0.5 }),
-  /** Seconds a new shadow takes to fade in. */
+  /** Seconds a new fish takes to fade in. */
   fadeIn: z.number().min(0.05).max(5).default(1.2).meta({ label: 'fade in (s)', step: 0.05 }),
   shake: z.number().min(0).max(0.5).default(0.07).meta({ label: 'bite shake', step: 0.01 }),
   /** A fish lured by bait appears within this many blocks. */
   baitRadius: z.number().min(1.5).max(8).default(3).meta({ label: 'bait radius', step: 0.5 }),
-  shadowOpacity: z.number().min(0).max(1).default(0.36).meta({ label: 'shadow opacity', step: 0.01 }),
-  /** Shadow length for size 1 and 6 (blocks). */
+  /** Fish length for size 1 and 6 (blocks). */
+  // Keep the old length keys for existing tuning files.
   shadowMin: z.number().min(0.1).max(2).default(0.35).meta({ step: 0.05 }),
   shadowMax: z.number().min(0.2).max(3).default(1.3).meta({ step: 0.05 }),
-  /** A shadow's shape is its fish's side outline: how wide it is from above for how tall from the side,
-   * and the soft rim (share of its length). */
-  shadowWidth: z.number().min(0.2).max(2.5).default(1.3).meta({ label: 'shadow width', step: 0.01 }),
-  shadowFeather: z.number().min(0).max(0.2).default(0.05).meta({ label: 'shadow feather', step: 0.005 }),
   /** A running player scares nearby fish within this many blocks (walking/standing does not). */
   runScareRadius: z.number().min(0).max(10).default(2.0).meta({ label: 'scare radius: running', step: 0.1 }),
   /** Short hysteresis cooldown (s) after spawning or scaring to avoid oscillation. */
@@ -97,18 +95,20 @@ interface Fish {
   tz: number
   rest: number
   state: 'swim' | 'approach' | 'nibble' | 'flee'
-  mesh: InstanceType<Three['Mesh']>
+  pose: ReturnType<typeof newPose>
+  view: ReturnType<typeof fishBody>
   /** Little dart forward on a nibble. */
   bump: number
-  /** Shadow length (blocks) and visibility 0…1 (fades in when it appears, out when it flees). */
+  /** Fish length (blocks) and visibility 0…1 (fades in when it appears, out when it flees). */
   len: number
   fade: number
+  escapeTime: number
+  wakeDelay: number
   scareCooldown: number
   speed: number
   phase: number
-  tailSwish: number
   /** Whether a cell holds this fish's water (made once: asked every frame). */
-  inWater: (cellX: number, cellZ: number) => boolean
+  inWater: Wet
 }
 
 interface Cast {
@@ -131,8 +131,11 @@ interface Cast {
   bobber: Obj
   line: InstanceType<Three['Line']>
   dip: number
+  landed: boolean
+  shownDip: number
   /** When the last "too soon" hint may be said again (like `t`). */
   hintAt: number
+  route: ReturnType<typeof approachRoute> | null
   /** Seconds the fish has been swimming towards the bobber. */
   approachFor: number
 }
@@ -140,9 +143,9 @@ interface Cast {
 export default definePlugin({
   id: 'fishing',
   version: '0.1.0',
-  description: 'Рыбалка: тени рыб, поплавок, поклёвка и подсечка',
+  description: 'Рыбалка: рыбы под водой, поплавок, поклёвка и подсечка',
   dependsOn: ['items', 'collection', 'terrain'],
-  optionalDependsOn: ['faces'],
+  optionalDependsOn: ['faces', 'boulders'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -159,6 +162,37 @@ export default definePlugin({
       while (y + 1 < api.world.height && liquid(api.world.getBlock(x, y + 1, z))) y++
       return y
     }
+    const rocks = api.services.has('boulders:clearance') ? api.services.get('boulders:clearance') : null
+    // Fish cannot cross a waterfall, even when both cells belong to the same river.
+    let frameId = 0
+    const channel = (kind: string, level: number, r: number): Wet => {
+      // Spine fitting probes the same few columns repeatedly. Only cache terrain, never sub-cell rock tests.
+      const cells = new Map<number, boolean>()
+      let seen = -1
+      return (cx, cz, x = cx + 0.5, z = cz + 0.5) => {
+        if (rocks?.blocked(x, z, r, level + 0.06, level + 0.88)) return false
+        if (seen !== frameId) {
+          cells.clear()
+          seen = frameId
+        }
+        for (let i = Math.floor(x - r); i <= Math.floor(x + r); i++)
+          for (let j = Math.floor(z - r); j <= Math.floor(z + r); j++) {
+            if (i < 0 || j < 0 || i >= api.world.sizeX || j >= api.world.sizeZ) return false
+            const key = i + j * api.world.sizeX
+            let ok = cells.get(key)
+            if (ok === undefined) {
+              ok =
+                water().kindAt(i, j) === kind &&
+                !api.world.blockerAt?.(i, j) &&
+                liquid(api.world.getBlock(i, level, j)) &&
+                !liquid(api.world.getBlock(i, level + 1, j))
+              cells.set(key, ok)
+            }
+            if (!ok) return false
+          }
+        return true
+      }
+    }
     /** Open water of a kind: the cell and enough of its 4 neighbours hold that water. */
     const openWater = (x: number, z: number, kind: string) => {
       const w = water()
@@ -174,49 +208,8 @@ export default definePlugin({
       return n >= (kind === 'sea' ? cfg.seaNeighbours : cfg.inlandNeighbours)
     }
 
-    // --- shadows -------------------------------------------------------------------------------
-    // each species its own shape, from its model (made once, on its first shadow)
-    type Geo = NonNullable<ConstructorParameters<typeof T.Mesh>[0]>
-    const shapes = new Map<string, Geo>()
-    /** White, with the rim's fade as alpha: the material gives the colour. */
-    const geometry = (position: Float32Array, alpha: Float32Array | null, index: Uint16Array | null): Geo => {
-      const g: Geo = new T.BufferGeometry()
-      g.setAttribute('position', new T.BufferAttribute(position, 3))
-      const rgba = new Float32Array((position.length / 3) * 4).fill(1)
-      if (alpha) for (let i = 0; i < alpha.length; i++) rgba[i * 4 + 3] = alpha[i]!
-      g.setAttribute('color', new T.BufferAttribute(rgba, 4))
-      if (index) g.setIndex(new T.BufferAttribute(index, 1))
-      return g
-    }
-    // a fish without a model: a plain oval
-    const oval = new T.CircleGeometry(0.5, 18).rotateX(-Math.PI / 2).scale(1, 1, 0.48)
-    const fallback = geometry(oval.attributes.position!.array as Float32Array, null, oval.index!.array as Uint16Array)
-    oval.dispose()
-    const shapeOf = (s: SpeciesDef): Geo => {
-      const had = shapes.get(s.id)
-      if (had) return had
-      const layers = api.registry('models').get(s.model)?.layers
-      const m = layers ? outlineMesh(sideProfile(layers), cfg.shadowWidth, cfg.shadowFeather) : null
-      const g = m?.index.length ? geometry(m.position, m.alpha, m.index) : fallback
-      shapes.set(s.id, g)
-      return g
-    }
-    const dropShapes = () => {
-      for (const g of shapes.values()) if (g !== fallback) g.dispose()
-      shapes.clear()
-    }
-    const mat = api.render.stylize(
-      new T.MeshBasicMaterial({ color: '#173847', transparent: true, opacity: cfg.shadowOpacity, depthWrite: false, vertexColors: true }),
-    )
-    api.config.onChange(() => {
-      mat.opacity = cfg.shadowOpacity
-      // the shapes' settings may have changed: made again, the shadows swimming now too
-      dropShapes()
-      for (const f of fish) f.mesh.geometry = shapeOf(f.species)
-    })
-    api.onDispose(() => (dropShapes(), fallback.dispose()))
     const fish: Fish[] = []
-    // One tracked container: shadows, bobber and line come and go as its children.
+    // One tracked container: fish, bobber and line come and go as its children.
     const group = api.render.add(new T.Group())
     // indoors only the room is drawn
     group.visible = !api.interiors.current
@@ -255,30 +248,39 @@ export default definePlugin({
       if (!species) return null
       const y = waterTop(x, z)
       const len = cfg.shadowMin + ((species.size - 1) / 5) * (cfg.shadowMax - cfg.shadowMin)
-      const mesh = new T.Mesh(shapeOf(species), mat)
-      mesh.scale.setScalar(0.001)
-      mesh.renderOrder = 2
-      group.add(mesh)
+      if (y < 0) return null
+      const view = fishBody(api, species.model, len)
+      const inWater = channel(kind, y, Math.max(0.055, view.radius + 0.018))
+      if (!inWater(x, z)) {
+        view.dispose()
+        return null
+      }
+      group.add(view.body)
+      const heading = Math.random() * Math.PI * 2
+      const rest = Math.random() * 2
+      const phase = Math.random() * Math.PI * 2
       const f: Fish = {
         species,
         kind,
         x: x + 0.5,
         z: z + 0.5,
         y: y + 0.66,
-        heading: Math.random() * Math.PI * 2,
+        heading,
         tx: x + 0.5,
         tz: z + 0.5,
-        rest: Math.random() * 2,
+        rest,
         state: 'swim',
-        mesh,
+        view,
         bump: 0,
         len,
         fade: 0,
+        escapeTime: 0,
+        wakeDelay: 0,
         scareCooldown: cfg.scareCooldown,
         speed: 0,
-        phase: Math.random() * Math.PI * 2,
-        tailSwish: 0,
-        inWater: (cx, cz) => water().kindAt(cx, cz) === kind,
+        phase,
+        pose: newPose(species.model, phase, heading),
+        inWater,
       }
       fish.push(f)
       return f
@@ -287,7 +289,7 @@ export default definePlugin({
     const spawnNear = (cx: number, cz: number, kind: string, maxR: number): Fish | null => {
       const cells: Array<[number, number]> = []
       const r = Math.ceil(maxR)
-      const inKind = (x: number, z: number) => water().kindAt(x, z) === kind
+      const inKind = channel(kind, waterTop(Math.floor(cx), Math.floor(cz)), 0.1)
       for (let dz = -r; dz <= r; dz++)
         for (let dx = -r; dx <= r; dx++) {
           const x = Math.floor(cx) + dx
@@ -300,24 +302,24 @@ export default definePlugin({
       return spawnAt(cell[0], cell[1], kind)
     }
     const removeFish = (f: Fish) => {
-      f.mesh.removeFromParent()
+      f.view.dispose()
       const i = fish.indexOf(f)
       if (i >= 0) fish.splice(i, 1)
     }
     const clearFish = () => {
       for (const f of [...fish]) removeFish(f)
     }
-    api.events.on('world:generated', clearFish)
-    api.events.on('session:started', clearFish)
-    api.onDispose(clearFish)
 
     const pickTarget = (f: Fish) => {
       for (let i = 0; i < 6; i++) {
         const x = Math.floor(f.x + (Math.random() * 2 - 1) * 3)
         const z = Math.floor(f.z + (Math.random() * 2 - 1) * 3)
         if (water().kindAt(x, z) === f.kind && openWater(x, z, f.kind)) {
-          f.tx = x + 0.5 + (Math.random() - 0.5) * 0.6
-          f.tz = z + 0.5 + (Math.random() - 0.5) * 0.6
+          const tx = x + 0.5 + (Math.random() - 0.5) * 0.6
+          const tz = z + 0.5 + (Math.random() - 0.5) * 0.6
+          if (!clearSwimLine(f.x, f.z, tx, tz, f.inWater, 0.1)) continue
+          f.tx = tx
+          f.tz = tz
           return
         }
       }
@@ -325,17 +327,18 @@ export default definePlugin({
 
     /** Move towards (tx, tz) along a smooth, shoreline-safe swimming path; returns remaining distance. */
     // reused every step: no objects or closures per fish per frame
-    const swimOpts = { maxSpeed: 0, direct: false }
+    const swimOpts = { maxSpeed: 0, direct: false, turnRate: 3.2 }
     const swimStep: SwimStep = { dist: 0, tailSwish: 0 }
     const swimTo = (f: Fish, tx: number, tz: number, speed: number, dt: number, direct = false) => {
       swimOpts.maxSpeed = speed
       swimOpts.direct = direct
+      swimOpts.turnRate = direct ? 2.55 : 2.45
       stepOrganicSwim(f, tx, tz, swimOpts, f.inWater, dt, swimStep)
-      f.tailSwish = swimStep.tailSwish
       return swimStep.dist
     }
 
     const fx = new WaterFx(api, group)
+    const marks = waterMarks(api, group)
 
     // --- casting -------------------------------------------------------------------------------
     const LINE_SEGMENTS = 8
@@ -344,6 +347,11 @@ export default definePlugin({
     // scratch for the per-frame rod, bobber and line update
     const rodAuth = { hasCast: false, hasFish: false, biting: false, dip: 0 }
     const tip = { x: 0, y: 0, z: 0 }
+    // Five voxels at 1/16 block, waterline at the red/white seam.
+    const eyeHeight = 4.5 / 16
+    const draft = 2 / 16
+    const surface = 1 - 0.125 // LIQUID_INSET in the terrain mesher
+    const launch = { x: 0, y: 0, z: 0 }
     const castAt = { x: 0, y: 0, z: 0 }
     const bobAt = { x: 0, y: 0, z: 0 }
     const lineEnd = { x: 0, y: 0, z: 0 }
@@ -352,7 +360,7 @@ export default definePlugin({
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
     lineGeo.setAttribute('position', new T.BufferAttribute(linePos, 3))
     const lineMat = new T.LineBasicMaterial({ color: '#f4f0e6', transparent: true, opacity: 0.85 })
-    api.onDispose(() => (lineGeo.dispose(), lineMat.dispose(), mat.dispose()))
+    api.onDispose(() => (lineGeo.dispose(), lineMat.dispose()))
 
     const held = () => api.services.get('items:held')
     /** The line being reeled in after a cast is over: the bobber comes back to the rod, then both are put away. */
@@ -383,9 +391,18 @@ export default definePlugin({
       if (mood === 'joy') faces()?.show(actor, 'joy', 2.4)
       else faces()?.show(actor, 'neutral', 0.15)
     }
-    api.onDispose(() => endCast(undefined, true))
-    api.events.on('session:started', () => endCast(undefined, true))
-    api.events.on('interior:changed', () => endCast(undefined, true))
+    const resetFishing = () => {
+      endCast(undefined, true)
+      clearFish()
+      marks.clear()
+      spawnIn = 0
+    }
+    api.onDispose(resetFishing)
+    api.events.on('session:started', resetFishing)
+    api.events.on('world:generated', resetFishing)
+    api.events.on('interior:changed', ({ id }) => {
+      if (id) resetFishing()
+    })
 
     const scare = (f: Fish | null, awayFrom?: { x: number; z: number }) => {
       if (!f || f.state === 'flee') return
@@ -393,11 +410,11 @@ export default definePlugin({
       f.scareCooldown = cfg.scareCooldown
       const away = awayFrom ? Math.atan2(f.x - awayFrom.x, f.z - awayFrom.z) : f.heading + Math.PI
       const target = pickWaterFleeTarget(f.x, f.z, away, 6, f.inWater)
-      f.heading = target.heading
+      f.escapeTime = 0
+      f.speed = Math.min(f.speed, cfg.swimSpeed)
       f.tx = target.x
       f.tz = target.z
-      fx.ripple(f.x, f.y + 0.24, f.z, 1.3, 0.7)
-      api.fx.burst('core:splash', { x: f.x, y: f.y + 0.18, z: f.z }, { amount: 0.45, scale: 0.6 })
+      f.wakeDelay = 0
     }
 
     /** The fish leaves the line, and its nibbles and bite with it: the next one starts afresh. */
@@ -409,6 +426,7 @@ export default definePlugin({
       c.nextNibble = 0
       c.tugAt = 0
       c.dip = 0
+      c.route = null
       c.approachFor = 0
       c.noticeAt = c.t + 1
       fx.hideMark()
@@ -417,29 +435,46 @@ export default definePlugin({
     const startCast = (actor: Entity, cx: number, cz: number, kind: string) => {
       endCast()
       const t = actor.transform!
-      // land the bobber one cell further out when that is still the same water
-      const dirX = Math.round(Math.sin(t.rotY))
-      const dirZ = Math.round(Math.cos(t.rotY))
-      if (water().kindAt(cx + dirX, cz + dirZ) === kind) {
-        cx += dirX
-        cz += dirZ
-      }
+      // The interaction already selected a cell. Never overshoot it based on actor yaw.
       const y = waterTop(cx, cz)
-      if (y < 0) return false
+      if (y < 0 || api.world.blockerAt?.(cx, cz)) return false
+      let x = cx + 0.5,
+        z = cz + 0.5
+      if (rocks?.blocked(x, z, 0.11, y + 0.54, y + 1.15)) {
+        let found = false
+        for (const radius of [0.17, 0.36]) {
+          for (let i = 0; i < 12; i++) {
+            const angle = t.rotY + (Math.PI * i) / 6
+            x = cx + 0.5 + radius * Math.sin(angle)
+            z = cz + 0.5 + radius * Math.cos(angle)
+            if (!rocks.blocked(x, z, 0.11, y + 0.54, y + 1.15)) {
+              found = true
+              break
+            }
+          }
+          if (found) break
+        }
+        if (!found) return false
+      }
       // (a line still coming in from the last cast is put away first)
       putAway()
       const bobber = api.render.voxelModel('fishing:bobber')
       group.add(bobber)
-      bobber.position.set(cx + 0.5, y + 0.82, cz + 0.5)
+      rodTip(actor)
+      launch.x = tip.x
+      launch.y = tip.y - eyeHeight
+      launch.z = tip.z
+      bobber.position.set(launch.x, launch.y, launch.z)
       const line = new T.Line(lineGeo, lineMat)
       group.add(line)
       line.frustumCulled = false
       cast = {
         actor,
         from: { x: t.x, z: t.z },
-        x: cx + 0.5,
-        y: y + 0.82,
-        z: cz + 0.5,
+        x,
+        y: y + surface - draft,
+        z,
+        landed: false,
         kind,
         t: 0,
         noticeAt: cfg.noticeMin + Math.random() * Math.max(0, cfg.noticeMax - cfg.noticeMin),
@@ -452,14 +487,13 @@ export default definePlugin({
         bobber,
         line,
         dip: 0,
+        shownDip: 0,
         hintAt: 0,
+        route: null,
         approachFor: 0,
       }
       startCastAnim(rodAnim, cfg.rod)
-      fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.35, 0.85)
-      fx.ripple(cx + 0.5, y + 0.9, cz + 0.5, 1.95, 1.0, 0.14)
-      api.audio.play('fishing:cast', { at: { x: cx + 0.5, z: cz + 0.5 } })
-      api.fx.burst('core:splash', { x: cx + 0.5, y: y + 0.85, z: cz + 0.5 }, { amount: 0.5, scale: 0.65 })
+      api.audio.play('fishing:cast', { at: { x: t.x, z: t.z } })
       faces()?.show(actor, 'focus')
       return true
     }
@@ -483,8 +517,8 @@ export default definePlugin({
         c.fish = null
         endCast('joy')
         api.fx.burst('core:splash', at, { amount: 1.4 })
-        fx.ripple(at.x, at.y + 0.08, at.z, 1.8, 0.8)
-        fx.ripple(at.x, at.y + 0.08, at.z, 2.5, 1.05, 0.14)
+        fx.ripple(at.x, at.y + 0.15, at.z, 1.8, 0.8)
+        fx.ripple(at.x, at.y + 0.15, at.z, 2.5, 1.05, 0.14)
         api.render.shake(cfg.shake * 0.6, 0.25)
         catalog().celebrate(c.actor, f.species.id, at)
         return true
@@ -544,14 +578,36 @@ export default definePlugin({
       tip.y = t.y + cfg.rod.tipHeight - Math.sin(rodAnim.rodPitch) * cfg.rod.tipDrop
       tip.z = t.z + Math.cos(t.rotY) * reach
     }
+    const present = (f: Fish, dt: number, bob?: { x: number; y: number; z: number }, bit = false, untilTouch = Infinity) => {
+      const { pose, view } = f
+      if (!poseFish(pose, f, view.height, dt, bob, bit, untilTouch)) {
+        if (cast?.fish === f) loseFish(cast)
+        removeFish(f)
+        return false
+      }
+      view.body.position.set(pose.x, pose.y, pose.z)
+      view.body.rotation.set(pose.roll, pose.yaw - Math.PI / 2, 0, 'YXZ')
+      view.update(pose.phase, f.speed, f.fade, pose.power, pose.depth, pose.bend)
+      const x = Math.floor(pose.x),
+        z = Math.floor(pose.z),
+        bed = Math.floor(f.y)
+      // Only a solid floor immediately under the top cell can receive a contact shade.
+      if (api.world.isSolid(x, bed - 1, z)) {
+        marks.shadow(pose, f.len, view.height, bed + api.render.groundLift(pose.x, pose.z), f.fade)
+      }
+      return true
+    }
     let time = 0
     api.systems.add({
       id: 'fishing',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
+      priority: 610, // after the held model and before drawing
       run: ({ dt }) => {
+        frameId++
         time += dt
         fx.update(dt)
+        marks.frame(dt)
         const p = player()
         if (!p) return
         const px = p.transform.x
@@ -567,6 +623,12 @@ export default definePlugin({
         for (let i = fish.length - 1; i >= 0; i--) {
           const f = fish[i]!
           if (f.scareCooldown > 0) f.scareCooldown = Math.max(0, f.scareCooldown - dt)
+          // A terrain edit can put a rock or dry land under a swimmer.
+          if (!wetAt(f.inWater, f.x, f.z)) {
+            if (cast?.fish === f) loseFish(cast)
+            removeFish(f)
+            continue
+          }
           const far = Math.hypot(f.x - px, f.z - pz) > cfg.radius * 1.4
           if (far && f !== cast?.fish) {
             removeFish(f)
@@ -576,32 +638,43 @@ export default definePlugin({
             if (cast?.fish === f) loseFish(cast)
             scare(f, { x: px, z: pz })
           }
+          const oldX = f.x,
+            oldZ = f.z
           if (f.state === 'swim') {
             if (f.rest > 0) {
+              f.speed *= Math.exp(-dt * 7)
               f.rest -= dt
               f.phase += dt * 1.8
-              f.tailSwish = Math.sin(f.phase)
             } else if (swimTo(f, f.tx, f.tz, cfg.swimSpeed, dt, false) < 0.08) {
               f.rest = 0.5 + Math.random() * 2.5
               pickTarget(f)
             }
           } else if (f.state === 'flee') {
             swimTo(f, f.tx, f.tz, cfg.swimSpeed * 5, dt, true)
-            f.fade -= dt * 0.8
+            // Let the turn finish before the fish sinks out of sight.
+            f.escapeTime += dt
+            const sink = Math.max(0, Math.min(1, (f.escapeTime - 1.45) / 0.95))
+            f.fade = Math.min(f.fade, 1 - sink * sink * (3 - 2 * sink))
             if (f.fade <= 0) {
               removeFish(f)
               continue
             }
           }
           if (f.state !== 'flee' && f.fade < 1) f.fade = Math.min(1, f.fade + dt / cfg.fadeIn)
-          f.mesh.scale.setScalar(f.len * f.fade)
           f.bump = Math.max(0, f.bump - dt * 3)
-          const bx = Math.sin(f.heading) * f.bump * 0.18
-          const bz = Math.cos(f.heading) * f.bump * 0.18
-          const depthBob = Math.sin(time * 1.7 + f.phase * 0.3 + i) * 0.022
-          const swishYaw = f.tailSwish * (0.04 + f.speed * 0.08)
-          f.mesh.position.set(f.x + bx, f.y + depthBob, f.z + bz)
-          f.mesh.rotation.y = f.heading - Math.PI / 2 + swishYaw
+          // The active swimmer is posed after the float moves in this frame.
+          if (f !== cast?.fish && !present(f, dt)) continue
+          if (f.state === 'flee' && dt > 0) {
+            f.wakeDelay -= dt
+            if (f.wakeDelay <= 0) {
+              const speed = Math.hypot(f.x - oldX, f.z - oldZ) / dt
+              const strength = wakeStrength(f.pose.depth - f.view.height * 0.5, speed, f.fade)
+              if (strength > 0.05) {
+                marks.burst(f.pose, f.len, Math.floor(f.y) + 0.82, strength)
+                f.wakeDelay = 0.11
+              }
+            }
+          }
         }
 
         const c = cast
@@ -616,10 +689,13 @@ export default definePlugin({
           // the line comes in: the rod leans back, the bobber swings up to its tip
           held().lean(reeled.actor, rodAnim.rodPitch)
           rodTip(reeled.actor)
-          const back = reelBobberPosition(reelFrom, tip, reelProgress(rodAnim, cfg.rod), cfg.rod, bobAt)
+          launch.x = tip.x
+          launch.y = tip.y - eyeHeight
+          launch.z = tip.z
+          const back = reelBobberPosition(reelFrom, launch, reelProgress(rodAnim, cfg.rod), cfg.rod, bobAt)
           reeled.bobber.position.set(back.x, back.y, back.z)
           lineEnd.x = back.x
-          lineEnd.y = back.y + 0.25
+          lineEnd.y = back.y + eyeHeight
           lineEnd.z = back.z
           writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
           lineGeo.attributes.position!.needsUpdate = true
@@ -631,37 +707,60 @@ export default definePlugin({
           endCast()
           return
         }
+        // An existing free swimmer has already advanced and been drawn this frame.
+        const activeAtStart = c.fish
         c.t += dt
-        if (!c.fish && c.t >= c.noticeAt) {
+        const cellX = Math.floor(c.x),
+          cellZ = Math.floor(c.z)
+        const level = waterTop(cellX, cellZ)
+        if (
+          level < 0 ||
+          level !== Math.floor(c.y) ||
+          water().kindAt(cellX, cellZ) !== c.kind ||
+          api.world.blockerAt?.(cellX, cellZ) ||
+          rocks?.blocked(c.x, c.z, 0.11, level + 0.54, level + 1.15)
+        ) {
+          endCast()
+          return
+        }
+        if (!c.landed && c.t >= cfg.rod.castSeconds) {
+          c.landed = true
+          fx.ripple(c.x, c.y + 0.15, c.z, 1.35, 0.85)
+          fx.ripple(c.x, c.y + 0.15, c.z, 1.95, 1, 0.14)
+          api.fx.burst('core:splash', { x: c.x, y: c.y + draft, z: c.z }, { amount: 0.5, scale: 0.65 })
+        }
+        if (c.landed && !c.fish && c.t >= c.noticeAt) {
           let best: Fish | null = null
           let bestD = cfg.noticeRadius
           for (const f of fish) {
             if (f.state !== 'swim' || f.kind !== c.kind) continue
             const d = Math.hypot(f.x - c.x, f.z - c.z)
-            if (d < bestD && clearSwimLine(f.x, f.z, c.x, c.z, f.inWater)) ((best = f), (bestD = d))
+            if (d < bestD && clearSwimLine(f.x, f.z, c.x, c.z, f.inWater, 0.09)) ((best = f), (bestD = d))
           }
-          if (!best && c.t >= cfg.helpAfter) best = spawnNear(c.x, c.z, c.kind, cfg.noticeRadius)
+          if (!best && c.t >= cfg.helpAfter) {
+            best = spawnNear(c.x, c.z, c.kind, cfg.noticeRadius)
+            if (best && !clearSwimLine(best.x, best.z, c.x, c.z, best.inWater, 0.09)) {
+              removeFish(best)
+              best = null
+            }
+          }
           if (best) {
+            c.route = approachRoute(best, c.x, c.z, best.len, cfg.approachSpeed, best.inWater)
             best.state = 'approach'
             c.fish = best
             c.approachFor = 0
           } else c.noticeAt = c.t + 1 // look again a bit later
         }
-        const f = c.fish
+        const f = activeAtStart ?? (c.fish?.pose.ready ? null : c.fish)
         if (f && f.state === 'approach' && (c.approachFor += dt) > cfg.approachTimeout) {
           // it could not get round the bank: it gives up, and another one is looked for
           loseFish(c)
           scare(f)
-        } else if (f && f.state === 'approach') {
-          // stop with the nose at the bobber (or at the bobber itself, when that spot is on the bank)
-          const len = f.len * 0.5
-          const ang = Math.atan2(f.x - c.x, f.z - c.z)
-          let tx = c.x + Math.sin(ang) * len
-          let tz = c.z + Math.cos(ang) * len
-          if (!f.inWater(Math.floor(tx), Math.floor(tz))) ((tx = c.x), (tz = c.z))
-          if (swimTo(f, tx, tz, cfg.approachSpeed, dt, true) < 0.05) {
+        } else if (f && f.state === 'approach' && c.route) {
+          if (swimApproach(f, c.route, f.inWater, dt)) {
+            c.route = null
+            f.speed = 0
             f.state = 'nibble'
-            f.heading = Math.atan2(c.x - f.x, c.z - f.z)
             c.plan = planBite(cfg, Math.random)
             c.since = 0
             c.nextNibble = 0
@@ -673,7 +772,7 @@ export default definePlugin({
             c.nextNibble++
             c.dip = 0.35
             f.bump = 1
-            fx.ripple(c.x, c.y + 0.08, c.z, 0.95, 0.7)
+            fx.ripple(c.x, c.y + 0.15, c.z, 0.95, 0.7)
             api.fx.burst('core:splash', { x: c.x, y: c.y, z: c.z }, { amount: 0.25, scale: 0.45 })
             api.audio.play('fishing:plop', { at: { x: c.x, z: c.z } })
           }
@@ -684,9 +783,9 @@ export default definePlugin({
             f.bump = 1
             api.audio.play('fishing:bite', { at: { x: c.x, z: c.z } })
             api.fx.burst('core:splash', { x: c.x, y: c.y, z: c.z }, { amount: 1.0 })
-            fx.ripple(c.x, c.y + 0.08, c.z, 1.5, 0.75)
-            fx.ripple(c.x, c.y + 0.08, c.z, 2.2, 1.0, 0.12)
-            fx.ripple(c.x, c.y + 0.08, c.z, 2.8, 1.2, 0.24)
+            fx.ripple(c.x, c.y + 0.15, c.z, 1.5, 0.75)
+            fx.ripple(c.x, c.y + 0.15, c.z, 2.2, 1.0, 0.12)
+            fx.ripple(c.x, c.y + 0.15, c.z, 2.8, 1.2, 0.24)
             fx.showMark(c.x, c.y + 1.15, c.z)
             faces()?.show(c.actor, 'surprised', 1.0)
             api.render.shake(cfg.shake, 0.3)
@@ -696,7 +795,7 @@ export default definePlugin({
             c.tugAt = c.since + cfg.tugEvery
             f.bump = 1
             fx.showMark(c.x, c.y + 1.15, c.z)
-            fx.ripple(c.x, c.y + 0.08, c.z, 1.5, 0.75)
+            fx.ripple(c.x, c.y + 0.15, c.z, 1.5, 0.75)
             api.audio.play('fishing:plop', { at: { x: c.x, z: c.z } })
           }
         }
@@ -704,21 +803,33 @@ export default definePlugin({
         // bobber & curved line synchronized with authoritative fishing state
         c.dip = c.bit ? 1 : Math.max(0, c.dip - dt * 2.5)
         rodAuth.hasCast = true
-        rodAuth.hasFish = !!c.fish
+        rodAuth.hasFish = c.fish?.state === 'nibble'
         rodAuth.biting = c.bit
-        rodAuth.dip = c.dip
+        c.shownDip += (c.dip - c.shownDip) * -Math.expm1(-dt / (c.dip > c.shownDip ? 0.036 : 0.082))
+        rodAuth.dip = c.shownDip
         updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
         // the rod itself bends with the cast, the nibble and the bite; the line starts at its tip
         held().lean(c.actor, rodAnim.rodPitch)
         rodTip(c.actor)
-        const bobOffsetY = Math.sin(c.t * 2.2) * 0.02 - c.dip * 0.22
+        const afloat = Math.max(0, c.t - cfg.rod.castSeconds)
+        const settle = -0.07 * Math.sin(afloat * 24) * Math.exp(-afloat * 9)
+        const bobOffsetY = Math.sin(afloat * 2.2) * 0.02 + settle - c.shownDip * 0.22
         castAt.x = c.x
         castAt.y = c.y
         castAt.z = c.z
-        const bob = bobberArcPosition(tip, castAt, rodAnim.castProgress, bobOffsetY, cfg.rod, bobAt)
+        if (rodAnim.castProgress === 0) {
+          launch.x = tip.x
+          launch.y = tip.y - eyeHeight
+          launch.z = tip.z
+        }
+        const bob = bobberArcPosition(launch, castAt, rodAnim.castProgress, bobOffsetY, cfg.rod, bobAt)
         c.bobber.position.set(bob.x, bob.y, bob.z)
+        if (f && c.fish === f) {
+          const touch = c.plan?.nibbles[c.nextNibble] ?? c.plan?.biteAt ?? Infinity
+          present(c.fish, dt, bob, c.bit, touch - c.since)
+        }
         lineEnd.x = bob.x
-        lineEnd.y = bob.y + 0.25
+        lineEnd.y = bob.y + eyeHeight
         lineEnd.z = bob.z
         writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
         lineGeo.attributes.position!.needsUpdate = true
@@ -727,7 +838,7 @@ export default definePlugin({
 
     api.commands.register({
       name: 'fish',
-      description: 'Тени рыб рядом: вид и вода',
+      description: 'Рыбы рядом: вид и вода',
       run: () => fish.map((f) => `${f.species.name} (${f.kind}) ${f.state} @ ${f.x.toFixed(1)},${f.z.toFixed(1)}`).join('\n') || 'рядом нет рыб',
     })
   },
