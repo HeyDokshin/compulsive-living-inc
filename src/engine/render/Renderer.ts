@@ -15,6 +15,7 @@ import {
   NeutralToneMapping,
   NoToneMapping,
   RedFormat,
+  RGBAFormat,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -37,6 +38,7 @@ import { ChunkRenderer } from './ChunkRenderer'
 import type { LightState } from './dayCycle'
 import { glowUniforms } from './glow'
 import { LitZones } from './litZones'
+import type { WaterCharacter } from './waterCharacter'
 import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
@@ -414,6 +416,10 @@ export class Renderer {
     waterUniforms.uGlints.value = wa.glints
     waterUniforms.uWaveScale.value = wa.waveScale
     waterUniforms.uWaveStrength.value = wa.waveStrength
+    waterUniforms.uPondCalm.value = wa.pondCalm
+    waterUniforms.uRiverCalm.value = wa.riverCalm
+    waterUniforms.uFlowSpeed.value = wa.flowSpeed
+    waterUniforms.uFlow.value = wa.flow
     terrainUniforms.uCaustics.value = wa.caustics
     terrainUniforms.uCausticScale.value = wa.causticScale
     terrainUniforms.uCausticFade.value = wa.causticFade
@@ -670,6 +676,7 @@ export class Renderer {
     glowUniforms.uLitZone.value = this.lit.data
     this.entityRenderer.lit = this.lit
     glowUniforms.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
+    waterUniforms.uWaterMapOn.value = this.waterMapTexture && onIsland ? 1 : 0
     this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.render(ctx)
     this.active.cull()
@@ -1155,6 +1162,23 @@ export class Renderer {
     this.snowGoneCount++
   }
 
+  private waterMapTexture: DataTexture | null = null
+
+  /** What kind of water stands where on the island (`waterCharacter.ts`); `null` removes it: all water is the sea's. */
+  setWaterCharacter(map: WaterCharacter | null): void {
+    this.waterMapTexture?.dispose()
+    this.waterMapTexture = null
+    waterUniforms.uWaterMap.value = null
+    if (!map) return
+    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RGBAFormat)
+    tex.magFilter = LinearFilter
+    tex.minFilter = LinearFilter
+    tex.needsUpdate = true
+    waterUniforms.uWaterMap.value = this.waterMapTexture = tex
+    waterUniforms.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    waterUniforms.uWaterMapSize.value = [map.sizeX, map.sizeZ]
+  }
+
   shelterChanged(): void {
     if (this.shelterTexture) this.shelterTexture.needsUpdate = true
     this.snowGoneCount++
@@ -1256,6 +1280,7 @@ export class Renderer {
     this.wearTexture?.dispose()
     this.wearTexture = null
     this.shelterTexture?.dispose()
+    this.waterMapTexture?.dispose()
     this.shelterTexture = null
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null

@@ -659,6 +659,26 @@ try {
     // (the second step: the seam at the museum's walls and its eaves dripping, close)
     await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
     await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
+    // what kind of water it is: the pond still, the river running to the sea, the sea rolling in
+    if (['water-pond', 'water-river', 'water-mouth'].some(want)) {
+      const at = await page.evaluate(() => {
+        const g = globalThis.game
+        const w = g.world
+        const kind = g.services.get('terrain:water').kindAt
+        const best = {}
+        // a bank with the most of that water near it (a river: far from the sea; its mouth: both near)
+        for (let z = 8; z < w.voxels.sizeZ - 8; z++)
+          for (let x = 8; x < w.voxels.sizeX - 8; x++) {
+            if (kind(x, z)) continue
+            const n = { sea: 0, river: 0, pond: 0 }
+            for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)] ++
+            const score = { pond: n.pond - n.river - n.sea, river: n.sea ? 0 : n.river, mouth: Math.min(n.sea, n.river * 2) }
+            for (const k in score) if (score[k] > (best[k]?.score ?? 0)) best[k] = { score: score[k], x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+          }
+        return best
+      })
+      for (const k of ['pond', 'river', 'mouth']) if (at[k]) await snap(`water-${k}`, { pos: at[k], hour: '13:00', month: 6, zoom: 3.2, wait: 3000 })
+    }
     // windows of their own: each villager's house in the evening (some in, some out) and at night (asleep)
     if ([0, 1, 2].some((i) => want(`windows-${i}-evening`) || want(`windows-${i}-night`))) {
       const homes = await page.evaluate(() =>

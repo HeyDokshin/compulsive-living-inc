@@ -163,6 +163,7 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
       setWind: (strength) => void (styleUniforms.uWind.value = strength),
+      setWaterCharacter: (map) => game.renderer.setWaterCharacter(map),
       setLit: (e, k) => game.renderer.setLit(e, k),
       gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
       setZoom: (zoom) => {

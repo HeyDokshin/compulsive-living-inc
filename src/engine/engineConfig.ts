@@ -117,6 +117,12 @@ export const EngineConfigSchema = z.object({
           waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
           waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
           roughness: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+          /** How much of the sea's swell, surf and ripples a pond and a river lose (0 = like the sea … 1 = a mirror). */
+          pondCalm: z.number().min(0).max(1).default(0.9).meta({ label: 'pond calm', step: 0.05 }),
+          riverCalm: z.number().min(0).max(1).default(0.5).meta({ label: 'river calm', step: 0.05 }),
+          /** A river's run to the sea: blocks a second, how much its streaks show. */
+          flowSpeed: z.number().min(0).max(4).default(0.9).meta({ label: 'flow speed', step: 0.05 }),
+          flow: z.number().min(0).max(1).default(0.6).meta({ label: 'flow streaks', step: 0.05 }),
           /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
           glints: z.number().min(0).max(10).default(0.38).meta({ step: 0.1 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */

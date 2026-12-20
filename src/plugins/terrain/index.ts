@@ -4,7 +4,7 @@
  * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
-import { definePlugin, type PluginApi, type SurfaceRect } from '@sdk'
+import { definePlugin, waterCharacter, type PluginApi, type SurfaceRect } from '@sdk'
 import {
   Config,
   connect,
@@ -140,15 +140,18 @@ export default definePlugin({
         }),
       ))
     const liquids = api.registry('blocks')
-    api.services.provide('terrain:water', {
-      kindAt: (x, z) => {
-        if (x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
-        const y = api.world.surfaceY(x, z)
-        // surfaceY is the first air above the top solid block; water sits on top of it
-        if (!liquids.isTagged(api.world.getBlock(x, y, z), '#core:liquid')) return null
-        return waterKindAt(known(), x + z * api.world.sizeX)
-      },
-    })
+    const kindAt = (x: number, z: number): WaterKind | null => {
+      if (x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
+      const y = api.world.surfaceY(x, z)
+      // surfaceY is the first air above the top solid block; water sits on top of it
+      if (!liquids.isTagged(api.world.getBlock(x, y, z), '#core:liquid')) return null
+      return waterKindAt(known(), x + z * api.world.sizeX)
+    }
+    api.services.provide('terrain:water', { kindAt })
+
+    // what kind of water stands where: the pond is drawn still, the river running to the sea
+    const waterKinds = () => api.render.setWaterCharacter(waterCharacter(api.world.sizeX, api.world.sizeZ, kindAt))
+    api.events.on('world:generated', waterKinds)
 
     api.commands.register({
       name: 'island',
