@@ -138,6 +138,9 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
       )
     })
 
+  // stories of neighbours who moved away go on by letter: the archive keeps the letters
+  const letters = api.services.has('stories:archive') ? api.services.get('stories:archive').waiting() : 0
+
   // past festivals: only with the festival stories, and only when there is one to tell of
   const stories = api.services.has('festivals:arcs') ? api.services.get('festivals:arcs') : null
   const festivals = stories?.list() ?? []
@@ -324,6 +327,20 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
         )}
         {mode === 'archive' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0' }}>
+            {letters > 0 && (
+              <div
+                style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '8px 10px', borderRadius: '10px', background: 'rgba(255,250,240,0.72)' }}
+              >
+                <div style={{ flex: 1 }}>✉ {t('museum.letters', { n: letters })}</div>
+                <button
+                  type="button"
+                  onClick={() => api.services.get('stories:archive').open()}
+                  style={{ whiteSpace: 'nowrap', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer' }}
+                >
+                  {t('museum.letters.open')}
+                </button>
+              </div>
+            )}
             {archive.map((entry) => {
               const unlocked = deps.isArchiveUnlocked(entry.id)
               const claimed = deps.isArchiveClaimed(entry.id)

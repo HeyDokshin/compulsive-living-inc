@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkArc, closingId, openingId, scenesOf, type ChapterText } from '../src/plugins/stories/script'
+import { checkArc, checkCross, closingId, exchangeId, exchangeScenes, openingId, scenesOf, type ChapterText } from '../src/plugins/stories/script'
 import { advance, begin, close, freshArc, loadArc, progressOf, talkedWith, waysDone, type Circumstances, type Way } from '../src/plugins/stories/story'
 import { checkScript, SceneRunner } from '../src/plugins/scenes/script'
 
@@ -112,5 +112,29 @@ describe('chapters as scenes', () => {
   it('notices what would leave a player stuck', () => {
     const bad = { ...ch, task: { ways: [{ do: 'talk' as const, count: 1 }] } }
     expect(checkArc([bad])).toEqual(expect.arrayContaining(['1 chapters instead of 3', 't:one: no way open to everyone at any hour']))
+  })
+  it('gives the other neighbour of a story of two a voice and lines of their own', () => {
+    const two = { ...ch, opening: { ...ch.opening, lines: ['Hello', { other: 'And hello' }] }, closing: { lines: ['Done', { other: 'Done too' }] } }
+    const guest = { name: 'G', voice: 200, speed: 0.04 }
+    const [open, shut] = scenesOf(two, cast, guest)
+    expect(open!.cast).toEqual({ who: cast, other: guest })
+    expect(checkScript(open as never)).toEqual([])
+    expect(open!.steps[1]).toEqual({ say: 'other', text: 'And hello' })
+    expect(shut!.steps.map((x) => x.say)).toEqual(['who', 'other'])
+    // a story of one has no such part to cast
+    expect(scenesOf(ch, cast)[0]!.cast).toEqual({ who: cast })
+    const walk = { do: 'visit' as const, place: 'pond', count: 1 }
+    expect(checkCross({ ...two, task: { ways: [walk] } })).toEqual([])
+    expect(checkCross({ ...ch, task: { ways: [{ do: 'bring' as const, item: 'x', count: 1, ending: 'a' as const }] } })).toEqual([
+      't:one: no walk open to everyone',
+      't:one: an ending in a story of two',
+      't:one: the other one says nothing',
+    ])
+  })
+  it('says what an exchange needs, and thanks for it, as two short scenes', () => {
+    const [need, done] = exchangeScenes({ id: 't:x', need: 'Bring it', thanks: 'Thanks' }, cast)
+    expect(need).toMatchObject({ id: exchangeId('t:x', false), steps: [{ say: 'who', text: 'Bring it' }] })
+    expect(done).toMatchObject({ id: exchangeId('t:x', true), steps: [{ say: 'who', text: 'Thanks' }] })
+    expect(checkScript(need as never)).toEqual([])
   })
 })

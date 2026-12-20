@@ -60,7 +60,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
       },
     ],
     ['mail:box', { send }],
-    ['crafting:book', { learn }],
+    ['crafting:book', { learn, knows: () => false }],
   ])
   const saves: unknown[] = []
   const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
@@ -156,7 +156,7 @@ it('starts with a mix of neighbours and still admits every story neighbour beyon
   const starters = Object.keys(people.save().residents)
   expect(starters.filter((k) => first.includes(k))).toHaveLength(2)
   expect(starters).toHaveLength(3)
-  for (let dayIndex = 10; dayIndex <= 100; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  for (let dayIndex = 10; dayIndex <= 300; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
   expect(Object.keys(people.save().residents)).toEqual(expect.arrayContaining(first))
 })
 
@@ -181,7 +181,7 @@ it('keeps the bond after moving out and back in', () => {
 it('requires a separate visit for each ending even on an island without groves, rivers or flowers', async () => {
   const { story, enter, choose, hooks, walkTo } = island(true)
   const residents = hooks.run('villagers:first', [], {} as never)
-  expect(residents).toHaveLength(8)
+  expect(residents).toHaveLength(16)
   for (const who of residents) {
     const key = who.replace('villagers:', 'stories:')
     for (const ending of ['a', 'b']) {
@@ -204,7 +204,7 @@ it('requires a separate visit for each ending even on an island without groves, 
   }
 })
 
-it('completes all 24 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
+it('completes all 48 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
   const { people, story, enter, choose, walkTo, hooks, events, learn, send } = island(true, 'bad')
   const ids = hooks.run('villagers:first', [], {} as never)
   people.load(people.migrate({ residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
@@ -226,7 +226,8 @@ it('completes all 24 chapters despite every hurtful answer, retaining penalties,
       expect(story.save().arcs[key]!.done, key).toBe(n)
     }
   }
-  expect(send).toHaveBeenCalledTimes(24)
+  expect(send).toHaveBeenCalledTimes(48)
+  // (the second eight tell their recipe in an exchange, not with a chapter)
   expect(new Set(learn.mock.calls.map((call) => call.at(0))).size).toBe(8)
 })
 
@@ -252,6 +253,6 @@ it('resumes story arrivals on a full legacy island with no arrival date, without
   people.load(people.migrate({ residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
   enter()
   const first = hooks.run('villagers:first', [], {} as never)
-  for (let dayIndex = 10; dayIndex <= 100; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
-  expect(Object.keys(people.save().residents).sort()).toEqual([...original, ...first].sort())
+  for (let dayIndex = 10; dayIndex <= 200; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  expect(Object.keys(people.save().residents).sort()).toEqual([...new Set([...original, ...first])].sort())
 })

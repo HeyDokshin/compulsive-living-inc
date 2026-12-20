@@ -9,4 +9,12 @@
   { id: 'stories:cloud_compass', name: 'Облачный компас', description: 'Показывает туда, где красивее. Почти всегда прав.', stack: 1, model: 'stories:cloud_compass', tags: ['stories:keepsakes'], price: 0 },
   { id: 'stories:pocket_clock', name: 'Часы, которые спешат', description: 'На семь минут. Чинить нельзя.', stack: 1, model: 'stories:pocket_clock', tags: ['stories:keepsakes'], price: 0 },
   { id: 'stories:last_page', name: 'Последняя страница', description: 'Слово «Конец» и клякса. Самая первая версия самой последней страницы.', stack: 1, model: 'stories:last_page', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:odd_mitten', name: 'Варежка без пары', description: 'Красная, левая, детская. Лежала в бюро находок дольше всех. Выдана на ответственное хранение.', stack: 1, model: 'stories:odd_mitten', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:first_nail', name: 'Первый гвоздь', description: 'Кривой. Им ничего не прибито, зато с него всё началось.', stack: 1, model: 'stories:first_nail', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:blank_label', name: 'Пустая этикетка', description: 'Клевер заготовил её ещё оленёнком, на случай «когда узнаю». Ждёт чего-нибудь вашего.', stack: 1, model: 'stories:blank_label', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:spare_button', name: 'Запасная пуговица', description: 'Была пришита с изнанки того самого платья, на всякий случай. Случай не настал, и это хорошая новость.', stack: 1, model: 'stories:spare_button', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:map_corner', name: 'Уголок старой карты', description: 'Белое пятно и два слова карандашом: «Дальше — твоё».', stack: 1, model: 'stories:map_corner', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:birthday_candle', name: 'Незадутая свеча', description: 'Витая, розовая, с золотым кончиком. Её ни разу не задували: желание всё ещё внутри.', stack: 1, model: 'stories:birthday_candle', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:first_blot', name: 'Тряпочка с первой кляксой', description: 'Ею пытались стереть самую первую картину Кляксы. К счастью, не вышло.', stack: 1, model: 'stories:first_blot', tags: ['stories:keepsakes'], price: 0 },
+  { id: 'stories:lighthouse_match', name: 'Спичка с маяка', description: 'Последняя из коробка. Её берегли на самую тёмную ночь, а такая ночь не пришла.', stack: 1, model: 'stories:lighthouse_match', tags: ['stories:keepsakes'], price: 0 },
 ]

@@ -5,8 +5,8 @@
 import { pickDaily } from '@sdk'
 import type { Ending, Fit, Way } from './story'
 
-/** A line of theirs, the player's (`me`), or a gesture between lines. */
-export type Beat = string | { me: string } | { emote: string } | { act: string }
+/** A line of theirs, the player's (`me`), the other neighbour's in a story of two (`other`), or a gesture between lines. */
+export type Beat = string | { me: string } | { other: string } | { emote: string } | { act: string }
 
 export interface ChapterText {
   id: string
@@ -46,9 +46,11 @@ export interface SceneScript extends Record<string, unknown> {
 }
 
 const who = 'who'
+const other = 'other'
 const step = (b: Beat): SceneStep => {
   if (typeof b === 'string') return { say: who, text: b }
   if ('me' in b) return { say: 'player', text: b.me }
+  if ('other' in b) return { say: other, text: b.other }
   if ('emote' in b) return { emote: who, id: b.emote }
   return { act: who, anim: b.act }
 }
@@ -56,14 +58,21 @@ const step = (b: Beat): SceneStep => {
 export const openingId = (chapter: string) => `${chapter}_open`
 export const closingId = (chapter: string, ending?: Ending) => `${chapter}_close${ending ? `_${ending}` : ''}`
 
+export interface Voice {
+  name: string
+  voice: number
+  speed: number
+}
+
 /** The chapter's scenes: the one that opens it, and the one (or one per ending) that closes it. */
-export function scenesOf(ch: ChapterText, cast: { name: string; voice: number; speed: number }): SceneScript[] {
+export function scenesOf(ch: ChapterText, teller: Voice, guest?: Voice): SceneScript[] {
   const { opening: o, closing: c } = ch
+  const cast: Record<string, Voice> = guest ? { [who]: teller, [other]: guest } : { [who]: teller }
   // the order of answers says nothing about them, and is the same every time
   const answers = pickDaily(o.answers, o.answers.length, 0, 0, ch.id)
   const open: SceneScript = {
     id: openingId(ch.id),
-    cast: { [who]: cast },
+    cast,
     steps: [
       ...o.lines.map(step),
       { say: who, text: o.ask, ask: answers.map((a, i) => ({ label: a.text, goto: `answer${i}` })) },
@@ -74,7 +83,7 @@ export function scenesOf(ch: ChapterText, cast: { name: string; voice: number; s
   }
   const end = (ending?: Ending): SceneScript => ({
     id: closingId(ch.id, ending),
-    cast: { [who]: cast },
+    cast,
     steps: [...c.lines, ...((ending && c.byEnding?.[ending]) ?? [])].map(step).concat(c.friend ? [{ say: who, text: '{friend}' }] : []),
   })
   return [open, ...(c.byEnding ? [end('a'), end('b')] : [end()])]
@@ -99,4 +108,29 @@ export function checkArc(chapters: ReadonlyArray<ChapterText & { task: { ways: W
     } else if (ways.some((w) => w.ending)) out.push(`${ch.id}: an ending before the end`)
   })
   return out
+}
+
+/** What's wrong with a story of two (empty: nothing): one chapter, no endings, both speak, a walk is always open. */
+export function checkCross(ch: ChapterText & { task: { ways: Way[] } }): string[] {
+  const out: string[] = []
+  const kinds = ch.opening.answers.map((a) => a.fit).sort()
+  if (kinds.join() !== 'bad,good,neutral') out.push(`${ch.id}: answers are ${kinds.join()}`)
+  const { ways } = ch.task
+  if (!ways.some((w) => !w.minHearts && (w.do === 'visit' || w.do === 'act'))) out.push(`${ch.id}: no walk open to everyone`)
+  if (ways.some((w) => w.ending)) out.push(`${ch.id}: an ending in a story of two`)
+  if (ch.closing.byEnding) out.push(`${ch.id}: words for an ending`)
+  const speaks = (beats: Beat[]) => beats.some((b) => typeof b === 'object' && 'other' in b)
+  if (!speaks(ch.opening.lines) || !speaks(ch.closing.lines)) out.push(`${ch.id}: the other one says nothing`)
+  return out
+}
+
+/** What a neighbour teaches for a thing they need: asked for (nothing to give yet) and done. */
+export interface ExchangeText {
+  id: string
+  need: string
+  thanks: string
+}
+export const exchangeId = (id: string, done: boolean) => `${id}_${done ? 'done' : 'need'}`
+export function exchangeScenes(x: ExchangeText, teller: Voice): SceneScript[] {
+  return [false, true].map((done) => ({ id: exchangeId(x.id, done), cast: { [who]: teller }, steps: [{ say: who, text: done ? x.thanks : x.need }] }))
 }
