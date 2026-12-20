@@ -7,6 +7,7 @@
  * rained — the garden counts that as watering.
  */
 import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
+import { dripRate } from './drip'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -113,6 +114,16 @@ const Config = z.object({
   /** Seconds between flashes: from, to. */
   flashFrom: z.number().min(1).max(120).default(7).meta({ label: 'flash from (s)', step: 1 }),
   flashTo: z.number().min(1).max(240).default(24).meta({ label: 'flash to (s)', step: 1 }),
+  /** Crowns keep dripping after the rain: drops a second from one tree while its ground is soaked, how far
+   * from the trunk they land (blocks), how far from the camera trees drip, and the most drops a second in all. */
+  drip: z
+    .object({
+      perTree: z.number().min(0).max(4).default(0.5).meta({ label: 'drops per tree', step: 0.05 }),
+      reach: z.number().min(0.3).max(3).default(1.3).meta({ label: 'reach', step: 0.1 }),
+      range: z.number().min(4).max(40).default(14).meta({ label: 'range', step: 1 }),
+      most: z.number().min(0).max(200).default(40).meta({ label: 'most', step: 5 }),
+    })
+    .default({ perTree: 0.5, reach: 1.3, range: 14, most: 40 }),
   /** Area around the camera where it rains (blocks). */
   radius: z.number().min(4).max(40).default(15).meta({ step: 1 }),
   /** What weather leaves on the ground: per hour of plain rain or snow (see ground.ts). */
@@ -440,7 +451,7 @@ export default definePlugin({
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out
         api.render.setCover(cover)
-        fx.update(dt, look, out)
+        fx.update(dt, look, out, ground.wetShade)
       },
     })
     api.config.onChange(() => (checkIn = 0))
@@ -555,6 +566,10 @@ class Precipitation {
   private readonly snowMotion = { fall: 1.6, drift: 0, sway: 0.6 }
   private splashIn = 0
   private time = 0
+  /** Trees near enough to drip (x, z of each; refilled now and then), and the drops they owe. */
+  private readonly dripping: number[] = []
+  private drippingIn = 0
+  private dripOwed = 0
 
   constructor(
     private api: PluginApi,
@@ -571,8 +586,8 @@ class Precipitation {
     })
   }
 
-  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard). */
-  update(dt: number, look: Look, out: number): void {
+  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is. */
+  update(dt: number, look: Look, out: number, wetShade: number): void {
     this.time += dt
     const c = this.api.render.camera.target
     const r = this.cfg.radius
@@ -598,6 +613,7 @@ class Precipitation {
     }
     // drops burst on the ground all round, a few kick up more
     this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
+    this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree), c)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
       this.splashIn = 0.06 / rain
@@ -607,7 +623,36 @@ class Precipitation {
       if (y > 0) this.api.fx.burst('core:splash', { x, y: y - 0.1, z }, { amount: 0.25, scale: 0.6 })
     }
   }
+
+  /** Crowns near the camera keep dripping: `rate` drops a second from each. */
+  private drip(dt: number, rate: number, c: { x: number; z: number }): void {
+    if (rate <= 0 || this.api.render.weatherDetail < 2) {
+      this.dripOwed = 0
+      return
+    }
+    const d = this.cfg.drip
+    if ((this.drippingIn -= dt) <= 0) {
+      this.drippingIn = 1
+      this.dripping.length = 0
+      for (const e of this.api.entities.world.with(...DRIPPERS)) {
+        const t = e.transform
+        if (Math.abs(t.x - c.x) <= d.range && Math.abs(t.z - c.z) <= d.range) this.dripping.push(t.x, t.z)
+      }
+    }
+    const trees = this.dripping.length / 2
+    if (!trees) return
+    this.dripOwed = Math.min(CROWNS, this.dripOwed + Math.min(d.most, rate * trees) * dt)
+    for (; this.dripOwed >= 1; this.dripOwed--) {
+      const i = Math.floor(Math.random() * trees) * 2
+      const a = Math.random() * Math.PI * 2
+      const far = Math.sqrt(Math.random()) * d.reach
+      this.crowns.at(this.dripping[i]! + Math.cos(a) * far, this.dripping[i + 1]! + Math.sin(a) * far)
+    }
+  }
 }
+
+/** Component names of what drips after the rain. */
+const DRIPPERS = ['tree', 'transform'] as const
 
 /** Little crowns of water where drops hit the ground: one draw, each reused when it is over. */
 class Crowns {
@@ -617,6 +662,8 @@ class Crowns {
   private readonly now = { value: 0 }
   private next = 0
   private owed = 0
+  /** When the last one was born. */
+  private last = -9
 
   constructor(private api: PluginApi) {
     const T = api.render.three
@@ -665,26 +712,33 @@ class Crowns {
     })
   }
 
+  /** One where a drop hits the ground at (x, z), if it is ground. */
+  at(x: number, z: number): void {
+    const w = this.api.world
+    // (not into open water: it draws its own rings)
+    const y = w.surfaceY(x, z)
+    if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) return
+    const i = this.next
+    this.next = (i + 1) % CROWNS
+    this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
+    this.born.setX(i, this.now.value)
+    this.last = this.now.value
+    this.mesh.visible = true
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.born.needsUpdate = true
+  }
+
   /** `rate` of them a second, within `r` of `c`. */
   update(dt: number, rate: number, c: { x: number; z: number }, r: number): void {
     this.now.value += dt
-    this.mesh.visible = rate > 1
-    if (!this.mesh.visible) return
-    this.owed = Math.min(CROWNS, this.owed + rate * dt)
-    const w = this.api.world
-    for (; this.owed >= 1; this.owed--) {
-      const x = c.x + (Math.random() * 2 - 1) * r
-      const z = c.z + (Math.random() * 2 - 1) * r
-      // (not into open water: it draws its own rings)
-      const y = w.surfaceY(x, z)
-      if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) continue
-      const i = this.next
-      this.next = (i + 1) % CROWNS
-      this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
-      this.born.setX(i, this.now.value)
+    if (rate <= 1) {
+      // (its last ones, and the crowns' own drops, play out)
+      this.mesh.visible = this.now.value - this.last < CROWN_LIFE
+      return
     }
-    this.mesh.instanceMatrix.needsUpdate = true
-    this.born.needsUpdate = true
+    this.mesh.visible = true
+    this.owed = Math.min(CROWNS, this.owed + rate * dt)
+    for (; this.owed >= 1; this.owed--) this.at(c.x + (Math.random() * 2 - 1) * r, c.z + (Math.random() * 2 - 1) * r)
   }
 }
 const CROWNS = 160

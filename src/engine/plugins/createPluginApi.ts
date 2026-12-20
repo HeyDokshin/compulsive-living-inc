@@ -6,6 +6,7 @@ import type { RegistryEntry } from '../registry/Registry'
 import type { SaverDef } from '../save/SaveService'
 import type { PatternFn } from '../render/textures'
 import { styleUniforms } from '../render/style'
+import { weatherUniforms } from '../render/surfaceWeather'
 import { terrainUniforms } from '../render/terrainMaterial'
 import { AIR } from '../world/BlockPalette'
 import { cellContext } from '../interact/cellContext'
@@ -116,6 +117,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterA.value = [a!.r, a!.g, a!.b]
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
+      },
+      get weatherDetail() {
+        return weatherUniforms.uWeatherDetail.value
       },
       get drawsMist() {
         return game.renderer.drawsMist

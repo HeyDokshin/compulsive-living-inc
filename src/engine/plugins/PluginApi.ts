@@ -195,6 +195,8 @@ export interface PluginApi {
       mist?: number
       lawn?: string
     }): void
+    /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
+    readonly weatherDetail: number
     /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
     readonly drawsMist: boolean
     /**
