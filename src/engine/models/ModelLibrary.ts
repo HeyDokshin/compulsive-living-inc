@@ -71,7 +71,7 @@ export class ModelLibrary {
     rimBack: 0.35,
     sheen: 0.35,
     bump: 0.6,
-    shade: 0.3,
+    shade: 0.45,
   }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }

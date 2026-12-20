@@ -714,9 +714,9 @@ try {
     // a figure close up under a low and a high sun: morning, noon, evening and night: how the sun shades it and what it shadows on itself
     for (const [name, hour] of [['figure-morning', '08:30'], ['figure-noon', '12:30'], ['figure-evening', '16:45'], ['figure-night', '23:00']])
       if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, wait: 3000 })
-    // (at eye level from two sides: the side the evening sun lights and the one turned from it)
-    for (const [name, yaw] of [['figure-side', 60], ['figure-far', 240]])
-      if (want(name)) await snap(name, { pos: spots.stage, hour: '16:45', month: 6, zoom: 15, view: [yaw, 18, 0, 0.8, 0], wait: 3000 })
+    // (at eye level from two sides: the side the evening sun lights, the one turned from it, and under the high sun of noon)
+    for (const [name, yaw, hour] of [['figure-side', 60, '16:45'], ['figure-far', 240, '16:45'], ['figure-noon-side', 60, '12:30']])
+      if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, view: [yaw, 18, 0, 0.8, 0], wait: 3000 })
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
       const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }

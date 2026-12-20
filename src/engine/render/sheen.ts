@@ -42,7 +42,7 @@ export function fuzz(gloss: number, ndv: number, ndl: number): number {
 }
 
 /** Where the sun's side goes over into the far one (normal · sun). */
-const TERMINATOR = [-0.25, 0.55] as const
+const TERMINATOR = [-0.2, 0.7] as const
 /** The brightness of the sun's light (linear) from which the shade is as deep as it gets. */
 const FULL_SUN = 1.5
 

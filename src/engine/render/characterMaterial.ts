@@ -33,7 +33,7 @@ export const plushUniforms = {
   /** Relief of the weave (knit, denim…) close up. */
   uBump: { value: 0.6 },
   /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
-  uShade: { value: 0.3 },
+  uShade: { value: 0.45 },
 }
 
 const PLUSH_DECLS = `
