@@ -71,6 +71,8 @@ test('a year of days, back and forth, saves and loads', async ({ page, browserNa
       await new Promise((r) => requestAnimationFrame(() => r(null)))
     }, days * DAY)
 
+  // the island's clock is the real one: a run started minutes before midnight would count a day of its own
+  await page.evaluate(() => game.devConsole.execute('time 12:00'))
   const start = await state()
   const seasons = new Set([start.season])
   const firstSave = (await page.evaluate(() => game.sessions.exportSlot())).length
