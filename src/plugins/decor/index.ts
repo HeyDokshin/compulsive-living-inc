@@ -7,7 +7,18 @@
  * `decor:canTake` hook.
  * Other plugins find pieces through the `decor:pieces` service (crafting repaints them).
  */
-import { registerStrings, definePlugin, t as tr, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry } from '@sdk'
+import {
+  FinishSchema as ItemFinishSchema,
+  type Finish,
+  registerStrings,
+  definePlugin,
+  t as tr,
+  z,
+  type Entity,
+  type InteractionContext,
+  type PluginApi,
+  type RegistryEntry,
+} from '@sdk'
 import { choiceRows, expandVariants, pieceName, type ChoiceRow, type FinishDef, type PartDef } from './finishes'
 import { HALF, ONE, cellsOf, holds, inCell, middles, overlap, rectAt, turnedSize, type Rect, type Size } from './footprint'
 import { fits, topmost, type Layer, type Placed } from './layers'
@@ -108,7 +119,7 @@ export interface DecorPieces {
 
 declare module '@sdk' {
   interface Components {
-    decor?: { piece: string; variant: string; pattern?: string }
+    decor?: { finish?: Finish; piece: string; variant: string; pattern?: string }
   }
   interface Registries {
     'decor:pieces': PieceDef
@@ -258,7 +269,7 @@ export default definePlugin({
     const pieces = api.createRegistry<PieceDef>('decor:pieces', PieceSchema)
     const patterns = api.createRegistry<PatternDef>('decor:patterns', PatternSchema)
     const byItem = new Map<string, { piece: PieceDef; variant: Variant; pattern?: PatternDef }>()
-    api.components.define('decor', z.object({ piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
+    api.components.define('decor', z.object({ finish: ItemFinishSchema.optional(), piece: z.string(), variant: z.string(), pattern: z.string().optional() }))
 
     const finishes = api.createRegistry<FinishDef>('decor:finishes', FinishSchema)
 
@@ -360,6 +371,7 @@ export default definePlugin({
       api.render.setModel(e, {
         shape: 'voxel',
         ref: piece.model,
+        finish: d.finish,
         palette: v.palette,
         size: [1, 1, 1],
         color: '#ccc',
@@ -477,10 +489,10 @@ export default definePlugin({
       const [w, d] = turnedSize(piece.size ?? ONE, rotY)
       return { w, d, h: 2, loose: true, ...(piece.round ? { round: piece.round } : {}) }
     }
-    const spawnPiece = (piece: PieceDef, variant: Variant, at: Spot, rotY: number, pattern?: PatternDef) => {
+    const spawnPiece = (piece: PieceDef, variant: Variant, at: Spot, rotY: number, pattern?: PatternDef, finish?: Finish) => {
       const e = api.entities.spawn({
         transform: { ...at, rotY },
-        decor: { piece: piece.id, variant: variant.id, ...(pattern ? { pattern: pattern.id } : {}) },
+        decor: { finish, piece: piece.id, variant: variant.id, ...(pattern ? { pattern: pattern.id } : {}) },
         ...(piece.layer === 'floor' ? { blobShadow: { radius: 0.42 * Math.max(...(piece.size ?? ONE)), opacity: 0.18 } } : {}),
         // wall pieces are found through the blocker index (the wall is the cell's top, not them)
         ...(piece.layer === 'wall' ? { blocker: { w: 1, d: 1, h: 1 } } : piece.blocker && piece.layer === 'floor' ? { blocker: blockerOf(piece, rotY) } : {}),
@@ -497,7 +509,7 @@ export default definePlugin({
         return false
       }
       const id = e.decor.pattern ? rareItemId(e.decor.piece, e.decor.variant, e.decor.pattern) : variantItemId(e.decor.piece, e.decor.variant)
-      if (inventory().add(actor, id, 1, { quiet: true }) > 0) {
+      if (inventory().add(actor, id, 1, { quiet: true, finish: e.decor.finish }) > 0) {
         api.ui.toast(tr('Карманы полны'))
         return false
       }
@@ -604,8 +616,11 @@ export default definePlugin({
       run: (ctx) => {
         const what = byItem.get(ctx.held!)
         const at = what ? spotBy(ctx, what.piece) : null
-        if (!what || !at || inventory().remove(ctx.actor, ctx.held!, 1) < 1) return false
-        spawnPiece(what.piece, what.variant, at, facing(ctx), what.pattern)
+        const slot = inventory().of(ctx.actor)?.equipped
+        if (!what || !at || slot === null || slot === undefined || ctx.actor.inventory?.slots[slot]?.id !== ctx.held) return false
+        const unit = inventory().take(ctx.actor, slot, 1)
+        if (!unit) return false
+        spawnPiece(what.piece, what.variant, at, facing(ctx), what.pattern, unit.finish)
         return true
       },
     })

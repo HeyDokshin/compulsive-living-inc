@@ -6,6 +6,14 @@ import * as sdk from '../src/sdk'
  * it breaks mods: then SDK_VERSION goes up and docs/06-modding.md says what changed.
  */
 const PUBLIC = [
+  'Dye',
+  'FinishMaterials',
+  'FinishSchema',
+  'UI_PATTERNS',
+  'dyePalette',
+  'qualities',
+  'sameFinish',
+  'finishBackground',
   'Fragment',
   'JSON5',
   'PAD_BACK',

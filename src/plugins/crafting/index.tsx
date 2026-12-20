@@ -7,7 +7,7 @@
  * teaches a recipe card and the first thing made (`crafting:lesson`). The lesson is claimed, so going
  * back in time doesn't give it again; islands from before it simply have their bench.
  */
-import { t, definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
+import { type ComponentChildren, t, definePlugin, signal, z, type Entity, type Ingredient, type RegistryEntry } from '@sdk'
 import { Bench } from './bench'
 
 export interface RecipeDef extends RegistryEntry {
@@ -34,6 +34,7 @@ declare module '@sdk' {
     'crafting:recipes': RecipeDef
   }
   interface Services {
+    'crafting:workshop': (ids: string[], store: (id: string, count: number) => void) => ComponentChildren
     'crafting:book': Crafting
   }
   interface GameEvents {
@@ -184,6 +185,18 @@ export default definePlugin({
     // a recipe card in hand is for learning: no choice between that and taking away or turning what stands there
     api.hooks.tap('interaction:resolve', (found, ctx) => (ctx.button === 'secondary' && ctx.held && cards.has(ctx.held) ? null : found))
 
+    api.services.provide('crafting:workshop', (ids, store) => (
+      <Bench
+        api={api}
+        cfg={cfg}
+        recipes={() => recipes.all().filter((r) => ids.includes(r.id))}
+        fresh={fresh}
+        book={book}
+        resultName={resultName}
+        store={store}
+        embedded
+      />
+    ))
     api.ui.window({
       id: 'crafting:bench',
       get title() {

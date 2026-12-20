@@ -182,11 +182,12 @@ export default definePlugin({
       },
       run: (ctx) => {
         const l = wayOf(ctx)!.ledge
-        if (inventory().remove(ctx.actor, cfg.standing, 1) < 1) return false
+        const unit = inventory().takeHeld(ctx.actor, cfg.standing)
+        if (!unit) return false
         api.entities.spawn({
           name: 'Лестница',
           transform: { x: l.x + l.dx * cfg.stand, y: l.low, z: l.z + l.dz * cfg.stand, rotY: Math.atan2(l.dx, l.dz) },
-          model: { shape: 'voxel', ref: cfg.standing, size: [1, 1, 1], color: '#8f5e3c', anchor: 'bottom' },
+          model: { finish: unit.finish, shape: 'voxel', ref: cfg.standing, size: [1, 1, 1], color: '#8f5e3c', anchor: 'bottom' },
           ladder: { dx: l.dx, dz: l.dz },
         })
       },
@@ -199,7 +200,7 @@ export default definePlugin({
       label: 'Забрать лестницу',
       anim: 'pickup',
       run: (ctx) => {
-        if (inventory().add(ctx.actor, cfg.standing, 1) > 0) {
+        if (inventory().add(ctx.actor, cfg.standing, 1, { finish: ctx.target?.model?.finish, moved: true }) > 0) {
           api.ui.toast('Карманы полны')
           return false
         }
@@ -229,7 +230,7 @@ export default definePlugin({
         if (rise >= 2 && rise <= cfg.reach) continue
         const y = api.world.surfaceY(lx, lz)
         api.entities.despawn(e)
-        inventory().spawnDrop(cfg.standing, 1, lx + 0.5, y, lz + 0.5)
+        inventory().spawnDrop(cfg.standing, 1, lx + 0.5, y, lz + 0.5, e.model?.finish)
       }
     })
   },

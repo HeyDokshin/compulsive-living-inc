@@ -7,7 +7,20 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { t, definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Services } from '@sdk'
+import {
+  sameFinish,
+  type Finish,
+  t,
+  definePlugin,
+  signal,
+  ui,
+  z,
+  type Entity,
+  type PluginApi,
+  type ReadonlySignal,
+  type RegistryEntry,
+  type Services,
+} from '@sdk'
 import {
   approach,
   atticWell,
@@ -62,6 +75,7 @@ export interface FinishDef extends RegistryEntry {
 }
 
 interface HouseState {
+  installed: Record<string, Finish>
   level: number
   debt: number
   /** Day what is being built is ready (-1 = nothing is). */
@@ -195,6 +209,7 @@ export default definePlugin({
     const decor = () => api.services.get('decor:pieces')
 
     const fresh = (): HouseState => ({
+      installed: {},
       level: 1,
       debt: 0,
       readyDay: -1,
@@ -218,10 +233,10 @@ export default definePlugin({
     }
     let shell: Shell | null = null
     api.save.register<HouseState>({
-      version: 2,
+      version: 3,
       save: () => state.value,
       load: (d) => (state.value = { ...fresh(), ...d }),
-      // v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
+      // v2 had no per-room dyes. v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
       // after the basement came, still marked v1, keep theirs)
       migrate: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }),
     })
@@ -315,6 +330,10 @@ export default definePlugin({
       if (!room) return
       const p = plan(room)
       const a = areaOf(room)
+      const tint = (kind: 'wall' | 'floor', look: Surface) => {
+        const finish = state.value.installed[FINISH[room][kind]]
+        return finish ? { ...look, finish } : look
+      }
       const wall = surface(wallOf(room), 'wall')
       const floor = surface(floorOf(room), 'floor')
       const cell = (c: Cell) => ({ x: a.x + c.x, z: a.z + c.z })
@@ -329,9 +348,9 @@ export default definePlugin({
         doors: room === HOME ? [cell(p.door)] : [],
         windows: under ? [] : windowsOf(p, hidden(room)).map(cell),
         look: {
-          wall: wall?.look ?? { material: 'house:paper_dots', color: '#f7ecd6' },
+          wall: tint('wall', wall?.look ?? { material: 'house:paper_dots', color: '#f7ecd6' }),
           wainscot: wall?.wainscot ?? null,
-          floor: floor?.look ?? { material: 'core:planks', color: '#ffffff' },
+          floor: tint('floor', floor?.look ?? { material: 'core:planks', color: '#ffffff' }),
           trim: cfg.trim,
           door: cfg.door,
           curtain: cfg.curtain,
@@ -818,13 +837,22 @@ export default definePlugin({
         const room = here()
         if (!f || !room) return false
         const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
-        if (old === f.id) {
+        const key = FINISH[room][f.kind]
+        const installed = { ...state.value.installed }
+        const previous = installed[key]
+        const index = ctx.actor.inventory?.equipped
+        if (index === null || index === undefined) return false
+        const slot = ctx.actor.inventory?.slots[index]
+        if (slot?.id !== f.id) return false
+        if (old === f.id && sameFinish(previous, slot.finish)) {
           api.ui.toast('Уже так и есть.')
           return false
         }
-        inventory().remove(ctx.actor, f.id, 1)
-        set({ [FINISH[room][f.kind]]: f.id })
-        inventory().give(ctx.actor, old, 1, { quiet: true }) // the old one comes back
+        if (!inventory().take(ctx.actor, index, 1)) return false
+        if (slot.finish) installed[key] = slot.finish
+        else delete installed[key]
+        set({ [key]: f.id, installed })
+        inventory().give(ctx.actor, old, 1, { quiet: true, finish: previous }) // the old one comes back
         build()
       },
     })

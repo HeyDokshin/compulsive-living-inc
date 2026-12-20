@@ -6,8 +6,11 @@ import { gameUrl, run, settled, WAIT } from './walk'
 
 declare const game: Game
 
-test('walk into the greenhouse and grow a crop with ordinary mouse actions', async ({ page }, info) => {
-  test.setTimeout(900000)
+test('walk into the greenhouse and grow a crop with ordinary mouse actions', async ({ page, browserName }, info) => {
+  // On SwiftShader the fixed-step walk can advance only a few frames per second.
+  // Keep the full route, arrival assertions and ordinary mouse interactions.
+  const walkTimeout = browserName === 'chromium' ? 20 * 60_000 : WAIT * 2
+  test.setTimeout(browserName === 'chromium' ? 35 * 60_000 : 900_000)
   await offline(page)
   await page.setViewportSize({ width: 850, height: 510 })
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low', instantText: true })))
@@ -48,7 +51,7 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
       await page.evaluate(({ x, z }) => game.services.get<Services['player:control']>('player:control').walkTo(x, z, { gait: 'run' }), { x: at.x, z }),
     ).toBe(true)
     await page
-      .waitForFunction(() => !game.services.get<Services['player:control']>('player:control').walking, null, { timeout: WAIT * 2 })
+      .waitForFunction(() => !game.services.get<Services['player:control']>('player:control').walking, null, { timeout: walkTimeout })
       .catch(async (error) => {
         const state = await page.evaluate(async () => ({
           // what the walk was doing when it ran out of time: how fast frames come, and whether the player moves

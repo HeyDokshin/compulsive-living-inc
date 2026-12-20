@@ -1,3 +1,4 @@
+import type { Finish } from '../items/finish'
 import type { WorldGenContext } from '../world/WorldGen'
 import type { StillThing } from '../models/still'
 import type { Cell } from '../world/path'
@@ -133,7 +134,7 @@ export interface PluginApi {
     /** The next drawn frame as a PNG (the 3D picture alone: no HUD). Null if the browser refuses. */
     snapshot(): Promise<Blob | null>
     /** A voxel model from the `models` registry as a three.js object (appears when loaded). Not added to the scene. */
-    voxelModel(id: string, opts?: { scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
+    voxelModel(id: string, opts?: { finish?: Finish; scale?: number; palette?: Record<string, string>; shadow?: boolean }): THREE.Object3D
     /** Many copies of a voxel model standing still, in one draw call per model part (props in rows:
      * tanks, pedestals, signs). Places in world units. Not added to the scene; call
      * `obj.userData.dispose()` when you throw it away. */

@@ -8,7 +8,7 @@
  * the camera stay low, like a dollhouse, and follow the camera round; clicks pass through what they
  * no longer show.
  */
-import { definePlugin, z, type PluginApi } from '@sdk'
+import { FinishMaterials, type Finish, definePlugin, z, type PluginApi } from '@sdk'
 import { MeshBuilder } from './geometry'
 import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
 import { buildCutFlight, buildFlight, buildWell, type Cell, type StairLine } from './stairs'
@@ -17,6 +17,7 @@ export type { RoomBox } from './shell'
 
 /** A surface: a procedural material (`materials` registry) tinted with a color. */
 export interface Surface {
+  finish?: Finish
   material: string
   color: string
 }
@@ -298,6 +299,8 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const { box, floorY: Y, height: H, look } = spec
   const runs = planWalls(box, spec.doors, spec.windows, cfg.thick)
   const disposables: Array<{ dispose(): void }> = []
+  const finishes = new FinishMaterials()
+  disposables.push({ dispose: () => finishes.clear() })
   const surfaceMaterial = (s: Surface, opts: { side?: InstanceType<Three['MeshLambertMaterial']>['side']; vertexColors?: boolean } = {}) => {
     const m = api.render.stylize(
       new T.MeshLambertMaterial({
@@ -308,7 +311,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       }),
     )
     disposables.push(m)
-    return m
+    return finishes.get(m, s.finish)
   }
   const toMesh = (b: MeshBuilder, mat: InstanceType<Three['Material']>, parent: Obj, opts: { receive?: boolean; order?: number } = {}) => {
     if (b.empty) return null
@@ -340,7 +343,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     for (let x = box.x0 + 1; x < box.x0 + box.w - 1; x++) {
       if (spec.wells?.some((w) => w.cells.some((c) => c.x === x && c.z === z))) continue
       const s = spec.floorAt?.(x, z) ?? look.floor
-      const key = `${s.material}|${s.color}`
+      const key = `${s.material}|${s.color}|${s.finish ? JSON.stringify(s.finish) : ''}`
       let f = floors.get(key)
       if (!f) floors.set(key, (f = { s, b: new MeshBuilder(cfg.floorTiles) }))
       const sh = (px: number, pz: number) => 1 - cfg.floorShade * floorShade(box, px, pz, cfg.floorShadeReach)

@@ -1,0 +1,3 @@
+[
+  {"id": "workshops:app", "name": "Мастерские", "icon": "🧵", "color": "#efd09e", "window": "workshops:studio", "order": 48}
+]

@@ -221,6 +221,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
               setText(say('pick'))
             },
           ],
+          ...(api.ui.hasWindow('workshops:gallery') ? [[t('Выставки мастерских'), () => api.ui.open('workshops:gallery')] as [string, () => void]] : []),
           ...(archive.length
             ? ([
                 [

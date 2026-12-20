@@ -117,6 +117,8 @@ const onScreen = (page: Page, c: { x: number; z: number }) =>
   }, c)
 
 test('digging, moving furniture, people in the way', async ({ page, browserName }, info) => {
+  // SwiftShader can exhaust 15 minutes at the last screenshot before the save round trip.
+  if (browserName === 'chromium') test.setTimeout(25 * 60_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {

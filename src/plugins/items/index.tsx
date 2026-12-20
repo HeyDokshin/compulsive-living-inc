@@ -7,8 +7,22 @@
  * - the held item appears in the character's hand
  * - shells washed up on beaches
  */
-import { registerStrings, t as tr, definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, type Signal } from '@sdk'
-import { addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
+import {
+  FinishSchema,
+  type Finish,
+  registerStrings,
+  t as tr,
+  definePlugin,
+  signal,
+  ui,
+  z,
+  type Entity,
+  type PluginApi,
+  type ReadonlySignal,
+  type RegistryEntry,
+  type Signal,
+} from '@sdk'
+import { refinish, addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 
@@ -71,9 +85,12 @@ export interface HeldService {
 export interface InventoryService {
   of(actor: Entity): Inventory | undefined
   /** Returns how many did NOT fit. Shows a toast unless `quiet`; `moved` = it was theirs already (not a find). */
-  add(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; fresh?: boolean }): number
+  add(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; finish?: Finish; fresh?: boolean }): number
   /** As `add`, for what must not be lost: what doesn't fit is laid down beside them. */
-  give(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; fresh?: boolean }): void
+  give(actor: Entity, id: string, count?: number, opts?: { quiet?: boolean; moved?: boolean; finish?: Finish; fresh?: boolean }): void
+  takeHeld(actor: Entity, id: string): Stack | null
+  take(actor: Entity, index: number, count: number): Stack | null
+  finish(actor: Entity, index: number, value: Finish | undefined, pay: () => boolean, store?: (s: Stack) => void): ReturnType<typeof refinish>
   remove(actor: Entity, id: string, count?: number): number
   count(actor: Entity, id: string): number
   held(actor: Entity): string | null
@@ -83,7 +100,7 @@ export interface InventoryService {
   pickTool(actor: Entity, n: number): void
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
-  spawnDrop(id: string, count: number, x: number, y: number, z: number): Entity
+  spawnDrop(id: string, count: number, x: number, y: number, z: number, finish?: Finish): Entity
   /** Bumps on every change — read it in UI components to re-render. */
   readonly version: ReadonlySignal<number>
 }
@@ -154,11 +171,14 @@ export default definePlugin({
     api.components.define(
       'inventory',
       z.object({
-        slots: z.array(z.object({ id: z.string(), count: z.number().int().min(1) }).nullable()),
+        slots: z.array(z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1) }).nullable()),
         equipped: z.number().int().nullable().default(null),
       }),
     )
-    api.components.define('item', z.object({ id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }))
+    api.components.define(
+      'item',
+      z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }),
+    )
 
     // Pockets + starting kit for the configured component (the player).
     api.hooks.tap('entity:beforeSpawn', (comps) => {
@@ -206,7 +226,7 @@ export default definePlugin({
         // (it needs a slot of its own then: without one nothing is rolled for)
         const id = opts?.fresh && actor.inventory.slots.includes(null) ? api.hooks.run('items:fresh', idAsked, { actor }) : idAsked
         if (!items.has(id)) api.log.warn(`unknown item "${id}"`)
-        const left = addItems(actor.inventory, id, count, maxStack(id))
+        const left = addItems(actor.inventory, id, count, maxStack(id), opts?.finish)
         const got = count - left
         if (got > 0) {
           changed(actor)
@@ -222,8 +242,22 @@ export default definePlugin({
         const left = service.add(actor, id, count, opts)
         const t = actor.transform
         if (left <= 0 || !t) return
-        const e = service.spawnDrop(id, left, t.x, t.y, t.z)
+        const e = service.spawnDrop(id, left, t.x, t.y, t.z, opts?.finish)
         if (opts?.quiet || opts?.moved) e.item!.dropped = true
+      },
+      takeHeld(actor, id) {
+        const i = actor.inventory?.equipped
+        return i !== null && i !== undefined && actor.inventory?.slots[i]?.id === id ? service.take(actor, i, 1) : null
+      },
+      take(actor, index, count) {
+        const s = actor.inventory && count > 0 ? takeFromSlot(actor.inventory, index, count) : null
+        if (s) changed(actor)
+        return s
+      },
+      finish(actor, index, value, pay, store) {
+        const r = actor.inventory ? refinish(actor.inventory, index, value, pay, store) : 'unchanged'
+        if (r === 'done') changed(actor)
+        return r
       },
       remove(actor, id, count = 1) {
         if (!actor.inventory) return 0
@@ -291,20 +325,20 @@ export default definePlugin({
         changed(actor)
         api.audio.play('core:drop', { at: { x: x + 0.5, z: z + 0.5 } })
         api.fx.burst('core:dust', { x: x + 0.5, y, z: z + 0.5 }, { amount: 0.75 })
-        const e = service.spawnDrop(taken.id, taken.count, x + 0.5, y, z + 0.5)
+        const e = service.spawnDrop(taken.id, taken.count, x + 0.5, y, z + 0.5, taken.finish)
         e.item!.dropped = true
         return e
       },
-      spawnDrop(id, count, x, y, z) {
+      spawnDrop(id, count, x, y, z, finish) {
         const def = items.get(id)
         const model = shownModel(id)
         return api.entities.spawn('items:drop', {
           name: def?.name ?? id,
           transform: { x, y, z, rotY: Math.random() * Math.PI * 2 },
-          item: { id, count },
+          item: { id, count, finish },
           model: model
-            ? { shape: 'voxel', ref: model, palette: def?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }
-            : { shape: 'box', size: [0.3, 0.3, 0.3], color: def?.icon?.color ?? '#ccc', anchor: 'bottom' },
+            ? { finish, shape: 'voxel', ref: model, palette: def?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }
+            : { finish, shape: 'box', size: [0.3, 0.3, 0.3], color: def?.icon?.color ?? '#ccc', anchor: 'bottom' },
         })
       },
     }
@@ -324,7 +358,7 @@ export default definePlugin({
       run: (ctx) => {
         const target = ctx.target!
         const it = target.item!
-        const left = service.add(ctx.actor, it.id, it.count, { moved: it.dropped })
+        const left = service.add(ctx.actor, it.id, it.count, { moved: it.dropped, finish: it.finish })
         if (left === it.count) {
           api.ui.toast(tr('Карманы полны'))
           return false
@@ -417,6 +451,7 @@ export default definePlugin({
     // --- held item in the hand -----------------------------------------------------------
     type Holder = {
       id: string | null
+      finish?: Finish
       obj?: InstanceType<PluginApi['render']['three']['Object3D']>
       /** The tilt it is carried or worked with, eased; a plugin's lean is added on top at once. */
       tilt: number
@@ -460,7 +495,8 @@ export default definePlugin({
           const h = holders.get(e.view) ?? { id: null, tilt: 0 }
           // both hands are on something else
           if (h.obj) h.obj.visible = !e.biped?.grip
-          if (h.id === id && (h.obj || !id)) {
+          const finish = e.inventory.equipped === null ? undefined : e.inventory.slots[e.inventory.equipped]?.finish
+          if (h.id === id && h.finish === finish && (h.obj || !id)) {
             if (h.obj && id) {
               h.tilt += (tiltOf(e, id) - h.tilt) * (1 - Math.exp(-dt / cfg.heldTurn))
               h.obj.rotation.x = h.tilt + (leans.get(e) ?? 0)
@@ -471,6 +507,7 @@ export default definePlugin({
           h.obj = undefined
           h.reach = undefined
           h.id = id
+          h.finish = finish
           holders.set(e.view, h)
           const hand = e.view.getObjectByName('armR')
           const model = id ? shownModel(id) : undefined
@@ -489,7 +526,7 @@ export default definePlugin({
           holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
           h.tilt = tiltOf(e, id!)
           holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
-          const obj = api.render.voxelModel(model, { scale, palette: items.get(id!)?.palette })
+          const obj = api.render.voxelModel(model, { finish, scale, palette: items.get(id!)?.palette })
           holder.add(obj)
           // Put the grip voxel in the fist (e.g. a shovel by the top of its handle).
           const grip = hold?.grip
@@ -680,6 +717,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
             <ui.ItemSlot
               key={i}
               icon={s ? api.ui.itemIcon(s.id) : undefined}
+              finish={s?.finish}
               count={s?.count}
               title={s ? tr(items.get(s.id)?.name ?? s.id) : undefined}
               selected={sel === i}
