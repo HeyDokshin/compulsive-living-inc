@@ -878,9 +878,11 @@ export class Renderer {
     }
     for (let z = 0; z < sizeZ; z++) {
       for (let x = 0; x < sizeX; x++) {
+        if (this._flat?.has(x + z * sizeX)) continue
         for (let y = height - 1; y >= 0; y--) {
           const num = world.get(x, y, z)
           if (!num) continue
+          if (liquid !== undefined && num < liquid.length && liquid[num] === 1) break
           if (isDeckNum(num)) pads.push({ x0: x, z0: z, x1: x + 1, z1: z + 1, margin: 1.0, apron: 2.2 })
           break
         }

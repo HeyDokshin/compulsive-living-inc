@@ -30,7 +30,7 @@ export const EngineConfigSchema = z.object({
        * phone) can take several seconds over one chunk: a short wait ends workers that were only busy. */
       veilIn: z.number().min(0).max(2).default(0.35).meta({ label: 'veil in (s)', step: 0.05 }),
       veilOut: z.number().min(0).max(2).default(0.5).meta({ label: 'veil out (s)', step: 0.05 }),
-      maxWait: z.number().min(0.2).max(60).default(12).meta({ label: 'max wait (s)', step: 0.1 }),
+      maxWait: z.number().min(0.2).max(60).default(25).meta({ label: 'max wait (s)', step: 0.1 }),
       /** How much a room echoes when its definition doesn't say (0 none … 1 a stone hall). */
       echo: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
       /** Minimum cozy zoom inside rooms, and how smoothly the camera glides into it. */

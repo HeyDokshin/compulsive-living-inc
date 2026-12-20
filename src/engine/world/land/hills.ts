@@ -341,78 +341,171 @@ export function sliceHillField(field: HillField, cx: number, cz: number, sx: num
   return { ox, oz, w, d, heights }
 }
 
-function isSlice(src: HillField | HillSlice): src is HillSlice {
-  return 'ox' in src
-}
-
-/** Sample a vertex height at integer world coordinates (0 outside the grid/slice). */
-function vertexAt(src: HillField | HillSlice, vx: number, vz: number): number {
-  if (isSlice(src)) {
-    const lx = vx - src.ox
-    const lz = vz - src.oz
-    if (lx < 0 || lz < 0 || lx >= src.w || lz >= src.d) return 0
-    return src.heights[lx + lz * src.w]!
-  }
-  if (vx < 0 || vz < 0 || vx > src.sizeX || vz > src.sizeZ) return 0
-  return src.heights[vx + vz * (src.sizeX + 1)]!
-}
-
-/** Uniform cubic B-spline basis values and derivatives at t ∈ [0, 1]. */
-function bsplineX(t: number): [number, number, number, number] {
-  const mt = 1 - t
-  const t2 = t * t
-  const t3 = t2 * t
-  return [(mt * mt * mt) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]
-}
-
-function dbsplineX(t: number): [number, number, number, number] {
-  const mt = 1 - t
-  const t2 = t * t
-  return [-(mt * mt) / 2, (3 * t2 - 4 * t) / 2, (-3 * t2 + 2 * t + 1) / 2, t2 / 2]
-}
-
 /** Sample C2-continuous hill height at world (wx, wz). */
 export function sampleHill(src: HillField | HillSlice, wx: number, wz: number): number {
+  const slice = 'ox' in src
+  const ox = slice ? src.ox : 0
+  const oz = slice ? src.oz : 0
+  const w = slice ? src.w : src.sizeX + 1
+  const d = slice ? src.d : src.sizeZ + 1
+  const heights = src.heights
+
   const ix = Math.floor(wx)
   const iz = Math.floor(wz)
-  const bx = bsplineX(wx - ix)
-  const bz = bsplineX(wz - iz)
+  const tx = wx - ix
+  const tz = wz - iz
+
+  const mtx = 1 - tx
+  const tx2 = tx * tx
+  const tx3 = tx2 * tx
+  const bx0 = (mtx * mtx * mtx) / 6
+  const bx1 = (3 * tx3 - 6 * tx2 + 4) / 6
+  const bx2 = (-3 * tx3 + 3 * tx2 + 3 * tx + 1) / 6
+  const bx3 = tx3 / 6
+
+  const mtz = 1 - tz
+  const tz2 = tz * tz
+  const tz3 = tz2 * tz
+  const bz0 = (mtz * mtz * mtz) / 6
+  const bz1 = (3 * tz3 - 6 * tz2 + 4) / 6
+  const bz2 = (-3 * tz3 + 3 * tz2 + 3 * tz + 1) / 6
+  const bz3 = tz3 / 6
+
+  const lx0 = ix - 1 - ox
+  const lz0 = iz - 1 - oz
+  if (lx0 >= 0 && lx0 + 3 < w && lz0 >= 0 && lz0 + 3 < d) {
+    const r0 = lz0 * w + lx0
+    const r1 = r0 + w
+    const r2 = r1 + w
+    const r3 = r2 + w
+    return (
+      bz0 * (bx0 * heights[r0]! + bx1 * heights[r0 + 1]! + bx2 * heights[r0 + 2]! + bx3 * heights[r0 + 3]!) +
+      bz1 * (bx0 * heights[r1]! + bx1 * heights[r1 + 1]! + bx2 * heights[r1 + 2]! + bx3 * heights[r1 + 3]!) +
+      bz2 * (bx0 * heights[r2]! + bx1 * heights[r2 + 1]! + bx2 * heights[r2 + 2]! + bx3 * heights[r2 + 3]!) +
+      bz3 * (bx0 * heights[r3]! + bx1 * heights[r3 + 1]! + bx2 * heights[r3 + 2]! + bx3 * heights[r3 + 3]!)
+    )
+  }
+
   let h = 0
   for (let dz = 0; dz < 4; dz++) {
-    const wzv = bz[dz]!
-    const vz = iz + dz - 1
-    let row = 0
-    for (let dx = 0; dx < 4; dx++) row += bx[dx]! * vertexAt(src, ix + dx - 1, vz)
-    h += wzv * row
+    const lz = lz0 + dz
+    if (lz < 0 || lz >= d) continue
+    const wzv = dz === 0 ? bz0 : dz === 1 ? bz1 : dz === 2 ? bz2 : bz3
+    const row = lz * w
+    let rowSum = 0
+    for (let dx = 0; dx < 4; dx++) {
+      const lx = lx0 + dx
+      if (lx < 0 || lx >= w) continue
+      const wxv = dx === 0 ? bx0 : dx === 1 ? bx1 : dx === 2 ? bx2 : bx3
+      rowSum += wxv * heights[row + lx]!
+    }
+    h += wzv * rowSum
   }
   return h
 }
 
 /** Sample C2-continuous hill height and analytical gradient (dh/dx, dh/dz) at world (wx, wz). */
 export function sampleHillAndGrad(src: HillField | HillSlice, wx: number, wz: number, out: HillSample): HillSample {
+  const slice = 'ox' in src
+  const ox = slice ? src.ox : 0
+  const oz = slice ? src.oz : 0
+  const w = slice ? src.w : src.sizeX + 1
+  const d = slice ? src.d : src.sizeZ + 1
+  const heights = src.heights
+
   const ix = Math.floor(wx)
   const iz = Math.floor(wz)
   const tx = wx - ix
   const tz = wz - iz
-  const bx = bsplineX(tx)
-  const dbx = dbsplineX(tx)
-  const bz = bsplineX(tz)
-  const dbz = dbsplineX(tz)
+
+  const mtx = 1 - tx
+  const tx2 = tx * tx
+  const tx3 = tx2 * tx
+  const bx0 = (mtx * mtx * mtx) / 6
+  const bx1 = (3 * tx3 - 6 * tx2 + 4) / 6
+  const bx2 = (-3 * tx3 + 3 * tx2 + 3 * tx + 1) / 6
+  const bx3 = tx3 / 6
+  const dbx0 = -(mtx * mtx) / 2
+  const dbx1 = (3 * tx2 - 4 * tx) / 2
+  const dbx2 = (-3 * tx2 + 2 * tx + 1) / 2
+  const dbx3 = tx2 / 2
+
+  const mtz = 1 - tz
+  const tz2 = tz * tz
+  const tz3 = tz2 * tz
+  const bz0 = (mtz * mtz * mtz) / 6
+  const bz1 = (3 * tz3 - 6 * tz2 + 4) / 6
+  const bz2 = (-3 * tz3 + 3 * tz2 + 3 * tz + 1) / 6
+  const bz3 = tz3 / 6
+  const dbz0 = -(mtz * mtz) / 2
+  const dbz1 = (3 * tz2 - 4 * tz) / 2
+  const dbz2 = (-3 * tz2 + 2 * tz + 1) / 2
+  const dbz3 = tz2 / 2
+
+  const lx0 = ix - 1 - ox
+  const lz0 = iz - 1 - oz
+  if (lx0 >= 0 && lx0 + 3 < w && lz0 >= 0 && lz0 + 3 < d) {
+    const r0 = lz0 * w + lx0
+    const r1 = r0 + w
+    const r2 = r1 + w
+    const r3 = r2 + w
+    const v00 = heights[r0]!
+    const v01 = heights[r0 + 1]!
+    const v02 = heights[r0 + 2]!
+    const v03 = heights[r0 + 3]!
+    const row0 = bx0 * v00 + bx1 * v01 + bx2 * v02 + bx3 * v03
+    const drow0 = dbx0 * v00 + dbx1 * v01 + dbx2 * v02 + dbx3 * v03
+
+    const v10 = heights[r1]!
+    const v11 = heights[r1 + 1]!
+    const v12 = heights[r1 + 2]!
+    const v13 = heights[r1 + 3]!
+    const row1 = bx0 * v10 + bx1 * v11 + bx2 * v12 + bx3 * v13
+    const drow1 = dbx0 * v10 + dbx1 * v11 + dbx2 * v12 + dbx3 * v13
+
+    const v20 = heights[r2]!
+    const v21 = heights[r2 + 1]!
+    const v22 = heights[r2 + 2]!
+    const v23 = heights[r2 + 3]!
+    const row2 = bx0 * v20 + bx1 * v21 + bx2 * v22 + bx3 * v23
+    const drow2 = dbx0 * v20 + dbx1 * v21 + dbx2 * v22 + dbx3 * v23
+
+    const v30 = heights[r3]!
+    const v31 = heights[r3 + 1]!
+    const v32 = heights[r3 + 2]!
+    const v33 = heights[r3 + 3]!
+    const row3 = bx0 * v30 + bx1 * v31 + bx2 * v32 + bx3 * v33
+    const drow3 = dbx0 * v30 + dbx1 * v31 + dbx2 * v32 + dbx3 * v33
+
+    out.h = bz0 * row0 + bz1 * row1 + bz2 * row2 + bz3 * row3
+    out.gx = bz0 * drow0 + bz1 * drow1 + bz2 * drow2 + bz3 * drow3
+    out.gz = dbz0 * row0 + dbz1 * row1 + dbz2 * row2 + dbz3 * row3
+    return out
+  }
+
   let h = 0
   let gx = 0
   let gz = 0
   for (let dz = 0; dz < 4; dz++) {
-    const vz = iz + dz - 1
-    let row = 0
-    let drow = 0
+    const lz = lz0 + dz
+    if (lz < 0 || lz >= d) continue
+    const row = lz * w
+    let rowSum = 0
+    let drowSum = 0
     for (let dx = 0; dx < 4; dx++) {
-      const v = vertexAt(src, ix + dx - 1, vz)
-      row += bx[dx]! * v
-      drow += dbx[dx]! * v
+      const lx = lx0 + dx
+      if (lx < 0 || lx >= w) continue
+      const v = heights[row + lx]!
+      const wxv = dx === 0 ? bx0 : dx === 1 ? bx1 : dx === 2 ? bx2 : bx3
+      const dwxv = dx === 0 ? dbx0 : dx === 1 ? dbx1 : dx === 2 ? dbx2 : dbx3
+      rowSum += wxv * v
+      drowSum += dwxv * v
     }
-    h += bz[dz]! * row
-    gx += bz[dz]! * drow
-    gz += dbz[dz]! * row
+    const wzv = dz === 0 ? bz0 : dz === 1 ? bz1 : dz === 2 ? bz2 : bz3
+    const dwzv = dz === 0 ? dbz0 : dz === 1 ? dbz1 : dz === 2 ? dbz2 : dbz3
+    h += wzv * rowSum
+    gx += wzv * drowSum
+    gz += dwzv * rowSum
   }
   out.h = h
   out.gx = gx
