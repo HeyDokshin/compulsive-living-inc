@@ -222,7 +222,8 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     }
   })
   expect(await page.evaluate(() => game.services.get('shop:counter').level())).toBe(5)
-  await page.waitForTimeout(1000)
+  // the shelves are laid out again on the next drawn frame, which a busy machine may take a while to get to
+  await expect.poll(async () => (await places(page)).every((p) => p.got === p.want), { timeout: 30_000 }).toBe(true)
   await matches(page)
   await shot('level 5')
 
