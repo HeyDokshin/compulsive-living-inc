@@ -11,7 +11,7 @@
  * (`?test` keeps the days quiet), the balloon is moved to the island's edge, and Ося's boat window opens
  * without the lighthouse's third chapter that she waits for.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { offline } from '../e2e/offline'
 import { gameUrl, NOISE, seen, settled, skipLesson, WAIT, type G } from '../e2e/walk'
 
@@ -34,7 +34,7 @@ interface Services {
   }
   'economy:wallet': { bells: { value: number } }
   'scenes:play': { current: { value: string | null } }
-  'villagers:bond': { get(id: string): object | null; body(id: string): Ent | undefined }
+  'villagers:bond': { get(id: string): object | null; body(id: string): Ent | undefined; invite(id: string): boolean }
   'crafting:book': { knows(id: string): boolean }
   'treasure:service': { isDiscovered(id: string): boolean }
   'bottles:service': { washUp(): { recipeId: string; x: number; z: number } | null }
@@ -250,7 +250,12 @@ async function choose(page: Page, label: RegExp | string): Promise<void> {
   throw new Error(`no answer "${label}" in the talk`)
 }
 
-test('the museum by its door, a story, a project, a treasure, a bottle, a balloon and an islet', async ({ page }, info) => {
+/**
+ * A new island for one walk (each feature has its own: a slow runner gets the whole time limit for it, and
+ * one that fails does not hide the others). Returns a picture of a step, a check that a step left no errors,
+ * and the wallet and the pockets.
+ */
+async function island(page: Page, info: TestInfo) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
@@ -272,6 +277,17 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   // the neighbours stand where they are: one walks up to them
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
   clean('the start')
+  const wallet = () => page.evaluate(() => game.services.get('economy:wallet').bells.value)
+  const owned = (id: string) =>
+    page.evaluate((i) => {
+      const p = [...game.entities.world.with('player', 'transform')][0]!
+      return game.services.get('items:inventory').count(p, i)
+    }, id)
+  return { shot, clean, wallet, owned }
+}
+
+test("the museum: in by its door, out by the hall's door", async ({ page }, info) => {
+  const { shot, clean } = await island(page, info)
 
   // --- the museum: in by its door, out by the hall's door ------------------------------------------
   const front = await page.evaluate(() => {
@@ -313,6 +329,10 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   // out where one went in
   expect(Math.hypot(outside.x - front.x - 0.5, outside.z - front.z - 1.5)).toBeLessThan(4)
   clean('the museum')
+})
+
+test("a chapter of a neighbour's story: the talk and its question, the deed, the reward", async ({ page }, info) => {
+  const { shot, clean, wallet, owned } = await island(page, info)
 
   // --- a neighbour's story: the talk and its question, the deed, the reward ---------------------------
   // the neighbours stand still while one is walked up to: a slow browser gives them time to wander off to
@@ -330,7 +350,32 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
         game.walk.stand(x, z + 1) !== null || game.walk.stand(x, z - 1) !== null || game.walk.stand(x + 1, z) !== null || game.walk.stand(x - 1, z) !== null
       )
     }
-    const arc = arcs.find((a) => bond.get(a.villager) && reachable(a.villager))
+    let arc = arcs.find((a) => bond.get(a.villager) && reachable(a.villager))
+    if (!arc) {
+      // nobody with a story stands where one can step up to them (in a doorway, by the water): the first
+      // of them who lives here, or moves in now, is stood on open ground near the player
+      arc = arcs.find((a) => bond.get(a.villager)) ?? arcs.find((a) => bond.invite(a.villager))
+      const body = arc && bond.body(arc.villager)
+      const p = [...game.entities.world.with('player', 'transform')][0]!.transform
+      const open = (x: number, z: number) =>
+        [
+          [0, 0],
+          [0, 1],
+          [0, -1],
+          [1, 0],
+          [-1, 0],
+        ].every(([dx, dz]) => game.walk.stand(x + dx!, z + dz!) !== null)
+      let spot: Cell | null = null
+      for (let r = 3; r < 20 && !spot; r++)
+        for (let dz = -r; dz <= r && !spot; dz++)
+          for (let dx = -r; dx <= r && !spot; dx++) {
+            const x = Math.floor(p.x) + dx
+            const z = Math.floor(p.z) + dz
+            if (open(x, z)) spot = { x, z }
+          }
+      if (!body || !spot) return null
+      Object.assign(body.transform, { x: spot.x + 0.5, y: game.walk.stand(spot.x, spot.z)!, z: spot.z + 0.5 })
+    }
     if (!arc) return null
     type Way = { do: string; item?: string; count: number; minHearts?: number; hand: string }
     type Chapter = { arc: string; order: number; title: string; task: { title: string; ways: Way[] }; reward: { bells?: number; items?: Item[] } }
@@ -355,14 +400,8 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   await shot('story task')
 
   // the deed: what was asked for, in the pockets (chopping it by hand is a walk of its own)
-  const wallet = () => page.evaluate(() => game.services.get('economy:wallet').bells.value)
   const before = await wallet()
   const rewardItem = s.reward.items?.[0]?.item
-  const owned = (id: string) =>
-    page.evaluate((i) => {
-      const p = [...game.entities.world.with('player', 'transform')][0]!
-      return game.services.get('items:inventory').count(p, i)
-    }, id)
   const hadReward = rewardItem ? await owned(rewardItem) : 0
   await page.evaluate((w) => {
     const p = [...game.entities.world.with('player', 'transform')][0]!
@@ -380,6 +419,10 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   await page.evaluate(() => game.ui.close())
   expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', true))).toBe(true)
   clean('the story')
+})
+
+test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift", async ({ page }, info) => {
+  const { shot, clean, wallet, owned } = await island(page, info)
 
   // --- a community project: its sign, and a gift to its stage -----------------------------------------
   const project = await page.evaluate(() => {
@@ -491,6 +534,10 @@ test('the museum by its door, a story, a project, a treasure, a bottle, a balloo
   expect(await page.evaluate(() => game.services.get('balloons:service').recoverable().length)).toBe(0)
   await page.evaluate(() => game.ui.close())
   clean('the balloon')
+})
+
+test("an islet: Ося's boat there, a note read, home from the pier", async ({ page }, info) => {
+  const { shot, clean } = await island(page, info)
 
   // --- an islet: Ося's boat there, a note of Нора's read, home from the pier ------------------------
   const islet = await page.evaluate(

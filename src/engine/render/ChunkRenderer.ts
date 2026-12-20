@@ -18,6 +18,7 @@ import {
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { MesherPool } from '../world/mesher/MesherPool'
 import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
+import { HILL_SLICE_PAD, sliceHillField, type HillField } from '../world/land/hills'
 import { LAND_PAD, type LandParams } from '../world/land/landMesher'
 import type { BlockAtlas } from './BlockAtlas'
 import { createTerrainMaterial, createWaterMaterial } from './terrainMaterial'
@@ -46,6 +47,8 @@ export class ChunkRenderer {
   private readonly ownsMaterials: boolean
   /** Rounded island (no pixel textures) when set; blocks otherwise. Change → call reset(). */
   round: LandParams | null = null
+  /** Smooth walkable small-hills field for the rounded island (null = disabled). */
+  hills: HillField | null = null
   aoCurve: [number, number, number, number] = [0.5, 0.68, 0.84, 1]
   /** See MeshInput.maxMerge. Change → call remeshAll(). */
   maxMerge = Infinity
@@ -131,6 +134,8 @@ export class ChunkRenderer {
       // blocks of the neighbours the land reads (and that make them remesh when edited)
       const pad = round ? LAND_PAD : 1
       world.neighbourReach = pad
+      const chunk = world.chunks[ci]!
+      const hills = round && this.hills ? sliceHillField(this.hills, chunk.cx, chunk.cz, 16, 16, Math.max(pad + 1, HILL_SLICE_PAD)) : undefined
       this.pool
         .mesh(
           round
@@ -143,7 +148,8 @@ export class ChunkRenderer {
                 pad,
                 land: round,
                 tint,
-                origin: [world.chunks[ci]!.cx * 16, world.chunks[ci]!.cz * 16],
+                origin: [chunk.cx * 16, chunk.cz * 16],
+                ...(hills ? { hills } : {}),
               }
             : {
                 vol: world.paddedVolume(ci),

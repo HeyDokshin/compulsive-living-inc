@@ -351,9 +351,10 @@ class BouldersView {
         const gp = g.getAttribute('position')
         const gn = g.getAttribute('normal')
         const gc = g.getAttribute('color')
-        q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
-        m.compose(p.set(r.x, r.y, r.z), q, sc.setScalar(r.size))
         const water = ground.water[Math.floor(r.x) + Math.floor(r.z) * ground.sizeX] ?? 0
+        const ry = water > 0 ? r.y : r.y + this.api.render.groundLift(r.x, r.z) - this.api.render.snowDepth(r.x, r.z)
+        q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
+        m.compose(p.set(r.x, ry, r.z), q, sc.setScalar(r.size))
         const k = 1 + (r.tone - 0.5) * 2 * this.cfg.toneJitter
         let radiusSq = 0,
           low = Infinity,

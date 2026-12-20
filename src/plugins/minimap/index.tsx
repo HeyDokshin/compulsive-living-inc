@@ -222,6 +222,7 @@ class Maps {
       ground: w.ground,
       color: (id) => rgb(blocks.get(id)?.color ?? ''),
       trees: this.trees.entities.map((e) => e.transform),
+      relief: g.key === ISLAND ? (x, z) => Math.max(0, api.render.groundLift(x, z) - api.render.snowDepth(x, z)) : undefined,
     })
     g.job = { data, steps }
     g.changed = 0

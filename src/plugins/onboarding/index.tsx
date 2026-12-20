@@ -827,7 +827,8 @@ export default definePlugin({
         markerTime += dt
         const above = toShop ? cfg.markerHeight : cfg.leadHeight
         marker.scale.setScalar(toShop ? 1 : cfg.leadScale)
-        marker.position.set(s.transform.x, s.transform.y + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
+        const lift = api.render.groundLift(s.transform.x, s.transform.z)
+        marker.position.set(s.transform.x, s.transform.y + lift + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
         marker.rotation.y = markerTime * 1.6
         // off screen: an arrow at the edge points the way
         if (!edge) return
@@ -1081,7 +1082,7 @@ export default definePlugin({
         if (api.interiors.current || api.interiors.changing || api.ui.cinema.value || cam.shotWeight) return
         if (!api.ui.modalOpen.value && (practiceLeft -= dt) <= 0) return endPractice()
         const { x, z } = cell
-        marker.position.set(x + 0.5, api.world.surfaceY(x, z) + 1.25, z + 0.5)
+        marker.position.set(x + 0.5, api.world.surfaceY(x, z) + api.render.groundLift(x + 0.5, z + 0.5) + 1.25, z + 0.5)
         ndc.copy(marker.position).project(cam.camera)
         const visible = Math.abs(ndc.x) < 0.9 && Math.abs(ndc.y) < 0.8 && Math.abs(ndc.z) < 1
         if (visible) practiceShown.value = true

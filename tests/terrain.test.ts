@@ -165,3 +165,145 @@ describe('water after a load', () => {
     }
   })
 })
+
+describe('terrain variety', () => {
+  it('produces multiple island archetypes and elevation layouts across seeds', async () => {
+    const archetypes = new Set<string>()
+    const layouts = new Set<string>()
+    let waterfallSeeds = 0
+    let realDropCells = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const { world, data } = await island(seed)
+      if (data.archetype) archetypes.add(data.archetype)
+      if (data.elevation) layouts.add(data.elevation)
+      if ((data.waterfalls ?? 0) >= 1) waterfallSeeds++
+      // Verify actual adjacent highland→lowland water drop cells exist when waterfalls are reported
+      if (data.waterfalls) {
+        let foundDrop = false
+        for (let z = 1; z < 127 && !foundDrop; z++) {
+          for (let x = 1; x < 127 && !foundDrop; x++) {
+            const i = x + z * 128
+            if (!data.river[i]) continue
+            let top = 0
+            for (let y = 31; y >= 0; y--)
+              if (world.getId(x, y, z) === 'core:water') {
+                top = y + 1
+                break
+              }
+            if (top <= 8) continue
+            for (const [dx, dz] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ] as const) {
+              const j = x + dx + (z + dz) * 128
+              if (!data.river[j]) continue
+              let ntop = 0
+              for (let y = 31; y >= 0; y--)
+                if (world.getId(x + dx, y, z + dz) === 'core:water') {
+                  ntop = y + 1
+                  break
+                }
+              if (ntop > 0 && ntop < top) {
+                foundDrop = true
+                realDropCells++
+              }
+            }
+          }
+        }
+        expect(foundDrop, `seed ${seed} reported ${data.waterfalls} waterfalls`).toBe(true)
+      }
+    }
+    expect(archetypes.size).toBeGreaterThanOrEqual(4)
+    expect(layouts.size).toBeGreaterThanOrEqual(4)
+    expect(waterfallSeeds).toBeGreaterThanOrEqual(12)
+    expect(realDropCells).toBeGreaterThanOrEqual(12)
+  })
+
+  it('produces varied coastline/surface materials while keeping abundant grass for village placement', async () => {
+    for (const seed of [1, 7, 13, 42, 777]) {
+      const { world, data } = await island(seed)
+      const counts = new Map<string, number>()
+      let land = 0
+      for (let i = 0; i < data.land.length; i++) {
+        if (!data.land[i] || data.river[i] || data.bridge![i]) continue
+        land++
+        const x = i % 128
+        const z = (i / 128) | 0
+        let top = ''
+        for (let y = 31; y >= 0; y--) {
+          const id = world.getId(x, y, z)
+          if (id !== 'air') {
+            top = id
+            break
+          }
+        }
+        counts.set(top, (counts.get(top) ?? 0) + 1)
+      }
+      expect((counts.get('core:grass') ?? 0) / land, `seed ${seed} grass share`).toBeGreaterThan(0.5)
+      expect(counts.get('core:sand') ?? 0, `seed ${seed} sand`).toBeGreaterThan(100)
+      expect(counts.size, `seed ${seed} surface materials`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('keeps walkability and low-land share invariants across 16 seeds', async () => {
+    for (let seed = 1; seed <= 16; seed++) {
+      const { world, data } = await island(seed)
+      const stand = new Int16Array(128 * 128).fill(-1)
+      let land = 0
+      let low = 0
+      let high = 0
+      for (let i = 0; i < stand.length; i++) {
+        if (!data.land[i]) continue
+        land++
+        let y = 31
+        while (world.getId(i % 128, y, (i / 128) | 0) === 'air') y--
+        if (world.getId(i % 128, y, (i / 128) | 0) !== 'core:water') {
+          stand[i] = y + 1
+          if (!data.river[i] && !data.bridge![i]) {
+            if (y + 1 === 8) low++
+            else high++
+          }
+        }
+      }
+      expect(low / (low + high), `seed ${seed} low share`).toBeGreaterThan(0.5)
+      expect(high, `seed ${seed} high land`).toBeGreaterThan(0)
+      const main = mainland({ sizeX: 128, sizeZ: 128, stand }, 1)
+      const cells = main.reduce((n, v) => n + v, 0)
+      expect(cells / land, `seed ${seed} mainland`).toBeGreaterThan(0.45)
+    }
+  })
+
+  it('keeps strict inland water depth (no floating water) and lush pond sizes across 20 seeds', async () => {
+    const highlandCoastalCliffs: number[] = []
+    const bluffCoastalCliffs: number[] = []
+    for (let seed = 1; seed <= 20; seed++) {
+      const { world, data } = await island(seed)
+      let pondCells = 0
+      let coastalCliffs = 0
+      for (let z = 0; z < 128; z++) {
+        for (let x = 0; x < 128; x++) {
+          const i = x + z * 128
+          if (!data.land[i]) continue
+          if (data.oceanDistance[i] === 1 && !data.river[i] && data.tier[i] === 1) coastalCliffs++
+          if (data.river[i] === 2) pondCells++
+          if (data.river[i]! > 0 && !data.bridge![i]) {
+            let waterCount = 0
+            for (let y = 0; y < 32; y++) {
+              if (world.getId(x, y, z) === 'core:water') waterCount++
+            }
+            expect(waterCount, `seed ${seed} water depth at ${x},${z}`).toBe(1)
+          }
+        }
+      }
+      expect(pondCells, `seed ${seed} pond cells`).toBeGreaterThanOrEqual(14)
+      if (data.elevation === 'highland') highlandCoastalCliffs.push(coastalCliffs)
+      if (data.elevation === 'coastal_bluffs') bluffCoastalCliffs.push(coastalCliffs)
+    }
+    if (highlandCoastalCliffs.length && bluffCoastalCliffs.length) {
+      const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
+      expect(avg(bluffCoastalCliffs)).toBeGreaterThan(avg(highlandCoastalCliffs) * 1.5)
+    }
+  })
+})

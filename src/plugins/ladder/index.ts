@@ -110,7 +110,9 @@ export default definePlugin({
       if (carried) {
         prop = portableProp ??= api.render.add(api.render.voxelModel(cfg.portable))
         prop.visible = true
-        prop.position.set(l.x + l.dx * cfg.stand, l.low, l.z + l.dz * cfg.stand)
+        const lx = l.x + l.dx * cfg.stand
+        const lz = l.z + l.dz * cfg.stand
+        prop.position.set(lx, l.low + api.render.groundLift(lx, lz), lz)
         prop.rotation.y = Math.atan2(l.dx, l.dz)
         api.audio.play('core:step_wood', { at: t })
       }

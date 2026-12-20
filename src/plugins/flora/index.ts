@@ -200,7 +200,8 @@ class FloraView {
     const up = new T.Vector3(0, 1, 0)
     plants.forEach((p, i) => {
       q.setFromAxisAngle(up, p.rot)
-      m.compose(new T.Vector3(p.x, p.y, p.z), q, new T.Vector3(p.scale, p.scale, p.scale))
+      const lift = this.api.render.groundLift(p.x, p.z) - this.api.render.snowDepth(p.x, p.z)
+      m.compose(new T.Vector3(p.x, p.y + lift, p.z), q, new T.Vector3(p.scale, p.scale, p.scale))
       mesh.setMatrixAt(i, m)
       const c = color(p)
       if (c) mesh.setColorAt(i, c)

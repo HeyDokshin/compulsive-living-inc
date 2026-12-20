@@ -1,6 +1,7 @@
 import { shapeBed } from '../src/engine/render/surfaceGrid'
 import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../src/engine/world/land/contour'
+import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../src/engine/world/land/hills'
 import { LAND_PAD, meshLand, type LandInput } from '../src/engine/world/land/landMesher'
 
 const GRASS = 1
@@ -473,5 +474,113 @@ describe('shores drawn off their cells', () => {
 
   it('leave dry land as it is', () => {
     expect(points(0, warped, land)).toEqual(points(0, land0, land))
+  })
+})
+
+describe('small hills', () => {
+  const flatGround = (_x: number, y: number) => (y <= 4 ? GRASS : 0)
+  const field = buildHillField({
+    sizeX: 64,
+    sizeZ: 64,
+    isWater: () => false,
+    pads: [{ x0: 6, z0: 6, x1: 10, z1: 10 }],
+    params: { height: 0.67, scale: 0.045, coverage: 0.9, seed: 42 },
+  })
+  const withHills = (cx: number, block: (x: number, y: number, z: number) => number, f = field) => {
+    const inp = chunk(cx, block, land0)
+    inp.hills = sliceHillField(f, cx, 0, 16, 16, HILL_SLICE_PAD)
+    return meshLand(inp).opaque
+  }
+
+  it('raises open ground smoothly up to ~0.67 blocks and tilts normals', () => {
+    const m = withHills(1, flatGround)
+    let maxY = 0
+    let tilted = 0
+    for (let v = 0; v < m.position.length / 3; v++) {
+      const y = m.position[v * 3 + 1]!
+      if (y > maxY) maxY = y
+      if (m.normal[v * 3 + 1]! < 0.999) tilted++
+    }
+    expect(maxY).toBeGreaterThan(5.2)
+    expect(maxY).toBeLessThanOrEqual(5.67 + 1e-4)
+    expect(tilted).toBeGreaterThan(10)
+  })
+
+  it('meets the next chunk seamlessly across x = 16', () => {
+    const a = withHills(1, flatGround)
+    const b = withHills(2, flatGround)
+    const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`
+    const there = new Set<string>()
+    for (let v = 0; v < b.position.length / 3; v++) there.add(key(b.position[v * 3]! + 16, b.position[v * 3 + 1]!, b.position[v * 3 + 2]!))
+    let shared = 0
+    let border = 0
+    for (let v = 0; v < a.position.length / 3; v++) {
+      const x = a.position[v * 3]!
+      if (x < 16.1) continue
+      border++
+      if (there.has(key(x, a.position[v * 3 + 1]!, a.position[v * 3 + 2]!))) shared++
+    }
+    expect(border).toBeGreaterThan(5)
+    expect(shared).toBe(border)
+  })
+
+  it('stays completely flat inside a building pad and at water shorelines', () => {
+    const m = withHills(0, flatGround)
+    let checked = 0
+    for (let v = 0; v < m.position.length / 3; v++) {
+      const x = m.position[v * 3]!
+      const z = m.position[v * 3 + 2]!
+      if (x >= 6 && x <= 10 && z >= 6 && z <= 10) {
+        expect(m.position[v * 3 + 1]!).toBeCloseTo(5, 5)
+        expect(m.normal[v * 3 + 1]!).toBeCloseTo(1, 5)
+        checked++
+      }
+    }
+    expect(checked).toBeGreaterThan(10)
+
+    const pondBlock = (x: number, y: number, z: number) => (y <= 3 ? GRASS : y === 4 && x >= 6 && x < 10 && z >= 6 && z < 10 ? WATER : y === 4 ? GRASS : 0)
+    const pondField = buildHillField({
+      sizeX: 64,
+      sizeZ: 64,
+      isWater: (x, z) => x >= 6 && x < 10 && z >= 6 && z < 10,
+      params: { height: 0.67, scale: 0.045, coverage: 1, seed: 7 },
+    })
+    const pm = withHills(0, pondBlock, pondField)
+    let rimChecked = 0
+    for (let v = 0; v < pm.position.length / 3; v++) {
+      const x = pm.position[v * 3]!
+      const z = pm.position[v * 3 + 2]!
+      if (x >= 6 && x <= 10 && z >= 6 && z <= 10 && pm.normal[v * 3 + 1]! > 0.99) {
+        expect(pm.position[v * 3 + 1]!).toBeLessThanOrEqual(5.0001)
+        rimChecked++
+      } else if (x >= 5 && x <= 11 && z >= 5 && z <= 11 && pm.normal[v * 3 + 1]! > 0.99) {
+        expect(pm.position[v * 3 + 1]!).toBeLessThanOrEqual(5.01)
+      }
+    }
+    expect(rimChecked).toBeGreaterThan(0)
+  })
+
+  it('produces no cracks on terraced terrain with hills enabled', () => {
+    const height = (x: number, z: number) => {
+      if (x >= 5 && x < 11 && z >= 3 && z < 7) return x < 8 ? 6 : 7
+      if (z >= 7 && x + z < 16) return 6 + (x + z < 11 ? 1 : 0)
+      return 5
+    }
+    const f = buildHillField({
+      sizeX: 32,
+      sizeZ: 32,
+      isWater: () => false,
+      params: { height: 0.67, scale: 0.06, coverage: 0.85, seed: 11 },
+    })
+    const inp = chunk(0, (x, y, z) => (y < height(x, z) ? GRASS : 0), land0)
+    inp.hills = sliceHillField(f, 0, 0, 16, 16, HILL_SLICE_PAD)
+    const m = meshLand(inp).opaque
+    expect(m.position.length).toBeGreaterThan(0)
+    for (let v = 0; v < m.position.length / 3; v++) {
+      const ny = m.normal[v * 3 + 1]!
+      expect(Number.isFinite(ny)).toBe(true)
+      expect(ny).toBeGreaterThanOrEqual(-1.001)
+      expect(ny).toBeLessThanOrEqual(1.001)
+    }
   })
 })

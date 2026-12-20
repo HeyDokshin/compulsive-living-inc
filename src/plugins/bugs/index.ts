@@ -624,7 +624,8 @@ export default definePlugin({
       const o = b.obj
       computeBugPosture(b.place, flying, b.fleeing, b.species.flap, cfg.gaits[b.gait], b.moving, b.t, posture)
       posture.bobY += b.fleeing ? 0 : b.hop
-      o.position.set(b.x, b.y + posture.bobY, b.z)
+      const lift = b.place === 'water' ? 0 : api.render.groundLift(b.x, b.z)
+      o.position.set(b.x, b.y + lift + posture.bobY, b.z)
       o.rotation.set(posture.roll, b.heading - Math.PI / 2, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
       o.scale.setScalar(s)
       if (b.wings) {
@@ -634,7 +635,7 @@ export default definePlugin({
       if (b.halo) {
         const g = b.species.glow!
         const pulse = g.pulse ? 0.55 + 0.45 * Math.sin(b.t * 3.1) : 1
-        b.halo.position.set(b.x, b.y + posture.bobY + 0.12, b.z)
+        b.halo.position.set(b.x, b.y + lift + posture.bobY + 0.12, b.z)
         b.halo.material.opacity = Math.min(1, cfg.glow * night() * pulse * (s / cfg.scale))
         b.halo.visible = b.halo.material.opacity > 0.01
       }

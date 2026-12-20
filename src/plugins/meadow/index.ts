@@ -384,6 +384,16 @@ export default definePlugin({
     api.events.on('content:loaded', () => view.loadPacks())
     api.events.on('world:blockChanged', blockSoon)
     api.events.on('trails:changed', soon)
+    const solid = api.entities.world.with('blocker', 'transform')
+    const onBuilding = (e: { blocker?: { w?: number; d?: number } }) => {
+      if (e.blocker && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) blockSoon()
+    }
+    const offSolidAdd = solid.onEntityAdded.subscribe(onBuilding)
+    const offSolidRemove = solid.onEntityRemoved.subscribe(onBuilding)
+    api.onDispose(() => {
+      offSolidAdd()
+      offSolidRemove()
+    })
 
     // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).
     api.registry('interactions').register({

@@ -6,6 +6,7 @@
  */
 import { LIQUID_INSET, tintAt, valueNoise, type BlockTable, type MeshBuffers, type MeshOutput, type TintParams } from '../mesher/mesher'
 import { edgeAt, FAR, type Edge } from './contour'
+import { sampleHillAndGrad, type HillSample, type HillSlice } from './hills'
 import { swellAt } from './swell'
 
 export interface LandParams {
@@ -49,6 +50,8 @@ export interface LandInput {
   tint?: TintParams
   /** World X/Z of the chunk's corner (the material borders' noise continues across chunks). */
   origin?: [number, number]
+  /** Optional smooth small-hills slice covering the chunk plus HILL_SLICE_PAD border. */
+  hills?: HillSlice
 }
 
 /** Blocks of the neighbours a chunk reads: the material borders look furthest. */
@@ -362,13 +365,29 @@ export function meshLand(input: LandInput): MeshOutput {
     wet.near = wet.under > 0 ? 0.5 : Math.min(0.5, wet.near)
   }
 
+  const hills = input.hills
+  const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
   const push = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
-    if (swell > 0) {
+    if (swell > 0 || hills) {
       // the ground rises and falls softly as a whole: its normals tilt with it
-      const s = swellAt(ox + px, oz + pz, swell, swellScale)
-      py += s
-      nx -= ((swellAt(ox + px + 0.1, oz + pz, swell, swellScale) - s) / 0.1) * ny
-      nz -= ((swellAt(ox + px, oz + pz + 0.1, swell, swellScale) - s) / 0.1) * ny
+      let lift = 0
+      let gx = 0
+      let gz = 0
+      if (swell > 0) {
+        const s = swellAt(ox + px, oz + pz, swell, swellScale)
+        lift += s
+        gx += (swellAt(ox + px + 0.1, oz + pz, swell, swellScale) - s) / 0.1
+        gz += (swellAt(ox + px, oz + pz + 0.1, swell, swellScale) - s) / 0.1
+      }
+      if (hills) {
+        sampleHillAndGrad(hills, ox + px, oz + pz, hillSample)
+        lift += hillSample.h
+        gx += hillSample.gx
+        gz += hillSample.gz
+      }
+      py += lift
+      nx -= gx * ny
+      nz -= gz * ny
       const l = Math.hypot(nx, ny, nz)
       nx /= l
       ny /= l
