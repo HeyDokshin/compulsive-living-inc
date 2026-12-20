@@ -174,7 +174,8 @@ it('keeps the bond after moving out and back in', () => {
   events.emit('time:day', { dayIndex: 8, catchUp: true } as never)
   expect(people.save().past[id]).toMatchObject({ points: 42 })
   expect(people.save().residents[id]).toBeUndefined()
-  for (let dayIndex = 30; dayIndex <= 110; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  // (long enough for everyone to have moved in, whoever the dice bring first)
+  for (let dayIndex = 30; dayIndex <= 300; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
   expect(people.save().residents[id]!.points).toBe(42)
 })
 
