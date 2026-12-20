@@ -70,13 +70,28 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: Play (${{ matrix.browser }})
+    # the walks are slow on a software GPU: each browser's are shared out among runners side by side
+    # (a share is a few whole walks, in the order of the files; `fullyParallel` in playwright.config.ts
+    # lets one file's walks go apart). Chromium has more shares: it alone measures the frame budgets, and
+    # its software GPU is the slower one.
+    name: Play (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.of }})
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        include:
+          - { browser: chromium, shard: 1, of: 7 }
+          - { browser: chromium, shard: 2, of: 7 }
+          - { browser: chromium, shard: 3, of: 7 }
+          - { browser: chromium, shard: 4, of: 7 }
+          - { browser: chromium, shard: 5, of: 7 }
+          - { browser: chromium, shard: 6, of: 7 }
+          - { browser: chromium, shard: 7, of: 7 }
+          - { browser: webkit, shard: 1, of: 3 }
+          - { browser: webkit, shard: 2, of: 3 }
+          - { browser: webkit, shard: 3, of: 3 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -98,11 +113,11 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npm run e2e -- --project ${{ matrix.browser }}
+      - run: npm run e2e -- --project ${{ matrix.browser }} --shard ${{ matrix.shard }}/${{ matrix.of }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: e2e-${{ matrix.browser }}
+          name: e2e-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             e2e-report
             e2e-results
