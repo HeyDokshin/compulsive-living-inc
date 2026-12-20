@@ -9,7 +9,7 @@ import { signal, type PluginApi } from '../src/sdk'
 import { aisleOffset, hall, installRooms, layout, visit } from '../src/plugins/workshops/rooms'
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../src/engine/models/defs'
-import { sdfToVoxelModel } from '../src/engine/models/sdfBody'
+import { buildSdfGeometry, sdfToVoxelModel } from '../src/engine/models/sdfBody'
 const file = (name: string) => JSON5.parse(readFileSync('content/workshops/' + name + '.json5', 'utf8'))
 const trades = tradeSchema.array().parse(file('workshops.trades'))
 it('unlocks every class without orders and counts distinct works only', () => {
@@ -160,4 +160,21 @@ it('builds nonempty Three.js models that fit their pedestals and the artisan ais
       expect(size.y * scale, id).toBeLessThan(3)
     }
   library.clear()
+})
+it('shapes the kiln\'s vessels smoothly, inside the room their voxels take and in all their colours', () => {
+  const defs = ModelDefSchema.array().parse(file('models'))
+  for (const name of ['vase', 'bottle', 'bowl', 'urn', 'beaker', 'teapot']) {
+    const d = defs.find((x) => x.id === 'workshops:' + name)!
+    expect(d.sdf, name).toBeTruthy()
+    const g = buildSdfGeometry(d.sdf!, d.palette, [0, 0, 0])
+    expect(g.position.length, name).toBeGreaterThan(900)
+    // layers: bottom → top, rows back → front, characters left → right
+    const size = [d.layers![0]![0]!.length, d.layers!.length, d.layers![0]!.length]
+    for (let a = 0; a < 3; a++) {
+      expect(g.min[a], `${name} min ${a}`).toBeGreaterThanOrEqual(-0.6)
+      expect(g.max[a], `${name} max ${a}`).toBeLessThanOrEqual(size[a]! + 0.6)
+    }
+    // (more than one colour: a band, a lip, a handle)
+    expect(new Set(g.colorIndex).size, name).toBeGreaterThanOrEqual(3)
+  }
 })

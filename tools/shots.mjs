@@ -674,6 +674,24 @@ try {
       await snap('materials-row', { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
       await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
     }
+    // the kiln's vessels close up: smooth shapes with lips, bands and handles, glaze catching the sun
+    if (want('goods-kiln')) {
+      await page.evaluate(({ x, z }) => {
+        const g = globalThis.game
+        globalThis.__row = ['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker'].map((id, i) => {
+          // (the camera looks along the diagonal: a row across the screen runs along +x −z, nearer rows are +x +z)
+          const d = 0.3 + Math.floor(i / 3) * 0.7
+          const t = ((i % 3) - 1) * 0.72
+          const at = { x: x + d + t, z: z + d - t }
+          return g.entities.spawn({
+            transform: { ...at, y: g.world.surfaceY(Math.floor(at.x), Math.floor(at.z)), rotY: 0.8 },
+            model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+          })
+        })
+      }, spots.stage)
+      await snap('goods-kiln', { pos: spots.stage, hour: '15:30', month: 6, zoom: 7.5, wait: 4000 })
+      await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
+    }
     // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
     if (['memory-work-0', 'memory-work-1'].some(want)) {
       const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }
