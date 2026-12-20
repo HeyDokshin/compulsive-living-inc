@@ -99,3 +99,45 @@ describe('worn ground', () => {
     expect(decodeRuns('', 0)).toEqual(new Uint8Array(0))
   })
 })
+
+describe('where somebody works', () => {
+  // the plugin's defaults: a deed's wear and reach, how far deeds wear the ground, a day's regrowth
+  const WORK = 26
+  const REACH = 1.1
+  const MOST = 176
+  const REGROW = 10
+
+  it('a tree felled blow by blow leaves a bare patch underfoot', () => {
+    const g = createWear(9, 9)
+    let bared = 0
+    for (let blow = 0; blow < 6; blow++) bared += stamp(g, 4.5, 4.5, WORK, REACH, 128, g.data, MOST)
+    expect(bared).toBeGreaterThan(0)
+    expect(g.data[4 + 4 * 9]).toBeGreaterThanOrEqual(128)
+    // and none a few steps off
+    expect(g.data[7 + 4 * 9]).toBe(0)
+  })
+
+  it('one deed alone does not show', () => {
+    const g = createWear(9, 9)
+    expect(stamp(g, 4.5, 4.5, WORK, REACH, 128, g.data, MOST)).toBe(0)
+  })
+
+  it('however long the work, grass is back within a week of rest', () => {
+    const g = createWear(9, 9)
+    for (let blow = 0; blow < 100; blow++) stamp(g, 4.5, 4.5, WORK, REACH, 128, g.data, MOST)
+    expect(g.data[4 + 4 * 9]).toBe(MOST)
+    let days = 0
+    while (g.data[4 + 4 * 9]! >= 128) {
+      regrow(g, REGROW, 128)
+      days++
+    }
+    expect(days).toBeLessThanOrEqual(7)
+  })
+
+  it('work does not grow grass over a well-trodden trail', () => {
+    const g = createWear(9, 9)
+    g.data[4 + 4 * 9] = 240
+    stamp(g, 4.5, 4.5, WORK, REACH, 128, g.data, MOST)
+    expect(g.data[4 + 4 * 9]).toBe(240)
+  })
+})

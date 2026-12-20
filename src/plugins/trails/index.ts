@@ -39,6 +39,13 @@ const Config = z.object({
   /** A step's wear (0…255 at its middle) and its reach (blocks). */
   step: z.number().min(0).max(255).default(5).meta({ step: 1 }),
   stepRadius: z.number().min(0.3).max(2).default(0.7).meta({ label: 'step radius', step: 0.05 }),
+  /**
+   * Work wears the ground too — felling, shaking, digging, the daily look into the mailbox: a deed's wear where its
+   * doer stands (0…255), its reach (blocks), and how worn deeds alone can make the ground (so it grows over in days).
+   */
+  work: z.number().min(0).max(255).default(26).meta({ step: 1 }),
+  workRadius: z.number().min(0.3).max(3).default(1.1).meta({ label: 'work radius', step: 0.05 }),
+  workMost: z.number().min(0).max(255).default(176).meta({ label: 'work most', step: 1 }),
   /** What grass wins back every day (0…255) where nobody walks. */
   regrow: z.number().min(0).max(255).default(10).meta({ step: 1 }),
   /** Ground that wears (a tag) and what it turns into (a block). */
@@ -144,6 +151,14 @@ export default definePlugin({
           api.events.emit('trails:changed', {})
         }
       },
+    })
+
+    // --- and so does work: where somebody keeps doing things, the grass gives way ------------------------
+    api.events.on('interaction:performed', ({ ctx }) => {
+      const t = ctx.actor.transform
+      if (!grid || !t || cfg.work <= 0 || api.interiors.current) return
+      if (stamp(grid, t.x, t.z, cfg.work, cfg.workRadius, BARE, grid.data, cfg.workMost) > 0) changed = true
+      uploadDirty = true
     })
 
     api.events.on('time:day', () => {

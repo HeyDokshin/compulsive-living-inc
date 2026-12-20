@@ -659,6 +659,17 @@ try {
     // (the second step: the seam at the museum's walls and its eaves dripping, close)
     await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
     await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
+    // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
+    if (['memory-work-0', 'memory-work-1'].some(want)) {
+      const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }
+      await snap('memory-work-0', at)
+      await page.evaluate(() => {
+        const g = globalThis.game
+        const actor = [...g.entities.world.with('player', 'transform')][0]
+        for (let i = 0; i < 8; i++) g.events.emit('interaction:performed', { id: 'nature:shake', ctx: { actor } })
+      })
+      await snap('memory-work-1', at)
+    }
     // what kind of water it is: the pond still, the river running to the sea, the sea rolling in
     if (['water-pond', 'water-river', 'water-mouth'].some(want)) {
       const at = await page.evaluate(() => {
