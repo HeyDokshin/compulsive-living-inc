@@ -1,13 +1,14 @@
+import { sameFinish, type Finish } from '@sdk'
 /** Slot math for chests (pure, tested in tests/crafting.test.ts). */
 
-export type Slot = { id: string; count: number } | null
+export type Slot = { finish?: Finish; id: string; count: number } | null
 
 /** Put `count` of an item into slots: top up stacks of it first, then empty slots. Returns what didn't fit. */
-export function putInto(slots: Slot[], id: string, count: number, maxStack: number): number {
+export function putInto(slots: Slot[], id: string, count: number, maxStack: number, finish?: Finish): number {
   let left = count
   for (const s of slots) {
     if (!left) break
-    if (s && s.id === id && s.count < maxStack) {
+    if (s && s.id === id && sameFinish(s.finish, finish) && s.count < maxStack) {
       const n = Math.min(maxStack - s.count, left)
       s.count += n
       left -= n
@@ -16,7 +17,7 @@ export function putInto(slots: Slot[], id: string, count: number, maxStack: numb
   for (let i = 0; i < slots.length && left; i++) {
     if (slots[i]) continue
     const n = Math.min(maxStack, left)
-    slots[i] = { id, count: n }
+    slots[i] = { id, count: n, ...(finish ? { finish } : {}) }
     left -= n
   }
   return left

@@ -1,3 +1,4 @@
+import { finishBackground, type Finish } from '../items/finish'
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
 import { useGlass } from './glass'
@@ -77,6 +78,7 @@ export function AsyncIcon({ src, size = 48, alt = '' }: { src: Promise<string> |
 }
 
 export function ItemSlot(props: {
+  finish?: Finish
   icon?: Promise<string> | string
   count?: number
   title?: string
@@ -89,6 +91,7 @@ export function ItemSlot(props: {
   return (
     <div
       class={cls}
+      style={props.finish ? { background: finishBackground(props.finish) } : undefined}
       tabIndex={0}
       role="button"
       title={props.title}
@@ -244,3 +247,4 @@ export function Modes(props: { items: ReadonlyArray<{ id: string; label: string 
 
 /** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
 export { useGlass }
+export { FinishPicker } from './FinishPicker'

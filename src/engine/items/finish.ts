@@ -1,0 +1,36 @@
+import { z } from 'zod'
+import { patternUrl, UI_PATTERNS } from '../ui/patterns'
+
+export const Dye = z.string().regex(/^#[a-fA-F0-9]{6}$/)
+export const qualities = ['normal', 'whimsical', 'mythical', 'patterned'] as const
+const weave = z.enum(['rib', 'twill', 'basket']).optional()
+export const FinishSchema = z.discriminatedUnion('quality', [
+  z.object({ quality: z.enum(['normal', 'whimsical', 'mythical']), weave, color: Dye }),
+  z.object({ quality: z.literal('patterned'), weave, color: Dye, pattern: z.enum(UI_PATTERNS) }),
+])
+export type Finish = z.infer<typeof FinishSchema>
+// An omitted finish means ordinary quality in the model's own palette, including legacy saves.
+export function sameFinish(a?: Finish, b?: Finish) {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.weave === b.weave &&
+      a.color === b.color &&
+      a.quality === b.quality &&
+      (a.quality !== 'patterned' || (b.quality === 'patterned' && a.pattern === b.pattern)))
+  )
+}
+export function finishBackground(f: Finish) {
+  switch (f.quality) {
+    case 'normal':
+      return f.color
+    case 'whimsical':
+      return 'linear-gradient(125deg,transparent 25%,#ffffffb0 42%,transparent 56%),' + f.color
+    case 'mythical':
+      return 'linear-gradient(125deg,#e3c0ff,' + f.color + ',#99f6ed)'
+    case 'patterned':
+      return patternUrl(f.pattern, 'rgba(255,255,255,.65)') + ' ' + f.color
+  }
+}
+export const dyePalette = ['#df795e', '#4388bd', '#759959', '#e8b74c', '#c881ac', '#805caa', '#5cb6a1', '#f7edd2', '#735542', '#444554']

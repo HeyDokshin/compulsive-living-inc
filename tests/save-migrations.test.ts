@@ -72,12 +72,14 @@ describe('saves of older versions', () => {
   })
 
   it('landscaping: what lay under dug cells stays, and the shovel raises', () => {
-    const { fromV1 } = saverOf(landscaping)
+    const { saver, fromV1 } = saverOf(landscaping)
     const under = [
       ['10,12', 'core:grass'],
       ['11,12', 'core:sand'],
     ]
-    expect(fromV1(under)).toEqual({ under, mode: 'raise' })
+    expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [] })
+    saver.load(saver.migrate!({ under, mode: 'lower' }, 2))
+    expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [] })
   })
 
   it('nature: an island that knew one wild kind is marked to have its trees mixed, once', () => {
@@ -121,7 +123,7 @@ describe('saves of older versions', () => {
       furnished: true,
     }
     const after = fromV1(v1)
-    expect(after).toMatchObject({ ...v1, basement: false, digging: false })
+    expect(after).toMatchObject({ ...v1, basement: false, digging: false, installed: {} })
     expect(after.basementWall).toBeTypeOf('string')
     expect(after.basementFloor).toBeTypeOf('string')
     // saved after the basement came while still marked v1: its own basement stays

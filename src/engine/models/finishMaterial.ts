@@ -1,0 +1,75 @@
+import { Color, RepeatWrapping, TextureLoader, type Material, type Texture } from 'three'
+import type { Finish } from '../items/finish'
+import { patternUrl, type UiPattern } from '../ui/patterns'
+import { disposeWeathered } from '../render/surfaceWeather'
+
+/** Shared by held items, placed instances and garment parts. Retain the underlying shader and lighting. */
+export class FinishMaterials {
+  private variants = new Map<string, Material>()
+  private tiles = new Map<UiPattern, Texture>()
+  clear() {
+    for (const m of this.variants.values()) {
+      disposeWeathered(m)
+      m.dispose()
+    }
+    for (const t of this.tiles.values()) t.dispose()
+    this.variants.clear()
+    this.tiles.clear()
+  }
+  get(base: Material, f?: Finish) {
+    if (!f) return base
+    const key = base.uuid + JSON.stringify(f)
+    const existing = this.variants.get(key)
+    if (existing) return existing
+    const m = base.clone()
+    const color = new Color(f.color)
+    let tile: Texture | undefined
+    if (f.quality === 'patterned') {
+      tile = this.tiles.get(f.pattern)
+      if (!tile) {
+        tile = new TextureLoader().load(patternUrl(f.pattern, 'white').slice(5, -2))
+        tile.wrapS = tile.wrapT = RepeatWrapping
+        this.tiles.set(f.pattern, tile)
+      }
+    }
+    m.customProgramCacheKey = () => base.customProgramCacheKey() + '|finish:' + f.quality + (f.weave ?? '')
+    m.onBeforeCompile = (s, r) => {
+      base.onBeforeCompile(s, r)
+      s.uniforms.uDye = { value: color }
+      if (tile) s.uniforms.uTileMask = { value: tile }
+      s.vertexShader =
+        'varying vec3 vDyePos; varying vec3 vDyeNormal;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDyePos=position; vDyeNormal=normal;')
+      s.fragmentShader =
+        'uniform vec3 uDye; varying vec3 vDyePos; varying vec3 vDyeNormal;' +
+        (tile ? 'uniform sampler2D uTileMask;' : '') +
+        '\n' +
+        s.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          `
+ {
+ vec3 nDye=abs(normalize(vDyeNormal));
+ vec2 cloth=nDye.y>max(nDye.x,nDye.z)?vDyePos.xz:(nDye.x>nDye.z?vDyePos.zy:vDyePos.xy);
+ vec3 dye=uDye;
+ ${
+   f.weave
+     ? `vec2 yarn=cloth*6.2831853;
+ float contrast=1.-smoothstep(.8,3.,max(fwidth(yarn.x),fwidth(yarn.y)));
+ float thread=${{ rib: 'cos(2.*yarn.x)', twill: 'cos(2.*(yarn.x-yarn.y))', basket: 'cos(1.5*yarn.x)*cos(1.5*yarn.y)' }[f.weave]};
+ dye*=1.+.23*contrast*thread;`
+     : ''
+ }
+ ${f.quality === 'patterned' ? 'dye=mix(dye,vec3(1.),texture2D(uTileMask,cloth/4.).a*.67);' : ''}
+ float sheen=1.-abs(dot(normalize(vViewPosition),normal));
+ ${f.quality === 'mythical' ? 'dye=mix(dye,mix(vec3(.32,.92,.89),vec3(.94,.47,.96),.5+.5*sin(vDyePos.y*.65+sheen*4.)),.46);' : ''}
+ float valueDye=dot(outgoingLight,vec3(.2126,.7152,.0722));
+ outgoingLight=mix(outgoingLight,dye*(.16+1.55*valueDye),.84);
+ ${f.quality === 'whimsical' ? 'outgoingLight+=vec3(.38)*pow(clamp(sheen,0.,1.),3.)+vec3(.24)*pow(max(0.,sin(cloth.x*.64+cloth.y*.46)),18.);' : ''}
+ }
+ #include <opaque_fragment>`,
+        )
+    }
+    this.variants.set(key, m)
+    return m
+  }
+}

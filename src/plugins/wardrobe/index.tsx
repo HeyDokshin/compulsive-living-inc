@@ -1,3 +1,15 @@
+import words from './atelier.en.json'
+const local = (s: string) => (locale.value === 'en' ? ((words as Record<string, string>)[s] ?? s) : s)
+const garments = [
+  ['t', ['top'], 'Верх', 'Top'],
+  ['u', ['outer'], 'Пальто', 'Coat'],
+  ['p', ['legL', 'legR'], 'Брюки', 'Trousers'],
+  ['o', ['shoeL', 'shoeR'], 'Обувь', 'Shoes'],
+  ['a', ['bag'], 'Сумка', 'Bag'],
+  ['a', ['neck'], 'Шарф', 'Scarf'],
+  ['a', ['hat'], 'Шапка', 'Hat'],
+  ['a', ['glasses'], 'Очки', 'Glasses'],
+] as const
 /**
  * The atelier: who you are on the island. A new island starts here, in a studio of its own (a
  * podium before a soft backdrop, `studio.ts`); later the same editor opens wherever you stand (C).
@@ -9,7 +21,21 @@
  * packs can add styles, swatches, faces and looks. The look lives in the player's `model` component
  * (`palette`, `parts`, `face`), so it is saved with the island automatically.
  */
-import { definePlugin, signal, ui, useState, z, type ComponentChildren, type Entity, type PluginApi, type RegistryEntry, type Signal } from '@sdk'
+import {
+  locale,
+  dyePalette,
+  type Finish,
+  definePlugin,
+  signal,
+  ui,
+  useState,
+  z,
+  type ComponentChildren,
+  type Entity,
+  type PluginApi,
+  type RegistryEntry,
+  type Signal,
+} from '@sdk'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
 
 type FaceStyle = Record<string, string | number | boolean>
@@ -198,7 +224,9 @@ export default definePlugin({
 
     api.ui.window({
       id: 'wardrobe:editor',
-      title: 'Ателье',
+      get title() {
+        return local('Ателье')
+      },
       backdrop: 'clear',
       align: 'right',
       closeOnBackdrop: false,
@@ -323,9 +351,10 @@ function Editor({
   finish: () => void
 }) {
   const [, redraw] = useState(0)
+  const [zone, setZone] = useState(0)
   const [wanted, setPage] = useState<Page>('me')
   const p = player(api)
-  if (!p?.model) return <div>Персонаж не найден.</div>
+  if (!p?.model) return <div>{locale.value === 'en' ? 'Character not found.' : 'Персонаж не найден.'}</div>
   // a skinned model comes with its own hair, face and clothes
   const pages = p.model.skin ? PAGES.slice(0, 1) : PAGES
   const page = p.model.skin ? 'me' : wanted
@@ -344,12 +373,18 @@ function Editor({
     if (api.services.has('faces:control')) api.services.get('faces:control').show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
     if (big && p.biped && !p.biped.action) p.biped.action = { name: 'cheer', t: 0 }
   }
-  const apply = (change: { palette?: Record<string, string>; parts?: Record<string, string>; face?: FaceStyle; skin?: string }, big = false) => {
+  const apply = (
+    change: { clothing?: Record<string, Finish>; palette?: Record<string, string>; parts?: Record<string, string>; face?: FaceStyle; skin?: string },
+    big = false,
+  ) => {
     const pal = { ...palette, ...change.palette }
     const f = { ...face, ...change.face }
     // the drawn eyes follow the eye color
     if (change.palette?.e) f.eyeColor = change.palette.e
-    p.model = { ...p.model!, palette: pal, parts: { ...parts, ...change.parts }, face: f, skin: change.skin ?? p.model!.skin }
+    const clothing = { ...(change.clothing ?? p.model!.clothing) }
+    for (const [channel, hex] of Object.entries(change.palette ?? {}))
+      for (const [ch, parts] of garments) if (ch === channel) for (const part of parts) if (clothing[part]) clothing[part] = { ...clothing[part]!, color: hex }
+    p.model = { ...p.model!, clothing, palette: pal, parts: { ...parts, ...change.parts }, face: f, skin: change.skin ?? p.model!.skin }
     api.render.refreshView(p)
     api.audio.play('ui:click')
     react(big)
@@ -387,7 +422,7 @@ function Editor({
           <Swatch
             key={s.id}
             color={s.color!}
-            label={`${CHANNELS[ch]}: ${s.name ?? s.color}`}
+            label={`${local(CHANNELS[ch]!)}: ${local(s.name ?? s.color!)}`}
             active={same(palette[ch], s.color)}
             onClick={() => apply({ palette: { [ch]: s.color! } })}
           />
@@ -400,7 +435,7 @@ function Editor({
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         {list.map((o) => (
           <button key={o.id} class={`cl-btn${active(o) ? '' : ' secondary'}`} onClick={() => choose(o)}>
-            {o.name ?? o.id}
+            {local(o.name ?? o.id)}
           </button>
         ))}
       </div>
@@ -412,12 +447,16 @@ function Editor({
     <div class="cl-window-layout" style={{ width: 'min(360px, 86vw)' }}>
       <div class="cl-window-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {creating.value && (
-          <div style={{ fontSize: '14px', lineHeight: 1.4 }}>Скоро лодка отвезёт тебя на остров «{api.session.name}». Но сначала — кто туда поплывёт?</div>
+          <div style={{ fontSize: '14px', lineHeight: 1.4 }}>
+            {locale.value === 'en'
+              ? `A boat is leaving for ${api.session.name}. Who’s going aboard?`
+              : `Скоро лодка отвезёт тебя на остров «${api.session.name}». Но сначала — кто туда поплывёт?`}
+          </div>
         )}
         <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
           {pages.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
-              {label}
+              {local(label)}
             </button>
           ))}
         </div>
@@ -430,7 +469,7 @@ function Editor({
                     class="cl-input"
                     maxLength={20}
                     value={api.session.player}
-                    placeholder="Как тебя зовут?"
+                    placeholder={local('Как тебя зовут?')}
                     onInput={(e) => api.session.rename({ player: (e.target as HTMLInputElement).value.trim() })}
                   />
                 </Section>
@@ -442,7 +481,23 @@ function Editor({
                   (o) => !!o.skin && o.skin === p.model!.skin,
                   (o) => apply({ palette: o.palette, parts: o.parts, face: { ...FACE_DEFAULTS, ...o.face }, skin: o.skin ?? '' }, true),
                 )}
-              {p.model.skin && <div style={{ fontSize: '13px', opacity: 0.75 }}>Причёску, лицо и одежду можно менять в облике «Свой стиль».</div>}
+              {p.model.skin && (
+                <ui.Button
+                  onClick={() => {
+                    apply({ skin: '' }, true)
+                    setPage('clothes')
+                  }}
+                >
+                  {locale.value === 'en' ? 'Switch to editable outfit' : 'Перейти к раздельной одежде'}
+                </ui.Button>
+              )}
+              {p.model.skin && (
+                <div style={{ fontSize: '13px', opacity: 0.75 }}>
+                  {locale.value === 'en'
+                    ? 'Choose My own style to edit hair, face and clothes.'
+                    : 'Причёску, лицо и одежду можно менять в облике «Свой стиль».'}
+                </div>
+              )}
             </>
           )}
           {page === 'hair' && (
@@ -481,6 +536,50 @@ function Editor({
               {swatchRow('p')}
               {chips('Обувь', slotStyles('shoes'), slotActive, (s) => apply({ parts: s.parts }))}
               {swatchRow('o')}
+              <label>
+                {locale.value === 'en' ? 'Fabric and finish' : 'Ткань и отделка'}{' '}
+                <select value={zone} onChange={(e) => setZone(Number(e.currentTarget.value))}>
+                  {garments.map(([, parts, ru, en], i) => (
+                    <option value={i} key={parts[0]}>
+                      {locale.value === 'en' ? en : ru}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(() => {
+                const [channel, keys] = garments[zone]!
+                const current = p.model!.clothing?.[keys[0]] ?? { quality: 'normal' as const, color: palette[channel] ?? dyePalette[0]! }
+                const change = (f?: Finish) => {
+                  const clothing = { ...p.model!.clothing }
+                  for (const key of keys) {
+                    if (f) clothing[key] = f
+                    else delete clothing[key]
+                  }
+                  apply({ clothing })
+                }
+                return (
+                  <>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {(
+                        [
+                          [undefined, 'Гладь', 'Plain'],
+                          ['rib', 'Рубчик', 'Rib'],
+                          ['twill', 'Саржа', 'Twill'],
+                          ['basket', 'Рогожка', 'Basket weave'],
+                        ] as const
+                      ).map(([weave, ru, en]) => (
+                        <ui.Button key={en} secondary={current.weave !== weave} onClick={() => change({ ...current, weave })}>
+                          {locale.value === 'en' ? en : ru}
+                        </ui.Button>
+                      ))}
+                    </div>
+                    <ui.FinishPicker colors={dyePalette} value={current} onChange={(next) => change({ ...next, weave: current.weave })} />
+                    <ui.Button secondary onClick={() => change()}>
+                      {locale.value === 'en' ? 'Original fabric' : 'Исходная ткань'}
+                    </ui.Button>
+                  </>
+                )
+              })()}
             </div>
           )}
         </div>
@@ -493,11 +592,11 @@ function Editor({
           <ui.Button secondary onClick={() => (turn.value += (cfg.turnStep * Math.PI) / 180)}>
             ↻
           </ui.Button>
-          <ui.Button secondary onClick={randomize} aria-label="Случайно">
+          <ui.Button secondary onClick={randomize} aria-label={local('Случайно')}>
             🎲
           </ui.Button>
         </div>
-        <ui.Button onClick={finish}>{creating.value ? 'Это я!' : 'Готово'}</ui.Button>
+        <ui.Button onClick={finish}>{local(creating.value ? 'Это я!' : 'Готово')}</ui.Button>
       </div>
     </div>
   )
@@ -528,7 +627,7 @@ function Swatch({ color, label, active, onClick }: { color: string; label: strin
 function Section({ label, children }: { label: string; children: ComponentChildren }) {
   return (
     <div>
-      <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '6px' }}>{label}</div>
+      <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: '6px' }}>{local(label)}</div>
       {children}
     </div>
   )

@@ -1,0 +1,56 @@
+import { locale } from '../i18n/i18n'
+import { finishBackground, qualities, type Finish } from '../items/finish'
+import { UI_PATTERNS } from './patterns'
+const labels = { ru: ['Обычное', 'Сияние', 'Перелив', 'Узор'], en: ['Normal', 'Whimsical', 'Mythical', 'Patterned'] }
+const motifs = {
+  ru: ['Горошек', 'Звёзды', 'Сердца', 'Цветы', 'Волны', 'Клетка', 'Посыпка', 'Листья'],
+  en: ['Dots', 'Stars', 'Hearts', 'Flowers', 'Waves', 'Checks', 'Sprinkles', 'Leaves'],
+}
+export function FinishPicker({ value, colors, onChange }: { value: Finish; colors: readonly string[]; onChange: (f: Finish) => void }) {
+  const row = { display: 'flex', flexWrap: 'wrap' as const, gap: 5 }
+  const sample = (f: Finish, name: string, selected: boolean) => (
+    <button
+      key={name}
+      type="button"
+      title={name}
+      aria-label={name}
+      aria-pressed={selected}
+      style={{
+        background: finishBackground(f),
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        border: selected ? '3px solid var(--ui-text)' : '1px solid #0002',
+        cursor: 'pointer',
+      }}
+      onClick={() => onChange(f)}
+    />
+  )
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      <div style={row}>
+        {qualities.map((quality, i) => (
+          <button
+            key={quality}
+            type="button"
+            class={'cl-btn' + (value.quality === quality ? '' : ' secondary')}
+            aria-pressed={value.quality === quality}
+            onClick={() =>
+              onChange(
+                quality === 'patterned'
+                  ? { quality, color: value.color, pattern: value.quality === 'patterned' ? value.pattern : UI_PATTERNS[0] }
+                  : { quality, color: value.color },
+              )
+            }
+          >
+            {labels[locale.value][i]}
+          </button>
+        ))}
+      </div>
+      <div style={row}>{colors.map((color) => sample({ ...value, color }, color, color === value.color))}</div>
+      {value.quality === 'patterned' && (
+        <div style={row}>{UI_PATTERNS.map((pattern, i) => sample({ ...value, pattern }, motifs[locale.value][i]!, pattern === value.pattern))}</div>
+      )}
+    </div>
+  )
+}
