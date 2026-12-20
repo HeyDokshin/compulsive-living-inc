@@ -23,8 +23,9 @@ export function createWear(sizeX: number, sizeZ: number): WearGrid {
 /**
  * Wear a soft round patch around (x, z) (world blocks from the corner, may be fractional): `amount`
  * at the middle, nothing past `radius`. Returns how many columns crossed `threshold` upward.
+ * `most`: this wear goes no higher (what is more worn already stays as it is).
  */
-export function stamp(g: WearGrid, x: number, z: number, amount: number, radius: number, threshold = 128, into: Uint8Array = g.data): number {
+export function stamp(g: WearGrid, x: number, z: number, amount: number, radius: number, threshold = 128, into: Uint8Array = g.data, most = 255): number {
   let crossed = 0
   const r = Math.max(0.5, radius)
   for (let cz = Math.floor(z - r); cz <= Math.floor(z + r); cz++)
@@ -34,7 +35,7 @@ export function stamp(g: WearGrid, x: number, z: number, amount: number, radius:
       if (d >= 1) continue
       const i = cx + cz * g.sizeX
       const before = into[i]!
-      const after = Math.min(255, Math.round(before + amount * (1 - d * d)))
+      const after = Math.max(before, Math.min(most, Math.round(before + amount * (1 - d * d))))
       into[i] = after
       if (before < threshold && after >= threshold) crossed++
     }

@@ -117,6 +117,12 @@ export const EngineConfigSchema = z.object({
           waveScale: z.number().min(0.2).max(6).default(1.45).meta({ label: 'wave scale', step: 0.1 }),
           waveStrength: z.number().min(0).max(2).default(0.36).meta({ label: 'wave strength', step: 0.05 }),
           roughness: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+          /** How much of the sea's swell, surf and ripples a pond and a river lose (0 = like the sea … 1 = a mirror). */
+          pondCalm: z.number().min(0).max(1).default(0.9).meta({ label: 'pond calm', step: 0.05 }),
+          riverCalm: z.number().min(0).max(1).default(0.5).meta({ label: 'river calm', step: 0.05 }),
+          /** A river's run to the sea: blocks a second, how much its streaks show. */
+          flowSpeed: z.number().min(0).max(4).default(0.9).meta({ label: 'flow speed', step: 0.05 }),
+          flow: z.number().min(0).max(1).default(0.6).meta({ label: 'flow streaks', step: 0.05 }),
           /** Sparks of the sun in the wave crests: how bright (over 1 they bloom). */
           glints: z.number().min(0).max(10).default(0.38).meta({ step: 0.1 }),
           /** The sky mirrored in the water (an environment map of the day-cycle sky), and how strongly. */
@@ -204,6 +210,8 @@ export const EngineConfigSchema = z.object({
           snowBreak: z.number().min(0).max(2).default(1).meta({ label: 'snow breakup', step: 0.05 }),
           /** How much thinner it lies on trodden trails: they show through it (0 = not at all). */
           snowTrail: z.number().min(0).max(1).default(0.88).meta({ label: 'trails in snow', step: 0.05 }),
+          /** How much thinner the snow lies under crowns and at the foot of walls (0 = as in the open … 1 = barely any). */
+          snowShelter: z.number().min(0).max(1).default(0.8).meta({ label: 'shelter in snow', step: 0.05 }),
           snowRimShadow: z.number().min(0).max(1).default(0.32).meta({ label: 'snow rim shadow', step: 0.02 }),
           snowGlint: z.number().min(0).max(10).default(2.2).meta({ label: 'snow glints', step: 0.1 }),
           /** After rain: how far puddles spread at their fullest (0 = none), how much darker soaked ground is. */
@@ -258,6 +266,14 @@ export const EngineConfigSchema = z.object({
       /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
       lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
+      /** The gusts of the wind crossing the island (crowns, grass, fur, water, rain): blocks between two fronts, blocks a second they move, and how much calmer the lulls are (0 = a steady wind). */
+      wind: z
+        .object({
+          gustLength: z.number().min(4).max(120).default(22).meta({ label: 'gust length', step: 1 }),
+          gustSpeed: z.number().min(0).max(30).default(5).meta({ label: 'gust speed', step: 0.5 }),
+          gustDepth: z.number().min(0).max(1).default(0.7).meta({ label: 'gust depth', step: 0.05 }),
+        })
+        .prefault({}),
       vegetation: z
         .object({
           foliageLight: z.number().min(0).max(2).default(0),
@@ -300,6 +316,8 @@ export const EngineConfigSchema = z.object({
           gloomFrom: z.number().min(0).max(1).default(0.25).meta({ label: 'gloom from', step: 0.05 }),
           gloomFull: z.number().min(0).max(1).default(0.55).meta({ label: 'gloom full', step: 0.05 }),
           gloomy: z.number().min(0).max(1).default(0.8).meta({ label: 'in gloom', step: 0.05 }),
+          /** A house whose light is its own (somebody in, out, asleep) goes lit and dark over so many seconds. */
+          switch: z.number().min(0.05).max(10).default(1.2).meta({ label: 'window switch', step: 0.05 }),
           /** In a room the lamps are on, day or night. */
           indoor: z.number().min(0).max(4).default(0.9).meta({ step: 0.05 }),
         })
@@ -342,6 +360,8 @@ export const EngineConfigSchema = z.object({
           sheen: z.number().min(0).max(2).default(0.42).meta({ label: 'fur sheen', step: 0.01 }),
           /** Relief of the weave of clothes close up. */
           bump: z.number().min(0).max(3).default(0.78).meta({ label: 'weave relief', step: 0.05 }),
+          /** How deep the shade is on the side turned from the sun and under a figure's own shadow. */
+          shade: z.number().min(0).max(0.8).default(0.45).meta({ label: 'form shade', step: 0.01 }),
         })
         .prefault({}),
       /** Close-up block textures: finer atlases (procedural materials) as the camera comes closer. */

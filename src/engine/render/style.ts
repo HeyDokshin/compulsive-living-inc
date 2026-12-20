@@ -5,6 +5,7 @@ import { PUDDLE_GLSL, puddleUniforms } from './puddles'
 import { SINK, SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { withWeather } from './surfaceWeather'
 import { wearUniforms } from './wear'
+import { gustWave, WIND_DELAY, WIND_GLSL } from './wind'
 
 /**
  * Uniforms shared by every stylized material. Updating `.value` here updates all of them at once.
@@ -19,6 +20,8 @@ export const styleUniforms = {
   uWaterSpeed: { value: 1 },
   /** How hard plants sway (1 = a light breeze). */
   uWind: { value: 1 },
+  /** The gusts crossing the island (see wind.ts): their wave. */
+  uGust: { value: gustWave(22, 5, 0.7) },
   uFoliageLight: { value: 0 },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
@@ -49,7 +52,7 @@ uniform vec3 uCurveCenter;
 uniform vec2 uCurveDir;
 uniform float uWaterSpeed;
 uniform float uWind;
-`
+${WIND_GLSL}`
 
 const ROOTED_DECLS = `
 attribute vec2 root;
@@ -119,7 +122,8 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
             swayBase = instanceMatrix[3].xyz;
           #endif
           float ph = uTime * 1.6 + swayBase.x * 0.37 + swayBase.z * 0.53;
-          float k = max(transformed.y, 0.0) * ${sway.toFixed(4)} * uWind;
+          // (harder as a gust passes over it)
+          float k = max(transformed.y, 0.0) * ${sway.toFixed(4)} * uWind * windGain((modelMatrix * vec4(swayBase, 1.0)).xz, ${WIND_DELAY.plants.toFixed(2)});
           transformed.x += sin(ph) * k;
           transformed.z += cos(ph * 0.8) * k * 0.6;
         }`,

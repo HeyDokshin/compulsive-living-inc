@@ -44,6 +44,8 @@ uniform float uRain;
 uniform vec3 uPuddleSky;
 uniform float uWetSheen;
 uniform float uSoaked;
+uniform vec2 uShelter;
+uniform float uShelterDark;
 ${LAMP_DECLS}
 uniform float uFrost;
 uniform float uFrostWhite;

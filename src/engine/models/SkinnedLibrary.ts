@@ -22,6 +22,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
+import { withFormShade } from '../render/characterMaterial'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
 import { approach, follow, gaitMix, smooth, steadyTurns, stretchTurns, turned, within, type GaitMix } from './motion'
@@ -324,12 +325,12 @@ function disposeTemplate(t: Template): void {
   })
 }
 
-/** The file's PBR material as the game's own soft Lambert (the same light and grading as everything else). */
+/** The file's PBR material as the game's own soft Lambert (the same light, form shade and grading as everything else). */
 function plain(src: MeshStandardMaterial): Material {
   if (src.map) src.map.colorSpace = SRGBColorSpace
   const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color })
   src.dispose()
-  return stylize(m)
+  return stylize(withFormShade(m))
 }
 
 /** Another character's clips for this one's skeleton: the same turns of the bones, its own proportions. */

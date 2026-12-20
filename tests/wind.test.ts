@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../src/engine/render/wind'
+
+describe('the gusts of the wind', () => {
+  const wave = gustWave(22, 5, 0.7)
+  it('stay within 0…1 everywhere and are not all alike', () => {
+    let lo = 1
+    let hi = 0
+    for (let i = 0; i < 400; i++) {
+      const g = gustAt(i * 1.7 - 300, i * -0.9 + 40, i * 0.13, wave)
+      expect(g).toBeGreaterThanOrEqual(0)
+      expect(g).toBeLessThanOrEqual(1)
+      lo = Math.min(lo, g)
+      hi = Math.max(hi, g)
+    }
+    expect(lo).toBeLessThan(0.1)
+    expect(hi).toBeGreaterThan(0.9)
+  })
+  it('travel downwind at their speed: the same gust is 5 blocks on a second later', () => {
+    for (const [x, z, t] of [
+      [3, 8, 0],
+      [-40, 12.5, 7.3],
+      [100, -60, 31],
+    ] as const) {
+      expect(gustAt(x + WIND_DIR[0] * 5 * 2, z + WIND_DIR[1] * 5 * 2, t + 2, wave)).toBeCloseTo(gustAt(x, z, t, wave), 6)
+    }
+  })
+  it('a layer that answers later sees what the first saw then', () => {
+    expect(gustAt(10, 4, 9, wave, 0.4)).toBeCloseTo(gustAt(10, 4, 8.6, wave), 9)
+  })
+  it('a gust swells a sway and a lull calms it, the wind staying what it was on average', () => {
+    expect(gustGain(0, 0.7)).toBeCloseTo(0.3)
+    expect(gustGain(1, 0.7)).toBeGreaterThan(2)
+    expect(gustGain(0.9, 0)).toBe(1)
+    let sum = 0
+    for (let i = 0; i < 20000; i++) sum += gustGain(gustAt(i * 0.37, i * 0.11, i * 0.071, wave), 0.7)
+    expect(sum / 20000).toBeCloseTo(1, 1)
+  })
+  it('the shader gets its delays as floats (GLSL does not add an int to a float)', () => {
+    expect(WIND_GLSL).toContain(`#define WIND_GRASS_DELAY ${WIND_DELAY.grass.toFixed(2)}`)
+    expect(WIND_GLSL).not.toMatch(/WIND_GRASS_DELAY \d+\n/)
+  })
+  it('the wave says how deep the lulls are', () => {
+    expect(gustWave(22, 5, 0.7)[3]).toBe(0.7)
+    expect(Math.hypot(WIND_DIR[0], WIND_DIR[1])).toBeCloseTo(1)
+  })
+})

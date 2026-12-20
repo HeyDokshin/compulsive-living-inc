@@ -57,6 +57,7 @@ const PUBLIC = [
   'useState',
   'voiceBlip',
   'voiceLine',
+  'waterCharacter',
   'z',
 ]
 

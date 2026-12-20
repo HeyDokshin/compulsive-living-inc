@@ -71,6 +71,7 @@ export class ModelLibrary {
     rimBack: 0.35,
     sheen: 0.35,
     bump: 0.6,
+    shade: 0.45,
   }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
@@ -531,6 +532,7 @@ export class ModelLibrary {
     plushUniforms.uRimBack.value = l.rimBack
     plushUniforms.uSheen.value = l.sheen
     plushUniforms.uBump.value = l.bump
+    plushUniforms.uShade.value = l.shade
     // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     fabricUniforms.uMatFade.value = near
@@ -874,6 +876,7 @@ export class ModelLibrary {
           always: true,
         }
         this.setFabric(geo, [pic.main, pic.main, pic.main, pic.main], model, { ...def, fabric })
+        geo.setAttribute('gloss', new Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(PLAIN_GLOSS), 1))
         this.geometries.set(key, geo)
       }
     }
@@ -965,6 +968,8 @@ export interface CharacterLook {
   rimBack: number
   sheen: number
   bump: number
+  /** How deep the shade is on the far side and under a figure's own shadow. */
+  shade: number
 }
 
 const smoothstep = (a: number, b: number, v: number) => {
@@ -1067,7 +1072,17 @@ function toGeometry(data: GeometryData, colors: string[]): BufferGeometry {
 export { surfaceFor } from './thingMesh'
 
 /** Per vertex, how much it lights up at dusk (the model's `glow`); nothing when none does. */
+/** The gloss of a part nobody marked. */
+const PLAIN_GLOSS = 0.12
+
+/** How each vertex answers the light: its palette character's `gloss` (unmarked: a plain matte thing), then its `glow`. */
 function setGlow(geo: BufferGeometry, colorIndex: ArrayLike<number>, def: ModelDef): void {
+  if (!geo.getAttribute('gloss')) {
+    const chars = Object.keys(def.palette)
+    const gloss = new Float32Array(colorIndex.length)
+    for (let i = 0; i < colorIndex.length; i++) gloss[i] = def.gloss?.[chars[colorIndex[i]! - 1] ?? ''] ?? PLAIN_GLOSS
+    geo.setAttribute('gloss', new Float32BufferAttribute(gloss, 1))
+  }
   const g = def.glow
   if (!g) return
   const chars = Object.keys(def.palette)

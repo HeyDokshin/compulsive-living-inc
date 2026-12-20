@@ -15,6 +15,7 @@ import {
   NeutralToneMapping,
   NoToneMapping,
   RedFormat,
+  RGBAFormat,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -36,6 +37,8 @@ import { BlockAtlas } from './BlockAtlas'
 import { ChunkRenderer } from './ChunkRenderer'
 import type { LightState } from './dayCycle'
 import { glowUniforms } from './glow'
+import { LitZones } from './litZones'
+import type { WaterCharacter } from './waterCharacter'
 import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
@@ -53,6 +56,7 @@ import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
+import { gustWave } from './wind'
 import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import { buildHillField, HILL_SLICE_PAD, sampleHill, type HillField, type HillPad } from '../world/land/hills'
@@ -74,6 +78,8 @@ interface BlockSurface {
 }
 
 /** How far a pick ray reaches (blocks). */
+/** A house's own light reaches this far past its walls (blocks): the lamp by the door, the shutters. */
+const LIT_MARGIN = 0.75
 const PICK_REACH = 1200
 /**
  * The drawn ground may lie this far (blocks along the ray) behind the first block the ray enters: past
@@ -229,7 +235,12 @@ export class Renderer {
       const iw = this.island.world
       if (t.x >= 0 && t.z >= 0 && t.x < iw.sizeX && t.z < iw.sizeZ) this.hillDirty = true
     }
-    this.unsubBlockers.push(blockers.onEntityAdded.subscribe(onBlocker), blockers.onEntityRemoved.subscribe(onBlocker))
+    this.unsubBlockers.push(
+      blockers.onEntityAdded.subscribe(onBlocker),
+      blockers.onEntityRemoved.subscribe(onBlocker),
+      // (a house that is gone takes its own light with it)
+      entities.world.onEntityRemoved.subscribe((e) => this.lit.set(e, null, 0)),
+    )
 
     this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
@@ -389,6 +400,8 @@ export class Renderer {
     terrainUniforms.uPuddles.value = tr.puddles
     if (snowUniforms.uSnowTrail.value !== tr.snowTrail) this.snowGoneCount++
     snowUniforms.uSnowTrail.value = this.snowLook.thin = tr.snowTrail
+    if (snowUniforms.uSnowShelter.value !== tr.snowShelter) this.snowGoneCount++
+    snowUniforms.uSnowShelter.value = this.snowLook.sheltered = tr.snowShelter
     terrainUniforms.uSoaked.value = tr.soaked
     terrainUniforms.uSnowBreak.value = tr.snowBreak
     terrainUniforms.uSnowRelief.value = tr.snowRelief
@@ -396,6 +409,7 @@ export class Renderer {
     weatherUniforms.uWetSheen.value = tr.wetSheen
     weatherUniforms.uThingSnow.value = tr.thingSnow
     weatherUniforms.uWeatherDetail.value = render.weatherDetail
+    styleUniforms.uGust.value = gustWave(render.wind.gustLength, render.wind.gustSpeed, render.wind.gustDepth)
     terrainUniforms.uFrostWhite.value = tr.frost
     terrainUniforms.uVarietyScale.value = tr.varietyScale
     terrainUniforms.uVarietyTint.value = tr.varietyTint
@@ -419,6 +433,10 @@ export class Renderer {
     waterUniforms.uGlints.value = wa.glints
     waterUniforms.uWaveScale.value = wa.waveScale
     waterUniforms.uWaveStrength.value = wa.waveStrength
+    waterUniforms.uPondCalm.value = wa.pondCalm
+    waterUniforms.uRiverCalm.value = wa.riverCalm
+    waterUniforms.uFlowSpeed.value = wa.flowSpeed
+    waterUniforms.uFlow.value = wa.flow
     terrainUniforms.uCaustics.value = wa.caustics
     terrainUniforms.uCausticScale.value = wa.causticScale
     terrainUniforms.uCausticFade.value = wa.causticFade
@@ -672,6 +690,11 @@ export class Renderer {
     this.entityRenderer.lamps = this.lamps
     const outdoors = this.lighting.outdoors
     const onIsland = this.active === this.island
+    this.lit.update(ctx.dt, this.cfg.render.glow.switch)
+    glowUniforms.uLitZone.value = this.lit.data
+    this.entityRenderer.lit = this.lit
+    glowUniforms.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
+    waterUniforms.uWaterMapOn.value = this.waterMapTexture && onIsland ? 1 : 0
     this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
     this.entityRenderer.render(ctx)
     this.active.cull()
@@ -1234,6 +1257,70 @@ export class Renderer {
     if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
   }
 
+  private shelterTexture: DataTexture | null = null
+  /** Houses whose windows and lamps have a light of their own. */
+  private readonly lit = new LitZones()
+
+  /** Dim a house's windows and lamps to `k` of the hour's light (1: as usual; null: the house is gone). */
+  setLit(e: Entity, k: number | null): void {
+    const b = e.blocker
+    this.lit.set(e, k, Math.max(b?.w ?? 1, b?.d ?? 1) / 2 + LIT_MARGIN)
+  }
+
+  /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
+  setShelter(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
+    const u = terrainUniforms
+    const t = this.shelterTexture
+    if (!map) {
+      t?.dispose()
+      this.shelterTexture = null
+      u.uShelterMap.value = null
+      u.uShelterOn.value = 0
+      this.snowLook.shelter = null
+      this.snowGoneCount++
+      return
+    }
+    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
+      t?.dispose()
+      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
+      tex.magFilter = LinearFilter
+      tex.minFilter = LinearFilter
+      tex.unpackAlignment = 1
+      tex.needsUpdate = true
+      this.shelterTexture = tex
+      u.uShelterMap.value = tex
+    }
+    // the island's, even while a room is shown
+    u.uShelterOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    u.uShelterSize.value = [map.sizeX, map.sizeZ]
+    u.uShelterOn.value = 1
+    // (the snow lies thinner there: what stands in it is looked at again)
+    this.snowLook.shelter = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+    this.snowGoneCount++
+  }
+
+  private waterMapTexture: DataTexture | null = null
+
+  /** What kind of water stands where on the island (`waterCharacter.ts`); `null` removes it: all water is the sea's. */
+  setWaterCharacter(map: WaterCharacter | null): void {
+    this.waterMapTexture?.dispose()
+    this.waterMapTexture = null
+    waterUniforms.uWaterMap.value = null
+    if (!map) return
+    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RGBAFormat)
+    tex.magFilter = LinearFilter
+    tex.minFilter = LinearFilter
+    tex.needsUpdate = true
+    waterUniforms.uWaterMap.value = this.waterMapTexture = tex
+    waterUniforms.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    waterUniforms.uWaterMapSize.value = [map.sizeX, map.sizeZ]
+  }
+
+  shelterChanged(): void {
+    if (this.shelterTexture) this.shelterTexture.needsUpdate = true
+    this.snowGoneCount++
+  }
+
   wearChanged(): void {
     if (this.wearTexture) this.wearTexture.needsUpdate = true
   }
@@ -1329,6 +1416,9 @@ export class Renderer {
     this.detail?.dispose()
     this.wearTexture?.dispose()
     this.wearTexture = null
+    this.shelterTexture?.dispose()
+    this.waterMapTexture?.dispose()
+    this.shelterTexture = null
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null
     this.grid?.removeFromParent()

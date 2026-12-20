@@ -14,15 +14,17 @@ const rules: GroundRules = {
   slush: 0.1,
   slushInMild: 0.05,
   freeze: 0.05,
+  dryOpen: 2.5,
+  dryShade: 0.3,
 }
 const sky = (over: Partial<HourSky> = {}): HourSky => ({ rain: 0, snow: 0, frost: 0, sun: 0, ...over })
-const after = (hours: HourSky[], part = 1): Ground => groundAfter(hours, part, rules, { wet: 9, snow: 9, frost: 9, thawed: 9 })
+const after = (hours: HourSky[], part = 1): Ground => groundAfter(hours, part, rules, { wet: 9, snow: 9, frost: 9, thawed: 9, wetOpen: 9, wetShade: 9 })
 const times = (n: number, s: HourSky) => Array.from({ length: n }, () => s)
 
 describe('the ground after the weather', () => {
   it('is dry and bare without any, whatever was there before', () => {
-    expect(after([])).toEqual({ wet: 0, snow: 0, frost: 0, thawed: 0 })
-    expect(after(times(5, sky({ sun: 1 })))).toEqual({ wet: 0, snow: 0, frost: 0, thawed: 0 })
+    expect(after([])).toEqual({ wet: 0, snow: 0, frost: 0, thawed: 0, wetOpen: 0, wetShade: 0 })
+    expect(after(times(5, sky({ sun: 1 })))).toEqual({ wet: 0, snow: 0, frost: 0, thawed: 0, wetOpen: 0, wetShade: 0 })
   })
   it('gets wet bit by bit within the hour and dries after, sooner in the sun', () => {
     const half = after([sky({ rain: 1 })], 0.5).wet
@@ -32,6 +34,24 @@ describe('the ground after the weather', () => {
     expect(after(rained).wet).toBe(1)
     expect(after([...rained, sky()]).wet).toBeGreaterThan(after([...rained, sky({ sun: 1 })]).wet)
     expect(after([...rained, ...times(5, sky())]).wet).toBeCloseTo(0)
+  })
+  it('sand dries first and sheltered ground last', () => {
+    const rained = times(3, sky({ rain: 1 }))
+    const g = after([...rained, ...times(2, sky())])
+    expect(g.wetOpen).toBeLessThan(g.wet)
+    expect(g.wetShade).toBeGreaterThan(g.wet)
+    // five dry hours: the open and the ordinary ground are dry, the shelter is still damp
+    const later = after([...rained, ...times(5, sky())])
+    expect(later.wetOpen).toBe(0)
+    expect(later.wet).toBeCloseTo(0)
+    expect(later.wetShade).toBeGreaterThan(0.5)
+  })
+  it('all three soak alike and never leave 0…1 or their order', () => {
+    expect(after(times(3, sky({ rain: 1 })))).toMatchObject({ wet: 1, wetOpen: 1, wetShade: 1 })
+    const g = after([...times(3, sky({ rain: 1.7 })), ...times(20, sky({ rain: 0.4 }))])
+    expect(g.wetOpen).toBeCloseTo(0.4)
+    expect(g.wetShade).toBeCloseTo(0.4)
+    expect(after([])).toMatchObject({ wetOpen: 0, wetShade: 0 })
   })
   it('a drizzle never floods, and lets what a downpour left dry down to its own', () => {
     expect(after(times(20, sky({ rain: 0.4 }))).wet).toBeCloseTo(0.4)

@@ -31,6 +31,9 @@ export interface GroundRules {
   slush: number
   slushInMild: number
   freeze: number
+  /** How many times faster open sand dries than ordinary ground, and (below 1) how much slower what is sheltered. */
+  dryOpen: number
+  dryShade: number
 }
 
 /** Each 0…1. */
@@ -40,23 +43,33 @@ export interface Ground {
   frost: number
   /** How much of the lasting snow has thawed. */
   thawed: number
+  /** How wet sand that drinks the rain still is, and the ground under crowns and by walls. */
+  wetOpen: number
+  wetShade: number
 }
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
+
+/** Wetness after `dt` of an hour whose rain fills the ground to `full`, drying by `dry` an hour. */
+const soaked = (wet: number, full: number, soak: number, dry: number, dt: number) =>
+  wet < full ? Math.min(full, wet + soak * dt) : Math.max(full, wet - dry * dt)
 
 /**
  * The ground after `hours` (oldest first); the last one is the hour now, `part` (0…1) of it gone.
  * Writes into `out`: nothing is made anew.
  */
 export function groundAfter(hours: readonly HourSky[], part: number, r: GroundRules, out: Ground): Ground {
-  out.wet = out.snow = out.frost = out.thawed = 0
+  out.wet = out.snow = out.frost = out.thawed = out.wetOpen = out.wetShade = 0
   for (let i = 0; i < hours.length; i++) {
     const h = hours[i]!
     const dt = i === hours.length - 1 ? clamp(part) : 1
     // a drizzle wets the ground but doesn't flood it: each rain has its own full
     const full = clamp(h.rain)
-    if (out.wet < full) out.wet = Math.min(full, out.wet + r.soak * h.rain * dt)
-    else out.wet = Math.max(full, out.wet - (r.dry + r.dryInSun * clamp(h.sun)) * dt)
+    const soak = r.soak * h.rain
+    const dry = r.dry + r.dryInSun * clamp(h.sun)
+    out.wet = soaked(out.wet, full, soak, dry, dt)
+    out.wetOpen = soaked(out.wetOpen, full, soak, dry * r.dryOpen, dt)
+    out.wetShade = soaked(out.wetShade, full, soak, dry * r.dryShade, dt)
     out.snow = clamp(out.snow + (h.snow > 0 ? r.pile * h.snow : -r.melt - r.meltInRain * h.rain) * dt)
     const thawing = r.slush * h.rain + r.slushInMild * clamp(h.mild ?? 0)
     out.thawed = clamp(out.thawed + (h.snow > 0 ? -r.pile * h.snow : thawing > 0 ? thawing : -r.freeze) * dt)

@@ -19,6 +19,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import type { Registry } from '../registry/Registry'
 import { stylize } from '../render/style'
+import { WIND_DELAY, WIND_DIR } from '../render/wind'
 import type { ModelDef } from './defs'
 
 const ANISOTROPY = 4
@@ -157,14 +158,15 @@ export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh'
       '#include <begin_vertex>',
       `#include <begin_vertex>
         #ifdef USE_INSTANCING
-        if (uFoliageLight > 0.0) {
-          // Advect a gust front across all trees. Undo instance rotation for the common wind direction.
+        {
+          // The island's gusts lean the crowns (see render/wind.ts): the front reaches each tree in its turn,
+          // the top a moment before the lower boughs. Undo instance rotation for the common wind direction.
           vec2 anchor = (modelMatrix * instanceMatrix[3]).xz;
-          float phaseWind = dot(anchor, vec2(0.43,0.19)) - uTime*1.85;
-          float gust = sin(phaseWind) + 0.36*sin(phaseWind*2.3 + position.y*0.16);
+          float gust = windGust(anchor, ${WIND_DELAY.crowns.toFixed(2)} + 0.5 - position.y * 0.03);
+          float flutter = sin(uTime * 2.3 + anchor.x * 0.7 + anchor.y * 0.5 + position.y * 0.16);
           float bend = max(position.y,0.0)*smoothstep(0.0,12.0,position.y);
-          vec3 wind = vec3(0.93,0.0,0.37) * mat3(instanceMatrix);
-          transformed += normalize(wind) * bend * (0.012+0.024*gust) * uWind * uFoliageLight;
+          vec3 wind = vec3(${WIND_DIR[0].toFixed(4)},0.0,${WIND_DIR[1].toFixed(4)}) * mat3(instanceMatrix);
+          transformed += normalize(wind) * bend * (0.004 + uGust.w * 0.05 * gust + 0.006 * flutter * (0.3 + gust)) * uWind;
         }
         #endif`,
     )

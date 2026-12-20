@@ -576,6 +576,7 @@ try {
       { pos, zoom, hud, rotY, month },
     )
     await cmd(`weather ${weather}`)
+    if (shotOpts.dried !== undefined) await cmd(`weather dried ${shotOpts.dried}`)
     await cmd(`time ${hour}`)
     await cmd(`seasons ${month}`)
     await settle(wait)
@@ -642,6 +643,155 @@ try {
     await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
     await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
     await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
+    // one wind field (V09): a windy day over the meadow and by the water, twice — the front has moved on
+    for (const n of [0, 1]) {
+      await snap(`wind-meadow-${n}`, { pos: spots.tree, hour: '13:00', month: 6, zoom: 2.2, weather: 'windy', wait: n ? 700 : 9000 })
+      await snap(`wind-shore-${n}`, { pos: spots.seaShore, hour: '13:00', month: 6, zoom: 2.6, weather: 'windy', wait: 700 })
+    }
+    // rain memory (V06): one spot dry, an hour and four hours after a downpour, and in the rain
+    // (the rain last of all: the look of the weather takes seconds to settle after it)
+    const dried = [
+      ['village', spots.museum],
+      ['shore', spots.seaShore],
+      ['grove', spots.tree],
+    ].map(([place, pos]) => [place, { pos, hour: '13:00', month: 6, zoom: 3.4, wait: 3000 }])
+    for (const [place, at] of dried) {
+      await snap(`rain-memory-${place}-0-dry`, at)
+      await snap(`rain-memory-${place}-2-after-1h`, { ...at, dried: 1 })
+      await snap(`rain-memory-${place}-3-after-4h`, { ...at, dried: 4 })
+    }
+    // (the second step: the seam at the museum's walls and its eaves dripping, close)
+    await snap('rain-memory-eaves-after-1h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 1 })
+    await snap('rain-memory-eaves-after-4h', { pos: spots.museum, hour: '13:00', month: 6, zoom: 5.2, wait: 3000, dried: 4 })
+    // how things answer the light: glaze, glass, wicker and cloth side by side in the afternoon sun
+    if (want('materials-row')) {
+      await page.evaluate(({ x, z }) => {
+        const g = globalThis.game
+        globalThis.__row = ['vase', 'bottle', 'basket', 'cushion'].map((id, i) => {
+          const at = { x: x + (i - 1.5) * 0.95 + 0.4, z: z + 0.9 - (i - 1.5) * 0.35 }
+          return g.entities.spawn({
+            transform: { ...at, y: g.world.surfaceY(Math.floor(at.x), Math.floor(at.z)), rotY: 0.5 },
+            model: { shape: 'voxel', ref: `workshops:${id}`, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+          })
+        })
+      }, spots.stage)
+      await snap('materials-row', { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
+      await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
+    }
+    // the workshops' goods and the decor close up: smooth shapes with lips, bands, coils and handles
+    const ws = (ids) => ({ refs: ids.map((id) => `workshops:${id}`) })
+    const decor = (ids, o = {}) => ({ refs: ids.map((id) => `decor:${id}`), step: 1.5, zoom: 5.2, month: 11, ...o })
+    const goods = {
+      'goods-kiln': ws(['vase', 'urn', 'teapot', 'bottle', 'bowl', 'beaker']),
+      'goods-kiln-more': ws(['lantern', 'spire', 'clay', 'glass']),
+      'goods-wicker': ws(['basket', 'crib', 'stool', 'chair', 'tray', 'trunk', 'canoe', 'rack']),
+      'goods-cloth': ws(['cushion', 'pouf', 'bolster', 'doll', 'linen', 'quilt']),
+      'goods-cloth-tall': ws(['banner', 'screen', 'tent', 'loom']),
+      'decor-yard': decor(['bench', 'crate', 'sign', 'fence', 'barrel', 'planter', 'workbench', 'flower_pot']),
+      'decor-tall': decor(['lamp', 'birdhouse', 'wind_chime', 'stone_lantern', 'bonfire', 'bookshelf'], { per: 3 }),
+      'decor-room': decor(['chair', 'armchair', 'rug_round', 'rug_square', 'books', 'gift_box', 'fossil_stand', 'candle']),
+      // (wall pieces show their face to −z: turned round to the camera)
+      'decor-wall': decor(['painting', 'wall_clock', 'wall_shelf', 'fish_trophy', 'butterfly_frame', 'wreath'], { per: 3, rotY: Math.PI + 0.8, lift: 0.5 }),
+    }
+    for (const [name, set] of Object.entries(goods)) {
+      if (!want(name)) continue
+      const per = set.per ?? (set.refs.length > 6 ? 4 : 3)
+      await page.evaluate(
+        ({ at, refs, per, step, rotY, lift }) => {
+          const g = globalThis.game
+          globalThis.__row = refs.map((ref, i) => {
+            // (the camera looks along the diagonal: a row across the screen runs along +x −z, nearer rows are +x +z)
+            const d = 0.3 + Math.floor(i / per) * step
+            const t = ((i % per) - (per - 1) / 2) * step
+            const p = { x: at.x + d + t, z: at.z + d - t }
+            return g.entities.spawn({
+              transform: { ...p, y: g.world.surfaceY(Math.floor(p.x), Math.floor(p.z)) + lift, rotY },
+              model: { shape: 'voxel', ref, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+            })
+          })
+        },
+        { at: spots.stage, refs: set.refs, per, step: set.step ?? 0.78, rotY: set.rotY ?? 0.8, lift: set.lift ?? 0 },
+      )
+      await snap(name, { pos: spots.stage, hour: '15:30', month: set.month ?? 6, zoom: set.zoom ?? (set.refs.length > 6 ? 6.2 : 7.5), wait: 4000 })
+      await page.evaluate(() => globalThis.__row.forEach((e) => globalThis.game.entities.despawn(e)))
+    }
+    // a figure close up under a low and a high sun: morning, noon, evening and night: how the sun shades it and what it shadows on itself
+    for (const [name, hour] of [
+      ['figure-morning', '08:30'],
+      ['figure-noon', '12:30'],
+      ['figure-evening', '16:45'],
+      ['figure-night', '23:00'],
+    ])
+      if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, wait: 3000 })
+    // (at eye level from two sides: the side the evening sun lights, the one turned from it, and under the high sun of noon)
+    for (const [name, yaw, hour] of [
+      ['figure-side', 60, '16:45'],
+      ['figure-far', 240, '16:45'],
+      ['figure-noon-side', 60, '12:30'],
+    ])
+      if (want(name)) await snap(name, { pos: spots.stage, hour, month: 6, zoom: 15, view: [yaw, 18, 0, 0.8, 0], wait: 3000 })
+    // the island remembers work: the lawn by a tree before and after a tree's worth of blows from one spot
+    if (['memory-work-0', 'memory-work-1'].some(want)) {
+      const at = { pos: spots.tree, hour: '13:00', month: 6, zoom: 4.6, wait: 2500 }
+      await snap('memory-work-0', at)
+      await page.evaluate(() => {
+        const g = globalThis.game
+        const actor = [...g.entities.world.with('player', 'transform')][0]
+        for (let i = 0; i < 8; i++) g.events.emit('interaction:performed', { id: 'nature:shake', ctx: { actor } })
+      })
+      await snap('memory-work-1', at)
+    }
+    // what kind of water it is: the pond still, the river running to the sea, the sea rolling in
+    if (['water-pond', 'water-river', 'water-mouth'].some(want)) {
+      const at = await page.evaluate(() => {
+        const g = globalThis.game
+        const w = g.world
+        const kind = g.services.get('terrain:water').kindAt
+        const best = {}
+        // a bank with the most of that water near it (a river: far from the sea; its mouth: both near)
+        for (let z = 8; z < w.voxels.sizeZ - 8; z++)
+          for (let x = 8; x < w.voxels.sizeX - 8; x++) {
+            if (kind(x, z)) continue
+            const n = { sea: 0, river: 0, pond: 0 }
+            for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) n[kind(x + dx, z + dz)]++
+            const score = { pond: n.pond - n.river - n.sea, river: n.sea ? 0 : n.river, mouth: Math.min(n.sea, n.river * 2) }
+            for (const k in score) if (score[k] > (best[k]?.score ?? 0)) best[k] = { score: score[k], x: x + 0.5, y: w.surfaceY(x, z), z: z + 0.5 }
+          }
+        return best
+      })
+      for (const k of ['pond', 'river', 'mouth']) if (at[k]) await snap(`water-${k}`, { pos: at[k], hour: '13:00', month: 6, zoom: 3.2, wait: 3000 })
+    }
+    // windows of their own: each villager's house in the evening (some in, some out) and at night (asleep)
+    if ([0, 1, 2].some((i) => want(`windows-${i}-evening`) || want(`windows-${i}-night`))) {
+      const homes = await page.evaluate(() =>
+        [...globalThis.game.entities.world.with('villagerHome', 'transform')].map((e) => ({ x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 })),
+      )
+      const zones = () => page.evaluate(() => [globalThis.game.renderer.lit.count, ...globalThis.game.renderer.lit.data].map((v) => +v.toFixed(2)).join(' '))
+      for (const [i, pos] of homes.slice(0, 3).entries()) {
+        await snap(`windows-${i}-evening`, { pos, hour: '19:30', month: 6, zoom: 4.2, wait: 14000 })
+        if (want(`windows-${i}-evening`)) console.log(`[shots] lit zones: ${await zones()}`)
+        await snap(`windows-${i}-night`, { pos, hour: '23:30', month: 6, zoom: 4.2, wait: 14000 })
+        if (want(`windows-${i}-night`)) console.log(`[shots] lit zones: ${await zones()}`)
+      }
+    }
+    // the same house as it looks lit and with a night-light (set by hand: nobody walks home within a shot)
+    for (const [name, k, hour] of [
+      ['windows-look-lit', 1, '19:30'],
+      ['windows-look-asleep', 0.3, '23:30'],
+    ]) {
+      if (!want(name)) continue
+      const pos = await page.evaluate((k) => {
+        const g = globalThis.game
+        const e = [...g.entities.world.with('villagerHome', 'transform')][0]
+        g.renderer.setLit(e, k)
+        return { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+      }, k)
+      await snap(name, { pos, hour, month: 6, zoom: 4.2, wait: 5000 })
+    }
+    await snap('snow-shelter-grove', { pos: spots.tree, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
+    await snap('snow-shelter-village', { pos: spots.museum, hour: '13:00', month: 1, zoom: 5.2, wait: 3000 })
+    await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })
+    for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {
       forest: { pos: forest, hour: '17:30', month: 5 },
       grove: { pos: spots.tree, hour: '17:30', month: 5 },

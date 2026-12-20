@@ -114,6 +114,14 @@ const Config = z.object({
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
+  /** Snow on a crown comes down when the tree is shaken: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up. */
+  snow: z
+    .object({
+      reach: z.number().min(0.5).max(6).default(2.6).meta({ step: 0.1 }),
+      deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
+      height: z.number().min(0.5).max(5).default(2.2).meta({ step: 0.1 }),
+    })
+    .prefault({}),
   treeScale: z
     .number()
     .min(0.03)
@@ -546,8 +554,15 @@ export default definePlugin({
       const p = e.model?.palette ?? SEASON_CANOPY.summer
       return [p.l, p.h].filter(Boolean) as string[]
     }
+    /** Is there snow about the tree (and so on its crown)? Looked for out from under it, on four sides. */
+    const snowy = (x: number, z: number) => {
+      const r = cfg.snow.reach
+      const d = Math.max(api.render.snowDepth(x + r, z), api.render.snowDepth(x - r, z), api.render.snowDepth(x, z + r), api.render.snowDepth(x, z - r))
+      return d > cfg.snow.deep
+    }
     const leaves = (e: Entity) => {
       const t = e.transform!
+      if (snowy(t.x, t.z)) api.fx.burst('nature:snowfall', { x: t.x, y: t.y + cfg.snow.height, z: t.z })
       const colors = canopyColors(e)
       api.fx.burst('nature:leaves', { x: t.x, y: t.y + 1.6, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
     }

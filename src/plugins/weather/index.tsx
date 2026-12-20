@@ -7,6 +7,10 @@
  * rained — the garden counts that as watering.
  */
 import { definePlugin, effect, signal, ui, z, type LoopHandle, type PluginApi, type RegistryEntry } from '@sdk'
+import { dripRate, eaveRate } from './drip'
+import { EaveDrops } from './eaveDrops'
+import { eavePoints } from './eaves'
+import { stampCrown, stampWalls } from './shelter'
 import { dayWeather, rainedOn, weatherAt, type SeasonName } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -113,6 +117,35 @@ const Config = z.object({
   /** Seconds between flashes: from, to. */
   flashFrom: z.number().min(1).max(120).default(7).meta({ label: 'flash from (s)', step: 1 }),
   flashTo: z.number().min(1).max(240).default(24).meta({ label: 'flash to (s)', step: 1 }),
+  /** Crowns keep dripping after the rain: drops a second from one tree while its ground is soaked, how far
+   * from the trunk they land (blocks), how far from the camera trees drip, and the most drops a second in all. */
+  drip: z
+    .object({
+      perTree: z.number().min(0).max(4).default(0.5).meta({ label: 'drops per tree', step: 0.05 }),
+      reach: z.number().min(0.3).max(3).default(1.3).meta({ label: 'reach', step: 0.1 }),
+      range: z.number().min(4).max(40).default(14).meta({ label: 'range', step: 1 }),
+      /** How far from the trunk a crown keeps the ground damp (blocks). */
+      shade: z.number().min(0.5).max(5).default(2.6).meta({ label: 'shade', step: 0.1 }),
+      most: z.number().min(0).max(200).default(40).meta({ label: 'most', step: 5 }),
+    })
+    .prefault({}),
+  /** Roofs shed their water at fixed points round a building: drops a second from one point in a plain rain,
+   * blocks between points and out from the wall, how high the eave is (share of the building's height), what
+   * counts as a building (cells of footprint, blocks tall), how far from the camera they drip, the most drops
+   * a second in all, and how fast a drop falls (blocks a second squared). */
+  eaves: z
+    .object({
+      perPoint: z.number().min(0).max(6).default(1.4).meta({ label: 'drops per point', step: 0.1 }),
+      step: z.number().min(0.5).max(6).default(1.6).meta({ step: 0.1 }),
+      over: z.number().min(0).max(1.5).default(0.35).meta({ step: 0.05 }),
+      height: z.number().min(0.1).max(1).default(0.62).meta({ step: 0.02 }),
+      building: z.number().int().min(2).max(64).default(6).meta({ step: 1 }),
+      tall: z.number().min(1).max(12).default(3).meta({ step: 1 }),
+      range: z.number().min(4).max(40).default(16).meta({ step: 1 }),
+      most: z.number().min(0).max(120).default(30).meta({ step: 5 }),
+      gravity: z.number().min(2).max(40).default(14).meta({ step: 1 }),
+    })
+    .prefault({}),
   /** Area around the camera where it rains (blocks). */
   radius: z.number().min(4).max(40).default(15).meta({ step: 1 }),
   /** What weather leaves on the ground: per hour of plain rain or snow (see ground.ts). */
@@ -123,6 +156,9 @@ const Config = z.object({
       soak: z.number().min(0).max(8).default(1.4).meta({ label: 'gets wet', step: 0.1 }),
       dry: z.number().min(0).max(4).default(0.22).meta({ label: 'dries', step: 0.02 }),
       dryInSun: z.number().min(0).max(4).default(0.3).meta({ label: 'dries in sun', step: 0.02 }),
+      /** Sand dries this many times faster; the ground under crowns and by walls this much of the usual speed. */
+      dryOpen: z.number().min(1).max(6).default(2.5).meta({ label: 'sand dries ×', step: 0.1 }),
+      dryShade: z.number().min(0.05).max(1).default(0.2).meta({ label: 'shelter dries ×', step: 0.05 }),
       pile: z.number().min(0).max(4).default(0.4).meta({ label: 'snow piles up', step: 0.02 }),
       melt: z.number().min(0).max(4).default(0.05).meta({ label: 'snow melts', step: 0.01 }),
       meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),
@@ -310,9 +346,11 @@ export default definePlugin({
     const amount = (mm: number) => Math.min(cfg.real.most, cfg.real.least + mm * cfg.real.perMm)
 
     // --- what the last hours left on the ground -----------------------------------------------------
-    const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0 }
+    const ground: Ground = { wet: 0, snow: 0, frost: 0, thawed: 0, wetOpen: 0, wetShade: 0 }
     let hours: HourSky[] = []
     let hoursKey = ''
+    /** For looking at how the ground dries (`weather dried <hours>`): this long since a downpour, or null. Not saved. */
+    let dried: number | null = null
     /** The weather of an hour, `back` hours ago. */
     const skyBack = (back: number): HourSky => {
       const now = api.time.now()
@@ -332,12 +370,17 @@ export default definePlugin({
     }
     const lie = () => {
       const now = api.time.now()
-      const key = `${api.world.seed} ${now.dayIndex} ${Math.floor(now.hour)} ${cfg.force} ${wanted() ? live.updatedAt : ''} ${cfg.ground.hours}`
+      const key = `${api.world.seed} ${now.dayIndex} ${Math.floor(now.hour)} ${cfg.force} ${wanted() ? live.updatedAt : ''} ${cfg.ground.hours} ${dried}`
       if (key !== hoursKey) {
         hoursKey = key
-        hours = Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
+        hours =
+          dried === null
+            ? Array.from({ length: cfg.ground.hours }, (_, i) => skyBack(cfg.ground.hours - 1 - i))
+            : Array.from({ length: DOWNPOUR + Math.ceil(dried) }, (_, i) =>
+                i < DOWNPOUR ? { rain: 1, snow: 0, frost: 0, sun: 0 } : { rain: 0, snow: 0, frost: 0, sun: 1 },
+              )
       }
-      groundAfter(hours, now.hour % 1, cfg.ground, ground)
+      groundAfter(hours, dried === null ? now.hour % 1 : dried - Math.ceil(dried) + 1, cfg.ground, ground)
     }
 
     let checkedAt = 0
@@ -402,7 +445,7 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
+    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
     let flashIn = cfg.flashFrom
     let thunderIn = -1
     api.systems.add({
@@ -429,13 +472,15 @@ export default definePlugin({
         }
         if (thunderIn > 0 && (thunderIn -= dt) <= 0) api.audio.play('weather:thunder', { volume: out ? 1 : 0.35 })
         cover.wet = ground.wet * out
+        cover.wetOpen = ground.wetOpen * out
+        cover.wetShade = ground.wetShade * out
         cover.frost = ground.frost * out
         cover.rain = look.rain * out
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out
         api.render.setCover(cover)
-        fx.update(dt, look, out)
+        fx.update(dt, look, out, ground.wetShade, ground.snow)
       },
     })
     api.config.onChange(() => (checkIn = 0))
@@ -447,7 +492,7 @@ export default definePlugin({
     })
     api.onDispose(() => {
       api.render.setWind(1)
-      api.render.setCover({ wet: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
+      api.render.setCover({ wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
     })
 
     api.ui.slot(
@@ -496,11 +541,19 @@ export default definePlugin({
     }
     api.commands.register({
       name: 'weather',
-      description: 'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto',
-      usage: '[id | auto]',
-      run: ([id]) => {
-        if (id === 'auto') cfg.force = ''
-        else if (id) {
+      description:
+        'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto · weather dried <часы | off> (земля через столько часов после ливня)',
+      usage: '[id | auto | dried <hours | off>]',
+      run: ([id, arg]) => {
+        if (id === 'dried') {
+          const h = Number(arg)
+          if (arg !== 'off' && !(h >= 0 && h <= DRIED_MOST)) throw new Error('weather dried <часы | off>')
+          dried = arg === 'off' ? null : h
+        } else if (id === 'auto') {
+          cfg.force = ''
+          dried = null
+        } else if (id) {
+          dried = null
           const full = id.includes(':') ? id : `weather:${id}`
           if (!types.has(full)) throw new Error(`нет погоды "${id}": ${types.ids().join(', ')}`)
           cfg.force = full
@@ -510,11 +563,15 @@ export default definePlugin({
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
+        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} (песок ${ground.wetOpen.toFixed(2)}, укрытие ${ground.wetShade.toFixed(2)}) · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
       },
     })
   },
 })
+
+/** Hours of plain rain before `weather dried` starts counting, and the most hours it counts. */
+const DOWNPOUR = 3
+const DRIED_MOST = 96
 
 /** The hiss of rain outdoors (Hz, the band its noise is filtered to). */
 const RAIN_HISS = 1700
@@ -550,6 +607,22 @@ class Precipitation {
   private readonly snowMotion = { fall: 1.6, drift: 0, sway: 0.6 }
   private splashIn = 0
   private time = 0
+  /** Trees near enough to drip (x, z of each; refilled now and then), and the drops they owe. */
+  private readonly dripping: number[] = []
+  private drippingIn = 0
+  private dripOwed = 0
+  /** The ground the crowns shelter (see shelter.ts), which trees it was drawn for, and when to look again. */
+  private shelter: { sizeX: number; sizeZ: number; data: Uint8Array } | null = null
+  private shelterOf = ''
+  private shelterIn = 0
+  /** Where the roofs drip (x, z and the eave's height of each point; drawn with the shelter), the drops they owe and the drops themselves. */
+  private readonly eavesAt: number[] = []
+  private readonly eaveXZ: number[] = []
+  private eaveOwed = 0
+  /** How many of the points are near the camera (counted now and then). */
+  private eavesNear = 0
+  private eavesNearIn = 0
+  private eaveDrops: EaveDrops
 
   constructor(
     private api: PluginApi,
@@ -560,18 +633,21 @@ class Precipitation {
     this.snow = new Field(api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
+    this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
     api.onDispose(() => {
+      api.render.setShelter(null)
       this.rainSound?.stop()
       this.windSound?.stop()
     })
   }
 
-  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard). */
-  update(dt: number, look: Look, out: number): void {
+  /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is, `snow` — how much fresh snow lies. */
+  update(dt: number, look: Look, out: number, wetShade: number, snow: number): void {
     this.time += dt
     const c = this.api.render.camera.target
     const r = this.cfg.radius
-    const gust = look.wind * (0.8 + 0.2 * Math.sin(this.time * 0.7))
+    // (the island's gust passing over the camera: rain and snow slant with it)
+    const gust = look.wind * this.api.render.gust(c.x, c.z)
     this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rainMotion.drift = 0.5 + gust * 5
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)
@@ -593,6 +669,9 @@ class Precipitation {
     }
     // drops burst on the ground all round, a few kick up more
     this.crowns.update(dt, look.rain * out * this.cfg.crowns, c, r * 0.7)
+    if ((this.shelterIn -= dt) <= 0) this.shade()
+    this.eave(dt, eaveRate(wetShade, look.rain, out, this.cfg.eaves.perPoint, snow), c)
+    this.drip(dt, dripRate(wetShade, look.rain, out, this.cfg.drip.perTree, snow), c)
     const rain = look.rain * out
     if (rain > 0.2 && (this.splashIn -= dt) <= 0) {
       this.splashIn = 0.06 / rain
@@ -602,7 +681,129 @@ class Precipitation {
       if (y > 0) this.api.fx.burst('core:splash', { x, y: y - 0.1, z }, { amount: 0.25, scale: 0.6 })
     }
   }
+
+  /** Draw the shelter of the crowns again if trees came, went or the island changed (looked at now and then). */
+  private shade(): void {
+    this.shelterIn = SHELTER_EVERY
+    // (the map is the island's: in a room or on an islet it is kept as it was)
+    if (this.api.interiors.current !== null) return
+    const { sizeX, sizeZ } = this.api.world
+    if (!sizeX || !sizeZ) return
+    let count = 0
+    let sum = 0
+    for (const e of this.api.entities.world.with(...DRIPPERS)) {
+      if (e.tree.stage < GROWN) continue
+      count++
+      sum += e.transform.x * 31 + e.transform.z * 17
+    }
+    const ev = this.cfg.eaves
+    for (const e of this.api.entities.world.with(...ROOFED)) {
+      if (!this.roofed(e.blocker)) continue
+      count++
+      sum += e.transform.x * 13 + e.transform.z * 7 + (e.blocker.w ?? 1) * 3 + (e.blocker.d ?? 1)
+    }
+    const of = `${sizeX} ${sizeZ} ${count} ${sum} ${this.cfg.drip.shade} ${ev.step} ${ev.over} ${ev.height} ${ev.building} ${ev.tall}`
+    if (of === this.shelterOf) return
+    this.shelterOf = of
+    if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
+    else this.shelter.data.fill(0)
+    for (const e of this.api.entities.world.with(...DRIPPERS))
+      if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
+    // buildings: a damp seam at the foot of their walls, and the points their eaves drip at
+    this.eavesAt.length = 0
+    for (const e of this.api.entities.world.with(...ROOFED)) {
+      if (!this.roofed(e.blocker)) continue
+      const w = e.blocker.w ?? 1
+      const d = e.blocker.d ?? 1
+      const x0 = Math.floor(e.transform.x - w / 2 + 0.001)
+      const z0 = Math.floor(e.transform.z - d / 2 + 0.001)
+      stampWalls(this.shelter.data, sizeX, sizeZ, x0, z0, w, d)
+      this.eaveXZ.length = 0
+      eavePoints(x0, z0, w, d, ev.step, ev.over, this.eaveXZ)
+      for (let i = 0; i < this.eaveXZ.length; i += 2) this.eavesAt.push(this.eaveXZ[i]!, this.eaveXZ[i + 1]!, e.transform.y + (e.blocker.h ?? 1) * ev.height)
+    }
+    this.api.render.setShelter(this.shelter)
+    this.api.render.shelterChanged()
+  }
+
+  /** Is this a building with a roof to drip from? */
+  private roofed(b: { w?: number; d?: number; h?: number; loose?: boolean }): boolean {
+    return !b.loose && (b.w ?? 1) * (b.d ?? 1) >= this.cfg.eaves.building && (b.h ?? 1) >= this.cfg.eaves.tall
+  }
+
+  /** The eaves near the camera drip, each point into its own spot: `rate` drops a second from each. */
+  private eave(dt: number, rate: number, c: { x: number; z: number }): void {
+    this.eaveDrops.update(dt)
+    const points = this.eavesAt.length / 3
+    if (rate <= 0 || !points || this.api.render.weatherDetail < 2 || this.api.interiors.current !== null) {
+      this.eaveOwed = 0
+      return
+    }
+    const ev = this.cfg.eaves
+    if ((this.eavesNearIn -= dt) <= 0) {
+      this.eavesNearIn = 1
+      this.eavesNear = 0
+      for (let i = 0; i < this.eavesAt.length; i += 3)
+        if (Math.abs(this.eavesAt[i]! - c.x) <= ev.range && Math.abs(this.eavesAt[i + 1]! - c.z) <= ev.range) this.eavesNear++
+    }
+    if (!this.eavesNear) return
+    this.eaveOwed = Math.min(EAVE_BURST, this.eaveOwed + Math.min(ev.most, rate * this.eavesNear) * dt)
+    for (; this.eaveOwed >= 1; this.eaveOwed--) {
+      // (one of those in sight: a few tries find it, or this drop is let go)
+      for (let n = 0; n < EAVE_TRIES; n++) {
+        const i = Math.floor(Math.random() * points) * 3
+        const x = this.eavesAt[i]!
+        const z = this.eavesAt[i + 1]!
+        if (Math.abs(x - c.x) > ev.range || Math.abs(z - c.z) > ev.range) continue
+        const y = this.api.world.surfaceY(x, z)
+        if (y > 0) this.eaveDrops.spawn(x, this.eavesAt[i + 2]!, z, y + this.api.render.groundLift(x, z), ev.gravity)
+        break
+      }
+    }
+  }
+
+  /** Crowns near the camera keep dripping: `rate` drops a second from each. */
+  private drip(dt: number, rate: number, c: { x: number; z: number }): void {
+    if (rate <= 0 || this.api.render.weatherDetail < 2) {
+      this.dripOwed = 0
+      return
+    }
+    const d = this.cfg.drip
+    if ((this.drippingIn -= dt) <= 0) {
+      this.drippingIn = 1
+      this.dripping.length = 0
+      for (const e of this.api.entities.world.with(...DRIPPERS)) {
+        const t = e.transform
+        if (e.tree.stage >= GROWN && Math.abs(t.x - c.x) <= d.range && Math.abs(t.z - c.z) <= d.range) this.dripping.push(t.x, t.z)
+      }
+    }
+    const trees = this.dripping.length / 2
+    if (!trees) return
+    this.dripOwed = Math.min(CROWNS, this.dripOwed + Math.min(d.most, rate * trees) * dt)
+    for (; this.dripOwed >= 1; this.dripOwed--) {
+      const i = Math.floor(Math.random() * trees) * 2
+      const a = Math.random() * Math.PI * 2
+      const far = Math.sqrt(Math.random()) * d.reach
+      this.crowns.at(this.dripping[i]! + Math.cos(a) * far, this.dripping[i + 1]! + Math.sin(a) * far)
+    }
+  }
 }
+
+/** The growth stage from which a tree has a crown (younger ones neither shelter nor drip). */
+const GROWN = 2
+
+/** Seconds between looks at whether the trees changed. */
+const SHELTER_EVERY = 2
+
+/** Component names of what may have a roof. */
+const ROOFED = ['blocker', 'transform'] as const
+
+/** The most eave drops owed at once, and tries at finding a drip point near the camera for one. */
+const EAVE_BURST = 8
+const EAVE_TRIES = 6
+
+/** Component names of what drips after the rain. */
+const DRIPPERS = ['tree', 'transform'] as const
 
 /** Little crowns of water where drops hit the ground: one draw, each reused when it is over. */
 class Crowns {
@@ -612,6 +813,8 @@ class Crowns {
   private readonly now = { value: 0 }
   private next = 0
   private owed = 0
+  /** When the last one was born. */
+  private last = -9
 
   constructor(private api: PluginApi) {
     const T = api.render.three
@@ -660,26 +863,33 @@ class Crowns {
     })
   }
 
+  /** One where a drop hits the ground at (x, z), if it is ground. */
+  at(x: number, z: number): void {
+    const w = this.api.world
+    // (not into open water: it draws its own rings)
+    const y = w.surfaceY(x, z)
+    if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) return
+    const i = this.next
+    this.next = (i + 1) % CROWNS
+    this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
+    this.born.setX(i, this.now.value)
+    this.last = this.now.value
+    this.mesh.visible = true
+    this.mesh.instanceMatrix.needsUpdate = true
+    this.born.needsUpdate = true
+  }
+
   /** `rate` of them a second, within `r` of `c`. */
   update(dt: number, rate: number, c: { x: number; z: number }, r: number): void {
     this.now.value += dt
-    this.mesh.visible = rate > 1
-    if (!this.mesh.visible) return
-    this.owed = Math.min(CROWNS, this.owed + rate * dt)
-    const w = this.api.world
-    for (; this.owed >= 1; this.owed--) {
-      const x = c.x + (Math.random() * 2 - 1) * r
-      const z = c.z + (Math.random() * 2 - 1) * r
-      // (not into open water: it draws its own rings)
-      const y = w.surfaceY(x, z)
-      if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) continue
-      const i = this.next
-      this.next = (i + 1) % CROWNS
-      this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
-      this.born.setX(i, this.now.value)
+    if (rate <= 1) {
+      // (its last ones, and the crowns' own drops, play out)
+      this.mesh.visible = this.now.value - this.last < CROWN_LIFE
+      return
     }
-    this.mesh.instanceMatrix.needsUpdate = true
-    this.born.needsUpdate = true
+    this.mesh.visible = true
+    this.owed = Math.min(CROWNS, this.owed + rate * dt)
+    for (; this.owed >= 1; this.owed--) this.at(c.x + (Math.random() * 2 - 1) * r, c.z + (Math.random() * 2 - 1) * r)
   }
 }
 const CROWNS = 160

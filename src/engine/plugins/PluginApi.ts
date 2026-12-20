@@ -1,6 +1,7 @@
 import type { Finish } from '../items/finish'
 import type { WorldGenContext } from '../world/WorldGen'
 import type { StillThing } from '../models/still'
+import type { WaterCharacter } from '../render/waterCharacter'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -171,7 +172,8 @@ export interface PluginApi {
     meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
     /** What the season lays on the island (each 0…1): snow on what faces up, ice on the water from the
      * banks, fallen leaves or petals in two colors (hex); `stars` — how bright the night sky shows in the water;
-     * `wet` — rain soaked into the ground, standing in puddles, `rain` — how hard it rains into them now (may
+     * `wet` — rain soaked into the ground, standing in puddles (`wetOpen` — the same for sand, which dries
+     * first, `wetShade` — for ground under crowns and by walls, which dries last), `rain` — how hard it rains into them now (may
      * pass 1), `frost` — rime on the ground and the grass;
      * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
      * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
@@ -183,6 +185,8 @@ export interface PluginApi {
       litterColors?: [string, string]
       stars?: number
       wet?: number
+      wetOpen?: number
+      wetShade?: number
       rain?: number
       frost?: number
       clouds?: number
@@ -192,6 +196,8 @@ export interface PluginApi {
       mist?: number
       lawn?: string
     }): void
+    /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
+    readonly weatherDetail: number
     /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
     readonly drawsMist: boolean
     /**
@@ -203,6 +209,13 @@ export interface PluginApi {
     setWear(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null, look?: { block: string; on: string; color?: string }): void
     /** The wear map given to `setWear` changed: upload it (cheap; at most a few times a second). */
     wearChanged(): void
+    /**
+     * Ground that crowns shelter: one byte per island column (x + z · sizeX, 0 = open … 255 = right under
+     * a crown). It stays wet longest after rain (`setCover`'s `wetShade`). Keep the array and call
+     * `shelterChanged()` after changing it; `null` removes it.
+     */
+    setShelter(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void
+    shelterChanged(): void
     /**
      * Where the snow has been shovelled off: one byte per island column (x + z · sizeX, 255 = bare).
      * Keep the array and call `snowGoneChanged()` after changing it; `null` — nowhere.
@@ -230,6 +243,19 @@ export interface PluginApi {
     puddleAt(x: number, z: number): number
     /** How hard plants sway (1 = a light breeze). */
     setWind(strength: number): void
+    /**
+     * What kind of water stands where on the island: a map from `waterCharacter()` (a pond is still, a river runs
+     * to the sea, the sea rolls in). Without one all water looks like the sea; `null` removes it.
+     */
+    setWaterCharacter(map: WaterCharacter | null): void
+    /**
+     * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
+     * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.
+     * Only a dozen houses can be dimmed at a time: the rest stay lit.
+     */
+    setLit(entity: Entity, k: number | null): void
+    /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
+    gust(x: number, z: number): number
     /** Shake the camera a little (amplitude in blocks, fading out over `seconds`). Respects the player's setting. */
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */

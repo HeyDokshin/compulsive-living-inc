@@ -1,6 +1,8 @@
-import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Texture } from 'three'
+import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Material, type Texture } from 'three'
 import { fabricUniforms } from './fabric'
+import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
+import { WIND_DELAY } from './wind'
 
 /**
  * Materials for round characters:
@@ -30,6 +32,8 @@ export const plushUniforms = {
   uSheen: { value: 0.35 },
   /** Relief of the weave (knit, denim…) close up. */
   uBump: { value: 0.6 },
+  /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
+  uShade: { value: 0.45 },
 }
 
 const PLUSH_DECLS = `
@@ -37,7 +41,8 @@ uniform float uRim;
 uniform float uRimBack;
 uniform float uSheen;
 uniform float uBump;
-`
+uniform float uShade;
+${SHEEN_GLSL}`
 
 /** The sun as it reaches this point, shadow included (none: no light, pointing up). Sets `sunDir`, `sunCol`. */
 const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
@@ -51,6 +56,25 @@ const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
     sunFull = directionalLights[0].color;
   #endif
 `
+
+/**
+ * The form shade alone, for a material that is not plush (skinned characters from files): the far
+ * side and what the figure shadows on itself lie in the same deeper shade as on every other figure.
+ */
+export function withFormShade<T extends Material>(material: T): T {
+  const prev = material.onBeforeCompile
+  const prevKey = material.customProgramCacheKey.bind(material)
+  material.onBeforeCompile = (shader, renderer) => {
+    prev.call(material, shader, renderer)
+    shader.uniforms.uShade = plushUniforms.uShade
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uShade;\n' + SHEEN_GLSL)
+      .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
+      .replace('#include <opaque_fragment>', 'outgoingLight *= sheenFormOf(dot(normal, sunDir), sunCol, sunFull, uShade);\n#include <opaque_fragment>')
+  }
+  material.customProgramCacheKey = () => prevKey() + '|form'
+  return material
+}
 
 export interface FurLook {
   /** Strand length (voxels). */
@@ -115,6 +139,7 @@ const FACE_SAMPLE = `
  * Tactile plush, velvet, subsurface warm scatter, crease AO & per-zone specular highlight:
  * - soft Charlie-style grazing fuzz rim + backlit sunlit halo (felt/wool silhouette);
  * - warm peach subsurface wrap across the terminator so dolls/muzzles never look cold grey;
+ * - deeper shade on the side turned from the sun and under the figure's own shadow, so its form reads;
  * - subtle screen-space curvature crease shade in folds, collars, pockets & boot soles;
  * - GGX-lite specular driven by per-vertex `vGloss` (matte wool vs semi-gloss leather vs glossy rubber/metal/nose).
  */
@@ -130,19 +155,22 @@ const RIM = `
     // subtle crease darkening in sharp folds (lapels, cuffs, pockets, boot welts)
     float curv = clamp(length(fwidth(normal)) * 1.35, 0.0, 0.22);
     outgoingLight *= 1.0 - curv * 0.55;
+    // the far side and what the figure shadows on itself lie in deeper shade (\`sheen.ts\`)
+    outgoingLight *= sheenFormOf(ndl, sunCol, sunFull, uShade);
     // warm subsurface bounce + grazing felt fuzz
     vec3 sssTint = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.94, 0.86) + vec3(0.05, 0.015, 0.01), 0.55 * (1.0 - glossVal));
     outgoingLight += sssTint * sunCol * (wrap * 0.28);
     outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.28) * (rim * (vec3(uRim) + sunFull * (back * uRimBack)) + velvet * 0.14);
     // crisp specular highlight on leather boots, raincoats, glasses, brass buttons & wet noses
+    // (glaze and glass: the same, with a clean-edged spark on top — \`sheen.ts\`)
     if (glossVal > 0.02) {
       vec3 hv = normalize(sunDir + rimV);
       float ndh = max(0.0, dot(normal, hv));
-      float shininess = mix(18.0, 96.0, glossVal * glossVal);
-      float spec = pow(ndh, shininess) * smoothstep(-0.05, 0.2, ndl) * glossVal;
-      float fres = pow(1.0 - ndv, 4.0) * glossVal * 0.16;
-      outgoingLight += sunCol * (spec * (0.25 + 0.85 * glossVal)) + vec3(fres);
+      float fres = pow(1.0 - ndv, 4.0) * glossVal * (0.16 + 0.2 * sheenGlaze(glossVal));
+      outgoingLight += sunCol * sheenHighlight(glossVal, ndh, ndl) + vec3(fres);
     }
+    // cloth: no highlight, a wide soft nap towards its edges where the sun reaches
+    outgoingLight += mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.95), 0.35) * sunCol * sheenFuzz(glossVal, ndv, ndl);
   }
 `
 
@@ -373,7 +401,9 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
           vec3 down = normalize(transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0));
           float ph = uTime * (1.7 + uWind * 0.55) + position.x * 0.9 + position.z * 0.7;
           vec3 windDir = normalize(transpose(mat3(modelMatrix)) * vec3(1.0, 0.0, 0.35));
-          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (0.07 * uWind * sin(uTime * 1.4 + position.y * 0.6));
+          // (the island's gust presses it downwind as it passes, see wind.ts)
+          float furGust = windGust(modelMatrix[3].xz, ${WIND_DELAY.fur.toFixed(2)});
+          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (uWind * (0.07 * sin(uTime * 1.4 + position.y * 0.6) + uGust.w * 0.16 * furGust));
           transformed += normal * shell * len + (down * uFurDroop + sway) * shell * shell * len;
         }`,
       )

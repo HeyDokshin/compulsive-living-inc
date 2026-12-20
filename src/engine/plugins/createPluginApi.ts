@@ -6,6 +6,8 @@ import type { RegistryEntry } from '../registry/Registry'
 import type { SaverDef } from '../save/SaveService'
 import type { PatternFn } from '../render/textures'
 import { styleUniforms } from '../render/style'
+import { weatherUniforms } from '../render/surfaceWeather'
+import { gustAt, gustGain } from '../render/wind'
 import { terrainUniforms } from '../render/terrainMaterial'
 import { AIR } from '../world/BlockPalette'
 import { cellContext } from '../interact/cellContext'
@@ -102,6 +104,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (c.litter !== undefined) u.uLitter.value = Math.max(0, Math.min(1, c.litter))
         if (c.stars !== undefined) u.uStars.value = Math.max(0, Math.min(1, c.stars))
         if (c.wet !== undefined) u.uWetness.value = Math.max(0, Math.min(1, c.wet))
+        if (c.wetOpen !== undefined) u.uWetOpen.value = Math.max(0, Math.min(1, c.wetOpen))
+        if (c.wetShade !== undefined) u.uWetShade.value = Math.max(0, Math.min(1, c.wetShade))
         if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
         if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
         if (c.cloudCover !== undefined) game.renderer.cloudCover = Math.max(0, Math.min(1, c.cloudCover))
@@ -115,11 +119,16 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
           u.uLitterB.value = [b!.r, b!.g, b!.b]
         }
       },
+      get weatherDetail() {
+        return weatherUniforms.uWeatherDetail.value
+      },
       get drawsMist() {
         return game.renderer.drawsMist
       },
       setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
       wearChanged: () => game.renderer.wearChanged(),
+      setShelter: (map) => game.renderer.setShelter(map),
+      shelterChanged: () => game.renderer.shelterChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
       setFlat: (cells) => void (game.renderer.flat = cells),
       snowBuries: (x, z) => game.renderer.snowBuriesAt(x, z),
@@ -154,6 +163,9 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
       setWind: (strength) => void (styleUniforms.uWind.value = strength),
+      setWaterCharacter: (map) => game.renderer.setWaterCharacter(map),
+      setLit: (e, k) => game.renderer.setLit(e, k),
+      gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
       setZoom: (zoom) => {
         const c = game.engineConfig.camera
         game.config.set('engine', 'camera.zoom', Math.min(c.maxZoom, Math.max(c.minZoom, zoom)))
