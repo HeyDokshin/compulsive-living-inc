@@ -1,16 +1,18 @@
-import { wrapAngle } from './swim'
+import { wrapAngle, wetAt as wet, type Wet as Water } from './swim'
 
 export type Activity = 'swim' | 'approach' | 'nibble' | 'flee'
-type Water = (x: number, z: number) => boolean
+
 type Point = { x: number; y: number; z: number }
 type Body = Point & { heading: number; len: number; state: Activity; inWater: Water; fade: number; speed: number; rest: number; bump: number }
 const fan = [0, 0.22, -0.22, 0.48, -0.48, 0.8, -0.8, 1.15, -1.15, Math.PI / 2, -Math.PI / 2, Math.PI]
-const samples = [-0.5, 0.5, -0.25, 0.25]
-const wet = (water: Water, x: number, z: number) => water(Math.floor(x), Math.floor(z))
 
 function fits(water: Water, x: number, z: number, dx: number, dz: number) {
   if (!wet(water, x, z)) return false
-  for (const a of samples) if (!wet(water, x + a * dx, z + a * dz)) return false
+  const steps = Math.ceil(Math.hypot(dx, dz) / 0.22)
+  for (let i = steps; i > 0; i--) {
+    const a = (0.5 * i) / steps
+    if (!wet(water, x + a * dx, z + a * dz) || !wet(water, x - a * dx, z - a * dz)) return false
+  }
   return true
 }
 
@@ -101,6 +103,12 @@ export function newPose(id: string, phase: number, heading: number) {
     feedingTime: 0,
     entryX: 0,
     entryZ: 0,
+    lastX: 0,
+    lastZ: 0,
+    lastHeading: heading,
+    releaseX: 0,
+    releaseZ: 0,
+    releaseTime: 0,
   }
 }
 
@@ -111,14 +119,23 @@ const ease = (x: number) => {
 }
 const follow = (old: number, target: number, dt: number, tau: number) => old + (target - old) * -Math.expm1(-dt / tau)
 
+// Exact exponential response to a target moving linearly between two samples.
+// No extra frame of latency, even when the renderer alternates long and short frames.
+function rampWeight(dt: number, tau: number) {
+  const h = dt / tau
+  return h < 1e-5 ? h * 0.5 : 1 + Math.expm1(-h) / h
+}
+
 export function poseFish(p: ReturnType<typeof newPose>, f: Body, height: number, dt: number, bob?: Point, bit = false, untilTouch = Infinity) {
-  if (p.ready && dt <= 0) return
+  if (p.ready && dt <= 0) return true
   const feeding = f.state === 'nibble' && !!bob
   const fleeing = f.state === 'flee'
   const idle = f.state === 'swim' && f.rest > 0
   const speed = idle || feeding ? 0 : Math.min(f.speed, 1.6)
-  const turn = wrapAngle(f.heading - p.yaw)
-  const turnStep = clamp(follow(0, turn, dt, fleeing ? 0.078 : 0.115), dt * (fleeing ? 9 : 5))
+  const turnTau = fleeing ? 0.078 : 0.115
+  const turn = follow(0, wrapAngle(p.lastHeading - p.yaw), dt, turnTau) + wrapAngle(f.heading - p.lastHeading) * rampWeight(dt, turnTau)
+  const turnStep = clamp(turn, dt * (fleeing ? 9 : 5))
+  p.lastHeading = f.heading
   const yaw = p.ready ? p.yaw + turnStep : f.heading
   const oldYaw = p.yaw
   // Close the gap before the existing bite event. Ease back afterwards.
@@ -134,15 +151,30 @@ export function poseFish(p: ReturnType<typeof newPose>, f: Body, height: number,
     const x = bob.x - Math.sin(yaw) * reach,
       z = bob.z - Math.cos(yaw) * reach
     if (blend < 1 && gap > 0) {
-      fitSpine(p, f.inWater, p.entryX + (x - p.entryX) * blend, p.entryZ + (z - p.entryZ) * blend, yaw, f.len, false, 0)
-    } else fitSpine(p, f.inWater, bob.x, bob.z, yaw, f.len, true, gap)
+      if (!fitSpine(p, f.inWater, p.entryX + (x - p.entryX) * blend, p.entryZ + (z - p.entryZ) * blend, yaw, f.len, false, 0)) return false
+    } else if (!fitSpine(p, f.inWater, bob.x, bob.z, yaw, f.len, true, gap)) return false
   } else {
-    p.feedingTime = 0
+    // A biting fish can be a nose gap ahead of its simulation centre.
+    // Carry that offset into the escape and release it with zero endpoint velocity.
+    if (p.feedingTime > 0) {
+      p.releaseX = p.x - p.lastX
+      p.releaseZ = p.z - p.lastZ
+      p.releaseTime = 0.24
+      p.feedingTime = 0
+    }
+    const before = ease(p.releaseTime / 0.24)
+    p.releaseTime = Math.max(0, p.releaseTime - dt)
+    const after = ease(p.releaseTime / 0.24)
     const lag = fleeing ? 0.036 : 0.065
-    const x = p.ready ? follow(p.x, f.x, dt, lag) : f.x,
-      z = p.ready ? follow(p.z, f.z, dt, lag) : f.z
-    if (!fitSpine(p, f.inWater, x, z, yaw, f.len, false, 0)) fitSpine(p, f.inWater, f.x, f.z, yaw, f.len, false, 0)
+    const weight = rampWeight(dt, lag)
+    const lastX = p.lastX + p.releaseX * before
+    const lastZ = p.lastZ + p.releaseZ * before
+    const x = p.ready ? follow(p.x, lastX, dt, lag) + (f.x + p.releaseX * after - lastX) * weight : f.x
+    const z = p.ready ? follow(p.z, lastZ, dt, lag) + (f.z + p.releaseZ * after - lastZ) * weight : f.z
+    if (!fitSpine(p, f.inWater, x, z, yaw, f.len, false, 0) && !fitSpine(p, f.inWater, f.x, f.z, yaw, f.len, false, 0)) return false
   }
+  p.lastX = f.x
+  p.lastZ = f.z
   const omega = p.rate * (fleeing ? 13 : feeding ? 3 : idle ? 1.75 : 4 + speed * 3)
   const tau = fleeing ? 0.055 : 0.16
   // Integrate the exponential speed change exactly so phase stays continuous at any FPS.
@@ -166,4 +198,5 @@ export function poseFish(p: ReturnType<typeof newPose>, f: Body, height: number,
   p.y = Math.max(low, Math.min(high, p.ready ? follow(p.y, target, dt, feeding ? 0.055 : 0.17) : target))
   p.depth = Math.max(0, bed + 0.82 - p.y)
   p.ready = true
+  return true
 }

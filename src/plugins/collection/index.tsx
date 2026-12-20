@@ -4,7 +4,9 @@
  * `collection:catalog` service: which species live in a place right now, a weighted pick, and
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
-import { definePlugin, signal, ui, useState, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, ui, useState, z, locale, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { catchFlow } from './catchFlow'
+import { installCatchWindow } from './catchWindow'
 import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
@@ -171,6 +173,15 @@ export default definePlugin({
       )
     }
 
+    const catches = catchFlow(
+      api,
+      (id) => species.get(id) ?? undefined,
+      ({ actor, fish }) => {
+        const isNew = record(fish.id)
+        api.events.emit('collection:caught', { actor, id: fish.id, isNew })
+      },
+    )
+    installCatchWindow(api, catches)
     const catalog: Catalog = {
       version,
       get: (id) => species.get(id) ?? undefined,
@@ -185,13 +196,25 @@ export default definePlugin({
         const s = species.get(id)
         if (!s) return false
         const inv = api.services.get('items:inventory')
-        const left = inv.add(actor, id, 1, { quiet: true })
+        const first = !caught.has(id)
+        const playerFish = s.kind === 'fish' && !!actor.player
+        if (playerFish && catches.current.peek()) return false
+        const left = playerFish && first ? 1 : inv.add(actor, id, 1, { quiet: true })
+        if (playerFish && left) {
+          catches.offer({ actor, fish: s, first })
+          jingle(first)
+          if (first && at) api.fx.burst('core:sparkle', { x: at.x, y: at.y + 1.2, z: at.z }, { amount: 2 })
+          return first
+        }
         if (left) {
           const t = actor.transform!
           inv.spawnDrop(id, left, t.x, t.y, t.z)
         }
         const isNew = record(id)
-        const text = `${KIND_VERB[s.kind]}: ${s.name}!${isNew ? ' Новая запись в энциклопедии.' : ''}${left ? ' (карманы полны — лежит рядом)' : ''}`
+        const text =
+          playerFish && locale.value === 'en'
+            ? `Caught a fish! ${t(s.name)}`
+            : `${KIND_VERB[s.kind]}: ${s.name}!${isNew ? ' Новая запись в энциклопедии.' : ''}${left ? ' (карманы полны — лежит рядом)' : ''}`
         void api.ui.itemIcon(id).then((icon) => api.ui.toast(text, { icon, ms: 3200 }))
         jingle(isNew)
         const p = at ?? actor.transform!

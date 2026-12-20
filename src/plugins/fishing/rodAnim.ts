@@ -64,14 +64,23 @@ export interface RodAnimState {
   lineTension: number
   /** Visual rod pitch offset (radians) for cast flick, bite bend, and reel pull. */
   rodPitch: number
+  /** Preserve the current pose when the player interrupts a cast. */
+  fromPitch: number
+  fromTension: number
 }
 
+const ease = (v: number) => {
+  const t = Math.max(0, Math.min(1, v))
+  return t * t * (3 - 2 * t)
+}
 export const freshRodAnim = (): RodAnimState => ({
   phase: 'idle',
   phaseT: 0,
   castProgress: 0,
   lineTension: 0,
   rodPitch: 0,
+  fromPitch: 0,
+  fromTension: 0,
 })
 
 export function startCastAnim(anim: RodAnimState, tune: RodTuning): void {
@@ -79,14 +88,15 @@ export function startCastAnim(anim: RodAnimState, tune: RodTuning): void {
   anim.phaseT = 0
   anim.castProgress = 0
   anim.lineTension = tune.castTension
-  anim.rodPitch = tune.castPitch
+  anim.rodPitch = 0
+  anim.fromPitch = anim.fromTension = 0
 }
 
-export function startReelAnim(anim: RodAnimState, tune: RodTuning): void {
+export function startReelAnim(anim: RodAnimState, _tune: RodTuning): void {
   anim.phase = 'reeling'
   anim.phaseT = 0
-  anim.lineTension = 1
-  anim.rodPitch = tune.reelPitch
+  anim.fromPitch = anim.rodPitch
+  anim.fromTension = anim.lineTension
 }
 
 export function resetRodAnim(anim: RodAnimState): void {
@@ -95,6 +105,7 @@ export function resetRodAnim(anim: RodAnimState): void {
   anim.castProgress = 0
   anim.lineTension = 0
   anim.rodPitch = 0
+  anim.fromPitch = anim.fromTension = 0
 }
 
 /**
@@ -109,9 +120,11 @@ export function updateRodAnim(
   anim.phaseT += dt
   if (!auth.hasCast) {
     if (anim.phase === 'reeling' && anim.phaseT < tune.reelSeconds) {
-      const k = 1 - anim.phaseT / tune.reelSeconds
-      anim.rodPitch = tune.reelPitch * k
-      anim.lineTension = k
+      const u = anim.phaseT / tune.reelSeconds
+      const pull = ease(u / 0.24)
+      const relax = 1 - ease((u - 0.24) / 0.76)
+      anim.rodPitch = (anim.fromPitch + (tune.reelPitch - anim.fromPitch) * pull) * relax
+      anim.lineTension = (anim.fromTension + (1 - anim.fromTension) * pull) * (1 - ease((u - 0.72) / 0.28))
       return
     }
     resetRodAnim(anim)
@@ -119,9 +132,12 @@ export function updateRodAnim(
   }
 
   if (anim.phase === 'casting') {
-    anim.castProgress = Math.min(1, anim.phaseT / tune.castSeconds)
-    anim.rodPitch = tune.castPitch * (1 - anim.castProgress) + tune.castFlick * Math.sin(anim.castProgress * Math.PI)
-    anim.lineTension = tune.castTension - tune.castSlack * anim.castProgress
+    // Load the rod before release. Keep the bobber on the tip during the backswing.
+    const u = Math.min(1, anim.phaseT / tune.castSeconds)
+    anim.castProgress = Math.max(0, (u - 0.24) / 0.76)
+    anim.rodPitch = tune.castPitch * (ease(u / 0.24) - ease((u - 0.24) / 0.32)) + tune.castFlick * (ease((u - 0.24) / 0.32) - ease((u - 0.56) / 0.44))
+    anim.lineTension =
+      tune.castTension - tune.castSlack * Math.sin(anim.castProgress * Math.PI) + (tune.floatTension - tune.castTension) * ease((u - 0.68) / 0.32)
     if (anim.castProgress >= 1) {
       anim.phase = auth.biting ? 'biting' : auth.hasFish ? 'nibbling' : 'floating'
       anim.phaseT = 0
@@ -136,16 +152,20 @@ export function updateRodAnim(
   }
   anim.castProgress = 1
 
+  let pitch: number, tension: number
   if (anim.phase === 'biting') {
-    anim.lineTension = tune.biteTension + tune.biteTensionShake * Math.sin(anim.phaseT * tune.biteTensionSpeed)
-    anim.rodPitch = tune.bitePitch + tune.bitePitchShake * Math.sin(anim.phaseT * tune.bitePitchSpeed)
+    tension = tune.biteTension + tune.biteTensionShake * Math.sin(anim.phaseT * tune.biteTensionSpeed)
+    pitch = tune.bitePitch + tune.bitePitchShake * Math.sin(anim.phaseT * tune.bitePitchSpeed)
   } else if (anim.phase === 'nibbling') {
-    anim.lineTension = tune.nibbleTension + auth.dip * tune.nibbleTensionDip
-    anim.rodPitch = tune.nibblePitch + auth.dip * tune.nibblePitchDip
+    tension = tune.nibbleTension + auth.dip * tune.nibbleTensionDip
+    pitch = tune.nibblePitch + auth.dip * tune.nibblePitchDip
   } else {
-    anim.lineTension = tune.floatTension
-    anim.rodPitch = tune.floatSway * Math.sin(anim.phaseT * tune.floatSwaySpeed)
+    tension = tune.floatTension
+    pitch = tune.floatSway * Math.sin(anim.phaseT * tune.floatSwaySpeed)
   }
+  const blend = -Math.expm1(-dt / (auth.biting ? 0.028 : 0.072))
+  anim.rodPitch += (pitch - anim.rodPitch) * blend
+  anim.lineTension += (Math.max(0, Math.min(1, tension)) - anim.lineTension) * blend
 }
 
 /** How far the reel-in has got, 0 to 1 (1 when nothing is being reeled). */
@@ -204,7 +224,8 @@ export function writeFishingLine(
   tune: RodTuning,
 ): void {
   const clampedTension = Math.max(0, Math.min(1, tension))
-  const sag = (1 - clampedTension) * tune.lineSag
+  const span = Math.hypot(end.x - start.x, end.z - start.z)
+  const sag = (1 - clampedTension) * Math.min(tune.lineSag, span * 0.16)
   const vibrate = clampedTension > tune.humFrom ? Math.sin(time * tune.humSpeed) * tune.hum * clampedTension : 0
   for (let i = 0; i <= segments; i++) {
     const u = i / segments
