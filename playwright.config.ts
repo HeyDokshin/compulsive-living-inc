@@ -10,6 +10,8 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 30_000 },
   workers: 1,
+  // one file's walks are independent (each makes its own island): CI shares them out among runners one by one
+  fullyParallel: true,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'e2e-report' }]],
   outputDir: 'e2e-results',
   use: { viewport: { width: 1100, height: 700 }, trace: 'off' },
