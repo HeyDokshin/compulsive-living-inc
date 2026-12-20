@@ -1,18 +1,21 @@
 /**
- * The festival evening's activities. «Огни по острову»: unlit paper lanterns stand at places around
- * the island — the pier's end, the plaza, the doors of buildings, and wherever else there is room —
- * and the player lights them one by one. «Снежные светлячки»: glowing snow lights drift around the
- * player and are caught with a net. Both are out only while the story has them open; nothing of
- * them is saved but the steps' progress (a reload finds as many lanterns lit as were lit).
+ * The festival's activities that put things into the world; what they look like and are called is
+ * the step's data (`params`, see `SetOutLook` and `DriftLook`). Set out (`light`): things stand at
+ * places around the island — the pier's end, the plaza, the doors of buildings, and wherever else
+ * there is room — and the player does each one by hand (lights a lantern, plants a tub, rakes a
+ * pile of leaves). Adrift (`catch`): little things drift around the player and are caught with a
+ * net (snow lights, fireflies). Both are out only while the story has them open; nothing of them
+ * is saved but the steps' progress (a reload finds as many lanterns lit as were lit).
  */
 import { t, z, type Entity, type PluginApi } from '@sdk'
+import { DriftLook, SetOutLook } from './defs'
 import { lanternSpots, snowSpot, type Cell } from './lights'
 
 declare module '@sdk' {
   interface Components {
-    /** A lantern of the festival evening, to be lit. */
+    /** A thing a festival has set out (a lantern to be lit, a tub to be planted…). */
     festLantern?: { lit: boolean }
-    /** A snow light of the festival evening (the number of its place among them). */
+    /** A thing adrift at a festival, to be caught with a net (the number of its place among them). */
     snowLight?: { n: number }
   }
 }
@@ -23,17 +26,13 @@ export interface ActivitiesConfig {
 }
 /** What the activities ask of the story. */
 export interface ActivityStory {
-  /** The open activity that counts `kind`, how many it wants and how many are done (null: not now). */
-  open(kind: 'light' | 'catch'): { count: number; done: number } | null
+  /** The open activity that counts `kind`: its step, what its things look like, how many it wants and how many are done (null: not now). */
+  open(kind: 'light' | 'catch'): { id: string; params: Record<string, unknown>; count: number; done: number } | null
   track(kind: 'light' | 'catch'): void
 }
 
 /** Seconds between looks at whether an activity has opened or closed. */
 const CHECK = 1
-const LANTERN = 'festivals:paper_lantern'
-const SNOW_LIGHT = 'festivals:snow_light'
-/** An unlit lantern: grey paper, no light inside. */
-const UNLIT = { p: '#cfc8ba', P: '#9a8f86', l: '#8a8478' }
 const GROUND = ['#core:ground']
 const TURN = Math.PI * 2
 
@@ -66,6 +65,9 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
 
   // --- lanterns -----------------------------------------------------------------------------------------
   const lanterns: Lantern[] = []
+  /** The step whose things are out, and what they look like. */
+  let setOut: string | null = null
+  let look: SetOutLook | null = null
   /** Free ground near the places an island has, then all over it: more than are needed, to choose from. */
   const candidates = (): Cell[] => {
     const out: Cell[] = []
@@ -87,17 +89,18 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     return out
   }
   const spawnLantern = (l: Lantern) => {
+    if (!look) return
     l.entity = api.entities.spawn({
-      name: t('fest.light.name'),
+      name: t(look.name),
       transform: { x: l.x + 0.5, y: l.y, z: l.z + 0.5, rotY: 0 },
       model: {
         shape: 'voxel',
-        ref: LANTERN,
+        ref: l.lit ? (look.done ?? look.model) : look.model,
         size: [1, 1, 1],
         color: '#fff0d0',
         anchor: 'bottom',
-        scale: cfg.lights.scale,
-        ...(l.lit ? {} : { palette: UNLIT }),
+        scale: look.scale ?? cfg.lights.scale,
+        ...(!l.lit && look.dim ? { palette: look.dim } : {}),
       },
       blobShadow: { radius: 0.3, opacity: 0.2 },
       festLantern: { lit: l.lit },
@@ -141,7 +144,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     entity: 'festLantern',
     priority: 60,
     anim: 'pickup',
-    label: () => t('fest.light.label'),
+    label: () => (look ? t(look.label) : ''),
     when: (ctx) => ctx.target?.festLantern?.lit === false,
     run: (ctx) => {
       const l = lanterns.find((x) => x.entity === ctx.target)
@@ -157,6 +160,8 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
 
   // --- snow lights ----------------------------------------------------------------------------------------
   const snow: Snow[] = []
+  let adrift: string | null = null
+  let drift: DriftLook | null = null
   const spot = { x: 0, y: 0, z: 0 }
   const aim = (s: Snow, cx: number, cz: number) => {
     snowSpot(spot, cx, cz, cfg.snow.radius, cfg.snow.height, Math.random)
@@ -186,7 +191,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     id: 'festivals:catch',
     tool: '#core:nets',
     priority: 45,
-    label: () => t('fest.snow.label'),
+    label: () => (drift ? t(drift.label) : ''),
     sound: 'core:swing',
     when: (ctx) => !!inReach(ctx),
     run: (ctx) => {
@@ -206,6 +211,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   api.events.on('session:started', () => {
     clearLanterns()
     clearSnow()
+    setOut = adrift = null
   })
 
   let check = 0
@@ -219,16 +225,29 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
       if ((check -= dt) <= 0) {
         check = CHECK
         const light = story.open('light')
-        if (light && !lanterns.length) setLanterns(light.count, light.done)
-        else if (!light && lanterns.length) clearLanterns()
-        else if (light) relight(light.done)
-        catching = !!story.open('catch')
+        if (light && light.id !== setOut) {
+          // another festival's things, or the first look this session
+          clearLanterns()
+          setOut = light.id
+          look = SetOutLook.parse(light.params)
+          setLanterns(light.count, light.done)
+        } else if (!light && setOut) {
+          clearLanterns()
+          setOut = null
+        } else if (light) relight(light.done)
+        const net = story.open('catch')
+        if (net && net.id !== adrift) {
+          clearSnow()
+          drift = DriftLook.parse(net.params)
+        }
+        adrift = net ? net.id : null
+        catching = !!net
         if (!catching && snow.length) clearSnow()
         while (snow.length < (catching ? cfg.snow.count : 0))
           snow.push({ entity: null, wait: snow.length * (cfg.snow.respawn / cfg.snow.count), tx: 0, tz: 0, h: 0, phase: Math.random() })
       }
       // lit lanterns twinkle now and then
-      if (lanterns.length && (glint -= dt) <= 0) {
+      if (lanterns.length && look?.twinkle !== false && (glint -= dt) <= 0) {
         glint = cfg.lights.sparkle
         for (const l of lanterns) {
           if (!l.lit) continue
@@ -251,10 +270,19 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
           const x = s.tx
           const z = s.tz
           aim(s, me.x, me.z)
+          if (!drift) continue
           s.entity = api.entities.spawn({
-            name: t('fest.snow.name'),
+            name: t(drift.name),
             transform: { x, y: api.world.surfaceY(Math.floor(x), Math.floor(z)) + s.h, z, rotY: 0 },
-            model: { shape: 'voxel', ref: SNOW_LIGHT, size: [1, 1, 1], color: '#e8f6ff', anchor: 'bottom', scale: cfg.snow.scale },
+            model: {
+              shape: 'voxel',
+              ref: drift.model,
+              size: [1, 1, 1],
+              color: '#e8f6ff',
+              anchor: 'bottom',
+              scale: drift.scale ?? cfg.snow.scale,
+              ...(drift.palette ? { palette: drift.palette } : {}),
+            },
             snowLight: { n: i },
           })
           continue

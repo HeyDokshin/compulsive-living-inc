@@ -33,4 +33,97 @@
       { say: 'guest', text: 'fest.wl.s.lighting.5' },
     ],
   },
+  {
+    id: 'festivals:sb_intro',
+    cast: { guest: { name: 'fest.sb.myata', title: 'fest.sb.myata.title', voice: 430, speed: 0.027 } },
+    steps: [
+      { say: 'guest', text: 'fest.sb.s.intro.1' },
+      { say: 'guest', text: 'fest.sb.s.intro.2' },
+      { say: 'guest', text: 'fest.sb.s.intro.3' },
+      { say: 'guest', text: 'fest.sb.s.intro.4' },
+    ],
+  },
+  {
+    id: 'festivals:sb_prep_done',
+    cast: { guest: { name: 'fest.sb.myata', title: 'fest.sb.myata.title', voice: 430, speed: 0.027 } },
+    steps: [
+      { say: 'guest', text: 'fest.sb.s.prep_done.1' },
+      { say: 'guest', text: 'fest.sb.s.prep_done.2' },
+      { say: 'guest', text: 'fest.sb.s.prep_done.3' },
+    ],
+  },
+  {
+    id: 'festivals:sb_together',
+    cast: { guest: { name: 'fest.sb.myata', title: 'fest.sb.myata.title', voice: 430, speed: 0.027 } },
+    steps: [
+      { say: 'guest', text: 'fest.sb.s.together.1' },
+      { say: 'guest', text: 'fest.sb.s.together.2' },
+      { wait: 0.8 },
+      { say: 'guest', text: 'fest.sb.s.together.3' },
+      { say: 'guest', text: 'fest.sb.s.together.4' },
+      { say: 'guest', text: 'fest.sb.s.together.5' },
+    ],
+  },
+  {
+    id: 'festivals:sf_intro',
+    cast: { guest: { name: 'fest.sf.plyos', title: 'fest.sf.plyos.title', voice: 260, speed: 0.03 } },
+    steps: [
+      { say: 'guest', text: 'fest.sf.s.intro.1' },
+      { say: 'guest', text: 'fest.sf.s.intro.2' },
+      { say: 'guest', text: 'fest.sf.s.intro.3' },
+      { say: 'guest', text: 'fest.sf.s.intro.4' },
+    ],
+  },
+  {
+    id: 'festivals:sf_prep_done',
+    cast: { guest: { name: 'fest.sf.plyos', title: 'fest.sf.plyos.title', voice: 260, speed: 0.03 } },
+    steps: [
+      { say: 'guest', text: 'fest.sf.s.prep_done.1' },
+      { say: 'guest', text: 'fest.sf.s.prep_done.2' },
+      { say: 'guest', text: 'fest.sf.s.prep_done.3' },
+    ],
+  },
+  {
+    id: 'festivals:sf_together',
+    cast: { guest: { name: 'fest.sf.plyos', title: 'fest.sf.plyos.title', voice: 260, speed: 0.03 } },
+    steps: [
+      { say: 'guest', text: 'fest.sf.s.together.1' },
+      { say: 'guest', text: 'fest.sf.s.together.2' },
+      { wait: 0.8 },
+      { say: 'guest', text: 'fest.sf.s.together.3' },
+      { say: 'guest', text: 'fest.sf.s.together.4' },
+      { say: 'guest', text: 'fest.sf.s.together.5' },
+    ],
+  },
+  {
+    id: 'festivals:hf_intro',
+    cast: { guest: { name: 'fest.hf.koritsa', title: 'fest.hf.koritsa.title', voice: 190, speed: 0.034 } },
+    steps: [
+      { say: 'guest', text: 'fest.hf.s.intro.1' },
+      { say: 'guest', text: 'fest.hf.s.intro.2' },
+      { say: 'guest', text: 'fest.hf.s.intro.3' },
+      { say: 'guest', text: 'fest.hf.s.intro.4' },
+    ],
+  },
+  {
+    id: 'festivals:hf_prep_done',
+    cast: { guest: { name: 'fest.hf.koritsa', title: 'fest.hf.koritsa.title', voice: 190, speed: 0.034 } },
+    steps: [
+      { say: 'guest', text: 'fest.hf.s.prep_done.1' },
+      { say: 'guest', text: 'fest.hf.s.prep_done.2' },
+      { say: 'guest', text: 'fest.hf.s.prep_done.3' },
+    ],
+  },
+  {
+    id: 'festivals:hf_together',
+    cast: { guest: { name: 'fest.hf.koritsa', title: 'fest.hf.koritsa.title', voice: 190, speed: 0.034 } },
+    steps: [
+      { say: 'guest', text: 'fest.hf.s.together.1' },
+      { say: 'guest', text: 'fest.hf.s.together.2' },
+      { wait: 0.8 },
+      { say: 'guest', text: 'fest.hf.s.together.3' },
+      { say: 'guest', text: 'fest.hf.s.together.4' },
+      { say: 'guest', text: 'fest.hf.s.together.5' },
+    ],
+  },
 ]

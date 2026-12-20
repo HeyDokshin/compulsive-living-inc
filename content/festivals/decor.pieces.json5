@@ -1,6 +1,7 @@
 // What the festival stories give (see content/decor/decor.pieces.json5 for the format). Names and
 // descriptions are text keys (src/plugins/festivals/strings.ts). `unique`: never sold, never in ordinary
-// letters. The paper lantern is made at the workbench once Pip has shared its recipe.
+// letters. The paper lantern, the tub of tulips, the paper
+// boat and the harvest basket are made at the workbench once the festival's guest has shared the recipe.
 {
   entries: [
     { id: 'festivals:paper_lantern', name: 'fest.item.paper_lantern', description: 'fest.item.paper_lantern.about', model: 'festivals:paper_lantern', price: 380, unique: true, blocker: false, layer: 'top', glow: { color: '#ffd27a', size: 2, y: 0.4 },
@@ -12,6 +13,39 @@
     { id: 'festivals:snow_globe', name: 'fest.item.snow_globe', description: 'fest.item.snow_globe.about', model: 'festivals:snow_globe', price: 800, unique: true, blocker: false, layer: 'top',
       variants: [{ id: 'default' }] },
     { id: 'festivals:pip_photo', name: 'fest.item.pip_photo', description: 'fest.item.pip_photo.about', model: 'festivals:pip_photo', price: 0, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+    // «Весенний цвет»
+    { id: 'festivals:flower_tub', name: 'fest.item.flower_tub', description: 'fest.item.flower_tub.about', model: 'festivals:flower_tub', price: 360, unique: true, round: 0.3,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:flower_arch', name: 'fest.item.flower_arch', description: 'fest.item.flower_arch.about', model: 'festivals:flower_arch', price: 1100, unique: true, blocker: false,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:bulb_crate', name: 'fest.item.bulb_crate', description: 'fest.item.bulb_crate.about', model: 'festivals:bulb_crate', price: 700, unique: true,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:birdhouse', name: 'fest.item.birdhouse', description: 'fest.item.birdhouse.about', model: 'festivals:birdhouse', price: 900, unique: true, round: 0.2,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:myata_photo', name: 'fest.item.myata_photo', description: 'fest.item.myata_photo.about', model: 'festivals:myata_photo', price: 0, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+    // «Летний фестиваль»
+    { id: 'festivals:paper_boat', name: 'fest.item.paper_boat', description: 'fest.item.paper_boat.about', model: 'festivals:paper_boat', price: 340, unique: true, blocker: false, layer: 'top', glow: { color: '#ffd27a', size: 1.8, y: 0.35 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:bunting', name: 'fest.item.bunting', description: 'fest.item.bunting.about', model: 'festivals:bunting', price: 850, unique: true,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:guitar', name: 'fest.item.guitar', description: 'fest.item.guitar.about', model: 'festivals:guitar', price: 1300, unique: true, round: 0.25,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:firefly_jar', name: 'fest.item.firefly_jar', description: 'fest.item.firefly_jar.about', model: 'festivals:firefly_jar', price: 780, unique: true, blocker: false, layer: 'top', glow: { color: '#e8ff8a', size: 2, y: 0.3 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:plyos_photo', name: 'fest.item.plyos_photo', description: 'fest.item.plyos_photo.about', model: 'festivals:plyos_photo', price: 0, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+    // «Ярмарка урожая»
+    { id: 'festivals:harvest_basket', name: 'fest.item.harvest_basket', description: 'fest.item.harvest_basket.about', model: 'festivals:harvest_basket', price: 420, unique: true, blocker: false, layer: 'top',
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:sheaf', name: 'fest.item.sheaf', description: 'fest.item.sheaf.about', model: 'festivals:sheaf', price: 650, unique: true, round: 0.22,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:pumpkin_lantern', name: 'fest.item.pumpkin_lantern', description: 'fest.item.pumpkin_lantern.about', model: 'festivals:pumpkin_lantern', price: 1000, unique: true, round: 0.28, glow: { color: '#ffb84a', size: 2.4, y: 0.3 },
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:scarecrow', name: 'fest.item.scarecrow', description: 'fest.item.scarecrow.about', model: 'festivals:scarecrow', price: 1200, unique: true, round: 0.2,
+      variants: [{ id: 'default' }] },
+    { id: 'festivals:koritsa_photo', name: 'fest.item.koritsa_photo', description: 'fest.item.koritsa_photo.about', model: 'festivals:koritsa_photo', price: 0, unique: true, blocker: false, layer: 'top',
       variants: [{ id: 'default' }] },
   ],
 }
