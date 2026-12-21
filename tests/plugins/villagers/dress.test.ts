@@ -1,0 +1,71 @@
+/** What a villager wears for an outfit: parts, colours, prop and the skinned model. */
+import { describe, expect, it } from 'vitest'
+import { dressOf } from '../../../src/plugins/villagers/dress'
+import type { OutfitDef, VillagerDef } from '../../../src/plugins/villagers'
+
+const villager = (id: string, more: Partial<VillagerDef> = {}): VillagerDef => ({
+  id: `villagers:${id}`,
+  name: id,
+  she: false,
+  animal: 'fox',
+  head: `heads:${id}`,
+  personality: 'villagers:calm',
+  phrase: '',
+  colors: {},
+  house: {},
+  ...more,
+})
+
+describe('what a villager wears', () => {
+  const outfits: Record<string, OutfitDef> = {
+    'villagers:outfit_own': {
+      id: 'villagers:outfit_own',
+      name: 'own',
+      parts: { top: 'wardrobe:top_shirt' },
+      colors: { s: '#000000', t: '#111111' },
+      prop: 'core:book',
+    },
+    'villagers:outfit_rain': {
+      id: 'villagers:outfit_rain',
+      name: 'rain',
+      parts: { outer: 'wardrobe:coat', tail: 'none' },
+      colors: { s: '#222222', t: '#333333' },
+      prop: 'core:umbrella',
+    },
+  }
+  const outfitOf = (id: string) => outfits[id]
+  const fox = villager('fox', {
+    outfit: 'villagers:outfit_own',
+    anatomy: { tail: 'anatomy:fox_tail' },
+    colors: { s: '#c96a3a', t: '#4477aa' },
+    prop: 'core:letter',
+    skin: 'villagers:fox_skin',
+    skins: { 'villagers:outfit_rain': 'villagers:fox_rain_skin' },
+  })
+
+  it('in their own outfit: their colours and their own prop win, the body is their skinned model', () => {
+    const own = dressOf(fox, outfitOf)
+    expect(own.parts).toMatchObject({ head: 'heads:fox', tail: 'anatomy:fox_tail', top: 'wardrobe:top_shirt', outer: 'none', hat: 'none' })
+    expect(own.palette).toEqual({ s: '#c96a3a', t: '#4477aa' })
+    expect(own.prop).toBe('core:letter')
+    expect(own.skin).toBe('villagers:fox_skin')
+    // naming their own outfit is the same as naming none
+    expect(dressOf(fox, outfitOf, 'villagers:outfit_own')).toEqual(own)
+  })
+
+  it('in another outfit: its clothes, colours and prop, but the fur stays theirs', () => {
+    const rain = dressOf(fox, outfitOf, 'villagers:outfit_rain')
+    expect(rain.parts).toMatchObject({ head: 'heads:fox', outer: 'wardrobe:coat', tail: 'none', top: 'wardrobe:top_knit' })
+    expect(rain.palette).toEqual({ s: '#c96a3a', t: '#333333' })
+    expect(rain.prop).toBe('core:umbrella')
+    expect(rain.skin).toBe('villagers:fox_rain_skin')
+  })
+
+  it('does without an outfit, and has no skinned model for an outfit nobody made one for', () => {
+    const plain = dressOf(villager('mouse'), outfitOf)
+    expect(plain.parts.top).toBe('wardrobe:top_knit')
+    expect(plain.prop).toBeUndefined()
+    expect(plain.skin).toBeUndefined()
+    expect(dressOf(villager('owl', { skin: 'villagers:owl_skin' }), outfitOf, 'villagers:outfit_rain').skin).toBeUndefined()
+  })
+})

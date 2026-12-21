@@ -2,4 +2,4 @@
 export const GAME_VERSION = '0.79.1'
 
 /** Version of the modding SDK. Goes up when a change breaks existing mods. */
-export const SDK_VERSION = 1
+export const SDK_VERSION = 2

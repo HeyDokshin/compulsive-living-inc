@@ -12,7 +12,7 @@ import { fishBody, gait } from '../../../src/plugins/fishing/body'
 
 const models = new Registry('models', ModelDefSchema)
 const lib = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
-const api = { registry: () => models, render: { three: T, stylize, voxelModel: lib.createVoxel.bind(lib) } } as unknown as PluginApi
+const api = { registry: () => models, render: { three: T, stylize, models: { voxel: lib.createVoxel.bind(lib) } } } as unknown as PluginApi
 const json = (path: string) => JSON5.parse(readFileSync(path, 'utf8'))
 for (const d of json('content/collection/models.json5')) models.register(d, 'test')
 const fish = ['collection', 'expeditions'].flatMap((k) =>

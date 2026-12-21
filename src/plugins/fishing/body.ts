@@ -26,7 +26,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
   let owned: Mat | undefined
   const fallback: Mesh[] = []
   if (layers?.length) {
-    const model = api.render.voxelModel(id, { scale: 1, shadow: false })
+    const model = api.render.models.voxel(id, { scale: 1, shadow: false })
     model.scale.set(length / x, height / y, length / x)
     model.position.y = -height * 0.5
     body.add(model)

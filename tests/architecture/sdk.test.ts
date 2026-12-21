@@ -31,9 +31,6 @@ const PUBLIC = [
   'downloadFile',
   'effect',
   'findPath',
-  'findLanding',
-  'pierCells',
-  'pierPoint',
   'h',
   'hash01',
   'have',
@@ -63,30 +60,16 @@ const PUBLIC = [
   'voiceLine',
   'waterCharacter',
   'sampleWaterFlow',
-  'fishGait',
-  'fishStroke',
-  'scaleSheen',
-  'catchSpray',
   'z',
 ]
-
-/** Game helpers that got into the SDK before src/shared was there; kept so that old mods load. The list only shrinks (with SDK_VERSION). */
-const LEGACY = ['findLanding', 'pierCells', 'pierPoint', 'fishGait', 'fishStroke', 'scaleSheen', 'catchSpray']
 
 describe('public SDK', () => {
   it('exports exactly the documented names', () => {
     expect(Object.keys(sdk).sort()).toEqual([...PUBLIC].sort())
   })
-  it('holds nothing of the game itself: src/sdk is one file, and only the names old mods use come from src/shared', () => {
+  it('holds nothing of the game itself: src/sdk is one file and takes nothing from src/shared', () => {
     expect(readdirSync(resolve(SRC, 'sdk'))).toEqual(['index.ts'])
-    const source = readFileSync(resolve(SRC, 'sdk/index.ts'), 'utf8')
-    const fromShared = [...source.matchAll(/export \{([^}]*)\} from '\.\.\/shared\/\w+'/g)].flatMap((m) =>
-      m[1]!
-        .split(',')
-        .map((name) => name.trim())
-        .filter((name) => name && !name.startsWith('type ')),
-    )
-    expect(fromShared.sort()).toEqual([...LEGACY].sort())
+    expect(readFileSync(resolve(SRC, 'sdk/index.ts'), 'utf8')).not.toMatch(/shared\//)
   })
   it('offers the UI components mods use', () => {
     expect(Object.keys(sdk.ui)).toEqual(expect.arrayContaining(['AsyncIcon', 'Button', 'Choices', 'Dialogue', 'Grid', 'ItemSlot', 'Key', 'Pill']))

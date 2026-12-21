@@ -23,7 +23,7 @@ export function CatchPreview({ api, fish }: { api: PluginApi; fish: SpeciesDef }
     key.position.set(4, 6, 5)
     const pivot = new T.Group()
     scene.add(key, new T.HemisphereLight(0xffffff, 0xc2dbda, 1.85), pivot)
-    const model = api.render.voxelModel(fish.model, { scale: 1, shadow: false })
+    const model = api.render.models.voxel(fish.model, { scale: 1, shadow: false })
     const { mat, wet, beat, sizeUniform } = portraitMaterial(api, fish.model)
     const droplets = new T.Group()
     scene.add(droplets)

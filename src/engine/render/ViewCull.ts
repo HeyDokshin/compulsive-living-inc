@@ -46,3 +46,32 @@ export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch'>, margi
   const need = Math.hypot(v.halfW, v.halfH / Math.sin(v.pitch)) + margin
   return Math.min(max, Math.ceil(need / step) * step)
 }
+
+/** The camera, as far as `aimCull` needs it. */
+export interface CullCamera {
+  forwardXZ(): { x: number; z: number }
+  viewTarget: { x: number; y: number; z: number }
+  halfWidth: number
+  halfHeight: number
+  /** Degrees. */
+  viewPitch: number
+  viewDistance: number
+}
+
+/** Point the view at what the camera sees now (every frame: nothing is made here). */
+export function aimCull(c: CullView, iso: CullCamera, curveCenter: { x: number; z: number }, curvature: number, margin: number): void {
+  const f = iso.forwardXZ()
+  const focus = iso.viewTarget
+  c.x = focus.x
+  c.y = focus.y
+  c.z = focus.z
+  c.curveOffset = (focus.x - curveCenter.x) * f.x + (focus.z - curveCenter.z) * f.z
+  c.fx = f.x
+  c.fz = f.z
+  c.halfW = iso.halfWidth
+  c.halfH = iso.halfHeight
+  c.pitch = iso.viewPitch * (Math.PI / 180)
+  c.dist = iso.viewDistance
+  c.curvature = curvature
+  c.margin = margin
+}

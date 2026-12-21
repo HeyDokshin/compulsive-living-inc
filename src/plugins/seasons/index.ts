@@ -1,7 +1,7 @@
 /**
  * The seasons on the ground: snow lies on the island in winter and the water freezes from the banks,
  * leaves fall and lie about in autumn, petals drift in spring. How much of each, month by month, is
- * config; the look is the engine's ground and water shaders (`api.render.setCover`) and a handful of
+ * config; the look is the engine's ground and water shaders (`api.render.weather.set`) and a handful of
  * falling leaves or petals around the camera (one instanced draw).
  */
 import { definePlugin, z, type PluginApi, type RegistryEntry, type Season } from '@sdk'
@@ -135,7 +135,7 @@ export default definePlugin({
       const spring = api.time.season === 'spring'
       const inside = !api.interiors.outdoors
       // rooms have floors of their own: nothing lies on them
-      api.render.setCover({
+      api.render.weather.set({
         snow: inside ? 0 : now.snow,
         ice: inside ? 0 : now.ice,
         litter: inside ? 0 : now.litter,
@@ -167,7 +167,7 @@ export default definePlugin({
     api.events.on('interior:changed', () => void (check = 0))
     api.events.on('session:started', () => void (check = 0))
     api.config.onChange(() => void (check = 0))
-    api.onDispose(() => api.render.setCover({ snow: 0, ice: 0, litter: 0, lawn: '#ffffff' }))
+    api.onDispose(() => api.render.weather.set({ snow: 0, ice: 0, litter: 0, lawn: '#ffffff' }))
 
     api.commands.register({
       name: 'seasons',
@@ -177,7 +177,7 @@ export default definePlugin({
         if (m) {
           // the look of another month, for a look (the clock stays)
           const month = Math.max(1, Math.min(12, Number(m))) - 1
-          api.render.setCover({
+          api.render.weather.set({
             snow: cfg.snow[month],
             ice: cfg.ice[month],
             litter: cfg.litter[month],
@@ -186,7 +186,7 @@ export default definePlugin({
           falling.set(Math.round(cfg.falling[month]! * cfg.maxFalling), month >= 2 && month <= 4 ? cfg.petals : cfg.leaves)
           const previewSeason = MONTH_SEASON[month]!
           mixLight(month, 16, false)
-          api.render.setCover({ lawn: `#${light.lawn.getHexString()}` })
+          api.render.weather.set({ lawn: `#${light.lawn.getHexString()}` })
           tell(cfg.snow[month]!, cfg.ice[month]!, cfg.litter[month]!, previewSeason)
           check = 30
         }

@@ -1,0 +1,206 @@
+/**
+ * How the frame is drawn: straight to the screen, the light chain (`PostFX`) or the HDR picture
+ * (`HdrFX`), at what resolution, and the switch from one to another when the config changes.
+ */
+import {
+  ACESFilmicToneMapping,
+  AgXToneMapping,
+  NeutralToneMapping,
+  NoToneMapping,
+  type DirectionalLight,
+  type MeshStandardMaterial,
+  type Scene,
+  type WebGLRenderer,
+} from 'three'
+import type { EngineConfig } from '../engineConfig'
+import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
+import type { GpuStats } from './gpuStats'
+import { HdrFX } from './HdrFX'
+import type { IsoCamera } from './IsoCamera'
+import { PostFX } from './PostFX'
+
+export type Pipeline = 'none' | 'classic' | 'hdr'
+
+/** Who draws the frame (the renderer itself). */
+export interface PipelineHost {
+  pipeline: Pipeline
+  postfx: PostFX | null
+  hdr: HdrFX | null
+}
+
+/** The pipeline the config asks for, as far as this device can draw it. */
+export function pipelineFor(cfg: EngineConfig, renderer: WebGLRenderer): Pipeline {
+  return !cfg.style.postfx ? 'none' : cfg.fx.pipeline === 'hdr' && HdrFX.supported(renderer) ? 'hdr' : 'classic'
+}
+
+/** The device's pixel ratio, capped by the quality's ratio and by its budget of pixels (a big Retina screen costs 4× a plain one). */
+export function basePixelRatio(container: HTMLElement, render: EngineConfig['render']): number {
+  const ratio = Math.min(window.devicePixelRatio, render.maxPixelRatio)
+  const area = container.clientWidth * container.clientHeight
+  return area > 0 ? Math.min(ratio, Math.sqrt((render.maxPixels * 1e6) / area)) : ratio
+}
+
+/**
+ * Make `host.pipeline` real: build what it draws with, drop what the other one used, set the tone
+ * mapping. True when the canvas has to be sized again.
+ */
+export function applyPipeline(
+  host: PipelineHost,
+  renderer: WebGLRenderer,
+  scene: Scene,
+  camera: IsoCamera['camera'],
+  sun: DirectionalLight,
+  container: HTMLElement,
+  cfg: EngineConfig,
+  waterMaterial: MeshStandardMaterial,
+): boolean {
+  const { render, style, fx } = cfg
+  const wa = render.water
+  let resize = false
+  const reflect = host.pipeline === 'hdr' && wa.reflections && wa.sceneReflections
+  const water = waterMaterial
+  const defines = (water.defines ??= {})
+  if (!!defines.SCENE_WATER !== reflect) {
+    if (reflect) defines.SCENE_WATER = 1
+    else delete defines.SCENE_WATER
+    water.needsUpdate = true
+  }
+  if (host.pipeline === 'hdr') {
+    if (host.postfx) {
+      host.postfx.dispose()
+      host.postfx = null
+    }
+    if (!host.hdr) {
+      host.hdr = new HdrFX(renderer, scene, camera, sun)
+      const w = container.clientWidth
+      const h = container.clientHeight
+      if (w > 0 && h > 0) host.hdr.setSize(w, h)
+      resize = true
+    }
+    host.hdr.apply(fx, reflect)
+    // the effect pass maps the tones: the scene itself stays linear
+    renderer.toneMapping = NoToneMapping
+    renderer.toneMappingExposure = fx.exposure
+  } else if (host.pipeline === 'classic') {
+    if (host.hdr) {
+      host.hdr.dispose()
+      host.hdr = null
+    }
+    if (!host.postfx) {
+      host.postfx = new PostFX(renderer, scene, camera)
+      const w = container.clientWidth
+      const h = container.clientHeight
+      if (w > 0 && h > 0) {
+        host.postfx.setSize(w, h, renderer.getPixelRatio())
+        host.postfx.apply(style)
+      }
+      resize = true
+    }
+    const dense = basePixelRatio(container, render) > 1.5
+    host.postfx.setSamples(dense ? Math.min(render.msaa, render.msaaDense) : render.msaa)
+    host.postfx.apply(style)
+    renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
+    renderer.toneMappingExposure = style.exposure
+  } else {
+    if (host.hdr) {
+      host.hdr.dispose()
+      host.hdr = null
+    }
+    if (host.postfx) {
+      host.postfx.dispose()
+      host.postfx = null
+    }
+    renderer.toneMapping = { neutral: NeutralToneMapping, agx: AgXToneMapping, aces: ACESFilmicToneMapping, none: NoToneMapping }[style.toneMapping]
+    renderer.toneMappingExposure = style.exposure
+  }
+  return resize
+}
+
+/** Dynamic resolution: the pixel ratio follows the frame time. */
+export class Resolution {
+  private lastFrameAt = 0
+  private unwatchGpu?: () => void
+  private readonly frameTiming = { cpuTime: 0, gpuTime: 0 }
+  private ratio = 0
+
+  constructor(
+    private renderer: WebGLRenderer,
+    private container: HTMLElement,
+    private cfg: EngineConfig,
+    private governor: FrameGovernor,
+    private gpu: GpuStats,
+  ) {}
+
+  /** The base pixel ratio times the dynamic render scale. True when it changed (render targets are sized again). */
+  update(): boolean {
+    const ratio = basePixelRatio(this.container, this.cfg.render) * this.governor.scale
+    // Resizing reallocates render targets: only when the pixel ratio really changed.
+    if (ratio === this.ratio) return false
+    this.ratio = ratio
+    this.renderer.setPixelRatio(ratio)
+    return true
+  }
+
+  /** Feed the frame time (with separate CPU & GPU measurements) to dynamic resolution BEFORE rendering. */
+  govern(drawn: boolean, lastCpuTime: number): GovernorVerdict {
+    const now = performance.now()
+    const dt = this.lastFrameAt ? (now - this.lastFrameAt) / 1000 : 0
+    this.lastFrameAt = now
+    const d = this.cfg.fx.dynamic
+    const on = d.enabled && drawn
+    // the timer tells a slow GPU from frames the browser holds back (energy saving, a busy page)
+    if (on) this.unwatchGpu ??= this.gpu.watch()
+    else if (this.unwatchGpu) (this.unwatchGpu(), (this.unwatchGpu = undefined))
+    if (!on) return 'none'
+    // a hidden tab and a window behind another get frames rarely: that says nothing about the drawing
+    if (document.hidden || !document.hasFocus()) return ((this.lastFrameAt = 0), 'none')
+    this.frameTiming.cpuTime = lastCpuTime
+    this.frameTiming.gpuTime = this.gpu.supported ? this.gpu.gpuMs / 1000 : 0
+    if (this.gpu.supported && !this.frameTiming.gpuTime) return 'none' // not measured yet
+    return this.governor.update(dt, d, this.frameTiming)
+  }
+
+  private readonly sized = { w: 0, h: 0, ratio: 0, pipe: '' }
+
+  /** Size the canvas and what the pipeline in use draws into to the container. False when nothing changed. */
+  resize(host: PipelineHost, style: EngineConfig['style']): boolean {
+    const w = this.container.clientWidth
+    const h = this.container.clientHeight
+    if (w <= 0 || h <= 0) return false
+    this.update() // the pixel budget depends on the window's size
+    const ratio = this.renderer.getPixelRatio()
+    const s = this.sized
+    if (w === s.w && h === s.h && ratio === s.ratio && host.pipeline === s.pipe) return false
+    s.w = w
+    s.h = h
+    s.ratio = ratio
+    s.pipe = host.pipeline
+    this.renderer.setSize(w, h, false)
+    // Only resize the active post-processing pipeline so unused MSAA half-float FBOs don't waste VRAM
+    if (host.pipeline === 'hdr') host.hdr?.setSize(w, h)
+    else if (host.pipeline === 'classic') {
+      host.postfx?.setSize(w, h, ratio)
+      host.postfx?.apply(style)
+    }
+    return true
+  }
+
+  dispose(): void {
+    this.unwatchGpu?.()
+  }
+}
+
+/** Compile every material of the scene now (in the background where the browser can), for the target the pipeline draws the scene into. */
+export function compileScene(host: PipelineHost, renderer: WebGLRenderer, scene: Scene, camera: IsoCamera['camera']): Promise<void> {
+  const target = renderer.getRenderTarget()
+  if (host.pipeline === 'hdr' && host.hdr) renderer.setRenderTarget(host.hdr.sceneTarget)
+  else if (host.pipeline === 'classic' && host.postfx) renderer.setRenderTarget(host.postfx.sceneTarget)
+  const done = renderer.compileAsync(scene, camera)
+  renderer.setRenderTarget(target)
+  return done.then(
+    () => undefined,
+    (e) => {
+      throw e
+    },
+  )
+}

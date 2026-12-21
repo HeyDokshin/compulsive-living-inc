@@ -51,7 +51,7 @@ export default definePlugin({
     }
     api.onDispose(() => {
       clear()
-      api.render.setFlat(null)
+      api.render.ground.flatten(null)
       if (api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('piers', [])
     })
 
@@ -72,7 +72,7 @@ export default definePlugin({
           cells.push({ x, z, y })
           if (inside === null) flat.add(x + z * w.sizeX)
         }
-      if (inside === null) api.render.setFlat(flat.size ? flat : null)
+      if (inside === null) api.render.ground.flatten(flat.size ? flat : null)
       const places = new Map<Part, Array<{ x: number; y: number; z: number; rotY: number }>>()
       const land = (x: number, z: number, y: number) => w.surfaceY(x, z) === y && w.getBlock(x, y - 1, z) !== DECK
       const obstacles: WaterObstacle[] = []
@@ -101,7 +101,7 @@ export default definePlugin({
         obstacles.push({ x: at.x, z: at.z, radius: Math.hypot(halfW, halfD), low: at.y, high: at.y + layers.length * scale, outline })
       }
       if (inside === null && api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('piers', obstacles)
-      for (const [part, list] of places) group.add(api.render.instanced(`piers:${part}`, list))
+      for (const [part, list] of places) group.add(api.render.models.instanced(`piers:${part}`, list))
     }
 
     /** An island from before the model: its piers' planks give way to the deck, their posts to the sea. */

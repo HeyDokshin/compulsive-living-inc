@@ -52,7 +52,7 @@ function template(id, name) {
   version: '1.0.0',
   author: '',
   description: '',
-  sdk: 1,
+  sdk: 2,
   main: 'main.js', // delete this line (and main.js) for a data-only mod
   dependsOn: ['items'],
 }

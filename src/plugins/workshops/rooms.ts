@@ -124,7 +124,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       const id = s.model
       if (s.prop) {
         if (s.prop === true || !id) continue
-        const piece = api.render.voxelModel(id)
+        const piece = api.render.models.voxel(id)
         piece.position.set(ox + s.prop.x, floor, oz + s.prop.z)
         piece.rotation.y = (s.prop.turn * Math.PI) / 180
         group.add(piece)
@@ -132,7 +132,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       }
       const ref = active === hall && id ? api.registry('items').get(id)?.model : id
       const rigged = s.mentor || s.tool
-      const obj = rigged ? api.render.rigModel(id!) : api.render.voxelModel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
+      const obj = rigged ? api.render.models.rig(id!) : api.render.models.voxel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
       obj.position.set(ox + s.x + 0.5, floor + (rigged ? 0 : 1), oz + s.z + 0.5)
       if (s.tool) {
         // in front of the mentor as they stand at the work end, turned the way they face

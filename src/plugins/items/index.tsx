@@ -500,7 +500,7 @@ export default definePlugin({
       if (shownModel(id) === PARCEL) return 0
       const held = items.get(id)?.held
       const act = e.biped?.action?.name
-      const skinned = api.render.skinned(e.view!) !== null
+      const skinned = api.render.models.skinned(e.view!) !== null
       if (act === 'present') return skinned ? cfg.shownTilt : cfg.shownTiltRig
       if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
       return held?.tilt ?? 0
@@ -547,11 +547,11 @@ export default definePlugin({
           holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
           h.tilt = tiltOf(e, id!)
           holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
-          const obj = api.render.voxelModel(model, { finish, scale, palette: items.get(id!)?.palette })
+          const obj = api.render.models.voxel(model, { finish, scale, palette: items.get(id!)?.palette })
           holder.add(obj)
           // Put the grip in the fist (e.g. a shovel by the top of its handle), whatever grid the model is drawn on.
           const grip = hold?.grip
-          void api.render.modelInfo(model).then((info) => {
+          void api.render.models.info(model).then((info) => {
             if (!info) return
             const place = heldPlace(grip, info, scale)
             obj.scale.setScalar(place.size)
@@ -576,7 +576,7 @@ export default definePlugin({
       const def = items.get(e.item!.id)
       if (!def?.model || def.ground?.lie === false || def.ground?.parcel) return
       const view = e.view!
-      void api.render.modelInfo(def.model).then((info) => {
+      void api.render.models.info(def.model).then((info) => {
         const inner = view.children[0]
         if (!info || !inner) return
         const [sx, sy, sz] = info.size

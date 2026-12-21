@@ -358,7 +358,7 @@ export default definePlugin({
             }
             case 'act': {
               const who = actors[s.act!]
-              if (who && isObj(who) && api.render.skinned(who)?.once(s.anim!)) {
+              if (who && isObj(who) && api.render.models.skinned(who)?.once(s.anim!)) {
                 // a skinned one has moves of its own
               } else if (who && isObj(who)) gestures.set(who, { anim: s.anim!, t: 0, y: 0, tilt: 0 })
               else if (who && !isObj(who) && who.biped) who.biped.action = { name: s.anim as never, t: 0 }

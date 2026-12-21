@@ -58,9 +58,9 @@ export default definePlugin({
 | `biped.action = { name, t: 0 }` | анимация: `swing`, `pickup`, `wave`, `cheer`, `nod`, `sad`, `clap` |
 | `api.commands.register(...)` | команда консоли (`` ` `` / `ё`) |
 | `api.render.add(object3D)` | объект сцены three.js |
-| `api.render.voxelModel(id, { scale?, palette?, shadow? })` / `api.render.instanced(id, places, { palette? })` | модель как объект three.js (`shadow: false` — без своей тени); много неподвижных копий одной модели одним вызовом отрисовки на часть модели (`places`: `{ x, y, z, rotY?, scale? }`), освобождать — `obj.userData.dispose()` |
-| `api.render.setFlat(cells)` | клетки (`x + z * sizeX`), где земля не поднимается под снегом: настилы и прочее, что нарисовано моделью; `null` — таких нет |
-| `api.render.still(things)` | много разных неподвижных вещей (`{ model, x, y, z, rotY?, rotX?, scale? }`) одним объектом: по отрисовке на материал; `userData.dispose()` освобождает |
+| `api.render.models.voxel(id, { scale?, palette?, shadow? })` / `api.render.models.instanced(id, places, { palette? })` | модель как объект three.js (`shadow: false` — без своей тени); много неподвижных копий одной модели одним вызовом отрисовки на часть модели (`places`: `{ x, y, z, rotY?, scale? }`), освобождать — `obj.userData.dispose()` |
+| `api.render.ground.flatten(cells)` | клетки (`x + z * sizeX`), где земля не поднимается под снегом: настилы и прочее, что нарисовано моделью; `null` — таких нет |
+| `api.render.models.still(things)` | много разных неподвижных вещей (`{ model, x, y, z, rotY?, rotX?, scale? }`) одним объектом: по отрисовке на материал; `userData.dispose()` освобождает |
 | `api.world.getBlock / setBlock / isSolid / surfaceY` | воксельный мир; `setBlock` проходит через хук `world:beforeSetBlock` |
 | `api.walk.stand(x, z)` / `floorAt(x, z)` / `path(from, spec)` / `walker(rules)` | ходьба по нарисованной земле: высота, где можно встать (`null` — нельзя) / высота под ногами в точке / путь (`nearest` — хотя бы до ближайшей достижимой клетки) / тело-круг с `move`, `inside`, `rescue` |
 | `api.world.regenerate(seed?)` / `regenerateSoon()` | пересоздать остров |
@@ -68,7 +68,7 @@ export default definePlugin({
 | `api.registry('worldgen').register({ id, order, run(ctx) })` | шаг генерации мира |
 | `api.textures.pattern(name, fn)` | свой процедурный паттерн текстур |
 | `api.render.camera.shot` + `camera.cut(true, seconds)` | кинокадр поверх обычного вида: `target`, `zoom`, `pitch`, `yaw`, `clip` (срезать всё ближе к камере); `cut(false)` — обратно |
-| `api.render.pixelsPerBlock` / `api.render.eachFace(fn)` | детализация по зуму; нарисованные лица круглых ригов (`slot.picture(texture)`) |
+| `api.render.pixelsPerBlock` / `api.render.models.eachFace(fn)` | детализация по зуму; нарисованные лица круглых ригов (`slot.picture(texture)`) |
 | `api.ui.cinema.value = true` | HUD уходит на время сцены |
 | `ui.Quiet watch={значение}` / `api.ui.peek` | «тихая» часть HUD: видна несколько секунд после изменения и пока HUD «подглядывают» (телефон) |
 | `api.ui.window({ …, bare: true })` / `api.ui.hasWindow(id)` | окно без рамки (рисует себя само) / есть ли такое окно |
@@ -89,13 +89,13 @@ export default definePlugin({
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |
 | слот `menu` | кнопка в Esc-меню (`api.ui.slot('menu', …)`) |
-| `api.render.offset(entity, x, y, z, roll?)` / `offset(entity, null)` | нарисовать сущность в стороне от её места (падающий фрукт) и вернуть обратно: только картинка, подбор и сейв — по настоящей клетке |
-| `api.render.setWind(strength)` | как сильно качаются растения (1 — лёгкий ветерок) |
-| `api.render.setCover({ snow?, ice?, litter?, litterColors?, stars?, wet?, rain?, frost?, clouds?, overcast?, mist? })` | что лежит на острове (0…1): снег на всём, что смотрит вверх, лёд от берегов, листья или лепестки двух цветов; звёзды в воде; мокрая земля с лужами, дождь по ним, иней; пасмурность (приглушает цвета); туман у земли, вдали гуще — рисует проход дымки, если он есть (`api.render.drawsMist`), иначе плагин рисует свой |
-| `api.render.puddleAt(x, z)` | сколько воды стоит в этой точке ровной земли (0…1; под снегом — 0) |
+| `api.render.views.offset(entity, x, y, z, roll?)` / `offset(entity, null)` | нарисовать сущность в стороне от её места (падающий фрукт) и вернуть обратно: только картинка, подбор и сейв — по настоящей клетке |
+| `api.render.weather.wind(strength)` | как сильно качаются растения (1 — лёгкий ветерок) |
+| `api.render.weather.set({ snow?, ice?, litter?, litterColors?, stars?, wet?, rain?, frost?, clouds?, overcast?, mist? })` | что лежит на острове (0…1): снег на всём, что смотрит вверх, лёд от берегов, листья или лепестки двух цветов; звёзды в воде; мокрая земля с лужами, дождь по ним, иней; пасмурность (приглушает цвета); туман у земли, вдали гуще — рисует проход дымки, если он есть (`api.render.weather.drawsMist`), иначе плагин рисует свой |
+| `api.render.ground.puddleAt(x, z)` | сколько воды стоит в этой точке ровной земли (0…1; под снегом — 0) |
 | `api.session` | имя острова и игрока (`name`, `player`), `rename(...)`; событие `session:created` — новый остров показан, пора создавать персонажа |
 | `api.save.hasData` | в сейве есть данные этого плагина (нет — новый остров или плагин появился позже: пора засеять) |
-| `api.render.refreshView(entity)` / `api.render.setZoom(z)` | пересобрать модель сущности после смены `model` / плавный зум |
+| `api.render.views.refresh(entity)` / `api.render.setZoom(z)` | пересобрать модель сущности после смены `model` / плавный зум |
 | события `ui:opened` / `ui:closed` | окно открыто или закрыто |
 | `api.world.pick(clientX, clientY)` / `api.input.pointer` | клетка под мышью (с учётом изгиба мира) |
 | `api.world.pickThing(clientX, clientY, within, wants)` | предмет или житель, нарисованный под мышью ближе `within` (это `t` из `pick`), из тех, кому `wants` говорит «да»; в ответе — клетка, к которой идти |
@@ -112,9 +112,9 @@ export default definePlugin({
 | сервис `economy:wallet` | колокольчики: `bells` (сигнал), `add(n)`, `spend(n)` |
 | сервис `economy:market` | цены дня: `demand(category)`, `sellPrice(item)`; категории — реестр `economy:market` (тег, размах колебаний) |
 | `ui.Dialogue` / `ui.Choices` / `voiceBlip(api, pitch)` | персонаж говорит: текст печатается, «голос», варианты ответа (`even` — ни один ответ не выделен: для выбора, где подсказывать нельзя) |
-| `api.render.setModel(entity, model)` | выдать или сменить модель сущности (не присваивайте `e.model` новой сущности напрямую — её не нарисуют) |
-| `api.render.rigModel(id, { skin? })` / `api.render.shake(amplitude, seconds)` | риг как объект three.js (части — дочерние группы по имени, их можно вращать); со `skin` — скиннед-персонаж, если он есть: тогда `skinned(obj)` и каждый кадр `update(dt)`, в конце `dispose()` (пример — `shop/keeper.ts`) / лёгкая тряска камеры |
-| `api.render.skinned(view)` | анимации скиннед-персонажа (`skin` у модели): `gait(speed)` — стойка / ходьба / бег по скорости, `loop(name, rate?)`, `once(name)` — роль из `skinned.clips`, имя клипа или движение из `skinned.moves`, `seconds(name)` — длительность, `hit(name)` — миг срабатывания, `has`, `names`; null для других видов |
+| `api.render.views.setModel(entity, model)` | выдать или сменить модель сущности (не присваивайте `e.model` новой сущности напрямую — её не нарисуют) |
+| `api.render.models.rig(id, { skin? })` / `api.render.shake(amplitude, seconds)` | риг как объект three.js (части — дочерние группы по имени, их можно вращать); со `skin` — скиннед-персонаж, если он есть: тогда `skinned(obj)` и каждый кадр `update(dt)`, в конце `dispose()` (пример — `shop/keeper.ts`) / лёгкая тряска камеры |
+| `api.render.models.skinned(view)` | анимации скиннед-персонажа (`skin` у модели): `gait(speed)` — стойка / ходьба / бег по скорости, `loop(name, rate?)`, `once(name)` — роль из `skinned.clips`, имя клипа или движение из `skinned.moves`, `seconds(name)` — длительность, `hit(name)` — миг срабатывания, `has`, `names`; null для других видов |
 | `api.onDispose(fn)` | своя очистка |
 
 **Всё, что зарегистрировано через `api`, удаляется автоматически**, когда плагин выгружается или перезагружается. Поэтому при сохранении файла плагин перезапускается вместе с зависимыми от него, а мир продолжает работать.
@@ -308,7 +308,7 @@ api.save.register({
 - **Рецепты** — реестр `crafting:recipes`: `piece` (поделка, цвет выбирают при крафте) или `item`, `ingredients` (`item` или `tag`), `learned: start | card`. Для `card` создаётся открытка `crafting:card_<имя>`. Верстак — поделка `decor:workbench`; на новом острове его даёт урок `crafting:lesson` (сцена в `content/crafting/scenes.scripts.json5`, рецепт урока — `lessonRecipe` в конфиге) после знакомства — один раз, `time.claim`. `learned: shared` — рецептом делятся (открытки нет, учит сервис `crafting:book.learn`).
 - **Лавка** — реестр `shop:shelves`: полка берёт товары по тегу или списку, `exclude` — тег того, что не продаётся, `count` в день, `stock` на день, `markup`, `levels` — сколько показывать на каждом из 5 уровней лавки (0 — всё, −1 — ещё нет). Улучшения — `shop:levels` (`level`, `bells`, `items`), у Тоши «Расширить лавку». Каждую покупку Тоша сначала называет и спрашивает (`shop.ask`), первый вход за день начинается с новинок; внутри она ходит за игроком (`levels.ts`: `followSpot`). Реплики Тоши — `shop:dialogue`.
 - **Товар на прилавке** — реестр `shop:display` (`content/shop/shop.display.json5`): первое по `order` правило, подходящее по тегу (или `flat`), решает, как показать вещь: `as: thing` (её модель, вписанная в `size`), `packets` (пакетики с картинкой того, что вырастет, — поле `pictures` у предмета), `roll` (обои с рулона), `board` (образец пола или дорожки; материал дорожки — `look` в `landscaping:paths`). `stand` — подставка. Цена — на грифельной табличке рядом.
-- **Убранство лавки** — реестр `shop:dressing` (`content/shop/shop.dressing.json5`): `model`, `wall` (`north | south | west | east` — прячется вместе со срезанной стеной), `at` — места от угла комнаты, `palette`, `lamp` (светит), `flat` (лежит на полу). Только вид: не продаётся и не мешает ходить, рисуется одним куском на стену (`api.render.still`). На прилавках и острове стоит только товар. Планировка — чистый модуль `plugins/shop/layout.ts`; `tests/plugins/shop/shop.test.ts` следит, чтобы убранство не задевало товар и проход. Итоги — `docs/audits/19-shop-interior-slice.md`.
+- **Убранство лавки** — реестр `shop:dressing` (`content/shop/shop.dressing.json5`): `model`, `wall` (`north | south | west | east` — прячется вместе со срезанной стеной), `at` — места от угла комнаты, `palette`, `lamp` (светит), `flat` (лежит на полу). Только вид: не продаётся и не мешает ходить, рисуется одним куском на стену (`api.render.models.still`). На прилавках и острове стоит только товар. Планировка — чистый модуль `plugins/shop/layout.ts`; `tests/plugins/shop/shop.test.ts` следит, чтобы убранство не задевало товар и проход. Итоги — `docs/audits/19-shop-interior-slice.md`.
 - Модели: `python3 tools/models/decor.py` (поделки), `tools/models/shop.py` (лавка, Тоша, открытка, краска, наживка; зовёт `market.py` — убранство лавки и подставки под товар), `tools/models/economy.py` (ящик).
 - **Слои поделок**: `layer: floor | rug | top | wall`, у столов `surface` (высота столешницы), `indoor` — только дома. Правила — чистый модуль `plugins/decor/layers.ts`.
 - **Дом** — реестры `house:levels` (модель, размер комнаты, `attic` — мансарда, `basement: { w, d, cost }` — подвал, который можно выкопать, кредит) и `house:finishes` (обои и полы → блоки). Комнаты лежат одна над другой: `house:attic`, `house:home`, `house:basement`, у каждой свои обои и пол. Подвал — отдельная постройка у почтового ящика: один кредит и одна стройка за раз, порядок с мансардой любой.

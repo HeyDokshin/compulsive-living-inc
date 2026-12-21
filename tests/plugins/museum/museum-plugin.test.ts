@@ -50,7 +50,7 @@ function withMuseum() {
     placement: { find: (near: { x: number; z: number }) => ({ x: near.x, z: near.z, y: 5 }), clear: () => {} },
     commands: { register: () => {} },
     render: new Proxy(
-      { three: THREE, add: <T extends THREE.Object3D>(o: T) => (scene.add(o), o), stylize: <T>(m: T) => m, modelInfo: () => Promise.resolve(null) },
+      { three: THREE, add: <T extends THREE.Object3D>(o: T) => (scene.add(o), o), stylize: <T>(m: T) => m, models: { info: () => Promise.resolve(null) } },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },
     ),
     ui: new Proxy({ window: (w: { id: string }) => void (windows[w.id] = w as never) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),

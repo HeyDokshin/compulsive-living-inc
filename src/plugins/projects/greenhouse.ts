@@ -144,7 +144,7 @@ function makeHouse(api: PluginApi) {
         for (const dz of [-0.5, 0, 0.5]) {
           const px = x + m[12] + dx * m[0],
             pz = z + m[14] + dz * m[10]
-          lift = Math.max(lift, api.render.groundLift(px, pz) - api.render.snowDepth(px, pz))
+          lift = Math.max(lift, api.render.ground.lift(px, pz) - api.render.ground.snowDepth(px, pz))
         }
       m[13] += lift
       foundation.setMatrixAt(i, adjusted)

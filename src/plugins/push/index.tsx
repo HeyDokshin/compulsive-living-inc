@@ -87,7 +87,7 @@ export default definePlugin({
       const p = push
       if (!p) return
       push = null
-      for (const e of p.moved) api.render.offset(e, null)
+      for (const e of p.moved) api.render.views.offset(e, null)
       if (p.who.biped) {
         p.who.biped.speed = 0
         p.who.biped.grip = null
@@ -200,7 +200,7 @@ export default definePlugin({
           // (gone back, its place is behind what is shown, not ahead of it)
           else back = way * cfg.step * (p.slide.back ? p.slide.at : p.slide.at - 1)
         }
-        for (const e of p.moved) api.render.offset(e, back || p.way ? back * p.dx : null, 0, back * p.dz)
+        for (const e of p.moved) api.render.views.offset(e, back || p.way ? back * p.dx : null, 0, back * p.dz)
         place(p, at, to, near, back)
         if (p.who.biped) {
           p.who.biped.speed = p.way ? cfg.legs : 0

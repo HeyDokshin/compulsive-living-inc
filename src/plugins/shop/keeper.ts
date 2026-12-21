@@ -24,8 +24,8 @@ export interface KeeperLook {
 const PUT = 0.6
 
 export function makeKeeper(api: PluginApi, look: KeeperLook): Keeper {
-  const obj = api.render.rigModel('shop:keeper', { skin: look.skin })
-  const moves = api.render.skinned(obj)
+  const obj = api.render.models.rig('shop:keeper', { skin: look.skin })
+  const moves = api.render.models.skinned(obj)
   if (!moves) obj.scale.setScalar(look.rigScale)
   let x = NaN
   let z = NaN

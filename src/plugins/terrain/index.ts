@@ -208,12 +208,12 @@ export default definePlugin({
         groundAt: (x, z) => ground[x + z * sx]!,
         obstacles: [...geometry.values()].flat(),
       })
-      api.render.setWaterCharacter(map)
+      api.render.water.setCharacter(map)
     }
     api.events.on('world:generated', () => {
       geometry.clear()
       map = null
-      api.render.setWaterCharacter(null)
+      api.render.water.setCharacter(null)
       touch()
     })
     api.events.on('session:started', ({ loaded }) => {
@@ -258,7 +258,7 @@ export default definePlugin({
         waterKinds()
       },
     })
-    api.onDispose(() => api.render.setWaterCharacter(null))
+    api.onDispose(() => api.render.water.setCharacter(null))
 
     api.commands.register({
       name: 'island',

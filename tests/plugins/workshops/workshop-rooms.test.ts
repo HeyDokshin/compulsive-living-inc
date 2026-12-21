@@ -74,14 +74,16 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
         draw.add(obj)
         return obj
       },
-      voxelModel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
-      rigModel: (name: string) => {
-        const rig = Object.assign(new THREE.Group(), { name })
-        const inner = new THREE.Group()
-        inner.scale.setScalar(0.0625)
-        rig.add(inner)
-        for (const part of ['body', 'head', 'armL', 'armR', 'work', 'beam']) inner.add(Object.assign(new THREE.Group(), { name: part }))
-        return rig
+      models: {
+        voxel: (name: string, opts: object) => Object.assign(new THREE.Group(), { name, userData: opts }),
+        rig: (name: string) => {
+          const rig = Object.assign(new THREE.Group(), { name })
+          const inner = new THREE.Group()
+          inner.scale.setScalar(0.0625)
+          rig.add(inner)
+          for (const part of ['body', 'head', 'armL', 'armR', 'work', 'beam']) inner.add(Object.assign(new THREE.Group(), { name: part }))
+          return rig
+        },
       },
     },
   })

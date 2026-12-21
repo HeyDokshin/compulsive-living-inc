@@ -144,7 +144,7 @@ export function setupShopRoom(
     undress()
     dressedFor = opts.shop.level()
     const p = plan()
-    type Things = Parameters<PluginApi['render']['still']>[0][number][]
+    type Things = Parameters<PluginApi['render']['models']['still']>[0][number][]
     const by = new Map<WallSide | undefined, Things>()
     for (const def of dressingAt(opts.dressing.all(), dressedFor)) {
       const wall = def.stays ? undefined : def.wall
@@ -157,7 +157,7 @@ export function setupShopRoom(
         if (def.lamp) lanterns.push({ wall, x: thing.x, y: thing.y + 0.2, z: thing.z })
       }
     }
-    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.still(things)) })
+    for (const [wall, things] of by) dressed.push({ wall, obj: api.render.add(api.render.models.still(things)) })
     layLight()
   }
   // the light painted on the floor and the tops: it brightens what is under it, so the wood keeps its grain
@@ -183,7 +183,7 @@ export function setupShopRoom(
   }
   const layLight = () => {
     noLight()
-    lightFor = api.render.lampLights
+    lightFor = api.render.lights.max
     const p = plan()
     const [r, k] = opts.pools.lantern
     const under: Pool[] = lightFor > 0 ? [] : lanterns.map((l) => [l.x - p.x0, l.z - p.z0, r, k])
@@ -216,17 +216,17 @@ export function setupShopRoom(
     const cam = api.render.camera
     const yaw = cam.shotWeight > 0 ? cam.viewYaw : cam.targetYaw
     for (const d of dressed) d.obj.visible = !d.wall || !wallIsCut(d.wall, yaw)
-    if (lightFor !== api.render.lampLights) layLight()
+    if (lightFor !== api.render.lights.max) layLight()
     if (light) {
       const shine = eveningAt(api.time.hour, opts.pools.from, opts.pools.full) * opts.pools.strength
       light.mesh.visible = shine > 0.005
       light.mat.color.set(opts.lamps.color).multiplyScalar(shine)
     }
-    if (!api.render.lampLights) return
+    if (!api.render.lights.max) return
     const { day, night, reach, color } = opts.lamps
     const dark = (1 + Math.cos((api.time.hour / 24) * Math.PI * 2)) / 2
     lampColor.set(color)
-    for (const l of lanterns) if (!l.wall || !wallIsCut(l.wall, yaw)) api.render.lamp(l.x, l.y, l.z, lampColor, day + (night - day) * dark, reach)
+    for (const l of lanterns) if (!l.wall || !wallIsCut(l.wall, yaw)) api.render.lights.add(l.x, l.y, l.z, lampColor, day + (night - day) * dark, reach)
   }
 
   // --- the goods on display ------------------------------------------------------------------------

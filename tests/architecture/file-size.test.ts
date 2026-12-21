@@ -15,12 +15,7 @@ const STEP = 50
  */
 const KNOWN: Record<string, number> = {
   'src/engine/Game.ts': 650,
-  'src/engine/materials/generate.ts': 650,
-  'src/engine/models/ModelLibrary.ts': 1150,
-  'src/engine/models/SkinnedLibrary.ts': 800,
-  'src/engine/render/Renderer.ts': 1600,
   'src/engine/ui/UiHost.tsx': 750,
-  'src/engine/world/land/landMesher.ts': 850,
   'src/plugins/bugs/index.ts': 750,
   'src/plugins/decor/index.ts': 950,
   'src/plugins/expeditions/index.tsx': 900,
@@ -28,19 +23,14 @@ const KNOWN: Record<string, number> = {
   'src/plugins/house/index.tsx': 1050,
   'src/plugins/items/index.tsx': 850,
   'src/plugins/lighthouse/index.tsx': 700,
-  'src/plugins/meadow/index.ts': 1250,
   'src/plugins/museum/interior.ts': 700,
   'src/plugins/nature/index.ts': 900,
-  'src/plugins/onboarding/index.tsx': 1250,
   'src/plugins/player/index.tsx': 1050,
   'src/plugins/projects/index.tsx': 700,
   'src/plugins/rooms/index.ts': 1050,
   'src/plugins/scenes/index.tsx': 700,
   'src/plugins/stories/index.tsx': 1000,
-  'src/plugins/terrain/gen.ts': 1400,
-  'src/plugins/villagers/index.tsx': 1600,
   'src/plugins/wardrobe/index.tsx': 650,
-  'src/plugins/weather/index.tsx': 1100,
 }
 
 describe('file size', () => {

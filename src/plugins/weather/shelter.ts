@@ -1,6 +1,6 @@
 /**
  * Where crowns keep the rain off the ground and the sun off the damp: one byte per island column
- * (x + z · sizeX, 0 = open … 255 = right under a crown), drawn by the ground (`render.setShelter`).
+ * (x + z · sizeX, 0 = open … 255 = right under a crown), drawn by the ground (`render.ground.mask('shelter', …)`).
  * Pure, tested in tests/plugins/weather/weather-shelter.test.ts.
  */
 
