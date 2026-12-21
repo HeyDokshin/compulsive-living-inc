@@ -8,6 +8,9 @@ import { ChunkRenderer, pickNearestChunks, waitForTerrain } from '../../../src/e
 import { MesherStalled } from '../../../src/engine/world/mesher/MesherPool'
 import { FrameGovernor, type GovernorSettings } from '../../../src/engine/render/frameGovernor'
 import { clampPhotoShot, PHOTO_FILTERS } from '../../../src/plugins/hud/photo'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const GOV: GovernorSettings = {
   targetFps: 60,
@@ -276,7 +279,7 @@ it('rejects old terrain jobs after a same-size island switch and keeps the groun
     stats: () => ({ workers: 2 }),
     mesh: () => new Promise((resolve) => finish.push(() => resolve({ opaque: empty, transparent: empty }))),
   }
-  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  const chunks = new ChunkRenderer(uniforms, world, { texture: null } as never, pool as never)
   chunks.update()
   world.reset(2, 1, 8)
   chunks.reset()
@@ -310,7 +313,7 @@ it('waits only for the visible terrain and bounds failures until an explicit ret
       return { opaque: empty, transparent: empty }
     },
   }
-  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  const chunks = new ChunkRenderer(uniforms, world, { texture: null } as never, pool as never)
   chunks.inView = (x) => x < 16
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
@@ -347,7 +350,7 @@ it('meshes again after a slow worker is replaced, without counting it against th
       return { opaque: empty, transparent: empty }
     },
   }
-  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  const chunks = new ChunkRenderer(uniforms, world, { texture: null } as never, pool as never)
   const error = vi.spyOn(console, 'error').mockImplementation(() => {})
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   try {

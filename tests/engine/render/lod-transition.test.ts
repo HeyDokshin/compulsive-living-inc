@@ -5,6 +5,9 @@ import { ModelBatches } from '../../../src/engine/render/Batches'
 import { ModelSchema } from '../../../src/engine/types'
 import type { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 describe('tree LOD transitions', () => {
   it('uses seconds, reverses continuously and snaps on cuts or re-entry', () => {
@@ -33,7 +36,7 @@ describe('tree LOD transitions', () => {
         cb(rich, 1, 'oak', mat, { geo: coarse, key: 'oak-lod' })
       },
     }
-    const b = new ModelBatches(scene, mock as ModelLibrary)
+    const b = new ModelBatches(uniforms, scene, mock as ModelLibrary)
     const spec = ModelSchema.parse({ shape: 'voxel', ref: 'test:oak', instanced: true })
     function draw(t: number) {
       b.begin()
@@ -85,7 +88,7 @@ describe('tree LOD transitions', () => {
         cb(rich, 1, 'detail', mat, { geo: coarse, key: 'proxy' })
       },
     }
-    const batches = new ModelBatches(scene, mock as ModelLibrary)
+    const batches = new ModelBatches(uniforms, scene, mock as ModelLibrary)
     batches.begin()
     batches.place(ModelSchema.parse({ shape: 'voxel', ref: 'test:detail' }), 0, 0, 0, 0, undefined, true, 0.5)
     batches.end()

@@ -1,17 +1,18 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { CanvasTexture, LinearFilter, SRGBColorSpace, type Texture } from 'three'
 import type { MaterialService } from '../materials/MaterialService'
 import type { BlockAtlas } from './BlockAtlas'
 import { TILE, type TextureDef } from './textures'
 
 /** Shared by the block materials: the detail atlas and the one it fades over (crossfades). */
-export const detailUniforms = {
+export const createDetailUniforms = () => ({
   uDetail: { value: null as Texture | null },
   uDetailW: { value: 0 },
   uDetailRes: { value: TILE },
   uDetailPrev: { value: null as Texture | null },
   uDetailPrevW: { value: 0 },
   uDetailPrevRes: { value: TILE },
-}
+})
 
 export interface DetailSettings {
   /** Texels per screen pixel to aim for (1 = one texel per pixel). */
@@ -47,6 +48,7 @@ export class AtlasDetail {
   private hasMaterials = false
 
   constructor(
+    private uniforms: SceneUniforms,
     private atlas: BlockAtlas,
     private materials: MaterialService,
     private textures: (id: string) => TextureDef | undefined,
@@ -58,7 +60,7 @@ export class AtlasDetail {
     for (const t of this.levels.values()) t?.dispose()
     this.levels.clear()
     this.hasMaterials = this.atlas.plan.tiles.some((id) => !!this.textures(id)?.material)
-    const u = detailUniforms
+    const u = this.uniforms.detail
     u.uDetail.value = u.uDetailPrev.value = null
     u.uDetailW.value = u.uDetailPrevW.value = 0
     this.shown = TILE
@@ -71,7 +73,7 @@ export class AtlasDetail {
 
   /** Every frame: pick the level for the zoom and keep crossfades moving. */
   update(pixelsPerBlock: number, s: DetailSettings, dt: number): void {
-    const u = detailUniforms
+    const u = this.uniforms.detail
     const want = this.hasMaterials ? nextDetailLevel(this.target, pixelsPerBlock, s) : TILE
     if (want !== this.target) {
       this.target = want

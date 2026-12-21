@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   BasicShadowMap,
   Color,
@@ -26,15 +27,13 @@ import {
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
-import { gloomLights, glowUniforms, lightsOn } from './glow'
+import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { HdrFX } from './HdrFX'
 import { LAMP_STRIDE, LampList } from './lamps'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
-import { styleUniforms } from './style'
-import { MAX_LAMPS, weatherUniforms } from './surfaceWeather'
-import { terrainUniforms } from './terrainMaterial'
+import { MAX_LAMPS } from './surfaceWeather'
 import { shadowHalf, type CullView } from './ViewCull'
 
 /** Soft shadows (PCSS) live in the plain shadow branch: patched in once when SceneLighting initializes. */
@@ -130,6 +129,7 @@ export class SceneLighting {
   private readonly pcssAvailable: boolean
 
   constructor(
+    private uniforms: SceneUniforms,
     private scene: Scene,
     private renderer: WebGLRenderer,
     private cfg: EngineConfig,
@@ -212,7 +212,7 @@ export class SceneLighting {
       this.skyColor[0] = st.background.r
       this.skyColor[1] = st.background.g
       this.skyColor[2] = st.background.b
-      puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, terrainUniforms.uPuddleSky.value)
+      puddleSky(this.skyColor, gloom, this.cfg.render.terrain.puddleDim, this.uniforms.terrain.uPuddleSky.value)
       this.skyLight(st, ctx)
     } else {
       if (this.cfg.fx.haze.volume) ctx.hdr?.setSunShafts(0, 0, 0, 1, 0, 0, 0)
@@ -224,7 +224,7 @@ export class SceneLighting {
     this.placeSun(dir, ctx.cull, ctx.target)
     // windows and lamps: lit in the evening outside, always in a room
     const g = this.cfg.render.glow
-    glowUniforms.uGlow.value =
+    this.uniforms.glow.uGlow.value =
       (!this.outdoors ? g.indoor : Math.max(lightsOn(light.time, g.on, g.off, g.fade, g.late), gloomLights(gloom, g.gloomFrom, g.gloomFull) * g.gloomy)) *
       g.intensity
   }
@@ -250,11 +250,11 @@ export class SceneLighting {
     const d = this.lamps.data
     // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
     const lit = outdoors ? n : 0
-    weatherUniforms.uLampCount.value = lit
+    this.uniforms.weather.uLampCount.value = lit
     for (let i = 0; i < lit; i++) {
       const o = this.lampPick[i]! * LAMP_STRIDE
-      const at = weatherUniforms.uLampAt.value
-      const color = weatherUniforms.uLampColor.value
+      const at = this.uniforms.weather.uLampAt.value
+      const color = this.uniforms.weather.uLampColor.value
       const k = d[o + 6]! * c.outdoors
       at[i * 4] = d[o]!
       at[i * 4 + 1] = d[o + 1]!
@@ -387,7 +387,7 @@ export class SceneLighting {
     const camUp = this.tmpVec2.set(0, 1, 0).applyQuaternion(ctx.cameraQuat)
     const sdx = st.dir[0] * camRight.x + st.dir[1] * camRight.y + st.dir[2] * camRight.z
     const sdy = st.dir[0] * camUp.x + st.dir[1] * camUp.y + st.dir[2] * camUp.z
-    ctx.hdr?.setSunShafts(st.sun.r, st.sun.g, st.sun.b, sdx || 0.7, sdy || 0.7, shaftStrength, styleUniforms.uTime.value)
+    ctx.hdr?.setSunShafts(st.sun.r, st.sun.g, st.sun.b, sdx || 0.7, sdy || 0.7, shaftStrength, this.uniforms.style.uTime.value)
   }
 
   private skyReflection(l: SkyLook, wm: MeshStandardMaterial): void {

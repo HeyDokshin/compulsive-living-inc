@@ -163,7 +163,7 @@ export function snowBuries(x: number, z: number, s: SnowLook): boolean {
 }
 
 /** Shared snow uniforms (plain objects, no three.js) so terrain and foliage shaders agree on every drift. */
-export const snowUniforms = {
+export const createSnowUniforms = () => ({
   uSnow: { value: 0 },
   uSnowDepth: { value: 0.3 },
   uSnowEdge: { value: 0.048 },
@@ -172,7 +172,7 @@ export const snowUniforms = {
   uSnowGoneOn: { value: 0 },
   uSnowGoneOrigin: { value: [0, 0] as [number, number] },
   uSnowGoneSize: { value: [1, 1] as [number, number] },
-  /** How much thinner it lies on trails (0…1; where they are: wearUniforms). */
+  /** How much thinner it lies on trails (0…1; where they are: `wear.ts`). */
   uSnowTrail: { value: 0 },
   /** Ground that crowns and walls shelter: one byte per island column (see `Renderer.setShelter`), off when 0; and how much thinner the snow lies there (0…1). */
   uShelterMap: { value: null as unknown },
@@ -180,7 +180,7 @@ export const snowUniforms = {
   uShelterOrigin: { value: [0, 0] as [number, number] },
   uShelterSize: { value: [1, 1] as [number, number] },
   uSnowShelter: { value: 0 },
-}
+})
 
 /** GLSL mirror of `hash12` / `noise2` / `patch` / `snowDrift` / `snowSlab`, shared by terrain and foliage shaders. */
 export const SNOW_NOISE_GLSL = `

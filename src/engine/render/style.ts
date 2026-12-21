@@ -1,11 +1,11 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
 import { Vector2, Vector3, type Material } from 'three'
-import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
-import { PUDDLE_GLSL, puddleUniforms } from './puddles'
-import { SINK, SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
+import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS } from './gi/giShader'
+import { PUDDLE_GLSL } from './puddles'
+import { SINK, SNOW_NOISE_GLSL } from './snowCover'
 import { withWeather } from './surfaceWeather'
-import { wearUniforms } from './wear'
 import { gustWave, WIND_DELAY, WIND_GLSL } from './wind'
 
 /**
@@ -13,7 +13,7 @@ import { gustWave, WIND_DELAY, WIND_GLSL } from './wind'
  * - uCurve: "rolling world" — the ground bends away from the camera focus, like a small planet
  * - uTime: drives water ripples and swaying plants
  */
-export const styleUniforms = {
+export const createStyleUniforms = () => ({
   uTime: { value: 0 },
   uCurve: { value: 0 },
   uCurveCenter: { value: new Vector3() },
@@ -26,7 +26,7 @@ export const styleUniforms = {
   uFoliageLight: { value: 0 },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
-}
+})
 
 export interface StyleOptions {
   /** Moving light on a submerged Lambert mesh, or weather on a translucent water mark. */
@@ -80,7 +80,7 @@ const ROOTED = `
  * Chains with an existing `onBeforeCompile`. Shadows stay computed on the unbent world, which keeps
  * them glued to the surfaces they fall on.
  */
-export function stylize<T extends Material>(material: T, opts: StyleOptions = {}): T {
+export function stylize<T extends Material>(uniforms: SceneUniforms, material: T, opts: StyleOptions = {}): T {
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   const sway = opts.sway ?? 0
@@ -89,9 +89,9 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
     if (material.userData.microBevel) addMicroBevel(shader)
-    Object.assign(shader.uniforms, styleUniforms)
-    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms, wearUniforms)
-    if (rooted) Object.assign(shader.uniforms, puddleUniforms)
+    Object.assign(shader.uniforms, uniforms.style)
+    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, uniforms.snow, uniforms.wear)
+    if (rooted) Object.assign(shader.uniforms, uniforms.puddle)
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
       '#include <common>\n' + DECLS + (hideUnderSnow || rooted ? SNOW_NOISE_GLSL : '') + (rooted ? PUDDLE_GLSL + ROOTED_DECLS : ''),
@@ -148,7 +148,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
     )
     // lit materials take the island's bounced light (see gi/IrradianceVolume)
     if (shader.fragmentShader.includes('#include <lights_fragment_begin>') && shader.vertexShader.includes('#include <project_vertex>')) {
-      Object.assign(shader.uniforms, giUniforms)
+      Object.assign(shader.uniforms, uniforms.gi)
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\n' + GI_VERTEX_DECLS)
         .replace('#include <project_vertex>', '#include <project_vertex>\n' + GI_VERTEX)
@@ -157,7 +157,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
         .replace('#include <lights_fragment_begin>', () => GI_FRAGMENT)
     }
     if (opts.waterEffect) {
-      applyWaterLight(shader, opts.waterEffect)
+      applyWaterLight(uniforms, shader, opts.waterEffect)
     }
     if (opts.flowUv) {
       shader.fragmentShader = shader.fragmentShader
@@ -168,5 +168,5 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   material.customProgramCacheKey = () =>
     `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
-  return opts.weather ? withWeather(material) : material
+  return opts.weather ? withWeather(uniforms, material) : material
 }

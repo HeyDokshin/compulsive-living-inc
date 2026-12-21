@@ -1,3 +1,4 @@
+import { createSceneUniforms } from './render/SceneUniforms'
 import JSON5 from 'json5'
 import { NOTICES_VERSION } from './ui/notices'
 import type { ZodType } from 'zod'
@@ -181,22 +182,22 @@ export class Game {
     this.content = new ContentLoader(this.registries)
     this.world = new WorldService(this.worldConfig, this.blocks, this.worldgen, this.events, this.hooks)
     this.loop = new GameLoop(this.scheduler, { tickRate: this.engineConfig.loop.tickRate, onTickEnd: () => this.input.endTick() })
-    this.modelLibrary = new ModelLibrary(this.models, this.rigs)
-    this.renderer = new Renderer(container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
+    this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
-    this.terrainDetail = new TerrainDetail(this.materials)
+    this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
-    this.renderer.detail = new AtlasDetail(this.renderer.atlas, this.materials, (id) => this.textures.get(id))
+    this.renderer.detail = new AtlasDetail(this.renderer.uniforms, this.renderer.atlas, this.materials, (id) => this.textures.get(id))
     this.camera = new CameraController(this.renderer.iso, this.engineConfig.camera, this.input, this.entities, this.world)
     this.interactions = new Interactions(this.interactionDefs, this.items, this.blocks, this.hooks, this.events)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
-    this.iconRenderer = new IconRenderer(this.renderer.renderer, this.modelLibrary)
+    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
     this.icons.render = (id, palette, style) => this.iconRenderer.draw(id, palette, style)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
-    this.particles = new Particles(this.renderer.scene, this.particleDefs)
+    this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
       isBuiltIn: (id) => this.builtIn.has(id),
       sdk: this.sdk,

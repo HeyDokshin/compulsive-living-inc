@@ -8,13 +8,13 @@
 import { noise2, patch } from './snowCover'
 
 /** Shared puddle uniforms (plain objects): how wet the ground is (0…1) and how far puddles spread at 1. */
-export const puddleUniforms = {
+export const createPuddleUniforms = () => ({
   uWetness: { value: 0 },
   /** The same for sand that drinks the rain (it dries first) and for ground the sky can't see (last): only how dark and shiny the ground is, puddles go by `uWetness`. */
   uWetOpen: { value: 0 },
   uWetShade: { value: 0 },
   uPuddles: { value: 0.26 },
-}
+})
 
 /** Width of a puddle's rim in the field's units (from dry ground to standing water). */
 const RIM = 0.03

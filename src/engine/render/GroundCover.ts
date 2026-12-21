@@ -2,13 +2,13 @@
  * What lies on the island's ground and is drawn by its shader: worn paths, snow (how deep, where it
  * was shovelled, where crowns shelter it) and puddles. The maps come from plugins (`render.setWear`…).
  */
+import type { SceneUniforms } from './SceneUniforms'
 import { Color, DataTexture, LinearFilter, RedFormat } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
 import type { ChunkRenderer } from './ChunkRenderer'
 import { puddleAt } from './puddles'
-import { snowBuries, snowLift, snowUniforms, type SnowLook } from './snowCover'
-import { terrainUniforms } from './terrainMaterial'
+import { snowBuries, snowLift, type SnowLook } from './snowCover'
 
 export interface CoverMap {
   sizeX: number
@@ -51,8 +51,8 @@ export class GroundCover {
   /** Goes up when the snow lies differently than it did (more of it, less, or shovelled). */
   get snowVersion(): number {
     const seen = this.snowSeen
-    const snow = terrainUniforms.uSnow.value
-    const edge = terrainUniforms.uSnowEdge.value
+    const snow = this.uniforms.terrain.uSnow.value
+    const edge = this.uniforms.terrain.uSnowEdge.value
     if (seen.snow !== snow || seen.edge !== edge || seen.gone !== this.snowGoneCount) {
       seen.snow = snow
       seen.edge = edge
@@ -63,6 +63,7 @@ export class GroundCover {
   }
 
   constructor(
+    private uniforms: SceneUniforms,
     private island: ChunkRenderer,
     private atlas: BlockAtlas,
     private palette: VoxelWorld['palette'],
@@ -71,21 +72,21 @@ export class GroundCover {
   /** How deep the snow lies at world (x, z) of the island (blocks). */
   snowDepth(x: number, z: number): number {
     const s = this.snowLook
-    s.snow = terrainUniforms.uSnow.value
-    s.depth = terrainUniforms.uSnowDepth.value
-    s.edge = terrainUniforms.uSnowEdge.value
+    s.snow = this.uniforms.terrain.uSnow.value
+    s.depth = this.uniforms.terrain.uSnowDepth.value
+    s.edge = this.uniforms.terrain.uSnowEdge.value
     return snowLift(x, z, s)
   }
   /** Is a plant at world (x, z) wholly under the snow (see `snowBuries`)? */
   snowBuries(x: number, z: number): boolean {
     const s = this.snowLook
-    s.snow = terrainUniforms.uSnow.value
-    s.edge = terrainUniforms.uSnowEdge.value
+    s.snow = this.uniforms.terrain.uSnow.value
+    s.edge = this.uniforms.terrain.uSnowEdge.value
     return snowBuries(x, z, s)
   }
   /** How much rain water stands on flat, snowless ground at world (x, z) (0…1), as the ground's shader draws it. */
   puddle(x: number, z: number): number {
-    return puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value, this.soaksAt(x, z))
+    return puddleAt(x, z, this.uniforms.terrain.uWetness.value, this.uniforms.terrain.uPuddles.value, this.soaksAt(x, z))
   }
   /** How much of the rain the block on top at (x, z) drinks up. */
   private soaksAt(x: number, z: number): number {
@@ -97,10 +98,10 @@ export class GroundCover {
 
   /** How thin the snow lies on worn paths and under crowns (config). */
   setSnowLook(trail: number, shelter: number): void {
-    if (snowUniforms.uSnowTrail.value !== trail) this.snowGoneCount++
-    snowUniforms.uSnowTrail.value = this.snowLook.thin = trail
-    if (snowUniforms.uSnowShelter.value !== shelter) this.snowGoneCount++
-    snowUniforms.uSnowShelter.value = this.snowLook.sheltered = shelter
+    if (this.uniforms.snow.uSnowTrail.value !== trail) this.snowGoneCount++
+    this.uniforms.snow.uSnowTrail.value = this.snowLook.thin = trail
+    if (this.uniforms.snow.uSnowShelter.value !== shelter) this.snowGoneCount++
+    this.uniforms.snow.uSnowShelter.value = this.snowLook.sheltered = shelter
   }
 
   private wearTexture: DataTexture | null = null
@@ -108,7 +109,7 @@ export class GroundCover {
 
   /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
   setWear(map: CoverMap | null, look?: WearLook): void {
-    const u = terrainUniforms
+    const u = this.uniforms.terrain
     if (look) this.wearLook = look
     if (!map) {
       this.wearTexture?.dispose()
@@ -143,7 +144,7 @@ export class GroundCover {
 
   /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
   setSnowGone(map: CoverMap | null): void {
-    const u = snowUniforms
+    const u = this.uniforms.snow
     this.snowGoneCount++
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null
@@ -172,7 +173,7 @@ export class GroundCover {
 
   /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
   setShelter(map: CoverMap | null): void {
-    const u = terrainUniforms
+    const u = this.uniforms.terrain
     const t = this.shelterTexture
     if (!map) {
       t?.dispose()
@@ -213,7 +214,7 @@ export class GroundCover {
 
   /** What worn ground looks like and where it can show: from the atlas (detail slots, block colours). */
   refreshWearLook(): void {
-    const u = terrainUniforms
+    const u = this.uniforms.terrain
     const table = this.atlas.table
     const variants = this.atlas.detail.variants
     const peek = (id: string) => this.palette.peek(id)

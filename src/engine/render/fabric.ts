@@ -2,9 +2,9 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RG
 import type { MaterialService } from '../materials/MaterialService'
 
 /** Shared by every character material: how much fabric detail shows (grows in with the zoom). */
-export const fabricUniforms = {
+export const createFabricUniforms = () => ({
   uMatFade: { value: 0 },
-}
+})
 
 /**
  * Procedural materials as fabric detail on characters (knit, denim, linen…). Each material becomes a

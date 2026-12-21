@@ -4,10 +4,8 @@ import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import type { IsoCamera } from '../../render/IsoCamera'
 import type { SurfaceRect } from '../../render/Renderer'
-import { type StyleOptions, styleUniforms } from '../../render/style'
+import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
-import { weatherUniforms } from '../../render/surfaceWeather'
-import { terrainUniforms } from '../../render/terrainMaterial'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
@@ -338,7 +336,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       weather: {
         set: (c) => {
-          const u = terrainUniforms
+          const u = game.renderer.uniforms.terrain
           if (c.snow !== undefined) u.uSnow.value = Math.max(0, Math.min(1, c.snow))
           if (c.ice !== undefined) u.uIce.value = Math.max(0, Math.min(1, c.ice))
           if (c.litter !== undefined) u.uLitter.value = Math.max(0, Math.min(1, c.litter))
@@ -347,7 +345,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           if (c.wetOpen !== undefined) u.uWetOpen.value = Math.max(0, Math.min(1, c.wetOpen))
           if (c.wetShade !== undefined) u.uWetShade.value = Math.max(0, Math.min(1, c.wetShade))
           if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
-          if (c.frost !== undefined) styleUniforms.uFrost.value = Math.max(0, Math.min(1, c.frost))
+          if (c.frost !== undefined) game.renderer.uniforms.style.uFrost.value = Math.max(0, Math.min(1, c.frost))
           if (c.cloudCover !== undefined) game.renderer.cloudCover = Math.max(0, Math.min(1, c.cloudCover))
           if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
           if (c.overcast !== undefined) game.renderer.overcast = Math.max(0, Math.min(1, c.overcast))
@@ -360,13 +358,17 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           }
         },
         get detail() {
-          return weatherUniforms.uWeatherDetail.value
+          return game.renderer.uniforms.weather.uWeatherDetail.value
         },
         get drawsMist() {
           return game.renderer.drawsMist
         },
-        wind: (strength) => void (styleUniforms.uWind.value = strength),
-        gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
+        wind: (strength) => void (game.renderer.uniforms.style.uWind.value = strength),
+        gust: (x, z) =>
+          gustGain(
+            gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
+            game.renderer.uniforms.style.uGust.value[3],
+          ),
       },
       water: {
         setCharacter: (map) => game.renderer.water.setCharacter(map),

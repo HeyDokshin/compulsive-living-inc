@@ -12,19 +12,22 @@ import {
   type WebGLRenderTarget,
 } from 'three'
 import { CloudLayer } from '../../../src/engine/render/CloudLayer'
-import { cloudUniforms as field } from '../../../src/engine/render/cloudField'
-import { GI_FRAGMENT, giUniforms } from '../../../src/engine/render/gi/giShader'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
+const field = uniforms.cloud
+import { GI_FRAGMENT } from '../../../src/engine/render/gi/giShader'
 
 it('modulates the directional light before shading without dimming point lights', () => {
   expect(GI_FRAGMENT).toMatch(/getDirectionalLightInfo\( directionalLight, directLight \);\s*directLight.color \*= clSunLight;/)
   expect(GI_FRAGMENT.match(/directLight.color \*= clSunLight/g)).toHaveLength(1)
-  expect(giUniforms.uCloudAt).toBe(field.uCloudAt)
-  expect(giUniforms.uCloudField).toBe(field.uCloudField)
+  expect(uniforms.gi.uCloudAt).toBe(field.uCloudAt)
+  expect(uniforms.gi.uCloudField).toBe(field.uCloudField)
 })
 
 it('uses one drifting shadow tile at every camera pitch and only marches visible sky', () => {
   const scene = new Scene()
-  const layer = new CloudLayer(scene)
+  const layer = new CloudLayer(uniforms, scene)
   const iso = { camera: new PerspectiveCamera(20), target: new Vector3() }
   const light = { sunDir: new Vector3(3, 4, 0).normalize(), sun: new DirectionalLight(), ambient: new HemisphereLight() }
   const targets: string[] = []

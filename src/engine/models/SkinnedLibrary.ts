@@ -1,3 +1,4 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import { Box3, Group, Vector3, type AnimationClip, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -49,7 +50,10 @@ export class SkinnedLibrary {
   /** Shared by every character. */
   readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6 }
 
-  constructor(private models: Registry<ModelDef>) {}
+  constructor(
+    private uniforms: SceneUniforms,
+    private models: Registry<ModelDef>,
+  ) {}
 
   clear(): void {
     this.epoch++
@@ -154,7 +158,7 @@ export class SkinnedLibrary {
       }
       scene.traverse((o) => {
         const m = o as Mesh
-        if (m.isMesh) m.material = plain(m.material as MeshStandardMaterial)
+        if (m.isMesh) m.material = plain(this.uniforms, m.material as MeshStandardMaterial)
       })
       const k = def.skinned
       let roles = k.clips

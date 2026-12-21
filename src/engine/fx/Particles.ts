@@ -1,3 +1,4 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   BoxGeometry,
   Color,
@@ -49,6 +50,7 @@ export class Particles {
   private c = new Color()
 
   constructor(
+    private uniforms: SceneUniforms,
     scene: Scene,
     private presets: Registry<ParticleDef>,
     max = 2048,
@@ -60,8 +62,8 @@ export class Particles {
     this.info = new Float32Array(max * 8)
     this.col = new Float32Array(max * 3)
     this.geometry = new BoxGeometry(1, 1, 1)
-    this.lit = new InstancedMesh(this.geometry, stylize(new MeshLambertMaterial()), max)
-    this.glow = new InstancedMesh(this.geometry, stylize(new MeshBasicMaterial({ transparent: true, opacity: 0.95 })), max)
+    this.lit = new InstancedMesh(this.geometry, stylize(this.uniforms, new MeshLambertMaterial()), max)
+    this.glow = new InstancedMesh(this.geometry, stylize(this.uniforms, new MeshBasicMaterial({ transparent: true, opacity: 0.95 })), max)
     for (const mesh of [this.lit, this.glow]) {
       mesh.instanceMatrix.setUsage(DynamicDrawUsage)
       mesh.setColorAt(0, new Color(1, 1, 1))

@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { Color, type Material } from 'three'
 import { LIT_GLSL, LIT_ZONES } from './litZones'
 
@@ -7,7 +8,7 @@ import { LIT_GLSL, LIT_ZONES } from './litZones'
  * of their own colour, as strong as `uGlow` (0 by day, up in the evening — `lightsOn`). Bright enough
  * to bloom in the HDR chain. Models without glowing parts read 0 and stay as they were.
  */
-export const glowUniforms = {
+export const createGlowUniforms = () => ({
   uGlow: { value: 0 },
   uGlowColor: { value: new Color('#ffc57a') },
   /** How much of the light is the warm lamp colour (the rest is the thing's own colour). */
@@ -15,7 +16,7 @@ export const glowUniforms = {
   /** Houses with a light of their own (`litZones.ts`): x, z, reach, share of the light; how many. */
   uLitZone: { value: new Float32Array(LIT_ZONES * 4) },
   uLitZones: { value: 0 },
-}
+})
 
 /** A house's own light, by where it stands (its origin: one house, one light). */
 const LIT_VERTEX = /* glsl */ `
@@ -29,12 +30,12 @@ if (glow > 0.0 && uLitZones > 0) {
 `
 
 /** Add the glow to a Lambert or standard material (keeps its own `onBeforeCompile`). */
-export function withGlow<T extends Material>(material: T): T {
+export function withGlow<T extends Material>(uniforms: SceneUniforms, material: T): T {
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
-    Object.assign(shader.uniforms, glowUniforms)
+    Object.assign(shader.uniforms, uniforms.glow)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow;\nvarying float vGlow;\n${LIT_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = glow;\n${LIT_VERTEX}`)

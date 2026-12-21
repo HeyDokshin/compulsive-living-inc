@@ -1,3 +1,4 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import { FinishMaterials } from './finishMaterial'
 import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, MeshLambertMaterial, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
@@ -38,10 +39,10 @@ export class ModelLibrary {
   private parsed = new Map<string, Promise<VoxelModel | null>>()
   private ready = new Map<string, VoxelModel | null>()
   microBevel = false
-  private readonly crisp = stylize(new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
-  readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
+  private readonly crisp: Material
+  readonly material: Material
   /** The same, for models with parts that light up at dusk (`glow`). */
-  private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
+  private glowMaterial: Material
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
   look: CharacterLook = {
     round: true,
@@ -69,7 +70,7 @@ export class ModelLibrary {
   readonly skinned: SkinnedLibrary
   private readonly fabric = new ModelFabrics(this)
   private readonly geometries = new ModelGeometries(this, this.fabric, this.meshModels)
-  private readonly round = new RoundParts(this, this.geometries, this.fabric, this.fabricMaterials)
+  private readonly round: RoundParts
 
   /** Fabric detail textures (set by the game once materials exist). */
   get fabrics(): FabricTextures | null {
@@ -80,11 +81,17 @@ export class ModelLibrary {
   }
 
   constructor(
+    /** What every material made here shares with the rest of the picture. */
+    readonly uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
   ) {
-    this.skinned = new SkinnedLibrary(models)
-    this.meshes = new MeshLibrary(models)
+    this.crisp = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
+    this.material = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true }))
+    this.glowMaterial = withGlow(uniforms, stylize(uniforms, new MeshLambertMaterial({ vertexColors: true })))
+    this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.fabricMaterials)
+    this.skinned = new SkinnedLibrary(uniforms, models)
+    this.meshes = new MeshLibrary(uniforms, models)
   }
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
@@ -137,7 +144,7 @@ export class ModelLibrary {
       const s = opts.scale ?? def.scale
       mesh.scale.setScalar(s)
       if (opts.shadow === false) mesh.castShadow = false
-      if (opts.weather) mesh.material = weathered(mesh.material as Material)
+      if (opts.weather) mesh.material = weathered(this.uniforms, mesh.material as Material)
       group.add(mesh)
     })
     return group
@@ -469,7 +476,7 @@ export class ModelLibrary {
       if (own && def.mesh.paint) {
         const key = id + paintKey(def, palette, pat && pattern)
         let m = this.fabricMaterials.get(key)
-        if (!m) this.fabricMaterials.set(key, (m = paintMaterial(own, def, palette, pat)))
+        if (!m) this.fabricMaterials.set(key, (m = paintMaterial(this.uniforms, own, def, palette, pat)))
         return m
       }
       const look = leafKey(def, palette)
@@ -478,7 +485,7 @@ export class ModelLibrary {
       let m = this.fabricMaterials.get(key)
       if (!m) {
         const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
       }
       return m
     }
@@ -492,8 +499,8 @@ export class ModelLibrary {
     const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
-      const mat = createCharacterMaterial(undefined, fabric, pat)
-      if (glow) withGlow(mat)
+      const mat = createCharacterMaterial(this.uniforms, undefined, fabric, pat)
+      if (glow) withGlow(this.uniforms, mat)
       if (map) {
         mat.map = map
         mat.alphaTest = 0.5

@@ -1,11 +1,11 @@
-import { CLOUD_PROJECT, cloudUniforms } from '../cloudField'
+import { CLOUD_PROJECT, type createCloudUniforms } from '../cloudField'
 import { ShaderChunk, Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
 export const GI_RANGE = 1.5
 
 /** Uniforms every stylized lit material reads (the island's bounced light, see `IrradianceVolume`). */
-export const giUniforms = {
+export const createGiUniforms = (cloud: ReturnType<typeof createCloudUniforms>) => ({
   /** 0 = off (rooms, icons, other pictures): the light stays as it was. */
   uGIOn: { value: 0 },
   /** The bake shown and the one fading in over it, and how far it has (0…1). */
@@ -22,8 +22,8 @@ export const giUniforms = {
   /** Sun colour × intensity × bounce strength × GI_RANGE: what one stored unit of bounce is worth. */
   uGISun: { value: new Color(0, 0, 0) },
   /** Shadows of passing clouds on the island: how dark (0 = none; rooms, icons), and where they have drifted (blocks). */
-  ...cloudUniforms,
-}
+  ...cloud,
+})
 
 function emptyVolume(): Data3DTexture {
   const t = new Data3DTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, 1)

@@ -1,5 +1,5 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Material, type Texture } from 'three'
-import { fabricUniforms } from './fabric'
 import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
 import { WIND_DELAY } from './wind'
@@ -15,15 +15,15 @@ import { WIND_DELAY } from './wind'
  */
 
 /** Shared by every character material: updated once a frame by the model library. */
-export const furUniforms = {
+export const createFurUniforms = () => ({
   /** Shells actually drawn (fewer when the camera is far). */
   uFurShells: { value: 0 },
   /** 0…1: fur grows in as the camera comes closer, so detail never pops. */
   uFurFade: { value: 0 },
-}
+})
 
 /** How plush characters catch the light (from `render.characters`; shared by every character material). */
-export const plushUniforms = {
+export const createPlushUniforms = () => ({
   /** Soft rim at the edges, always on. */
   uRim: { value: 0.28 },
   /** Extra rim from the sun behind the character: light glowing through the fuzz. */
@@ -34,7 +34,7 @@ export const plushUniforms = {
   uBump: { value: 0.6 },
   /** How deep the shade lies on the side turned from the sun and under the figure's own shadow. */
   uShade: { value: 0.45 },
-}
+})
 
 const PLUSH_DECLS = `
 uniform float uRim;
@@ -61,12 +61,12 @@ const SUN_AFTER_LIGHTS = `#include <lights_fragment_begin>
  * The form shade alone, for a material that is not plush (skinned characters from files): the far
  * side and what the figure shadows on itself lie in the same deeper shade as on every other figure.
  */
-export function withFormShade<T extends Material>(material: T): T {
+export function withFormShade<T extends Material>(uniforms: SceneUniforms, material: T): T {
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
-    shader.uniforms.uShade = plushUniforms.uShade
+    shader.uniforms.uShade = uniforms.plush.uShade
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uShade;\n' + SHEEN_GLSL)
       .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
@@ -266,15 +266,15 @@ const FABRIC_BUMP = `#include <normal_fragment_maps>
 `
 
 /** The body of a round character; with `face`, the face picture is painted on it; with `fabric`, the weave of its clothes. */
-export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlots, pattern?: PatternUniforms): MeshLambertMaterial {
+export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUniforms, fabric?: FabricSlots, pattern?: PatternUniforms): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   const local = !!face || !!fabric || !!pattern
   const mapped = !!fabric || !!pattern
   mat.onBeforeCompile = (shader) => {
     if (face) Object.assign(shader.uniforms, face)
-    if (fabric) Object.assign(shader.uniforms, fabric, fabricUniforms)
+    if (fabric) Object.assign(shader.uniforms, fabric, uniforms.fabric)
     if (pattern) Object.assign(shader.uniforms, pattern)
-    Object.assign(shader.uniforms, plushUniforms)
+    Object.assign(shader.uniforms, uniforms.plush)
     // where surface patterns are read: the part's own space, shifted per instance so that every
     // copy of a thing (each tree, each chair) shows its own piece of the pattern
     const matPos = `
@@ -327,7 +327,7 @@ export function createCharacterMaterial(face?: FaceUniforms, fabric?: FabricSlot
       .replace('#include <opaque_fragment>', RIM + '#include <opaque_fragment>')
   }
   mat.customProgramCacheKey = () => `character:${face ? 'face' : 'plain'}:${fabric ? 'fabric' : ''}:${pattern ? 'pattern' : ''}`
-  return stylize(mat)
+  return stylize(uniforms, mat)
 }
 
 /**
@@ -352,7 +352,7 @@ const FUR_SHEEN = `
  * Fur shells over a character part (drawn as instances: instance i = shell i + 1). The geometry
  * needs a `fur` attribute (0…1 per vertex: how much fur grows there).
  */
-export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambertMaterial {
+export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?: FaceUniforms): MeshLambertMaterial {
   // writes the stencil like the body does: fur covering the body must not count as "the body is
   // hidden", or see-through silhouettes would shine between the strands
   const mat = new MeshLambertMaterial({
@@ -379,7 +379,7 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
       #endif
     `,
     )
-    Object.assign(shader.uniforms, furUniforms, plushUniforms, own)
+    Object.assign(shader.uniforms, uniforms.fur, uniforms.plush, own)
     if (face) Object.assign(shader.uniforms, face)
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -466,5 +466,5 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
       .replace('#include <opaque_fragment>', RIM + FUR_SHEEN + '#include <opaque_fragment>')
   }
   mat.customProgramCacheKey = () => `fur:${face ? 'face' : 'plain'}`
-  return stylize(mat)
+  return stylize(uniforms, mat)
 }

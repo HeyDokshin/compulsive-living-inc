@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   Color,
   HalfFloatType,
@@ -15,8 +16,7 @@ import {
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import type { SceneLighting } from './SceneLighting'
 import type { IsoCamera } from './IsoCamera'
-import { CLOUD_DENSITY, CLOUD_PROJECT, cloudUniforms as field } from './cloudField'
-import { noiseUniforms } from './ground/noise'
+import { CLOUD_DENSITY, CLOUD_PROJECT } from './cloudField'
 import { SCREEN_VERTEX } from './volume'
 
 // R is cloud height, G is light lost along the sun ray starting at this texel.
@@ -128,22 +128,9 @@ export class CloudLayer {
   private tile = new WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping })
   private sky = new WebGLRenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType })
   private cover = { value: 0 }
-  private bake = quad(BAKE, { ...field, ...noiseUniforms, cover: this.cover })
-  private view = {
-    ...field,
-    ...noiseUniforms,
-    cover: this.cover,
-    unproject: { value: new Matrix4() },
-    eye: { value: new Vector3() },
-    horizon: { value: new Color() },
-    zenith: { value: new Color() },
-    lightTint: { value: new Color() },
-    bend: { value: 0 },
-    focusXZ: { value: new Vector2() },
-    forwardXZ: { value: new Vector2() },
-    steps: { value: 24 },
-  }
-  private march = quad(SKY, this.view)
+  private bake: FullScreenQuad
+  private view: ReturnType<CloudLayer['makeView']>
+  private march: FullScreenQuad
   private backdrop = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
@@ -156,18 +143,40 @@ export class CloudLayer {
   private bakedCover = -1
   private slope = new Vector2()
   private size = new Vector2()
-  constructor(scene: Scene) {
+  constructor(
+    private uniforms: SceneUniforms,
+    scene: Scene,
+  ) {
+    this.bake = quad(BAKE, { ...uniforms.cloud, ...uniforms.noise, cover: this.cover })
+    this.view = this.makeView()
+    this.march = quad(SKY, this.view)
     this.backdrop.frustumCulled = false
     this.backdrop.renderOrder = 10000
     this.backdrop.visible = false
     scene.add(this.backdrop)
+  }
+  private makeView() {
+    return {
+      ...this.uniforms.cloud,
+      ...this.uniforms.noise,
+      cover: this.cover,
+      unproject: { value: new Matrix4() },
+      eye: { value: new Vector3() },
+      horizon: { value: new Color() },
+      zenith: { value: new Color() },
+      lightTint: { value: new Color() },
+      bend: { value: 0 },
+      focusXZ: { value: new Vector2() },
+      forwardXZ: { value: new Vector2() },
+      steps: { value: 24 },
+    }
   }
   get visible(): boolean {
     return this.backdrop.visible
   }
   hide(): void {
     this.backdrop.visible = false
-    field.uCloudBase.value = 0
+    this.uniforms.cloud.uCloudBase.value = 0
   }
   draw(
     renderer: WebGLRenderer,
@@ -186,16 +195,16 @@ export class CloudLayer {
     const prev = renderer.getRenderTarget()
     const u = this.view
     this.cover.value = cover
-    field.uCloudBase.value = base
-    field.uCloudSun.value.copy(sun)
+    this.uniforms.cloud.uCloudBase.value = base
+    this.uniforms.cloud.uCloudSun.value.copy(sun)
     this.slope.set(sun.x, sun.z).divideScalar(Math.max(0.08, sun.y))
-    if (Math.abs(cover - this.bakedCover) > 0.002 || field.uCloudSlope.value.distanceToSquared(this.slope) > 0.000004) {
-      field.uCloudSlope.value.copy(this.slope)
+    if (Math.abs(cover - this.bakedCover) > 0.002 || this.uniforms.cloud.uCloudSlope.value.distanceToSquared(this.slope) > 0.000004) {
+      this.uniforms.cloud.uCloudSlope.value.copy(this.slope)
       this.bakedCover = cover
       renderer.setRenderTarget(this.tile)
       this.bake.render(renderer)
     }
-    field.uCloudField.value = this.tile.texture
+    this.uniforms.cloud.uCloudField.value = this.tile.texture
     const dir = camera.matrixWorld.elements
     this.backdrop.visible = dir[9]! < Math.sin(((camera.fov * 0.5 + 14) * Math.PI) / 180)
     if (this.visible) {
@@ -218,7 +227,7 @@ export class CloudLayer {
   }
   dispose(): void {
     this.hide()
-    field.uCloudField.value = null
+    this.uniforms.cloud.uCloudField.value = null
     this.backdrop.removeFromParent()
     this.backdrop.geometry.dispose()
     this.backdrop.material.dispose()

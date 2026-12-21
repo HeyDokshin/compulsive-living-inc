@@ -1,6 +1,6 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import { Color, Vector3, type Material, type Texture } from 'three'
 import { PATTERN_DECLS, PATTERN_SAMPLE, type PatternUniforms } from '../render/characterMaterial'
-import { glowUniforms } from '../render/glow'
 import { LIT_GLSL } from '../render/litZones'
 import { stylize } from '../render/style'
 import type { ModelSpec } from '../types'
@@ -25,27 +25,27 @@ export function paintKey(def: ModelDef, palette?: Record<string, string>, patter
 }
 
 /** The material of one paint: they all share a program, only the colours differ. */
-export function paintMaterial(model: MeshModel, def: ModelDef, palette?: Record<string, string>, pattern?: PatternUniforms): Material {
+export function paintMaterial(uniforms: SceneUniforms, model: MeshModel, def: ModelDef, palette?: Record<string, string>, pattern?: PatternUniforms): Material {
   const spec = def.mesh!
   const colors = ZONES.map((z) => zoneColor(def, palette, z))
   const only = (zone?: Zone) => new Vector3(...ZONES.map((z) => (z === zone ? 1 : 0)))
-  const uniforms: Record<string, { value: unknown }> = {
+  const own: Record<string, { value: unknown }> = {
     uMask: { value: model.mask as Texture },
     uPaint: { value: colors.map((c) => new Color(c === OWN ? '#ffffff' : c)) },
     uPainted: { value: new Vector3(...colors.map((c) => (c === OWN ? 0 : 1))) },
     uMean: { value: new Vector3(...model.mean.map((m) => (m > 0 ? m * spec.bright : 1))) },
     uLit: { value: only(spec.paint!.glow).multiplyScalar(spec.paint!.light) },
     uPatZone: { value: only(spec.paint!.pattern) },
-    uGlow: glowUniforms.uGlow,
-    uGlowColor: glowUniforms.uGlowColor,
-    uGlowWarm: glowUniforms.uGlowWarm,
-    uLitZone: glowUniforms.uLitZone,
-    uLitZones: glowUniforms.uLitZones,
+    uGlow: uniforms.glow.uGlow,
+    uGlowColor: uniforms.glow.uGlowColor,
+    uGlowWarm: uniforms.glow.uGlowWarm,
+    uLitZone: uniforms.glow.uLitZone,
+    uLitZones: uniforms.glow.uLitZones,
     ...pattern,
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, own)
     // a house's own light: its windows dim while nobody is in (see litZones.ts)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying float vLit;\n${LIT_GLSL}`)
@@ -60,7 +60,7 @@ export function paintMaterial(model: MeshModel, def: ModelDef, palette?: Record<
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${GLOW}`)
   }
   material.customProgramCacheKey = () => (pattern ? 'paint|pattern' : 'paint')
-  return stylize(material)
+  return stylize(uniforms, material)
 }
 
 const LIT_VERTEX = /* glsl */ `

@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   type BufferAttribute,
   InstancedBufferAttribute,
@@ -187,6 +188,7 @@ export class ModelBatches {
   private epoch = 0
 
   constructor(
+    private uniforms: SceneUniforms,
     private parent: Object3D,
     private library: ModelLibrary,
   ) {}
@@ -273,7 +275,7 @@ export class ModelBatches {
         const joined = light && joinCopy(own, light)
         if (joined) this.joined.push(joined)
         const geo = joined || own
-        batch = new Instances(this.parent, geo, weathered(material), (mesh) => {
+        batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
           if (joined) castByCopy(mesh)
@@ -341,7 +343,7 @@ export class BlobBatch {
   private material: Material
   private texture: Texture
 
-  constructor(parent: Object3D, texture: Texture) {
+  constructor(uniforms: SceneUniforms, parent: Object3D, texture: Texture) {
     this.texture = texture
     const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })
     material.onBeforeCompile = (shader) => {
@@ -353,7 +355,7 @@ export class BlobBatch {
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAlpha;')
     }
     material.customProgramCacheKey = () => 'blob'
-    this.material = stylize(material)
+    this.material = stylize(uniforms, material)
     this.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
     this.instances = new Instances(parent, this.geometry, this.material, (mesh, capacity) => {
       mesh.renderOrder = 1

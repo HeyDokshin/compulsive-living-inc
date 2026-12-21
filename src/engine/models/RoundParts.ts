@@ -1,6 +1,6 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Mesh, type Material, type Object3D } from 'three'
-import { createCharacterMaterial, createFaceUniforms, createFurMaterial, furUniforms, plushUniforms, type FaceUniforms } from '../render/characterMaterial'
-import { fabricUniforms } from '../render/fabric'
+import { createCharacterMaterial, createFaceUniforms, createFurMaterial, type FaceUniforms } from '../render/characterMaterial'
 import type { ModelDef, RigDef } from './defs'
 import type { ModelFabrics } from './ModelFabrics'
 import type { ModelGeometries } from './ModelGeometries'
@@ -12,7 +12,7 @@ import type { VoxelModel } from './voxelModel'
 
 /** Round characters (`round` rigs): smooth parts, their fur shells (as many as the zoom shows) and drawn faces. */
 export class RoundParts {
-  private characterMaterial = createCharacterMaterial()
+  private characterMaterial: Material
   private furMaterials = new Map<string, Material>()
   /** Fur shell meshes alive in the scene (their shell count follows the zoom). */
   private furMeshes = new Set<InstancedMesh>()
@@ -23,12 +23,15 @@ export class RoundParts {
   private faceSlots = new Set<FaceSlot>()
 
   constructor(
+    private uniforms: SceneUniforms,
     private host: { look: CharacterLook },
     private geometries: ModelGeometries,
     private fabric: ModelFabrics,
     /** Materials of models with a fabric, by model id (shared with the library's other materials). */
     private fabricMaterials: Map<string, Material>,
-  ) {}
+  ) {
+    this.characterMaterial = createCharacterMaterial(uniforms)
+  }
 
   /** Drop the fur materials (content changed). */
   clear(): void {
@@ -112,9 +115,9 @@ export class RoundParts {
       : undefined
     const fabric = this.fabric.slots(def, geo)
     let bodyMat: Material = this.characterMaterial
-    if (faceUniforms) bodyMat = createCharacterMaterial(faceUniforms, fabric)
+    if (faceUniforms) bodyMat = createCharacterMaterial(this.uniforms, faceUniforms, fabric)
     else if (fabric) {
-      bodyMat = this.fabricMaterials.get(id) ?? createCharacterMaterial(undefined, fabric)
+      bodyMat = this.fabricMaterials.get(id) ?? createCharacterMaterial(this.uniforms, undefined, fabric)
       this.fabricMaterials.set(id, bodyMat)
     }
     const body = new Mesh(geo, bodyMat)
@@ -146,7 +149,7 @@ export class RoundParts {
     if (furGeo && def.fur && this.host.look.fur) {
       let mat = faceUniforms ? undefined : this.furMaterials.get(id)
       if (!mat) {
-        mat = createFurMaterial(def.fur, faceUniforms)
+        mat = createFurMaterial(this.uniforms, def.fur, faceUniforms)
         if (!faceUniforms) this.furMaterials.set(id, mat)
       }
       const shells = new InstancedMesh(furGeo, mat, this.host.look.maxShells)
@@ -187,16 +190,16 @@ export class RoundParts {
     const t = l.fur ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     this.furBudget = t > 0 ? Math.min(l.maxShells, Math.max(3, l.maxShells * t)) : 0
     const shells = Math.ceil(this.furBudget)
-    furUniforms.uFurFade.value = t
-    furUniforms.uFurShells.value = this.furBudget
-    plushUniforms.uRim.value = l.rim
-    plushUniforms.uRimBack.value = l.rimBack
-    plushUniforms.uSheen.value = l.sheen
-    plushUniforms.uBump.value = l.bump
-    plushUniforms.uShade.value = l.shade
+    this.uniforms.fur.uFurFade.value = t
+    this.uniforms.fur.uFurShells.value = this.furBudget
+    this.uniforms.plush.uRim.value = l.rim
+    this.uniforms.plush.uRimBack.value = l.rimBack
+    this.uniforms.plush.uSheen.value = l.sheen
+    this.uniforms.plush.uBump.value = l.bump
+    this.uniforms.plush.uShade.value = l.shade
     // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
-    fabricUniforms.uMatFade.value = near
+    this.uniforms.fabric.uMatFade.value = near
     if (this.fabric.textures && near > 0) this.fabric.textures.setLevel(Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, pixelsPerVoxel * 4))))))
     const prune = ++this.furFrame % 60 === 0
     const changed = shells !== this.furShells

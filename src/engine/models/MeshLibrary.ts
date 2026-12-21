@@ -1,3 +1,4 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   Box3,
   BufferAttribute,
@@ -49,7 +50,10 @@ export class MeshLibrary {
   private loaded: Array<{ scene: Object3D; materials: Map<string, Material> }> = []
   private epoch = 0
 
-  constructor(private models: Registry<ModelDef>) {}
+  constructor(
+    private uniforms: SceneUniforms,
+    private models: Registry<ModelDef>,
+  ) {}
 
   /** Files are read again next time (content changed). */
   clear(): void {
@@ -89,7 +93,7 @@ export class MeshLibrary {
       if (src.map) src.map.colorSpace = SRGBColorSpace
       // seen from the side and from afar: the pictures stay crisp
       for (const t of [src.map, src.normalMap]) if (t) t.anisotropy = ANISOTROPY
-      material = stylize(plainMaterial({ map: src.map, normalMap: src.normalMap, geometry }, spec.bright))
+      material = stylize(this.uniforms, plainMaterial({ map: src.map, normalMap: src.normalMap, geometry }, spec.bright))
       materials.set(key, material)
     }
     return { geometry, lod, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean: [a, b, c] }
@@ -146,14 +150,14 @@ export interface LeafColors {
  * A thing's picture with its leaves turned towards other colours (the seasons): leaves are what is green
  * or pink in it, and keep their own light and dark.
  */
-export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh']>, colors: LeafColors): Material {
-  const uniforms = {
+export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: NonNullable<ModelDef['mesh']>, colors: LeafColors): Material {
+  const own = {
     uLeaf: { value: new Color(colors.l) },
     uLeafTone: { value: new Vector2((spec.leaf ?? 1) * spec.bright, colors.tint) },
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, own)
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFoliageLight;').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -190,7 +194,7 @@ export function leafMaterial(model: MeshModel, spec: NonNullable<ModelDef['mesh'
       )
   }
   material.customProgramCacheKey = () => 'leaf'
-  return stylize(material)
+  return stylize(uniforms, material)
 }
 
 export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>

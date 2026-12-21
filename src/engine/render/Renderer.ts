@@ -1,4 +1,5 @@
-import { Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
+import type { SceneUniforms } from './SceneUniforms'
+import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
@@ -6,13 +7,11 @@ import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
-import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { BlockAtlas } from './BlockAtlas'
 import { BlockSurfaces, type SurfaceRect } from './BlockSurfaces'
 import { ChunkRenderer } from './ChunkRenderer'
 import type { LightState } from './dayCycle'
 import { DebugHelpers } from './DebugHelpers'
-import { glowUniforms } from './glow'
 import { GroundCover } from './GroundCover'
 import { IslandHills } from './IslandHills'
 import { LitZones } from './litZones'
@@ -33,12 +32,10 @@ import { GpuStats } from './gpuStats'
 import { aimCull, inView, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
-import { giUniforms } from './gi/giShader'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { ScenePicker } from './ScenePicker'
-import { stylize, styleUniforms, type StyleOptions } from './style'
+import { stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
-import { weatherUniforms } from './surfaceWeather'
 import { swellAt } from '../world/land/swell'
 import type { ThingHit } from '../world/pickThing'
 import type { VoxelHit } from '../world/pick'
@@ -126,6 +123,8 @@ export class Renderer {
   private readonly resolution: Resolution
 
   constructor(
+    /** What every material of this picture shares (the library's materials are made from the same set). */
+    readonly uniforms: SceneUniforms,
     private container: HTMLElement,
     private cfg: EngineConfig,
     entities: Entities,
@@ -140,22 +139,23 @@ export class Renderer {
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
     this.iso = new IsoCamera(cfg.camera)
-    this.lighting = new SceneLighting(this.scene, this.renderer, cfg)
+    this.lighting = new SceneLighting(uniforms, this.scene, this.renderer, cfg)
 
     this.atlas = new BlockAtlas()
-    this.island = new ChunkRenderer(world, this.atlas, this.mesher)
+    this.island = new ChunkRenderer(uniforms, world, this.atlas, this.mesher)
     this.active = this.island
     this.scene.add(this.island.group)
 
     // the island's bounced light: blocks and the things that stand in the way (houses, rocks)
     const blockers = entities.world.with('blocker', 'transform')
-    this.weather = new WeatherLight(this.atlas, cfg, blockers)
+    this.weather = new WeatherLight(uniforms, this.atlas, cfg, blockers)
     this.hills = new IslandHills(this.island, this.atlas, blockers)
-    this.cover = new GroundCover(this.island, this.atlas, world.palette)
-    this.water = new WaterMaps(this.island)
+    this.cover = new GroundCover(uniforms, this.island, this.atlas, world.palette)
+    this.water = new WaterMaps(uniforms, this.island)
     this.surfaces = new BlockSurfaces(this.island, this.atlas, world.palette, cfg)
     this.resolution = new Resolution(this.renderer, container, cfg, this.governor, this.gpu)
     this.gi = new IrradianceVolume(
+      uniforms,
       world,
       () => this.atlas.table,
       () => blockerBoxes(blockers),
@@ -171,7 +171,7 @@ export class Renderer {
       entities.world.onEntityRemoved.subscribe((e) => this.lit.set(e, null, 0)),
     )
 
-    this.entityRenderer = new EntityRenderer(this.scene, entities, library, world)
+    this.entityRenderer = new EntityRenderer(uniforms, this.scene, entities, library, world)
     this.entityRenderer.inView = this.island.inView = this.inViewFn
     this.entityRenderer.lift = this.groundLift
     this.picker = new ScenePicker(
@@ -222,7 +222,7 @@ export class Renderer {
       this.active = this.island
       return
     }
-    const room = new ChunkRenderer(world, this.atlas, this.mesher, this.island)
+    const room = new ChunkRenderer(this.uniforms, world, this.atlas, this.mesher, this.island)
     const m = this.cfg.interior.mesh
     room.round = roomLand(m)
     room.aoCurve = this.island.aoCurve
@@ -234,15 +234,15 @@ export class Renderer {
   /** Re-apply config values that are not read every frame. */
   applyConfig(): void {
     const { render, debug, style, fx } = this.cfg
-    glowUniforms.uGlowColor.value.set(render.glow.color)
-    glowUniforms.uGlowWarm.value = render.glow.warm
+    this.uniforms.glow.uGlowColor.value.set(render.glow.color)
+    this.uniforms.glow.uGlowWarm.value = render.glow.warm
     applyGiConfig(this.giSettings, fx.gi, this.tmpColor)
     this.glass.apply(fx.glass)
     this.weather.reset()
     this.lighting.applyConfig()
 
     // Character look: rebuild every view when it changes.
-    const lookKey = applyCharacterLook(this.library, this.entityRenderer, render)
+    const lookKey = applyCharacterLook(this.uniforms, this.library, this.entityRenderer, render)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey
 
@@ -262,10 +262,10 @@ export class Renderer {
       else this.island.remeshAll()
       this.refreshSurfaces()
     }
-    applyTerrainLook(render)
+    applyTerrainLook(this.uniforms, render)
     this.cover.setSnowLook(render.terrain.snowTrail, render.terrain.snowShelter)
     this.island.waterOpacity = render.waterOpacity
-    applyWaterLook(render.water, this.island.roundWaterMaterial, this.tmpColor)
+    applyWaterLook(this.uniforms, render.water, this.island.roundWaterMaterial, this.tmpColor)
     this.lighting.resetReflections() // redraw the reflected sky
     if (debug.showChunks !== this.last.borders) {
       this.last.borders = debug.showChunks
@@ -274,7 +274,7 @@ export class Renderer {
 
     const prevPipeline = this.pipeline
     this.pipeline = pipelineFor(this.cfg, this.renderer)
-    if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.scene)
+    if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.uniforms, this.scene)
     else if (this.cloudLayer) {
       this.cloudLayer.dispose()
       this.cloudLayer = undefined
@@ -283,7 +283,7 @@ export class Renderer {
       this.needsResize = true
     if (this.pipeline !== prevPipeline) this.needsResize = true
     if (!fx.dynamic.enabled && this.governor.scale !== 1) this.governor.reset()
-    styleUniforms.uWaterSpeed.value = style.waterSpeed
+    this.uniforms.style.uWaterSpeed.value = style.waterSpeed
 
     this.debug.apply(debug, this.scene, this.gpu)
 
@@ -339,7 +339,6 @@ export class Renderer {
   clouds = 0
   cloudCover = 0
   cloudGround = 8
-  readonly cloudOffset = giUniforms.uCloudAt.value
   private cloudLayer?: CloudLayer
   /** How overcast the sky is (0…1): the colours are muted. */
   overcast = 0
@@ -374,11 +373,11 @@ export class Renderer {
     const outdoors = this.lighting.outdoors
     const onIsland = this.active === this.island
     this.lit.update(ctx.dt, this.cfg.render.glow.switch)
-    glowUniforms.uLitZone.value = this.lit.data
+    this.uniforms.glow.uLitZone.value = this.lit.data
     this.entityRenderer.lit = this.lit
-    glowUniforms.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
-    waterUniforms.uWaterMapOn.value = this.water.on && onIsland ? 1 : 0
-    this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
+    this.uniforms.glow.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
+    this.uniforms.water.uWaterMapOn.value = this.water.on && onIsland ? 1 : 0
+    this.entityRenderer.lampGlow = outdoors ? this.uniforms.glow.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
 
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
@@ -413,29 +412,29 @@ export class Renderer {
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     if (onIsland) this.gi.update(ctx.dt, this.lighting.sunDir, this.giSettings)
-    driftClouds(ctx.dt, !!this.cloudLayer)
-    giUniforms.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
+    driftClouds(this.uniforms, ctx.dt, !!this.cloudLayer)
+    this.uniforms.gi.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
-    giUniforms.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
-    weatherUniforms.uWeatherOn.value = outdoors ? 1 : 0
+    this.uniforms.gi.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
+    this.uniforms.weather.uWeatherOn.value = outdoors ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     this.debug.follow(this.iso.target)
 
-    styleUniforms.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
-    advanceSwell(terrainUniforms.uSwellOffset.value, ctx.dt, styleUniforms.uWind.value)
-    styleUniforms.uTime.value += ctx.dt
-    styleUniforms.uCurve.value = this.cfg.style.curvature
-    styleUniforms.uCurveCenter.value.copy(this.curveCenter)
+    this.uniforms.style.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
+    this.uniforms.style.uTime.value += ctx.dt
+    this.uniforms.style.uCurve.value = this.cfg.style.curvature
+    this.uniforms.style.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
-    styleUniforms.uCurveDir.value.set(f.x, f.z)
+    this.uniforms.style.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
-    if (this.cloudLayer) drawClouds(this.cloudLayer, onIsland && outdoors, this, this.cfg)
+    if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.setIsland(onIsland)
       this.hdr.focus.copy(this.iso.target)
-      this.mistDrift += ctx.dt * styleUniforms.uWind.value * this.cfg.fx.mist.drift
+      this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
       this.hdr.setMist(this.mist, this.mistDrift)
       this.hdr.render(ctx.dt)
     } else if (this.pipeline === 'classic' && this.postfx) {
@@ -447,9 +446,9 @@ export class Renderer {
     const info = this.renderer.info.render
     this.lastFrame.calls = info.calls
     this.lastFrame.triangles = info.triangles
-    giUniforms.uGIOn.value = 0
-    giUniforms.uClouds.value = 0
-    weatherUniforms.uWeatherOn.value = 0
+    this.uniforms.gi.uGIOn.value = 0
+    this.uniforms.gi.uClouds.value = 0
+    this.uniforms.weather.uWeatherOn.value = 0
     // read the picture now, before the browser clears the drawing buffer
     if (this.pictures.length) {
       const wanted = this.pictures.splice(0)
@@ -523,8 +522,8 @@ export class Renderer {
   }
 
   /** Apply the game's look (curvature, sway…) to a custom material. */
-  stylize<T extends Parameters<typeof stylize>[0]>(material: T, opts?: StyleOptions): T {
-    return stylize(material, opts)
+  stylize<T extends Material>(material: T, opts?: StyleOptions): T {
+    return stylize(this.uniforms, material, opts)
   }
 
   /**

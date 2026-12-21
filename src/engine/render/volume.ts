@@ -1,5 +1,6 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { HalfFloatType, NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
-import { CLOUD_PROJECT, cloudUniforms } from './cloudField'
+import { CLOUD_PROJECT } from './cloudField'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 /** HEY-142. The directional shadow projection is affine. Transform the first point
@@ -120,10 +121,10 @@ export class SunAir {
   readonly clip = new Vector2()
   readonly depth = new Uniform<Texture | null>(null)
   private quad: FullScreenQuad
-  constructor(shared: Map<string, Uniform>) {
+  constructor(shared: Map<string, Uniform>, cloud: SceneUniforms['cloud']) {
     this.quad = new FullScreenQuad(
       new ShaderMaterial({
-        uniforms: { ...Object.fromEntries(shared), ...cloudUniforms, clipRange: new Uniform(this.clip), sceneDepth: this.depth },
+        uniforms: { ...Object.fromEntries(shared), ...cloud, clipRange: new Uniform(this.clip), sceneDepth: this.depth },
         vertexShader: SCREEN_VERTEX,
         fragmentShader: MARCH,
         depthTest: false,

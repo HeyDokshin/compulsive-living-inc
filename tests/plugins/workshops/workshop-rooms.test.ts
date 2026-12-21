@@ -10,6 +10,9 @@ import { aisleOffset, hall, installRooms, layout, visit } from '../../../src/plu
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../../../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { sdfToVoxelModel } from '../../../src/engine/models/sdfBody'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 const file = (name: string) => JSON5.parse(readFileSync('content/workshops/' + name + '.json5', 'utf8'))
 const trades = tradeSchema.array().parse(file('workshops.trades'))
 it('unlocks every class without orders and counts distinct works only', () => {
@@ -152,7 +155,7 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
 it('builds nonempty Three.js models that fit their pedestals and the artisan aisle', async () => {
   const models = new Registry('models', ModelDefSchema)
   const rigs = new Registry('rigs', RigDefSchema)
-  const library = new ModelLibrary(models, rigs)
+  const library = new ModelLibrary(uniforms, models, rigs)
   for (const def of file('models')) models.register(def, 'workshops')
   for (const def of file('rigs')) rigs.register(def, 'workshops')
   for (const b of trades)
@@ -192,7 +195,7 @@ it("draws the workshops' goods in voxels: a smooth shape is only for what has no
 
 it('gives each workshop a shape of its own: big pieces by the back wall that leave the aisle, the counter and the way out clear', async () => {
   const models = new Registry('models', ModelDefSchema)
-  const library = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  const library = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
   for (const def of file('models')) models.register(def, 'workshops')
   const outlines: number[][] = []
   const seen = new Set<string>()
