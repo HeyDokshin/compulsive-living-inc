@@ -32,6 +32,8 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   }
   g.api.config = { define: (s: { parse(v: unknown): unknown }) => s.parse({ maxFish: 0, ...config }), onChange: () => {} }
   const bobbers: THREE.Object3D[] = []
+  let contact: { x: number; y: number; z: number; radius: number; strength: number } | null = null
+  const current = { x: 1, z: 0, strength: 0 }
   g.api.render = {
     three: THREE,
     add: <O>(o: O) => o,
@@ -42,6 +44,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
       return o
     },
     shake: () => {},
+    setWaterContact: (next: typeof contact) => void (contact = next ? { ...next } : null),
   }
   // the rod in the hand: how far it leans (no model is drawn here, so the line starts before the angler)
   const leans: number[] = []
@@ -50,7 +53,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   g.api.systems = { add: (s: (typeof systems)[0]) => void systems.push(s) }
   const commands: Record<string, { run(): string }> = {}
   g.api.commands = { register: (c: { name: string; run(): string }) => void (commands[c.name] = c) }
-  g.services['terrain:water'] = { kindAt: (x: number, z: number) => (wet(x, z) ? 'pond' : null) }
+  g.services['terrain:water'] = { kindAt: (x: number, z: number) => (wet(x, z) ? 'pond' : null), flowAt: () => current }
   // each fish a species of its own, in the order they come: 'test:1', 'test:2', …
   let n = 0
   const caught: string[] = []
@@ -83,6 +86,8 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     leans,
     rocks,
     burst,
+    current,
+    contact: () => contact,
     cast: (x: number, z: number) => g.act('fishing:cast', { actor: player, x, z }),
     reel: () => g.act('fishing:reel', { actor: player }),
   }
@@ -172,6 +177,79 @@ describe('fishing', () => {
     f.frame()
     f.cast(12, 11)
     expect(second.parent).toBeNull()
+  })
+
+  it('keeps the caught model on the line until lift-off, then releases droplets once', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    const group = f.bobbers.at(-1)!.parent!
+    const caught = group.children.find((o) => o.name === 'fishing:swimmer')!
+    const spray = group.getObjectByName('fishing:droplets') as THREE.InstancedMesh
+    expect(caught).toBeDefined()
+    expect(spray.count).toBe(0)
+    const y = caught.position.y
+    expect(f.reel()).toBe(true)
+    expect(f.caught).toHaveLength(1)
+    f.frame(1 / 60)
+    expect(caught.parent).toBe(group)
+    expect(f.wait(() => spray.count > 0, 1)).toBe(true)
+    expect(caught.position.y).toBeGreaterThan(y)
+    expect(f.wait(() => caught.parent === null, 1)).toBe(true)
+    expect(f.wait(() => spray.count === 0, 1)).toBe(true)
+    expect(f.caught).toHaveLength(1)
+  })
+
+  it('never makes catch droplets on a cancelled cast or after a world reset', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    const group = f.bobbers.at(-1)!.parent!
+    const spray = group.getObjectByName('fishing:droplets') as THREE.InstancedMesh
+    f.frame()
+    f.reel()
+    for (let i = 0; i < 60; i++) {
+      f.frame(1 / 60)
+      expect(spray.count).toBe(0)
+    }
+    expect(f.caught).toEqual([])
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    f.reel()
+    f.g.events.emit('world:generated', { seed: 14, ms: 1 })
+    for (let i = 0; i < 60; i++) {
+      f.frame(1 / 60)
+      expect(spray.count).toBe(0)
+    }
+    expect(f.caught).toHaveLength(1)
+  })
+
+  it('leans in local current, preserves the seam and line eye, and clears the meniscus when reeled', () => {
+    const f = game(pond(12, 18, 8, 14), { helpAfter: 60 })
+    f.current.strength = 1
+    f.cast(12, 11)
+    expect(f.contact()).toBeNull()
+    for (let i = 0; i < 60; i++) f.frame(1 / 60)
+    const bob = f.bobbers.at(-1)!
+    expect(bob.rotation.z).toBeLessThan(-0.18)
+    const seam = new THREE.Vector3(0, 2 / 16, 0).applyQuaternion(bob.quaternion).add(bob.position)
+    expect(seam.x).toBeCloseTo(12.5, 6)
+    expect(seam.z).toBeCloseTo(11.5, 6)
+    const eye = new THREE.Vector3(0, 4.5 / 16, 0).applyQuaternion(bob.quaternion).add(bob.position)
+    const line = bob.parent!.getObjectByName('fishing:line-air') as THREE.LineSegments<THREE.BufferGeometry>
+    const end = line.geometry.drawRange.count - 1
+    const xyz = line.geometry.getAttribute('position')
+    expect(xyz.getX(end)).toBeCloseTo(eye.x, 5)
+    expect(xyz.getY(end)).toBeCloseTo(eye.y, 5)
+    expect(xyz.getZ(end)).toBeCloseTo(eye.z, 5)
+    expect(f.contact()!.strength).toBeGreaterThan(0.5)
+    expect(f.contact()!.y).toBeCloseTo(STAND + 0.875)
+    f.current.strength = 0
+    for (let i = 0; i < 60; i++) f.frame(1 / 60)
+    expect(Math.abs(bob.rotation.z)).toBeLessThan(0.001)
+    f.reel()
+    expect(f.contact()).toBeNull()
+    f.g.events.emit('session:started', { loaded: true, slot: 'other' })
+    expect(f.contact()).toBeNull()
   })
 
   it('a scare takes the bite with it: the next fish is not caught at once, and the one caught is the one that bit', () => {

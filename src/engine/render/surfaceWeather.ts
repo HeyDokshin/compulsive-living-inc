@@ -1,3 +1,6 @@
+import { LIQUID_INSET } from '../world/mesher/mesher'
+import { CAUSTIC_GLSL, waterLightUniforms } from './waterLight'
+import { noiseUniforms, NOISE_TEXTURE_GLSL } from './ground/noise'
 import { HORIZON_GLSL } from './lampHorizon'
 import type { Material, DataTexture } from 'three'
 import { giUniforms } from './gi/giShader'
@@ -17,6 +20,8 @@ export const MAX_LAMPS = 4
 
 export const weatherUniforms = {
   /** 1 while the island is drawn; rooms, icons and other pictures stay dry. */
+  uHasWaterHeight: { value: 0 },
+  uWaterHeight: { value: null as DataTexture | null },
   uWeatherOn: { value: 0 },
   /** How much is drawn: 0 snow and wet shade, 1 and the sheen and the lamps, 2 and eaves that keep things dry. */
   uWeatherDetail: { value: 2 },
@@ -83,6 +88,11 @@ if (uWeatherDetail > 0.5) {
 const DECLS = `
 ${LAMP_DECLS}
 uniform float uWeatherOn;
+uniform sampler2D uWaterHeight;
+uniform float uHasWaterHeight;
+uniform float uCaustics,uCausticScale,uCausticFade,uIce,uRain,uTime;
+${NOISE_TEXTURE_GLSL}
+${CAUSTIC_GLSL}
 uniform float uSnow;
 uniform float uWetness;
 uniform float uThingSnow;
@@ -123,6 +133,21 @@ if (uWeatherOn > 0.5) {
 const SHEEN = `
 float wetVariance = wetNormalVariance(normal);
 if (uWeatherOn > 0.5) {
+  // Object positions and the bed share island coordinates. Do not let the sampler
+  // repeat the last wet column outside the island or bleed across a dry bank.
+  if(uHasWaterHeight>0.5 && causticSun()>0.0 && thingUp.y>0.0){
+    ivec2 cell=ivec2(floor(vGIWorld.xz));
+    if(all(greaterThanEqual(cell,ivec2(0))) && all(lessThan(cell,textureSize(uWaterHeight,0)))){
+      float top=texelFetch(uWaterHeight,cell,0).r*255.0;
+      float depth=top-${LIQUID_INSET.toFixed(3)}-vGIWorld.y;
+      if(top>0.0 && depth>0.0){
+        float focus=caustic(causticUV(vGIWorld.xz),uTime);
+        reflectedLight.directDiffuse *= 1.0+focus*causticSun()*exp(-depth*uCausticFade)
+          *smoothstep(0.,0.12,depth)*smoothstep(0.,0.7,thingUp.y);
+        thingWet=0.0;
+      }
+    }
+  }
   if (thingWet > 0.0 && uWeatherDetail > 0.5) {
     vec3 thingEye = normalize(vViewPosition);
     #if NUM_DIR_LIGHTS > 0
@@ -142,7 +167,10 @@ export function withWeather<T extends Material>(material: T): T {
   const prevKey = material.customProgramCacheKey.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
-    Object.assign(shader.uniforms, giUniforms, weatherUniforms, { uSnow: snowUniforms.uSnow, uWetness: puddleUniforms.uWetness })
+    Object.assign(shader.uniforms, giUniforms, weatherUniforms, waterLightUniforms, noiseUniforms, {
+      uSnow: snowUniforms.uSnow,
+      uWetness: puddleUniforms.uWetness,
+    })
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + DECLS)
       .replace('#include <lights_lambert_fragment>', COVER + '#include <lights_lambert_fragment>')

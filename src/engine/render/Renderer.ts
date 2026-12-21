@@ -1,3 +1,5 @@
+import { WaterHeight } from './waterHeight'
+import { advanceSwell, waterDaylight } from './waterLight'
 import { microWidth } from './microBevel'
 import { shapeBed, surfaceQuad, type SurfaceEdge } from './surfaceGrid'
 import {
@@ -40,6 +42,7 @@ import type { LightState } from './dayCycle'
 import { glowUniforms } from './glow'
 import { LitZones } from './litZones'
 import type { WaterCharacter } from './waterCharacter'
+import type { WaterContact } from './waterField'
 import type { LampList } from './lamps'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
@@ -94,6 +97,7 @@ export class Renderer {
   readonly scene = new Scene()
   readonly renderer: WebGLRenderer
   readonly iso: IsoCamera
+  private readonly waterHeight = new WaterHeight()
   private readonly lampHorizon = new LampHorizon()
   private readonly stopsLamps = (id: number) => id !== 0 && this.atlas.table.kind[id] !== 0 && this.atlas.table.liquid?.[id] !== 1
   readonly lighting: SceneLighting
@@ -313,6 +317,7 @@ export class Renderer {
     this.tmpColor.set(gi.boxColor)
     gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
     glowUniforms.uGlowWarm.value = render.glow.warm
+    this.waterHeight.dispose()
     this.lampHorizon.invalidate()
     this.lighting.applyConfig()
 
@@ -736,6 +741,19 @@ export class Renderer {
     lc.hdr = this.hdr
     lc.waterMaterial = this.island.roundWaterMaterial
     this.lighting.update(lc)
+    terrainUniforms.uDaylight.value = this.cfg.light.dayCycle ? waterDaylight(this.cfg.light.time) : 1
+    const liquid = this.atlas.table.liquid
+    const litWater =
+      onIsland &&
+      outdoors &&
+      liquid &&
+      this.world.sizeX > 0 &&
+      this.world.sizeZ > 0 &&
+      this.cfg.render.weatherDetail >= 2 &&
+      terrainUniforms.uCaustics.value > 0 &&
+      terrainUniforms.uDaylight.value > 0
+    weatherUniforms.uHasWaterHeight.value = litWater ? 1 : 0
+    weatherUniforms.uWaterHeight.value = litWater ? this.waterHeight.update(this.world, liquid) : null
     const occlusion = onIsland && outdoors && this.cfg.render.shadows && this.cfg.render.weatherDetail > 0 ? this.cfg.render.lamps.occlusion : 0
     weatherUniforms.uLampOcclusion.value = occlusion
     if (occlusion > 0 && weatherUniforms.uLampCount.value > 0) {
@@ -762,6 +780,7 @@ export class Renderer {
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
     styleUniforms.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    advanceSwell(terrainUniforms.uSwellOffset.value, ctx.dt, styleUniforms.uWind.value)
     styleUniforms.uTime.value += ctx.dt
     styleUniforms.uCurve.value = this.cfg.style.curvature
     styleUniforms.uCurveCenter.value.copy(this.curveCenter)
@@ -1316,20 +1335,59 @@ export class Renderer {
   }
 
   private waterMapTexture: DataTexture | null = null
+  private shoreMapTexture: DataTexture | null = null
+  private contactMapTexture: DataTexture | null = null
 
-  /** What kind of water stands where on the island (`waterCharacter.ts`); `null` removes it: all water is the sea's. */
+  /** Upload the flow, shoreline and obstacle fields together. Reuse storage across terrain edits. */
   setWaterCharacter(map: WaterCharacter | null): void {
-    this.waterMapTexture?.dispose()
-    this.waterMapTexture = null
-    waterUniforms.uWaterMap.value = null
-    if (!map) return
-    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RGBAFormat)
-    tex.magFilter = LinearFilter
-    tex.minFilter = LinearFilter
-    tex.needsUpdate = true
-    waterUniforms.uWaterMap.value = this.waterMapTexture = tex
-    waterUniforms.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
-    waterUniforms.uWaterMapSize.value = [map.sizeX, map.sizeZ]
+    const upload = (previous: DataTexture | null, data: Uint8Array | undefined, width: number, height: number, red = false, linear = true) => {
+      if (!data || width <= 0 || height <= 0) {
+        previous?.dispose()
+        return null
+      }
+      if (previous?.image.width === width && previous.image.height === height) {
+        previous.image.data = data
+        previous.needsUpdate = true
+        return previous
+      }
+      previous?.dispose()
+      const tex = new DataTexture(data, width, height, red ? RedFormat : RGBAFormat)
+      if (linear) tex.magFilter = tex.minFilter = LinearFilter
+      tex.unpackAlignment = 1
+      tex.needsUpdate = true
+      return tex
+    }
+    const res = map?.resolution ?? 1,
+      sx = map?.sizeX ?? 0,
+      sz = map?.sizeZ ?? 0
+    const u = waterUniforms
+    u.uWaterMap.value = this.waterMapTexture = upload(this.waterMapTexture, map?.data, sx * res, sz * res)
+    u.uShoreMap.value = this.shoreMapTexture = upload(this.shoreMapTexture, map?.shore, sx, sz, false, false)
+    u.uContactMap.value = this.contactMapTexture = upload(this.contactMapTexture, map?.contact, sx * res, sz * res, true)
+    u.uHasShore.value = this.shoreMapTexture ? 1 : 0
+    u.uHasContact.value = this.contactMapTexture ? 1 : 0
+    if (!map) {
+      u.uWaterMapOn.value = 0
+      this.setWaterContact(null)
+      return
+    }
+    u.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
+    u.uWaterMapSize.value = [sx, sz]
+    u.uContactTexel.value = [1 / (sx * res), 1 / (sz * res)]
+  }
+
+  setWaterContact(contact: WaterContact | null) {
+    const u = waterUniforms
+    if (!contact || !Number.isFinite(contact.x + contact.y + contact.z + contact.radius + contact.strength)) {
+      u.uBobberContactStrength.value = 0
+      return
+    }
+    const at = u.uBobberContact.value
+    at[0] = contact.x
+    at[1] = contact.y
+    at[2] = contact.z
+    at[3] = Math.max(0, contact.radius)
+    u.uBobberContactStrength.value = MathUtils.clamp(contact.strength, 0, 1)
   }
 
   shelterChanged(): void {
@@ -1427,6 +1485,8 @@ export class Renderer {
     this.glass.dispose()
     liquidGlass.value = false
     this.cloudLayer?.dispose()
+    this.waterHeight.dispose()
+    weatherUniforms.uWaterHeight.value = null
     this.lampHorizon.texture.dispose()
     weatherUniforms.uLampHorizon.value = null
     this.lighting.dispose()
@@ -1435,7 +1495,7 @@ export class Renderer {
     this.wearTexture?.dispose()
     this.wearTexture = null
     this.shelterTexture?.dispose()
-    this.waterMapTexture?.dispose()
+    this.setWaterCharacter(null)
     this.shelterTexture = null
     this.snowGoneTexture?.dispose()
     this.snowGoneTexture = null

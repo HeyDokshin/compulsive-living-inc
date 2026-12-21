@@ -1,3 +1,4 @@
+import { WATER_FIELD_GLSL, SHORE_MEMORY_GLSL } from '../waterField'
 import { CAUSTIC_GLSL } from '../waterLight'
 import { NOISE_TEXTURE_GLSL } from './noise'
 import { PUDDLE_GLSL } from '../puddles'
@@ -86,6 +87,8 @@ varying vec2 vMat2;
 varying vec3 vWPos;
 varying vec3 vWNormal;
 ${CAUSTIC_GLSL}
+${WATER_FIELD_GLSL}
+${SHORE_MEMORY_GLSL}
 /** 0…1 along a bank: how long the tongues hanging over it are there, rounded. */
 float tongue(vec2 xz) {
   float n = tNoise(xz * 1.2 + 5.0) * 0.55 + tNoise(xz * 2.7 + 9.0) * 0.45;

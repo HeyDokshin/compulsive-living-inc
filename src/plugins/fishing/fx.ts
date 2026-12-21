@@ -67,6 +67,14 @@ export class WaterFx {
     this.markT = -1
   }
 
+  clear(): void {
+    this.hideMark()
+    for (const r of this.ripples) {
+      r.t = r.life
+      r.mesh.visible = false
+    }
+  }
+
   update(dt: number): void {
     for (const r of this.ripples) {
       if (r.t >= r.life) {

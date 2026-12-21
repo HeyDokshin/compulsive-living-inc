@@ -1,29 +1,45 @@
 /** The ground by and under the water. */
 export const GROUND_SHORE = `
+      float shoreDamp = 0.0;
       if (vWet.y > 0.0 && uWetDark > 0.0) {
-        // wet ground at the edge of the water: darker, a little more saturated
-        float wetK = vWet.y * (1.0 - uSnow) * (1.0 - smoothstep(0.0, 0.1, vWet.x));
+        float near = smoothstep(0.015,0.3,vWet.y);
+        float wetK = vWet.y * (1.0 - smoothstep(0.0,0.1,vWet.x));
+        vec2 uv=waterUV(vWPos.xz);
+        vec2 info=shoreInfo(uv);
+        if(islandWater(uv) && uHasShore>.5 && info.y>.01 && info.x>0.) {
+          float h=vWPos.y-info.x;
+          // Height and kind come from the same field as the water. Reject a
+          // neighboring pool at a different level and do not soak dry terraces.
+          float same=1.-smoothstep(.12,.48,abs(-h-vWet.x));
+          if(h>-.06 && h<.35 && vWet.x<=.08) {
+            float up=smoothstep(.12,.75,normalize(vWNormal).y);
+            float memory=shoreMemory(swellPhase(vWPos.xz),info.y,h);
+            wetK=max(wetK*.14,near*same*memory*mix(.28,1.,up));
+          } else if(vWet.x<=0.) wetK*=.14;
+        }
+        wetK *= (1.0-uSnow)*(1.0-uIce);
+        shoreDamp=vWet.x<=0. ? wetK : 0.;
         vec3 dark = diffuseColor.rgb * diffuseColor.rgb * 1.6;
-        diffuseColor.rgb = mix(diffuseColor.rgb, min(dark, diffuseColor.rgb), wetK * uWetDark);
+        diffuseColor.rgb = mix(diffuseColor.rgb, min(dark,diffuseColor.rgb), clamp(wetK*uWetDark,0.,1.));
       }
       if (vWet.x > 0.0) {
         // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
         float depth = vWet.x;
         diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint));
       }
-      if (vWet.x > 0.0 && uCaustics > 0.0) {
+      if (vWet.x > 0.0 && causticSun() > 0.0) {
         // moving caustics light the shallow bed, fading with depth
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
-        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
-        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
+        float c = caustic(causticUV(vWPos.xz), uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up;
+        diffuseColor.rgb *= 1.0 + c * causticSun() * 2.2;
       }
 `
 
 /** Rain on the land: soaked ground, mud, and puddles in its hollows. Leaves `puddle`, `damp` and `rippleSlope`. */
 export const GROUND_PUDDLES = `
       float puddle = 0.0;
-      float damp = 0.0;
+      float damp = shoreDamp;
       vec2 rippleSlope = vec2(0.0);
       if (max(uWetness, uWetShade) > 0.0 && vWet.x <= 0.0) {
         float wy = normalize(vWNormal).y;
@@ -39,7 +55,7 @@ export const GROUND_PUDDLES = `
         sheltered *= 1.0 - uSnow;
         float wetHere = mix(mix(uWetness, uWetOpen, smoothstep(0.0, 0.1, drinks)), uWetShade, sheltered);
         // (bare earth soaks darker than turf, and shines)
-        damp = wetHere * flatUp * (0.35 + 0.65 * bare);
+        damp = max(damp,wetHere * flatUp * (0.35 + 0.65 * bare));
         // (what stays damp once the rest has dried shows the darker for it)
         diffuseColor.rgb *= 1.0 - min(0.6, uSoaked * (wetHere + uShelterDark * sheltered * max(0.0, uWetShade - uWetness)) * flatUp * (0.75 + 0.5 * bare));
         float field = puddleField(vWPos.xz) + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.03 + (0.5 - groundRelief) * 0.06;
