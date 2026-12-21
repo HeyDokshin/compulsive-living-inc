@@ -353,3 +353,21 @@ it('holds the veil through slow progress, recovers one stall and requires two co
     vi.unstubAllGlobals()
   }
 })
+
+it('gives queued worker messages a chance after one long render frame', async () => {
+  const chunks = { meshedCount: 0, pending: 3, terrainReady: false, retryFailed: vi.fn(), recoverStalled: vi.fn() }
+  const times = [0, 16, 32, 48, 31048, 31064, 31080, 31096]
+  let frame = 0
+  vi.stubGlobal('document', { hidden: false })
+  vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => {
+    if (frame === 5) chunks.meshedCount++
+    if (frame >= 6) chunks.terrainReady = true
+    next(times[frame++]!)
+  })
+  try {
+    expect(await waitForTerrain(chunks, 25)).toBe(true)
+    expect(chunks.recoverStalled).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
