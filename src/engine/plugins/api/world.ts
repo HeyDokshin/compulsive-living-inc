@@ -223,11 +223,16 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
     },
     interiors: {
       define: (id, look) => {
-        game.rooms.set(id, { name: look.name, icon: look.icon, ...(look.echo !== undefined ? { echo: look.echo } : {}), ...(look.open ? { open: true } : {}) })
+        game.transit.rooms.set(id, {
+          name: look.name,
+          icon: look.icon,
+          ...(look.echo !== undefined ? { echo: look.echo } : {}),
+          ...(look.open ? { open: true } : {}),
+        })
         if (look.size) game.interiors.setSize(id, look.size.w, look.size.d)
         // defined again while you're in it (its config changed): it sounds the new way at once
         if (game.interiors.current === id) game.audio.setEcho(look.echo ?? game.engineConfig.interior.echo)
-        track(() => game.rooms.delete(id))
+        track(() => game.transit.rooms.delete(id))
       },
       area: (id) => game.interiors.area(id),
       bounds: (id) => game.interiors.bounds(id),
@@ -244,8 +249,8 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
         return game.interiors.back
       },
       roomAt: (x, z) => game.interiors.roomAt(x, z),
-      enter: (id, actor, at) => void game.changePlace(actor, id, at),
-      exit: (actor) => void game.changePlace(actor, null),
+      enter: (id, actor, at) => void game.transit.change(actor, id, at),
+      exit: (actor) => void game.transit.change(actor, null),
     },
   }
 }
