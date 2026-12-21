@@ -249,11 +249,10 @@ try {
       }
 
       let house = { ...player }
-      for (const e of g.entities.world.with('blocker', 'transform')) {
-        if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
-          house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
-          break
-        }
+      // the player's own house (the neighbours' homes are as big now)
+      for (const e of g.entities.world.with('home', 'transform')) {
+        house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+        break
       }
 
       // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it

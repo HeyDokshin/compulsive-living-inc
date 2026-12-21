@@ -114,7 +114,7 @@ const Config = z.object({
   floorY: z.number().int().min(2).max(24).default(8).meta({ label: 'floor y', step: 1 }),
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
   /** House footprint (cells) — matches the models (32 voxels at 1/8). */
-  size: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
+  size: z.number().int().min(2).max(8).default(5).meta({ step: 1 }),
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   clearance: z.number().int().min(0).max(8).default(2).meta({ step: 1 }),
   /** Starting finishes. */

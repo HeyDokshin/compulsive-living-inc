@@ -10,16 +10,16 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'house', 'models.json5')
 
-# level → its building, how long its longest side is (voxels: the source without its slab, at 1/8 of a cell a
-# voxel as with it, 32 across), where the lantern by its door shines from (voxels from its least corner; a little in
+# level → its building, how long its longest side is (voxels, 8 a cell: the house grows with its level, about
+# 4.3, 4.6 and 4.9 cells across on its 5 × 5 plot), where the lantern by its door shines from (voxels from its least corner; a little in
 # front of the door, so the wall behind is lit too), how bright and how far, and its shutters' colour.
 # The files: node tools/models/house_glb.mjs <source>.glb content/house/models/<name>.glb 14000 1024 0.25 with the
 # options '{"dropBase":true}' (the house stands on the game's ground, not on its slab), for mossroof
 # '{"glass":{"fill":0.4},"dropBase":true}' (its glass shines through curtains). The tool prints how to keep the scale.
 HOUSES = {
-    1: ('house:hearthwood', 26.2, [10.6, 6.7, 29.3], 1.5, 4, '#5f8a5a'),
-    2: ('house:mosswood', 28.08, [12.8, 6.1, 25.8], 1.5, 4, '#7d3a34'),
-    3: ('house:mossroof', 24.56, [12.3, 4.9, 23.5], 1.7, 4.5, '#4f7398'),
+    1: ('house:hearthwood', 34.3, [13.9, 8.8, 38.4], 1.5, 4, '#5f8a5a'),
+    2: ('house:mosswood', 37.4, [17.1, 8.1, 34.4], 1.6, 4.5, '#7d3a34'),
+    3: ('house:mossroof', 39.2, [19.6, 7.8, 37.5], 1.8, 5, '#4f7398'),
 }
 # the windows light up at dusk this brightly (1 = as a bare lamp): their glass is painted lit already
 WINDOW_LIGHT = 0.6
