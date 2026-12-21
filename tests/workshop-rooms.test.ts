@@ -179,6 +179,8 @@ it("draws the workshops' goods in voxels: a smooth shape is only for what has no
       const def = defs.find((d) => d.id === id)!
       expect(def.layers, id).toBeTruthy()
       expect(def.sdf, id).toBeUndefined()
+      // plain voxel faces, not rounded off
+      expect(def.style, id).toBe('blocks')
       // fine enough to carry a rim, a band and a handle, and in more than one colour
       const layers = def.layers!
       expect(Math.max(layers.length, layers[0]!.length, layers[0]![0]!.length), id).toBeGreaterThanOrEqual(16)

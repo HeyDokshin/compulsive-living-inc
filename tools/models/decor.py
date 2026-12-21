@@ -651,6 +651,8 @@ for m in models:
     size = (len(m['layers'][0][0]), len(m['layers']), len(m['layers'][0]))
     m['layers'] = fine_layers(form[1], [0, 0, 0] if m['id'] in OWN else m['min'], size)
     m['scale'] = m['scale'] / FINE
+    # plain voxel faces: rounded off, fine voxels look like soap
+    m['style'] = 'blocks'
     if 'pivot' in m:
         m['pivot'] = [v * FINE for v in m['pivot']]
 
@@ -706,6 +708,8 @@ with open(OUT, 'w') as fo:
         keys = ', '.join(f"{k}: '{v}'" for k, v in m.get('fabric', {}).items())
         fabric = f"    fabric: {{ keys: {{ {keys} }}, tile: 6, strength: 0.6, always: true }},\n" if keys else ''
         extra = ''.join(f'    {line},\n' for line in EXTRA.get(m['id'], []))
+        if 'style' in m:
+            extra = f"    style: '{m['style']}',\n" + extra
         fo.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n{pivot}    palette: {json.dumps(m['palette'])},\n{extra}{fabric}    layers: [\n")
         for layer in m['layers']:
             fo.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')

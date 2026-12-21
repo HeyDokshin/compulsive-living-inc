@@ -4,6 +4,7 @@
     id: 'decor:bench',
     scale: 0.03125,
     palette: {"p": "#d9a56c", "P": "#c99560", "q": "#8a5a3a"},
+    style: 'blocks',
     layers: [
       ['............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.', '............................', '............................', '............................', '............................', '............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.'],
       ['............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.', '............................', '............................', '............................', '............................', '............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.'],
@@ -35,6 +36,7 @@
     id: 'decor:crate',
     scale: 0.03125,
     palette: {"p": "#c99560", "P": "#b58450", "q": "#8a5a3a"},
+    style: 'blocks',
     layers: [
       ['qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq'],
       ['qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq'],
@@ -62,6 +64,7 @@
     id: 'decor:sign',
     scale: 0.03125,
     palette: {"p": "#e2b27f", "q": "#8a5a3a", "k": "#6e4630"},
+    style: 'blocks',
     layers: [
       ['...........qq...........', '..........qqqq..........', '..........qqqq..........', '...........qq...........', '........................', '........................', '........................', '........................'],
       ['...........qq...........', '..........qqqq..........', '..........qqqq..........', '...........qq...........', '........................', '........................', '........................', '........................'],
@@ -121,6 +124,7 @@
     id: 'decor:lamp',
     scale: 0.03125,
     palette: {"p": "#4a4a52", "q": "#3a3a40", "g": "#ffe9a8"},
+    style: 'blocks',
     glow: { g: 1 },
     gloss: { p: 0.6, q: 0.6, g: 0.9 },
     fabric: { keys: { p: 'core:metal', q: 'core:metal' }, tile: 6, strength: 0.6, always: true },
@@ -187,6 +191,7 @@
     id: 'decor:bonfire',
     scale: 0.03125,
     palette: {"s": "#b9bcc6", "S": "#a9adb8", "w": "#8a5a3a", "W": "#6e4630", "f": "#ff9a4a", "y": "#ffe08a", "r": "#ff6a4a"},
+    style: 'blocks',
     layers: [
       ['...........SSSS...........', '......sss..SSSS..sss......', '.....sssss.SSSS.sssss.....', '.....sssss.SSSS.sssss.....', '.....sssss......sssss.....', '..SSS.sss........sss.SSS..', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '..SSS................SSS..', '..........................', 'ssss..................ssss', 'ssss..................ssss', 'ssss..................ssss', 'ssss..................ssss', '..........................', '..SSS................SSS..', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', '..SSS.sss........sss.SSS..', '.....sssss......sssss.....', '.....sssss.SSSS.sssss.....', '.....sssss.SSSS.sssss.....', '......sss..SSSS..sss......', '...........SSSS...........'],
       ['.......s..SSSSSS..s.......', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssss.SSSS.sssss.....', '.SSSSsssss......ssssSSSSS.', '.SSSSS..............SSSSS.', 'SSSSSS..............SSSSSS', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', 'ssss..................Ssss', 'sssss................sssss', 'sssss................sssss', 'sssss................sssss', 'sssss................sssss', 'ssss..................ssss', '.SSSSS..............SSSSS.', '.SSSSS..............SSSSS.', 'SSSSSS..............SSSSSS', '.SSSSS..............SSSSS.', '.SSSSSssss......sssssSSSS.', '.....sssss.SSSS.sssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.....sssssSSSSSSsssss.....', '.......s..SSSSSS..s.......'],
@@ -211,6 +216,7 @@
     id: 'decor:birdhouse',
     scale: 0.03125,
     palette: {"p": "#e8645a", "q": "#8a5a3a", "w": "#f2dcb8", "k": "#3a2a2a"},
+    style: 'blocks',
     layers: [
       ['....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.........qq.........', '........qqqq........', '........qqqq........', '.........qq.........', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................'],
       ['....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.........qq.........', '........qqqq........', '........qqqq........', '.........qq.........', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................'],
@@ -266,6 +272,7 @@
     id: 'decor:flower_pot',
     scale: 0.03125,
     palette: {"p": "#e08a5a", "e": "#7a5232", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a"},
+    style: 'blocks',
     gloss: { p: 0.45 },
     fabric: { keys: { p: 'core:ceramic', e: 'core:dirt', l: 'core:leaves' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -299,6 +306,7 @@
     id: 'decor:workbench',
     scale: 0.03125,
     palette: {"p": "#d9a56c", "P": "#c99560", "q": "#8a5a3a", "m": "#b9bcc6", "h": "#6e4630"},
+    style: 'blocks',
     gloss: { m: 0.7 },
     layers: [
       ['..............................', '..............................', '...qq....................qq...', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '...qq....................qq...', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '...qq....................qq...', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '...qq....................qq...', '..............................', '..............................'],
@@ -330,6 +338,7 @@
     id: 'decor:chair',
     scale: 0.03125,
     palette: {"p": "#d9a56c", "q": "#b07a50"},
+    style: 'blocks',
     layers: [
       ['.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.'],
       ['.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '....................', '.qq..............qq.', 'qqqq............qqqq', 'qqqq............qqqq', '.qq..............qq.'],
@@ -367,6 +376,7 @@
     id: 'decor:armchair',
     scale: 0.03125,
     palette: {"p": "#f6bccb", "P": "#e8a8b8", "q": "#8a5a3a", "w": "#fffaf0"},
+    style: 'blocks',
     gloss: { p: 0.02, P: 0.02, w: 0.0 },
     layers: [
       ['............................', '.qqqq..................qqqq.', '.qqqqq................qqqqq.', '.qqqqq................qqqqq.', '.qqqq..................qqqq.', '..qq....................qq..', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '............................', '..qq....................qq..', '.qqqq..................qqqq.', '.qqqqq................qqqqq.', '.qqqqq................qqqqq.', '.qqqq..................qqqq.', '............................'],
@@ -403,6 +413,7 @@
     id: 'decor:bookshelf',
     scale: 0.03125,
     palette: {"p": "#c99560", "q": "#a87a50", "r": "#e8645a", "g": "#7cc45e", "b": "#6aa0d8", "y": "#f2c14e", "k": "#b58ad8"},
+    style: 'blocks',
     layers: [
       ['pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp'],
       ['pppppppppppppppppppppppppppppppp', 'ppqqqqqqqqqqqqqqqqqqqqqqqqqqqqpp', 'ppqqqqqqqqqqqqqqqqqqqqqqqqqqqqpp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppppppp'],
@@ -480,6 +491,7 @@
     id: 'decor:vase',
     scale: 0.03125,
     palette: {"p": "#6aa0d8", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a", "w": "#fffaf0"},
+    style: 'blocks',
     gloss: { p: 0.42, w: 0.25 },
     fabric: { keys: { p: 'core:ceramic', w: 'core:ceramic', l: 'core:leaves' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -507,6 +519,7 @@
     id: 'decor:books',
     scale: 0.03125,
     palette: {"r": "#e8645a", "b": "#6aa0d8", "g": "#7cc45e", "w": "#fffaf0"},
+    style: 'blocks',
     layers: [
       ['rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrrrr', '..................', '..................'],
       ['rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', 'rrwwwwwwwwwwwwwwww', '..................', '..................'],
@@ -526,6 +539,7 @@
     id: 'decor:teapot',
     scale: 0.03125,
     palette: {"p": "#fffaf0", "k": "#6aa0d8"},
+    style: 'blocks',
     gloss: { p: 0.45, k: 0.5 },
     fabric: { keys: { p: 'core:ceramic', k: 'core:ceramic' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -599,6 +613,7 @@
     id: 'decor:barrel',
     scale: 0.03125,
     palette: {"p": "#b8844a", "P": "#a8743c", "k": "#5a5a64"},
+    style: 'blocks',
     gloss: { k: 0.55 },
     fabric: { keys: { k: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -640,6 +655,7 @@
     id: 'decor:planter',
     scale: 0.03125,
     palette: {"p": "#c97a5a", "e": "#7a5232", "l": "#7cc45e", "r": "#ff8fa8", "y": "#ffe08a", "w": "#fffaf0"},
+    style: 'blocks',
     layers: [
       ['pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp'],
       ['pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp', 'pppppppppppppppppppppppppppp'],
@@ -665,6 +681,7 @@
     id: 'decor:candle',
     scale: 0.03125,
     palette: {"p": "#fff4e0", "q": "#c9a46a", "k": "#3a2a2a", "f": "#ffb84a"},
+    style: 'blocks',
     glow: { f: 1 },
     gloss: { q: 0.55, p: 0.18 },
     layers: [
@@ -690,6 +707,7 @@
     id: 'decor:stone_lantern',
     scale: 0.03125,
     palette: {"s": "#b8b4ac", "S": "#a8a49c", "g": "#ffe9a8"},
+    style: 'blocks',
     glow: { g: 1 },
     fabric: { keys: { s: 'core:stone', S: 'core:stone' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -733,6 +751,7 @@
     id: 'decor:wind_chime',
     scale: 0.03125,
     palette: {"q": "#a87a50", "m": "#c8d4dc", "p": "#7fcfb0"},
+    style: 'blocks',
     gloss: { m: 0.7 },
     fabric: { keys: { m: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
@@ -784,6 +803,7 @@
     id: 'decor:shell_lamp',
     scale: 0.03125,
     palette: {"p": "#ffe2d6", "P": "#f6c8b8", "q": "#e8d4b8"},
+    style: 'blocks',
     glow: { p: 0.65 },
     gloss: { p: 0.4, P: 0.35, q: 0.2 },
     fabric: { keys: { p: 'core:ceramic', P: 'core:ceramic' }, tile: 6, strength: 0.6, always: true },
@@ -847,6 +867,7 @@
     id: 'decor:fossil_stand',
     scale: 0.03125,
     palette: {"q": "#5a3a2a", "a": "#c8a882", "d": "#9a7a5a"},
+    style: 'blocks',
     layers: [
       ['qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq'],
       ['qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqq'],
@@ -892,6 +913,7 @@
     id: 'decor:gift_box',
     scale: 0.03125,
     palette: {"p": "#7fcfb0", "r": "#fff4e0"},
+    style: 'blocks',
     gloss: { r: 0.3 },
     layers: [
       ['.ppppprrrrppppp.', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'rpppppprrppppppr', 'rrrrrrrrrrrrrrrr', 'rrrrrrrrrrrrrrrr', 'rpppppprrppppppr', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', 'ppppppprrppppppp', '.ppppprrrrppppp.'],
