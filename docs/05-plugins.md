@@ -1,7 +1,7 @@
 # 05 · Как сделать плагин
 
 Плагин = папка `src/plugins/<id>/` с файлом `index.ts`. Игра находит её сама, регистрировать нигде не нужно.
-Живые примеры: [terrain](../src/plugins/terrain/index.ts) (шаги генерации, конфиг, команды), [flora](../src/plugins/flora/index.ts) (инстансы, стиль, реакция на события), [player](../src/plugins/player/index.ts) (ввод, физика, камера, компоненты, свои события), [characters](../src/plugins/characters/index.ts) (система анимации для любого рига).
+Живые примеры: [terrain](../src/plugins/terrain/index.ts) (шаги генерации, конфиг, команды), [flora](../src/plugins/flora/index.ts) (инстансы, стиль, реакция на события), [player](../src/plugins/player/index.tsx) (ввод, физика, камера, компоненты, свои события), [characters](../src/plugins/characters/index.ts) (система анимации для любого рига).
 
 ```ts
 import { definePlugin, z } from '@sdk'          // только @sdk, никогда engine/*

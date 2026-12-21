@@ -13,6 +13,7 @@
 - Переходы в помещения вынесены из `Game.ts` в `src/engine/session/RoomTransit.ts`.
 - Потолок размера файла — 600 строк (`tests/architecture/file-size.test.ts`); у 28 файлов, которые были больше, свой потолок, и он только опускается.
 - Тесты разложены как код: `tests/engine/<область>/`, `tests/plugins/<id>/`, `tests/integration/`, `tests/tools/`, `tests/architecture/`.
+- Ссылки в документах и названные в них файлы проверяются тестом (`tests/architecture/docs-links.test.ts`), как и тесты, названные в комментариях кода.
 - Разборы и итоги отдельных задач переехали в `docs/audits/`; в `docs/02-architecture.md` — актуальная структура и раздел о правилах, которые проверяются.
 
 ## 0.79.0
