@@ -9,7 +9,7 @@ import { signal, type PluginApi } from '../src/sdk'
 import { aisleOffset, hall, installRooms, layout, visit } from '../src/plugins/workshops/rooms'
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../src/engine/models/defs'
-import { buildSdfGeometry, sdfToVoxelModel } from '../src/engine/models/sdfBody'
+import { sdfToVoxelModel } from '../src/engine/models/sdfBody'
 const file = (name: string) => JSON5.parse(readFileSync('content/workshops/' + name + '.json5', 'utf8'))
 const trades = tradeSchema.array().parse(file('workshops.trades'))
 it('unlocks every class without orders and counts distinct works only', () => {
@@ -172,56 +172,14 @@ it('builds nonempty Three.js models that fit their pedestals and the artisan ais
     }
   library.clear()
 })
-it("shapes the workshops' goods smoothly, inside the room their voxels take and in all their colours", () => {
+it("draws the workshops' goods in voxels: a smooth shape is only for what has no voxels of its own", () => {
   const defs = ModelDefSchema.array().parse(file('models'))
-  // (blanks are two-coloured bricks; the rest have a band, a lip, a handle)
-  const plain = new Set(['clay', 'glass'])
-  const smooth = [
-    'vase',
-    'bottle',
-    'bowl',
-    'urn',
-    'beaker',
-    'teapot',
-    'lantern',
-    'spire',
-    'clay',
-    'glass',
-    'basket',
-    'crib',
-    'tray',
-    'stool',
-    'chair',
-    'trunk',
-    'canoe',
-    'rack',
-    'linen',
-    'cushion',
-    'banner',
-    'pouf',
-    'quilt',
-    'tent',
-    'bolster',
-    'screen',
-    'doll',
-    'loom',
-    'trellis',
-    'arbor',
-  ]
-  for (const name of smooth) {
-    const d = defs.find((x) => x.id === 'workshops:' + name)!
-    expect(d.sdf, name).toBeTruthy()
-    const g = buildSdfGeometry(d.sdf!, d.palette, [0, 0, 0])
-    expect(g.position.length, name).toBeGreaterThan(600)
-    // layers: bottom → top, rows back → front, characters left → right
-    const size = [d.layers![0]![0]!.length, d.layers!.length, d.layers![0]!.length]
-    for (let a = 0; a < 3; a++) {
-      expect(g.min[a], `${name} min ${a}`).toBeGreaterThanOrEqual(-0.6)
-      expect(g.max[a], `${name} max ${a}`).toBeLessThanOrEqual(size[a]! + 0.6)
+  for (const b of trades)
+    for (const id of b.recipes) {
+      const def = defs.find((d) => d.id === id)!
+      expect(def.layers, id).toBeTruthy()
+      expect(def.sdf, id).toBeUndefined()
     }
-    // (more than one colour: a band, a lip, a handle)
-    expect(new Set(g.colorIndex).size, name).toBeGreaterThanOrEqual(plain.has(name) ? 2 : 3)
-  }
 })
 
 it('gives each workshop a shape of its own: big pieces by the back wall that leave the aisle, the counter and the way out clear', async () => {
