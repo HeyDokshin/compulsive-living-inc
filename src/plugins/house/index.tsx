@@ -11,6 +11,7 @@ import {
   sameFinish,
   type Finish,
   t,
+  regrow,
   definePlugin,
   signal,
   ui,
@@ -701,6 +702,15 @@ export default definePlugin({
     api.placement.mark('mailbox', 'building')
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
+      // a house from a save made when it was smaller: as big as now, its front where it was
+      for (const h of homes()) {
+        const was = h.blocker?.w
+        if (!was || was === cfg.size) continue
+        Object.assign(h.transform, regrow(h.transform, was, cfg.size))
+        api.entities.world.removeComponent(h, 'blocker')
+        api.entities.world.addComponent(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
+        api.render.setModel(h, houseModel())
+      }
       // every level's building loads now, so the house doesn't vanish for a while when it grows
       void api.render.preload(levels.all().map((l) => l.model))
     })

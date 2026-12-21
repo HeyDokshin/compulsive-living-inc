@@ -9,7 +9,7 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { letterText } from './language'
-import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
+import { definePlugin, t, regrow, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { nextArrival } from './arrivals'
 import { houseOf, setupHomes } from './homes'
@@ -841,6 +841,15 @@ export default definePlugin({
       if (state.value.nextArrival < 0) {
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
+      }
+      // homes from a save made when they were smaller: as big as now, the door in its row
+      for (const home of [...homes]) {
+        const was = home.blocker?.w
+        if (!was || was === cfg.homeSize) continue
+        Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
+        api.entities.world.removeComponent(home, 'blocker')
+        api.entities.world.addComponent(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
+        api.render.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
       }
       // bodies or homes lost (content changed): put them back
       for (const id of Object.keys(state.value.residents)) {
