@@ -11,7 +11,6 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'stories', 'models.json5')
-ROUND = {'subdiv': 1, 'smooth': 1, 'iso': 0.45}
 W, D = '#c99560', '#8f5e3c'  # light and dark wood
 
 
@@ -916,7 +915,7 @@ def lighthouse_match():
 
 
 def model(mid, v, palette):
-    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'round': ROUND, 'layers': layers(v)}
+    return {'id': f'stories:{mid}', 'scale': 0.0625, 'palette': palette, 'layers': layers(v)}
 
 
 models = [
@@ -983,7 +982,6 @@ def dump(ms):
         out.append(f"    id: '{m['id']}',")
         out.append(f"    scale: {m['scale']},")
         out.append(f"    palette: {json.dumps(m['palette'])},")
-        out.append(f"    round: {{ subdiv: {ROUND['subdiv']}, smooth: {ROUND['smooth']}, iso: {ROUND['iso']} }},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')

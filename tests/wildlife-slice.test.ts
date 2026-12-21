@@ -37,6 +37,11 @@ const gait = (g: Partial<BugGait>): BugGait => ({
   bobRate: 0,
   lean: 0,
   hop: 0,
+  glide: 0,
+  look: 0,
+  breath: 0,
+  stretch: 0,
+  hopPitch: 0,
   ...g,
 })
 const BUTTERFLY = gait({ speed: 0.8, wingRate: 9, wingSwing: 1, wingRest: 0.4, bob: 0.07, bobRate: 4.6, lean: 0.14 })
@@ -184,8 +189,59 @@ describe('wildlife vertical-slice prototypes (HEY-118)', () => {
     for (let t = 0; t < 2; t += 0.01) rock = Math.max(rock, Math.abs(computeBugPosture('ground', false, 0, 'flutter', BEETLE, true, t).roll))
     expect(rock).toBeGreaterThan(0.03)
     // the posture is written into the object given (no allocation per frame)
-    const out = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 }
+    const out = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 }
     expect(computeBugPosture('air', true, 0, 'buzz', DRAGONFLY, true, 1, out)).toBe(out)
+  })
+
+  it('gives a body more to do than move: gliding wings, a look around, breath, an inchworm stretch, a nose up into a hop', () => {
+    const samples = <T>(f: (t: number) => T) => Array.from({ length: 2000 }, (_, i) => f(i * 0.01))
+    // a butterfly that glides holds its wings still for a part of the time; one that does not never does
+    const still = (g: BugGait) => {
+      const w = samples((t) => computeBugPosture('air', true, 0, 'flutter', g, true, t).wingAmp)
+      return w.filter((v, i) => i > 0 && Math.abs(v - w[i - 1]!) < 1e-4).length / w.length
+    }
+    expect(still(gait({ ...BUTTERFLY, glide: 0.25 }))).toBeGreaterThan(0.1)
+    expect(still(BUTTERFLY)).toBeLessThan(0.02)
+    // the downstroke is quicker than the upstroke: the wings spend more time opening than shutting
+    const beat = samples((t) => computeBugPosture('air', true, 0, 'flutter', BUTTERFLY, true, t).wingAmp)
+    const rising = beat.filter((v, i) => i > 0 && v > beat[i - 1]!).length
+    const falling = beat.filter((v, i) => i > 0 && v < beat[i - 1]!).length
+    expect(falling).toBeGreaterThan(rising * 1.3)
+
+    // paused on the ground a beetle looks about: it turns its body, holds, turns back; walking it looks ahead
+    const looker = gait({ ...BEETLE, look: 0.3 })
+    const yaws = samples((t) => computeBugPosture('ground', false, 0, 'flutter', looker, false, t).yaw)
+    expect(Math.max(...yaws)).toBeGreaterThan(0.25)
+    expect(Math.min(...yaws)).toBeLessThan(-0.25)
+    expect(Math.max(...yaws.map(Math.abs))).toBeLessThanOrEqual(0.3 + 1e-9)
+    // (held: most of the time it is near one side or the other, not sweeping)
+    expect(yaws.filter((y) => Math.abs(y) > 0.24).length / yaws.length).toBeGreaterThan(0.5)
+    expect(computeBugPosture('ground', false, 0, 'flutter', looker, true, 1.7).yaw).toBe(0)
+    expect(computeBugPosture('ground', false, 1, 'flutter', looker, true, 1.7).yaw).toBe(0)
+    // a hovering dragonfly turns on the spot too
+    expect(Math.max(...samples((t) => computeBugPosture('air', true, 0, 'buzz', gait({ ...DRAGONFLY, look: 0.5 }), false, t).yaw))).toBeGreaterThan(0.4)
+
+    // at rest it breathes: a little taller, a little lower; on the move it does not
+    const breather = gait({ ...BEETLE, breath: 0.04 })
+    const heights = samples((t) => computeBugPosture('ground', false, 0, 'flutter', breather, false, t).squash)
+    expect(Math.max(...heights)).toBeCloseTo(1.04, 2)
+    expect(Math.min(...heights)).toBeCloseTo(0.96, 2)
+    expect(computeBugPosture('ground', false, 0, 'flutter', breather, true, 0.4).squash).toBe(1)
+
+    // a creeper stretches out and draws up as it goes, and lies still when it stops
+    const creeper = gait({ speed: 0.3, stretch: 0.1 })
+    const lengths = samples((t) => computeBugPosture('ground', false, 0, 'flutter', creeper, true, t).stretch)
+    expect(Math.max(...lengths)).toBeCloseTo(1.1, 2)
+    expect(Math.min(...lengths)).toBeCloseTo(0.9, 2)
+    expect(computeBugPosture('ground', false, 0, 'flutter', creeper, false, 0.4).stretch).toBe(1)
+
+    // a hopper noses up as it leaves the ground and down as it comes in; not hopping, it is level
+    const hopper = gait({ speed: 5, hop: 0.4, hopPitch: 0.5 })
+    const out = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 }
+    expect(computeBugPosture('ground', false, 0, 'flutter', hopper, true, 0, out, 0.1).pitch).toBeGreaterThan(0.3)
+    expect(computeBugPosture('ground', false, 0, 'flutter', hopper, true, 0, out, 0.5).pitch).toBeCloseTo(0)
+    expect(computeBugPosture('ground', false, 0, 'flutter', hopper, true, 0, out, 0.9).pitch).toBeLessThan(-0.3)
+    expect(computeBugPosture('ground', false, 0, 'flutter', hopper, false, 0, out).pitch).toBe(0)
   })
 
   it('tells the gait from the species or its wings, pauses within the gait, eases a dart and arcs a hop', () => {

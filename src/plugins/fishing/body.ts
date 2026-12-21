@@ -1,43 +1,8 @@
-import type { PluginApi } from '@sdk'
+import { fishGait as gait, fishStroke, scaleSheen, type PluginApi } from '@sdk'
+export { gait }
 type Three = PluginApi['render']['three']
 type Mesh = InstanceType<Three['Mesh']>
 type Mat = Exclude<Mesh['material'], unknown[]>
-
-export function gait(id: string) {
-  const species = id.split(':')[1]
-  switch (species) {
-    case 'ray':
-    case 'flounder':
-    case 'fog_flounder':
-      return 'wings'
-    case 'eel':
-    case 'river_lamprey':
-    case 'loach':
-    case 'jade_loach':
-      return 'ribbon'
-    case 'octopus':
-      return 'arms'
-    case 'squid':
-      return 'jet'
-    case 'seahorse':
-    case 'ocean_sunfish':
-    case 'pufferfish':
-      return 'hover'
-    default:
-      return 'tail'
-  }
-}
-
-// Coordinates are voxel units with the origin on the belly, nose at +X.
-// The wave travels from the shoulders to the tail. Keep the head still at the hook.
-const strokes = {
-  tail: 'transformed.z += span * tail * tail * (power * sin(beat - 3.7 * tail) + fishBend);',
-  ribbon: 'transformed.z += span * smoothstep(.04, .64, tail) * (.74 * power * sin(beat - 8.5 * tail) + fishBend * tail);',
-  wings: 'transformed.y += span * power * .48 * wing * wing * sin(beat - tail * 2.4 - wing * 1.7);',
-  arms: 'transformed.xz *= 1. + power * (1. - heightRatio) * sin(beat - 2.6 * (1. - heightRatio) + position.z * .22);',
-  jet: 'transformed.yz += vec2(position.y - fishSize.y * .5, position.z) * power * smoothstep(.12,.6,tail) * sin(beat - tail * 3.);',
-  hover: 'transformed.y += span * power * .35 * wing * sin(beat * 2.);',
-}
 
 export function fishBody(api: PluginApi, id: string, length: number) {
   const T = api.render.three
@@ -47,9 +12,11 @@ export function fishBody(api: PluginApi, id: string, length: number) {
     y = layers?.length || 1,
     z = layers?.[0]?.length || 1
   const body = new T.Group()
+  body.name = 'fishing:swimmer'
   const stroke = gait(id)
   const bend = { value: 0 }
   const waterDepth = { value: 0 }
+  const wet = { value: 0.75 }
   const motion = new T.Vector3(0, 0, 0)
   const size = new T.Vector3(x, y, z)
   const height = Math.min(0.53, (length * y) / x)
@@ -69,13 +36,15 @@ export function fishBody(api: PluginApi, id: string, length: number) {
       const stock = def?.style === 'blocks' && !def.glow && !def.gloss && !def.fabric
       const material = source.clone()
       const base = stock ? api.render.stylize(material, { waterEffect: { depth: waterDepth } }) : source
+      const sheen = stock ? scaleSheen(T, id, def.palette, wet) : null
       const prepare = base.onBeforeCompile.bind(base)
       const key = base.customProgramCacheKey()
       mesh.receiveShadow = true
       owned = material
-      material.customProgramCacheKey = () => key + '|swim:' + stroke
+      material.customProgramCacheKey = () => key + '|swim:' + stroke + (sheen ? '|pearl' : '')
       material.onBeforeCompile = (shader, renderer) => {
         prepare(shader, renderer)
+        sheen?.(shader)
         shader.uniforms.fishBend = bend
         shader.uniforms.fishDepth = waterDepth
         shader.uniforms.fishMotion = { value: motion }
@@ -92,7 +61,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
  float heightRatio=position.y/ fishSize.y;
  float beat=fishMotion.x;
  float power=fishMotion.y;
- ${strokes[stroke]}
+ ${fishStroke(id)}
  }`,
           )
         shader.fragmentShader =
@@ -144,6 +113,7 @@ export function fishBody(api: PluginApi, id: string, length: number) {
       bend.value = turn
       motion.set(phase, power, fade)
       waterDepth.value = depth
+      wet.value = 0.82 * Math.exp(-Math.max(0, depth) * 0.74)
       body.visible = fade > 0
       if (fallback.length && owned) {
         owned.transparent = true

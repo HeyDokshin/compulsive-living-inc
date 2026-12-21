@@ -7,6 +7,22 @@ export const tradeSchema = z
     name: id,
     speaker: id,
     mentor: id,
+    /** What the mentor does at the work end of the aisle, and the tool (a rig with a `work` part) it is done on. */
+    craft: z.enum(['throw', 'weave', 'plait']),
+    tool: id,
+    /** What gives the room its own outline: big pieces on the floor by the back wall. `x`, `z` — where the
+     * middle stands (cells of the room), `turn` — degrees, `cells` — the cells nobody walks through. */
+    scene: z
+      .array(
+        z.object({
+          model: id,
+          x: z.number().min(1).max(15),
+          z: z.number().min(1).max(15),
+          turn: z.number().optional(),
+          cells: z.array(z.tuple([z.number().int().min(1).max(14), z.number().int().min(1).max(14)])).min(1),
+        }),
+      )
+      .default([]),
     benches: z
       .array(z.tuple([z.number().int().min(1).max(14), z.number().int().min(1).max(14)]))
       .min(1)

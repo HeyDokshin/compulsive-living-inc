@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lanternSpots, snowSpot } from '../src/plugins/festivals/lights'
+import { lanternSpots, perVoxel, snowSpot } from '../src/plugins/festivals/lights'
 
 const grid = Array.from({ length: 64 }, (_, i) => ({ x: (i % 8) * 6, z: Math.floor(i / 8) * 6 }))
 const apartOf = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -54,5 +54,17 @@ describe('snow lights', () => {
       expect(out.y).toBeGreaterThanOrEqual(1.2)
       expect(out.y).toBeLessThanOrEqual(2.2)
     }
+  })
+})
+
+describe('the size a festival thing is set out at', () => {
+  it('is given per voxel of a model drawn 16 to a block, and holds for a model drawn finer', () => {
+    expect(perVoxel(0.11, 1 / 16)).toBeCloseTo(0.11)
+    expect(perVoxel(0.11, 1 / 32)).toBeCloseTo(0.055)
+    // a lantern 7 voxels across then, 14 now: as wide as it was
+    expect(14 * perVoxel(0.11, 1 / 32)).toBeCloseTo(7 * 0.11)
+  })
+  it('takes a model it does not know for one drawn 16 to a block', () => {
+    expect(perVoxel(0.11, undefined)).toBeCloseTo(0.11)
   })
 })

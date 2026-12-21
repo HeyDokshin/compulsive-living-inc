@@ -1,12 +1,27 @@
 import type { PluginApi } from '@sdk'
+import { wetAt, type Wet } from './swim'
 import type { newPose } from './pose'
 
 type Pose = ReturnType<typeof newPose>
 type Group = InstanceType<PluginApi['render']['three']['Group']>
 
+// Keep the shimmer in local UVs so it stays attached as bubbles rise. The ragged
+// edges of the sediment are smooth enough to remain stable when zoomed out.
+const bubbleShape = `
+  float rim = smoothstep(.0,.26,falloff)*(1.-smoothstep(.32,.78,falloff));
+  vec2 spot = vPatchUV - vec2(-.32,.39);
+  float glint = 1.-smoothstep(.012,.095,dot(spot,spot));
+  diffuseColor.rgb += vec3(.42,.34,.28)*glint;
+  diffuseColor.a *= min(1.,.79*rim + .12*falloff + .73*glint);`
+const siltShape = `
+  vec2 q=vPatchUV;
+  float eddy=sin(q.x*9.+q.y*3.)*sin(q.y*7.-q.x*4.);
+  float edge=max(0.,falloff+.23*eddy*falloff);
+  diffuseColor.a *= edge*edge;`
+
 // Batch soft contact patches and the two arms of each wake separately.
 // A shared quad per mark, with a radial falloff in local UV space.
-function marks(api: PluginApi, group: Group, kind: 'bedShade' | 'wake', capacity: number) {
+function marks(api: PluginApi, group: Group, kind: 'bedShade' | 'wake' | 'silt' | 'bubble', capacity: number) {
   const T = api.render.three
   const geometry = new T.BufferGeometry()
   const positions = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage)
@@ -22,7 +37,12 @@ function marks(api: PluginApi, group: Group, kind: 'bedShade' | 'wake', capacity
   geometry.setAttribute('color', colors)
   geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
   geometry.setIndex(new T.BufferAttribute(indices, 1))
-  const material = new T.MeshBasicMaterial({ color: kind === 'wake' ? 0xe4ffff : 0x153041, vertexColors: true, transparent: true, depthWrite: false })
+  const material = new T.MeshBasicMaterial({
+    color: kind === 'silt' ? 0xab9169 : kind === 'bubble' ? 0xc6faff : kind === 'wake' ? 0xe4ffff : 0x153041,
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  })
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = 'varying vec2 vPatchUV;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPatchUV=uv;')
     shader.fragmentShader =
@@ -31,11 +51,12 @@ function marks(api: PluginApi, group: Group, kind: 'bedShade' | 'wake', capacity
         '#include <opaque_fragment>',
         `
      float falloff=max(0.,1.-dot(vPatchUV,vPatchUV));
-     diffuseColor.a*=falloff*falloff;
+     ${kind === 'bubble' ? bubbleShape : kind === 'silt' ? siltShape : 'diffuseColor.a*=falloff*falloff;'}
      #include <opaque_fragment>`,
       )
   }
-  const mesh = new T.Mesh(geometry, api.render.stylize(material, { waterEffect: kind }))
+  material.customProgramCacheKey = () => 'water-mark:' + kind
+  const mesh = new T.Mesh(geometry, api.render.stylize(material, { waterEffect: kind === 'bubble' || kind === 'silt' ? 'bedShade' : kind }))
   mesh.frustumCulled = false
   mesh.renderOrder = kind === 'wake' ? -1 : -2
   mesh.visible = false
@@ -84,14 +105,75 @@ export function waterMarks(api: PluginApi, group: Group) {
   const shade = marks(api, group, 'bedShade', 41)
   const wake = marks(api, group, 'wake', 48)
   const trails = Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, yaw: 0, t: 1, power: 0, size: 0 }))
+  // Allocate the two small draw buffers only after the first sharp bottom turn.
+  let clouds: ReturnType<typeof marks> | undefined, bubbles: ReturnType<typeof marks> | undefined
+  const plumes = Array.from({ length: 12 }, () => ({ t: 1, x: 0, y: 0, z: 0, top: 0, power: 0, sign: 1, wet: undefined as Wet | undefined }))
+  let cooldown = new WeakMap<Pose, number>()
+  let clock = 0,
+    slot = 0
   let cursor = 0
   return {
     clear() {
       for (const r of trails) r.t = 1
+      cooldown = new WeakMap()
+      for (const q of plumes) {
+        q.t = 1
+        q.wet = undefined
+      }
+      clouds?.reset()
+      bubbles?.reset()
       shade.reset()
       wake.reset()
     },
+    turn(p: Pose, length: number, height: number, bed: number, speed: number, fade: number, wet: Wet) {
+      const gap = p.y - height * 0.5 - bed
+      const top = p.y + p.depth - 0.055
+      if (gap < 0 || gap >= 0.34 || top - bed < 0.25 || speed < 0.38 || Math.abs(p.bend) < 0.049 || fade < 0.25 || (cooldown.get(p) ?? 0) > clock) return
+      const x = p.x - Math.sin(p.yaw) * length * 0.28,
+        z = p.z - Math.cos(p.yaw) * length * 0.28
+      // Restrict the plume to the same shallow cell as the sampled bed.
+      if (Math.floor(x) !== Math.floor(p.x) || Math.floor(z) !== Math.floor(p.z) || !wetAt(wet, x, z)) return
+      clouds ??= marks(api, group, 'silt', 12)
+      bubbles ??= marks(api, group, 'bubble', 24)
+      cooldown.set(p, clock + 0.54)
+      const q = plumes[slot++ % plumes.length]!
+      q.t = 0
+      q.x = x
+      q.z = z
+      q.y = bed + 0.045
+      q.top = top
+      q.wet = wet
+      q.sign = Math.sign(p.bend)
+      q.power = fade * (1 - gap / 0.34) * Math.min(1, Math.abs(p.bend) / 0.1)
+    },
     frame(dt: number) {
+      clock += dt
+      clouds?.reset()
+      bubbles?.reset()
+      for (const q of plumes) {
+        if (!q.wet) continue
+        q.t += dt / 0.82
+        const t = q.t
+        if (t >= 1 || !wetAt(q.wet, q.x, q.z)) {
+          q.wet = undefined
+          continue
+        }
+        const edge = Math.min(q.x - Math.floor(q.x), Math.floor(q.x) + 1 - q.x, q.z - Math.floor(q.z), Math.floor(q.z) + 1 - q.z)
+        const size = Math.min(edge * 0.95, 0.075 + 0.21 * t)
+        if (size < 0.04) continue
+        const alpha = q.power * Math.min(1, t * 8) * (1 - t)
+        const clear = wetAt(q.wet, q.x + size, q.z) && wetAt(q.wet, q.x - size, q.z) && wetAt(q.wet, q.x, q.z + size) && wetAt(q.wet, q.x, q.z - size)
+        if (clear) clouds!.add(q.x, q.y + 0.07 * t, q.z, 0.6 * q.sign, size, size * 0.82, alpha * 0.44)
+        for (let j = 0; j < 2; j++) {
+          const u = (t - j * 0.16) * 1.25
+          if (u <= 0 || u >= 1) continue
+          const x = q.x + q.sign * Math.sin(u * 5 + j) * size * 0.36
+          const z = q.z + (j - 0.5) * size * 0.7
+          if (!wetAt(q.wet, x, z)) continue
+          const radius = Math.min(size * 0.3, 0.019 + 0.013 * u)
+          bubbles!.add(x, q.y + (q.top - q.y) * u, z, 0, radius * 1.35, radius, q.power * Math.sin(u * Math.PI) * 0.63)
+        }
+      }
       shade.reset()
       wake.reset()
       for (const r of trails) {

@@ -5,7 +5,7 @@
  * they are in (the `home` activity of their day) and they let you in and wait inside; at night they
  * sleep and the door stays shut. Their furniture is theirs: it can't be taken.
  */
-import { t, z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import { hash01, t, z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
 
 type Shell = ReturnType<Services['rooms:kit']['build']>
 
@@ -35,6 +35,10 @@ declare module '@sdk' {
 export const ROOM = 8
 const FLOOR = 8
 const WALLS = 4
+
+/** The building a neighbour lives in: their own (`building` in their card) or one of `houses`, the same one for them every time. */
+export const houseOf = (houses: readonly string[], villagerId: string, own?: string): string =>
+  own ?? houses[Math.floor(hash01(0, 0, `${villagerId}/house`, 0) * houses.length)]!
 
 export const roomId = (villagerId: string) => `villagers:home_${villagerId.split(':').pop()}`
 

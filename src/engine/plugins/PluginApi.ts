@@ -2,6 +2,7 @@ import type { Finish } from '../items/finish'
 import type { WorldGenContext } from '../world/WorldGen'
 import type { StillThing } from '../models/still'
 import type { WaterCharacter } from '../render/waterCharacter'
+import type { WaterContact } from '../render/waterField'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -248,6 +249,8 @@ export interface PluginApi {
      * to the sea, the sea rolls in). Without one all water looks like the sea; `null` removes it.
      */
     setWaterCharacter(map: WaterCharacter | null): void
+    /** The active float's contact with the water; null clears it on reel, cancel or reset. */
+    setWaterContact(contact: WaterContact | null): void
     /**
      * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
      * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.
@@ -260,6 +263,11 @@ export interface PluginApi {
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */
     setZoom(zoom: number): void
+    /**
+     * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
+     * after its file loads. Unknown ids are skipped.
+     */
+    preload(ids: readonly string[]): Promise<void>
     /** Give an entity a model or change it (adds the component properly so it gets drawn, rebuilds the view). */
     setModel(entity: Entity, model: NonNullable<Entity['model']>): void
     /** Rebuild an entity's 3D view after changing its `model` (e.g. recolored clothes, another rig). */

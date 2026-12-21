@@ -158,12 +158,14 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
         const [sx, , sz] = m.model.size
         return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
       },
+      preload: (ids) => game.modelLibrary.preload(ids),
       meshParts: (id, light) => game.modelLibrary.meshParts(id, light),
       shake: (amplitude, seconds) => {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
       setWind: (strength) => void (styleUniforms.uWind.value = strength),
       setWaterCharacter: (map) => game.renderer.setWaterCharacter(map),
+      setWaterContact: (contact) => game.renderer.setWaterContact(contact),
       setLit: (e, k) => game.renderer.setLit(e, k),
       gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
       setZoom: (zoom) => {

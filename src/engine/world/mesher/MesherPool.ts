@@ -4,6 +4,13 @@ import type { MeshJobInput, MeshRequest, MeshResponse } from './mesher.worker'
 // Inlined as a blob so the game also runs from a single HTML file opened via file://.
 import MesherWorker from './mesher.worker?worker&inline'
 
+/** A job taken back from a worker that showed no progress for too long: the worker is replaced and the job is sent again. Not a failure of the chunk. */
+export class MesherStalled extends Error {
+  constructor() {
+    super('mesher worker stopped responding')
+  }
+}
+
 interface Pending {
   worker: Worker
   resolve(out: MeshOutput): void
@@ -88,7 +95,7 @@ export class MesherPool {
 
   /** Called only after the loading screen has measured a sustained lack of progress. */
   recoverStalled(): void {
-    for (const worker of new Set([...this.pending.values()].map((job) => job.worker))) this.retire(worker, new Error('mesher worker stopped responding'))
+    for (const worker of new Set([...this.pending.values()].map((job) => job.worker))) this.retire(worker, new MesherStalled())
   }
 
   private retire(worker: Worker, reason: Error) {

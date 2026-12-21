@@ -171,7 +171,9 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Chance | `pickDaily` (same choice all day), `hash01`, `jitter` |
-| Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `waterCharacter`, `findLanding`, `pierCells`, `pierPoint` |
+| Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `findLanding`, `pierCells`, `pierPoint` |
+| Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
+| Fish visuals | `fishGait`, `fishStroke` (how a fish moves), `scaleSheen` (shimmer on scales), `catchSpray` (splash droplets) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
 

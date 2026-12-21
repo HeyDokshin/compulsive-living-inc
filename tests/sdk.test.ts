@@ -43,6 +43,7 @@ const PUBLIC = [
   'pickDaily',
   'plan',
   'registerStrings',
+  'regrow',
   'ringSearch',
   'signal',
   't',
@@ -58,6 +59,11 @@ const PUBLIC = [
   'voiceBlip',
   'voiceLine',
   'waterCharacter',
+  'sampleWaterFlow',
+  'fishGait',
+  'fishStroke',
+  'scaleSheen',
+  'catchSpray',
   'z',
 ]
 

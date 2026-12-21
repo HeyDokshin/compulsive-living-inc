@@ -133,15 +133,18 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     const seen = new Map<string, string>()
     for (const b of bugs) {
       const model = modelMap.get(b.model ?? b.id)!
-      expect(model.scale, b.id).toBeCloseTo(1 / 24)
+      // 48 voxels to a block, in plain voxel faces: nothing is rounded off
+      expect(model.scale, b.id).toBeCloseTo(1 / 48)
+      expect((model as { style?: string }).style, b.id).toBe('blocks')
+      expect((model as { round?: unknown }).round, b.id).toBeUndefined()
       const layers = model.layers!
       for (const layer of layers) {
-        expect(layer.length % 2, `${b.id}: an odd width keeps the body on the middle row`).toBe(1)
+        expect(layer.length % 2, `${b.id}: the body line runs between the two middle rows`).toBe(0)
         expect([...layer].reverse(), `${b.id} is mirrored`).toEqual(layer)
       }
       const voxels = layers.flat().join('').replaceAll('.', '').length
-      expect(voxels, b.id).toBeGreaterThanOrEqual(80)
-      expect(voxels, b.id).toBeLessThanOrEqual(400)
+      expect(voxels, b.id).toBeGreaterThanOrEqual(300)
+      expect(voxels, b.id).toBeLessThanOrEqual(3200)
       expect(Object.keys(model.palette ?? {}).length, `${b.id} palette`).toBeGreaterThanOrEqual(4)
       // two species may share a builder, never the shape and the colours both
       const look = JSON.stringify([layers, model.palette])
@@ -168,6 +171,10 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
         .join('')
       expect(body, b.id).not.toMatch(/[A-Z]/)
       expect(wing, b.id).not.toMatch(/[a-z]/)
+      // a wing is one voxel thick, with an edge and veins of its own shades
+      const wingModel = modelMap.get(`${b.model ?? b.id}_wing_l`)!
+      expect(wingModel.layers!.length, b.id).toBe(1)
+      expect(new Set(wing.replaceAll('.', '')).size, b.id).toBeGreaterThanOrEqual(3)
     }
     for (const b of bugs) if (b.gait) expect(gaits.has(b.gait), `${b.id}: ${b.gait}`).toBe(true)
     // nothing that buzzes moves like a butterfly, nothing that hops or skates is left to crawl

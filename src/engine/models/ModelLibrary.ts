@@ -588,6 +588,16 @@ export class ModelLibrary {
     return model ? { model, def, colors: resolveColors(model, def, palette) } : null
   }
 
+  /** Load these models now, so they show at once when something takes them on (unknown ids are skipped). */
+  async preload(ids: readonly string[]): Promise<void> {
+    await Promise.all(
+      ids.map((id) => {
+        const def = this.defOf(id)
+        return def && this.load(id, def)
+      }),
+    )
+  }
+
   /** A still glTF thing's geometry (world units, standing on its middle) and picture, for a plugin that draws it its own way. */
   async meshParts(id: string, light = false): Promise<{ geometry: BufferGeometry; map: Texture | null } | null> {
     const got = await this.getModel(id)

@@ -45,3 +45,14 @@ export function snowSpot(
   out.z = cz + Math.sin(a) * d
   out.y = height[0] + rnd() * (height[1] - height[0])
 }
+
+/** Sizes of things set out are written per voxel of a model drawn this many blocks to a voxel. */
+const SIXTEENTH = 1 / 16
+
+/**
+ * Blocks per voxel to draw a model at, from a `size` written for a model drawn 16 voxels to a block:
+ * a model drawn finer (`modelScale` blocks per voxel) comes out as big as it was.
+ */
+export function perVoxel(size: number, modelScale: number | undefined): number {
+  return size * ((modelScale ?? SIXTEENTH) / SIXTEENTH)
+}

@@ -58,7 +58,7 @@ const Hours = z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)])
 const Config = z.object({
   /** Hours of the festival evening: its activities are out from… to (may wrap over midnight). */
   evening: Hours.default([17, 24]),
-  /** «Огни по острову»: lanterns to light, how far apart they stand (cells), their size (blocks per voxel), seconds between a lit one's twinkles. */
+  /** «Огни по острову»: lanterns to light, how far apart they stand (cells), their size (blocks per voxel of a model drawn 16 to a block), seconds between a lit one's twinkles. */
   lights: z
     .object({
       count: z.number().int().min(1).max(20).default(5).meta({ label: 'lanterns', step: 1 }),

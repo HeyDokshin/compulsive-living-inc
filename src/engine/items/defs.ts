@@ -26,7 +26,7 @@ export const ItemDefSchema = z.looseObject({
     .optional(),
   /** Seeds and the like: the item whose picture is on the packet. */
   pictures: z.string().optional(),
-  /** How it sits in the hand: `grip` = voxel of the model held in the fist; `tilt` (radians) tips the
+  /** How it sits in the hand: `grip` = the spot of the model held in the fist (sixteenths of a block, so a voxel of a 1/16 model); `tilt` (radians) tips the
    * top of the model forward (+) or back (−); `turn` (radians) turns it about its own height; `scale` multiplies the held size;
    * `use`: the tilt while one works with it (`anim`), if another. */
   held: z
