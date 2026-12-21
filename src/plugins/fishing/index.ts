@@ -8,10 +8,11 @@
  * Walking away reels the line in. The rod in the hand bends with the cast, the nibble and the bite, and the
  * line is reeled in for all to see: the bobber swings back to the rod's tip before both are put away.
  */
-import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, z, catchSpray, type Entity, type PluginApi, type Services } from '@sdk'
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { waterMarks, wakeStrength } from './waterMarks'
 import { WaterFx } from './fx'
+import { fishingLine, liftCrossing } from './lineWater'
 import { newPose, poseFish } from './pose'
 import { fishBody } from './body'
 import {
@@ -129,7 +130,7 @@ interface Cast {
   /** When the biting fish tugs again (like `since`). */
   tugAt: number
   bobber: Obj
-  line: InstanceType<Three['Line']>
+  line: Obj
   dip: number
   landed: boolean
   shownDip: number
@@ -301,8 +302,8 @@ export default definePlugin({
       const cell = cells[Math.floor(Math.random() * cells.length)] ?? [Math.floor(cx), Math.floor(cz)]
       return spawnAt(cell[0], cell[1], kind)
     }
-    const removeFish = (f: Fish) => {
-      f.view.dispose()
+    const removeFish = (f: Fish, keepView = false) => {
+      if (!keepView) f.view.dispose()
       const i = fish.indexOf(f)
       if (i >= 0) fish.splice(i, 1)
     }
@@ -341,7 +342,7 @@ export default definePlugin({
     const marks = waterMarks(api, group)
 
     // --- casting -------------------------------------------------------------------------------
-    const LINE_SEGMENTS = 8
+    const LINE_SEGMENTS = 20
     let cast: Cast | null = null
     const rodAnim = freshRodAnim()
     // scratch for the per-frame rod, bobber and line update
@@ -356,25 +357,56 @@ export default definePlugin({
     const bobAt = { x: 0, y: 0, z: 0 }
     const lineEnd = { x: 0, y: 0, z: 0 }
     const scareOpts = { runRadius: 0, walkRadius: 0 }
-    const lineGeo = new T.BufferGeometry()
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
-    lineGeo.setAttribute('position', new T.BufferAttribute(linePos, 3))
-    const lineMat = new T.LineBasicMaterial({ color: '#f4f0e6', transparent: true, opacity: 0.85 })
-    api.onDispose(() => (lineGeo.dispose(), lineMat.dispose()))
-
+    const waterLevel = (x: number, z: number) => {
+      const level = waterTop(x, z)
+      return level < 0 ? -Infinity : level + surface
+    }
+    const drawnLine = fishingLine(api, waterLevel)
+    const spray = catchSpray(
+      T,
+      group,
+      (x, z) => {
+        const cx = Math.floor(x),
+          cz = Math.floor(z)
+        const wet = waterLevel(cx, cz)
+        return Number.isFinite(wet) ? wet : api.world.surfaceY(cx, cz)
+      },
+      (m) => api.render.stylize(m),
+    )
+    api.onDispose(spray.dispose)
+    const updateLine = () => {
+      writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
+      drawnLine.update(linePos)
+    }
+    const mouth = new T.Vector3()
+    const forward = new T.Vector3()
+    const liftStart = new T.Quaternion()
+    const liftTarget = new T.Quaternion()
+    const liftEuler = new T.Euler(0, 0, 0, 'YXZ')
+    const smooth = (t: number) => {
+      t = Math.max(0, Math.min(1, t))
+      return t * t * (3 - 2 * t)
+    }
     const held = () => api.services.get('items:held')
     /** The line being reeled in after a cast is over: the bobber comes back to the rod, then both are put away. */
-    let reeled: { actor: Entity; bobber: Obj; line: Obj } | null = null
+    let reeled: {
+      actor: Entity
+      bobber: Obj
+      line: Obj
+      lift?: { fish: Fish; offset: InstanceType<Three['Vector3']>; previous: InstanceType<Three['Vector3']>; surface: number; sprayed: boolean }
+    } | null = null
     const reelFrom = { x: 0, y: 0, z: 0 }
     const putAway = () => {
       if (!reeled) return
       reeled.bobber.removeFromParent()
       reeled.line.removeFromParent()
+      reeled.lift?.fish.view.dispose()
       held().lean(reeled.actor, 0)
       reeled = null
     }
     /** The cast is over. The line is reeled in for all to see, unless the place itself is gone (`atOnce`). */
-    const endCast = (mood?: 'neutral' | 'joy', atOnce = false) => {
+    const endCast = (mood?: 'neutral' | 'joy', atOnce = false, caught?: Fish) => {
       if (atOnce) (putAway(), resetRodAnim(rodAnim))
       if (!cast) return
       const actor = cast.actor
@@ -385,6 +417,19 @@ export default definePlugin({
       reelFrom.x = cast.bobber.position.x
       reelFrom.y = cast.bobber.position.y
       reelFrom.z = cast.bobber.position.z
+      if (caught) {
+        const body = caught.view.body
+        liftStart.copy(body.quaternion)
+        forward.set(1, 0, 0).applyQuaternion(liftStart)
+        mouth.copy(body.position).addScaledVector(forward, caught.len * 0.5)
+        reeled.lift = {
+          fish: caught,
+          offset: mouth.clone().sub(cast.bobber.position),
+          previous: mouth.clone(),
+          surface: cast.y + draft,
+          sprayed: false,
+        }
+      }
       cast = null
       if (atOnce) (putAway(), resetRodAnim(rodAnim))
       else startReelAnim(rodAnim, cfg.rod)
@@ -395,6 +440,8 @@ export default definePlugin({
       endCast(undefined, true)
       clearFish()
       marks.clear()
+      spray.clear()
+      fx.clear()
       spawnIn = 0
     }
     api.onDispose(resetFishing)
@@ -465,9 +512,9 @@ export default definePlugin({
       launch.y = tip.y - eyeHeight
       launch.z = tip.z
       bobber.position.set(launch.x, launch.y, launch.z)
-      const line = new T.Line(lineGeo, lineMat)
+      const line = drawnLine.group
       group.add(line)
-      line.frustumCulled = false
+      drawnLine.update(linePos.fill(0))
       cast = {
         actor,
         from: { x: t.x, z: t.z },
@@ -513,10 +560,9 @@ export default definePlugin({
       }
       if (does === 'catch' && c.fish) {
         const f = c.fish
-        removeFish(f)
+        removeFish(f, true)
         c.fish = null
-        endCast('joy')
-        api.fx.burst('core:splash', at, { amount: 1.4 })
+        endCast('joy', false, f)
         fx.ripple(at.x, at.y + 0.15, at.z, 1.8, 0.8)
         fx.ripple(at.x, at.y + 0.15, at.z, 2.5, 1.05, 0.14)
         api.render.shake(cfg.shake * 0.6, 0.25)
@@ -609,6 +655,7 @@ export default definePlugin({
         frameId++
         time += dt
         fx.update(dt)
+        spray.update(dt)
         marks.frame(dt)
         const p = player()
         if (!p) return
@@ -687,20 +734,49 @@ export default definePlugin({
           rodAuth.dip = 0
           updateRodAnim(rodAnim, rodAuth, dt, cfg.rod)
           if (!reeled) return
-          if (rodAnim.phase !== 'reeling') return putAway()
+          const finished = rodAnim.phase !== 'reeling'
           // the line comes in: the rod leans back, the bobber swings up to its tip
           held().lean(reeled.actor, rodAnim.rodPitch)
           rodTip(reeled.actor)
           launch.x = tip.x
           launch.y = tip.y - eyeHeight
           launch.z = tip.z
-          const back = reelBobberPosition(reelFrom, launch, reelProgress(rodAnim, cfg.rod), cfg.rod, bobAt)
+          // A place change is handled by resetFishing. A large in-place teleport must
+          // also never pull the old fish and line across the island.
+          if (Math.hypot(tip.x - reelFrom.x, tip.z - reelFrom.z) > 22) return putAway()
+          const progress = finished ? 1 : reelProgress(rodAnim, cfg.rod)
+          const back = reelBobberPosition(reelFrom, launch, progress, cfg.rod, bobAt)
+          if (reeled.lift) back.y += 0.25 * Math.sin(progress * Math.PI)
           reeled.bobber.position.set(back.x, back.y, back.z)
+          const lift = reeled.lift
+          if (lift) {
+            const { fish: f, offset, previous } = lift
+            const body = f.view.body
+            const turn = smooth(progress / 0.65)
+            liftEuler.set(0, f.pose.yaw - Math.PI / 2, 1.0 + Math.sin(time * 19) * 0.08, 'YXZ')
+            liftTarget.setFromEuler(liftEuler)
+            body.quaternion.copy(liftStart).slerp(liftTarget, turn)
+            forward.set(1, 0, 0).applyQuaternion(body.quaternion)
+            mouth.set(back.x + offset.x * (1 - turn), back.y + offset.y * (1 - turn) - 0.038 * turn, back.z + offset.z * (1 - turn))
+            body.position.copy(mouth).addScaledVector(forward, -f.len * 0.5)
+            if (!lift.sprayed) {
+              const crossing = liftCrossing(previous, mouth, lift.surface, dt)
+              if (crossing) {
+                lift.sprayed = true
+                const a = crossing.at
+                // A fish lifted across dry land or out of a different pool cannot spray at the old surface.
+                if (Math.abs(waterLevel(Math.floor(a.x), Math.floor(a.z)) - lift.surface) < 0.01) spray.burst(a, crossing.velocity, f.len)
+              }
+            }
+            previous.copy(mouth)
+            f.pose.phase += dt * 12
+            f.view.update(f.pose.phase, 1.2, 1 - smooth((progress - 0.82) / 0.18), 0.11, Math.max(0, lift.surface - body.position.y))
+          }
           lineEnd.x = back.x
           lineEnd.y = back.y + eyeHeight
           lineEnd.z = back.z
-          writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
-          lineGeo.attributes.position!.needsUpdate = true
+          updateLine()
+          if (finished) putAway()
           return
         }
         // walking away reels in
@@ -833,8 +909,7 @@ export default definePlugin({
         lineEnd.x = bob.x
         lineEnd.y = bob.y + eyeHeight
         lineEnd.z = bob.z
-        writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
-        lineGeo.attributes.position!.needsUpdate = true
+        updateLine()
       },
     })
 

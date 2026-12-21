@@ -174,6 +174,50 @@ describe('fishing', () => {
     expect(second.parent).toBeNull()
   })
 
+  it('keeps the caught model on the line until lift-off, then releases droplets once', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    const group = f.bobbers.at(-1)!.parent!
+    const caught = group.children.find((o) => o.name === 'fishing:swimmer')!
+    const spray = group.getObjectByName('fishing:droplets') as THREE.InstancedMesh
+    expect(caught).toBeDefined()
+    expect(spray.count).toBe(0)
+    const y = caught.position.y
+    expect(f.reel()).toBe(true)
+    expect(f.caught).toHaveLength(1)
+    f.frame(1 / 60)
+    expect(caught.parent).toBe(group)
+    expect(f.wait(() => spray.count > 0, 1)).toBe(true)
+    expect(caught.position.y).toBeGreaterThan(y)
+    expect(f.wait(() => caught.parent === null, 1)).toBe(true)
+    expect(f.wait(() => spray.count === 0, 1)).toBe(true)
+    expect(f.caught).toHaveLength(1)
+  })
+
+  it('never makes catch droplets on a cancelled cast or after a world reset', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    const group = f.bobbers.at(-1)!.parent!
+    const spray = group.getObjectByName('fishing:droplets') as THREE.InstancedMesh
+    f.frame()
+    f.reel()
+    for (let i = 0; i < 60; i++) {
+      f.frame(1 / 60)
+      expect(spray.count).toBe(0)
+    }
+    expect(f.caught).toEqual([])
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    f.reel()
+    f.g.events.emit('world:generated', { seed: 14, ms: 1 })
+    for (let i = 0; i < 60; i++) {
+      f.frame(1 / 60)
+      expect(spray.count).toBe(0)
+    }
+    expect(f.caught).toHaveLength(1)
+  })
+
   it('a scare takes the bite with it: the next fish is not caught at once, and the one caught is the one that bit', () => {
     const f = game(pond(12, 18, 8, 14), { runScareRadius: 10 })
     f.cast(12, 11)

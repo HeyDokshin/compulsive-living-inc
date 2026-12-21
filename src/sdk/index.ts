@@ -119,3 +119,8 @@ export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish
 export { UI_PATTERNS } from '../engine/ui/patterns'
 export { FinishMaterials } from '../engine/models/finishMaterial'
 export { dyePalette } from '../engine/items/finish'
+
+// Shared by the fishing view and the independent specimen preview.
+export { fishGait, fishStroke } from './fishStroke'
+export { scaleSheen } from './scaleSheen'
+export { catchSpray } from './catchSpray'
