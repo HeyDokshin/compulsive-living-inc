@@ -701,6 +701,8 @@ export default definePlugin({
     api.placement.mark('mailbox', 'building')
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
+      // every level's building loads now, so the house doesn't vanish for a while when it grows
+      void api.render.preload(levels.all().map((l) => l.model))
     })
     const refreshHouse = () => {
       for (const h of homes()) api.render.setModel(h, houseModel())
