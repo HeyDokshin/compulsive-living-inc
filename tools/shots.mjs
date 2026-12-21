@@ -703,6 +703,9 @@ try {
       refs: ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'balloons:slingshot', 'ladder:portable'],
       per: 4,
     }
+    // insects close up: thin legs and feelers, wings with an edge and veins
+    goods['bugs-wings'] = { ...things('collection', ['swallowtail', 'peacock_eye', 'bumblebee', 'dragonfly', 'moth', 'red_admiral']), step: 1.1, zoom: 11 }
+    goods['bugs-legs'] = { ...things('collection', ['stag_beetle', 'ladybug', 'grasshopper', 'mantis', 'ant', 'snail']), step: 1.1, zoom: 11 }
     goods['things-stories'] = things('stories', ['hammock', 'tea_table', 'work_bench', 'reading_nook', 'night_lantern', 'post_table'])
     for (const [name, set] of Object.entries(goods)) {
       if (!want(name)) continue

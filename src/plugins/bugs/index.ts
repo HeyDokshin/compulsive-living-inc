@@ -30,7 +30,19 @@ type Three = PluginApi['render']['three']
 type Obj = InstanceType<Three['Object3D']>
 
 /** One body plan's way of moving (see `BugGait`); every number has a default per gait below. */
-const gait = (d: { speed: number; pause?: [number, number]; wing?: [number, number, number]; bob?: [number, number]; lean?: number; hop?: number }) =>
+const gait = (d: {
+  speed: number
+  pause?: [number, number]
+  wing?: [number, number, number]
+  bob?: [number, number]
+  lean?: number
+  hop?: number
+  glide?: number
+  look?: number
+  breath?: number
+  stretch?: number
+  hopPitch?: number
+}) =>
   z
     .object({
       speed: z.number().min(0.05).max(12).default(d.speed).meta({ step: 0.05 }),
@@ -88,6 +100,36 @@ const gait = (d: { speed: number; pause?: [number, number]; wing?: [number, numb
         .max(2)
         .default(d.hop ?? 0)
         .meta({ label: 'hop height (blocks)', step: 0.05 }),
+      glide: z
+        .number()
+        .min(0)
+        .max(0.9)
+        .default(d.glide ?? 0)
+        .meta({ label: 'glides (share of time)', step: 0.01 }),
+      look: z
+        .number()
+        .min(0)
+        .max(1.5)
+        .default(d.look ?? 0)
+        .meta({ label: 'looks about (rad)', step: 0.01 }),
+      breath: z
+        .number()
+        .min(0)
+        .max(0.3)
+        .default(d.breath ?? 0)
+        .meta({ label: 'breath (share of height)', step: 0.005 }),
+      stretch: z
+        .number()
+        .min(0)
+        .max(0.4)
+        .default(d.stretch ?? 0)
+        .meta({ label: 'stretch (share of length)', step: 0.01 }),
+      hopPitch: z
+        .number()
+        .min(0)
+        .max(1.2)
+        .default(d.hopPitch ?? 0)
+        .meta({ label: 'hop pitch (rad)', step: 0.01 }),
     })
     .prefault({})
 
@@ -128,15 +170,15 @@ const Config = z.object({
   /** How each body plan moves: speed, pauses (a hover in the air), wing beat, bobbing, sway, hops. */
   gaits: z
     .object({
-      butterfly: gait({ speed: 0.8, wing: [9, 1.0, 0.4], bob: [0.07, 4.6], lean: 0.14 }),
-      moth: gait({ speed: 1, wing: [17, 0.75, 0.3], bob: [0.04, 7], lean: 0.1 }),
-      bee: gait({ speed: 0.9, pause: [0.3, 1.2], wing: [70, 0.35, 0], bob: [0.02, 6], lean: 0.1 }),
-      dragonfly: gait({ speed: 2.6, pause: [0.7, 2], wing: [55, 0.16, 0], bob: [0.012, 3], lean: 0.07 }),
-      beetle: gait({ speed: 1, pause: [0.6, 2.6], lean: 0.05 }),
-      scurry: gait({ speed: 2.2, pause: [0.2, 1], lean: 0.04 }),
-      hopper: gait({ speed: 5, pause: [1.2, 3.5], lean: 0.04, hop: 0.4 }),
-      skater: gait({ speed: 2.2, pause: [0.3, 1.4] }),
-      creeper: gait({ speed: 0.3, pause: [0, 0.6] }),
+      butterfly: gait({ speed: 0.8, wing: [9, 1.0, 0.4], bob: [0.07, 4.6], lean: 0.14, glide: 0.22 }),
+      moth: gait({ speed: 1, wing: [17, 0.75, 0.3], bob: [0.04, 7], lean: 0.1, glide: 0.08 }),
+      bee: gait({ speed: 0.9, pause: [0.3, 1.2], wing: [70, 0.35, 0], bob: [0.02, 6], lean: 0.1, look: 0.25 }),
+      dragonfly: gait({ speed: 2.6, pause: [0.7, 2], wing: [55, 0.16, 0], bob: [0.012, 3], lean: 0.07, look: 0.5 }),
+      beetle: gait({ speed: 1, pause: [0.6, 2.6], lean: 0.05, look: 0.3, breath: 0.03 }),
+      scurry: gait({ speed: 2.2, pause: [0.2, 1], lean: 0.04, look: 0.45 }),
+      hopper: gait({ speed: 5, pause: [1.2, 3.5], lean: 0.04, hop: 0.4, look: 0.2, breath: 0.04, hopPitch: 0.5 }),
+      skater: gait({ speed: 2.2, pause: [0.3, 1.4], look: 0.15 }),
+      creeper: gait({ speed: 0.3, pause: [0, 0.6], look: 0.12, stretch: 0.1 }),
     })
     .prefault({}),
 })
@@ -619,15 +661,19 @@ export default definePlugin({
       return d - step
     }
 
-    const posture: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 }
+    const posture: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 }
     const place = (b: Bug, s: number, flying: boolean) => {
       const o = b.obj
-      computeBugPosture(b.place, flying, b.fleeing, b.species.flap, cfg.gaits[b.gait], b.moving, b.t, posture)
+      const g = cfg.gaits[b.gait]
+      // how far through a hop it is, where it hops
+      const hopAt = !flying && b.moving && g.hop > 0 && b.span > 0 ? 1 - b.leg / b.span : -1
+      computeBugPosture(b.place, flying, b.fleeing, b.species.flap, g, b.moving, b.t, posture, hopAt)
       posture.bobY += b.fleeing ? 0 : b.hop
       const lift = b.place === 'water' ? 0 : api.render.groundLift(b.x, b.z)
       o.position.set(b.x, b.y + lift + posture.bobY, b.z)
-      o.rotation.set(posture.roll, b.heading - Math.PI / 2, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
-      o.scale.setScalar(s)
+      o.rotation.set(posture.roll, b.heading - Math.PI / 2 + posture.yaw, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
+      // (the body runs along its own x)
+      o.scale.set(s * posture.stretch, s * posture.squash, s)
       if (b.wings) {
         b.wings[0].rotation.x = posture.wingAmp
         b.wings[1].rotation.x = -posture.wingAmp
