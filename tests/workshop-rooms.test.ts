@@ -179,6 +179,10 @@ it("draws the workshops' goods in voxels: a smooth shape is only for what has no
       const def = defs.find((d) => d.id === id)!
       expect(def.layers, id).toBeTruthy()
       expect(def.sdf, id).toBeUndefined()
+      // fine enough to carry a rim, a band and a handle, and in more than one colour
+      const layers = def.layers!
+      expect(Math.max(layers.length, layers[0]!.length, layers[0]![0]!.length), id).toBeGreaterThanOrEqual(16)
+      expect(new Set(layers.flat().join('').replaceAll('.', '')).size, id).toBeGreaterThanOrEqual(id === 'workshops:clay' || id === 'workshops:glass' ? 2 : 3)
     }
 })
 
