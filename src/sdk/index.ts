@@ -116,13 +116,14 @@ export { findPath, lineWalkable, type Cell, type PathOptions } from '../engine/w
 export { locale, registerStrings, t, type Locale } from '../engine/i18n/i18n'
 export type { PathSpec } from '../engine/world/WalkService'
 export type { People, WalkRules, Walking } from '../engine/world/land/walk'
-export { findLanding, pierCells, pierPoint, type Landing, type Cell as LandingCell } from './landing'
+export { findLanding, pierCells, pierPoint, type Landing, type Cell as LandingCell } from '../shared/landing'
 export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish } from '../engine/items/finish'
 export { UI_PATTERNS } from '../engine/ui/patterns'
 export { FinishMaterials } from '../engine/models/finishMaterial'
 export { dyePalette } from '../engine/items/finish'
 
-// Shared by the fishing view and the independent specimen preview.
-export { fishGait, fishStroke } from './fishStroke'
-export { scaleSheen } from './scaleSheen'
-export { catchSpray } from './catchSpray'
+// Kept for mods written against 0.68–0.79: these live in src/shared now, and plugins import them from
+// '@shared/…'. Nothing of the game itself is added here any more (tests/architecture/sdk.test.ts).
+export { fishGait, fishStroke } from '../shared/fishStroke'
+export { scaleSheen } from '../shared/scaleSheen'
+export { catchSpray } from '../shared/catchSpray'

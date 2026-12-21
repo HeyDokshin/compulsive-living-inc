@@ -16,7 +16,7 @@ function collectSpecifiers(source: string): string[] {
 }
 
 describe('architecture layer boundaries', () => {
-  it('keeps plugins importing/re-exporting only @sdk or local files within their own folder', () => {
+  it('keeps plugins importing/re-exporting only @sdk, @shared or local files within their own folder', () => {
     const pluginsDir = resolve(SRC, 'plugins')
     const violations: string[] = []
     for (const file of walkTs(pluginsDir)) {
@@ -24,7 +24,7 @@ describe('architecture layer boundaries', () => {
       const pluginRoot = relFromPlugins.split('/')[0]!
       const fileDir = posix.dirname(relFromPlugins)
       for (const spec of collectSpecifiers(readFileSync(file, 'utf8'))) {
-        if (spec === '@sdk') continue
+        if (spec === '@sdk' || /^@shared\/\w+$/.test(spec)) continue
         if (spec.startsWith('./') || spec.startsWith('../')) {
           const target = posix.normalize(posix.join(fileDir, spec))
           if (!target.startsWith(`${pluginRoot}/`) && target !== pluginRoot) {
@@ -63,15 +63,30 @@ describe('architecture layer boundaries', () => {
     for (const file of walkTs(engineDir)) {
       const rel = relative(ROOT, file).split('\\').join('/')
       for (const spec of collectSpecifiers(readFileSync(file, 'utf8'))) {
-        if (spec === '@sdk' || spec.startsWith('@sdk/')) {
+        if (spec === '@sdk' || spec.startsWith('@sdk/') || spec.startsWith('@shared/')) {
           violations.push(`${rel}: imports "${spec}"`)
         }
         if (spec.startsWith('.')) {
           const target = posix.normalize(posix.join(posix.dirname(rel), spec))
-          if (target.startsWith('src/plugins')) violations.push(`${rel}: imports "${spec}"`)
+          if (target.startsWith('src/plugins') || target.startsWith('src/shared')) violations.push(`${rel}: imports "${spec}"`)
         } else if (spec.includes('plugins/')) {
           violations.push(`${rel}: imports "${spec}"`)
         }
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  it('keeps src/shared to types of the engine and its own files', () => {
+    const violations: string[] = []
+    for (const file of walkTs(resolve(SRC, 'shared'))) {
+      const rel = relative(ROOT, file).split('\\').join('/')
+      const source = readFileSync(file, 'utf8')
+      for (const spec of collectSpecifiers(source)) {
+        if (spec.startsWith('./')) continue
+        const target = spec.startsWith('../') ? posix.normalize(posix.join(posix.dirname(rel), spec)) : spec
+        const typeOnly = new RegExp(`^import type [^\\n]*['"]${spec.replaceAll('.', '\\.')}['"]`, 'm').test(source)
+        if (!(target.startsWith('src/engine/') && typeOnly)) violations.push(`${rel}: imports "${spec}"`)
       }
     }
     expect(violations).toEqual([])
@@ -106,6 +121,9 @@ describe('architecture layer boundaries', () => {
 
       const badRelative = lintFile('bad-rel.ts', `import { Game } from '../../engine/Game'\nexport { Game }\n`)
       expect(badRelative.ok).toBe(false)
+
+      const shared = lintFile('shared.ts', `import { catchSpray } from '@shared/catchSpray'\nexport { catchSpray }\n`)
+      expect(shared.ok).toBe(true)
 
       const badReexport = lintFile('bad-reexport.ts', `export { Game } from '@engine/Game'\n`)
       expect(badReexport.ok).toBe(false)

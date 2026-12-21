@@ -1,4 +1,5 @@
-import { findLanding, ringSearch, pierCells, z, type PluginApi } from '@sdk'
+import { ringSearch, z, type PluginApi } from '@sdk'
+import { findLanding, pierCells } from '@shared/landing'
 import type { ProjectDef } from './defs'
 import type { Cell, ProjectState } from './logic'
 

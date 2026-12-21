@@ -1,1 +1,1 @@
-export { findLanding, pierCells, pierPoint, type LandingCell as Cell, type Landing } from '@sdk'
+export { findLanding, pierCells, pierPoint, type Cell, type Landing } from '@shared/landing'
