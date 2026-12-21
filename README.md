@@ -1,6 +1,6 @@
 # Compulsive Living
 
-**English** · [Русский](README.ru.md)
+**English** · [Russian](README.ru.md)
 
 A cosy social sandbox on a voxel island. It runs in real time: gather, fish, catch bugs, fill the museum, furnish your home, shape the island and get to know the neighbours. You can't lose, and nothing punishes you for missing a day.
 
@@ -9,10 +9,10 @@ The whole game is built from plugins on top of a public SDK, and mods use that s
 ## Play
 
 - **In the browser:** https://heydokshin.github.io/compulsive-living-inc/
-- **As an installed app:** choose **Установить игру** (Install the game) on the title screen, or "Add to Home Screen" in Safari. It then works offline.
+- **As an installed app:** use the install button at the bottom of the title screen menu (it appears when your browser supports it), or "Add to Home Screen" in Safari. It then works offline.
 - **Download:** get the [latest release](https://github.com/HeyDokshin/compulsive-living-inc/releases/latest). There is a macOS app (unzip it; the first time, right-click → Open) and a single HTML file that opens with a double click on any system.
 
-The game starts in Russian. To switch, open **Настройки** (Settings) → **Интерфейс** (Interface) and pick **English**.
+The game starts in Russian. To switch, open Settings (the fourth button on the title screen on your first visit), go to the fourth tab, Interface, and pick **English**.
 
 ### Basic controls
 
