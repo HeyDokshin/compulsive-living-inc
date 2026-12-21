@@ -1,0 +1,377 @@
+/**
+ * The villagers' day outdoors: where each goes for what they do at this hour (on the A* grid), how
+ * they walk there, come up to say hello, water flowers and answer the player's emotes.
+ */
+import { t, voiceLine, type Cell, type Entity, type PluginApi } from '@sdk'
+import type { VillagersConfig } from './config'
+import type { VillagerRegistries } from './registries'
+import { activityAt, endings, fill, pickLine, type Situation } from './talk'
+import type { Brain, Home, MoodDef, Npc, Resident, VillagerDef } from './types'
+import { windowLight } from './windows'
+
+/** What shows over a neighbour's head on an ordinary day (a note twice as often). */
+const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
+
+interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines'> {
+  cfg: VillagersConfig
+  npcs: Iterable<Npc>
+  homeOf: (id: string) => Home | undefined
+  door: (home: Entity) => Cell
+  resident: (id: string) => Resident | undefined
+  situation: (v: VillagerDef, r: Resident) => Situation
+  moodDefOf: (id: string) => MoodDef | undefined
+  wearMood: (npc: Entity) => void
+}
+
+export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, npcs, homeOf, door, resident, situation, moodDefOf, wearMood }: Deps) {
+  const brains = new Map<Entity, Brain>()
+  const blocks = api.registry('blocks')
+  /** Not out at the rim of the world, nor into a room. */
+  const off = (x: number, zz: number) => x < 1 || zz < 1 || x >= api.world.sizeX - 1 || zz >= api.world.sizeZ - 1 || !!api.interiors.roomAt(x + 0.5, zz + 0.5)
+  const standY = (x: number, zz: number): number | null => (off(x, zz) ? null : api.walk.stand(x, zz))
+  let searchesThisTick = 0
+  const pathTo = (from: Entity, goal: Cell, near = false): Cell[] | null => {
+    if (searchesThisTick++ > 0) return null // one search per tick across all villagers
+    const start = { x: Math.floor(from.transform!.x), z: Math.floor(from.transform!.z) }
+    const adjacent = (x: number, zz: number) => Math.abs(x - goal.x) <= 1 && Math.abs(zz - goal.z) <= 1 && (x !== goal.x || zz !== goal.z)
+    return api.walk.path(start, { to: goal, goal: near ? adjacent : undefined, avoid: off, maxNodes: cfg.pathNodes })
+  }
+  const randomNear = (cx: number, cz: number, r: number): Cell | null => {
+    for (let i = 0; i < 12; i++) {
+      const x = Math.floor(cx + (Math.random() * 2 - 1) * r)
+      const zz = Math.floor(cz + (Math.random() * 2 - 1) * r)
+      if (standY(x, zz) !== null) return { x, z: zz }
+    }
+    return null
+  }
+  const landmarks = () => [...api.entities.world.with('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
+  const planNext = (npc: Entity, b: Brain, home: Entity) => {
+    const t = npc.transform!
+    b.water = undefined
+    b.face = undefined
+    const d = door(home)
+    switch (b.activity) {
+      case 'home':
+      case 'sleep': {
+        if (Math.floor(t.x) === d.x && Math.floor(t.z) === d.z) {
+          // inside the house: hidden by its walls (asleep, or in and glad of a visit)
+          if (b.activity === 'sleep') b.asleep = true
+          else b.home = true
+          t.x = home.transform!.x
+          t.z = home.transform!.z
+          return
+        }
+        b.path = pathTo(npc, d) ?? []
+        return
+      }
+      case 'up':
+        return // woken by a knock: at the door
+      case 'own': {
+        const spot = api.hooks.run('villagers:spot', null, { id: npc.villager!.id })
+        if (!spot) break
+        if (Math.floor(t.x) !== Math.floor(spot.x) || Math.floor(t.z) !== Math.floor(spot.z))
+          b.path = pathTo(npc, { x: Math.floor(spot.x), z: Math.floor(spot.z) }) ?? []
+        b.face = spot.face
+        return
+      }
+      case 'garden': {
+        let best: Entity | null = null
+        let bestD = 14
+        for (const f of api.entities.world.with('flower', 'transform')) {
+          const dd = Math.hypot(f.transform.x - t.x, f.transform.z - t.z) + (f.flower.watered === api.time.dayIndex ? 8 : 0)
+          if (dd < bestD) ((best = f), (bestD = dd))
+        }
+        if (best) {
+          const fc = { x: Math.floor(best.transform!.x), z: Math.floor(best.transform!.z) }
+          const p = pathTo(npc, fc, true)
+          if (p) {
+            b.path = p
+            b.water = fc
+            return
+          }
+        }
+        break
+      }
+      case 'plaza': {
+        const c = randomNear(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
+        if (c) b.path = pathTo(npc, c) ?? []
+        return
+      }
+      case 'visit': {
+        const all = landmarks()
+        const lm = all[Math.floor(Math.random() * all.length)]
+        if (lm) {
+          const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
+          const c = randomNear(front.x + 0.5, front.z + 0.5, 1.5) ?? front
+          b.path = pathTo(npc, c) ?? []
+          b.face = { x: lm.transform!.x, z: lm.transform!.z }
+          return
+        }
+        break
+      }
+      case 'shore': {
+        const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+        if (!water) break
+        for (let i = 0; i < 20; i++) {
+          const c = randomNear(t.x, t.z, 14)
+          if (!c) continue
+          const wet = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].find(([dx, dz]) => water.kindAt(c.x + dx!, c.z + dz!))
+          if (!wet) continue
+          b.path = pathTo(npc, c) ?? []
+          b.face = { x: c.x + wet[0]! + 0.5, z: c.z + wet[1]! + 0.5 }
+          return
+        }
+        break
+      }
+    }
+    const c = randomNear(d.x + 0.5, d.z + 2.5, 6)
+    if (c) b.path = pathTo(npc, c) ?? []
+  }
+
+  let stopHail: (() => void) | undefined
+  const silenceHail = () => {
+    stopHail?.()
+    stopHail = undefined
+  }
+  api.onDispose(silenceHail)
+  api.events.on('session:started', silenceHail)
+  let talkingTo: Entity | null = null
+  /** Those in a scene: they stay where they are. */
+  const held = new Set<string>()
+  const activityCtx = { id: '', hour: 0 }
+  let hailIn = 4
+  const emotes = () => (api.services.has('emotes:show') ? api.services.get('emotes:show') : null)
+  const raining = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current()?.precipitation === 'rain' : false)
+  /** A line for a moment outside a conversation. */
+  const line = (v: VillagerDef, r: Resident, topic: string) => {
+    const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, Math.random)
+    return fill(t(text ?? ''), {
+      name: t(v.name),
+      phrase: t(v.phrase),
+      animal: t(v.animal),
+      player: api.session.player || t(cfg.playerName),
+      ...endings(v.she),
+    })
+  }
+  const moodOf = (id: string, b: Brain): string => {
+    if (raining() && Math.random() < cfg.emoteChance.rain) return 'emotes:rain'
+    if (api.time.season === 'winter' && Math.random() < cfg.emoteChance.cold) return 'emotes:cold'
+    if (b.activity === 'garden') return 'emotes:flower'
+    const own = moodDefOf(id)?.emotes
+    if (own?.length && Math.random() < cfg.emoteChance.mood) return own[Math.floor(Math.random() * own.length)]!
+    return IDLE_EMOTES[Math.floor(Math.random() * IDLE_EMOTES.length)]!
+  }
+  // Neighbours who see the player's emote turn and answer a moment later.
+  const answers: Array<{ npc: Entity; id: string; in: number }> = []
+  api.events.on('emotes:shown', ({ entity, id }) => {
+    const reply = entity.player && api.services.has('emotes:show') ? api.registry('emotes:emotes').get(id)?.reply : undefined
+    if (!reply?.length) return
+    for (const npc of npcs) {
+      const b = brains.get(npc)
+      if (!b || b.asleep || Math.hypot(npc.transform.x - entity.transform!.x, npc.transform.z - entity.transform!.z) > cfg.emoteRadius) continue
+      npc.transform.rotY = Math.atan2(entity.transform!.x - npc.transform.x, entity.transform!.z - npc.transform.z)
+      b.path = []
+      b.wait = 2.5
+      b.hail = false
+      answers.push({ npc, id: reply[Math.floor(Math.random() * reply.length)]!, in: 0.5 + Math.random() * 0.7 })
+    }
+  })
+  api.systems.add({
+    id: 'answers',
+    outdoors: true, // the island waits while you're in a room
+    phase: 'update',
+    run: ({ dt }) => {
+      for (let i = answers.length - 1; i >= 0; i--) {
+        const a = answers[i]!
+        if ((a.in -= dt) > 0) continue
+        answers.splice(i, 1)
+        if (api.entities.world.has(a.npc)) emotes()?.show(a.npc, a.id)
+      }
+    },
+  })
+  const player = () => {
+    for (const e of api.entities.world.with('player', 'transform')) return e
+    return undefined
+  }
+  api.systems.add({
+    id: 'brains',
+    outdoors: true, // the island waits while you're in a room
+    phase: 'update',
+    run: ({ dt }) => {
+      searchesThisTick = 0
+      hailIn -= dt
+      const pl = player()
+      const hour = api.time.hour
+      for (const npc of npcs) {
+        const v = defs.get(npc.villager.id)
+        const home = homeOf(npc.villager.id)
+        if (!v || !home) continue
+        const pers = personalities.get(v.personality)
+        let b = brains.get(npc)
+        const t = npc.transform
+        if (!b) {
+          // in the house (a save made at night): asleep there until the morning wakes them
+          const asleep = Math.abs(t.x - home.transform.x) < 1.5 && Math.abs(t.z - home.transform.z) < 1.5
+          brains.set(
+            npc,
+            (b = { path: [], wait: Math.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: Math.random() * cfg.emoteEvery, steps: 0 }),
+          )
+        }
+        const busy = talkingTo === npc || held.has(npc.villager.id)
+        if (b.up && !busy) b.up = Math.max(0, b.up - dt)
+        const lit = windowLight(b, cfg.windows)
+        if (lit !== b.lit) api.render.setLit(home, (b.lit = lit))
+        activityCtx.id = npc.villager.id
+        activityCtx.hour = hour
+        const activity = b.up ? 'up' : api.hooks.run('villagers:activity', activityAt(pers?.schedule ?? [], hour), activityCtx)
+        if (activity !== b.activity) {
+          b.activity = activity
+          b.path = []
+          b.wait = 0
+          if ((b.asleep || b.home) && (activity === 'sleep' || activity === 'home')) {
+            // from one indoor time to the other (home → bed, awake in the morning): they stay in
+            b.asleep = activity === 'sleep'
+            b.home = activity === 'home'
+          } else if (b.asleep || b.home) {
+            // wake up, or time to go out: step out of the door
+            const d = door(home)
+            t.x = d.x + 0.5
+            t.z = d.z + 0.5
+            t.y = api.world.surfaceY(d.x, d.z)
+            b.asleep = false
+            b.home = false
+          }
+        }
+        if (b.home) {
+          npc.biped!.speed = 0
+          continue
+        }
+        if (b.asleep) {
+          npc.biped!.speed = 0
+          if ((b.emoteIn -= dt) <= 0) {
+            b.emoteIn = cfg.emoteEvery * 0.3
+            emotes()?.show(home, 'emotes:sleepy', { height: 3.4, silent: true })
+          }
+          continue
+        }
+        if ((b.emoteIn -= dt) <= 0) {
+          b.emoteIn = cfg.emoteEvery * (0.5 + Math.random())
+          wearMood(npc)
+          if (!b.hail && !busy) emotes()?.show(npc, moodOf(npc.villager.id, b), { silent: !pl || Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) > 8 })
+        }
+        // a neighbour nearby who hasn't said hello today comes up
+        if (pl && !b.hail && !busy && hailIn <= 0 && emotes() && !api.interiors.current) {
+          const r = resident(npc.villager.id)
+          const far = Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z)
+          if (r && r.hailDay !== api.time.dayIndex && far < cfg.hailRadius) {
+            const p = far < 1.8 ? [] : pathTo(npc, { x: Math.floor(pl.transform.x), z: Math.floor(pl.transform.z) }, true)
+            hailIn = p ? cfg.hailEvery : 2 // no way there: don't search again every tick
+            if (p) {
+              b.hail = true
+              b.path = p
+              b.wait = 0
+              b.water = undefined
+              emotes()?.show(npc, 'emotes:surprise', { silent: true, seconds: 0.9 })
+            }
+          }
+        }
+        // in a conversation: stand and look at the player
+        if (busy && pl) {
+          const face = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
+          t.rotY = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk').cheat(face) : face
+          npc.biped!.speed = 0
+          continue
+        }
+        const next = b.path[0]
+        if (!next) {
+          npc.biped!.speed = 0
+          if (b.hail) {
+            b.hail = false
+            b.wait = 4
+            const r = resident(npc.villager.id)
+            if (pl && r && Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) < 4) {
+              t.rotY = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
+              r.hailDay = api.time.dayIndex
+              const greeting = line(v, r, 'hail')
+              emotes()?.say(npc, greeting)
+              npc.biped!.action = { name: 'wave', t: 0 }
+              silenceHail()
+              stopHail = voiceLine(api, pers?.voice ?? 320, pers?.speed ?? 0.028, greeting)
+            }
+            continue
+          }
+          if ((b.wait -= dt) > 0) continue
+          if (b.water) {
+            // water the flower through the interaction matrix, temporarily equipping the watering can
+            t.rotY = Math.atan2(b.water.x + 0.5 - t.x, b.water.z + 0.5 - t.z)
+            const prevEq = npc.inventory?.equipped ?? null
+            if (npc.inventory) npc.inventory.equipped = 0
+            const ctx = api.interactions.at(npc, b.water.x, b.water.z)
+            // (someone may have stepped in between: one doesn't water the neighbours)
+            const def = ctx.target?.biped ? null : api.interactions.perform(ctx)
+            if (npc.inventory) npc.inventory.equipped = prevEq
+            if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
+            b.water = undefined
+            b.wait = 2 + Math.random() * 3
+            continue
+          }
+          if (b.face) {
+            t.rotY = Math.atan2(b.face.x - t.x, b.face.z - t.z)
+            b.face = undefined
+            b.wait = 4 + Math.random() * 8
+            continue
+          }
+          planNext(npc, b, home)
+          if (!b.path.length && !b.asleep) b.wait = 1 + Math.random() * 3
+          continue
+        }
+        // walk to the next cell center; wait if the player is right there
+        const tx = next.x + 0.5
+        const tz = next.z + 0.5
+        const dx = tx - t.x
+        const dz = tz - t.z
+        const dist = Math.hypot(dx, dz)
+        if (pl && Math.hypot(pl.transform.x - tx, pl.transform.z - tz) < 0.6) {
+          npc.biped!.speed = 0
+          continue
+        }
+        const step = cfg.walkSpeed * dt
+        if (dist <= step) {
+          t.x = tx
+          t.z = tz
+          b.path.shift()
+        } else {
+          t.x += (dx / dist) * step
+          t.z += (dz / dist) * step
+        }
+        const want = Math.atan2(dx, dz)
+        const turn = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
+        t.rotY += turn * Math.min(1, dt * 10)
+        const gy = api.walk.floorAt(t.x, t.z)
+        t.y += (gy - t.y) * Math.min(1, dt * 12)
+        npc.biped!.speed = cfg.walkSpeed / 3.1
+        if ((b.steps += step) >= cfg.stride) {
+          b.steps = 0
+          const sound = blocks.get(api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z)))?.sounds?.step
+          if (sound) api.audio.play(sound, { at: t, volume: cfg.stepVolume })
+        }
+        if (!b.path.length) b.wait = 2 + Math.random() * 6
+      }
+    },
+  })
+  api.events.on('entity:despawned', ({ entity }) => brains.delete(entity))
+  return {
+    brains,
+    held,
+    player,
+    raining,
+    silenceHail,
+    /** Who the player is talking to (they stand and look at the player); null when the talk is over. */
+    talkWith: (npc: Entity | null) => void (talkingTo = npc),
+  }
+}

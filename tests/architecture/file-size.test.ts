@@ -38,7 +38,6 @@ const KNOWN: Record<string, number> = {
   'src/plugins/scenes/index.tsx': 700,
   'src/plugins/stories/index.tsx': 1000,
   'src/plugins/terrain/gen.ts': 1400,
-  'src/plugins/villagers/index.tsx': 1600,
   'src/plugins/wardrobe/index.tsx': 650,
   'src/plugins/weather/index.tsx': 1100,
 }
