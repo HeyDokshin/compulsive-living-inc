@@ -367,43 +367,6 @@ add('decor:gift_box', gb, {'p': '#7fcfb0', 'r': '#fff4e0'})
 
 # Lines written as they are after a model's palette (JSON5): what lights up at dusk (`glow`), materials
 # by palette character (`fabric`), shutters beside the windows (`shutters`).
-# ===== smooth shapes ==========================================================================
-# The decor is drawn in voxels. Four pieces were shaped by hand as smooth forms (`sdf` next to their
-# `layers`, see sdfBody.ts), in the layers' own coordinates; they keep them.
-
-
-def E(key, at, r, **k):
-    return {'kind': 'ellipsoid', 'key': key, 'at': at, 'r': r, **k}
-
-
-def P(key, a, b, r, **k):
-    return {'kind': 'capsule', 'key': key, 'a': a, 'b': b, 'r': r, **k}
-
-
-OWN = {
-    'decor:vase': (1.5, [E('p', [2.0, 2.5, 2.0], [1.85, 2.35, 1.85]), P('p', [2.0, 4.1, 2.0], [2.0, 5.9, 2.0], 0.92, r2=0.78, k=0.55),
-        E('p', [2.0, 6.2, 2.0], [1.18, 0.42, 1.18], k=0.3), E('l', [2.0, 7.1, 2.0], [1.25, 0.85, 1.25], k=0.25),
-        E('r', [1.3, 8.1, 2.2], [0.85, 0.75, 0.85], k=0.2), E('y', [2.7, 8.0, 2.3], [0.78, 0.72, 0.78], k=0.2), E('w', [2.0, 8.5, 1.35], [0.76, 0.72, 0.76], k=0.2)]),
-    'decor:teapot': (1.5, [E('p', [4.5, 2.3, 3.0], [2.45, 2.15, 2.35]), E('p', [4.5, 4.4, 3.0], [1.55, 0.72, 1.55], k=0.35),
-        E('k', [4.5, 5.45, 3.0], [0.62, 0.55, 0.62], k=0.2), P('p', [6.4, 2.1, 3.0], [8.5, 4.3, 3.0], 0.68, r2=0.42, k=0.5),
-        P('p', [2.4, 3.7, 3.0], [1.15, 2.7, 3.0], 0.48, r2=0.46, k=0.35), P('p', [1.15, 2.7, 3.0], [2.3, 1.35, 3.0], 0.46, r2=0.48, k=0.35)]),
-    'decor:candle': (1.5, [E('q', [3.5, 0.55, 3.5], [2.9, 0.55, 2.9]), P('p', [3.5, 1.0, 3.5], [3.5, 5.2, 3.5], 1.25, r2=1.18, k=0.2),
-        P('k', [3.5, 5.4, 3.5], [3.5, 6.2, 3.5], 0.24, r2=0.18, k=0.1), E('f', [3.5, 7.05, 3.5], [0.58, 0.95, 0.58], k=0.1)]),
-    'decor:shell_lamp': (1.4, [E('q', [4.0, 0.7, 4.0], [3.2, 0.65, 3.2]), P('q', [4.0, 1.0, 4.0], [4.0, 5.1, 4.0], 0.82, r2=0.68, k=0.45),
-        E('p', [4.0, 6.9, 4.0], [2.7, 2.2, 2.4]), E('P', [2.4, 6.4, 4.2], [1.45, 1.55, 1.45], k=0.55),
-        E('P', [5.6, 6.4, 4.2], [1.45, 1.55, 1.45], k=0.55), E('P', [4.0, 7.6, 4.5], [1.55, 1.7, 1.45], k=0.55)]),
-}
-
-
-def sdf_lines(m):
-    """The `sdf` of a model as lines of its entry."""
-    if m['id'] not in OWN:
-        return ''
-    res, shapes = OWN[m['id']]
-    out = ['        ' + json.dumps(s) + ',\n' for s in shapes]
-    return f"    sdf: {{\n      res: {res},\n      pad: 0.9,\n      shapes: [\n{''.join(out)}      ],\n    }},\n"
-
-
 # How things shine (see sheen.ts: cloth to about 0.05, glaze and glass from 0.8) and glow.
 EXTRA = {
     'decor:lamp': ["glow: { g: 1 }", "gloss: { p: 0.6, q: 0.6, g: 0.9 }"],
@@ -455,7 +418,6 @@ with open(OUT, 'w') as fo:
         keys = ', '.join(f"{k}: '{v}'" for k, v in m.get('fabric', {}).items())
         fabric = f"    fabric: {{ keys: {{ {keys} }}, tile: 6, strength: 0.6, always: true }},\n" if keys else ''
         extra = ''.join(f'    {line},\n' for line in EXTRA.get(m['id'], []))
-        extra += sdf_lines(m)
         fo.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n{pivot}    palette: {json.dumps(m['palette'])},\n{extra}{fabric}    layers: [\n")
         for layer in m['layers']:
             fo.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')
