@@ -27,7 +27,7 @@ Only `.json5`, `.json`, `.js`, `.md`, `.txt`, `.png` and `.vox` files are used. 
 | `name` | required | shown to players, up to 60 characters |
 | `version` | `'1.0.0'` | your mod's version |
 | `author`, `description` | `''` | shown in the list of mods |
-| `sdk` | `1` | the SDK version it was made for; the current one is 1 |
+| `sdk` | `1` | the SDK version it was made for; the current one is 2, and a new mod should say `2` |
 | `main` | none | the code's entry file; leave it out for a data-only mod |
 | `dependsOn` | `[]` | plugins and mods that must be there; they load first |
 | `enabled` | `true` | for mods in `mods/`: on until the player decides otherwise |
@@ -171,9 +171,8 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Chance | `pickDaily` (same choice all day), `hash01`, `jitter` |
-| Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `findLanding`, `pierCells`, `pierPoint` |
+| Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place) |
 | Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
-| Fish visuals | `fishGait`, `fishStroke` (how a fish moves), `scaleSheen` (shimmer on scales), `catchSpray` (splash droplets) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
 
@@ -217,7 +216,7 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interactio
 | `api.world.surfaceY(x, z)` | height of the ground |
 | `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
 | `api.walk.path(from, spec)` | a walkable route |
-| `api.render.voxelModel(id)`, `add(object)`, `three` | draw your own three.js objects |
+| `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
 
 ### Interface
 
@@ -255,7 +254,7 @@ The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 - **If a start with mods never finishes,** the next one runs without them. Fix or switch off the mod, then click **Применить** (Apply).
 - **Saves remember which mods were used.** If a mod is removed, its items stay in the save and return with it.
 - **An installed copy wins** over a folder in `mods/` with the same id.
-- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own.
+- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`.
 
 ## Troubleshooting
 
