@@ -20,7 +20,12 @@ type Ent = {
 type Game = Omit<G, 'entities' | 'world'> & {
   time: { claim(id: string): void; setDate(y: number, m: number, d: number): void }
   entities: { world: { with(...c: string[]): Iterable<Ent>; has(e: unknown): boolean } }
-  world: { onIsland: boolean; surfaceY(x: number, z: number): number; getBlock(x: number, y: number, z: number): string }
+  world: {
+    onIsland: boolean
+    voxels: { sizeX: number; sizeZ: number }
+    surfaceY(x: number, z: number): number
+    getBlock(x: number, y: number, z: number): string
+  }
   renderer: {
     iso: { target: { x: number; z: number; clone(): object }; screenToWorldDir(r: number, u: number, out: object): { x: number } }
     pick(x: number, y: number): { x: number; z: number; t: number } | null
@@ -68,32 +73,44 @@ const pin = (page: Page) =>
   })
 const unpin = (page: Page) => page.evaluate(() => clearInterval((globalThis as unknown as { pin: number }).pin))
 
-/** Stand the player west of a patch of level grass with nothing on it, facing it; null: there is none. */
+/**
+ * Stand the player west of the nearest patch of level grass with nothing on it, facing it. The whole island is
+ * searched, ring by ring: in summer insects and visitors move about, and on a slow machine the first rings can
+ * all be taken. If there is no such patch at all, the error says how many were level and how many were free.
+ */
 const atGrass = (page: Page, forClick = false) =>
   page.evaluate((forClick) => {
     const player = [...game.entities.world.with('player', 'transform')][0]!
     const { x, z } = player.transform
     const things = [...game.entities.world.with('transform')].filter((e) => e !== player)
-    for (let r = 1; r < 30; r++)
+    const reach = Math.max(game.world.voxels.sizeX, game.world.voxels.sizeZ)
+    let level = 0
+    for (let r = 1; r < reach; r++)
       for (let i = -r; i <= r; i++)
         for (let j = -r; j <= r; j++) {
+          // the ring only: what is nearer was looked at already
+          if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue
           const cx = Math.floor(x) + i
           const cz = Math.floor(z) + j
+          if (cx < 5 || cz < 3 || cx >= game.world.voxels.sizeX - 5 || cz >= game.world.voxels.sizeZ - 3) continue
           const y = game.world.surfaceY(cx, cz)
-          // A roof can cover the target even when the building centre is outside the patch.
-          let plain = !things.some(({ transform: t, blocker }) => {
-            if (Math.abs(t.x - cx) < 4.5 && Math.abs(t.z - cz - 0.5) < 2.6) return true
-            if (!forClick || !blocker || blocker.h < 3) return false
-            return Math.abs(t.x - cx - 0.5) < blocker.w / 2 + blocker.h && Math.abs(t.z - cz - 0.5) < blocker.d / 2 + blocker.h
-          })
+          let plain = true
           for (let a = -4; a <= 4 && plain; a++)
             for (let b = -2; b <= 2 && plain; b++)
               plain = game.world.surfaceY(cx + a, cz + b) === y && game.world.getBlock(cx + a, y - 1, cz + b) === 'core:grass'
           if (!plain) continue
+          level++
+          // A roof can cover the target even when the building centre is outside the patch.
+          const taken = things.some(({ transform: t, blocker }) => {
+            if (Math.abs(t.x - cx) < 4.5 && Math.abs(t.z - cz - 0.5) < 2.6) return true
+            if (!forClick || !blocker || blocker.h < 3) return false
+            return Math.abs(t.x - cx - 0.5) < blocker.w / 2 + blocker.h && Math.abs(t.z - cz - 0.5) < blocker.d / 2 + blocker.h
+          })
+          if (taken) continue
           Object.assign(player.transform, { x: cx - 0.5, y, z: cz + 0.5, rotY: Math.PI / 2 })
           return { x: cx, y: y - 1, z: cz }
         }
-    return null
+    throw new Error(`no free patch of level grass on the island: ${level} level, all taken by ${things.length} things`)
   }, forClick)
 /** The player is seen where they were put, and the camera has come to rest there. */
 const still = async (page: Page) => {

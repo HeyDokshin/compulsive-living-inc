@@ -154,7 +154,7 @@ export default definePlugin({
         const ease = 1 - Math.exp((-3 / cfg.cloudEase) * dt)
         cover.clouds = out ? cover.clouds + (want - cover.clouds) * ease : 0
         cover.cloudCover = out ? cover.cloudCover + ((w?.clouds ?? 0) - cover.cloudCover) * ease : 0
-        api.render.setCover(cover)
+        api.render.weather.set(cover)
         if (rate > 0 && Math.random() < (rate / 60) * dt) {
           meteors.fall()
           api.audio.play('sky:meteor')
@@ -165,7 +165,7 @@ export default definePlugin({
     })
     api.events.on('interior:changed', () => meteors.clear())
     api.config.onChange(() => (glowKey = ''))
-    api.onDispose(() => api.render.setCover({ clouds: 0, cloudCover: 0 }))
+    api.onDispose(() => api.render.weather.set({ clouds: 0, cloudCover: 0 }))
 
     try {
       api.registry('daily:sections').register({

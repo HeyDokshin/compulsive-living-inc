@@ -4,114 +4,18 @@
  * running down under the water. Layer by layer, so it is quick and needs little of the neighbours.
  * Pure: runs in a worker and in tests.
  */
-import { LIQUID_INSET, tintAt, valueNoise, type BlockTable, type MeshBuffers, type MeshOutput, type TintParams } from '../mesher/mesher'
+import { tintAt, type MeshOutput } from '../mesher/mesher'
 import { edgeAt, FAR, type Edge } from './contour'
-import { sampleHillAndGrad, type HillSample, type HillSlice } from './hills'
+import { sampleHillAndGrad, type HillSample } from './hills'
+import { landGrid } from './landGrid'
+import { landMaterials } from './landMaterials'
+import { LandOut } from './landOut'
+import { BANK_OUT, PIT_DEPTH, PIT_SHORT, ROWS, SHORE_OUT, SHORE_WIDTH, type LandInput } from './landParams'
+import { landShore } from './landShore'
+import { landWaterMesher } from './landWater'
 import { swellAt } from './swell'
 
-export interface LandParams {
-  /** Fine samples per block (odd). */
-  subdiv: number
-  /** The lip of a terrace: how far it bends down (blocks) and how wide the bend is. */
-  lip: number
-  lipWidth: number
-  /** Light caught along the lip (0…1). */
-  rim?: number
-  /** A bank leans out this much per block down, and its foot spreads this far. */
-  lean: number
-  foot: number
-  /** How far down a bank the turf hangs (share of its height, at most this many blocks). */
-  turf: number
-  turfMax: number
-  /** Shores: the edge sinks this far, and the bed runs out this far per block down. */
-  shoreDrop: number
-  shoreLean: number
-  /** How far (blocks) a shore is drawn off its cells: corners rounder, straight sides winding; none by default. */
-  shoreWarp?: number
-  /** Soft swells of the ground (`swell.ts`): how high (blocks) and how many per block; none by default. */
-  swell?: number
-  swellScale?: number
-  /** Shade at the foot of banks (0…1). */
-  ao: number
-  /** How far (blocks) borders between materials wander from the block grid, and how fast they wiggle. */
-  edgeWarp?: number
-  edgeScale?: number
-}
-
-export interface LandInput {
-  /** Volume padded by `pad` blocks across and 1 block up and down: (sx+2p) × (sy+2) × (sz+2p). */
-  vol: Uint16Array
-  sx: number
-  sy: number
-  sz: number
-  pad: number
-  table: BlockTable
-  land: LandParams
-  tint?: TintParams
-  /** World X/Z of the chunk's corner (the material borders' noise continues across chunks). */
-  origin?: [number, number]
-  /** Optional smooth small-hills slice covering the chunk plus HILL_SLICE_PAD border. */
-  hills?: HillSlice
-}
-
-/** Blocks of the neighbours a chunk reads: the material borders look furthest. */
-export const LAND_PAD = 3
-
-/** Rows of a bank's face per block. */
-const ROWS = 4
-/** Reach (blocks) of a block's vote for the material of the ground around it. */
-const VOTE = 2
-/** Deepest water measured (blocks). */
-const MAX_DEPTH = 4
-/** Furthest a bank may lean out (blocks): the bed under a shore, anything else. */
-const SHORE_OUT = 1.3
-const BANK_OUT = 0.42
-/** The water runs on under the land this far (blocks): a shore's edge draws back and sinks. */
-const RUN_UP = 1
-/** The ground is dry this far above the water (blocks). */
-const DRY = 0.7
-/** Water shallower than this (blocks) thins out to nothing. */
-const FILM = 0.22
-/** A pit: no deeper than this (blocks), with ground on both sides of it at most this far off (cells, within `LAND_PAD`). */
-const PIT_DEPTH = 1
-const PIT_REACH = 2
-/** What lies on a pit's edge (snow, worn earth) hangs down into it this many times shorter than over a bank. */
-const PIT_SHORT = 2.5
-/** Cells this near (blocks) have a say in which way a shore faces; with the half block samples reach out, within `LAND_PAD`. */
-const SHORE_SAY = 2
-/** Land reaches out into the corners of the water this many times further than it draws back (nobody walks there). */
-const SHORE_FILL = 1.8
-/** Shores' edges bend over this far (blocks). */
-const SHORE_WIDTH = 0.48
-
-class Out {
-  position: number[] = []
-  normal: number[] = []
-  color: number[] = []
-  color2: number[] = []
-  detail: number[] = []
-  mat2: number[] = []
-  wetness: number[] = []
-  bank: number[] = []
-  index: number[] = []
-  get count(): number {
-    return this.detail.length
-  }
-  buffers(liquid: boolean): MeshBuffers {
-    const f = (a: number[]) => new Float32Array(a)
-    return {
-      position: f(this.position),
-      normal: f(this.normal),
-      uv: f([]),
-      tile: f([]),
-      color: f(this.color),
-      detail: f(this.detail),
-      wetness: f(this.wetness),
-      ...(liquid ? {} : { color2: f(this.color2), mat2: f(this.mat2), bank: f(this.bank) }),
-      index: new Uint32Array(this.index),
-    }
-  }
-}
+export { LAND_PAD, type LandInput, type LandParams } from './landParams'
 
 /** Where the outline runs between two samples: the vertices there, the way out, and the shore seen softly (`softAt`). */
 interface Crossing {
@@ -126,37 +30,13 @@ interface Crossing {
 }
 
 export function meshLand(input: LandInput): MeshOutput {
-  const { vol, sx, sy, sz, pad, table, land: p } = input
+  const { vol, sx, sy, sz, table, land: p } = input
   const k = Math.max(1, Math.round(p.subdiv)) | 1
-  const PX = sx + 2 * pad
-  const PZ = sz + 2 * pad
-  const LAYER = PX * PZ
-  /** Block at local coordinates (−pad … s + pad − 1); y −1 … sy. */
-  const at = (x: number, y: number, z: number) => vol[x + pad + (z + pad) * PX + (y + 1) * LAYER]!
-  const isLiquid = new Uint8Array(table.kind.length)
-  const isSolid = new Uint8Array(table.kind.length)
-  // invisible blocks (kind air in the table, e.g. room walls drawn by their owner) are not land
-  for (let b = 1; b < table.kind.length; b++) {
-    isLiquid[b] = table.liquid?.[b] === 1 ? 1 : 0
-    isSolid[b] = !isLiquid[b] && table.kind[b] !== 0 ? 1 : 0
-  }
-  const solid = (x: number, y: number, z: number) => y >= -1 && y <= sy && isSolid[at(x, y, z)] === 1
-  const liquid = (x: number, y: number, z: number) => y >= 0 && y < sy && isLiquid[at(x, y, z)] === 1
+  const grid = landGrid(input)
+  const { LAYER, isLiquid, isSolid, solid, liquid, shut } = grid
 
-  /** Is the open cell shut in between ground on both sides, along one axis or the other (a dug hole, a row of them)? */
-  const shut = (x: number, y: number, z: number, dx: number, dz: number): boolean => {
-    for (let s = -1; s <= 1; s += 2) {
-      let d = 1
-      while (d <= PIT_REACH && !solid(x + dx * d * s, y, z + dz * d * s)) d++
-      if (d > PIT_REACH) return false
-    }
-    return true
-  }
-
-  const ground = new Out()
-  const water = new Out()
-  const warp = p.edgeWarp ?? 0
-  const ws = p.edgeScale ?? 0.4
+  const ground = new LandOut()
+  const water = new LandOut()
   const ox = input.origin?.[0] ?? 0
   const oz = input.origin?.[1] ?? 0
   const swell = p.swell ?? 0
@@ -191,179 +71,10 @@ export function meshLand(input: LandInput): MeshOutput {
   }
   if (y1 < 0) return { opaque: ground.buffers(false), transparent: water.buffers(true) }
 
-  // --- the materials -----------------------------------------------------------------------------
-  const warpAt = (x: number, z: number, axis: number) =>
-    (valueNoise(x * ws, z * ws, 71 + axis) - 0.5) * 1.4 + (valueNoise(x * ws * 2.9 + 5.3, z * ws * 2.9 - 1.7, 83 + axis) - 0.5) * 0.6
-  const candB = new Int32Array(25)
-  const candW = new Float32Array(25)
-  /** The two materials of a border (lower block number first) and the share of the second (0…1). */
-  const pair = { lo: 0, hi: 0, t: 0.5 }
-  // per cell of the layer looked at: the one block all around it is made of, 0 — several, −1 — not asked yet
-  const only = new Int32Array(LAYER)
-  let onlyY = -2
-  const onlyAt = (x: number, y: number, z: number): number => {
-    if (onlyY !== y) (only.fill(-1), (onlyY = y))
-    const i = x + pad + (z + pad) * PX
-    if (only[i] !== -1) return only[i]!
-    let b = 0
-    for (let dz = -VOTE - 1; dz <= VOTE + 1; dz++)
-      for (let dx = -VOTE - 1; dx <= VOTE + 1; dx++) {
-        const cx = x + dx
-        const cz = z + dz
-        if (cx < -pad || cz < -pad || cx >= sx + pad || cz >= sz + pad || !solid(cx, y, cz)) continue
-        const o = at(cx, y, cz)
-        if (b && b !== o) return (only[i] = 0)
-        b = o
-      }
-    return (only[i] = b)
-  }
-  /**
-   * The ground's materials at a point of a layer, for organic borders: the blocks around vote with a
-   * soft kernel of their distance, so a staircase of cells reads as a curve, and each material's vote
-   * wavers with its own noise, so the curve wanders. The two strongest go out with the second's share:
-   * the shader draws the border between them per pixel. Only one: a share of ½ and both its own.
-   */
-  const material = (px: number, y: number, pz: number): void => {
-    const one = onlyAt(Math.floor(px), y, Math.floor(pz))
-    if (one > 0) {
-      pair.lo = pair.hi = one
-      pair.t = 0.5
-      return
-    }
-    const wx = ox + px
-    const wz = oz + pz
-    const qx = px + (warp ? warpAt(wx, wz, 0) * warp : 0)
-    const qz = pz + (warp ? warpAt(wx, wz, 1) * warp : 0)
-    const bx = Math.floor(qx)
-    const bz = Math.floor(qz)
-    let n = 0
-    for (let dz = -VOTE; dz <= VOTE; dz++)
-      for (let dx = -VOTE; dx <= VOTE; dx++) {
-        const x = bx + dx
-        const z = bz + dz
-        if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad || !solid(x, y, z)) continue
-        const ex = Math.max(x - qx, 0, qx - (x + 1))
-        const ez = Math.max(z - qz, 0, qz - (z + 1))
-        const d = Math.sqrt(ex * ex + ez * ez)
-        if (d >= VOTE) continue
-        const b = at(x, y, z)
-        let i = 0
-        while (i < n && candB[i] !== b) i++
-        if (i === n) ((candB[n] = b), (candW[n++] = 0))
-        candW[i] = candW[i]! + (1 - d / VOTE) ** 2
-      }
-    let b1 = 0
-    let s1 = 0
-    let b2 = 0
-    let s2 = 0
-    for (let i = 0; i < n; i++) {
-      const b = candB[i]!
-      const sc = n > 1 ? candW[i]! * (1 + (valueNoise(wx * ws * 2.3, wz * ws * 2.3, 97 + b) - 0.5) * 1.2) : candW[i]!
-      if (sc > s1) ((b2 = b1), (s2 = s1), (b1 = b), (s1 = sc))
-      else if (sc > s2) ((b2 = b), (s2 = sc))
-    }
-    if (!b2) {
-      pair.lo = pair.hi = b1
-      pair.t = 0.5
-      return
-    }
-    pair.lo = Math.min(b1, b2)
-    pair.hi = Math.max(b1, b2)
-    pair.t = (pair.hi === b1 ? s1 : s2) / (s1 + s2)
-  }
+  const { pair, material } = landMaterials(grid, input)
   const colorOf = (arr: Float32Array | undefined, b: number, c: number) => (arr && b * 3 + c < arr.length ? arr[b * 3 + c]! : 0.8)
 
-  // --- water round about -------------------------------------------------------------------------
-  // per cell: the bed and the surface of the water in it (NaN — none), the topmost if there are several
-  const bedOf = new Float32Array(LAYER).fill(NaN)
-  const surfOf = new Float32Array(LAYER).fill(NaN)
-  for (let z = -pad; z < sz + pad; z++)
-    for (let x = -pad; x < sx + pad; x++)
-      for (let y = y1; y >= y0; y--) {
-        if (!liquid(x, y, z) || liquid(x, y + 1, z)) continue
-        let b = y
-        while (b > 0 && liquid(x, b - 1, z)) b--
-        const i = x + pad + (z + pad) * PX
-        bedOf[i] = b
-        surfOf[i] = y + 1 - LIQUID_INSET
-        break
-      }
-  /**
-   * The shore at a point, seen softly: which way the water lies (a unit vector times how sure that is, 0…1), and how far
-   * the shore is drawn off its cells there. A function of the place alone: layers and chunks agree.
-   */
-  const soft = { nx: 0, nz: 0, dx: 0, dz: 0 }
-  const shoreWarp = p.shoreWarp ?? 0
-  // per cell: is there both land and water near enough to matter (0 — not asked yet, 1 — no, 2 — yes)?
-  const coast = new Uint8Array(LAYER)
-  const coastAt = (cx: number, cz: number): boolean => {
-    const i = cx + pad + (cz + pad) * PX
-    if (cx < -pad || cz < -pad || cx >= sx + pad || cz >= sz + pad) return true
-    if (coast[i]) return coast[i] === 2
-    let has = 0
-    for (let z = Math.max(-pad, cz - SHORE_SAY); z <= Math.min(sz + pad - 1, cz + SHORE_SAY); z++)
-      for (let x = Math.max(-pad, cx - SHORE_SAY); x <= Math.min(sx + pad - 1, cx + SHORE_SAY); x++) has |= surfOf[x + pad + (z + pad) * PX]! >= 0 ? 2 : 1
-    coast[i] = has === 3 ? 2 : 1
-    return has === 3
-  }
-  const softAt = (px: number, pz: number): void => {
-    soft.nx = soft.nz = soft.dx = soft.dz = 0
-    if (!coastAt(Math.floor(px), Math.floor(pz))) return
-    let sum = 0
-    let sea = 0
-    let gx = 0
-    let gz = 0
-    const cx = Math.floor(px)
-    const cz = Math.floor(pz)
-    for (let z = cz - SHORE_SAY; z <= cz + SHORE_SAY; z++)
-      for (let x = cx - SHORE_SAY; x <= cx + SHORE_SAY; x++) {
-        const ex = x + 0.5 - px
-        const ez = z + 0.5 - pz
-        const w = 1 - (ex * ex + ez * ez) / (SHORE_SAY * SHORE_SAY)
-        if (w <= 0 || x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
-        const in_ = surfOf[x + pad + (z + pad) * PX]! >= 0 ? 1 : 0
-        const ww = w * w
-        sum += ww
-        sea += ww * in_
-        gx += ww * ex * (2 * in_ - 1)
-        gz += ww * ez * (2 * in_ - 1)
-      }
-    const share = sea / sum
-    const l = Math.hypot(gx, gz) || 1
-    // (none of it in the open water or inland)
-    const sure = Math.min(1, share * (1 - share) * 8) * Math.min(1, (l / sum) * 3)
-    soft.nx = (gx / l) * sure
-    soft.nz = (gz / l) * sure
-    const wind = valueNoise((ox + px) * 0.55, (oz + pz) * 0.55, 131) - 0.5
-    const by = shoreWarp * Math.max(-1, Math.min(SHORE_FILL, (0.5 - share) * 7 + wind * 1.6))
-    soft.dx = soft.nx * by
-    soft.dz = soft.nz * by
-  }
-  const wet = { under: 0, near: 0 }
-  /**
-   * How deep under water a point is (negative: how far above it, so that between two points it passes 0
-   * right at the waterline), and how close the water is (½ at it and under it): the share of water in
-   * the three blocks round, so a staircase of cells reads as one soft line.
-   */
-  const wetAt = (px: number, h: number, pz: number): void => {
-    wet.under = -DRY
-    wet.near = 0
-    const cx = Math.floor(px)
-    const cz = Math.floor(pz)
-    for (let z = cz - 2; z <= cz + 2; z++)
-      for (let x = cx - 2; x <= cx + 2; x++) {
-        if (x < -pad || z < -pad || x >= sx + pad || z >= sz + pad) continue
-        // how much of the cell lies within a block and a half
-        const w = Math.max(0, Math.min(1, 2 - Math.abs(x + 0.5 - px))) * Math.max(0, Math.min(1, 2 - Math.abs(z + 0.5 - pz)))
-        if (w <= 0) continue
-        const i = x + pad + (z + pad) * PX
-        const s = surfOf[i]!
-        if (!(h >= bedOf[i]! - 0.01) || h > s + DRY) continue
-        if (Math.abs(x - cx) <= 1 && Math.abs(z - cz) <= 1) wet.under = Math.max(wet.under, s - h)
-        wet.near += (w / 9) * (1 - Math.max(0, h - s - 0.15) / 0.55)
-      }
-    wet.near = wet.under > 0 ? 0.5 : Math.min(0.5, wet.near)
-  }
+  const { soft, softAt, wet, wetAt } = landShore(grid, input, y0, y1)
 
   const hills = input.hills
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
@@ -560,6 +271,7 @@ export function meshLand(input: LandInput): MeshOutput {
     at0.nz = fz / l
   }
 
+  const meshWater = landWaterMesher({ grid, input, water, k, NX, NZ, coord, measure, soft, softAt })
   readMasks(y0, masks)
   for (let y = y0; y <= y1; y++) {
     const anyUp = readMasks(y + 1, above)
@@ -706,117 +418,10 @@ export function meshLand(input: LandInput): MeshOutput {
           }
         }
     }
-    meshWater(y)
+    meshWater(y, masks)
     const t = masks
     masks = above
     above = t
-  }
-
-  // --- the water -----------------------------------------------------------------------------------
-  /** Share of the cells round a point (soft, over three blocks) that `test` says yes to. */
-  function around(px: number, pz: number, test: (x: number, z: number) => number): number {
-    const fx = px - 0.5
-    const fz = pz - 0.5
-    const ix = Math.floor(fx)
-    const iz = Math.floor(fz)
-    let sum = 0
-    for (let dz = -1; dz <= 2; dz++)
-      for (let dx = -1; dx <= 2; dx++) {
-        const wx = dx === -1 ? 1 - (fx - ix) : dx === 2 ? fx - ix : 1
-        const wz = dz === -1 ? 1 - (fz - iz) : dz === 2 ? fz - iz : 1
-        const x = Math.max(-pad, Math.min(sx + pad - 1, ix + dx))
-        const z = Math.max(-pad, Math.min(sz + pad - 1, iz + dz))
-        sum += test(x, z) * wx * wz
-      }
-    return sum / 9
-  }
-  function meshWater(y: number): void {
-    const surface = (x: number, z: number) =>
-      x >= -pad && z >= -pad && x < sx + pad && z < sz + pad && liquid(x, y, z) && !liquid(x, y + 1, z) && !solid(x, y + 1, z)
-    let any = false
-    for (let z = -1; z <= sz && !any; z++) for (let x = -1; x <= sx; x++) if (surface(x, z)) ((any = true), (x = sx + 1))
-    if (!any) return
-    const ids = new Int32Array(NX * NZ).fill(-1)
-    const landAt = (x: number, z: number) => (solid(x, y, z) ? 1 : 0)
-    const depthAt = (x: number, z: number) => {
-      let d = 0
-      while (d < MAX_DEPTH && liquid(x, y - d, z)) d++
-      return d
-    }
-    const put = (x: number, h: number, z: number, nx: number, ny: number, nz: number): number => {
-      const v = water.count
-      const shore = around(x, z, landAt)
-      water.position.push(x, h, z)
-      water.normal.push(nx, ny, nz)
-      // how far the water stands over the ground drawn at its edge: it thins out to nothing right where
-      // the sand comes through (the land's own outline and bend, see `bend`)
-      softAt(x, z)
-      const d = measure(masks, x - soft.dx, z - soft.dz).d
-      const t = Math.max(0, 1 - d / SHORE_WIDTH)
-      const over =
-        p.shoreDrop - LIQUID_INSET + (d > 0 ? p.shoreDrop * (t * t - 1) : -d / Math.max(0.1, p.shoreLean)) - swellAt(ox + x, oz + z, swell, swellScale)
-      water.color.push(Math.max(0, Math.min(1, over / FILM)), 1, 1)
-      water.detail.push(shore)
-      // the bed runs up to the shore: shallower the more land is round about
-      water.wetness.push(Math.max(0.02, around(x, z, depthAt) * (1 - Math.min(1, shore * 1.7))), shore)
-      return v
-    }
-    const point = (cx: number, cz: number): number => {
-      const n = cx + cz * NX
-      return ids[n] !== -1 ? ids[n]! : (ids[n] = put(coord(cx), y + 1 - LIQUID_INSET, coord(cz), 0, 1, 0))
-    }
-    for (let cz = 0; cz < NZ - 1; cz++)
-      for (let cx = 0; cx < NX - 1; cx++) {
-        const mx = (cx + 1) / k
-        const mz = (cz + 1) / k
-        const x = Math.floor(mx)
-        const z = Math.floor(mz)
-        let ok = surface(x, z)
-        if (!ok && solid(x, y, z))
-          // under the land's edge, as far as its outline may draw back
-          for (let dz = -1; dz <= 1 && !ok; dz++)
-            for (let dx = -1; dx <= 1; dx++)
-              if (surface(x + dx, z + dz) && Math.hypot(Math.max(x + dx - mx, 0, mx - x - dx - 1), Math.max(z + dz - mz, 0, mz - z - dz - 1)) < RUN_UP)
-                ok = true
-        if (!ok) continue
-        const a = point(cx, cz)
-        const b = point(cx + 1, cz)
-        const c = point(cx + 1, cz + 1)
-        const d = point(cx, cz + 1)
-        water.index.push(a, d, c, a, c, b)
-      }
-    // falls: water with nothing beside it runs down to what lies below
-    for (let z = 0; z < sz; z++)
-      for (let x = 0; x < sx; x++) {
-        if (!surface(x, z)) continue
-        for (let s = 0; s < 4; s++) {
-          const dx = s === 0 ? 1 : s === 1 ? -1 : 0
-          const dz = s === 2 ? 1 : s === 3 ? -1 : 0
-          if (solid(x + dx, y, z + dz) || liquid(x + dx, y, z + dz)) continue
-          let b = y
-          while (b > 0 && !solid(x + dx, b - 1, z + dz) && !liquid(x + dx, b - 1, z + dz)) b--
-          const ax = dx ? x + (dx > 0 ? 1 : 0) : dz > 0 ? x : x + 1
-          const az = dz ? z + (dz > 0 ? 1 : 0) : dx > 0 ? z + 1 : z
-          const rows = (y + 1 - b) * ROWS
-          const first = water.count
-          for (let q = 0; q <= k; q++)
-            for (let r = 0; r <= rows; r++) {
-              const f = r / rows
-              const o = 0.32 * Math.sqrt(f)
-              const along = q / k
-              const px = ax + (dx ? 0 : dz > 0 ? along : -along) + dx * o
-              const pz = az + (dz ? 0 : dx > 0 ? -along : along) + dz * o
-              const ny = r === 0 ? 0.7 : 0.15
-              put(px, y + 1 - LIQUID_INSET - f * (y + 1 - LIQUID_INSET - b), pz, dx * 0.9, ny, dz * 0.9)
-            }
-          for (let q = 0; q < k; q++)
-            for (let r = 0; r < rows; r++) {
-              const v = first + q * (rows + 1) + r
-              const w = v + rows + 1
-              water.index.push(v, v + 1, w + 1, v, w + 1, w)
-            }
-        }
-      }
   }
 
   return { opaque: ground.buffers(false), transparent: water.buffers(true) }

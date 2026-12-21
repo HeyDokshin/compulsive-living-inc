@@ -32,7 +32,7 @@ my_mod/
   version: '1.0.0',
   author: 'Кто сделал',
   description: 'Что делает',
-  sdk: 1,                    // версия SDK, для которой сделан мод
+  sdk: 2,                    // версия SDK, для которой сделан мод
   main: 'main.js',           // без этой строки — мод только из данных
   dependsOn: ['items', 'decor'],   // плагины игры и другие моды
   enabled: true,             // для модов из папки: включён ли, пока игрок не решил иначе
@@ -86,23 +86,21 @@ export default definePlugin({
 
 Всё, что умеет `api`, — в [05-plugins.md](05-plugins.md). Интерфейс без JSX: `h('div', {}, 'текст')` из `@sdk`. Внутри репозитория типы работают и в `.js` (`// @ts-check`, `npm run typecheck` проверяет `mods/`); свои компоненты и события объявляйте в `types.d.ts` мода.
 
-`@sdk` экспортирует: `definePlugin`, `z`, `h`, `Fragment`, хуки (`useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`), сигналы (`signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`), `ui` (кнопки, слоты, диалоги), `voiceBlip`, `findPath`, `lineWalkable` (прямая проходимость для срезания углов пути), `deepMerge`, `downloadFile`, `JSON5`, `SDK_VERSION`, счёт ингредиентов (`matches`, `have`, `plan`, `tally` — общий для верстака и кухни), `pickDaily` (один и тот же выбор на весь день), `hash01` (число 0…1 от зерна, дня и строки), `regrow` (новая середина квадратного участка, выросшего на месте: перед и правый край остаются), `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `jitter` (поиск мест на острове: мыс, пруд, роща…), `waterCharacter` (карта острова: где вода стоячая и куда течёт река, для `api.render.setWaterCharacter`), `t`, `locale`, `registerStrings` (тексты на ru/en), `PAD_CONFIRM`, `PAD_BACK` (кнопки геймпада «да» и «назад» — для своих режимов через `capturePad`).
+`@sdk` экспортирует: `definePlugin`, `z`, `h`, `Fragment`, хуки (`useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`), сигналы (`signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`), `ui` (кнопки, слоты, диалоги), `voiceBlip`, `findPath`, `lineWalkable` (прямая проходимость для срезания углов пути), `deepMerge`, `downloadFile`, `JSON5`, `SDK_VERSION`, счёт ингредиентов (`matches`, `have`, `plan`, `tally` — общий для верстака и кухни), `pickDaily` (один и тот же выбор на весь день), `hash01` (число 0…1 от зерна, дня и строки), `regrow` (новая середина квадратного участка, выросшего на месте: перед и правый край остаются), `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `jitter` (поиск мест на острове: мыс, пруд, роща…), `waterCharacter` (карта острова: где вода стоячая и куда течёт река, для `api.render.water.setCharacter`), `t`, `locale`, `registerStrings` (тексты на ru/en), `PAD_CONFIRM`, `PAD_BACK` (кнопки геймпада «да» и «назад» — для своих режимов через `capturePad`).
 
 ## Правила
 
-- **Графика рыб.** `fishGait(id)` и `fishStroke(id)` выбирают характер движения и GLSL-деформацию модели. `scaleSheen(api.render.three, id, palette, wet)` возвращает необязательный обработчик шейдера для перелива чешуи. `catchSpray(three, group, floorAt, decorate?)` создаёт пул капель с методами `burst`, `update`, `clear` и `dispose`.
-- **Течение и контакт с водой.** `waterCharacter(...)` принимает необязательные функции высоты воды и грунта, а также контуры препятствий на ватерлинии. `sampleWaterFlow(map, x, z)` возвращает направление и силу визуального течения; `api.render.sampleWaterFlow(x, z)` использует активную карту острова. `api.render.setWaterContact(contact)` задаёт локальный мениск вокруг поплавка, `null` очищает его.
-- **Оставлено для старых модов.** `fishGait`, `fishStroke`, `scaleSheen`, `catchSpray`, `findLanding`, `pierCells`, `pierPoint` — код самой игры; он остаётся в `@sdk`, чтобы прежние моды работали, но новые помощники такого рода в `@sdk` не добавляются.
+- **Течение и контакт с водой.** `waterCharacter(...)` принимает необязательные функции высоты воды и грунта, а также контуры препятствий на ватерлинии. `sampleWaterFlow(map, x, z)` возвращает направление и силу визуального течения; `api.render.sampleWaterFlow(x, z)` использует активную карту острова. `api.render.water.setContact(contact)` задаёт локальный мениск вокруг поплавка, `null` очищает его.
 - **Стабильность.** Список экспортов `@sdk` закреплён тестом (`tests/architecture/sdk.test.ts`). Добавления ничего не ломают; если что-то убрано или переименовано, растёт `SDK_VERSION`, и мод, сделанный для более нового SDK, игра не загрузит.
 - **Ошибки.** Сломанный мод не ломает игру: он пропускается, а причина видна в разделе «Моды». Если запуск с модами не закончился, следующий пройдёт без них.
 - **Сохранения.** В сейв записывается список модов. Без мода его предметы и поделки остаются в сейве и вернутся вместе с ним; в списке островов видно, каких модов не хватает.
 - **Ходьба.** Где можно встать и как пройти, отвечает `api.walk`; `findPath` и `lineWalkable` из `@sdk` остаются для своих сеток.
 - **Модели.** У SDF-модели поле `leaves: { count, size, stand }` выращивает листья карточками; у `blocker` поле `round` делает препятствие круглым.
-- **Подсказки.** `ui.Modes` — пилюля переключения режимов; `api.render.setWear(map, { block, on, color })` — цвет тропинок; сервис `tools:holes` (`at`, `dig`, `fill`) — ямки.
+- **Подсказки.** `ui.Modes` — пилюля переключения режимов; `api.render.ground.mask('wear', map, { block, on, color })` — цвет тропинок; сервис `tools:holes` (`at`, `dig`, `fill`) — ямки.
 - **Сеть.** Единственное, за чем игра сама ходит в сеть, — погода (место по IP и прогноз); выключается в настройках.
 - **Доверие.** Код мода может всё, что может сама игра (в браузере, на этой странице). Игра предупреждает об этом при установке.
-- Версии SDK: **1** — первая.
+- Версии SDK: **1** — первая. **2** — из `@sdk` убран код самой игры: `fishGait`, `fishStroke`, `scaleSheen`, `catchSpray`, `findLanding`, `pierCells`, `pierPoint` (он в `src/shared/` и модам не виден). В той же версии `api.render` разложен по заботам: `models` (`voxel`, `rig`, `instanced`, `still`, `skinned`, `info`, `meshParts`, `preload`, `eachFace`), `views` (`setModel`, `refresh`, `tilt`, `offset`, `setLit`), `ground` (`mask`, `maskChanged`, `lift`, `flatten`, `snowDepth`, `snowBuries`, `snowVersion`, `puddleAt`), `weather` (`set`, `detail`, `drawsMist`, `wind`, `gust`), `water` (`setCharacter`, `setContact`), `lights` (`add`, `max`). Прежние плоские имена (`voxelModel`, `setCover`, `setWear`, `lamp`…) убраны; карты земли `setWear` / `setShelter` / `setSnowGone` стали одним `ground.mask(kind, map)`.
 
 ### Причалы
 
-Из `@sdk` доступны `findLanding`, `pierCells` и `pierPoint`. Первая функция ищет на песке свободное место для двухполосного причала и проверяет подход к нему через переданную функцию `accept`. Вторая возвращает клетки настила, третья — точку на его средней линии. Типы `Landing` и `LandingCell` описывают место и вид берега. Для вызова лодки используйте сервис `expeditions:call`, который проверяет доступ к парому. Сервис `sky:observation` возвращает условия наблюдения за звёздами (`day`, `clouds`, `clear`, `shower`).
+Для вызова лодки используйте сервис `expeditions:call`, который проверяет доступ к парому. Сервис `sky:observation` возвращает условия наблюдения за звёздами (`day`, `clouds`, `clear`, `shower`).

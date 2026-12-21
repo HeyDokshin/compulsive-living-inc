@@ -1,0 +1,116 @@
+/** Villagers' houses and bodies in the world: where a home goes, what they wear, the day's mood on their face. */
+import { ringSearch, type Entity, type PluginApi, type Services } from '@sdk'
+import type { VillagersConfig } from './config'
+import { homeSeed } from './arrivals'
+import { dayLook } from './day'
+import { dressOf as dress } from './dress'
+import { houseOf } from './homes'
+import type { VillagerRegistries } from './registries'
+import type { Home, Resident, VillagerDef } from './types'
+
+interface Deps extends Pick<VillagerRegistries, 'defs' | 'outfits' | 'personalities' | 'moods'> {
+  cfg: VillagersConfig
+  homes: Iterable<Home>
+  resident: (id: string) => Resident | undefined
+  npcOf: (id: string) => Entity | undefined
+}
+
+export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities, moods, homes, resident, npcOf }: Deps) {
+  // the first free row in front of the home's plot
+  const door = (home: Entity) => {
+    const d = home.blocker?.d ?? cfg.homeSize
+    return { x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z - d / 2 + 0.001) + d }
+  }
+
+  /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
+  const placeHome = (v: VillagerDef): Entity | null => {
+    const cx = Math.floor(api.world.sizeX / 2)
+    const cz = Math.floor(api.world.sizeZ / 2)
+    const n = cfg.homeSize
+    const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
+    const first = homeSeed(api.world.seed, v.id)
+    const plot = api.placement.relax((fits) => {
+      const ok = (x: number, z: number) => {
+        for (const h of homes) if (Math.hypot(h.transform.x - (x + n / 2), h.transform.z - (z + n / 2)) < cfg.homeSpacing) return false
+        return fits(x, z, spec) !== null
+      }
+      // somewhere around the middle of the island; on a crowded one, wherever there is room
+      let seed = first
+      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      for (let tries = 0; tries < 900; tries++) {
+        const a = rand() * Math.PI * 2
+        const d = 10 + rand() * 34
+        const x = Math.floor(cx + Math.cos(a) * d)
+        const z = Math.floor(cz + Math.sin(a) * d)
+        if (ok(x, z)) return { x, z }
+      }
+      return ringSearch(cx, cz, 10, Math.max(cx, cz), ok)
+    })
+    if (!plot) return null
+    api.placement.clear(plot, spec)
+    return api.entities.spawn({
+      name: `Дом: ${v.name}`,
+      transform: { x: plot.x + n / 2, y: api.world.ground, z: plot.z + n / 2, rotY: 0 },
+      model: { shape: 'voxel', ref: houseOf(cfg.houses, v.id, v.building), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
+      blocker: { w: n, d: n, h: 4 },
+      villagerHome: { id: v.id },
+    })
+  }
+  /** What they wear today: what they were told to (`villagers outfit`), or the day's choice. */
+  const wornBy = (id: string) => resident(id)?.outfit ?? resident(id)?.today?.outfit
+  const outfitOf = (id: string) => outfits.get(id)
+  const dressOf = (v: VillagerDef, outfitId?: string) => dress(v, outfitOf, outfitId)
+
+  const applyOutfit = (npc: Entity, v: VillagerDef, outfitId?: string) => {
+    const { parts, palette, prop, skin } = dressOf(v, outfitId)
+    if (npc.model) npc.model = { ...npc.model, parts, palette, skin }
+    if (npc.inventory) {
+      npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
+      npc.inventory.equipped = prop ? 1 : null
+    }
+    api.render.views.refresh(npc)
+  }
+
+  /** The day's mood and clothes: worked out once a day and kept (a reload changes nothing). */
+  const wakeUp = (id: string) => {
+    const v = defs.get(id)
+    const r = resident(id)
+    const day = api.time.dayIndex
+    if (!v || !r || r.today?.day === day) return
+    const p = personalities.get(v.personality)
+    const was = wornBy(id)
+    const wardrobe = (p?.wardrobe ?? []).filter((o) => {
+      const outfit = outfits.get(o)
+      if (!outfit) return false
+      if (outfit.parts.wrap) return !!v.skin && api.registry('models').get(v.skin)?.skinned?.attachment?.slot === 'wrap'
+      return !v.skin || !!v.skins?.[o]
+    })
+    r.today = dayLook(v, { moods: p?.moods ?? {}, wardrobe, changeChance: cfg.changeChance, seed: api.world.seed, day })
+    const npc = npcOf(id)
+    if (npc && wornBy(id) !== was) applyOutfit(npc, v, wornBy(id))
+  }
+  const moodDefOf = (id: string) => moods.get(resident(id)?.today?.mood ?? '')
+  /** Their face rests in the day's mood. */
+  const wearMood = (npc: Entity) => {
+    const face = moodDefOf(npc.villager!.id)?.face
+    if (face && api.services.has('faces:control')) api.services.get('faces:control').mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
+  }
+
+  const spawnBody = (v: VillagerDef, home: Entity) => {
+    // on the doorstep, or as near to it as there is room to stand
+    const step = door(home)
+    const d = api.placement.find(step, { anywhere: true }) ?? { ...step, y: api.world.surfaceY(step.x, step.z) }
+    const s = v.scale ?? 1
+    const { parts, palette, prop, skin } = dressOf(v, wornBy(v.id))
+    return api.entities.spawn({
+      name: v.name,
+      transform: { x: d.x + 0.5, y: d.y, z: d.z + 0.5, rotY: 0 },
+      model: { shape: 'rig', ref: 'core:chibi', scale: s / 12, palette, parts, skin, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+      biped: { speed: 0 },
+      blobShadow: { radius: 0.38 * s, opacity: 0.34 },
+      villager: { id: v.id },
+      inventory: { slots: [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])], equipped: prop ? 1 : null },
+    })
+  }
+  return { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody }
+}

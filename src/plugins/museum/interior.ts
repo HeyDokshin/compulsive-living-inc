@@ -364,11 +364,11 @@ export function setupHall(
     holder.position.set(at.x, at.y, at.z)
     holder.rotation.y = rotY
     parent.add(holder)
-    void api.render.modelInfo(id).then((info) => {
+    void api.render.models.info(id).then((info) => {
       if (!info || gen !== built) return
       const longest = Math.max(info.size[0], info.size[1], info.size[2])
       // behind glass and on stands: no shadow of their own (a draw call less each)
-      holder.add(api.render.voxelModel(id, { scale: info.scale * Math.min(1, fit / longest), shadow: false }))
+      holder.add(api.render.models.voxel(id, { scale: info.scale * Math.min(1, fit / longest), shadow: false }))
     })
     return holder
   }
@@ -394,7 +394,7 @@ export function setupHall(
     const center = { x: a.x + p.width / 2, z: a.z + p.depth / 2 }
     const facing = (c: Cell) => Math.atan2(center.x - wx(c), center.z - wz(c))
     const still = (id: string, c: Cell, y: number, rot = facing(c)) => {
-      const o = api.render.voxelModel(id)
+      const o = api.render.models.voxel(id)
       o.position.set(wx(c), y, wz(c))
       o.rotation.y = rot
       group.add(o)
@@ -448,7 +448,7 @@ export function setupHall(
       else prop(l.props.placard, c, top, 0)
     })
     for (const [id, places] of props) {
-      const o = api.render.instanced(id, places)
+      const o = api.render.models.instanced(id, places)
       rows.push(o)
       group.add(o)
     }
@@ -466,7 +466,7 @@ export function setupHall(
     if (bellAt) still(l.props.bell, bellAt, cfg.floorY + 2, 0)
     curator = null
     if (p.curator) {
-      curator = api.render.rigModel(l.curator)
+      curator = api.render.models.rig(l.curator)
       curator.position.set(a.x + p.curator.x, cfg.floorY + 2, a.z + p.curator.z)
       curator.scale.setScalar(cfg.curatorScale)
       group.add(curator)

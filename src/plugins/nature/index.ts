@@ -241,12 +241,12 @@ export default definePlugin({
               anchor: 'bottom',
               scale: cfg.treeScale * (t.stage === 1 ? 0.6 : 1),
               palette,
-              // all trees in a few draw calls (a shaken one sways in its batch: api.render.tilt)
+              // all trees in a few draw calls (a shaken one sways in its batch: api.render.views.tilt)
               instanced: true,
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
       e.name = kind ? (t.stage < 2 ? `${kind.name} (молодое)` : kind.name) : 'Дерево'
-      api.render.refreshView(e)
+      api.render.views.refresh(e)
     }
     const refreshAll = () => {
       for (const e of api.entities.world.with('tree')) updateTree(e)
@@ -277,11 +277,11 @@ export default definePlugin({
             // a sway that dies down, a little round both axes so it doesn't look like a hinge
             const fade = 1 - age / w.seconds
             const a = Math.sin(age * w.speed) * w.lean * fade * fade
-            api.render.tilt(e, 'canopy', a * w.cross, a)
+            api.render.views.tilt(e, 'canopy', a * w.cross, a)
             continue
           }
           wobble.delete(e)
-          api.render.tilt(e, null)
+          api.render.views.tilt(e, null)
         }
         for (const [e, f] of falling) {
           const age = clock - f.start
@@ -291,11 +291,11 @@ export default definePlugin({
             api.audio.play(f.sound, { at: e.transform! })
           }
           if (here && fallPose(age, f.from, cfg.fall, pose)) {
-            api.render.offset(e, pose.x, pose.y, pose.z, pose.roll)
+            api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll)
             continue
           }
           falling.delete(e)
-          api.render.offset(e, null)
+          api.render.views.offset(e, null)
         }
       },
     })
@@ -305,7 +305,7 @@ export default definePlugin({
     const falling = new Map<Entity, { start: number; from: FallPose; sound: string; landed: boolean }>()
     const pose: FallPose = { x: 0, y: 0, z: 0, roll: 0 }
     api.onDispose(() => {
-      for (const e of falling.keys()) api.render.offset(e, null)
+      for (const e of falling.keys()) api.render.views.offset(e, null)
     })
     /** Where a tree's fruit hang (blocks from its foot, as it is turned). */
     const hangs = (e: Entity): Array<{ x: number; y: number; z: number }> => {
@@ -336,7 +336,7 @@ export default definePlugin({
         if (h) {
           const from = { x: t.x + h.x - at.x - 0.5, y: t.y + h.y - at.y, z: t.z + h.z - at.z - 0.5, roll: cfg.fall.roll * (i % 2 ? -1 : 1) }
           falling.set(e, { start: clock + i * cfg.fall.gap, from, sound, landed: false })
-          api.render.offset(e, from.x, from.y, from.z, from.roll)
+          api.render.views.offset(e, from.x, from.y, from.z, from.roll)
         }
         out.push(e)
       }
@@ -557,7 +557,12 @@ export default definePlugin({
     /** Is there snow about the tree (and so on its crown)? Looked for out from under it, on four sides. */
     const snowy = (x: number, z: number) => {
       const r = cfg.snow.reach
-      const d = Math.max(api.render.snowDepth(x + r, z), api.render.snowDepth(x - r, z), api.render.snowDepth(x, z + r), api.render.snowDepth(x, z - r))
+      const d = Math.max(
+        api.render.ground.snowDepth(x + r, z),
+        api.render.ground.snowDepth(x - r, z),
+        api.render.ground.snowDepth(x, z + r),
+        api.render.ground.snowDepth(x, z - r),
+      )
       return d > cfg.snow.deep
     }
     const leaves = (e: Entity) => {

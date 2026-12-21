@@ -1,0 +1,53 @@
+/** What the model library hands out besides objects: lamps, drawn faces, the look of round characters. */
+import type { Mesh, Object3D, Texture } from 'three'
+import type { ModelSpec } from '../types'
+import type { ModelDef } from './defs'
+
+/** A rare pattern over a model (see ModelSpec.pattern). */
+export type Pattern = NonNullable<ModelSpec['pattern']>
+
+/** A lamp on a model: where it is from the model's foot (blocks), its colour (linear). */
+export interface ModelLamp {
+  x: number
+  y: number
+  z: number
+  r: number
+  g: number
+  b: number
+  intensity: number
+  reach: number
+}
+
+/** A drawn face on a round rig's head. */
+export interface FaceSlot {
+  /** The head's body mesh (its world matrix places the face). */
+  readonly mesh: Mesh
+  /** The rig object the head belongs to (an entity's view, or a plugin's rig model). */
+  readonly root: Object3D
+  readonly face: NonNullable<ModelDef['face']>
+  /** Model id of the head. */
+  readonly model: string
+  /** Show a picture on the face (null: none — the head is bare). */
+  picture(texture: Texture | null): void
+  /** Fade from another picture: `mix` 0 shows it, 1 only the current one. */
+  fadeFrom(texture: Texture | null, mix: number): void
+}
+
+export interface CharacterLook {
+  round: boolean
+  fur: boolean
+  faces: boolean
+  fabric: boolean
+  maxShells: number
+  /** Fur starts showing at this many screen pixels per voxel… */
+  furFrom: number
+  /** …and is full grown at this many. */
+  furFull: number
+  /** Soft rim light; extra rim with the sun behind; highlight along strands; relief of the weave. */
+  rim: number
+  rimBack: number
+  sheen: number
+  bump: number
+  /** How deep the shade is on the far side and under a figure's own shadow. */
+  shade: number
+}

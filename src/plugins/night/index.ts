@@ -42,7 +42,7 @@ export default definePlugin({
           const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
           const clear = w ? Math.max(0, Math.min(1, w.light.sun)) : 1
           const inside = !api.interiors.outdoors
-          api.render.setCover({ stars: inside ? 0 : dark * clear * cfg.stars })
+          api.render.weather.set({ stars: inside ? 0 : dark * clear * cfg.stars })
           const month = api.time.now().month + 1
           const south = api.engineConfig.time.hemisphere === 'south'
           const m = south ? ((month + 5) % 12) + 1 : month
@@ -54,7 +54,7 @@ export default definePlugin({
         flies.update(dt, want)
       },
     })
-    api.onDispose(() => api.render.setCover({ stars: 0 }))
+    api.onDispose(() => api.render.weather.set({ stars: 0 }))
   },
 })
 

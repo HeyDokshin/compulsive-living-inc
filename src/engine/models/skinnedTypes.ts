@@ -1,0 +1,73 @@
+/** What a skinned character is loaded into, and what its view plays. */
+import type { AnimationClip, Object3D, Quaternion } from 'three'
+import type { Overlay } from './moves'
+
+/** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
+export interface SkinnedAnim {
+  /** Roles and clip names this character can play. */
+  readonly names: readonly string[]
+  has(name: string): boolean
+  /** How long a clip or move lasts (seconds); null if there is none. */
+  seconds(name: string): number | null
+  /** When a move takes effect (the axe lands, the fingers close), seconds from its start; 0 if it has no such moment. */
+  hit(name: string): number
+  /** Loop a clip (blending over from what plays now); `rate` speeds it up or slows it down. */
+  loop(name: string, rate?: number): boolean
+  /** Play a clip or a move once over the loop, then go back to the loop. */
+  once(name: string, rate?: number): boolean
+  /**
+   * Idle, walk and run blended for a biped moving at `speed` (1 = walking pace). `ground`: how fast it
+   * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
+   */
+  gait(speed: number, ground?: number): void
+  /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
+  grab(on: boolean, back?: boolean): void
+  /** What loops now. */
+  readonly looping: string | null
+  /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
+  update(dt: number): void
+  /** Throw it away with its view (the renderer does so for characters of entities). */
+  dispose(): void
+}
+
+export interface Template {
+  scene: Object3D
+  clips: Map<string, AnimationClip>
+  /** Scale bringing the file's model to `height` world units. */
+  scale: number
+  roles: Record<string, string>
+  walkPace: number
+  runPace: number
+  /** How far a loop of the walk and of the run carries this character (blocks). */
+  walkStride: number
+  runStride: number
+  /** Moves' moments of effect (seconds). */
+  hits: Record<string, number>
+  /** The arm of someone with a thing in the hand, and a breath in (each over whatever else plays). */
+  hold: Overlay[]
+  grab: Overlay[]
+  breath: Overlay[]
+  /** Into a turn to the left, forward (speeding up), a look to the left, the weight on the left leg. */
+  lean: Overlay[]
+  pitch: Overlay[]
+  glance: Overlay[]
+  sway: Overlay[]
+  /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
+  grip: Quaternion
+}
+
+/** How animations blend (`render.characters` in the engine config), seconds. */
+export interface Blending {
+  /** One animation into another. */
+  blend: number
+  /** The gait catching up with a change of speed. */
+  gait: number
+  /** How fast the idle clip plays, how deep one breathes (degrees of the chest) and seconds a breath takes. */
+  idleRate: number
+  breath: number
+  breathEvery: number
+  /** Degrees: leaning into a turn and with a change of pace, looking about and shifting one's weight when standing. */
+  lean: number
+  glance: number
+  sway: number
+}

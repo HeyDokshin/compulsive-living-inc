@@ -1,0 +1,36 @@
+/** What a villager wears: rig parts, palette, hand prop and skinned model for an outfit (tested in tests/plugins/villagers/dress.test.ts). */
+import type { OutfitDef, VillagerDef } from './types'
+
+const FUR_KEYS = ['s', 'S', 'd', 'n', 'i', 'w', 'y'] as const
+
+/** Compose a villager's modular rig parts, palette & hand prop for a given outfit id. */
+export function dressOf(v: VillagerDef, outfitOf: (id: string) => OutfitDef | undefined, outfitId?: string) {
+  const chosenId = outfitId ?? v.outfit
+  const out = chosenId ? outfitOf(chosenId) : undefined
+  if (v.skin && out?.parts.wrap) {
+    return { parts: out.parts, palette: out.colors, prop: v.prop, skin: v.skin }
+  }
+  const swapped = !!outfitId && outfitId !== v.outfit
+  // Start with neutral rig slots, apply species anatomy (tail, paws, talons, fur chest), then layer modular clothing items!
+  const parts: Record<string, string> = {
+    hat: 'none',
+    glasses: 'none',
+    facial: 'none',
+    top: 'wardrobe:top_knit',
+    outer: 'none',
+    neck: 'none',
+    bag: 'none',
+    tail: 'none',
+    ...v.anatomy,
+    head: v.head,
+    ...out?.parts,
+  }
+  // Preserve species fur colors on any outfit; use custom clothing colors on their signature outfit or outfit defaults when swapped.
+  const palette: Record<string, string> = swapped ? { ...v.colors, ...out?.colors } : { ...out?.colors, ...v.colors }
+  if (swapped) {
+    for (const k of FUR_KEYS) if (v.colors[k]) palette[k] = v.colors[k]!
+  }
+  const prop = swapped ? out?.prop : (v.prop ?? out?.prop)
+  // the skinned body has its own clothes modelled on: another outfit has a model of its own, or is worn by the rig
+  return { parts, palette, prop, skin: swapped ? v.skins?.[outfitId] : v.skin }
+}

@@ -16,10 +16,12 @@ function withSnow() {
   Object.assign(g.api, {
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
     render: {
-      setSnowGone: (m: { data: Uint8Array } | null) => void (shown = m?.data ?? null),
-      snowGoneChanged: () => {},
-      // half a block of snow everywhere: thicker than the rim, so only the cell itself is cleared
-      snowDepth: () => 0.5,
+      ground: {
+        mask: (_kind: string, m: { data: Uint8Array } | null) => void (shown = m?.data ?? null),
+        maskChanged: () => {},
+        // half a block of snow everywhere: thicker than the rim, so only the cell itself is cleared
+        snowDepth: () => 0.5,
+      },
     },
   })
   g.load(snow)

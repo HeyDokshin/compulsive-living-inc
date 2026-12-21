@@ -2,7 +2,7 @@
  * Trails: bare earth worn into the lawn. A new island gets a network of footpaths between the doors
  * of its buildings and the ends of its bridges; after that, the ground wears wherever people keep
  * walking (the player and the neighbours) and grass slowly grows back over what nobody walks any more.
- * The engine draws the wear on the lawn (`render.setWear`); the meadow thins out on it.
+ * The engine draws the wear on the lawn (`render.ground.mask('wear', …)`); the meadow thins out on it.
  *
  * Saved: the wear and the laid trails, as runs (`wear.ts`).
  */
@@ -87,7 +87,7 @@ export default definePlugin({
 
     const look = () => ({ block: cfg.bare, on: cfg.on, color: cfg.color || undefined })
     const show = () => {
-      if (grid) api.render.setWear({ sizeX: grid.sizeX, sizeZ: grid.sizeZ, data: grid.data }, look())
+      if (grid) api.render.ground.mask('wear', { sizeX: grid.sizeX, sizeZ: grid.sizeZ, data: grid.data }, look())
     }
 
     api.services.provide('trails:wear', {
@@ -143,7 +143,7 @@ export default definePlugin({
         if (uploadDirty && sinceUpload > 0.5) {
           uploadDirty = false
           sinceUpload = 0
-          api.render.wearChanged()
+          api.render.ground.maskChanged('wear')
         }
         if (changed && sinceTold > 3) {
           changed = false
@@ -204,7 +204,7 @@ export default definePlugin({
       }),
     )
 
-    api.onDispose(() => api.render.setWear(null))
+    api.onDispose(() => api.render.ground.mask('wear', null))
 
     api.commands.register({
       name: 'trails',
@@ -217,7 +217,7 @@ export default definePlugin({
         } else if (what === 'clear' && grid) {
           grid.data.fill(0)
           grid.base.fill(0)
-          api.render.wearChanged()
+          api.render.ground.maskChanged('wear')
           changed = true
         }
         if (!grid) return 'no trails yet'

@@ -385,7 +385,7 @@ function Editor({
     for (const [channel, hex] of Object.entries(change.palette ?? {}))
       for (const [ch, parts] of garments) if (ch === channel) for (const part of parts) if (clothing[part]) clothing[part] = { ...clothing[part]!, color: hex }
     p.model = { ...p.model!, clothing, palette: pal, parts: { ...parts, ...change.parts }, face: f, skin: change.skin ?? p.model!.skin }
-    api.render.refreshView(p)
+    api.render.views.refresh(p)
     api.audio.play('ui:click')
     react(big)
     redraw((n) => n + 1)

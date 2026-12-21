@@ -366,7 +366,7 @@ export default definePlugin({
       lineEnd.z = eye.z
     }
     const bobContact = { x: 0, y: 0, z: 0, radius: 0.09, strength: 0 }
-    const clearContact = () => api.render.setWaterContact?.(null)
+    const clearContact = () => api.render.water.setContact?.(null)
     const floatPose = (c: Cast, bob: { x: number; y: number; z: number }, dt: number, landed: boolean) => {
       const model = c.bobber
       // The field affects only the visual tilt. The cast target and bite remain
@@ -395,7 +395,7 @@ export default definePlugin({
       bobContact.z = model.position.z + bobAxis.z * h
       bobContact.radius = 0.035 + 0.059 * Math.min(1, Math.max(0, (0.245 - h) / 0.045), Math.max(0, h / 0.066))
       bobContact.strength = strength
-      api.render.setWaterContact?.(bobContact)
+      api.render.water.setContact?.(bobContact)
     }
     const scareOpts = { runRadius: 0, walkRadius: 0 }
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
@@ -547,7 +547,7 @@ export default definePlugin({
       }
       // (a line still coming in from the last cast is put away first)
       putAway()
-      const bobber = api.render.voxelModel('fishing:bobber')
+      const bobber = api.render.models.voxel('fishing:bobber')
       group.add(bobber)
       rodTip(actor)
       launch.x = tip.x
@@ -681,7 +681,7 @@ export default definePlugin({
         bed = Math.floor(f.y)
       // Only a solid floor immediately under the top cell can receive a contact shade.
       if (api.world.isSolid(x, bed - 1, z)) {
-        const floor = bed + api.render.groundLift(pose.x, pose.z)
+        const floor = bed + api.render.ground.lift(pose.x, pose.z)
         marks.shadow(pose, f.len, view.height, floor, f.fade)
         if (dt > 0 && !bob) marks.turn(pose, f.len, view.height, floor, f.speed, f.fade, f.inWater)
       }

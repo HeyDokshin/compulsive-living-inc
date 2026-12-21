@@ -207,7 +207,7 @@ const Config = z.object({
   /** Lamps in rooms: how bright the pool of light on the floor and the walls is, and how far it reaches (× glow size). */
   lampPool: z.number().min(0).max(1.5).default(0.5).meta({ label: 'lamp pool', step: 0.05 }),
   lampReach: z.number().min(0.5).max(3).default(1.4).meta({ label: 'lamp reach', step: 0.05 }),
-  /** …or, where the quality level gives lamps real light (`api.render.lampLights`), how bright it is and how far it reaches (× glow size). */
+  /** …or, where the quality level gives lamps real light (`api.render.lights.max`), how bright it is and how far it reaches (× glow size). */
   lampLight: z.number().min(0).max(8).default(1.1).meta({ label: 'lamp light', step: 0.05 }),
   lampLightReach: z.number().min(0.5).max(6).default(2.5).meta({ label: 'lamp light reach', step: 0.05 }),
   /** The halo sits this far (blocks) towards the camera, so the shade it shines from glows instead of hiding it. */
@@ -368,7 +368,7 @@ export default definePlugin({
       const v = piece?.variants.find((x) => x.id === d.variant) ?? piece?.variants[0]
       if (!piece || !v) return
       const pat = d.pattern ? patterns.get(d.pattern) : undefined
-      api.render.setModel(e, {
+      api.render.views.setModel(e, {
         shape: 'voxel',
         ref: piece.model,
         finish: d.finish,
@@ -889,15 +889,15 @@ function setupGlow(
         const flicker = glow.flicker ? 0.8 + Math.sin(time * 11 + t.x) * 0.1 + Math.sin(time * 17) * 0.1 : 1
         const here = api.interiors.roomAt(t.x, t.z)
         const shown = here === api.interiors.current
-        const lift = here === null ? api.render.groundLift(t.x, t.z) : 0
+        const lift = here === null ? api.render.ground.lift(t.x, t.z) : 0
         l.halo.position.set(t.x, t.y + lift + glow.y, t.z).add(toCamera)
         l.halo.material.opacity = Math.min(1, n * flicker)
         l.halo.visible = l.halo.material.opacity > 0.01 && shown
         // light on the room: real where there are lamp lights, else painted pools (only in rooms:
         // outside the ground is uneven and the sky is wide)
-        const lights = api.render.lampLights > 0
+        const lights = api.render.lights.max > 0
         if (lights && shown && l.halo.visible) {
-          api.render.lamp(t.x, t.y + lift + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
+          api.render.lights.add(t.x, t.y + lift + glow.y, t.z, l.color, l.halo.material.opacity * cfg.lampLight, glow.size * cfg.lampLightReach)
         }
         const pools = !lights && shown && here !== null && cfg.lampPool > 0 && l.halo.visible
         if (pools && (l.at[0] !== t.x || l.at[1] !== t.y || l.at[2] !== t.z)) layOut(l, t.x, t.y, t.z, glow.size, glow.y)

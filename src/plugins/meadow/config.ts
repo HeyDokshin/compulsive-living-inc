@@ -1,0 +1,196 @@
+/** The meadow's balance and look (panel F2; `config/meadow.json5` overrides). */
+import { z } from '@sdk'
+
+const color = () => z.string().meta({ color: true })
+export const Config = z.object({
+  /** Tufts per lawn cell where it is thickest; patches (per block) and how much the thin parts thin out. */
+  tufts: z.number().min(0).max(8).default(3.2).meta({ step: 0.1 }),
+  patchScale: z.number().min(0.01).max(1).default(0.12).meta({ label: 'patch scale', step: 0.01 }),
+  patchiness: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
+  /** How much a cell's tufts gather into a clump (0 = spread evenly), and how much patches of tall grass stand out. */
+  clump: z.number().min(0).max(1).default(0.55).meta({ step: 0.05 }),
+  tall: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+  /** How much thicker the grass grows along the edges of a lawn (sand, banks, trails). */
+  edging: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+  /** Chances per cell. */
+  clover: z.number().min(0).max(1).default(0.09).meta({ step: 0.01 }),
+  pebbles: z.number().min(0).max(1).default(0.055).meta({ step: 0.005 }),
+  shells: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
+  reeds: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
+  lilies: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
+  /** How the grass is drawn: 'soft' — smooth blades; 'voxel' — blades of little upright boxes, `grassVoxels` to a block. */
+  grass: z.enum(['soft', 'voxel']).default('soft').meta({ label: 'grass style' }),
+  grassVoxels: z.number().int().min(8).max(64).default(32).meta({ label: 'grass voxels per block', step: 1 }),
+  /** Blades per tuft and their height (blocks). */
+  blades: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
+  height: z.number().min(0.1).max(1).default(0.27).meta({ step: 0.01 }),
+  reedHeight: z.number().min(0.2).max(2).default(0.95).meta({ label: 'reed height', step: 0.05 }),
+  /** Sway (blocks at the tip, in a light breeze); how far around a walker the grass parts, and how much. */
+  sway: z.number().min(0).max(0.5).default(0.06).meta({ step: 0.01 }),
+  pushRadius: z.number().min(0.1).max(3).default(0.65).meta({ label: 'push radius', step: 0.05 }),
+  pushStrength: z.number().min(0).max(2).default(1).meta({ label: 'push strength', step: 0.05 }),
+  /** Screen pixels per block below which the grass has sunk into the ground, and above which it stands full. */
+  fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
+  fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),
+  /** Grass: root matches the lawn ground so tufts feel velvety, tips catch warm sunlight. */
+  grassRoot: color().default('#7cad5c'),
+  grassTip: z
+    .object({ spring: color().default('#b4d274'), summer: color().default('#a0c460'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
+    .prefault({}),
+  grassDry: color().default('#d4c36e'),
+  dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
+  cloverColors: z.object({ root: color().default('#5b9a42'), tip: color().default('#92c966') }).prefault({}),
+  stone: z.object({ root: color().default('#8c8880'), tip: color().default('#d4cfc4') }).prefault({}),
+  shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
+  reed: z.object({ root: color().default('#5e8b46'), tip: color().default('#bfcc7e'), head: color().default('#7a4a2b') }).prefault({}),
+  lily: z
+    .object({
+      root: color().default('#4c944c'),
+      tip: color().default('#8dc870'),
+      /** Models they look like, and how many of them (neighbours in the list) float in one place. */
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:lily_raft',
+          'meadow:lily_pad',
+          'meadow:lily_bloom',
+          'meadow:lily_round',
+          'meadow:lily_wide',
+          'meadow:lily_buds',
+          'meadow:lily_double',
+        ]),
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+    })
+    .prefault({}),
+  /** Bushes: chance per lawn cell at the foot of a terrace, by a tree, rock or house, and in the open (in patches). */
+  bushes: z
+    .object({
+      edge: z.number().min(0).max(1).default(0.34).meta({ step: 0.01 }),
+      near: z.number().min(0).max(1).default(0.16).meta({ step: 0.01 }),
+      field: z.number().min(0).max(0.2).default(0.03).meta({ step: 0.002 }),
+      /** …and where the lawn ends: beside paths, trails, sand and banks. */
+      border: z.number().min(0).max(1).default(0.18).meta({ step: 0.01 }),
+      root: color().default('#508236'),
+      tip: color().default('#8fc056'),
+      /** Some lean to this (flowering, or yellower). */
+      alt: color().default('#b7cf68'),
+      sway: z.number().min(0).max(0.3).default(0.025).meta({ step: 0.005 }),
+      /** Models they look like (`mesh` ones; one each by chance). Empty: the drawn shape. */
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:shrub',
+          'meadow:camellia',
+          'meadow:hosta',
+          'meadow:topiary',
+          'meadow:shrub_small',
+          'meadow:dracaena',
+          'meadow:jasmine',
+          'meadow:rosette',
+          'meadow:sagebrush',
+          'meadow:bromeliad',
+        ]),
+      /** How many of them (neighbours in the list) grow in one place: a region this large (blocks), as each is drawn again for its shadow. */
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+      region: z.number().int().min(8).max(128).default(32).meta({ step: 8 }),
+    })
+    .prefault({}),
+  /** Wildflowers: the share of the lawn in their patches, flowers per cell there, how much a patch mixes colours, their height and colours. */
+  blooms: z
+    .object({
+      share: z.number().min(0).max(1).default(0.42).meta({ step: 0.01 }),
+      per: z.number().min(0).max(5).default(1.7).meta({ step: 0.1 }),
+      /** More of them in each cell that has any (each cell gives one to dig up, so clumps make nobody richer). */
+      clump: z.number().min(0).max(4).default(1.4).meta({ step: 0.1 }),
+      /** More of them per cell where the lawn ends: beside paths, trails, sand and banks. */
+      border: z.number().min(0).max(5).default(0.4).meta({ step: 0.1 }),
+      mix: z.number().min(0).max(1).default(0.25).meta({ step: 0.05 }),
+      /** How far the mixed ones stray from the patch's own (a share of the list). */
+      stray: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+      height: z.number().min(0.05).max(0.8).default(0.22).meta({ step: 0.01 }),
+      stem: color().default('#6ca444'),
+      leaf: color().default('#95ca64'),
+      colors: z.array(color()).length(4).default(['#fcf8ee', '#ffd96a', '#f5a8c2', '#bfb0f2']),
+      /** Models, in place of the four colours. */
+      models: z
+        .array(z.string())
+        .default([
+          'meadow:primrose',
+          'meadow:rose',
+          'meadow:buttercup',
+          'meadow:orchid',
+          'meadow:zinnia',
+          'meadow:hibiscus',
+          'meadow:sunflower',
+          'meadow:lavender',
+          'meadow:starflower',
+          'meadow:strelitzia',
+        ]),
+      /** How many of them grow in one place (a `region`): the commonest there. */
+      kinds: z.number().int().min(1).max(16).default(3).meta({ step: 1 }),
+    })
+    .prefault({}),
+  /** Weeds (the `weed` entities of the weeds plugin, drawn here like the rest of the lawn): soft, compact, hidden under snow. */
+  weeds: z
+    .object({
+      height: z.number().min(0.1).max(1.2).default(0.36).meta({ step: 0.01 }),
+      stalks: z.number().int().min(0).max(5).default(2).meta({ step: 1 }),
+      root: color().default('#6b9d42'),
+      tip: color().default('#9dc462'),
+      autumn: color().default('#bfa654'),
+      head: color().default('#f5f0e2'),
+      sway: z.number().min(0).max(0.3).default(0.04).meta({ step: 0.005 }),
+      models: z.array(z.string()).default(['meadow:weed', 'meadow:weed_dark']),
+    })
+    .prefault({}),
+  /** Short grass all over the lawns: blades per cell at full vegetation (none at the lowest), their height, and through the year (a share of it, in the middle of each month). */
+  turf: z
+    .object({
+      blades: z.number().int().min(0).max(64).default(24).meta({ step: 1 }),
+      /** Vegetation density up to which there is none, and from which there is all of it. */
+      from: z.number().min(0).max(2).default(0.3).meta({ step: 0.05 }),
+      full: z.number().min(0).max(2).default(1.25).meta({ step: 0.05 }),
+      height: z.number().min(0.02).max(0.6).default(0.16).meta({ step: 0.01 }),
+      year: z.array(z.number().min(0).max(2)).length(12).default([0.5, 0.5, 0.65, 0.85, 1, 1.1, 1.15, 1.1, 1, 0.85, 0.7, 0.55]),
+    })
+    .prefault({}),
+  /** Grass gone to seed: the share of the lawn (in the middle of each month), its height and the colour of its heads. */
+  plumes: z
+    .object({
+      year: z.array(z.number().min(0).max(1)).length(12).default([0, 0, 0.01, 0.06, 0.14, 0.24, 0.32, 0.36, 0.3, 0.2, 0.1, 0.02]),
+      height: z.number().min(0.1).max(1.5).default(0.52).meta({ step: 0.02 }),
+      head: color().default('#d8c48a'),
+    })
+    .prefault({}),
+  /** Grass pulled up comes back: how much of it a day by season, how many times faster after rain, and how long new blades take to rise in the morning (seconds). */
+  growth: z
+    .object({
+      perDay: z
+        .object({
+          spring: z.number().min(0).max(1).default(0.34),
+          summer: z.number().min(0).max(1).default(0.25),
+          autumn: z.number().min(0).max(1).default(0.17),
+          winter: z.number().min(0).max(1).default(0),
+        })
+        .prefault({}),
+      rain: z.number().min(1).max(4).default(1.6).meta({ step: 0.1 }),
+      rise: z.number().min(0).max(120).default(20).meta({ step: 1 }),
+    })
+    .prefault({}),
+  /** Below this vegetation density (the quality level's) plants are drawn by their light copies, where they have one. */
+  lightBelow: z.number().min(0).max(2).default(1.5).meta({ label: 'light copies below', step: 0.05 }),
+  /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
+  region: z.number().int().min(8).max(128).default(16).meta({ step: 8 }),
+  regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
+  /** Top blocks that make a lawn, and a beach. */
+  lawn: z.string().default('#core:flora_soil'),
+  beach: z.string().default('#core:beach'),
+  /** What lies or grows there becomes: a pebble, a shell, a bush dug up, flowers dug up (one of these). */
+  stoneItem: z.string().default('core:stone'),
+  shellItem: z.string().default('core:shell'),
+  bushItem: z.string().default('meadow:bush'),
+  flowerItems: z.string().default('#garden:wild'),
+  /** Snow deeper than this (blocks) hides what lies on the ground. */
+  underSnow: z.number().min(0).max(1).default(0.03).meta({ label: 'hidden under snow', step: 0.01 }),
+})
+export type MeadowConfig = z.infer<typeof Config>

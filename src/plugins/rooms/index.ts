@@ -173,7 +173,7 @@ const Config = z.object({
   lamp: Hex.default('#ffc978').meta({ color: true }),
   lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
   evening: z.number().min(0).max(1).default(0.35).meta({ label: 'warm evening light', step: 0.01 }),
-  /** Where lamps get real light (`api.render.lampLights`): how bright a wall lamp lights the room, how far (blocks). */
+  /** Where lamps get real light (`api.render.lights.max`): how bright a wall lamp lights the room, how far (blocks). */
   lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),
   lampReach: z.number().min(0.5).max(12).default(4.5).meta({ label: 'lamp reach', step: 0.1 }),
   /** …and the room's ambient light at night is this much dimmer then, so the lamps' pools read (0…1). */
@@ -226,7 +226,7 @@ export default definePlugin({
           st.sky.lerp(warm, warmth)
           st.ground.lerp(warm, warmth * 0.6)
           if (l.night) st.ambient *= 1 + (l.night.ambient - 1) * night
-          else if (api.render.lampLights > 0) st.ambient *= 1 - cfg.nightDim * night
+          else if (api.render.lights.max > 0) st.ambient *= 1 - cfg.nightDim * night
         }
         return st
       },
@@ -829,8 +829,8 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       glowMat.color.set(c.lamp)
       lampMat.emissiveIntensity = glow
       // the lamps on the far walls light the room (the near ones are hidden with their wall)
-      if (glow > 0.01 && api.render.lampLights > 0)
-        for (const l of lamps) if (l.obj.visible) api.render.lamp(l.at.x, l.at.y, l.at.z, glowMat.color, glow * c.lampLight, c.lampReach)
+      if (glow > 0.01 && api.render.lights.max > 0)
+        for (const l of lamps) if (l.obj.visible) api.render.lights.add(l.at.x, l.at.y, l.at.z, glowMat.color, glow * c.lampLight, c.lampReach)
       if (dust) {
         const m = dust.material as InstanceType<Three['PointsMaterial']>
         m.opacity = Math.min(1, beamMat.opacity * 4.5)

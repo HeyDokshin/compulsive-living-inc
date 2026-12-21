@@ -429,7 +429,7 @@ export default definePlugin({
             if (stepDist >= (moved === 'run' ? cfg.runStride : cfg.stride)) {
               stepDist = 0
               const under = api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z))
-              const sound = api.render.snowDepth(t.x, t.z) > 0.03 ? 'core:step_snow' : blocks.get(under)?.sounds?.step
+              const sound = api.render.ground.snowDepth(t.x, t.z) > 0.03 ? 'core:step_snow' : blocks.get(under)?.sounds?.step
               if (sound) api.audio.play(sound, { at: t, volume: moved === 'run' ? 1 : moved === 'walk' ? 0.8 : cfg.sneakVolume })
               if (moved === 'run') api.fx.burst('core:dust', { x: t.x, y: t.y + 0.05, z: t.z })
             }
@@ -482,7 +482,7 @@ export default definePlugin({
     const skin = (api.registry('prefabs').get('player:player')?.components as { model?: { skin?: string } } | undefined)?.model?.skin
     if (skin && player.model?.shape === 'rig' && player.model.skin === undefined) {
       player.model = { ...player.model, skin }
-      api.render.refreshView(player)
+      api.render.views.refresh(player)
     }
     api.render.follow(player)
     api.events.on('world:generated', () => placeAtSpawn(api, player, cfg.spawnView))
@@ -615,7 +615,7 @@ export default definePlugin({
       const ctx = { ...api.interactions.at(player, x, z), button, via }
       const found = api.interactions.find(ctx)
       const anim = found?.anim ?? (ctx.held ? api.registry('items').get(ctx.held)?.held?.anim : undefined) ?? 'swing'
-      const wait = found && anim !== 'none' && player.view ? (api.render.skinned(player.view)?.hit(anim) ?? 0) : 0
+      const wait = found && anim !== 'none' && player.view ? (api.render.models.skinned(player.view)?.hit(anim) ?? 0) : 0
       // a move with a moment of effect (the axe lands): it is done then, not as the move begins
       if (found && wait > 0 && player.biped) {
         player.biped.action = { name: anim as Exclude<typeof anim, 'none'>, t: 0 }
@@ -977,7 +977,7 @@ class Cursor {
     this.pos.x += (cx + 0.5 - this.pos.x) * k
     this.pos.z += (cz + 0.5 - this.pos.z) * k
     // on the snow, not under it: the highest of the drawn ground at the cell's middle and corners
-    const lift = this.api.render.groundLift
+    const lift = this.api.render.ground.lift
     const snow = Math.max(
       lift(cx + 0.5, cz + 0.5),
       lift(cx + 0.05, cz + 0.05),

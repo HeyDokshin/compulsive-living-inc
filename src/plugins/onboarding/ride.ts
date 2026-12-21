@@ -1,0 +1,291 @@
+/**
+ * The way in: Ося rows the newcomer to the pier (the camera rides along), they step ashore, and the boat
+ * lies there until it sails away.
+ */
+import { signal, type Entity, type PluginApi } from '@sdk'
+import { boatAt, departAt, quarterFacing, quarterTurn, shotAt, type Ride, type ShotPose } from './arrival'
+import { disembarkAt, type Disembark, type Step } from './ashore'
+import type { setupBoat } from './boat'
+import type { OnboardingConfig } from './config'
+import { pierPoint, type Landing } from './landing'
+import type { Saved } from './state'
+
+/** What the ride is doing right now. */
+interface RideState {
+  phase: 'ride' | 'ashore'
+  t: number
+  /** Ride time at the start of this tick (the boat is drawn between the two). */
+  prevT: number
+  ride: Ride
+  level: number
+  /** The way out of the boat (filled in as it touches the pier). */
+  out: Disembark
+  unlock: () => void
+}
+
+interface Deps {
+  state: Saved
+  player: () => Entity | undefined
+  actor: (role: 'kapa' | 'osya') => Entity | undefined
+  spawnOsya: (at: { x: number; y: number; z: number; rotY: number }) => Entity
+  clearCast: () => void
+  seaLevel: (l: Landing) => number
+  boat: ReturnType<typeof setupBoat>
+  /** Капа's welcome: the newcomer is ashore (or there is no pier to come to). */
+  welcome: () => void
+}
+
+export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
+  const T = api.render.three
+  const cam = api.render.camera
+  const { state, player, actor, spawnOsya, clearCast, seaLevel, welcome } = d
+  const { group: boat, pose, spot, showBoat, placeBoat, onBoat, carry, carryOsya, splashes, pull } = d.boat
+  const control = () => api.services.get('player:control')
+  const visitors = () => api.services.get('visitors:people')
+  const sit = (e: Entity | undefined, pose: 'seated' | 'rowing' | 'seatedWave' | null) => {
+    if (e) api.services.get('characters:pose').set(e, pose)
+  }
+  /** The sea's surface at the pier (the boat lying there between ride and departure). */
+  let seaLevelCache = 0
+  const step: Step = { x: 0, y: 0, z: 0, walking: false, done: false }
+  let ride: RideState | null = null
+  const title = signal<string | null>(null)
+  const riding = signal(false)
+  const shot: ShotPose = { yaw: 0, pitch: 0, zoom: 1, focus: 1 }
+  const look = new T.Vector3()
+  const land = new T.Vector3()
+
+  /**
+   * Back to the island's usual view (quarter 0: rooms face it with their door) once the ride, which
+   * turned the camera towards the sea, is over — else the shop is first seen from behind its counter.
+   */
+  const homeView = () => {
+    const d = quarterTurn(cam.quarter, 0)
+    if (d) cam.rotate(d)
+  }
+
+  const startArrival = () => {
+    const p = player()
+    if (!p?.transform || ride) return
+    clearCast()
+    const l = state.landing
+    if (!l) return void welcome() // no beach for a pier: meet right where the player is
+    const level = (seaLevelCache = seaLevel(l))
+    const dock = pierPoint(l, l.length + cfg.boat.length / 2 + 0.05)
+    const from = pierPoint(l, l.length + cfg.boat.length / 2 + cfg.approach)
+    const r: Ride = { from, to: dock, sway: cfg.sway }
+    const deckY = api.world.surfaceY(l.x, l.z)
+    const tip = pierPoint(l, l.length - 0.5)
+    ride = {
+      phase: 'ride',
+      t: 0,
+      prevT: 0,
+      ride: r,
+      level,
+      out: {
+        seat: { x: 0, y: 0, z: 0 },
+        way: [
+          { x: 0, y: 0, z: 0 },
+          { x: 0, y: 0, z: 0 },
+          { x: tip.x, y: deckY, z: tip.z },
+        ],
+        ...cfg.ashore,
+      },
+      unlock: control().lock('onboarding:ride', { freeze: true }),
+    }
+    // the camera: the view at the end looks the way the boat comes in (the usual one comes back after the welcome)
+    boatAt(r, 1, pose)
+    cam.rotate(quarterTurn(cam.quarter, quarterFacing(pose.heading)))
+    boatAt(r, 0, pose)
+    d.boat.calm()
+    showBoat(true)
+    placeBoat(pose, level)
+    carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, level)
+    sit(p, 'seated')
+    const osya = spawnOsya({ x: pose.x, y: level, z: pose.z, rotY: pose.heading })
+    carryOsya(osya, pose, level)
+    sit(osya, 'rowing')
+    const kapaAt = pierPoint(l, -0.35)
+    visitors().put('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) }, { stay: true })
+    waveIn = 0
+    cam.target.set(pose.x, level, pose.z)
+    land.set(pierPoint(l, 0).x, deckY, pierPoint(l, 0).z)
+    shotFor(0)
+    cam.cut(true, 0.01)
+    riding.value = true
+    api.ui.cinema.value = true
+  }
+
+  /** The camera at time `u` of the ride. */
+  const shotFor = (u: number) => {
+    shotAt(cfg.shot, u, shot)
+    const focus = api.engineConfig.camera.focusHeight
+    look.set(boat.position.x, boat.position.y + focus, boat.position.z)
+    look.lerp(land, 1 - Math.min(1, Math.max(0, shot.focus)))
+    // the end: onto where the camera follows the player anyway — handing it back is invisible
+    const s = Math.min(1, Math.max(0, (u - cfg.settleFrom) / (1 - cfg.settleFrom)))
+    look.lerp(cam.target, s * s * (3 - 2 * s))
+    cam.shot.target.copy(look)
+    cam.shot.yaw = cam.targetYaw + shot.yaw
+    cam.shot.pitch = api.engineConfig.camera.pitch + shot.pitch
+    cam.shot.zoom = api.engineConfig.camera.zoom * shot.zoom
+    cam.shot.clip = 200
+  }
+
+  const skipRide = () => {
+    if (ride?.phase === 'ride') ride.prevT = ride.t = cfg.rideSeconds
+  }
+
+  const docked = () => {
+    if (!ride) return
+    const p = player()
+    api.audio.play('onboarding:bell')
+    cam.cut(false, 0.35)
+    riding.value = false
+    title.value = null
+    ride.phase = 'ashore'
+    ride.t = 0
+    // the way out: up from the seat, onto the foredeck, over onto the pier
+    boatAt(ride.ride, 1, pose)
+    const o = ride.out
+    onBoat(pose, cfg.boat.bowSeat, cfg.boat.seat - cfg.hips.player, ride.level, o.seat)
+    onBoat(pose, cfg.boat.bowSeat + (cfg.boat.foredeck - cfg.boat.bowSeat) * 0.4, cfg.boat.deck, ride.level, o.way[0])
+    onBoat(pose, cfg.boat.foredeck, cfg.boat.foredeckHeight, ride.level, o.way[1])
+    sit(p, null)
+    sit(actor('osya'), 'seated')
+  }
+
+  const ashore = () => {
+    if (!ride) return
+    ride.unlock()
+    ride = null
+    sit(player(), null)
+    api.ui.cinema.value = false
+    api.audio.play('core:step_wood')
+    if (state.stage === 'arrive') void welcome() // (not when all of it was skipped on the way)
+  }
+
+  /** The newcomer on the way in: looks round at the sea, then waves to Капа, who waves back. */
+  let waveIn = 0
+  const aboard = (p: Entity | undefined, u: number, dt: number) => {
+    if (!p?.transform) return
+    if (u < cfg.waveFrom) {
+      const calm = Math.min(1, (cfg.waveFrom - u) / 0.1)
+      p.transform.rotY += Math.sin((u / cfg.waveFrom) * cfg.lookTurns * Math.PI * 2) * cfg.lookRound * calm
+      return
+    }
+    if ((waveIn -= dt) > 0) return void (waveIn < cfg.waveEvery - cfg.waveSeconds && sit(p, 'seated'))
+    waveIn = cfg.waveEvery
+    sit(p, 'seatedWave')
+    const kapa = actor('kapa')
+    if (kapa?.biped) kapa.biped.action = { name: u > 0.9 ? 'cheer' : 'wave', t: 0 }
+  }
+
+  api.systems.add({
+    id: 'ride',
+    phase: 'update',
+    run: ({ dt }) => {
+      const r = ride
+      if (!r) return
+      const p = player()
+      const osya = actor('osya')
+      if (r.phase === 'ride') {
+        r.prevT = r.t
+        r.t = Math.min(cfg.rideSeconds, r.t + dt)
+        const u = r.t / cfg.rideSeconds
+        boatAt(r.ride, u, pose)
+        carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, r.level)
+        carryOsya(osya, pose, r.level)
+        if (p?.biped) p.biped.speed = 0
+        aboard(p, u, dt)
+        const showTitle = u >= cfg.titleFrom && u < cfg.titleTo
+        if (showTitle !== (title.value !== null)) title.value = showTitle ? api.session.name || 'Остров' : null
+        if (r.t >= cfg.rideSeconds) docked()
+        return
+      }
+      // out of the boat: up from the seat, along it and over onto the pier's end
+      r.t += dt
+      disembarkAt(r.out, r.t, step)
+      const t = p?.transform
+      if (t) {
+        t.x = step.x
+        t.y = step.y
+        t.z = step.z
+        t.rotY = pose.heading
+      }
+      if (p?.biped) p.biped.speed = step.walking ? 1 : 0
+      carryOsya(osya, pose, r.level)
+      if (step.done) ashore()
+    },
+  })
+
+  // the boat is drawn every frame between the last two ticks of the ride (like the entities on it)
+  let leaving: { t: number; ride: Ride; level: number } | null = null
+  api.systems.add({
+    id: 'boat',
+    phase: 'render',
+    run: ({ dt, alpha }) => {
+      if (!boat.visible) return
+      d.boat.roll(dt)
+      if (ride) {
+        const u = (ride.phase === 'ride' ? ride.prevT + (ride.t - ride.prevT) * alpha : cfg.rideSeconds) / cfg.rideSeconds
+        boatAt(ride.ride, u, pose)
+        placeBoat(pose, ride.level)
+        splashes(pose, ride.level, dt, ride.phase === 'ride' && u < 0.97)
+        pull(dt, ride.phase === 'ride' && u < cfg.shipOars, ride.level)
+        if (ride.phase === 'ride') shotFor(u)
+        return
+      }
+      if (leaving) {
+        leaving.t += dt
+        const u = leaving.t / cfg.departSeconds
+        departAt(leaving.ride, u, cfg.departTurn, pose)
+        placeBoat(pose, leaving.level)
+        const osya = actor('osya')
+        carryOsya(osya, pose, leaving.level)
+        splashes(pose, leaving.level, dt, u > cfg.departTurn)
+        pull(dt, true, leaving.level)
+        if (u >= 1) {
+          leaving = null
+          showBoat(false)
+          if (osya) api.entities.despawn(osya)
+        }
+        return
+      }
+      // lying at the pier (Ося rocks with it; she may turn to talk)
+      placeBoat(pose, seaLevelCache)
+      const osya = actor('osya')?.transform
+      if (osya) osya.y = onBoat(pose, cfg.boat.rowSeat, cfg.boat.seat - cfg.hips.osya, seaLevelCache, spot).y
+      pull(dt, false, seaLevelCache)
+    },
+  })
+
+  const sailAway = () => {
+    const l = state.landing
+    if (!l || !boat.visible) return
+    const from = pierPoint(l, l.length + cfg.boat.length / 2 + 0.05)
+    sit(actor('osya'), 'rowing')
+    leaving = { t: 0, ride: { from, to: pierPoint(l, l.length + cfg.boat.length / 2 + cfg.approach), sway: 0 }, level: seaLevel(l) }
+  }
+  return {
+    title,
+    riding,
+    startArrival,
+    skipRide,
+    sailAway,
+    homeView,
+    /** The sea's level by the pier, for the boat lying there. */
+    lieAt: (level: number) => void (seaLevelCache = level),
+    /** On the way in, or stepping ashore. */
+    underWay: () => ride !== null,
+    /** The boat is sailing away. */
+    leaving: () => leaving !== null,
+    dispose: () => {
+      ride?.unlock()
+      if (riding.value) {
+        cam.cut(false, 0.1)
+        api.ui.cinema.value = false
+      }
+    },
+  }
+}

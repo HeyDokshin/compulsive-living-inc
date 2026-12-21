@@ -23,7 +23,7 @@ function start() {
   const events = new EventBus<GameEvents>()
   const asked: string[] = []
   let lists: string[][] = []
-  const render: Record<string, unknown> = { three, stylize: (m: unknown) => m, meshParts: (id: string) => (asked.push(id), Promise.resolve(null)) }
+  const render: Record<string, unknown> = { three, stylize: (m: unknown) => m, models: { meshParts: (id: string) => (asked.push(id), Promise.resolve(null)) } }
   const own: Record<string, unknown> = {
     id: 'meadow',
     config: {
