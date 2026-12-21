@@ -141,14 +141,16 @@ OpticalHit opticalHit(vec2 uv, vec3 surfaceView, float waterY) {
   vec3 world=(uOpticsWorld*vec4(view,1.)).xyz;
   float bend=dot(world.xz-uCurveCenter.xz,uCurveDir);
   world.y+=uCurve*bend*bend;
-  // Protect against foreground geometry and crossing to another water level.
-  float valid=smoothstep(-.025,.065,waterY-world.y);
+  // The fade is entirely underwater so a dry bank or float cannot supply color.
+  float level=waterY;
+  float sameWater=1.;
   vec2 at=waterUV(world.xz);
   if(islandWater(at) && uHasShore>.5) {
     vec2 info=shoreInfo(at);
-    valid*=info.y>.01 ? 1.-smoothstep(.08,.35,abs(info.x-waterY)) : 0.;
+    sameWater=info.y>.01 ? 1.-smoothstep(.08,.35,abs(info.x-waterY)) : 0.;
+    level=min(level,info.x);
   }
-  return OpticalHit(length(view-surfaceView),valid);
+  return OpticalHit(length(view-surfaceView),sameWater*smoothstep(0.,.065,level-world.y));
 }
 
 vec3 opticalTransmission(vec3 color,float path,float kind) {
@@ -181,6 +183,7 @@ vec4 waterTransmission(vec3 surfaceView,vec3 n,float waterY,float kind,float edg
   vec2 pixelDir=shift*min(.48,base.path*.18)*uOpticsSize*lens/max(1.,-surfaceView.z);
   pixelDir*=uRefractionStrength*edge*smoothstep(.035,.26,base.path);
   pixelDir*=min(1.,8./max(.001,length(pixelDir)));
+  if(dot(pixelDir,pixelDir)<1e-6) return vec4(initial,base.valid);
   vec2 displaced=uv+pixelDir/uOpticsSize;
   // Depth-aware bilinear sampling: never drag the bank color into the water.
   vec2 px=displaced*uOpticsSize-.5;
