@@ -2,6 +2,7 @@ import JSON5 from 'json5'
 import type { GamePlugin } from '../Game'
 import { deepMerge, isPlainObject, type PlainObject } from '../util/objects'
 import { createLogger } from '../util/log'
+import { SDK_VERSION } from '../version'
 import { importMod, shimSource } from './code'
 import { IndexedDbModStore, type ModStore } from './ModStore'
 import { contentPaths, groupFolders, isAssetFile, isTextFile, orderMods, parseManifest, stripRoot, type ModManifest, type ModPackage } from './package'
@@ -145,7 +146,7 @@ export class ModManager {
   /** A new empty mod of the player's own, switched on (its content can be edited in the game). */
   async create(m: { id: string; name: string; author?: string; description?: string }): Promise<void> {
     if (this.mods.has(m.id)) throw new Error(`мод «${m.id}» уже есть`)
-    const text = JSON5.stringify({ version: '1.0.0', sdk: 1, ...m }, null, 2)
+    const text = JSON5.stringify({ version: '1.0.0', sdk: SDK_VERSION, ...m }, null, 2)
     const manifest = parseManifest(text)
     this.check(manifest)
     await this.install(manifest, { 'mod.json5': new TextEncoder().encode(text) })
