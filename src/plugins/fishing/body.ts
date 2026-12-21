@@ -70,8 +70,8 @@ export function fishBody(api: PluginApi, id: string, length: number) {
           shader.fragmentShader.replace(
             '#include <opaque_fragment>',
             `
- // Keep the water pass intact. Attenuate only the fish's own shaded colour.
- float submerged = smoothstep(.12,.72,fishDepth);
+ // The optics capture needs the lit scales before the surface attenuates them.
+ float submerged = smoothstep(.12,.72,fishDepth)${stock ? ' * (1.0-uWaterCapture)' : ''};
  float luma=dot(outgoingLight,vec3(.2126,.7152,.0722));
  outgoingLight=mix(outgoingLight,vec3(luma),.24*submerged)
    *mix(vec3(1.),vec3(.66,.84,.92),submerged);

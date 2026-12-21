@@ -28,6 +28,8 @@ function compile(material: T.Material) {
   expect(shader.vertexShader).toContain('float beat=fishMotion.x')
   expect(shader.fragmentShader).toContain('fishMotion.z < 1.')
   expect(shader.fragmentShader).toContain('caustic(causticUV(vWaterBack.xy),uTime)')
+  expect(shader.fragmentShader).toContain('smoothstep(.12,.72,fishDepth) * (1.0-uWaterCapture)')
+  expect(shader.uniforms.uWaterCapture).toBe(terrainUniforms.uWaterCapture)
   expect(shader.uniforms.uSwellOffset).toBe(terrainUniforms.uSwellOffset)
   expect(shader.uniforms.uCaustics).toBe(terrainUniforms.uCaustics)
   expect(shader.uniforms.uIce).toBe(terrainUniforms.uIce)
