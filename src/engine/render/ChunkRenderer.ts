@@ -16,7 +16,7 @@ import {
   Sphere,
 } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
-import type { MesherPool } from '../world/mesher/MesherPool'
+import { MesherStalled, type MesherPool } from '../world/mesher/MesherPool'
 import type { MeshBuffers, TintParams } from '../world/mesher/mesher'
 import { HILL_SLICE_PAD, sliceHillField, type HillField } from '../world/land/hills'
 import { LAND_PAD, type LandParams } from '../world/land/landMesher'
@@ -179,6 +179,12 @@ export class ChunkRenderer {
         .catch((e) => {
           if (epoch !== this.epoch) return
           this.inFlight.delete(ci)
+          if (e instanceof MesherStalled) {
+            // a slow machine, not a broken chunk: mesh it again on a fresh worker
+            world.dirty.add(ci)
+            console.warn('[chunks] meshing again after a slow worker was replaced')
+            return
+          }
           const failures = (this.failures.get(ci) ?? 0) + 1
           this.failures.set(ci, failures)
           if (failures < 3) world.dirty.add(ci)
