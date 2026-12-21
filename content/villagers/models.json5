@@ -828,9 +828,12 @@
   // VILLAGER HOUSE & PHOTO (preserved verbatim)
   // =========================================================================
   // The neighbours' houses: generated buildings (content/villagers/models/*.glb, made light by
-  // tools/models/house_glb.mjs), three cells across; each neighbour gets one of them (`homes` in the config).
-  { id: 'villagers:house_wharf', scale: 0.125, mesh: { file: 'villagers:wharfside', node: 'house', lod: 'house_lod', size: 24 }, lights: [{ at: [10, 10, 16], color: '#ffb469', intensity: 1.2, reach: 3.5 }] },
-  { id: 'villagers:house_timber', scale: 0.125, mesh: { file: 'villagers:timber_haven', node: 'house', lod: 'house_lod', size: 24 }, lights: [{ at: [13, 6, 19], color: '#ffb469', intensity: 1.2, reach: 3.5 }] },
+  // tools/models/house_glb.mjs), three cells across; each neighbour gets one of them (`houses` in the config).
+  // Windows options: wharfside '{"glass":{"sat":0.3,"fill":0.4}}' (paler glass), timber_haven
+  // '{"glass":{"sat":0.17,"satMax":0.32,"val":0.85,"fill":0.5,"ground":0.04},"shutters":false}' (pale glass, no shutters).
+  // Zones: a — the house as drawn, b — window glass (lights up at dusk), c — shutters.
+  { id: 'villagers:house_wharf', scale: 0.125, palette: { a: 'own', b: 'own', c: '#35566e' }, mesh: { file: 'villagers:wharfside', node: 'house', lod: 'house_lod', size: 24, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, lights: [{ at: [10, 10, 16], color: '#ffb469', intensity: 1.2, reach: 3.5 }] },
+  { id: 'villagers:house_timber', scale: 0.125, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'villagers:timber_haven', node: 'house', lod: 'house_lod', size: 24, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, lights: [{ at: [13, 6, 19], color: '#ffb469', intensity: 1.2, reach: 3.5 }] },
   // Animal-scale (`1/12`) wide round wire-rim spectacles (`part: 'glasses'`, pivot [4, 0, 3.5])
   {
     id: 'villagers:glasses_round',

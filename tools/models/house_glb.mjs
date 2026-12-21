@@ -1,16 +1,19 @@
 // A generated building (one textured mesh, as Meshy makes them) made light enough for the game, without
 // Blender: fewer triangles (meshoptimizer, keeping its UV seams), a coarser copy for far away, its colour
-// and relief pictures shrunk to WebP (Pillow), no metal map, the buffers meshopt-compressed.
-//   node tools/models/house_glb.mjs in.glb out.glb [triangles = 14000] [texture px = 1024] [far share = 0.25]
+// and relief pictures shrunk to WebP (Pillow), no metal map, the buffers meshopt-compressed. Its lit windows
+// light up at dusk and get shutters (tools/models/house_windows.py: a mask of zones, glass green `b`, shutters
+// blue `c`, painted by the model's palette — see paintMaterial.ts).
+//   node tools/models/house_glb.mjs in.glb out.glb [triangles = 14000] [texture px = 1024] [far share = 0.25] [windows options JSON]
 // The file has two nodes: `house` and `house_lod`. Front (the door) stays at +z, as the source has it.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 
-const [src, out, tris = '14000', px = '1024', farShare = '0.25'] = process.argv.slice(2)
-if (!src || !out) throw new Error('usage: node tools/models/house_glb.mjs in.glb out.glb [triangles] [texture px] [far share]')
+const [src, out, tris = '14000', px = '1024', farShare = '0.25', windowOpts = '{}'] = process.argv.slice(2)
+if (!src || !out) throw new Error('usage: node tools/models/house_glb.mjs in.glb out.glb [triangles] [texture px] [far share] [windows options]')
 
 const glb = readFileSync(src)
 const jsonLen = glb.readUInt32LE(12)
@@ -86,27 +89,27 @@ function compact(ix) {
     keep.forEach((v, k) => o.set(a.subarray(v * n, v * n + n), k * n))
     return o
   }
-  return { index: outIx, position: pick(position, 3), normal: pick(normal, 3), uv: pick(uv, 2) }
+  const picked = pick(uv, 2)
+  // the picture got taller (the boards under it)
+  for (let k = 1; k < picked.length; k += 2) picked[k] *= shutters.vScale
+  const extra = shutters.index.length ? shutters : null
+  if (!extra) return { index: outIx, position: pick(position, 3), normal: pick(normal, 3), uv: picked }
+  const base = keep.length
+  return {
+    index: Uint32Array.from([...outIx, ...extra.index.map((k) => k + base)]),
+    position: Float32Array.from([...pick(position, 3), ...extra.position.flat()]),
+    normal: Float32Array.from([...pick(normal, 3), ...extra.normal.flat()]),
+    uv: Float32Array.from([...picked, ...extra.uv.flat()]),
+  }
 }
 
-// the pictures, smaller (Pillow; the metal map is left out: the game draws matte)
-const mat = json.materials[prim.material]
+// the pictures, smaller and with the shutters' boards under them, the mask of zones and the shutters (Python)
 const dir = mkdtempSync(join(tmpdir(), 'house-'))
-const shrink = (texture, name) => {
-  const image = json.images[json.textures[texture.index].source]
-  const ext = image.mimeType === 'image/png' ? 'png' : 'jpg'
-  writeFileSync(join(dir, `${name}.${ext}`), view(image.bufferView))
-  execFileSync('python3', [
-    '-c',
-    'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").resize((int(sys.argv[3]),) * 2, Image.LANCZOS).save(sys.argv[2], "WEBP", quality=82, method=6)',
-    join(dir, `${name}.${ext}`),
-    join(dir, `${name}.webp`),
-    px,
-  ])
-  return readFileSync(join(dir, `${name}.webp`))
-}
-const color = shrink(mat.pbrMetallicRoughness.baseColorTexture, 'color')
-const relief = mat.normalTexture ? shrink(mat.normalTexture, 'normal') : null
+execFileSync('python3', ['-I', fileURLToPath(new URL('./house_windows.py', import.meta.url)), src, dir, px, windowOpts], { stdio: 'inherit' })
+const color = readFileSync(join(dir, 'color.webp'))
+const relief = json.materials[prim.material].normalTexture ? readFileSync(join(dir, 'normal.webp')) : null
+const mask = readFileSync(join(dir, 'mask.webp'))
+const shutters = JSON.parse(readFileSync(join(dir, 'shutters.json'), 'utf8'))
 
 // a new file
 const chunks = []
@@ -192,10 +195,14 @@ const nearMesh = meshOf(near)
 const farMesh = meshOf(far)
 const colorView = putRaw(color)
 const reliefView = relief && putRaw(relief)
+const maskView = putRaw(mask)
 align()
 const body = Buffer.concat(chunks)
 
-const images = [{ bufferView: colorView, mimeType: 'image/webp' }]
+const images = [
+  { bufferView: colorView, mimeType: 'image/webp' },
+  { bufferView: maskView, mimeType: 'image/webp' },
+]
 if (relief) images.push({ bufferView: reliefView, mimeType: 'image/webp' })
 const doc = {
   asset: { version: '2.0', generator: 'tools/models/house_glb.mjs' },
@@ -204,15 +211,17 @@ const doc = {
   scene: 0,
   scenes: [{ nodes: [0, 1] }],
   nodes: [
-    { name: 'house', mesh: 0 },
-    { name: 'house_lod', mesh: 1 },
+    // how light its zones are in the picture (linear), to paint them evenly
+    { name: 'house', mesh: 0, extras: { mean: shutters.mean } },
+    { name: 'house_lod', mesh: 1, extras: { mean: shutters.mean } },
   ],
   meshes: [{ primitives: nearMesh.primitives }, { primitives: farMesh.primitives }],
   materials: [
     {
       name: 'house',
-      pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.85 },
-      ...(relief ? { normalTexture: { index: 1 } } : {}),
+      // the mask of zones rides as the roughness picture, as in the furniture packs
+      pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 1 }, metallicFactor: 0, roughnessFactor: 1 },
+      ...(relief ? { normalTexture: { index: 2 } } : {}),
     },
   ],
   textures: images.map((_, i) => ({ source: i, extensions: { EXT_texture_webp: { source: i } } })),
@@ -235,5 +244,5 @@ const chunkHead = (len, type) => {
 }
 writeFileSync(out, Buffer.concat([head, chunkHead(text.length, 'JSON'), text, chunkHead(body.length, 'BIN\0'), body]))
 console.log(
-  `${out}: ${nearMesh.triangles} triangles (far ${farMesh.triangles}), pictures ${color.length + (relief?.length ?? 0)} B, ${(12 + 16 + text.length + body.length) / 1e6} MB`,
+  `${out}: ${nearMesh.triangles} triangles (far ${farMesh.triangles}), pictures ${color.length + mask.length + (relief?.length ?? 0)} B, ${(12 + 16 + text.length + body.length) / 1e6} MB`,
 )
