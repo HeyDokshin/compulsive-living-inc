@@ -29,7 +29,6 @@ const KNOWN: Record<string, number> = {
   'src/plugins/lighthouse/index.tsx': 700,
   'src/plugins/museum/interior.ts': 700,
   'src/plugins/nature/index.ts': 900,
-  'src/plugins/onboarding/index.tsx': 1250,
   'src/plugins/player/index.tsx': 1050,
   'src/plugins/projects/index.tsx': 700,
   'src/plugins/rooms/index.ts': 1050,
