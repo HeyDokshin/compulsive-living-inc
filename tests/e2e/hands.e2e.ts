@@ -11,6 +11,7 @@ type T = { x: number; y: number; z: number; rotY: number }
 type Ent = {
   transform: T
   player?: unknown
+  blocker?: { w: number; d: number; h: number }
   biped?: { speed: number; action?: unknown; grip?: string | null }
   decor?: { piece: string }
   view?: { visible: boolean }
@@ -22,7 +23,8 @@ type Game = Omit<G, 'entities' | 'world'> & {
   world: { onIsland: boolean; surfaceY(x: number, z: number): number; getBlock(x: number, y: number, z: number): string }
   renderer: {
     iso: { target: { x: number; z: number; clone(): object }; screenToWorldDir(r: number, u: number, out: object): { x: number } }
-    pick(x: number, y: number): { x: number; z: number } | null
+    pick(x: number, y: number): { x: number; z: number; t: number } | null
+    pickThing(x: number, y: number, within: number, wants: (hit: { entity: Ent }) => boolean): unknown
   }
   events: { on(name: string, fn: (e: { id: string; ctx?: { actor?: Ent } }) => void): void }
   services: {
@@ -67,18 +69,23 @@ const pin = (page: Page) =>
 const unpin = (page: Page) => page.evaluate(() => clearInterval((globalThis as unknown as { pin: number }).pin))
 
 /** Stand the player west of a patch of level grass with nothing on it, facing it; null: there is none. */
-const atGrass = (page: Page) =>
-  page.evaluate(() => {
+const atGrass = (page: Page, forClick = false) =>
+  page.evaluate((forClick) => {
     const player = [...game.entities.world.with('player', 'transform')][0]!
     const { x, z } = player.transform
-    const things = [...game.entities.world.with('transform')].filter((e) => e !== player).map((e) => e.transform)
+    const things = [...game.entities.world.with('transform')].filter((e) => e !== player)
     for (let r = 1; r < 30; r++)
       for (let i = -r; i <= r; i++)
         for (let j = -r; j <= r; j++) {
           const cx = Math.floor(x) + i
           const cz = Math.floor(z) + j
           const y = game.world.surfaceY(cx, cz)
-          let plain = !things.some((t) => Math.abs(t.x - cx) < 4.5 && Math.abs(t.z - cz - 0.5) < 2.6)
+          // A roof can cover the target even when the building centre is outside the patch.
+          let plain = !things.some(({ transform: t, blocker }) => {
+            if (Math.abs(t.x - cx) < 4.5 && Math.abs(t.z - cz - 0.5) < 2.6) return true
+            if (!forClick || !blocker || blocker.h < 3) return false
+            return Math.abs(t.x - cx - 0.5) < blocker.w / 2 + blocker.h && Math.abs(t.z - cz - 0.5) < blocker.d / 2 + blocker.h
+          })
           for (let a = -4; a <= 4 && plain; a++)
             for (let b = -2; b <= 2 && plain; b++)
               plain = game.world.surfaceY(cx + a, cz + b) === y && game.world.getBlock(cx + a, y - 1, cz + b) === 'core:grass'
@@ -87,7 +94,7 @@ const atGrass = (page: Page) =>
           return { x: cx, y: y - 1, z: cz }
         }
     return null
-  })
+  }, forClick)
 /** The player is seen where they were put, and the camera has come to rest there. */
 const still = async (page: Page) => {
   await seen(page)
@@ -105,15 +112,22 @@ const still = async (page: Page) => {
 /** Where on the screen a cell is clicked. */
 const onScreen = (page: Page, c: { x: number; z: number }) =>
   page.evaluate(({ x, z }) => {
-    let n = 0
+    const points: { x: number; y: number }[] = []
     let sx = 0
     let sy = 0
     for (let py = 60; py < innerHeight - 110; py += 6)
       for (let px = 40; px < innerWidth - 40; px += 6) {
         const hit = game.renderer.pick(px, py)
-        if (hit?.x === x && hit.z === z) (n++, (sx += px), (sy += py))
+        if (hit?.x !== x || hit.z !== z) continue
+        if (game.renderer.pickThing(px, py, hit.t, ({ entity }) => !entity.player)) continue
+        points.push({ x: px, y: py })
+        sx += px
+        sy += py
       }
-    return n ? { x: sx / n, y: sy / n } : null
+    if (!points.length) return null
+    // The centroid itself can be hidden. Click a ray we actually checked.
+    const distance = (p: { x: number; y: number }) => Math.hypot(p.x - sx / points.length, p.y - sy / points.length)
+    return points.reduce((best, p) => (distance(p) < distance(best) ? p : best))
   }, c)
 
 /** A new island, the lesson done; what the player does is watched. Returns the errors the browser wrote and a picture of a step. */
@@ -170,7 +184,7 @@ function digging(page: Page) {
     expect(await held()).toBe(want)
   }
   const digs = async (key: string, how: 'key' | 'click', label: string) => {
-    const c = await atGrass(page)
+    const c = await atGrass(page, how === 'click')
     expect(c, label).not.toBeNull()
     await take(key)
     await still(page)

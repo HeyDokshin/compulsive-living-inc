@@ -369,6 +369,16 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
     uFurThick: { value: look.thickness },
   }
   mat.onBeforeCompile = (shader) => {
+    // The instance colour slot carries shell geometry data. Keep the model's palette.
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `
+      #include <color_vertex>
+      #ifdef USE_INSTANCING_COLOR
+        vColor.rgb = color.rgb;
+      #endif
+    `,
+    )
     Object.assign(shader.uniforms, furUniforms, plushUniforms, own)
     if (face) Object.assign(shader.uniforms, face)
     shader.vertexShader = shader.vertexShader
@@ -380,6 +390,7 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
         uniform float uFurFade;
         uniform float uFurLength;
         uniform float uFurDroop;
+        varying float vShellCoverage;
         varying float vShell;
         varying float vFur;
         varying vec3 vFurPos;
@@ -391,6 +402,11 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
         `#include <begin_vertex>
         {
           float shell = (float(gl_InstanceID) + 1.0) / max(uFurShells, 1.0);
+          vShellCoverage = 1.0;
+          #ifdef USE_INSTANCING_COLOR
+            vShellCoverage = instanceColor.r;
+            shell = instanceColor.g;
+          #endif
           vShell = shell;
           vFur = fur;
           vFurPos = position;
@@ -415,6 +431,7 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
         uniform float uFurDensity;
         uniform float uFurThick;
         uniform float uFurDroop;
+        varying float vShellCoverage;
         varying float vShell;
         varying float vFur;
         varying vec3 vFurPos;
@@ -435,6 +452,8 @@ export function createFurMaterial(look: FurLook, face?: FaceUniforms): MeshLambe
           float d = length(fract(q) - (0.24 + 0.52 * h));
           float taper = pow(max(0.0, 1.0 - vShell / max(vFur, 0.001)), 0.72);
           float r = uFurThick * (0.18 + 0.92 * taper) * (0.78 + 0.44 * h.x);
+          // Scale area with coverage. The tuft pattern stays anchored to the model.
+          r *= sqrt(vShellCoverage);
           if (d > r) discard;
           ${face ? FACE_SAMPLE + 'if (faceColor.a > 0.25) discard;' : ''}
           // warm rich roots, soft sunlit wool tips, gentle tuft variation

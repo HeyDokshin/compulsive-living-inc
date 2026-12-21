@@ -97,6 +97,7 @@ export const EngineConfigSchema = z.object({
       msaaDense: z.number().int().min(0).max(8).default(2).meta({ label: 'MSAA on dense screens', step: 1 }),
       ao: z.number().min(0).max(1).default(0.4).meta({ label: 'ambient occlusion', step: 0.05 }),
       /** Weather on things: 0 — snow and wet shade, 1 — and the sheen of wet surfaces and the light of lamps, 2 — and dry eaves. */
+      wetSpecularAA: z.number().min(0).max(1).default(0).meta({ label: 'wet highlight filtering', step: 0.05 }),
       weatherDetail: z.number().int().min(0).max(2).default(2).meta({ label: 'weather detail', step: 1 }),
       waterOpacity: z.number().min(0).max(1).default(0.72).meta({ step: 0.01 }),
       /** The rounded island's water: colour and see-through by depth, foam at the shore, waves, the sky in it. */
@@ -248,6 +249,8 @@ export const EngineConfigSchema = z.object({
         .object({
           /** 'auto': soft-edged boxes or softly rounded, per model; 'blocks': plain voxel faces (cheapest). */
           style: z.enum(['auto', 'blocks']).default('auto'),
+          /** Outer edge shading on block models, in voxel units. Zero keeps flat normals. */
+          microBevel: z.number().min(0).max(0.25).default(0).meta({ step: 0.01 }),
           /** Bevel on the edges of boxes (voxels). */
           bevel: z.number().min(0).max(2).default(0.45).meta({ step: 0.05 }),
           /** More boxes than this and a small thing is rounded instead (it is round, not angular). */
@@ -264,6 +267,7 @@ export const EngineConfigSchema = z.object({
         })
         .prefault({}),
       /** From this far off (blocks) trees and other rich things are drawn as their light copies; 0: always. */
+      lodTransition: z.number().min(0).max(1).default(0).meta({ label: 'LOD transition (seconds)', step: 0.01 }),
       lodDistance: z.number().min(0).max(100).default(TREE_LOD_DISTANCE).meta({ label: 'light copies from', step: 1 }),
       /** Plants drawn as geometry (grass blades, clover, reeds): how many, as a share of the full count. */
       /** The gusts of the wind crossing the island (crowns, grass, fur, water, rain): blocks between two fronts, blocks a second they move, and how much calmer the lulls are (0 = a steady wind). */
@@ -293,6 +297,7 @@ export const EngineConfigSchema = z.object({
           /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
           decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
           shadows: z.number().int().min(0).max(2).default(0).meta({ step: 1 }),
+          occlusion: z.number().min(0).max(1).default(0).meta({ step: 0.05 }),
           /** Outdoors they light the ground and the walls near them: how brightly (the same share as `intensity` in rooms). */
           outdoors: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
           shadowSize: z.number().int().min(128).max(1024).default(256).meta({ label: 'shadow size', step: 128 }),

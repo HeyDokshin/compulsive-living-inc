@@ -5,6 +5,7 @@ import {
   CanvasTexture,
   Color,
   Float32BufferAttribute,
+  Uint8BufferAttribute,
   Group,
   InstancedMesh,
   Mesh,
@@ -55,6 +56,8 @@ export class ModelLibrary {
   private ready = new Map<string, VoxelModel | null>()
   private geometries = new Map<string, BufferGeometry>()
   private lodMisses = new Set<string>()
+  microBevel = false
+  private readonly crisp = stylize(new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
   /** The same, for models with parts that light up at dusk (`glow`). */
   private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
@@ -86,6 +89,7 @@ export class ModelLibrary {
   /** Fur shell meshes alive in the scene (their shell count follows the zoom). */
   private furMeshes = new Set<InstancedMesh>()
   private furShells = -1
+  private furBudget = 0
   private furFrame = 0
   /** Drawn faces alive in the scene (the faces plugin paints them). */
   private faceSlots = new Set<FaceSlot>()
@@ -137,6 +141,8 @@ export class ModelLibrary {
     this.clear()
     disposeWeathered(this.material)
     this.material.dispose()
+    disposeWeathered(this.crisp)
+    this.crisp.dispose()
     disposeWeathered(this.glowMaterial)
     this.glowMaterial.dispose()
     this.characterMaterial.dispose()
@@ -307,6 +313,8 @@ export class ModelLibrary {
             const f = opts.clothing?.[part.name]
             if (f && o instanceof Mesh) o.material = this.finishes.get(o.material, f)
             g.add(o)
+            // A first frame may have cached an empty list while the part was loading.
+            if (o.userData.fur) delete root.userData.furShells
           }
           return
         }
@@ -515,7 +523,7 @@ export class ModelLibrary {
 
   /** Current global fur shell ceiling for the active camera zoom. */
   get currentFurShells(): number {
-    return this.furShells
+    return this.furBudget
   }
 
   /**
@@ -525,9 +533,10 @@ export class ModelLibrary {
   updateFur(pixelsPerVoxel: number): void {
     const l = this.look
     const t = l.fur ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
-    const shells = t > 0 ? Math.max(3, Math.round(l.maxShells * t)) : 0
+    this.furBudget = t > 0 ? Math.min(l.maxShells, Math.max(3, l.maxShells * t)) : 0
+    const shells = Math.ceil(this.furBudget)
     furUniforms.uFurFade.value = t
-    furUniforms.uFurShells.value = shells
+    furUniforms.uFurShells.value = this.furBudget
     plushUniforms.uRim.value = l.rim
     plushUniforms.uRimBack.value = l.rimBack
     plushUniforms.uSheen.value = l.sheen
@@ -538,7 +547,8 @@ export class ModelLibrary {
     fabricUniforms.uMatFade.value = near
     if (this.fabrics && near > 0) this.fabrics.setLevel(Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, pixelsPerVoxel * 4))))))
     const prune = ++this.furFrame % 60 === 0
-    if (shells === this.furShells && !prune) return
+    const changed = shells !== this.furShells
+    if (!changed && !prune) return
     this.furShells = shells
     for (const m of this.furMeshes) {
       if (prune && !inScene(m)) {
@@ -550,6 +560,7 @@ export class ModelLibrary {
         }
         continue
       }
+      if (!changed) continue
       m.count = Math.min(shells, m.instanceMatrix.count)
       m.visible = shells > 0
     }
@@ -789,6 +800,7 @@ export class ModelLibrary {
       }
       return m
     }
+    if (geo.hasAttribute('rimDistance') && !pattern) return this.crisp
     const fabric = this.fabricSlots(def, geo)
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
@@ -838,7 +850,8 @@ export class ModelLibrary {
     const useSdf = this.look.round && !!def.sdf
     const b = this.build
     const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
-    const key = `${id}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
+    const rim = this.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
+    const key = `${id}|${rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
     let geo = this.geometries.get(key)
     if (!geo && useSdf) {
       const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
@@ -890,8 +903,9 @@ export class ModelLibrary {
     if (!geo) {
       // faces merge up to one block: longer quads would cut corners on the curved world
       const maxMerge = Math.max(1, Math.round(1 / def.scale))
-      const data = buildVoxelGeometry(model, pivot, maxMerge)
+      const data = buildVoxelGeometry(model, pivot, maxMerge, rim && maxMerge <= 255)
       geo = toGeometry(data, resolveColors(model, def, palette))
+      if (data.rimDistance) geo.setAttribute('rimDistance', new Uint8BufferAttribute(data.rimDistance, 4))
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)

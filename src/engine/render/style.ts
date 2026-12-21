@@ -1,3 +1,4 @@
+import { addMicroBevel } from './microBevel'
 import { applyWaterLight, type WaterEffect } from './waterLight'
 import { Vector2, Vector3, type Material } from 'three'
 import { GI_FRAGMENT, GI_FRAGMENT_DECLS, GI_VERTEX, GI_VERTEX_DECLS, giUniforms } from './gi/giShader'
@@ -87,6 +88,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
   const rooted = opts.rooted === true
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
+    if (material.userData.microBevel) addMicroBevel(shader)
     Object.assign(shader.uniforms, styleUniforms)
     if (hideUnderSnow || rooted) Object.assign(shader.uniforms, snowUniforms, wearUniforms)
     if (rooted) Object.assign(shader.uniforms, puddleUniforms)
@@ -164,7 +166,7 @@ export function stylize<T extends Material>(material: T, opts: StyleOptions = {}
     }
   }
   material.customProgramCacheKey = () =>
-    `${prevKey()}|style:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
+    `${prevKey()}|style:${material.userData.microBevel ? 1 : 0}:${sway}:${opts.flowUv ? 1 : 0}:${hideUnderSnow ? 1 : 0}:${rooted ? 1 : 0}:gi${typeof opts.waterEffect === 'object' ? 'swimmer' : (opts.waterEffect ?? '')}`
   material.needsUpdate = true
   return opts.weather ? withWeather(material) : material
 }
