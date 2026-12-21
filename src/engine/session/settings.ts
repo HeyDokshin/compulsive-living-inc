@@ -87,6 +87,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'High',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
@@ -126,6 +127,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Medium',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': false,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
@@ -166,6 +168,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Performance',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': false,
     'render.water.reflections': true,
     'render.weatherDetail': 1,
     'render.terrain.detailSize': 256,
@@ -206,6 +209,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Performance',
     'fx.bloom.enabled': false,
     'fx.haze.enabled': false,
+    'render.water.sceneRefraction': false,
     'render.water.reflections': false,
     'render.weatherDetail': 0,
     'render.terrain.detailSize': 128,
@@ -359,6 +363,7 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   const clouds = query.get('clouds')
   values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
+  values['render.water.sceneRefraction'] = level === 'ultra' && query.get('water') !== '0' && query.get('refraction') !== '0'
   values['render.vegetation.foliageLight'] = living && query.get('leaves') !== '0' ? 1 : 0
   // Reset the governor when switching away from the experimental Ultra profile.
   if (query.get('living') === '1') values['fx.dynamic.targetFps'] = living ? 60 : 55

@@ -1,3 +1,4 @@
+import { waterOptics, WATER_OPTICS_GLSL } from './WaterOptics'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL, waterFieldUniforms } from './waterField'
 import { SWELL_GLSL, waterLightUniforms } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
@@ -25,6 +26,7 @@ import { weatherUniforms } from './surfaceWeather'
  */
 
 export const terrainUniforms = {
+  uWaterCapture: waterOptics.uWaterCapture,
   /** The materials, a layer per slot: color (about the average) and height; normals and openness, if on (see TerrainDetail). */
   uDetailAtlas: { value: null as DataArrayTexture | null },
   uDetailNormals: { value: null as DataArrayTexture | null },
@@ -143,6 +145,7 @@ export const terrainUniforms = {
 
 /** The water's look (set from `render.water` by the renderer). */
 export const waterUniforms = {
+  uRefractionStrength: { value: 0.85 },
   /** Depth (blocks) at which the water has turned from the shallows' colour to the deep one. */
   uClarity: { value: 2.2 },
   /** How opaque the shallows and the deep water are. */
@@ -218,7 +221,10 @@ export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.14, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, noiseUniforms, { uTime: styleUniforms.uTime, uGust: styleUniforms.uGust })
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, waterOptics, noiseUniforms, {
+      uTime: styleUniforms.uTime,
+      uGust: styleUniforms.uGust,
+    })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -260,6 +266,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         uniform float uTime;
         ${WATER_FIELD_GLSL}
         ${MENISCUS_GLSL}
+        ${WATER_OPTICS_GLSL}
         ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
@@ -288,6 +295,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         vec3 emissiveAccum = vec3(0.0);
         float foam = 0.0;
         float ice = 0.0;
+        float waterCoverage = 1.0;
         float deep = smoothstep(0.0, uClarity, vDepth);
         vec2 phase = swellPhase(vWPos.xz);
         // The run-up film describes the shoreline only. Open water has no exposed sand to thin over.
@@ -419,7 +427,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
           }
           // thin as glass where it runs out over the sand, gone where the sand comes through (ice melts away softly)
           float thin = mix(1.0, film * film * (3.0 - 2.0 * film), top);
-          alpha *= mix(shown * max(foam, 0.45 + 0.55 * thin), thin, ice);
+          waterCoverage = mix(shown * max(foam, 0.45 + 0.55 * thin), thin, ice);
+          alpha *= waterCoverage;
           diffuseColor.rgb *= col;
           diffuseColor.a *= alpha;
         }`,
@@ -482,6 +491,19 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float weight = bankHit.a * (1.0-ice) * (1.0-foam) * (0.38 + 0.52*pow(1.0-clamp(worldEye.y,0.0,1.0),2.0));
           outgoingLight = mix(outgoingLight, bankHit.rgb * vec3(0.82,0.96,1.0), weight);
           diffuseColor.a = mix(diffuseColor.a,1.0,weight);
+        }
+        #endif
+        #ifdef WATER_REFRACTION
+        if(uOpticsReady>.5 && vWNormal.y>.5 && ice<.95 && foam<.95 && waterCoverage>.01) {
+          vec4 transmitted=waterTransmission(-vViewPosition,normal,vWPos.y,waterKind,
+            (1.-foam)*(1.-ice)*smoothstep(.14,.72,film));
+          // Match the old alpha blend exactly when transmission is invalid.
+          // The accepted background replaces only the previously transparent share;
+          // the lit surface, foam, reflections and the thin film retain their coverage.
+          float added=max(0.,waterCoverage-diffuseColor.a)*transmitted.a*(1.-ice);
+          float combined=diffuseColor.a+added;
+          outgoingLight=(outgoingLight*diffuseColor.a+transmitted.rgb*added)/max(.0001,combined);
+          diffuseColor.a=combined;
         }
         #endif
         #include <opaque_fragment>`,

@@ -439,6 +439,7 @@ export class Renderer {
     lin(wa.shallow, terrainUniforms.uWaterShallow.value)
     lin(wa.deep, terrainUniforms.uWaterDeep.value)
     lin(wa.foamColor, waterUniforms.uFoamColor.value)
+    waterUniforms.uRefractionStrength.value = wa.refractionStrength
     waterUniforms.uClarity.value = wa.clarity
     waterUniforms.uShallowAlpha.value = wa.shallowAlpha
     waterUniforms.uDeepAlpha.value = wa.deepAlpha
@@ -474,11 +475,17 @@ export class Renderer {
       this.cloudLayer = undefined
     }
     const reflect = this.pipeline === 'hdr' && wa.reflections && wa.sceneReflections
+    const refract = this.pipeline === 'hdr' && wa.sceneRefraction && this.island.round !== null
     const water = this.island.roundWaterMaterial
     const defines = (water.defines ??= {})
     if (!!defines.SCENE_WATER !== reflect) {
       if (reflect) defines.SCENE_WATER = 1
       else delete defines.SCENE_WATER
+      water.needsUpdate = true
+    }
+    if (!!defines.WATER_REFRACTION !== refract) {
+      if (refract) defines.WATER_REFRACTION = 1
+      else delete defines.WATER_REFRACTION
       water.needsUpdate = true
     }
     if (this.pipeline === 'hdr') {
@@ -487,13 +494,13 @@ export class Renderer {
         this.postfx = null
       }
       if (!this.hdr) {
-        this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera, this.sun)
+        this.hdr = new HdrFX(this.renderer, this.scene, this.iso.camera, this.sun, water)
         const w = this.container.clientWidth
         const h = this.container.clientHeight
         if (w > 0 && h > 0) this.hdr.setSize(w, h)
         this.needsResize = true
       }
-      this.hdr.apply(fx, reflect)
+      this.hdr.apply(fx, reflect, refract)
       // the effect pass maps the tones: the scene itself stays linear
       this.renderer.toneMapping = NoToneMapping
       this.renderer.toneMappingExposure = fx.exposure

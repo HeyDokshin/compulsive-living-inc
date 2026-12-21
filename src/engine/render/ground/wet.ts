@@ -25,7 +25,7 @@ export const GROUND_SHORE = `
       if (vWet.x > 0.0) {
         // under water: the water absorbs the red first, so the bed turns turquoise the deeper it lies
         float depth = vWet.x;
-        diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint));
+        diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint * (1.-uWaterCapture)));
       }
       if (vWet.x > 0.0 && causticSun() > 0.0) {
         // moving caustics light the shallow bed, fading with depth
