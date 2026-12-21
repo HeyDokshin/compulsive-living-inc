@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/images/logo.webp" alt="Compulsive Living" width="520">
+  <img src="src/engine/ui/assets/logo.webp" alt="Compulsive Living" width="520">
 </h1>
 
 [English](README.md) · **Русский**
