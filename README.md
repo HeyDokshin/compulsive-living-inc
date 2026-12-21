@@ -1,54 +1,71 @@
 # Compulsive Living
 
-Уютная социальная песочница на воксельном острове в изометрии: воксельный мир, реальное время, сбор, рыбалка, коллекции, обустройство дома и острова, жители-соседи. Новый остров начинается со знакомства: создаёшь себя в ателье, приплываешь на лодке, тебя встречают и учат управлению, а вещи ждут в лавке.
+**English** · [Русский](README.ru.md)
 
-Стек: **TypeScript + Vite + three.js + miniplex (ECS) + Preact**. Управление: WASD или мышь, Space — бег, E — действие (удерживать — красться), удерживать ЛКМ — красться за курсором, Z / X — поворот камеры, I — карманы, R — инструмент, B — энциклопедия, T — эмоции, F4 — редактор контента, Esc — меню (сохранения, настройки). На планшете и телефоне: касание — идти, держать палец — красться, щипок — зум, кнопки действий на экране. Вся игра собрана из плагинов поверх публичного SDK, контент описывается в JSON5.
+A cosy social sandbox on a voxel island. It runs in real time: gather, fish, catch bugs, fill the museum, furnish your home, shape the island and get to know the neighbours. You can't lose, and nothing punishes you for missing a day.
 
-## Играть
+The whole game is built from plugins on top of a public SDK, and mods use that same SDK.
 
-- **В браузере, ничего не скачивая:** https://heydokshin.github.io/compulsive-living-inc/
-- **Как приложение:** на странице игры — «Установить игру» на титульном экране (или «На экран Домой» в Safari); установленная игра запускается и без сети.
-- **Скачать:** [последний релиз](https://github.com/HeyDokshin/compulsive-living-inc/releases/latest) — приложение для macOS (`…-macOS.zip`: распакуйте, в первый раз правый клик → «Открыть») или один HTML-файл для любой системы (двойной щелчок).
+## Play
 
-Обе собираются сами при каждом изменении `main` (`.github/workflows/publish.yml`): проверки, сборка, ветка `gh-pages` для игры в браузере, приложение на macOS и релиз текущей версии.
+- **In the browser:** https://heydokshin.github.io/compulsive-living-inc/
+- **As an installed app:** choose **Установить игру** (Install the game) on the title screen, or "Add to Home Screen" in Safari. It then works offline.
+- **Download:** get the [latest release](https://github.com/HeyDokshin/compulsive-living-inc/releases/latest). There is a macOS app (unzip it; the first time, right-click → Open) and a single HTML file that opens with a double click on any system.
 
-## Запуск из исходников
+The game starts in Russian. To switch, open **Настройки** (Settings) → **Интерфейс** (Interface) and pick **English**.
 
-Нужен Node.js 26 (LTS; версия записана в `.nvmrc`).
+### Basic controls
 
-**Играть без сервера:** соберите игру один раз, и дальше открывайте `dist/index.html` двойным кликом. Всё (код, воркеры, контент) лежит в этом одном файле, он работает по `file://` и его можно кому-нибудь переслать.
+| Input | Action |
+|---|---|
+| `W A S D`, arrows or left click | walk |
+| `Space` | run |
+| `E` | act on the cell in front of you; hold to sneak |
+| `Z` / `X`, mouse wheel | turn the camera, zoom |
+| `I` | pockets |
+| `R` | next tool |
+| `Esc` | close a window, or open the menu |
+
+Touch screens and gamepads work too. See the [full list of controls](docs/en/getting-started.md#controls).
+
+## Make a mod
+
+A mod can be a few lines of data or a whole new mechanic. There are three ways in:
+
+- **Without leaving the game:** press `F4`, change something, save.
+- **With data files:** add items, recipes, furniture and dialogue in JSON5.
+- **With JavaScript:** use the same API as the built-in plugins.
+
+**[Start modding →](docs/en/modding-getting-started.md)** builds a working mod from start to finish.
+
+## Run from source
+
+You need [Node.js](https://nodejs.org) 26 or newer.
 
 ```bash
+git clone https://github.com/HeyDokshin/compulsive-living-inc.git
+cd compulsive-living-inc
 npm install
-npm run play       # = npm run build && open dist/index.html
+npm run dev
 ```
 
-**Отдельным приложением (macOS 13+):** окно без браузера, на системном WebKit — ни Chromium, ни Electron не нужны, весом около 3 МБ. Нужны Xcode Command Line Tools.
+Open http://localhost:5173. Plugins, content, configs and mods reload as you save them.
 
-```bash
-npm run app        # = npm run build + dist/Compulsive Living.app
-```
+## Documentation
 
-Сохранения приложения свои, отдельно от браузера (перенести — «Острова» → Экспорт / Импорт). При выходе остров сохраняется сам.
+| Guide | What it covers |
+|---|---|
+| [Getting started](docs/en/getting-started.md) | running, building, controls, developer tools |
+| [Start modding](docs/en/modding-getting-started.md) | your first mod, step by step |
+| [Modding cookbook](docs/en/modding-cookbook.md) | short recipes for common tasks |
+| [Modding reference](docs/en/modding-reference.md) | file layout, manifest, registries, API, troubleshooting |
+| [Architecture](docs/en/architecture.md) | how the engine, SDK, plugins and content fit together |
+| [Contributing](docs/en/contributing.md) | project rules, tests, pull requests |
 
-**Сеть:** погода в игре настоящая — примерный город берётся по IP (ipwho.is, geojs.io), прогноз у [Open-Meteo](https://open-meteo.com) (CC BY 4.0, бесплатно для некоммерческого использования). Выключается в «Настройки → Остров», без сети у острова своя погода.
+The design notes, roadmap and detailed plugin guide in [`docs/`](docs/) are in Russian.
 
-**Разработка** (горячая перезагрузка плагинов, контента и конфигов, сохранение настроек из панели F2 в файлы):
+## Built with
 
-```bash
-npm run dev        # http://localhost:5173
-npm test           # юнит-тесты
-npm run typecheck
-npm run lint       # oxlint: ошибки, слои, циклы импортов
-npm run check      # всё сразу: линтер, типы, тесты
-```
+TypeScript, Vite, three.js, miniplex (ECS), Preact and zod.
 
-## Документы
-
-1. [Стек и выбор движка](docs/01-stack.md)
-2. [Архитектура: всё — плагин](docs/02-architecture.md)
-3. [Геймплей и механики](docs/03-gameplay.md)
-4. [План разработки по этапам](docs/04-roadmap.md)
-5. [Как сделать плагин](docs/05-plugins.md)
-6. [Моды: данные, код, редактор](docs/06-modding.md)
-7. [Графика: путь к концептам](docs/07-graphics.md)
+Weather is real: the game finds your approximate city from your IP address (ipwho.is, geojs.io) and takes the forecast from [Open-Meteo](https://open-meteo.com) (CC BY 4.0, free for non-commercial use). You can turn this off in Settings → Island; the island then makes its own weather.
