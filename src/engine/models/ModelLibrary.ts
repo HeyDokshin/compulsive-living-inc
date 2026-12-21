@@ -29,6 +29,7 @@ import {
 import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
+import { hardSurfaceIds, withHardSurface } from '../render/hardSurface'
 import { withGlow } from '../render/glow'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
@@ -57,6 +58,7 @@ export class ModelLibrary {
   private geometries = new Map<string, BufferGeometry>()
   private lodMisses = new Set<string>()
   microBevel = false
+  surfaceDetail = false
   private readonly crisp = stylize(new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
   /** The same, for models with parts that light up at dusk (`glow`). */
@@ -485,10 +487,17 @@ export class ModelLibrary {
     const chars = Object.keys(def.palette)
     const ids = [...new Set(Object.values(f.keys))].slice(0, 3)
     const w = new Float32Array(colorIndex.length * 3)
+    const surface = geo.getAttribute('hardSurface')
+    let painted = false
     for (let i = 0; i < colorIndex.length; i++) {
+      if (surface?.getX(i)) continue
       const slot = ids.indexOf(f.keys[chars[colorIndex[i]! - 1] ?? ''] ?? '')
-      if (slot >= 0) w[i * 3 + slot] = 1
+      if (slot >= 0) {
+        w[i * 3 + slot] = 1
+        painted = true
+      }
     }
+    if (!painted) return
     geo.setAttribute('fabric', new Float32BufferAttribute(w, 3))
     geo.userData.fabric = f
   }
@@ -810,17 +819,22 @@ export class ModelLibrary {
       }
       return m
     }
-    if (geo.hasAttribute('rimDistance') && !pattern) return this.crisp
+    const hard = geo.hasAttribute('hardSurface')
+    if (!hard && geo.hasAttribute('rimDistance') && !pattern) return this.crisp
     const fabric = this.fabricSlots(def, geo)
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
     const gloss = !!def.gloss || !!def.sdf
-    if (!fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
+    if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
+    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
-      const mat = createCharacterMaterial(undefined, fabric, pat)
+      const mat = fabric || pat || map || gloss ? createCharacterMaterial(undefined, fabric, pat) : stylize(new MeshLambertMaterial({ vertexColors: true }))
+      if (hard) {
+        mat.userData.microBevel = true
+        withHardSurface(mat)
+      }
       if (glow) withGlow(mat)
       if (map) {
         mat.map = map
@@ -860,8 +874,9 @@ export class ModelLibrary {
     const useSdf = this.look.round && !!def.sdf
     const b = this.build
     const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
+    const surface = this.surfaceDetail && style === 'blocks' ? def.surface : undefined
     const rim = this.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
-    const key = `${id}|${rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
+    const key = `${id}|${surface ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
     let geo = this.geometries.get(key)
     if (!geo && useSdf) {
       const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
@@ -913,9 +928,24 @@ export class ModelLibrary {
     if (!geo) {
       // faces merge up to one block: longer quads would cut corners on the curved world
       const maxMerge = Math.max(1, Math.round(1 / def.scale))
-      const data = buildVoxelGeometry(model, pivot, maxMerge, rim && maxMerge <= 255)
+      const data = buildVoxelGeometry(model, pivot, maxMerge, !!surface || (rim && maxMerge <= 255))
       geo = toGeometry(data, resolveColors(model, def, palette))
-      if (data.rimDistance) geo.setAttribute('rimDistance', new Uint8BufferAttribute(data.rimDistance, 4))
+      if (data.rimDistance) {
+        const Attribute = maxMerge <= 255 ? Uint8BufferAttribute : Float32BufferAttribute
+        geo.setAttribute('rimDistance', new Attribute(data.rimDistance, 4))
+      }
+      if (surface) {
+        const chars = Object.keys(def.palette)
+        const materials = data.colorIndex.map((i) => {
+          const kind = surface[chars[i - 1] ?? '']
+          return kind ? hardSurfaceIds[kind] : 0
+        })
+        geo.setAttribute('hardSurface', new Uint8BufferAttribute(materials, 1))
+        // The still-life batch transforms position and normal into world space.
+        // These aliases preserve the model coordinates across that merge.
+        geo.setAttribute('surfacePosition', geo.getAttribute('position'))
+        geo.setAttribute('surfaceNormal', geo.getAttribute('normal'))
+      }
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)

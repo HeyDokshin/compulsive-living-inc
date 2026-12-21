@@ -181,6 +181,8 @@ export const renderConfig = z
         style: z.enum(['auto', 'blocks']).default('auto'),
         /** Outer edge shading on block models, in voxel units. Zero keeps flat normals. */
         microBevel: z.number().min(0).max(0.25).default(0).meta({ step: 0.01 }),
+        /** Directional wood, stone relief and wear on marked block models. */
+        surfaceDetail: z.boolean().default(false),
         /** Bevel on the edges of boxes (voxels). */
         bevel: z.number().min(0).max(2).default(0.45).meta({ step: 0.05 }),
         /** More boxes than this and a small thing keeps plain voxel faces instead (a bevel on every voxel is too much). */

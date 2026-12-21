@@ -101,6 +101,13 @@ describe('micro bevels', () => {
       }
     }
   })
+  it('ignores a diagonal solid that touches the edge of a visible voxel face', () => {
+    const model: VoxelModel = { size: [2, 2, 1], voxels: new Uint8Array([1, 0, 0, 2]), colors: [] }
+    const geo = buildVoxelGeometry(model, [0, 0, 0], 1, true)
+    const vertex = geo.colorIndex.findIndex((_, i) => geo.normal[i * 3 + 1] === 1 && geo.position[i * 3] === 1 && geo.position[i * 3 + 1] === 1)
+    expect(vertex).toBeGreaterThanOrEqual(0)
+    expect(geo.rimDistance![vertex * 4 + 3]).toBe(255)
+  })
   it('keeps shader variants distinct and suppresses subpixel highlights', () => {
     const plain = stylize(new MeshLambertMaterial())
     const mat = stylize(new MeshLambertMaterial({ userData: { microBevel: true } }))
@@ -111,6 +118,11 @@ describe('micro bevels', () => {
     expect(plain.customProgramCacheKey()).not.toBe(mat.customProgramCacheKey())
     plain.dispose()
     mat.dispose()
+  })
+  it('uses detailed materials on High and Ultra', () => {
+    for (const [level, p] of Object.entries(QUALITY_PRESETS)) {
+      expect(p['render.models.surfaceDetail']).toBe(level === 'high' || level === 'ultra')
+    }
   })
   it('opts in only on Ultra and switches all three effects off below it', () => {
     for (const [level, p] of Object.entries(QUALITY_PRESETS)) {

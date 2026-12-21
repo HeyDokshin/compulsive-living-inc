@@ -659,21 +659,23 @@ for m in models:
 
 # How things shine (see sheen.ts: cloth to about 0.05, glaze and glass from 0.8) and glow.
 EXTRA = {
+    'decor:bench': ["surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y' }"],
+    'decor:crate': ["surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y' }"],
     'decor:lamp': ["glow: { g: 1 }", "gloss: { p: 0.6, q: 0.6, g: 0.9 }"],
-    'decor:stone_lantern': ["glow: { g: 1 }"],
+    'decor:stone_lantern': ["glow: { g: 1 }", "surface: { s: 'stone', S: 'stone' }"],
     'decor:vase': ["gloss: { p: 0.42, w: 0.25 }"],
     'decor:teapot': ["gloss: { p: 0.45, k: 0.5 }"],
     'decor:candle': ["glow: { f: 1 }", "gloss: { q: 0.55, p: 0.18 }"],
     'decor:shell_lamp': ["glow: { p: 0.65 }", "gloss: { p: 0.4, P: 0.35, q: 0.2 }"],
     'decor:flower_pot': ["gloss: { p: 0.45 }"],
-    'decor:barrel': ["gloss: { k: 0.55 }"],
+    'decor:barrel': ["gloss: { k: 0.55 }", "surface: { p: 'wood-y', P: 'wood-y' }"],
     'decor:wind_chime': ["gloss: { m: 0.7 }"],
     'decor:armchair': ["gloss: { p: 0.02, P: 0.02, w: 0.0 }"],
     'decor:rug_round': ["gloss: { p: 0.0, P: 0.0, w: 0.0 }"],
     'decor:rug_square': ["gloss: { p: 0.0, P: 0.0, q: 0.0 }"],
     'decor:wall_clock': ["gloss: { w: 0.5 }"],
     'decor:wall_shelf': ["gloss: { l: 0.45, c: 0.85 }"],
-    'decor:workbench': ["gloss: { m: 0.7 }"],
+    'decor:workbench': ["gloss: { m: 0.7 }", "surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y', h: 'wood-y' }"],
     'decor:gift_box': ["gloss: { r: 0.3 }"],
 }
 

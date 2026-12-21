@@ -340,6 +340,7 @@ export class Renderer {
     weatherUniforms.uWetSpecularAA.value = render.wetSpecularAA
     microWidth.value = render.models.microBevel
     this.library.microBevel = microWidth.value > 0
+    this.library.surfaceDetail = render.models.surfaceDetail
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey

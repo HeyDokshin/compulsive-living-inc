@@ -5,6 +5,7 @@
     scale: 0.03125,
     palette: {"p": "#d9a56c", "P": "#c99560", "q": "#8a5a3a"},
     style: 'blocks',
+    surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y' },
     layers: [
       ['............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.', '............................', '............................', '............................', '............................', '............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.'],
       ['............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.', '............................', '............................', '............................', '............................', '............................', '............................', '...qq....................qq.', '..qqqq..................qqqq', '..qqqq..................qqqq', '...qq....................qq.'],
@@ -37,6 +38,7 @@
     scale: 0.03125,
     palette: {"p": "#c99560", "P": "#b58450", "q": "#8a5a3a"},
     style: 'blocks',
+    surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y' },
     layers: [
       ['qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqppppppppppppppppppqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq'],
       ['qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqppppppppppppppppppppqq', 'qqqqqqqqqqqqqqqqqqqqqqqq', 'qqqqqqqqqqqqqqqqqqqqqqqq'],
@@ -308,6 +310,7 @@
     palette: {"p": "#d9a56c", "P": "#c99560", "q": "#8a5a3a", "m": "#b9bcc6", "h": "#6e4630"},
     style: 'blocks',
     gloss: { m: 0.7 },
+    surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y', h: 'wood-y' },
     layers: [
       ['..............................', '..............................', '...qq....................qq...', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '...qq....................qq...', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '...qq....................qq...', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '...qq....................qq...', '..............................', '..............................'],
       ['..............................', '..............................', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..............................', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..qqqq..................qqqq..', '..............................', '..............................'],
@@ -615,6 +618,7 @@
     palette: {"p": "#b8844a", "P": "#a8743c", "k": "#5a5a64"},
     style: 'blocks',
     gloss: { k: 0.55 },
+    surface: { p: 'wood-y', P: 'wood-y' },
     fabric: { keys: { k: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['.........pp..PP.........', '........ppppPPPP........', '.....PP.ppppPPPP.pp.....', '....PPPPppppPPPPpppp....', '....PPPPpppppppppppp....', '....PPPPpppppppppppp....', '.ppppPpppppppppppppPPPP.', '.ppppppppppppppppppPPPP.', '.ppppppppppppppppppPPPP.', '..ppppppppppppppppppPP..', '.PPPppppppppppppppppppp.', 'PPPPpppppppppppppppppppp', 'PPPPpppppppppppppppppppp', '.PPPppppppppppppppppppp.', '..ppppppppppppppppppPP..', '.ppppppppppppppppppPPPP.', '.ppppppppppppppppppPPPP.', '.ppppPpppppppppppppPPPP.', '....PPPPpppppppppppp....', '....PPPPpppppppppppp....', '....PPPPppppPPPPpppp....', '.....PP.ppppPPPP.pp.....', '........ppppPPPP........', '.........pp..PP.........'],
@@ -709,6 +713,7 @@
     palette: {"s": "#b8b4ac", "S": "#a8a49c", "g": "#ffe9a8"},
     style: 'blocks',
     glow: { g: 1 },
+    surface: { s: 'stone', S: 'stone' },
     fabric: { keys: { s: 'core:stone', S: 'core:stone' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['....................', '....................', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '..ssssssssssssssss..', '....................', '....................'],
