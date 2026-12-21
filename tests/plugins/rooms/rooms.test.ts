@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest'
+import { MeshBuilder } from '../../../src/plugins/rooms/geometry'
+import { buildCutFlight, buildFlight, buildWell } from '../../../src/plugins/rooms/stairs'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces } from '../../../src/plugins/rooms/shell'
+
+const box = { x0: 10, z0: 20, w: 8, d: 6 }
+
+describe('room shell', () => {
+  it('puts walls on the inner side of the ring, north and south closing the corners', () => {
+    const runs = planWalls(box, [], [], 0.3)
+    const by = Object.fromEntries(runs.map((r) => [r.side, r]))
+    expect(by.north!.plane).toBe(21)
+    expect(by.south!.plane).toBe(25)
+    expect(by.west!.plane).toBe(11)
+    expect(by.east!.plane).toBe(17)
+    expect(by.north!.from).toBeCloseTo(10.7)
+    expect(by.north!.to).toBeCloseTo(17.3)
+    expect([by.west!.from, by.west!.to]).toEqual([21, 25])
+  })
+
+  it('finds the side of a ring cell and merges neighbouring openings', () => {
+    expect(sideOf(box, 13, 20)).toBe('north')
+    expect(sideOf(box, 10, 22)).toBe('west')
+    expect(sideOf(box, 12, 22)).toBeNull()
+    const runs = planWalls(
+      box,
+      [
+        { x: 13, z: 25 },
+        { x: 14, z: 25 },
+      ],
+      [
+        { x: 12, z: 20 },
+        { x: 15, z: 20 },
+        { x: 10, z: 23 },
+      ],
+      0.3,
+    )
+    const by = Object.fromEntries(runs.map((r) => [r.side, r]))
+    expect(by.south!.openings).toEqual([{ kind: 'door', a: 13, b: 15 }])
+    expect(by.north!.openings).toEqual([
+      { kind: 'window', a: 12, b: 13 },
+      { kind: 'window', a: 15, b: 16 },
+    ])
+    expect(by.west!.openings).toEqual([{ kind: 'window', a: 23, b: 24 }])
+  })
+
+  it('builds walls around openings: below and above a window, above a door', () => {
+    const runs = planWalls(box, [{ x: 13, z: 25 }], [{ x: 12, z: 20 }], 0.3)
+    const north = runs.find((r) => r.side === 'north')!
+    const pieces = wallPieces(north, 4, { top: 2.3 }, { sill: 1, top: 2.6 })
+    expect(pieces).toEqual([
+      { a: north.from, b: 12, y0: 0, y1: 4 },
+      { a: 12, b: 13, y0: 0, y1: 1 },
+      { a: 12, b: 13, y0: 2.6, y1: 4 },
+      { a: 13, b: north.to, y0: 0, y1: 4 },
+    ])
+    const south = runs.find((r) => r.side === 'south')!
+    expect(wallPieces(south, 4, { top: 2.3 }, { sill: 1, top: 2.6 })).toContainEqual({ a: 13, b: 14, y0: 2.3, y1: 4 })
+    // a low wall: nothing above the door
+    expect(wallPieces(south, 0.5, { top: 0.5 }, { sill: 0.5, top: 0.5 }).filter((p) => p.a === 13)).toEqual([])
+  })
+
+  it('knows which walls stand between the room and the camera', () => {
+    const runs = planWalls(box, [], [], 0.3)
+    const near = (yaw: number) =>
+      runs
+        .filter((r) => facesCamera(r, yaw))
+        .map((r) => r.side)
+        .sort()
+    expect(near(45)).toEqual(['east', 'south'])
+    expect(near(225)).toEqual(['north', 'west'])
+  })
+
+  it('darkens the floor towards the walls, most in the corners', () => {
+    expect(floorShade(box, 11, 21, 1.5)).toBe(1)
+    expect(floorShade(box, 14, 23, 1.5)).toBe(0)
+    expect(floorShade(box, 11.75, 23, 1.5)).toBeCloseTo(0.5)
+  })
+
+  it('blends along the day, round midnight too', () => {
+    const keys = [{ h: 6 }, { h: 12 }, { h: 20 }]
+    expect(dayBlend(keys, 9)).toEqual({ i: 0, j: 1, k: 0.5 })
+    const night = dayBlend(keys, 1)
+    expect([night.i, night.j]).toEqual([2, 0])
+    expect(night.k).toBeCloseTo(0.5)
+  })
+
+  it('lets clicks through the walls drawn low, not the floor under them or the far walls', () => {
+    const box = { x0: 10, z0: 20, w: 6, d: 5 }
+    const low = new Set(['south', 'east'] as const)
+    // the south wall (z = 24), corners included, from the floor up
+    expect(cutAway(box, 9, low, 12, 9, 24)).toBe(true)
+    expect(cutAway(box, 9, low, 10, 11, 24)).toBe(true)
+    expect(cutAway(box, 9, low, 15, 12, 24)).toBe(true)
+    // the east wall between the corners
+    expect(cutAway(box, 9, low, 15, 10, 22)).toBe(true)
+    // the floor block under a low wall stays, as do the far walls, the room and outside
+    expect(cutAway(box, 9, low, 12, 8, 24)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 10, 20)).toBe(false)
+    expect(cutAway(box, 9, low, 10, 10, 22)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 9, 22)).toBe(false)
+    expect(cutAway(box, 9, low, 12, 9, 25)).toBe(false)
+    expect(cutAway(box, 9, low, 16, 9, 22)).toBe(false)
+    expect(cutAway(box, 9, new Set(), 12, 9, 24)).toBe(false)
+  })
+})
+
+describe('stairs', () => {
+  const sizes = { steps: 3, tread: 0.07, nosing: 0.03, rail: 0.8, post: 0.1, stringer: 0.28 }
+  const builders = () => ({ body: new MeshBuilder(), tread: new MeshBuilder(), trim: new MeshBuilder(), rail: new MeshBuilder(), shaft: new MeshBuilder() })
+  const lines = [
+    { cells: [0, 1, 2, 3, 4].map((i) => ({ x: 20 - i, z: 30 })), dir: { x: -1, z: 0 }, wall: { x: 0, z: -1 } },
+    { cells: [0, 1, 2, 3].map((i) => ({ x: 20, z: 30 - i })), dir: { x: 0, z: -1 }, wall: { x: -1, z: 0 } },
+    { cells: [0, 1, 2, 3].map((i) => ({ x: 20, z: 30 + i })), dir: { x: 0, z: 1 }, wall: { x: -1, z: 0 } },
+  ]
+  /** Every triangle is seen from the side its normal points to. */
+  const sound = (b: MeshBuilder) => {
+    const p = (i: number) => b.pos.slice(i * 3, i * 3 + 3) as [number, number, number]
+    for (let i = 0; i < b.idx.length; i += 3) {
+      const [a, c, d] = [p(b.idx[i]!), p(b.idx[i + 1]!), p(b.idx[i + 2]!)]
+      const u = c.map((v, k) => v - a[k]!)
+      const v = d.map((w, k) => w - a[k]!)
+      const n = b.nor.slice(b.idx[i]! * 3, b.idx[i]! * 3 + 3)
+      const cross = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]
+      expect(cross[0]! * n[0]! + cross[1]! * n[1]! + cross[2]! * n[2]!).toBeGreaterThanOrEqual(0)
+    }
+  }
+  /** Heights of the faces looking up. */
+  const tops = (b: MeshBuilder) =>
+    [...new Set(b.pos.filter((_, i) => i % 3 === 1 && b.nor[i]! > 0.99).map((y) => Math.round(y * 1000) / 1000))].sort((m, n) => m - n)
+
+  it('rise in equal steps to the landing, whole in their cells', () => {
+    for (const line of lines)
+      for (const closed of [true, false]) {
+        const b = builders()
+        buildFlight(b, line, 9, 4, closed, sizes)
+        for (const k of ['body', 'tread', 'trim', 'rail'] as const) sound(b[k])
+        const ys = tops(b.tread)
+        expect(ys).toHaveLength(line.cells.length * 3)
+        for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeCloseTo(4 / (line.cells.length * 3), 2)
+        expect(ys.at(-1)).toBe(13)
+        // across: within the row of cells, nothing through the wall
+        const across = line.dir.x ? 2 : 0
+        const from = line.dir.x ? 30 : 20
+        for (const k of ['body', 'tread', 'trim', 'rail'] as const)
+          for (let i = across; i < b[k].pos.length; i += 3) {
+            expect(b[k].pos[i]).toBeGreaterThanOrEqual(from - 1e-9)
+            expect(b[k].pos[i]).toBeLessThanOrEqual(from + 1 + 1e-9)
+          }
+        expect(b.body.empty).toBe(!closed)
+      }
+  })
+
+  it('are cut low with their wall', () => {
+    const b = builders()
+    buildCutFlight(b, lines[0]!, 9, 4, 0.55, sizes)
+    for (const k of ['body', 'tread', 'trim'] as const) {
+      sound(b[k])
+      for (let i = 1; i < b[k].pos.length; i += 3) expect(b[k].pos[i]).toBeLessThanOrEqual(9.6)
+    }
+  })
+
+  it('go down into the dark in a well, never past its bottom', () => {
+    const b = builders()
+    buildWell(b, lines[2]!, 9, 0.75, 2.2, 0.1, sizes)
+    for (const k of ['body', 'tread', 'trim', 'rail', 'shaft'] as const) sound(b[k])
+    const ys = tops(b.tread)
+    expect(ys.at(-1)).toBe(8.75)
+    expect(Math.min(...b.body.pos.filter((_, i) => i % 3 === 1))).toBeCloseTo(6.8)
+    expect(Math.min(...b.shaft.col)).toBeCloseTo(0.1)
+    expect(Math.max(...b.shaft.col)).toBe(1)
+  })
+
+  it('let clicks through where they are cut away', () => {
+    const stairs = [{ side: 'north' as const, cells: [{ x: 12, z: 21 }] }]
+    expect(cutAway(box, 9, new Set(['north'] as const), 12, 11, 21, stairs)).toBe(true)
+    expect(cutAway(box, 9, new Set(['south'] as const), 12, 11, 21, stairs)).toBe(false)
+    expect(cutAway(box, 9, new Set(['north'] as const), 13, 11, 22, stairs)).toBe(false)
+  })
+})

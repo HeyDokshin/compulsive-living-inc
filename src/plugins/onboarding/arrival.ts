@@ -1,5 +1,5 @@
 /**
- * The ride to the island (pure, tested in tests/onboarding.test.ts): the boat's way in from the open
+ * The ride to the island (pure, tested in tests/plugins/onboarding/onboarding.test.ts): the boat's way in from the open
  * sea to the pier — a gentle S, already moving at the start, slowing to a stop alongside — and the
  * camera's shot along it, from a wide look at the island to exactly the usual view, so that handing
  * the camera back is invisible.

@@ -3,7 +3,7 @@
  * versions had several slots: those islands are never deleted silently. On start, if the island's
  * own place is empty, the most recently played old island moves into it; the rest stay listed as
  * "islands from older versions" until the player downloads, swaps in or deletes them.
- * Pure orchestration over a `SaveStorage` (tested in tests/save.test.ts).
+ * Pure orchestration over a `SaveStorage` (tested in tests/engine/save/save.test.ts).
  */
 import type { SaveMeta } from '../save/format'
 import type { SaveStorage } from '../save/storage'

@@ -1,5 +1,5 @@
 /**
- * What's been done on the expeditions (pure, tested in tests/expeditions.test.ts): the notes read,
+ * What's been done on the expeditions (pure, tested in tests/plugins/expeditions/expeditions.test.ts): the notes read,
  * the puzzles' things put right, the puzzles solved, the routes finished. Saved with the island.
  */
 

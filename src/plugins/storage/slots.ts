@@ -1,5 +1,5 @@
 import { sameFinish, type Finish } from '@sdk'
-/** Slot math for chests (pure, tested in tests/crafting.test.ts). */
+/** Slot math for chests (pure, tested in tests/engine/items/crafting.test.ts). */
 
 export type Slot = { finish?: Finish; id: string; count: number } | null
 

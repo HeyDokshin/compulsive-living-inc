@@ -4,7 +4,7 @@
 # the engine of the macOS app and Safari — and the GitHub-only walks: the one file needs nothing
 # else on the disk, a year on one island, an island of the previous release still loads; and how
 # much the game file grew, as a comment on the pull request. The game is built once and handed on.
-# Pull requests into main: also the release rule (a raised version, described in CHANGELOG.md).
+# Pull requests into main: also the release rule (the change described in changes/<name>.md).
 # By hand only: the Medium visual captures.
 name: Test
 
@@ -24,7 +24,7 @@ concurrency:
 jobs:
   release-rule:
     name: Release rule
-    # every pull request into main raises the version and describes it in CHANGELOG.md (docs/02-architecture.md §13)
+    # every pull request into main describes itself in changes/<name>.md (docs/02-architecture.md §13)
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:

@@ -1,5 +1,5 @@
 /**
- * Living Memory Archive state (pure, island-scoped, tested in tests/museum.test.ts).
+ * Living Memory Archive state (pure, island-scoped, tested in tests/plugins/museum/museum.test.ts).
  * Kept separate from the museum's `speciesId → donationDay` map so older saves load cleanly
  * without migrating or mutating the existing donation map.
  */

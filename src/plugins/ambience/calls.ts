@@ -1,4 +1,4 @@
-/** How often a voice of nature is heard now (pure, tested in tests/sky.test.ts): 0 = not at all, 1 = as its data says. */
+/** How often a voice of nature is heard now (pure, tested in tests/plugins/sky/sky.test.ts): 0 = not at all, 1 = as its data says. */
 export interface Call {
   hours: readonly [number, number]
   seasons: Partial<Record<string, number>>

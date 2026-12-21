@@ -136,7 +136,7 @@ export class SessionManager {
       this.saves.reset()
       g.interiors.reset()
       g.ui.loadNotices(null) // a new island has none; a saved one brings its own
-      g.openSpace(null)
+      g.transit.openSpace(null)
       g.ui.close()
       if (save) {
         const m = save.meta
@@ -175,7 +175,7 @@ export class SessionManager {
       })
       for (const id of g.plugins.loadedIds()) g.events.emit('plugin:loaded', { id })
       // a save made in a room: load straight into it (its owner builds it on session:started)
-      g.openSpace(g.interiors.current)
+      g.transit.openSpace(g.interiors.current)
       g.panel.sync()
       g.camera.placed = false
       if (!g.camera.follow) g.camera.center()

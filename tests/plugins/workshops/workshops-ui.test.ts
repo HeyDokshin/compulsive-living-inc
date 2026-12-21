@@ -1,0 +1,218 @@
+import { supplies } from '../../../src/plugins/workshops/supplies'
+import { test, vi, expect } from 'vitest'
+import { h, render, type FunctionComponent } from 'preact'
+import { act } from 'preact/test-utils'
+import { fakeGame, nothing } from '../../helpers/fakeApi'
+import economy from '../../../src/plugins/economy'
+import { UI_PATTERNS, locale, t, type PluginApi, type Services } from '../../../src/sdk'
+import { uiPrefs } from '../../../src/engine/ui/prefs'
+import { readFileSync } from 'node:fs'
+import JSON5 from 'json5'
+import voices from '../../../src/plugins/voices'
+import workshops from '../../../src/plugins/workshops'
+import { tradeSchema, type Album } from '../../../src/plugins/workshops/progress'
+import items from '../../../src/plugins/items'
+import crafting from '../../../src/plugins/crafting'
+import decor from '../../../src/plugins/decor'
+import '../../../src/plugins/villagers/language'
+// Minimal Preact host: actual components, state, DOM event callbacks and typewriter timers.
+class El {
+  childNodes: El[] = []
+  style = { setProperty() {} }
+  attrs: Record<string, string> = {}
+  handlers: Record<string, (e: unknown) => void> = {}
+  parentNode: El | null = null
+  namespaceURI = 'http://www.w3.org/1999/xhtml'
+  constructor(
+    public localName: string,
+    public data = '',
+    public nodeType = 1,
+  ) {}
+  get firstChild(): El | null {
+    return this.childNodes[0] ?? null
+  }
+  get nextSibling(): El | null {
+    return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null
+  }
+  insertBefore(e: El, ref: El | null) {
+    if (e === ref) return e
+    e.remove()
+    this.childNodes.splice(ref ? this.childNodes.indexOf(ref) : this.childNodes.length, 0, e)
+    e.parentNode = this
+    return e
+  }
+  appendChild(e: El) {
+    return this.insertBefore(e, null)
+  }
+  removeChild(e: El) {
+    this.childNodes.splice(this.childNodes.indexOf(e), 1)
+    e.parentNode = null
+  }
+  remove() {
+    this.parentNode?.removeChild(this)
+  }
+  setAttribute(k: string, v: string) {
+    this.attrs[k] = v
+  }
+  removeAttribute(k: string) {
+    delete this.attrs[k]
+  }
+  addEventListener(k: string, v: (e: unknown) => void) {
+    this.handlers[k] = v
+  }
+  removeEventListener(k: string) {
+    delete this.handlers[k]
+  }
+  get text(): string {
+    return this.data + this.childNodes.map((n) => n.text).join('')
+  }
+  get buttons(): El[] {
+    return this.localName === 'button' || this.attrs.role === 'button' ? [this] : this.childNodes.flatMap((n) => n.buttons)
+  }
+}
+const data = (file: string) => JSON5.parse(readFileSync('content/workshops/' + file + '.json5', 'utf8'))
+const trades = tradeSchema.array().parse(data('workshops.trades'))
+for (const lang of ['ru', 'en'] as const)
+  for (const lean of [true, false])
+    for (const b of trades)
+      test((lean ? 'minimum ' : 'full ') + lang + ' ' + b.id + ' from lesson to exhibition', async () => {
+        vi.useFakeTimers()
+        const g = fakeGame(),
+          notes: { wave: string }[] = []
+        const windows: Record<string, FunctionComponent> = {}
+        const root = new El('div') as El & HTMLElement
+        const old = uiPrefs.instantText.value
+        try {
+          vi.stubGlobal('document', nothing)
+          vi.stubGlobal('window', globalThis)
+          Object.assign(g.api.ui as object, {
+            window: (w: { id: string; component: FunctionComponent }) => (windows[w.id] = w.component),
+            hasWindow: (id: string) => !!windows[id],
+            itemIcon: () => '',
+          })
+          g.api.options = { get: () => 'speech' }
+          g.api.audio = {
+            ready: true,
+            get time() {
+              return Date.now() / 1000
+            },
+            play: () => {},
+            note: (n: { wave: string }) => notes.push(n),
+          }
+          g.load(voices)
+          g.load(items)
+          g.load(decor)
+          g.load(crafting)
+          g.load(economy)
+          let saved!: { save: () => Album; load: (a: Album) => void }
+          g.api.save = {
+            register: (s: typeof saved) => {
+              saved = s
+            },
+          }
+          g.load(workshops)
+          for (const name of ['decor.pieces', 'crafting.recipes', 'workshops.trades'])
+            for (const entry of data(name)) g.registry(name.replace('.', ':')).register(entry, 'workshops')
+          const { bells } = (g.services as unknown as Services)['economy:wallet']
+          expect(bells.value).toBe(0)
+          const actor = g.player(20),
+            inv = (g.services as unknown as Services)['items:inventory']
+          for (const tool of ['shovel', 'axe', 'net', 'fishing_rod', 'watering_can', 'big_shovel', 'slingshot']) {
+            g.items({ id: 'kit:' + tool })
+            inv.give(actor, 'kit:' + tool, 1, { quiet: true })
+          }
+          const plan = supplies(g.api as unknown as PluginApi, b, saved.save())
+          expect([...plan.missing.values()].reduce((x, y) => x + y, 0)).toBe(b.id === 'workshops:grove' ? 23 : b.id === 'workshops:loom' ? 15 : 12)
+          for (const [id, tag] of [
+            ['core:stick', ''],
+            ['core:wood', ''],
+            ['core:shell', ''],
+            ['core:stone', ''],
+            ['core:apple', 'core:fruits'],
+            ['garden:rose_red', 'garden:flowers'],
+          ] as const) {
+            g.items({ id, tags: tag ? [tag] : [], stack: 50 })
+            const n = lean ? (plan.missing.get(tag ? '#' + tag : id) ?? 0) : 20
+            if (n) inv.give(actor, id, n, { quiet: true })
+          }
+          vi.stubGlobal('document', {
+            createElementNS: (_: unknown, n: string) => new El(n),
+            createElement: (n: string) => new El(n),
+            createTextNode: (v: string) => new El('#text', String(v), 3),
+          })
+          locale.value = lang
+          uiPrefs.instantText.value = false
+          const click = async (q: string | RegExp | El) => {
+            const el = q instanceof El ? q : root.buttons.find((e) => (typeof q === 'string' ? e.text === q : q.test(e.text)))
+            if (!el || (el.attrs.disabled !== null && el.attrs.disabled !== undefined)) throw Error('Cannot click ' + q + ' in ' + root.text)
+            await act(() => el.handlers.click!.call(el, { type: 'click', currentTarget: el, target: el }))
+          }
+          const slots = () => root.buttons.filter((e) => e.attrs.role === 'button')
+          await act(() => render(h(windows['workshops:studio']!, {}), root))
+          await click(t(b.name))
+          await act(() => {
+            vi.advanceTimersByTime(8000)
+          })
+          expect(root.text).toContain(t(b.intro))
+          expect(notes.some((n) => n.wave === 'sawtooth')).toBe(true)
+          uiPrefs.instantText.value = true
+
+          for (const [i, id] of b.recipes.entries()) {
+            if (b.lessons.some((lesson) => lesson.after === i)) await click(/Начать урок|Start lesson/)
+            await click(slots()[saved.save().shelf.length + i]!)
+            if (lang === 'en') expect(root.text).not.toMatch(/[а-яё]/i)
+            const count = lean ? (plan.batches.get(id) ?? 1) : ['workshops:linen', 'workshops:glass', 'workshops:clay'].includes(id) ? 4 : 1
+            for (let j = 0; j < count; j++) await click(t('Смастерить'))
+            expect(saved.save().works[id]?.item).toBe(id + '_default')
+          }
+          const exhibit = async () => {
+            await click(/^Выставки|^Exhibitions/)
+            for (let i = 0; i < 3; i++) await click(/^Открыть выставку|^Open museum display/)
+            expect(Object.keys(saved.save().displays)).toHaveLength(3)
+          }
+          if (lean) {
+            await click(/^Заказы|^Orders/)
+            await click(/^Показать работу|^Submit work/)
+            expect(bells.value).toBe(120)
+          } else await exhibit()
+          for (const o of b.orders.slice(1)) {
+            await click(/^Отделка|^Finish$/)
+            const index = actor.inventory!.slots.filter(Boolean).findIndex((s) => s?.id === o.recipe + '_default')
+            await click(slots()[saved.save().shelf.length + index]!)
+            if (o.quality === 'patterned') await click(/^(Узор|Patterned)$/)
+            if (o.quality === 'whimsical') await click(/^(Сияние|Whimsical)$/)
+            if (o.quality === 'mythical') await click(/^(Перелив|Mythical)$/)
+            if (o.pattern) await click(root.buttons.slice(-UI_PATTERNS.length - 2)[UI_PATTERNS.indexOf(o.pattern)]!)
+            if (o.color) await click(root.buttons.find((e) => e.attrs.title === o.color)!)
+            await click(/^Нанести|^Apply/)
+          }
+          await click(/^Заказы|^Orders/)
+          for (let i = lean ? 1 : 0; i < 4; i++) await click(/^Показать работу|^Submit work/)
+          expect(saved.save().orders).toHaveLength(4)
+          if (lean) await exhibit()
+          expect(bells.value).toBe(b.id === 'workshops:loom' ? 1210 : 1240)
+          expect(g.drops()).toHaveLength(0)
+          if (!lean && b.id === 'workshops:kiln') expect(saved.save().shelf.length).toBeGreaterThan(0)
+          await act(() => render(null, root))
+          const snapshot = JSON.parse(JSON.stringify(saved.save()))
+          saved.load(snapshot)
+          const first = saved.save().shelf[0]
+          if (first) {
+            inv.take(actor, 0, 1)
+            const before = inv.count(actor, first.id)
+            await act(() => render(h(windows['workshops:studio']!, {}), root))
+            await click(slots()[0]!)
+            expect(inv.count(actor, first.id)).toBe(before + first.count)
+            expect(saved.save().shelf).toEqual(snapshot.shelf.slice(1))
+            await act(() => render(null, root))
+          }
+          await act(() => render(h(windows['workshops:gallery']!, {}), root))
+          expect(slots()).toHaveLength(10)
+        } finally {
+          render(null, root)
+          locale.value = 'ru'
+          uiPrefs.instantText.value = old
+          vi.unstubAllGlobals()
+          vi.useRealTimers()
+        }
+      })

@@ -2,7 +2,7 @@
  * The game as an app installed from its page (GitHub Pages): a web app manifest, icons drawn here
  * (no image files to keep in the repository) and a service worker that keeps a copy of the game
  * for playing without a network. Emitted next to dist/index.html by the build; the one-file game
- * opened from disk doesn't use them. Pure parts are tested in tests/pwa.test.ts.
+ * opened from disk doesn't use them. Pure parts are tested in tests/engine/session/pwa.test.ts.
  */
 import { deflateSync } from 'node:zlib'
 import type { Plugin } from 'vite'

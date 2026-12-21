@@ -1,0 +1,35 @@
+import { z } from 'zod'
+
+export const cameraConfig = z
+  .object({
+    /** Vertical field of view (degrees) of the telephoto (miniature) perspective. */
+    fov: z.number().min(12).max(40).default(22).meta({ label: 'FOV°', step: 1 }),
+    pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
+    /** Tilted up all the way, the camera looks this little down (the sky shows), and the focus sinks this far down the picture (halves of it). */
+    minPitch: z.number().min(2).max(60).default(6).meta({ label: 'lowest pitch°', step: 0.5 }),
+    skyLift: z.number().min(0).max(0.9).default(0.5).meta({ label: 'sky lift', step: 0.05 }),
+    /** Tilting: degrees a second with keys or the stick, degrees a pixel dragging with the right button; how quickly it follows. */
+    tiltSpeed: z.number().min(5).max(180).default(50).meta({ label: 'tilt speed', step: 5 }),
+    tiltDrag: z.number().min(0.02).max(1).default(0.2).meta({ label: 'tilt drag', step: 0.02 }),
+    /** …and degrees a pixel with two fingers on a touch screen. */
+    touchTilt: z.number().min(0.02).max(1).default(0.22).meta({ label: 'touch tilt', step: 0.02 }),
+    tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
+    /** Looking up, the camera keeps this far (blocks) above the ground. */
+    clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
+    /** Strength of camera shakes (bites, thuds); 0 turns them off. */
+    shake: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+    viewSize: z.number().min(4).max(200).default(24).meta({ label: 'view size (blocks)', step: 1 }),
+    zoom: z.number().min(0.1).max(8).default(4.6).meta({ step: 0.05 }),
+    minZoom: z.number().min(0.05).max(10).default(1.8).meta({ step: 0.05 }),
+    maxZoom: z.number().min(0.1).max(10).default(5.8).meta({ step: 0.05 }),
+    zoomSpeed: z.number().min(0).max(0.01).default(0.0015).meta({ step: 0.0001 }),
+    zoomSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'zoom smoothing', step: 0.5 }),
+    rotateSmoothing: z.number().min(1).max(40).default(12).meta({ step: 0.5 }),
+    panSpeed: z.number().min(0).max(80).default(12).meta({ step: 0.5 }),
+    followSmoothing: z.number().min(0.5).max(30).default(5).meta({ label: 'follow smoothing', step: 0.5 }),
+    /** Seconds of movement the camera looks ahead of a followed entity. */
+    lookAhead: z.number().min(0).max(2).default(0.35).meta({ label: 'look ahead (s)', step: 0.05 }),
+    /** Lift the focus point (blocks) so the followed character sits slightly below screen center. */
+    focusHeight: z.number().min(-3).max(5).default(0.6).meta({ label: 'focus height', step: 0.1 }),
+  })
+  .prefault({})

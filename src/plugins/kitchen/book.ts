@@ -1,5 +1,5 @@
 /**
- * The kitchen's bookkeeping (pure, tested in tests/kitchen.test.ts): which errands are open, what a
+ * The kitchen's bookkeeping (pure, tested in tests/plugins/kitchen/kitchen.test.ts): which errands are open, what a
  * tasting takes from the pockets, what is left of a season's orders, which recipe is learned next.
  */
 import { have, matches, type HasTag, type Ingredient, type Season } from '@sdk'

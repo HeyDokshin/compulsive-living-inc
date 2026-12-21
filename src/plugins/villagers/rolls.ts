@@ -1,5 +1,5 @@
 /**
- * The day's lucky rolls of a conversation (pure, tested in tests/villager-rolls.test.ts): a neighbour may
+ * The day's lucky rolls of a conversation (pure, tested in tests/plugins/villagers/villager-rolls.test.ts): a neighbour may
  * give a thing, and — rolled apart from that — tell a recipe. A roll belongs to the island, the neighbour
  * and the date, so talking again, loading the island or coming back to a date never rolls anew; what was
  * given is kept apart (`time.claim`), so it is given once.

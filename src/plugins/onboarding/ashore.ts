@@ -1,5 +1,5 @@
 /**
- * Getting out of Ося's boat and working her oars (pure, tested in tests/onboarding.test.ts): the newcomer
+ * Getting out of Ося's boat and working her oars (pure, tested in tests/plugins/onboarding/onboarding.test.ts): the newcomer
  * gets up from the seat, walks to the foredeck and steps over onto the pier; an oar lies in its rowlock
  * and swings with the hand on its grip.
  */

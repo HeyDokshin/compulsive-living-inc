@@ -72,6 +72,7 @@ export default defineConfig(({ command }) => ({
     alias: {
       '@sdk': resolve(root, 'src/sdk/index.ts'),
       '@engine': resolve(root, 'src/engine'),
+      '@shared': resolve(root, 'src/shared'),
     },
   },
   build: {

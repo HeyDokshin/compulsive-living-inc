@@ -1,4 +1,4 @@
-/** Villagers' minds, the pure parts (tested in tests/villagers.test.ts): lines, friendship, routine. */
+/** Villagers' minds, the pure parts (tested in tests/plugins/villagers/villagers.test.ts): lines, friendship, routine. */
 
 export interface LineDef {
   id: string

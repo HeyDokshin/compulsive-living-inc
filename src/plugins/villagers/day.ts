@@ -1,5 +1,5 @@
 /**
- * A villager's day (pure, tested in tests/villagers.test.ts): the mood they wake up in, what they put
+ * A villager's day (pure, tested in tests/plugins/villagers/villagers.test.ts): the mood they wake up in, what they put
  * on, the question they have and what they would ask for. All of it follows from the island, the date
  * and their character, so the same day is the same after a reload or a trip back in time. None of it
  * opens or closes anything: it only colors what they say and how they look.

@@ -1,6 +1,6 @@
 /**
  * Where a roof sheds its water: fixed points round a building, just off its walls, the same every time
- * (a drop falls into its own spot). Pure, tested in tests/weather-eaves.test.ts.
+ * (a drop falls into its own spot). Pure, tested in tests/plugins/weather/weather-eaves.test.ts.
  */
 
 /**

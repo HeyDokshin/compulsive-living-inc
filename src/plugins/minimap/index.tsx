@@ -444,6 +444,7 @@ export default definePlugin({
   id: 'minimap',
   version: '0.2.0',
   description: 'Круглая мини-карта и карта острова с туманом',
+  optionalDependsOn: ['terrain'],
 
   setup(api) {
     const cfg = api.config.define(Config)

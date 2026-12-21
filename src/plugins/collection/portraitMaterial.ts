@@ -1,4 +1,6 @@
-import { fishGait, fishStroke, scaleSheen, type PluginApi } from '@sdk'
+import type { PluginApi } from '@sdk'
+import { fishGait, fishStroke } from '@shared/fishStroke'
+import { scaleSheen } from '@shared/scaleSheen'
 
 export function portraitMaterial(api: PluginApi, id: string) {
   const T = api.render.three

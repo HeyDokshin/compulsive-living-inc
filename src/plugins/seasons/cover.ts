@@ -1,4 +1,4 @@
-/** The season's cover on a day (pure, tested in tests/seasons.test.ts): monthly values blended day by day. */
+/** The season's cover on a day (pure, tested in tests/plugins/seasons/seasons.test.ts): monthly values blended day by day. */
 
 /**
  * A value per month (0 = January … 11 = December) is the value in the middle of that month; days in

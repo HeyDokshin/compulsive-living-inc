@@ -1,4 +1,6 @@
-import { fishGait as gait, fishStroke, scaleSheen, type PluginApi } from '@sdk'
+import type { PluginApi } from '@sdk'
+import { fishGait as gait, fishStroke } from '@shared/fishStroke'
+import { scaleSheen } from '@shared/scaleSheen'
 export { gait }
 type Three = PluginApi['render']['three']
 type Mesh = InstanceType<Three['Mesh']>

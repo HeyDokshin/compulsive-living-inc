@@ -18,7 +18,7 @@
     "checkJs": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "paths": { "@sdk": ["./src/sdk/index.ts"], "@engine/*": ["./src/engine/*"] }
+    "paths": { "@sdk": ["./src/sdk/index.ts"], "@engine/*": ["./src/engine/*"], "@shared/*": ["./src/shared/*"] }
   },
   "include": ["src", "tests", "mods", "vite.config.ts"]
 }

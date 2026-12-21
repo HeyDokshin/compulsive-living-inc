@@ -1,4 +1,5 @@
-# Every push to main: check, build the one-file game, publish it to play in the browser
+# Every push to main: turn the files of changes/ into the next version (a commit of its own on main),
+# then, from that commit: check, build the one-file game, publish it to play in the browser
 # (branch gh-pages → GitHub Pages), build the macOS app, and put both on the release of this version.
 name: Publish
 
@@ -15,11 +16,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  web:
-    name: Check and build
+  version:
+    name: Version
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.assemble.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Raise the version from changes/*.md
+        id: assemble
+        run: |
+          # what pull requests wrote into changes/ becomes the next version and its section of CHANGELOG.md
+          # (tools/release.mjs, docs/02-architecture.md §13). Another merge may land meanwhile: start over from it.
+          for attempt in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            version=$(node tools/release.mjs assemble)
+            if [ -z "$version" ]; then break; fi
+            git add -A
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "release: v$version"
+            if git push -q origin HEAD:main; then break; fi
+            if [ "$attempt" = 3 ]; then echo "::error::could not push the release commit to main"; exit 1; fi
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Version: ${version:-as in package.json} at $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: Check and build
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      BUILT_SHA: ${{ needs.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -46,15 +81,17 @@ jobs:
           cd site
           git init -q -b gh-pages
           git add -A
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Play: ${GITHUB_SHA::7}"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Play: ${BUILT_SHA::7}"
           git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
 
   mac:
     name: macOS app
-    needs: web
+    needs: [version, web]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -92,10 +129,14 @@ jobs:
 
   release:
     name: Release
-    needs: [web, mac]
+    needs: [version, web, mac]
     runs-on: ubuntu-latest
+    env:
+      BUILT_SHA: ${{ needs.version.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.version.outputs.sha }}
       - uses: actions/download-artifact@v8
         with:
           name: web
@@ -118,7 +159,7 @@ jobs:
           - **macOS:** CompulsiveLiving-$version-macOS.zip — распакуйте и откройте (в первый раз: правый клик → Открыть; программа подписана без аккаунта разработчика).
           - **Любая система:** CompulsiveLiving-$version.html — весь остров в одном файле, открывается двойным щелчком.
 
-          Собрано из ${GITHUB_SHA::7}."
+          Собрано из ${BUILT_SHA::7}."
           # what changed: this version's section of CHANGELOG.md
           changes=$(awk -v h="## $version" '$0 == h {on = 1; next} /^## / {on = 0} on' CHANGELOG.md)
           [ -n "${changes//[[:space:]]/}" ] && notes="$notes
@@ -128,13 +169,13 @@ jobs:
           # (docs/02-architecture.md §13); re-running the same commit is fine
           # on a tag that does not exist yet gh prints the error body to stdout: drop it
           at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null) || at=""
-          if [ -n "$at" ] && [ "$at" != "$GITHUB_SHA" ]; then
-            echo "::error::$tag is already released from ${at::7}; raise the version in package.json and CHANGELOG.md"
+          if [ -n "$at" ] && [ "$at" != "$BUILT_SHA" ]; then
+            echo "::error::$tag is already released from ${at::7}; describe the change in changes/<name>.md"
             exit 1
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --clobber
             gh release edit "$tag" --notes "$notes"
           else
-            gh release create "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --title "Compulsive Living $version" --notes "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" "CompulsiveLiving-$version.html" "CompulsiveLiving-$version-macOS.zip" --title "Compulsive Living $version" --notes "$notes" --target "$BUILT_SHA"
           fi

@@ -1,4 +1,4 @@
-/** What the sky has in store (pure, tested in tests/sky.test.ts): the same island and date, the same sky. */
+/** What the sky has in store (pure, tested in tests/plugins/sky/sky.test.ts): the same island and date, the same sky. */
 
 /** A yearly shower of shooting stars: nights `from` … `to` ([month 1–12, day], may pass the new year). */
 export interface Shower {

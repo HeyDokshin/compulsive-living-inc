@@ -1,5 +1,5 @@
 /**
- * What the maps are drawn from (pure, tested in tests/minimap.test.ts): a place read off its world
+ * What the maps are drawn from (pure, tested in tests/plugins/minimap/minimap.test.ts): a place read off its world
  * cell by cell, the fog over what hasn't been walked, and where names fit. Both the round map and the
  * full one use the same data, so they can't disagree.
  */

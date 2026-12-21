@@ -1,4 +1,4 @@
-/** What a pier is put together from (pure, tested in tests/piers.test.ts), and the piers of older islands, built of plank blocks. */
+/** What a pier is put together from (pure, tested in tests/plugins/piers/piers.test.ts), and the piers of older islands, built of plank blocks. */
 
 export interface Cell {
   x: number

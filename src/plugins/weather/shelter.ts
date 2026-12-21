@@ -1,7 +1,7 @@
 /**
  * Where crowns keep the rain off the ground and the sun off the damp: one byte per island column
  * (x + z · sizeX, 0 = open … 255 = right under a crown), drawn by the ground (`render.setShelter`).
- * Pure, tested in tests/weather-shelter.test.ts.
+ * Pure, tested in tests/plugins/weather/weather-shelter.test.ts.
  */
 
 /** A crown at world (x, z) reaching `reach` blocks from its trunk: full under the trunk, fading outwards; the deeper shelter stays. */

@@ -1,5 +1,5 @@
 /**
- * Where a trail goes (pure, tested in tests/projects.test.ts): cells side by side on the chosen ground of
+ * Where a trail goes (pure, tested in tests/plugins/projects/projects.test.ts): cells side by side on the chosen ground of
  * one beach, level all the way. The same island always gives the same trail; with little beach it is short.
  */
 import type { Cell } from './logic'

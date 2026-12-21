@@ -1,5 +1,5 @@
 /**
- * Places on the island for stories (pure, tested in tests/lighthouse.test.ts): the lighthouse's
+ * Places on the island for stories (pure, tested in tests/plugins/lighthouse/lighthouse.test.ts): the lighthouse's
  * cape, a beach, a river mouth, the top of a hill… found in any generated island from its land,
  * water, trees and flowers. Every kind scores the cells it likes; picks keep apart from each other.
  */

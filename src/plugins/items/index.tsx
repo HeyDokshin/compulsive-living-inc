@@ -150,6 +150,7 @@ export default definePlugin({
   id: 'items',
   version: '0.1.1',
   description: 'Предметы: карманы, предметы на земле, подбор, в руках',
+  optionalDependsOn: ['onboarding'],
 
   setup(api) {
     const cfg = api.config.define(Config)

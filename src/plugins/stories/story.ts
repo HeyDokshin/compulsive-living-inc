@@ -1,5 +1,5 @@
 /**
- * Neighbours' stories, the pure part (tested in tests/stories.test.ts): an arc is three chapters, a
+ * Neighbours' stories, the pure part (tested in tests/plugins/stories/stories.test.ts): an arc is three chapters, a
  * chapter is a talk with a choice, one thing to do (in any of a few ways) and the talk that closes
  * it. Nothing here knows about the world, the screen or the date. What was answered is kept and
  * never closes anything: the next step is there whatever was said, and whenever one comes back.

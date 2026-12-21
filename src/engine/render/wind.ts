@@ -3,7 +3,7 @@
  * grass, fur, the water and the rain — each answers a little later than the one above it. One
  * function for the shaders and, line for line, for the CPU (as puddles.ts does for puddles).
  *
- * Pure: no three.js, no allocations, tested in tests/wind.test.ts.
+ * Pure: no three.js, no allocations, tested in tests/engine/render/wind.test.ts.
  */
 
 /** Where the wind blows to (x, z; unit length). */

@@ -1,5 +1,5 @@
 /**
- * An expedition's islet, laid out from its shape and seed (pure, tested in tests/expeditions.test.ts).
+ * An expedition's islet, laid out from its shape and seed (pure, tested in tests/plugins/expeditions/expeditions.test.ts).
  * Nothing of it is saved: the same place comes out the same on every visit. Cells are local
  * (0…w-1, 0…d-1); the plugin builds blocks from them and puts the place's things on the spots.
  *

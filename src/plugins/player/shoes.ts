@@ -1,4 +1,4 @@
-/** How wet the shoes are (pure, tested in tests/footprints.test.ts). */
+/** How wet the shoes are (pure, tested in tests/plugins/player/footprints.test.ts). */
 
 /** Standing water deeper than this wets the shoes. */
 const SOAKS = 0.4

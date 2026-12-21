@@ -3,7 +3,7 @@
 // one — x, height, z. Then degrees round and size. A wall's things go out of sight with it when it is cut low, but for
 // what `stays` (it only stands by it). lamp: gives light. flat: lies on the floor. level: the shop's
 // level from which it is there (1 if not said); what stands in the way (`props` in layout.ts) is there from the first. The counters
-// and the island hold goods alone (layout.ts): nothing else stands on them — tests/shop.test.ts checks.
+// and the island hold goods alone (layout.ts): nothing else stands on them — tests/plugins/shop/shop.test.ts checks.
 {
   entries: [
     // the counters along the walls: a cell each, with what is kept under them
