@@ -263,6 +263,11 @@ export interface PluginApi {
     shake(amplitude: number, seconds: number): void
     /** Smoothly zoom the camera (clamped to the configured range). */
     setZoom(zoom: number): void
+    /**
+     * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
+     * after its file loads. Unknown ids are skipped.
+     */
+    preload(ids: readonly string[]): Promise<void>
     /** Give an entity a model or change it (adds the component properly so it gets drawn, rebuilds the view). */
     setModel(entity: Entity, model: NonNullable<Entity['model']>): void
     /** Rebuild an entity's 3D view after changing its `model` (e.g. recolored clothes, another rig). */

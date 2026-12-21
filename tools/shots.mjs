@@ -249,11 +249,10 @@ try {
       }
 
       let house = { ...player }
-      for (const e of g.entities.world.with('blocker', 'transform')) {
-        if ((e.blocker.w ?? 1) >= 4 && (e.blocker.d ?? 1) >= 4) {
-          house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
-          break
-        }
+      // the player's own house (the neighbours' homes are as big now)
+      for (const e of g.entities.world.with('home', 'transform')) {
+        house = { x: e.transform.x, y: e.transform.y, z: e.transform.z + 2.5 }
+        break
       }
 
       // A stage for low close-ups: level open lawn, so no terrace stands between the camera and who is on it
@@ -693,6 +692,20 @@ try {
       // (wall pieces show their face to −z: turned round to the camera)
       'decor-wall': decor(['painting', 'wall_clock', 'wall_shelf', 'fish_trophy', 'butterfly_frame', 'wreath'], { per: 3, rotY: Math.PI + 0.8, lift: 0.5 }),
     }
+    // things of the other sets, in plain voxels like the goods
+    const things = (pack, ids) => ({ refs: ids.map((id) => `${pack}:${id}`), step: 1.5, zoom: 5.2, month: 6 })
+    goods['things-kitchen'] = things('kitchen', ['bowl', 'plate', 'cup', 'pie', 'jar', 'bread'])
+    goods['things-farm'] = things('farm', ['mound', 'sprout', 'young', 'plant_carrot', 'plant_tomato', 'plant_corn'])
+    goods['things-festivals'] = things('festivals', ['paper_lantern', 'snow_globe', 'flower_tub', 'garland', 'bulb_crate', 'lights_lantern'])
+    goods['things-tools'] = {
+      ...things('core', ['shovel', 'axe', 'net', 'fishing_rod', 'watering_can']),
+      refs: ['core:shovel', 'core:axe', 'core:net', 'core:fishing_rod', 'core:watering_can', 'balloons:slingshot', 'ladder:portable'],
+      per: 4,
+    }
+    // insects close up: thin legs and feelers, wings with an edge and veins
+    goods['bugs-wings'] = { ...things('collection', ['swallowtail', 'peacock_eye', 'bumblebee', 'dragonfly', 'moth', 'red_admiral']), step: 1.1, zoom: 11 }
+    goods['bugs-legs'] = { ...things('collection', ['stag_beetle', 'ladybug', 'grasshopper', 'mantis', 'ant', 'snail']), step: 1.1, zoom: 11 }
+    goods['things-stories'] = things('stories', ['hammock', 'tea_table', 'work_bench', 'reading_nook', 'night_lantern', 'post_table'])
     for (const [name, set] of Object.entries(goods)) {
       if (!want(name)) continue
       const per = set.per ?? (set.refs.length > 6 ? 4 : 3)
@@ -821,6 +834,15 @@ try {
     await settle(400)
   }
 
+  // the meadow's two kinds of grass, switched while the game runs (meadow config `grass`)
+  for (const kind of ['soft', 'voxel']) {
+    const name = `grass-${kind}`
+    if (!want(name)) continue
+    await page.evaluate((kind) => globalThis.game.config.set('meadow', 'grass', kind), kind)
+    await snap(name, { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
+    await page.evaluate(() => globalThis.game.config.set('meadow', 'grass', 'soft'))
+  }
+
   if (want('07-player-tool-closeup')) {
     console.log('[shots] capturing 07-player-tool-closeup')
     await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
@@ -841,6 +863,33 @@ try {
     await settle(800)
     await recordShot('07-player-tool-closeup', { scene: 'player-tool-closeup', hour: '15:30', month: 5, weather: 'clear', zoom: 8.5, hud: false })
     await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
+  }
+
+  // every tool of the starting kit in the fist, close up
+  for (const [slot, tool] of ['shovel', 'axe', 'net', 'rod', 'can', 'big-shovel', 'slingshot'].entries()) {
+    const name = `tool-in-hand-${tool}`
+    if (!want(name)) continue
+    console.log(`[shots] capturing ${name}`)
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await page.evaluate((slot) => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl?.inventory) pl.inventory.equipped = slot
+      const t = pl.transform
+      t.rotY = 0.25
+      const cam = g.renderer.iso
+      cam.shot.target.set(t.x, t.y + 0.65, t.z)
+      Object.assign(cam.shot, { yaw: 10, pitch: 16, zoom: 8.5, clip: 200 })
+      cam.cut(true, 0.05)
+    }, slot)
+    await settle(800)
+    await recordShot(name, { scene: 'tool-in-hand', hour: '15:30', month: 5, weather: 'clear', zoom: 8.5, hud: false })
+    await page.evaluate(() => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl?.inventory) pl.inventory.equipped = null
+      g.renderer.iso.cut(false, 0.05)
+    })
   }
 
   if (want('08-villagers-closeup')) {
@@ -1061,6 +1110,75 @@ try {
   }
 
   // Тоша's shop: the whole room, then as it is played (default zoom, HUD), then grown to its last level
+  // the mentors at their tools: mid-cycle, and stopped for a talk with the head turned to the hero
+  for (const trade of ['kiln', 'loom', 'grove']) {
+    if (!want(`craft-${trade}`)) continue
+    console.log(`[shots] capturing craft-${trade}`)
+    const room = `workshops:${trade}`
+    await cmd('weather clear')
+    await cmd('time 16:00')
+    const stand = (near, yaw, pitch = 0) =>
+      page.evaluate(
+        ({ room, near, yaw, pitch }) => {
+          const g = globalThis.game
+          const a = g.interiors.area(room)
+          const actor = [...g.entities.world.with('player', 'transform')][0]
+          const p = actor.transform
+          Object.assign(p, near ? { x: a.x + 10.6, z: a.z + 7.6, rotY: Math.PI } : { x: a.x + 8.5, z: a.z + 13.5, rotY: Math.PI })
+          g.ui.cinema.value = true
+          const cam = g.renderer.iso
+          cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
+          cam.shot.target.set(a.x + 9.8, p.y + 0.55, a.z + 5.2)
+          cam.shot.yaw = yaw
+          cam.shot.pitch = pitch || g.engineConfig.camera.pitch
+          cam.shot.zoom = pitch ? 11 : 7
+          cam.shot.clip = 200
+          cam.cut(true, 0.05)
+        },
+        { room, near, yaw, pitch },
+      )
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      void g.changePlace([...g.entities.world.with('player', 'transform')][0], room, { x: a.x + 8.5, y: 8, z: a.z + 13.5, rotY: Math.PI })
+    }, room)
+    await settle(1200, room)
+    await page.evaluate(() => globalThis.game.ui.close())
+    // the whole room from the way in: is it this workshop and no other, with nobody named?
+    await page.evaluate((room) => {
+      const g = globalThis.game
+      const a = g.interiors.area(room)
+      const p = [...g.entities.world.with('player', 'transform')][0].transform
+      g.ui.cinema.value = true
+      const cam = g.renderer.iso
+      cam.target.set(p.x, p.y + g.engineConfig.camera.focusHeight, p.z)
+      cam.shot.target.set(a.x + 8, p.y + 1, a.z + 6.5)
+      cam.shot.yaw = 45
+      cam.shot.pitch = g.engineConfig.camera.pitch
+      cam.shot.zoom = 2.3
+      cam.shot.clip = 200
+      cam.cut(true, 0.05)
+    }, room)
+    await settle(2200, room)
+    await recordShot(`craft-${trade}-room`, { scene: room, hour: '16:00', zoom: 2.3, hud: false })
+    await stand(false, 45)
+    await settle(2600, room)
+    await recordShot(`craft-${trade}`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await settle(1700, room)
+    await recordShot(`craft-${trade}-later`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    // level with the work, from the side: do the paws rest on it?
+    await stand(false, 0, 14)
+    await settle(1500, room)
+    await recordShot(`craft-${trade}-side`, { scene: room, hour: '16:00', zoom: 11, hud: false })
+    await stand(true, 45)
+    await settle(2600, room)
+    await recordShot(`craft-${trade}-talk`, { scene: room, hour: '16:00', zoom: 7, hud: false })
+    await page.evaluate(() => {
+      const g = globalThis.game
+      void g.changePlace([...g.entities.world.with('player', 'transform')][0], null)
+    })
+    await settle(1200)
+  }
   if (want('11-interior-shop')) {
     console.log('[shots] capturing 11-interior-shop')
     const meta = { scene: 'shop:room', hour: '15:30', month: 5, weather: 'clear' }

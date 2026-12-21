@@ -564,15 +564,16 @@ models.append(model('collection:squid', squid(), {'b': '#f0c8c0', 'w': '#fbe8e4'
 rigs = []
 
 
-def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None):
+def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None, plain=False):
     """wings: a set of palette chars that make the wings — then also emit body/wing parts and a rig
     so the bugs plugin can flap them (hinge along the body line z = 0).
-    scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (tools/models/insects.py)."""
+    scale / rounding / gloss: a finer grid, its own rounding and shine per palette char (tools/models/insects.py).
+    plain: plain voxel faces, nothing rounded off."""
     mid = name if ':' in name else f'collection:{name}'
     missing = set(g.v.values()) - set(pal)
     if missing:
         raise ValueError(f'{mid}: no colour for {sorted(missing)}')
-    extra = {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
+    extra = {'style': 'blocks'} if plain else {'round': rounding or {'subdiv': 1, 'smooth': 2, 'iso': 0.44}}
     extra['gloss'] = {k: (0.55 if k in ('g', 'c', 'e', 'y', 'G', 'V') else 0.36) for k in pal}
     extra['gloss'].update(gloss or {})
     models.append({**model(mid, g, pal, scale), **extra})
@@ -606,7 +607,11 @@ def add_bug(name, g, pal, wings=None, scale=0.0625, rounding=None, gloss=None):
 # the insects of the collection: every family has its builder in insects.py; UPPERCASE palette characters are wings
 for name, grid, pal, options in insects.ROSTER:
     wings = options.pop('wings', {k for k in pal if k.isupper()})
-    add_bug(name, grid, pal, wings=wings, scale=insects.FINE, rounding=insects.CRISP, **options)
+    gloss = options.pop('gloss', None) or {}
+    grid, pal, wings = insects.fine(grid, pal, wings or set())
+    # (a glint shines like the eye it sits in)
+    gloss = {**gloss, **{k: 0.85 for k, c in pal.items() if c == insects.GLINT}}
+    add_bug(name, grid, pal, wings=wings, scale=insects.FINE / 2, gloss=gloss, plain=True, **options)
 
 BONE = {'a': '#ece2c8', 'd': '#c8b896', 'c': '#fff8e6', 'e': '#8a7a62'}
 STONE = {'a': '#b8b2a8', 'd': '#8f8a82', 'c': '#d8d2c8', 'e': '#5a5650'}

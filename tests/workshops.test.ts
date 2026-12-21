@@ -48,7 +48,20 @@ it('registers 30 distinct giftable pieces, models, translated lessons and recipe
   const models = ModelDefSchema.array().parse(data('models'))
   const objects = models.filter((m) => trades.some((b) => b.recipes.includes(m.id)))
   expect(new Set(objects.map((m) => JSON.stringify(m.layers))).size).toBe(30)
-  for (const b of trades) expect(models.find((m) => m.id === b.mentor)?.layers).toBeDefined()
+  // a mentor and their tool are rigs, every part of them a drawn model
+  const rigs = JSON5.parse(readFileSync('content/workshops/rigs.json5', 'utf8')) as Array<{ id: string; round?: object; parts: Array<{ model: string }> }>
+  // the mentors are soft figures like the islanders: round, with a coat
+  for (const b of trades) {
+    const rig = rigs.find((r) => r.id === b.mentor)!
+    expect(rig.round, b.mentor).toBeDefined()
+    for (const part of rig.parts) expect(models.find((m) => m.id === part.model)?.fur?.keys.f, part.model).toBeGreaterThan(0)
+  }
+  for (const b of trades)
+    for (const id of [b.mentor, b.tool]) {
+      const parts = rigs.find((r) => r.id === id)?.parts
+      expect(parts?.length, id).toBeGreaterThan(1)
+      for (const part of parts!) expect(models.find((m) => m.id === part.model)?.layers, part.model).toBeDefined()
+    }
   for (const o of data('wardrobe.options')) expect(models.find((m) => m.id === o.parts.top)?.sdf).toBeDefined()
   for (const m of models) if (m.layers) expect(parseLayers(m.layers!, m.palette).voxels.some(Boolean)).toBe(true)
   expect(trades).toHaveLength(3)

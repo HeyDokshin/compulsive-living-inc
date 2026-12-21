@@ -11,6 +11,7 @@ import {
   sameFinish,
   type Finish,
   t,
+  regrow,
   definePlugin,
   signal,
   ui,
@@ -114,7 +115,7 @@ const Config = z.object({
   floorY: z.number().int().min(2).max(24).default(8).meta({ label: 'floor y', step: 1 }),
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
   /** House footprint (cells) — matches the models (32 voxels at 1/8). */
-  size: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
+  size: z.number().int().min(2).max(8).default(5).meta({ step: 1 }),
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   clearance: z.number().int().min(0).max(8).default(2).meta({ step: 1 }),
   /** Starting finishes. */
@@ -701,6 +702,17 @@ export default definePlugin({
     api.placement.mark('mailbox', 'building')
     api.events.on('session:started', () => {
       if (!homes().length && !placeHouse()) api.log.warn('no place for the house')
+      // a house from a save made when it was smaller: as big as now, its front where it was
+      for (const h of homes()) {
+        const was = h.blocker?.w
+        if (!was || was === cfg.size) continue
+        Object.assign(h.transform, regrow(h.transform, was, cfg.size))
+        api.entities.world.removeComponent(h, 'blocker')
+        api.entities.world.addComponent(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
+        api.render.setModel(h, houseModel())
+      }
+      // every level's building loads now, so the house doesn't vanish for a while when it grows
+      void api.render.preload(levels.all().map((l) => l.model))
     })
     const refreshHouse = () => {
       for (const h of homes()) api.render.setModel(h, houseModel())

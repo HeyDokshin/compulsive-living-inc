@@ -49,6 +49,7 @@ def add(mid, g, pal, wall=False, fabric=None):
         # hangs on the face of a wall cell: the art sits against the +z edge of the cell
         sx, sz = len(m['layers'][0][0]), len(m['layers'][0])
         m['pivot'] = [sx / 2, 0, sz - 9]  # one voxel proud of the wall face
+        m['wall'] = True
     models.append(m)
 
 
@@ -372,10 +373,14 @@ add('decor:gift_box', gb, {'p': '#7fcfb0', 'r': '#fff4e0'})
 
 # Lines written as they are after a model's palette (JSON5): what lights up at dusk (`glow`), materials
 # by palette character (`fabric`), shutters beside the windows (`shutters`).
-# ===== smooth shapes ==========================================================================
-# What a piece looks like when models are drawn round (`sdf` next to its `layers`, see sdfBody.ts):
-# primitives in the coordinates the voxels above are set in (a voxel x fills x…x+1), moved to the
-# corner of the layers on writing. A test (tests/decor-shapes.test.ts) keeps each inside its voxels' room.
+# ===== finer voxels ===========================================================================
+# The pieces above are blocked out 16 voxels to a block. What stands on the floor is then drawn FINE times
+# finer from a form of rounded primitives (the same ones sdfBody.ts knows: ellipsoid, capsule, box), set
+# in the coordinates of the voxels above (a voxel x fills x…x+1) — so a piece keeps its size, its colours
+# and its place, and gains planks, rims, bands and handles. Flat things (rugs) and what hangs on a wall
+# stay as drawn; so does the fence, which joins its neighbours voxel to voxel.
+FINE = 2
+KEEP = {'decor:fence'}
 
 
 def E(key, at, r, **k):
@@ -558,7 +563,7 @@ SHAPES['decor:gift_box'] = (2.0, [B('p', [4, 2.9, 4], [3.8, 2.9, 3.8], round=0.5
     B('r', [4, 3.62, 4], [1.0, 3.62, 4.08], round=0.3), B('r', [4, 3.62, 4], [4.08, 3.62, 1.0], round=0.3),
     E('r', [2.8, 7.85, 4], [1.3, 0.75, 0.9], k=0.1), E('r', [5.2, 7.85, 4], [1.3, 0.75, 0.9], k=0.1), E('r', [4, 7.9, 4], [0.62, 0.62, 0.62], k=0.05)])
 
-# The four drawn by hand before the rest: already in the layers' own coordinates.
+# Four pieces had forms of their own before the rest: already in the layers' own coordinates.
 OWN = {
     'decor:vase': (1.5, [E('p', [2.0, 2.5, 2.0], [1.85, 2.35, 1.85]), P('p', [2.0, 4.1, 2.0], [2.0, 5.9, 2.0], 0.92, r2=0.78, k=0.55),
         E('p', [2.0, 6.2, 2.0], [1.18, 0.42, 1.18], k=0.3), E('l', [2.0, 7.1, 2.0], [1.25, 0.85, 1.25], k=0.25),
@@ -574,23 +579,82 @@ OWN = {
 }
 
 
-def sdf_lines(m):
-    """The `sdf` of a model as lines of its entry: the shapes moved to the corner of its layers."""
-    own = m['id'] in OWN
-    if not own and m['id'] not in SHAPES:
-        return ''
-    res, shapes = OWN[m['id']] if own else SHAPES[m['id']]
-    off = [0, 0, 0] if own else m['min']
-    out = []
-    for s in shapes:
-        s = dict(s)
+
+def _sd(p, x, y, z):
+    """Signed distance to one primitive (as primSd in sdfBody.ts)."""
+    if p['kind'] == 'capsule':
+        a, b = p['a'], p['b']
+        pa = (x - a[0], y - a[1], z - a[2])
+        ba = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+        ba2 = ba[0] ** 2 + ba[1] ** 2 + ba[2] ** 2
+        h = max(0.0, min(1.0, (pa[0] * ba[0] + pa[1] * ba[1] + pa[2] * ba[2]) / ba2)) if ba2 > 1e-8 else 0.0
+        r = p['r'] + (p['r2'] - p['r']) * h if 'r2' in p else p['r']
+        return math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h, pa[2] - ba[2] * h) - r
+    lx, ly, lz = x - p['at'][0], y - p['at'][1], z - p['at'][2]
+    rx, ry, rz = p['r']
+    if p['kind'] == 'ellipsoid':
+        k0 = math.hypot(lx / rx, ly / ry, lz / rz)
+        if k0 < 1e-6:
+            return -min(rx, ry, rz)
+        return k0 * (k0 - 1) / math.hypot(lx / (rx * rx), ly / (ry * ry), lz / (rz * rz))
+    rd = p.get('round', 0)
+    qx, qy, qz = abs(lx) - max(0, rx - rd), abs(ly) - max(0, ry - rd), abs(lz) - max(0, rz - rd)
+    return math.hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(max(qx, qy, qz), 0) - rd
+
+
+def _smin(a, b, k):
+    if k <= 1e-5:
+        return min(a, b)
+    h = max(k - abs(a - b), 0) / k
+    return min(a, b) - h * h * k * 0.25
+
+
+def fine_layers(shapes, off, size):
+    """The form as layers FINE times finer than the voxels it was set in; each voxel takes the colour of the
+    primitive it lies nearest to (later, crisp ones win on their own surface, as in sdfBody.ts)."""
+    sx, sy, sz = (n * FINE for n in size)
+    prims = []
+    for i, p in enumerate(shapes):
+        q = dict(p)
         for k in ('at', 'a', 'b'):
-            if k in s:
-                s[k] = [round(v - o, 3) for v, o in zip(s[k], off)]
-        if 'r' in s and isinstance(s['r'], list):
-            s['r'] = [round(v, 3) for v in s['r']]
-        out.append('        ' + json.dumps(s) + ',\n')
-    return f"    sdf: {{\n      res: {res},\n      pad: 0.9,\n      shapes: [\n{''.join(out)}      ],\n    }},\n"
+            if k in q:
+                q[k] = [v - o for v, o in zip(q[k], off)]
+        prims.append((q, max(0.0, q.get('k', 0.5)), q.get('op') == 'sub', i))
+    out = []
+    for y in range(sy):
+        rows = []
+        for z in range(sz):
+            row = []
+            for x in range(sx):
+                px, py, pz = (x + 0.5) / FINE, (y + 0.5) / FINE, (z + 0.5) / FINE
+                d, best, score = None, None, 1e9
+                for q, k, sub, i in prims:
+                    pd = _sd(q, px, py, pz)
+                    d = pd if d is None else (-_smin(-d, pd, k) if sub else _smin(d, pd, k))
+                    if not sub:
+                        s = pd + (-0.14 - i * 0.004 if pd < 0.2 and k <= 0.35 else -i * 0.002)
+                        if s <= score + 1e-4:
+                            score, best = s, q['key']
+                row.append(best if d <= 0.15 else '.')
+            rows.append(''.join(row))
+        out.append(rows)
+    while len(out) > 1 and not any(c != '.' for r in out[-1] for c in r):
+        out.pop()
+    return out
+
+
+for m in models:
+    flat = len(m['layers']) == 1 or len(m['layers'][0]) == 1
+    form = OWN.get(m['id']) or SHAPES.get(m['id'])
+    if not form or flat or m.get('wall') or m['id'] in KEEP:
+        continue
+    size = (len(m['layers'][0][0]), len(m['layers']), len(m['layers'][0]))
+    m['layers'] = fine_layers(form[1], [0, 0, 0] if m['id'] in OWN else m['min'], size)
+    m['scale'] = m['scale'] / FINE
+    # plain voxel faces: rounded off, fine voxels look like soap
+    m['style'] = 'blocks'
+    if 'pivot' in m:
+        m['pivot'] = [v * FINE for v in m['pivot']]
 
 
 # How things shine (see sheen.ts: cloth to about 0.05, glaze and glass from 0.8) and glow.
@@ -644,7 +708,8 @@ with open(OUT, 'w') as fo:
         keys = ', '.join(f"{k}: '{v}'" for k, v in m.get('fabric', {}).items())
         fabric = f"    fabric: {{ keys: {{ {keys} }}, tile: 6, strength: 0.6, always: true }},\n" if keys else ''
         extra = ''.join(f'    {line},\n' for line in EXTRA.get(m['id'], []))
-        extra += sdf_lines(m)
+        if 'style' in m:
+            extra = f"    style: '{m['style']}',\n" + extra
         fo.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n{pivot}    palette: {json.dumps(m['palette'])},\n{extra}{fabric}    layers: [\n")
         for layer in m['layers']:
             fo.write('      [' + ', '.join(f"'{r}'" for r in layer) + '],\n')

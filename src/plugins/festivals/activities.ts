@@ -9,7 +9,7 @@
  */
 import { t, z, type Entity, type PluginApi } from '@sdk'
 import { DriftLook, SetOutLook } from './defs'
-import { lanternSpots, snowSpot, type Cell } from './lights'
+import { lanternSpots, perVoxel, snowSpot, type Cell } from './lights'
 
 declare module '@sdk' {
   interface Components {
@@ -63,6 +63,10 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   const chime = (notes: number[]) =>
     notes.forEach((m, i) => api.audio.note({ wave: 'sine', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.22, gain: 0.08, at: i * 0.07, bus: 'sfx' }))
 
+  const models = api.registry('models')
+  /** A thing's size as set out (written per voxel of a 1/16 model), whatever grid its model is drawn on. */
+  const sized = (model: string, size: number) => perVoxel(size, models.get(model)?.scale)
+
   // --- lanterns -----------------------------------------------------------------------------------------
   const lanterns: Lantern[] = []
   /** The step whose things are out, and what they look like. */
@@ -99,7 +103,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
         size: [1, 1, 1],
         color: '#fff0d0',
         anchor: 'bottom',
-        scale: look.scale ?? cfg.lights.scale,
+        scale: sized(l.lit ? (look.done ?? look.model) : look.model, look.scale ?? cfg.lights.scale),
         ...(!l.lit && look.dim ? { palette: look.dim } : {}),
       },
       blobShadow: { radius: 0.3, opacity: 0.2 },
@@ -280,7 +284,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
               size: [1, 1, 1],
               color: '#e8f6ff',
               anchor: 'bottom',
-              scale: drift.scale ?? cfg.snow.scale,
+              scale: sized(drift.model, drift.scale ?? cfg.snow.scale),
               ...(drift.palette ? { palette: drift.palette } : {}),
             },
             snowLight: { n: i },

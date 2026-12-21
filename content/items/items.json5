@@ -1,6 +1,6 @@
 // Items. What an item *does* comes from interactions that refer to its id or tags.
 // stack = max per pocket slot; model = voxel model used on the ground, in hand and as the icon.
-// held.grip = model voxel held in the fist, held.tilt = lean forward (+) / back (−) in radians (held.use: while working
+// held.grip = the spot held in the fist, in sixteenths of a block from the model's corner (a voxel of a 1/16 model), held.tilt = lean forward (+) / back (−) in radians (held.use: while working
 // with it), held.turn = about its own height.
 {
   entries: [

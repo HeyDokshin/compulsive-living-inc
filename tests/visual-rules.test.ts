@@ -64,6 +64,7 @@ const CHARACTER: Limit = { triangles: 48_000, picture: 1024, memory: 15 }
 const LIGHT: Limit = { triangles: 12_000, picture: 512, memory: 4 }
 const FURNITURE: Limit = { triangles: 29_000, picture: 1024, memory: 14 }
 const SMALL: Limit = { triangles: 9_000, picture: 1024, memory: 6 }
+const BUILDING: Limit = { triangles: 40_000, picture: 1024, memory: 14 }
 
 /** Files that hold a pack of still things (any other file is a character). Limits: docs/20-visual-rules.md. */
 const PACKS: Record<string, Limit> = {
@@ -78,6 +79,11 @@ const PACKS: Record<string, Limit> = {
   'meadow/lilies': SMALL,
   'meadow/plants': SMALL,
   'minerals/minerals': SMALL,
+  'house/hearthwood': BUILDING,
+  'house/mosswood': BUILDING,
+  'house/mossroof': BUILDING,
+  'villagers/wharfside': BUILDING,
+  'villagers/timber_haven': BUILDING,
   // clips only
   'player/walks': { triangles: 0, picture: 0, memory: 0 },
 }

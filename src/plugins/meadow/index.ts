@@ -47,6 +47,9 @@ const Config = z.object({
   shells: z.number().min(0).max(1).default(0.07).meta({ step: 0.01 }),
   reeds: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
   lilies: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),
+  /** How the grass is drawn: 'soft' — smooth blades; 'voxel' — blades of little upright boxes, `grassVoxels` to a block. */
+  grass: z.enum(['soft', 'voxel']).default('soft').meta({ label: 'grass style' }),
+  grassVoxels: z.number().int().min(8).max(64).default(32).meta({ label: 'grass voxels per block', step: 1 }),
   /** Blades per tuft and their height (blocks). */
   blades: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
   height: z.number().min(0.1).max(1).default(0.27).meta({ step: 0.01 }),
@@ -817,12 +820,17 @@ class MeadowView {
     return this.api.render.stylize(mat, { hideUnderSnow, weather, rooted: turf })
   }
 
+  /** A grass voxel's size in blocks, or 0 for the soft grass. */
+  private voxel(): number {
+    return this.cfg.grass === 'voxel' ? 1 / this.cfg.grassVoxels : 0
+  }
+
   /** Make the shapes and colours again (their settings changed). */
   reshape(): void {
     for (const g of this.geometries) g.dispose()
     const c = this.cfg
     const shapes: Shape[] = [
-      tuftShape(c.blades, c.height),
+      tuftShape(c.blades, c.height, this.voxel()),
       cloverShape(),
       pebbleShape(),
       shellShape(),
@@ -830,7 +838,7 @@ class MeadowView {
       lilyShape(),
       bushShape(),
       bloomShape(c.blooms.height),
-      turfShape(Math.max(1, this.turfBlades), c.turf.height),
+      turfShape(Math.max(1, this.turfBlades), c.turf.height, this.voxel()),
       plumeShape(c.plumes.height),
     ]
     this.geometries = shapes.map((s) => this.geometry(s))
@@ -981,7 +989,7 @@ class MeadowView {
     if (n === this.turfBlades) return
     this.turfBlades = n
     this.geometries[Kind.Turf]!.dispose()
-    this.geometries[Kind.Turf] = this.geometry(turfShape(Math.max(1, n), this.cfg.turf.height))
+    this.geometries[Kind.Turf] = this.geometry(turfShape(Math.max(1, n), this.cfg.turf.height, this.voxel()))
   }
 
   /** A new day: what grew overnight starts to rise. */

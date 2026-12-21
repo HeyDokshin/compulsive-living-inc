@@ -5,6 +5,7 @@ import { GameLoop } from '../src/engine/loop/GameLoop'
 import { Scheduler } from '../src/engine/loop/Scheduler'
 import { VoxelWorld } from '../src/engine/world/VoxelWorld'
 import { ChunkRenderer, pickNearestChunks, waitForTerrain } from '../src/engine/render/ChunkRenderer'
+import { MesherStalled } from '../src/engine/world/mesher/MesherPool'
 import { FrameGovernor, type GovernorSettings } from '../src/engine/render/frameGovernor'
 import { clampPhotoShot, PHOTO_FILTERS } from '../src/plugins/hud/photo'
 
@@ -328,6 +329,39 @@ it('waits only for the visible terrain and bounds failures until an explicit ret
     expect(chunks.terrainReady).toBe(true)
   } finally {
     error.mockRestore()
+    chunks.dispose()
+  }
+})
+
+it('meshes again after a slow worker is replaced, without counting it against the chunk', async () => {
+  const world = new VoxelWorld()
+  world.reset(1, 1, 8)
+  const empty = { index: new Uint16Array() }
+  let calls = 0
+  const pool = {
+    capacity: 1,
+    stats: () => ({ workers: 1 }),
+    mesh: async () => {
+      calls++
+      if (calls <= 3) throw new MesherStalled()
+      return { opaque: empty, transparent: empty }
+    },
+  }
+  const chunks = new ChunkRenderer(world, { texture: null } as never, pool as never)
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    for (let i = 0; i < 6; i++) {
+      chunks.update(8, 8)
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    expect(calls).toBe(4)
+    expect(chunks.terrainReady).toBe(true)
+    expect(error).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalled()
+  } finally {
+    error.mockRestore()
+    warn.mockRestore()
     chunks.dispose()
   }
 })

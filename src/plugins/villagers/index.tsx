@@ -9,10 +9,10 @@
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
 import { letterText } from './language'
-import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
+import { definePlugin, t, regrow, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { nextArrival } from './arrivals'
-import { setupHomes } from './homes'
+import { houseOf, setupHomes } from './homes'
 import { windowLight } from './windows'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
@@ -121,6 +121,8 @@ export interface VillagerDef extends RegistryEntry {
   phrase: string
   colors: Record<string, string>
   house: Record<string, string>
+  /** The building they live in (a model id); one of the config's `houses` when not given. */
+  building?: string
   /** Their very favourite gift, and the one thing they can't stand (they let it slip in a chat). */
   favourite?: Fancy
   hated?: Fancy
@@ -252,9 +254,13 @@ const Config = z.object({
       asleep: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
     })
     .prefault({}),
+  /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. */
+  houses: z.array(z.string()).min(1).default(['villagers:house_wharf', 'villagers:house_timber']),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
+  /** A home's plot: so many cells square (its house about as wide). */
+  homeSize: z.number().int().min(2).max(6).default(4).meta({ label: 'home size', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
   maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
   /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
@@ -414,6 +420,7 @@ export default definePlugin({
         phrase: z.string(),
         colors: z.record(z.string(), z.string()).default({}),
         house: z.record(z.string(), z.string()).default({}),
+        building: z.string().optional(),
         favourite: z.object({ of: z.string(), label: z.string() }).optional(),
         hated: z.object({ of: z.string(), label: z.string() }).optional(),
       }),
@@ -541,17 +548,22 @@ export default definePlugin({
     } catch {
       // no map
     }
-    const door = (home: Entity) => ({ x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z) + 2 })
+    // the first free row in front of the home's plot
+    const door = (home: Entity) => {
+      const d = home.blocker?.d ?? cfg.homeSize
+      return { x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z - d / 2 + 0.001) + d }
+    }
 
-    /** A flat 3 × 3 plot with a free row in front, away from other buildings and homes. */
+    /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
     const placeHome = (v: VillagerDef): Entity | null => {
       const cx = Math.floor(api.world.sizeX / 2)
       const cz = Math.floor(api.world.sizeZ / 2)
-      const spec = { w: 3, d: 3, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
+      const n = cfg.homeSize
+      const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
       const first = (api.world.seed ^ Math.imul(v.id.length * 977 + v.id.charCodeAt(v.id.length - 1), 0x9e3779b1)) >>> 0
       const plot = api.placement.relax((fits) => {
         const ok = (x: number, z: number) => {
-          for (const h of homes) if (Math.hypot(h.transform.x - (x + 1.5), h.transform.z - (z + 1.5)) < cfg.homeSpacing) return false
+          for (const h of homes) if (Math.hypot(h.transform.x - (x + n / 2), h.transform.z - (z + n / 2)) < cfg.homeSpacing) return false
           return fits(x, z, spec) !== null
         }
         // somewhere around the middle of the island; on a crowded one, wherever there is room
@@ -570,9 +582,9 @@ export default definePlugin({
       api.placement.clear(plot, spec)
       return api.entities.spawn({
         name: `Дом: ${v.name}`,
-        transform: { x: plot.x + 1.5, y: api.world.ground, z: plot.z + 1.5, rotY: 0 },
-        model: { shape: 'voxel', ref: 'villagers:house', palette: v.house, size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
-        blocker: { w: 3, d: 3, h: 4 },
+        transform: { x: plot.x + n / 2, y: api.world.ground, z: plot.z + n / 2, rotY: 0 },
+        model: { shape: 'voxel', ref: houseOf(cfg.houses, v.id, v.building), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
+        blocker: { w: n, d: n, h: 4 },
         villagerHome: { id: v.id },
       })
     }
@@ -829,6 +841,15 @@ export default definePlugin({
       if (state.value.nextArrival < 0) {
         state.value.nextArrival = api.time.dayIndex + cfg.arrivalEvery
         touch()
+      }
+      // homes from a save made when they were smaller: as big as now, the door in its row
+      for (const home of [...homes]) {
+        const was = home.blocker?.w
+        if (!was || was === cfg.homeSize) continue
+        Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
+        api.entities.world.removeComponent(home, 'blocker')
+        api.entities.world.addComponent(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
+        api.render.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
       }
       // bodies or homes lost (content changed): put them back
       for (const id of Object.keys(state.value.residents)) {
