@@ -49,7 +49,13 @@ it('registers 30 distinct giftable pieces, models, translated lessons and recipe
   const objects = models.filter((m) => trades.some((b) => b.recipes.includes(m.id)))
   expect(new Set(objects.map((m) => JSON.stringify(m.layers))).size).toBe(30)
   // a mentor and their tool are rigs, every part of them a drawn model
-  const rigs = JSON5.parse(readFileSync('content/workshops/rigs.json5', 'utf8')) as Array<{ id: string; parts: Array<{ model: string }> }>
+  const rigs = JSON5.parse(readFileSync('content/workshops/rigs.json5', 'utf8')) as Array<{ id: string; round?: object; parts: Array<{ model: string }> }>
+  // the mentors are soft figures like the islanders: round, with a coat
+  for (const b of trades) {
+    const rig = rigs.find((r) => r.id === b.mentor)!
+    expect(rig.round, b.mentor).toBeDefined()
+    for (const part of rig.parts) expect(models.find((m) => m.id === part.model)?.fur?.keys.f, part.model).toBeGreaterThan(0)
+  }
   for (const b of trades)
     for (const id of [b.mentor, b.tool]) {
       const parts = rigs.find((r) => r.id === id)?.parts
