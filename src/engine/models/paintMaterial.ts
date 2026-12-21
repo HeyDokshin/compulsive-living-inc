@@ -1,6 +1,7 @@
 import { Color, Vector3, type Material, type Texture } from 'three'
 import { PATTERN_DECLS, PATTERN_SAMPLE, type PatternUniforms } from '../render/characterMaterial'
 import { glowUniforms } from '../render/glow'
+import { LIT_GLSL } from '../render/litZones'
 import { stylize } from '../render/style'
 import type { ModelSpec } from '../types'
 import type { ModelDef } from './defs'
@@ -38,11 +39,17 @@ export function paintMaterial(model: MeshModel, def: ModelDef, palette?: Record<
     uGlow: glowUniforms.uGlow,
     uGlowColor: glowUniforms.uGlowColor,
     uGlowWarm: glowUniforms.uGlowWarm,
+    uLitZone: glowUniforms.uLitZone,
+    uLitZones: glowUniforms.uLitZones,
     ...pattern,
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)
+    // a house's own light: its windows dim while nobody is in (see litZones.ts)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying float vLit;\n${LIT_GLSL}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${LIT_VERTEX}`)
     if (pattern)
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vMatPos;\nvarying vec3 vObjNormal;')
@@ -56,6 +63,17 @@ export function paintMaterial(model: MeshModel, def: ModelDef, palette?: Record<
   return stylize(material)
 }
 
+const LIT_VERTEX = /* glsl */ `
+vLit = 1.0;
+if (uLitZones > 0) {
+  #ifdef USE_INSTANCING
+    vLit = litAt((modelMatrix * instanceMatrix[3]).xz);
+  #else
+    vLit = litAt(modelMatrix[3].xz);
+  #endif
+}
+`
+
 const DECLS = `
 uniform sampler2D uMask;
 uniform vec3 uPaint[3];
@@ -66,6 +84,7 @@ uniform vec3 uPatZone;
 uniform float uGlow;
 uniform vec3 uGlowColor;
 uniform float uGlowWarm;
+varying float vLit;
 `
 
 const PAINT = `
@@ -92,6 +111,6 @@ const PATTERN = `
 const GLOW = `
   {
     vec3 shade = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.05));
-    totalEmissiveRadiance += mix(diffuseColor.rgb, uGlowColor * shade, uGlowWarm) * (dot(zone, uLit) * uGlow);
+    totalEmissiveRadiance += mix(diffuseColor.rgb, uGlowColor * shade, uGlowWarm) * (dot(zone, uLit) * uGlow * vLit);
   }
 `

@@ -10,7 +10,6 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'content', 'expeditions', 'models.json5')
-ROUND = {'subdiv': 1, 'smooth': 1, 'iso': 0.45}
 
 
 def h01(x, y, z, s=0):
@@ -27,10 +26,8 @@ def layers(v):
     return [[''.join(v.get((x, y, z), '.') for x in range(x0, x1 + 1)) for z in range(z0, z1 + 1)] for y in range(top + 1)]
 
 
-def model(mid, v, palette, round_=True):
+def model(mid, v, palette):
     m = {'id': mid, 'scale': 0.0625, 'palette': palette, 'layers': layers(v)}
-    if round_:
-        m['round'] = ROUND
     return m
 
 
@@ -384,8 +381,6 @@ def dump(ms):
         out.append(f"    id: '{m['id']}',")
         out.append(f"    scale: {m['scale']},")
         out.append(f"    palette: {json.dumps(m['palette'])},")
-        if 'round' in m:
-            out.append(f"    round: {{ subdiv: {m['round']['subdiv']}, smooth: {m['round']['smooth']}, iso: {m['round']['iso']} }},")
         out.append('    layers: [')
         for layer in m['layers']:
             out.append('      [' + ', '.join(f"'{r}'" for r in layer) + '],')

@@ -35,6 +35,19 @@ export const config = z.object({
   orderReward: money.default(120),
   showReward: money.default(240),
   projectReward: money.default(360),
+  /** The mentors' work at their tools. */
+  craft: z
+    .object({
+      /** Seconds one cycle of the work takes. */
+      cycle: z.number().positive().default(4.5),
+      /** Seconds the tool takes to stop for a talk, and to start again. */
+      settle: z.number().positive().default(0.6),
+      /** How far the head turns to the hero before the body follows (radians). */
+      headTurn: z.number().min(0).max(1.5).default(1.1),
+      /** How fast the paws go to the tool and back to the sides (1/s). */
+      reach: z.number().positive().default(7),
+    })
+    .prefault({}),
 })
 type Settings = z.infer<typeof config>
 const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
@@ -103,10 +116,15 @@ export default definePlugin({
       if (!api.save.hasData) album.value = fresh()
     })
     if (api.services.has('rooms:kit'))
-      installRooms(api, album, (id) => {
-        start = id
-        api.ui.open('workshops:studio')
-      })
+      installRooms(
+        api,
+        album,
+        (id) => {
+          start = id
+          api.ui.open('workshops:studio')
+        },
+        cfg,
+      )
     api.events.on('crafting:crafted', ({ recipe, item, actor }) => {
       if (actor.player && !album.peek().works[recipe] && trades.all().some((b) => b.recipes.includes(recipe))) album.value = record(album.value, recipe, item)
     })

@@ -58,6 +58,16 @@ export interface BugGait {
   lean: number
   /** Height of a hop between two spots (blocks); 0 walks. */
   hop: number
+  /** Share of the time clapping wings are held open in a glide (0…1). */
+  glide: number
+  /** How far it turns to look about while it stays put (rad): on the ground, or hovering. */
+  look: number
+  /** How much it rises and sinks with its breath at rest (share of its height). */
+  breath: number
+  /** How much a creeper stretches out and draws up as it goes (share of its length). */
+  stretch: number
+  /** How far it noses up leaving the ground in a hop, and down coming in (rad). */
+  hopPitch: number
 }
 
 /** The gait of a species: its own, or by what it has — clapping wings, buzzing wings, none. */
@@ -90,6 +100,11 @@ export interface BugPosture {
   roll: number
   bobY: number
   wingAmp: number
+  /** A turn on the spot, on top of the heading (rad). */
+  yaw: number
+  /** Height and length as shares of its own (1 = as modelled). */
+  squash: number
+  stretch: number
 }
 
 /** How much faster the wings beat and the body shakes on the run. */
@@ -97,10 +112,32 @@ const FLEE_RATE = 1.35
 /** Stride rocking of a crawler (rad/s) and the share of its sway that goes into pitch. */
 const STRIDE_RATE = 11
 const STRIDE_PITCH = 0.8
+/** Share of a clapping beat the wings take to open (the downstroke): the rest of it they shut, slower. */
+const DOWNSTROKE = 0.38
+/** A glide comes round this often (rad/s), holds the wings this far open (share of the swing) and eases in over this much of its wave. */
+const GLIDE_RATE = 1.7
+const GLIDE_OPEN = 0.8
+const GLIDE_EASE = 0.15
+/** Looking about (rad/s), and how sharply it turns between holding one side and the other. */
+const LOOK_RATE = 0.9
+const LOOK_SNAP = 2.5
+/** Breath and a creeper's stretch (rad/s); how much thinner a creeper gets as it lengthens. */
+const BREATH_RATE = 2.2
+const STRETCH_RATE = 5
+const STRETCH_THIN = 0.5
+
+/** 0…1 through a clapping beat at phase `p` (0…1): quick to open, slow to shut. */
+function clap(p: number): number {
+  return p < DOWNSTROKE ? 0.5 - 0.5 * Math.cos((Math.PI * p) / DOWNSTROKE) : 0.5 + 0.5 * Math.cos((Math.PI * (p - DOWNSTROKE)) / (1 - DOWNSTROKE))
+}
+
+/** A look about: holds to one side, turns, holds to the other (−1…1). */
+const lookAbout = (t: number): number => Math.tanh(LOOK_SNAP * Math.sin(t * LOOK_RATE)) / Math.tanh(LOOK_SNAP)
 
 /**
  * Compute smooth body pitch, roll, bob, and wing-beat amplitude for idle, crawl, flight, and flee states.
  * `moving`: on its way somewhere (a crawler rocks only while it walks, a flier leans into a dart).
+ * `hopAt`: how far through a hop it is (0…1), or negative when it is not hopping.
  * Writes into `out` (reused every frame by the plugin) and returns it.
  */
 export function computeBugPosture(
@@ -111,13 +148,26 @@ export function computeBugPosture(
   gait: BugGait,
   moving: boolean,
   t: number,
-  out: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0 },
+  out: BugPosture = { pitch: 0, roll: 0, bobY: 0, wingAmp: 0, yaw: 0, squash: 1, stretch: 1 },
+  hopAt = -1,
 ): BugPosture {
   const buzz = flap === 'buzz'
+  out.yaw = 0
+  out.squash = 1
+  out.stretch = 1
   if (flying) {
     const rate = gait.wingRate * (fleeing > 0 ? FLEE_RATE : 1)
     // clapping wings open from nearly shut; buzzing wings blur about a half-open middle
-    out.wingAmp = buzz ? gait.wingSwing * (1 + Math.sin(t * rate)) : gait.wingRest * 0.5 + gait.wingSwing * Math.abs(Math.sin(t * rate))
+    if (buzz) out.wingAmp = gait.wingSwing * (1 + Math.sin(t * rate))
+    else {
+      const beat = (t * rate) / Math.PI
+      // now and then a glide: the wings stop where they are widest for a moment
+      const held = fleeing > 0 || gait.glide <= 0 ? 0 : Math.max(0, Math.min(1, (Math.sin(t * GLIDE_RATE) - Math.cos(Math.PI * gait.glide)) / GLIDE_EASE))
+      const open = clap(beat - Math.floor(beat))
+      out.wingAmp = gait.wingRest * 0.5 + gait.wingSwing * (open + (GLIDE_OPEN - open) * held)
+    }
+    // hovering, it turns on the spot to look about
+    if (!moving && fleeing <= 0) out.yaw = gait.look * lookAbout(t)
     const lean = gait.lean * (fleeing > 0 ? 2 : moving ? 1 : 0.4)
     out.pitch = -lean + Math.sin(t * gait.bobRate * 0.8) * gait.lean * 0.4
     out.roll = Math.sin(t * gait.bobRate * 0.6) * lean
@@ -130,7 +180,17 @@ export function computeBugPosture(
     out.wingAmp = 0
   } else {
     const stride = moving ? Math.sin(t * STRIDE_RATE) * gait.lean : 0
-    out.pitch = place === 'trees' ? 0 : stride * STRIDE_PITCH
+    // in a hop: nose up off the ground, level at the top, nose down coming in
+    const arc = moving && hopAt >= 0 ? gait.hopPitch * (1 - 2 * hopAt) : 0
+    out.pitch = place === 'trees' ? 0 : stride * STRIDE_PITCH + arc
+    if (moving) {
+      const reach = gait.stretch * Math.sin(t * STRETCH_RATE)
+      out.stretch = 1 + reach
+      out.squash = 1 - reach * STRETCH_THIN
+    } else {
+      out.yaw = gait.look * lookAbout(t)
+      out.squash = 1 + gait.breath * Math.sin(t * BREATH_RATE)
+    }
     out.roll = place === 'trees' ? 0 : moving ? Math.cos(t * STRIDE_RATE) * gait.lean : 0
     out.bobY = 0
     // perched: clapping wings breathe slowly open and shut, buzzing wings fold

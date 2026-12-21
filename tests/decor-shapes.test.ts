@@ -2,27 +2,25 @@ import { it, expect } from 'vitest'
 import JSON5 from 'json5'
 import { readFileSync } from 'node:fs'
 import { ModelDefSchema } from '../src/engine/models/defs'
-import { buildSdfGeometry } from '../src/engine/models/sdfBody'
 
 const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync('content/decor/models.json5', 'utf8')))
-/** How far a smooth shape may swell past the room its voxels take (voxels). */
-const SWELL = 0.8
 
-it('shapes every voxel piece of decor smoothly, inside the room its voxels take and in its colours', () => {
+it('draws every piece of decor in voxels', () => {
   const pieces = defs.filter((d) => d.layers)
   expect(pieces.length).toBeGreaterThan(25)
-  for (const d of pieces) {
-    expect(d.sdf, d.id).toBeTruthy()
-    for (const s of d.sdf!.shapes) expect(d.palette[s.key], `${d.id} ${s.key}`).toBeTruthy()
-    const g = buildSdfGeometry(d.sdf!, d.palette, [0, 0, 0])
-    expect(g.position.length, d.id).toBeGreaterThan(600)
-    // layers: bottom → top, rows back → front, characters left → right
-    const size = [d.layers![0]![0]!.length, d.layers!.length, d.layers![0]!.length]
-    for (let a = 0; a < 3; a++) {
-      expect(g.min[a], `${d.id} min ${a}`).toBeGreaterThanOrEqual(-SWELL)
-      expect(g.max[a], `${d.id} max ${a}`).toBeLessThanOrEqual(size[a]! + SWELL)
-    }
-    // (a piece keeps its parts apart by colour: at least three of them, or all it has)
-    expect(new Set(g.colorIndex).size, d.id).toBeGreaterThanOrEqual(Math.min(3, Object.keys(d.palette).length))
+  expect(pieces.filter((d) => d.sdf).map((d) => d.id)).toEqual([])
+})
+
+it('draws what stands on the floor on a grid twice as fine, and leaves flat, hanging and joining pieces as they were', () => {
+  const coarse = ['decor:fence', 'decor:rug_round', 'decor:rug_square', 'decor:painting', 'decor:wall_clock', 'decor:wall_shelf']
+  const coarser = ['decor:fish_trophy', 'decor:butterfly_frame', 'decor:wreath']
+  for (const d of defs.filter((m) => m.layers)) {
+    const kept = coarse.includes(d.id) || coarser.includes(d.id)
+    expect(d.scale, d.id).toBe(kept ? 1 / 16 : 1 / 32)
+    // fine voxels stay plain faces: rounding them off makes a piece look like soap
+    expect(d.style, d.id).toBe(kept ? 'auto' : 'blocks')
+    // nothing grew: a piece takes no more than the two blocks across it had
+    const across = Math.max(d.layers![0]!.length, d.layers![0]![0]!.length) * d.scale
+    expect(across, d.id).toBeLessThanOrEqual(1.01)
   }
 })

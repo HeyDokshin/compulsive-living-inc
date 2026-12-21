@@ -4,7 +4,6 @@
     id: 'expeditions:kelp',
     scale: 0.0625,
     palette: {"k": "#4a8a5a", "K": "#6aae6a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.....k', '.k....', '....k.', '..k...'],
       ['....k.', '..k...', '....k.', '..k...'],
@@ -23,7 +22,6 @@
     id: 'expeditions:shells',
     scale: 0.0625,
     palette: {"a": "#f4e4d4", "b": "#f0b8a8", "c": "#ffffff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['......bb.', '.bb..bbbb', 'bbbb.bbbb', 'bbbb..bb.', '.bb..aa..', '....aaaa.', '....aaaa.', '.....aa..'],
       ['.........', '.........', '.......c.', '..c......', '.........', '.........', '......c..', '.........'],
@@ -33,7 +31,6 @@
     id: 'expeditions:boulder',
     scale: 0.0625,
     palette: {"a": "#b8b4aa", "d": "#8f8a82", "m": "#7aa86a", "s": "#f4f8ff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..........', '...ddd....', '..ddddd...', '.ddddddd..', '.ddddddd..', '.ddddddaa.', '..ddddaaaa', '...ddd.aa.', '..........'],
       ['....d.....', '..ddddd...', '.ddddddd..', '.ddddddd..', 'dddddddaa.', '.dddddaaaa', '.dddddaaaa', '..ddddaaaa', '....d..aa.'],
@@ -47,7 +44,6 @@
     id: 'expeditions:icicles',
     scale: 0.0625,
     palette: {"a": "#b8b4aa", "d": "#8f8a82", "m": "#a8b4bc", "s": "#f4f8ff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..........', '...ddd....', '..ddddd...', '.ddddddd..', '.ddddddd..', '.ddddddaa.', '..ddddaaaa', '...ddd.aa.', '..........'],
       ['....d.....', '..ddddd...', '.ddddddd..', '.ddddddd..', 'dddddddaa.', '.dddddaaaa', '.dddddaaaa', '..ddddaaaa', '....d..aa.'],
@@ -62,7 +58,6 @@
     id: 'expeditions:anemone',
     scale: 0.0625,
     palette: {"a": "#d86a7a", "b": "#f4a0b4"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...a...', '..abb..', '.abaab.', '..baab.', '...bb..', '.......'],
       ['.......', '..bbbb.', '..aaa..', '..baab.', '..bbbb.', '.......'],
@@ -74,7 +69,6 @@
     id: 'expeditions:grass',
     scale: 0.0625,
     palette: {"g": "#9cbc72", "G": "#c4cc8a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', '...g....', '.g.g....', '...Gg...', '.G.g.g..', '........'],
       ['........', '...g....', '.g.g....', '...Gg...', '.G.g.g..', '........'],
@@ -91,7 +85,6 @@
     id: 'expeditions:snowy_tuft',
     scale: 0.0625,
     palette: {"g": "#9aa48a", "G": "#b4b49a", "s": "#f8fbff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', '...g....', '.g.g....', '...Gg...', '.G.g.g..', '........'],
       ['........', '...g....', '.g.g....', '...Gg...', '.G.g.g..', '........'],
@@ -109,7 +102,6 @@
     id: 'expeditions:heather',
     scale: 0.0625,
     palette: {"f": "#b88ad0", "F": "#d4a8e4", "g": "#6a8a5a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '..ggg..', '.ggggg.', '.ggggg.', '.ggggg.', '..ggg..', '.......'],
       ['..ggg..', '.ggggg.', 'ggggggg', 'ggggggg', 'ggggggg', '.ggggg.', '..ggg..'],
@@ -122,7 +114,6 @@
     id: 'expeditions:heather_dry',
     scale: 0.0625,
     palette: {"f": "#b08a6a", "F": "#c8a07a", "g": "#7a7a5a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '..ggg..', '.ggggg.', '.ggggg.', '.ggggg.', '..ggg..', '.......'],
       ['..ggg..', '.ggggg.', 'ggggggg', 'ggggggg', 'ggggggg', '.ggggg.', '..ggg..'],
@@ -135,7 +126,6 @@
     id: 'expeditions:fern',
     scale: 0.0625,
     palette: {"g": "#6ab85a", "G": "#4a9446"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['............', '............', '............', '............', '............', '.....G......', '............', '............', '............', '............', '............', '............'],
       ['............', '............', '............', '............', '............', '.....Gg.....', '.....gg.....', '............', '............', '............', '............', '............'],
@@ -146,7 +136,6 @@
     id: 'expeditions:bush',
     scale: 0.0625,
     palette: {"b": "#5aa85a", "B": "#7ac46a", "t": "#7a5a3a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '.........', '.........', '....t....', '......b..', '.........', '.........'],
       ['.........', '..BB.....', '.bbbbBBb.', '.bbBtBBBb', '.bBbBBbbb', '..bbbbbbb', '.....bbb.'],
@@ -160,7 +149,6 @@
     id: 'expeditions:bush_red',
     scale: 0.0625,
     palette: {"b": "#d8743a", "B": "#e8a04a", "t": "#7a5a3a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '.........', '.........', '....t....', '......b..', '.........', '.........'],
       ['.........', '..BB.....', '.bbbbBBb.', '.bbBtBBBb', '.bBbBBbbb', '..bbbbbbb', '.....bbb.'],
@@ -174,7 +162,6 @@
     id: 'expeditions:blossom',
     scale: 0.0625,
     palette: {"s": "#5a9a4a", "p": "#fbd4e4", "P": "#ffffff", "y": "#f8d84a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', '......s.', '.s......', '........', '.....s..', '........', '...s....', '........'],
       ['........', '......s.', '.s......', '........', '.....s..', '........', '...s....', '........'],
@@ -192,7 +179,6 @@
     id: 'expeditions:lily',
     scale: 0.0625,
     palette: {"g": "#5aa85a", "p": "#f8c4dc", "y": "#f8e06a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...ggg...', '..ggggg..', '.ggggggg.', 'ggggggggg', 'ggggpgggg', 'ggggg....', '.ggggggg.', '..ggggg..', '...ggg...'],
       ['.........', '.........', '.........', '....p....', '...ppp...', '....p....', '.........', '.........', '.........'],
@@ -203,7 +189,6 @@
     id: 'expeditions:crystals',
     scale: 0.0625,
     palette: {"a": "#8ae0f0", "b": "#c4f4ff", "d": "#6a7480"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.....d.....', '..ddddddd..', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.', 'ddddddddddd', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.', '..ddddddd..', '.....d.....'],
       ['...aa......', '..aaa......', '..aaa..bb..', '....aa.bbb.', '.a.aaaabbb.', 'aaaaaaa.b..', 'aaa.aa.....', '.a.........', '.....aa....', '....aaaa...', '.....aa....'],
@@ -222,7 +207,6 @@
     id: 'expeditions:cairn',
     scale: 0.0625,
     palette: {"a": "#a8a49c", "d": "#8a867e", "w": "#5a4a3a", "l": "#ffe08a", "r": "#7a5a4a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.....a.....', '..aaaaaaa..', '.aaaaaaaaa.', '.aaaaaaaaa.', '.aaaaaaaaa.', 'aaaaaaaaaaa', '.aaaaaaaaa.', '.aaaaaaaaa.', '.aaaaaaaaa.', '..aaaaaaa..', '.....a.....'],
       ['.....a.....', '..aaaaaaa..', '.aaaaaaaaa.', '.aaaaaaaaa.', '.aaaaaaaaa.', 'aaaaaaaaaaa', '.aaaaaaaaa.', '.aaaaaaaaa.', '.aaaaaaaaa.', '..aaaaaaa..', '.....a.....'],
@@ -245,7 +229,6 @@
     id: 'expeditions:basin',
     scale: 0.0625,
     palette: {"a": "#c4beb4", "d": "#9a948a", "q": "#8ad0f0"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '....d....', '..ddddd..', '..ddddd..', '.ddddddd.', '..ddddd..', '..ddddd..', '....d....', '.........'],
       ['.........', '.........', '.........', '.........', '....dd...', '....dd...', '.........', '.........', '.........'],
@@ -260,7 +243,6 @@
     id: 'expeditions:starfish',
     scale: 0.0625,
     palette: {"a": "#f48a5a", "b": "#f8b07a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.....aa...', '.....a....', 'aa...a....', '.aaaaa....', '..aabaa...', '...bbbaaaa', '..aabaa...', '.aaaaa....', 'aa...a....', '.....a....', '.....aa...'],
       ['..........', '..........', '..........', '..........', '....b.....', '...bbb....', '....b.....', '..........', '..........', '..........', '..........'],
@@ -270,7 +252,6 @@
     id: 'expeditions:net',
     scale: 0.0625,
     palette: {"n": "#8a9a7a", "f": "#e8d8b8"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..nn.nn.nn..', '.n.....f..n.', '.nf.......n.', 'n..........n', '.n........n.', '.n........n.', 'n..........n', '.n.......fn.', '.n........n.', '..nn.nn.nn..'],
       ['............', '....n..f....', '..f.n..n....', '..nn.nn.nn..', '....n..n....', '....n..n....', '..nn.nn.nn..', '....n..n.f..', '....n..n....', '............'],
@@ -280,7 +261,6 @@
     id: 'expeditions:mushroom',
     scale: 0.0625,
     palette: {"s": "#f0e8dc", "c": "#ffffff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..........', '..........', '..........', '.....s....', '..........', '..s.....s.', '..........', '..........'],
       ['..........', '..........', '..........', '.....s....', '..........', '..s.....s.', '..........', '..........'],
@@ -296,7 +276,6 @@
     id: 'expeditions:nest',
     scale: 0.0625,
     palette: {"n": "#b0905a", "e": "#e8e4d4"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..nnn..', '.nnnnn.', 'nnnnnnn', 'nnnnnnn', 'nnnnnnn', '.nnnnn.', '..nnn..'],
       ['..nnn..', '.nn.nn.', 'nn...nn', 'n..e..n', 'nn.eenn', '.nn.nn.', '..nnn..'],
@@ -307,7 +286,6 @@
     id: 'expeditions:nest_staked',
     scale: 0.0625,
     palette: {"n": "#b0905a", "e": "#e8e4d4", "w": "#c8a070", "r": "#e85a4a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['..nnn...w..', '.nnnnn.....', 'nnnnnnn....', 'nnnnnnn....', 'nnnnnnn....', '.nnnnn.....', '..nnn......'],
       ['..nnn...w..', '.nn.nn.....', 'nn...nn....', 'n..e..n....', 'nn.eenn....', '.nn.nn.....', '..nnn......'],
@@ -325,7 +303,6 @@
     id: 'expeditions:chime',
     scale: 0.0625,
     palette: {"w": "#a87a4a", "m": "#d8dce4", "b": "#f4d07a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', 'w.......', '........'],
       ['........', 'w.......', '........'],
@@ -347,7 +324,6 @@
     id: 'expeditions:debris',
     scale: 0.0625,
     palette: {"w": "#a88a6a", "W": "#8a6e52", "b": "#7ac8b0", "r": "#e0c890"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['wwwwwwwwww..', 'wwwwwwwwww..', '............', '............', '.........b..', '..rr.rr..b..', '.r..r.......'],
       ['W.W.W.W.W...', '.W.W.W.W.W..', '............', '............', '........bbb.', '........bbbb', '............'],
@@ -358,7 +334,6 @@
     id: 'expeditions:clog',
     scale: 0.0625,
     palette: {"l": "#c87a3a", "L": "#a8682e", "t": "#7a5a3a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '..LLL..', '.tLLLl.', '.lLlLl.', '.LlLLl.', '..lLL..', '.......'],
       ['..LlL..', '.tlLtL.', 'LlLllll', 'ltlltll', 'lltLltt', '.lltll.', '..lLt..'],
@@ -370,7 +345,6 @@
     id: 'expeditions:bud',
     scale: 0.0625,
     palette: {"s": "#5a9a4a", "g": "#7ab85a", "c": "#ffffff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '..gs...', '....g..', '.......'],
       ['.......', '..gs...', '....g..', '.......'],
@@ -389,7 +363,6 @@
     id: 'expeditions:stone_spot',
     scale: 0.0625,
     palette: {"d": "#8a7e6a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...d...', '.ddddd.', '.ddddd.', 'ddddddd', '.ddddd.', '.ddddd.', '...d...'],
     ],
@@ -398,7 +371,6 @@
     id: 'expeditions:frog_stone',
     scale: 0.0625,
     palette: {"a": "#b8b4aa", "f": "#7ac45a", "e": "#2a2a22"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...aaa...', '..aaaaa..', '.aaaaaaa.', 'aaaaaaaaa', 'aaaaaaaaa', 'aaaaaaaaa', '.aaaaaaa.', '..aaaaa..', '...aaa...'],
       ['....a....', '..aaaaa..', '.aaaaaaa.', '.aaaaaaa.', 'aaaaaaaaa', '.aaaaaaa.', '.aaaaaaa.', '..aaaaa..', '....a....'],
@@ -412,7 +384,6 @@
     id: 'expeditions:note',
     scale: 0.0625,
     palette: {"g": "#9ad8c8", "p": "#f4ecd8", "c": "#a87a4a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...........', 'gggggggg...', 'gggggggg...', '...........'],
       ['gggggggg...', 'ggggggggggc', 'gggggggggg.', 'gggggggg...'],

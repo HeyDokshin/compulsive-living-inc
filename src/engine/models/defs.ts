@@ -94,7 +94,7 @@ export const ModelDefSchema = z.looseObject({
     .optional(),
   /**
    * How the model is built (when it isn't `round`): 'auto' — bevelled boxes for angular things
-   * (furniture, crates, buildings), softly rounded for round ones with many small boxes (pots, vases,
+   * (furniture, crates, buildings), plain voxel faces for small ones with many small boxes (pots, vases,
    * lamps); 'bevel' / 'blocks' force one. `render.models` in the engine config sets the defaults.
    */
   style: z.enum(['auto', 'bevel', 'blocks']).default('auto'),

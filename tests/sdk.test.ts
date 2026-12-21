@@ -43,6 +43,7 @@ const PUBLIC = [
   'pickDaily',
   'plan',
   'registerStrings',
+  'regrow',
   'ringSearch',
   'signal',
   't',

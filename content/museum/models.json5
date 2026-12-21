@@ -229,7 +229,6 @@
     id: 'museum:art_tides_2',
     scale: 0.0625,
     palette: {"g": "#4fc0b8", "h": "#a6ece2", "r": "#c9ab78", "d": "#7a5236"},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.........', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.........'],
       ['.........', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.........'],
@@ -267,7 +266,6 @@
     id: 'museum:art_tides_4',
     scale: 0.0625,
     palette: {"d": "#7a5236", "r": "#c8443c", "R": "#9c2f2c", "p": "#e87a68", "P": "#d65a4e"},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.ddddddddd.', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.'],
       ['...........', '.....R.....', '.....R.....', '...........', '...........'],
@@ -303,7 +301,6 @@
     id: 'museum:art_canopy_2',
     scale: 0.0625,
     palette: {"d": "#7a5236", "h": "#8f5e3c", "k": "#d8b04a", "a": "#ffc45a", "A": "#f09a34"},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.'],
       ['.........', '...hhh...', '...hhh...', '.........', '.........'],
@@ -343,7 +340,6 @@
     id: 'museum:art_canopy_4',
     scale: 0.0625,
     palette: {"d": "#7a5236", "k": "#e8bc50", "K": "#b98a30", "l": "#5a9a58"},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.ddddddddd.', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.', '.ddddddddd.'],
       ['...........', '.....K.....', '.....K.....', '...........', '...........'],
@@ -439,7 +435,6 @@
     id: 'museum:globe',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "D": "#a87248", "s": "#5aaad0", "S": "#7cc4e0", "l": "#8cc46a", "k": "#e0b04a", "r": "#e8504a"},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.............', '.............', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '.............', '.............', '.............'],
       ['.............', '.............', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '..ddddddd....', '.............', '.............', '.............'],
@@ -499,7 +494,6 @@
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "g": "#8ff0e0", "r": "#c9ab78"},
     glow: {"g": 1},
-    round: {"subdiv": 1, "smooth": 1, "iso": 0.45},
     layers: [
       ['.........', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.ddddddd.', '.........'],
       ['.........', '.........', '..ddddd..', '..ddddd..', '..ddddd..', '..ddddd..', '..ddddd..', '.........', '.........'],

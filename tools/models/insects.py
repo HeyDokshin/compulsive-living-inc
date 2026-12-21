@@ -14,7 +14,6 @@ import math
 from voxgrid import Grid, ellipsoid, h01
 
 FINE = 1 / 24
-CRISP = {'subdiv': 2, 'smooth': 1, 'iso': 0.38}
 ROSTER = []
 
 
@@ -747,3 +746,130 @@ add('garden_spider', spider(), {'a': '#cc9656', 'b': '#8e683c', 'c': '#fff6e4', 
 add('pill_bug', pill_bug(), {'a': '#9ea4bc', 'b': '#7c829c', 'k': '#5a6078', 'e': '#1c1e2a', 'l': '#6a7088'})
 add('snail', snail(), {'a': '#e8b478', 'c': '#b47a4c', 'b': '#dcd4c4', 'e': '#3a302e'}, gloss={'a': 0.6, 'c': 0.6})
 add('pond_skater', pond_skater(), {'a': '#647694', 'b': '#3c4a62', 'e': '#141a26', 'l': '#4a5a76', 'w': '#cfe6f4'})
+
+
+# --- the fine grid --------------------------------------------------------------------------------
+
+# Everything above is blocked out 24 voxels to a block. `fine` redraws it 48 to a block, where the small
+# things an insect is made of fit: legs and feelers one voxel thin with knees, wings one voxel thick with
+# an edge and veins, a glint in the eye, the corners of the body taken off.
+EYES = {'e', 'g', 'c'}
+RIM = 0.72     # a wing's edge: this share of its colour's brightness
+VEIN = 0.88    # a vein
+VEIN_EVERY = 4  # fine voxels between veins, along the body
+GLINT = '#ffffff'
+# The ways to a neighbour across an edge or a corner.
+ASLANT = [(a, b, e) for a in (-1, 0, 1) for b in (-1, 0, 1) for e in (-1, 0, 1) if abs(a) + abs(b) + abs(e) >= 2]
+
+
+def shade(hex_colour, k):
+    n = int(hex_colour.lstrip('#')[:6], 16)
+    return '#%02x%02x%02x' % tuple(round(((n >> s) & 255) * k) for s in (16, 8, 0))
+
+
+def fine(g, palette, wings):
+    """(grid, palette, wing chars) on the grid twice as fine. The body line z = 0 becomes the two middle rows."""
+    v = g.v
+    out = Grid()
+    pal = dict(palette)
+    made = {}
+
+    def tone(c, k, upper):
+        """The palette char of colour `c` darkened by `k`: a new char, upper or lower case as asked."""
+        if (c, k) not in made:
+            pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' if upper else 'abcdefghijklmnopqrstuvwxyz'
+            made[(c, k)] = next(ch for ch in pool if ch not in pal)
+            pal[made[(c, k)]] = shade(palette[c], k) if k else GLINT
+        return made[(c, k)]
+
+    def put(x, y, z, i, j, k, c):
+        out.set(2 * x + i, 2 * y + j, 2 * z + k, c)
+
+    def across(x, y, z, dx, dy, dz):
+        """There is a voxel that way (across an edge or a corner) and no voxel between that joins the two by faces."""
+        if (x + dx, y + dy, z + dz) not in v:
+            return False
+        steps = [(a, b, e) for a in {0, dx} for b in {0, dy} for e in {0, dz} if (a, b, e) not in ((0, 0, 0), (dx, dy, dz))]
+        return not any((x + a, y + b, z + e) in v for a, b, e in steps)
+
+    for (x, y, z), c in v.items():
+        near = [((dx, dy, dz), (x + dx, y + dy, z + dz) in v) for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+        inner = (0,) if z > 0 else (1,) if z < 0 else (0, 1)  # the fine row(s) nearer the body line
+        if c in wings:
+            # one voxel thick, lying low
+            for i in (0, 1):
+                for k in (0, 1):
+                    put(x, y, z, i, 0, k, c)
+        elif z != 0 and c not in EYES and sum(1 for _, there in near if there) <= 2:
+            # a leg, a feeler, a horn: a thread through the voxel's near corner to each neighbour,
+            # so a bend (two neighbours across a corner) comes out as a knee
+            for k in inner:
+                put(x, y, z, 0, 0, k, c)
+                for (dx, dy, dz), there in near:
+                    if there:
+                        put(x, y, z, 1 if dx > 0 else 0, 1 if dy > 0 else 0, (1 if dz > 0 else 0) if dz else k, c)
+                # and to what it touches only across an edge or a corner (the tip of a feeler set aslant)
+                for dx, dy, dz in ASLANT:
+                    if across(x, y, z, dx, dy, dz):
+                        put(x, y, z, 1 if dx > 0 else 0, 1 if dy > 0 else 0, (1 if dz > 0 else 0) if dz else k, c)
+        else:
+            for i in (0, 1):
+                for j in (0, 1):
+                    for k in (0, 1):
+                        d = (2 * i - 1, 2 * j - 1, 2 * k - 1)
+                        bare = [
+                            (x + d[0], y, z) not in v and (x - d[0], y, z) in v,
+                            (x, y + d[1], z) not in v and (x, y - d[1], z) in v,
+                            (x, y, z + d[2]) not in v and (x, y, z - d[2]) in v,
+                        ]
+                        # (a corner something hangs on aslant stays)
+                        if sum(bare) >= 2 and not any(across(x, y, z, d[0] * a, d[1] * b, d[2] * e) for a, b, e in ((1, 1, 0), (1, 0, 1), (0, 1, 1), (1, 1, 1))):
+                            continue
+                        put(x, y, z, i, j, k, c)
+            if c in EYES and z != 0 and (x, y + 1, z) not in v:
+                put(x, y, z, 1, 1, 0 if z < 0 else 1, tone(c, 0, False))  # the glint: up, ahead, outward
+
+    # Nothing may come loose: a thread that missed what it hangs on (a wing lying low under it, a corner
+    # taken off the body) gets its voxel back whole, and then so do the voxels around it.
+    ALL = [(a, b, e) for a in (-1, 0, 1) for b in (-1, 0, 1) for e in (-1, 0, 1) if (a, b, e) != (0, 0, 0)]
+
+    def loose():
+        left = set(out.v)
+        parts = []
+        while left:
+            todo = [left.pop()]
+            part = set(todo)
+            while todo:
+                x, y, z = todo.pop()
+                for dx, dy, dz in ALL:
+                    n = (x + dx, y + dy, z + dz)
+                    if n in left:
+                        left.discard(n)
+                        part.add(n)
+                        todo.append(n)
+            parts.append(part)
+        parts.sort(key=len)
+        return {(x // 2, y // 2, z // 2) for part in parts[:-1] for x, y, z in part}
+
+    def whole(cells):
+        for x, y, z in cells:
+            if (x, y, z) in v:
+                for i in (0, 1):
+                    for j in (0, 1):
+                        for k in (0, 1):
+                            put(x, y, z, i, j, k, v[(x, y, z)])
+
+    for widen in (False, True, True):
+        apart = loose()
+        if not apart:
+            break
+        whole(apart | ({(x + dx, y + dy, z + dz) for x, y, z in apart for dx, dy, dz in ALL} if widen else set()))
+
+    # the wings' edges and veins
+    flat = {k: c for k, c in out.v.items() if c in wings}
+    for (x, y, z), c in flat.items():
+        if any((x + dx, y, z + dz) not in flat for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            out.v[(x, y, z)] = tone(c, RIM, True)
+        elif x % VEIN_EVERY == 1:
+            out.v[(x, y, z)] = tone(c, VEIN, True)
+    return out, pal, set(wings) | {ch for (c, _), ch in made.items() if c in wings}
