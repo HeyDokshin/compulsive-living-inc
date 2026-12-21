@@ -23,6 +23,7 @@ import {
   type Signal,
 } from '@sdk'
 import { refinish, addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
+import { heldPlace } from './held'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 
@@ -547,14 +548,15 @@ export default definePlugin({
           holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
           const obj = api.render.voxelModel(model, { finish, scale, palette: items.get(id!)?.palette })
           holder.add(obj)
-          // Put the grip voxel in the fist (e.g. a shovel by the top of its handle).
+          // Put the grip in the fist (e.g. a shovel by the top of its handle), whatever grid the model is drawn on.
           const grip = hold?.grip
           void api.render.modelInfo(model).then((info) => {
             if (!info) return
-            const [px, py, pz] = info.pivot
-            if (grip) obj.position.set(-(grip[0] - px) * scale, -(grip[1] - py) * scale, -(grip[2] - pz) * scale)
+            const place = heldPlace(grip, info, scale)
+            obj.scale.setScalar(place.size)
+            obj.position.set(place.x, place.y, place.z)
             // (still this thing in this hand: the model's size came a moment later)
-            if (h.obj === holder) h.reach = (info.size[1] - (grip ? grip[1] : py)) * scale
+            if (h.obj === holder) h.reach = place.reach
           })
           hand.add(holder)
           h.obj = holder
