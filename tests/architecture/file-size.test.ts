@@ -30,7 +30,6 @@ const KNOWN: Record<string, number> = {
   'src/plugins/rooms/index.ts': 1050,
   'src/plugins/scenes/index.tsx': 700,
   'src/plugins/stories/index.tsx': 1000,
-  'src/plugins/terrain/gen.ts': 1400,
   'src/plugins/wardrobe/index.tsx': 650,
 }
 
