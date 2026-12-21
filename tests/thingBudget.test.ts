@@ -51,7 +51,7 @@ describe('things built from voxels', () => {
     for (const n of g.normal) expect(Math.abs(n) === 0 || Math.abs(n) === 1).toBe(true)
   })
 
-  it('draws the dishware twice as fine as the stove, in plain voxels and at least two colours', () => {
+  it('draws the dishware 32 voxels to a block, in plain voxels and at least two colours', () => {
     const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync('content/kitchen/models.json5', 'utf8')))
     for (const d of defs.filter((m) => m.id !== 'kitchen:stove')) {
       expect(d.scale, d.id).toBe(1 / 32)
@@ -59,6 +59,19 @@ describe('things built from voxels', () => {
       expect(new Set(d.layers!.flat().join('').replaceAll('.', '')).size, d.id).toBeGreaterThanOrEqual(2)
       // no wider than the nine sixteenths it took
       expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(9 / 16)
+    }
+  })
+
+  it('draws the things of the farm and the festivals twice as fine, in plain voxels, at the size they were', () => {
+    for (const pack of ['farm', 'festivals']) {
+      const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')))
+      for (const d of defs.filter((m) => m.layers)) {
+        expect(d.scale, d.id).toBe(1 / 32)
+        expect(d.style, d.id).toBe('blocks')
+        // (the farm's beds are twelve sixteenths, a garland sixteen)
+        expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(1)
+        expect(d.layers![0]![0]!.length % 2, d.id).toBe(0)
+      }
     }
   })
 

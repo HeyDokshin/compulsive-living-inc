@@ -49,3 +49,27 @@ def ellipsoid(g, cx, cy, cz, rx, ry, rz, color, only_top=False):
                 d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rz) ** 2
                 if d <= 1:
                     g.set(x, y, z, color(x, y, z) if callable(color) else color)
+
+
+def refine(v):
+    """
+    The same thing on a grid twice as fine: every voxel becomes eight, and the outer corners and edges
+    of what is at least two voxels thick lose their little voxel, so a ball is rounder and a box has a
+    worked edge. Thin parts (stems, strings, posts one voxel thick) keep their shape.
+    """
+    out = {}
+    for (x, y, z), c in v.items():
+        for i in (0, 1):
+            for j in (0, 1):
+                for k in (0, 1):
+                    d = (2 * i - 1, 2 * j - 1, 2 * k - 1)
+                    # along each axis: open on this side and backed from the other
+                    bare = [
+                        (x + d[0], y, z) not in v and (x - d[0], y, z) in v,
+                        (x, y + d[1], z) not in v and (x, y - d[1], z) in v,
+                        (x, y, z + d[2]) not in v and (x, y, z - d[2]) in v,
+                    ]
+                    if sum(bare) >= 2:
+                        continue
+                    out[(2 * x + i, 2 * y + j, 2 * z + k)] = c
+    return out
