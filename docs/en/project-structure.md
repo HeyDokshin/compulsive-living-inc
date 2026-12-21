@@ -10,6 +10,7 @@ Where everything lives, and where to put something new. For how the parts work t
 |---|---|
 | `src/engine/` | loop, world, rendering, input, saves; knows nothing about the game's mechanics |
 | `src/sdk/` | the public API, imported as `@sdk` by plugins and mods |
+| `src/shared/` | game code several plugins share, imported as `@shared/<module>`; not part of the SDK |
 | `src/plugins/` | every mechanic, one folder each |
 | `src/main.ts` | finds the plugins and starts the game |
 | `src/dataFiles.ts` | collects the files of `content/`, `config/` and `mods/` |
@@ -17,6 +18,7 @@ Where everything lives, and where to put something new. For how the parts work t
 | `config/` | overrides for default settings |
 | `mods/` | mods; [`beehives`](../../mods/beehives) is a worked example |
 | `tests/` | unit, browser and GitHub-only tests |
+| `changes/` | what each unreleased pull request changes; becomes `CHANGELOG.md` |
 | `tools/` | scripts for mods, builds, releases, measurements and models |
 | `docs/` | [design notes](../README.md); English guides in `docs/en/` |
 
@@ -115,7 +117,11 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 
 | Path | What it tests | Command |
 |---|---|---|
-| `tests/*.test.ts` | logic and plugins, without a browser | `npx vitest run tests/farm.test.ts` |
+| `tests/plugins/<id>/` | a plugin and its pure modules, without a browser | `npx vitest run tests/plugins/farm` |
+| `tests/engine/<area>/` | engine modules, by the folders of `src/engine/` | `npx vitest run tests/engine/save` |
+| `tests/integration/` | several plugins together; save migrations | `npx vitest run tests/integration` |
+| `tests/architecture/` | the rules: layers, plugin dependencies, file size, SDK exports, links in docs | `npx vitest run tests/architecture` |
+| `tests/tools/` | the scripts in `tools/` | |
 | `tests/e2e/` | the built game in a real browser | `npm run e2e:smoke` |
 | `tests/ci/` | slow checks, on GitHub only | `npm run test:ci`, `npm run e2e:ci` |
 | `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
@@ -128,7 +134,7 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | `tools/desktop/` | `npm run app`: the macOS app |
 | `tools/profile.mjs` | `npm run profile`: measure performance |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
-| `tools/release.mjs` | checks that a pull request raises the version |
+| `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
 | `tools/pwa.ts` | icons and offline copy for the installable web app |
 | `tools/models/` | Python and Node scripts that make and prepare 3D models |
@@ -138,7 +144,7 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | File | When | What |
 |---|---|---|
 | `test.yml` | every push and pull request | checks; on pull requests also the release rule, build, browser tests, old saves and size |
-| `publish.yml` | push to `main` | publishes the web version and the release |
+| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release |
 | `nightly.yml` | every night | everything, in Chromium, WebKit and Firefox |
 | `security.yml` | pull requests that touch code, `main`, Mondays | known vulnerabilities in packages |
 
@@ -150,6 +156,7 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | add a mechanic | a new folder in `src/plugins/`: see [Write a plugin](plugin-guide.md) |
 | change a price, chance or speed | the plugin's config schema |
 | add text | the plugin's `strings.ts`, in both languages |
-| let plugins do something new | the engine, then export it from `src/sdk/index.ts` |
+| let plugins do something new | the engine (`src/engine/plugins/api/<domain>.ts`), then export it from `src/sdk/index.ts` |
+| share game code between two plugins | `src/shared/`, not the SDK |
 | change how saved data looks | the plugin's `api.save.register`, with a new version and `migrate` |
 | try an idea without touching the game | a mod: [Start modding](modding-getting-started.md) |

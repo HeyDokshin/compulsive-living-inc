@@ -179,7 +179,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 
 ## API
 
-The parts you'll use most. The complete, commented list is in [`PluginApi.ts`](../../src/engine/plugins/PluginApi.ts).
+The parts you'll use most. The complete, commented list is in [`src/engine/plugins/api/`](../../src/engine/plugins/api), one file per domain.
 
 ### Content and entities
 

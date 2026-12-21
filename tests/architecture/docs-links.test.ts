@@ -15,6 +15,11 @@ const SKIP_FILES = new Set(['CHANGELOG.md'])
 /** Paths a document names on purpose though they aren't there: `file → why`. */
 const NOT_THERE: Record<string, string> = {
   'tests/e2e/fixtures/island.json': 'docs/08-master-plan.md, task 0.3: a fixture that was planned, not made',
+  // docs/en/plugin-guide.md: the plugin its reader writes
+  'src/plugins/doorstep/index.ts': 'the tutorial plugin',
+  'src/plugins/doorstep/schedule.ts': 'the tutorial plugin',
+  'src/plugins/doorstep/strings.ts': 'the tutorial plugin',
+  'tests/plugins/doorstep/doorstep.test.ts': 'the tutorial plugin',
 }
 
 function walk(dir: string, take: (name: string) => boolean, out: string[] = []): string[] {

@@ -52,7 +52,7 @@ See [Troubleshooting](modding-reference.md#troubleshooting), which explains the 
 A mod if you want to share it yourself. A [plugin](plugin-guide.md) if it should become part of the game.
 
 **Why did CI reject my pull request?**
-Often because of the release rule: every pull request must raise the version and add a changelog section. See [Contributing](contributing.md#pull-requests).
+Often because of the release rule: every pull request must describe itself in a file in `changes/`. See [Contributing](contributing.md#pull-requests).
 
 **Where do I report a problem?**
 In [GitHub Issues](https://github.com/HeyDokshin/compulsive-living-inc/issues). Include the game version, your browser and the steps that lead to the problem.

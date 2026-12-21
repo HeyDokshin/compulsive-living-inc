@@ -73,6 +73,7 @@ Open http://localhost:5173. Plugins, content, configs and mods reload as you sav
 ```
 src/engine/    main loop, world, rendering, input, saves
 src/sdk/       the public API for plugins and mods
+src/shared/    game code several plugins share
 src/plugins/   every game mechanic, one folder each
 content/       items, recipes, villagers and models as data
 config/        overrides for default settings

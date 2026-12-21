@@ -10,10 +10,11 @@ This is an overview. The [full notes](../02-architecture.md) are in Russian.
 content/   data: items, recipes, dialogue, models
 plugins/   mechanics: fishing, shop, villagers…
 sdk/       the public API
+shared/    game code several plugins share; not for mods
 engine/    loop, entities, world, rendering, saves
 ```
 
-Each layer may use only the ones below it. The engine knows nothing about fish. Plugins import `@sdk` and never reach into `engine/`. The linter and `tests/boundaries.test.ts` enforce this.
+Each layer may use only the ones below it. The engine knows nothing about fish. Plugins import `@sdk` and never reach into `engine/` or into each other; code two plugins both need lives in `src/shared/` and is imported as `@shared/<module>`. The linter and the tests in `tests/architecture/` enforce this, along with a few more rules: a plugin declares the plugins whose services it uses, and a source file stays under 600 lines.
 
 ## Building blocks
 

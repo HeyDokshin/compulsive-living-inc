@@ -113,13 +113,13 @@ The first command leaves a gift at once. The other two make gifts daily and jump
 
 `fakeGame` runs a plugin without a browser or a real island.
 
-`tests/doorstep.test.ts`
+`tests/plugins/doorstep/doorstep.test.ts`
 
 ```ts
 import { describe, expect, it } from 'vitest'
-import doorstep from '../src/plugins/doorstep'
-import { giftDue } from '../src/plugins/doorstep/schedule'
-import { fakeGame } from './helpers/fakeApi'
+import doorstep from '../../../src/plugins/doorstep'
+import { giftDue } from '../../../src/plugins/doorstep/schedule'
+import { fakeGame } from '../../helpers/fakeApi'
 
 describe('doorstep', () => {
   it('a gift is due at first, then every few days', () => {
@@ -141,7 +141,7 @@ describe('doorstep', () => {
 ```
 
 ```bash
-npx vitest run tests/doorstep.test.ts
+npx vitest run tests/plugins/doorstep
 npm run typecheck
 npm run lint
 ```
