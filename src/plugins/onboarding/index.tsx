@@ -12,7 +12,7 @@
  */
 import { definePlugin, signal, z, type Entity, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
 import { disembarkAt, oarPoint, oarSwing, type Disembark, type OarAim, type Spot, type Step } from './ashore'
-import { boatAt, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
+import { boatAt, boatWake, departAt, quarterFacing, shotAt, type BoatPose, type Ride, type ShotPose } from './arrival'
 import { findLanding, pierCells, pierPoint, type Cell, type Landing } from './landing'
 
 export type Stage = 'create' | 'arrive' | 'shop' | 'home' | 'done'
@@ -142,6 +142,9 @@ const Config = z.object({
   departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
   /** Seconds between wake splashes behind the moving boat. */
   wakeEvery: z.number().min(0.05).max(2).default(0.22).meta({ step: 0.01 }),
+  /** Distance between GPU wake impulses, and the speed at which the wake reaches full strength. */
+  wakeSpacing: z.number().min(0.15).max(2).default(0.55).meta({ step: 0.05 }),
+  wakeFullSpeed: z.number().min(0.5).max(12).default(2.5).meta({ step: 0.1 }),
   /** On the way in: the newcomer looks round (radians, turns a ride), and waves to the shore from here on. */
   lookRound: z.number().min(0).max(2).default(0.7).meta({ label: 'look round (rad)', step: 0.05 }),
   lookTurns: z.number().min(0).max(10).default(2.5).meta({ label: 'look round (times)', step: 0.5 }),
@@ -465,15 +468,23 @@ export default definePlugin({
     }
     const carryOsya = (osya: Entity | undefined, p: BoatPose, level: number) => carry(osya, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
     let wake = 0
+    const trail = boatWake((x, z, heading, speed) => {
+      const halfLength = cfg.boat.length / 2
+      const strength = 0.85 * Math.min(1, speed / cfg.wakeFullSpeed)
+      api.render.waterImpulse?.(x - Math.sin(heading) * halfLength, z - Math.cos(heading) * halfLength, halfLength, strength, heading)
+    })
     const splashes = (p: BoatPose, level: number, dt: number, moving: boolean) => {
-      if (!moving) return
+      if (!moving) {
+        trail.reset()
+        return
+      }
+      trail.advance(p, dt, cfg.wakeSpacing)
       if ((wake -= dt) <= 0) {
         wake = cfg.wakeEvery
         const back = -cfg.boat.length / 2
         const x = p.x + Math.sin(p.heading) * back
         const z = p.z + Math.cos(p.heading) * back
         api.fx.burst('core:splash', { x, y: level, z }, { amount: 0.25, scale: 0.6 })
-        api.render.waterImpulse?.(x, z, cfg.boat.length * 0.5, 0.85, p.heading)
       }
     }
 
@@ -682,7 +693,7 @@ export default definePlugin({
       id: 'boat',
       phase: 'render',
       run: ({ dt, alpha }) => {
-        if (!boat.visible) return
+        if (!boat.visible) return trail.reset()
         waveTime += dt
         if (ride) {
           const u = (ride.phase === 'ride' ? ride.prevT + (ride.t - ride.prevT) * alpha : cfg.rideSeconds) / cfg.rideSeconds

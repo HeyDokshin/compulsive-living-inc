@@ -75,6 +75,46 @@ export function departAt(r: Ride, u: number, turn: number, out: BoatPose): BoatP
   return out
 }
 
+/** Sample the traveled path so the wake remains spaced as the boat slows down. */
+export function boatWake(emit: (x: number, z: number, heading: number, speed: number) => void) {
+  let previousX = 0
+  let previousZ = 0
+  let started = false
+  let remainder = 0
+  return {
+    reset() {
+      started = false
+      remainder = 0
+    },
+    advance(p: BoatPose, dt: number, spacing: number) {
+      if (!started) {
+        previousX = p.x
+        previousZ = p.z
+        started = true
+        return
+      }
+      if (dt <= 0) return
+      const dx = p.x - previousX
+      const dz = p.z - previousZ
+      const length = Math.hypot(dx, dz)
+      const first = spacing - (remainder % spacing)
+      if (length >= first) {
+        const count = Math.floor((length - first) / spacing) + 1
+        const heading = Math.atan2(dx, dz)
+        const speed = length / dt
+        // A very fast boat or a dropped frame can cross many samples. Keep the newest four.
+        for (let i = Math.max(0, count - 4); i < count; i++) {
+          const t = (first + i * spacing) / length
+          emit(previousX + dx * t, previousZ + dz * t, heading, speed)
+        }
+      }
+      remainder = (remainder + length) % spacing
+      previousX = p.x
+      previousZ = p.z
+    },
+  }
+}
+
 /** One key of the camera's way: offsets from the usual view at a moment of the ride. */
 export interface ShotKey {
   /** Moment of the ride (0…1). */

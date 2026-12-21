@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boatAt, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../src/plugins/onboarding/arrival'
+import { boatAt, boatWake, departAt, progress, quarterFacing, shotAt, type ShotKey } from '../src/plugins/onboarding/arrival'
 import { disembarkAt, disembarkSeconds, oarPoint, oarSwing, type Disembark, type Step } from '../src/plugins/onboarding/ashore'
 import { findLanding, pierCells, pierPoint, type Cell } from '../src/plugins/onboarding/landing'
 
@@ -63,6 +63,38 @@ describe('landing', () => {
 
 describe('arrival', () => {
   const ride = { from: { x: 40, z: 0 }, to: { x: 10, z: 0 }, sway: 3 }
+
+  it('spaces the wake by traveled distance and follows the actual direction of movement', () => {
+    function collect(steps: number[]) {
+      const wake: number[][] = []
+      const trail = boatWake((x, z, heading, speed) => wake.push([x, z, heading, speed]))
+      let x = 0
+      trail.advance({ x, z: 3, heading: 0 }, 0, 0.5)
+      for (const step of steps) {
+        x += step
+        trail.advance({ x, z: 3, heading: 0 }, step / 2, 0.5)
+      }
+      return wake
+    }
+    const want = [0.5, 1, 1.5, 2].map((x) => [x, 3, Math.PI / 2, 2])
+    expect(collect(Array.from({ length: 16 }, () => 0.125))).toEqual(want)
+    expect(collect([0.25, 0.5, 0.75, 0.5])).toEqual(want)
+  })
+
+  it('leaves a weakening trail on approach and no trail from a stationary turn or a reset', () => {
+    const wake: number[][] = []
+    const trail = boatWake((x, _z, _heading, speed) => wake.push([x, speed]))
+    trail.advance({ x: 0, z: 0, heading: 0 }, 0, 0.5)
+    trail.advance({ x: 0.5, z: 0, heading: 0 }, 0.25, 0.5)
+    trail.advance({ x: 1, z: 0, heading: 0 }, 1, 0.5)
+    trail.advance({ x: 1, z: 0, heading: Math.PI }, 0.25, 0.5)
+    trail.reset()
+    trail.advance({ x: 24, z: 0, heading: Math.PI }, 0.25, 0.5)
+    expect(wake).toEqual([
+      [0.5, 2],
+      [1, 0.5],
+    ])
+  })
 
   it('the boat starts out at sea already moving and stops at the pier', () => {
     expect(progress(0)).toBe(0)
