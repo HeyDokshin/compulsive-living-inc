@@ -1,3 +1,5 @@
+import { WaterHeight } from './waterHeight'
+import { advanceSwell, waterDaylight } from './waterLight'
 import { microWidth } from './microBevel'
 import { shapeBed, surfaceQuad, type SurfaceEdge } from './surfaceGrid'
 import {
@@ -94,6 +96,7 @@ export class Renderer {
   readonly scene = new Scene()
   readonly renderer: WebGLRenderer
   readonly iso: IsoCamera
+  private readonly waterHeight = new WaterHeight()
   private readonly lampHorizon = new LampHorizon()
   private readonly stopsLamps = (id: number) => id !== 0 && this.atlas.table.kind[id] !== 0 && this.atlas.table.liquid?.[id] !== 1
   readonly lighting: SceneLighting
@@ -313,6 +316,7 @@ export class Renderer {
     this.tmpColor.set(gi.boxColor)
     gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
     glowUniforms.uGlowWarm.value = render.glow.warm
+    this.waterHeight.dispose()
     this.lampHorizon.invalidate()
     this.lighting.applyConfig()
 
@@ -736,6 +740,19 @@ export class Renderer {
     lc.hdr = this.hdr
     lc.waterMaterial = this.island.roundWaterMaterial
     this.lighting.update(lc)
+    terrainUniforms.uDaylight.value = this.cfg.light.dayCycle ? waterDaylight(this.cfg.light.time) : 1
+    const liquid = this.atlas.table.liquid
+    const litWater =
+      onIsland &&
+      outdoors &&
+      liquid &&
+      this.world.sizeX > 0 &&
+      this.world.sizeZ > 0 &&
+      this.cfg.render.weatherDetail >= 2 &&
+      terrainUniforms.uCaustics.value > 0 &&
+      terrainUniforms.uDaylight.value > 0
+    weatherUniforms.uHasWaterHeight.value = litWater ? 1 : 0
+    weatherUniforms.uWaterHeight.value = litWater ? this.waterHeight.update(this.world, liquid) : null
     const occlusion = onIsland && outdoors && this.cfg.render.shadows && this.cfg.render.weatherDetail > 0 ? this.cfg.render.lamps.occlusion : 0
     weatherUniforms.uLampOcclusion.value = occlusion
     if (occlusion > 0 && weatherUniforms.uLampCount.value > 0) {
@@ -762,6 +779,7 @@ export class Renderer {
     if (this.grid) this.grid.position.set(Math.round(this.iso.target.x), Math.round(this.iso.target.y) + 0.01, Math.round(this.iso.target.z))
 
     styleUniforms.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    advanceSwell(terrainUniforms.uSwellOffset.value, ctx.dt, styleUniforms.uWind.value)
     styleUniforms.uTime.value += ctx.dt
     styleUniforms.uCurve.value = this.cfg.style.curvature
     styleUniforms.uCurveCenter.value.copy(this.curveCenter)
@@ -1427,6 +1445,8 @@ export class Renderer {
     this.glass.dispose()
     liquidGlass.value = false
     this.cloudLayer?.dispose()
+    this.waterHeight.dispose()
+    weatherUniforms.uWaterHeight.value = null
     this.lampHorizon.texture.dispose()
     weatherUniforms.uLampHorizon.value = null
     this.lighting.dispose()

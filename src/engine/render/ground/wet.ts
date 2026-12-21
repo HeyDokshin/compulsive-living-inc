@@ -11,12 +11,12 @@ export const GROUND_SHORE = `
         float depth = vWet.x;
         diffuseColor.rgb *= pow(clamp(uWaterShallow * 1.25, 0.02, 1.0), vec3(min(depth, 3.0) * uBedTint));
       }
-      if (vWet.x > 0.0 && uCaustics > 0.0) {
+      if (vWet.x > 0.0 && causticSun() > 0.0) {
         // moving caustics light the shallow bed, fading with depth
         float depth = vWet.x;
         float up = smoothstep(0.2, 0.8, normalize(vWNormal).y);
-        float c = caustic(vWPos.xz * uCausticScale, uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up * (1.0 - uIce);
-        diffuseColor.rgb *= 1.0 + c * uCaustics * 2.2;
+        float c = caustic(causticUV(vWPos.xz), uTime) * smoothstep(0.0, 0.5, depth) * exp(-depth * uCausticFade) * up;
+        diffuseColor.rgb *= 1.0 + c * causticSun() * 2.2;
       }
 `
 

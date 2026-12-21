@@ -1,4 +1,4 @@
-import { waterLightUniforms } from './waterLight'
+import { SWELL_GLSL, waterLightUniforms } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture, type Texture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
@@ -113,6 +113,8 @@ export const terrainUniforms = {
   uLitterB: { value: [0.95, 0.6, 0.15] as [number, number, number] },
   /** Night (0…1): stars twinkle in the water. */
   uStars: waterLightUniforms.uStars,
+  uDaylight: waterLightUniforms.uDaylight,
+  uSwellOffset: waterLightUniforms.uSwellOffset,
   /** Caustics: the light the waves focus on the shallow bed (0…1), their size (per block), how fast they fade with depth. */
   uCaustics: waterLightUniforms.uCaustics,
   uCausticScale: waterLightUniforms.uCausticScale,
@@ -274,14 +276,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
           float r = 1.0 - smoothstep(0.015, 0.06, abs(length(fract(p) - at) - life * 0.36));
           return r * (1.0 - life) * step(wHash(c + 11.9), 0.3 + uRain * 0.45);
         }
-        // Two broad swells share a direction across chunks and the outer sea.
-        const vec2 swellDir = vec2(0.58, 0.81);
-        const vec2 crossDir = vec2(-0.81, 0.58);
-        vec2 swellPhase(vec2 worldXZ, float t) {
-          float speed = mix(0.72, 1.28, clamp(uWind, 0.0, 1.8) / 1.8);
-          return vec2(dot(worldXZ, swellDir), dot(worldXZ, crossDir)) * vec2(0.82, 0.59)
-            - t * speed * vec2(0.96, 0.63);
-        }
+        ${SWELL_GLSL}
         /** Analytical slope (dH/dx, dH/dz) of the three drifting wave layers in 3 texture fetches (was 9 via finite differences). */
         vec2 waveGrad(vec2 q, float t) {
           vec2 g0 = tNoiseGrad(q + vec2(t * 0.11, t * 0.07)).yz;
@@ -297,7 +292,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         float foam = 0.0;
         float ice = 0.0;
         float deep = smoothstep(0.0, uClarity, vDepth);
-        vec2 phase = swellPhase(vWPos.xz, uTime);
+        vec2 phase = swellPhase(vWPos.xz);
         // The run-up film describes the shoreline only. Open water has no exposed sand to thin over.
         float film = mix(vColor.r, 1.0, deep);
         // what kind of water it is: a pond stands still, a river runs to the sea, the sea rolls in
@@ -429,8 +424,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         if (vWNormal.y > 0.5 && uWaveStrength > 0.0) {
           float fine = 1.0 - smoothstep(0.11, 0.48, footprint);
           vec2 ripple = waveGrad(rippleUV, uTime) * fine;
-          vec2 swell = swellDir * (0.82 * cos(phase.x + 0.48 * sin(phase.y)))
-            + crossDir * (0.59 * cos(phase.y));
+          vec2 swell = swellSlope(phase);
           vec2 g = ripple * (0.72 * mix(1.0, 0.45, still * uPondCalm)) + swell * (mix(0.22, 0.82, deep) * lively);
           // the weather's wind (1 = a light breeze) roughens them
           // (and each gust ruffles the water as it crosses it, after the crowns and the grass)

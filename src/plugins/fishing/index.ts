@@ -593,7 +593,9 @@ export default definePlugin({
         bed = Math.floor(f.y)
       // Only a solid floor immediately under the top cell can receive a contact shade.
       if (api.world.isSolid(x, bed - 1, z)) {
-        marks.shadow(pose, f.len, view.height, bed + api.render.groundLift(pose.x, pose.z), f.fade)
+        const floor = bed + api.render.groundLift(pose.x, pose.z)
+        marks.shadow(pose, f.len, view.height, floor, f.fade)
+        if (dt > 0 && !bob) marks.turn(pose, f.len, view.height, floor, f.speed, f.fade, f.inWater)
       }
       return true
     }
