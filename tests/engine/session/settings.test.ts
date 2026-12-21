@@ -1,0 +1,155 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ConfigService } from '../../../src/engine/config/ConfigService'
+import { EngineConfigSchema, WorldConfigSchema } from '../../../src/engine/engineConfig'
+import {
+  activeChoice,
+  effectiveValues,
+  GRAPHICS_OPTIONS,
+  lowerQuality,
+  QUALITY_LEVELS,
+  QUALITY_PRESETS,
+  resolveQuality,
+} from '../../../src/engine/session/settings'
+import { WorldService } from '../../../src/engine/world/WorldService'
+import { Registry } from '../../../src/engine/registry/Registry'
+import { EventBus } from '../../../src/engine/events/EventBus'
+import { Hooks } from '../../../src/engine/events/Hooks'
+import type { BlockDef, GameEvents, GameHooks } from '../../../src/engine/types'
+import type { WorldGenStep } from '../../../src/engine/world/WorldGen'
+
+describe('quality presets', () => {
+  it('only set paths that exist in the engine config, with valid values', () => {
+    for (const [name, preset] of Object.entries(QUALITY_PRESETS)) {
+      const c = new ConfigService()
+      const v = c.define('engine', EngineConfigSchema, 'engine')
+      for (const [path, value] of Object.entries(preset)) {
+        expect(() => c.set('engine', path, value), `${name}: ${path}`).not.toThrow()
+        const got = path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], v)
+        expect(got, `${name}: ${path}`).toBe(value)
+      }
+    }
+  })
+})
+
+describe('graphics options', () => {
+  it('only set valid config paths and values', () => {
+    for (const o of GRAPHICS_OPTIONS) {
+      for (const c of o.choices) {
+        const cfg = new ConfigService()
+        const v = cfg.define('engine', EngineConfigSchema, 'engine')
+        for (const [path, value] of Object.entries(c.values)) {
+          expect(() => cfg.set('engine', path, value), `${c.id}: ${path}`).not.toThrow()
+          expect(
+            path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown>)[k], v),
+            `${c.id}: ${path}`,
+          ).toBe(value)
+        }
+      }
+    }
+  })
+  it("lights the preset's own choice and puts the player's over it", () => {
+    const ao = GRAPHICS_OPTIONS.find((o) => o.id === 'ao')!
+    expect(activeChoice(ao, effectiveValues('ultra', {}))).toBe('aoFine')
+    expect(activeChoice(ao, effectiveValues('high', {}))).toBe('aoHalf')
+    const mine = effectiveValues('ultra', { ao: 'aoFast', bloom: 'bloomOff', nope: 'x' })
+    expect(activeChoice(ao, mine)).toBe('aoFast')
+    expect(mine['fx.bloom.enabled']).toBe(false)
+    expect(mine['render.shadowMapSize']).toBe(4096)
+  })
+  it('applies saved cloud choices without a launch flag and only on the HDR pipeline', () => {
+    const option = GRAPHICS_OPTIONS.find((o) => o.id === 'clouds')!
+    for (const quality of ['medium', 'high', 'ultra'] as const) {
+      expect(activeChoice(option, effectiveValues(quality, {}, ''))).toBe('cloudsOff')
+      expect(activeChoice(option, effectiveValues(quality, { clouds: 'cloudsOn' }, ''))).toBe('cloudsOn')
+    }
+    expect(activeChoice(option, effectiveValues('low', { clouds: 'cloudsOn' }, ''))).toBe('cloudsOff')
+    expect(activeChoice(option, effectiveValues('ultra', { clouds: 'cloudsOff' }, '?living=1'))).toBe('cloudsOff')
+  })
+})
+
+describe('auto quality', () => {
+  const gpu = { hdr: true, touch: false, software: false }
+  it('guesses by device: desktop high, phone medium, no half-float or no GPU low', () => {
+    expect(resolveQuality({ quality: 'auto' }, gpu)).toBe('high')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, touch: true })).toBe('medium')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, hdr: false })).toBe('low')
+    expect(resolveQuality({ quality: 'auto' }, { ...gpu, software: true })).toBe('low')
+  })
+  it("keeps what it settled on, and the player's own choice over it", () => {
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'medium' }, gpu)).toBe('medium')
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'low' }, gpu)).toBe('medium') // a computer keeps its shadows
+    expect(resolveQuality({ quality: 'auto', autoQuality: 'low' }, { ...gpu, touch: true })).toBe('low')
+    expect(resolveQuality({ quality: 'low' }, gpu)).toBe('low')
+    expect(resolveQuality({ quality: 'ultra', autoQuality: 'low' }, { ...gpu, software: true })).toBe('ultra')
+  })
+  it('steps down one level at a time, stopping at low', () => {
+    expect(lowerQuality('ultra')).toBe('high')
+    expect(lowerQuality('medium')).toBe('low')
+    expect(lowerQuality('low')).toBeNull()
+  })
+  it('has a preset for every level, all setting the same paths', () => {
+    const keys = Object.keys(QUALITY_PRESETS.high).sort()
+    for (const q of QUALITY_LEVELS) expect(Object.keys(QUALITY_PRESETS[q]).sort(), q).toEqual(keys)
+  })
+})
+
+describe('WorldService', () => {
+  it('keeps generating after a failed generation (the queue must not stay rejected)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const cfg = WorldConfigSchema.parse({ chunksX: 1, chunksZ: 1, height: 8 })
+    const steps = new Registry<WorldGenStep>('worldgen')
+    steps.register({ id: 't:a', order: 1, run: () => undefined }, 'x')
+    const ws = new WorldService(cfg, new Registry<BlockDef>('blocks'), steps, new EventBus<GameEvents>(), new Hooks<GameHooks>())
+    // Make one generation crash outside the (already isolated) steps.
+    const all = steps.all.bind(steps)
+    let broken = true
+    steps.all = () => {
+      if (broken) {
+        broken = false
+        throw new Error('broken')
+      }
+      return all()
+    }
+    await expect(ws.regenerate()).rejects.toThrow('broken')
+    await expect(ws.regenerate()).resolves.toBeUndefined()
+  })
+})
+
+describe('experimental rendering profile', () => {
+  it('cannot turn on the extra effects below Ultra, including after a quality downgrade', () => {
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const values = effectiveValues(q, {}, '?living=1&volume=1')
+      expect(values['fx.haze.volume']).toBe(false)
+      expect(values['fx.sky.cloudMode']).toBe('off')
+      expect(values['render.vegetation.foliageLight']).toBe(0)
+      expect(values['render.water.sceneReflections']).toBe(false)
+      expect(values['render.maxPixels']).toBe(QUALITY_PRESETS[q]['render.maxPixels'])
+      expect(values['fx.dynamic.targetFps']).toBe(55)
+    }
+  })
+  it('keeps standard Ultra and explicit AA choices, and isolates the experiments', () => {
+    const base = effectiveValues('ultra', {}, '')
+    expect(base['render.maxPixels']).toBe(4)
+    expect(base['fx.haze.volume']).toBe(false)
+    const on = effectiveValues('ultra', {}, '?living=1')
+    expect(on['fx.haze.volume']).toBe(true)
+    expect(base['fx.sky.cloudMode']).toBe('off')
+    expect(on['fx.sky.cloudMode']).toBe('volume')
+    expect(effectiveValues('ultra', {}, '?living=1&clouds=layers')['fx.sky.cloudMode']).toBe('layers')
+    expect(effectiveValues('ultra', {}, '?living=1&clouds=0')['fx.sky.cloudMode']).toBe('off')
+    expect(on['render.water.sceneReflections']).toBe(true)
+    expect(on['render.vegetation.foliageLight']).toBe(1)
+    expect(on['fx.msaa']).toBe(0)
+    expect(on['fx.dynamic.targetFps']).toBe(60)
+    expect(on['render.maxPixels']).toBe(1.3)
+    const override = effectiveValues('ultra', { aa: 'aaMsaa2' }, '?living=1&water=0&leaves=0')
+    expect(override['fx.msaa']).toBe(2)
+    expect(override['render.water.sceneReflections']).toBe(false)
+    expect(override['render.vegetation.foliageLight']).toBe(0)
+    const cfg = new ConfigService()
+    cfg.define('engine', EngineConfigSchema, 'engine')
+    expect(() => cfg.setMany('engine', on)).not.toThrow()
+  })
+})
