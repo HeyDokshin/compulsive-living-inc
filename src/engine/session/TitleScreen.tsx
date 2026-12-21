@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import type { Game } from '../Game'
 import { t as tr } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
+import logo from '../ui/assets/logo.webp'
 import { Button } from '../ui/components'
 import { GAME_VERSION } from '../version'
 import { MAX_NAME, cleanName, parseSeed } from './names'
@@ -31,9 +32,7 @@ export function TitleScreen({ game }: { game: Game }) {
     <div class="cl-title" style={t.busy.value ? { backgroundColor: '#d9ede3' } : undefined}>
       <div class="cl-title-side">
         <h1 class="cl-title-logo">
-          Compulsive
-          <br />
-          Living
+          <img src={logo} alt="Compulsive Living" width={1200} height={570} draggable={false} />
         </h1>
         {t.busy.value ? (
           <div class="cl-title-busy">
