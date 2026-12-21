@@ -1,3 +1,4 @@
+import { microWidth } from './microBevel'
 import { shapeBed, surfaceQuad, type SurfaceEdge } from './surfaceGrid'
 import {
   Box3,
@@ -57,6 +58,7 @@ import { giUniforms } from './gi/giShader'
 import type { GiBox } from './gi/irradiance'
 import { stylize, styleUniforms, type StyleOptions } from './style'
 import { gustWave } from './wind'
+import { LampHorizon } from './lampHorizon'
 import { weatherUniforms } from './surfaceWeather'
 import { castLand } from '../world/land/cast'
 import { buildHillField, HILL_SLICE_PAD, sampleHill, type HillField, type HillPad } from '../world/land/hills'
@@ -92,6 +94,8 @@ export class Renderer {
   readonly scene = new Scene()
   readonly renderer: WebGLRenderer
   readonly iso: IsoCamera
+  private readonly lampHorizon = new LampHorizon()
+  private readonly stopsLamps = (id: number) => id !== 0 && this.atlas.table.kind[id] !== 0 && this.atlas.table.liquid?.[id] !== 1
   readonly lighting: SceneLighting
   get sun(): DirectionalLight {
     return this.lighting.sun
@@ -309,6 +313,7 @@ export class Renderer {
     this.tmpColor.set(gi.boxColor)
     gs.boxColor = [this.tmpColor.r, this.tmpColor.g, this.tmpColor.b]
     glowUniforms.uGlowWarm.value = render.glow.warm
+    this.lampHorizon.invalidate()
     this.lighting.applyConfig()
 
     // Character look: rebuild every view when it changes.
@@ -325,7 +330,11 @@ export class Renderer {
     this.library.skinned.blending.glance = look.glance
     this.library.skinned.blending.sway = look.sway
     this.entityRenderer.turnTime = look.turn
+    this.entityRenderer.lodTransition = render.lodTransition
     this.entityRenderer.lodDistance = render.lodDistance
+    weatherUniforms.uWetSpecularAA.value = render.wetSpecularAA
+    microWidth.value = render.models.microBevel
+    this.library.microBevel = microWidth.value > 0
     Object.assign(this.library.build, render.models)
     if (this.last.look && lookKey !== this.last.look) this.entityRenderer.rebuildAll()
     this.last.look = lookKey
@@ -685,8 +694,8 @@ export class Renderer {
     this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
     this.entityRenderer.linearGhosts = this.pipeline === 'hdr'
-    this.entityRenderer.focusX = this.iso.target.x
-    this.entityRenderer.focusZ = this.iso.target.z
+    this.entityRenderer.focusX = this.curveCenter.x
+    this.entityRenderer.focusZ = this.curveCenter.z
     this.entityRenderer.lamps = this.lamps
     const outdoors = this.lighting.outdoors
     const onIsland = this.active === this.island
@@ -696,16 +705,17 @@ export class Renderer {
     glowUniforms.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
     waterUniforms.uWaterMapOn.value = this.waterMapTexture && onIsland ? 1 : 0
     this.entityRenderer.lampGlow = outdoors ? glowUniforms.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
-    this.entityRenderer.render(ctx)
-    this.active.cull()
-    // layers, not `visible`: the owner decides whether a surface is shown at all
-    for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
 
     const d = this.cfg.render.detail
     const ppb = this.renderer.domElement.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
     // characters are 12 voxels per block
+    // Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
     this.library.updateFur(ppb / 12)
+    this.entityRenderer.render(ctx)
+    this.active.cull()
+    // layers, not `visible`: the owner decides whether a surface is shown at all
+    for (const s of this.surfaces) if (s.cull) s.mesh.layers.mask = inView(this.cull, s.cull.x, s.cull.y, s.cull.z, s.cull.r) ? 1 : 0
     if (this.detail && !this.active.round) {
       this.detailSettings.bias = d.bias
       this.detailSettings.max = d.enabled ? 2 ** Math.floor(Math.log2(d.max)) : 16
@@ -726,6 +736,12 @@ export class Renderer {
     lc.hdr = this.hdr
     lc.waterMaterial = this.island.roundWaterMaterial
     this.lighting.update(lc)
+    const occlusion = onIsland && outdoors && this.cfg.render.shadows && this.cfg.render.weatherDetail > 0 ? this.cfg.render.lamps.occlusion : 0
+    weatherUniforms.uLampOcclusion.value = occlusion
+    if (occlusion > 0 && weatherUniforms.uLampCount.value > 0) {
+      this.lampHorizon.update(this.world, this.blockerEntities, this.stopsLamps, weatherUniforms.uLampAt.value, weatherUniforms.uLampCount.value)
+      weatherUniforms.uLampHorizon.value = this.lampHorizon.texture
+    }
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
     if (onIsland) this.gi.update(ctx.dt, this.lighting.sunDir, this.giSettings)
@@ -1411,6 +1427,8 @@ export class Renderer {
     this.glass.dispose()
     liquidGlass.value = false
     this.cloudLayer?.dispose()
+    this.lampHorizon.texture.dispose()
+    weatherUniforms.uLampHorizon.value = null
     this.lighting.dispose()
     this.entityRenderer.dispose()
     this.detail?.dispose()

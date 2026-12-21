@@ -17,6 +17,7 @@ import {
   type Scene,
   SkinnedMesh,
 } from 'three'
+import { setFurBudget } from './furLod'
 import { ghostOpacity } from './ghost'
 import { follow } from '../models/motion'
 import type { Entities } from '../ecs/Entities'
@@ -25,7 +26,8 @@ import { isSkinned, type SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext, Transform } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt } from './Batches'
-import { lodFurShells, TREE_LOD_DISTANCE, useLodMesh } from './lod'
+import { lodFurShells, TREE_LOD_DISTANCE } from './lod'
+import { advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { stylize } from './style'
@@ -36,6 +38,7 @@ import { stylize } from './style'
  * Also draws optional silhouettes (visible through terrain).
  */
 export class EntityRenderer {
+  private farMeshes = new WeakMap<Entity, LodState>()
   private prev = new WeakMap<Entity, Transform>()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
   private tilts = new WeakMap<Entity, PartTilt>()
@@ -68,6 +71,7 @@ export class EntityRenderer {
     this.batches = new ModelBatches(scene, library)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
+      this.farMeshes.delete(e)
       const v = e.view
       if (!v) return
       if (!v.parent || !v.visible) {
@@ -119,6 +123,8 @@ export class EntityRenderer {
   linearGhosts = false
   /** Seconds a character takes to turn. */
   turnTime = 0
+  /** Seconds to crossfade compatible opaque copies. */
+  lodTransition = 0
   /** Light copies of rich things are drawn from this far off (blocks). */
   lodDistance = TREE_LOD_DISTANCE
   focusZ = 0
@@ -196,9 +202,11 @@ export class EntityRenderer {
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) {
-        const far = useLodMesh(dist, this.lodDistance)
-        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, far)
-        else this.batches.place(spec, x, y, z, rotY, tilt, far)
+        const previous = this.farMeshes.get(e)
+        const state = advanceLod(previous, dist, this.lodDistance, this.frame, ctx.dt, this.lodTransition)
+        if (!previous) this.farMeshes.set(e, state)
+        if (off) this.batches.place(spec, x + off.x, y + off.y, z + off.z, rotY, tilt, state.far, state.blend)
+        else this.batches.place(spec, x, y, z, rotY, tilt, state.far, state.blend)
       } else if (view && tilt) view.getObjectByName(tilt.part)?.rotation.set(tilt.x, 0, tilt.z)
       // Distance LOD for character fur shells (close = full shells, mid = 2, far = 0)
       if (view && view.userData.rig) {
@@ -211,11 +219,7 @@ export class EntityRenderer {
           view.userData.furShells = shells
         }
         const want = lodFurShells(maxFur, dist)
-        for (const m of shells) {
-          const n = Math.min(want, m.instanceMatrix.count)
-          if (m.count !== n) m.count = n
-          if (m.visible !== n > 0) m.visible = n > 0
-        }
+        for (const m of shells) setFurBudget(m, want)
       }
       // Parts may attach later (held items, clothes); only traverse when descendant count or silhouette style changes.
       if (view && e.silhouette && (view.userData.silNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
@@ -309,6 +313,7 @@ export class EntityRenderer {
 
   /** Recreate every view (models or rigs changed). */
   rebuildAll(): void {
+    this.farMeshes = new WeakMap()
     for (const e of [...this.entities.world.with('view')]) {
       e.view.removeFromParent()
       disposeView(e.view)
