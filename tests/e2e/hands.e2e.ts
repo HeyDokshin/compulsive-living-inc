@@ -20,7 +20,12 @@ type Ent = {
 type Game = Omit<G, 'entities' | 'world'> & {
   time: { claim(id: string): void; setDate(y: number, m: number, d: number): void }
   entities: { world: { with(...c: string[]): Iterable<Ent>; has(e: unknown): boolean } }
-  world: { onIsland: boolean; sizeX: number; sizeZ: number; surfaceY(x: number, z: number): number; getBlock(x: number, y: number, z: number): string }
+  world: {
+    onIsland: boolean
+    voxels: { sizeX: number; sizeZ: number }
+    surfaceY(x: number, z: number): number
+    getBlock(x: number, y: number, z: number): string
+  }
   renderer: {
     iso: { target: { x: number; z: number; clone(): object }; screenToWorldDir(r: number, u: number, out: object): { x: number } }
     pick(x: number, y: number): { x: number; z: number; t: number } | null
@@ -78,7 +83,7 @@ const atGrass = (page: Page, forClick = false) =>
     const player = [...game.entities.world.with('player', 'transform')][0]!
     const { x, z } = player.transform
     const things = [...game.entities.world.with('transform')].filter((e) => e !== player)
-    const reach = Math.max(game.world.sizeX, game.world.sizeZ)
+    const reach = Math.max(game.world.voxels.sizeX, game.world.voxels.sizeZ)
     let level = 0
     for (let r = 1; r < reach; r++)
       for (let i = -r; i <= r; i++)
@@ -87,7 +92,7 @@ const atGrass = (page: Page, forClick = false) =>
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue
           const cx = Math.floor(x) + i
           const cz = Math.floor(z) + j
-          if (cx < 5 || cz < 3 || cx >= game.world.sizeX - 5 || cz >= game.world.sizeZ - 3) continue
+          if (cx < 5 || cz < 3 || cx >= game.world.voxels.sizeX - 5 || cz >= game.world.voxels.sizeZ - 3) continue
           const y = game.world.surfaceY(cx, cz)
           let plain = true
           for (let a = -4; a <= 4 && plain; a++)
