@@ -1,4 +1,6 @@
-# Compulsive Living
+<h1 align="center">
+  <img src="docs/images/logo.webp" alt="Compulsive Living" width="520">
+</h1>
 
 **English** · [Russian](README.ru.md)
 
