@@ -287,10 +287,11 @@ export function builtinCommands(game: Game): Cmd[] {
     },
     {
       name: 'frame',
-      description: 'Цена кадра: вызовы отрисовки и треугольники (все проходы)',
+      description: 'Цена кадра: вызовы отрисовки и треугольники — всего и по проходам (тени, сцена, пост-обработка, стекло)',
       run: () => {
         const f = game.renderer.frameStats()
-        return `draw calls ${f.calls}, triangles ${f.triangles}`
+        const passes = Object.entries(f.passes).map(([name, p]) => `${name} ${p.calls} / ${p.triangles}`)
+        return `draw calls ${f.calls}, triangles ${f.triangles} · ${passes.join(' · ')}`
       },
     },
     {

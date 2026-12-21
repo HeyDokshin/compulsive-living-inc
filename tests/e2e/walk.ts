@@ -17,7 +17,7 @@ export type G = {
   interiors: { current: string | null; area(id: string): { x: number; z: number } }
   changingPlace: boolean
   world: { onIsland: boolean; surfaceY(x: number, z: number): number }
-  renderer: { chunks: { pending: number }; frameStats(): { calls: number; triangles: number }; scene: { getObjectByName(n: string): unknown } }
+  renderer: { chunks: { pending: number }; frameStats(): FrameCost; scene: { getObjectByName(n: string): unknown } }
   entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number } }> } }
   engineConfig: { camera: { zoom: number } }
   scheduler: { setEnabled(id: string, on: boolean): boolean }
@@ -60,21 +60,31 @@ export const seen = (page: Page): Promise<void> =>
     for (let i = 0; i < 2; i++) await frame()
   })
 
+/** What a frame cost: the whole, and each pass (the shadow maps, the scene, the full-screen passes, the glass). */
+export interface FrameCost {
+  calls: number
+  triangles: number
+  passes: Record<'shadows' | 'scene' | 'post' | 'glass', { calls: number; triangles: number }>
+}
+
 /** The frame's cost once the scene has settled (models finish loading after the meshes). */
-export async function frame(page: Page, label: string): Promise<{ calls: number; triangles: number }> {
+export async function frame(page: Page, label: string): Promise<FrameCost> {
   await page.waitForTimeout(3000)
   // the median of a few frames in a row, taken once no chunk is being meshed: a chunk swapped while
   // counting (a jump in time brings snow, wear, a new season) draws twice for a moment
   const f = await page.evaluate(
     () =>
-      new Promise<{ calls: number; triangles: number }>((done) => {
-        let seen: Array<{ calls: number; triangles: number }> = []
+      new Promise<FrameCost>((done) => {
+        let seen: FrameCost[] = []
         const next = () => {
           if (game.renderer.chunks.pending > 0 || game.changingPlace) seen = []
           else seen.push(game.renderer.frameStats())
           if (seen.length < 7) return requestAnimationFrame(next)
-          const mid = (k: 'calls' | 'triangles') => seen.map((s) => s[k]).sort((a, b) => a - b)[3]!
-          done({ calls: mid('calls'), triangles: mid('triangles') })
+          const mid = (of: (s: FrameCost) => number) => seen.map(of).sort((a, b) => a - b)[3]!
+          const passes = {} as FrameCost['passes']
+          for (const name of Object.keys(seen[0]!.passes) as (keyof FrameCost['passes'])[])
+            passes[name] = { calls: mid((s) => s.passes[name].calls), triangles: mid((s) => s.passes[name].triangles) }
+          done({ calls: mid((s) => s.calls), triangles: mid((s) => s.triangles), passes })
         }
         requestAnimationFrame(next)
       }),

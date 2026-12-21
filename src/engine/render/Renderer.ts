@@ -1,3 +1,4 @@
+import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
 import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
 import type { EngineConfig } from '../engineConfig'
@@ -135,6 +136,7 @@ export class Renderer {
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
+    this.cost = meterPasses(this.renderer, this.scene)
     // asking the driver about errors waits for every shader: only while developing
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
@@ -324,9 +326,9 @@ export class Renderer {
 
   private readonly curveCenter = new Vector3()
 
-  /** What the last frame cost: draw calls and triangles over all its passes. */
-  frameStats(): { calls: number; triangles: number } {
-    return { calls: this.lastFrame.calls, triangles: this.lastFrame.triangles }
+  /** What the last frame cost: draw calls and triangles over all its passes, and of each pass. */
+  frameStats(): FrameCostReport {
+    return this.cost.read()
   }
 
   /** Synchronous CPU time (ms) of the last `render()` call. */
@@ -334,7 +336,7 @@ export class Renderer {
     return this.lastCpuTime * 1000
   }
 
-  private lastFrame = { calls: 0, triangles: 0 }
+  private cost: FrameCost
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
   cloudCover = 0
@@ -359,6 +361,7 @@ export class Renderer {
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
     this.renderer.info.reset()
+    this.cost.begin()
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
@@ -441,11 +444,13 @@ export class Renderer {
       this.postfx.render(ctx.dt)
     } else this.renderer.render(this.scene, this.iso.camera)
     // a picture asked for is of the island alone
-    if (this.cfg.fx.glass.enabled && !this.pictures.length) this.glass.draw(this.renderer)
+    if (this.cfg.fx.glass.enabled && !this.pictures.length) {
+      this.cost.only = 'glass'
+      this.glass.draw(this.renderer)
+      this.cost.only = null
+    }
     this.gpu.end()
-    const info = this.renderer.info.render
-    this.lastFrame.calls = info.calls
-    this.lastFrame.triangles = info.triangles
+    this.cost.end()
     this.uniforms.gi.uGIOn.value = 0
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
