@@ -1,6 +1,6 @@
 /**
  * Pools of lamplight painted on the shop's floor and tops, where no lamp of the scene reaches (pure, tested in
- * tests/shop.test.ts). Each pool is a disc seen from above, cut to the surfaces it falls on, all in one mesh.
+ * tests/plugins/shop/shop.test.ts). Each pool is a disc seen from above, cut to the surfaces it falls on, all in one mesh.
  */
 import { COUNTER_TOP, ISLAND_STEP, ISLAND_TOP, SHOP_D, SHOP_W, TILL_TOP } from './layout'
 

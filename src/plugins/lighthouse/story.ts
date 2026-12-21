@@ -1,5 +1,5 @@
 /**
- * The lighthouse story's pure part (tested in tests/lighthouse.test.ts): chapters of main quests
+ * The lighthouse story's pure part (tested in tests/plugins/lighthouse/lighthouse.test.ts): chapters of main quests
  * that go one after another, the saved state, and how game events move the active quest along.
  * Nothing here knows about the world, the screen or the date: a quest is done once and stays done.
  */

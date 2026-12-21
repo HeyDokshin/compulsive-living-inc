@@ -1,5 +1,5 @@
 /**
- * Community projects, the pure part (tested in tests/projects.test.ts): a stage asks for so much
+ * Community projects, the pure part (tested in tests/plugins/projects/projects.test.ts): a stage asks for so much
  * help, of any of a few kinds and in any mix. A filled stage is kept at once; it is built and
  * celebrated (`shown`) later, when the player is out on the island.
  */

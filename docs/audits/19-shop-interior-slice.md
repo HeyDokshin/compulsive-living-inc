@@ -6,9 +6,9 @@
 
 | Before | After |
 |---|---|
-| ![](concepts/shop-before.jpg) | ![](concepts/shop-after.jpg) |
-| ![](concepts/shop-before-hud.jpg) | ![](concepts/shop-after-hud.jpg) |
-| ![](concepts/shop-before-l5.jpg) | ![](concepts/shop-after-l5.jpg) |
+| ![](../concepts/shop-before.jpg) | ![](../concepts/shop-after.jpg) |
+| ![](../concepts/shop-before-hud.jpg) | ![](../concepts/shop-after-hud.jpg) |
+| ![](../concepts/shop-before-l5.jpg) | ![](../concepts/shop-after-l5.jpg) |
 
 Retake with `npm run build && node tools/shots.mjs --only 11-interior-shop` (seed 7, 15:30, May, Medium, gamepads off).
 
@@ -61,7 +61,7 @@ Budget: 170 calls, 300 k triangles. Frame time on Apple M1: section 9.
 
 ## 5. Checked
 
-- `tests/shop.test.ts`: the plan, a way to every good, no dressing where goods stand or in the way, walls hide their things, which rule shows a good and how it is made to fit. `tests/still.test.ts`: merging still things.
+- `tests/plugins/shop/shop.test.ts`: the plan, a way to every good, no dressing where goods stand or in the way, walls hide their things, which rule shows a good and how it is made to fit. `tests/engine/models/still.test.ts`: merging still things.
 - `tests/e2e/shop.e2e.ts`: each place sells what it shows, refusing and buying, sold out, the next day, level 5, a walk round with Тоша, the counter, an old layout in a save, out by the door.
 - `npm run check`; the whole `npm run e2e` (Chromium and WebKit) and the GitHub-only walks run on the pull request.
 - No change to item ids, prices, stock rules or the save format.
@@ -72,7 +72,7 @@ Budget: 170 calls, 300 k triangles. Frame time on Apple M1: section 9.
 
 | 21:30 before | 21:30 after |
 |---|---|
-| ![](concepts/shop-night-before.jpg) | ![](concepts/shop-night-after.jpg) |
+| ![](../concepts/shop-night-before.jpg) | ![](../concepts/shop-night-after.jpg) |
 
 The cause first written here was wrong: Medium does have real lamp light, 2 sources. Both go to the lanterns on the north wall and end before the island, while the rooms kit halves the ambient light at night.
 
@@ -84,7 +84,7 @@ The cause first written here was wrong: Medium does have real lamp light, 2 sour
 
 | Level 1 | Level 3 | Level 5 |
 |---|---|---|
-| ![](concepts/shop-level-1.jpg) | ![](concepts/shop-level-3.jpg) | ![](concepts/shop-level-5.jpg) |
+| ![](../concepts/shop-level-1.jpg) | ![](../concepts/shop-level-3.jpg) | ![](../concepts/shop-level-5.jpg) |
 
 Each entry of `shop.dressing.json5` has the `level` it shows from; level 5 is the whole set. Goods keep their places, and what makes a cell impassable is there from level 1. Bought while one is inside, a level is put up at once.
 

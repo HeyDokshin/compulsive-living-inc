@@ -5,7 +5,7 @@
  * stay on it and the head comes up.
  *
  * Everything is in blocks, in the mentor's own frame: x to their right, y up from the floor, z ahead.
- * The sizes mirror `content/workshops/rigs.json5` (checked in `tests/workshop-craft.test.ts`).
+ * The sizes mirror `content/workshops/rigs.json5` (checked in `tests/plugins/workshops/workshop-craft.test.ts`).
  */
 export type CraftKind = 'throw' | 'weave' | 'plait'
 

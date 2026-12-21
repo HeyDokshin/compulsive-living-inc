@@ -1,4 +1,4 @@
-/** Bite timing for fishing (pure, tested in tests/collection.test.ts). */
+/** Bite timing for fishing (pure, tested in tests/plugins/collection/collection.test.ts). */
 
 export interface BiteRules {
   minNibbles: number

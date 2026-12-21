@@ -1,4 +1,4 @@
-/** The museum hall plan: parse the text layout (pure, tested in tests/museum.test.ts). */
+/** The museum hall plan: parse the text layout (pure, tested in tests/plugins/museum/museum.test.ts). */
 
 export interface Cell {
   x: number

@@ -1,5 +1,5 @@
 /**
- * Not walking through people (pure, tested in tests/crowd.test.ts): the player goes round whoever stands about. Nobody can
+ * Not walking through people (pure, tested in tests/plugins/player/crowd.test.ts): the player goes round whoever stands about. Nobody can
  * shut them in, though: leaning on someone for a while, they squeeze past, until the two are apart again.
  */
 import type { People } from '@sdk'

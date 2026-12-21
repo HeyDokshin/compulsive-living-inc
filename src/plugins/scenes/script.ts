@@ -1,5 +1,5 @@
 /**
- * Scene scripts (pure, tested in tests/scenes.test.ts): what a scene is made of and the order its
+ * Scene scripts (pure, tested in tests/plugins/scenes/scenes.test.ts): what a scene is made of and the order its
  * steps run in. A script is a list of steps; each does one thing — a line, a question, a walk, a
  * pause, a lesson for the player — and the runner moves from one to the next, jumping to labels
  * when an answer or a `goto` says so. Nothing here knows about the screen or the world.

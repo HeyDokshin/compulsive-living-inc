@@ -1,6 +1,6 @@
 """
 Every insect of the collection, by family (HEY-97 / HEY-162). Imported by collection.py, which writes
-the models and the wing rigs; the rules are in docs/11-wildlife-vertical-slice.md, «Эталон насекомого».
+the models and the wing rigs; the rules are in docs/audits/11-wildlife-vertical-slice.md, «Эталон насекомого».
 
 All of them: a 1/24-block grid, the head at +x, mirrored across the body line (z = 0), three body
 segments, eyes and feelers, legs where they show. Thin parts are chains of voxels joined face to face

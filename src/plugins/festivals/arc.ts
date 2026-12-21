@@ -1,5 +1,5 @@
 /**
- * A festival's story, the pure part (tested in tests/festivals.test.ts): steps in three parts —
+ * A festival's story, the pure part (tested in tests/plugins/festivals/festivals.test.ts): steps in three parts —
  * preparation, the evening, the aftermath — played one after another, optional activities beside
  * them, and the saved state of one festival. Nothing here knows the calendar, the world or the
  * screen: the plugin says which year's festival begins and how (live, or from memory in the museum).

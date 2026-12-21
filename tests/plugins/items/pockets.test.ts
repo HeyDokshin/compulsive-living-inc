@@ -80,4 +80,4 @@ describe('the garden beds', () => {
 })
 
 // What plugins give with full pockets is played through them: the island board, wallpaper, a neighbour's gift back
-// and the bench lesson in tests/playtest-fixes.test.ts, a crop dug up above.
+// and the bench lesson in tests/integration/playtest-fixes.test.ts, a crop dug up above.

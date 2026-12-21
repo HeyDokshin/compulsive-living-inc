@@ -111,7 +111,7 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
   })
 
   // A catch recorded, given to the museum and kept through a reload is played by the real plugins:
-  // tests/fishing-plugin.test.ts (the fish that bit is the one caught), tests/museum-plugin.test.ts
+  // tests/plugins/fishing/fishing-plugin.test.ts (the fish that bit is the one caught), tests/plugins/museum/museum-plugin.test.ts
   // (the journal through a save, gifts at the desk and their rewards through a reload).
 
   it('lets every fish and insect be met: in each of its places there is a month, an hour and a weather for it', () => {
@@ -128,7 +128,7 @@ describe('fish and insect pilot and roster verification (HEY-49)', () => {
     }
   })
 
-  // The insect benchmark (docs/11-wildlife-vertical-slice.md, section 3): what a generated model must keep.
+  // The insect benchmark (docs/audits/11-wildlife-vertical-slice.md, section 3): what a generated model must keep.
   it('draws every insect on the fine grid, mirrored across the body line, each with a look of its own', () => {
     const seen = new Map<string, string>()
     for (const b of bugs) {

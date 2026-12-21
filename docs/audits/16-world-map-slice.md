@@ -2,7 +2,7 @@
 
 **Epic:** `HEY-111`
 **Date:** 2026-12-16
-**Scope:** What was built on the contract of `docs/15-world-map-audit.md`, the decisions behind it, evidence, and what is still open.
+**Scope:** What was built on the contract of `docs/audits/15-world-map-audit.md`, the decisions behind it, evidence, and what is still open.
 
 ---
 
@@ -20,7 +20,7 @@
 | Full map framing | Whole world or the land | The land and 7 blocks of sea: the world is mostly sea |
 
 ## 2. Where Things Are
-- `src/plugins/minimap/mapData.ts` — pure: reading a place, sea and ponds, fog, label placement (`tests/minimap.test.ts`).
+- `src/plugins/minimap/mapData.ts` — pure: reading a place, sea and ponds, fog, label placement (`tests/plugins/minimap/minimap.test.ts`).
 - `src/plugins/minimap/paint.ts` — drawing; `index.tsx` — places, marks, fog, the window. Tuning: `config/minimap.json5` or the debug panel.
 - Marks are registered by the plugins that own the buildings. `api.interiors.back` is new in the SDK.
 

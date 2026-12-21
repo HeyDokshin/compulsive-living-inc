@@ -4,7 +4,7 @@
 
 > **Scope:** Linear `HEY-72` (*Build a current-build concept gap matrix*).
 > **Baseline build:** `main` (`a1afdd6`, `v0.55.0`), **Medium** shipping preset (`HdrFX`, half-res Performance `n8ao`, SMAA, bloom, haze, 1024px shadows, GI, rounded terrain/models, fabric, 8 fur shells), deterministic seed `7`, `scale = 1.0`.
-> **Target reference set:** `docs/concepts/01`–`09`, `docs/concepts/ui-*.jpg`, and art-direction rules in [docs/07-graphics.md](07-graphics.md). Historical `phase*` / versioned screenshots in `docs/concepts/` and the legacy "Сейчас" column in `docs/07-graphics.md` are treated as historical records only, not proof of current appearance.
+> **Target reference set:** `docs/concepts/01`–`09`, `docs/concepts/ui-*.jpg`, and art-direction rules in [docs/07-graphics.md](../07-graphics.md). Historical `phase*` / versioned screenshots in `docs/concepts/` and the legacy "Сейчас" column in `docs/07-graphics.md` are treated as historical records only, not proof of current appearance.
 
 ---
 
@@ -51,7 +51,7 @@ All captures were taken on the standalone `dist/index.html` build at **Medium** 
 
 ## 3. Approved Exceptions (Intentional Divergences from Concept Plates)
 
-Per [docs/07-graphics.md](07-graphics.md) and player feedback, the following differences are **approved and must not be treated as regressions**:
+Per [docs/07-graphics.md](../07-graphics.md) and player feedback, the following differences are **approved and must not be treated as regressions**:
 
 1. **No tilt-shift / depth-of-field blur** (`docs/07-graphics.md` § Фаза 1): Tilt-shift and DoF were implemented earlier and deliberately removed after player feedback; the frame stays sharp edge-to-edge.
 2. **Orthographic isometric camera default** (`docs/07-graphics.md` § Фаза 1): Orthographic remains the default (narrow perspective is opt-in) to preserve deterministic voxel picking and readable diorama layout.
@@ -77,13 +77,13 @@ The sections above describe `v0.55.0`; trees, lawn, ground, puddles and snow cha
 
 | Shot | Calls | Triangles | Concept | What is off |
 | :--- | ---: | ---: | :--- | :--- |
-| ![](concepts/pilot-before-20-museum-golden.jpg) `20-museum-golden` | 341 | 1,834k | `10-weather` (top left) | Lawn olive and nearly empty, light paints all orange, fruit made of cubes |
-| ![](concepts/pilot-before-21-museum-storm.jpg) `21-museum-storm` | 337 | 1,832k | `10-weather` (top right) | Puddles the brightest thing in the picture, lamps hardly light the path, rain in thick bars |
-| ![](concepts/pilot-before-22-museum-blizzard.jpg) `22-museum-blizzard` | 297 | 1,357k | `10-weather` (bottom left) | Snow flat and lilac-grey, no trail, few flakes |
-| ![](concepts/pilot-before-23-museum-fog.jpg) `23-museum-fog` | 348 | 1,804k | `10-weather` (bottom right) | One milky blot round the player, the foreground as vivid as on a clear day |
-| ![](concepts/pilot-before-24-sea-shore.jpg) `24-sea-shore` | 263 | 1,260k | `01`, `03` | Sand orange, boulders with a square ripple, foam in white blots, a blurred waterline |
-| ![](concepts/pilot-before-26-route-wide.jpg) `26-route-wide` | 462 | 2,424k | `01`, `03` (bottom) | Tufts evenly strewn, flowers one by one, hardly a bush or a thicket |
-| ![](concepts/pilot-before-27-pair-idle.jpg) `27-pair-idle` | 386 | 1,953k | `07`, `08` | Characters match; coarse tufts around them do not |
+| ![](../concepts/pilot-before-20-museum-golden.jpg) `20-museum-golden` | 341 | 1,834k | `10-weather` (top left) | Lawn olive and nearly empty, light paints all orange, fruit made of cubes |
+| ![](../concepts/pilot-before-21-museum-storm.jpg) `21-museum-storm` | 337 | 1,832k | `10-weather` (top right) | Puddles the brightest thing in the picture, lamps hardly light the path, rain in thick bars |
+| ![](../concepts/pilot-before-22-museum-blizzard.jpg) `22-museum-blizzard` | 297 | 1,357k | `10-weather` (bottom left) | Snow flat and lilac-grey, no trail, few flakes |
+| ![](../concepts/pilot-before-23-museum-fog.jpg) `23-museum-fog` | 348 | 1,804k | `10-weather` (bottom right) | One milky blot round the player, the foreground as vivid as on a clear day |
+| ![](../concepts/pilot-before-24-sea-shore.jpg) `24-sea-shore` | 263 | 1,260k | `01`, `03` | Sand orange, boulders with a square ripple, foam in white blots, a blurred waterline |
+| ![](../concepts/pilot-before-26-route-wide.jpg) `26-route-wide` | 462 | 2,424k | `01`, `03` (bottom) | Tufts evenly strewn, flowers one by one, hardly a bush or a thicket |
+| ![](../concepts/pilot-before-27-pair-idle.jpg) `27-pair-idle` | 386 | 1,953k | `07`, `08` | Characters match; coarse tufts around them do not |
 
 Runs differ by up to 6 calls and 0.2 % of triangles (butterflies and motes are never in the same place): a difference within 2 % of calls and 0.5 % of triangles counts as none.
 

@@ -1,5 +1,5 @@
 /**
- * What the last hours of weather left on the ground (pure, tested in tests/weather-ground.test.ts):
+ * What the last hours of weather left on the ground (pure, tested in tests/plugins/weather/weather-ground.test.ts):
  * how wet it is, how much fresh snow lies, how much rime. Worked out from the hours themselves, never
  * saved: a reload or a jump to another date gives the same ground for the same hour.
  */

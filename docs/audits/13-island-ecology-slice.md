@@ -1,7 +1,7 @@
 # Island Ecology Slice (HEY-120, HEY-100, HEY-101, HEY-105)
 
 **Epic:** `HEY-110`
-**Prerequisite:** `docs/12-island-ecology-audit.md`
+**Prerequisite:** `docs/audits/12-island-ecology-audit.md`
 **Date:** 2026-12-16
 
 ---

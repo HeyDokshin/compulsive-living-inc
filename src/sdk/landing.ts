@@ -1,5 +1,5 @@
 /**
- * Where a new islander lands (pure, tested in tests/onboarding.test.ts): a spot on a sandy beach with
+ * Where a new islander lands (pure, tested in tests/plugins/onboarding/onboarding.test.ts): a spot on a sandy beach with
  * open sea in front, deep enough for a pier and wide enough for a boat to come in, as close as can be
  * to where the island's life is (the shop). Plus the geometry of that pier.
  */

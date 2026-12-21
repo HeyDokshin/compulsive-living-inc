@@ -1,21 +1,21 @@
 # Визуальный пилот «деревня → берег» (HEY-69, HEY-82, HEY-66)
 
-Маршрут «дом — музей — берег» переодет под [концепт погоды](concepts/10-weather.jpg): настройка и существующие модели, без новых. База — v0.61.0. Правила для раскатки — в [20-visual-rules.md](20-visual-rules.md).
+Маршрут «дом — музей — берег» переодет под [концепт погоды](../concepts/10-weather.jpg): настройка и существующие модели, без новых. База — v0.61.0. Правила для раскатки — в [20-visual-rules.md](../20-visual-rules.md).
 
 | | До | После |
 |---|---|---|
-| Золотой час | ![](concepts/pilot-before-20-museum-golden.jpg) | ![](concepts/pilot-after-20-museum-golden.jpg) |
-| Гроза | ![](concepts/pilot-before-21-museum-storm.jpg) | ![](concepts/pilot-after-21-museum-storm.jpg) |
-| Метель | ![](concepts/pilot-before-22-museum-blizzard.jpg) | ![](concepts/pilot-after-22-museum-blizzard.jpg) |
-| Туман | ![](concepts/pilot-before-23-museum-fog.jpg) | ![](concepts/pilot-after-23-museum-fog.jpg) |
-| Берег | ![](concepts/pilot-before-24-sea-shore.jpg) | ![](concepts/pilot-after-24-sea-shore.jpg) |
-| Маршрут | ![](concepts/pilot-before-26-route-wide.jpg) | ![](concepts/pilot-after-26-route-wide.jpg) |
+| Золотой час | ![](../concepts/pilot-before-20-museum-golden.jpg) | ![](../concepts/pilot-after-20-museum-golden.jpg) |
+| Гроза | ![](../concepts/pilot-before-21-museum-storm.jpg) | ![](../concepts/pilot-after-21-museum-storm.jpg) |
+| Метель | ![](../concepts/pilot-before-22-museum-blizzard.jpg) | ![](../concepts/pilot-after-22-museum-blizzard.jpg) |
+| Туман | ![](../concepts/pilot-before-23-museum-fog.jpg) | ![](../concepts/pilot-after-23-museum-fog.jpg) |
+| Берег | ![](../concepts/pilot-before-24-sea-shore.jpg) | ![](../concepts/pilot-after-24-sea-shore.jpg) |
+| Маршрут | ![](../concepts/pilot-before-26-route-wide.jpg) | ![](../concepts/pilot-after-26-route-wide.jpg) |
 
 Кроны на некоторых парах разного цвета: весной они перекрашиваются по одной, это есть и в v0.61.0.
 
 | «Низкое»: золотой час | Гроза | Метель | Туман |
 |---|---|---|---|
-| ![](concepts/pilot-low-golden.jpg) | ![](concepts/pilot-low-storm.jpg) | ![](concepts/pilot-low-blizzard.jpg) | ![](concepts/pilot-low-fog.jpg) |
+| ![](../concepts/pilot-low-golden.jpg) | ![](../concepts/pilot-low-storm.jpg) | ![](../concepts/pilot-low-blizzard.jpg) | ![](../concepts/pilot-low-fog.jpg) |
 
 ## Цена
 
@@ -87,14 +87,14 @@
 
 | | До (v0.62.0) | После |
 |---|---|---|
-| Берег речки | ![](concepts/rollout-before-shore.jpg) | ![](concepts/rollout-after-shore.jpg) |
-| Пруд | ![](concepts/rollout-before-pond.jpg) | ![](concepts/rollout-after-pond.jpg) |
-| Большой дом, 21:30 | ![](concepts/rollout-before-house.jpg) | ![](concepts/rollout-after-house.jpg) |
-| Прилавок, 21:30 | ![](concepts/rollout-before-stall.jpg) | ![](concepts/rollout-after-stall.jpg) |
-| Комната, 21:30 | ![](concepts/rollout-before-home.jpg) | ![](concepts/rollout-after-home.jpg) |
-| Хижина, золотой час | ![](concepts/rollout-before-cabin.jpg) | ![](concepts/rollout-after-cabin.jpg) |
-| HUD на снегу | ![](concepts/rollout-before-hud.jpg) | ![](concepts/rollout-after-hud.jpg) |
-| Титул | ![](concepts/rollout-before-title.jpg) | ![](concepts/rollout-after-title.jpg) |
+| Берег речки | ![](../concepts/rollout-before-shore.jpg) | ![](../concepts/rollout-after-shore.jpg) |
+| Пруд | ![](../concepts/rollout-before-pond.jpg) | ![](../concepts/rollout-after-pond.jpg) |
+| Большой дом, 21:30 | ![](../concepts/rollout-before-house.jpg) | ![](../concepts/rollout-after-house.jpg) |
+| Прилавок, 21:30 | ![](../concepts/rollout-before-stall.jpg) | ![](../concepts/rollout-after-stall.jpg) |
+| Комната, 21:30 | ![](../concepts/rollout-before-home.jpg) | ![](../concepts/rollout-after-home.jpg) |
+| Хижина, золотой час | ![](../concepts/rollout-before-cabin.jpg) | ![](../concepts/rollout-after-cabin.jpg) |
+| HUD на снегу | ![](../concepts/rollout-before-hud.jpg) | ![](../concepts/rollout-after-hud.jpg) |
+| Титул | ![](../concepts/rollout-before-title.jpg) | ![](../concepts/rollout-after-title.jpg) |
 
 - **Луг (HEY-87).** Каждый участок оставляет три самых частых вида цветов, кусты собраны участками по 32 клетки. Места растений прежние, и выкопанный цветок тот же.
 - **Вода (HEY-86).** Светлые прямоугольники на мелководье — подводный откос, который переламывался на каждой клетке. Теперь он повёрнут к воде целиком, а берег нарисован с отступом от клеток (`render.terrain.shoreWarp`). Ходьба, выбор клетки и сейвы остались на сетке. Шейдер воды у речки, пруда и моря и так один, его не меняли.

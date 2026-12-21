@@ -1,5 +1,5 @@
 /**
- * The floor a piece takes (pure, tested in tests/footprint.test.ts): a rectangle in blocks round its middle, which
+ * The floor a piece takes (pure, tested in tests/plugins/decor/footprint.test.ts): a rectangle in blocks round its middle, which
  * may lie on the half cell. A piece's `size` is across × along as it faces the front (rotY 0).
  */
 export type Size = readonly [w: number, d: number]

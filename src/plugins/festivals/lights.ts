@@ -1,5 +1,5 @@
 /**
- * Where the evening's activities are (pure, tested in tests/festival-lights.test.ts): the places
+ * Where the evening's activities are (pure, tested in tests/plugins/festivals/festival-lights.test.ts): the places
  * lanterns stand at around the island, and where a snow light drifts to.
  */
 

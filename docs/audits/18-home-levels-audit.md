@@ -54,7 +54,7 @@ Things on cells the stairs now take move to the nearest free cell with what stan
 
 ## 6. Checked
 
-- Unit tests: layout on both levels, equal steps, faces, cut view, wells, free approach (`tests/house.test.ts`, `tests/rooms.test.ts`).
+- Unit tests: layout on both levels, equal steps, faces, cut view, wells, free approach (`tests/plugins/house/house.test.ts`, `tests/plugins/rooms/rooms.test.ts`).
 - In the game: both stairs both ways with keys and a simulated pad; clicks on the stairs and on the opening; no way in from the side; four turns of the camera; day and evening; levels 2 and 3; ordering the basement and the attic at the mailbox; moving a chest with apples, a table with a vase, a rug, a bed; pushing a chest in the basement; saving and loading there; museum and shop rooms.
 
 Speed, Medium, Apple M5 Pro, level 3 home (`tools/profile.mjs` with `house level 3`, basement on after):

@@ -1,5 +1,5 @@
 /**
- * The shop's five levels and Тоша walking along (pure, tested in tests/shop.test.ts).
+ * The shop's five levels and Тоша walking along (pure, tested in tests/plugins/shop/shop.test.ts).
  */
 
 /** How many goods a shelf shows at a level: `levels[level - 1]` (0 = all of them, −1 = no such shelf yet). */

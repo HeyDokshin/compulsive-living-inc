@@ -1,4 +1,4 @@
-/** The way up (or down) a ladder: where one is at each moment. Pure, tested in tests/ladder.test.ts. */
+/** The way up (or down) a ladder: where one is at each moment. Pure, tested in tests/plugins/ladder/ladder.test.ts. */
 
 export interface Pose {
   x: number

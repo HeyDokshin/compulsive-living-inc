@@ -23,7 +23,7 @@ describe('buried treasure locations (HEY-56)', () => {
     expect(new Set(defs.map((d) => d.id)).size).toBe(defs.length)
   })
 
-  // what was found stays found, and stays on its own island: the plugin itself, in tests/finds-plugins.test.ts
+  // what was found stays found, and stays on its own island: the plugin itself, in tests/integration/finds-plugins.test.ts
 
   it('loads legacy saves with no treasure data without synthesizing a claim', () => {
     const defs = loadPackLocations()

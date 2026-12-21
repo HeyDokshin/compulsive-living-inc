@@ -2,7 +2,7 @@
 
 **Epic:** `HEY-111` (*World map, minimap and spatial navigation*)
 **Date:** 2026-12-16
-**Scope:** Where map data comes from, what the map got wrong, options, chosen data contract, risks, acceptance criteria. Results: `docs/16-world-map-slice.md`.
+**Scope:** Where map data comes from, what the map got wrong, options, chosen data contract, risks, acceptance criteria. Results: `docs/audits/16-world-map-slice.md`.
 
 ---
 

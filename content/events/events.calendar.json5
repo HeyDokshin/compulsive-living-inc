@@ -1,11 +1,11 @@
 // Calendar events: dates ([month, day] ranges, may wrap over the new year) or weekdays (0 = Sun … 6 = Sat).
 // While one is on, its guest stands on the plaza from `hours` with a little shop, and its decor
 // (decor pieces, offsets from the guest) goes up around them. No price below what the sell box pays on its
-// best day (tests/economy.test.ts). The first event that is on wins.
+// best day (tests/plugins/economy/economy.test.ts). The first event that is on wins.
 // `season` marks a seasonal festival: its dates are the north's, in the south it comes half a year later.
 // `prep`: the guest comes this many days early to prepare (no decor, no shop yet).
 // The other dated events keep clear of the seasonal festivals and their weeks of preparation in both
-// hemispheres (tests/festival-calendar.test.ts).
+// hemispheres (tests/plugins/events/festival-calendar.test.ts).
 {
   entries: [
     {

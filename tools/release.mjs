@@ -1,7 +1,7 @@
 // The release rule (docs/02-architecture.md §13): every pull request into main raises the version in
 // package.json and describes it in CHANGELOG.md, so every merge is its own tag and release and an
 // old release is never overwritten. `node tools/release.mjs <base ref>` checks the working tree
-// against the base branch; the pure check below is tested in tests/release.test.ts.
+// against the base branch; the pure check below is tested in tests/tools/release.test.ts.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'

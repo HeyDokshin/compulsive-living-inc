@@ -55,10 +55,10 @@ One pair of constants, `PAD_CONFIRM` and `PAD_BACK` (`engine/ui/padNav.ts`, expo
 
 | | How |
 |---|---|
-| Pit: block, record, neighbours, refusals, save, refill | `tests/shovel.test.ts` (real plugins and matrix) |
-| Pit walls bare, terraces not | `tests/land-mesher.test.ts` |
-| Hold is never a tap or a choice | `tests/interactions.test.ts` |
-| Direction, settling | `tests/push.test.ts` |
+| Pit: block, record, neighbours, refusals, save, refill | `tests/plugins/tools/shovel.test.ts` (real plugins and matrix) |
+| Pit walls bare, terraces not | `tests/engine/world/land-mesher.test.ts` |
+| Hold is never a tap or a choice | `tests/engine/interact/interactions.test.ts` |
+| Direction, settling | `tests/plugins/push/push.test.ts` |
 | Pushing by key, simulated pad, mouse and touch events; stopped by furniture and by a pit; tap still opens the choice; a chest pushed, saved, loaded, with no copy left behind; stopped by ledges up and down and by a wall at home; a vase goes with its table | in the game |
 | Pit in summer, winter, at 19:00 and from afar | in the game |
 

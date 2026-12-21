@@ -1,7 +1,7 @@
 # Wildlife & Fishing Vertical-Slice Prototypes (HEY-118)
 
 **Epic:** `HEY-109` (*R&D Epic: Wildlife AI, Creature Quality and Fishing*)  
-**Prerequisite:** `HEY-117` (`docs/10-wildlife-fishing-audit.md`)  
+**Prerequisite:** `HEY-117` (`docs/audits/10-wildlife-fishing-audit.md`)  
 **Date:** 2026-12-13
 
 ---
@@ -25,7 +25,7 @@
 
 ## 2. Performance & Regression Evidence
 
-- **CPU Simulation Cost: not measured.** No 600-frame allocation or timing run was ever written (corrected by the HEY-172/174 audit). `tests/wildlife-slice.test.ts` checks behaviour only: fish paths stay in water, the scare rule by gait, the rod/line/bobber phases with an early cancel, and bug heading, landing, scale and flee modes. Per-frame allocations in `bugs` and `fishing` are tracked in HEY-173.
+- **CPU Simulation Cost: not measured.** No 600-frame allocation or timing run was ever written (corrected by the HEY-172/174 audit). `tests/plugins/fishing/wildlife-slice.test.ts` checks behaviour only: fish paths stay in water, the scare rule by gait, the rod/line/bobber phases with an early cancel, and bug heading, landing, scale and flee modes. Per-frame allocations in `bugs` and `fishing` are tracked in HEY-173.
 - **Stable Contracts:** Zero changes to species IDs, catalog availability rules, inventory stacking, or save schemas.
 - **Ready for Rollout:** Unblocks `HEY-98`, `HEY-99`, `HEY-97`, and `HEY-49`.
 
@@ -60,7 +60,7 @@
    | `skater` | быстрые скольжения по воде | водомерка, плавунец |
    | `creeper` | медленно и почти без остановок | улитка, гусеница, мокрица, палочник |
 
-   Без `gait` вид получает `butterfly` (порхающие крылья), `bee` (жужжащие) или `beetle` (без крыльев). Чистая логика — `src/plugins/bugs/behavior.ts`, тесты — `tests/wildlife-slice.test.ts`. В кадре ничего не выделяется.
+   Без `gait` вид получает `butterfly` (порхающие крылья), `bee` (жужжащие) или `beetle` (без крыльев). Чистая логика — `src/plugins/bugs/behavior.ts`, тесты — `tests/plugins/fishing/wildlife-slice.test.ts`. В кадре ничего не выделяется.
 
 9. **Генератор.** `tools/models/insects.py` — строители семейств и список видов; `tools/models/collection.py` пишет из него `content/collection/models.json5` и `rigs.json5` (руками их не правим).
 

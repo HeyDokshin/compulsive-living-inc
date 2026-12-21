@@ -1,4 +1,4 @@
-/** When and where a species can be found (pure: no game state, tested in tests/collection.test.ts). */
+/** When and where a species can be found (pure: no game state, tested in tests/plugins/collection/collection.test.ts). */
 
 export interface Habitat {
   place: string[]

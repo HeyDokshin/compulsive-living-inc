@@ -1,5 +1,5 @@
 /**
- * Touch gestures (pure, tested in tests/touch.test.ts). Fingers on the game picture become what the
+ * Touch gestures (pure, tested in tests/engine/input/touch.test.ts). Fingers on the game picture become what the
  * mouse and the wheel would do, so gameplay code needs nothing new:
  * - one finger: the left button at that point — a tap walks there, holding sneaks after the finger;
  * - two fingers: pinch to zoom, turn them to rotate the camera by a step — or slide both up or down

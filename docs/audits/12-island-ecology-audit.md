@@ -2,7 +2,7 @@
 
 **Epic:** `HEY-110` (*Island ecology: fruit, daily regrowth, sticks*)
 **Date:** 2026-12-16
-**Scope:** How trees, drops, days, rooms and saves worked before the change; options; chosen approach; risks; acceptance criteria. Results: `docs/13-island-ecology-slice.md`.
+**Scope:** How trees, drops, days, rooms and saves worked before the change; options; chosen approach; risks; acceptance criteria. Results: `docs/audits/13-island-ecology-slice.md`.
 
 ---
 
