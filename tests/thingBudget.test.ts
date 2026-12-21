@@ -51,6 +51,17 @@ describe('things built from voxels', () => {
     for (const n of g.normal) expect(Math.abs(n) === 0 || Math.abs(n) === 1).toBe(true)
   })
 
+  it('draws the dishware twice as fine as the stove, in plain voxels and at least two colours', () => {
+    const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync('content/kitchen/models.json5', 'utf8')))
+    for (const d of defs.filter((m) => m.id !== 'kitchen:stove')) {
+      expect(d.scale, d.id).toBe(1 / 32)
+      expect(d.style, d.id).toBe('blocks')
+      expect(new Set(d.layers!.flat().join('').replaceAll('.', '')).size, d.id).toBeGreaterThanOrEqual(2)
+      // no wider than the nine sixteenths it took
+      expect(d.layers![0]![0]!.length * d.scale, d.id).toBeLessThanOrEqual(9 / 16)
+    }
+  })
+
   it('rounds off no thing in the sets of things', () => {
     const rounded = THINGS.flatMap((pack) => {
       const raw = JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')) as unknown

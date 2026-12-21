@@ -863,6 +863,33 @@ try {
     await page.evaluate(() => globalThis.game.renderer.iso.cut(false, 0.05))
   }
 
+  // every tool of the starting kit in the fist, close up
+  for (const [slot, tool] of ['shovel', 'axe', 'net', 'rod', 'can', 'big-shovel', 'slingshot'].entries()) {
+    const name = `tool-in-hand-${tool}`
+    if (!want(name)) continue
+    console.log(`[shots] capturing ${name}`)
+    await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
+    await page.evaluate((slot) => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl?.inventory) pl.inventory.equipped = slot
+      const t = pl.transform
+      t.rotY = 0.25
+      const cam = g.renderer.iso
+      cam.shot.target.set(t.x, t.y + 0.65, t.z)
+      Object.assign(cam.shot, { yaw: 10, pitch: 16, zoom: 8.5, clip: 200 })
+      cam.cut(true, 0.05)
+    }, slot)
+    await settle(800)
+    await recordShot(name, { scene: 'tool-in-hand', hour: '15:30', month: 5, weather: 'clear', zoom: 8.5, hud: false })
+    await page.evaluate(() => {
+      const g = globalThis.game
+      const pl = [...g.entities.world.with('player', 'transform')][0]
+      if (pl?.inventory) pl.inventory.equipped = null
+      g.renderer.iso.cut(false, 0.05)
+    })
+  }
+
   if (want('08-villagers-closeup')) {
     console.log('[shots] capturing 08-villagers-closeup')
     await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })
