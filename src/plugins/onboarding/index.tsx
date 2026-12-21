@@ -470,7 +470,10 @@ export default definePlugin({
       if ((wake -= dt) <= 0) {
         wake = cfg.wakeEvery
         const back = -cfg.boat.length / 2
-        api.fx.burst('core:splash', { x: p.x + Math.sin(p.heading) * back, y: level, z: p.z + Math.cos(p.heading) * back }, { amount: 0.25, scale: 0.6 })
+        const x = p.x + Math.sin(p.heading) * back
+        const z = p.z + Math.cos(p.heading) * back
+        api.fx.burst('core:splash', { x, y: level, z }, { amount: 0.25, scale: 0.6 })
+        api.render.waterImpulse?.(x, z, cfg.boat.length * 0.5, 0.85, p.heading)
       }
     }
 

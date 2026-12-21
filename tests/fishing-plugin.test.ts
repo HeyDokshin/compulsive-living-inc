@@ -21,6 +21,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   const rocks = new RockClearance(64)
   g.services['boulders:clearance'] = rocks
   const burst = vi.fn()
+  const waterImpulse = vi.fn()
   g.api.fx = { burst }
 
   const wet = (x: number, z: number) => cells.has(`${x},${z}`)
@@ -45,6 +46,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     },
     shake: () => {},
     setWaterContact: (next: typeof contact) => void (contact = next ? { ...next } : null),
+    waterImpulse,
   }
   // the rod in the hand: how far it leans (no model is drawn here, so the line starts before the angler)
   const leans: number[] = []
@@ -86,6 +88,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     leans,
     rocks,
     burst,
+    waterImpulse,
     current,
     contact: () => contact,
     cast: (x: number, z: number) => g.act('fishing:cast', { actor: player, x, z }),
@@ -323,6 +326,7 @@ describe('water clearance and cast alignment', () => {
     const float = f.bobbers[0]!
     for (let i = 0; i < fps / 2 - 1; i++) f.frame(1 / fps)
     expect(f.burst).not.toHaveBeenCalled()
+    expect(f.waterImpulse).not.toHaveBeenCalled()
     expect(f.shadows()).not.toContain('approach')
     f.frame(1 / fps + 0.000001)
     expect(float.position.x).toBe(14.5)
@@ -330,6 +334,7 @@ describe('water clearance and cast alignment', () => {
     expect(float.position.y).toBeCloseTo(STAND + 0.75, 4)
     f.frame()
     expect(f.burst).toHaveBeenCalledTimes(1)
+    expect(f.waterImpulse).toHaveBeenCalledExactlyOnceWith(14.5, 11.5, 0.36, 0.9)
     expect(f.burst.mock.calls[0]![1]).toEqual({ x: 14.5, y: STAND + 0.875, z: 11.5 })
   })
   it('redirects within a partly blocked tile and retracts when it becomes solid', () => {
@@ -352,6 +357,7 @@ describe('water clearance and cast alignment', () => {
     f.reel()
     expect(f.wait(() => !f.bobbers[0]!.parent, 1)).toBe(true)
     expect(f.burst).not.toHaveBeenCalled()
+    expect(f.waterImpulse).not.toHaveBeenCalled()
     expect(f.leans.at(-1)).toBe(0)
   })
 })

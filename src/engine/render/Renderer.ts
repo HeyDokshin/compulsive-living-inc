@@ -1,4 +1,5 @@
 import { WaterHeight } from './waterHeight'
+import { LocalWaterWaves, waveMapUniforms } from './LocalWaterWaves'
 import { advanceSwell, waterDaylight } from './waterLight'
 import { microWidth } from './microBevel'
 import { shapeBed, surfaceQuad, type SurfaceEdge } from './surfaceGrid'
@@ -274,6 +275,7 @@ export class Renderer {
    * stay, hidden; a room's are made fresh each time and thrown away when you leave.
    */
   useSpace(world: VoxelWorld | null, outdoors = !world): void {
+    this.localWaves?.reset()
     if (this.active !== this.island) {
       this.active.dispose()
       this.active.group.removeFromParent()
@@ -476,6 +478,12 @@ export class Renderer {
     }
     const reflect = this.pipeline === 'hdr' && wa.reflections && wa.sceneReflections
     const refract = this.pipeline === 'hdr' && wa.sceneRefraction && this.island.round !== null
+    const waves = this.pipeline === 'hdr' && wa.localWaves && this.island.round !== null
+    if (waves) this.localWaves ??= new LocalWaterWaves()
+    else if (this.localWaves) {
+      this.localWaves.dispose()
+      this.localWaves = undefined
+    }
     const water = this.island.roundWaterMaterial
     const defines = (water.defines ??= {})
     if (!!defines.SCENE_WATER !== reflect) {
@@ -486,6 +494,11 @@ export class Renderer {
     if (!!defines.WATER_REFRACTION !== refract) {
       if (refract) defines.WATER_REFRACTION = 1
       else delete defines.WATER_REFRACTION
+      water.needsUpdate = true
+    }
+    if (!!defines.LOCAL_WATER_WAVES !== waves) {
+      if (waves) defines.LOCAL_WATER_WAVES = 1
+      else delete defines.LOCAL_WATER_WAVES
       water.needsUpdate = true
     }
     if (this.pipeline === 'hdr') {
@@ -794,6 +807,7 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
+    if (onIsland) this.localWaves?.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
     if (this.cloudLayer) {
       if (onIsland && outdoors && this.scene.background instanceof Color) {
         const sky = this.cfg.fx.sky
@@ -1344,6 +1358,11 @@ export class Renderer {
   private waterMapTexture: DataTexture | null = null
   private shoreMapTexture: DataTexture | null = null
   private contactMapTexture: DataTexture | null = null
+  private localWaves?: LocalWaterWaves
+
+  waterImpulse(x: number, z: number, radius: number, strength: number, heading?: number): void {
+    if (this.active === this.island) this.localWaves?.add(x, z, radius, strength, heading)
+  }
 
   /** Upload the flow, shoreline and obstacle fields together. Reuse storage across terrain edits. */
   setWaterCharacter(map: WaterCharacter | null): void {
@@ -1372,10 +1391,13 @@ export class Renderer {
     u.uShoreMap.value = this.shoreMapTexture = upload(this.shoreMapTexture, map?.shore, sx, sz, false, false)
     u.uContactMap.value = this.contactMapTexture = upload(this.contactMapTexture, map?.contact, sx * res, sz * res, true)
     u.uHasShore.value = this.shoreMapTexture ? 1 : 0
+    waveMapUniforms.hasWaveMask.value = map?.waveMask ? 1 : 0
+    waveMapUniforms.seaLevel.value = map?.seaLevel ?? 0
     u.uHasContact.value = this.contactMapTexture ? 1 : 0
     if (!map) {
       u.uWaterMapOn.value = 0
       this.setWaterContact(null)
+      this.localWaves?.reset()
       return
     }
     u.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
@@ -1492,6 +1514,8 @@ export class Renderer {
     this.glass.dispose()
     liquidGlass.value = false
     this.cloudLayer?.dispose()
+    this.localWaves?.dispose()
+    this.localWaves = undefined
     this.waterHeight.dispose()
     weatherUniforms.uWaterHeight.value = null
     this.lampHorizon.texture.dispose()

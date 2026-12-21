@@ -123,10 +123,11 @@ describe('water levels and geometry', () => {
       levelAt: (x, z) => (kind(x, z) === 'pond' ? 8 : kind(x, z) === 'sea' ? 5 : 0),
       groundAt: (x) => (x < 3 ? 8 : x > 3 ? 5 : 11),
     })
-    const at = (x: number, z: number) => Array.from(m.shore!.slice((x + z * 7) * 4, (x + z * 7) * 4 + 2))
-    expect(at(2, 2)).toEqual([8, 85])
-    expect(at(4, 2)).toEqual([5, 255])
-    expect(at(3, 2)).toEqual([0, 0])
+    const at = (x: number, z: number) => Array.from(m.shore!.slice((x + z * 7) * 4, (x + z * 7) * 4 + 3))
+    expect(at(1, 2)).toEqual([8, 85, 255])
+    expect(at(2, 2)).toEqual([8, 85, 0])
+    expect(at(4, 2)).toEqual([5, 255, 0])
+    expect(at(3, 2)).toEqual([0, 0, 0])
   })
 
   it('uses the transformed triangle section of a tapering rock, rather than its largest radius', () => {

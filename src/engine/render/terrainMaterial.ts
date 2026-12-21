@@ -1,4 +1,5 @@
 import { waterOptics, WATER_OPTICS_GLSL } from './WaterOptics'
+import { LOCAL_WAVE_GLSL, waveUniforms } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL, waterFieldUniforms } from './waterField'
 import { SWELL_GLSL, waterLightUniforms } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
@@ -221,7 +222,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.14, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, waterOptics, noiseUniforms, {
+    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, waterOptics, waveUniforms, noiseUniforms, {
       uTime: styleUniforms.uTime,
       uGust: styleUniforms.uGust,
     })
@@ -267,6 +268,9 @@ export function createWaterMaterial(): MeshStandardMaterial {
         ${WATER_FIELD_GLSL}
         ${MENISCUS_GLSL}
         ${WATER_OPTICS_GLSL}
+        #ifdef LOCAL_WATER_WAVES
+        ${LOCAL_WAVE_GLSL}
+        #endif
         ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
@@ -440,7 +444,14 @@ export function createWaterMaterial(): MeshStandardMaterial {
         `#include <normal_fragment_maps>
         vec2 rippleUV = vWPos.xz * uWaveScale;
         float footprint = max(length(dFdx(rippleUV)), length(dFdy(rippleUV)));
-        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0)) {
+        vec2 localSlope = vec2(0.);
+        #ifdef LOCAL_WATER_WAVES
+        if (vWNormal.y > 0.5 && uWaveReady > 0. && ice < .95) {
+          float resolved = 1.-smoothstep(.1,.35,footprint/uWaveScale);
+          if(resolved > 0.) localSlope = localWaveSlope(vWPos.xz) * resolved * (1.-ice) * (1.-foam) * smoothstep(.16,.58,film);
+        }
+        #endif
+        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0 || dot(localSlope,localSlope) > 0.)) {
           float fine = 1.0 - smoothstep(0.11, 0.48, footprint);
           vec2 ripple = waveGrad(rippleUV, uTime) * fine;
           vec2 swell = swellSlope(phase);
@@ -449,7 +460,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
           // (and each gust ruffles the water as it crosses it, after the crowns and the grass)
           float ws = uWaveStrength * (0.6 + 0.4 * uWind * windGain(vWPos.xz, ${WIND_DELAY.water.toFixed(2)})) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec2 capillary = contact.xy * (1.-ice) * (1.-foam);
-          vec3 nw = normalize(vec3(-g.x * ws-capillary.x, 1.0, -g.y * ws-capillary.y));
+          vec2 slope = g*ws+capillary+localSlope;
+          vec3 nw = normalize(vec3(-slope.x, 1.0, -slope.y));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
       )
@@ -465,6 +477,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         float resolved = 1.0 - smoothstep(0.12, 0.42, max(glintPixel.x, glintPixel.y));
         if (uGlints > 0.0 && vWNormal.y > 0.5 && resolved > 0.0) {
           vec2 gs = waveGrad(glintUV, uTime) * 2.6;
+          gs += localSlope;
           vec3 crest = normalize((viewMatrix * vec4(normalize(vec3(-gs.x, 1.0, -gs.y)), 0.0)).xyz);
           float spark = pow(max(dot(crest, normalize(directLight.direction + geometryViewDir)), 0.0), 210.0);
           reflectedLight.directSpecular += directLight.color * spark * uGlints * resolved * (1.0 - foam) * (1.0 - ice) * smoothstep(0.1, 0.65, vDepth) * smoothstep(0.2, 0.6, film);

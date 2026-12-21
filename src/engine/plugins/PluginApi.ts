@@ -251,6 +251,8 @@ export interface PluginApi {
     setWaterCharacter(map: WaterCharacter | null): void
     /** The active float's contact with the water; null clears it on reel, cancel or reset. */
     setWaterContact(contact: WaterContact | null): void
+    /** Add a ripple in world blocks, or a V-shaped wake when given a travel heading in radians. */
+    waterImpulse(x: number, z: number, radius: number, strength: number, heading?: number): void
     /**
      * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
      * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.

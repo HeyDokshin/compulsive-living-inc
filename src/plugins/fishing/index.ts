@@ -640,6 +640,7 @@ export default definePlugin({
         if (api.services.get('items:inventory').remove(ctx.actor, ctx.held!, 1) < 1) return false
         const y = waterTop(ctx.x, ctx.z)
         fx.ripple(ctx.x + 0.5, y + 0.9, ctx.z + 0.5, 1.6)
+        api.render.waterImpulse?.(ctx.x + 0.5, ctx.z + 0.5, 0.45, 0.72)
         if (!spawnNear(ctx.x + 0.5, ctx.z + 0.5, kind, cfg.baitRadius)) api.ui.toast('Никто не приплыл… Попробуйте в другом месте.')
       },
     })
@@ -761,6 +762,7 @@ export default definePlugin({
               const strength = wakeStrength(f.pose.depth - f.view.height * 0.5, speed, f.fade)
               if (strength > 0.05) {
                 marks.burst(f.pose, f.len, Math.floor(f.y) + 0.82, strength)
+                api.render.waterImpulse?.(f.pose.x, f.pose.z, f.len * 0.8, strength * 0.65, f.pose.yaw)
                 f.wakeDelay = 0.11
               }
             }
@@ -845,6 +847,7 @@ export default definePlugin({
         }
         if (!c.landed && c.t >= cfg.rod.castSeconds) {
           c.landed = true
+          api.render.waterImpulse?.(c.x, c.z, 0.36, 0.9)
           fx.ripple(c.x, c.y + 0.15, c.z, 1.35, 0.85)
           fx.ripple(c.x, c.y + 0.15, c.z, 1.95, 1, 0.14)
           api.fx.burst('core:splash', { x: c.x, y: c.y + draft, z: c.z }, { amount: 0.5, scale: 0.65 })
