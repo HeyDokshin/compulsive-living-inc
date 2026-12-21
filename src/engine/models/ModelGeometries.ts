@@ -1,0 +1,175 @@
+import { Float32BufferAttribute, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
+import { LOD_MIN_TRIANGLES } from '../render/lod'
+import type { ModelDef, RigDef } from './defs'
+import { addLeaves } from './leaves'
+import type { MeshModel } from './MeshLibrary'
+import type { ModelFabrics } from './ModelFabrics'
+import { flatGeometry, pictureTexture, PLAIN_GLOSS, resolveColors, setGlow, toGeometry } from './modelGeometry'
+import type { CharacterLook } from './modelTypes'
+import { buildSdfGeometry } from './sdfBody'
+import { buildSmoothGeometry, softenNormals } from './smoothMesh'
+import { buildThing, flatAxis, flatPicture, type ModelBuild } from './thingMesh'
+import { buildVoxelGeometry, type VoxelModel } from './voxelModel'
+
+/** Geometries of models as they are drawn (blocks, bevelled, round, from shapes, flat pictures, glTF), cached by look. */
+export class ModelGeometries {
+  /** Every geometry made, by the key that names its look (round parts and fur shells keep theirs here too). */
+  readonly cache = new Map<string, BufferGeometry>()
+  private lodMisses = new Set<string>()
+
+  constructor(
+    private host: { look: CharacterLook; build: ModelBuild; microBevel: boolean },
+    private fabric: ModelFabrics,
+    private meshModels: Map<string, MeshModel>,
+  ) {}
+
+  /** Drop every geometry (content changed). */
+  clear(): void {
+    for (const geo of this.cache.values()) {
+      ;(geo.userData.map as Texture | undefined)?.dispose()
+      geo.dispose()
+    }
+    this.cache.clear()
+    this.lodMisses.clear()
+  }
+
+  /** The geometry of a model in this look (cached), and the key that names it. */
+  of(id: string, model: VoxelModel, pivot: [number, number, number], palette: Record<string, string> | undefined, def: ModelDef, rigRound?: RigDef['round']) {
+    const own = def.mesh && this.meshModels.get(id)
+    if (own) {
+      const key = `${id}|mesh|${pivot.join(',')}`
+      let geo = this.cache.get(key)
+      if (!geo) {
+        geo = own.geometry.clone().translate(-pivot[0], -pivot[1], -pivot[2])
+        geo.userData.shared = true
+        this.cache.set(key, geo)
+      }
+      return { geo, key }
+    }
+    // soft and round (low-poly: a sample per voxel) where the model or its rig asks for it
+    const round = this.host.look.round ? (def.round ?? rigRound) : undefined
+    const useSdf = this.host.look.round && !!def.sdf
+    const b = this.host.build
+    const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
+    const rim = this.host.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
+    const key = `${id}|${rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}`
+    let geo = this.cache.get(key)
+    if (!geo && useSdf) {
+      const data = buildSdfGeometry(def.sdf!, def.palette, pivot)
+      if (def.softNormals) softenNormals(data, def.softNormals)
+      if (def.leaves) addLeaves(data, def.leaves)
+      geo = toGeometry(data, resolveColors(model, def, palette))
+      const chars = Object.keys(def.palette)
+      const gloss = data.colorIndex.map((ci) => def.gloss?.[chars[ci - 1] ?? ''] ?? 0.12)
+      geo.setAttribute('gloss', new Float32BufferAttribute(gloss, 1))
+      this.fabric.set(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
+      this.cache.set(key, geo)
+    }
+    if (!geo && round) {
+      const data = buildSmoothGeometry(model, pivot, { ...round, keep: round.keep ?? 0.62 })
+      if (def.softNormals) softenNormals(data, def.softNormals)
+      geo = toGeometry(data, resolveColors(model, def, palette))
+      this.fabric.set(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
+      this.cache.set(key, geo)
+    }
+    if (!geo && style === 'auto') {
+      // flat things (rugs, pictures, wall clocks): one smooth picture with a soft outline
+      const axis = flatAxis(model)
+      if (axis) {
+        const pic = flatPicture(model, axis, resolveColors(model, def, palette))
+        geo = flatGeometry(model, pivot, axis)
+        geo.userData.map = pictureTexture(pic)
+        // knit on rugs, canvas on pictures, unless the model has its own
+        const chars = Object.keys(def.palette)
+        const fabric = def.fabric ?? {
+          keys: Object.fromEntries(chars.map((c) => [c, axis === 'y' ? 'core:knit' : 'core:linen'])),
+          tile: 4,
+          strength: 0.55,
+          always: true,
+        }
+        this.fabric.set(geo, [pic.main, pic.main, pic.main, pic.main], model, { ...def, fabric })
+        geo.setAttribute('gloss', new Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count).fill(PLAIN_GLOSS), 1))
+        this.cache.set(key, geo)
+      }
+    }
+    if (!geo && (style === 'auto' || style === 'bevel')) {
+      const data = buildThing(model, pivot, { style, scale: def.scale, parts: def.parts, palette: def.palette, glow: def.glow }, b)
+      geo = toGeometry(data, resolveColors(model, def, palette))
+      this.fabric.set(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
+      this.cache.set(key, geo)
+    }
+    if (!geo) {
+      // faces merge up to one block: longer quads would cut corners on the curved world
+      const maxMerge = Math.max(1, Math.round(1 / def.scale))
+      const data = buildVoxelGeometry(model, pivot, maxMerge, rim && maxMerge <= 255)
+      geo = toGeometry(data, resolveColors(model, def, palette))
+      if (data.rimDistance) geo.setAttribute('rimDistance', new Uint8BufferAttribute(data.rimDistance, 4))
+      this.fabric.set(geo, data.colorIndex, model, def)
+      setGlow(geo, data.colorIndex, def)
+      this.cache.set(key, geo)
+    }
+    return { geo, key }
+  }
+
+  /** Build a coarse distance-LOD proxy (~4–5× fewer triangles) for high-poly instanced smooth/SDF models (E7). */
+  lod(
+    id: string,
+    model: VoxelModel,
+    pivot: [number, number, number],
+    palette: Record<string, string> | undefined,
+    def: ModelDef,
+    rigRound: RigDef['round'] | undefined,
+    baseGeo: BufferGeometry,
+    baseKey: string,
+  ): { geo: BufferGeometry; key: string } | undefined {
+    if (def.mesh) {
+      const far = this.meshModels.get(id)?.lod
+      if (!far) return undefined
+      const key = `${baseKey}|lod`
+      let geo = this.cache.get(key)
+      if (!geo) {
+        geo = far.clone().translate(-pivot[0], -pivot[1], -pivot[2])
+        geo.userData.shared = true
+        this.cache.set(key, geo)
+      }
+      return { geo, key }
+    }
+    if (!this.host.look.round || (baseGeo.index?.count ?? 0) < LOD_MIN_TRIANGLES * 3) return undefined
+    const lodKey = `${baseKey}|lod`
+    if (this.lodMisses.has(lodKey)) return undefined
+    let lodGeo = this.cache.get(lodKey)
+    if (!lodGeo) {
+      if (def.sdf) {
+        // (its layers are only a stand-in: the coarse one comes from its shapes too)
+        const res = def.sdf.res ?? 2.2
+        const data = buildSdfGeometry(def.sdf, def.palette, pivot, res >= 1.7 ? Math.max(1, res * 0.52) : res * 0.65)
+        if (def.softNormals) softenNormals(data, def.softNormals)
+        lodGeo = toGeometry(data, resolveColors(model, def, palette))
+        this.fabric.set(lodGeo, data.colorIndex, model, def)
+        setGlow(lodGeo, data.colorIndex, def)
+      } else {
+        const round = def.round ?? rigRound
+        if (!round || (round.subdiv ?? 1) < 2) {
+          this.lodMisses.add(lodKey)
+          return undefined
+        }
+        const data = buildSmoothGeometry(model, pivot, { ...round, subdiv: 1, smooth: Math.min(1, round.smooth ?? 1), keep: round.keep ?? 0.62 })
+        if (def.softNormals) softenNormals(data, def.softNormals)
+        lodGeo = toGeometry(data, resolveColors(model, def, palette))
+        this.fabric.set(lodGeo, data.colorIndex, model, def)
+        setGlow(lodGeo, data.colorIndex, def)
+      }
+      if (!lodGeo.index?.count || lodGeo.index.count >= (baseGeo.index?.count ?? 0) * 0.75) {
+        lodGeo.dispose()
+        this.lodMisses.add(lodKey)
+        return undefined
+      }
+      lodGeo.userData.shared = true
+      this.cache.set(lodKey, lodGeo)
+    }
+    return { geo: lodGeo, key: lodKey }
+  }
+}

@@ -16,7 +16,6 @@ const STEP = 50
 const KNOWN: Record<string, number> = {
   'src/engine/Game.ts': 650,
   'src/engine/materials/generate.ts': 650,
-  'src/engine/models/ModelLibrary.ts': 1150,
   'src/engine/models/SkinnedLibrary.ts': 800,
   'src/engine/ui/UiHost.tsx': 750,
   'src/engine/world/land/landMesher.ts': 850,

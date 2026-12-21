@@ -1,0 +1,59 @@
+import { Color, Float32BufferAttribute, type BufferGeometry } from 'three'
+import type { FabricSlots, PatternUniforms } from '../render/characterMaterial'
+import type { FabricTextures } from '../render/fabric'
+import type { ModelDef } from './defs'
+import { autoFabric, fabricIds, fabricWeights } from './modelGeometry'
+import type { CharacterLook, Pattern } from './modelTypes'
+import type { VoxelModel } from './voxelModel'
+
+/** The generated surfaces of models (weave, grain, stone…): which a model gets, its weights per vertex, its uniforms. */
+export class ModelFabrics {
+  /** Fabric detail textures (set by the game once materials exist). */
+  textures: FabricTextures | null = null
+  /** Materials picked from a model's colors (null: none). */
+  private auto = new WeakMap<ModelDef, NonNullable<ModelDef['fabric']> | null>()
+
+  constructor(private host: { look: CharacterLook }) {}
+
+  /**
+   * The model's own `fabric`, or one chosen from its colors: every model gets a generated surface
+   * (see `autoFabric`).
+   */
+  private of(model: VoxelModel, def: ModelDef): NonNullable<ModelDef['fabric']> | undefined {
+    if (def.fabric) return def.fabric
+    // heads with drawn faces keep clean skin
+    if (!this.host.look.fabric || !def.layers || def.face) return undefined
+    let f = this.auto.get(def)
+    if (f === undefined) this.auto.set(def, (f = autoFabric(model, def)))
+    return f ?? undefined
+  }
+
+  /** Fabric slot weights per vertex (one-hot from the painted character; blends between). */
+  set(geo: BufferGeometry, colorIndex: ArrayLike<number>, model: VoxelModel, def: ModelDef): void {
+    const f = this.of(model, def)
+    if (!f) return
+    geo.setAttribute('fabric', new Float32BufferAttribute(fabricWeights(colorIndex, def.palette, f), 3))
+    geo.userData.fabric = f
+  }
+
+  /** Uniforms of a part's fabric materials (null: no fabric, or the look turned it off). */
+  slots(def: ModelDef, geo: BufferGeometry): FabricSlots | undefined {
+    const f = (geo.userData.fabric as ModelDef['fabric']) ?? def.fabric
+    if (!f || !this.textures || !this.host.look.fabric || !geo.getAttribute('fabric')) return undefined
+    const ids = fabricIds(f)
+    const tex = (i: number) => this.textures!.uniform(ids[i] ?? ids[0]!)
+    return {
+      uMat0: tex(0),
+      uMat1: tex(1),
+      uMat2: tex(2),
+      uMatScale: { value: 1 / f.tile },
+      uMatStrength: { value: f.strength },
+      uMatAlways: { value: f.always ? 1 : 0 },
+    }
+  }
+
+  pattern(p: Pattern): PatternUniforms {
+    const c = new Color(p.color)
+    return { uPat: this.textures!.mask(p.material), uPatColor: { value: [c.r, c.g, c.b] }, uPatScale: { value: 1 / p.tile } }
+  }
+}
