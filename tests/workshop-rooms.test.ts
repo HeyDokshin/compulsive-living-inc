@@ -204,6 +204,10 @@ it('gives each workshop a shape of its own: big pieces by the back wall that lea
     for (const piece of b.scene) {
       expect(seen.has(piece.model), piece.model).toBe(false)
       seen.add(piece.model)
+      // in plain voxels, like the goods on the stands
+      const def = models.get(piece.model)!
+      expect(def.sdf, piece.model).toBeUndefined()
+      expect(def.style, piece.model).toBe('blocks')
       await library.getModel(piece.model)
       const obj = library.createVoxel(piece.model)
       obj.rotation.y = ((piece.turn ?? 0) * Math.PI) / 180
