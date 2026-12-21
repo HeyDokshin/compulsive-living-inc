@@ -832,6 +832,15 @@ try {
     await settle(400)
   }
 
+  // the meadow's two kinds of grass, switched while the game runs (meadow config `grass`)
+  for (const kind of ['soft', 'voxel']) {
+    const name = `grass-${kind}`
+    if (!want(name)) continue
+    await page.evaluate((kind) => globalThis.game.config.set('meadow', 'grass', kind), kind)
+    await snap(name, { pos: spots.stage, hour: '15:30', month: 6, zoom: 9, wait: 4000 })
+    await page.evaluate(() => globalThis.game.config.set('meadow', 'grass', 'soft'))
+  }
+
   if (want('07-player-tool-closeup')) {
     console.log('[shots] capturing 07-player-tool-closeup')
     await setupScene({ pos: spots.stage, hour: '15:30', month: 5, zoom: 4.0, hud: false, rotY: 0 })

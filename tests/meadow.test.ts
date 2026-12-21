@@ -144,7 +144,23 @@ describe('meadow shapes', async () => {
     turf: s.turfShape(12, 0.16),
     plume: s.plumeShape(0.5),
     weed: s.weedShape(0.5, 2),
+    'voxel tuft': s.tuftShape(7, 0.4, 1 / 32),
+    'voxel turf': s.turfShape(12, 0.16, 1 / 32),
   }
+  it.each(['voxel tuft', 'voxel turf'] as const)('%s is drawn in upright boxes on its grid', (name) => {
+    const m = all[name]
+    const half = 1 / 64
+    for (let v = 0; v < m.position.length; v++) {
+      const steps = m.position[v]! / half
+      expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-3)
+    }
+    // boxes: four corners a face, two triangles each
+    expect(m.index.length / 6).toBe(m.position.length / 12)
+  })
+  it('keeps the usual grass as it was when no grid is asked for', () => {
+    expect(Array.from(s.tuftShape(7, 0.4, 0).position)).toEqual(Array.from(all.tuft.position))
+    expect(all['voxel tuft'].position.length).not.toBe(all.tuft.position.length)
+  })
   it.each(Object.entries(all))('%s is a sound mesh standing on the ground', (name, m) => {
     const n = m.position.length / 3
     expect(n).toBeGreaterThan(3)
