@@ -18,7 +18,6 @@ const KNOWN: Record<string, number> = {
   'src/engine/materials/generate.ts': 650,
   'src/engine/models/SkinnedLibrary.ts': 800,
   'src/engine/ui/UiHost.tsx': 750,
-  'src/engine/world/land/landMesher.ts': 850,
   'src/plugins/bugs/index.ts': 750,
   'src/plugins/decor/index.ts': 950,
   'src/plugins/expeditions/index.tsx': 900,

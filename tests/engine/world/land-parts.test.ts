@@ -1,0 +1,117 @@
+/** The parts the land mesher is made of: the chunk's grid, the materials at a point, the shore and how wet the ground is. */
+import { describe, expect, it } from 'vitest'
+import { landGrid } from '../../../src/engine/world/land/landGrid'
+import { landMaterials } from '../../../src/engine/world/land/landMaterials'
+import { LAND_PAD, type LandInput } from '../../../src/engine/world/land/landParams'
+import { landShore } from '../../../src/engine/world/land/landShore'
+
+const GRASS = 1
+const WATER = 2
+const SAND = 3
+const table = { kind: new Uint8Array([0, 1, 2, 1]), tiles: new Float32Array(72), liquid: new Uint8Array([0, 0, 1, 0]) }
+const land = { subdiv: 3, lip: 0.16, lipWidth: 0.4, lean: 0.09, foot: 0.16, turf: 0.6, turfMax: 1.3, shoreDrop: 0.3, shoreLean: 0.75, ao: 0.4 }
+const H = 8
+const PAD = LAND_PAD
+
+function chunk(block: (x: number, y: number, z: number) => number, more: Partial<LandInput['land']> = {}): LandInput {
+  const PX = 16 + PAD * 2
+  const vol = new Uint16Array(PX * PX * (H + 2))
+  for (let y = 0; y < H; y++)
+    for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = block(x, y, z)
+  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, land: { ...land, ...more }, origin: [0, 0] }
+}
+
+// grass west of x 8, sand east of it, up to y 3; a pond two deep in the grass, a dug hole in the sand
+const world = (x: number, y: number, z: number) => {
+  if (x >= 2 && x < 6 && z >= 2 && z < 6 && y >= 2 && y <= 3) return WATER
+  if (x === 12 && z === 12 && y === 3) return 0
+  return y <= 3 ? (x < 8 ? GRASS : SAND) : 0
+}
+
+describe('the grid of a chunk', () => {
+  const g = landGrid(chunk(world))
+
+  it('tells ground from water and air, out to the padding', () => {
+    expect(g.at(0, 3, 0)).toBe(GRASS)
+    expect(g.solid(0, 3, 0)).toBe(true)
+    expect(g.solid(0, 4, 0)).toBe(false)
+    expect(g.liquid(3, 3, 3)).toBe(true)
+    expect(g.solid(3, 3, 3)).toBe(false)
+    expect(g.solid(-PAD, 3, 16 + PAD - 1)).toBe(true)
+    expect(g.liquid(3, -1, 3)).toBe(false)
+  })
+
+  it('knows a dug hole from open ground', () => {
+    expect(g.shut(12, 3, 12, 1, 0)).toBe(true)
+    expect(g.shut(12, 3, 12, 0, 1)).toBe(true)
+    expect(g.shut(12, 4, 12, 1, 0)).toBe(false)
+  })
+})
+
+describe('the materials of the ground at a point', () => {
+  it('is one material far from a border', () => {
+    const input = chunk(world)
+    const { pair, material } = landMaterials(landGrid(input), input)
+    material(12.5, 0, 4.5)
+    expect(pair).toEqual({ lo: SAND, hi: SAND, t: 0.5 })
+    material(1.5, 0, 12.5)
+    expect(pair).toEqual({ lo: GRASS, hi: GRASS, t: 0.5 })
+  })
+
+  it('is both at a border, the nearer one having the larger share', () => {
+    const input = chunk(world)
+    const { pair, material } = landMaterials(landGrid(input), input)
+    material(8, 0, 10.5)
+    expect([pair.lo, pair.hi]).toEqual([GRASS, SAND])
+    expect(pair.t).toBeGreaterThan(0.3)
+    expect(pair.t).toBeLessThan(0.7)
+    material(7.2, 0, 10.5)
+    const west = pair.t
+    material(8.8, 0, 10.5)
+    expect(west).toBeLessThan(0.5)
+    expect(pair.t).toBeGreaterThan(0.5)
+  })
+
+  it('says the same every time it is asked', () => {
+    const input = chunk(world, { edgeWarp: 0.5 })
+    const a = landMaterials(landGrid(input), input)
+    const b = landMaterials(landGrid(input), input)
+    for (let x = 6.1; x < 10; x += 0.37) {
+      a.material(x, 0, 9.3)
+      b.material(x, 0, 9.3)
+      b.material(x, 0, 9.3)
+      expect(a.pair).toEqual(b.pair)
+    }
+  })
+})
+
+describe('the shore and the wet ground', () => {
+  const input = chunk(world, { shoreWarp: 0.3 })
+  const { soft, softAt, wet, wetAt } = landShore(landGrid(input), input, 0, 3)
+
+  it('faces the water from the land beside it, and has nothing to say inland', () => {
+    softAt(1.5, 4)
+    expect(soft.nx).toBeGreaterThan(0.3)
+    expect(Math.abs(soft.nz)).toBeLessThan(0.2)
+    softAt(12.5, 6.5)
+    expect(soft).toEqual({ nx: 0, nz: 0, dx: 0, dz: 0 })
+  })
+
+  it('draws a shore off its cells no further than it may', () => {
+    for (let z = 1; z < 7; z += 0.4) {
+      softAt(6.2, z)
+      expect(Math.hypot(soft.dx, soft.dz)).toBeLessThanOrEqual(0.3 * 1.8 + 1e-9)
+    }
+  })
+
+  it('knows how deep a point is under the water, and how near the water is to dry ground', () => {
+    wetAt(4, 2, 4)
+    expect(wet.under).toBeGreaterThan(1.5)
+    expect(wet.near).toBe(0.5)
+    wetAt(1.5, 4, 4)
+    expect(wet.under).toBeLessThanOrEqual(0)
+    expect(wet.near).toBeGreaterThan(0)
+    wetAt(12.5, 4, 6.5)
+    expect(wet).toEqual({ under: -0.7, near: 0 })
+  })
+})
