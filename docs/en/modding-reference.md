@@ -1,0 +1,278 @@
+# Modding reference
+
+For a walkthrough, see [Start modding](modding-getting-started.md). For ready-made snippets, see the [cookbook](modding-cookbook.md).
+
+**Contents:** [files](#files) · [manifest](#manifest) · [data](#data) · [registries](#registries) · [common fields](#common-fields) · [tags](#tags) · [code](#code) · [API](#api) · [saves and safety](#saves-and-safety) · [troubleshooting](#troubleshooting)
+
+## Files
+
+```
+my_mod/
+  mod.json5                   manifest (required)
+  main.js, lib/*.js           code
+  types.d.ts                  your types, for the editor only
+  content/<registry>.json5    data
+  content/textures/*.png      textures  → my_mod:<name>
+  content/models/*.vox        MagicaVoxel models → my_mod:<name>
+  config/<plugin>.json5       overrides for any plugin's settings
+```
+
+Only `.json5`, `.json`, `.js`, `.md`, `.txt`, `.png` and `.vox` files are used. Models in `.glb` format and audio files don't work in mods. An unpacked mod may be up to 64 MB.
+
+## Manifest
+
+| Field | Default | Meaning |
+|---|---|---|
+| `id` | required | 2–32 characters: `a-z`, `0-9`, `_`, starting with a letter. Must match the folder's name and can't be the id of a built-in plugin or content pack |
+| `name` | required | shown to players, up to 60 characters |
+| `version` | `'1.0.0'` | your mod's version |
+| `author`, `description` | `''` | shown in the list of mods |
+| `sdk` | `1` | the SDK version it was made for; the current one is 2, and a new mod should say `2` |
+| `main` | none | the code's entry file; leave it out for a data-only mod |
+| `dependsOn` | `[]` | plugins and mods that must be there; they load first |
+| `enabled` | `true` | for mods in `mods/`: on until the player decides otherwise |
+
+## Data
+
+The file's name picks the registry: `items.json5` → `items`, `garden.species.json5` → `garden:species`.
+
+A file is either a list of entries or an object with any of these parts:
+
+```json5
+{
+  // new entries; ids start with your mod's id
+  entries: [{ id: 'my_mod:jam', name: 'Jam', price: 300 }],
+  // changes to existing entries
+  patch: { 'core:apple': { price: 150, held: { scale: 1.2 } } },
+  // add entries to tags
+  tags: { 'core:fruits': ['my_mod:jam'] },
+}
+```
+
+In a `patch`, objects are merged; everything else, lists included, is replaced whole. If the patched entry is invalid, the game keeps the original.
+
+Prefer a tag to a patch where both would do. Tags from several mods add up, while patches to the same field compete.
+
+## Registries
+
+Type `registries` in the console for the full list, and `registries <name>` for the entries of one. The `F4` editor shows the fields of each. The game's own files in [`content/`](../../content) are the best examples.
+
+| Registry | What it holds |
+|---|---|
+| `items` | items |
+| `models`, `rigs`, `prefabs` | models, characters made of parts, entity templates |
+| `blocks`, `textures`, `materials` | blocks and how they look |
+| `sounds`, `particles` | effects |
+| `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
+| `crafting:recipes` | recipes |
+| `kitchen:dishes`, `farm:crops` | cooking and growing |
+| `collection:species` | fish, bugs, fossils, minerals |
+| `garden:species`, `nature:trees` | flowers and trees |
+| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers |
+| `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
+| `stories:arcs`, `stories:chapters` | neighbours' stories |
+| `scenes:scripts` | cutscenes |
+| `shop:shelves`, `economy:market` | the shop and daily prices |
+| `quests:tasks`, `quests:achievements`, `quests:rewards`, `quests:projects` | goals and rewards |
+| `events:calendar`, `events:guests`, `festivals:arcs`, `festivals:steps` | holidays and guests |
+| `house:levels`, `house:finishes`, `landscaping:paths` | house and paths |
+| `wardrobe:options`, `weather:types`, `emotes:emotes`, `phone:apps` | appearance, weather, emotes, phone apps |
+
+Two registries are filled from code, because their entries contain functions: `interactions` and `worldgen`.
+
+## Common fields
+
+### Items
+
+| Field | Default | Meaning |
+|---|---|---|
+| `id`, `name` | required | |
+| `description` | | |
+| `stack` | `10` | how many fit in one pocket slot |
+| `price` | | sell price |
+| `model` | | id of a model, also used for the icon |
+| `palette` | | recolours the model: `{ a: '#ff0000' }` |
+| `tags` | | list of tags, without `#` |
+| `held` | | in the hand: `grip` (voxel in the fist), `tilt`, `scale` |
+
+### Models
+
+| Field | Default | Meaning |
+|---|---|---|
+| `layers` | | slices from the ground up; rows from back to front; `.` is empty |
+| `palette` | `{}` | letter → colour |
+| `scale` | `1/12` | size of a voxel in blocks |
+| `style` | `'auto'` | `'bevel'` for sharp things, `'blocks'` for plain voxels |
+| `round` | | `{}` makes it smooth |
+| `glow` | | letters that light up at dusk: `{ w: 1 }` |
+
+A model's front faces the last row of each layer. Files from [MagicaVoxel](https://ephtracy.github.io) in `content/models/` need no entry of their own.
+
+### Recipes
+
+| Field | Default | Meaning |
+|---|---|---|
+| `item` or `piece` | | what it makes: an item or a piece of furniture |
+| `count` | `1` | how many |
+| `ingredients` | required | list of `{ item, count }` or `{ tag: '#…', count }` |
+| `learned` | `'start'` | `'start'`: known from the beginning; `'card'`: learned from a recipe card |
+| `cardPrice` | `500` | price of the card |
+
+### Villagers' lines
+
+| Field | Meaning |
+|---|---|
+| `topic` | when it is said: `hello`, `greet`, `chat`, `bye`, `gift_love`… |
+| `lines` | variants; one is picked |
+| `personality`, `villager` | who says it (anyone, if left out) |
+| `when` | conditions: `hours: [from, to]`, `weather: 'rain'` or `'dry'`, `seasons`, `minHearts`, `maxHearts`, `mood` |
+
+A line may contain `{name}`, `{phrase}`, `{player}`, `{other}` and `{item}`, and may start with a face: `[joy]`, `[happy]`, `[sad]`, `[worried]`, `[angry]`, `[surprised]`, `[sleepy]`, `[love]`, `[shy]`, `[thinking]`, `[wink]`.
+
+## Tags
+
+In data and code that *look for* a tag, write it with `#`: `{ tag: '#core:fruits' }`. Where you *put* something in a tag, leave the `#` out.
+
+| Tag | What is in it |
+|---|---|
+| `core:fruits` | fruit: can be eaten, sells at fruit prices |
+| `kitchen:dishes`, `kitchen:drinks` | other food |
+| `core:materials` | crafting materials |
+| `core:tools`, `core:shovels`, `core:axes`, `core:nets`, `core:rods`, `core:watering_cans` | tools |
+| `garden:flowers` | flowers |
+| `collection:fish`, `collection:bugs`, `collection:fossils`, `collection:minerals` | finds |
+| `decor:pieces` | furniture |
+| `core:ground`, `core:grassland`, `core:beach`, `core:flora_soil` | blocks: ground, open grass, beach sand, soil where flowers grow |
+
+## Code
+
+`main.js` is an ordinary ES module and needs no build step. Its default export is `definePlugin({…})`, or a list of them. A plugin's id must be the mod's id, or start with it: `my_mod_extra`.
+
+You can import `@sdk` and your own files by relative path (`./lib/honey.js`). Nothing else can be imported, npm packages included.
+
+| Field | Meaning |
+|---|---|
+| `id` | plugin id |
+| `dependsOn` | must be there, loads first |
+| `optionalDependsOn` | loads first if it is there |
+| `setup(api)` | register everything here |
+| `start(api)` | runs once content and saves are loaded; spawn things here |
+
+In `start`, check `api.save.loaded`: in a loaded game your entities are already there.
+
+With `// @ts-check` on the first line, editors complete and check the API as you type, and `npm run typecheck` covers mods.
+
+### What `@sdk` exports
+
+| | |
+|---|---|
+| Basics | `definePlugin`, `z` (zod), `JSON5`, `SDK_VERSION`, `deepMerge`, `downloadFile` |
+| Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
+| Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
+| Ingredients | `matches`, `have`, `plan`, `tally` |
+| Chance | `pickDaily` (same choice all day), `hash01`, `jitter` |
+| Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place) |
+| Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
+| Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
+| Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
+
+## API
+
+The parts you'll use most. The complete, commented list is in [`src/engine/plugins/api/`](../../src/engine/plugins/api), one file per domain.
+
+### Content and entities
+
+| | |
+|---|---|
+| `api.registry(name)` | `get`, `all`, `register`, `modify`, `tagged('#ns:tag')`, `onChange` |
+| `api.createRegistry('my_mod:things', schema)` | a registry other mods can fill |
+| `api.entities.spawn(prefab, components)` / `despawn(entity)` | create or remove an entity |
+| `api.entities.world.with('player', 'transform')` | find entities by their components |
+| `api.components.define(name, schema)` | declare a component |
+| `api.interactions` | ask or perform what can be done at a cell |
+
+### Time and logic
+
+| | |
+|---|---|
+| `api.events.on(name, fn)` / `emit` | events |
+| `api.hooks.tap(name, fn)` | hooks |
+| `api.systems.add({ id, phase, run })` | run something every tick or frame |
+| `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
+| `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
+| `api.config.define(schema)` | settings |
+| `api.save.register({ version, save, load, migrate })` | saved data |
+| `api.commands.register({ name, description, run })` | a console command |
+
+Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
+
+Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interaction:resolve`, `world:beforeSetBlock`, `entity:beforeSpawn`, `light:adjust`.
+
+### World
+
+| | |
+|---|---|
+| `api.world.getBlock(x, y, z)` / `setBlock(x, y, z, id)` | read and change blocks |
+| `api.world.surfaceY(x, z)` | height of the ground |
+| `api.placement.find({ x, z }, spec)` | a free place near a point, away from buildings and edges |
+| `api.walk.path(from, spec)` | a walkable route |
+| `api.render.models.voxel(id)`, `add(object)`, `three` | draw your own three.js objects |
+
+### Interface
+
+| | |
+|---|---|
+| `api.ui.toast(text, { icon })` | a short message |
+| `api.ui.notify(text, { icon })` | a notification on the phone |
+| `api.ui.window({ id, title, component })` | a window; `open(id)`, `toggle(id)`, `close()` |
+| `api.ui.slot(slot, component)` | something always on screen |
+| `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
+| `api.audio.play(id, { at, volume })` | a sound |
+| `api.fx.burst(id, { x, y, z })` | particles |
+
+Slots: `screen`, `hud.top`, `hud.topLeft`, `hud.topRight`, `hud.center`, `hud.bottomLeft`, `hud.bottom`, `hud.bottomRight`, `hud.dock`, `hud.time`, and `menu` for the Esc menu.
+
+Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `AsyncIcon`, `Dialogue`, `Choices`, `Modes`, `DockButton`, `Quiet`.
+
+### Services
+
+Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`.
+
+| | |
+|---|---|
+| `items:inventory` | `give`, `add` (returns how many didn't fit), `remove`, `count`, `held` |
+| `economy:wallet` | money: `bells`, `add(n)`, `spend(n)` |
+| `economy:market` | the day's prices: `sellPrice(item)` |
+| `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Hi!')` |
+| `faces:control` | faces: `show(who, 'joy', seconds)` |
+
+The [plugin guide](../05-plugins.md) covers the rest, in Russian.
+
+## Saves and safety
+
+- **A broken mod doesn't break the game.** It is skipped, and the Mods screen says why.
+- **If a start with mods never finishes,** the next one runs without them. Fix or switch off the mod, then click **Применить** (Apply).
+- **Saves remember which mods were used.** If a mod is removed, its items stay in the save and return with it.
+- **An installed copy wins** over a folder in `mods/` with the same id.
+- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`.
+
+## Troubleshooting
+
+Look in two places: **Моды** (Mods) on the title screen, where errors appear under the mod's name, and the console (`` ` ``).
+
+| Problem | Likely cause |
+|---|---|
+| The mod isn't in the list | `mod.json5` is missing or invalid, or its `id` differs from the folder's name. The browser's console says which |
+| The mod is listed but does nothing | It is switched off, or you haven't clicked **Применить** (Apply) |
+| `id «…» занят самой игрой` | The id belongs to the game; choose another |
+| `нужен «…» — его нет или он выключен` | Something in `dependsOn` is missing or switched off; check the spelling |
+| `мод сделан для SDK …` | The mod needs a newer version of the game |
+| `нет реестра «…»` | The content file's name doesn't match a registry; compare it with `registries` |
+| `можно импортировать только '@sdk' и свои файлы` | An import that is neither `@sdk` nor a relative path |
+| `нет export default definePlugin(…)` | `main.js` has no default export |
+| `id плагина «…» должен быть…` | The plugin's id must be the mod's id or start with it |
+| A patch has no effect | The result didn't pass the schema, so the original was kept; or the id is wrong |
+| Changes to a folder aren't picked up | An installed copy with the same id is used instead; remove it under Моды |
+| All mods are suddenly off | The last start didn't finish, so the game started without mods |
+
+Still stuck? Switch on [`mods/beehives`](../../mods/beehives/main.js) and compare, or [open an issue](https://github.com/HeyDokshin/compulsive-living-inc/issues).

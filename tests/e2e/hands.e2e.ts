@@ -276,9 +276,10 @@ for (const [label, date] of [
 ] as const)
   test(`digging in ${label}: either shovel, by key and by click, and a dig spot`, async ({ page }, info) => {
     const { errors } = await start(page, info)
-    await pin(page)
     const { digs, spots } = digging(page)
+    // the neighbours are held still where the season's 11:00 puts them, not where the device's hour had them
     await season(page, date)
+    await pin(page)
     await digs('Digit1', 'key', `${label}, shovel, key`)
     await digs('Digit1', 'click', `${label}, shovel, click`)
     await digs('Digit6', 'key', `${label}, big shovel, key`)

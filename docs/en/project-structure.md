@@ -1,0 +1,162 @@
+# Project structure
+
+Where everything lives, and where to put something new. For how the parts work together, see [Architecture](architecture.md).
+
+**Contents:** [top level](#top-level) · [engine](#engine) · [plugins](#plugins) · [content and config](#content-and-config) · [tests](#tests) · [tools](#tools) · [GitHub workflows](#github-workflows) · [where do I put it?](#where-do-i-put-it)
+
+## Top level
+
+| Path | What it holds |
+|---|---|
+| `src/engine/` | loop, world, rendering, input, saves; knows nothing about the game's mechanics |
+| `src/sdk/` | the public API, imported as `@sdk` by plugins and mods |
+| `src/shared/` | game code several plugins share, imported as `@shared/<module>`; not part of the SDK |
+| `src/plugins/` | every mechanic, one folder each |
+| `src/main.ts` | finds the plugins and starts the game |
+| `src/dataFiles.ts` | collects the files of `content/`, `config/` and `mods/` |
+| `content/` | items, recipes, villagers, dialogue and models as data |
+| `config/` | overrides for default settings |
+| `mods/` | mods; [`beehives`](../../mods/beehives) is a worked example |
+| `tests/` | unit, browser and GitHub-only tests |
+| `changes/` | what each unreleased pull request changes; becomes `CHANGELOG.md` |
+| `tools/` | scripts for mods, builds, releases, measurements and models |
+| `docs/` | [design notes](../README.md); English guides in `docs/en/` |
+
+`dist/` is made by `npm run build` and is not in git.
+
+## Engine
+
+Folders in `src/engine/`, by what they do.
+
+**Core**
+
+| Folder | Job |
+|---|---|
+| `loop` | the game loop and the system scheduler |
+| `ecs` | entities and components |
+| `events` | the event bus and hooks |
+| `registry` | content registries and tags |
+| `plugins` | loading plugins, and the `api` object they receive |
+| `mods` | finding, checking and running mods |
+| `content`, `config` | reading data files and settings |
+| `save` | save format, storage and migrations |
+| `time` | clock, calendar and seasons |
+| `util` | small shared helpers |
+
+**World**
+
+| Folder | Job |
+|---|---|
+| `world` | blocks, generation, placement, paths, rooms, meshing |
+| `interact` | which action applies to what is in front of the player |
+| `items` | item and recipe definitions |
+| `input` | keyboard, mouse, touch and gamepad |
+
+**Picture and sound**
+
+| Folder | Job |
+|---|---|
+| `render` | renderer, camera, light, water, post-processing |
+| `models` | voxel, smooth and skinned models |
+| `materials` | generated surface textures |
+| `fx` | particles |
+| `audio` | sounds and music |
+
+**Interface**
+
+| Folder | Job |
+|---|---|
+| `ui` | windows and shared components |
+| `session` | title screen, menu, settings, starting and loading an island |
+| `i18n` | Russian and English text |
+| `debug` | console, `F2` panel, profiler |
+
+The core folders, `world`, `interact` and `input` may not import three.js. The linter checks this.
+
+## Plugins
+
+The game picks up every folder in `src/plugins/` that has an `index.ts` or `index.tsx`. There is no list to update.
+
+| Area | Plugins |
+|---|---|
+| Player and items | `player` `characters` `wardrobe` `emotes` `items` `tools` `energy` `storage` `ladder` `push` |
+| Land and nature | `terrain` `water` `boulders` `nature` `flora` `meadow` `garden` `farm` `weeds` `trails` `landscaping` `piers` |
+| Sky and seasons | `weather` `sky` `night` `seasons` `snow` `motes` `ambience` |
+| Finding things | `fishing` `bugs` `minerals` `treasure` `bottles` `balloons` `collection` `museum` |
+| Home and making | `decor` `house` `rooms` `crafting` `workshops` `kitchen` |
+| Trade and mail | `economy` `shop` `mail` |
+| Neighbours and stories | `villagers` `stories` `visitors` `scenes` `cutscene` `faces` `voices` `quests` `lighthouse` `onboarding` |
+| Events and trips | `events` `festivals` `projects` `expeditions` `daily` |
+| Interface | `hud` `minimap` `phone` `editor` |
+
+Most plugins follow the same pattern:
+
+| File | Purpose |
+|---|---|
+| `index.ts` / `index.tsx` | the plugin: config schema, systems, interactions |
+| `strings.ts` | its text in Russian and English |
+| `growth.ts`, `logic.ts`, `route.ts`… | pure logic, tested without a running game |
+| `ui.tsx` and similar | its windows |
+
+A comment at the top of `index` explains what the plugin does. Good ones to read first are `weeds` (small and complete), `garden` (driven by data) and `farm` (logic kept apart).
+
+## Content and config
+
+`content/<pack>/` is usually named after the plugin that uses it. The last part of a file name before `.json5` is the registry it fills:
+
+| File | Registry |
+|---|---|
+| `content/items/items.json5` | `items` |
+| `content/items/models.json5` | `models` |
+| `content/garden/garden.species.json5` | `garden:species` |
+| `content/villagers/villagers.lines.json5` | `villagers:lines` |
+
+`config/engine.json5` and `config/world.json5` override engine and world settings. A plugin's defaults are in its own config schema; add `config/<plugin>.json5` only to override them.
+
+## Tests
+
+| Path | What it tests | Command |
+|---|---|---|
+| `tests/plugins/<id>/` | a plugin and its pure modules, without a browser | `npx vitest run tests/plugins/farm` |
+| `tests/engine/<area>/` | engine modules, by the folders of `src/engine/` | `npx vitest run tests/engine/save` |
+| `tests/integration/` | several plugins together; save migrations | `npx vitest run tests/integration` |
+| `tests/architecture/` | the rules: layers, plugin dependencies, file size, SDK exports, links in docs | `npx vitest run tests/architecture` |
+| `tests/tools/` | the scripts in `tools/` | |
+| `tests/e2e/` | the built game in a real browser | `npm run e2e:smoke` |
+| `tests/ci/` | slow checks, on GitHub only | `npm run test:ci`, `npm run e2e:ci` |
+| `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
+
+## Tools
+
+| Path | Use |
+|---|---|
+| `tools/mod.mjs` | `npm run mod`: create and pack mods |
+| `tools/desktop/` | `npm run app`: the macOS app |
+| `tools/profile.mjs` | `npm run profile`: measure performance |
+| `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
+| `tools/size.mjs` | compares build sizes |
+| `tools/pwa.ts` | icons and offline copy for the installable web app |
+| `tools/models/` | Python and Node scripts that make and prepare 3D models |
+
+## GitHub workflows
+
+| File | When | What |
+|---|---|---|
+| `test.yml` | every push and pull request | checks; on pull requests also the release rule, build, browser tests, old saves and size |
+| `publish.yml` | push to `main` | raises the version from `changes/`, then publishes the web version and the release |
+| `nightly.yml` | every night | everything, in Chromium, WebKit and Firefox |
+| `security.yml` | pull requests that touch code, `main`, Mondays | known vulnerabilities in packages |
+
+## Where do I put it?
+
+| I want to… | Put it in |
+|---|---|
+| add an item, recipe or model | `content/<pack>/`, in the file for its registry |
+| add a mechanic | a new folder in `src/plugins/`: see [Write a plugin](plugin-guide.md) |
+| change a price, chance or speed | the plugin's config schema |
+| add text | the plugin's `strings.ts`, in both languages |
+| let plugins do something new | the engine (`src/engine/plugins/api/<domain>.ts`), then export it from `src/sdk/index.ts` |
+| share game code between two plugins | `src/shared/`, not the SDK |
+| change how saved data looks | the plugin's `api.save.register`, with a new version and `migrate` |
+| try an idea without touching the game | a mod: [Start modding](modding-getting-started.md) |
