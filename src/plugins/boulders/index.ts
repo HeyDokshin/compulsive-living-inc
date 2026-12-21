@@ -6,10 +6,11 @@
  * Nothing is saved: the rocks follow from the world itself (`place.ts`, a hash per cell and the
  * seed), so the same island always has the same rocks and edits move only the ones beside them.
  */
-import { definePlugin, z, type PluginApi } from '@sdk'
+import { definePlugin, z, type PluginApi, type WaterObstacle } from '@sdk'
 import { placeBoulders, type Ground, type RockSite } from './place'
 import { RockClearance } from './clearance'
 import { rockShape } from './rockShape'
+import { waterlineObstacle } from './waterline'
 import { STONE_COLOR, STONE_NOISE, STONE_RELIEF } from './stone'
 
 declare module '@sdk' {
@@ -90,7 +91,8 @@ export default definePlugin({
       outdoors: true, // the island's rocks: worked out when one is on the island
       phase: 'render',
       run: ({ dt }) => {
-        if (!dirty) return
+        view.showFoam()
+        if (api.interiors.current || !dirty) return
         if (rebuildDelay > 0 && (rebuildDelay -= dt) > 0) return
         rebuild()
       },
@@ -263,6 +265,7 @@ class BouldersView {
     this.reshape()
     api.onDispose(() => {
       this.clear()
+      if (api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('boulders', [])
       for (const g of this.geometries) g.dispose()
       this.material.dispose()
       this.foamGeo.dispose()
@@ -313,6 +316,7 @@ class BouldersView {
   build(rocks: RockSite[], ground: Ground): void {
     this.clear()
     const T = this.T
+    const obstacles: WaterObstacle[] = []
     const m = new T.Matrix4()
     const q = new T.Quaternion()
     const e = new T.Euler()
@@ -373,7 +377,18 @@ class BouldersView {
           color[o + 2] = gc.getZ(i) * k
         }
         for (let i = 0; i < g.index!.count; i++) index[ai++] = g.index!.getX(i) + at
-        this.clearance.add(r.x, r.z, Math.sqrt(radiusSq), low, high)
+        const radius = Math.sqrt(radiusSq)
+        this.clearance.add(r.x, r.z, radius, low, high)
+        const levels = new Set<number>()
+        for (let z = Math.max(0, Math.floor(r.z - radius)); z <= Math.min(ground.sizeZ - 1, Math.floor(r.z + radius)); z++)
+          for (let x = Math.max(0, Math.floor(r.x - radius)); x <= Math.min(ground.sizeX - 1, Math.floor(r.x + radius)); x++) {
+            const y = ground.water[x + z * ground.sizeX]!
+            if (y > 0 && y - 0.125 > low && y - 0.125 < high) levels.add(y - 0.125)
+          }
+        for (const y of levels) {
+          const section = waterlineObstacle(position, g.index!.array, at, y)
+          if (section) obstacles.push(section)
+        }
         at += gp.count
       }
       const geo: Geometry = new T.BufferGeometry()
@@ -392,7 +407,9 @@ class BouldersView {
       this.api.render.add(mesh)
       this.meshes.push(mesh)
     }
-    // Batched foam rings around boulders standing in water
+    this.api.services.get('terrain:water').setObstacles?.('boulders', obstacles)
+    // Compatibility foam for the simple block-water renderer. Rounded water draws
+    // its own contact slope and broken foam from this same geometry field.
     const wet: Array<{ x: number; y: number; z: number; size: number }> = []
     for (const r of rocks) {
       const gx = Math.floor(r.x)
@@ -413,7 +430,12 @@ class BouldersView {
       fm.visible = !this.api.interiors.current
       this.api.render.add(fm)
       this.foamMesh = fm
+      this.showFoam()
     }
+  }
+
+  showFoam(): void {
+    if (this.foamMesh) this.foamMesh.visible = !this.api.interiors.current && this.api.engineConfig.render.terrain.style !== 'round'
   }
 
   snow(amount: number): void {
@@ -422,7 +444,7 @@ class BouldersView {
 
   setVisible(v: boolean): void {
     for (const m of this.meshes) m.visible = v
-    if (this.foamMesh) this.foamMesh.visible = v
+    this.showFoam()
   }
 
   private clear(): void {

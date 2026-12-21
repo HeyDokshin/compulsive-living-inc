@@ -1,5 +1,6 @@
+import { WATER_FIELD_GLSL, MENISCUS_GLSL, waterFieldUniforms } from './waterField'
 import { SWELL_GLSL, waterLightUniforms } from './waterLight'
-import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture, type Texture } from 'three'
+import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
 import { puddleUniforms } from './puddles'
 import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
@@ -156,11 +157,7 @@ export const waterUniforms = {
   uWaveStrength: { value: 0.35 },
   /** Sparks of the sun in the wave crests: how bright. */
   uGlints: { value: 0.38 },
-  /** What kind of water stands where (`waterCharacter.ts`): the island's map, whether there is one, where it lies. */
-  uWaterMap: { value: null as Texture | null },
-  uWaterMapOn: { value: 0 },
-  uWaterMapOrigin: { value: [0, 0] as [number, number] },
-  uWaterMapSize: { value: [1, 1] as [number, number] },
+  ...waterFieldUniforms,
   /** How much of its swell, surf and ripples a pond and a river lose (0…1). */
   uPondCalm: { value: 0.9 },
   uRiverCalm: { value: 0.5 },
@@ -172,7 +169,10 @@ export const waterUniforms = {
 export function createTerrainMaterial(): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, weatherUniforms, noiseUniforms, { uTime: styleUniforms.uTime, uFrost: styleUniforms.uFrost })
+    Object.assign(shader.uniforms, terrainUniforms, waterFieldUniforms, weatherUniforms, noiseUniforms, {
+      uTime: styleUniforms.uTime,
+      uFrost: styleUniforms.uFrost,
+    })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -253,16 +253,13 @@ export function createWaterMaterial(): MeshStandardMaterial {
         uniform float uWaveScale;
         uniform float uWaveStrength;
         uniform float uGlints;
-        uniform sampler2D uWaterMap;
-        uniform float uWaterMapOn;
-        uniform vec2 uWaterMapOrigin;
-        uniform vec2 uWaterMapSize;
         uniform float uPondCalm;
         uniform float uRiverCalm;
         uniform float uFlowSpeed;
         uniform float uFlow;
         uniform float uTime;
-        uniform float uWind;
+        ${WATER_FIELD_GLSL}
+        ${MENISCUS_GLSL}
         ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
@@ -299,19 +296,24 @@ export function createWaterMaterial(): MeshStandardMaterial {
         float still = 0.0;
         float flow = 0.0;
         vec2 flowDir = vec2(0.0);
-        if (uWaterMapOn > 0.5) {
-          vec2 kindUv = (vWPos.xz - uWaterMapOrigin) / uWaterMapSize;
-          if (kindUv == clamp(kindUv, 0.0, 1.0)) {
-            vec4 kind = texture2D(uWaterMap, kindUv);
-            vec2 run = kind.gb * 2.0 - 1.0;
-            still = kind.r;
-            if (dot(run, run) > 0.01) {
-              flow = kind.a;
-              flowDir = normalize(run);
-            }
+        vec2 kindUv=waterUV(vWPos.xz);
+        vec2 shore=shoreInfo(kindUv);
+        if (islandWater(kindUv)) {
+          vec4 kind = texture2D(uWaterMap, kindUv);
+          vec2 run = waterVelocity(kind);
+          still = kind.r;
+          float len=length(run);
+          if (len > .008) {
+            flow = min(min(1.,len),kind.a);
+            flowDir = run/len;
           }
         }
-        float lively = 1.0 - clamp(still * uPondCalm + flow * uRiverCalm, 0.0, 1.0);
+        // Use the type as well as velocity: a quiet river wake is not ocean surf.
+        float waterKind=uHasShore>.5 && islandWater(kindUv) && shore.y>.01 ? shore.y : still>.5 ? .3333 : flow>.02 ? .6667 : 1.;
+        float surfFactor=seaSurf(waterKind)+.14*riverSurf(waterKind);
+        float lively = 1.0 - clamp(max(still,1.-step(.5,waterKind)) * uPondCalm + riverSurf(waterKind) * uRiverCalm, 0.0, 1.0);
+        float runUp=washHeight(phase,waterKind);
+        vec3 contact=waterMeniscus(vWPos,kindUv);
         {
           vec2 q = vWPos.xz;
           float t = uTime;
@@ -333,19 +335,19 @@ export function createWaterMaterial(): MeshStandardMaterial {
             float lace = 1.0 - smoothstep(0.015, 0.065, web);
             float shoreD = min(vDepth, (1.0 - smoothstep(0.2, 0.52, vShore)) * uFoamWidth * 3.2);
             // uneven ragged edge that ebbs and swells slowly with the tide
-            float tide = sin(t * 1.15 + tNoise(q * 0.45) * 6.28) * 0.14 * uFoamWidth;
+            float tide = -runUp * surfFactor;
             float edgeMask = 1.0 - smoothstep(uFoamWidth * 0.08, uFoamWidth * 0.95, shoreD + tide + (frothA - 0.5) * uFoamWidth * 1.15);
             // secondary lapping wavelets further out, broken into arcs
             float near = 1.0 - smoothstep(uFoamWidth * 0.15, uFoamWidth * 3.0, shoreD);
-            float waveBand = (1.0 - smoothstep(0.03, 0.12, abs(fract(shoreD * 2.1 + t * 0.26 + tNoise(q * 0.6) * 0.9 + (frothA - 0.5) * 0.9) - 0.5))) * near;
-            foam = clamp(edgeMask * lace + waveBand * smoothstep(0.42, 0.62, frothA) * 0.38, 0.0, 1.0) * uFoam * (1.0 - smoothstep(0.54, 0.64, vShore)) * lively;
+            float waveBand = (1.0 - smoothstep(0.03, 0.12, abs(fract(shoreD * 2.1 - washPhase(phase)/6.2831853 + tNoise(q * 0.6) * 0.9 + (frothA - 0.5) * 0.9) - 0.5))) * near;
+            foam = clamp(edgeMask * lace + waveBand * smoothstep(0.42, 0.62, frothA) * 0.38, 0.0, 1.0) * uFoam * (1.0 - smoothstep(0.54, 0.64, vShore)) * lively * surfFactor;
           }
           // a river's run: long pale streaks carried downstream (two sets taking turns, so they never smear)
           if (flow * uFlow > 0.01 && top > 0.5) {
             vec2 across = vec2(-flowDir.y, flowDir.x);
             float turn = fract(t * uFlowSpeed * 0.25);
-            vec2 pa = q - flowDir * (turn * 4.0);
-            vec2 pb = q - flowDir * (fract(turn + 0.5) * 4.0) + 3.7;
+            vec2 pa = q - flowDir * (turn * 4.0 * flow);
+            vec2 pb = q - flowDir * (fract(turn + 0.5) * 4.0 * flow) + 3.7;
             float sa = tNoise(vec2(dot(pa, across) * 2.4, dot(pa, flowDir) * 0.42));
             float sb = tNoise(vec2(dot(pb, across) * 2.4, dot(pb, flowDir) * 0.42));
             float streak = smoothstep(0.55, 0.8, mix(sa, sb, abs(turn * 2.0 - 1.0))) * flow * uFlow;
@@ -362,11 +364,19 @@ export function createWaterMaterial(): MeshStandardMaterial {
             alpha = max(alpha, fall * 0.9);
           }
           // where it runs out over the sand: a clean line, a thin broken thread of foam along it
-          float run = film + (tNoise(q * 2.2 + vec2(t * 0.05, -t * 0.04)) - 0.5) * 0.16;
+          float run = film + (tNoise(q * 2.2 + vec2(t * 0.05, -t * 0.04)) - 0.5) * 0.12;
+          // Only the thin film already meshed at the coast can wash in and out.
+          run += runUp/.22 * (1.-smoothstep(.35,.95,film)) * (1.-deep);
+          run = clamp(run,0.,1.);
           float runW = max(fwidth(run), 0.02);
           float shown = mix(1.0, smoothstep(0.16 - runW, 0.16 + runW, run), top);
           float lip = shown * top * (1.0 - smoothstep(0.2, 0.3 + runW, run)) * smoothstep(0.3, 0.55, tNoise(q * 1.1 + t * 0.06));
-          foam = max(foam, lip * uFoam * 0.85);
+          foam = max(foam, lip * uFoam * 0.85 * surfFactor);
+          // Broken patches on water that actually moves around the obstacle.
+          // In the lee and in ponds there is just a subtle capillary slope.
+          float caughtFoam=contact.z*flow*surfFactor*smoothstep(.49,.72,tNoise(q*7.5-flowDir*t*.23))*top;
+          foam=max(foam,caughtFoam*uFoam*.34);
+          col*=1.-contact.z*top*.045*(1.-uIce);
           col = mix(col, uFoamColor, foam);
           alpha = mix(alpha, 0.92, foam);
           // At grazing angles the water picks up the local sky color, including sunset and overcast.
@@ -421,7 +431,7 @@ export function createWaterMaterial(): MeshStandardMaterial {
         `#include <normal_fragment_maps>
         vec2 rippleUV = vWPos.xz * uWaveScale;
         float footprint = max(length(dFdx(rippleUV)), length(dFdy(rippleUV)));
-        if (vWNormal.y > 0.5 && uWaveStrength > 0.0) {
+        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0)) {
           float fine = 1.0 - smoothstep(0.11, 0.48, footprint);
           vec2 ripple = waveGrad(rippleUV, uTime) * fine;
           vec2 swell = swellSlope(phase);
@@ -429,7 +439,8 @@ export function createWaterMaterial(): MeshStandardMaterial {
           // the weather's wind (1 = a light breeze) roughens them
           // (and each gust ruffles the water as it crosses it, after the crowns and the grass)
           float ws = uWaveStrength * (0.6 + 0.4 * uWind * windGain(vWPos.xz, ${WIND_DELAY.water.toFixed(2)})) * (1.0 - foam) * (1.0 - ice * 0.9);
-          vec3 nw = normalize(vec3(-g.x * ws, 1.0, -g.y * ws));
+          vec2 capillary = contact.xy * (1.-ice) * (1.-foam);
+          vec3 nw = normalize(vec3(-g.x * ws-capillary.x, 1.0, -g.y * ws-capillary.y));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
       )

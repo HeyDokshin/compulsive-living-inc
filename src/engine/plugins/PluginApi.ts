@@ -2,6 +2,7 @@ import type { Finish } from '../items/finish'
 import type { WorldGenContext } from '../world/WorldGen'
 import type { StillThing } from '../models/still'
 import type { WaterCharacter } from '../render/waterCharacter'
+import type { WaterContact } from '../render/waterField'
 import type { Cell } from '../world/path'
 import type { PathSpec } from '../world/WalkService'
 import type { Walking, WalkRules } from '../world/land/walk'
@@ -248,6 +249,8 @@ export interface PluginApi {
      * to the sea, the sea rolls in). Without one all water looks like the sea; `null` removes it.
      */
     setWaterCharacter(map: WaterCharacter | null): void
+    /** The active float's contact with the water; null clears it on reel, cancel or reset. */
+    setWaterContact(contact: WaterContact | null): void
     /**
      * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
      * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.

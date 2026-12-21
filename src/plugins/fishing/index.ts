@@ -356,6 +356,46 @@ export default definePlugin({
     const castAt = { x: 0, y: 0, z: 0 }
     const bobAt = { x: 0, y: 0, z: 0 }
     const lineEnd = { x: 0, y: 0, z: 0 }
+    const bobAxis = new T.Vector3(0, 1, 0)
+    const eye = new T.Vector3()
+    const locateEye = (bobber: Obj) => {
+      eye.set(0, eyeHeight, 0).applyQuaternion(bobber.quaternion).add(bobber.position)
+      lineEnd.x = eye.x
+      lineEnd.y = eye.y
+      lineEnd.z = eye.z
+    }
+    const bobContact = { x: 0, y: 0, z: 0, radius: 0.09, strength: 0 }
+    const clearContact = () => api.render.setWaterContact?.(null)
+    const floatPose = (c: Cast, bob: { x: number; y: number; z: number }, dt: number, landed: boolean) => {
+      const model = c.bobber
+      // The field affects only the visual tilt. The cast target and bite remain
+      // at the chosen cell and the model turns around the red/white seam.
+      const current = landed ? water().flowAt?.(c.x, c.z) : undefined
+      const amount = (current?.strength ?? 0) * 0.23 * (1 - c.shownDip * 0.7)
+      const k = -Math.expm1(-Math.max(0, dt) / 0.13)
+      model.rotation.x += ((current?.z ?? 0) * amount - model.rotation.x) * k
+      model.rotation.z += (-(current?.x ?? 0) * amount - model.rotation.z) * k
+      bobAxis.set(0, 1, 0).applyQuaternion(model.quaternion)
+      model.position.set(bob.x - bobAxis.x * draft, bob.y + draft - bobAxis.y * draft, bob.z - bobAxis.z * draft)
+      if (!landed) {
+        clearContact()
+        return
+      }
+      const surfaceY = c.y + draft
+      const h = (surfaceY - model.position.y) / Math.max(0.01, bobAxis.y)
+      const strength = Math.min(1, Math.max(0, h / 0.055), Math.max(0, (0.3 - h) / 0.07))
+      if (strength <= 0) {
+        clearContact()
+        return
+      }
+      // The surface meets the bobber's axis at this point, not its root.
+      bobContact.x = model.position.x + bobAxis.x * h
+      bobContact.y = surfaceY
+      bobContact.z = model.position.z + bobAxis.z * h
+      bobContact.radius = 0.035 + 0.059 * Math.min(1, Math.max(0, (0.245 - h) / 0.045), Math.max(0, h / 0.066))
+      bobContact.strength = strength
+      api.render.setWaterContact?.(bobContact)
+    }
     const scareOpts = { runRadius: 0, walkRadius: 0 }
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
     const waterLevel = (x: number, z: number) => {
@@ -407,6 +447,7 @@ export default definePlugin({
     }
     /** The cast is over. The line is reeled in for all to see, unless the place itself is gone (`atOnce`). */
     const endCast = (mood?: 'neutral' | 'joy', atOnce = false, caught?: Fish) => {
+      clearContact()
       if (atOnce) (putAway(), resetRodAnim(rodAnim))
       if (!cast) return
       const actor = cast.actor
@@ -748,6 +789,9 @@ export default definePlugin({
           const back = reelBobberPosition(reelFrom, launch, progress, cfg.rod, bobAt)
           if (reeled.lift) back.y += 0.25 * Math.sin(progress * Math.PI)
           reeled.bobber.position.set(back.x, back.y, back.z)
+          const relax = finished ? 0 : Math.exp(-Math.max(0, dt) / 0.09)
+          reeled.bobber.rotation.x *= relax
+          reeled.bobber.rotation.z *= relax
           const lift = reeled.lift
           if (lift) {
             const { fish: f, offset, previous } = lift
@@ -772,9 +816,7 @@ export default definePlugin({
             f.pose.phase += dt * 12
             f.view.update(f.pose.phase, 1.2, 1 - smooth((progress - 0.82) / 0.18), 0.11, Math.max(0, lift.surface - body.position.y))
           }
-          lineEnd.x = back.x
-          lineEnd.y = back.y + eyeHeight
-          lineEnd.z = back.z
+          locateEye(reeled.bobber)
           updateLine()
           if (finished) putAway()
           return
@@ -901,14 +943,12 @@ export default definePlugin({
           launch.z = tip.z
         }
         const bob = bobberArcPosition(launch, castAt, rodAnim.castProgress, bobOffsetY, cfg.rod, bobAt)
-        c.bobber.position.set(bob.x, bob.y, bob.z)
+        floatPose(c, bob, dt, c.landed && rodAnim.castProgress >= 1)
         if (f && c.fish === f) {
           const touch = c.plan?.nibbles[c.nextNibble] ?? c.plan?.biteAt ?? Infinity
           present(c.fish, dt, bob, c.bit, touch - c.since)
         }
-        lineEnd.x = bob.x
-        lineEnd.y = bob.y + eyeHeight
-        lineEnd.z = bob.z
+        locateEye(c.bobber)
         updateLine()
       },
     })
