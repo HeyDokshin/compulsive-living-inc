@@ -91,9 +91,9 @@ export default definePlugin({
       seconds: number
       heard: number
       unlock: () => void
-      prop: ReturnType<typeof api.render.voxelModel> | null
+      prop: ReturnType<typeof api.render.models.voxel> | null
     } | null = null
-    let portableProp: ReturnType<typeof api.render.voxelModel> | null = null
+    let portableProp: ReturnType<typeof api.render.models.voxel> | null = null
     const pose: Pose = { x: 0, y: 0, z: 0 }
     const end = () => {
       if (!climb) return
@@ -106,13 +106,13 @@ export default definePlugin({
       const t = who.transform
       if (climb || !t) return false
       const l = way.ledge
-      let prop: ReturnType<typeof api.render.voxelModel> | null = null
+      let prop: ReturnType<typeof api.render.models.voxel> | null = null
       if (carried) {
-        prop = portableProp ??= api.render.add(api.render.voxelModel(cfg.portable))
+        prop = portableProp ??= api.render.add(api.render.models.voxel(cfg.portable))
         prop.visible = true
         const lx = l.x + l.dx * cfg.stand
         const lz = l.z + l.dz * cfg.stand
-        prop.position.set(lx, l.low + api.render.groundLift(lx, lz), lz)
+        prop.position.set(lx, l.low + api.render.ground.lift(lx, lz), lz)
         prop.rotation.y = Math.atan2(l.dx, l.dz)
         api.audio.play('core:step_wood', { at: t })
       }

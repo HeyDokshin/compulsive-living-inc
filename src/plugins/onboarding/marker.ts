@@ -55,7 +55,7 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
       markerTime += dt
       const above = toShop ? cfg.markerHeight : cfg.leadHeight
       marker.scale.setScalar(toShop ? 1 : cfg.leadScale)
-      const lift = api.render.groundLift(s.transform.x, s.transform.z)
+      const lift = api.render.ground.lift(s.transform.x, s.transform.z)
       marker.position.set(s.transform.x, s.transform.y + lift + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
       marker.rotation.y = markerTime * 1.6
       // off screen: an arrow at the edge points the way

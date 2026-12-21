@@ -340,7 +340,7 @@ export default definePlugin({
         const spot = findSpot(place, px, pz)
         if (!spot) continue
         const rigged = api.registry('rigs').has(species.model)
-        const obj = rigged ? api.render.rigModel(species.model) : api.render.voxelModel(species.model)
+        const obj = rigged ? api.render.models.rig(species.model) : api.render.models.voxel(species.model)
         group.add(obj)
         const wingL = rigged ? obj.getObjectByName('wingL') : undefined
         const wingR = rigged ? obj.getObjectByName('wingR') : undefined
@@ -669,7 +669,7 @@ export default definePlugin({
       const hopAt = !flying && b.moving && g.hop > 0 && b.span > 0 ? 1 - b.leg / b.span : -1
       computeBugPosture(b.place, flying, b.fleeing, b.species.flap, g, b.moving, b.t, posture, hopAt)
       posture.bobY += b.fleeing ? 0 : b.hop
-      const lift = b.place === 'water' ? 0 : api.render.groundLift(b.x, b.z)
+      const lift = b.place === 'water' ? 0 : api.render.ground.lift(b.x, b.z)
       o.position.set(b.x, b.y + lift + posture.bobY, b.z)
       o.rotation.set(posture.roll, b.heading - Math.PI / 2 + posture.yaw, b.place === 'trees' && !b.fleeing ? 1.25 : posture.pitch)
       // (the body runs along its own x)

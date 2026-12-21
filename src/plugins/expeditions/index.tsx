@@ -243,7 +243,7 @@ export default definePlugin({
       return l.top[i] === Top.Water || l.top[i] === Top.Planks ? api.world.ground : api.world.ground + l.height[i]! - 1
     }
     const put = (model: string, x: number, y: number, z: number, opts: { palette?: Record<string, string>; scale?: number; rot?: number } = {}) => {
-      const o = api.render.voxelModel(model, { ...(opts.palette ? { palette: opts.palette } : {}) })
+      const o = api.render.models.voxel(model, { ...(opts.palette ? { palette: opts.palette } : {}) })
       o.position.set(x, y, z)
       o.rotation.y = opts.rot ?? 0
       if (opts.scale) o.scale.multiplyScalar(opts.scale)

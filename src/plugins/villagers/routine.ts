@@ -225,7 +225,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         const busy = talkingTo === npc || held.has(npc.villager.id)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
         const lit = windowLight(b, cfg.windows)
-        if (lit !== b.lit) api.render.setLit(home, (b.lit = lit))
+        if (lit !== b.lit) api.render.views.setLit(home, (b.lit = lit))
         activityCtx.id = npc.villager.id
         activityCtx.hour = hour
         const activity = b.up ? 'up' : api.hooks.run('villagers:activity', activityAt(pers?.schedule ?? [], hour), activityCtx)

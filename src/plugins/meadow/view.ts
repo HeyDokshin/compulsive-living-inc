@@ -207,37 +207,39 @@ export class MeadowView {
     const key = JSON.stringify([light, lists])
     if (key === this.packKey) return
     this.packKey = key
-    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.meshParts(id, light)))] as const)).then((all) => {
-      if (key !== this.packKey) return
-      this.clear()
-      this.clearWeeds()
-      this.clearPacks()
-      for (const [k, parts] of all) {
-        const look = {
-          root: new this.T.Color(1, 1, 1),
-          tip: new this.T.Color(1, 1, 1),
-          alt: new this.T.Color(1, 1, 1),
-          heads: [],
-          altAmount: 0,
-          sway: 0,
-        } as KindLook
-        for (let i = 0; i < 4; i++) look.heads.push(new this.T.Color(1, 1, 1))
-        this.packLooks.set(k, look)
-        const variants: Variant[] = []
-        // the things of a pack share a picture: one material for them
-        const mats = new Map<Texture | null, Material>()
-        for (const p of parts) {
-          if (!p) continue
-          let mat = mats.get(p.map)
-          if (!mat) mats.set(p.map, (mat = this.material(look, k === 'weed' || this.sinks(k), p.map, k === Kind.Bush)))
-          variants.push({ geo: this.plant(p.geometry), mat })
+    void Promise.all(lists.map(async ([k, ids]) => [k, await Promise.all(ids.map((id) => this.api.render.models.meshParts(id, light)))] as const)).then(
+      (all) => {
+        if (key !== this.packKey) return
+        this.clear()
+        this.clearWeeds()
+        this.clearPacks()
+        for (const [k, parts] of all) {
+          const look = {
+            root: new this.T.Color(1, 1, 1),
+            tip: new this.T.Color(1, 1, 1),
+            alt: new this.T.Color(1, 1, 1),
+            heads: [],
+            altAmount: 0,
+            sway: 0,
+          } as KindLook
+          for (let i = 0; i < 4; i++) look.heads.push(new this.T.Color(1, 1, 1))
+          this.packLooks.set(k, look)
+          const variants: Variant[] = []
+          // the things of a pack share a picture: one material for them
+          const mats = new Map<Texture | null, Material>()
+          for (const p of parts) {
+            if (!p) continue
+            let mat = mats.get(p.map)
+            if (!mat) mats.set(p.map, (mat = this.material(look, k === 'weed' || this.sinks(k), p.map, k === Kind.Bush)))
+            variants.push({ geo: this.plant(p.geometry), mat })
+          }
+          if (variants.length) this.packs.set(k, variants)
         }
-        if (variants.length) this.packs.set(k, variants)
-      }
-      this.season(this.seasonNow)
-      this.weedsDirty = true
-      this.changed()
-    })
+        this.season(this.seasonNow)
+        this.weedsDirty = true
+        this.changed()
+      },
+    )
   }
 
   /** A model as a plant: the higher a point, the more it sways. */
@@ -391,7 +393,7 @@ export class MeadowView {
         const mesh = meshes[b]!
         q.setFromAxisAngle(up, a[o + 3]!)
         // (on the land's soft swells; what the snow adds is not its ground)
-        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.groundLift(a[o]!, a[o + 2]!) - this.api.render.snowDepth(a[o]!, a[o + 2]!)
+        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.ground.lift(a[o]!, a[o + 2]!) - this.api.render.ground.snowDepth(a[o]!, a[o + 2]!)
         mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(k === Kind.Turf ? 1 : a[o + 4]!))
         mesh.setMatrixAt(per[b]!, mat)
         // r: tint, g: a steady random number (which ones the snow hides first)
@@ -434,7 +436,7 @@ export class MeadowView {
   /** Leave out the plants the snow has buried: they are drawn at no size, but at full cost. */
   private underSnow(most = COVERED_A_FRAME): void {
     if (this.coveredAt >= this.covered.length) {
-      const now = this.api.render.snowVersion
+      const now = this.api.render.ground.snowVersion
       if (now === this.snowSeen) return
       this.snowSeen = now
       this.coveredAt = 0
@@ -446,7 +448,7 @@ export class MeadowView {
       let changed = false
       for (let i = 0; i < shown.length; i++) {
         const o = i * 16
-        const s = this.api.render.snowBuries(at[o + 12]!, at[o + 14]!) ? 0 : 1
+        const s = this.api.render.ground.snowBuries(at[o + 12]!, at[o + 14]!) ? 0 : 1
         if (shown[i] !== s) changed = true
         shown[i] = s
         n += s
@@ -483,7 +485,7 @@ export class MeadowView {
       q.setFromAxisAngle(up, t.rotY)
       const r = Math.abs((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1)
       const mesh = meshes[Math.min(meshes.length - 1, Math.floor(r * meshes.length))]!
-      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y + this.api.render.groundLift(t.x, t.z) - this.api.render.snowDepth(t.x, t.z), t.z), q, s))
+      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y + this.api.render.ground.lift(t.x, t.z) - this.api.render.ground.snowDepth(t.x, t.z), t.z), q, s))
       mesh.setColorAt(mesh.count++, tint.setRGB(0.3 + r * 0.4, r, 0))
     }
     for (const mesh of meshes) {

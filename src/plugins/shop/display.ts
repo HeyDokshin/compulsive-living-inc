@@ -66,7 +66,7 @@ export class Display {
     const sizes = await Promise.all(
       goods.map(async ({ good }) => {
         const model = items.get(good.id)?.model
-        const info = model ? await api.render.modelInfo(model) : null
+        const info = model ? await api.render.models.info(model) : null
         if (!info) return null
         const { size, pivot, scale } = info
         return {
@@ -79,7 +79,7 @@ export class Display {
     if (round !== this.round) return
     const sheet = new Sheet()
     const ink = this.drawing(goods.length)
-    const stands: Parameters<PluginApi['render']['still']>[0][number][] = []
+    const stands: Parameters<PluginApi['render']['models']['still']>[0][number][] = []
     goods.forEach(({ good, at }, i) => {
       const def = items.get(good.id)
       const box = sizes[i]
@@ -104,7 +104,7 @@ export class Display {
       if (rule.as === 'thing') {
         if (!def?.model || !box) return
         const { scale, lift } = fit(box.size, lean, rule.size, rule.most)
-        const thing = api.render.voxelModel(def.model, { palette: def.palette })
+        const thing = api.render.models.voxel(def.model, { palette: def.palette })
         thing.rotation.order = 'YXZ'
         thing.rotation.set(lean, (rule.turn * Math.PI) / 180, 0)
         thing.scale.setScalar(scale)
@@ -127,7 +127,7 @@ export class Display {
     mesh.receiveShadow = true
     this.own.push(geo, material, ink.texture)
     this.group.add(mesh)
-    this.stands = api.render.still(stands)
+    this.stands = api.render.models.still(stands)
     this.group.add(this.stands)
   }
 

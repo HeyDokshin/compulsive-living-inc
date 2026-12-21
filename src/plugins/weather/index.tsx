@@ -460,7 +460,7 @@ export default definePlugin({
         const k = 1 - Math.exp((-3 / cfg.blend) * dt)
         for (const key of KEYS) look[key] += ((key === 'mist' ? Math.min(1, api.hooks.run('weather:mist', goal.mist, NO_CTX)) : goal[key]) - look[key]) * k
         tint.lerp(tintGoal, k)
-        api.render.setWind(0.6 + look.wind * 2)
+        api.render.weather.wind(0.6 + look.wind * 2)
 
         // lightning now and then, the thunder a little after it
         const out = api.interiors.outdoors ? 1 : 0
@@ -479,7 +479,7 @@ export default definePlugin({
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out
-        api.render.setCover(cover)
+        api.render.weather.set(cover)
         fx.update(dt, look, out, ground.wetShade, ground.snow)
       },
     })
@@ -491,8 +491,8 @@ export default definePlugin({
       learn()
     })
     api.onDispose(() => {
-      api.render.setWind(1)
-      api.render.setCover({ wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
+      api.render.weather.wind(1)
+      api.render.weather.set({ wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
     })
 
     api.ui.slot(
@@ -635,7 +635,7 @@ class Precipitation {
     this.crowns = new Crowns(api)
     this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
     api.onDispose(() => {
-      api.render.setShelter(null)
+      api.render.ground.mask('shelter', null)
       this.rainSound?.stop()
       this.windSound?.stop()
     })
@@ -647,14 +647,14 @@ class Precipitation {
     const c = this.api.render.camera.target
     const r = this.cfg.radius
     // (the island's gust passing over the camera: rain and snow slant with it)
-    const gust = look.wind * this.api.render.gust(c.x, c.z)
+    const gust = look.wind * this.api.render.weather.gust(c.x, c.z)
     this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rainMotion.drift = 0.5 + gust * 5
     this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)
     this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
     this.snowMotion.drift = 0.15 + gust * 2.4
     this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, this.snowMotion)
-    this.mist.update(dt, look.mist * (this.api.render.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
+    this.mist.update(dt, look.mist * (this.api.render.weather.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
 
     if (this.api.audio.ready && (this.soundIn -= dt) <= 0) {
       this.soundIn = 0.2
@@ -722,8 +722,8 @@ class Precipitation {
       eavePoints(x0, z0, w, d, ev.step, ev.over, this.eaveXZ)
       for (let i = 0; i < this.eaveXZ.length; i += 2) this.eavesAt.push(this.eaveXZ[i]!, this.eaveXZ[i + 1]!, e.transform.y + (e.blocker.h ?? 1) * ev.height)
     }
-    this.api.render.setShelter(this.shelter)
-    this.api.render.shelterChanged()
+    this.api.render.ground.mask('shelter', this.shelter)
+    this.api.render.ground.maskChanged('shelter')
   }
 
   /** Is this a building with a roof to drip from? */
@@ -735,7 +735,7 @@ class Precipitation {
   private eave(dt: number, rate: number, c: { x: number; z: number }): void {
     this.eaveDrops.update(dt)
     const points = this.eavesAt.length / 3
-    if (rate <= 0 || !points || this.api.render.weatherDetail < 2 || this.api.interiors.current !== null) {
+    if (rate <= 0 || !points || this.api.render.weather.detail < 2 || this.api.interiors.current !== null) {
       this.eaveOwed = 0
       return
     }
@@ -756,7 +756,7 @@ class Precipitation {
         const z = this.eavesAt[i + 1]!
         if (Math.abs(x - c.x) > ev.range || Math.abs(z - c.z) > ev.range) continue
         const y = this.api.world.surfaceY(x, z)
-        if (y > 0) this.eaveDrops.spawn(x, this.eavesAt[i + 2]!, z, y + this.api.render.groundLift(x, z), ev.gravity)
+        if (y > 0) this.eaveDrops.spawn(x, this.eavesAt[i + 2]!, z, y + this.api.render.ground.lift(x, z), ev.gravity)
         break
       }
     }
@@ -764,7 +764,7 @@ class Precipitation {
 
   /** Crowns near the camera keep dripping: `rate` drops a second from each. */
   private drip(dt: number, rate: number, c: { x: number; z: number }): void {
-    if (rate <= 0 || this.api.render.weatherDetail < 2) {
+    if (rate <= 0 || this.api.render.weather.detail < 2) {
       this.dripOwed = 0
       return
     }
@@ -871,7 +871,7 @@ class Crowns {
     if (y <= 0 || w.blockerAt(Math.floor(x), Math.floor(z)) || w.getBlock(Math.floor(x), y, Math.floor(z)) !== w.AIR) return
     const i = this.next
     this.next = (i + 1) % CROWNS
-    this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.groundLift(x, z), z))
+    this.mesh.setMatrixAt(i, this.m.makeTranslation(x, y + this.api.render.ground.lift(x, z), z))
     this.born.setX(i, this.now.value)
     this.last = this.now.value
     this.mesh.visible = true

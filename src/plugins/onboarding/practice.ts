@@ -55,7 +55,7 @@ export function setupPractice(api: PluginApi, cfg: OnboardingConfig, { player, i
       if (api.interiors.current || api.interiors.changing || api.ui.cinema.value || cam.shotWeight) return
       if (!api.ui.modalOpen.value && (practiceLeft -= dt) <= 0) return endPractice()
       const { x, z } = cell
-      marker.position.set(x + 0.5, api.world.surfaceY(x, z) + api.render.groundLift(x + 0.5, z + 0.5) + 1.25, z + 0.5)
+      marker.position.set(x + 0.5, api.world.surfaceY(x, z) + api.render.ground.lift(x + 0.5, z + 0.5) + 1.25, z + 0.5)
       ndc.copy(marker.position).project(cam.camera)
       const visible = Math.abs(ndc.x) < 0.9 && Math.abs(ndc.y) < 0.8 && Math.abs(ndc.z) < 1
       if (visible) practiceShown.value = true

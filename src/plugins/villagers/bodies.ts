@@ -68,7 +68,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
       npc.inventory.slots = [{ id: cfg.tool, count: 1 }, ...(prop ? [{ id: prop, count: 1 }] : [])]
       npc.inventory.equipped = prop ? 1 : null
     }
-    api.render.refreshView(npc)
+    api.render.views.refresh(npc)
   }
 
   /** The day's mood and clothes: worked out once a day and kept (a reload changes nothing). */

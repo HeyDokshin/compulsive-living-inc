@@ -123,7 +123,7 @@ export default definePlugin({
       z < ground.sizeZ &&
       (cells[x + z * ground.sizeX]! & what) !== 0 &&
       !api.world.blockerAt(x, z) &&
-      api.render.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
+      api.render.ground.snowDepth(x + 0.5, z + 0.5) <= cfg.underSnow
     /** Cells with flowers to dig up. */
     const flowering = () => cells?.reduce((n, c) => n + (c & Took.Bloom ? 1 : 0), 0) ?? 0
     /** Into the pockets; false (with a word about it) if they are full. */

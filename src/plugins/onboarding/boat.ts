@@ -73,14 +73,14 @@ export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: '
   }
   const showBoat = (on: boolean) => {
     if (on && !hull) {
-      hull = api.render.voxelModel(cfg.boat.model, { shadow: true })
+      hull = api.render.models.voxel(cfg.boat.model, { shadow: true })
       boat.add(hull)
       // Ося's oars, in the rowlocks ahead of her (she faces the stern)
       const c = cfg.oars
       for (const side of [1, -1]) {
         const oar = new T.Group()
         oar.position.set(side * c.apart, c.height, c.along)
-        const model = api.render.voxelModel(c.model, { shadow: true })
+        const model = api.render.models.voxel(c.model, { shadow: true })
         if (side < 0) model.rotation.y = Math.PI
         oar.add(model)
         boat.add(oar)

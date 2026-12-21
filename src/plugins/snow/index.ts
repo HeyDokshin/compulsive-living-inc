@@ -42,18 +42,18 @@ export default definePlugin({
     const refresh = () => {
       combined.set(gone)
       if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.world.sizeX] = BARE
-      api.render.snowGoneChanged()
+      api.render.ground.maskChanged('snowGone')
     }
     const fresh = () => {
       const { sizeX, sizeZ } = api.world
       gone = new Uint8Array(sizeX * sizeZ)
       roof = null
       combined = gone.slice()
-      api.render.setSnowGone({ sizeX, sizeZ, data: combined })
+      api.render.ground.mask('snowGone', { sizeX, sizeZ, data: combined })
     }
     api.events.on('world:generated', fresh)
     if (api.world.sizeX) fresh()
-    api.onDispose(() => api.render.setSnowGone(null))
+    api.onDispose(() => api.render.ground.mask('snowGone', null))
 
     api.save.register<number[][]>({
       version: 1,
@@ -83,7 +83,7 @@ export default definePlugin({
     /** Any snow lies on the cell, be it the thinnest rim: the most of nine spots within it (blocks). */
     const most = (x: number, z: number) => {
       let d = 0
-      for (let k = 0; k < 9; k++) d = Math.max(d, api.render.snowDepth(x + 0.2 + (k % 3) * 0.3, z + 0.2 + Math.floor(k / 3) * 0.3))
+      for (let k = 0; k < 9; k++) d = Math.max(d, api.render.ground.snowDepth(x + 0.2 + (k % 3) * 0.3, z + 0.2 + Math.floor(k / 3) * 0.3))
       return d
     }
     const clear = (x: number, z: number) => {
@@ -122,7 +122,7 @@ export default definePlugin({
       },
     })
     api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (!DIGS.has(id) || api.render.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
+      if (!DIGS.has(id) || api.render.ground.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
       const { sizeX, sizeZ } = api.world
       for (let z = Math.max(0, ctx.z - 1); z <= Math.min(sizeZ - 1, ctx.z + 1); z++)
         for (let x = Math.max(0, ctx.x - 1); x <= Math.min(sizeX - 1, ctx.x + 1); x++)

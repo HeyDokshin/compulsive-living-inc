@@ -285,7 +285,7 @@ export default definePlugin({
         }
         blinkRange[0] = cfg.blinkMin
         blinkRange[1] = Math.max(cfg.blinkMin, cfg.blinkMax)
-        api.render.eachFace(paint)
+        api.render.models.eachFace(paint)
       },
     })
     api.onDispose(() => {

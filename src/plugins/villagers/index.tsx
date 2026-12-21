@@ -188,7 +188,7 @@ export default definePlugin({
       const npc = npcOf(id)
       const home = homeOf(id)
       if (npc) api.entities.despawn(npc)
-      if (home) api.render.setLit(home, null)
+      if (home) api.render.views.setLit(home, null)
       if (home) api.entities.despawn(home)
       visits.clear(id)
       if (gone) state.value.past[id] = { points: gone.points, met: gone.met, photo: gone.photo, level: gone.level, answers: gone.answers }
@@ -222,7 +222,7 @@ export default definePlugin({
         Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
         api.entities.world.removeComponent(home, 'blocker')
         api.entities.world.addComponent(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
-        api.render.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
+        api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
       }
       // bodies or homes lost (content changed): put them back
       for (const id of Object.keys(state.value.residents)) {
@@ -237,7 +237,7 @@ export default definePlugin({
           const { skin } = dressOf(v, wornBy(id))
           if (npc.model.skin !== skin) {
             npc.model = { ...npc.model, skin }
-            api.render.refreshView(npc)
+            api.render.views.refresh(npc)
           }
         }
       }

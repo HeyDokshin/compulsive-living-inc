@@ -117,7 +117,7 @@ export default definePlugin({
       const p = e.crop!
       const c = crops.get(p.crop)
       if (!c) return
-      api.render.setModel(e, {
+      api.render.views.setModel(e, {
         shape: 'voxel',
         ref: p.stage >= RIPE ? `farm:plant_${c.short}` : STAGE_MODELS[p.stage]!,
         palette: { m: p.watered === api.time.dayIndex ? cfg.wetSoil : cfg.drySoil },

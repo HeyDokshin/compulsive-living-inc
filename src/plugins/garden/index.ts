@@ -125,7 +125,7 @@ export default definePlugin({
       const f = e.flower!
       const s = species.get(f.species)
       if (!s) return
-      api.render.setModel(e, {
+      api.render.views.setModel(e, {
         shape: 'voxel',
         ref: s.model,
         finish: f.finish,

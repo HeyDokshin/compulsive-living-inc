@@ -65,7 +65,7 @@ export function createPreview(api: PluginApi, look: PreviewLook) {
       bodyMat.opacity = look.opacity
       rimMat.opacity = Math.min(1, look.opacity * 3)
       // on the swells of the ground and the snow: the highest of the drawn ground in the cell
-      const lift = api.render.groundLift
+      const lift = api.render.ground.lift
       const up = Math.max(lift(x + 0.5, z + 0.5), lift(x + 0.1, z + 0.1), lift(x + 0.9, z + 0.1), lift(x + 0.1, z + 0.9), lift(x + 0.9, z + 0.9))
       const bank = as === 'take' && h > 0
       const wide = bank ? WIDE : 1

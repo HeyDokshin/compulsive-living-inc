@@ -174,7 +174,7 @@ export default definePlugin({
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
-          const clips = api.render.skinned(e.view)
+          const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
             if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)

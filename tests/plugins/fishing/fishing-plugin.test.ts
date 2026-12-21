@@ -38,13 +38,15 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     three: THREE,
     add: <O>(o: O) => o,
     stylize: <M>(m: M) => m,
-    voxelModel: () => {
-      const o = new THREE.Object3D()
-      bobbers.push(o)
-      return o
+    models: {
+      voxel: () => {
+        const o = new THREE.Object3D()
+        bobbers.push(o)
+        return o
+      },
     },
     shake: () => {},
-    setWaterContact: (next: typeof contact) => void (contact = next ? { ...next } : null),
+    water: { setContact: (next: typeof contact) => void (contact = next ? { ...next } : null) },
   }
   // the rod in the hand: how far it leans (no model is drawn here, so the line starts before the angler)
   const leans: number[] = []
