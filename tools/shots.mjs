@@ -693,6 +693,12 @@ try {
       // (wall pieces show their face to −z: turned round to the camera)
       'decor-wall': decor(['painting', 'wall_clock', 'wall_shelf', 'fish_trophy', 'butterfly_frame', 'wreath'], { per: 3, rotY: Math.PI + 0.8, lift: 0.5 }),
     }
+    // things of the other sets, in plain voxels like the goods
+    const things = (pack, ids) => ({ refs: ids.map((id) => `${pack}:${id}`), step: 1.5, zoom: 5.2, month: 6 })
+    goods['things-kitchen'] = things('kitchen', ['bowl', 'plate', 'cup', 'pie', 'jar', 'bread'])
+    goods['things-farm'] = things('farm', ['mound', 'sprout', 'young', 'plant_carrot', 'plant_tomato', 'plant_corn'])
+    goods['things-festivals'] = things('festivals', ['paper_lantern', 'snow_globe', 'flower_tub', 'garland', 'bulb_crate', 'lights_lantern'])
+    goods['things-stories'] = things('stories', ['hammock', 'tea_table', 'work_bench', 'reading_nook', 'night_lantern', 'post_table'])
     for (const [name, set] of Object.entries(goods)) {
       if (!want(name)) continue
       const per = set.per ?? (set.refs.length > 6 ? 4 : 3)

@@ -4,7 +4,6 @@
     id: 'festivals:paper_lantern',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "p": "#fff0d0", "P": "#e8645a", "l": "#ffd27a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '...d...', '..ddd..', '.ddddd.', '..ddd..', '...d...', '.......'],
       ['.......', '.......', '..ddd..', '..ddd..', '..ddd..', '.......', '.......'],
@@ -23,7 +22,6 @@
     id: 'festivals:lights_lantern',
     scale: 0.0625,
     palette: {"m": "#4a4a58", "l": "#ffe08a", "r": "#d8504a", "y": "#f2c84e"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', '..mmmm..', '.mmmmmm.', '.mmmmmm.', '.mmmmmm.', '.mmmmmm.', '..mmmm..', '........'],
       ['........', '........', '..mmmm..', '..mmmm..', '..mmmm..', '..mmmm..', '........', '........'],
@@ -47,7 +45,6 @@
     id: 'festivals:garland',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "n": "#4a4a58", "a": "#e8645a", "l": "#ffd27a", "b": "#6aa8e8", "c": "#7ac87a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['d..............d', 'd..............d', 'd..............d'],
       ['................', 'd..............d', '................'],
@@ -67,7 +64,6 @@
     id: 'festivals:snow_globe',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "c": "#ffffff", "g": "#4a9a6a", "y": "#ffd24a", "s": "#bfe4f4"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '...www...', '..wwwww..', '.wwwwwww.', '.wwwwwww.', '.wwwwwww.', '..wwwww..', '...www...', '.........'],
       ['....w....', '..wwwww..', '.wwwwwww.', '.wwwwwww.', 'wwwwwwwww', '.wwwwwww.', '.wwwwwww.', '..wwwww..', '....w....'],
@@ -85,7 +81,6 @@
     id: 'festivals:pip_photo',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#dff0fa", "n": "#3a3a48", "c": "#fffaf0", "o": "#ffb34a", "r": "#e8645a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['....d....', 'wwwwwwwww', 'wwwwwwwww'],
       ['....d....', 'weeeeeeew', 'w..o.o..w'],
@@ -104,7 +99,6 @@
     id: 'festivals:snow_light',
     scale: 0.0625,
     palette: {"c": "#e8f6ff", "l": "#bfe8ff"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.....', '.....', '..l..', '.....', '.....'],
       ['.....', '..c..', '.ccc.', '..c..', '.....'],
@@ -117,7 +111,6 @@
     id: 'festivals:flower_tub',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#6e4a34", "g": "#5aa85a", "a": "#ff8fb0", "b": "#ffd24a", "c": "#c58af0"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['........', '..wwww..', '.wwwwww.', '.wwwwww.', '.wwwwww.', '.wwwwww.', '..wwww..', '........'],
       ['...ww...', '.wwwwww.', '.wwwwww.', 'wwwwwwww', 'wwwwwwww', '.wwwwww.', '.wwwwww.', '...ww...'],
@@ -137,7 +130,6 @@
     id: 'festivals:flower_arch',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "g": "#5aa85a", "a": "#ff8fb0", "b": "#ffd24a", "c": "#fffaf0"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['ddd..........ddd', 'ddd..........ddd', 'ddd..........ddd'],
       ['................', '.d............d.', '................'],
@@ -161,7 +153,6 @@
     id: 'festivals:bulb_crate',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#6e4a34", "o": "#e8c08a", "g": "#7cc45a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd'],
       ['dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd', 'dwwwwwwwwd'],
@@ -176,7 +167,6 @@
     id: 'festivals:birdhouse',
     scale: 0.0625,
     palette: {"w": "#f3e3c8", "d": "#8f5e3c", "n": "#3a2a2a", "r": "#d8553f", "g": "#5aa85a", "a": "#ff8fb0"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '...d...', '..ddd..', '.ddddd.', '..ddd..', '...d...', '.......'],
       ['.......', '.......', '.......', '...d.g.', '.......', '.......', '.......'],
@@ -201,7 +191,6 @@
     id: 'festivals:myata_photo',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#e4f4d8", "n": "#3a3a48", "c": "#fffaf0", "k": "#e6d6b4", "b": "#ffadbb", "g": "#8fcf8a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['....d....', 'wwwwwwwww', 'wwwwwwwww'],
       ['....d....', 'weeeeeeew', 'w..c.c..w'],
@@ -220,7 +209,6 @@
     id: 'festivals:paper_boat',
     scale: 0.0625,
     palette: {"p": "#fffaf0", "P": "#bfe0f0", "l": "#fff0d0", "f": "#ffb34a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['...........', '..ppppppp..', '..ppppppp..', '..ppppppp..', '...........'],
       ['...........', '.ppppppppp.', '.ppppppppp.', '.ppppppppp.', '...........'],
@@ -236,7 +224,6 @@
     id: 'festivals:bunting',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "n": "#4a4a58", "a": "#e8645a", "l": "#ffd27a", "b": "#6aa8e8", "c": "#7ac87a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['d..............d', 'd..............d', 'd..............d'],
       ['................', 'd..............d', '................'],
@@ -256,7 +243,6 @@
     id: 'festivals:guitar',
     scale: 0.0625,
     palette: {"w": "#c9853a", "W": "#e8b060", "d": "#8f5e3c", "n": "#3a2a2a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.n....n.', '.n....n.', '.nnnnnn.', '.n....n.'],
       ['........', 'wwwwwwww', 'WWWWWWWW', '........'],
@@ -280,7 +266,6 @@
     id: 'festivals:firefly_jar',
     scale: 0.0625,
     palette: {"s": "#bfe4f4", "l": "#e8ff8a", "n": "#8f5e3c", "r": "#e8645a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.ssss.', 'ssssss', 'ssssss', 'ssssss', 'ssssss', '.ssss.'],
       ['.ssls.', 's....s', 's....s', 's....s', 's....l', '.ssss.'],
@@ -297,7 +282,6 @@
     id: 'festivals:plyos_photo',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#d8ecf8", "n": "#3a2a2a", "c": "#f3e3c8", "s": "#8a6248", "y": "#e8c66a", "b": "#4aa3c8"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['....d....', 'wwwwwwwww', 'wwwwwwwww'],
       ['....d....', 'weeeeeeew', 'w..s.s..w'],
@@ -316,7 +300,6 @@
     id: 'festivals:harvest_basket',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "a": "#d8553f", "y": "#e8c84a", "g": "#7cc45a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '...dwd...', '..dwdwd..', '.dwdwdwd.', '.wdwdwdw.', '.dwdwdwd.', '..dwdwd..', '...dwd...', '.........'],
       ['.........', '...wdw...', '..wdwdw..', '.wdwdwdw.', '.dwdwdwd.', '.wdwdwdw.', '..wdwdw..', '...wdw...', '.........'],
@@ -333,7 +316,6 @@
     id: 'festivals:sheaf',
     scale: 0.0625,
     palette: {"s": "#e0b85a", "y": "#f2d47a", "r": "#c8553a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.......', '..yss..', '.yssys.', '.ssyss.', '.syssy.', '..ssy..', '.......'],
       ['.......', '..ssy..', '.ssyss.', '.syssy.', '.yssys.', '..sys..', '.......'],
@@ -354,7 +336,6 @@
     id: 'festivals:pumpkin_lantern',
     scale: 0.0625,
     palette: {"o": "#f08a3a", "O": "#d8702a", "l": "#ffe08a", "g": "#5a8a3a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['.........', '....o....', '..OOOOO..', '..OoooO..', '.oOoooOo.', '..OoooO..', '..OOOOO..', '....o....', '.........'],
       ['.........', '..OoooO..', '.OOOOOOO.', '.oOoooOo.', '.oOoooOo.', '.oOoooOo.', '.OOOOOOO.', '..OlllO..', '.........'],
@@ -371,7 +352,6 @@
     id: 'festivals:scarecrow',
     scale: 0.0625,
     palette: {"d": "#8f5e3c", "c": "#5a7ab0", "s": "#e8d2a0", "r": "#d8553f", "h": "#8a6a3a", "n": "#3a2a2a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['....ddd....', '....ddd....', '....ddd....'],
       ['...........', '.....d.....', '...........'],
@@ -396,7 +376,6 @@
     id: 'festivals:koritsa_photo',
     scale: 0.0625,
     palette: {"w": "#c99560", "d": "#8f5e3c", "e": "#f8ecd4", "n": "#3a2a2a", "c": "#c9a482", "s": "#8a5a3c", "k": "#e6d6b4", "r": "#c8553a"},
-    round: { subdiv: 1, smooth: 1, iso: 0.45 },
     layers: [
       ['....d....', 'wwwwwwwww', 'wwwwwwwww'],
       ['....d....', 'weeeeeeew', 'w..s.s..w'],

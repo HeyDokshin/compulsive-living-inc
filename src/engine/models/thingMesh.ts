@@ -1,11 +1,10 @@
 /**
  * How a thing is built from its voxel model (pure, no three.js): soft-edged boxes for angular things,
- * softly rounded for small round ones, plain voxel faces where asked. Shared by the model library
+ * plain voxel faces for small ones of many pieces and where asked. Shared by the model library
  * and the triangle budget test.
  */
 import { buildBevelGeometry, shadeParts, splitBoxes } from './bevelMesh'
-import { buildSmoothGeometry } from './smoothMesh'
-import type { GeometryData, VoxelModel } from './voxelModel'
+import { buildVoxelGeometry, type GeometryData, type VoxelModel } from './voxelModel'
 
 /** `render.models` in the engine config. */
 export interface ModelBuild {
@@ -25,12 +24,13 @@ export interface ThingDef {
   palette: Record<string, string>
 }
 
-/** Soft-edged boxes (or softly rounded, see `ModelBuild.maxBoxes`), positions relative to `pivot`. */
+/** Soft-edged boxes (or plain voxel faces, see `ModelBuild.maxBoxes`), positions relative to `pivot`. */
 export function buildThing(model: VoxelModel, pivot: [number, number, number], def: ThingDef, b: ModelBuild): GeometryData {
   const parts = partsOf(model, def, b.merge)
   const boxes = splitBoxes(model, (c) => parts[c]!)
   if (def.style === 'auto' && boxes.length > b.maxBoxes && isSmall(model, def.scale))
-    return buildSmoothGeometry(model, pivot, { subdiv: 1, smooth: 1, iso: 0.42, keep: 0.62 })
+    // faces merge up to one block, as in the library's plain build
+    return buildVoxelGeometry(model, pivot, Math.max(1, Math.round(1 / def.scale)))
   for (const box of boxes) box.color = parts[box.color]!
   return buildBevelGeometry(boxes, pivot, b.bevel)
 }

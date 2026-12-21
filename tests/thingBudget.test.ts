@@ -5,6 +5,8 @@ import { ModelDefSchema } from '../src/engine/models/defs'
 import { buildThing, isSmall, type ModelBuild } from '../src/engine/models/thingMesh'
 import { defaultPivot, parseLayers } from '../src/engine/models/voxelModel'
 
+const THINGS = ['kitchen', 'festivals', 'stories', 'farm', 'garden', 'expeditions', 'museum', 'decor', 'crafting', 'economy', 'fishing', 'quests']
+
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
 const BUDGET = (small: boolean) => (small ? 8000 : 48000)
 const BUILD: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
@@ -19,6 +21,28 @@ const models = readdirSync('content')
   .filter((d) => d.layers && !d.round && d.style !== 'blocks')
 
 describe('things built from voxels', () => {
+  it('keeps a small thing of many pieces in plain voxel faces: rounded off it looks like soap', () => {
+    // a ball 9 voxels across in two colours: far more boxes than `maxBoxes`
+    const layers = Array.from({ length: 9 }, (_, y) =>
+      Array.from({ length: 9 }, (_, z) =>
+        Array.from({ length: 9 }, (_, x) => ((x - 4) ** 2 + (y - 4) ** 2 + (z - 4) ** 2 <= 17 ? ((x + y) % 2 ? 'a' : 'b') : '.')).join(''),
+      ),
+    )
+    const palette = { a: '#d05030', b: '#3060d0' }
+    const m = parseLayers(layers, palette)
+    const g = buildThing(m, defaultPivot(m), { style: 'auto', scale: 1 / 16, palette }, BUILD)
+    expect(g.normal.length).toBeGreaterThan(0)
+    for (const n of g.normal) expect(Math.abs(n) === 0 || Math.abs(n) === 1).toBe(true)
+  })
+
+  it('rounds off no thing in the sets of things', () => {
+    const rounded = THINGS.flatMap((pack) => {
+      const raw = JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')) as unknown
+      return (Array.isArray(raw) ? raw : (raw as { entries: unknown[] }).entries).map((d) => ModelDefSchema.parse(d))
+    }).filter((d) => d.round || d.sdf)
+    expect(rounded.map((d) => d.id)).toEqual([])
+  })
+
   it('finds the models', () => expect(models.length).toBeGreaterThan(50))
 
   it('stays within its triangle budget', () => {
