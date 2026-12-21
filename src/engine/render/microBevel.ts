@@ -13,7 +13,7 @@ export function addMicroBevel(shader: Parameters<Material['onBeforeCompile']>[0]
     shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
- if (uMicroWidth > 0.001) {
+ if (uMicroWidth >= 0.001) {
    vec4 dx=dFdx(vRimDistance), dy=dFdy(vRimDistance);
    vec4 footprint=abs(dx)+abs(dy);
    vec4 weight=(1.0-smoothstep(vec4(0.),vec4(max(uMicroWidth,0.001)),vRimDistance))

@@ -29,7 +29,7 @@ import {
 import type { ModelSpec } from '../types'
 import { fabricUniforms, type FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
-import { hardSurfaceIds, withHardSurface } from '../render/hardSurface'
+import { setHardSurfaceAttributes, withHardSurface } from '../render/hardSurface'
 import { withGlow } from '../render/glow'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS } from '../render/lod'
@@ -934,18 +934,7 @@ export class ModelLibrary {
         const Attribute = maxMerge <= 255 ? Uint8BufferAttribute : Float32BufferAttribute
         geo.setAttribute('rimDistance', new Attribute(data.rimDistance, 4))
       }
-      if (surface) {
-        const chars = Object.keys(def.palette)
-        const materials = data.colorIndex.map((i) => {
-          const kind = surface[chars[i - 1] ?? '']
-          return kind ? hardSurfaceIds[kind] : 0
-        })
-        geo.setAttribute('hardSurface', new Uint8BufferAttribute(materials, 1))
-        // The still-life batch transforms position and normal into world space.
-        // These aliases preserve the model coordinates across that merge.
-        geo.setAttribute('surfacePosition', geo.getAttribute('position'))
-        geo.setAttribute('surfaceNormal', geo.getAttribute('normal'))
-      }
+      if (surface) setHardSurfaceAttributes(geo, data.colorIndex, Object.keys(def.palette), surface)
       this.setFabric(geo, data.colorIndex, model, def)
       setGlow(geo, data.colorIndex, def)
       this.geometries.set(key, geo)

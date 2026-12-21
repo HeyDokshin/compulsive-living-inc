@@ -1,6 +1,22 @@
-import type { Material } from 'three'
+import { Uint8BufferAttribute, type BufferGeometry, type Material } from 'three'
 
-export const hardSurfaceIds = { 'wood-x': 1, 'wood-y': 2, 'wood-z': 3, stone: 4 } as const
+const hardSurfaceIds = { 'wood-x': 1, 'wood-y': 2, 'wood-z': 3, stone: 4 } as const
+
+export function setHardSurfaceAttributes(
+  geometry: BufferGeometry,
+  colorIndex: readonly number[],
+  chars: readonly string[],
+  surfaces: Record<string, keyof typeof hardSurfaceIds>,
+): void {
+  const materials = colorIndex.map((i) => {
+    const kind = surfaces[chars[i - 1] ?? '']
+    return kind ? hardSurfaceIds[kind] : 0
+  })
+  geometry.setAttribute('hardSurface', new Uint8BufferAttribute(materials, 1))
+  // The still-life batch transforms position and normal into world space.
+  geometry.setAttribute('surfacePosition', geometry.getAttribute('position'))
+  geometry.setAttribute('surfaceNormal', geometry.getAttribute('normal'))
+}
 
 export const HARD_SURFACE_GLSL = `
 // Use the phase's fastest possible change across one pixel to fade out unresolved bands.
