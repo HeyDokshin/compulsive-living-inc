@@ -1,6 +1,6 @@
 # Contributing
 
-Set up the project with [Getting started](getting-started.md) and read the [architecture overview](architecture.md) first.
+Set up the project with [Getting started](getting-started.md) and read the [architecture overview](architecture.md) first. [Project structure](project-structure.md) shows where things go, and [Write a plugin](plugin-guide.md) builds a mechanic step by step.
 
 If your idea works as a mod, [start there](modding-getting-started.md): it needs no pull request.
 

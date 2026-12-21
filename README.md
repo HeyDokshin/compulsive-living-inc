@@ -2,9 +2,24 @@
 
 **English** · [Russian](README.ru.md)
 
-A cosy social sandbox on a voxel island. It runs in real time: gather, fish, catch bugs, fill the museum, furnish your home, shape the island and get to know the neighbours. You can't lose, and nothing punishes you for missing a day.
+A cosy social sandbox on a voxel island, played in the browser. It runs in real time: gather, fish, catch bugs, fill the museum, furnish your home, shape the island and get to know the neighbours. You can't lose, and nothing punishes you for missing a day.
 
-The whole game is built from plugins on top of a public SDK, and mods use that same SDK.
+| | |
+|---|---|
+| ![The village on a summer morning](docs/images/island-summer.jpg) | ![The same place on an autumn evening](docs/images/island-autumn.jpg) |
+| ![The village on a summer night, windows lit](docs/images/island-night.jpg) | ![The village under snow](docs/images/island-winter.jpg) |
+
+**[Play now](https://heydokshin.github.io/compulsive-living-inc/)** · [Make a mod](docs/en/modding-getting-started.md) · [Documentation](docs/en/README.md) · [FAQ](docs/en/faq.md) · [Changelog](CHANGELOG.md)
+
+## What you can do
+
+- **Explore:** fish, catch bugs, dig up fossils and find minerals, then give them to the museum.
+- **Grow:** plant crops and fruit trees, and breed flowers for new colours.
+- **Build:** craft and furnish, extend your house, lay paths, and dig or raise the ground.
+- **Meet the neighbours:** each has a character, a daily routine and a story of their own.
+- **Follow the seasons:** real dates bring festivals, snow, falling leaves and different wildlife.
+- **Go further:** sail to three islets, restore the old lighthouse and build projects together.
+- **Change anything:** the whole game is made of plugins on a public SDK, and mods use that same SDK.
 
 ## Play
 
@@ -51,6 +66,32 @@ npm run dev
 
 Open http://localhost:5173. Plugins, content, configs and mods reload as you save them.
 
+## Project structure
+
+```
+src/engine/    main loop, world, rendering, input, saves
+src/sdk/       the public API for plugins and mods
+src/plugins/   every game mechanic, one folder each
+content/       items, recipes, villagers and models as data
+config/        overrides for default settings
+mods/          mods, with a worked example
+tests/         unit, browser and GitHub-only tests
+tools/         mod command, macOS app, profiling, model tools
+docs/          English guides in docs/en, design notes in Russian
+```
+
+Each layer uses only the ones below it: content → plugins → SDK → engine. The [project structure guide](docs/en/project-structure.md) covers every folder and where new things go.
+
+### Everyday commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | run the game with live reload |
+| `npm run mod -- new my_mod` | create a mod |
+| `npm run typecheck` | check types |
+| `npm run check` | lint, formatting, types and unit tests |
+| `npm run build` | build the single-file game into `dist/` |
+
 ## Documentation
 
 | Guide | What it covers |
@@ -59,10 +100,17 @@ Open http://localhost:5173. Plugins, content, configs and mods reload as you sav
 | [Start modding](docs/en/modding-getting-started.md) | your first mod, step by step |
 | [Modding cookbook](docs/en/modding-cookbook.md) | short recipes for common tasks |
 | [Modding reference](docs/en/modding-reference.md) | file layout, manifest, registries, API, troubleshooting |
+| [Project structure](docs/en/project-structure.md) | every folder, and where new things go |
 | [Architecture](docs/en/architecture.md) | how the engine, SDK, plugins and content fit together |
+| [Write a plugin](docs/en/plugin-guide.md) | add a mechanic to the game, with a test |
 | [Contributing](docs/en/contributing.md) | project rules, tests, pull requests |
+| [FAQ](docs/en/faq.md) | saves, mods, performance, common questions |
 
-The design notes, roadmap and detailed plugin guide in [`docs/`](docs/) are in Russian.
+Design notes and the roadmap, mostly in Russian, are listed in [`docs/`](docs/README.md).
+
+## Get involved
+
+Found a bug or have an idea? [Open an issue](https://github.com/HeyDokshin/compulsive-living-inc/issues). To change the game itself, read [Contributing](docs/en/contributing.md) first.
 
 ## Built with
 

@@ -94,21 +94,10 @@ In development, **save** in the `F2` panel writes your values to `config/<id>.js
 
 In the browser's own developer tools, the running game is available as `game`.
 
-## Where things are
-
-```
-src/engine/    main loop, world, rendering, input, saves
-src/sdk/       the public API for plugins and mods
-src/plugins/   every game mechanic, one folder each
-content/       items, recipes, villagers and models as data
-config/        overrides for default settings
-mods/          mods; beehives is a worked example
-tests/         unit, browser and CI tests
-tools/         mod command, macOS app, profiling, model tools
-```
-
 ## Next
 
+- [Project structure](project-structure.md): what each folder holds
 - [Start modding](modding-getting-started.md)
+- [Write a plugin](plugin-guide.md)
 - [Architecture](architecture.md)
 - [Contributing](contributing.md)

@@ -1,0 +1,53 @@
+# Documentation
+
+**English guides are in [`en/`](en/README.md).** Start there to play, make mods or work on the game.
+
+The files in this folder are the project's own design notes. Most are in Russian; the ones marked EN have English titles.
+
+## Guides
+
+| File | Topic |
+|---|---|
+| [02-architecture](02-architecture.md) | architecture in full |
+| [05-plugins](05-plugins.md) | writing a plugin (short English version: [Write a plugin](en/plugin-guide.md)) |
+| [06-modding](06-modding.md) | mods (English: [Start modding](en/modding-getting-started.md)) |
+
+## Design and plans
+
+| File | Topic |
+|---|---|
+| [01-stack](01-stack.md) | technology choices |
+| [03-gameplay](03-gameplay.md) | game design |
+| [04-roadmap](04-roadmap.md) | stages of development |
+| [08-master-plan](08-master-plan.md) | plan for reaching the concept art |
+| [14-neighbor-stories](14-neighbor-stories.md) | the neighbours' stories |
+
+## Graphics and art
+
+| File | Topic |
+|---|---|
+| [07-graphics](07-graphics.md) | the road to the concept art |
+| [20-visual-rules](20-visual-rules.md) | rules for assets and the picture |
+| [21-visual-pilot](21-visual-pilot.md) | visual pilot, village to shore |
+| [24-species-references](24-species-references.md) | references for species |
+| [hey-140-rendering](hey-140-rendering.md) | light, clouds, leaves and reflections |
+| [concepts/](concepts/) | concept images |
+
+## Audits and prototypes
+
+Snapshots of one moment. They may no longer match the game.
+
+| File | Topic |
+|---|---|
+| [09-concept-gap-matrix](09-concept-gap-matrix.md) | EN · the game against the concepts, v0.55.0 |
+| [10-wildlife-fishing-audit](10-wildlife-fishing-audit.md) | EN · wildlife, fishing and collection |
+| [11-wildlife-vertical-slice](11-wildlife-vertical-slice.md) | EN · wildlife and fishing prototypes |
+| [12-island-ecology-audit](12-island-ecology-audit.md) | EN · island ecology |
+| [13-island-ecology-slice](13-island-ecology-slice.md) | EN · island ecology prototype |
+| [15-world-map-audit](15-world-map-audit.md) | EN · world map |
+| [16-world-map-slice](16-world-map-slice.md) | EN · world map and minimap |
+| [17-interaction-audit](17-interaction-audit.md) | EN · interaction, digging and gamepad |
+| [18-home-levels-audit](18-home-levels-audit.md) | EN · home levels |
+| [19-shop-interior-slice](19-shop-interior-slice.md) | EN · shop interior |
+| [22-audit-linear-vs-code](22-audit-linear-vs-code.md) | Linear issues against the code |
+| [23-performance-baseline](23-performance-baseline.md) | performance measurements, 13 December 2026 |

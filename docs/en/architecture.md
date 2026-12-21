@@ -41,7 +41,7 @@ Each layer may use only the ones below it. The engine knows nothing about fish. 
 4. `start(api)` runs. Registries are full by now, so entities can be spawned.
 5. On unload or hot reload, everything registered through `api` is removed automatically.
 
-A plugin is a folder, `src/plugins/<id>/index.ts`. The game finds it by itself.
+A plugin is a folder, `src/plugins/<id>/index.ts`. The game finds it by itself. [Write a plugin](plugin-guide.md) builds one step by step.
 
 ## World
 
