@@ -27,7 +27,7 @@ const Config = z.object({
 export default definePlugin({
   id: 'hud',
   version: '0.1.0',
-  optionalDependsOn: ['phone'],
+  optionalDependsOn: ['phone', 'player'],
   description: 'Интерфейс: раскладка HUD (полная или минимальная), поворот камеры и снимок острова в доке',
 
   setup(api) {

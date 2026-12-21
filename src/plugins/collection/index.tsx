@@ -117,7 +117,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Коллекции: виды рыб, насекомых и окаменелостей, энциклопедия',
   dependsOn: ['items'],
-  optionalDependsOn: ['weather', 'daily'],
+  optionalDependsOn: ['weather', 'daily', 'museum'],
 
   setup(api) {
     const cfg = api.config.define(Config)

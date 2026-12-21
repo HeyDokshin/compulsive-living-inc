@@ -30,6 +30,25 @@ describe('PluginManager', () => {
     expect(log).toEqual(['setup:core', 'setup:nature', 'setup:villagers', 'content', 'start:core', 'start:nature', 'start:villagers'])
   })
 
+  it('loads both plugins of an optional cycle and reports neither as skipped', async () => {
+    const { pm, log, def } = setup()
+    pm.register(def('economy', [], { optionalDependsOn: ['museum'] }))
+    pm.register(def('museum', [], { optionalDependsOn: ['economy'] }))
+    expect(pm.resolveOrder().sort()).toEqual(['economy', 'museum'])
+    expect([...pm.states.values()].filter((s) => s.state === 'skipped')).toEqual([])
+    await pm.loadAll()
+    expect(log.filter((l) => l.startsWith('start:')).sort()).toEqual(['start:economy', 'start:museum'])
+    expect([...pm.states.values()].map((s) => s.state)).toEqual(['loaded', 'loaded'])
+  })
+
+  it('lets a plugin wish for one that needs it: the needed one still goes first', async () => {
+    const { pm, def } = setup()
+    pm.register(def('collection', [], { optionalDependsOn: ['museum'] }))
+    pm.register(def('museum', ['collection']))
+    expect(pm.resolveOrder()).toEqual(['collection', 'museum'])
+    expect([...pm.states.values()]).toEqual([])
+  })
+
   it('skips plugins with missing deps, cycles or failing setup (and their dependents)', async () => {
     const { pm, def } = setup()
     pm.register(def('a', ['missing']))

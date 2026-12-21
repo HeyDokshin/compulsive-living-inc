@@ -72,6 +72,7 @@ export default definePlugin({
   id: 'phone',
   version: '0.1.0',
   description: 'Телефон: приложения, вехи, всё, что не нужно держать на экране',
+  optionalDependsOn: ['economy', 'quests'],
 
   setup(api) {
     useStyle()
