@@ -1,6 +1,6 @@
 /**
  * Where things may be put on the island (pure: no three.js, no entities — tested in
- * tests/placement.test.ts). One set of rules for everything that generates or spawns something:
+ * tests/engine/world/placement.test.ts). One set of rules for everything that generates or spawns something:
  *
  *  - nothing goes inside anything else (a thing, a building, the player, a resident);
  *  - a building stands on level dry ground with a ring of `clearance` free cells around it, and

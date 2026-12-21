@@ -169,7 +169,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Деревья с фруктами, камни, раскопки; рост по дням и сезоны',
   dependsOn: ['terrain', 'items'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'energy'],
 
   setup(api) {
     const cfg = api.config.define(Config)

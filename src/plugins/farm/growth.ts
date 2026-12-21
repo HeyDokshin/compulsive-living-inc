@@ -1,5 +1,5 @@
 /**
- * How a crop grows (pure, tested in tests/farm.test.ts). A crop goes seed → sprout → young → ripe;
+ * How a crop grows (pure, tested in tests/plugins/farm/farm.test.ts). A crop goes seed → sprout → young → ripe;
  * each step takes `stageDays[i]` good days. A good day is one in the crop's seasons after which it
  * had water (watered or rained on) within its `thirst` (days it does without). Out of season or dry
  * it simply waits: nothing withers, a missed day never costs the harvest.

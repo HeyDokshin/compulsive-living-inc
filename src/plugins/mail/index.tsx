@@ -56,7 +56,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Почта: письма в почтовом ящике, подарки в конвертах',
   dependsOn: ['items'],
-  optionalDependsOn: ['daily'],
+  optionalDependsOn: ['daily', 'villagers', 'voices'],
 
   setup(api) {
     const cfg = api.config.define(Config)

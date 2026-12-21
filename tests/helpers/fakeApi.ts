@@ -20,6 +20,18 @@ export const STAND = 5
 
 type Plugin = { id: string; setup?(api: PluginApi): void }
 
+/**
+ * The names of the real API, to any depth, each of them optional and writable. What the fake offers (and what
+ * a test puts into `api`) is checked against it: a part renamed or removed in the real API stops compiling here,
+ * instead of quietly answering with `nothing`. What a function takes and gives back is left to the test.
+ */
+export type FakeOf<T> = T extends (...args: never[]) => unknown
+  ? (...args: never[]) => unknown
+  : T extends object
+    ? { -readonly [K in keyof T]?: FakeOf<T[K]> }
+    : unknown
+export type FakeApi = FakeOf<PluginApi>
+
 export function fakeGame() {
   const hooks = new Hooks<GameHooks>()
   const events = new EventBus<GameEvents>()
@@ -44,7 +56,11 @@ export function fakeGame() {
     entities.add(e)
     return e
   }
-  const ui = { modalOpen: { value: false }, toast: (text: string) => void toasts.push(text), itemIcon: () => Promise.resolve('') }
+  const ui = {
+    modalOpen: { value: false },
+    toast: (text: string) => void toasts.push(text),
+    itemIcon: () => Promise.resolve(''),
+  } satisfies FakeApi['ui']
   const own = {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     createRegistry,
@@ -73,11 +89,11 @@ export function fakeGame() {
     events,
     hooks,
     ui: new Proxy(ui, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
-  }
+  } satisfies FakeApi
 
   return {
     /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */
-    api: own as Record<string, unknown>,
+    api: own as FakeApi,
     hooks,
     events,
     registry,

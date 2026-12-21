@@ -1,5 +1,5 @@
 /**
- * A chapter's talks as scenes (pure, tested in tests/stories.test.ts): chapters are written short —
+ * A chapter's talks as scenes (pure, tested in tests/plugins/stories/stories.test.ts): chapters are written short —
  * lines, three answers, what they say back — and played by the `scenes` plugin like any other.
  */
 import { pickDaily } from '@sdk'

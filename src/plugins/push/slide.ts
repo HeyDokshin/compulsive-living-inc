@@ -1,5 +1,5 @@
 /**
- * Pushing and pulling a thing (pure, tested in tests/push.test.ts). The thing is always in one place or the
+ * Pushing and pulling a thing (pure, tested in tests/plugins/push/push.test.ts). The thing is always in one place or the
  * next, half a cell on: `at` (0…1) is how much of the way to its place has been shown.
  */
 export interface Slide {

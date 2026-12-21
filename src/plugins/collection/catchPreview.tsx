@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, ui, catchSpray, type PluginApi } from '@sdk'
+import { useEffect, useRef, useState, ui, type PluginApi } from '@sdk'
+import { catchSpray } from '@shared/catchSpray'
 import type { SpeciesDef } from './index'
 import { portraitMaterial } from './portraitMaterial'
 

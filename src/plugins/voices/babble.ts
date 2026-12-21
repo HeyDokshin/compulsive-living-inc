@@ -1,5 +1,5 @@
 /**
- * What a line sounds like said aloud in no language at all (pure, tested in tests/voices.test.ts):
+ * What a line sounds like said aloud in no language at all (pure, tested in tests/plugins/voices/voices.test.ts):
  * each vowel of the text is a syllable, with the kind of consonant before it. It has the rhythm and
  * the melody of speech — and not a word of it can be made out.
  */

@@ -1,5 +1,5 @@
 /**
- * Drops that keep falling from the crowns after the rain (pure, tested in tests/weather-drip.test.ts).
+ * Drops that keep falling from the crowns after the rain (pure, tested in tests/plugins/weather/weather-drip.test.ts).
  */
 
 /** Rain (0…) from which the crowns' own drops are lost in it. */

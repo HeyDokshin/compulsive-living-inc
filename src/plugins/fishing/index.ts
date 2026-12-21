@@ -8,7 +8,8 @@
  * Walking away reels the line in. The rod in the hand bends with the cast, the nibble and the bite, and the
  * line is reeled in for all to see: the bobber swings back to the rod's tip before both are put away.
  */
-import { definePlugin, z, catchSpray, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { catchSpray } from '@shared/catchSpray'
 import { planBite, reelDoes, type BitePlan } from './bite'
 import { waterMarks, wakeStrength } from './waterMarks'
 import { WaterFx } from './fx'

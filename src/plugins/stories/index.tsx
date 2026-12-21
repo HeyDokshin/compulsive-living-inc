@@ -101,7 +101,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Истории соседей: главы, выбор, дела, личные места и две развязки',
   dependsOn: ['items', 'villagers', 'scenes'],
-  optionalDependsOn: ['decor', 'crafting', 'economy', 'mail', 'terrain', 'minimap', 'daily', 'phone'],
+  optionalDependsOn: ['decor', 'crafting', 'economy', 'mail', 'terrain', 'minimap', 'daily', 'phone', 'events'],
 
   setup(api) {
     const cfg = api.config.define(Config)

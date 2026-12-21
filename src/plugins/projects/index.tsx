@@ -537,7 +537,7 @@ export default definePlugin({
         when: (ctx) =>
           outdoors() &&
           order.some((p) => p.site?.kind === kind && over(p) && mine(p).site?.built && mine(p).site?.cells.some((c) => c.x === ctx.x && c.z === ctx.z)) &&
-          api.services.has(kind === 'dock' ? 'expeditions:call' : 'sky:observation'),
+          (kind === 'dock' ? api.services.has('expeditions:call') : api.services.has('sky:observation')),
         run: (ctx) => {
           if (kind === 'dock') return api.services.get('expeditions:call')()
           if (observing) return leaveView()

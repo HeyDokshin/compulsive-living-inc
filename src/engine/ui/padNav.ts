@@ -1,4 +1,4 @@
-/** The thinking behind playing with a gamepad (pure, tested in tests/pad-nav.test.ts). */
+/** The thinking behind playing with a gamepad (pure, tested in tests/engine/ui/pad-nav.test.ts). */
 import type { Box } from './focus'
 
 /** Menus with a gamepad, everywhere the same: B (the right one of the four) says yes, A (the lower one) goes back. */

@@ -1,4 +1,4 @@
-/** Keepsakes: one piece of decor for each finished hall and research chain (pure, tested in tests/museum.test.ts). */
+/** Keepsakes: one piece of decor for each finished hall and research chain (pure, tested in tests/plugins/museum/museum.test.ts). */
 import { z, type RegistryEntry } from '@sdk'
 
 export interface KeepsakeDef extends RegistryEntry {

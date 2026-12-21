@@ -131,7 +131,7 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap'],
+  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap', 'stories', 'festivals', 'expeditions'],
 
   setup(api) {
     const cfg = api.config.define(Config)

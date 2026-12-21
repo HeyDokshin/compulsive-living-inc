@@ -1,4 +1,4 @@
-/** Quests' pure parts (tested in tests/quests.test.ts): today's tasks, achievement tiers, island rating. */
+/** Quests' pure parts (tested in tests/plugins/quests/quests.test.ts): today's tasks, achievement tiers, island rating. */
 
 export interface TaskTemplate {
   id: string

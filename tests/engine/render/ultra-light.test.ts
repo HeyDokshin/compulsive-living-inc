@@ -1,0 +1,120 @@
+import { describe, it, expect } from 'vitest'
+import { ShaderLib, MeshLambertMaterial, type WebGLRenderer } from 'three'
+import { LampHorizon, RAYS, RINGS } from '../../../src/engine/render/lampHorizon'
+import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
+import { GROUND_LIGHTS } from '../../../src/engine/render/ground/lights'
+import { lampLight, withWeather } from '../../../src/engine/render/surfaceWeather'
+import { buildVoxelGeometry, type VoxelModel } from '../../../src/engine/models/voxelModel'
+import { stylize } from '../../../src/engine/render/style'
+import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
+import type { Entity } from '../../../src/engine/types'
+
+describe('outdoor lamp visibility', () => {
+  const solid = (id: number) => id === 1
+  const lamps = new Float32Array([3.5, 2, 3.5, 8, 10.5, 2, 3.5, 8, 3.5, 2, 10.5, 8, 10.5, 2, 10.5, 8])
+  const sample = (h: LampHorizon, ray: number, ring: number, channel = 0) => h.pixels[(ring * RAYS + ray) * 4 + channel]! / 127.5 - 1
+  it('blocks the ground beyond a wall but keeps the near side, overhead and other lamps clear', () => {
+    const h = new LampHorizon(),
+      w = new VoxelWorld()
+    w.reset(1, 1, 12)
+    w.set(6, 2, 3, 1)
+    expect(h.update(w, [], solid, lamps, 4)).toBe(true)
+    expect(sample(h, 0, 9)).toBeLessThan(-0.65)
+    expect(sample(h, 0, 30)).toBeGreaterThan(0.25)
+    expect(sample(h, 0, 30)).toBeLessThan(0.5)
+    expect(sample(h, RAYS / 4, 30)).toBeLessThan(0)
+    for (const i of [1, 2, 3]) expect(sample(h, 0, 30, i)).toBeLessThan(0)
+    const v = h.texture.version
+    expect(h.update(w, [], solid, lamps, 4)).toBe(false)
+    expect(h.texture.version).toBe(v)
+    w.set(6, 2, 3, 2)
+    expect(h.update(w, [], solid, lamps, 4)).toBe(true)
+    expect(sample(h, 0, 30)).toBeLessThan(0)
+    h.texture.dispose()
+  })
+  it('updates after moving a building, moving a light and regenerating terrain', () => {
+    const h = new LampHorizon(),
+      w = new VoxelWorld()
+    w.reset(1, 1, 12)
+    const lights = lamps.slice()
+    const b: Entity = { transform: { x: 6.5, y: 0, z: 3.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 4 } }
+    expect(h.update(w, [b], solid, lights, 0)).toBe(false)
+    h.update(w, [b], solid, lights, 1)
+    expect(sample(h, 0, RINGS - 1)).toBeGreaterThan(0.4)
+    // A raised platform moves the roof without crossing a whole voxel.
+    const before = sample(h, 0, RINGS - 1)
+    b.transform!.y += 0.25
+    expect(h.update(w, [b], solid, lights, 1)).toBe(true)
+    expect(sample(h, 0, RINGS - 1)).toBeGreaterThan(before)
+    b.transform!.z += 3
+    h.update(w, [b], solid, lights, 1)
+    expect(sample(h, 0, RINGS - 1)).toBeLessThan(0)
+    lights[2] = 6.5
+    h.update(w, [b], solid, lights, 1)
+    expect(sample(h, 0, RINGS - 1)).toBeGreaterThan(0.4)
+    h.update(w, [], solid, lights, 1)
+    expect(sample(h, 0, RINGS - 1)).toBeLessThan(0)
+    h.texture.dispose()
+  })
+  it('filters wet highlights once per surface before divergent branches', () => {
+    const mat = withWeather(stylize(new MeshLambertMaterial({ userData: { microBevel: true } })))
+    const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+    mat.onBeforeCompile(shader, {} as WebGLRenderer)
+    const src = shader.fragmentShader
+    expect(shader.uniforms).toHaveProperty('uWetSpecularAA')
+    expect(src.indexOf('wetVariance = wetNormalVariance(normal)')).toBeGreaterThan(src.indexOf('vec3 outward'))
+    for (const [code, count] of [
+      [src, 3],
+      [GROUND_LIGHTS, 4],
+    ] as const) {
+      expect(code.match(/wetNormalVariance\(normal\)/g)).toHaveLength(1)
+      expect(code.match(/wetHighlight\(/g)).toHaveLength(count)
+      expect(code.indexOf('wetVariance =')).toBeLessThan(code.indexOf('if (lampFade'))
+    }
+    mat.dispose()
+  })
+  it('attenuates both direct light and wet reflections before shading', () => {
+    const src = lampLight('p', 'n', 'wet')
+    expect(src.indexOf('outdoorVisibility')).toBeGreaterThan(0)
+    expect(src.indexOf('outdoorVisibility')).toBeLessThan(src.indexOf('directDiffuse'))
+  })
+})
+describe('micro bevels', () => {
+  it('keeps positions and topology and skips internal colour and merge boundaries', () => {
+    for (const colors of [
+      [1, 2],
+      [1, 1],
+    ]) {
+      const m: VoxelModel = { size: [2, 1, 1], voxels: new Uint8Array(colors), colors: [] }
+      const a = buildVoxelGeometry(m, [0, 0, 0], 1),
+        b = buildVoxelGeometry(m, [0, 0, 0], 1, true)
+      const { rimDistance, ...plain } = b
+      expect(plain).toEqual(a)
+      expect(rimDistance?.length).toBe(4 * a.colorIndex.length)
+      // Two top faces: u runs along z and v along x.
+      for (let i = 0; i < b.colorIndex.length; i++) {
+        if (b.normal[i * 3 + 1] !== 1) continue
+        const x = b.position[i * 3]!
+        if (x === 1) expect(rimDistance!.slice(i * 4 + 2, i * 4 + 4)).toContain(255)
+        if (x === 0) expect(rimDistance![i * 4 + 2]).toBe(0)
+        if (x === 2) expect(rimDistance![i * 4 + 3]).toBe(0)
+      }
+    }
+  })
+  it('keeps shader variants distinct and suppresses subpixel highlights', () => {
+    const plain = stylize(new MeshLambertMaterial())
+    const mat = stylize(new MeshLambertMaterial({ userData: { microBevel: true } }))
+    const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
+    mat.onBeforeCompile(shader, {} as WebGLRenderer)
+    expect(shader.fragmentShader).toContain('footprint')
+    expect(shader.vertexShader).toContain('vRimDistance=rimDistance')
+    expect(plain.customProgramCacheKey()).not.toBe(mat.customProgramCacheKey())
+    plain.dispose()
+    mat.dispose()
+  })
+  it('opts in only on Ultra and switches all three effects off below it', () => {
+    for (const [level, p] of Object.entries(QUALITY_PRESETS)) {
+      for (const key of ['render.wetSpecularAA', 'render.lamps.occlusion', 'render.models.microBevel']) expect(Number(p[key]) > 0).toBe(level === 'ultra')
+    }
+  })
+})

@@ -1,4 +1,4 @@
-/** The mailbox, the pure part (tested in tests/mail.test.ts): letters in, old ones out. */
+/** The mailbox, the pure part (tested in tests/plugins/mail/mail.test.ts): letters in, old ones out. */
 
 export interface Letter {
   /** Unique in this box (grows). */

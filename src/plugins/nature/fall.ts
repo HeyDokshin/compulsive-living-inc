@@ -1,5 +1,5 @@
 /**
- * How something falls out of a tree (pure, tested in tests/fall.test.ts). The thing itself lies where
+ * How something falls out of a tree (pure, tested in tests/plugins/nature/fall.test.ts). The thing itself lies where
  * it lands from the start; this is only how far from there it is drawn, so nothing about a fall is saved.
  */
 

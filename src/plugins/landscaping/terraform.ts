@@ -1,5 +1,5 @@
 /**
- * What a shovel may do with a cell (pure, tested in tests/terraform.test.ts): the one place its rules are.
+ * What a shovel may do with a cell (pure, tested in tests/plugins/landscaping/terraform.test.ts): the one place its rules are.
  *
  * Three modes: a hole (the small shovel), a step of land on top, a step of land off (the big one, as the player sets it). The answer
  * is a job, or why there is none. One can't lock oneself in: land that was put on can always be

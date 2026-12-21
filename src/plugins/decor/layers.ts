@@ -1,5 +1,5 @@
 /**
- * What can share a cell (pure, tested in tests/house.test.ts):
+ * What can share a cell (pure, tested in tests/plugins/house/house.test.ts):
  *   rug   — lies on the floor; one per cell; furniture can stand on it
  *   floor — furniture; one per cell (on a rug or not)
  *   top   — small things on a table (a floor piece with a `surface`); one per table

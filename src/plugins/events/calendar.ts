@@ -1,4 +1,4 @@
-/** Is a calendar event on today, being prepared, and which year's is it? (pure, tested in tests/quests.test.ts and tests/festival-calendar.test.ts) */
+/** Is a calendar event on today, being prepared, and which year's is it? (pure, tested in tests/plugins/quests/quests.test.ts and tests/plugins/events/festival-calendar.test.ts) */
 
 export type Hemisphere = 'north' | 'south'
 
