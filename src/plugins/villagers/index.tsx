@@ -12,7 +12,7 @@ import { letterText } from './language'
 import { definePlugin, t, ringSearch, signal, voiceLine, z, type Cell, type Entity, type RegistryEntry, type Services, type Signal } from '@sdk'
 import { Talk } from './talkUi'
 import { nextArrival } from './arrivals'
-import { setupHomes } from './homes'
+import { houseOf, setupHomes } from './homes'
 import { windowLight } from './windows'
 import { letterGifts, LETTER_SKIP } from './letterGifts'
 import { dayLook, type DayLook } from './day'
@@ -121,6 +121,8 @@ export interface VillagerDef extends RegistryEntry {
   phrase: string
   colors: Record<string, string>
   house: Record<string, string>
+  /** The building they live in (a model id); one of the config's `houses` when not given. */
+  building?: string
   /** Their very favourite gift, and the one thing they can't stand (they let it slip in a chat). */
   favourite?: Fancy
   hated?: Fancy
@@ -252,6 +254,8 @@ const Config = z.object({
       asleep: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
     })
     .prefault({}),
+  /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. */
+  houses: z.array(z.string()).min(1).default(['villagers:house_wharf', 'villagers:house_timber']),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
@@ -414,6 +418,7 @@ export default definePlugin({
         phrase: z.string(),
         colors: z.record(z.string(), z.string()).default({}),
         house: z.record(z.string(), z.string()).default({}),
+        building: z.string().optional(),
         favourite: z.object({ of: z.string(), label: z.string() }).optional(),
         hated: z.object({ of: z.string(), label: z.string() }).optional(),
       }),
@@ -571,7 +576,7 @@ export default definePlugin({
       return api.entities.spawn({
         name: `Дом: ${v.name}`,
         transform: { x: plot.x + 1.5, y: api.world.ground, z: plot.z + 1.5, rotY: 0 },
-        model: { shape: 'voxel', ref: 'villagers:house', palette: v.house, size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
+        model: { shape: 'voxel', ref: houseOf(cfg.houses, v.id, v.building), size: [3, 3, 3], color: '#f7ecd6', anchor: 'bottom' },
         blocker: { w: 3, d: 3, h: 4 },
         villagerHome: { id: v.id },
       })
