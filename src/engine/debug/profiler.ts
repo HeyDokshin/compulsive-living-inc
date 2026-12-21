@@ -1,5 +1,6 @@
 import type { Game } from '../Game'
 import type { SystemCost } from '../loop/Scheduler'
+import { canvasSize, gpuRendererInfo, memoryStats } from '../render/renderStats'
 import { deviceInfo, loadUserSettings, resolveQuality } from '../session/settings'
 import type { Season } from '../time/calendar'
 import { GAME_VERSION } from '../version'
@@ -153,7 +154,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
 
   const settings = loadUserSettings()
   const resolved = resolveQuality(settings, deviceInfo(game))
-  const size = game.renderer.canvasSize()
+  const size = canvasSize(game.renderer.renderer, game.renderer.governor.scale)
   const chunkStats = game.renderer.chunks.stats()
   const meshedAfter = game.renderer.chunks.meshedCount
   const now = game.time.now()
@@ -171,7 +172,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
     renderScale: size.renderScale,
     viewport: { width: size.cssWidth, height: size.cssHeight },
     bufferSize: { width: size.bufferWidth, height: size.bufferHeight, pixelRatio: size.pixelRatio },
-    gpuRenderer: game.renderer.gpuRendererInfo(),
+    gpuRenderer: gpuRendererInfo(game.renderer.renderer),
     space: game.interiors.current,
     time: { dayIndex: now.dayIndex, hour: Math.round(now.hour * 100) / 100, season: now.season },
     entities: game.entities.world.entities.length,
@@ -193,7 +194,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
     drawCalls: summarizeNumbers(callSamples),
     triangles: summarizeNumbers(triSamples),
     gpu: { supported: timed, meanMs: gpuMeanMs },
-    memory: { ...game.renderer.memoryStats(), jsHeapUsedMB: readJsHeapUsedMB() },
+    memory: { ...memoryStats(game.renderer.renderer), jsHeapUsedMB: readJsHeapUsedMB() },
     systemsTotalMsPerFrame: systems.reduce((a, s) => a + s.msPerFrame, 0),
     systems: systems.slice(0, top),
     presetDetails: {

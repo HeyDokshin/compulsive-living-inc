@@ -260,19 +260,20 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       get drawsMist() {
         return game.renderer.drawsMist
       },
-      setWear: (map, look) => game.renderer.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
-      wearChanged: () => game.renderer.wearChanged(),
-      setShelter: (map) => game.renderer.setShelter(map),
-      shelterChanged: () => game.renderer.shelterChanged(),
+      setWear: (map, look) =>
+        game.renderer.cover.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) }),
+      wearChanged: () => game.renderer.cover.wearChanged(),
+      setShelter: (map) => game.renderer.cover.setShelter(map),
+      shelterChanged: () => game.renderer.cover.shelterChanged(),
       groundLift: (x, z) => game.renderer.groundLift(x, z),
       setFlat: (cells) => void (game.renderer.flat = cells),
-      snowBuries: (x, z) => game.renderer.snowBuriesAt(x, z),
+      snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),
       get snowVersion() {
-        return game.renderer.snowVersion
+        return game.renderer.cover.snowVersion
       },
       snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
-      setSnowGone: (map) => game.renderer.setSnowGone(map),
-      snowGoneChanged: () => game.renderer.snowGoneChanged(),
+      setSnowGone: (map) => game.renderer.cover.setSnowGone(map),
+      snowGoneChanged: () => game.renderer.cover.snowGoneChanged(),
       puddleAt: (x, z) => game.renderer.puddleAt(x, z),
       snapshot: () => game.renderer.picture(),
       rigModel: (id, opts) =>
@@ -299,8 +300,8 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         if (game.engineConfig.camera.shake > 0) game.renderer.iso.shake(amplitude * game.engineConfig.camera.shake, seconds)
       },
       setWind: (strength) => void (styleUniforms.uWind.value = strength),
-      setWaterCharacter: (map) => game.renderer.setWaterCharacter(map),
-      setWaterContact: (contact) => game.renderer.setWaterContact(contact),
+      setWaterCharacter: (map) => game.renderer.water.setCharacter(map),
+      setWaterContact: (contact) => game.renderer.water.setContact(contact),
       setLit: (e, k) => game.renderer.setLit(e, k),
       gust: (x, z) => gustGain(gustAt(x, z, styleUniforms.uTime.value, styleUniforms.uGust.value), styleUniforms.uGust.value[3]),
       setZoom: (zoom) => {
