@@ -407,12 +407,19 @@ export async function waitForTerrain(
   const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
   chunks.retryFailed()
   let since = await frame()
+  let previous = since
+  let longest = 0
   let progress = chunks.meshedCount
   let stalledFrames = 0
   let recovered = false
   let ready = false
   for (;;) {
     const now = await frame()
+    // A shader compile can occupy almost the whole interval. Worker messages
+    // cannot be handled while the main thread is busy. Discount only the single
+    // longest frame so sustained slow frames still trigger bounded recovery.
+    longest = Math.max(longest, now - previous)
+    previous = now
     const complete = chunks.terrainReady && pathReady()
     if (ready && complete) return true
     ready = complete
@@ -420,12 +427,14 @@ export async function waitForTerrain(
     if (complete || progress !== chunks.meshedCount || document.hidden) {
       stalledFrames = 0
       progress = chunks.meshedCount
+      longest = 0
       since = now
-    } else if (++stalledFrames >= 4 && now - since > maxWait * 1000) {
+    } else if (++stalledFrames >= 4 && now - since - longest > maxWait * 1000) {
       if (recovered || !chunks.pending) return false
       recovered = true
       chunks.recoverStalled()
       stalledFrames = 0
+      longest = 0
       since = now
     }
   }

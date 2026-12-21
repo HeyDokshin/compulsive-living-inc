@@ -66,6 +66,9 @@ export const DEFAULT_SETTINGS: UserSettings = {
 export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | string>> = {
   // The HDR picture with everything: MSAA on top of SMAA, 64-sample AO, the finest shadows. AO stays at half resolution: full resolution costs ~17 ms a frame more and is hardly seen (the player can turn it on in the graphics page).
   ultra: {
+    'render.wetSpecularAA': 1,
+    'render.lamps.occlusion': 0.9,
+    'render.models.microBevel': 0.14,
     'render.maxPixelRatio': 2,
     'render.maxPixels': 4,
     'render.shadows': true,
@@ -90,6 +93,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailNormals': true,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
+    'render.lodTransition': 0.22,
     'render.lodDistance': 18,
     'render.vegetation.density': 1.25,
     'render.lamps.lights': 4,
@@ -101,6 +105,9 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.detail.max': 256,
   },
   high: {
+    'render.wetSpecularAA': 0,
+    'render.lamps.occlusion': 0,
+    'render.models.microBevel': 0,
     'render.maxPixelRatio': 2,
     'render.maxPixels': 3,
     'render.shadows': true,
@@ -125,6 +132,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailNormals': true,
     'render.terrain.snowGlint': 1.8,
     'render.models.style': 'auto',
+    'render.lodTransition': 0,
     'render.lodDistance': 18,
     'render.vegetation.density': 1,
     'render.lamps.lights': 4,
@@ -137,6 +145,9 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   },
   // HDR at phone cost: AO at half resolution. Fur thinner (fewer shells), block close-ups up to 128 texels.
   medium: {
+    'render.wetSpecularAA': 0,
+    'render.lamps.occlusion': 0,
+    'render.models.microBevel': 0,
     'render.maxPixelRatio': 1.5,
     'render.maxPixels': 2.5,
     'render.shadows': true,
@@ -161,6 +172,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.detailNormals': true,
     'render.terrain.snowGlint': 1.7,
     'render.models.style': 'auto',
+    'render.lodTransition': 0,
     'render.lodDistance': 12,
     'render.vegetation.density': 0.6,
     'render.lamps.lights': 2,
@@ -173,6 +185,9 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
   },
   // Simple shadows (without them things look flat), no post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
   low: {
+    'render.wetSpecularAA': 0,
+    'render.lamps.occlusion': 0,
+    'render.models.microBevel': 0,
     'render.maxPixelRatio': 1,
     'render.maxPixels': 1.5,
     'render.shadows': true,
@@ -198,6 +213,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.terrain.snowGlint': 0,
     // things as plain voxel faces: a few times fewer triangles
     'render.models.style': 'blocks',
+    'render.lodTransition': 0,
     'render.lodDistance': 0,
     // characters stay round with drawn faces; no fur shells or weave, block close-ups up to 64 texels
     'render.vegetation.density': 0.3,

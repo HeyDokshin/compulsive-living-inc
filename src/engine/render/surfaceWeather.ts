@@ -1,4 +1,5 @@
-import type { Material } from 'three'
+import { HORIZON_GLSL } from './lampHorizon'
+import type { Material, DataTexture } from 'three'
 import { giUniforms } from './gi/giShader'
 import { puddleUniforms } from './puddles'
 import { snowUniforms } from './snowCover'
@@ -24,10 +25,13 @@ export const weatherUniforms = {
   uThingSnowColor: { value: [0.84, 0.925, 1.0] as [number, number, number] },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
+  uWetSpecularAA: { value: 0 },
   uWetSheen: { value: 0.5 },
   /** The sky wet things mirror (linear). */
   uPuddleSky: { value: [0.6, 0.75, 0.85] as [number, number, number] },
   /** Lamps: x, y, z and reach; colour × brightness. */
+  uLampHorizon: { value: null as DataTexture | null },
+  uLampOcclusion: { value: 0 },
   uLampCount: { value: 0 },
   uLampAt: { value: new Float32Array(MAX_LAMPS * 4) as Float32Array<ArrayBufferLike> },
   uLampColor: { value: new Float32Array(MAX_LAMPS * 3) as Float32Array<ArrayBufferLike> },
@@ -35,6 +39,20 @@ export const weatherUniforms = {
 
 export const LAMP_DECLS = `
 uniform float uWeatherDetail;
+uniform float uWetSpecularAA;
+// Evaluate derivatives before any per-pixel wetness or lamp branches.
+// A one-pixel box has variance 1/12. Bound the widening at hard creases.
+float wetNormalVariance(vec3 n) {
+  if (uWetSpecularAA <= 0.0) return 0.0;
+  vec3 dx = dFdx(n), dy = dFdy(n);
+  return min(0.012, (dot(dx,dx) + dot(dy,dy)) / 12.0) * uWetSpecularAA;
+}
+float wetHighlight(float nh, float power, float variance) {
+  float filtered = power / (1.0 + power * variance);
+  // Integral of cos^p over the hemisphere is 2*pi/(p+1).
+  return pow(clamp(nh,0.0,1.0), filtered) * ((filtered+1.0)/(power+1.0));
+}
+${HORIZON_GLSL}
 uniform int uLampCount;
 uniform vec4 uLampAt[${MAX_LAMPS}];
 uniform vec3 uLampColor[${MAX_LAMPS}];
@@ -52,12 +70,12 @@ if (uWeatherDetail > 0.5) {
     float lampR = length(lampD);
     float lampFade = max(0.0, 1.0 - lampR / uLampAt[i].w);
     if (lampFade <= 0.0) continue;
-    lampFade *= lampFade;
+    lampFade *= lampFade * outdoorVisibility(lampD,uLampAt[i].w,i);
     vec3 lampL = lampD / max(lampR, 1e-3);
     vec3 lampN = ${normal};
     reflectedLight.directDiffuse += diffuseColor.rgb * uLampColor[i] * (lampFade * (0.25 + 0.75 * max(0.0, dot(lampN, lampL))));
     vec3 lampH = normalize(lampL + normalize(cameraPosition - ${world}));
-    reflectedLight.directDiffuse += uLampColor[i] * (lampFade * pow(max(0.0, dot(lampN, lampH)), 60.0) * ${wet});
+    reflectedLight.directDiffuse += uLampColor[i] * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});
   }
 }
 `
@@ -103,11 +121,12 @@ if (uWeatherOn > 0.5) {
 
 /** After the lights: the sheen of what is wet, and the lamps. */
 const SHEEN = `
+float wetVariance = wetNormalVariance(normal);
 if (uWeatherOn > 0.5) {
   if (thingWet > 0.0 && uWeatherDetail > 0.5) {
     vec3 thingEye = normalize(vViewPosition);
     #if NUM_DIR_LIGHTS > 0
-      float thingSpec = pow(max(0.0, dot(normal, normalize(directLight.direction + thingEye))), 36.0);
+      float thingSpec = wetHighlight(dot(normal, normalize(directLight.direction + thingEye)), 36.0, wetVariance);
       reflectedLight.directDiffuse += directLight.color * (thingSpec * thingWet * uWetSheen * 0.3);
     #endif
     float thingFres = pow(1.0 - clamp(dot(normal, thingEye), 0.0, 1.0), 3.0);

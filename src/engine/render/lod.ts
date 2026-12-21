@@ -13,20 +13,22 @@ export const TREE_LOD_DISTANCE = 18
 /** Minimum triangle count on an instanced mesh before building a coarse distance-LOD proxy. */
 export const LOD_MIN_TRIANGLES = 1200
 
-/**
- * How many fur shells to render for a character rig at horizontal distance `dist` from camera focus.
- * - Close (< 10 blocks): full shell count (all plush detail)
- * - Medium (10..18 blocks): at most 2 shells (~60% less overdraw, visually seamless)
- * - Far (>= 18 blocks): 0 shells (base velvet-rim mesh still has Charlie peach-fuzz silhouette)
- */
-export function lodFurShells(maxShells: number, dist: number): number {
-  if (maxShells <= 0) return 0
-  if (dist < 10) return maxShells
-  if (dist < 18) return Math.min(maxShells, 2)
-  return 0
+function ramp(d: number, start: number, end: number): number {
+  const t = Math.min(1, Math.max(0, (d - start) / (end - start)))
+  return t * t * (3 - 2 * t)
 }
 
-/** Whether an instanced entity at `dist` blocks from camera focus should use its coarse LOD geometry. */
-export function useLodMesh(dist: number, threshold = TREE_LOD_DISTANCE): boolean {
-  return dist > threshold
+/** Continuous layer budget. The last shell fades out before its draw is removed. */
+export function lodFurShells(maxShells: number, dist: number): number {
+  if (maxShells <= 0 || dist >= 18) return 0
+  const mid = Math.min(2, maxShells)
+  if (dist < 12) return maxShells - (maxShells - mid) * ramp(dist, 8, 12)
+  return mid * (1 - ramp(dist, 15, 18))
+}
+
+/** A fresh view picks the nearest LOD. Keep it through small camera reversals. */
+export function useLodMesh(dist: number, threshold = TREE_LOD_DISTANCE, wasFar?: boolean): boolean {
+  if (threshold <= 0 || wasFar === undefined) return dist > threshold
+  const margin = Math.min(0.75, threshold * 0.1)
+  return dist > threshold + (wasFar ? -margin : margin)
 }

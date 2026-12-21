@@ -12,6 +12,7 @@ import {
 import type { ModelLibrary } from '../models/ModelLibrary'
 import type { ModelSpec } from '../types'
 import { castByCopy, joinCopy } from './shadowCopy'
+import { transitionMaterial } from './lodTransition'
 import { stylize } from './style'
 import { disposeWeathered, weathered } from './surfaceWeather'
 
@@ -27,6 +28,7 @@ class Instances {
   private slots = new Float32Array(START * SLOT)
   private n = 0
   private dirty = false
+  private maskDirty = false
 
   constructor(
     private parent: Object3D,
@@ -50,6 +52,12 @@ class Instances {
     if (i >= this.mesh.instanceMatrix.count) this.grow()
     const s = this.slots
     const o = i * SLOT
+    // Only the mask changes while a still tree fades. Never upload its matrix for that.
+    if (this.mesh.instanceColor && s[o + 5] !== Math.fround(extra)) {
+      this.mesh.instanceColor.setXY(i, Math.abs(extra), extra < 0 ? 1 : 0)
+      this.maskDirty = true
+      s[o + 5] = extra
+    }
     if (
       s[o] === Math.fround(x) &&
       s[o + 1] === Math.fround(y) &&
@@ -99,6 +107,10 @@ class Instances {
   end(): void {
     this.mesh.count = this.n
     this.mesh.visible = this.n > 0
+    if (this.maskDirty && this.mesh.instanceColor) {
+      this.mesh.instanceColor.needsUpdate = true
+      this.maskDirty = false
+    }
     if (!this.dirty) return
     this.dirty = false
     this.mesh.instanceMatrix.needsUpdate = true
@@ -126,6 +138,7 @@ class Instances {
     const capacity = old.instanceMatrix.count * 2
     this.mesh = this.create(capacity)
     ;(this.mesh.instanceMatrix.array as Float32Array).set(old.instanceMatrix.array as Float32Array)
+    if (old.instanceColor && this.mesh.instanceColor) this.mesh.instanceColor.array.set(old.instanceColor.array)
     old.removeFromParent()
     old.dispose()
     const alphaNow = this.mesh.geometry.getAttribute('aAlpha') as BufferAttribute | undefined
@@ -165,6 +178,8 @@ export class ModelBatches {
   private byKey = new Map<string, Instances>()
   /** What each model spec is made of (specs are replaced, not edited); pieces join as their models load. */
   private bySpec = new WeakMap<ModelSpec, Piece[]>()
+  private transitions = new Map<Instances, Instances>()
+  private transitionMaterials = new Map<Material, Material>()
   private baseMaterials = new Set<Material>()
   /** Geometries made here: rich things with their light copies (for the shadow). */
   private joined: BufferGeometry[] = []
@@ -178,32 +193,73 @@ export class ModelBatches {
 
   begin(): void {
     for (const b of this.byKey.values()) b.begin()
+    for (const b of this.transitions.values()) b.begin()
   }
 
-  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false): void {
+  // Separate temporary draws keep the persistent batches free of shader masks.
+  private transition(source: Instances, near: boolean): Instances {
+    const cached = this.transitions.get(source)
+    if (cached) return cached
+    const original = source.mesh.material as Material
+    let mat = this.transitionMaterials.get(original)
+    if (!mat) {
+      mat = transitionMaterial(original)
+      this.transitionMaterials.set(original, mat)
+    }
+    const batch = new Instances(this.parent, source.mesh.geometry, mat, (mesh, capacity) => {
+      mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+      mesh.receiveShadow = true
+      mesh.castShadow = near
+      if (near) castByCopy(mesh)
+    })
+    this.transitions.set(source, batch)
+    return batch
+  }
+
+  place(spec: ModelSpec, x: number, y: number, z: number, rotY: number, tilt?: PartTilt, far = false, blend = Number(far)): void {
     let pieces = this.bySpec.get(spec)
     if (!pieces) this.bySpec.set(spec, (pieces = this.load(spec)))
     if (!pieces.length) return
     const c = Math.cos(rotY)
     const s = Math.sin(rotY)
     for (const p of pieces) {
-      const target = far && p.lodBatch ? p.lodBatch : p.batch
-      if (!tilt || p.root !== tilt.part) {
-        target.push(x + c * p.x + s * p.z, y + p.y, z - s * p.x + c * p.z, rotY, p.scale)
-        continue
+      let ox = p.x,
+        oy = p.y,
+        oz = p.z,
+        tx = 0,
+        tz = 0
+      if (tilt && p.root === tilt.part) {
+        tx = tilt.x
+        tz = tilt.z
+        // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
+        const ca = Math.cos(tilt.x)
+        const sa = Math.sin(tilt.x)
+        const cb = Math.cos(tilt.z)
+        const sb = Math.sin(tilt.z)
+        const vx = p.x - p.px
+        const vy = p.y - p.py
+        const vz = p.z - p.pz
+        ox = p.px + cb * vx - sb * vy
+        oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
+        oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
       }
-      // leaned round the part's pivot: offset = pivot + tilt · (offset − pivot)
-      const ca = Math.cos(tilt.x)
-      const sa = Math.sin(tilt.x)
-      const cb = Math.cos(tilt.z)
-      const sb = Math.sin(tilt.z)
-      const vx = p.x - p.px
-      const vy = p.y - p.py
-      const vz = p.z - p.pz
-      const ox = p.px + cb * vx - sb * vy
-      const oy = p.py + ca * sb * vx + ca * cb * vy - sa * vz
-      const oz = p.pz + sa * sb * vx + sa * cb * vy + ca * vz
-      target.push(x + c * ox + s * oz, y + oy, z - s * ox + c * oz, rotY, p.scale, 0, tilt.x, tilt.z)
+      const wx = x + c * ox + s * oz,
+        wy = y + oy,
+        wz = z - s * ox + c * oz
+      if (
+        blend > 0 &&
+        blend < 1 &&
+        p.lodBatch &&
+        p.batch.mesh.geometry.userData.light &&
+        p.batch.mesh.castShadow &&
+        !(p.batch.mesh.material as Material).transparent
+      ) {
+        this.transition(p.batch, true).push(wx, wy, wz, rotY, p.scale, blend, tx, tz)
+        this.transition(p.lodBatch, false).push(wx, wy, wz, rotY, p.scale, -blend, tx, tz)
+      } else {
+        const target = far && p.lodBatch ? p.lodBatch : p.batch
+        target.push(wx, wy, wz, rotY, p.scale, 0, tx, tz)
+      }
     }
   }
 
@@ -254,6 +310,7 @@ export class ModelBatches {
 
   end(): void {
     for (const b of this.byKey.values()) b.end()
+    for (const b of this.transitions.values()) b.end()
   }
 
   /** Forget everything (models changed). */
@@ -261,6 +318,10 @@ export class ModelBatches {
     this.epoch++
     for (const b of this.byKey.values()) b.dispose()
     this.byKey.clear()
+    for (const b of this.transitions.values()) b.dispose()
+    this.transitions.clear()
+    for (const m of this.transitionMaterials.values()) m.dispose()
+    this.transitionMaterials.clear()
     for (const m of this.baseMaterials) disposeWeathered(m)
     this.baseMaterials.clear()
     for (const g of this.joined) g.dispose()

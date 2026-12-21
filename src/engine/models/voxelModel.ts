@@ -93,6 +93,7 @@ export function parseVox(buffer: ArrayBuffer): VoxelModel {
 }
 
 export interface GeometryData {
+  rimDistance?: number[]
   position: number[]
   normal: number[]
   /** Color index per vertex (resolved to RGB by the caller, so palettes can be swapped). */
@@ -117,8 +118,9 @@ const DIRS: ReadonlyArray<{ d: 0 | 1 | 2; u: 0 | 1 | 2; v: 0 | 1 | 2; s: 1 | -1 
  * Visible faces of a model, positions in voxel units relative to `pivot`. Neighbouring faces of one
  * color become one quad, up to `maxMerge` voxels long (long quads would show the curved world's bend).
  */
-export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number], maxMerge = Infinity): GeometryData {
+export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number], maxMerge = Infinity, bevel = false): GeometryData {
   const out: GeometryData = { position: [], normal: [], colorIndex: [], index: [] }
+  if (bevel) out.rimDistance = []
   const at = [0, 0, 0] as [number, number, number]
   for (const { d, u, v, s } of DIRS) {
     const nu = m.size[u]
@@ -151,6 +153,34 @@ export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number
           }
           for (let dj = 0; dj < h; dj++) mask.fill(0, i + (j + dj) * nu, i + w + (j + dj) * nu)
           quad(out, pivot, d, u, v, s, layer + (s > 0 ? 1 : 0), i, j, w, h, c)
+          if (out.rimDistance) {
+            // Ignore palette seams, internal merge splits and concave corners.
+            // On a partially shared edge prefer no bevel to a line across a flat face.
+            at[d] = layer
+            let left = true,
+              right = true,
+              bottom = true,
+              top = true
+            for (let k = 0; k < h; k++) {
+              at[v] = j + k
+              at[u] = i - 1
+              if (voxelAt(m, at[0], at[1], at[2])) left = false
+              at[u] = i + w
+              if (voxelAt(m, at[0], at[1], at[2])) right = false
+            }
+            for (let k = 0; k < w; k++) {
+              at[u] = i + k
+              at[v] = j - 1
+              if (voxelAt(m, at[0], at[1], at[2])) bottom = false
+              at[v] = j + h
+              if (voxelAt(m, at[0], at[1], at[2])) top = false
+            }
+            for (let k = 0; k < 4; k++) {
+              const x = k === 1 || k === 2 ? w : 0,
+                y = k >= 2 ? h : 0
+              out.rimDistance.push(left ? x : 255, right ? w - x : 255, bottom ? y : 255, top ? h - y : 255)
+            }
+          }
           i += w
         }
       }

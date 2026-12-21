@@ -33,6 +33,7 @@ export const GROUND_NORMALS = `
 
 /** After the lights: what shines (wet sand, puddles, soaked earth) and the lamps. */
 export const GROUND_LIGHTS = `
+      float wetVariance = wetNormalVariance(normal);
       // snow bounces sky light softly into its own shadows: crisp cool sky-blue instead of dark grey
       if (snowFactor > 0.0) {
         reflectedLight.indirectDiffuse += vec3(0.02, 0.035, 0.07) * snowFactor * diffuseColor.rgb;
@@ -41,17 +42,17 @@ export const GROUND_LIGHTS = `
       #if NUM_DIR_LIGHTS > 0
         if (vWet.y > 0.04 && vWet.x <= 0.02 && snowFactor < 0.5) {
           vec3 wetH = normalize(directLight.direction + normalize(vViewPosition));
-          float wetSpec = pow(max(0.0, dot(normal, wetH)), 42.0) * vWet.y * (1.0 - uIce);
+          float wetSpec = wetHighlight(dot(normal, wetH), 42.0, wetVariance) * vWet.y * (1.0 - uIce);
           reflectedLight.directDiffuse += directLight.color * (wetSpec * 0.12);
         }
         if (puddle > 0.0) {
           vec3 pudH = normalize(directLight.direction + normalize(vViewPosition));
-          reflectedLight.directDiffuse += directLight.color * (pow(max(0.0, dot(normal, pudH)), 160.0) * puddle * 0.8);
+          reflectedLight.directDiffuse += directLight.color * (wetHighlight(dot(normal, pudH), 160.0, wetVariance) * puddle * 0.8);
         }
         if (damp > 0.0 && uWeatherDetail > 0.5) {
           // soaked earth shines: grains of it catch the sun
           vec3 dampH = normalize(directLight.direction + normalize(vViewPosition));
-          reflectedLight.directDiffuse += directLight.color * (pow(max(0.0, dot(normal, dampH)), 26.0) * damp * uWetSheen * 0.22);
+          reflectedLight.directDiffuse += directLight.color * (wetHighlight(dot(normal, dampH), 26.0, wetVariance) * damp * uWetSheen * 0.22);
         }
       #endif
       if (puddle > 0.0) {
