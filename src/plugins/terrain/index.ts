@@ -4,7 +4,7 @@
  * (orders 100…400), replace one (`registry.modify(id, s => ({ ...s, run }))`) or switch it off.
  * All numbers live in config/terrain.json5 and are tunable live in the debug panel (F2): the world regenerates.
  */
-import { definePlugin, waterCharacter, type PluginApi, type SurfaceRect } from '@sdk'
+import { definePlugin, waterCharacter, sampleWaterFlow, type WaterCharacter, type WaterObstacle, type WaterFlow, type PluginApi, type SurfaceRect } from '@sdk'
 import {
   Config,
   connect,
@@ -22,12 +22,17 @@ import {
   type TerrainData,
   type WaterKind,
 } from './gen'
+import { visualWaterLevels } from './waterCells'
 
 export type { ElevationLayout, IslandArchetype, TerrainData, WaterKind } from './gen'
 
 export interface TerrainWater {
   /** Kind of water in a column, or null when the column has no water on top. */
   kindAt(x: number, z: number): WaterKind | null
+  /** Bilinear render current at world coordinates. Gameplay water cells are unchanged. */
+  flowAt?(x: number, z: number): WaterFlow
+  /** Replace one source's obstacles after its geometry has been rebuilt. */
+  setObstacles?(source: string, obstacles: readonly WaterObstacle[]): void
 }
 
 declare module '@sdk' {
@@ -124,21 +129,28 @@ export default definePlugin({
     api.events.on('interior:changed', showSea)
 
     let last: TerrainData | undefined
+    let lastSeed = -1
     api.registry('worldgen').register({
       id: 'terrain:stats',
       order: 999,
       description: 'Remember island stats for the `island` command',
-      run: (ctx) => void (last = ctx.data.terrain as TerrainData | undefined),
+      run: (ctx) => {
+        last = ctx.data.terrain as TerrainData | undefined
+        lastSeed = ctx.seed
+      },
     })
     /** A loaded island wasn't generated now: where its rivers and ponds are is worked out again from its seed. */
-    const known = (): TerrainData =>
-      (last ??= td(
+    const known = (): TerrainData => {
+      if (last && lastSeed === api.world.seed && last.land.length === api.world.sizeX * api.world.sizeZ) return last
+      lastSeed = api.world.seed
+      return (last = td(
         api.world.sketch((ctx) => {
           shape(ctx, cfg)
           rivers(ctx, cfg)
           ponds(ctx, cfg)
         }),
       ))
+    }
     const liquids = api.registry('blocks')
     const kindAt = (x: number, z: number): WaterKind | null => {
       if (x < 0 || z < 0 || x >= api.world.sizeX || z >= api.world.sizeZ) return null
@@ -147,11 +159,106 @@ export default definePlugin({
       if (!liquids.isTagged(api.world.getBlock(x, y, z), '#core:liquid')) return null
       return waterKindAt(known(), x + z * api.world.sizeX)
     }
-    api.services.provide('terrain:water', { kindAt })
+    let map: WaterCharacter | null = null
+    const geometry = new Map<string, readonly WaterObstacle[]>()
+    let dirty = true,
+      delay = 0
+    const touch = (seconds = 0) => {
+      dirty = true
+      delay = seconds
+    }
+    api.services.provide('terrain:water', {
+      kindAt,
+      flowAt: (x, z) => (map && !api.interiors.current ? sampleWaterFlow(map, x, z) : { x: 0, z: 0, strength: 0 }),
+      setObstacles: (source, obstacles) => {
+        const old = geometry.get(source) ?? []
+        if (
+          old.length === obstacles.length &&
+          old.every((a, i) => {
+            const b = obstacles[i]!
+            return (
+              a.x === b.x &&
+              a.z === b.z &&
+              a.radius === b.radius &&
+              a.low === b.low &&
+              a.high === b.high &&
+              (a.outline?.length ?? 0) === (b.outline?.length ?? 0) &&
+              (!a.outline || a.outline.every((p, j) => p.x === b.outline![j]!.x && p.z === b.outline![j]!.z))
+            )
+          })
+        )
+          return
+        if (obstacles.length) geometry.set(source, obstacles)
+        else geometry.delete(source)
+        touch()
+      },
+    })
 
-    // what kind of water stands where: the pond is drawn still, the river running to the sea
-    const waterKinds = () => api.render.setWaterCharacter(waterCharacter(api.world.sizeX, api.world.sizeZ, kindAt))
-    api.events.on('world:generated', waterKinds)
+    // Exposed water defines fishing. The visual field also continues under the
+    // deck of a bridge, so a bridge cannot accidentally turn a river into a lake.
+    const waterKinds = () => {
+      const w = api.world,
+        sx = w.sizeX,
+        sz = w.sizeZ
+      if (!sx || !sz) return
+      const { ground, height } = visualWaterLevels(w, (id) => liquids.isTagged(id, '#core:liquid'))
+      const terrain = known()
+      map = waterCharacter(sx, sz, (x, z) => (height[x + z * sx] ? waterKindAt(terrain, x + z * sx) : null), {
+        levelAt: (x, z) => height[x + z * sx]!,
+        groundAt: (x, z) => ground[x + z * sx]!,
+        obstacles: [...geometry.values()].flat(),
+      })
+      api.render.setWaterCharacter(map)
+    }
+    api.events.on('world:generated', () => {
+      geometry.clear()
+      map = null
+      api.render.setWaterCharacter(null)
+      touch()
+    })
+    api.events.on('session:started', ({ loaded }) => {
+      if (loaded) last = undefined
+      touch()
+    })
+    api.events.on('world:blockChanged', ({ x, z, from, to }) => {
+      if (api.interiors.current) return
+      if (
+        !map?.shore ||
+        liquids.isTagged(from, '#core:liquid') ||
+        liquids.isTagged(to, '#core:liquid') ||
+        from === 'core:planks' ||
+        to === 'core:planks' ||
+        from === 'piers:deck' ||
+        to === 'piers:deck'
+      ) {
+        touch(0.18)
+        return
+      }
+      // Dry edits away from the water cannot change the visual field.
+      for (let dz = -2; dz <= 2; dz++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const a = x + dx,
+            b = z + dz
+          if (a >= 0 && b >= 0 && a < map.sizeX && b < map.sizeZ && map.shore[(a + b * map.sizeX) * 4]) {
+            touch(0.18)
+            return
+          }
+        }
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      if (!id) touch()
+    })
+    api.systems.add({
+      id: 'water-field',
+      phase: 'render',
+      priority: 500, // after the boulder and pier geometry, before the fishing pose
+      run: ({ dt }) => {
+        if (api.interiors.current || !dirty || (delay -= dt) > 0) return
+        dirty = false
+        waterKinds()
+      },
+    })
+    api.onDispose(() => api.render.setWaterCharacter(null))
 
     api.commands.register({
       name: 'island',

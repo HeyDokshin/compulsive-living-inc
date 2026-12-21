@@ -3,6 +3,8 @@ import { noiseUniforms, NOISE_TEXTURE_GLSL } from './ground/noise'
 
 // Terrain, surface and swimmers must read the same live controls.
 export const waterLightUniforms = {
+  uDaylight: { value: 1 },
+  uSwellOffset: { value: new Float32Array(2) },
   uCaustics: { value: 0.6 },
   uCausticScale: { value: 0.8 },
   uCausticFade: { value: 0.8 },
@@ -11,7 +13,42 @@ export const waterLightUniforms = {
   uStars: { value: 0 },
 }
 
+// Integrate speed rather than multiplying the entire session time by today's wind.
+// Two bounded angles keep the phase precise even after long play sessions.
+export function advanceSwell(offset: Float32Array, dt: number, wind: number) {
+  const travel = Math.max(0, dt) * (0.72 + 0.56 * Math.max(0, Math.min(1, wind / 1.8)))
+  offset[0] = (offset[0]! + travel * 0.96) % (2 * Math.PI)
+  offset[1] = (offset[1]! + travel * 0.63) % (2 * Math.PI)
+}
+
+// Same solar arc as dayCycle. Clouds can hide the stars even at midnight.
+export function waterDaylight(hour: number) {
+  const a = Math.min(1, Math.max(0, Math.sin(((hour - 6) * Math.PI) / 12) * 3))
+  return a * a * (3 - 2 * a)
+}
+
+export const SWELL_GLSL = `
+uniform vec2 uSwellOffset;
+const vec2 swellDir = vec2(0.58, 0.81);
+const vec2 crossDir = vec2(-0.81, 0.58);
+vec2 swellPhase(vec2 worldXZ) {
+  return vec2(dot(worldXZ, swellDir), dot(worldXZ, crossDir)) * vec2(0.82, 0.59) - uSwellOffset;
+}
+vec2 swellSlope(vec2 phase) {
+  return swellDir * (0.82 * cos(phase.x + 0.48 * sin(phase.y))) + crossDir * (0.59 * cos(phase.y));
+}
+`
+
 export const CAUSTIC_GLSL = `
+${SWELL_GLSL}
+uniform float uDaylight;
+float causticSun() {
+  return uDaylight*uCaustics*(1.-uIce)*(1.-.72*clamp(uRain,0.,1.));
+}
+vec2 causticUV(vec2 xz) {
+  return (xz+0.11*swellSlope(swellPhase(xz)))*uCausticScale;
+}
+
 /** Bright lines the waves focus on the bed: the ridges of two drifting, warped noises. */
 float caustic(vec2 p, float t) {
   vec2 q = p + vec2(tNoise(p * 0.7 + t * 0.21), tNoise(p * 0.7 - t * 0.17 + 5.3)) * 1.6;
@@ -61,9 +98,9 @@ export function applyWaterLight(shader: Parameters<Material['onBeforeCompile']>[
     shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-    float sunThrough = uCaustics*(1.-uIce)*(1.-uStars)*(1.-.72*clamp(uRain,0.,1.));
+    float sunThrough = causticSun();
     if(fishDepth>0. && sunThrough>0. && vWaterBack.z>.2){
-      float focused=caustic(vWaterBack.xy*uCausticScale,uTime);
+      float focused=caustic(causticUV(vWaterBack.xy),uTime);
       outgoingLight += reflectedLight.directDiffuse * focused * smoothstep(.2,.8,vWaterBack.z)
           * sunThrough * exp(-uCausticFade*fishDepth) * .95;
     }

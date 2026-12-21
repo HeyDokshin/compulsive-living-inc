@@ -59,6 +59,11 @@ const PUBLIC = [
   'voiceBlip',
   'voiceLine',
   'waterCharacter',
+  'sampleWaterFlow',
+  'fishGait',
+  'fishStroke',
+  'scaleSheen',
+  'catchSpray',
   'z',
 ]
 
