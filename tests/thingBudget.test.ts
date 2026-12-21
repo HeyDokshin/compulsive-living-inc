@@ -5,7 +5,7 @@ import { ModelDefSchema } from '../src/engine/models/defs'
 import { buildThing, isSmall, type ModelBuild } from '../src/engine/models/thingMesh'
 import { defaultPivot, parseLayers } from '../src/engine/models/voxelModel'
 
-const THINGS = ['kitchen', 'festivals', 'stories', 'farm', 'garden', 'expeditions', 'museum', 'decor', 'crafting', 'economy', 'fishing', 'quests']
+const THINGS = ['kitchen', 'festivals', 'stories', 'farm', 'garden', 'expeditions', 'museum', 'decor', 'crafting', 'economy', 'fishing', 'quests', 'items', 'ladder', 'balloons']
 
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
 const BUDGET = (small: boolean) => (small ? 8000 : 48000)
