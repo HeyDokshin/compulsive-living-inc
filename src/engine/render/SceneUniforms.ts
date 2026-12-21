@@ -4,6 +4,7 @@ import { createCloudUniforms } from './cloudField'
 import { createFabricUniforms } from './fabric'
 import { createGiUniforms } from './gi/giShader'
 import { createGlowUniforms } from './glow'
+import { createFieldsUniforms } from './ground/fields'
 import { createNoiseUniforms } from './ground/noise'
 import { createPuddleUniforms } from './puddles'
 import { createSnowUniforms } from './snowCover'
@@ -12,7 +13,6 @@ import { createWeatherUniforms } from './surfaceWeather'
 import { createTerrainUniforms, createWaterUniforms } from './terrainMaterial'
 import { createWaterFieldUniforms } from './waterField'
 import { createWaterLightUniforms } from './waterLight'
-import { createWearUniforms } from './wear'
 
 /**
  * Everything the materials of one picture share: the season, the weather, the light, the look. A material takes
@@ -28,7 +28,7 @@ export interface SceneUniforms {
   waterField: ReturnType<typeof createWaterFieldUniforms>
   weather: ReturnType<typeof createWeatherUniforms>
   snow: ReturnType<typeof createSnowUniforms>
-  wear: ReturnType<typeof createWearUniforms>
+  fields: ReturnType<typeof createFieldsUniforms>
   puddle: ReturnType<typeof createPuddleUniforms>
   glow: ReturnType<typeof createGlowUniforms>
   cloud: ReturnType<typeof createCloudUniforms>
@@ -43,7 +43,7 @@ export interface SceneUniforms {
 export function createSceneUniforms(): SceneUniforms {
   // those that lend their objects to others come first: one write then reaches every reader
   const cloud = createCloudUniforms()
-  const wear = createWearUniforms()
+  const fields = createFieldsUniforms()
   const snow = createSnowUniforms()
   const puddle = createPuddleUniforms()
   const waterLight = createWaterLightUniforms()
@@ -51,13 +51,13 @@ export function createSceneUniforms(): SceneUniforms {
   const weather = createWeatherUniforms()
   return {
     style: createStyleUniforms(),
-    terrain: createTerrainUniforms({ snow, wear, puddle, waterLight, weather }),
+    terrain: createTerrainUniforms({ snow, fields, puddle, waterLight, weather }),
     water: createWaterUniforms({ waterField }),
     waterLight,
     waterField,
     weather,
     snow,
-    wear,
+    fields,
     puddle,
     glow: createGlowUniforms(),
     cloud,

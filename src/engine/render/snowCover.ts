@@ -5,6 +5,7 @@
  *
  * Pure: no three.js, no allocations, tested in Vitest.
  */
+import { FIELDS_GLSL } from './ground/fields'
 
 const fract = (v: number) => v - Math.floor(v)
 
@@ -167,18 +168,9 @@ export const createSnowUniforms = () => ({
   uSnow: { value: 0 },
   uSnowDepth: { value: 0.3 },
   uSnowEdge: { value: 0.048 },
-  /** Where it has been shovelled off: a texture (one texel a column), the island's corner and size; off when 0. */
-  uSnowGone: { value: null as unknown },
-  uSnowGoneOn: { value: 0 },
-  uSnowGoneOrigin: { value: [0, 0] as [number, number] },
-  uSnowGoneSize: { value: [1, 1] as [number, number] },
-  /** How much thinner it lies on trails (0…1; where they are: `wear.ts`). */
+  /** How much thinner it lies on trails (0…1; where they are, where crowns shelter it and where it was shovelled off: `GroundFields.ts`). */
   uSnowTrail: { value: 0 },
-  /** Ground that crowns and walls shelter: one byte per island column (see `Renderer.setShelter`), off when 0; and how much thinner the snow lies there (0…1). */
-  uShelterMap: { value: null as unknown },
-  uShelterOn: { value: 0 },
-  uShelterOrigin: { value: [0, 0] as [number, number] },
-  uShelterSize: { value: [1, 1] as [number, number] },
+  /** How much thinner it lies on ground that crowns and walls shelter (0…1). */
   uSnowShelter: { value: 0 },
 })
 
@@ -187,47 +179,31 @@ export const SNOW_NOISE_GLSL = `
 uniform float uSnow;
 uniform float uSnowDepth;
 uniform float uSnowEdge;
-uniform sampler2D uSnowGone;
-uniform float uSnowGoneOn;
-uniform vec2 uSnowGoneOrigin;
-uniform vec2 uSnowGoneSize;
 uniform float uSnowTrail;
-uniform sampler2D uShelterMap;
-uniform float uShelterOn;
-uniform vec2 uShelterOrigin;
-uniform vec2 uShelterSize;
 uniform float uSnowShelter;
-uniform sampler2D uWear;
-uniform float uWearOn;
-uniform vec2 uWearOrigin;
-uniform vec2 uWearSize;
-float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+${FIELDS_GLSL}float vHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float vNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(vHash(i), vHash(i + vec2(1.0, 0.0)), f.x), mix(vHash(i + vec2(0.0, 1.0)), vHash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 /** Soft patches: two octaves of value noise, roughly even between 0 and 1. */
 float vPatch(vec2 p) { return smoothstep(0.15, 0.85, vNoise(p) * 0.7 + vNoise(p * 2.3 + 7.1) * 0.3); }
-/** Shovelled off (0…1, softened over a block; mirrors goneSoft / goneAt). */
-float snowGoneTap(vec2 xz) { return textureLod(uSnowGone, (xz - uSnowGoneOrigin) / uSnowGoneSize, 0.0).r; }
-float snowGoneSoft(vec2 xz) {
-  if (uSnowGoneOn < 0.5) return 0.0;
+/** The maps softened over a block: four taps around the point (mirrors goneSoft). */
+vec4 groundFieldsSoft(vec2 xz) {
   const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
-  return (snowGoneTap(xz + q.xx) + snowGoneTap(xz + q.xy) + snowGoneTap(xz + q.yx) + snowGoneTap(xz + q.yy)) * 0.25;
+  return (groundFields(xz + q.xx) + groundFields(xz + q.xy) + groundFields(xz + q.yx) + groundFields(xz + q.yy)) * 0.25;
 }
-/** How high over its line a drift may stand: less on a trodden trail (mirrors trod). */
-float snowTrodTap(vec2 xz) { return textureLod(uWear, (xz - uWearOrigin) / uWearSize, 0.0).r; }
-float snowShelterTap(vec2 xz) { vec2 uv = (xz - uShelterOrigin) / uShelterSize; return uv == clamp(uv, 0.0, 1.0) ? textureLod(uShelterMap, uv, 0.0).r : 0.0; }
+/** Shovelled off (0…1; mirrors goneSoft / goneAt). */
+float snowGoneSoft(vec2 xz) {
+  if (uFieldsOn.b < 0.5) return 0.0;
+  return groundFieldsSoft(xz).b;
+}
+/** How high over its line a drift may stand: less on a trodden trail and under a crown, whichever thins it more (mirrors trod). */
 float snowTrod(vec2 xz) {
-  const vec2 q = vec2(${GONE_TAP}, -${GONE_TAP});
   float thin = 0.0;
-  if (uWearOn > 0.5 && uSnowTrail > 0.0) {
-    float worn = (snowTrodTap(xz + q.xx) + snowTrodTap(xz + q.xy) + snowTrodTap(xz + q.yx) + snowTrodTap(xz + q.yy)) * 0.25;
-    thin = uSnowTrail * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, worn);
-  }
-  if (uShelterOn > 0.5 && uSnowShelter > 0.0) {
-    float under = (snowShelterTap(xz + q.xx) + snowShelterTap(xz + q.xy) + snowShelterTap(xz + q.yx) + snowShelterTap(xz + q.yy)) * 0.25;
-    thin = max(thin, uSnowShelter * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, under));
+  if ((uFieldsOn.r > 0.5 && uSnowTrail > 0.0) || (uFieldsOn.g > 0.5 && uSnowShelter > 0.0)) {
+    vec4 f = groundFieldsSoft(xz);
+    thin = max(uSnowTrail * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, f.r), uSnowShelter * smoothstep(${TRAIL_FROM}, ${TRAIL_FULL}, f.g));
   }
   return uSnowEdge * (1.0 - thin);
 }

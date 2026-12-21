@@ -116,7 +116,7 @@ export class Renderer {
   /** Returns true if a block id is a deck surface (bridges, docks, stages) that stays flat under hills. */
   isDeck: (blockId: string) => boolean = () => false
   private readonly hills: IslandHills
-  /** Worn paths, snow and puddles on the island's ground (the plugin API's `render.setWear`, `setSnowGone`, `setShelter`). */
+  /** Worn paths, snow and puddles on the island's ground (the plugin API's `render.ground.mask`). */
   readonly cover: GroundCover
   /** The island water's flow, shore and contact maps. */
   readonly water: WaterMaps
@@ -360,6 +360,7 @@ export class Renderer {
     this.govern()
     if (this.needsResize) this.resize()
     // counted from here to the picture's end: this frame's passes only, not icons or pictures drawn in between
+    this.cover.flush()
     this.renderer.info.reset()
     this.cost.begin()
     this.iso.update(ctx.dt)

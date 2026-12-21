@@ -1,20 +1,18 @@
 /**
  * What lies on the island's ground and is drawn by its shader: worn paths, snow (how deep, where it
- * was shovelled, where crowns shelter it) and puddles. The maps come from plugins (`render.setWear`…).
+ * was shovelled, where crowns shelter it) and puddles. The maps come from plugins (`render.ground.mask`).
  */
 import type { SceneUniforms } from './SceneUniforms'
-import { Color, DataTexture, LinearFilter, RedFormat } from 'three'
+import { Color } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
 import type { ChunkRenderer } from './ChunkRenderer'
+import type { CoverMap } from './ground/fields'
+import { GroundFields } from './GroundFields'
 import { puddleAt } from './puddles'
 import { snowBuries, snowLift, type SnowLook } from './snowCover'
 
-export interface CoverMap {
-  sizeX: number
-  sizeZ: number
-  data: Uint8Array
-}
+export type { CoverMap }
 export interface WearLook {
   block: string
   on: string[]
@@ -67,7 +65,23 @@ export class GroundCover {
     private island: ChunkRenderer,
     private atlas: BlockAtlas,
     private palette: VoxelWorld['palette'],
-  ) {}
+  ) {
+    this.fields = new GroundFields(uniforms.fields)
+  }
+
+  /** The maps, in one texture. */
+  private fields: GroundFields
+  /** Before a frame is drawn: maps written into since the last go to the texture. */
+  flush(): void {
+    this.fields.flush()
+  }
+  /** A map as the snow's own sums read it: with the island's corner (the island's, even while a room is shown). */
+  private placed(map: CoverMap) {
+    return { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+  }
+  private put(name: 'wear' | 'shelter' | 'snowGone', map: CoverMap | null): void {
+    this.fields.set(name, map, this.island.world.originX, this.island.world.originZ)
+  }
 
   /** How deep the snow lies at world (x, z) of the island (blocks). */
   snowDepth(x: number, z: number): number {
@@ -104,112 +118,43 @@ export class GroundCover {
     this.uniforms.snow.uSnowShelter.value = this.snowLook.sheltered = shelter
   }
 
-  private wearTexture: DataTexture | null = null
   private wearLook: WearLook = { block: 'core:dirt', on: [] }
 
-  /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
+  /** Worn ground on the island (see the plugin API's `render.ground.mask`); `on` are block ids. */
   setWear(map: CoverMap | null, look?: WearLook): void {
-    const u = this.uniforms.terrain
     if (look) this.wearLook = look
-    if (!map) {
-      this.wearTexture?.dispose()
-      this.wearTexture = null
-      u.uWear.value = null
-      u.uWearOn.value = 0
-      this.snowLook.trail = null
-      this.snowGoneCount++
-      return
-    }
-    const t = this.wearTexture
-    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
-      t?.dispose()
-      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-      tex.magFilter = LinearFilter
-      tex.minFilter = LinearFilter
-      tex.unpackAlignment = 1
-      tex.needsUpdate = true
-      this.wearTexture = tex
-      u.uWear.value = tex
-    }
-    // the island's, even while a room is shown
-    u.uWearOrigin.value = [this.island.world.originX, this.island.world.originZ]
-    u.uWearSize.value = [map.sizeX, map.sizeZ]
-    u.uWearOn.value = 1
-    this.snowLook.trail = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+    this.put('wear', map)
+    this.snowLook.trail = map && this.placed(map)
     this.snowGoneCount++
-    this.refreshWearLook()
+    if (map) this.refreshWearLook()
   }
 
-  private snowGoneTexture: DataTexture | null = null
-
-  /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
+  /** Snow shovelled off the island. */
   setSnowGone(map: CoverMap | null): void {
-    const u = this.uniforms.snow
+    this.put('snowGone', map)
+    this.snowLook.gone = map && this.placed(map)
     this.snowGoneCount++
-    this.snowGoneTexture?.dispose()
-    this.snowGoneTexture = null
-    u.uSnowGoneOn.value = map ? 1 : 0
-    this.snowLook.gone = null
-    u.uSnowGone.value = null
-    if (!map) return
-    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-    tex.magFilter = tex.minFilter = LinearFilter
-    tex.unpackAlignment = 1
-    tex.needsUpdate = true
-    this.snowGoneTexture = tex
-    u.uSnowGone.value = tex
-    const { originX, originZ } = this.island.world
-    u.uSnowGoneOrigin.value = [originX, originZ]
-    u.uSnowGoneSize.value = [map.sizeX, map.sizeZ]
-    this.snowLook.gone = { ...map, originX, originZ }
+  }
+
+  /** Ground the crowns shelter (the snow lies thinner there: what stands in it is looked at again). */
+  setShelter(map: CoverMap | null): void {
+    this.put('shelter', map)
+    this.snowLook.shelter = map && this.placed(map)
+    this.snowGoneCount++
   }
 
   snowGoneChanged(): void {
-    this.snowGoneCount++
-    if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
-  }
-
-  private shelterTexture: DataTexture | null = null
-
-  /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
-  setShelter(map: CoverMap | null): void {
-    const u = this.uniforms.terrain
-    const t = this.shelterTexture
-    if (!map) {
-      t?.dispose()
-      this.shelterTexture = null
-      u.uShelterMap.value = null
-      u.uShelterOn.value = 0
-      this.snowLook.shelter = null
-      this.snowGoneCount++
-      return
-    }
-    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
-      t?.dispose()
-      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-      tex.magFilter = LinearFilter
-      tex.minFilter = LinearFilter
-      tex.unpackAlignment = 1
-      tex.needsUpdate = true
-      this.shelterTexture = tex
-      u.uShelterMap.value = tex
-    }
-    // the island's, even while a room is shown
-    u.uShelterOrigin.value = [this.island.world.originX, this.island.world.originZ]
-    u.uShelterSize.value = [map.sizeX, map.sizeZ]
-    u.uShelterOn.value = 1
-    // (the snow lies thinner there: what stands in it is looked at again)
-    this.snowLook.shelter = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
+    this.fields.changed('snowGone')
     this.snowGoneCount++
   }
 
   shelterChanged(): void {
-    if (this.shelterTexture) this.shelterTexture.needsUpdate = true
+    this.fields.changed('shelter')
     this.snowGoneCount++
   }
 
   wearChanged(): void {
-    if (this.wearTexture) this.wearTexture.needsUpdate = true
+    this.fields.changed('wear')
   }
 
   /** What worn ground looks like and where it can show: from the atlas (detail slots, block colours). */
@@ -235,11 +180,6 @@ export class GroundCover {
   }
 
   dispose(): void {
-    this.wearTexture?.dispose()
-    this.wearTexture = null
-    this.shelterTexture?.dispose()
-    this.shelterTexture = null
-    this.snowGoneTexture?.dispose()
-    this.snowGoneTexture = null
+    this.fields.dispose()
   }
 }

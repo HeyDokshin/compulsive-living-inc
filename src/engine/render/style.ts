@@ -66,8 +66,8 @@ const ROOTED = `
     rootAt = (instanceMatrix * vec4(root.x, 0.0, root.y, 1.0)).xz;
   #endif
   float stands = 1.0;
-  if (uWearOn > 0.5) {
-    float trail = textureLod(uWear, (rootAt - uWearOrigin) / uWearSize, 0.0).r + (vNoise(rootAt * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(rootAt * 4.7) - 0.5) * 0.24;
+  if (uFieldsOn.r > 0.5) {
+    float trail = groundFields(rootAt).r + (vNoise(rootAt * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(rootAt * 4.7) - 0.5) * 0.24;
     stands = 1.0 - smoothstep(0.34, 0.5, trail);
   }
   if (uWetness > 0.0) stands *= 1.0 - smoothstep(puddleLine(), puddleLine() + 0.07, puddleField(rootAt));
@@ -90,7 +90,7 @@ export function stylize<T extends Material>(uniforms: SceneUniforms, material: T
     prev.call(material, shader, renderer)
     if (material.userData.microBevel) addMicroBevel(shader)
     Object.assign(shader.uniforms, uniforms.style)
-    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, uniforms.snow, uniforms.wear)
+    if (hideUnderSnow || rooted) Object.assign(shader.uniforms, uniforms.snow, uniforms.fields)
     if (rooted) Object.assign(shader.uniforms, uniforms.puddle)
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',

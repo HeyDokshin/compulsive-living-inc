@@ -23,7 +23,7 @@ import { WIND_DELAY, WIND_GLSL } from './wind'
  */
 
 /** The ground's own uniforms; what it shares with the snow, the puddles, the water and the weather are the same objects as theirs. */
-export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'wear' | 'puddle' | 'waterLight' | 'weather'>) => ({
+export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fields' | 'puddle' | 'waterLight' | 'weather'>) => ({
   /** The materials, a layer per slot: color (about the average) and height; normals and openness, if on (see TerrainDetail). */
   uDetailAtlas: { value: null as DataArrayTexture | null },
   uDetailNormals: { value: null as DataArrayTexture | null },
@@ -60,15 +60,7 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'we
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: uniforms.snow.uSnowDepth,
   uSnowEdge: uniforms.snow.uSnowEdge,
-  uSnowGone: uniforms.snow.uSnowGone,
-  uShelterMap: uniforms.snow.uShelterMap,
-  uShelterOn: uniforms.snow.uShelterOn,
-  uShelterOrigin: uniforms.snow.uShelterOrigin,
-  uShelterSize: uniforms.snow.uShelterSize,
   uSnowShelter: uniforms.snow.uSnowShelter,
-  uSnowGoneOn: uniforms.snow.uSnowGoneOn,
-  uSnowGoneOrigin: uniforms.snow.uSnowGoneOrigin,
-  uSnowGoneSize: uniforms.snow.uSnowGoneSize,
   uSnowTrail: uniforms.snow.uSnowTrail,
   uSnowRimShadow: { value: 0.36 },
   /** How wide that shadow is (blocks). */
@@ -87,7 +79,7 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'we
   uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
-  ...uniforms.wear,
+  ...uniforms.fields,
   /** What worn ground turns into: colour (linear) and detail slot; which detail slots wear (1 per slot). */
   uWearColor: { value: [0.5, 0.35, 0.22] as [number, number, number] },
   uWearSlot: { value: -1 },
