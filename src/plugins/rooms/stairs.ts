@@ -24,6 +24,7 @@ export interface StairBuilders {
   /** What is under the steps. */
   body: MeshBuilder
   tread: MeshBuilder
+  support?: (x0: number, x1: number, z0: number, z1: number, y: number) => void
   /** Stringers, posts and panel frames. */
   trim: MeshBuilder
   rail: MeshBuilder
@@ -52,7 +53,7 @@ export function stepOf(cells: number, height: number, steps: number): { n: numbe
 }
 
 /** Boxes and sloped boards in the (s, y, w) of a line of stairs. */
-function frame(line: StairLine, floor: number) {
+function frame(line: StairLine, floor: number, stairs: StairBuilders) {
   const first = line.cells[0]!
   const { dir, wall } = line
   // where s = 0 and w = 0 meet: the corner of the first cell at its outer edge, by the wall
@@ -62,7 +63,10 @@ function frame(line: StairLine, floor: number) {
   const box = (b: MeshBuilder, s0: number, s1: number, y0: number, y1: number, w0: number, w1: number, shade?: Shade) => {
     const p = at(s0, y0, w0)
     const q = at(s1, y1, w1)
-    b.box([Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2])], [Math.max(p[0], q[0]), q[1], Math.max(p[2], q[2])], [], shade && ((y) => shade(y - floor)))
+    const lo: P3 = [Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2])]
+    const hi: P3 = [Math.max(p[0], q[0]), q[1], Math.max(p[2], q[2])]
+    b.box(lo, hi, [], shade && ((y) => shade(y - floor)))
+    if (b === stairs.tread) stairs.support?.(lo[0], hi[0], lo[2], hi[2], hi[1])
   }
   /** A flat face given round its edge either way; `n` in (s, y, w) says which side is seen. */
   const face = (b: MeshBuilder, pts: ReadonlyArray<readonly [number, number, number]>, n: P3, shade?: Shade) => {
@@ -97,7 +101,7 @@ function frame(line: StairLine, floor: number) {
  * is panelled down to the floor; otherwise the steps lie on two stringers with air below.
  */
 export function buildFlight(b: StairBuilders, line: StairLine, floor: number, height: number, closed: boolean, z: StairSizes): void {
-  const f = frame(line, floor)
+  const f = frame(line, floor, b)
   const L = line.cells.length
   const { n, run, rise } = stepOf(L, height, z.steps)
   const slope = rise / run
@@ -156,7 +160,7 @@ export function buildFlight(b: StairBuilders, line: StairLine, floor: number, he
 
 /** What is left of a flight when its wall is cut low for the camera. */
 export function buildCutFlight(b: StairBuilders, line: StairLine, floor: number, height: number, low: number, z: StairSizes): void {
-  const f = frame(line, floor)
+  const f = frame(line, floor, b)
   const L = line.cells.length
   const { n, run, rise } = stepOf(L, height, z.steps)
   let i = 0
@@ -178,7 +182,7 @@ export function buildWell(
   dark: number,
   z: StairSizes,
 ): void {
-  const f = frame(line, floor)
+  const f = frame(line, floor, b)
   const L = line.cells.length
   const run = 1 / z.steps
   const rise = slope / z.steps

@@ -2,7 +2,8 @@
  * Dynamic water flow plugin (A3):
  * Listens for block edits (`world:blockChanged`) and flows sea/river water into dug trenches
  * below sea level a few cells per tick so you can watch channels fill, and drains small sealed
- * puddles when you fill the entrance back in.
+ * puddles when you fill the entrance back in. An island just loaded is looked over once: pits open to
+ * water fill, and ponds that ran dry (before 0.82 any edit beside a small one drained it) are full again.
  */
 import { definePlugin, z } from '@sdk'
 import { WaterFlow, type WaterWorld } from './flow'
@@ -18,15 +19,18 @@ const Config = z.object({
 
 export default definePlugin({
   id: 'water',
-  version: '0.1.0',
+  version: '0.2.0',
   description: 'Вода затекает в выкопанные траншеи ниже уровня моря и уходит при засыпке',
-  dependsOn: ['terrain'],
+  dependsOn: ['terrain', 'tools'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const blocks = api.registry('blocks')
     const flow = new WaterFlow(cfg.maxDrainPocket)
+    const holes = api.services.get('tools:holes')
     let writing = false
+    /** The island has not been looked over since it was loaded. */
+    let unseen = false
 
     const worldView: WaterWorld = {
       get sizeX() {
@@ -42,10 +46,14 @@ export default definePlugin({
       set: (x, y, z, block) => api.world.setBlock(x, y, z, block),
       isAir: (b) => b === api.world.AIR,
       isLiquid: (b) => blocks.isTagged(b, '#core:liquid'),
+      isDug: (x, y, z) => holes.at(x, z)?.y === y,
     }
 
     api.events.on('world:generated', () => flow.clear())
-    api.events.on('session:started', () => flow.clear())
+    api.events.on('session:started', () => {
+      flow.clear()
+      unseen = true
+    })
     api.events.on('world:blockChanged', ({ x, y, z }) => {
       if (writing || api.interiors.current !== null) return
       flow.notify(x, y, z, api.world.sea, api.world.sizeX, api.world.sizeZ)
@@ -58,7 +66,16 @@ export default definePlugin({
       phase: 'update',
       run: ({ dt }) => {
         if (splashCooldown > 0) splashCooldown = Math.max(0, splashCooldown - dt)
-        if (!flow.pending || api.interiors.current !== null) return
+        if (api.interiors.current !== null) return
+        if (unseen) {
+          // all at once and without a splash: it is how the island is, not something happening
+          unseen = false
+          flow.survey(worldView)
+          writing = true
+          flow.step(worldView, cfg.waterBlock, api.world.AIR, Infinity)
+          writing = false
+        }
+        if (!flow.pending) return
         writing = true
         const changes = flow.step(worldView, cfg.waterBlock, api.world.AIR, cfg.cellsPerTick)
         writing = false

@@ -87,6 +87,13 @@ const AROUND = [
   [0, 1],
   [0, -1],
 ] as const
+/** Cells that touch one only by a corner: water comes in there as well. */
+const CORNERS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const
 
 /**
  * Heights of the island as generated: terraforming stays within a few blocks of them. Outside the
@@ -262,16 +269,17 @@ export default definePlugin({
       s.thing = ctx.entities.length > 0 || !!api.world.blockerAt(x, z) || (!s.hole && api.hooks.run('movement:blocked', false, { x, y: y + 1, z }))
       s.level = true
       s.holeBy = s.waterBy = 0
+      const waterAt = (nx: number, nz: number) => {
+        for (let wy = s.stand + 1; wy >= s.stand - api.world.tier; wy--) if (wet(nx, wy, nz)) return wy + 1
+        return 0
+      }
       for (const [dx, dz] of AROUND) {
         const hole = holes.at(x + dx, z + dz)
         if (hole) s.holeBy = Math.max(s.holeBy, hole.y + 1)
         else if (!api.world.isSolid(x + dx, y, z + dz)) s.level = false
-        for (let wy = s.stand + 1; wy >= s.stand - api.world.tier; wy--)
-          if (wet(x + dx, wy, z + dz)) {
-            s.waterBy = Math.max(s.waterBy, wy + 1)
-            break
-          }
+        s.waterBy = Math.max(s.waterBy, waterAt(x + dx, z + dz))
       }
+      for (const [dx, dz] of CORNERS) s.waterBy = Math.max(s.waterBy, waterAt(x + dx, z + dz))
       // the top level only holds things put on top; the ground level is where the sea is
       const limits = { maxUp: cfg.maxUp, maxDown: cfg.maxDown, maxHeight: api.world.topY, minHeight: api.world.ground - 1, tier: api.world.tier }
       return shovelJob(m, s, limits)

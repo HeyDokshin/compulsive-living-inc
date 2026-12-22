@@ -39,6 +39,9 @@ uniform float mistMost;
 uniform float mistMute;
 uniform float mistLight;
 uniform float mistLayers;
+uniform float mistPools;
+uniform sampler2D mistPool;
+uniform vec4 mistPoolAt;
 uniform float mistScale;
 uniform vec2 mistDrift;
 uniform float focusY;
@@ -55,13 +58,19 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float d = -getViewZ(depth) - focusZ - start;
   float k = amount * (1.0 - exp(-max(d, 0.0) / range));
   vec3 col = mix(inputColor.rgb, hazeColor, k);
-  if (mist > 0.0) {
+  if (mist > 0.0 || mistPools > 0.0) {
     vec4 at = toWorld * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     at.xyz /= at.w;
     // banks of it drift by, long across the wind: thicker here, the ground showing there
     vec2 p = (at.xz - mistDrift) * mistScale;
     float bank = mNoise(p * vec2(0.6, 1.0)) * 0.65 + mNoise(p * vec2(1.7, 2.6) + 5.3) * 0.35;
-    float m = mistAt(at.y - focusY, -getViewZ(depth) - focusZ, mist, mistLook, mistMost);
+    float m = mist > 0.0 ? mistAt(at.y - focusY, -getViewZ(depth) - focusZ, mist, mistLook, mistMost) : 0.0;
+    // where it pools of a still night (hollows, water, woods): low, and near as well as far
+    if (mistPools > 0.0) {
+      vec2 puv = (at.xz - mistPoolAt.xy) / mistPoolAt.zw;
+      float pool = puv == clamp(puv, 0.0, 1.0) ? texture2D(mistPool, puv).r : 0.0;
+      m = max(m, mistPools * pool * mistMost * exp(-max(0.0, at.y - focusY - mistLook.x) / mistLook.y));
+    }
     m *= 1.0 - mistLayers * (1.0 - smoothstep(0.25, 0.75, bank));
     // what is seen through it loses its colour before it is hidden
     col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), m * mistMute);
@@ -117,6 +126,9 @@ export class HazeEffect extends Effect {
         ['mistLayers', new Uniform(0.5)],
         ['mistScale', new Uniform(0.15)],
         ['mistDrift', new Uniform(new Vector2())],
+        ['mistPools', new Uniform(0)],
+        ['mistPool', new Uniform(null)],
+        ['mistPoolAt', new Uniform(new Vector4(0, 0, 1, 1))],
         ['focusY', new Uniform(0)],
         ['toWorld', new Uniform(new Matrix4())],
       ]),
@@ -201,6 +213,13 @@ export class HazeEffect extends Effect {
     this.uniforms.get('mistMost')!.value = look.most
   }
 
+  /** Mist pooling where `map` says (a texture over the island at `at`: origin x, z and size x, z, blocks), `amount` (0…1) of it; none indoors. */
+  setPools(map: Texture | null, amount: number, at: Vector4, on: boolean): void {
+    this.uniforms.get('mistPools')!.value = on && map ? amount : 0
+    this.uniforms.get('mistPool')!.value = map
+    ;(this.uniforms.get('mistPoolAt')!.value as Vector4).copy(at)
+  }
+
   /** The mist's air: how it mutes colours, how light it is (× the horizon), how uneven and how broad its banks are, how far they drifted. */
   setMistAir(mute: number, light: number, layers: number, scale: number, drift: number): void {
     this.uniforms.get('mistMute')!.value = mute
@@ -216,7 +235,7 @@ export class HazeEffect extends Effect {
     this.uniforms.get('focusY')!.value = y
     this.air?.clip.set(camera.near, camera.far)
     if (this.sun) this.uniforms.get('volumeEye')!.value.setFromMatrixPosition(camera.matrixWorld)
-    if (this.sun || this.uniforms.get('mist')!.value > 0)
+    if (this.sun || this.uniforms.get('mist')!.value > 0 || this.uniforms.get('mistPools')!.value > 0)
       (this.uniforms.get('toWorld')!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
   }
 }

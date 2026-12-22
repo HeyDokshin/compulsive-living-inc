@@ -9,6 +9,7 @@
 import { definePlugin, z, type PluginApi, type WaterObstacle } from '@sdk'
 import { placeBoulders, type Ground, type RockSite } from './place'
 import { RockClearance } from './clearance'
+import { dampness, mossOn } from './moss'
 import { rockShape } from './rockShape'
 import { waterlineObstacle } from './waterline'
 import { STONE_COLOR, STONE_NOISE, STONE_RELIEF } from './stone'
@@ -55,7 +56,12 @@ const Config = z.object({
   dark: z.string().default('#5f6266').meta({ color: true }),
   light: z.string().default('#b0b2b1').meta({ color: true }),
   moss: z.string().default('#93a865').meta({ color: true }),
-  mossAmount: z.number().min(0).max(1).default(0.35).meta({ label: 'moss', step: 0.05 }),
+  /** Moss: at most this much of the moss colour, the share a dry rock keeps, how much the midday sun on a side keeps
+   * it off, and how far from water (blocks) a rock is still damp. */
+  mossAmount: z.number().min(0).max(1).default(0.55).meta({ label: 'moss', step: 0.05 }),
+  mossDry: z.number().min(0).max(1).default(0.3).meta({ label: 'moss on dry rock', step: 0.05 }),
+  mossLit: z.number().min(0).max(1).default(0.85).meta({ label: 'sun keeps moss off', step: 0.05 }),
+  mossReach: z.number().min(0).max(12).default(4).meta({ label: 'damp near water (blocks)', step: 0.5 }),
   toneJitter: z.number().min(0).max(0.5).default(0.12).meta({ label: 'tone jitter', step: 0.01 }),
   /** Top blocks that make a beach. */
   beachBlocks: z.string().default('#core:beach'),
@@ -279,7 +285,6 @@ class BouldersView {
     const T = this.T
     const dark = new T.Color(this.cfg.dark)
     const light = new T.Color(this.cfg.light)
-    const moss = new T.Color(this.cfg.moss)
     const c = new T.Color()
     this.geometries = []
     // each shape twice: as it is, then simpler (for small rocks)
@@ -288,13 +293,11 @@ class BouldersView {
       const detail = i < this.cfg.shapes ? this.cfg.detail : Math.max(1, this.cfg.detail - 1)
       const m = rockShape(s, { detail, lumps: this.cfg.lumps, chips: this.cfg.chips, squat: this.cfg.squat })
       const color = new Float32Array(m.shade.length * 3)
+      // where moss would grow in patches (how much depends on where the rock stands and which way a face looks: build)
+      const patches = new Float32Array(m.shade.length)
       for (let v = 0; v < m.shade.length; v++) {
         c.copy(dark).lerp(light, m.shade[v]!)
-        // moss on the tops, in patches
-        const up = m.normal[v * 3 + 1]!
-        const patchy = Math.sin(m.position[v * 3]! * 9.1 + s) * Math.sin(m.position[v * 3 + 2]! * 7.3 - s) * 0.5 + 0.5
-        const k = Math.max(0, (up - 0.55) / 0.45) * patchy * this.cfg.mossAmount
-        c.lerp(moss, k)
+        patches[v] = Math.sin(m.position[v * 3]! * 9.1 + s) * Math.sin(m.position[v * 3 + 2]! * 7.3 - s) * 0.5 + 0.5
         color[v * 3] = c.r
         color[v * 3 + 1] = c.g
         color[v * 3 + 2] = c.b
@@ -303,6 +306,7 @@ class BouldersView {
       g.setAttribute('position', new T.BufferAttribute(m.position, 3))
       g.setAttribute('normal', new T.BufferAttribute(m.normal, 3))
       g.setAttribute('color', new T.BufferAttribute(color, 3))
+      g.setAttribute('moss', new T.BufferAttribute(patches, 1))
       g.setIndex(new T.BufferAttribute(m.index, 1))
       this.geometries.push(g)
     }
@@ -333,6 +337,11 @@ class BouldersView {
       else pieces.set(key, [r])
     }
     const v = new T.Vector3()
+    const moss = new T.Color(this.cfg.moss)
+    const stone = new T.Color()
+    const noon = this.api.render.weather.noon
+    const rules = { amount: this.cfg.mossAmount, dry: this.cfg.mossDry, lit: this.cfg.mossLit, reach: this.cfg.mossReach }
+    const waterAt = (x: number, z: number) => (x < 0 || z < 0 || x >= ground.sizeX || z >= ground.sizeZ ? 0 : (ground.water[x + z * ground.sizeX] ?? 0))
     for (const mine of pieces.values()) {
       let nv = 0
       let ni = 0
@@ -355,6 +364,8 @@ class BouldersView {
         const gp = g.getAttribute('position')
         const gn = g.getAttribute('normal')
         const gc = g.getAttribute('color')
+        const gm = g.getAttribute('moss')
+        const damp = dampness(r.x, r.z, waterAt, rules.reach)
         const water = ground.water[Math.floor(r.x) + Math.floor(r.z) * ground.sizeX] ?? 0
         const ry = water > 0 ? r.y : r.y + this.api.render.ground.lift(r.x, r.z) - this.api.render.ground.snowDepth(r.x, r.z)
         q.setFromEuler(e.set(r.tiltX, r.rotY, r.tiltZ))
@@ -372,9 +383,11 @@ class BouldersView {
           high = Math.max(high, v.y)
           above[at + i] = water > 0 ? v.y - water + WATER_SINK : DRY
           v.fromBufferAttribute(gn, i).applyQuaternion(q).toArray(normal, o)
-          color[o] = gc.getX(i) * k
-          color[o + 1] = gc.getY(i) * k
-          color[o + 2] = gc.getZ(i) * k
+          // moss by where the face looks and how damp the rock's place is
+          stone.setRGB(gc.getX(i) * k, gc.getY(i) * k, gc.getZ(i) * k).lerp(moss, mossOn(v.x, v.y, v.z, noon, damp, gm.getX(i), rules))
+          color[o] = stone.r
+          color[o + 1] = stone.g
+          color[o + 2] = stone.b
         }
         for (let i = 0; i < g.index!.count; i++) index[ai++] = g.index!.getX(i) + at
         const radius = Math.sqrt(radiusSq)

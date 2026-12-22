@@ -15,6 +15,9 @@ uniform float uSwayAmp;
 uniform float uGrow;
 uniform float uRise;
 uniform vec4 uPush[${PUSHERS}];
+uniform sampler2D uTrace;
+/** The trace's least corner (x, z) and side, in blocks. */
+uniform vec3 uTraceAt;
 `
 
 export const VERTEX_BODY = `
@@ -55,6 +58,13 @@ export const VERTEX_BODY = `
     float k = (1.0 - smoothstep(pu.z * 0.25, pu.z, dist)) * pu.w;
     off.xz += (dist > 1e-3 ? d / dist : vec2(0.0)) * k * 0.22 * bend;
     press = max(press, k);
+  }
+  // where walkers went the grass still lies, standing back up over a few seconds
+  vec2 tuv = (base.xz - uTraceAt.xy) / uTraceAt.z;
+  if (all(greaterThan(tuv, vec2(0.0))) && all(lessThan(tuv, vec2(1.0)))) {
+    vec4 tr = texture2D(uTrace, tuv);
+    off.xz += (tr.rg * 2.0 - 1.0) * tr.b * 0.22 * bend;
+    press = max(press, tr.b);
   }
   transformed.y *= 1.0 - 0.55 * press * bend;
   // into the instance's own frame (it is only turned and scaled evenly)

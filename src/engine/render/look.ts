@@ -108,6 +108,7 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
   lin(wa.shallow, uniforms.terrain.uWaterShallow.value)
   lin(wa.deep, uniforms.terrain.uWaterDeep.value)
   lin(wa.foamColor, uniforms.water.uFoamColor.value)
+  uniforms.water.uRefractionStrength.value = wa.refractionStrength
   uniforms.water.uClarity.value = wa.clarity
   uniforms.water.uShallowAlpha.value = wa.shallowAlpha
   uniforms.water.uDeepAlpha.value = wa.deepAlpha
@@ -149,6 +150,7 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   uniforms.weather.uWetSpecularAA.value = render.wetSpecularAA
   microWidth.value = render.models.microBevel
   library.microBevel = microWidth.value > 0
+  library.surfaceDetail = render.models.surfaceDetail
   Object.assign(library.build, render.models)
   return lookKey
 }
