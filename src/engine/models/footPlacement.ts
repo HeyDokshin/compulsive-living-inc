@@ -14,6 +14,8 @@ const LOCK_TIME = 0.045
 const RELEASE_TIME = 0.09
 const PELVIS_TIME = 0.09
 const MAX_SLOPE = 0.65
+/** A foot holds its ground only while the body turns less than this over it (radians). */
+const MAX_TWIST = 0.6
 const WORLD_UP = new Vector3(0, 1, 0)
 
 function chain(foot: Object3D, body: Object3D, sole: number) {
@@ -33,6 +35,7 @@ function chain(foot: Object3D, body: Object3D, sole: number) {
     target: new Vector3(),
     rotation: new Quaternion(),
     anchorRotation: new Quaternion(),
+    anchorYaw: 0,
     thighPose: new Quaternion(),
     shinPose: new Quaternion(),
     footPose: new Quaternion(),
@@ -123,11 +126,14 @@ export class FootPlacement {
       if (leg.planted) {
         const held = ground(leg.anchor.x, leg.anchor.z, this.root.y, reach)
         const drift = Math.hypot(leg.anchor.x - ankle.x, leg.anchor.z - ankle.z)
-        if (held === undefined || Math.abs(held + sole - leg.anchor.y) > length * 0.18 || lift > length * 0.28 || drift > length * 0.55) leg.planted = false
+        const twist = Math.abs(Math.atan2(Math.sin(yaw - leg.anchorYaw), Math.cos(yaw - leg.anchorYaw)))
+        if (twist > MAX_TWIST || held === undefined || Math.abs(held + sole - leg.anchor.y) > length * 0.18 || lift > length * 0.28 || drift > length * 0.55)
+          leg.planted = false
         else leg.anchor.y = held + sole
       } else if (floor !== undefined && lift < length * 0.14 && floor + sole - ankle.y < length * 0.45 && leg.weight === 0) {
         leg.anchor.set(ankle.x, floor + sole, ankle.z)
         leg.anchorRotation.copy(leg.rotation)
+        leg.anchorYaw = yaw
         leg.planted = true
       }
       leg.weight = approach(leg.weight, leg.planted ? 1 : 0, dt / (leg.planted ? LOCK_TIME : RELEASE_TIME))

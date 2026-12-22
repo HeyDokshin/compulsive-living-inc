@@ -1,4 +1,4 @@
-import { Bone, Group, Vector3 } from 'three'
+import { Bone, Group, Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { FootPlacement } from '../../../src/engine/models/footPlacement'
 import { FootSurfaces } from '../../../src/engine/render/FootGround'
@@ -65,6 +65,22 @@ describe('skinned foot placement', () => {
     const loosePose = legs[0]!.foot.getWorldPosition(new Vector3())
     ik.update(0.1, () => 0.2, 0, 0)
     expect(legs[0]!.foot.getWorldPosition(new Vector3()).distanceTo(loosePose)).toBeCloseTo(0)
+  })
+
+  it.each([Math.PI / 2, -Math.PI / 2, Math.PI])('lets a planted foot go when the body turns by %s where it stands', (yaw) => {
+    const { actor, legs, ik } = biped(1)
+    const flat = () => 0
+    const facing = new Quaternion()
+    const heading = new Quaternion()
+    const step = () => {
+      ik.restore()
+      ik.update(1 / 60, flat, 1, actor.rotation.y)
+    }
+    for (let i = 0; i < 30; i++) step()
+    actor.rotation.y = yaw
+    for (let i = 0; i < 60; i++) step()
+    actor.getWorldQuaternion(heading)
+    for (const leg of legs) expect(leg.foot.getWorldQuaternion(facing).angleTo(heading)).toBeLessThan(0.05)
   })
 
   it('follows the grade for the body lean and lets an animated foot swing', () => {

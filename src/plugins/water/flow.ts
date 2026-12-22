@@ -3,7 +3,8 @@
  *
  * When a player digs a trench below sea level next to water, water floods into the trench
  * cell-by-cell (`maxPerTick` per tick) so you can watch it fill. When a trench is sealed off
- * from the ocean/river, small isolated puddles drain back out cleanly.
+ * from the ocean/river, small isolated puddles drain back out cleanly. Water the island was made
+ * with (whatever was not dug) is a source: it never drains, and comes back where it was lost.
  */
 
 export interface WaterWorld {
@@ -15,6 +16,8 @@ export interface WaterWorld {
   set(x: number, y: number, z: number, block: string): boolean
   isAir(block: string): boolean
   isLiquid(block: string): boolean
+  /** Was the ground of this cell dug out? Land is never made dry below the sea: any other open cell there was water. */
+  isDug(x: number, y: number, z: number): boolean
 }
 
 export interface FlowChange {
@@ -24,11 +27,16 @@ export interface FlowChange {
   kind: 'fill' | 'drain'
 }
 
-const DIRS4: ReadonlyArray<readonly [number, number]> = [
+/** Water passes at corners too: the land's outline is drawn open between two cells that touch there (`contour.ts`). */
+const AROUND: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [-1, 0],
   [0, 1],
   [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
 ]
 
 /** Pack (x, y, z) into a numeric key (safe for islands up to 4096×64×4096). */
@@ -60,9 +68,16 @@ export class WaterFlow {
   /** Enqueue a changed cell and its immediate neighbors for flood/drain checks. */
   notify(x: number, y: number, z: number, sea: number, sizeX: number, sizeZ: number): void {
     this.push(x, y, z, sea, sizeX, sizeZ)
-    for (const [dx, dz] of DIRS4) this.push(x + dx, y, z + dz, sea, sizeX, sizeZ)
+    for (const [dx, dz] of AROUND) this.push(x + dx, y, z + dz, sea, sizeX, sizeZ)
     this.push(x, y - 1, z, sea, sizeX, sizeZ)
     this.push(x, y + 1, z, sea, sizeX, sizeZ)
+  }
+
+  /** Look a whole island over (one just loaded): every open cell below the sea is checked with the next steps. */
+  survey(world: WaterWorld): void {
+    for (let z = 0; z < world.sizeZ; z++)
+      for (let x = 0; x < world.sizeX; x++)
+        for (let y = world.sea - 1; y >= 1 && world.isAir(world.get(x, y, z)); y--) this.push(x, y, z, world.sea, world.sizeX, world.sizeZ)
   }
 
   private push(x: number, y: number, z: number, sea: number, sizeX: number, sizeZ: number): void {
@@ -87,16 +102,16 @@ export class WaterFlow {
       const cur = world.get(c.x, c.y, c.z)
 
       if (world.isAir(cur)) {
-        if (this.hasWaterSource(world, c.x, c.y, c.z)) {
+        if (!world.isDug(c.x, c.y, c.z) || this.hasWaterSource(world, c.x, c.y, c.z)) {
           if (world.set(c.x, c.y, c.z, waterBlock)) {
             changes.push({ x: c.x, y: c.y, z: c.z, kind: 'fill' })
             budget--
-            for (const [dx, dz] of DIRS4) this.push(c.x + dx, c.y, c.z + dz, world.sea, world.sizeX, world.sizeZ)
+            for (const [dx, dz] of AROUND) this.push(c.x + dx, c.y, c.z + dz, world.sea, world.sizeX, world.sizeZ)
             this.push(c.x, c.y - 1, c.z, world.sea, world.sizeX, world.sizeZ)
           }
         }
       } else if (world.isLiquid(cur)) {
-        // Check if this water cell belongs to a tiny sealed-off puddle (not connected to ocean border or a large body)
+        // Check if this water cell belongs to a tiny sealed-off puddle (all of it dug: no sea, river or pond in it)
         const pocket = this.findSealedPocket(world, c.x, c.y, c.z)
         if (pocket) {
           for (const p of pocket) {
@@ -119,7 +134,7 @@ export class WaterFlow {
     // Ocean border below sea level always acts as an infinite water source
     if (x === 0 || z === 0 || x === world.sizeX - 1 || z === world.sizeZ - 1) return true
     if (y + 1 < world.sea && world.isLiquid(world.get(x, y + 1, z))) return true
-    for (const [dx, dz] of DIRS4) {
+    for (const [dx, dz] of AROUND) {
       const nx = x + dx
       const nz = z + dz
       if (nx < 0 || nz < 0 || nx >= world.sizeX || nz >= world.sizeZ) return true
@@ -130,8 +145,8 @@ export class WaterFlow {
 
   /**
    * Flood-fill up to `maxDrainPocket + 1` connected liquid cells at `y` (or connected vertically).
-   * If the component touches the world border, has a waterfall feeding from `y >= sea`, or exceeds
-   * `maxDrainPocket` cells (an ocean, river, or natural pond), return null (do NOT drain).
+   * If the component has a cell nobody dug (the sea, a river, a pond), touches the world border, has a
+   * waterfall feeding from `y >= sea`, or exceeds `maxDrainPocket` cells, return null (do NOT drain).
    */
   private findSealedPocket(world: WaterWorld, sx: number, sy: number, sz: number): Array<{ x: number; y: number; z: number }> | null {
     const visited = new Set<string>([cellKey(sx, sy, sz)])
@@ -140,11 +155,12 @@ export class WaterFlow {
     while (head < cells.length) {
       if (cells.length > this.maxDrainPocket) return null
       const cur = cells[head++]!
+      if (!world.isDug(cur.x, cur.y, cur.z)) return null
       // Touching the island edge means connected to the ocean
       if (cur.x === 0 || cur.z === 0 || cur.x === world.sizeX - 1 || cur.z === world.sizeZ - 1) return null
       // Water coming from above sea level (a highland river/waterfall) is a natural source
       if (world.isLiquid(world.get(cur.x, cur.y + 1, cur.z)) && cur.y + 1 >= world.sea) return null
-      for (const [dx, dz] of DIRS4) {
+      for (const [dx, dz] of AROUND) {
         const nx = cur.x + dx
         const nz = cur.z + dz
         if (nx < 0 || nz < 0 || nx >= world.sizeX || nz >= world.sizeZ) return null

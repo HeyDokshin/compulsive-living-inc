@@ -156,6 +156,13 @@ describe('the shovel', () => {
     expect(i.grid).toEqual(before)
   })
 
+  it('digs no hole that touches water by a corner: the water would come in there', () => {
+    i.grid.set(`1,${GROUND},4`, 'core:water')
+    expect(i.dig(2, 5)).toBe('landscaping:shovel_refuse')
+    expect(i.said).toEqual(['Здесь вода.'])
+    expect(i.dig(3, 5)).toBe('landscaping:hole')
+  })
+
   it('comes back from a save', () => {
     i.dig(4, 4)
     const blocks = new Map(i.grid)

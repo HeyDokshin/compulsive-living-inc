@@ -12,6 +12,7 @@ import { landMaterials } from './landMaterials'
 import { LandOut } from './landOut'
 import { BANK_OUT, PIT_DEPTH, PIT_SHORT, ROWS, SHORE_OUT, SHORE_WIDTH, type LandInput } from './landParams'
 import { landShore } from './landShore'
+import { landSide } from './landSide'
 import { landWaterMesher } from './landWater'
 import { swellAt } from './swell'
 
@@ -74,7 +75,8 @@ export function meshLand(input: LandInput): MeshOutput {
   const { pair, material } = landMaterials(grid, input)
   const colorOf = (arr: Float32Array | undefined, b: number, c: number) => (arr && b * 3 + c < arr.length ? arr[b * 3 + c]! : 0.8)
 
-  const { soft, softAt, wet, wetAt } = landShore(grid, input, y0, y1)
+  const side = landSide(grid, input)
+  const { soft, softAt, wet, wetAt } = landShore(grid, side, input, y0, y1)
 
   const hills = input.hills
   const hillSample: HillSample = { h: 0, gx: 0, gz: 0 }
@@ -271,7 +273,7 @@ export function meshLand(input: LandInput): MeshOutput {
     at0.nz = fz / l
   }
 
-  const meshWater = landWaterMesher({ grid, input, water, k, NX, NZ, coord, measure, soft, softAt })
+  const meshWater = landWaterMesher({ grid, side, input, water, k, NX, NZ, coord, measure, soft, softAt })
   readMasks(y0, masks)
   for (let y = y0; y <= y1; y++) {
     const anyUp = readMasks(y + 1, above)
