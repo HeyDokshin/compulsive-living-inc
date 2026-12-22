@@ -1,0 +1,102 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { closeSeams, openEdges, type Skin } from '../../tools/models/seams.mjs'
+import { readSkin, writeSkin } from '../../tools/models/skin_glb.mjs'
+
+/** A flat strip of two halves with a seam along x = 0, whose sides have different corners (a tear, `gap` wide). */
+function torn(gap: number): Skin {
+  const left = [
+    [-1, 0],
+    [0, 0],
+    [-gap, 0.4],
+    [0, 1],
+    [-1, 1],
+  ]
+  const right = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+    [gap, 0.7],
+  ]
+  const at = [...left, ...right]
+  return {
+    position: at.flatMap(([x, y]) => [x!, y!, 0]),
+    normal: at.flatMap(() => [0, 0, 1]),
+    // the halves lie apart in the picture
+    uv: at.flatMap(([x, y], i) => (i < 5 ? [0.4 + x! * 0.4, y!] : [0.6 + x! * 0.4, y!])),
+    joints: at.flatMap((_, i) => [i < 5 ? 1 : 2, 0, 0, 0]),
+    weights: at.flatMap(() => [1, 0, 0, 0]),
+    index: [0, 1, 2, 0, 2, 4, 2, 3, 4, 5, 6, 9, 6, 7, 9, 7, 8, 9],
+  }
+}
+
+describe('closing torn seams', () => {
+  it('joins the sides of a tear and leaves the outline of the thing open', () => {
+    const skin = torn(0.004)
+    const { before, after } = closeSeams(skin)
+    expect(before).toBe(10)
+    // the strip's own rim: two sides along x on each half's bottom and top, one at each end
+    expect(after).toBe(6)
+  })
+
+  it('keeps the corners it has, and gives a new one the bones of the corner it meets', () => {
+    const was = torn(0.004)
+    const skin = torn(0.004)
+    closeSeams(skin)
+    for (const part of ['position', 'normal', 'uv', 'joints', 'weights'] as const) expect(skin[part].slice(0, was[part].length)).toEqual(was[part])
+    const { place } = openEdges(skin)
+    expect(place.length).toBeGreaterThan(10)
+    for (let i = 10; i < place.length; i++) {
+      const met = place.indexOf(place[i]!)
+      expect(met).toBeLessThan(10)
+      expect(skin.joints.slice(i * 4, i * 4 + 4)).toEqual(skin.joints.slice(met * 4, met * 4 + 4))
+      // its own side's part of the picture, not the other's
+      expect(skin.uv[i * 2]! < 0.5).toBe(skin.uv[met * 2]! > 0.5)
+    }
+  })
+
+  it('does not reach over a real gap', () => {
+    const skin = torn(0.2)
+    const corners = skin.position.length
+    expect(closeSeams(skin)).toMatchObject({ before: 10, after: 10 })
+    expect(skin.position).toHaveLength(corners)
+  })
+})
+
+const characters = readdirSync('content', { recursive: true, encoding: 'utf8' })
+  .filter((f) => f.endsWith('_light.glb'))
+  .flatMap((f) => [f, f.replace('_light', '')])
+  .filter((f) => existsSync(join('content', f)))
+
+/** Most of a character's sides that may be torn (percent). Kolyuchka's dense quills never close fully; the body does. */
+const TORN = 0.6
+const OPEN: Record<string, number> = { 'villagers/models/kolyuchka.glb': 2.5, 'villagers/models/kolyuchka_light.glb': 4.5 }
+
+describe("the characters' files", () => {
+  it.each(characters)('%s has no holes along the seams (tools/models/close_seams.mjs)', (file) => {
+    const { open, total } = openEdges(readSkin(readFileSync(join('content', file))))
+    expect((open.length / total) * 100).toBeLessThanOrEqual(OPEN[file] ?? TORN)
+  })
+
+  it('are written back with the same mesh, skeleton and pictures', () => {
+    const file = readFileSync('content/onboarding/models/kapa_light.glb')
+    const again = writeSkin(file, readSkin(file))
+    const json = (b: Buffer) => JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)))
+    expect(json(again).nodes).toEqual(json(file).nodes)
+    expect(json(again).skins).toEqual(json(file).skins)
+    const own = (b: Buffer) => {
+      const j = json(b)
+      const bin = b.subarray(28 + b.readUInt32LE(12))
+      const views = [...j.images.map((i: { bufferView: number }) => i.bufferView), j.accessors[j.skins[0].inverseBindMatrices].bufferView]
+      return views.map((v: number) => bin.subarray(j.bufferViews[v].byteOffset, j.bufferViews[v].byteOffset + j.bufferViews[v].byteLength).toString('base64'))
+    }
+    expect(own(again)).toEqual(own(file))
+    const corners = (b: Buffer) => {
+      const s = readSkin(b)
+      return s.index.map((i) => [s.position.slice(i * 3, i * 3 + 3), s.uv.slice(i * 2, i * 2 + 2), s.weights.slice(i * 4, i * 4 + 4)].join()).sort()
+    }
+    expect(corners(again)).toEqual(corners(file))
+  })
+})
