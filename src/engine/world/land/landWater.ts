@@ -3,11 +3,13 @@ import { LIQUID_INSET } from '../mesher/mesher'
 import type { Edge } from './contour'
 import type { LandGrid } from './landGrid'
 import type { LandOut } from './landOut'
+import type { landSide } from './landSide'
 import { FILM, MAX_DEPTH, ROWS, RUN_UP, SHORE_WIDTH, type LandInput } from './landParams'
 import { swellAt } from './swell'
 
 interface Deps {
   grid: LandGrid
+  side: ReturnType<typeof landSide>
   input: LandInput
   water: LandOut
   /** Fine samples per block, and how many there are across the chunk. */
@@ -23,9 +25,10 @@ interface Deps {
 }
 
 /** Once per chunk: the function that draws the water of layer `y`, given the land's masks of that layer. */
-export function landWaterMesher({ grid, input, water, k, NX, NZ, coord, measure, soft, softAt }: Deps) {
+export function landWaterMesher({ grid, side, input, water, k, NX, NZ, coord, measure, soft, softAt }: Deps) {
   const { sx, sz, pad, land: p } = input
   const { solid, liquid } = grid
+  const { hasOpen, sideAt } = side
   const ox = input.origin?.[0] ?? 0
   const oz = input.origin?.[1] ?? 0
   const swell = p.swell ?? 0
@@ -53,6 +56,7 @@ export function landWaterMesher({ grid, input, water, k, NX, NZ, coord, measure,
     let any = false
     for (let z = -1; z <= sz && !any; z++) for (let x = -1; x <= sx; x++) if (surface(x, z)) ((any = true), (x = sx + 1))
     if (!any) return
+    const dry = hasOpen(y)
     const ids = new Int32Array(NX * NZ).fill(-1)
     const landAt = (x: number, z: number) => (solid(x, y, z) ? 1 : 0)
     const depthAt = (x: number, z: number) => {
@@ -89,12 +93,19 @@ export function landWaterMesher({ grid, input, water, k, NX, NZ, coord, measure,
         const x = Math.floor(mx)
         const z = Math.floor(mz)
         let ok = surface(x, z)
-        if (!ok && solid(x, y, z))
+        if (!ok && solid(x, y, z)) {
           // under the land's edge, as far as its outline may draw back
           for (let dz = -1; dz <= 1 && !ok; dz++)
             for (let dx = -1; dx <= 1; dx++)
               if (surface(x + dx, z + dz) && Math.hypot(Math.max(x + dx - mx, 0, mx - x - dx - 1), Math.max(z + dz - mz, 0, mz - z - dz - 1)) < RUN_UP)
                 ok = true
+          // not past the middle of a wall with a dry pit behind it: its far edge bends down below the water's level
+          if (ok && dry) {
+            // (the land there is drawn off its cells by as much as `soft`)
+            softAt(mx, mz)
+            ok = sideAt(y, mx - soft.dx, mz - soft.dz) >= 0.5
+          }
+        }
         if (!ok) continue
         const a = point(cx, cz)
         const b = point(cx + 1, cz)

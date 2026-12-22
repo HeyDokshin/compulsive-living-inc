@@ -292,6 +292,54 @@ describe('water depth and wet shores', () => {
   })
 })
 
+describe('a wall between water and a dry pit', () => {
+  // sea from x 9 on, a wall one block thick (x 8), a dry pit behind it (x 4…7), all one block deep
+  const wall = (x: number, y: number, z: number) => {
+    if (y <= 2) return SAND
+    if (y > 3) return 0
+    if (x >= 9) return WATER
+    return x >= 4 && x < 8 && z >= 3 && z < 13 ? 0 : SAND
+  }
+  for (const shoreWarp of [0, 0.24]) {
+    const m = meshLand(chunk(0, wall, { ...land0, shoreWarp }))
+
+    it(`keeps the water on its own side (shore wander ${shoreWarp})`, () => {
+      const w = m.transparent.position
+      let west = Infinity
+      for (let v = 0; v < w.length / 3; v++) if (w[v * 3 + 2]! > 4 && w[v * 3 + 2]! < 12) west = Math.min(west, w[v * 3]!)
+      // under the wall, but not past its middle: the edge over the pit bends down below the water's level
+      expect(west).toBeGreaterThan(8.35)
+      expect(west).toBeLessThan(8.9)
+    })
+
+    it(`leaves the pit dry and the shore wet (shore wander ${shoreWarp})`, () => {
+      const g = m.opaque
+      let floor = 0
+      let face = 0
+      let bed = 0
+      for (let v = 0; v < g.position.length / 3; v++) {
+        const [x, y, z] = [g.position[v * 3]!, g.position[v * 3 + 1]!, g.position[v * 3 + 2]!]
+        if (z < 4 || z > 12) continue
+        if (x > 4.5 && x < 7.9 && y < 3.6) {
+          floor++
+          expect(g.wetness![v * 2]!).toBeLessThan(0)
+          expect(g.wetness![v * 2 + 1]!).toBeLessThan(0.15)
+        }
+        // the wall itself, seen from the pit: the water behind it neither tints it nor cuts the snow on it
+        if (x > 7.6 && x < 8.25 && y < 3.85) {
+          face++
+          expect(g.wetness![v * 2]!).toBeLessThan(0)
+          expect(g.wetness![v * 2 + 1]!).toBeLessThan(0.15)
+        }
+        if (x > 9.5 && y < 3.2) bed = Math.max(bed, g.wetness![v * 2]!)
+      }
+      expect(floor).toBeGreaterThan(20)
+      expect(face).toBeGreaterThan(20)
+      expect(bed).toBeGreaterThan(0.5)
+    })
+  }
+})
+
 describe('terraces', () => {
   // a straight step two blocks high along x = 8 (world), into chunk 1 along z = 8 in the second
   const step = (x: number, y: number) => (y <= 4 || (y <= 6 && x < 8) ? GRASS : 0)
