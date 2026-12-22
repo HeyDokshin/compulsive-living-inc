@@ -9,6 +9,8 @@ import { frame, gameUrl, NOISE, run, settled, skipLesson, type FrameCost, type G
 
 declare const game: G
 test.setTimeout(900_000)
+/** A change of place takes many frames, and on Ultra each draws the scene twice: in software GL that is minutes. */
+const SETTLE = 400_000
 
 /**
  * About 1.5 × what a frame cost when set (0.33, Chromium, 1100 × 700, default zoom): Low — island
@@ -76,7 +78,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
     // neighbours stay at home: where they wander would make the cost a matter of luck
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
-    await settled(page, null)
+    await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
     await skipLesson(page)
 
@@ -85,7 +87,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     within(island, budget.island, `${level} island`)
 
     await run(page, 'house in')
-    await settled(page, 'house:home')
+    await settled(page, 'house:home', SETTLE)
     const room = await frame(page, `${browserName} ${level} house`)
     info.annotations.push({ type: `${level} house frame`, description: JSON.stringify(room) })
     within(room, budget.room, `${level} house`)
