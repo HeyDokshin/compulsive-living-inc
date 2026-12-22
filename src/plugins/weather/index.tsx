@@ -11,6 +11,7 @@ import { dayWeather, rainedOn, weatherAt } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { daylightAt, LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
 import { Config, TypeSchema } from './config'
+import { NightMist } from './nightMist'
 import { Precipitation } from './precipitation'
 import type { Look, WeatherDef } from './types'
 
@@ -248,7 +249,11 @@ export default definePlugin({
     })
 
     const fx = new Precipitation(api, cfg)
-    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
+    const night = new NightMist(api, cfg)
+    api.events.on('world:generated', () => night.build())
+    api.events.on('time:day', () => night.build())
+    if (api.world.sizeX) night.build()
+    const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0, pools: 0 }
     let flashIn = cfg.flashFrom
     /** The daylight last told to the renderer (-1: the island's own). */
     let sunKey = -1
@@ -291,6 +296,7 @@ export default definePlugin({
         // (half the sun hidden: as grey as it gets)
         cover.overcast = Math.min(1, Math.max(0, 1 - look.sun) * 2) * out
         cover.mist = look.mist * out
+        cover.pools = night.amount(look.wind, look.rain, out)
         api.render.weather.set(cover)
         fx.update(dt, look, out, ground.wetShade, ground.snow)
       },

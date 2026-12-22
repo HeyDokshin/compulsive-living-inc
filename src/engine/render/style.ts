@@ -32,6 +32,13 @@ export const createStyleUniforms = () => ({
   uFrost: { value: 0 },
 })
 
+/** Moss on trunks (how much, 0…1) and the side the midday sun stands on (azimuth, degrees). */
+export function placeMoss(style: ReturnType<typeof createStyleUniforms>, trunkMoss: number, sunAzimuth: number): void {
+  style.uTrunkMoss.value = trunkMoss
+  const noon = (sunAzimuth * Math.PI) / 180
+  style.uNoon.value.set(Math.sin(noon), Math.cos(noon))
+}
+
 export interface StyleOptions {
   /** Moving light on a submerged Lambert mesh, or weather on a translucent water mark. */
   waterEffect?: WaterEffect

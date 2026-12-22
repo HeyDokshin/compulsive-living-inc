@@ -145,6 +145,9 @@ export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>)
   uFoam: { value: 0.85 },
   uFoamWidth: { value: 0.35 },
   uFoamColor: { value: [0.95, 0.98, 1.0] as [number, number, number] },
+  /** A rare night: the sea's surf glows where it breaks (0…1), in this colour (linear). Never a river's or a pond's. */
+  uSeaGlow: { value: 0 },
+  uSeaGlowColor: { value: [0.12, 0.75, 1.0] as [number, number, number] },
   /** Waves: their size (per block, larger = smaller waves) and how steep their slopes get. */
   uWaveScale: { value: 1.6 },
   uWaveStrength: { value: 0.35 },
@@ -246,6 +249,8 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uFoam;
         uniform float uFoamWidth;
         uniform vec3 uFoamColor;
+        uniform float uSeaGlow;
+        uniform vec3 uSeaGlowColor;
         uniform float uWaveScale;
         uniform float uWaveStrength;
         uniform float uGlints;
@@ -417,6 +422,11 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
             float twinkle = 0.55 + 0.45 * sin(t * (1.5 + big * 3.0) + big * 40.0);
             float star = step(0.55, big) * smoothstep(0.035 + big * 0.03, 0.0, d) * twinkle;
             emissiveAccum = vec3(1.0, 0.95, 0.82) * star * uStars * top * (1.0 - ice) * (1.0 - foam);
+          }
+          // a rare night: the surf glows blue where it breaks, in drifting patches (only the sea's)
+          if (uSeaGlow > 0.0 && foam > 0.0) {
+            float spark = smoothstep(0.45, 0.8, tNoise(q * 1.6 + vec2(t * 0.05, -t * 0.04)));
+            emissiveAccum += uSeaGlowColor * foam * seaSurf(waterKind) * spark * uSeaGlow * 2.5;
           }
           // thin as glass where it runs out over the sand, gone where the sand comes through (ice melts away softly)
           float thin = mix(1.0, film * film * (3.0 - 2.0 * film), top);

@@ -136,5 +136,23 @@ export const Config = z.object({
       timeout: z.number().min(1).max(60).default(8).meta({ label: 'timeout (s)', step: 1 }),
     })
     .prefault({}),
+  /** Mist pooling of a still night: how thick at most (0…1); where (see pools.ts: how far round a hollow is
+   * measured and how deep it fills, how far water's mist reaches, how thick a wood makes it and over how far);
+   * and when (hours it gathers from, lies full from, lifts from and is gone by; the wind that blows it away). */
+  pools: z
+    .object({
+      most: z.number().min(0).max(1).default(0.75).meta({ label: 'night mist', step: 0.05 }),
+      around: z.number().int().min(1).max(16).default(5).meta({ step: 1 }),
+      hollow: z.number().min(0.5).max(8).default(2).meta({ step: 0.5 }),
+      shore: z.number().min(0).max(16).default(4).meta({ step: 0.5 }),
+      forest: z.number().min(0).max(8).default(2.5).meta({ step: 0.1 }),
+      trees: z.number().int().min(1).max(16).default(5).meta({ step: 1 }),
+      gather: z.number().min(12).max(24).default(20).meta({ label: 'gathers (h)', step: 0.25 }),
+      full: z.number().min(12).max(24).default(23).meta({ label: 'full (h)', step: 0.25 }),
+      lift: z.number().min(0).max(12).default(6.5).meta({ label: 'lifts (h)', step: 0.25 }),
+      gone: z.number().min(0).max(12).default(9).meta({ label: 'gone (h)', step: 0.25 }),
+      calm: z.number().min(0.05).max(1).default(0.5).meta({ label: 'blown away by wind', step: 0.05 }),
+    })
+    .prefault({}),
 })
 export type WeatherConfig = z.infer<typeof Config>

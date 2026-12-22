@@ -194,13 +194,16 @@ export interface RenderApi {
        * first, `wetShade` — for ground under crowns and by walls, which dries last), `rain` — how hard it rains into them now (may
        * pass 1), `frost` — rime on the ground and the grass;
        * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
-       * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
+       * ground, thicker far away (only where `drawsMist`); `pools` — mist lying where `mistPools` says, near and far; `seaGlow` — the sea's surf glowing where it breaks (never a river's); `lawn` — the season's colour over grass and soil
        * (hex, multiplies their own; white: none). What a plugin set goes back to what it was when the plugin unloads. */
       set(c: WeatherLook): void
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
       readonly drawsMist: boolean
+      /** Where mist pools (a byte a column of the island, 0 … 255: hollows, water, woods), drawn as much as `set({ pools })`
+       * says; write into the map and call again to draw it anew. `null`: nowhere. Gone when the plugin unloads. */
+      mistPools(map: GroundMask | null): void
       /** How hard plants sway (1 = a light breeze). Back to what it was when the plugin unloads. */
       wind(strength: number): void
       /**
@@ -381,6 +384,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         get drawsMist() {
           return game.renderer.drawsMist
         },
+        mistPools: (map) => weather.mistPools(map),
         wind: (strength) => weather.wind(strength),
         gust: (x, z) =>
           gustGain(
