@@ -33,6 +33,9 @@ const SETTLE = 400_000
  * that draw counts as the scene's): Ultra — island 372 calls / 2.64M triangles, the scene 257 / 1.93M.
  * Later the second draw is made only while water is inside the camera's view: the island walk's start
  * has none (about 280 calls / 1.75M triangles), so the budgets keep room for a view with water.
+ * 0.82 (the grass on Ultra stands 2.5 times thicker, `render.vegetation.grass`): with the refraction, in December
+ * under the snow — island 378 / 2.77M, the scene 260 / 2.06M, inside the budget above. In July the grass is not
+ * under snow: one draw of the scene is 158 / 1.93M, and with water in view the refraction draws it twice.
  * Raise on purpose, with a reason.
  */
 const pass = (calls: number, triangles: number) => ({ calls, triangles })

@@ -48,9 +48,9 @@ export function packShown(to: Float32Array, toTint: Float32Array, at: Float32Arr
   return d
 }
 
-/** Blades of turf per cell for that much vegetation: none up to `from`, all of them from `full`. */
-export function turfBladesFor(density: number, turf: { blades: number; from: number; full: number }): number {
-  return Math.round(turf.blades * Math.min(1, Math.max(0, (density - turf.from) / Math.max(0.01, turf.full - turf.from))))
+/** Blades of turf per cell for that much vegetation: none up to `from`, all of them from `full`; `grass` times as many (the quality level's grass). */
+export function turfBladesFor(density: number, turf: { blades: number; from: number; full: number }, grass = 1): number {
+  return Math.round(turf.blades * grass * Math.min(1, Math.max(0, (density - turf.from) / Math.max(0.01, turf.full - turf.from))))
 }
 
 /** How tall the grass stands at this zoom (0…1): sunk into the ground below `fadeOut` pixels per block, full above `fadeIn`. */

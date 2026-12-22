@@ -76,6 +76,7 @@ export default definePlugin({
 | `const shot = api.render.camera.shot(seconds, { clip })` | кинокадр поверх обычного вида: начинается с того, что камера показывает сейчас; двигать — писать в `shot.target`, `zoom`, `pitch`, `yaw`, `clip` (срезать всё ближе к камере); `shot.end(seconds)` возвращает вид. Кадры разных плагинов складываются стопкой: виден последний, и никто не выключает чужой |
 | `api.render.camera` | остальное о камере — только чтение (`target`, `viewYaw`, `shownZoom`, `quarter`, `forwardXZ()`), плюс `rotate(steps)`, `tiltBy`, `jumpTo(x, y, z)` |
 | `api.render.pixelsPerBlock` / `api.render.models.eachFace(fn)` | детализация по зуму; нарисованные лица круглых ригов (`slot.picture(texture)`) |
+| `api.render.vegetationDensity` / `api.render.grassDensity` | сколько растений рисовать геометрией (доля от полного числа) и во сколько раз гуще одна трава; задаёт уровень качества |
 | `api.control.hold('мой:повод', { hideHud, controls, freeze })` | Занять игрока на время: спрятать HUD, забрать управление, везти его; возвращает функцию «отпустить». Поводы разных плагинов складываются |
 | `api.control.free` | Игрока никто не занял (нет окна, сцены, чужого повода) — можно начинать своё |
 | `ui.Quiet watch={значение}` / `api.ui.peek` | «тихая» часть HUD: видна несколько секунд после изменения и пока HUD «подглядывают» (телефон) |
