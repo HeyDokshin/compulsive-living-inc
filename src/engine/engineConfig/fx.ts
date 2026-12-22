@@ -171,6 +171,45 @@ export const fxConfig = z
         lutSize: z.number().int().min(8).max(64).default(32).meta({ label: 'LUT size', step: 8 }),
       })
       .prefault({}),
+    /**
+     * The eye getting used to the light (see render/exposure.ts): the frame's brightness measured every `every`
+     * seconds; `ref` — the mean log2 luminance of a plain sunny day, left as it is; `strength` of the difference made
+     * up, at most `up` stops brighter and `down` darker, nothing below `dark` (a night stays a night); stops a second
+     * toward the light (`darken`) and the dark (`brighten`); how much the middle of the picture counts (`centre`).
+     * The grade's profiles: in a room (`indoor`) and in deep shade (`shade`, as far as the eye has brightened):
+     * saturation and contrast multiplied, warmth and lift added; blended at `gradeSpeed` a second.
+     */
+    adapt: z
+      .object({
+        enabled: z.boolean().default(true),
+        every: z.number().min(0.05).max(2).default(0.25).meta({ label: 'every (s)', step: 0.05 }),
+        ref: z.number().min(-8).max(8).default(-2.6).meta({ step: 0.05 }),
+        strength: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
+        dark: z.number().min(-12).max(4).default(-3.3).meta({ step: 0.1 }),
+        up: z.number().min(0).max(3).default(0.6).meta({ label: 'up (EV)', step: 0.05 }),
+        down: z.number().min(0).max(3).default(0.4).meta({ label: 'down (EV)', step: 0.05 }),
+        brighten: z.number().min(0.01).max(8).default(0.35).meta({ label: 'brighten (EV/s)', step: 0.05 }),
+        darken: z.number().min(0.01).max(8).default(0.9).meta({ label: 'darken (EV/s)', step: 0.05 }),
+        centre: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
+        gradeSpeed: z.number().min(0.05).max(10).default(1.2).meta({ label: 'grade speed', step: 0.05 }),
+        indoor: z
+          .object({
+            saturation: z.number().min(0.5).max(1.5).default(0.96).meta({ step: 0.01 }),
+            contrast: z.number().min(0.5).max(1.5).default(0.97).meta({ step: 0.01 }),
+            warmth: z.number().min(-1).max(1).default(0.12).meta({ step: 0.01 }),
+            lift: z.number().min(-0.1).max(0.1).default(0.01).meta({ step: 0.005 }),
+          })
+          .prefault({}),
+        shade: z
+          .object({
+            saturation: z.number().min(0.5).max(1.5).default(0.95).meta({ step: 0.01 }),
+            contrast: z.number().min(0.5).max(1.5).default(0.98).meta({ step: 0.01 }),
+            warmth: z.number().min(-1).max(1).default(-0.06).meta({ step: 0.01 }),
+            lift: z.number().min(-0.1).max(0.1).default(0.012).meta({ step: 0.005 }),
+          })
+          .prefault({}),
+      })
+      .prefault({}),
     vignette: z
       .object({
         darkness: z.number().min(0).max(1).default(0.32).meta({ step: 0.01 }),

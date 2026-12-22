@@ -29,12 +29,20 @@ import {
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
 import type { EngineConfig } from '../engineConfig'
-import { buildGradeLut, gradeKey, type GradeSettings } from './gradeLut'
+import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
+import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
+import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
 
 type FxConfig = EngineConfig['fx']
+
+/** The span of log2 luminance the probe can tell apart (its 8 bits): from deep night to the sun on snow. */
+const LOG_LO = -12
+const LOG_HI = 6
+/** The grade's profiles are blended in steps of this (each step makes the table anew). */
+const GRADE_STEPS = 20
 
 const TONE: Record<FxConfig['toneMapping'], ToneMappingMode> = {
   agx: ToneMappingMode.AGX,
@@ -81,6 +89,13 @@ export class HdrFX {
   /** The camera's focus point (set every frame): the haze is counted from it. */
   readonly focus = new Vector3()
   private cfg: FxConfig | null = null
+  /** The frame's brightness, now and then, for the eye. */
+  private readonly probe = new LuminanceProbe(LOG_LO, LOG_HI)
+  /** The eye getting used to the light: the exposure it adds, the grade's profiles (see exposure.ts). */
+  readonly eye = new Adaptation()
+  private inside = 0
+  private shaded = 0
+  private readonly graded: GradeSettings = { ...NEUTRAL_GRADE }
 
   constructor(
     private renderer: WebGLRenderer,
@@ -101,6 +116,11 @@ export class HdrFX {
     this.ao.configuration.transparencyAware = false
     this.composer.addPass(new RenderPass(scene, camera))
     this.composer.addPass(this.ao)
+    this.composer.addPass(this.probe)
+    this.probe.onRead = (px, w, h) => {
+      const a = this.cfg?.adapt
+      if (a?.enabled) this.eye.measured(meanLogLuminance(px, w, h, LOG_LO, LOG_HI, a.centre), a)
+    }
   }
 
   /** Whether this device can draw the HDR picture (half-float colour targets). */
@@ -122,7 +142,9 @@ export class HdrFX {
   private optics?: WaterOptics
   private island = true
 
-  setIsland(active: boolean): void {
+  /** On the island or in a room's own world, `outdoors` (an open room) or not: each kind of place has its own eye. */
+  setIsland(active: boolean, outdoors = true): void {
+    if (this.eye.setPlace(active ? 'island' : outdoors ? 'open' : 'room', !outdoors)) this.probe.soon()
     this.island = active
     if (!active) this.optics?.reset()
     if (!this.history) return
@@ -178,6 +200,9 @@ export class HdrFX {
       this.vignette.darkness = fx.vignette.darkness
       this.vignette.offset = fx.vignette.offset
     }
+    this.probe.every = fx.adapt.every
+    this.probe.enabled = fx.adapt.enabled
+    if (!fx.adapt.enabled) this.eye.reset()
     this.updateLut(fx.grade)
   }
 
@@ -237,7 +262,9 @@ export class HdrFX {
       highlightTint: rgb(this.tmp, g.highlightTint),
       highlightAmount: g.highlightAmount,
     }
-    const key = `${g.lutSize}:${gradeKey(s)}`
+    const a = this.cfg?.adapt
+    if (a) blendGrade(s, a.indoor, this.inside, a.shade, this.shaded, this.graded)
+    const key = `${g.lutSize}:${gradeKey(a ? this.graded : s)}`
     if (key === this.lutKey || !this.lut) return
     this.lutKey = key
     const size = this.lut.image.width
@@ -250,7 +277,7 @@ export class HdrFX {
       if (this.cfg) this.apply(this.cfg)
       return
     }
-    buildGradeLut(size, s, this.lut.image.data as Float32Array)
+    buildGradeLut(size, a ? this.graded : s, this.lut.image.data as Float32Array)
     this.lut.needsUpdate = true
   }
 
@@ -284,6 +311,7 @@ export class HdrFX {
   }
 
   render(dt: number): void {
+    this.adapt(dt)
     // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
     const { near, far } = this.camera
     if (this.effects && (near !== this.near || far !== this.far)) {
@@ -310,7 +338,23 @@ export class HdrFX {
     }
   }
 
+  /** The eye goes toward what it saw: the exposure follows, and the grade's profiles in steps. */
+  private adapt(dt: number): void {
+    const fx = this.cfg
+    if (!fx) return
+    const a = fx.adapt
+    if (a.enabled) this.eye.step(dt, a, a.gradeSpeed)
+    this.renderer.toneMappingExposure = fx.exposure * 2 ** this.eye.ev
+    const inside = Math.round(this.eye.inside * GRADE_STEPS) / GRADE_STEPS
+    const shaded = Math.round(this.eye.shaded(a) * GRADE_STEPS) / GRADE_STEPS
+    if (inside === this.inside && shaded === this.shaded) return
+    this.inside = inside
+    this.shaded = shaded
+    this.updateLut(fx.grade)
+  }
+
   dispose(): void {
+    this.probe.dispose()
     this.optics?.dispose()
     this.effects?.dispose()
     this.lut?.dispose()

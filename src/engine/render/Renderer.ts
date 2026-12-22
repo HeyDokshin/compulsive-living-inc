@@ -442,7 +442,7 @@ export class Renderer {
     if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
     if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
     if (this.pipeline === 'hdr' && this.hdr) {
-      this.hdr.setIsland(onIsland)
+      this.hdr.setIsland(onIsland, outdoors)
       this.hdr.focus.copy(this.iso.target)
       this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
       this.hdr.setMist(this.mist, this.mistDrift, this.mistPools)
