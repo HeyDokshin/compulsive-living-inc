@@ -2,9 +2,10 @@
 import { LIQUID_INSET, valueNoise } from '../mesher/mesher'
 import type { LandGrid } from './landGrid'
 import { DRY, SHORE_FILL, SHORE_SAY, type LandInput } from './landParams'
+import type { landSide } from './landSide'
 
 /** Once per chunk, for the layers `y0 … y1` with something to draw: `softAt` and `wetAt` write into `soft` and `wet` (nothing is allocated per point). */
-export function landShore(grid: LandGrid, input: LandInput, y0: number, y1: number) {
+export function landShore(grid: LandGrid, { sideAt }: ReturnType<typeof landSide>, input: LandInput, y0: number, y1: number) {
   const { sx, sz, pad, land: p } = input
   const { PX, LAYER, liquid } = grid
   const ox = input.origin?.[0] ?? 0
@@ -78,11 +79,13 @@ export function landShore(grid: LandGrid, input: LandInput, y0: number, y1: numb
   /**
    * How deep under water a point is (negative: how far above it, so that between two points it passes 0
    * right at the waterline), and how close the water is (½ at it and under it): the share of water in
-   * the three blocks round, so a staircase of cells reads as one soft line.
+   * the three blocks round, so a staircase of cells reads as one soft line. Behind a wall, in a dry pit, it is dry.
    */
   const wetAt = (px: number, h: number, pz: number): void => {
     wet.under = -DRY
     wet.near = 0
+    // the layer of the water found
+    let layer = -1
     const cx = Math.floor(px)
     const cz = Math.floor(pz)
     for (let z = cz - 2; z <= cz + 2; z++)
@@ -94,10 +97,16 @@ export function landShore(grid: LandGrid, input: LandInput, y0: number, y1: numb
         const i = x + pad + (z + pad) * PX
         const s = surfOf[i]!
         if (!(h >= bedOf[i]! - 0.01) || h > s + DRY) continue
+        layer = Math.floor(s)
         if (Math.abs(x - cx) <= 1 && Math.abs(z - cz) <= 1) wet.under = Math.max(wet.under, s - h)
         wet.near += (w / 9) * (1 - Math.max(0, h - s - 0.15) / 0.55)
       }
     wet.near = wet.under > 0 ? 0.5 : Math.min(0.5, wet.near)
+    if (layer < 0) return
+    const side = sideAt(layer, px, pz)
+    if (side === 1) return
+    wet.under = wet.under * side - DRY * (1 - side)
+    wet.near *= side
   }
   return { soft, softAt, wet, wetAt }
 }

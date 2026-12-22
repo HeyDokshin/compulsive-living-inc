@@ -126,6 +126,13 @@ export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number
     const nu = m.size[u]
     const nv = m.size[v]
     const mask = new Int32Array(nu * nv)
+    const touchesEdge = (layer: number) => {
+      if (voxelAt(m, at[0], at[1], at[2])) return true
+      at[d] = layer + s
+      const diagonal = voxelAt(m, at[0], at[1], at[2])
+      at[d] = layer
+      return diagonal !== 0
+    }
     for (let layer = 0; layer < m.size[d]; layer++) {
       for (let j = 0; j < nv; j++) {
         for (let i = 0; i < nu; i++) {
@@ -154,7 +161,7 @@ export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number
           for (let dj = 0; dj < h; dj++) mask.fill(0, i + (j + dj) * nu, i + w + (j + dj) * nu)
           quad(out, pivot, d, u, v, s, layer + (s > 0 ? 1 : 0), i, j, w, h, c)
           if (out.rimDistance) {
-            // Ignore palette seams, internal merge splits and concave corners.
+            // Ignore palette seams, internal merge splits, concave corners and diagonal contacts.
             // On a partially shared edge prefer no bevel to a line across a flat face.
             at[d] = layer
             let left = true,
@@ -164,16 +171,16 @@ export function buildVoxelGeometry(m: VoxelModel, pivot: [number, number, number
             for (let k = 0; k < h; k++) {
               at[v] = j + k
               at[u] = i - 1
-              if (voxelAt(m, at[0], at[1], at[2])) left = false
+              if (left && touchesEdge(layer)) left = false
               at[u] = i + w
-              if (voxelAt(m, at[0], at[1], at[2])) right = false
+              if (right && touchesEdge(layer)) right = false
             }
             for (let k = 0; k < w; k++) {
               at[u] = i + k
               at[v] = j - 1
-              if (voxelAt(m, at[0], at[1], at[2])) bottom = false
+              if (bottom && touchesEdge(layer)) bottom = false
               at[v] = j + h
-              if (voxelAt(m, at[0], at[1], at[2])) top = false
+              if (top && touchesEdge(layer)) top = false
             }
             for (let k = 0; k < 4; k++) {
               const x = k === 1 || k === 2 ? w : 0,

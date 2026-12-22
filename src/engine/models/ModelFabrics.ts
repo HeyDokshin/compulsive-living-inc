@@ -6,6 +6,8 @@ import { autoFabric, fabricIds, fabricWeights } from './modelGeometry'
 import type { CharacterLook, Pattern } from './modelTypes'
 import type { VoxelModel } from './voxelModel'
 
+const CLOTH_MATERIALS = new Set(['core:linen', 'core:canvas', 'core:tweed', 'core:knit', 'core:denim', 'core:felt'])
+
 /** The generated surfaces of models (weave, grain, stone…): which a model gets, its weights per vertex, its uniforms. */
 export class ModelFabrics {
   /** Fabric detail textures (set by the game once materials exist). */
@@ -32,7 +34,13 @@ export class ModelFabrics {
   set(geo: BufferGeometry, colorIndex: ArrayLike<number>, model: VoxelModel, def: ModelDef): void {
     const f = this.of(model, def)
     if (!f) return
-    geo.setAttribute('fabric', new Float32BufferAttribute(fabricWeights(colorIndex, def.palette, f), 3))
+    const weights = fabricWeights(colorIndex, def.palette, f)
+    const surface = geo.getAttribute('hardSurface')
+    if (surface) {
+      for (let i = 0; i < colorIndex.length; i++) if (surface.getX(i)) weights.fill(0, i * 3, i * 3 + 3)
+      if (!weights.some((weight) => weight > 0)) return
+    }
+    geo.setAttribute('fabric', new Float32BufferAttribute(weights, 3))
     geo.userData.fabric = f
   }
 
@@ -42,6 +50,7 @@ export class ModelFabrics {
     if (!f || !this.textures || !this.host.look.fabric || !geo.getAttribute('fabric')) return undefined
     const ids = fabricIds(f)
     const tex = (i: number) => this.textures!.uniform(ids[i] ?? ids[0]!)
+    const grain = f.grain ?? 'y'
     return {
       uMat0: tex(0),
       uMat1: tex(1),
@@ -49,6 +58,9 @@ export class ModelFabrics {
       uMatScale: { value: 1 / f.tile },
       uMatStrength: { value: f.strength },
       uMatAlways: { value: f.always ? 1 : 0 },
+      uClothSlots: { value: [0, 1, 2].map((i) => Number(CLOTH_MATERIALS.has(ids[i] ?? ''))) as [number, number, number] },
+      uClothGrain: { value: [Number(grain === 'x'), Number(grain === 'y'), Number(grain === 'z')] },
+      uClothFolds: { value: f.folds ?? 0 },
     }
   }
 

@@ -8,6 +8,7 @@ import {
   type DirectionalLight,
   type PerspectiveCamera,
   type Scene,
+  type Material,
   type WebGLRenderer,
 } from 'three'
 import {
@@ -28,6 +29,7 @@ import { N8AOPostPass } from 'n8ao'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, type GradeSettings } from './gradeLut'
 import { WaterHistory } from './WaterHistory'
+import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
 
 type FxConfig = EngineConfig['fx']
@@ -79,11 +81,13 @@ export class HdrFX {
   private cfg: FxConfig | null = null
 
   constructor(
-    renderer: WebGLRenderer,
-    scene: Scene,
+    private renderer: WebGLRenderer,
+    private scene: Scene,
     private camera: PerspectiveCamera,
     private sun?: DirectionalLight,
+    private water?: Material,
     private cloud?: SceneUniforms['cloud'],
+    private opticsUniforms?: SceneUniforms['waterOptics'],
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -112,14 +116,23 @@ export class HdrFX {
   }
 
   private history?: WaterHistory
+  private optics?: WaterOptics
+  private island = true
 
   setIsland(active: boolean): void {
+    this.island = active
+    if (!active) this.optics?.reset()
     if (!this.history) return
     this.history.enabled = active
     if (!active) this.history.resetHistory()
   }
 
-  apply(fx: FxConfig, reflect = false): void {
+  apply(fx: FxConfig, reflect = this.history !== undefined, refract = this.optics !== undefined): void {
+    if (refract && this.water && this.opticsUniforms && !this.optics) this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water)
+    else if (!refract && this.optics) {
+      this.optics.dispose()
+      this.optics = undefined
+    }
     if (reflect && !this.history) {
       this.history = new WaterHistory(this.camera)
       this.composer.addPass(this.history, 2)
@@ -274,10 +287,26 @@ export class HdrFX {
       this.effects.mainCamera = this.camera
     }
     if (this.haze) this.haze.setFocus(-this.focusView.copy(this.focus).applyMatrix4(this.camera.matrixWorldInverse).z, this.focus.y, this.camera)
-    this.composer.render(dt)
+    if (!this.island || !this.optics) {
+      this.composer.render(dt)
+      return
+    }
+    const shadow = this.renderer.shadowMap
+    const autoShadow = shadow.autoUpdate
+    try {
+      if (this.optics.capture(this.renderer, this.composer.inputBuffer.width, this.composer.inputBuffer.height)) {
+        // The capture has drawn this frame's shadow maps; reuse them in the main pass.
+        shadow.autoUpdate = false
+      }
+      this.composer.render(dt)
+    } finally {
+      shadow.autoUpdate = autoShadow
+      this.optics.reset()
+    }
   }
 
   dispose(): void {
+    this.optics?.dispose()
     this.effects?.dispose()
     this.lut?.dispose()
     disposeN8AO(this.ao)

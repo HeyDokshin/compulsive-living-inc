@@ -148,7 +148,8 @@ export class SkinnedLibrary {
       const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')
       const scene = gltf.scene
       scene.updateMatrixWorld(true)
-      const size = new Box3().setFromObject(scene).getSize(new Vector3())
+      const bounds = new Box3().setFromObject(scene)
+      const size = bounds.getSize(new Vector3())
       const root = rootBone(scene)
       let clips = new Map<string, AnimationClip>()
       for (const clip of gltf.animations) {
@@ -229,6 +230,7 @@ export class SkinnedLibrary {
         sway,
         grip,
         scale,
+        sole: bounds.min.y,
         roles,
         walkPace: k.walkPace,
         runPace: k.runPace,

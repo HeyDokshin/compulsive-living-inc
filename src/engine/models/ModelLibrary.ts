@@ -4,9 +4,11 @@ import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, MeshLambertMaterial, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
 import type { Registry } from '../registry/Registry'
 import { createCharacterMaterial } from '../render/characterMaterial'
+import { opticalMaterial } from '../render/opticalFinish'
 import type { ModelSpec } from '../types'
 import type { FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
+import { withHardSurface } from '../render/hardSurface'
 import { withGlow } from '../render/glow'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { TINY_NO_SHADOW_PARTS } from '../render/lod'
@@ -39,6 +41,7 @@ export class ModelLibrary {
   private parsed = new Map<string, Promise<VoxelModel | null>>()
   private ready = new Map<string, VoxelModel | null>()
   microBevel = false
+  surfaceDetail = false
   private readonly crisp: Material
   readonly material: Material
   /** The same, for models with parts that light up at dusk (`glow`). */
@@ -188,6 +191,10 @@ export class ModelLibrary {
     }
     if (!places.length) return group
     this.voxelGeometry(id, opts.palette, (geo, scale, _key, material) => {
+      if (material.transparent) {
+        for (const place of places) group.add(sortedMesh(geo, material, place, scale))
+        return
+      }
       const mesh = new InstancedMesh(geo, material, places.length)
       const m = mesh.instanceMatrix.array
       placeMatrices(m, places, scale)
@@ -227,6 +234,10 @@ export class ModelLibrary {
       const byMaterial = new Map<Material, StillPart[]>()
       for (const t of things)
         this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => {
+          if (material.transparent) {
+            group.add(sortedMesh(geo, material, t, scale))
+            return
+          }
           const parts = byMaterial.get(material)
           const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
           if (parts) parts.push(part)
@@ -326,6 +337,10 @@ export class ModelLibrary {
   }
 
   private readonly expanded = new WeakMap<ModelDef, ModelDef>()
+  needsDepthSort(id: string): boolean {
+    const def = this.models.get(id)
+    return !def?.mesh && def?.opticalFinish?.kind === 'glass'
+  }
   /** A model's definition as it is drawn: with what it asks to be added (shutters). */
   private defOf(id: string): ModelDef | undefined {
     const def = this.models.get(id)
@@ -505,17 +520,34 @@ export class ModelLibrary {
       }
       return m
     }
-    if (geo.hasAttribute('rimDistance') && !pattern) return this.crisp
+    if (def.opticalFinish) {
+      let material = this.fabricMaterials.get(id + '|optical')
+      if (!material) {
+        material = opticalMaterial(this.uniforms, def.opticalFinish)
+        if (geo.hasAttribute('glow')) withGlow(this.uniforms, material)
+        this.fabricMaterials.set(id + '|optical', material)
+      }
+      return material
+    }
+    const hard = geo.hasAttribute('hardSurface')
+    if (!hard && geo.hasAttribute('rimDistance') && !pattern) return this.crisp
     const fabric = this.fabric.slots(def, geo)
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
     const gloss = !!def.gloss || !!def.sdf
-    if (!fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
+    if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
+    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
-      const mat = createCharacterMaterial(this.uniforms, undefined, fabric, pat)
+      const mat =
+        fabric || pat || map || gloss
+          ? createCharacterMaterial(this.uniforms, undefined, fabric, pat)
+          : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
+      if (hard) {
+        mat.userData.microBevel = true
+        withHardSurface(mat)
+      }
       if (glow) withGlow(this.uniforms, mat)
       if (map) {
         mat.map = map
@@ -539,8 +571,17 @@ export class ModelLibrary {
     const { geo } = this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
     const mesh = new Mesh(geo, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish))
-    mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
+    mesh.castShadow = !geo.userData.map && !(mesh.material as Material).transparent
     mesh.receiveShadow = true
     return mesh
   }
+}
+
+function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(at.x, at.y, at.z)
+  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
+  mesh.scale.setScalar(scale * (at.scale ?? 1))
+  mesh.receiveShadow = true
+  return mesh
 }

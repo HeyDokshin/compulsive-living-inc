@@ -7,6 +7,7 @@ import type { SurfaceRect } from '../../render/Renderer'
 import { release, shared } from '../../render/release'
 import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
+import type { Tread } from '../../render/FootGround'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
@@ -128,6 +129,8 @@ export interface RenderApi {
     }
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
+      /** Run after this frame’s entity poses and before the scene is drawn. */
+      afterPose(fn: (dt: number) => void): () => void
       /**
        * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
        * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.
@@ -160,6 +163,8 @@ export interface RenderApi {
        * things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number): number
+      /** Exact tops of steps drawn by a room; remove them when its shell is disposed (they also go when the plugin unloads). */
+      addTreads(boards: readonly Tread[]): () => void
       /**
        * Island cells (x + z · sizeX) whose surface you draw yourself, a pier's deck: the ground doesn't swell
        * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
@@ -217,6 +222,8 @@ export interface RenderApi {
       setCharacter(map: WaterCharacter | null): void
       /** The active float's contact with the water; null clears it on reel, cancel or reset. */
       setContact(contact: WaterContact | null): void
+      /** Add a ripple, or a V-shaped wake when given a travel heading in radians. */
+      impulse(x: number, z: number, radius: number, strength: number, heading?: number): void
     }
     /** Small lights of the scene (lamps, windows, fires). */
     lights: {
@@ -315,6 +322,11 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
       },
       views: {
+        afterPose: (fn) => {
+          const callbacks = game.renderer.entityRenderer.posed
+          callbacks.add(fn)
+          return track(() => void callbacks.delete(fn))
+        },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
         offset: (e, x, y, z, roll) => game.renderer.entityRenderer.offset(e, x, y, z, roll),
@@ -329,6 +341,12 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z) => game.renderer.groundLift(x, z),
+        addTreads: (boards) => {
+          const remove = game.renderer.entityRenderer.footSurfaces.add(boards)
+          // (the plugin's steps go with it, whether or not it took them away itself)
+          track(remove)
+          return remove
+        },
         flatten: (cells) => void (game.renderer.flat = cells),
         snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),
         get snowVersion() {
@@ -378,6 +396,9 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         setContact: (contact) => {
           if (contact) once('water:contact', () => game.renderer.water.setContact(null))
           game.renderer.water.setContact(contact)
+        },
+        impulse: (x, z, radius, strength, heading) => {
+          if (game.renderer.chunks === game.renderer.island) game.renderer.water.impulse(x, z, radius, strength, heading)
         },
       },
       lights: {

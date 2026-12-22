@@ -22,9 +22,12 @@ export interface WaterCharacter {
   resolution?: number
   /** R: stillness, GB: signed velocity (128 = zero), A: velocity strength. */
   data: Uint8Array
-  /** Nearest exposed liquid level (R = y+1), kind (G: 85 pond, 170 river, 255 sea).
+  /** Nearest exposed liquid level (R = y+1), kind (G: 85 pond, 170 river, 255 sea), actual wet cell (B).
    * Covers the neighboring dry bank as well, so both surfaces share the water type and height. */
   shore?: Uint8Array
+  /** Older maps leave B unused. */
+  waveMask?: boolean
+  seaLevel?: number
   /** Signed distance to a water-crossing obstacle, encoded as distance + 0.25 in [0,1]. */
   contact?: Uint8Array
 }
@@ -33,6 +36,7 @@ interface FieldOptions {
   /** Top of the actual liquid cell before the 1/8-block surface inset, or zero. */
   levelAt(x: number, z: number): number
   groundAt(x: number, z: number): number
+  seaLevel?: number
   obstacles?: readonly WaterObstacle[]
 }
 
@@ -197,6 +201,7 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
         shore[o] = levels[best]!
         // A dead end physically cut off from the sea behaves like a pond.
         shore[o + 1] = base[best * 4] === 255 ? POND : kinds[best]!
+        shore[o + 2] = best === i ? 255 : 0
       }
     }
   // Desktop quality: six samples per block. Cap at a 2048² map on large custom islands.
@@ -267,7 +272,7 @@ export function waterCharacter(sizeX: number, sizeZ: number, kindAt: (x: number,
       if (contact[i]! < 64) fx = fz = 0
       putVelocity(data, i * 4, fx, fz)
     }
-  return { sizeX, sizeZ, resolution, data, shore, contact }
+  return { sizeX, sizeZ, resolution, data, shore, contact, waveMask: true, seaLevel: options.seaLevel }
 }
 
 const sample = (m: WaterCharacter, x: number, z: number, channel: number) => {
