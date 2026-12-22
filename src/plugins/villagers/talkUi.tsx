@@ -105,6 +105,7 @@ export function Talk(props: Props) {
       if (left && actor.transform) inv.spawnDrop(wanted.reward.item, left, actor.transform.x, actor.transform.y, actor.transform.z)
     }
     api.events.emit('villagers:helped', { id: v.id, item: wanted.item })
+    api.deeds.did('help', { id: v.id, facts: { item: wanted.item } })
     setText(`${say('request_thanks', { item: items.get(wanted.item)?.name ?? wanted.item })} (+${rewardText(wanted)})`)
     setMode('talk')
   }
@@ -129,6 +130,7 @@ export function Talk(props: Props) {
       r.helped = id // a thank-you letter tomorrow
       add(cfg.requestPoints)
       api.events.emit('villagers:helped', { id: v.id, item: id })
+      api.deeds.did('help', { id: v.id, facts: { item: id } })
       const bells = reward()
       setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString('ru-RU')} 🪙)`)
       setMode('talk')
@@ -145,6 +147,7 @@ export function Talk(props: Props) {
     add(cfg.giftPoints[taste])
     if (taste === 'favourite' || taste === 'love') r.thanks = id // they'll write about it
     api.events.emit('villagers:gifted', { id: v.id, item: id, taste })
+    api.deeds.did('gift', { id: v.id, facts: { item: id, taste } })
     api.services
       .find('emotes:show')
       ?.show(npc, taste === 'love' || taste === 'favourite' ? 'emotes:love' : taste === 'dislike' || taste === 'hated' ? 'emotes:question' : 'emotes:gift')

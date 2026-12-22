@@ -395,7 +395,8 @@ export default definePlugin({
     }
     const open: Signal<ProjectDef | null> = signal(null)
     const nameOfNeighbour = (id: string) => api.services.find('villagers:bond')?.def(id)?.name ?? id
-    api.events.on('villagers:talked', ({ id }) => {
+    api.deeds.on(({ kind, id }) => {
+      if (kind !== 'talk' || !id) return
       // One conversation helps one project. Prefer the board most recently read.
       const selected = open.value
       for (const p of selected ? [selected, ...order.filter((p) => p !== selected)] : order) {

@@ -33,6 +33,7 @@ import {
   type Circumstances,
   type Ending,
   type Fit,
+  type Way,
 } from './story'
 import './strings'
 
@@ -144,6 +145,8 @@ export default definePlugin({
               item: z.string().optional(),
               place: z.string().optional(),
               ids: z.array(z.string()).optional(),
+              deed: z.string().optional(),
+              params: z.record(z.string(), z.unknown()).optional(),
               count: z.number().int().min(1).default(1),
               minHearts: z.number().int().min(0).max(5).optional(),
               ending: z.enum(['a', 'b']).optional(),
@@ -771,17 +774,22 @@ export default definePlugin({
     })
 
     // --- doing what was asked ------------------------------------------------------------------------------
-    api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (!ctx.actor.player) return
+    // A way to `act` is a deed of the player's: an interaction by default (`ids`), or any other by name (`deed`).
+    const acts = api.registry('interactions')
+    api.deeds.on((deed) => {
+      if (!api.deeds.byPlayer(deed)) return
+      const id = deed.id
       for (const a of order) {
-        const ch = peek(a).started ? current(a) : null
-        if (ch && advance(mine(a), ch.task.ways, 'act', 1, (w) => !!w.ids?.some((ref) => api.registry('interactions').matches(id, ref)))) touch()
-      }
-    })
-    api.events.on('villagers:talked', ({ id }) => {
-      for (const a of order) {
-        const ch = peek(a).started && a.villager !== id && (isArc(a) || a.guest !== id) ? current(a) : null
-        if (ch && talkedWith(mine(a), ch.task.ways, id)) touch()
+        if (!peek(a).started) continue
+        if (deed.kind === 'talk') {
+          const ch = id && a.villager !== id && (isArc(a) || a.guest !== id) ? current(a) : null
+          if (ch && talkedWith(mine(a), ch.task.ways, id!)) touch()
+          continue
+        }
+        const ch = current(a)
+        const fits = (w: Way) =>
+          (w.deed ?? 'interact') === deed.kind && (!w.ids || (!!id && w.ids.some((ref) => acts.matches(id, ref)))) && api.deeds.fits(deed, w.params)
+        if (ch && advance(mine(a), ch.task.ways, 'act', deed.count, fits)) touch()
       }
     })
     let wait = 0

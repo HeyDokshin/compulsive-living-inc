@@ -303,6 +303,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
     const pay = price(id) * got
     wallet.add(pay)
     api.events.emit('economy:sold', { actor, id, count: got, bells: pay })
+    api.deeds.did('sell', { actor, id, of: 'items', count: pay })
     return pay
   }
   const done = (pay: number, what: string) => {

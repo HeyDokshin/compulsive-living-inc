@@ -5,6 +5,7 @@
 import { signal } from '@preact/signals'
 import JSON5 from 'json5'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { Deeds } from '../../../src/engine/deeds/Deeds'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import type { InteractionDef } from '../../../src/engine/interact/Interactions'
@@ -40,6 +41,7 @@ interface Win {
 function island(seed = 7) {
   const hooks = new Hooks<GameHooks>()
   const events = new EventBus<GameEvents>()
+  const deeds = new Deeds({ has: () => false, get: () => undefined as never })
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
   for (const id of [
@@ -181,6 +183,7 @@ function island(seed = 7) {
     interiors: inside,
     commands: { register: (c: never) => (command = c) },
     events,
+    deeds,
     hooks,
     world,
   }
@@ -231,7 +234,7 @@ function island(seed = 7) {
     command: (args: string[]) => command.run(args),
     /** The button in the window: the n-th kind of help of the stage. */
     give: (n: number) => windows[0]!.component().props.give(TRAIL, n),
-    talk: (id: string) => events.emit('villagers:talked', { id } as never),
+    talk: (id: string) => deeds.did('talk', { id }),
     tick: () => systems.forEach((s) => inside.outdoors && s.phase === 'update' && s.run({ dt: 1 })),
     out: () => ((inside.current = null), (inside.outdoors = true), events.emit('interior:changed', { id: null } as never)),
     in: () => ((inside.current = 'house'), (inside.outdoors = false), events.emit('interior:changed', { id: 'house' } as never)),

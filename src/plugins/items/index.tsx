@@ -237,7 +237,10 @@ export default definePlugin({
         if (got > 0) {
           changed(actor)
           // quiet = moved around (a chest, a shop, a reward), not found or gathered
-          if (!opts?.quiet && !opts?.moved) api.events.emit('items:picked', { actor, id, count: got })
+          if (!opts?.quiet && !opts?.moved) {
+            api.events.emit('items:picked', { actor, id, count: got })
+            api.deeds.did('pick', { actor, id, of: 'items', count: got })
+          }
           if (!opts?.quiet && cfg.pickupToasts) {
             void api.ui.itemIcon(id).then((icon) => api.ui.toast(`${nameOf(id)}${got > 1 ? ` ×${got}` : ''}`, { icon }))
           }

@@ -47,6 +47,7 @@ export { have, matches, plan, tally, type HasTag, type Ingredient } from '../eng
 export { hash01, pickDaily } from '../engine/util/daily'
 export { seededRandom, daySeed } from '../engine/util/random'
 export type { IslandRandom } from '../engine/util/RandomStreams'
+export type { Deed, DeedReport } from '../engine/deeds/Deeds'
 export { regrow } from '../engine/world/plot'
 export type { InteractionButton, InteractionDef, InteractionContext } from '../engine/interact/Interactions'
 export type { HudLayout, UiSlot, WindowDef } from '../engine/ui/UiHost'

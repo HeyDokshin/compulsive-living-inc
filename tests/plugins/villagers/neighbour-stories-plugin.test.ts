@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import type { ZodType } from 'zod'
+import { Deeds } from '../../../src/engine/deeds/Deeds'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -67,7 +68,10 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
   ])
   const saves: unknown[] = []
   const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
+  const deeds = new Deeds({ has: (key) => regs.has(key), get: (key) => regs.get(key)! })
+  events.on('interaction:performed', ({ id, ctx }) => deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
   const own: Record<string, unknown> = {
+    deeds,
     random: new RandomStreams().stream('villagers'),
     save,
     session: { player: 'Test' },

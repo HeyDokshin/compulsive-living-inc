@@ -51,6 +51,7 @@ export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultN
     } else inv.give(actor, out, rec.count, { quiet: true, fresh: true }) // the note below says what was made
     api.audio.play('crafting:hammer')
     api.events.emit('crafting:crafted', { actor, recipe: rec.id, item: out, count: rec.count })
+    api.deeds.did('craft', { actor, id: out, of: 'items', facts: { recipe: rec.id } })
     setNote(`${t('Готово')}: ${t(items.get(out)?.name ?? out)}${rec.count > 1 ? ` ×${rec.count}` : ''}!`)
   }
 

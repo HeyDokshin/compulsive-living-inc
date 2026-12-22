@@ -27,6 +27,7 @@ import { Blockers } from './world/Blockers'
 import { WalkService } from './world/WalkService'
 import { Interiors } from './world/Interiors'
 import { RandomStreams } from './util/RandomStreams'
+import { Deeds } from './deeds/Deeds'
 
 /**
  * The simulation, with nothing to show it: registries, entities, the island, the clock, the systems and the
@@ -73,6 +74,8 @@ export class GameCore {
   readonly blockers: Blockers
   readonly walk: WalkService
   readonly placement: Placement
+  /** What somebody did, told once and heard by whoever counts progress. */
+  readonly deeds = new Deeds(this.registries)
   /** What happens by chance on the island: a row of numbers for each plugin, from the island's seed. */
   readonly random = new RandomStreams()
   /** Where rooms lie and who is in which. */
@@ -122,6 +125,10 @@ export class GameCore {
     this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
     this.hooks.tap('movement:round', (r, { x, y, z }) => r || this.blockers.roundAt(x, y, z), { priority: -100 })
     this.walk = new WalkService(this.world, this.hooks, this.blockers)
+    // The engine's own deeds: an action done, a window opened, a place entered.
+    this.events.on('interaction:performed', ({ id, ctx }) => this.deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
+    this.events.on('ui:opened', ({ id }) => this.deeds.did('open', { id, facts: { window: id } }))
+    this.events.on('interior:changed', ({ id }) => id && this.deeds.did('visit', { id }))
   }
 
   /**

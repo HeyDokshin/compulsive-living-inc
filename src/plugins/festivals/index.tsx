@@ -31,6 +31,7 @@ import {
   tracked,
   type ArcState,
   type Part,
+  counts,
 } from './arc'
 import { ArcSchema, StepSchema, titleKey, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
 import { Journal } from './journal'
@@ -274,7 +275,7 @@ export default definePlugin({
     }
     const trackArc = (def: ArcDef, kind: string, by: number, match?: (p: Record<string, unknown>) => boolean) => {
       const s = state.value.arcs[def.id]
-      if (!s?.mode || !playing(def)) return
+      if (!s?.mode || !playing(def) || !counts(orderOf(def.id), s, kind)) return
       // an activity counts in its hours only (a fish of the morning is not the night's bite)
       const may = openNow(def, s)
       const inHours = s.mode === 'memory' || evening(def)
@@ -335,11 +336,17 @@ export default definePlugin({
     })
     api.events.on('session:started', refresh)
     api.events.on('events:started', refresh)
-    api.events.on('crafting:crafted', ({ actor, recipe }) => actor.player && track('craft', 1, (p) => !p.recipe || p.recipe === recipe))
-    api.events.on('collection:caught', ({ actor, id }) => actor.player && track('collect', 1, (p) => typeof p.tag !== 'string' || items.isTagged(id, p.tag)))
-    api.events.on('kitchen:cooked', ({ dish }) => track('cook', 1, (p) => !p.dish || p.dish === dish))
-    api.events.on('interior:changed', ({ id }) => id && track('visit', 1, (p) => typeof p.place === 'string' && id.startsWith(`${p.place}:`)))
-    api.events.on('villagers:talked', ({ id }) => {
+    /** What only the festival itself counts: handing things over, its guest, its evening games, a new morning. */
+    const OWN = new Set(['deliver', 'guest', 'light', 'catch', 'morning'])
+    // Whatever else a step counts is a deed of the player's, whoever's plugin it was done in (a mod's too). What is
+    // caught for the collection is `collect` here: `catch` is the festival's own game of the evening.
+    api.deeds.on((deed) => {
+      const kind = deed.kind === 'catch' ? 'collect' : deed.kind
+      if (OWN.has(kind) || !api.deeds.byPlayer(deed)) return
+      if (kind !== 'talk') return track(kind, deed.count, (p) => api.deeds.fits(deed, p))
+      // a word with each neighbour counts once a step
+      const id = deed.id
+      if (!id) return
       for (const def of defs) {
         const s = state.value.arcs[def.id]
         const step = s?.mode ? activeStep(orderOf(def.id), s) : null

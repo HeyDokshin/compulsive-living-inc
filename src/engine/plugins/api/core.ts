@@ -1,5 +1,6 @@
 import type { PluginSystemDef } from '../../loop/Scheduler'
 import type { IslandRandom } from '../../util/RandomStreams'
+import type { Deed, DeedReport } from '../../deeds/Deeds'
 import type { CommandDef, Components, Entity, GameEvents, GameHooks, Services } from '../../types'
 import type { Dispose } from '../../util/disposables'
 import type { PlainObject } from '../../util/objects'
@@ -75,6 +76,21 @@ export interface CoreApi {
   }
 
   /**
+   * What somebody did. The plugin that owns an action tells it (`api.deeds.did('catch', { actor, id, of: 'items' })`);
+   * whoever counts progress listens here, to every plugin at once, a mod's too. The game's own kinds are short
+   * (`catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's
+   * `interact`, `open`, `visit`); a mod's are its own by name (`mymod:dance`).
+   */
+  deeds: {
+    did(kind: string, what?: DeedReport): void
+    on(fn: (deed: Deed) => void): Dispose
+    /** Was it the player's doing? */
+    byPlayer(deed: Deed): boolean
+    /** Is the deed what a task's `params` ask for (`tag`, `ids`, `place`, or a fact by name)? */
+    fits(deed: Deed, params: Readonly<Record<string, unknown>> | undefined): boolean
+  }
+
+  /**
    * What happens by chance on the island (who moves in, what grows, what drops): `api.random()` is a number in
    * [0, 1), with `pick`, `chance`, `range` and `int`. The plugin's own row, begun from the island's seed and saved
    * with it, so the same island goes the same way. For what only decorates a frame use `Math.random`.
@@ -103,6 +119,13 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       emit: (n, p) => game.events.emit(mine('Event', n) as typeof n, p),
     },
     random: game.random.stream(owner),
+    deeds: {
+      // (the game's own kinds keep their short names; a mod's are its own by name, so two mods never meet in one)
+      did: (kind, what) => game.deeds.did(ctx.builtIn ? kind : mine('Deed', kind), what),
+      on: (fn) => track(game.deeds.on(fn)),
+      byPlayer: (deed) => game.deeds.byPlayer(deed),
+      fits: (deed, params) => game.deeds.fits(deed, params),
+    },
     hooks: {
       tap: (n, fn, o) => track(game.hooks.tap(n, fn, o)),
       run: (n, v, c) => game.hooks.run(n, v, c),

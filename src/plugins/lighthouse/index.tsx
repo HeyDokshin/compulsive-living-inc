@@ -111,7 +111,8 @@ export default definePlugin({
         chapter: z.string(),
         order: z.number(),
         title: z.string(),
-        track: z.enum(['visit', 'deliver', 'find', 'catch', 'pick', 'talk', 'gift', 'donate', 'craft', 'sell', 'open', 'interact']),
+        // the story's own `visit` (the cape), `deliver`, `find`; or any deed: `catch`, `pick`, `talk`, `open`, a mod's `mymod:dance`
+        track: z.string(),
         params: z.record(z.string(), z.unknown()).optional(),
         count: z.number().int().min(1).default(1),
         scene: z.string().optional(),
@@ -237,30 +238,18 @@ export default definePlugin({
 
     // --- game events ------------------------------------------------------------------------------------
     const isPlayer = (e: Entity) => !!e.player
-    api.events.on('collection:caught', ({ actor, id }) => {
-      if (!isPlayer(actor)) return
-      const kind = api.services.find('collection:catalog')?.get(id)?.kind
-      track('catch', 1, (p) => !p.kind || p.kind === kind)
-    })
-    api.events.on(
-      'items:picked',
-      ({ actor, id, count }) => isPlayer(actor) && track('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)),
-    )
-    api.events.on(
-      'interaction:performed',
-      ({ id, ctx }) =>
-        isPlayer(ctx.actor) && track('interact', 1, (p) => Array.isArray(p.ids) && p.ids.some((ref) => api.registry('interactions').matches(id, String(ref)))),
-    )
-    api.events.on('crafting:crafted', () => track('craft'))
-    api.events.on('economy:sold', ({ bells }) => track('sell', bells))
-    api.events.on('villagers:gifted', () => track('gift'))
-    api.events.on('museum:donated', () => track('donate'))
-    api.events.on('ui:opened', ({ id }) => track('open', 1, (p) => p.window === id))
-    api.events.on('villagers:talked', ({ id }) => {
-      const s = story()
-      if (activeQuest(order, s)?.track !== 'talk' || s.talked.includes(id)) return
-      s.talked.push(id)
-      track('talk')
+    /** What only the story itself counts: coming to the cape, handing things over, the finds around the island. */
+    const OWN = new Set(['visit', 'deliver', 'find'])
+    // Whatever else a quest counts is a deed of the player's, whoever's plugin it was done in (a mod's too).
+    api.deeds.on((deed) => {
+      if (OWN.has(deed.kind) || !api.deeds.byPlayer(deed)) return
+      if (deed.kind === 'talk') {
+        // a word with each neighbour counts once
+        const s = story()
+        if (!deed.id || activeQuest(order, s)?.track !== 'talk' || s.talked.includes(deed.id)) return
+        s.talked.push(deed.id)
+      }
+      track(deed.kind, deed.count, (p) => api.deeds.fits(deed, p))
     })
 
     // --- places: the lighthouse on the cape, the finds around the island ---------------------------------

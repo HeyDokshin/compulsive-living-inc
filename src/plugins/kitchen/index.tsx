@@ -312,6 +312,7 @@ export default definePlugin({
         state.cooked++
         api.audio.play('kitchen:sizzle')
         api.events.emit('kitchen:cooked', { dish: d.id })
+        api.deeds.did('cook', { id: d.id, facts: { dish: d.id } })
         return true
       },
       give: (actor, e) => {

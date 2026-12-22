@@ -437,6 +437,7 @@ export default definePlugin({
       if (unlocked.length) archiveVersion.value++
       hall.refresh()
       api.events.emit('museum:donated', { id, kind: s.kind })
+      api.deeds.did('donate', { id, of: 'items', facts: { kind: s.kind } })
       for (const entry of unlocked) api.events.emit('museum:archive_unlocked', { id: entry.id, speciesId: id })
       jingle()
       celebrateAt()

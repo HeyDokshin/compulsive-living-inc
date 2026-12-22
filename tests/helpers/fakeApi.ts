@@ -3,6 +3,7 @@
  * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it).
  */
 import { Holds, type Hold, type HoldOptions } from '../../src/engine/control/Holds'
+import { Deeds } from '../../src/engine/deeds/Deeds'
 import { EventBus } from '../../src/engine/events/EventBus'
 import { Hooks } from '../../src/engine/events/Hooks'
 import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
@@ -46,6 +47,11 @@ export function fakeGame() {
   const claims = new Set<string>()
   const toasts: string[] = []
   const seeded = new RandomStreams().stream('test')
+  // (as in the game: the engine tells of an action done, a window opened, a place entered)
+  const deeds = new Deeds({ has: (name) => name in registries, get: (name) => registries[name]! })
+  events.on('interaction:performed', ({ id, ctx }) => deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
+  events.on('ui:opened', ({ id }) => deeds.did('open', { id, facts: { window: id } }))
+  events.on('interior:changed', ({ id }) => id && deeds.did('visit', { id }))
   let rolled: number | null = null
   const time = {
     dayIndex: 100,
@@ -72,6 +78,7 @@ export function fakeGame() {
     findRegistry: registry,
     control: fakeControl(() => ui.modalOpen.value),
     random: islandRandom(() => rolled ?? seeded()),
+    deeds,
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn,
@@ -102,6 +109,8 @@ export function fakeGame() {
   } satisfies FakeApi
 
   return {
+    /** What somebody did, as plugins tell it (`g.deeds.did('catch', { actor, id, of: 'items' })`). */
+    deeds,
     /** What `api.random` says from now on: this number every time (null: a steady row of them again). */
     roll: (value: number | null) => void (rolled = value),
     /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */

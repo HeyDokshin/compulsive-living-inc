@@ -257,6 +257,7 @@ export default definePlugin({
         }
         if (left > 0) inventory().spawnDrop(item, left, e.transform!.x, e.transform!.y, e.transform!.z)
         api.events.emit('farm:harvested', { crop: c.id, item, count: n })
+        api.deeds.did('harvest', { id: item, of: 'items', count: n, facts: { crop: c.id } })
         const next = afterHarvest(c, p)
         if (!next) return void api.entities.despawn(e)
         Object.assign(p, next)

@@ -173,12 +173,16 @@ export default definePlugin({
       )
     }
 
+    /** A catch, for whoever counts them: what was caught, and of which kind (`fish`, `bug`). */
+    const tell = (actor: Entity, id: string) => api.deeds.did('catch', { actor, id, of: 'items', facts: { kind: species.get(id)?.kind ?? '' } })
+
     const catches = catchFlow(
       api,
       (id) => species.get(id) ?? undefined,
       ({ actor, fish }) => {
         const isNew = record(fish.id)
         api.events.emit('collection:caught', { actor, id: fish.id, isNew })
+        tell(actor, fish.id)
       },
     )
     installCatchWindow(api, catches)
@@ -220,6 +224,7 @@ export default definePlugin({
         const p = at ?? actor.transform!
         api.fx.burst('core:sparkle', { x: p.x, y: p.y + 1.2, z: p.z }, { amount: isNew ? 2 : 1 })
         api.events.emit('collection:caught', { actor, id, isNew })
+        tell(actor, id)
         return isNew
       },
     }

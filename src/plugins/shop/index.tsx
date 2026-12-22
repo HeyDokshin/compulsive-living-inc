@@ -245,6 +245,7 @@ export default definePlugin({
         bought.set(id, (bought.get(id) ?? 0) + 1)
         version.value++
         api.events.emit('shop:bought', { id, price: g.price })
+        api.deeds.did('buy', { id, of: 'items' })
         api.audio.play('economy:coins')
         return 'ok'
       },
