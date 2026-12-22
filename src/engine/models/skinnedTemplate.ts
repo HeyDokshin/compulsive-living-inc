@@ -19,6 +19,7 @@ import { stylize } from '../render/style'
 import { withFormShade } from '../render/characterMaterial'
 import { type Overlay } from './moves'
 import { fitRootMotion, strideOf } from './rootMotion'
+import { FEET } from './footPlacement'
 import type { Template } from './skinnedTypes'
 
 export function disposeTemplate(t: Template): void {
@@ -63,11 +64,6 @@ export function borrowClips(from: Template, root: Bone | null): Map<string, Anim
 
 /** The bones that swing the legs. */
 export const THIGH = /^(thigh[LR]|(mixamorig)?(Left|Right)UpLeg)\.quaternion$/
-export const FEET = [
-  ['footL', 'footR'],
-  ['LeftFoot', 'RightFoot'],
-  ['mixamorigLeftFoot', 'mixamorigRightFoot'],
-]
 export const FOOT_SAMPLES = 48
 /** How far a loop of `clip` carries its character (the file's units), from how the feet move. */
 export function measureStride(scene: Object3D, clip: AnimationClip | undefined): number {

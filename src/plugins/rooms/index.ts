@@ -409,6 +409,8 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
 
   // --- stairs: whole, and cut low with the wall they run along ---------------------------------------
   const stairViews: Array<{ side: WallRun; full: Obj; low: Obj; cells: Cell[] }> = []
+  const boards: Array<{ x0: number; x1: number; z0: number; z1: number; y: number }> = []
+  const support = (x0: number, x1: number, z0: number, z1: number, y: number) => void boards.push({ x0, x1, z0, z1, y })
   const builders = () => ({ body: new MeshBuilder(tiles), tread: new MeshBuilder(tiles), trim: new MeshBuilder(tiles), rail: new MeshBuilder(tiles) })
   const drawStairs = (b: ReturnType<typeof builders>, look: StairLook, parent: Obj) => {
     toMesh(b.body, surfaceMaterial(look.body, { vertexColors: true }), parent)
@@ -422,7 +424,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     const full = new T.Group()
     const low = new T.Group()
     root.add(full, low)
-    const whole = builders()
+    const whole = { ...builders(), support }
     buildFlight(whole, f, Y, f.height, f.closed, cfg.stairs)
     drawStairs(whole, f.look, full)
     full.traverse((o) => (o.castShadow = true))
@@ -433,11 +435,12 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     stairViews.push({ side, full, low, cells: [...f.cells, { x: last.x + f.dir.x, z: last.z + f.dir.z }] })
   }
   for (const w of spec.wells ?? []) {
-    const b = { ...builders(), shaft: new MeshBuilder(tiles) }
+    const b = { ...builders(), shaft: new MeshBuilder(tiles), support }
     buildWell(b, w, Y, w.slope, cfg.wellDepth, cfg.wellDark, cfg.stairs)
     drawStairs(b, w.look, root)
     toMesh(b.shaft, surfaceMaterial(spec.foundation?.surface ?? w.look.body, { vertexColors: true }), root)
   }
+  if (boards.length) disposables.push({ dispose: api.render.ground.addTreads(boards) })
   const cutStairs = stairViews.map((v) => ({ side: v.side.side, cells: v.cells }))
 
   // --- walls ---------------------------------------------------------------------------------------

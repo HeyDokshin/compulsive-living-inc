@@ -220,6 +220,7 @@ export class Game {
     this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
     this.hooks.tap('movement:round', (r, { x, y, z }) => r || this.blockers.roundAt(x, y, z), { priority: -100 })
     this.walk = new WalkService(this.world, this.hooks, this.blockers)
+    this.renderer.setFootGround(this.walk)
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register(
       'engine:time',

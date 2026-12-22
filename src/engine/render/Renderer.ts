@@ -20,6 +20,7 @@ import { WaterMaps } from './WaterMaps'
 import { advanceSwell } from './waterLight'
 import { WeatherLight } from './WeatherLight'
 import type { LampList } from './lamps'
+import type { WalkService } from '../world/WalkService'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { MesherPool } from '../world/mesher/MesherPool'
 import type { PostFX } from './PostFX'
@@ -504,6 +505,14 @@ export class Renderer {
     const tr = this.cfg.render.terrain
     return this.cover.snowDepth(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + this.hills.lift(x, z)
   }
+  setFootGround(walking: WalkService): void {
+    this.entityRenderer.footSurfaces.floor = (x, z, base, reach) => {
+      const lift = this.groundLift(x, z)
+      const floor = walking.footFloor(x, z, base - lift, reach)
+      return floor === undefined ? undefined : floor + lift
+    }
+  }
+
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => (this.bare(x, z) ? 0 : this.cover.snowDepth(x, z))
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */

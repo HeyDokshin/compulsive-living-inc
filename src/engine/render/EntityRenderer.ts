@@ -31,6 +31,7 @@ import { advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { stylize } from './style'
+import { FootSurfaces } from './FootGround'
 
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
@@ -38,6 +39,7 @@ import { stylize } from './style'
  * Also draws optional silhouettes (visible through terrain).
  */
 export class EntityRenderer {
+  readonly footSurfaces = new FootSurfaces()
   private farMeshes = new WeakMap<Entity, LodState>()
   private prev = new WeakMap<Entity, Transform>()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
@@ -198,7 +200,8 @@ export class EntityRenderer {
           for (const l of this.library.lampsOf(spec.ref))
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
-      ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
+      const anim = view?.userData.skinned as SkinnedAnim | undefined
+      anim?.update(ctx.dt, e.biped && !off && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) {

@@ -6,6 +6,7 @@ import type { IsoCamera } from '../../render/IsoCamera'
 import type { SurfaceRect } from '../../render/Renderer'
 import { type StyleOptions, styleUniforms } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
+import type { Tread } from '../../render/FootGround'
 import { weatherUniforms } from '../../render/surfaceWeather'
 import { terrainUniforms } from '../../render/terrainMaterial'
 import type { PatternFn } from '../../render/textures'
@@ -141,6 +142,8 @@ export interface RenderApi {
        * things a plugin draws itself on the ground add it.
        */
       lift(x: number, z: number): number
+      /** Exact tops of steps drawn by a room; remove them when its shell is disposed. */
+      addTreads(boards: readonly Tread[]): () => void
       /**
        * Island cells (x + z · sizeX) whose surface you draw yourself, a pier's deck: the ground doesn't swell
        * there and no snow lies on it, so what stands there stands on the block's top. `null` — none.
@@ -316,6 +319,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       ground: {
         lift: (x, z) => game.renderer.groundLift(x, z),
+        addTreads: (boards) => game.renderer.entityRenderer.footSurfaces.add(boards),
         flatten: (cells) => void (game.renderer.flat = cells),
         snowBuries: (x, z) => game.renderer.cover.snowBuries(x, z),
         get snowVersion() {
