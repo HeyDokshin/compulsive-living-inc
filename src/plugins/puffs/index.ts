@@ -239,7 +239,18 @@ class Puffs {
       const x = focus.x + (Math.random() - 0.5) * s.across
       const z = focus.z + (Math.random() - 0.5) * s.across
       const y = this.api.world.surfaceY(Math.floor(x), Math.floor(z))
-      if (!this.pool.spawn(x, y + 0.05, z, 0, s.rise * (0.7 + 0.6 * Math.random()), 0, s.life * (0.7 + 0.6 * Math.random()), -s.size * (0.7 + 0.6 * Math.random())))
+      if (
+        !this.pool.spawn(
+          x,
+          y + 0.05,
+          z,
+          0,
+          s.rise * (0.7 + 0.6 * Math.random()),
+          0,
+          s.life * (0.7 + 0.6 * Math.random()),
+          -s.size * (0.7 + 0.6 * Math.random()),
+        )
+      )
         break
     }
   }

@@ -22,7 +22,7 @@ import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
-import { lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
+import { lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
 import type { CharacterLook, FaceSlot, ModelLamp, Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
@@ -501,7 +501,7 @@ export class ModelLibrary {
       let m = this.fabricMaterials.get(key)
       if (!m) {
         const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0, fill: leafFill(palette) })))
       }
       return m
     }

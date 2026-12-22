@@ -208,6 +208,8 @@ export interface RenderApi {
       gust(x: number, z: number): number
       /** Where the wind blows to (x, z; unit length): the way the gusts cross the island and the crowns lean. */
       readonly direction: readonly [number, number]
+      /** Where the midday sun stands (x, z; unit length, towards it): the side of things that gets the most sun. */
+      readonly noon: readonly [number, number]
     }
     /** The island water's surface. */
     water: {
@@ -372,6 +374,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
             game.renderer.uniforms.style.uGust.value[3],
           ),
         direction: WIND_DIR,
+        get noon(): readonly [number, number] {
+          const az = (game.engineConfig.light.sunAzimuth * Math.PI) / 180
+          return [Math.sin(az), Math.cos(az)]
+        },
       },
       water: {
         setCharacter: (map) => {

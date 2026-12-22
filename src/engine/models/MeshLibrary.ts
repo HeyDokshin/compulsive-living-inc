@@ -149,6 +149,8 @@ export interface LeafColors {
   /** The colour they lean to, and how much (0: their own). */
   l: string
   tint: number
+  /** How full the crown is (0…1): bare boughs in winter, all leaves in summer. Clumps go first, not single leaves. */
+  fill: number
 }
 
 /**
@@ -159,11 +161,15 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
   const own = {
     uLeaf: { value: new Color(colors.l) },
     uLeafTone: { value: new Vector2((spec.leaf ?? 1) * spec.bright, colors.tint) },
+    uLeafFill: { value: colors.fill },
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFoliageLight;').replace(
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nvarying vec3 vLeafAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;')
+    shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
         #ifdef USE_INSTANCING
@@ -185,7 +191,10 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
         #endif`,
     )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;',
+      )
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
       .replace(
         '#include <lights_fragment_end>',
@@ -230,6 +239,11 @@ float leafMask;
   float tone = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) / uLeafTone.x, 0.35, 1.7);
   vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
   diffuseColor.rgb = mix(own, turned, leaf);
+  // a thinner crown out of season: whole clumps of leaves (cells of a few voxels) are gone
+  if (uLeafFill < 1.0 && leaf > 0.5) {
+    vec3 cell = floor(vLeafAt / 2.5);
+    if (fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) > uLeafFill) discard;
+  }
 }
 `
 
