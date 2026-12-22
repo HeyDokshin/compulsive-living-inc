@@ -16,12 +16,13 @@ const ramp = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** How the night's light is scaled at `sunHour` (0…24, sunrise at 6, sunset at 18) under a moon `full` (0…1). */
-export function moonlight(sunHour: number, full: number, r: MoonRules): { sun: number; ambient: number } {
+/** How the night's light is scaled at `sunHour` (0…24, sunrise at 6, sunset at 18) under a moon `full` (0…1), into `out`. */
+export function moonlight(sunHour: number, full: number, r: MoonRules, out = { sun: 1, ambient: 1 }): { sun: number; ambient: number } {
   const night = Math.max(ramp(18.5, 20.5, sunHour), 1 - ramp(3.5, 5.5, sunHour))
-  if (night <= 0) return { sun: 1, ambient: 1 }
-  const k = r.dark + (r.bright - r.dark) * Math.min(1, Math.max(0, full)) - 1
-  return { sun: 1 + k * night, ambient: 1 + k * night * r.ambient }
+  const k = night > 0 ? (r.dark + (r.bright - r.dark) * Math.min(1, Math.max(0, full)) - 1) * night : 0
+  out.sun = 1 + k
+  out.ambient = 1 + k * r.ambient
+  return out
 }
 
 /** The moon outshines it: under a full moon this much of the sea's glow is lost. */

@@ -132,6 +132,7 @@ export default definePlugin({
     const sun = new api.render.three.Color()
     const sky = new api.render.three.Color()
     let glowKey = ''
+    const moonLit = { sun: 1, ambient: 1 }
     api.hooks.tap('light:adjust', (st) => {
       if (!api.interiors.outdoors) return st
       const h = api.time.sunHour
@@ -151,7 +152,7 @@ export default definePlugin({
       }
       st.ambient *= 1 + meteors.flash * cfg.flash
       // the moon: brighter nights at full moon, dimmer at new, the shapes of things always readable
-      const moon = moonlight(h, api.time.moon, cfg.moon)
+      const moon = moonlight(h, api.time.moon, cfg.moon, moonLit)
       st.sunIntensity *= moon.sun
       st.ambient *= moon.ambient
       return st
