@@ -659,10 +659,10 @@ for m in models:
 
 # How things shine (see sheen.ts: cloth to about 0.05, glaze and glass from 0.8) and glow.
 EXTRA = {
-    'decor:lamp': ["glow: { g: 1 }", "gloss: { p: 0.6, q: 0.6, g: 0.9 }"],
+    'decor:lamp': ["glow: { g: 1 }", "gloss: { p: 0.6, q: 0.6, g: 0.9 }", "opticalFinish: { kind: 'metal', axis: 'y' }"],
     'decor:stone_lantern': ["glow: { g: 1 }"],
     'decor:vase': ["gloss: { p: 0.42, w: 0.25 }"],
-    'decor:teapot': ["gloss: { p: 0.45, k: 0.5 }"],
+    'decor:teapot': ["gloss: { p: 0.45, k: 0.5 }", "opticalFinish: { kind: 'glaze' }"],
     'decor:candle': ["glow: { f: 1 }", "gloss: { q: 0.55, p: 0.18 }"],
     'decor:shell_lamp': ["glow: { p: 0.65 }", "gloss: { p: 0.4, P: 0.35, q: 0.2 }"],
     'decor:flower_pot': ["gloss: { p: 0.45 }"],

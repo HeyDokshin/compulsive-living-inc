@@ -142,7 +142,8 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched = spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined
+      const batched =
+        spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)

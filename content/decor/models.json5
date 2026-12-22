@@ -127,6 +127,7 @@
     style: 'blocks',
     glow: { g: 1 },
     gloss: { p: 0.6, q: 0.6, g: 0.9 },
+    opticalFinish: { kind: 'metal', axis: 'y' },
     fabric: { keys: { p: 'core:metal', q: 'core:metal' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['................', '................', '......qqqq......', '....qqqqqqqq....', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '..qqqqqqqqqqqq..', '...qqqqqqqqqq...', '...qqqqqqqqqq...', '....qqqqqqqq....', '......qqqq......', '................', '................'],
@@ -541,6 +542,7 @@
     palette: {"p": "#fffaf0", "k": "#6aa0d8"},
     style: 'blocks',
     gloss: { p: 0.45, k: 0.5 },
+    opticalFinish: { kind: 'glaze' },
     fabric: { keys: { p: 'core:ceramic', k: 'core:ceramic' }, tile: 6, strength: 0.6, always: true },
     layers: [
       ['....................', '....................', '....................', '....................', '.......pppp.........', '.......pppp.........', '.......pppp.........', '.......pppp.........', '....................', '....................', '....................', '....................'],

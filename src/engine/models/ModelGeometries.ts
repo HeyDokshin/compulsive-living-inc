@@ -1,5 +1,6 @@
 import { Float32BufferAttribute, Uint8BufferAttribute, type BufferGeometry, type Texture } from 'three'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
+import { setScratchCoordinates } from '../render/opticalFinish'
 import type { ModelDef, RigDef } from './defs'
 import { addLeaves } from './leaves'
 import type { MeshModel } from './MeshLibrary'
@@ -111,6 +112,7 @@ export class ModelGeometries {
       setGlow(geo, data.colorIndex, def)
       this.cache.set(key, geo)
     }
+    if (def.opticalFinish?.kind === 'metal' && !geo.hasAttribute('scratchPosition')) setScratchCoordinates(geo)
     return { geo, key }
   }
 
@@ -168,6 +170,7 @@ export class ModelGeometries {
         return undefined
       }
       lodGeo.userData.shared = true
+      if (def.opticalFinish?.kind === 'metal') setScratchCoordinates(lodGeo)
       this.cache.set(lodKey, lodGeo)
     }
     return { geo: lodGeo, key: lodKey }
