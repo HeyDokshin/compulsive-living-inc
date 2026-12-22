@@ -20,6 +20,8 @@ export interface SkinnedAnim {
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
    */
   gait(speed: number, ground?: number): void
+  /** Something to glance toward while idle, in world space. Null resumes idle glances. */
+  gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
   /** What loops now. */
