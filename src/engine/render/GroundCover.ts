@@ -32,6 +32,8 @@ export interface GroundLayer {
   dry?: boolean
   /** Plants do not root on it. */
   bare?: boolean
+  /** Fallen leaves gather on it. */
+  litter?: boolean
   /** It changes a little at a time: what stands in the snow is not looked at again each time. */
   gradual?: boolean
 }
@@ -133,7 +135,7 @@ export class GroundCover {
   private applyLayers(): void {
     const u = this.uniforms.fields
     const world = this.island.world
-    for (const v of [u.uFieldsThin, u.uFieldsClear, u.uFieldsDry, u.uFieldsBare, u.uFieldsPaint]) v.value.fill(0)
+    for (const v of [u.uFieldsThin, u.uFieldsClear, u.uFieldsDry, u.uFieldsBare, u.uFieldsLitter, u.uFieldsPaint]) v.value.fill(0)
     this.snowLayers.length = 0
     let painted = false
     for (const { channel, layer } of this.layers.values()) {
@@ -142,6 +144,7 @@ export class GroundCover {
       u.uFieldsClear.value[channel] = layer.snowClear ? 1 : 0
       u.uFieldsDry.value[channel] = layer.dry ? 1 : 0
       u.uFieldsBare.value[channel] = layer.bare ? 1 : 0
+      u.uFieldsLitter.value[channel] = layer.litter ? 1 : 0
       u.uFieldsPaint.value[channel] = layer.paint ? 1 : 0
       painted ||= !!layer.paint
       // (the island's corner, even while a room is shown)

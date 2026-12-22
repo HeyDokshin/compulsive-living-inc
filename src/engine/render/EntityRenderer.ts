@@ -32,6 +32,7 @@ import { advanceLod, type LodState } from './lodTransition'
 import type { LampList } from './lamps'
 import type { LitZones } from './litZones'
 import { stylize } from './style'
+import { FootSurfaces } from './FootGround'
 
 /**
  * `model` component → three.js `view`, interpolated between simulation ticks.
@@ -39,6 +40,7 @@ import { stylize } from './style'
  * Also draws optional silhouettes (visible through terrain).
  */
 export class EntityRenderer {
+  readonly footSurfaces = new FootSurfaces()
   private farMeshes = new WeakMap<Entity, LodState>()
   private prev = new WeakMap<Entity, Transform>()
   /** Parts leaning this frame (a shaken tree's crown), batched or not. */
@@ -99,6 +101,7 @@ export class EntityRenderer {
     }
   }
 
+  readonly posed = new Set<(dt: number) => void>()
   private frame = 0
   /** Entities whose view appeared once (a rebuilt view of the same entity doesn't pop in again). */
   private seen = new WeakSet<Entity>()
@@ -144,7 +147,8 @@ export class EntityRenderer {
     this.blobs.begin()
     for (const e of this.models) {
       const spec = e.model
-      const batched = spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined
+      const batched =
+        spec.instanced === true && spec.shape !== 'box' && spec.ref !== undefined && !(spec.shape === 'voxel' && this.library.needsDepthSort(spec.ref))
       if (!e.view && !batched) {
         const view = this.create(spec)
         this.scene.add(view)
@@ -200,7 +204,8 @@ export class EntityRenderer {
           for (const l of this.library.lampsOf(spec.ref))
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
-      ;(view?.userData.skinned as SkinnedAnim | undefined)?.update(ctx.dt)
+      const anim = view?.userData.skinned as SkinnedAnim | undefined
+      anim?.update(ctx.dt, e.biped && !off && e.biped.action?.name !== 'climb' ? this.footSurfaces.height : undefined)
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
       const tilt = this.tilts.get(e)
       if (batched) {
@@ -241,6 +246,7 @@ export class EntityRenderer {
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
     this.born.length = 0
     this.animate(ctx.dt)
+    for (const fn of this.posed) fn(ctx.dt)
   }
 
   /** Grow-in and shrink-out of views (eased; no allocations per frame beyond the lists). */

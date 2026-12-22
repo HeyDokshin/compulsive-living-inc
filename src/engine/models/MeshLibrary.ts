@@ -6,6 +6,7 @@ import {
   Color,
   DoubleSide,
   Matrix4,
+  MeshDepthMaterial,
   MeshLambertMaterial,
   SRGBColorSpace,
   Vector2,
@@ -149,6 +150,8 @@ export interface LeafColors {
   /** The colour they lean to, and how much (0: their own). */
   l: string
   tint: number
+  /** How full the crown is (0…1): bare boughs in winter, all leaves in summer. Clumps go first, not single leaves. */
+  fill: number
 }
 
 /**
@@ -159,29 +162,44 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
   const own = {
     uLeaf: { value: new Color(colors.l) },
     uLeafTone: { value: new Vector2((spec.leaf ?? 1) * spec.bright, colors.tint) },
+    uLeafFill: { value: colors.fill },
+    uNoon: uniforms.style.uNoon,
+    uTrunkMoss: uniforms.style.uTrunkMoss,
+    uLeafThickness: { value: spec.leafThickness ?? 1 },
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own)
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uFoliageLight;').replace(
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nuniform vec2 uNoon;\nvarying vec3 vLeafAt;\nvarying float vMossSide;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;\n' + MOSS_SIDE)
+    shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
         #ifdef USE_INSTANCING
         {
           // The island's gusts lean the crowns (see render/wind.ts): the front reaches each tree in its turn,
-          // the top a moment before the lower boughs. Undo instance rotation for the common wind direction.
+          // the top a moment before the lower boughs. The boughs are heavy (they swing back past their rest
+          // as a gust dies away), the lower ones stiff and the twigs at the top giving and fluttering faster
+          // (boughLean). Undo instance rotation for the common wind direction.
           vec2 anchor = (modelMatrix * instanceMatrix[3]).xz;
-          float gust = windGust(anchor, ${WIND_DELAY.crowns.toFixed(2)} + 0.5 - position.y * 0.03);
-          float flutter = sin(uTime * 2.3 + anchor.x * 0.7 + anchor.y * 0.5 + position.y * 0.16);
+          float delay = ${WIND_DELAY.crowns.toFixed(2)} + 0.5 - position.y * 0.03;
+          float gust = windGust(anchor, delay);
+          float tier = smoothstep(6.0, 26.0, position.y);
+          float lean = boughLean(gust, windGust(anchor, delay + BOUGH_LAG), tier);
+          float flutter = sin(uTime * (2.3 + 1.6 * tier) + anchor.x * 0.7 + anchor.y * 0.5 + position.y * 0.16);
           float bend = max(position.y,0.0)*smoothstep(0.0,12.0,position.y);
           vec3 wind = vec3(${WIND_DIR[0].toFixed(4)},0.0,${WIND_DIR[1].toFixed(4)}) * mat3(instanceMatrix);
-          transformed += normalize(wind) * bend * (0.004 + uGust.w * 0.05 * gust + 0.006 * flutter * (0.3 + gust)) * uWind;
+          transformed += normalize(wind) * bend * (0.004 + uGust.w * 0.05 * lean + 0.006 * flutter * (0.3 + gust) * (0.6 + 0.8 * tier)) * uWind;
         }
         #endif`,
     )
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uFoliageLight, uLeafThickness;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;',
+      )
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT + TRUNK_MOSS)
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
@@ -192,14 +210,39 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
           float rim = 1.0 - abs(dot(normal, geometryViewDir));
           float back = smoothstep(-0.2, 0.95, -dot(geometryViewDir, towardSun));
           vec3 scatterTint = sqrt(max(diffuseColor.rgb,vec3(0.0))) * vec3(1.0,0.98,0.55);
-          reflectedLight.indirectDiffuse += scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
+          float path = uLeafThickness * mix(1.28,0.68,leafThinness) / max(0.44,through);
+          vec3 transmitted = exp(-path * vec3(0.55,0.75,1.28));
+          reflectedLight.indirectDiffuse += transmitted * scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
             * (0.05+back*0.32) * (through*0.75+rim*rim*0.65);
         }
         #endif`,
       )
   }
   material.customProgramCacheKey = () => 'leaf'
-  return stylize(uniforms, material)
+  const drawn = stylize(uniforms, material)
+  if (colors.fill < 1) LEAF_SHADOWS.set(drawn, leafDepth(own))
+  return drawn
+}
+
+const LEAF_SHADOWS = new WeakMap<Material, Material>()
+
+/** What a thinned crown drawn with `material` casts its shadow with (the same clumps gone); none for a full one. */
+export const leafShadow = (material: Material): Material | undefined => LEAF_SHADOWS.get(material)
+
+/** The shadow pass of a thinned crown: the plain depth, but for the clumps the crown has lost (LEAF_FRAGMENT). */
+function leafDepth(own: Record<string, { value: unknown }>): Material {
+  const depth = new MeshDepthMaterial()
+  depth.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, own)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+  }
+  depth.customProgramCacheKey = () => 'leaf-depth'
+  return depth
 }
 
 export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>
@@ -213,8 +256,29 @@ export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geom
     userData: { shared: true },
   })
 
+/** Which way a face of the tree looks against the midday sun (1: right at it, -1: away). */
+const MOSS_SIDE = `
+#ifdef USE_INSTANCING
+  vMossSide = dot(normalize((modelMatrix * instanceMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+#else
+  vMossSide = dot(normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+#endif
+`
+
+/** Moss low on the bark, in patches, on the side the midday sun misses (after LEAF_FRAGMENT: not on leaves). */
+const TRUNK_MOSS = `
+if (uTrunkMoss > 0.0 && leafMask < 0.5) {
+  float low = 1.0 - smoothstep(1.0, 9.0, vLeafAt.y);
+  float shade = smoothstep(-0.5, 0.6, -vMossSide);
+  float patches = smoothstep(0.3, 0.6, 0.5 + 0.5 * sin(vLeafAt.x * 1.7 + vLeafAt.y * 0.9) * sin(vLeafAt.z * 1.3 - vLeafAt.y * 0.6));
+  float moss = clamp(low * (0.15 + 0.85 * shade) * patches * uTrunkMoss, 0.0, 1.0);
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.55, 0.26) * clamp(lum * 2.6, 0.65, 1.2), moss);
+}
+`
+
 const LEAF_FRAGMENT = `
-float leafMask;
+float leafMask, leafThinness;
 {
   vec3 own = diffuseColor.rgb;
   float most = max(max(own.r, own.g), max(own.b, 1e-4));
@@ -223,8 +287,14 @@ float leafMask;
   float leaf = max(green, pink);
   leafMask = leaf;
   float tone = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) / uLeafTone.x, 0.35, 1.7);
+  leafThinness = smoothstep(0.48,1.32,tone);
   vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
   diffuseColor.rgb = mix(own, turned, leaf);
+  // a thinner crown out of season: whole clumps of leaves (cells of a few voxels) are gone
+  if (uLeafFill < 1.0 && leaf > 0.5) {
+    vec3 cell = floor(vLeafAt / 2.5);
+    if (fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) > uLeafFill) discard;
+  }
 }
 `
 

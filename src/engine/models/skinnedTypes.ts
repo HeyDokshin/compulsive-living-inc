@@ -1,6 +1,7 @@
 /** What a skinned character is loaded into, and what its view plays. */
 import type { AnimationClip, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
+import type { FootGround } from './footPlacement'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -20,12 +21,14 @@ export interface SkinnedAnim {
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for.
    */
   gait(speed: number, ground?: number): void
+  /** Something to glance toward while idle, in world space. Null resumes idle glances. */
+  gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /** Both hands on something in front, over whatever else plays. `back`: it walks backwards. */
   grab(on: boolean, back?: boolean): void
   /** What loops now. */
   readonly looping: string | null
   /** Advance the animation (called by the renderer for drawn characters; for a view of your own, by you). */
-  update(dt: number): void
+  update(dt: number, ground?: FootGround): void
   /** Throw it away with its view (the renderer does so for characters of entities). */
   dispose(): void
 }
@@ -35,6 +38,8 @@ export interface Template {
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number
+  /** Height of the lowest bind-pose geometry in model units. */
+  sole: number
   roles: Record<string, string>
   walkPace: number
   runPace: number

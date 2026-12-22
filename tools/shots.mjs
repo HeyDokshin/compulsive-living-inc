@@ -181,7 +181,7 @@ try {
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
   const skyViews = ['sky-clear', 'sky-fair', 'sky-cloudy', 'sky-dawn', 'sky-sunset', 'sky-wind']
-  const needCoast = !!opts.only && (want('coast') || skyViews.some(want))
+  const needCoast = !!opts.only && (want('coast') || want('night-sea-glow') || skyViews.some(want))
   const spots = await page.evaluate(
     (findCoast) => {
       const g = globalThis.game
@@ -618,7 +618,15 @@ try {
       await snap('sky-wind', { ...horizon, hour: '12:30', weather: 'windy' })
     }
     await snap('cloud-ground', { pos: spots.museum, hour: '12:30', month: 7, zoom: 1.8, weather: 'fair', wait: 8500 })
-    const forest = ['forest', 'forest-close', 'rays', 'leaves'].some(want)
+    const forest = [
+      'forest',
+      'forest-close',
+      'rays',
+      'leaves',
+      ...['spring', 'summer', 'autumn', 'winter', 'close'].map((s) => `seasons-grove-${s}`),
+      'night-mist-grove',
+      'night-mist-river',
+    ].some(want)
       ? await page.evaluate(() => {
           const g = globalThis.game
           const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
@@ -641,6 +649,25 @@ try {
       : null
     await snap('rays', { pos: forest, hour: '17:30', month: 5, zoom: 2.5, view: [-112, 21, 0, 1, 0], wait: 3500 })
     await snap('leaves', { pos: forest, hour: '17:30', month: 7, zoom: 3.4, view: [-104, 27, 0, 1, 0], wait: 2800 })
+    // the same grove in four seasons (HEY-220): crowns leafing out, full, thinning and bare; evergreens stay full
+    for (const [season, month] of [
+      ['spring', 4],
+      ['summer', 7],
+      ['autumn', 10],
+      ['winter', 1],
+    ])
+      await snap(`seasons-grove-${season}`, { pos: forest, hour: '13:00', month, zoom: 2.6, wait: 3500 })
+    // mist pooling of a still night in the grove and by the river (HEY-221); the same spots at noon for contrast
+    await snap('night-mist-grove', { pos: forest, hour: '04:30', month: 9, zoom: 2.2, wait: 4000 })
+    await snap('night-mist-river', { pos: spots.river, hour: '04:30', month: 9, zoom: 2.2, wait: 4000 })
+    // a night the sea glows in its surf (forced; on its own a night in ten or so); the river beside stays dark
+    if (want('night-sea-glow')) {
+      await cmd('sky glow')
+      await snap('night-sea-glow', { ...spots.coast, hour: '01:30', month: 8, zoom: 4.3, wait: 4000 })
+      await cmd('sky auto')
+    }
+    // close: leaves blown against the trunks and moss on their shaded side
+    await snap('seasons-grove-close', { pos: forest, hour: '13:00', month: 10, zoom: 6, wait: 3500 })
     await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
     // one wind field (V09): a windy day over the meadow and by the water, twice — the front has moved on
     for (const n of [0, 1]) {

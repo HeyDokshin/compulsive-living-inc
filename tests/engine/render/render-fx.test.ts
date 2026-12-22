@@ -489,6 +489,9 @@ describe('GPU disposal contracts (Phase 4)', async () => {
       uMatScale: { value: 1 },
       uMatStrength: { value: 0.6 },
       uMatAlways: { value: 0 },
+      uClothSlots: { value: [1, 0, 0] },
+      uClothGrain: { value: [0, 1, 0] },
+      uClothFolds: { value: 0.5 },
     })
     const charShader = {
       uniforms: {} as Record<string, { value: unknown }>,
@@ -499,9 +502,11 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     charMat.onBeforeCompile(charShader as never, {} as never)
     expect(charShader.fragmentShader).toContain('if (matFade > 0.001)')
     expect(charShader.fragmentShader).toContain('if (fSum > 0.001)')
-    expect(charShader.fragmentShader).toContain('if (vFabric.x > 0.001)')
-    expect(charShader.fragmentShader).toContain('if (vFabric.y > 0.001)')
-    expect(charShader.fragmentShader).toContain('if (vFabric.z > 0.001)')
+    expect(charShader.fragmentShader).toContain('textureGrad(')
+    expect(charShader.uniforms.uClothFolds?.value).toBe(0.5)
+    expect(charShader.fragmentShader).toContain('if (fabricWeight.x > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (fabricWeight.y > 0.001)')
+    expect(charShader.fragmentShader).toContain('if (fabricWeight.z > 0.001)')
     charMat.dispose()
 
     const prevDoc = (globalThis as { document?: unknown }).document

@@ -1,6 +1,6 @@
 /** Ося's boat: its hull and oars in the scene, where it lies on the waves, who sits where in it. */
 import type { Entity, PluginApi } from '@sdk'
-import type { BoatPose } from './arrival'
+import { boatWake, type BoatPose } from './arrival'
 import { oarPoint, oarSwing, type OarAim, type Spot } from './ashore'
 import type { OnboardingConfig } from './config'
 
@@ -98,6 +98,7 @@ export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: '
       }
     }
     boat.visible = on
+    if (!on) trail.reset()
   }
   /** Where the boat is drawn: the ride's or the departure's pose, waves on top. */
   const pose: BoatPose = { x: 0, z: 0, heading: 0 }
@@ -125,9 +126,15 @@ export function setupBoat(api: PluginApi, cfg: OnboardingConfig, actor: (role: '
     t.rotY = back ? p.heading + Math.PI : p.heading
   }
   const carryOsya = (osya: Entity | undefined, p: BoatPose, level: number) => carry(osya, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
+  const trail = boatWake((x, z, heading, speed) => {
+    const half = cfg.boat.length / 2
+    const strength = 0.85 * Math.min(1, speed / cfg.wakeFullSpeed)
+    api.render.water.impulse?.(x - Math.sin(heading) * half, z - Math.cos(heading) * half, half, strength, heading)
+  })
   let wake = 0
   const splashes = (p: BoatPose, level: number, dt: number, moving: boolean) => {
-    if (!moving) return
+    if (!moving) return trail.reset()
+    trail.advance(p, dt, cfg.wakeSpacing)
     if ((wake -= dt) <= 0) {
       wake = cfg.wakeEvery
       const back = -cfg.boat.length / 2

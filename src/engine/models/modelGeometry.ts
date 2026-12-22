@@ -10,7 +10,13 @@ import { defaultPivot, type GeometryData, type VoxelModel } from './voxelModel'
 
 /** What tells a tree in these leaves from the same one in others ('' where leaves keep the picture's colours). */
 export function leafKey(def: ModelDef, palette?: Record<string, string>): string {
-  return def.mesh?.leaf && palette?.l ? `|leaf:${palette.l},${palette.tint ?? ''}` : ''
+  return def.mesh?.leaf && palette?.l ? `|leaf:${palette.l},${palette.tint ?? ''},${leafFill(palette)}` : ''
+}
+
+/** How full a crown is by its palette's `fill` (0…1; all leaves when it doesn't say). */
+export function leafFill(palette?: Record<string, string>): number {
+  const f = Number(palette?.fill ?? 1)
+  return Number.isFinite(f) ? Math.min(1, Math.max(0, f)) : 1
 }
 
 export const smoothstep = (a: number, b: number, v: number) => {

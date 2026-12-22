@@ -170,12 +170,15 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         time += dt
+        const player = api.entities.player()
+        const focus = player?.view?.position ?? player?.transform ?? null
         for (const e of bipeds) {
           const b = e.biped
           // a skinned character plays its own clips: idle, walk or run by its speed, actions it has a clip for
           const clips = api.render.models.skinned(e.view)
           const pose = poses.get(e)
           if (clips) {
+            clips.gaze(e.villager ? focus : null)
             if (!pose || !clips.loop(pose)) clips.gait(b.speed, b.speed > 0 ? groundSpeed(e.view, dt) : undefined)
             clips.grab(!!b.grip, b.grip === 'pull')
             const act = b.action

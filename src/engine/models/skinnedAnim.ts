@@ -1,8 +1,10 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
 import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, type AnimationAction, type Object3D } from 'three'
-import { approach, follow, gaitMix, smooth, turned, within, type GaitMix } from './motion'
+import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
 import { cadence } from './rootMotion'
+import { FootPlacement, type FootGround } from './footPlacement'
+import { rootBone } from './skinnedTemplate'
 import type { Blending, SkinnedAnim, Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
@@ -59,6 +61,7 @@ interface Track {
  */
 export class Anim implements SkinnedAnim {
   private mixer: AnimationMixer | null = null
+  private feet: FootPlacement | null = null
   private body: Object3D | null = null
   private t: Template | null = null
   private tracks = new Map<string, Track>()
@@ -94,6 +97,7 @@ export class Anim implements SkinnedAnim {
   private pitching = 0
   private looking = 0
   private lookAt = 0
+  private gazeTarget: Parameters<SkinnedAnim['gaze']>[0] = null
   private lookIn = Math.random() * GLANCE_EVERY[1]
   private swaying = Math.random()
   /** Everyone stands in a moment and at a pace of their own. */
@@ -112,6 +116,8 @@ export class Anim implements SkinnedAnim {
     this.body = body
     this.mixer = new AnimationMixer(body)
     this.t = t
+    const hips = rootBone(body)
+    this.feet = hips ? FootPlacement.bind(body, hips, t.sole) : null
     this.hold = lay(body, t.hold)
     this.grabbed = lay(body, t.grab)
     this.breath = lay(body, t.breath)
@@ -126,6 +132,8 @@ export class Anim implements SkinnedAnim {
 
   dispose(): void {
     this.disposed = true
+    this.feet?.restore()
+    this.feet = null
     if (this.mixer) {
       this.mixer.stopAllAction()
       if (this.body) this.mixer.uncacheRoot(this.body)
@@ -191,6 +199,10 @@ export class Anim implements SkinnedAnim {
     this.wantedSpeed = speed
   }
 
+  gaze(target: Parameters<SkinnedAnim['gaze']>[0]): void {
+    this.gazeTarget = target
+  }
+
   grab(on: boolean, back = false): void {
     this.grabs = on
     this.backwards = on && back
@@ -210,10 +222,11 @@ export class Anim implements SkinnedAnim {
     return true
   }
 
-  update(dt: number): void {
+  update(dt: number, ground?: FootGround): void {
     const mixer = this.mixer
     const t = this.t
     if (!mixer || !t) return
+    this.feet?.restore()
     // how fast it turns, as drawn (put facing another way at once is no turning)
     const yaw = this.body?.parent?.rotation.y ?? 0
     const by = this.yaw === null ? 0 : turned(this.yaw, yaw)
@@ -292,14 +305,20 @@ export class Anim implements SkinnedAnim {
     this.pitching += (push - this.pitching) * follow(LEAN_TIME, dt)
     const free = this.named ? 0 : 1 - cover
     layOver(this.lean, (this.leaning * b.lean * free) / 10)
-    layOver(this.pitch, (this.pitching * b.lean * free) / 10)
+    if (ground) this.feet?.update(dt, ground, free, yaw)
+    else this.feet?.reset()
+    const footing = (this.feet?.slope ?? 0) * (1 + moving)
+    layOver(this.pitch, (this.pitching * b.lean * free + footing * b.lean) / 10)
     // standing: the weight from leg to leg, a look to one side or the other
     if ((this.lookIn -= dt) <= 0) {
       this.lookIn = GLANCE_EVERY[0] + Math.random() * GLANCE_EVERY[1]
       this.lookAt = Math.random() < 0.5 ? 0 : Math.random() * 2 - 1
     }
     const still = this.mix.idle * free
-    this.looking += (this.lookAt * still - this.looking) * follow(GLANCE_TIME, dt)
+    const focus = this.gazeTarget
+    const origin = this.body?.parent?.position
+    const glance = focus && origin ? glanceToward(this.lookAt, yaw, focus.x - origin.x, focus.y - origin.y, focus.z - origin.z) : this.lookAt
+    this.looking += (glance * still - this.looking) * follow(GLANCE_TIME, dt)
     layOver(this.glance, (this.looking * b.glance) / 10)
     this.swaying = (this.swaying + dt / SWAY_EVERY) % 1
     layOver(this.sway, (Math.sin(this.swaying * Math.PI * 2) * b.sway * still) / 10)

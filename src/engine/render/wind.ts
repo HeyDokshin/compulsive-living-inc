@@ -36,6 +36,19 @@ export function gustGain(g: number, depth: number): number {
   return 1 - depth + (depth * g) / MEAN
 }
 
+/**
+ * How a bough answers a gust: lower boughs are stiff and the twigs at the top give (`stiff` … `give`, by the
+ * bough's height in the crown, 0…1); and a bough is heavy — it leans on a little further while a gust grows and
+ * swings back past its rest as the gust dies away (`spring`, against the gust `lag` seconds earlier).
+ */
+export const BOUGH = { stiff: 0.6, give: 1.4, spring: 0.45, lag: 0.6 } as const
+
+/** A bough's lean (in units of a gust) from the gust now and `BOUGH.lag` seconds ago, at its height `tier` (0…1). */
+export function boughLean(now: number, late: number, tier: number): number {
+  const t = Math.min(1, Math.max(0, tier))
+  return (now + BOUGH.spring * (now - late)) * (BOUGH.stiff + (BOUGH.give - BOUGH.stiff) * t)
+}
+
 /** GLSL mirror (needs `uTime`): `windGust(xz, delay)` 0…1 and `windGain(xz, delay)`; `WIND_GRASS_DELAY` for the grass, drawn by a plugin. */
 export const WIND_GLSL = `
 uniform vec4 uGust;
@@ -45,6 +58,10 @@ float windGust(vec2 xz, float delay) {
   float across = (xz.y * uGust.x - xz.x * uGust.y) * 0.31;
   float front = 0.5 + 0.5 * sin(along + 0.8 * sin(across));
   return front * (0.45 + 0.55 * (0.5 + 0.5 * sin(along * 0.37 + 1.7)));
+}
+#define BOUGH_LAG ${BOUGH.lag.toFixed(3)}
+float boughLean(float now, float late, float tier) {
+  return (now + ${BOUGH.spring.toFixed(3)} * (now - late)) * mix(${BOUGH.stiff.toFixed(3)}, ${BOUGH.give.toFixed(3)}, clamp(tier, 0.0, 1.0));
 }
 float windGain(vec2 xz, float delay) { return 1.0 - uGust.w + uGust.w * windGust(xz, delay) / ${MEAN}; }
 `

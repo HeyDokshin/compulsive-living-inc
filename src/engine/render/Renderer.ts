@@ -2,6 +2,7 @@ import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
 import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
 import type { EngineConfig } from '../engineConfig'
+import { MistPools } from './MistPools'
 import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -35,7 +36,7 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { ScenePicker } from './ScenePicker'
-import { stylize, type StyleOptions } from './style'
+import { placeMoss, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import { swellAt } from '../world/land/swell'
 import type { ThingHit } from '../world/pickThing'
@@ -211,6 +212,7 @@ export class Renderer {
    * stay, hidden; a room's are made fresh each time and thrown away when you leave.
    */
   useSpace(world: VoxelWorld | null, outdoors = !world): void {
+    this.water.reset()
     if (this.active !== this.island) {
       this.active.dispose()
       this.active.group.removeFromParent()
@@ -275,6 +277,7 @@ export class Renderer {
 
     const prevPipeline = this.pipeline
     this.pipeline = pipelineFor(this.cfg, this.renderer)
+    this.water.configure(render.water, this.pipeline === 'hdr')
     if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.uniforms, this.scene)
     else if (this.cloudLayer) {
       this.cloudLayer.dispose()
@@ -346,6 +349,8 @@ export class Renderer {
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
   mist = 0
   private mistDrift = 0
+  /** Where mist pools and how much of it lies (`render.weather.mistPools`, `set({ pools })`). */
+  readonly mistPools = new MistPools(() => this.island.world)
   /** Does this picture have a pass for the mist (else whoever wants mist draws it)? */
   get drawsMist(): boolean {
     return this.pipeline === 'hdr' && this.hdr !== null && this.hdr.drawsMist
@@ -426,6 +431,7 @@ export class Renderer {
     this.debug.follow(this.iso.target)
 
     this.uniforms.style.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    placeMoss(this.uniforms.style, this.cfg.render.vegetation.trunkMoss, this.cfg.light.sunAzimuth)
     advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
     this.uniforms.style.uTime.value += ctx.dt
     this.uniforms.style.uCurve.value = this.cfg.style.curvature
@@ -433,12 +439,13 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
+    if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
     if (this.cloudLayer) drawClouds(this.uniforms, this.cloudLayer, onIsland && outdoors, this, this.cfg)
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.setIsland(onIsland)
       this.hdr.focus.copy(this.iso.target)
       this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
-      this.hdr.setMist(this.mist, this.mistDrift)
+      this.hdr.setMist(this.mist, this.mistDrift, this.mistPools)
       this.hdr.render(ctx.dt)
     } else if (this.pipeline === 'classic' && this.postfx) {
       this.postfx.render(ctx.dt)
@@ -508,6 +515,7 @@ export class Renderer {
     const tr = this.cfg.render.terrain
     return this.cover.snowDepth(x, z) + swellAt(x, z, tr.swell, tr.swellScale) + this.hills.lift(x, z)
   }
+
   /** How deep the snow lies at world (x, z) (blocks). */
   readonly snowDepthAt = (x: number, z: number): number => (this.bare(x, z) ? 0 : this.cover.snowDepth(x, z))
   /** How much rain water stands on flat ground at world (x, z) (0…1), as the ground's shader draws it. */

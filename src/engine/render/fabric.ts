@@ -9,8 +9,8 @@ export const createFabricUniforms = () => ({
 /**
  * Procedural materials as fabric detail on characters (knit, denim, linen…). Each material becomes a
  * grey "detail" texture around 0.5 (its brightness, normalized), which multiplies the painted
- * color — so recolored clothes keep their color and get the weave. The texture size follows the
- * zoom; every user of a material shares one uniform, so swapping the picture updates them all.
+ * color — so recolored clothes keep their color and get the weave. Mipmaps filter the detail
+ * across zoom levels. All users of a material share one uniform, so regeneration updates them all.
  */
 export class FabricTextures {
   private uniforms = new Map<string, { value: Texture }>()

@@ -343,7 +343,7 @@
     },
     gloss: { t: 0.05 },
     fur: { keys: { t: 0.42 }, length: 0.24, density: 10, droop: 0, thickness: 0.36 },
-    fabric: { keys: { t: 'core:knit' }, tile: 2.0, strength: 0.88 },
+    fabric: { keys: { t: 'core:knit' }, tile: 2.0, strength: 0.88, grain: 'y', folds: 0.38 },
   },
   // 2. Collared shirt + buttoned V-neck knit vest (Badger & Grandpa in Concepts 07 & 09)
   {
@@ -432,7 +432,7 @@
       ],
     },
     gloss: { u: 0.08, b: 0.68 },
-    fabric: { keys: { u: 'core:tweed' }, tile: 2.2, strength: 0.85 },
+    fabric: { keys: { u: 'core:tweed' }, tile: 2.2, strength: 0.85, grain: 'y', folds: 0.62 },
   },
   // 2. Buttoned patchwork knit cardigan with wooden buttons & contrast pocket (Owl in Concept 07!)
   {
@@ -457,7 +457,7 @@
       ],
     },
     gloss: { u: 0.06, q: 0.08, b: 0.52 },
-    fabric: { keys: { u: 'core:knit', q: 'core:canvas' }, tile: 2.0, strength: 0.84 },
+    fabric: { keys: { u: 'core:knit', q: 'core:canvas' }, tile: 2.0, strength: 0.84, grain: 'y', folds: 0.48 },
   },
   // 3. Open chunky cable-knit cardigan (Woman 2 in Concept 09 & Sheep)
   {

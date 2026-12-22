@@ -73,13 +73,13 @@ export function applyPipeline(
       host.postfx = null
     }
     if (!host.hdr) {
-      host.hdr = new HdrFX(renderer, scene, camera, sun, host.uniforms.cloud)
+      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics)
       const w = container.clientWidth
       const h = container.clientHeight
       if (w > 0 && h > 0) host.hdr.setSize(w, h)
       resize = true
     }
-    host.hdr.apply(fx, reflect)
+    host.hdr.apply(fx, reflect, !!defines.WATER_REFRACTION)
     // the effect pass maps the tones: the scene itself stays linear
     renderer.toneMapping = NoToneMapping
     renderer.toneMappingExposure = fx.exposure

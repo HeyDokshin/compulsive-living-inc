@@ -107,6 +107,9 @@ export const Config = z.object({
   /** Ося leaving: seconds, and the share of them spent turning round. */
   departSeconds: z.number().min(2).max(40).default(13).meta({ label: 'boat leaves (s)', step: 0.5 }),
   departTurn: z.number().min(0).max(0.6).default(0.18).meta({ step: 0.01 }),
+  /** Distance between wake impulses and the speed that gives full wake strength. */
+  wakeSpacing: z.number().min(0.15).max(2).default(0.55).meta({ step: 0.05 }),
+  wakeFullSpeed: z.number().min(0.5).max(12).default(2.5).meta({ step: 0.1 }),
   /** Seconds between wake splashes behind the moving boat. */
   wakeEvery: z.number().min(0.05).max(2).default(0.22).meta({ step: 0.01 }),
   /** On the way in: the newcomer looks round (radians, turns a ride), and waves to the shore from here on. */
