@@ -101,7 +101,7 @@ export default definePlugin({
       lastDay = api.time.dayIndex
       lines.value = collect()
       const scenes = api.services.find('scenes:play') ?? null
-      if (scenes && api.interiors.current === null && api.registry('scenes:scripts').has(SCRIPT))
+      if (scenes && api.interiors.current === null && api.findRegistry('scenes:scripts')?.has(SCRIPT))
         void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
       else api.ui.open('daily:summary')
     }

@@ -72,6 +72,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     hooks,
     events,
     registry,
+    findRegistry: registry,
     createRegistry: registry,
     config: { define: (schema: ZodType) => schema.parse({ leaveChance: 0 }) },
     services: {

@@ -200,19 +200,15 @@ export default definePlugin({
       },
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'treasure:today',
-        order: 35,
-        line: () => {
-          const left = undiscoveredLocations(state, locationsReg.all()).length
-          if (!left) return null
-          return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
-        },
-      })
-    } catch {
-      // daily plugin not installed
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'treasure:today',
+      order: 35,
+      line: () => {
+        const left = undiscoveredLocations(state, locationsReg.all()).length
+        if (!left) return null
+        return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
+      },
+    })
 
     api.commands.register({
       name: 'treasure',

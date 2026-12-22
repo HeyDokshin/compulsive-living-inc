@@ -272,19 +272,15 @@ export default definePlugin({
 
     // --- the stall -----------------------------------------------------------------------------
     const stalls = () => [...api.entities.query('shopStall', 'transform')]
-    try {
-      api.registry('minimap:marks').register({
-        id: 'shop:stall',
-        color: '#d9a23c',
-        icon: '🛒',
-        label: 'Лавка Тоши',
-        order: 12,
-        of: 'shopStall',
-        always: () => api.services.find('onboarding:stage')?.value === 'shop',
-      })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'shop:stall',
+      color: '#d9a23c',
+      icon: '🛒',
+      label: 'Лавка Тоши',
+      order: 12,
+      of: 'shopStall',
+      always: () => api.services.find('onboarding:stage')?.value === 'shop',
+    })
     const placeStall = () => {
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
@@ -403,19 +399,15 @@ export default definePlugin({
       ),
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'shop:today',
-        order: 35,
-        line: () => {
-          const daily = shop.today().filter((s) => s.shelf.count > 0)
-          const names = daily.flatMap((s) => s.goods.map((g) => items.get(g.id)?.name ?? g.id)).slice(0, 4)
-          return names.length && stalls().length ? { icon: '🛍', text: `У Тоши сегодня: ${names.join(', ')}.` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'shop:today',
+      order: 35,
+      line: () => {
+        const daily = shop.today().filter((s) => s.shelf.count > 0)
+        const names = daily.flatMap((s) => s.goods.map((g) => items.get(g.id)?.name ?? g.id)).slice(0, 4)
+        return names.length && stalls().length ? { icon: '🛍', text: `У Тоши сегодня: ${names.join(', ')}.` } : null
+      },
+    })
 
     api.commands.register({
       name: 'shop',

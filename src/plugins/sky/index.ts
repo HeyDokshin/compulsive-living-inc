@@ -166,15 +166,11 @@ export default definePlugin({
     api.events.on('interior:changed', () => meteors.clear())
     api.config.onChange(() => (glowKey = ''))
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'sky:tonight',
-        order: 11,
-        line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower') } : null),
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'sky:tonight',
+      order: 11,
+      line: () => (rateOf(api.time.dayIndex, new Date(api.time.now().ms)) > 0 ? { icon: '🌠', text: t('sky.shower') } : null),
+    })
     api.commands.register({
       name: 'sky',
       description: 'Небо: sky (что ночью) · sky stars (звездопад сейчас) · sky auto',

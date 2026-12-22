@@ -265,19 +265,15 @@ export default definePlugin({
     })
 
     // the morning narrator mentions what is ripe
-    try {
-      api.registry('daily:sections').register({
-        id: 'farm:ripe',
-        order: 30,
-        line: () => {
-          let n = 0
-          for (const e of api.entities.query('crop')) if (e.crop.stage >= RIPE) n++
-          return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'farm:ripe',
+      order: 30,
+      line: () => {
+        let n = 0
+        for (const e of api.entities.query('crop')) if (e.crop.stage >= RIPE) n++
+        return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'farm',

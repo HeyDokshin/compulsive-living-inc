@@ -169,7 +169,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   // Neighbours who see the player's emote turn and answer a moment later.
   const answers: Array<{ npc: Entity; id: string; in: number }> = []
   api.events.on('emotes:shown', ({ entity, id }) => {
-    const reply = entity.player && api.services.find('emotes:show') ? api.registry('emotes:emotes').get(id)?.reply : undefined
+    const reply = entity.player && api.services.find('emotes:show') ? api.findRegistry('emotes:emotes')?.get(id)?.reply : undefined
     if (!reply?.length) return
     for (const npc of npcs) {
       const b = brains.get(npc)

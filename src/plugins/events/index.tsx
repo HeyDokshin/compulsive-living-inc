@@ -311,18 +311,14 @@ export default definePlugin({
       component: () => <GuestTalk api={api} who={talking} guests={guests} calendar={calendar} phase={() => stage ?? 'on'} />,
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'events:today',
-        order: 5,
-        line: () => {
-          const ev = today()
-          return ev ? { icon: '🎉', text: `${ev.name}! ${ev.note}` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'events:today',
+      order: 5,
+      line: () => {
+        const ev = today()
+        return ev ? { icon: '🎉', text: `${ev.name}! ${ev.note}` } : null
+      },
+    })
 
     api.commands.register({
       name: 'event',

@@ -226,36 +226,28 @@ export default definePlugin({
       },
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'bottles:today',
-        order: 56,
-        line: () => {
-          const missed = recoverableBottles(state).length
-          const onShore = shoreBottles(state).length
-          if (!missed && !onShore) return null
-          if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} — откройте их в телефоне («${APP_NAME}»).` }
-          return { icon: '🍾', text: 'На берегу ждёт бутылка с рецептом.' }
-        },
-      })
-    } catch {
-      // daily plugin not installed
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'bottles:today',
+      order: 56,
+      line: () => {
+        const missed = recoverableBottles(state).length
+        const onShore = shoreBottles(state).length
+        if (!missed && !onShore) return null
+        if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} — откройте их в телефоне («${APP_NAME}»).` }
+        return { icon: '🍾', text: 'На берегу ждёт бутылка с рецептом.' }
+      },
+    })
 
     // missed bottles are opened from the phone (keyboard, gamepad and touch alike); shown only while some wait
-    try {
-      api.registry('phone:apps').register({
-        id: 'bottles:missed',
-        name: APP_NAME,
-        icon: '🍾',
-        color: '#cde9f2',
-        order: 2, // first: it is there only while something waits
-        window: 'bottles:recovery',
-        waiting: () => (version.value, recoverableBottles(state).length),
-      })
-    } catch {
-      // phone plugin not installed: the console command still opens the window
-    }
+    api.findRegistry('phone:apps')?.register({
+      id: 'bottles:missed',
+      name: APP_NAME,
+      icon: '🍾',
+      color: '#cde9f2',
+      order: 2, // first: it is there only while something waits
+      window: 'bottles:recovery',
+      waiting: () => (version.value, recoverableBottles(state).length),
+    })
 
     api.ui.window({
       id: 'bottles:recovery',

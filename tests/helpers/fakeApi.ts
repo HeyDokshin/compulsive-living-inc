@@ -65,6 +65,7 @@ export function fakeGame() {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     createRegistry,
     registry,
+    findRegistry: registry,
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn,
@@ -100,6 +101,7 @@ export function fakeGame() {
     hooks,
     events,
     registry,
+    findRegistry: registry,
     services,
     entities,
     time,

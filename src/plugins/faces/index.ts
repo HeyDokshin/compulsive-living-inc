@@ -148,11 +148,10 @@ export default definePlugin({
       saying.set(entity, time + Math.min(2.5, 0.4 + stripTag(text).length * 0.05))
     })
     // an emote shown over a head: the face takes the expression its `#faces:<expression>` tag names
-    let emotes: ReturnType<typeof api.registry<'emotes:emotes'>> | null = null
     api.events.on('emotes:shown', ({ entity, id }) => {
-      emotes ??= api.registry('emotes:emotes')
+      const emotes = api.findRegistry('emotes:emotes')
       for (const [expr, tag] of EMOTE_TAGS)
-        if (emotes.isTagged(id, tag)) {
+        if (emotes?.isTagged(id, tag)) {
           control.show(entity, expr, cfg.emoteSeconds)
           return
         }

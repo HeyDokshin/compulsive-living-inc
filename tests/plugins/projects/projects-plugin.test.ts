@@ -148,6 +148,7 @@ function island(seed = 7) {
     engineConfig: { placement: { edge: 0, clearance: 1, step: 1 } },
     createRegistry: (name: string) => registry(name),
     registry,
+    findRegistry: registry,
     components: { define: () => {} },
     walk: {
       path: (start: Cell, { to, avoid }: { to: Cell; avoid?: (x: number, z: number) => boolean }) =>
@@ -195,6 +196,7 @@ function island(seed = 7) {
     ...{
       far,
       registry,
+      findRegistry: registry,
       services,
       camera,
       events,

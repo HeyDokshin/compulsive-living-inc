@@ -237,7 +237,7 @@ export default definePlugin({
         {
           donated: [...donated.keys()].map((id) => ({ id, kind: catalog().get(id)?.kind ?? '' })),
           arrived: exp?.arrived() ?? [],
-          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.registry('expeditions:notes').get(id)?.place ?? '' })),
+          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.findRegistry('expeditions:notes')?.get(id)?.place ?? '' })),
           finished: exp?.finished() ?? [],
         },
         api.time.dayIndex,
@@ -372,11 +372,7 @@ export default definePlugin({
       for (const e of api.entities.query('museum', 'transform')) return e
       return undefined
     }
-    try {
-      api.registry('minimap:marks').register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
     const place = () => {
       // on the ground level only: buildings never go on raised land
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground }
@@ -460,15 +456,11 @@ export default definePlugin({
       return pick.id
     }
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'museum:today',
-        order: 40,
-        line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'museum:today',
+      order: 40,
+      line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
+    })
 
     api.registry('interactions').register({
       id: 'museum:enter',

@@ -136,6 +136,7 @@ function shop() {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     createRegistry: registry,
     registry,
+    findRegistry: registry,
     services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], find: (n: string) => services[n] },
     events: new EventBus<GameEvents>(),
     hooks: new Hooks<GameHooks>(),

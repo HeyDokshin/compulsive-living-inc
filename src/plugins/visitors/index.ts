@@ -353,8 +353,8 @@ export default definePlugin({
     })
 
     // whoever a scene has a part for and nobody to play it
-    if (api.services.find('scenes:play')) {
-      const reg = api.registry('scenes:actors')
+    const reg = api.findRegistry('scenes:actors')
+    if (reg) {
       for (const id of Object.keys(cfg.people)) reg.register({ id: `visitors:${id}`, role: id, come: () => come(id) })
     }
   },

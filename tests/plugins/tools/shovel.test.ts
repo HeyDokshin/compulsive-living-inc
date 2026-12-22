@@ -63,6 +63,7 @@ function island() {
       id,
       config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
       registry: (name: string) => registries[name] ?? { all: () => [], get: () => undefined, has: () => false, onChange: () => {} },
+      findRegistry: (name: string) => registries[name],
       createRegistry: (name: string) => {
         const r = new Registry<{ id: string }>(name)
         registries[name] = r

@@ -96,18 +96,14 @@ export default definePlugin({
       component: () => <Letters api={api} letters={letters} update={update} />,
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'mail:today',
-        order: 38,
-        line: () => {
-          const n = box.waiting()
-          return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
-        },
-      })
-    } catch {
-      // no morning note
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'mail:today',
+      order: 38,
+      line: () => {
+        const n = box.waiting()
+        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
+      },
+    })
 
     api.commands.register({
       name: 'mail',

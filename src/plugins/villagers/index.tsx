@@ -62,8 +62,8 @@ export default definePlugin({
     // Photos: a decor piece per villager (given at 5 hearts).
     const photoId = (v: VillagerDef) => `villagers:photo_${v.id.split(':').pop()}`
     const registerPhotos = () => {
-      if (!api.services.find('decor:pieces')) return
-      const pieces = api.registry('decor:pieces')
+      const pieces = api.findRegistry('decor:pieces')
+      if (!pieces) return
       for (const v of defs.all()) {
         if (pieces.has(photoId(v))) continue
         pieces.register({
@@ -97,21 +97,17 @@ export default definePlugin({
       for (const e of homes) if (e.villagerHome.id === id) return e
       return undefined
     }
-    try {
-      api.registry('minimap:marks').register({
-        id: 'villagers:homes',
-        color: '#7fa86a',
-        icon: '🏡',
-        get label() {
-          return t('Дом соседа')
-        },
-        order: 30,
-        minor: true,
-        of: 'villagerHome',
-      })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'villagers:homes',
+      color: '#7fa86a',
+      icon: '🏡',
+      get label() {
+        return t('Дом соседа')
+      },
+      order: 30,
+      minor: true,
+      of: 'villagerHome',
+    })
     const { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,
       defs,
@@ -443,24 +439,20 @@ export default definePlugin({
     api.events.on('session:started', () => held.clear())
 
     // --- notes, commands ---------------------------------------------------------------------------
-    try {
-      api.registry('daily:sections').register({
-        id: 'villagers:news',
-        order: 25,
-        line: () => {
-          const st = state.value
-          const news = st.news
-          st.news = []
-          if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
-          const asks = Object.entries(st.residents)
-            .filter(([, r]) => r.request)
-            .map(([id]) => t(defs.get(id)?.name ?? id))
-          return asks.length ? { icon: '📝', text: `${t('Ждут вашей помощи')}: ${asks.join(', ')}.` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'villagers:news',
+      order: 25,
+      line: () => {
+        const st = state.value
+        const news = st.news
+        st.news = []
+        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
+        const asks = Object.entries(st.residents)
+          .filter(([, r]) => r.request)
+          .map(([id]) => t(defs.get(id)?.name ?? id))
+        return asks.length ? { icon: '📝', text: `${t('Ждут вашей помощи')}: ${asks.join(', ')}.` } : null
+      },
+    })
 
     registerCommands(api, {
       cfg,

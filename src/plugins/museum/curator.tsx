@@ -146,7 +146,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const festivals = stories?.list() ?? []
   const remembered = stories?.active()
   const festivalRows = festivals.map((f) => {
-    const def = api.registry('festivals:arcs').get(f.id)
+    const def = api.findRegistry('festivals:arcs')?.get(f.id)
     const step = remembered?.arc === f.id && f.state === 'memory' ? remembered.step : null
     const need = step && stories!.wanted(f.id)
     const reads = step?.memory?.track === 'visit' && step.memory.params?.place === 'museum'

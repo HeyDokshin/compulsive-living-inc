@@ -390,34 +390,26 @@ export default definePlugin({
       },
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'balloons:missed',
-        order: 55,
-        line: () => {
-          const missed = recoverableBalloons(state)
-          if (!missed.length) return null
-          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
-        },
-      })
-    } catch {
-      // daily plugin not installed
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'balloons:missed',
+      order: 55,
+      line: () => {
+        const missed = recoverableBalloons(state)
+        if (!missed.length) return null
+        return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
+      },
+    })
 
     // missed gifts are collected from the phone (keyboard, gamepad and touch alike); shown only while some wait
-    try {
-      api.registry('phone:apps').register({
-        id: 'balloons:missed',
-        name: APP_NAME,
-        icon: '🎈',
-        color: '#ffd6e0',
-        order: 1, // first: it is there only while something waits
-        window: 'balloons:recovery',
-        waiting: () => (version.value, recoverableBalloons(state).length),
-      })
-    } catch {
-      // phone plugin not installed: the console command still opens the window
-    }
+    api.findRegistry('phone:apps')?.register({
+      id: 'balloons:missed',
+      name: APP_NAME,
+      icon: '🎈',
+      color: '#ffd6e0',
+      order: 1, // first: it is there only while something waits
+      window: 'balloons:recovery',
+      waiting: () => (version.value, recoverableBalloons(state).length),
+    })
 
     api.ui.window({
       id: 'balloons:recovery',

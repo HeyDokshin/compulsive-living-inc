@@ -208,7 +208,7 @@ export default definePlugin({
     }
 
     // the scenes: Ося on arrival, the story at the route's end (scripts made from the places' data)
-    const scripts = () => (api.services.find('scenes:play') ? api.registry('scenes:scripts') : null)
+    const scripts = () => (api.services.find('scenes:play') ? api.findRegistry('scenes:scripts') : null)
     const scriptsFor = (p: PlaceDef) => {
       const reg = scripts()
       if (!reg) return
@@ -224,7 +224,7 @@ export default definePlugin({
     const play = async (p: PlaceDef, what: 'arrive' | 'story') => {
       scriptsFor(p)
       const id = `expeditions:${what}_${p.id.split(':').pop()}`
-      if (!api.services.find('scenes:play') || !api.registry('scenes:scripts').has(id)) {
+      if (!api.services.find('scenes:play') || !api.findRegistry('scenes:scripts')?.has(id)) {
         api.ui.notify(what === 'arrive' ? p.arrive : p.goal.story.join(' '), { icon: p.icon })
         return
       }
@@ -251,20 +251,16 @@ export default definePlugin({
       return o
     }
     // the pier home and the route's end, on the islet's map
-    try {
-      const marks = api.registry('minimap:marks')
-      const at = { dock: [{ x: 0, z: 0 }], goal: [{ x: 0, z: 0 }] }
-      const spot = (what: 'dock' | 'goal') => () => {
-        if (!built) return []
-        at[what][0]!.x = built.ox + built.l[what].x + 0.5
-        at[what][0]!.z = built.oz + built.l[what].z + 0.5
-        return at[what]
-      }
-      marks.register({ id: 'expeditions:dock', color: '#4f9fb5', icon: '⛵', label: 'exp.map.dock', order: 10, always: true, places: spot('dock') })
-      marks.register({ id: 'expeditions:goal', color: '#8a6ad0', icon: '🚩', label: 'exp.map.goal', order: 12, places: spot('goal') })
-    } catch {
-      // no map
+    const marks = api.findRegistry('minimap:marks')
+    const at = { dock: [{ x: 0, z: 0 }], goal: [{ x: 0, z: 0 }] }
+    const spot = (what: 'dock' | 'goal') => () => {
+      if (!built) return []
+      at[what][0]!.x = built.ox + built.l[what].x + 0.5
+      at[what][0]!.z = built.oz + built.l[what].z + 0.5
+      return at[what]
     }
+    marks?.register({ id: 'expeditions:dock', color: '#4f9fb5', icon: '⛵', label: 'exp.map.dock', order: 10, always: true, places: spot('dock') })
+    marks?.register({ id: 'expeditions:goal', color: '#8a6ad0', icon: '🚩', label: 'exp.map.goal', order: 12, places: spot('goal') })
     /** The flat sea beyond the islet's world (meshes of our own: freed with the islet). */
     let backdrop: Array<ReturnType<typeof api.render.blockSurface>> = []
     const clear = () => {

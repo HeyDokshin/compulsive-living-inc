@@ -207,11 +207,7 @@ export default definePlugin({
     const itemName = (id: string) => items.get(id)?.name ?? id
     const wantName = (w: Want) => (w.item ? itemName(w.item) : t(TAG_KEYS[w.tag ?? ''] ?? w.tag ?? ''))
     const villagerName = (id: string) => {
-      try {
-        return api.registry('villagers:villagers').get(id)?.name ?? id
-      } catch {
-        return id
-      }
+      return api.findRegistry('villagers:villagers')?.get(id)?.name ?? id
     }
     const num = (n: number) => n.toLocaleString(t('kitchen.numLocale'))
     const rewardText = (r: Reward) =>
@@ -401,18 +397,14 @@ export default definePlugin({
     })
 
     // the morning narrator mentions the board
-    try {
-      api.registry('daily:sections').register({
-        id: 'kitchen:errands',
-        order: 32,
-        line: () => {
-          const n = kitchen.errands().length
-          return n ? { icon: '📌', text: t('kitchen.daily', { count: n }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'kitchen:errands',
+      order: 32,
+      line: () => {
+        const n = kitchen.errands().length
+        return n ? { icon: '📌', text: t('kitchen.daily', { count: n }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'kitchen',

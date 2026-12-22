@@ -4,11 +4,13 @@ import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { ownName, type ApiContext } from '../../../src/engine/plugins/api/context'
+import { createContentApi } from '../../../src/engine/plugins/api/content'
 import { createCoreApi } from '../../../src/engine/plugins/api/core'
 import { createRenderApi } from '../../../src/engine/plugins/api/render'
 import { createWeatherLook } from '../../../src/engine/plugins/api/weatherLook'
 import { ServiceRegistry } from '../../../src/engine/plugins/ServiceRegistry'
 import { Registry } from '../../../src/engine/registry/Registry'
+import { RegistryHub } from '../../../src/engine/registry/RegistryHub'
 
 /** A plugin's context over a game made of `parts`; `unload()` runs what it tracked, last first. */
 function plugin(owner: string, parts: object) {
@@ -42,6 +44,19 @@ describe('services', () => {
     const hives = { count: () => 3 }
     bees.services.provide('bees:hives' as never, hives as never)
     expect(bears.services.find('bees:hives' as never)).toBe(hives)
+  })
+})
+
+describe('registries of plugins that may be missing', () => {
+  it('findRegistry gives the registry or undefined, and what is added through it is the plugin’s', () => {
+    const registries = new RegistryHub()
+    const p = plugin('bees', { registries })
+    const api = createContentApi(p.ctx)
+    expect(api.findRegistry('daily:sections' as never)).toBeUndefined()
+    expect(() => api.registry('daily:sections' as never)).toThrow('Unknown registry')
+    const sections = registries.create<{ id: string }>('daily:sections', undefined, 'daily')
+    api.findRegistry('daily:sections' as never)?.register({ id: 'bees:honey' } as never)
+    expect(sections.ownerOf('bees:honey')).toBe('bees')
   })
 })
 

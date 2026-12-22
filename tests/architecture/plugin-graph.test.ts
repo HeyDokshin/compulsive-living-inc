@@ -14,6 +14,8 @@ interface PluginFacts {
   gets: Set<string>
   /** Services looked for with `services.find` (their provider may be missing). */
   finds: Set<string>
+  /** Plugins whose registries it takes with `api.registry('plugin:…')` (they must be there). */
+  registries: Set<string>
 }
 
 const names = (text: string, re: RegExp): string[] => [...text.matchAll(re)].map((m) => m[1]!)
@@ -32,6 +34,7 @@ function facts(): Map<string, PluginFacts> {
       provides: names(text, /services\.provide\(\s*'([^']+)'/g),
       gets: new Set(names(text, /services\s*\.get\(\s*'([^']+)'/g)),
       finds: new Set(names(text, /services\s*\.find\(\s*'([^']+)'/g)),
+      registries: new Set(names(text, /\.registry\(\s*'([a-z_]+):[^']+'/g)),
     })
   }
   return out
@@ -39,7 +42,7 @@ function facts(): Map<string, PluginFacts> {
 
 /** Everything reachable from a plugin along the chosen kind of dependency. */
 function reach(all: Map<string, PluginFacts>, id: string, edges: (f: PluginFacts) => string[], seen = new Set<string>()): Set<string> {
-  for (const dep of edges(all.get(id) ?? { hard: [], optional: [], provides: [], gets: new Set(), finds: new Set() })) {
+  for (const dep of edges(all.get(id) ?? { hard: [], optional: [], provides: [], gets: new Set(), finds: new Set(), registries: new Set() })) {
     if (seen.has(dep)) continue
     seen.add(dep)
     reach(all, dep, edges, seen)
@@ -77,6 +80,18 @@ describe('plugin graph', () => {
         const owner = providerOf.get(service)
         if (!owner || owner === id || declared.has(owner)) continue
         missing.push(`${id} uses "${service}": add '${owner}' to its dependsOn or optionalDependsOn`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('takes a registry only from a plugin it depends on hard (one that may be missing is looked for with findRegistry)', () => {
+    const missing: string[] = []
+    for (const [id, f] of all) {
+      const hard = reach(all, id, (x) => x.hard)
+      for (const owner of f.registries) {
+        if (!all.has(owner) || owner === id || hard.has(owner)) continue
+        missing.push(`${id} takes a registry of "${owner}": add it to dependsOn, or use api.findRegistry`)
       }
     }
     expect(missing).toEqual([])

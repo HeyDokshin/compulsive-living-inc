@@ -455,7 +455,7 @@ export default definePlugin({
         // the next story scene, when nothing else is going on
         const next = story().scenes[0]
         if (next && !playing && !busy && outdoors()) {
-          if (!sc || !api.registry('scenes:scripts').has(next)) story().scenes.shift()
+          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) story().scenes.shift()
           else {
             playing = true
             void sc
@@ -490,7 +490,7 @@ export default definePlugin({
     /** What a scene's `run` steps do: remember answers, light the lamp. */
     const actionsFor = (scene: string): Record<string, () => void> => {
       const out: Record<string, () => void> = {}
-      for (const step of api.registry('scenes:scripts').get(scene)?.steps ?? []) {
+      for (const step of api.findRegistry('scenes:scripts')?.get(scene)?.steps ?? []) {
         const run = step.run
         if (!run) continue
         const [what, key, value] = run.split(':')
@@ -528,41 +528,33 @@ export default definePlugin({
         />
       ),
     })
-    try {
-      api.registry('minimap:marks').register({
-        id: 'lighthouse:tower',
-        color: '#e46a5c',
-        icon: '🗼',
-        label: 'lh.map.tower',
-        order: 14,
-        places: () => {
-          const c = state.value.sites.lighthouse
-          return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
-        },
-      })
-      api.registry('minimap:marks').register({
-        id: 'lighthouse:hints',
-        color: '#5a7a9a',
-        label: 'lh.map.hints',
-        order: 40,
-        always: true,
-        places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
-      })
-    } catch {
-      // no map
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'lighthouse:story',
-        order: 12,
-        line: () => {
-          const q = activeQuest(order, story()) as QuestDef | null
-          return q ? { icon: '🗼', text: t('lh.daily', { quest: questTitle(q) }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'lighthouse:tower',
+      color: '#e46a5c',
+      icon: '🗼',
+      label: 'lh.map.tower',
+      order: 14,
+      places: () => {
+        const c = state.value.sites.lighthouse
+        return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
+      },
+    })
+    api.findRegistry('minimap:marks')?.register({
+      id: 'lighthouse:hints',
+      color: '#5a7a9a',
+      label: 'lh.map.hints',
+      order: 40,
+      always: true,
+      places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
+    })
+    api.findRegistry('daily:sections')?.register({
+      id: 'lighthouse:story',
+      order: 12,
+      line: () => {
+        const q = activeQuest(order, story()) as QuestDef | null
+        return q ? { icon: '🗼', text: t('lh.daily', { quest: questTitle(q) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'lighthouse',

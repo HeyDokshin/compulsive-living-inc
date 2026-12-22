@@ -138,13 +138,13 @@ export default definePlugin({
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     /** A recipe is the workbench's or the kitchen's: whichever has it teaches it. */
     const bookOf = (recipe: string) => {
-      if (api.registry('crafting:recipes').has(recipe)) return api.services.find('crafting:book') ?? null
-      if (api.registry('kitchen:dishes').has(recipe)) return api.services.find('kitchen:book') ?? null
+      if (api.findRegistry('crafting:recipes')?.has(recipe)) return api.services.find('crafting:book') ?? null
+      if (api.findRegistry('kitchen:dishes')?.has(recipe)) return api.services.find('kitchen:book') ?? null
       return null
     }
     /** What a recipe makes: a decor piece, an item, or a dish (which is an item of the same id). */
     const recipeName = (id: string) => {
-      const r = api.registry('crafting:recipes').get(id)
+      const r = api.findRegistry('crafting:recipes')?.get(id)
       return r?.piece ? t(api.registry('decor:pieces').get(r.piece)?.name ?? r.piece) : itemName(r?.item ?? id)
     }
     const pockets = () => api.services.get('items:inventory')
@@ -437,7 +437,7 @@ export default definePlugin({
           const next = s?.scenes[0]
           if (!s || !next) continue
           const sc = api.services.find('scenes:play') ?? null
-          if (!sc || !api.registry('scenes:scripts').has(next)) {
+          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) {
             s.scenes.shift()
             continue
           }
@@ -493,26 +493,18 @@ export default definePlugin({
       retry()
       touch()
     })
-    try {
-      api.registry('phone:apps').register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
-    } catch {
-      // no phone: the command opens the journal
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'festivals:story',
-        order: 6,
-        line: () => {
-          const def = defs.find((d) => statusOf(d) === 'live')
-          if (!def) return null
-          const s = arcState(def.id)
-          const step = activeStep(orderOf(def.id), s)
-          return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
-        },
-      })
-    } catch {
-      // no morning card
-    }
+    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
+    api.findRegistry('daily:sections')?.register({
+      id: 'festivals:story',
+      order: 6,
+      line: () => {
+        const def = defs.find((d) => statusOf(d) === 'live')
+        if (!def) return null
+        const s = arcState(def.id)
+        const step = activeStep(orderOf(def.id), s)
+        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'festival',

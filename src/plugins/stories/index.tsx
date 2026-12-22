@@ -379,9 +379,9 @@ export default definePlugin({
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
 
     const recipeName = (id: string) => {
-      const r = api.services.find('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
+      const r = api.services.find('crafting:book') ? api.findRegistry('crafting:recipes')?.get(id) : undefined
       if (!r) return id
-      return t((r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
+      return t((r.piece ? api.findRegistry('decor:pieces')?.get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
     }
     /** Everything a chapter gives; the last one gives the big piece as it stands in their place now, and the keepsake. */
     const rewardOf = (a: Tale, ch: ChapterDef, ending?: Ending): Reward => {
@@ -865,80 +865,72 @@ export default definePlugin({
     })
     const marks: Array<{ x: number; z: number }> = []
     const markPool: Array<{ x: number; z: number }> = []
-    try {
-      api.registry('minimap:marks').register({
-        id: 'stories:goals',
-        color: '#8a6ad0',
-        icon: '⭐',
-        get label() {
-          return t('Место из истории')
-        },
-        order: 5,
-        always: true,
-        places: () => {
-          marks.length = 0
-          let n = 0
-          for (let k = 0; k < order.length; k++) {
-            const a = order[k]!
-            const s = peek(a)
-            const goals = state.value.goals[a.id]
-            if (s.started && goals)
-              for (const i in goals)
-                if (!s.progress[+i]) {
-                  const m = (markPool[n++] ??= { x: 0, z: 0 })
-                  m.x = goals[i]!.x + 0.5
-                  m.z = goals[i]!.z + 0.5
-                  marks.push(m)
-                }
-          }
-          return marks
-        },
-      })
-      // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
-      const people: Array<{ x: number; z: number }> = []
-      let peopleAt = -Infinity
-      api.registry('minimap:marks').register({
-        id: 'stories:people',
-        color: '#f2b84a',
-        icon: '💬',
-        get label() {
-          return t('Сосед с историей')
-        },
-        quiet: true,
-        order: 6,
-        places: () => {
-          const now = performance.now()
-          if (now - peopleAt < cfg.peopleEvery * 1000) return people
-          peopleAt = now
-          people.length = 0
-          for (let k = 0; k < order.length; k++) {
-            const a = order[k]!
-            if (over(a) || (peek(a).started && !anyDone(a))) continue
-            if (!current(a)) continue
-            const at = (bond().get(a.villager) && bond().body(a.villager)?.transform) || (!isArc(a) && bond().get(a.guest) && bond().body(a.guest)?.transform)
-            if (at) people.push(at)
-          }
-          return people
-        },
-      })
-    } catch {
-      // no map
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'stories:today',
-        order: 26,
-        line: () => {
-          const here = order.filter((a) => current(a) && bond().get(a.villager))
-          const busy = here.find((a) => peek(a).started)
-          if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
-          const next = here[0]
-          return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: t(current(next)!.title) }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'stories:goals',
+      color: '#8a6ad0',
+      icon: '⭐',
+      get label() {
+        return t('Место из истории')
+      },
+      order: 5,
+      always: true,
+      places: () => {
+        marks.length = 0
+        let n = 0
+        for (let k = 0; k < order.length; k++) {
+          const a = order[k]!
+          const s = peek(a)
+          const goals = state.value.goals[a.id]
+          if (s.started && goals)
+            for (const i in goals)
+              if (!s.progress[+i]) {
+                const m = (markPool[n++] ??= { x: 0, z: 0 })
+                m.x = goals[i]!.x + 0.5
+                m.z = goals[i]!.z + 0.5
+                marks.push(m)
+              }
+        }
+        return marks
+      },
+    })
+    // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
+    const people: Array<{ x: number; z: number }> = []
+    let peopleAt = -Infinity
+    api.findRegistry('minimap:marks')?.register({
+      id: 'stories:people',
+      color: '#f2b84a',
+      icon: '💬',
+      get label() {
+        return t('Сосед с историей')
+      },
+      quiet: true,
+      order: 6,
+      places: () => {
+        const now = performance.now()
+        if (now - peopleAt < cfg.peopleEvery * 1000) return people
+        peopleAt = now
+        people.length = 0
+        for (let k = 0; k < order.length; k++) {
+          const a = order[k]!
+          if (over(a) || (peek(a).started && !anyDone(a))) continue
+          if (!current(a)) continue
+          const at = (bond().get(a.villager) && bond().body(a.villager)?.transform) || (!isArc(a) && bond().get(a.guest) && bond().body(a.guest)?.transform)
+          if (at) people.push(at)
+        }
+        return people
+      },
+    })
+    api.findRegistry('daily:sections')?.register({
+      id: 'stories:today',
+      order: 26,
+      line: () => {
+        const here = order.filter((a) => current(a) && bond().get(a.villager))
+        const busy = here.find((a) => peek(a).started)
+        if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
+        const next = here[0]
+        return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: t(current(next)!.title) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'stories',

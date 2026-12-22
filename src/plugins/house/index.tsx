@@ -665,11 +665,7 @@ export default definePlugin({
       color: '#f7ecd6',
       anchor: 'bottom' as const,
     })
-    try {
-      api.registry('minimap:marks').register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -876,25 +872,21 @@ export default definePlugin({
       component: () => <Mailbox api={api} state={state} set={set} levelDef={levelDef} />,
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'house:today',
-        order: 42,
-        line: () => {
-          const s = state.value
-          if (s.readyDay >= 0)
-            return { icon: '🏗', text: s.digging ? 'Строители копают подвал — к утру он будет готов.' : 'Строители заканчивают дом — к утру он станет больше.' }
-          if (s.debt > 0)
-            return {
-              icon: '🏠',
-              text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
-            }
-          return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'house:today',
+      order: 42,
+      line: () => {
+        const s = state.value
+        if (s.readyDay >= 0)
+          return { icon: '🏗', text: s.digging ? 'Строители копают подвал — к утру он будет готов.' : 'Строители заканчивают дом — к утру он станет больше.' }
+        if (s.debt > 0)
+          return {
+            icon: '🏠',
+            text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
+          }
+        return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
+      },
+    })
 
     api.commands.register({
       name: 'house',

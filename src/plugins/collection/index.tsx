@@ -246,28 +246,23 @@ export default definePlugin({
     api.input.on(key, () => api.ui.toggle('collection:book'))
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
-    try {
-      api.registry('daily:sections').register({
-        id: 'collection:today',
-        order: 20,
-        line: () => {
-          const c = conditions()
-          const today = (kind: Kind) =>
-            all(kind).filter(
-              (s) =>
-                !caught.has(s.id) &&
-                Array.from({ length: 24 }, (_, h) => h).some((h) => isAvailable(s, { ...c, hour: h + 0.5, raining: s.weather === 'rain' })),
-            ).length
-          const fish = today('fish')
-          const bugs = today('bug')
-          if (!fish && !bugs) return { icon: '📖', text: 'Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).' }
-          const parts = [fish && `рыб — ${fish}`, bugs && `насекомых — ${bugs}`].filter(Boolean)
-          return { icon: '🎣', text: `Сегодня можно встретить новых: ${parts.join(', ')}.` }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'collection:today',
+      order: 20,
+      line: () => {
+        const c = conditions()
+        const today = (kind: Kind) =>
+          all(kind).filter(
+            (s) =>
+              !caught.has(s.id) && Array.from({ length: 24 }, (_, h) => h).some((h) => isAvailable(s, { ...c, hour: h + 0.5, raining: s.weather === 'rain' })),
+          ).length
+        const fish = today('fish')
+        const bugs = today('bug')
+        if (!fish && !bugs) return { icon: '📖', text: 'Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).' }
+        const parts = [fish && `рыб — ${fish}`, bugs && `насекомых — ${bugs}`].filter(Boolean)
+        return { icon: '🎣', text: `Сегодня можно встретить новых: ${parts.join(', ')}.` }
+      },
+    })
 
     api.commands.register({
       name: 'catch',

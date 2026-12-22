@@ -33,6 +33,7 @@ function island() {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     createRegistry: registry,
     registry,
+    findRegistry: registry,
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn: (e: Entity) => (entities.add(e), e),

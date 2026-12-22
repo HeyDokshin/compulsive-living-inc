@@ -297,13 +297,9 @@ export default definePlugin({
     // --- the island board ------------------------------------------------------------------------------
     const boards = () => [...api.entities.query('questBoard', 'transform')]
     api.placement.mark('questBoard', 'building')
-    try {
-      api
-        .registry('minimap:marks')
-        .register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
-    } catch {
-      // no map
-    }
+    api
+      .findRegistry('minimap:marks')
+      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
       const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
@@ -470,19 +466,15 @@ export default definePlugin({
       ),
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'quests:today',
-        order: 15,
-        line: () => {
-          roll()
-          const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
-          return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'quests:today',
+      order: 15,
+      line: () => {
+        roll()
+        const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
+        return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
+      },
+    })
 
     api.commands.register({
       name: 'quests',

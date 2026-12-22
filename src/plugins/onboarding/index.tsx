@@ -63,27 +63,23 @@ export default definePlugin({
     api.services.provide('onboarding:pier', () =>
       state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null,
     )
-    try {
-      const at: Array<{ x: number; z: number }> = []
-      let of: Saved['landing'] = null
-      api.registry('minimap:marks').register({
-        id: 'onboarding:pier',
-        color: '#4f9fb5',
-        icon: '⚓',
-        label: 'Пирс',
-        order: 16,
-        places: () => {
-          if (of !== state.landing) {
-            of = state.landing
-            at.length = 0
-            if (of) at.push(pierPoint(of, of.length))
-          }
-          return at
-        },
-      })
-    } catch {
-      // no map
-    }
+    const at: Array<{ x: number; z: number }> = []
+    let of: Saved['landing'] = null
+    api.findRegistry('minimap:marks')?.register({
+      id: 'onboarding:pier',
+      color: '#4f9fb5',
+      icon: '⚓',
+      label: 'Пирс',
+      order: 16,
+      places: () => {
+        if (of !== state.landing) {
+          of = state.landing
+          at.length = 0
+          if (of) at.push(pierPoint(of, of.length))
+        }
+        return at
+      },
+    })
     api.save.register<Saved>({
       version: 1,
       save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),

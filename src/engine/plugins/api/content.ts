@@ -8,6 +8,11 @@ import type { ApiContext } from './context'
 export interface ContentApi {
   /** A built-in or plugin registry: `api.registry('blocks')`, `api.registry('fishing:baits')`. */
   registry<K extends keyof Registries & string>(name: K): RegistryView<Registries[K] & RegistryEntry>
+  /**
+   * The registry of a plugin that may be missing (`optionalDependsOn`): undefined when it is. To add to the
+   * morning notes only if there are any: `api.findRegistry('daily:sections')?.register({…})`.
+   */
+  findRegistry<K extends keyof Registries & string>(name: K): RegistryView<Registries[K] & RegistryEntry> | undefined
 
   /** Create a registry other plugins and content packs can add to. Name must be `<plugin id>:<name>`. */
   createRegistry<T extends RegistryEntry>(name: string, schema?: ZodType<T>): RegistryView<T>
@@ -45,6 +50,8 @@ export function createContentApi(ctx: ApiContext): ContentApi {
   const { game, owner, track } = ctx
   return {
     registry: <K extends keyof Registries & string>(name: K) => game.registries.get<Registries[K] & RegistryEntry>(name).view(owner, track),
+    findRegistry: <K extends keyof Registries & string>(name: K) =>
+      game.registries.has(name) ? game.registries.get<Registries[K] & RegistryEntry>(name).view(owner, track) : undefined,
     createRegistry: <T extends RegistryEntry>(name: string, schema?: ZodType<T>) => {
       if (!name.startsWith(owner + ':')) throw new Error(`Registry "${name}" must be namespaced "${owner}:…"`)
       return game.registries.create<T>(name, schema, owner).view(owner, track)

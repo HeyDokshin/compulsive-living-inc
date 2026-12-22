@@ -313,34 +313,28 @@ export default definePlugin({
       const m = wanted() && live.hourly && !cfg.force ? momentAt(live.hourly, now.ms + (hour - now.hour) * 3_600_000) : null
       return (m && typeFor(all(), m.code)) || own(hour)
     }
-    try {
-      api.registry('daily:sections').register({
-        id: 'weather:today',
-        order: 10,
-        line: () => {
-          const parts: Array<[string, WeatherDef | undefined]> = [
-            ['утром', atHour(8)],
-            ['днём', atHour(13)],
-            ['вечером', atHour(19)],
-          ]
-          const groups: Array<[string[], WeatherDef]> = []
-          for (const [when, w] of parts) {
-            if (!w) continue
-            const last = groups[groups.length - 1]
-            if (last && last[1].id === w.id) last[0].push(when)
-            else groups.push([[when], w])
-          }
-          if (!groups.length) return null
-          const text =
-            groups.length === 1
-              ? `Весь день ${groups[0]![1].name.toLowerCase()}`
-              : groups.map(([w, d]) => `${w.join(' и ')} ${d.name.toLowerCase()}`).join(', ')
-          return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'weather:today',
+      order: 10,
+      line: () => {
+        const parts: Array<[string, WeatherDef | undefined]> = [
+          ['утром', atHour(8)],
+          ['днём', atHour(13)],
+          ['вечером', atHour(19)],
+        ]
+        const groups: Array<[string[], WeatherDef]> = []
+        for (const [when, w] of parts) {
+          if (!w) continue
+          const last = groups[groups.length - 1]
+          if (last && last[1].id === w.id) last[0].push(when)
+          else groups.push([[when], w])
+        }
+        if (!groups.length) return null
+        const text =
+          groups.length === 1 ? `Весь день ${groups[0]![1].name.toLowerCase()}` : groups.map(([w, d]) => `${w.join(' и ')} ${d.name.toLowerCase()}`).join(', ')
+        return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+      },
+    })
     api.commands.register({
       name: 'weather',
       description:

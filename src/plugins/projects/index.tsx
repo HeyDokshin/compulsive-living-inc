@@ -582,65 +582,57 @@ export default definePlugin({
 
     // --- the map, the morning, other plugins, the console ------------------------------------------------------
     const signs: Array<{ x: number; z: number }> = []
-    try {
-      api.registry('minimap:marks').register({
-        id: 'projects:sign',
-        color: '#e2b27f',
-        icon: '🪧',
-        label: t('pr.title'),
-        order: 7,
-        always: true,
-        places: () => {
-          signs.length = 0
-          for (const e of ours) {
-            const p = e.projectProp.part === 'sign' ? projects.get(e.projectProp.project) : undefined
-            if (p && e.transform && !over(p)) signs.push(e.transform)
-          }
-          return signs
-        },
-      })
-      for (const kind of ['dock', 'lookout'] as const)
-        api.registry('minimap:marks').register({
-          id: 'projects:' + kind,
-          color: '#4785a7',
-          icon: kind === 'dock' ? '⛵' : '🔭',
-          label: t(kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title'),
-          order: 8,
-          always: true,
-          places: () => order.flatMap((p) => (p.site?.kind === kind && over(p) && landmark(p.id)?.transform ? [landmark(p.id)!.transform!] : [])),
-        })
-      api.registry('minimap:marks').register({
-        id: 'projects:glasshouse',
-        color: '#47a78d',
-        icon: '🌱',
-        label: t('pr.greenhouse.title'),
+    api.findRegistry('minimap:marks')?.register({
+      id: 'projects:sign',
+      color: '#e2b27f',
+      icon: '🪧',
+      label: t('pr.title'),
+      order: 7,
+      always: true,
+      places: () => {
+        signs.length = 0
+        for (const e of ours) {
+          const p = e.projectProp.part === 'sign' ? projects.get(e.projectProp.project) : undefined
+          if (p && e.transform && !over(p)) signs.push(e.transform)
+        }
+        return signs
+      },
+    })
+    for (const kind of ['dock', 'lookout'] as const)
+      api.findRegistry('minimap:marks')?.register({
+        id: 'projects:' + kind,
+        color: '#4785a7',
+        icon: kind === 'dock' ? '⛵' : '🔭',
+        label: t(kind === 'dock' ? 'pr.pier.title' : 'pr.stars.title'),
         order: 8,
         always: true,
-        places: () => {
-          const at = greenhouse()
-          return at ? [at] : []
-        },
+        places: () => order.flatMap((p) => (p.site?.kind === kind && over(p) && landmark(p.id)?.transform ? [landmark(p.id)!.transform!] : [])),
       })
-    } catch {
-      // no map
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'projects:today',
-        order: 27,
-        line: () => {
-          const p = order.find((x) => mine(x).started && current(x)) ?? order.find((x) => current(x))
-          const stage = p && current(p)
-          if (!p || !stage) return null
-          return {
-            icon: '🪧',
-            text: mine(p).started ? t('pr.daily_now', { title: t(p.title), stage: t(stage.title) }) : t('pr.daily_new', { title: t(p.title) }),
-          }
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'projects:glasshouse',
+      color: '#47a78d',
+      icon: '🌱',
+      label: t('pr.greenhouse.title'),
+      order: 8,
+      always: true,
+      places: () => {
+        const at = greenhouse()
+        return at ? [at] : []
+      },
+    })
+    api.findRegistry('daily:sections')?.register({
+      id: 'projects:today',
+      order: 27,
+      line: () => {
+        const p = order.find((x) => mine(x).started && current(x)) ?? order.find((x) => current(x))
+        const stage = p && current(p)
+        if (!p || !stage) return null
+        return {
+          icon: '🪧',
+          text: mine(p).started ? t('pr.daily_now', { title: t(p.title), stage: t(stage.title) }) : t('pr.daily_new', { title: t(p.title) }),
+        }
+      },
+    })
     api.services.provide('projects:progress', {
       all: () => order.map((p) => ({ id: p.id, stage: mine(p).stage, stages: stagesOf(p).length, done: over(p) })),
     })

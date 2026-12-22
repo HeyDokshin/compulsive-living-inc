@@ -58,6 +58,7 @@ it.each(['ru', 'en'] as const)('drives the local voice synthesizer and honours m
   const api = {
     config: { define: (schema: ZodType) => schema.parse({}) },
     registry: () => ({ register: vi.fn() }),
+    findRegistry: () => undefined,
     services: {
       provide: (_: string, v: Voices) => {
         service = v

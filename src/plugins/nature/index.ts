@@ -760,22 +760,18 @@ export default definePlugin({
     })
 
     // Morning note: dig spots and ripe fruit.
-    try {
-      api.registry('daily:sections').register({
-        id: 'nature:today',
-        order: 30,
-        line: () => {
-          const spots = [...api.entities.query('digSpot')].length
-          const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
-          if (!spots && !fruit) return null
-          const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
-          const text = parts.join(', ')
-          return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'nature:today',
+      order: 30,
+      line: () => {
+        const spots = [...api.entities.query('digSpot')].length
+        const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
+        if (!spots && !fruit) return null
+        const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
+        const text = parts.join(', ')
+        return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+      },
+    })
 
     api.commands.register({
       name: 'trees',
