@@ -40,7 +40,14 @@ class G:
 
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Тоша (content/shop/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
-  { id: 'shop:tosha', skinned: { height: 1.46, light: 'shop:tosha_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
+  { id: 'shop:tosha', skinned: { height: 1.46, light: 'shop:tosha_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+      soft: [
+        { bone: 'spine005', from: [0.34, 1.6, -0.05], to: [0.42, 1.88, -0.05], size: [0.14, 0.1, 0.14], mirror: true, freq: 3.6, most: 14 },
+        { bone: 'spine', from: [0.15, 0.34, -0.3], to: [0.75, 0.3, -0.32], size: [0.2, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },
+        { bone: 'spine001', from: [0, 0.6, 0.22], to: [0, 0.3, 0.26], size: [0.25, 0.03, 0.05], ramp: 1, edge: 1.5, freq: 2.2, damp: 0.5, most: 9 },
+      ],
+    },
+  },
 """
 
 

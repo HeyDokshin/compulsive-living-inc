@@ -284,6 +284,8 @@ export const renderConfig = z
         lean: z.number().min(0).max(20).default(5).meta({ label: 'lean (°)', step: 0.5 }),
         glance: z.number().min(0).max(40).default(12).meta({ label: 'glances (°)', step: 1 }),
         sway: z.number().min(0).max(8).default(1.6).meta({ label: 'sway (°)', step: 0.1 }),
+        /** How far ears, tails, bags and hems trail behind the body (1: as made for each, 0: not at all). */
+        soft: z.number().min(0).max(2).default(1).meta({ label: 'ears and tails', step: 0.05 }),
         /** Seconds a character takes to turn on the picture (whoever faces another way at once still turns). */
         turn: z.number().min(0).max(1).default(0.1).meta({ label: 'turning (s)', step: 0.01 }),
         /** Fur shells close up (more = denser, softer fur; costs drawing time). */

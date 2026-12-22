@@ -1,0 +1,115 @@
+/** How a character's ears, tail, bag and hem trail behind it: the end of each is a weight on a spring, in the world. */
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { softLimit, type Hanging } from './softParts'
+
+/** The springs are worked out in steps no longer than this (s); of a long frame, only so much. */
+const STEP = 1 / 120
+const LONGEST = 0.1
+/** Moved further in a frame than one runs (blocks/s, and at least so many blocks), one was put there. */
+const TOP_SPEED = 12
+const PUT = 0.6
+/** Share of its own speed the air takes off a part: a tail streams a little behind a runner. */
+const AIR = 0.12
+const RAD = Math.PI / 180
+
+interface Swing extends Hanging {
+  /** Its own turn on what it hangs on, and where its end points then (a unit, in that thing's axes). */
+  rest: Quaternion
+  along: Vector3
+  /** The end: where it is, how fast it goes, where it would be at rest (in the world). */
+  end: Vector3
+  speed: Vector3
+  still: Vector3
+}
+
+export class SoftMotion {
+  private readonly swings: Swing[]
+  private readonly was = new Vector3()
+  private fresh = true
+  private readonly root = new Vector3()
+  private readonly pivot = new Vector3()
+  private readonly now = new Vector3()
+  private readonly moved = new Vector3()
+  private readonly back = new Matrix4()
+  private readonly turn = new Quaternion()
+
+  constructor(
+    private readonly body: Object3D,
+    parts: readonly Hanging[],
+  ) {
+    this.swings = parts.map((p) => ({
+      ...p,
+      rest: p.object.quaternion.clone(),
+      along: p.tip.clone().normalize(),
+      end: new Vector3(),
+      speed: new Vector3(),
+      still: new Vector3(),
+    }))
+  }
+
+  /** After the body took its pose for this frame. `strength`: 1 as made, 0 none. */
+  update(dt: number, strength: number): void {
+    if (!this.swings.length) return
+    if (strength <= 0) {
+      if (!this.fresh) for (const s of this.swings) s.object.quaternion.copy(s.rest)
+      this.fresh = true
+      return
+    }
+    const time = Math.min(LONGEST, Math.max(0, dt))
+    this.body.updateWorldMatrix(true, false)
+    this.root.setFromMatrixPosition(this.body.matrixWorld)
+    const fresh = this.fresh || this.root.distanceTo(this.was) > Math.max(PUT, TOP_SPEED * time)
+    this.was.copy(this.root)
+    this.fresh = false
+    let on: Object3D | null = null
+    for (const s of this.swings) {
+      const parent = s.object.parent
+      if (!parent) continue
+      if (parent !== on) parent.updateWorldMatrix(true, false)
+      on = parent
+      this.pivot.copy(s.object.position).applyMatrix4(parent.matrixWorld)
+      this.now.copy(s.object.position).add(s.tip).applyMatrix4(parent.matrixWorld)
+      if (fresh) {
+        s.end.copy(this.now)
+        s.still.copy(this.now)
+        s.speed.set(0, 0, 0)
+        s.object.quaternion.copy(s.rest)
+        continue
+      }
+      if (time > 0) this.swing(s, time)
+      // where the end is, in the parent's axes: turn the part to it, so far
+      this.back.copy(parent.matrixWorld).invert()
+      this.moved.copy(s.end).applyMatrix4(this.back).sub(s.object.position).normalize()
+      this.turn.setFromUnitVectors(s.along, this.moved)
+      const angle = 2 * Math.acos(Math.min(1, Math.abs(this.turn.w)))
+      if (angle > 1e-6) {
+        const bend = softLimit(angle * strength, s.most * RAD)
+        s.object.quaternion
+          .identity()
+          .slerp(this.turn, bend / angle)
+          .multiply(s.rest)
+      } else s.object.quaternion.copy(s.rest)
+    }
+  }
+
+  /** The end of one part pulled to where it would rest, which moved from `still` to `now` over `time`. */
+  private swing(s: Swing, time: number): void {
+    const steps = Math.max(1, Math.ceil(time / STEP - 1e-6))
+    const h = time / steps
+    const pull = (s.freq * Math.PI * 2) ** 2
+    const drag = 2 * s.damp * s.freq * Math.PI * 2
+    this.moved.subVectors(this.now, s.still).divideScalar(time)
+    for (let i = 0; i < steps; i++) {
+      s.still.addScaledVector(this.moved, h)
+      s.speed.x += (pull * (s.still.x - s.end.x) - drag * (s.speed.x - this.moved.x * (1 - AIR))) * h
+      s.speed.y += (pull * (s.still.y - s.end.y) - drag * (s.speed.y - this.moved.y * (1 - AIR))) * h
+      s.speed.z += (pull * (s.still.z - s.end.z) - drag * (s.speed.z - this.moved.z * (1 - AIR))) * h
+      s.end.addScaledVector(s.speed, h)
+    }
+    s.still.copy(this.now)
+    // never further off than it is long: on the far side it would turn over
+    const reach = this.pivot.distanceTo(this.now)
+    this.moved.subVectors(s.end, this.now)
+    if (this.moved.lengthSq() > reach * reach) s.end.copy(this.now).add(this.moved.setLength(reach))
+  }
+}

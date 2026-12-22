@@ -26,6 +26,7 @@ import {
   rootBone,
 } from './skinnedTemplate'
 import type { Blending, Template } from './skinnedTypes'
+import { addSoftBones, hangingWear, type Hanging } from './softParts'
 
 export type { Blending, SkinnedAnim } from './skinnedTypes'
 
@@ -34,6 +35,8 @@ const log = createLogger('skinned')
 /** Seconds of averaging that take the tremor out of a file's clips: standing still (slow), and the rest. */
 const STEADY_IDLE = 0.45
 const STEADY = 0.045
+/** Something worn tilts as if its weight hung this far under it (the file's units). */
+const WEAR_REACH = 0.25
 
 /**
  * Skinned characters from glTF files: loaded once, cloned per entity (own skeleton, shared geometry,
@@ -48,7 +51,7 @@ export class SkinnedLibrary {
   /** Draw characters from their lighter files (low graphics). */
   light = false
   /** Shared by every character. */
-  readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6 }
+  readonly blending: Blending = { blend: 0.26, gait: 0.16, idleRate: 0.6, breath: 1.4, breathEvery: 4, lean: 5, glance: 12, sway: 1.6, soft: 1 }
 
   constructor(
     private uniforms: SceneUniforms,
@@ -91,6 +94,7 @@ export class SkinnedLibrary {
       if (epoch !== this.epoch) return this.fill(id, group, anim, part)
       if (!t) return
       const body = cloneSkinned(t.scene)
+      const worn: Hanging[] = []
       const fit = this.models.get(id)?.skinned?.attachment
       if (fit && part) {
         const bone = body.getObjectByName(fit.bone)
@@ -100,6 +104,7 @@ export class SkinnedLibrary {
           accessory.scale.set(...fit.scale)
           // Preserve model-space placement while converting to the bone's local axes.
           bone.attach(accessory)
+          worn.push(hangingWear(accessory, WEAR_REACH, fit.tilt))
         }
       }
       body.scale.setScalar(t.scale)
@@ -113,7 +118,7 @@ export class SkinnedLibrary {
       })
       addHandSocket(body, t)
       group.add(body)
-      anim.bind(body, t)
+      anim.bind(body, t, worn)
     })
   }
 
@@ -217,6 +222,8 @@ export class SkinnedLibrary {
       const scale = k.height / Math.max(0.01, size.y)
       const walkStride = measureStride(scene, clips.get(roles.walk ?? 'walk')) * scale
       const runStride = measureStride(scene, clips.get(roles.run ?? 'run')) * scale
+      // (last: the clips and moves above are for the bones of the file)
+      const soft = addSoftBones(scene, k.soft ?? [])
       return {
         scene,
         clips,
@@ -228,6 +235,7 @@ export class SkinnedLibrary {
         pitch,
         glance,
         sway,
+        soft,
         grip,
         scale,
         sole: bounds.min.y,

@@ -184,7 +184,33 @@ export const ModelDefSchema = z.looseObject({
           bone: z.string().min(1),
           at: Vec3,
           scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+          /** Degrees it tilts at most as the body moves under it. */
+          tilt: z.number().min(0).max(45).default(7),
         })
+        .optional(),
+      /**
+       * What trails behind the body (ears, a tail, a bag, a hem) in the file's bind pose: it bends about
+       * `from` on the named bone, the vertices along the way to `to` and as far off it as `size` go with it.
+       */
+      soft: z
+        .array(
+          z.object({
+            bone: z.string().min(1),
+            from: Vec3,
+            to: Vec3,
+            size: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+            /** One on the other side (x turned round), too: a pair of ears. */
+            mirror: z.boolean().default(false),
+            /** Share of the way over which it takes hold: long for a tail, short for a stiff thing. */
+            ramp: z.number().min(0.01).max(1).default(0.6),
+            /** Beside the part its hold fades out over this share of `size`: sharp for an ear, long for a hem. */
+            edge: z.number().min(0.01).max(4).default(0.3),
+            /** Swings a second, how soon they die down (1: no swing at all), degrees it bends at most. */
+            freq: z.number().min(0.2).max(10).default(2.5),
+            damp: z.number().min(0.05).max(2).default(0.35),
+            most: z.number().min(0).max(60).default(20),
+          }),
+        )
         .optional(),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
