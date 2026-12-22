@@ -1,4 +1,5 @@
 /** Quests' pure parts (tested in tests/plugins/quests/quests.test.ts): today's tasks, achievement tiers, island rating. */
+import { daySeed, seededRandom } from '@sdk'
 
 export interface TaskTemplate {
   id: string
@@ -20,10 +21,7 @@ export interface DailyTask {
   done: boolean
 }
 
-function rng(seed: number, day: number): () => number {
-  let s = (seed ^ Math.imul(day + 1, 0x9e3779b1)) >>> 0
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
-}
+const rng = (seed: number, day: number) => seededRandom(daySeed(seed, day + 1))
 
 /** `n` different tasks for a day (the same all day on the same island), weighted. */
 export function pickTasks(templates: readonly TaskTemplate[], n: number, seed: number, day: number): DailyTask[] {

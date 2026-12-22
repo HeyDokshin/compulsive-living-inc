@@ -22,6 +22,7 @@ import {
   type ReadonlySignal,
   type RegistryEntry,
   type Signal,
+  seededRandom,
 } from '@sdk'
 import { refinish, addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
 import { heldPlace } from './held'
@@ -629,8 +630,7 @@ export default definePlugin({
 function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): void {
   const w = api.world
   const blocks = api.registry('blocks')
-  let seed = (w.seed ^ 0x5eed) >>> 0
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const rand = seededRandom(w.seed ^ 0x5eed)
   const spots: Array<[number, number, number]> = []
   for (let z = 2; z < w.sizeZ - 2; z++) {
     for (let x = 2; x < w.sizeX - 2; x++) {

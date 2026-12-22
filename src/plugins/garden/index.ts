@@ -3,7 +3,7 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { FinishSchema, type Finish, definePlugin, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import { FinishSchema, type Finish, definePlugin, seededRandom, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -164,8 +164,7 @@ export default definePlugin({
     // --- wild patches on a new island ---------------------------------------------------------
     const spawnWild = () => {
       const w = api.world
-      let seed = (w.seed ^ 0xf10e) >>> 0
-      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      const rand = seededRandom(w.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
       for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {

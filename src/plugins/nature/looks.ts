@@ -1,4 +1,5 @@
 /** Which tree stands where (pure): the same cell always gives the same one. */
+import { daySeed, seededRandom } from '@sdk'
 
 /** A steady number 0…1 for a cell (`salt`: another one for another question). */
 export function cellRandom(x: number, z: number, salt = 0): number {
@@ -15,8 +16,7 @@ export function firstFruit(seed: number, x: number, z: number, max: number): num
 
 /** A row of steady numbers 0…1 for a day of the island `seed`. */
 export function dayRandom(seed: number, day: number): () => number {
-  let s = (seed ^ Math.imul(day, 0x9e3779b1)) >>> 0
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+  return seededRandom(daySeed(seed, day))
 }
 
 /** Does a stick come down from the tree in this cell on this day? (`chance` 0…1; asking again changes nothing.) */

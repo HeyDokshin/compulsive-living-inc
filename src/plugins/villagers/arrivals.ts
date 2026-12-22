@@ -3,6 +3,8 @@
  * full — but not one after another: while there is room, every second newcomer is one without a story,
  * so the rest of the island's people are met too (HEY-165).
  */
+import { seededRandom } from '@sdk'
+
 export interface ArrivalCount {
   /** Living here: those who come first (with a story), and the others. */
   firstHere: number
@@ -41,8 +43,7 @@ export function firstNeighbours<V extends { id: string; skin?: string }>(
   count: number,
   keepGuest: boolean,
 ): V[] {
-  let seed = (worldSeed ^ 0x5eed) >>> 0
-  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const rand = seededRandom(worldSeed ^ 0x5eed)
   const pool = [...all].sort((a, b) => (a.id < b.id ? -1 : 1))
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1))

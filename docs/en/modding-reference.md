@@ -170,7 +170,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
 | Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
-| Chance | `pickDaily` (same choice all day), `hash01`, `jitter` |
+| Chance | `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)` |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place) |
 | Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
@@ -237,7 +237,7 @@ Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `AsyncIcon`, `D
 
 ### Services
 
-Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`. A service of a plugin that may be missing (`optionalDependsOn`) is looked for with `api.services.find(name)`, which gives `undefined` when it is not there: `api.services.find('weather:forecast')?.current()`.
+Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`. A service of a plugin that may be missing (`optionalDependsOn`) is looked for with `api.services.find(name)`, which gives `undefined` when it is not there: `api.services.find('weather:forecast')?.current()`. The same goes for its registries: `api.findRegistry('daily:sections')?.register({ … })`.
 
 | | |
 |---|---|

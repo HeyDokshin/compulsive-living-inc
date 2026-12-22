@@ -1,7 +1,7 @@
 import { createNoise2D } from 'simplex-noise'
 import { WorldConfigSchema } from '../engineConfig'
 import type { RegistryEntry } from '../registry/Registry'
-import { mulberry32 } from '../render/textures'
+import { mulberry32 } from '../util/random'
 import { AIR } from './BlockPalette'
 import type { VoxelWorld } from './VoxelWorld'
 
