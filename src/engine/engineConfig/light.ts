@@ -25,7 +25,10 @@ export const lightConfig = z
       .default(DEFAULT_LIGHT_KEYS),
     sunColor: z.string().default('#fff4e0').meta({ color: true }),
     sunIntensity: z.number().min(0).max(6).default(2.2).meta({ step: 0.05 }),
-    sunAzimuth: z.number().min(0).max(360).default(35).meta({ label: 'sun azimuth°', step: 1 }),
+    /** Where the sun stands at noon. The view looks from 45°, so 135° is light from the side: shadows lie across the picture, not behind what throws them. */
+    sunAzimuth: z.number().min(0).max(360).default(135).meta({ label: 'sun azimuth°', step: 1 }),
+    /** How far round the sun goes from dawn to dusk: narrow enough to stay side light all day. */
+    sunSweep: z.number().min(0).max(180).default(60).meta({ label: 'sun sweep°', step: 1 }),
     sunElevation: z.number().min(5).max(90).default(55).meta({ label: 'sun elevation°', step: 1 }),
     skyColor: z.string().default('#cfe8ff').meta({ color: true }),
     groundColor: z.string().default('#7a6a52').meta({ color: true }),

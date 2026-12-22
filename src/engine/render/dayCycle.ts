@@ -37,7 +37,7 @@ export function createLightState(): LightState {
   }
 }
 
-/** Interpolate the keyframe curve at `hour` (wraps around midnight) into `out`; the sun stays at least `minElevationDeg` up. */
+/** Interpolate the keyframe curve at `hour` (wraps around midnight) into `out`; the sun stays at least `minElevationDeg` up and goes `sweepDeg` round from dawn to dusk. */
 export function sampleLight(
   keys: LightKey[],
   hour: number,
@@ -45,6 +45,7 @@ export function sampleLight(
   maxElevationDeg: number,
   out = createLightState(),
   minElevationDeg = maxElevationDeg * 0.12,
+  sweepDeg = 60,
 ): LightState {
   if (sortedFor !== keys) {
     sortedFor = keys
@@ -67,7 +68,7 @@ export function sampleLight(
   const phase = isNight ? ((h + 6) % 24) / 12 : dayPhase
   // never quite down: a low sun still throws long shadows (golden hour), it doesn't graze the ground
   const elevation = (Math.max(minElevationDeg, Math.sin(phase * Math.PI) * maxElevationDeg) * Math.PI) / 180
-  const az = ((azimuthDeg + (phase - 0.5) * 140) * Math.PI) / 180
+  const az = ((azimuthDeg + (phase - 0.5) * sweepDeg) * Math.PI) / 180
 
   mix(out.sun, prev.sun, next.sun)
   mix(out.sky, prev.sky, next.sky)

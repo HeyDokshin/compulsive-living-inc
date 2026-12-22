@@ -49,4 +49,18 @@ describe('day cycle', () => {
     expect(noon.dir[1]).toBeGreaterThan(0.8)
     expect(sampleLight(DEFAULT_LIGHT_KEYS, 23.9, 35, 60).sunIntensity).toBeCloseTo(sampleLight(DEFAULT_LIGHT_KEYS, -0.1, 35, 60).sunIntensity)
   })
+  it('keeps the sun within its sweep around the noon azimuth', () => {
+    const azimuth = (hour: number) => {
+      const { dir } = sampleLight(DEFAULT_LIGHT_KEYS, hour, 135, 38, undefined, 26, 60)
+      return (Math.atan2(dir[0], dir[2]) * 180) / Math.PI
+    }
+    expect(azimuth(12)).toBeCloseTo(135)
+    expect(azimuth(6)).toBeCloseTo(105)
+    expect(azimuth(18)).toBeCloseTo(165)
+    for (let h = 6; h <= 18; h += 0.5) {
+      // the view looks from 45 degrees: the light stays 60 to 120 degrees off it, never behind the viewer
+      expect(Math.abs(azimuth(h) - 45)).toBeGreaterThanOrEqual(60 - 1e-6)
+      expect(Math.abs(azimuth(h) - 45)).toBeLessThanOrEqual(120 + 1e-6)
+    }
+  })
 })

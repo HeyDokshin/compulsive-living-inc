@@ -65,9 +65,9 @@ export const fxConfig = z
         amount: z.number().min(0).max(1).default(0.24).meta({ step: 0.01 }),
         start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
         range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
-        /** Experimental sun scattering. Radius in blocks, phase is the forward asymmetry. */
+        /** The sun's light in the air (the High and Ultra levels turn it on). Radius in blocks, phase is the forward asymmetry. */
         volume: z.boolean().default(false),
-        volumeDensity: z.number().min(0).max(1).default(0.31).meta({ step: 0.01 }),
+        volumeDensity: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
         volumeRadius: z.number().min(1).max(64).default(9),
         lampScatter: z.number().min(0).max(0.1).default(0.022).meta({ step: 0.001 }),
         volumePhase: z.number().min(0).max(0.8).default(0.28).meta({ step: 0.01 }),

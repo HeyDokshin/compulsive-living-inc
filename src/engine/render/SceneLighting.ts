@@ -198,7 +198,7 @@ export class SceneLighting {
     let gloom = 0
     if (light.dayCycle) {
       if (light.timeSpeed > 0) light.time = (light.time + light.timeSpeed * ctx.dt) % 24
-      let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation)
+      let st = sampleLight(light.keys, light.time, light.sunAzimuth, light.maxElevation, this.lightState, light.minElevation, light.sunSweep)
       if (this.adjustLight) st = this.adjustLight(st, light.time)
       gloom = st.gloom
       this.sun.color.copy(st.sun)
