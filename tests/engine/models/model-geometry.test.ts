@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import {
   autoFabric,
+  chimneysFor,
   fabricIds,
   fabricWeights,
   flatGeometry,
@@ -112,6 +113,12 @@ describe('where things of a model are', () => {
     const d = def({ pivot: [1, 0, 1], lights: [{ at: [3, 4, 1], color: '#ffffff', intensity: 2, reach: 6 }] })
     expect(lampsFor(d, model(d))).toEqual([{ x: 1, y: 2, z: 0, r: 1, g: 1, b: 1, intensity: 2, reach: 6 }])
     expect(lampsFor(def(), model())).toEqual([])
+  })
+
+  it('puts its chimney tops in blocks from where it stands', () => {
+    const d = def({ pivot: [1, 0, 1], smoke: [[3, 6, 0]] })
+    expect(chimneysFor(d, model(d))).toEqual([{ x: 1, y: 3, z: -0.5 }])
+    expect(chimneysFor(def(), model())).toEqual([])
   })
 
   it('lays a flat thing as one quad around its pivot: on the floor, or on the wall', () => {

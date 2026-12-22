@@ -832,8 +832,9 @@
   // Windows options: wharfside '{"glass":{"sat":0.3,"fill":0.4}}' (paler glass), timber_haven
   // '{"glass":{"sat":0.17,"satMax":0.32,"val":0.85,"fill":0.5,"ground":0.04},"shutters":false,"dropBase":true}' (pale glass, no
   // shutters, standing on the ground without its slab). The pier stays. Sizes: about 4 cells across, on a 4 × 4 plot.
-  // Zones: a — the house as drawn, b — window glass (lights up at dusk), c — shutters.
-  { id: 'villagers:house_wharf', scale: 0.125, palette: { a: 'own', b: 'own', c: '#35566e' }, mesh: { file: 'villagers:wharfside', node: 'house', lod: 'house_lod', size: 33.6, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, lights: [{ at: [14.0, 14.0, 22.4], color: '#ffb469', intensity: 1.3, reach: 4 }] },
+  // Zones: a — the house as drawn, b — window glass (lights up at dusk), c — shutters. `smoke`: the chimney's top
+  // (the wharfside's; the timber haven has none), found as the highest narrow column in a map of the mesh's heights.
+  { id: 'villagers:house_wharf', scale: 0.125, palette: { a: 'own', b: 'own', c: '#35566e' }, mesh: { file: 'villagers:wharfside', node: 'house', lod: 'house_lod', size: 33.6, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, smoke: [[12.5, 32.8, 8.5]], lights: [{ at: [14.0, 14.0, 22.4], color: '#ffb469', intensity: 1.3, reach: 4 }] },
   { id: 'villagers:house_timber', scale: 0.125, palette: { a: 'own', b: 'own', c: 'own' }, mesh: { file: 'villagers:timber_haven', node: 'house', lod: 'house_lod', size: 32.0, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, lights: [{ at: [19.2, 8.0, 28.7], color: '#ffb469', intensity: 1.3, reach: 4 }] },
   // Animal-scale (`1/12`) wide round wire-rim spectacles (`part: 'glasses'`, pivot [4, 0, 3.5])
   {
