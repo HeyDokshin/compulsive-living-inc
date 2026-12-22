@@ -17,8 +17,8 @@ function withSnow() {
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
     render: {
       ground: {
-        mask: (_kind: string, m: { data: Uint8Array } | null) => void (shown = m?.data ?? null),
-        maskChanged: () => {},
+        layer: (_id: string, l: { map: { data: Uint8Array } } | null) => void (shown = l?.map.data ?? null),
+        layerChanged: () => {},
         // half a block of snow everywhere: thicker than the rim, so only the cell itself is cleared
         snowDepth: () => 0.5,
       },

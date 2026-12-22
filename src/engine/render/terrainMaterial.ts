@@ -60,8 +60,6 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
   uSnowDepth: uniforms.snow.uSnowDepth,
   uSnowEdge: uniforms.snow.uSnowEdge,
-  uSnowShelter: uniforms.snow.uSnowShelter,
-  uSnowTrail: uniforms.snow.uSnowTrail,
   uSnowRimShadow: { value: 0.36 },
   /** How wide that shadow is (blocks). */
   uSnowRim: { value: 0.22 },

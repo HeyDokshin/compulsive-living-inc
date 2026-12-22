@@ -8,6 +8,8 @@ import { type WeatherConfig } from './config'
 import { CROWNS, Crowns, Field, Mist } from './particles'
 import type { Look } from './types'
 
+const SHELTER = 'weather:shelter'
+
 /** The hiss of rain outdoors (Hz, the band its noise is filtered to). */
 const RAIN_HISS = 1700
 
@@ -53,7 +55,7 @@ export class Precipitation {
     this.crowns = new Crowns(api)
     this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
     api.onDispose(() => {
-      api.render.ground.mask('shelter', null)
+      api.render.ground.layer(SHELTER, null)
       this.rainSound?.stop()
       this.windSound?.stop()
     })
@@ -140,8 +142,13 @@ export class Precipitation {
       eavePoints(x0, z0, w, d, ev.step, ev.over, this.eaveXZ)
       for (let i = 0; i < this.eaveXZ.length; i += 2) this.eavesAt.push(this.eaveXZ[i]!, this.eaveXZ[i + 1]!, e.transform.y + (e.blocker.h ?? 1) * ev.height)
     }
-    this.api.render.ground.mask('shelter', this.shelter)
-    this.api.render.ground.maskChanged('shelter')
+    this.showShelter()
+    this.api.render.ground.layerChanged(SHELTER)
+  }
+
+  /** The shelter as a layer of the ground: rain does not reach it, the snow lies thinner (again when the config changes). */
+  showShelter(): void {
+    if (this.shelter) this.api.render.ground.layer(SHELTER, { map: this.shelter, dry: true, snow: { thin: this.cfg.ground.snowShade } })
   }
 
   /** Is this a building with a roof to drip from? */

@@ -92,6 +92,8 @@ export const Config = z.object({
       /** Sand dries this many times faster; the ground under crowns and by walls this much of the usual speed. */
       dryOpen: z.number().min(1).max(6).default(2.5).meta({ label: 'sand dries ×', step: 0.1 }),
       dryShade: z.number().min(0.05).max(1).default(0.2).meta({ label: 'shelter dries ×', step: 0.05 }),
+      /** How much thinner the snow lies under crowns and at the foot of walls (0 = as in the open … 1 = barely any). */
+      snowShade: z.number().min(0).max(1).default(0.8).meta({ label: 'shelter thins snow', step: 0.05 }),
       pile: z.number().min(0).max(4).default(0.4).meta({ label: 'snow piles up', step: 0.02 }),
       melt: z.number().min(0).max(4).default(0.05).meta({ label: 'snow melts', step: 0.01 }),
       meltInRain: z.number().min(0).max(4).default(0.35).meta({ label: 'melts in rain', step: 0.01 }),

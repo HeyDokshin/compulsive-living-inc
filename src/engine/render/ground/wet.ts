@@ -50,7 +50,7 @@ export const GROUND_PUDDLES = `
         float sheltered = 0.0;
         if (uGIOn > 0.5) sheltered = 1.0 - smoothstep(uShelter.x, uShelter.y, texture(uGIA, (vGIWorld + vec3(0.0, uGIBias, 0.0) - uGIOrigin) * uGIScale).a);
         // (the map is the island's: an islet far off it has none)
-        if (uFieldsOn.g > 0.5 && uWeatherDetail > 0.5) sheltered = max(sheltered, smoothstep(0.3, 0.62, groundFields(vWPos.xz).g + (tNoise(vWPos.xz * 2.9 + 5.0) - 0.5) * 0.3));
+        if (fieldsAny(uFieldsDry) && uWeatherDetail > 0.5) sheltered = max(sheltered, smoothstep(0.3, 0.62, fieldsOf(groundFields(vWPos.xz), uFieldsDry) + (tNoise(vWPos.xz * 2.9 + 5.0) - 0.5) * 0.3));
         sheltered *= 1.0 - uSnow;
         float wetHere = mix(mix(uWetness, uWetOpen, smoothstep(0.0, 0.1, drinks)), uWetShade, sheltered);
         // (bare earth soaks darker than turf, and shines)

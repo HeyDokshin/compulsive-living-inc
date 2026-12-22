@@ -15,12 +15,27 @@ import * as THREE from 'three'
 import type { ApiContext } from './context'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
-/** The maps the ground is drawn by (`api.render.ground.mask`). */
-export type GroundMaskKind = 'wear' | 'shelter' | 'snowGone'
 export interface GroundMask {
   sizeX: number
   sizeZ: number
   data: Uint8Array
+}
+/**
+ * A layer of the island's ground (`api.render.ground.layer`): a map, a byte per column of the island (x + z · sizeX,
+ * 0 = none of it … 255 = all), and what the ground does where it lies. Everything but the map is optional.
+ */
+export interface GroundLayer {
+  map: GroundMask
+  /** Drawn as this block's top (`block`: an id) where it lies on these blocks (`on`: an id or a #tag), in this colour instead of the block's own. One layer at a time can be. */
+  paint?: { block: string; on: string; color?: string }
+  /** The snow on it: lies this much thinner (`thin`, 0…1), or is cleared off (`clear`). */
+  snow?: { thin?: number; clear?: boolean }
+  /** Rain does not reach it: the ground under it gets wet later and dries sooner. */
+  dry?: boolean
+  /** Plants do not root on it (grass and flowers leave it). */
+  bare?: boolean
+  /** It changes a little at a time (steps on a trail): `layerChanged` does not raise `snowVersion`. */
+  gradual?: boolean
 }
 
 export interface RenderApi {
@@ -153,13 +168,12 @@ export interface RenderApi {
       /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
       puddleAt(x: number, z: number): number
       /**
-       * A map of the island, a byte per column, that the ground is drawn by: `wear` — how trodden it is (paths),
-       * `shelter` — where no rain or snow falls, `snowGone` — where the snow was cleared. `look` (for `wear`): the
-       * block drawn on trodden ground, the blocks it shows on and its colour. Null takes the map away.
+       * A layer of the island's ground under this id (`namespace:name`): put, replaced, or (null) taken away. There is
+       * room for four at a time, and their maps are all the island's size.
        */
-      mask(kind: GroundMaskKind, map: GroundMask | null, look?: { block: string; on: string; color?: string }): void
-      /** The map of this kind was written into: draw it anew. */
-      maskChanged(kind: GroundMaskKind): void
+      layer(id: string, layer: GroundLayer | null): void
+      /** The layer's map was written into: draw it anew. */
+      layerChanged(id: string): void
     }
     /** What the weather does to the picture. */
     weather: {
@@ -321,18 +335,20 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
         puddleAt: (x, z) => game.renderer.puddleAt(x, z),
-        mask: (kind, map, look) => {
-          const cover = game.renderer.cover
-          if (kind === 'wear') cover.setWear(map, look && { block: look.block, color: look.color, on: game.blocks.resolve(look.on).map((b) => b.id) })
-          else if (kind === 'shelter') cover.setShelter(map)
-          else cover.setSnowGone(map)
-        },
-        maskChanged: (kind) => {
-          const cover = game.renderer.cover
-          if (kind === 'wear') cover.wearChanged()
-          else if (kind === 'shelter') cover.shelterChanged()
-          else cover.snowGoneChanged()
-        },
+        layer: (id, layer) =>
+          game.renderer.cover.setLayer(
+            id,
+            layer && {
+              map: layer.map,
+              paint: layer.paint && { block: layer.paint.block, color: layer.paint.color, on: game.blocks.resolve(layer.paint.on).map((b) => b.id) },
+              snowThin: layer.snow?.thin,
+              snowClear: layer.snow?.clear,
+              dry: layer.dry,
+              bare: layer.bare,
+              gradual: layer.gradual,
+            },
+          ),
+        layerChanged: (id) => game.renderer.cover.layerChanged(id),
       },
       weather: {
         set: (c) => {

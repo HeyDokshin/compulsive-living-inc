@@ -32,7 +32,7 @@ my_mod/
   version: '1.0.0',
   author: 'Кто сделал',
   description: 'Что делает',
-  sdk: 2,                    // версия SDK, для которой сделан мод
+  sdk: 3,                    // версия SDK, для которой сделан мод
   main: 'main.js',           // без этой строки — мод только из данных
   dependsOn: ['items', 'decor'],   // плагины игры и другие моды
   enabled: true,             // для модов из папки: включён ли, пока игрок не решил иначе
@@ -96,10 +96,10 @@ export default definePlugin({
 - **Сохранения.** В сейв записывается список модов. Без мода его предметы и поделки остаются в сейве и вернутся вместе с ним; в списке островов видно, каких модов не хватает.
 - **Ходьба.** Где можно встать и как пройти, отвечает `api.walk`; `findPath` и `lineWalkable` из `@sdk` остаются для своих сеток.
 - **Модели.** У SDF-модели поле `leaves: { count, size, stand }` выращивает листья карточками; у `blocker` поле `round` делает препятствие круглым.
-- **Подсказки.** `ui.Modes` — пилюля переключения режимов; `api.render.ground.mask('wear', map, { block, on, color })` — цвет тропинок; сервис `tools:holes` (`at`, `dig`, `fill`) — ямки.
+- **Подсказки.** `ui.Modes` — пилюля переключения режимов; `api.render.ground.layer(id, { map, paint, snow, dry, bare })` — свой слой земли (см. ниже); сервис `tools:holes` (`at`, `dig`, `fill`) — ямки.
 - **Сеть.** Единственное, за чем игра сама ходит в сеть, — погода (место по IP и прогноз); выключается в настройках.
 - **Доверие.** Код мода может всё, что может сама игра (в браузере, на этой странице). Игра предупреждает об этом при установке.
-- Версии SDK: **1** — первая. **2** — из `@sdk` убран код самой игры: `fishGait`, `fishStroke`, `scaleSheen`, `catchSpray`, `findLanding`, `pierCells`, `pierPoint` (он в `src/shared/` и модам не виден). В той же версии `api.render` разложен по заботам: `models` (`voxel`, `rig`, `instanced`, `still`, `skinned`, `info`, `meshParts`, `preload`, `eachFace`), `views` (`setModel`, `refresh`, `tilt`, `offset`, `setLit`), `ground` (`mask`, `maskChanged`, `lift`, `flatten`, `snowDepth`, `snowBuries`, `snowVersion`, `puddleAt`), `weather` (`set`, `detail`, `drawsMist`, `wind`, `gust`), `water` (`setCharacter`, `setContact`), `lights` (`add`, `max`). Прежние плоские имена (`voxelModel`, `setCover`, `setWear`, `lamp`…) убраны; карты земли `setWear` / `setShelter` / `setSnowGone` стали одним `ground.mask(kind, map)`.
+- Версии SDK: **1** — первая. **2** — из `@sdk` убран код самой игры: `fishGait`, `fishStroke`, `scaleSheen`, `catchSpray`, `findLanding`, `pierCells`, `pierPoint` (он в `src/shared/` и модам не виден). В той же версии `api.render` разложен по заботам: `models` (`voxel`, `rig`, `instanced`, `still`, `skinned`, `info`, `meshParts`, `preload`, `eachFace`), `views` (`setModel`, `refresh`, `tilt`, `offset`, `setLit`), `ground` (`mask`, `maskChanged`, `lift`, `flatten`, `snowDepth`, `snowBuries`, `snowVersion`, `puddleAt`), `weather` (`set`, `detail`, `drawsMist`, `wind`, `gust`), `water` (`setCharacter`, `setContact`), `lights` (`add`, `max`). Прежние плоские имена (`voxelModel`, `setCover`, `setWear`, `lamp`…) убраны; карты земли `setWear` / `setShelter` / `setSnowGone` стали одним `ground.mask(kind, map)`. **3** — `ground.mask` / `maskChanged` заменены слоями: `ground.layer(id, слой)` и `ground.layerChanged(id)`. Слой — карта острова (байт на колонку, `x + z · sizeX`) и то, что земля делает там, где он лежит: `paint: { block, on, color }` — рисуется этим блоком на этих блоках (такой слой пока один), `snow: { thin }` — снег тоньше (0…1), `snow: { clear: true }` — снега нет, `dry` — дождь не достаёт, `bare` — растения не стоят, `gradual` — меняется понемногу и не поднимает `snowVersion`. `layer(id, null)` убирает слой. Слоёв одновременно четыре, игра занимает три: `trails:wear`, `weather:shelter`, `snow:cleared`. Настройки «снег на тропах» и «снег в укрытии» переехали из `render.terrain` в конфиги плагинов: `trails.snowThin`, `weather.ground.snowShade`.
 
 ### Причалы
 

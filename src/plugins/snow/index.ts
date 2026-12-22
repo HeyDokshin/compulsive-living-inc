@@ -11,6 +11,8 @@ declare module '@sdk' {
   }
 }
 
+const LAYER = 'snow:cleared'
+
 const Config = z.object({
   /** Cells beside a cleared one whose snow is nowhere thicker than this (blocks) are cleared with it. */
   rim: z.number().min(0).max(1).default(0.16).meta({ label: 'rim goes too', step: 0.01 }),
@@ -42,18 +44,18 @@ export default definePlugin({
     const refresh = () => {
       combined.set(gone)
       if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.world.sizeX] = BARE
-      api.render.ground.maskChanged('snowGone')
+      api.render.ground.layerChanged(LAYER)
     }
     const fresh = () => {
       const { sizeX, sizeZ } = api.world
       gone = new Uint8Array(sizeX * sizeZ)
       roof = null
       combined = gone.slice()
-      api.render.ground.mask('snowGone', { sizeX, sizeZ, data: combined })
+      api.render.ground.layer(LAYER, { map: { sizeX, sizeZ, data: combined }, snow: { clear: true } })
     }
     api.events.on('world:generated', fresh)
     if (api.world.sizeX) fresh()
-    api.onDispose(() => api.render.ground.mask('snowGone', null))
+    api.onDispose(() => api.render.ground.layer(LAYER, null))
 
     api.save.register<number[][]>({
       version: 1,

@@ -286,7 +286,10 @@ export default definePlugin({
         fx.update(dt, look, out, ground.wetShade, ground.snow)
       },
     })
-    api.config.onChange(() => (checkIn = 0))
+    api.config.onChange(() => {
+      checkIn = 0
+      fx.showShelter()
+    })
     api.events.on('session:started', () => {
       fresh = true
       current = undefined

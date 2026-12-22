@@ -265,7 +265,6 @@ export class Renderer {
       this.refreshSurfaces()
     }
     applyTerrainLook(this.uniforms, render)
-    this.cover.setSnowLook(render.terrain.snowTrail, render.terrain.snowShelter)
     this.island.waterOpacity = render.waterOpacity
     applyWaterLook(this.uniforms, render.water, this.island.roundWaterMaterial, this.tmpColor)
     this.lighting.resetReflections() // redraw the reflected sky

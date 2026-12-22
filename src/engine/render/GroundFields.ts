@@ -1,6 +1,6 @@
 /** The texture of the island's ground maps (see `ground/fields.ts`): one upload path whatever a map means. */
 import { DataTexture, LinearFilter, RGBAFormat } from 'three'
-import { CHANNELS, FIELD, packField, type CoverMap, type createFieldsUniforms, type FieldName } from './ground/fields'
+import { CHANNELS, packField, type CoverMap, type createFieldsUniforms } from './ground/fields'
 
 export class GroundFields {
   private maps: (CoverMap | null)[] = [null, null, null, null]
@@ -13,8 +13,7 @@ export class GroundFields {
   constructor(private uniforms: ReturnType<typeof createFieldsUniforms>) {}
 
   /** A map for a channel, or none. Every map is the island's size: one texel a column. */
-  set(name: FieldName, map: CoverMap | null, originX: number, originZ: number): void {
-    const channel = FIELD[name]
+  set(channel: number, map: CoverMap | null, originX: number, originZ: number, name = `${channel}`): void {
     if (map) {
       if (map.data.length !== map.sizeX * map.sizeZ) throw new Error(`Ground map "${name}": ${map.data.length} bytes for ${map.sizeX} × ${map.sizeZ}`)
       const other = this.maps.find((m, c) => m && c !== channel)
@@ -23,7 +22,6 @@ export class GroundFields {
     }
     this.maps[channel] = map
     this.dirty[channel] = true
-    this.uniforms.uFieldsOn.value[channel] = map ? 1 : 0
     if (!map) {
       if (this.maps.every((m) => !m)) this.drop()
       return
@@ -44,8 +42,8 @@ export class GroundFields {
   }
 
   /** The map's bytes were written into. */
-  changed(name: FieldName): void {
-    this.dirty[FIELD[name]] = true
+  changed(channel: number): void {
+    this.dirty[channel] = true
   }
 
   /** Before a frame is drawn: what changed since the last goes to the texture, once. */
@@ -64,7 +62,6 @@ export class GroundFields {
   dispose(): void {
     this.drop()
     this.maps.fill(null)
-    this.uniforms.uFieldsOn.value.fill(0)
   }
 
   private drop(): void {

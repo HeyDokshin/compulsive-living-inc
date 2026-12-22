@@ -58,7 +58,7 @@ ${WIND_GLSL}`
 const ROOTED_DECLS = `
 attribute vec2 root;
 `
-/** No blade on a trail (its edge is ragged as the ground's is) nor in standing water. */
+/** No blade on a layer plants do not root on (a trail: its edge is ragged as the ground's is) nor in standing water. */
 const ROOTED = `
 {
   vec2 rootAt = root;
@@ -66,8 +66,8 @@ const ROOTED = `
     rootAt = (instanceMatrix * vec4(root.x, 0.0, root.y, 1.0)).xz;
   #endif
   float stands = 1.0;
-  if (uFieldsOn.r > 0.5) {
-    float trail = groundFields(rootAt).r + (vNoise(rootAt * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(rootAt * 4.7) - 0.5) * 0.24;
+  if (fieldsAny(uFieldsBare)) {
+    float trail = fieldsOf(groundFields(rootAt), uFieldsBare) + (vNoise(rootAt * 1.3 + 2.7) - 0.5) * 0.42 + (vNoise(rootAt * 4.7) - 0.5) * 0.24;
     stands = 1.0 - smoothstep(0.34, 0.5, trail);
   }
   if (uWetness > 0.0) stands *= 1.0 - smoothstep(puddleLine(), puddleLine() + 0.07, puddleField(rootAt));

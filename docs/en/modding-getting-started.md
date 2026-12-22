@@ -58,7 +58,7 @@ Now replace `mod.json5`:
   version: '1.0.0',
   author: 'You',
   description: 'A pie you can bake at the workbench.',
-  sdk: 2,
+  sdk: 3,
   main: 'main.js',
   dependsOn: ['items', 'crafting', 'villagers'],
 }
