@@ -168,7 +168,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   let drift: DriftLook | null = null
   const spot = { x: 0, y: 0, z: 0 }
   const aim = (s: Snow, cx: number, cz: number) => {
-    snowSpot(spot, cx, cz, cfg.snow.radius, cfg.snow.height, Math.random)
+    snowSpot(spot, cx, cz, cfg.snow.radius, cfg.snow.height, api.random)
     s.tx = spot.x
     s.tz = spot.z
     s.h = spot.y
@@ -248,7 +248,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
         catching = !!net
         if (!catching && snow.length) clearSnow()
         while (snow.length < (catching ? cfg.snow.count : 0))
-          snow.push({ entity: null, wait: snow.length * (cfg.snow.respawn / cfg.snow.count), tx: 0, tz: 0, h: 0, phase: Math.random() })
+          snow.push({ entity: null, wait: snow.length * (cfg.snow.respawn / cfg.snow.count), tx: 0, tz: 0, h: 0, phase: api.random() })
       }
       // lit lanterns twinkle now and then
       if (lanterns.length && look?.twinkle !== false && (glint -= dt) <= 0) {

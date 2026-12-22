@@ -41,8 +41,8 @@ export function Talk(props: Props) {
   const say = (topic: string, extra: Record<string, string | number> = {}) => {
     if (!v || !r) return '…'
     const others = Object.keys(props.state.value.residents).filter((id) => id !== v.id)
-    const other = props.defs.get(others[Math.floor(Math.random() * others.length)] ?? '')?.name ?? 'кто-то'
-    const line = pickLine(props.lines.all(), topic, { ...props.situation(v, r), raining: props.raining() }, Math.random, undefined, props.said(v.id))
+    const other = props.defs.get(others[Math.floor(api.random() * others.length)] ?? '')?.name ?? 'кто-то'
+    const line = pickLine(props.lines.all(), topic, { ...props.situation(v, r), raining: props.raining() }, api.random, undefined, props.said(v.id))
     if (line) props.remember(v.id, line)
     return tell(line ?? '…', { other, ...extra })
   }
@@ -110,7 +110,7 @@ export function Talk(props: Props) {
   }
   const reward = () => {
     const [lo, hi] = cfg.requestBells
-    const bells = Math.round((lo + Math.random() * (hi - lo)) / 10) * 10
+    const bells = Math.round((lo + api.random() * (hi - lo)) / 10) * 10
     api.services.find('economy:wallet')?.add(bells)
     return bells
   }
@@ -157,12 +157,12 @@ export function Talk(props: Props) {
         r.photo = true
         reply = `${reply} ${say('photo')}`
       }
-    } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && Math.random() < cfg.giftBackChance && decor) {
+    } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && api.random() < cfg.giftBackChance && decor) {
       // something back: a piece of furniture
       const pieces = decor.all().filter((p) => p.price > 0 && !p.unique)
-      const p = pieces[Math.floor(Math.random() * pieces.length)]
+      const p = pieces[Math.floor(api.random() * pieces.length)]
       const variants = p?.variants.filter((v) => !v.combo) ?? []
-      const variant = variants[Math.floor(Math.random() * variants.length)]
+      const variant = variants[Math.floor(api.random() * variants.length)]
       if (p && variant) {
         const back = decor.itemId(p.id, variant.id)
         inv.give(actor, back, 1, { quiet: true, fresh: true })
@@ -183,8 +183,8 @@ export function Talk(props: Props) {
         return setText(tell(q.text))
       }
     }
-    const fancy = Math.random() < 0.5 ? v.favourite : v.hated
-    if (fancy && h >= 1 && Math.random() < cfg.hintChance) return setText(say(fancy === v.favourite ? 'hint_favourite' : 'hint_hated', { fancy: fancy.label }))
+    const fancy = api.random() < 0.5 ? v.favourite : v.hated
+    if (fancy && h >= 1 && api.random() < cfg.hintChance) return setText(say(fancy === v.favourite ? 'hint_favourite' : 'hint_hated', { fancy: fancy.label }))
     setText(say('chat'))
   }
   const reply = (q: QuestionDef, a: Answer) => {

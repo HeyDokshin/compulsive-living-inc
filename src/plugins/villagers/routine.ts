@@ -38,8 +38,8 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   }
   const randomNear = (cx: number, cz: number, r: number): Cell | null => {
     for (let i = 0; i < 12; i++) {
-      const x = Math.floor(cx + (Math.random() * 2 - 1) * r)
-      const zz = Math.floor(cz + (Math.random() * 2 - 1) * r)
+      const x = Math.floor(cx + (api.random() * 2 - 1) * r)
+      const zz = Math.floor(cz + (api.random() * 2 - 1) * r)
       if (standY(x, zz) !== null) return { x, z: zz }
     }
     return null
@@ -99,7 +99,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       }
       case 'visit': {
         const all = landmarks()
-        const lm = all[Math.floor(Math.random() * all.length)]
+        const lm = all[Math.floor(api.random() * all.length)]
         if (lm) {
           const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
           const c = randomNear(front.x + 0.5, front.z + 0.5, 1.5) ?? front
@@ -149,7 +149,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   const raining = () => api.services.find('weather:forecast')?.current()?.precipitation === 'rain'
   /** A line for a moment outside a conversation. */
   const line = (v: VillagerDef, r: Resident, topic: string) => {
-    const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, Math.random)
+    const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, api.random)
     return fill(t(text ?? ''), {
       name: t(v.name),
       phrase: t(v.phrase),
@@ -159,12 +159,12 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
     })
   }
   const moodOf = (id: string, b: Brain): string => {
-    if (raining() && Math.random() < cfg.emoteChance.rain) return 'emotes:rain'
-    if (api.time.season === 'winter' && Math.random() < cfg.emoteChance.cold) return 'emotes:cold'
+    if (raining() && api.random() < cfg.emoteChance.rain) return 'emotes:rain'
+    if (api.time.season === 'winter' && api.random() < cfg.emoteChance.cold) return 'emotes:cold'
     if (b.activity === 'garden') return 'emotes:flower'
     const own = moodDefOf(id)?.emotes
-    if (own?.length && Math.random() < cfg.emoteChance.mood) return own[Math.floor(Math.random() * own.length)]!
-    return IDLE_EMOTES[Math.floor(Math.random() * IDLE_EMOTES.length)]!
+    if (own?.length && api.random() < cfg.emoteChance.mood) return own[Math.floor(api.random() * own.length)]!
+    return IDLE_EMOTES[Math.floor(api.random() * IDLE_EMOTES.length)]!
   }
   // Neighbours who see the player's emote turn and answer a moment later.
   const answers: Array<{ npc: Entity; id: string; in: number }> = []
@@ -178,7 +178,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       b.path = []
       b.wait = 2.5
       b.hail = false
-      answers.push({ npc, id: reply[Math.floor(Math.random() * reply.length)]!, in: 0.5 + Math.random() * 0.7 })
+      answers.push({ npc, id: reply[Math.floor(api.random() * reply.length)]!, in: 0.5 + api.random() * 0.7 })
     }
   })
   api.systems.add({
@@ -217,10 +217,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         if (!b) {
           // in the house (a save made at night): asleep there until the morning wakes them
           const asleep = Math.abs(t.x - home.transform.x) < 1.5 && Math.abs(t.z - home.transform.z) < 1.5
-          brains.set(
-            npc,
-            (b = { path: [], wait: Math.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: Math.random() * cfg.emoteEvery, steps: 0 }),
-          )
+          brains.set(npc, (b = { path: [], wait: api.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: api.random() * cfg.emoteEvery, steps: 0 }))
         }
         const busy = talkingTo === npc || held.has(npc.villager.id)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
@@ -260,7 +257,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
           continue
         }
         if ((b.emoteIn -= dt) <= 0) {
-          b.emoteIn = cfg.emoteEvery * (0.5 + Math.random())
+          b.emoteIn = cfg.emoteEvery * (0.5 + api.random())
           wearMood(npc)
           if (!b.hail && !busy) emotes()?.show(npc, moodOf(npc.villager.id, b), { silent: !pl || Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) > 8 })
         }
@@ -317,17 +314,17 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
             if (npc.inventory) npc.inventory.equipped = prevEq
             if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
             b.water = undefined
-            b.wait = 2 + Math.random() * 3
+            b.wait = 2 + api.random() * 3
             continue
           }
           if (b.face) {
             t.rotY = Math.atan2(b.face.x - t.x, b.face.z - t.z)
             b.face = undefined
-            b.wait = 4 + Math.random() * 8
+            b.wait = 4 + api.random() * 8
             continue
           }
           planNext(npc, b, home)
-          if (!b.path.length && !b.asleep) b.wait = 1 + Math.random() * 3
+          if (!b.path.length && !b.asleep) b.wait = 1 + api.random() * 3
           continue
         }
         // walk to the next cell center; wait if the player is right there
@@ -360,7 +357,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
           const sound = blocks.get(api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z)))?.sounds?.step
           if (sound) api.audio.play(sound, { at: t, volume: cfg.stepVolume })
         }
-        if (!b.path.length) b.wait = 2 + Math.random() * 6
+        if (!b.path.length) b.wait = 2 + api.random() * 6
       }
     },
   })

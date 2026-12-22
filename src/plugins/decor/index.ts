@@ -345,8 +345,8 @@ export default definePlugin({
     const roll = (): PatternDef | null => {
       const all = patterns.all()
       const total = all.reduce((n, p) => n + p.weight, 0)
-      if (!total || Math.random() >= cfg.rareChance) return null
-      let r = Math.random() * total
+      if (!total || api.random() >= cfg.rareChance) return null
+      let r = api.random() * total
       for (const p of all) if ((r -= p.weight) <= 0) return p
       return all[all.length - 1] ?? null
     }

@@ -352,7 +352,7 @@ export default definePlugin({
         const model = shownModel(id)
         return api.entities.spawn('items:drop', {
           name: def?.name ?? id,
-          transform: { x, y, z, rotY: Math.random() * Math.PI * 2 },
+          transform: { x, y, z, rotY: api.random() * Math.PI * 2 },
           item: { id, count, finish },
           model: model
             ? { finish, shape: 'voxel', ref: model, palette: def?.palette, size: [1, 1, 1], color: '#ccc', anchor: 'bottom' }

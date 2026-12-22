@@ -80,6 +80,28 @@ it('the same seed makes the same island, another seed another', async () => {
   expect(ground(c!)).not.toBe(ground(a!))
 }, 60_000)
 
+it('the same island lived the same way goes the same way: who is where, and what lies about', async () => {
+  const live = async (seed: number) => {
+    const game = await island(seed)
+    game.days(10, 40)
+    return game.entities.world.entities
+      .map(
+        (e) =>
+          `${Object.keys(e)
+            .filter((k) => k !== 'view')
+            .sort()
+            .join('+')}@${at(e.transform)}`,
+      )
+      .sort()
+  }
+  const [a, b, c] = [await live(11), await live(11), await live(12)]
+  expect(a.length).toBeGreaterThan(100)
+  expect(b).toEqual(a)
+  expect(c).not.toEqual(a)
+}, 60_000)
+
+const at = (t?: { x: number; y: number; z: number; rotY?: number }) => (t ? [t.x, t.y, t.z, t.rotY ?? 0].map((n) => n.toFixed(3)).join(',') : '-')
+
 /** How many entities there are of each saved kind (what they are made of). */
 function kinds(game: HeadlessGame): Record<string, number> {
   const out: Record<string, number> = {}

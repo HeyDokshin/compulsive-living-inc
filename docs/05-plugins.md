@@ -43,6 +43,7 @@ export default definePlugin({
 | `api.entities.set(e, 'blocker', value)` / `unset(e, 'blocker')` | дать сущности компонент (проверяется схемой, заменяет прежний) или забрать его |
 | `api.services.get('items:inventory')` / `find('weather:forecast')` | сервис жёсткой зависимости (есть всегда) / необязательной (`undefined`, если плагина нет) |
 | `api.components.define(name, schema, { version, migrations })` | объявить компонент (валидация, сохранения, инспектор); при смене формы — новая версия и шаг миграции, как у `save.register` |
+| `api.random()` | случайность того, что происходит на острове (кто въедет, что вырастет, что выпадет): число в [0, 1) из своего ряда плагина — от зерна острова, сохраняется с ним; `pick(list)`, `chance(p)`, `range(a, b)`, `int(n)`. Тот же остров идёт так же. Для украшения кадра (искры, звук, жест) — `Math.random` |
 | `api.systems.add({ id, phase, after, before, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), затем каждый кадр `frame` (что происходит) и `render` (как выглядит). Порядок внутри фазы — по именам: `after: ['characters:biped']`, `before: ['scenes:gesture']`; без них — как добавлены |
 | `api.events.on/emit` | «что-то случилось» |
 | `api.hooks.tap(name, fn, { priority })` | «что-то вот-вот случится» — изменить значение или отменить |

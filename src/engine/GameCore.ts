@@ -26,6 +26,7 @@ import { Placement } from './world/Placement'
 import { Blockers } from './world/Blockers'
 import { WalkService } from './world/WalkService'
 import { Interiors } from './world/Interiors'
+import { RandomStreams } from './util/RandomStreams'
 
 /**
  * The simulation, with nothing to show it: registries, entities, the island, the clock, the systems and the
@@ -72,6 +73,8 @@ export class GameCore {
   readonly blockers: Blockers
   readonly walk: WalkService
   readonly placement: Placement
+  /** What happens by chance on the island: a row of numbers for each plugin, from the island's seed. */
+  readonly random = new RandomStreams()
   /** Where rooms lie and who is in which. */
   readonly interiors = new Interiors()
 

@@ -1,4 +1,5 @@
 /** The shape of a plugin's API: services that may be missing, queries of entities, and what unloads with the plugin. */
+import { RandomStreams } from '../../../src/engine/util/RandomStreams'
 import { describe, expect, it } from 'vitest'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -19,7 +20,7 @@ function plugin(owner: string, parts: object) {
   const undo: (() => void)[] = []
   const took: string[] = []
   const ctx: ApiContext = {
-    game: parts as never,
+    game: { random: new RandomStreams(), ...parts } as never,
     owner,
     track: (fn) => (undo.push(fn), fn),
     ns: (name) => (name.includes(':') ? name : `${owner}:${name}`),

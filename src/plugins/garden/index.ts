@@ -139,7 +139,7 @@ export default definePlugin({
     }
     const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish) => {
       const e = api.entities.spawn({
-        transform: { x: x + 0.5, y, z: z + 0.5, rotY: Math.random() * Math.PI * 2 },
+        transform: { x: x + 0.5, y, z: z + 0.5, rotY: api.random() * Math.PI * 2 },
         flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex },
         blobShadow: { radius: 0.18, opacity: 0.2 },
       })
@@ -214,7 +214,7 @@ export default definePlugin({
       const watered = (e: Entity) => rained || e.flower!.watered === yesterday
       let born = 0
       for (const e of flowers) {
-        if (!watered(e) || Math.random() > cfg.breedChance) continue
+        if (!watered(e) || api.random() > cfg.breedChance) continue
         const cx = Math.floor(e.transform.x)
         const cz = Math.floor(e.transform.z)
         // a watered partner of the same species next to it
@@ -231,11 +231,11 @@ export default definePlugin({
         }
         const s = species.get(e.flower!.species)
         if (!partners.length || !spots.length || !s) continue
-        const partner = partners[Math.floor(Math.random() * partners.length)]!
-        for (const [x, z] of spots.sort(() => Math.random() - 0.5)) {
+        const partner = partners[Math.floor(api.random() * partners.length)]!
+        for (const [x, z] of spots.sort(() => api.random() - 0.5)) {
           const y = wildAt(x, z)
           if (y === null) continue
-          const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, Math.random)
+          const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, api.random)
           at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z))
           born++
           break
@@ -334,7 +334,7 @@ export default definePlugin({
       when: (ctx) => plantable(ctx) && species.all().some((s) => seedsItem(s) === ctx.held),
       run: (ctx) => {
         const s = species.all().find((x) => seedsItem(x) === ctx.held)!
-        return plant(ctx, s.id, s.base[Math.floor(Math.random() * s.base.length)]!)
+        return plant(ctx, s.id, s.base[Math.floor(api.random() * s.base.length)]!)
       },
     })
 

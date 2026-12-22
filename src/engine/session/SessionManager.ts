@@ -169,6 +169,8 @@ export class SessionManager {
         g.worldConfig.seed = seed
         g.time.reset() // a new island starts today
       }
+      // what happens by chance starts from the island's seed (a save puts its own rows back when it is read)
+      g.random.reset(g.worldConfig.seed)
       g.panel.refresh()
       let unread: { failed: LoadFailure[]; lost: number } = { failed: [], lost: 0 }
       await g.plugins.loadAll(async () => {

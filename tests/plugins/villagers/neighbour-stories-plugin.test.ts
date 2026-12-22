@@ -4,6 +4,7 @@ import type { ZodType } from 'zod'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
+import { RandomStreams } from '../../../src/engine/util/RandomStreams'
 import type { GameEvents, GameHooks } from '../../../src/engine/types'
 import type { PluginApi } from '../../../src/sdk'
 import villagers from '../../../src/plugins/villagers'
@@ -67,6 +68,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
   const saves: unknown[] = []
   const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
   const own: Record<string, unknown> = {
+    random: new RandomStreams().stream('villagers'),
     save,
     session: { player: 'Test' },
     hooks,

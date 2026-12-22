@@ -7,6 +7,7 @@ import { EventBus } from '../../src/engine/events/EventBus'
 import { Hooks } from '../../src/engine/events/Hooks'
 import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
 import { Registry } from '../../src/engine/registry/Registry'
+import { islandRandom, RandomStreams } from '../../src/engine/util/RandomStreams'
 import type { Entity, GameEvents, GameHooks } from '../../src/engine/types'
 import type { PluginApi } from '../../src/sdk'
 
@@ -44,6 +45,8 @@ export function fakeGame() {
   const entities = new Set<Entity>()
   const claims = new Set<string>()
   const toasts: string[] = []
+  const seeded = new RandomStreams().stream('test')
+  let rolled: number | null = null
   const time = {
     dayIndex: 100,
     hour: 12,
@@ -68,6 +71,7 @@ export function fakeGame() {
     registry,
     findRegistry: registry,
     control: fakeControl(() => ui.modalOpen.value),
+    random: islandRandom(() => rolled ?? seeded()),
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn,
@@ -98,6 +102,8 @@ export function fakeGame() {
   } satisfies FakeApi
 
   return {
+    /** What `api.random` says from now on: this number every time (null: a steady row of them again). */
+    roll: (value: number | null) => void (rolled = value),
     /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */
     api: own as FakeApi,
     hooks,

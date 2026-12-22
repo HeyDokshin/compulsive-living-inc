@@ -35,6 +35,7 @@ import { ClockPill, DateCard } from './time/Clock'
 import { RoomTransit } from './session/RoomTransit'
 import { GameCore } from './GameCore'
 import { clockSaver } from './time/TimeService'
+import { randomSaver } from './util/RandomStreams'
 import { parseConfigFiles } from './config/files'
 
 export type GamePlugin = PluginDefinition<PluginApi>
@@ -123,6 +124,7 @@ export class Game extends GameCore {
     this.title = new Title(this)
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register('engine:time', clockSaver(this.time), 'engine')
+    this.sessions.saves.register('engine:random', randomSaver(this.random), 'engine')
     // the phone's notifications go with the island
     this.sessions.saves.register(
       'engine:notices',

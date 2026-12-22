@@ -1,4 +1,5 @@
 import type { PluginSystemDef } from '../../loop/Scheduler'
+import type { IslandRandom } from '../../util/RandomStreams'
 import type { CommandDef, Components, Entity, GameEvents, GameHooks, Services } from '../../types'
 import type { Dispose } from '../../util/disposables'
 import type { PlainObject } from '../../util/objects'
@@ -73,6 +74,13 @@ export interface CoreApi {
     register(cmd: Omit<CommandDef, 'id'> & { id?: string }): void
   }
 
+  /**
+   * What happens by chance on the island (who moves in, what grows, what drops): `api.random()` is a number in
+   * [0, 1), with `pick`, `chance`, `range` and `int`. The plugin's own row, begun from the island's seed and saved
+   * with it, so the same island goes the same way. For what only decorates a frame use `Math.random`.
+   */
+  random: IslandRandom
+
   /** APIs that plugins offer each other. */
   services: {
     /** Offer one, named `owner:…`. */
@@ -94,6 +102,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       once: (n, fn) => track(game.events.once(n, fn)),
       emit: (n, p) => game.events.emit(mine('Event', n) as typeof n, p),
     },
+    random: game.random.stream(owner),
     hooks: {
       tap: (n, fn, o) => track(game.hooks.tap(n, fn, o)),
       run: (n, v, c) => game.hooks.run(n, v, c),

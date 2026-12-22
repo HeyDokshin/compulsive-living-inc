@@ -441,7 +441,7 @@ export default definePlugin({
       for (const p of planned.rocks) {
         const y = ground(p.x, p.z)
         if (y === null) continue
-        api.entities.spawn('nature:rock', { transform: { x: p.x + 0.5, y, z: p.z + 0.5, rotY: Math.random() * Math.PI * 2 }, rock: { hits: 0, day: today } })
+        api.entities.spawn('nature:rock', { transform: { x: p.x + 0.5, y, z: p.z + 0.5, rotY: api.random() * Math.PI * 2 }, rock: { hits: 0, day: today } })
       }
       spawnDigSpots()
     }
@@ -738,7 +738,7 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(Math.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
       },
     })
 
@@ -754,7 +754,7 @@ export default definePlugin({
       particleColor: 'block',
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
-        const id = Math.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
+        const id = api.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
         items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },

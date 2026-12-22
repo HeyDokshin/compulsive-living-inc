@@ -446,7 +446,7 @@ export default definePlugin({
     const identify = (actor: Entity): string | null => {
       const all = catalog().all('fossil')
       const missing = all.filter((s) => !donated.has(s.id) && !inventory().count(actor, s.id))
-      const pool = missing.length && Math.random() < cfg.newFossilChance ? missing : all
+      const pool = missing.length && api.random() < cfg.newFossilChance ? missing : all
       const pick = catalog().weighted(pool)
       if (!pick || inventory().remove(actor, cfg.unknownFossil, 1) < 1) return null
       const t = actor.transform!

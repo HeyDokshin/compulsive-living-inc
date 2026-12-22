@@ -9,6 +9,7 @@ import { MemoryStorage } from '../save/storage'
 import { RoomTransit } from '../session/RoomTransit'
 import { SessionManager, type NewSessionOptions } from '../session/SessionManager'
 import { clockSaver } from '../time/TimeService'
+import { randomSaver } from '../util/RandomStreams'
 import { UiHost } from '../ui/UiHost'
 import { orQuiet, quietPage } from './quiet'
 
@@ -53,6 +54,7 @@ export class HeadlessGame extends GameCore {
     this.sessions = new SessionManager(this.whole)
     this.sessions.storage = new MemoryStorage()
     this.sessions.saves.register('engine:time', clockSaver(this.time), 'engine')
+    this.sessions.saves.register('engine:random', randomSaver(this.random), 'engine')
     this.transit = new RoomTransit(this.whole)
     this.plugins = new PluginManager((def) => createPluginScope(this.whole, def))
   }

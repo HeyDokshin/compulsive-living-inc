@@ -266,16 +266,16 @@ export default definePlugin({
         const all = turn === 'first' ? first : turn === 'other' ? others : []
         const skinned = all.filter((v) => v.skin)
         const from = skinned.length ? skinned : all
-        const v = from[Math.floor(Math.random() * from.length)]
+        const v = from[Math.floor(api.random() * from.length)]
         if (v) moveIn(v)
         st.nextArrival = dayIndex + cfg.arrivalEvery
       }
       // someone who never really made friends may think about moving (one at a time)
-      if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && Math.random() < cfg.leaveChance) {
+      if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && api.random() < cfg.leaveChance) {
         const lonely = living.filter(
           ([id, r]) => hearts(r.points) <= cfg.leaveMaxHearts && dayIndex - r.since >= cfg.leaveAfterDays && api.hooks.run('villagers:mayLeave', true, { id }),
         )
-        const pick = lonely[Math.floor(Math.random() * lonely.length)]
+        const pick = lonely[Math.floor(api.random() * lonely.length)]
         if (pick) pick[1].leaving = dayIndex + cfg.leaveNoticeDays
       }
       touch()

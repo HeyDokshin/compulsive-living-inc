@@ -75,7 +75,7 @@ describe('the flowers (HEY-152)', () => {
     )
     g.load(garden as never)
     // every flower that may breed does
-    vi.spyOn(Math, 'random').mockReturnValue(0.1)
+    g.roll(0.1)
     for (const x of [20, 21])
       g.spawn({ flower: { species: 'garden:rose', color: 'red', watered: 100, planted: 90 }, transform: { x: x + 0.5, y: STAND, z: 20.5, rotY: 0 } })
     const flowers = () => [...g.entities].filter((e) => e.flower).length
@@ -188,7 +188,7 @@ describe('gifts to a neighbour (HEY-152)', () => {
     const n = neighbour()
     n.moveIn()
     // what they love, and something back every time
-    vi.spyOn(Math, 'random').mockReturnValue(0.1)
+    n.roll(0.1)
     fill(n.me, { id: 't:chair', count: 1 })
     n.me.inventory!.slots[0] = { id: 't:apple', count: 2 }
     gift(n, 't:apple')
