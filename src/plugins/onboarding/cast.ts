@@ -9,7 +9,7 @@ export function setupCast(api: PluginApi, cfg: OnboardingConfig) {
   const actor = (role: 'kapa' | 'osya'): Entity | undefined => {
     if (role === 'kapa') return visitors().get('kapa')
     const e = osyaE
-    return e && api.entities.world.has(e) ? e : undefined
+    return e && api.entities.has(e) ? e : undefined
   }
   const spawnOsya = (at: { x: number; y: number; z: number; rotY: number }) => {
     const c = cfg.cast.osya
@@ -31,7 +31,7 @@ export function setupCast(api: PluginApi, cfg: OnboardingConfig) {
     }))
   }
   const clearCast = () => {
-    for (const e of [...api.entities.world.with('introActor')]) api.entities.despawn(e)
+    for (const e of [...api.entities.query('introActor')]) api.entities.despawn(e)
     osyaE = undefined
     visitors().dismiss('kapa')
   }

@@ -44,7 +44,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
     }
     return null
   }
-  const landmarks = () => [...api.entities.world.with('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
+  const landmarks = () => [...api.entities.query('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
   const planNext = (npc: Entity, b: Brain, home: Entity) => {
     const t = npc.transform!
     b.water = undefined
@@ -77,7 +77,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       case 'garden': {
         let best: Entity | null = null
         let bestD = 14
-        for (const f of api.entities.world.with('flower', 'transform')) {
+        for (const f of api.entities.query('flower', 'transform')) {
           const dd = Math.hypot(f.transform.x - t.x, f.transform.z - t.z) + (f.flower.watered === api.time.dayIndex ? 8 : 0)
           if (dd < bestD) ((best = f), (bestD = dd))
         }
@@ -110,7 +110,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         break
       }
       case 'shore': {
-        const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+        const water = api.services.find('terrain:water') ?? null
         if (!water) break
         for (let i = 0; i < 20; i++) {
           const c = randomNear(t.x, t.z, 14)
@@ -145,8 +145,8 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   const held = new Set<string>()
   const activityCtx = { id: '', hour: 0 }
   let hailIn = 4
-  const emotes = () => (api.services.has('emotes:show') ? api.services.get('emotes:show') : null)
-  const raining = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current()?.precipitation === 'rain' : false)
+  const emotes = () => api.services.find('emotes:show') ?? null
+  const raining = () => api.services.find('weather:forecast')?.current()?.precipitation === 'rain'
   /** A line for a moment outside a conversation. */
   const line = (v: VillagerDef, r: Resident, topic: string) => {
     const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, Math.random)
@@ -169,7 +169,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   // Neighbours who see the player's emote turn and answer a moment later.
   const answers: Array<{ npc: Entity; id: string; in: number }> = []
   api.events.on('emotes:shown', ({ entity, id }) => {
-    const reply = entity.player && api.services.has('emotes:show') ? api.registry('emotes:emotes').get(id)?.reply : undefined
+    const reply = entity.player && api.services.find('emotes:show') ? api.registry('emotes:emotes').get(id)?.reply : undefined
     if (!reply?.length) return
     for (const npc of npcs) {
       const b = brains.get(npc)
@@ -190,12 +190,12 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         const a = answers[i]!
         if ((a.in -= dt) > 0) continue
         answers.splice(i, 1)
-        if (api.entities.world.has(a.npc)) emotes()?.show(a.npc, a.id)
+        if (api.entities.has(a.npc)) emotes()?.show(a.npc, a.id)
       }
     },
   })
   const player = () => {
-    for (const e of api.entities.world.with('player', 'transform')) return e
+    for (const e of api.entities.query('player', 'transform')) return e
     return undefined
   }
   api.systems.add({
@@ -283,7 +283,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         // in a conversation: stand and look at the player
         if (busy && pl) {
           const face = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
-          t.rotY = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk').cheat(face) : face
+          t.rotY = api.services.find('cutscene:talk')?.cheat(face) ?? face
           npc.biped!.speed = 0
           continue
         }

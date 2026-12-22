@@ -165,7 +165,7 @@ export default definePlugin({
     }
 
     // --- the sell box -------------------------------------------------------------------------
-    const boxes = () => [...api.entities.world.with('sellBox', 'transform')]
+    const boxes = () => [...api.entities.query('sellBox', 'transform')]
     api.placement.mark('sellBox', 'building')
     try {
       api
@@ -289,10 +289,10 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   wallet.bells.value
   const [sold, setSold] = useState<string | null>(null)
   const items = api.registry('items')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   if (!actor) return <div>Некому продавать.</div>
-  const museum = api.services.has('museum:donations') ? api.services.get('museum:donations') : null
-  const catalog = api.services.has('collection:catalog') ? api.services.get('collection:catalog') : null
+  const museum = api.services.find('museum:donations') ?? null
+  const catalog = api.services.find('collection:catalog') ?? null
   const missing = (id: string) => !!museum && !!catalog?.get(id) && !museum.has(id)
   const price = (id: string) => market.sellPrice(id)
   const trend = (id: string) => {

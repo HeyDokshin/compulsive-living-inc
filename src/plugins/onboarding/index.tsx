@@ -101,7 +101,7 @@ export default definePlugin({
     }
 
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const inventory = () => api.services.get('items:inventory')
@@ -192,7 +192,7 @@ export default definePlugin({
     // --- home: Капа walks the player there -----------------------------------------------------------------
     /** The cell before the house's door. */
     const doorstep = (): { x: number; z: number } | null => {
-      for (const e of api.entities.world.with('home', 'transform')) {
+      for (const e of api.entities.query('home', 'transform')) {
         return { x: Math.floor(e.transform.x), z: Math.floor(e.transform.z + (e.blocker?.d ?? 0) / 2 + 0.5) }
       }
       return null
@@ -236,7 +236,7 @@ export default definePlugin({
       giveAll()
       setStage('done')
       visitors().release('kapa')
-      for (const e of [...api.entities.world.with('introActor')]) if (!ride.leaving()) api.entities.despawn(e)
+      for (const e of [...api.entities.query('introActor')]) if (!ride.leaving()) api.entities.despawn(e)
       if (!ride.leaving()) boat.showBoat(false)
       api.audio.play('onboarding:welcome')
       api.ui.toast(`🏝️ Остров «${api.session.name || 'Остров'}» — твой дом. Хорошего первого дня! ✿`, { ms: 5200 })
@@ -259,7 +259,7 @@ export default definePlugin({
       if (state.landing) ride.lieAt(seaLevel(state.landing))
       setStage('create')
       // no atelier (a mod took it away): straight onto the boat
-      if (!api.services.has('wardrobe:atelier')) {
+      if (!api.services.find('wardrobe:atelier')) {
         setStage('arrive')
         startArrival()
       }

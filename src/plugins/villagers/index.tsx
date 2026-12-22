@@ -62,7 +62,7 @@ export default definePlugin({
     // Photos: a decor piece per villager (given at 5 hearts).
     const photoId = (v: VillagerDef) => `villagers:photo_${v.id.split(':').pop()}`
     const registerPhotos = () => {
-      if (!api.services.has('decor:pieces')) return
+      if (!api.services.find('decor:pieces')) return
       const pieces = api.registry('decor:pieces')
       for (const v of defs.all()) {
         if (pieces.has(photoId(v))) continue
@@ -87,8 +87,8 @@ export default definePlugin({
     registerPhotos()
 
     // --- homes and bodies ------------------------------------------------------------------------
-    const npcs = api.entities.world.with('villager', 'transform')
-    const homes = api.entities.world.with('villagerHome', 'transform')
+    const npcs = api.entities.query('villager', 'transform')
+    const homes = api.entities.query('villagerHome', 'transform')
     const npcOf = (id: string) => {
       for (const e of npcs) if (e.villager.id === id) return e
       return undefined
@@ -220,8 +220,7 @@ export default definePlugin({
         const was = home.blocker?.w
         if (!was || was === cfg.homeSize) continue
         Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
-        api.entities.world.removeComponent(home, 'blocker')
-        api.entities.world.addComponent(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
+        api.entities.set(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
         api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
       }
       // bodies or homes lost (content changed): put them back
@@ -334,7 +333,7 @@ export default definePlugin({
       api.ui.open('villagers:talk')
       api.events.emit('villagers:talked', { id: npc.villager!.id })
       let actor: Entity | undefined
-      for (const e of api.entities.world.with('player', 'transform')) actor = e
+      for (const e of api.entities.query('player', 'transform')) actor = e
       lucky(npc.villager!.id, actor)
     }
     interactions.register({
@@ -387,7 +386,7 @@ export default definePlugin({
     /** What each said lately (only until the page closes). */
     const said = new Map<string, string[]>()
     // a conversation is a close-up of the two of you
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('villagers:talk', () => talking.value)
+    api.services.find('cutscene:talk')?.conversation('villagers:talk', () => talking.value)
     api.ui.window({
       id: 'villagers:talk',
       get title() {

@@ -14,9 +14,9 @@ export function setupPier(api: PluginApi, cfg: OnboardingConfig) {
   }
   let stallE: Entity | undefined
   const stall = (): Entity | undefined => {
-    if (stallE && api.entities.world.has(stallE)) return stallE
+    if (stallE && api.entities.has(stallE)) return stallE
     stallE = undefined
-    for (const e of api.entities.world.with('shopStall', 'transform')) return (stallE = e)
+    for (const e of api.entities.query('shopStall', 'transform')) return (stallE = e)
     return undefined
   }
   const routeToShop = (from: { x: number; z: number }) => {

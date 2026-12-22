@@ -303,7 +303,7 @@ export default definePlugin({
 
     // --- helpers -------------------------------------------------------------------------------------------
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const outdoors = () => api.interiors.current === null
@@ -379,7 +379,7 @@ export default definePlugin({
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
 
     const recipeName = (id: string) => {
-      const r = api.services.has('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
+      const r = api.services.find('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
       if (!r) return id
       return t((r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
     }
@@ -407,9 +407,8 @@ export default definePlugin({
         const left = p ? inventory().add(p, it.item, it.count) : it.count
         if (left > 0 && p?.transform) inventory().spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
-      if (r.recipe && api.services.has('crafting:book') && api.services.get('crafting:book').learn(r.recipe))
-        api.ui.notify(t('st.recipe_new', { name: recipeName(r.recipe) }), { icon: '📜' })
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
+      if (r.recipe && api.services.find('crafting:book')?.learn(r.recipe)) api.ui.notify(t('st.recipe_new', { name: recipeName(r.recipe) }), { icon: '📜' })
     }
 
     // --- places: where a story sends one, and the neighbours' own ------------------------------------------
@@ -417,8 +416,8 @@ export default definePlugin({
     let finder: PlaceFinder | null = null
     const placeFinder = () => {
       if (finder) return finder
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      const spots = (c: 'tree' | 'flower') => [...api.entities.world.with(c, 'transform')].map((e) => e.transform)
+      const water = api.services.find('terrain:water') ?? null
+      const spots = (c: 'tree' | 'flower') => [...api.entities.query(c, 'transform')].map((e) => e.transform)
       const blocks = api.registry('blocks')
       const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
         blocks.isTagged(b, '#core:beach'),
@@ -464,13 +463,13 @@ export default definePlugin({
       if (cell) api.placement.clear({ x: cell.x, z: cell.z }, spec)
       return cell
     }
-    const spotEntities = () => [...api.entities.world.with('storySpot', 'transform')]
+    const spotEntities = () => [...api.entities.query('storySpot', 'transform')]
     const spawnSpot = (a: ArcDef) => {
       const c = state.value.spots[a.id]
-      if (!c || !api.services.has('decor:pieces')) return
+      const pieces = api.services.find('decor:pieces')
+      if (!c || !pieces) return
       const ending = peek(a).ending
       const big = ending ? { ...a.place.big, variant: a.endings[ending].variant } : a.place.big
-      const pieces = api.services.get('decor:pieces')
       ;[big, a.place.small].forEach((ref, i) => {
         const piece = pieces.get(ref.piece)
         if (!piece) return
@@ -584,11 +583,11 @@ export default definePlugin({
     }
     /** Whoever is away writes once for each chapter that waits: it can be read and answered from the journal. */
     const nudge = () => {
-      if (!api.services.has('mail:box')) return
+      if (!api.services.find('mail:box')) return
       for (const a of order) {
         const ch = byLetter(a) && !peek(a).started ? current(a) : null
         if (!ch || !api.time.claim(`stories:away:${ch.id}`)) continue
-        api.services.get('mail:box').send({
+        api.services.find('mail:box')?.send({
           from: rawName(a),
           fromId: a.villager,
           text: t('st.away_letter', { player: api.session.player || t('st.neighbour'), title: t(ch.title), name: nameOf(a) }),
@@ -639,8 +638,8 @@ export default definePlugin({
       const ending = isArc(a) ? closed : null
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
-      if (api.services.has('mail:box'))
-        api.services.get('mail:box').send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+      if (api.services.find('mail:box'))
+        api.services.find('mail:box')?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       nudge()
@@ -676,7 +675,7 @@ export default definePlugin({
       return ready.map((i): [string, () => void] => [`📖 ${t(ch.task.ways[i]!.hand)}`, then(() => void finish(a, i))])
     }
     // --- a recipe for a thing they need (and, for nothing, by the day's lucky roll) --------------------------
-    const book = () => (api.services.has('crafting:book') ? api.services.get('crafting:book') : null)
+    const book = () => api.services.find('crafting:book') ?? null
     /** Their recipes not told yet, from the chapter that opens them on. */
     const toTell = (id: string): ExchangeDef[] => {
       const b = book()
@@ -732,7 +731,7 @@ export default definePlugin({
       return may || (!!a && !over(a))
     })
     /** Is a festival on today? (Those who had a story together are there together.) */
-    const festive = () => api.services.has('events:now') && api.services.get('events:now').phase() === 'on'
+    const festive = () => api.services.find('events:now')?.phase() === 'on'
     api.hooks.tap('villagers:flags', (flags, { id }) => {
       const a = arcOf(id)
       const s = a && peek(a)

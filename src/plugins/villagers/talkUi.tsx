@@ -31,7 +31,7 @@ export function Talk(props: Props) {
   props.state.value // re-render on changes
   const v = npc?.villager ? props.defs.get(npc.villager.id) : undefined
   const r = v ? props.state.value.residents[v.id] : undefined
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   const inv = api.services.get('items:inventory')
   inv.version.value
   const items = api.registry('items')
@@ -99,7 +99,7 @@ export function Talk(props: Props) {
     r.request = null
     r.helped = wanted.item
     add(cfg.requestPoints)
-    if (wanted.reward.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(wanted.reward.bells)
+    if (wanted.reward.bells) api.services.find('economy:wallet')?.add(wanted.reward.bells)
     if (wanted.reward.item) {
       const left = inv.add(actor, wanted.reward.item, wanted.reward.count ?? 1, { quiet: true })
       if (left && actor.transform) inv.spawnDrop(wanted.reward.item, left, actor.transform.x, actor.transform.y, actor.transform.z)
@@ -111,7 +111,7 @@ export function Talk(props: Props) {
   const reward = () => {
     const [lo, hi] = cfg.requestBells
     const bells = Math.round((lo + Math.random() * (hi - lo)) / 10) * 10
-    if (api.services.has('economy:wallet')) api.services.get('economy:wallet').add(bells)
+    api.services.find('economy:wallet')?.add(bells)
     return bells
   }
   const give = (id: string, index: number) => {
@@ -145,29 +145,26 @@ export function Talk(props: Props) {
     add(cfg.giftPoints[taste])
     if (taste === 'favourite' || taste === 'love') r.thanks = id // they'll write about it
     api.events.emit('villagers:gifted', { id: v.id, item: id, taste })
-    if (api.services.has('emotes:show'))
-      api.services
-        .get('emotes:show')
-        .show(npc, taste === 'love' || taste === 'favourite' ? 'emotes:love' : taste === 'dislike' || taste === 'hated' ? 'emotes:question' : 'emotes:gift')
+    api.services
+      .find('emotes:show')
+      ?.show(npc, taste === 'love' || taste === 'favourite' ? 'emotes:love' : taste === 'dislike' || taste === 'hated' ? 'emotes:question' : 'emotes:gift')
     let reply = say(`gift_${taste}`, { item: name })
     // a best friend's photo, once
-    if (hearts(r.points) >= 5 && !r.photo && api.services.has('decor:pieces')) {
-      const photo = api.services.get('decor:pieces').itemId(props.photoId(v), 'default')
+    const decor = api.services.find('decor:pieces')
+    if (hearts(r.points) >= 5 && !r.photo && decor) {
+      const photo = decor.itemId(props.photoId(v), 'default')
       if (inv.add(actor, photo, 1, { quiet: true }) === 0) {
         r.photo = true
         reply = `${reply} ${say('photo')}`
       }
-    } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && Math.random() < cfg.giftBackChance && api.services.has('decor:pieces')) {
+    } else if ((taste === 'love' || taste === 'favourite') && h >= cfg.giftBackFrom && Math.random() < cfg.giftBackChance && decor) {
       // something back: a piece of furniture
-      const pieces = api.services
-        .get('decor:pieces')
-        .all()
-        .filter((p) => p.price > 0 && !p.unique)
+      const pieces = decor.all().filter((p) => p.price > 0 && !p.unique)
       const p = pieces[Math.floor(Math.random() * pieces.length)]
       const variants = p?.variants.filter((v) => !v.combo) ?? []
       const variant = variants[Math.floor(Math.random() * variants.length)]
       if (p && variant) {
-        const back = api.services.get('decor:pieces').itemId(p.id, variant.id)
+        const back = decor.itemId(p.id, variant.id)
         inv.give(actor, back, 1, { quiet: true, fresh: true })
         reply = `${reply} ${say('gift_back', { item: items.get(back)?.name ?? back })}`
       }
@@ -224,7 +221,7 @@ export function Talk(props: Props) {
     ),
   ]
   const leaving = r.leaving >= 0
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   return (
     <div style={{ width: 'min(580px, 90vw)' }}>
       <ui.Dialogue

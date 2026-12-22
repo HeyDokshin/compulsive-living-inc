@@ -151,12 +151,12 @@ export default definePlugin({
 
     // --- helpers ----------------------------------------------------------------------------------------
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const items = api.registry('items')
     const itemName = (id: string) => items.get(id)?.name ?? id
-    const scenes = () => (api.services.has('scenes:play') ? api.services.get('scenes:play') : null)
+    const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
     const evening = () => {
       const h = api.time.now().hour
@@ -177,7 +177,7 @@ export default definePlugin({
         const left = p ? inv.add(p, it.item, it.count) : it.count
         if (left > 0 && p?.transform) inv.spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
     }
     const rewardText = (r: Reward | undefined): string =>
       [
@@ -204,9 +204,9 @@ export default definePlugin({
         if (ch) {
           queue(ch.end)
           give(ch.reward)
-          if (ch.letter && api.services.has('mail:box')) {
+          if (ch.letter && api.services.find('mail:box')) {
             const gift = ch.letter.gift && items.has(ch.letter.gift.item) ? ch.letter.gift : undefined
-            api.services.get('mail:box').send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+            api.services.find('mail:box')?.send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
           api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
@@ -239,7 +239,7 @@ export default definePlugin({
     const isPlayer = (e: Entity) => !!e.player
     api.events.on('collection:caught', ({ actor, id }) => {
       if (!isPlayer(actor)) return
-      const kind = api.services.has('collection:catalog') ? api.services.get('collection:catalog').get(id)?.kind : undefined
+      const kind = api.services.find('collection:catalog')?.get(id)?.kind
       track('catch', 1, (p) => !p.kind || p.kind === kind)
     })
     api.events.on(
@@ -260,9 +260,9 @@ export default definePlugin({
     })
 
     // --- places: the lighthouse on the cape, the finds around the island ---------------------------------
-    const spots = (component: 'tree' | 'flower') => [...api.entities.world.with(component, 'transform')].map((e) => e.transform)
+    const spots = (component: 'tree' | 'flower') => [...api.entities.query(component, 'transform')].map((e) => e.transform)
     const map = () => {
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const water = api.services.find('terrain:water') ?? null
       const blocks = api.registry('blocks')
       return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
         blocks.isTagged(b, '#core:beach'),
@@ -305,8 +305,8 @@ export default definePlugin({
     }
 
     // --- entities ----------------------------------------------------------------------------------------
-    const towers = () => [...api.entities.world.with('lighthouse', 'transform')]
-    const markers = () => [...api.entities.world.with('storyFind', 'transform')]
+    const towers = () => [...api.entities.query('lighthouse', 'transform')]
+    const markers = () => [...api.entities.query('storyFind', 'transform')]
     const towerModel = () => (opened('tower') ? 'lighthouse:tower' : 'lighthouse:ruin')
     const spawnTower = () => {
       const c = state.value.sites.lighthouse

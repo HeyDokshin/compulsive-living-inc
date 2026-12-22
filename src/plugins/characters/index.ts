@@ -164,7 +164,7 @@ export default definePlugin({
     }
 
     let time = 0
-    const bipeds = api.entities.world.with('biped', 'view')
+    const bipeds = api.entities.query('biped', 'view')
     api.systems.add({
       id: 'biped',
       phase: 'render',

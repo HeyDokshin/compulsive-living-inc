@@ -62,7 +62,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   deps.archiveVersion()
   deps.exhibitVersion()
   deps.researchVersion()
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
     return fill(lines[Math.floor(Math.random() * lines.length)]!, vars)
@@ -139,10 +139,10 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
     })
 
   // stories of neighbours who moved away go on by letter: the archive keeps the letters
-  const letters = api.services.has('stories:archive') ? api.services.get('stories:archive').waiting() : 0
+  const letters = api.services.find('stories:archive')?.waiting() ?? 0
 
   // past festivals: only with the festival stories, and only when there is one to tell of
-  const stories = api.services.has('festivals:arcs') ? api.services.get('festivals:arcs') : null
+  const stories = api.services.find('festivals:arcs') ?? null
   const festivals = stories?.list() ?? []
   const remembered = stories?.active()
   const festivalRows = festivals.map((f) => {
@@ -294,7 +294,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
           ['Пока!', () => api.ui.close()],
         ]
 
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   return (
     <div style={{ width: 'min(560px, 88vw)' }}>
       <ui.Dialogue
@@ -334,7 +334,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                 <div style={{ flex: 1 }}>✉ {t('museum.letters', { n: letters })}</div>
                 <button
                   type="button"
-                  onClick={() => api.services.get('stories:archive').open()}
+                  onClick={() => api.services.find('stories:archive')?.open()}
                   style={{ whiteSpace: 'nowrap', padding: '6px 10px', borderRadius: '8px', cursor: 'pointer' }}
                 >
                   {t('museum.letters.open')}

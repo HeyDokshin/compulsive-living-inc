@@ -22,7 +22,7 @@ export default definePlugin({
     }))
     api.components.define('growable', z.object({ stage: z.number().default(0) }))
     api.systems.add({ id: 'grow', phase: 'update', run: ({ dt }) => {
-      for (const e of api.entities.world.with('growable')) e.growable.stage += dt * cfg.growSpeed
+      for (const e of api.entities.query('growable')) e.growable.stage += dt * cfg.growSpeed
     }})
     api.commands.register({ name: 'grow', description: 'Вырастить всё', run: () => 'ok' })
   },
@@ -38,7 +38,10 @@ export default definePlugin({
 | | |
 |---|---|
 | `api.registry('blocks')` / `api.createRegistry('garden:seeds', schema)` | контент: `register`, `modify`, `tag`, `get`, `tagged('#ns:tag')`, `onChange` |
-| `api.entities.spawn(prefabOrComponents, overrides)` | создать сущность; `api.entities.world.with('a','b')` — запросы ECS |
+| `api.entities.spawn(prefabOrComponents, overrides)` | создать сущность; `despawn(e)` — убрать, `has(e)` — жива ли |
+| `api.entities.query('a', 'b')` | сущности с этими компонентами: живой список (`for…of`, `size`, `first`, `onAdded`, `onRemoved`); повторный вызов даёт тот же список |
+| `api.entities.set(e, 'blocker', value)` / `unset(e, 'blocker')` | дать сущности компонент (проверяется схемой, заменяет прежний) или забрать его |
+| `api.services.get('items:inventory')` / `find('weather:forecast')` | сервис жёсткой зависимости (есть всегда) / необязательной (`undefined`, если плагина нет) |
 | `api.components.define(name, schema, { version, migrations })` | объявить компонент (валидация, сохранения, инспектор); при смене формы — новая версия и шаг миграции, как у `save.register` |
 | `api.systems.add({ id, phase, priority, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), `render` (каждый кадр) |
 | `api.events.on/emit` | «что-то случилось» |

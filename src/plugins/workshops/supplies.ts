@@ -6,7 +6,7 @@ import type { Album, Trade } from './progress'
 export function supplies(api: PluginApi, branch: Trade, album: Album) {
   const inv = api.services.get('items:inventory')
   inv.version.value
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   const pocket = tally(actor ? (inv.of(actor)?.slots ?? []) : [])
   const items = api.registry('items')
   const recipes = api.registry('crafting:recipes')

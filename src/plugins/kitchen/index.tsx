@@ -276,7 +276,7 @@ export default definePlugin({
         const left = inv.add(actor, it.item, it.count)
         if (left > 0 && actor.transform) inv.spawnDrop(it.item, left, actor.transform.x, actor.transform.y, actor.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
       if (r.recipe) learn(r.recipe, 'errand')
     }
     const removeAll = (actor: Entity, taken: Array<[string, number]>) => {
@@ -388,7 +388,7 @@ export default definePlugin({
     api.ui.window({ id: 'kitchen:stove', title: t('kitchen.window'), component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
 
     // one stove near the middle of every island (new ones and older saves alike)
-    const stoves = () => [...api.entities.world.with('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
+    const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
     const placeStove = () => {
       const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
       return at && decor().place(cfg.stovePiece, 'brick', at.x, at.z, 0)
@@ -422,7 +422,7 @@ export default definePlugin({
         if (what === 'all') for (const d of dishes.all()) if (!knows(d.id)) state.known.push(d.id)
         if (what === 'reset') state = freshKitchen()
         if (what === 'stove') {
-          const p = [...api.entities.world.with('player', 'transform')][0]
+          const p = [...api.entities.query('player', 'transform')][0]
           if (p) decor().place(cfg.stovePiece, 'brick', Math.floor(p.transform.x) + 1, Math.floor(p.transform.z), 0)
         }
         return [

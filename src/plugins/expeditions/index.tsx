@@ -208,7 +208,7 @@ export default definePlugin({
     }
 
     // the scenes: Ося on arrival, the story at the route's end (scripts made from the places' data)
-    const scripts = () => (api.services.has('scenes:play') ? api.registry('scenes:scripts') : null)
+    const scripts = () => (api.services.find('scenes:play') ? api.registry('scenes:scripts') : null)
     const scriptsFor = (p: PlaceDef) => {
       const reg = scripts()
       if (!reg) return
@@ -224,11 +224,11 @@ export default definePlugin({
     const play = async (p: PlaceDef, what: 'arrive' | 'story') => {
       scriptsFor(p)
       const id = `expeditions:${what}_${p.id.split(':').pop()}`
-      if (!api.services.has('scenes:play') || !api.registry('scenes:scripts').has(id)) {
+      if (!api.services.find('scenes:play') || !api.registry('scenes:scripts').has(id)) {
         api.ui.notify(what === 'arrive' ? p.arrive : p.goal.story.join(' '), { icon: p.icon })
         return
       }
-      await api.services.get('scenes:play').play(id)
+      await api.services.find('scenes:play')?.play(id)
     }
 
     // --- the islet: blocks and things ----------------------------------------------------------------
@@ -385,8 +385,8 @@ export default definePlugin({
       const kinds = place.trees.flatMap((x) => Array.from({ length: x.count }, () => x.kind))
       const sites = treeSites(l, kinds.length, cfg.treeGap, taken, keep)
       taken.push(...sites)
-      if (api.services.has('nature:trees') && !progress.grown.includes(place.id)) {
-        const trees = api.services.get('nature:trees')
+      const trees = api.services.find('nature:trees')
+      if (trees && !progress.grown.includes(place.id)) {
         for (const [i, p] of sites.entries()) {
           const x = ox + p.x
           const z = oz + p.z
@@ -487,7 +487,7 @@ export default definePlugin({
     })
     api.onDispose(clear)
 
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'islet',
       phase: 'render',
@@ -521,8 +521,8 @@ export default definePlugin({
     })
     /** The fruit that grow on an islet by themselves. */
     const fruitsOf = (p: PlaceDef) => {
-      if (!api.services.has('nature:trees')) return []
-      const trees = api.services.get('nature:trees')
+      const trees = api.services.find('nature:trees')
+      if (!trees) return []
       return [...new Set(p.trees.map((x) => trees.fruitOf(x.kind)).filter((id): id is string => !!id))]
     }
     api.events.on('items:picked', ({ id }) => {
@@ -641,8 +641,8 @@ export default definePlugin({
     const finish = async (p: PlaceDef, first: boolean) => {
       await play(p, 'story')
       if (first) {
-        if (p.goal.reward.bells && api.services.has('economy:wallet')) {
-          api.services.get('economy:wallet').add(p.goal.reward.bells)
+        if (p.goal.reward.bells && api.services.find('economy:wallet')) {
+          api.services.find('economy:wallet')?.add(p.goal.reward.bells)
           api.ui.notify(t('exp.reward', { n: p.goal.reward.bells.toLocaleString('ru-RU') }), { icon: p.icon })
         }
         api.events.emit('expeditions:finished', { place: p.id })
@@ -682,7 +682,7 @@ export default definePlugin({
     })
 
     // --- Ося at the island's pier -------------------------------------------------------------------
-    const pier = () => (api.services.has('onboarding:pier') ? api.services.get('onboarding:pier')() : null)
+    const pier = () => api.services.find('onboarding:pier')?.() ?? null
     /** At the pier — or, on an island without one (made before there were piers), on a beach by the water. */
     const blocks = api.registry('blocks')
     const wet = (x: number, z: number) => blocks.isTagged(api.world.getBlock(x, api.world.surfaceY(x, z), z), '#core:liquid')
@@ -692,11 +692,11 @@ export default definePlugin({
       if (wet(c.x, c.z) || !blocks.isTagged(api.world.getBlock(c.x, api.world.surfaceY(c.x, c.z) - 1, c.z), '#core:beach')) return false
       return wet(c.x + 1, c.z) || wet(c.x - 1, c.z) || wet(c.x, c.z + 1) || wet(c.x, c.z - 1)
     }
-    const settled = () => !api.services.has('onboarding:stage') || api.services.get('onboarding:stage').value === 'done'
+    const settled = () => (api.services.find('onboarding:stage')?.value ?? 'done') === 'done'
     const callBoat = () => {
       if (!settled()) return void api.ui.toast(t('exp.locked'))
       // Ося knows the way once the lighthouse shines again
-      if (api.services.has('lighthouse:story') && !api.services.get('lighthouse:story').has('ferry')) return void api.ui.toast(t('exp.ferry'))
+      if (api.services.find('lighthouse:story')?.has('ferry') === false) return void api.ui.toast(t('exp.ferry'))
       api.ui.open('expeditions:boat')
     }
     api.services.provide('expeditions:call', callBoat)

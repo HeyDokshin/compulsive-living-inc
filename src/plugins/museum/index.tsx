@@ -182,8 +182,8 @@ export default definePlugin({
     const claimArchive = (id: string): { claimed: boolean; bells: number } => {
       const res = claimArchiveReward(archiveState, archiveEntries(), id, api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       archiveVersion.value++
@@ -208,8 +208,8 @@ export default definePlugin({
     const claimExhibit = (id: string): { claimed: boolean; bells: number } => {
       const res = claimExhibitReward(exhibitState, exhibitsReg.all(), id, (sid) => donated.has(sid), api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       exhibitVersion.value++
@@ -230,7 +230,7 @@ export default definePlugin({
     }
     /** Take the chains as far as what's been done on the island allows (old saves too: see reconcileResearch). */
     const advanceResearch = () => {
-      const exp = api.services.has('expeditions:progress') ? api.services.get('expeditions:progress') : null
+      const exp = api.services.find('expeditions:progress') ?? null
       const completed = reconcileResearch(
         researchState,
         allChains(),
@@ -265,8 +265,8 @@ export default definePlugin({
     const claimResearch = (stepId: string): { claimed: boolean; bells: number } => {
       const res = claimResearchReward(researchState, allChains(), stepId, api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       researchVersion.value++
@@ -369,7 +369,7 @@ export default definePlugin({
 
     // --- placing the building ------------------------------------------------------------------
     const museumEntity = () => {
-      for (const e of api.entities.world.with('museum', 'transform')) return e
+      for (const e of api.entities.query('museum', 'transform')) return e
       return undefined
     }
     try {
@@ -414,7 +414,7 @@ export default definePlugin({
       if (api.interiors.current && ALL_HALL_IDS.includes(api.interiors.current)) {
         hall.build() // a save made inside any hall
         // the hall may have been laid out anew since: nobody stays walled in
-        for (const p of api.entities.world.with('player', 'transform')) {
+        for (const p of api.entities.query('player', 'transform')) {
           const at = hall.freeSpot(p.transform.x, p.transform.z)
           if (at) Object.assign(p.transform, at)
         }
@@ -488,7 +488,7 @@ export default definePlugin({
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('museum:desk', () => hall.curator())
+    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator())
     const enterHall = (actor: Entity, hallId: string) => {
       const at = hall.entrance(hallId)
       if (!at) return
@@ -542,7 +542,7 @@ export default definePlugin({
       description: 'Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all',
       usage: '[place | in [expeditions|memory] | out | all]',
       run: ([what, sub]) => {
-        const pl = [...api.entities.world.with('player', 'transform')][0]
+        const pl = [...api.entities.query('player', 'transform')][0]
         if (what === 'in' && pl) {
           const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
           const at = hall.entrance(target)

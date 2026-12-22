@@ -68,7 +68,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const decor = api.services.get('decor:pieces')
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     const dir = new api.render.three.Vector3()
     let push: Push | null = null
 
@@ -168,7 +168,7 @@ export default definePlugin({
         if (!p) return
         const at = p.who.transform
         const to = p.thing.transform
-        if (!at || !to || !api.entities.world.has(p.thing)) return end()
+        if (!at || !to || !api.entities.has(p.thing)) return end()
         const held = api.input.isDown(p.action) && !api.ui.modalOpen.value
         p.t += dt
         const near = Math.min(1, p.t / cfg.reach)

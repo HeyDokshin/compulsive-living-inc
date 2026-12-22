@@ -28,7 +28,7 @@ export function Bench({ embedded, store, api, cfg, recipes, fresh, book, resultN
   const [selected, setSelected] = useState<string | null>(fresh.peek())
   const [variant, setVariant] = useState<string | null>(null)
   const [note, setNote] = useState('')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   if (!actor) return null
   const pocket = tally(inv.of(actor)?.slots ?? [])
   const hasTag = (id: string, tag: string) => items.isTagged(id, tag)

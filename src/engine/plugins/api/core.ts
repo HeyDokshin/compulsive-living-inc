@@ -2,9 +2,9 @@ import type { SystemDef } from '../../loop/Scheduler'
 import type { CommandDef, Components, Entity, GameEvents, GameHooks, Services } from '../../types'
 import type { Dispose } from '../../util/disposables'
 import type { PlainObject } from '../../util/objects'
-import type { World } from 'miniplex'
 import type { ZodType } from 'zod'
 import type { ApiContext } from './context'
+import { QueryView, type EntityQuery } from './entityQuery'
 
 /** The plugin's own parts of the simulation: events, hooks, systems, components, entities, config, commands, services. */
 export interface CoreApi {
@@ -45,9 +45,19 @@ export interface CoreApi {
   }
 
   entities: {
-    readonly world: World<Entity>
+    /** Entities that have all these components, kept up to date by the engine. Asking again gives the same view. */
+    query<K extends keyof Components>(...components: K[]): EntityQuery<Entity & Required<Pick<Components, K>>>
     spawn(source: string | Components, overrides?: Components): Entity
     despawn(entity: Entity): void
+    /** Is the entity still there (spawned and not despawned)? */
+    has(entity: Entity): boolean
+    /**
+     * Give an entity a component, checked against its schema, in place of the one it may have: queries see the
+     * entity leave and come back, so what follows a component (a building's footprint) follows the change.
+     */
+    set<K extends keyof Components>(entity: Entity, component: K, value: NonNullable<Components[K]>): void
+    /** Take a component away from an entity. */
+    unset(entity: Entity, component: keyof Components): void
   }
 
   config: {
@@ -60,16 +70,21 @@ export interface CoreApi {
     register(cmd: Omit<CommandDef, 'id'> & { id?: string }): void
   }
 
-  /** APIs that plugins offer each other. Add the provider to `dependsOn`. */
+  /** APIs that plugins offer each other. */
   services: {
+    /** Offer one, named `owner:…`. */
     provide<K extends keyof Services & string>(name: K, impl: Services[K]): void
+    /** A service whose provider is in `dependsOn`: it is there, or this throws. */
     get<K extends keyof Services & string>(name: K): Services[K]
-    has(name: string): boolean
+    /** A service whose provider may be missing (`optionalDependsOn`): undefined when it is. */
+    find<K extends keyof Services & string>(name: K): Services[K] | undefined
   }
 }
 
 export function createCoreApi(ctx: ApiContext): CoreApi {
   const { game, owner, track, ns, mine } = ctx
+  // (one view of an engine query for the plugin, however often it asks)
+  const views = new Map<object, unknown>()
   return {
     events: {
       on: (n, fn) => track(game.events.on(n, fn)),
@@ -88,9 +103,17 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       define: (name, schema, o) => void track(game.entities.define(ctx.builtIn ? name : mine('Component', name), owner, schema, o)),
     },
     entities: {
-      world: game.entities.world,
+      query: (...components) => {
+        const query = game.entities.world.with(...components)
+        let view = views.get(query)
+        if (!view) views.set(query, (view = new QueryView(query, track)))
+        return view as never // (the same entities: miniplex's `With` and the API's type say one thing)
+      },
       spawn: (src, over) => game.entities.spawn(src, over),
       despawn: (e) => game.entities.despawn(e),
+      has: (e) => game.entities.world.has(e),
+      set: (e, component, value) => game.entities.set(e, component, value),
+      unset: (e, component) => game.entities.unset(e, component),
     },
     config: {
       define: (schema) => game.config.define(owner, schema, owner),
@@ -102,7 +125,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
     services: {
       provide: (name, impl) => void track(game.services.provide(mine('Service', name) as typeof name, impl, owner)),
       get: (name) => game.services.get(name),
-      has: (name) => game.services.has(name),
+      find: (name) => (game.services.has(name) ? game.services.get(name) : undefined),
     },
   }
 }

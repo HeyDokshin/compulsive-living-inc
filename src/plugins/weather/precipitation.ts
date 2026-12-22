@@ -55,7 +55,6 @@ export class Precipitation {
     this.crowns = new Crowns(api)
     this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
     api.onDispose(() => {
-      api.render.ground.layer(SHELTER, null)
       this.rainSound?.stop()
       this.windSound?.stop()
     })
@@ -111,13 +110,13 @@ export class Precipitation {
     if (!sizeX || !sizeZ) return
     let count = 0
     let sum = 0
-    for (const e of this.api.entities.world.with(...DRIPPERS)) {
+    for (const e of this.api.entities.query(...DRIPPERS)) {
       if (e.tree.stage < GROWN) continue
       count++
       sum += e.transform.x * 31 + e.transform.z * 17
     }
     const ev = this.cfg.eaves
-    for (const e of this.api.entities.world.with(...ROOFED)) {
+    for (const e of this.api.entities.query(...ROOFED)) {
       if (!this.roofed(e.blocker)) continue
       count++
       sum += e.transform.x * 13 + e.transform.z * 7 + (e.blocker.w ?? 1) * 3 + (e.blocker.d ?? 1)
@@ -127,11 +126,11 @@ export class Precipitation {
     this.shelterOf = of
     if (!this.shelter || this.shelter.sizeX !== sizeX || this.shelter.sizeZ !== sizeZ) this.shelter = { sizeX, sizeZ, data: new Uint8Array(sizeX * sizeZ) }
     else this.shelter.data.fill(0)
-    for (const e of this.api.entities.world.with(...DRIPPERS))
+    for (const e of this.api.entities.query(...DRIPPERS))
       if (e.tree.stage >= GROWN) stampCrown(this.shelter.data, sizeX, sizeZ, e.transform.x, e.transform.z, this.cfg.drip.shade)
     // buildings: a damp seam at the foot of their walls, and the points their eaves drip at
     this.eavesAt.length = 0
-    for (const e of this.api.entities.world.with(...ROOFED)) {
+    for (const e of this.api.entities.query(...ROOFED)) {
       if (!this.roofed(e.blocker)) continue
       const w = e.blocker.w ?? 1
       const d = e.blocker.d ?? 1
@@ -197,7 +196,7 @@ export class Precipitation {
     if ((this.drippingIn -= dt) <= 0) {
       this.drippingIn = 1
       this.dripping.length = 0
-      for (const e of this.api.entities.world.with(...DRIPPERS)) {
+      for (const e of this.api.entities.query(...DRIPPERS)) {
         const t = e.transform
         if (e.tree.stage >= GROWN && Math.abs(t.x - c.x) <= d.range && Math.abs(t.z - c.z) <= d.range) this.dripping.push(t.x, t.z)
       }

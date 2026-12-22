@@ -64,7 +64,7 @@ export function Counter(props: {
     setMode('confirm')
     setText(say('confirm', { name: nameOf(incoming), price: priceOf(incoming) }))
   }, [incoming])
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   if (!actor) return null
 
   const marketNews = () => {
@@ -109,7 +109,7 @@ export function Counter(props: {
     setText(r === 'ok' ? say(shop.next() ? 'upgraded' : 'max') : r === 'max' ? say('max') : say('upgrade_short', { cost: costText }))
   }
 
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   return (
     <div style={{ width: 'min(620px, 90vw)' }}>
       <ui.Dialogue

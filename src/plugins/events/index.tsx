@@ -174,8 +174,8 @@ export default definePlugin({
       const c = current()
       return c?.phase === 'on' ? c.ev : undefined
     }
-    const present = () => [...api.entities.world.with('guest', 'transform')]
-    const decorUp = () => [...api.entities.world.with('eventDecor', 'transform')]
+    const present = () => [...api.entities.query('guest', 'transform')]
+    const decorUp = () => [...api.entities.query('eventDecor', 'transform')]
     const packUp = () => {
       for (const e of [...present(), ...decorUp()]) api.entities.despawn(e)
     }
@@ -188,7 +188,7 @@ export default definePlugin({
     const setUp = (ev: EventDef, phase: EventPhase) => {
       const pieces = phase === 'on' ? ev.decor : []
       const g = ev.guest ? guests.get(ev.guest) : undefined
-      if (!g || !api.services.has('decor:pieces')) return
+      if (!g || !api.services.find('decor:pieces')) return
       const decor = api.services.get('decor:pieces')
       const cx = Math.floor(api.world.sizeX / 2)
       const cz = Math.floor(api.world.sizeZ / 2) + cfg.plazaOffset
@@ -214,7 +214,7 @@ export default definePlugin({
       })
       for (const d of pieces) {
         const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
-        if (e) api.entities.world.addComponent(e, 'eventDecor', { event: ev.id })
+        if (e) api.entities.set(e, 'eventDecor', { event: ev.id })
       }
       stage = phase
       api.events.emit('events:started', { id: ev.id })
@@ -273,18 +273,14 @@ export default definePlugin({
       },
     })
     // the guest looks at whoever comes close
-    const players = api.entities.world.with('player', 'transform')
-    const guestQuery = api.entities.world.with('guest', 'transform')
+    const players = api.entities.query('player', 'transform')
+    const guestQuery = api.entities.query('guest', 'transform')
     api.systems.add({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
       run: () => {
-        let pl: (typeof players.entities)[number] | undefined
-        for (const e of players) {
-          pl = e
-          break
-        }
+        const pl = players.first
         if (!pl) return
         for (const g of guestQuery) {
           if (Math.hypot(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z) < 5)
@@ -306,7 +302,7 @@ export default definePlugin({
         api.ui.open('events:guest')
       },
     })
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('events:guest', () => talking.value)
+    api.services.find('cutscene:talk')?.conversation('events:guest', () => talking.value)
     api.ui.window({
       id: 'events:guest',
       title: 'Гость острова',
@@ -370,9 +366,9 @@ function GuestTalk({
   const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
   const [text, setText] = useState(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
   const [shopping, setShopping] = useState(false)
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   const items = api.registry('items')
-  const wallet = api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null
+  const wallet = api.services.find('economy:wallet') ?? null
   wallet?.bells.value
   if (!g || !ev || !actor) return null
   const buy = (item: string, price: number) => {
@@ -387,7 +383,7 @@ function GuestTalk({
   // what other plugins have to do here; a guest who came to prepare sells nothing yet
   const more = api.hooks.run('events:choices', [], ctx!)
   const selling = ctx!.phase === 'on' && ev.shop.length > 0
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   return (
     <div style={{ width: 'min(600px, 90vw)' }}>
       <ui.Dialogue

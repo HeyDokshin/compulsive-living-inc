@@ -93,7 +93,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   /** Their face rests in the day's mood. */
   const wearMood = (npc: Entity) => {
     const face = moodDefOf(npc.villager!.id)?.face
-    if (face && api.services.has('faces:control')) api.services.get('faces:control').mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
+    if (face) api.services.find('faces:control')?.mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
   }
 
   const spawnBody = (v: VillagerDef, home: Entity) => {

@@ -255,7 +255,7 @@ export default definePlugin({
     const items = api.registry('items')
     api.events.on('collection:caught', ({ actor, id }) => {
       if (!isPlayer(actor)) return
-      const kind = api.services.has('collection:catalog') ? api.services.get('collection:catalog').get(id)?.kind : undefined
+      const kind = api.services.find('collection:catalog')?.get(id)?.kind
       bump('catch', 1, (p) => !p.kind || p.kind === kind)
       if (kind === 'fish') stat('fish')
       if (kind === 'bug') stat('bugs')
@@ -295,7 +295,7 @@ export default definePlugin({
     api.events.on('kitchen:cooked', () => (bump('cook', 1), stat('cooked')))
 
     // --- the island board ------------------------------------------------------------------------------
-    const boards = () => [...api.entities.world.with('questBoard', 'transform')]
+    const boards = () => [...api.entities.query('questBoard', 'transform')]
     api.placement.mark('questBoard', 'building')
     try {
       api
@@ -350,19 +350,19 @@ export default definePlugin({
           const y = api.world.surfaceY(x, z)
           if (y > 0 && blocks.isTagged(api.world.getBlock(x, y - 1, z), '#landscaping:paved')) paths++
         }
-      const catalog = api.services.has('collection:catalog') ? api.services.get('collection:catalog') : null
-      const museum = api.services.has('museum:donations') ? api.services.get('museum:donations') : null
+      const catalog = api.services.find('collection:catalog') ?? null
+      const museum = api.services.find('museum:donations') ?? null
       const total = catalog?.all().length ?? 0
       return rate({
-        decor: [...api.entities.world.with('decor', 'transform')].filter(
+        decor: [...api.entities.query('decor', 'transform')].filter(
           (e) => !api.interiors.roomAt(e.transform.x, e.transform.z) && !api.hooks.run('decor:fixed', false, { entity: e }),
         ).length,
-        flowers: [...api.entities.world.with('flower')].length,
-        trees: [...api.entities.world.with('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
+        flowers: [...api.entities.query('flower')].length,
+        trees: [...api.entities.query('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
         paths,
-        villagers: [...api.entities.world.with('villager')].length,
+        villagers: [...api.entities.query('villager')].length,
         museumShare: museum && total ? catalog!.all().filter((s) => museum.has(s.id)).length / total : 0,
-        houseLevel: api.services.has('house:info') ? api.services.get('house:info').level() : 1,
+        houseLevel: api.services.find('house:info')?.level() ?? 1,
         projects: Object.values(state.value.projects).filter((p) => p.state === 'built').length,
       })
     }
@@ -370,7 +370,7 @@ export default definePlugin({
       if (state.value.projects[p.id]) return 'Уже в работе.'
       if (rating().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
       const inv = api.services.get('items:inventory')
-      const wallet = api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null
+      const wallet = api.services.find('economy:wallet') ?? null
       if (!wallet || wallet.bells.value < p.bells) return 'Не хватает свистулек.'
       for (const it of p.items)
         if (inv.count(actor, it.item) < it.count) return `Нужно ещё: ${items.get(it.item)?.name ?? it.item} ×${it.count - inv.count(actor, it.item)}.`
@@ -407,7 +407,7 @@ export default definePlugin({
       return true
     }
     const buildPier = () => {
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const water = api.services.find('terrain:water') ?? null
       if (!water) return false
       const cx = api.world.sizeX / 2
       const cz = api.world.sizeZ / 2
@@ -445,7 +445,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((sparkle -= dt) > 0) return
         sparkle = 0.5
-        for (const f of api.entities.world.with('fountain', 'transform'))
+        for (const f of api.entities.query('fountain', 'transform'))
           api.fx.burst('core:splash', { x: f.transform.x, y: f.transform.y + 1.8, z: f.transform.z }, { amount: 0.35, scale: 0.6 })
       },
     })

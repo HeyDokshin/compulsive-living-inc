@@ -129,14 +129,14 @@ export default definePlugin({
       e.name = cropName(c)
     }
     api.events.on('plugin:loaded', ({ id }) => {
-      if (id === api.id) for (const e of api.entities.world.with('crop')) look(e)
+      if (id === api.id) for (const e of api.entities.query('crop')) look(e)
     })
 
     // --- each morning: yesterday's good day ---------------------------------------------------
-    const rainedOn = (day: number) => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').rainedOn(day) : false)
+    const rainedOn = (day: number) => api.services.find('weather:forecast')?.rainedOn(day) ?? false
     api.events.on('time:day', ({ dayIndex }) => {
       const season = api.time.season
-      for (const e of api.entities.world.with('crop')) {
+      for (const e of api.entities.query('crop')) {
         const c = crops.get(e.crop.crop)
         if (c && growDay(c, e.crop, dayIndex - 1, season, rainedOn)) look(e)
         else if (e.crop.watered === dayIndex - 1) look(e) // the soil dries
@@ -147,7 +147,7 @@ export default definePlugin({
     const blocks = api.registry('blocks')
     api.events.on('session:started', () => {
       if (api.interiors.current) return
-      for (const { crop, transform } of api.entities.world.with('crop', 'transform')) {
+      for (const { crop, transform } of api.entities.query('crop', 'transform')) {
         const x = Math.floor(transform.x),
           z = Math.floor(transform.z)
         crop.sheltered = blocks.isTagged(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), '#farm:sheltered')
@@ -161,7 +161,7 @@ export default definePlugin({
       const ground = api.world.getBlock(x, y - 1, z)
       if (!blocks.isTagged(ground, '#core:flora_soil') && !blocks.isTagged(ground, '#farm:sheltered')) return false
       if (api.hooks.run('movement:blocked', false, { x, y, z }) || api.hooks.run('place:blocked', false, { x, y, z })) return false
-      for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
+      for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
       return true
     }
     const fromSeeds = (held: string | null) => crops.all().find((c) => seedsItem(c) === held) ?? null
@@ -182,7 +182,7 @@ export default definePlugin({
           api.ui.toast(t('farm.sow.off', { name: cropName(c), seasons: seasonsText(c.seasons) }))
           return false
         }
-        if ([...api.entities.world.with('crop')].length >= cfg.maxCrops) return false
+        if ([...api.entities.query('crop')].length >= cfg.maxCrops) return false
         if (inventory().remove(ctx.actor, ctx.held!, 1) !== 1) return false
         const e = api.entities.spawn({
           transform: { x: ctx.x + 0.5, y: ctx.y + 1, z: ctx.z + 0.5, rotY: harvestYield([0, 3], ctx.x, ctx.z, 0) * (Math.PI / 2) },
@@ -271,7 +271,7 @@ export default definePlugin({
         order: 30,
         line: () => {
           let n = 0
-          for (const e of api.entities.world.with('crop')) if (e.crop.stage >= RIPE) n++
+          for (const e of api.entities.query('crop')) if (e.crop.stage >= RIPE) n++
           return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
         },
       })
@@ -284,8 +284,8 @@ export default definePlugin({
       description: 'Грядки: farm (что растёт) · farm seeds (по 5 семян всех культур) · farm ripe (всё созрело) · farm grow (+1 хороший день)',
       usage: '[seeds|ripe|grow]',
       run: ([what]) => {
-        const all = [...api.entities.world.with('crop')]
-        const player = [...api.entities.world.with('player')][0]
+        const all = [...api.entities.query('crop')]
+        const player = [...api.entities.query('player')][0]
         if (what === 'seeds' && player) for (const c of crops.all()) inventory().give(player, seedsItem(c), 5)
         for (const e of all) {
           const c = crops.get(e.crop.crop)

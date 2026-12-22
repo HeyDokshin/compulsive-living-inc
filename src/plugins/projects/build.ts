@@ -29,7 +29,7 @@ function standing(built: readonly StageDef[]): Part[] {
 }
 
 export function setupBuild(api: PluginApi, cfg: Spacing) {
-  const ours = api.entities.world.with('projectProp', 'transform')
+  const ours = api.entities.query('projectProp', 'transform')
   const propsOf = (project: string) => [...ours].filter((e) => e.projectProp.project === project)
   // the island's own: nobody's to carry away
   api.hooks.tap('decor:fixed', (is, { entity }) => is || !!entity.projectProp)
@@ -51,8 +51,8 @@ export function setupBuild(api: PluginApi, cfg: Spacing) {
   }
   const piece = (project: string, part: Part, id: string, variant: string) => (c: Cell, rotY: number) => {
     // through `decor`: only its pieces shine in the evening
-    const e = api.services.has('decor:pieces') ? api.services.get('decor:pieces').place(id, variant, c.x, c.z, rotY) : null
-    if (e) api.entities.world.addComponent(e, 'projectProp', { project, part })
+    const e = api.services.find('decor:pieces')?.place(id, variant, c.x, c.z, rotY) ?? null
+    if (e) api.entities.set(e, 'projectProp', { project, part })
     return !!e
   }
   const stake = (project: string) => (c: Cell, rotY: number) => {

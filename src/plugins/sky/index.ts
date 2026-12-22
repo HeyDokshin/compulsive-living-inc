@@ -86,7 +86,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const showers = api.createRegistry<ShowerDef>('sky:showers', ShowerSchema)
     const meteors = new Meteors(api, cfg)
-    const weather = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined)
+    const weather = () => api.services.find('weather:forecast')?.current()
 
     /** Stars a minute on the night that began on `day` (the date of that evening). */
     const rateOf = (day: number, date: Date): number => {
@@ -165,7 +165,6 @@ export default definePlugin({
     })
     api.events.on('interior:changed', () => meteors.clear())
     api.config.onChange(() => (glowKey = ''))
-    api.onDispose(() => api.render.weather.set({ clouds: 0, cloudCover: 0 }))
 
     try {
       api.registry('daily:sections').register({

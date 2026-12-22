@@ -428,7 +428,7 @@ export default definePlugin({
       const shut = [...taken, ...all.flatMap(approach)]
       const walls = hidden(room)
       const panes = windowsOf(p, walls)
-      const things = [...api.entities.world.with('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
+      const things = [...api.entities.query('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
       const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x) - a.x, z: Math.floor(e.transform!.z) - a.z })
       const layer = (e: Entity) => (e.decor ? decor().get(e.decor.piece)?.layer : undefined)
       const move = (e: Entity, to: Cell) => {
@@ -508,7 +508,7 @@ export default definePlugin({
       return { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI }
     }
     const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const goOut = (actor: Entity) => {
@@ -657,7 +657,7 @@ export default definePlugin({
     )
 
     // --- outside: the house and the mailbox --------------------------------------------------------
-    const homes = () => [...api.entities.world.with('home', 'transform')]
+    const homes = () => [...api.entities.query('home', 'transform')]
     const houseModel = () => ({
       shape: 'voxel' as const,
       ref: levelDef()?.model ?? 'house:house_1',
@@ -707,8 +707,7 @@ export default definePlugin({
         const was = h.blocker?.w
         if (!was || was === cfg.size) continue
         Object.assign(h.transform, regrow(h.transform, was, cfg.size))
-        api.entities.world.removeComponent(h, 'blocker')
-        api.entities.world.addComponent(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
+        api.entities.set(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
         api.render.views.setModel(h, houseModel())
       }
       // every level's building loads now, so the house doesn't vanish for a while when it grows
@@ -732,7 +731,7 @@ export default definePlugin({
       const before = ROOMS.map((room) => plan(room))
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
       // pictures and shelves go out with the walls they hang on
-      for (const e of api.entities.world.with('decor', 'transform')) {
+      for (const e of api.entities.query('decor', 'transform')) {
         const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
         if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
         const a = areaOf(ROOMS[i]!)
@@ -765,9 +764,9 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
+      label: () => (api.services.find('mail:box')?.waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
       // new letters first; the loan and the house from there
-      run: () => void api.ui.open(api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'mail:letters' : 'house:mailbox'),
+      run: () => void api.ui.open(api.services.find('mail:box')?.waiting() ? 'mail:letters' : 'house:mailbox'),
     })
     const atDoor = (ctx: { x: number; z: number }) => {
       if (!inside()) return false
@@ -963,7 +962,7 @@ function Mailbox(props: {
     props.set({ debt: cellar.cost, readyDay: api.time.dayIndex + 1, digging: true })
     api.audio.play('ui:pop')
   }
-  const mail = api.services.has('mail:box') ? api.services.get('mail:box') : undefined
+  const mail = api.services.find('mail:box')
   mail?.letters.value // re-render when letters come
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>

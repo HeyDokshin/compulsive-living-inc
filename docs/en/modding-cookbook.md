@@ -131,7 +131,7 @@ api.components.define(PATS, z.object({ count: z.number().int().min(0) }))
 /** @param {import('@sdk').Entity} thing */
 const pat = (thing) => {
   if (thing[PATS]) thing[PATS].count++
-  else api.entities.world.addComponent(thing, PATS, { count: 1 })
+  else api.entities.set(thing, PATS, { count: 1 })
 }
 ```
 

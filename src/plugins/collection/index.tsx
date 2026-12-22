@@ -149,7 +149,7 @@ export default definePlugin({
 
     const conditions = (): Conditions => {
       const now = api.time.now()
-      const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
+      const w = api.services.find('weather:forecast')?.current()
       return { month: now.month, hour: now.hour, raining: w?.precipitation === 'rain', hemisphere: api.engineConfig.time.hemisphere }
     }
     const all = (kind?: Kind) => species.all().filter((s) => !kind || s.kind === kind)
@@ -274,7 +274,7 @@ export default definePlugin({
       description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',
       usage: '<id | fish | bug | fossil | mineral | all>',
       run: ([what]) => {
-        const actor = [...api.entities.world.with('player', 'transform')][0]
+        const actor = [...api.entities.query('player', 'transform')][0]
         if (!actor) throw new Error('no player')
         if (what === 'all') {
           for (const s of all()) record(s.id)
@@ -350,7 +350,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
                 </>
               )}
               цена {sel.price} 🪙
-              {api.services.has('museum:donations') && api.services.get('museum:donations').has(sel.id) ? ' · 🏛 в музее' : ''}
+              {api.services.find('museum:donations')?.has(sel.id) ? ' · 🏛 в музее' : ''}
             </div>
           </div>
         ) : sel ? (

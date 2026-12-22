@@ -265,7 +265,7 @@ class BouldersView {
     this.reshape()
     api.onDispose(() => {
       this.clear()
-      if (api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('boulders', [])
+      api.services.find('terrain:water')?.setObstacles?.('boulders', [])
       for (const g of this.geometries) g.dispose()
       this.material.dispose()
       this.foamGeo.dispose()

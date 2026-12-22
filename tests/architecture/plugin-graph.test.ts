@@ -12,8 +12,8 @@ interface PluginFacts {
   provides: string[]
   /** Services asked for with `services.get`. */
   gets: Set<string>
-  /** Services checked with `services.has`. */
-  has: Set<string>
+  /** Services looked for with `services.find` (their provider may be missing). */
+  finds: Set<string>
 }
 
 const names = (text: string, re: RegExp): string[] => [...text.matchAll(re)].map((m) => m[1]!)
@@ -30,8 +30,8 @@ function facts(): Map<string, PluginFacts> {
       hard: list(text, /\n\s*dependsOn:\s*\[([^\]]*)\]/),
       optional: list(text, /\n\s*optionalDependsOn:\s*\[([^\]]*)\]/),
       provides: names(text, /services\.provide\(\s*'([^']+)'/g),
-      gets: new Set(names(text, /services\.get\(\s*'([^']+)'/g)),
-      has: new Set(names(text, /services\.has\(\s*'([^']+)'/g)),
+      gets: new Set(names(text, /services\s*\.get\(\s*'([^']+)'/g)),
+      finds: new Set(names(text, /services\s*\.find\(\s*'([^']+)'/g)),
     })
   }
   return out
@@ -39,7 +39,7 @@ function facts(): Map<string, PluginFacts> {
 
 /** Everything reachable from a plugin along the chosen kind of dependency. */
 function reach(all: Map<string, PluginFacts>, id: string, edges: (f: PluginFacts) => string[], seen = new Set<string>()): Set<string> {
-  for (const dep of edges(all.get(id) ?? { hard: [], optional: [], provides: [], gets: new Set(), has: new Set() })) {
+  for (const dep of edges(all.get(id) ?? { hard: [], optional: [], provides: [], gets: new Set(), finds: new Set() })) {
     if (seen.has(dep)) continue
     seen.add(dep)
     reach(all, dep, edges, seen)
@@ -73,7 +73,7 @@ describe('plugin graph', () => {
     const missing: string[] = []
     for (const [id, f] of all) {
       const declared = reach(all, id, (x) => [...x.hard, ...x.optional])
-      for (const service of new Set([...f.gets, ...f.has])) {
+      for (const service of new Set([...f.gets, ...f.finds])) {
         const owner = providerOf.get(service)
         if (!owner || owner === id || declared.has(owner)) continue
         missing.push(`${id} uses "${service}": add '${owner}' to its dependsOn or optionalDependsOn`)
@@ -82,14 +82,14 @@ describe('plugin graph', () => {
     expect(missing).toEqual([])
   })
 
-  it('depends hard on the provider of a service it never checks for', () => {
+  it('gets a service only from a plugin it depends on hard (one that may be missing is looked for with find)', () => {
     const missing: string[] = []
     for (const [id, f] of all) {
       const hard = reach(all, id, (x) => x.hard)
       for (const service of f.gets) {
         const owner = providerOf.get(service)
-        if (!owner || owner === id || f.has.has(service) || hard.has(owner)) continue
-        missing.push(`${id} gets "${service}" without services.has: add '${owner}' to its dependsOn, or check first`)
+        if (!owner || owner === id || hard.has(owner)) continue
+        missing.push(`${id} gets "${service}": add '${owner}' to its dependsOn, or use services.find`)
       }
     }
     expect(missing).toEqual([])

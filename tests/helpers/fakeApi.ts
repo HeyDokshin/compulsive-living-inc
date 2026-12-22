@@ -66,14 +66,17 @@ export function fakeGame() {
     createRegistry,
     registry,
     entities: {
-      world: { with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }) },
+      query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn,
       despawn: (e: Entity) => entities.delete(e),
+      has: (e: Entity) => entities.has(e),
+      set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
+      unset: (e: Entity, k: string) => void delete (e as Record<string, unknown>)[k],
     },
     services: {
       provide: (name: string, impl: unknown) => void (services[name] = impl),
       get: (name: string) => services[name],
-      has: (name: string) => name in services,
+      find: (name: string) => services[name],
     },
     world: {
       sizeX: 64,
@@ -122,5 +125,21 @@ export function fakeGame() {
       time.dayIndex = dayIndex
       events.emit('time:day', { dayIndex, catchUp: false, back } as never)
     },
+  }
+}
+
+/** What `api.entities.query` gives, over a test's own set of entities: it follows what comes and goes, as the engine's do. */
+export function fakeQuery(entities: Iterable<Entity>, keys: readonly string[]) {
+  const all = () => [...entities].filter((e) => keys.every((k) => k in e))
+  return {
+    [Symbol.iterator]: () => all()[Symbol.iterator](),
+    get size() {
+      return all().length
+    },
+    get first() {
+      return all()[0]
+    },
+    onAdded: () => () => {},
+    onRemoved: () => () => {},
   }
 }

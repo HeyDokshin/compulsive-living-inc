@@ -55,7 +55,7 @@ interface Snow {
 export function activities(api: PluginApi, cfg: ActivitiesConfig, story: ActivityStory): void {
   api.components.define('festLantern', z.object({ lit: z.boolean() }))
   api.components.define('snowLight', z.object({ n: z.number() }))
-  const players = api.entities.world.with('player', 'transform')
+  const players = api.entities.query('player', 'transform')
   const player = () => {
     for (const e of players) return e
     return undefined
@@ -79,12 +79,12 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
       const c = api.placement.find({ x, z }, { ground: GROUND }, 0, Math.ceil(cfg.lights.apart / 2))
       if (c) out.push({ x: c.x, z: c.z })
     }
-    const pier = api.services.has('onboarding:pier') ? api.services.get('onboarding:pier')() : null
+    const pier = api.services.find('onboarding:pier')?.() ?? null
     if (pier) near(pier.end.x, pier.end.z)
     const guest = api.services.get('events:now').guest()?.transform
     if (guest) near(guest.x, guest.z)
     // by the doors: the cell in front of anything two cells wide or more
-    for (const e of api.entities.world.with('blocker', 'transform')) {
+    for (const e of api.entities.query('blocker', 'transform')) {
       const { w = 1, d = 1 } = e.blocker
       if (w >= 2 && d >= 2) near(e.transform.x, e.transform.z + d / 2 + 1)
     }
@@ -140,7 +140,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     }
   }
   const clearLanterns = () => {
-    for (const e of [...api.entities.world.with('festLantern', 'transform')]) api.entities.despawn(e)
+    for (const e of [...api.entities.query('festLantern', 'transform')]) api.entities.despawn(e)
     lanterns.length = 0
   }
   api.registry('interactions').register({
@@ -174,7 +174,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     s.h = spot.y
   }
   const clearSnow = () => {
-    for (const e of [...api.entities.world.with('snowLight', 'transform')]) api.entities.despawn(e)
+    for (const e of [...api.entities.query('snowLight', 'transform')]) api.entities.despawn(e)
     snow.length = 0
   }
   /** The snow light a net swung here would catch. */

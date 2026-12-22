@@ -264,7 +264,7 @@ export default definePlugin({
       rescueAt = now + cfg.rescueEvery * 1000
       walker.rescue(body, Math.max(api.world.sizeX, api.world.sizeZ), sameFloor)
     }
-    const folk = api.entities.world.with('biped', 'transform', 'view')
+    const folk = api.entities.query('biped', 'transform', 'view')
     const crowd = new Crowd()
     /** Who is near enough to bump into (those one sees: at home, or hidden by a scene, they aren't here). */
     const gather = (self: Entity) => {
@@ -297,7 +297,7 @@ export default definePlugin({
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'move',
       phase: 'update',
@@ -861,7 +861,7 @@ const frozen = (st: Shared): boolean => {
 }
 
 function playerEntity(api: PluginApi): Entity | undefined {
-  for (const e of api.entities.world.with('player')) return e
+  for (const e of api.entities.query('player')) return e
   return undefined
 }
 

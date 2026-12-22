@@ -127,7 +127,7 @@ export default definePlugin({
       const d = api.time.now()
       const south = api.engineConfig.time.hemisphere === 'south'
       mixLight(d.month, d.day, south)
-      const ground = api.services.has('weather:forecast') ? api.services.get('weather:forecast').ground() : null
+      const ground = api.services.find('weather:forecast')?.ground() ?? null
       now.snow = Math.min(1, monthly(cfg.snow, d.month, d.day, south) * (1 - cfg.thaw * (ground?.thawed ?? 0)) + (ground?.snow ?? 0) * cfg.snowfall)
       now.ice = monthly(cfg.ice, d.month, d.day, south)
       now.litter = monthly(cfg.litter, d.month, d.day, south)
@@ -167,7 +167,6 @@ export default definePlugin({
     api.events.on('interior:changed', () => void (check = 0))
     api.events.on('session:started', () => void (check = 0))
     api.config.onChange(() => void (check = 0))
-    api.onDispose(() => api.render.weather.set({ snow: 0, ice: 0, litter: 0, lawn: '#ffffff' }))
 
     api.commands.register({
       name: 'seasons',

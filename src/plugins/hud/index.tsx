@@ -65,7 +65,7 @@ export default definePlugin({
     let lastZ = NaN
     let since = 0
     let speed = 0
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'calm',
       phase: 'render',

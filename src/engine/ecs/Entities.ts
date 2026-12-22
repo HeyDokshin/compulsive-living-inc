@@ -112,27 +112,40 @@ export class Entities {
     this.events.emit('entity:despawned', { entity })
   }
 
+  /** Give an entity a component (checked like a spawn's), in place of the one it may have: queries re-index it. */
+  set<K extends keyof Components>(entity: Entity, name: K, value: NonNullable<Components[K]>): void {
+    const checked = this.check(name, value) as Entity[K]
+    if (entity[name] !== undefined) this.world.removeComponent(entity, name)
+    this.world.addComponent(entity, name, checked)
+  }
+
+  unset(entity: Entity, name: keyof Components): void {
+    this.world.removeComponent(entity, name)
+  }
+
   clear(): void {
     for (const e of [...this.world.entities]) this.despawn(e)
   }
 
   private validate(comps: Components): Components {
     const out: Record<string, unknown> = { ...comps }
-    for (const [key, value] of Object.entries(out)) {
-      const def = this.components.get(key)
-      if (!def) {
-        console.warn(`[entities] component "${key}" is not defined (api.components.define) — kept as-is`)
-        continue
-      }
-      if (def.schema) {
-        const r = def.schema.safeParse(value)
-        if (!r.success) {
-          const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
-          throw new Error(`Component "${key}" is invalid: ${issues}`)
-        }
-        out[key] = r.data
-      }
-    }
+    for (const [key, value] of Object.entries(out)) out[key] = this.check(key, value)
     return out as Components
+  }
+
+  /** A component's value as its schema gives it (defaults filled in); throws when it does not fit. */
+  private check(key: string, value: unknown): unknown {
+    const def = this.components.get(key)
+    if (!def) {
+      console.warn(`[entities] component "${key}" is not defined (api.components.define) — kept as-is`)
+      return value
+    }
+    if (!def.schema) return value
+    const r = def.schema.safeParse(value)
+    if (!r.success) {
+      const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+      throw new Error(`Component "${key}" is invalid: ${issues}`)
+    }
+    return r.data
   }
 }

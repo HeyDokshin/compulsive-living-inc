@@ -214,7 +214,7 @@ export default definePlugin({
     )
 
     const bake = () => {
-      const player = [...api.entities.world.with('player', 'transform')][0]
+      const player = api.entities.query('player', 'transform').first
       if (!player || cfg.piesPerDay === 0) return
       api.services.get('items:inventory').give(player, 'berry_pie:pie', cfg.piesPerDay)
       api.ui.toast('Fresh pie!', { icon: '🥧' })

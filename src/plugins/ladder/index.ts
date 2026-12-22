@@ -45,7 +45,7 @@ export default definePlugin({
     api.components.define('ladder', z.object({ dx: z.number(), dz: z.number() }))
     const blocks = api.registry('blocks')
     const inventory = () => api.services.get('items:inventory')
-    const ladders = api.entities.world.with('ladder', 'transform')
+    const ladders = api.entities.query('ladder', 'transform')
 
     const wet = (x: number, y: number, z: number) => blocks.isTagged(api.world.getBlock(x, y, z), '#core:liquid')
     /** Where one stands in a cell, or null where there is no room to. */
@@ -218,7 +218,7 @@ export default definePlugin({
     })
     api.events.on('player:link', ({ ax, az, bx, bz }) => {
       const way = between(ax, az, bx, bz)
-      for (const e of api.entities.world.with('player', 'transform')) if (way) start(e, way, false)
+      for (const e of api.entities.query('player', 'transform')) if (way) start(e, way, false)
     })
     // the ledge gone (dug away): so is the ladder, back into a parcel on the ground
     api.events.on('world:blockChanged', ({ x, z }) => {

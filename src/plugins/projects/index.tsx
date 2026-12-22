@@ -123,13 +123,13 @@ export default definePlugin({
 
     // --- helpers ---------------------------------------------------------------------------------------------
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const outdoors = () => api.interiors.current === null
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')
-    const wallet = () => (api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null)
+    const wallet = () => api.services.find('economy:wallet') ?? null
     const isOf = (what: string, id: string) => (what.startsWith('#') ? items.isTagged(id, what) : what === id)
     const slots = (what: string) => {
       const p = player()
@@ -147,7 +147,7 @@ export default definePlugin({
 
     // --- where it goes ---------------------------------------------------------------------------------------
     const map = () => {
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const water = api.services.find('terrain:water') ?? null
       const blocks = api.registry('blocks')
       return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: [], flowers: [] }, (b) => blocks.isTagged(b, '#core:beach'))
     }
@@ -161,7 +161,7 @@ export default definePlugin({
         const site = mine(p).site
         if (site) for (const c of [...site.cells, site.entrance]) taken.add(c.x + ',' + c.z)
       }
-      for (const e of api.entities.world.with('transform')) if (e.decor || e.flower) taken.add(`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`)
+      for (const e of api.entities.query('transform')) if (e.decor || e.flower) taken.add(`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`)
       return {
         land: island.land,
         suitable: (x, z) => api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z) === ground,
@@ -181,7 +181,7 @@ export default definePlugin({
         return site?.built && p.site && p.site.kind !== 'house' ? [{ kind: p.site.kind, site }] : []
       }),
     )
-    const ours = api.entities.world.with('projectProp')
+    const ours = api.entities.query('projectProp')
     const hasSign = (p: ProjectDef) => [...ours].some((e) => e.projectProp.project === p.id && e.projectProp.part === 'sign')
     const landmark = (id: string) => [...ours].find((e) => e.projectProp.project === id && e.projectProp.part === 'landmark')
     const reserveSite = (p: ProjectDef) => {
@@ -269,7 +269,7 @@ export default definePlugin({
       const { route } = mine(p)
       const free = besides(widen(end ? [...route].reverse() : route), shore).find((c) => build.roomAt(c, shore))
       // no beach to speak of: by the notice board, else in the middle of the island
-      const [board] = api.entities.world.with('questBoard', 'transform')
+      const [board] = api.entities.query('questBoard', 'transform')
       const near = board?.transform ?? { x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }
       const at = free ?? (end ? null : api.placement.find({ x: Math.floor(near.x), z: Math.floor(near.z) }, { ground: GROUND, front: 1 }))
       if (!at) return
@@ -338,8 +338,9 @@ export default definePlugin({
     const invite = () => {
       strollers.clear()
       const open = order.filter((p) => over(p) && mine(p).route.length)
-      if (!open.length || !api.services.has('villagers:bond')) return
-      pickDaily(api.services.get('villagers:bond').ids(), cfg.strollers, api.world.seed | 0, api.time.dayIndex, 'projects:stroll').forEach((id, turn) =>
+      const bond = api.services.find('villagers:bond')
+      if (!open.length || !bond) return
+      pickDaily(bond.ids(), cfg.strollers, api.world.seed | 0, api.time.dayIndex, 'projects:stroll').forEach((id, turn) =>
         strollers.set(id, { turn, project: open[((api.time.dayIndex % open.length) + open.length + turn) % open.length]! }),
       )
     }
@@ -394,7 +395,7 @@ export default definePlugin({
       helped(p, stage, contribute(mine(p), stage, a, n))
     }
     const open: Signal<ProjectDef | null> = signal(null)
-    const nameOfNeighbour = (id: string) => (api.services.has('villagers:bond') ? api.services.get('villagers:bond').def(id)?.name : undefined) ?? id
+    const nameOfNeighbour = (id: string) => api.services.find('villagers:bond')?.def(id)?.name ?? id
     api.events.on('villagers:talked', ({ id }) => {
       // One conversation helps one project. Prefer the board most recently read.
       const selected = open.value
@@ -537,11 +538,11 @@ export default definePlugin({
         when: (ctx) =>
           outdoors() &&
           order.some((p) => p.site?.kind === kind && over(p) && mine(p).site?.built && mine(p).site?.cells.some((c) => c.x === ctx.x && c.z === ctx.z)) &&
-          (kind === 'dock' ? api.services.has('expeditions:call') : api.services.has('sky:observation')),
+          !!(kind === 'dock' ? api.services.find('expeditions:call') : api.services.find('sky:observation')),
         run: (ctx) => {
-          if (kind === 'dock') return api.services.get('expeditions:call')()
+          if (kind === 'dock') return api.services.find('expeditions:call')?.()
           if (observing) return leaveView()
-          const status = api.services.get('sky:observation')()
+          const status = api.services.find('sky:observation')?.()
           api.ui.toast(t(`pr.sky.${status}`))
           const pos = ctx.actor.transform
           if (!pos || status === 'day' || status === 'clouds') return
@@ -675,7 +676,7 @@ export default definePlugin({
         if (what === 'reset') {
           if (
             s.site?.built &&
-            [...api.entities.world.with('crop', 'transform')].some((e) =>
+            [...api.entities.query('crop', 'transform')].some((e) =>
               s.site!.cells.some((c) => c.x === Math.floor(e.transform.x) && c.z === Math.floor(e.transform.z)),
             )
           )

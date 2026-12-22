@@ -22,7 +22,7 @@ export function setupLetters(api: PluginApi, { cfg, defs, personalities, lines, 
   }
   /** A letter from a neighbour: a line for the topic, signed, maybe with a present inside. */
   const write = (v: VillagerDef, r: Resident, topic: LetterTopic | 'letter_farewell', gift: boolean, extra: Record<string, string | number> = {}) => {
-    if (!api.services.has('mail:box')) return
+    if (!api.services.find('mail:box')) return
     const line = pickLine(lines.all(), topic, situation(v, r), Math.random)
     if (!line) return
     const items = api.registry('items')
@@ -46,7 +46,7 @@ export function setupLetters(api: PluginApi, { cfg, defs, personalities, lines, 
           phrase: v.phrase,
         })
       : ''
-    api.services.get('mail:box').send({
+    api.services.find('mail:box')?.send({
       from: v.name,
       fromId: v.id,
       text: ps ? `${text}\n\nP. S. ${ps}` : text,

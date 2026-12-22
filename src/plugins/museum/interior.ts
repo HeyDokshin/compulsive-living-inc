@@ -508,7 +508,7 @@ export function setupHall(
         const pl = player()
         if (pl) {
           const face = Math.atan2(pl.transform.x - curator.position.x, pl.transform.z - curator.position.z)
-          const want = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk').cheat(face) : face
+          const want = api.services.find('cutscene:talk')?.cheat(face) ?? face
           const d = Math.atan2(Math.sin(want - curator.rotation.y), Math.cos(want - curator.rotation.y))
           curator.rotation.y += d * Math.min(1, dt * 5)
         }
@@ -525,7 +525,7 @@ export function setupHall(
 
   // --- inside: going out, the desk, looking at exhibits -----------------------------------------
   const player = () => {
-    for (const e of api.entities.world.with('player', 'transform')) return e
+    for (const e of api.entities.query('player', 'transform')) return e
     return undefined
   }
   api.systems.add({

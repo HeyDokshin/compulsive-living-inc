@@ -214,7 +214,7 @@ export default definePlugin({
     const cellKey = (x: number, z: number) => `${x},${z}`
     /** On the home island (not an islet's tree). */
     const atHome = (e: { transform: { x: number; z: number } }) => !api.interiors.roomAt(e.transform.x, e.transform.z)
-    const homeTrees = () => [...api.entities.world.with('tree', 'transform')].filter(atHome)
+    const homeTrees = () => [...api.entities.query('tree', 'transform')].filter(atHome)
 
     // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
     const wobble = new Map<Entity, number>()
@@ -249,7 +249,7 @@ export default definePlugin({
       api.render.views.refresh(e)
     }
     const refreshAll = () => {
-      for (const e of api.entities.world.with('tree')) updateTree(e)
+      for (const e of api.entities.query('tree')) updateTree(e)
     }
     api.events.on('time:season', () => {
       seasonOverride = undefined
@@ -273,7 +273,7 @@ export default definePlugin({
         const w = cfg.wobble
         for (const [e, start] of wobble) {
           const age = clock - start
-          if (age < w.seconds && api.entities.world.has(e)) {
+          if (age < w.seconds && api.entities.has(e)) {
             // a sway that dies down, a little round both axes so it doesn't look like a hinge
             const fade = 1 - age / w.seconds
             const a = Math.sin(age * w.speed) * w.lean * fade * fade
@@ -285,7 +285,7 @@ export default definePlugin({
         }
         for (const [e, f] of falling) {
           const age = clock - f.start
-          const here = api.entities.world.has(e) // (picked up on its way down)
+          const here = api.entities.has(e) // (picked up on its way down)
           if (here && !f.landed && age >= cfg.fall.seconds) {
             f.landed = true
             api.audio.play(f.sound, { at: e.transform! })
@@ -412,7 +412,7 @@ export default definePlugin({
 
     const despawnAll = () => {
       for (const c of ['tree', 'rock', 'digSpot', 'stump'] as const)
-        for (const e of [...api.entities.world.with(c, 'transform')]) if (atHome(e)) api.entities.despawn(e)
+        for (const e of [...api.entities.query(c, 'transform')]) if (atHome(e)) api.entities.despawn(e)
     }
     const trees: Trees = {
       fruitOf: (id) => kinds.get(id)?.fruitItem,
@@ -449,7 +449,7 @@ export default definePlugin({
     // Dig spots: a few new ones every day, on grass or sand, deterministic per island and day.
     api.placement.mark('digSpot', 'wild')
     const spawnDigSpots = () => {
-      for (const e of [...api.entities.world.with('digSpot')]) api.entities.despawn(e)
+      for (const e of [...api.entities.query('digSpot')]) api.entities.despawn(e)
       const w = api.world
       const rand = dayRandom(w.seed, api.time.dayIndex)
       let placed = 0
@@ -466,7 +466,7 @@ export default definePlugin({
     // Sticks: windfall under the trees, every morning (the same for the island and the day).
     const sticksLying = () => {
       let n = 0
-      for (const e of api.entities.world.with('item')) if (e.item.id === cfg.sticks.item) n++
+      for (const e of api.entities.query('item')) if (e.item.id === cfg.sticks.item) n++
       return n
     }
     const stickLook = (e: Entity, r: number) => {
@@ -506,7 +506,7 @@ export default definePlugin({
     })
     const mixWild = () => {
       const wild = wildKinds()
-      for (const e of api.entities.world.with('tree', 'transform')) {
+      for (const e of api.entities.query('tree', 'transform')) {
         if (e.tree.kind !== wild[0]?.id) continue
         const x = Math.floor(e.transform.x)
         const z = Math.floor(e.transform.z)
@@ -520,7 +520,7 @@ export default definePlugin({
       if (oneKind) mixWild()
       oneKind = false
       // New island, or an older save from before this plugin existed: plant it now.
-      if (!api.save.hasData && ![...api.entities.world.with('tree')].length) {
+      if (!api.save.hasData && ![...api.entities.query('tree')].length) {
         spawnPlanned()
         dropSticks()
       }
@@ -534,12 +534,12 @@ export default definePlugin({
 
     // --- days ----------------------------------------------------------------------------------
     api.events.on('time:day', ({ dayIndex, catchUp }) => {
-      for (const e of api.entities.world.with('tree')) {
+      for (const e of api.entities.query('tree')) {
         const kind = kinds.get(e.tree.kind)
         if (liveDay(e.tree, dayIndex, !!kind?.fruitItem, rules())) updateTree(e)
       }
       // rocks and dig spots refill once per date: going back to a day already lived pays nothing twice
-      for (const e of api.entities.world.with('rock')) {
+      for (const e of api.entities.query('rock')) {
         if (dayIndex <= e.rock.day) continue
         e.rock.hits = 0
         e.rock.day = dayIndex
@@ -625,7 +625,7 @@ export default definePlugin({
           return
         }
         // one who has eaten brings it down; hungry, one only gathers its wood
-        const meter = api.services.has('energy:meter') ? api.services.get('energy:meter') : null
+        const meter = api.services.find('energy:meter') ?? null
         if (!meter || meter.eaten(ctx.actor) < cfg.fell.cost) {
           if (!gave) api.ui.toast('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить')
           return
@@ -765,7 +765,7 @@ export default definePlugin({
         id: 'nature:today',
         order: 30,
         line: () => {
-          const spots = [...api.entities.world.with('digSpot')].length
+          const spots = [...api.entities.query('digSpot')].length
           const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
           if (!spots && !fruit) return null
           const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
@@ -800,7 +800,7 @@ const feet = (e: Entity) => ({ x: Math.floor(e.transform!.x), y: e.transform!.y,
 
 function entitiesAt(api: PluginApi, x: number, z: number): Entity[] {
   const out: Entity[] = []
-  for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)
+  for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)
   return out
 }
 

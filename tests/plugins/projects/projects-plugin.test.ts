@@ -13,6 +13,7 @@ import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import projects from '../../../src/plugins/projects'
 import type { ProjectState } from '../../../src/plugins/projects/logic'
 import { findPath, type Cell, type PluginApi } from '../../../src/sdk'
+import { fakeQuery } from '../../helpers/fakeApi'
 import projectData from '../../../content/projects/projects.projects.json5?raw'
 import stageData from '../../../content/projects/projects.stages.json5?raw'
 
@@ -164,15 +165,12 @@ function island(seed = 7) {
       find: (n: { x: number; z: number }) => ({ ...n, y: STAND }),
     },
     entities: {
-      world: {
-        // follows what comes and goes, as the engine's queries do
-        with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }),
-        addComponent: (e: Entity, k: string, v: unknown) => Object.assign(e, { [k]: v }),
-      },
+      query: (...keys: string[]) => fakeQuery(entities, keys),
+      set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
       spawn,
       despawn: (e: Entity) => entities.delete(e),
     },
-    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], has: (n: string) => n in services },
+    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], find: (n: string) => services[n] },
     save: { ...save, register: (s: never) => (saver = s), saveNow: () => Promise.resolve() },
     time: { hour: 12, dayIndex: 3, claim: (k: string) => !claims.has(k) && !!claims.add(k) },
     ui: new Proxy({ modalOpen: modal, cinema: signal(false), window: (w: Win) => windows.push(w) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),

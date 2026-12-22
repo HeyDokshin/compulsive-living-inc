@@ -17,6 +17,7 @@ import {
   ui,
   z,
   type Entity,
+  type EntityOf,
   type PluginApi,
   type ReadonlySignal,
   type RegistryEntry,
@@ -203,7 +204,7 @@ export default definePlugin({
       // a new island: its owner was just given the whole kit
       if (!loaded) return void (kitGiven = new Set(cfg.startingKit.map((k) => k.id)))
       if (!api.save.hasData) kitGiven = new Set(cfg.legacyKit)
-      const owner = [...api.entities.world.with(cfg.giveTo as 'player', 'inventory')][0]
+      const owner = [...api.entities.query(cfg.giveTo as 'player', 'inventory')][0]
       if (!owner) return
       for (const k of cfg.startingKit) {
         if (kitGiven.has(k.id) || !items.has(k.id)) continue
@@ -385,7 +386,7 @@ export default definePlugin({
     })
 
     // --- input ----------------------------------------------------------------------------
-    const owners = api.entities.world.with('inventory', cfg.giveTo as 'inventory')
+    const owners = api.entities.query('inventory', cfg.giveTo as 'inventory')
     const owner = () => {
       for (const e of owners) return e
       return undefined
@@ -505,7 +506,7 @@ export default definePlugin({
       if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
       return held?.tilt ?? 0
     }
-    const heldViews = api.entities.world.with('inventory', 'view')
+    const heldViews = api.entities.query('inventory', 'view')
     api.systems.add({
       id: 'heldModel',
       phase: 'render',
@@ -568,7 +569,7 @@ export default definePlugin({
     // Ground items: a gentle breathing and an occasional glint so they read as "pick me up".
     let time = 0
     let glintIn = 1
-    const drops = api.entities.world.with('item', 'view')
+    const drops = api.entities.query('item', 'view')
     // Tall things (tools) lie down on the ground instead of standing like posts.
     const laid = new WeakSet<object>()
     const layDown = (e: Entity) => {
@@ -597,7 +598,7 @@ export default definePlugin({
         if (glintNow) glintIn = cfg.glintEvery * (0.6 + Math.random() * 0.8)
         // One pass: bob every drop; pick a random nearby one for the glint (reservoir sampling).
         const c = api.render.camera.target
-        let pick: (typeof drops)['entities'][number] | undefined
+        let pick: EntityOf<typeof drops> | undefined
         let seen = 0
         for (const e of drops) {
           if (!laid.has(e.view)) layDown(e)
@@ -614,11 +615,11 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const service = api.services.get('items:inventory')
     const scatter = () => {
-      for (const e of [...api.entities.world.with('item')]) api.entities.despawn(e)
+      for (const e of [...api.entities.query('item')]) api.entities.despawn(e)
       scatterShells(api, cfg, service)
     }
     // First visit only: restored saves (and hot reloads) already have their items on the ground.
-    if (!api.save.loaded && ![...api.entities.world.with('item')].length) scatter()
+    if (!api.save.loaded && ![...api.entities.query('item')].length) scatter()
     // A brand-new island (dev regenerate) gets fresh shells.
     api.events.on('world:generated', scatter)
   },
@@ -713,7 +714,7 @@ function Pockets({ api, service, owner, selected }: Props & { selected: Signal<n
   if (!inv.slots.some(Boolean))
     return (
       <p>
-        {api.services.has('onboarding:stage') && ['create', 'arrive', 'shop'].includes(api.services.get('onboarding:stage').value)
+        {['create', 'arrive', 'shop'].includes(api.services.find('onboarding:stage')?.value ?? '')
           ? 'Пока пусто. Инструменты ждут у Тоши в лавке.'
           : 'Карманы пусты. Здесь появятся ваши находки.'}
       </p>

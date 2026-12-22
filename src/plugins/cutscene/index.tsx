@@ -112,7 +112,7 @@ export default definePlugin({
     const cfg = api.config.define(Config)
     const T = api.render.three
     const cam = api.render.camera
-    const faces = () => (api.services.has('faces:control') ? api.services.get('faces:control') : null)
+    const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
     const bars = signal(false)
 
@@ -133,7 +133,7 @@ export default definePlugin({
     let who: Target | null = null
     let window_: string | null = null
     const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true

@@ -167,9 +167,9 @@ export default definePlugin({
     /** Skipped meanwhile (set from the button, while the scene awaits). */
     const wasSkipped = () => skipped
 
-    const cutscene = () => (api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : null)
+    const cutscene = () => api.services.find('cutscene:talk') ?? null
     const control = () => api.services.get('player:control')
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     const player = (): Entity | undefined => {
       for (const e of players) return e
       return undefined
@@ -352,7 +352,7 @@ export default definePlugin({
             }
             case 'emote': {
               const who = actors[s.emote!]
-              if (who && !isObj(who) && api.services.has('emotes:show')) api.services.get('emotes:show').show(who, s.id!)
+              if (who && !isObj(who)) api.services.find('emotes:show')?.show(who, s.id!)
               runner.next()
               break
             }
@@ -389,7 +389,7 @@ export default definePlugin({
         hint.value = null
         for (const t of Object.values(actors)) walkers.delete(t)
         // the player plugin may be gone already (a reload ends the scene)
-        const c = api.services.has('player:control') ? control() : null
+        const c = api.services.find('player:control') ? control() : null
         if (c?.walking) c.stop()
         cutscene()?.end()
         api.ui.cinema.value = false
@@ -481,7 +481,7 @@ export default definePlugin({
       const speed = s.gait === 'run' ? cfg.walkSpeed * 1.8 : s.gait === 'sneak' ? cfg.walkSpeed * 0.5 : cfg.walkSpeed
       if (s.walk === 'player') {
         if (!control().walkTo(Math.floor(to.x), Math.floor(to.z), { gait: s.gait ?? 'walk' })) return
-        await waitUntil(() => !api.services.has('player:control') || !control().walking)
+        await waitUntil(() => !api.services.find('player:control') || !control().walking)
         return
       }
       walkers.set(who, { x: to.x, z: to.z, speed })
@@ -627,7 +627,7 @@ function Overlay(props: {
   const l = props.line.value
   const h = props.hint.value
   if (!props.current.value) return null
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   // keys this device has (a touch screen has no WASD: its card says what to do in words)
   const keys =
     h && !h.done && api.input.device.value !== 'touch' ? h.keys.map((k) => (k.includes(':') ? api.input.keyLabel(k) : k)).filter((k) => k !== '—') : []

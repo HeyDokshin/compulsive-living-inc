@@ -224,8 +224,8 @@ function Form(p: FormProps) {
     void work(() => p.onSave(entry, base))
   }
   const give = () => {
-    const actor = [...api.entities.world.with('player', 'transform')][0]
-    if (actor && api.services.has('items:inventory')) api.services.get('items:inventory').give(actor, p.entry.id, 1)
+    const actor = [...api.entities.query('player', 'transform')][0]
+    if (actor) api.services.find('items:inventory')?.give(actor, p.entry.id, 1)
   }
 
   return (

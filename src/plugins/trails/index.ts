@@ -127,7 +127,7 @@ export default definePlugin({
 
     // --- walking wears the ground ----------------------------------------------------------------
     const lastCell = new WeakMap<Entity, number>()
-    const walkers = api.entities.world.with('biped', 'transform')
+    const walkers = api.entities.query('biped', 'transform')
     api.systems.add({
       id: 'wear',
       outdoors: true,
@@ -209,13 +209,9 @@ export default definePlugin({
       if (grid) layPending = true
     })
     // a new building gets its trail
-    api.onDispose(
-      api.entities.world.with('blocker', 'transform').onEntityAdded.subscribe((e) => {
-        if (live && grid && footprint(e) >= cfg.building) layPending = true
-      }),
-    )
-
-    api.onDispose(() => api.render.ground.layer(LAYER, null))
+    api.entities.query('blocker', 'transform').onAdded((e) => {
+      if (live && grid && footprint(e) >= cfg.building) layPending = true
+    })
 
     api.commands.register({
       name: 'trails',
@@ -284,7 +280,7 @@ function anchors(api: PluginApi, cfg: Config, g: Ground): Anchor[] {
   const out: Anchor[] = []
   const { sizeX, sizeZ } = g
   const free = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ && Number.isFinite(g.cost(x + z * sizeX))
-  for (const e of api.entities.world.with('blocker', 'transform')) {
+  for (const e of api.entities.query('blocker', 'transform')) {
     if (footprint(e) < cfg.building) continue
     const t = e.transform
     const w = e.blocker.w ?? 1

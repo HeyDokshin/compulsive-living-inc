@@ -30,16 +30,16 @@ export default definePlugin({
     // The component is saved with the hive.
     api.components.define(HIVE_STATE, z.object({ jars: z.number().int().min(0) }), { was: ['beehive'] })
 
-    const hives = () => [...api.entities.world.with('decor', 'transform')].filter((e) => e.decor.piece === HIVE)
+    const hives = () => [...api.entities.query('decor', 'transform')].filter((e) => e.decor.piece === HIVE)
     /** @param {import('@sdk').Entity} hive */
     const jarsIn = (hive) => hive[HIVE_STATE]?.jars ?? 0
     /** @param {import('@sdk').Entity} hive @param {number} jars */
     const setJars = (hive, jars) => {
       if (hive[HIVE_STATE]) hive[HIVE_STATE].jars = jars
-      else api.entities.world.addComponent(hive, HIVE_STATE, { jars })
+      else api.entities.set(hive, HIVE_STATE, { jars })
     }
     const night = () => {
-      const flowers = [...api.entities.world.with('flower', 'transform')]
+      const flowers = [...api.entities.query('flower', 'transform')]
       for (const hive of hives()) {
         const near = flowers.filter((f) => Math.hypot(f.transform.x - hive.transform.x, f.transform.z - hive.transform.z) <= cfg.radius)
         setJars(hive, afterNight(jarsIn(hive), near.length, cfg))

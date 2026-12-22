@@ -131,15 +131,15 @@ export default definePlugin({
     const phase = (def: ArcDef) => calendar().phase(def.event)
     const yearOf = (def: ArcDef) => calendar().year(def.event)
     const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
+      for (const e of api.entities.query('player', 'transform')) return e
       return undefined
     }
     const items = api.registry('items')
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     /** A recipe is the workbench's or the kitchen's: whichever has it teaches it. */
     const bookOf = (recipe: string) => {
-      if (api.services.has('crafting:book') && api.registry('crafting:recipes').has(recipe)) return api.services.get('crafting:book')
-      if (api.services.has('kitchen:book') && api.registry('kitchen:dishes').has(recipe)) return api.services.get('kitchen:book')
+      if (api.registry('crafting:recipes').has(recipe)) return api.services.find('crafting:book') ?? null
+      if (api.registry('kitchen:dishes').has(recipe)) return api.services.find('kitchen:book') ?? null
       return null
     }
     /** What a recipe makes: a decor piece, an item, or a dish (which is an item of the same id). */
@@ -212,7 +212,7 @@ export default definePlugin({
         }
       }
       api.time.claim(key)
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
       for (const id of r.recipes ?? []) bookOf(id)?.learn(id)
       api.ui.notify(t('fest.reward', { what: rewardText(r) }), { icon: '🎁' })
       return true
@@ -235,7 +235,7 @@ export default definePlugin({
       }
     }
     const letters = () => {
-      if (!api.services.has('mail:box')) return
+      if (!api.services.find('mail:box')) return
       for (const def of defs) {
         const s = state.value.arcs[def.id]
         if (!s?.mode) continue
@@ -243,7 +243,7 @@ export default definePlugin({
           const l = def.parts[part].letter
           if (!l || !partDone(orderOf(def.id), part, s.done) || !api.time.claim(claimKey(def, s.year, `${part}:letter`))) continue
           const gift = l.gift && items.has(l.gift.item) ? l.gift : undefined
-          api.services.get('mail:box').send({ from: t(l.from), text: t(l.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+          api.services.find('mail:box')?.send({ from: t(l.from), text: t(l.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
         }
       }
     }
@@ -436,7 +436,7 @@ export default definePlugin({
           const s = state.value.arcs[def.id]
           const next = s?.scenes[0]
           if (!s || !next) continue
-          const sc = api.services.has('scenes:play') ? api.services.get('scenes:play') : null
+          const sc = api.services.find('scenes:play') ?? null
           if (!sc || !api.registry('scenes:scripts').has(next)) {
             s.scenes.shift()
             continue

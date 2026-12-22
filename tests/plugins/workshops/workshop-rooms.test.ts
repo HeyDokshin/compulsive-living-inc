@@ -42,14 +42,14 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
   const g = fakeGame(),
     actor = g.player(20)
   for (const b of trades) g.registry('workshops:trades').register(b, 'test')
-  const world = g.api.entities as { world: { with: Function } }
+  const world = g.api.entities as { query: Function }
   const players = {
     first: actor,
     *[Symbol.iterator]() {
       yield actor
     },
   }
-  world.world.with = () => players
+  world.query = () => players
   const draw = new THREE.Group(),
     despawn = vi.fn(),
     speak = vi.fn(),

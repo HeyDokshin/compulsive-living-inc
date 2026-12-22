@@ -206,8 +206,8 @@ export default definePlugin({
     })
 
     // --- the workbench and the lesson ------------------------------------------------------------------
-    const benches = () => [...api.entities.world.with('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
-    const players = api.entities.world.with('player', 'transform')
+    const benches = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
+    const players = api.entities.query('player', 'transform')
     const player = () => {
       for (const p of players) return p
       return undefined
@@ -218,8 +218,8 @@ export default definePlugin({
       return at && decor().place(cfg.benchPiece, 'natural', at.x, at.z, 0)
     }
     const LESSON = 'crafting:lesson'
-    const intro = () => (api.services.has('onboarding:stage') ? api.services.get('onboarding:stage').value : 'done')
-    const scenes = () => (api.services.has('scenes:play') ? api.services.get('scenes:play') : null)
+    const intro = () => api.services.find('onboarding:stage')?.value ?? 'done'
+    const scenes = () => api.services.find('scenes:play') ?? null
     let lessonOn = false
     let lessonTimer: ReturnType<typeof setTimeout> | undefined
     /** The lesson's end (or its skip): the bench stays, the card is known, and it's never given again. */
@@ -249,7 +249,7 @@ export default definePlugin({
         actions: {
           lead: () => {
             const t = bench.transform
-            if (t && api.services.has('visitors:people')) api.services.get('visitors:people').lead('kapa', { x: Math.floor(t.x), z: Math.floor(t.z) }, 1.5)
+            if (t) api.services.find('visitors:people')?.lead('kapa', { x: Math.floor(t.x), z: Math.floor(t.z) }, 1.5)
           },
           card: () => {
             const inv = inventory()

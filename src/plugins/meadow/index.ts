@@ -128,8 +128,8 @@ export default definePlugin({
     const flowering = () => cells?.reduce((n, c) => n + (c & Took.Bloom ? 1 : 0), 0) ?? 0
     /** Into the pockets; false (with a word about it) if they are full. */
     const pocket = (actor: Entity, id: string): boolean => {
-      if (!api.services.has('items:inventory') || !api.registry('items').has(id)) return true
-      if (api.services.get('items:inventory').add(actor, id, 1) === 0) return true
+      if (!api.services.find('items:inventory') || !api.registry('items').has(id)) return true
+      if (api.services.find('items:inventory')?.add(actor, id, 1) === 0) return true
       api.ui.toast('Карманы полны')
       return false
     }
@@ -175,7 +175,7 @@ export default definePlugin({
       settle = true
       soon()
       if (back) return
-      const rained = api.services.has('weather:forecast') && api.services.get('weather:forecast').rainedOn(dayIndex - 1)
+      const rained = api.services.find('weather:forecast')?.rainedOn(dayIndex - 1) ?? false
       fresh.clear()
       for (const [k, v] of growing) fresh.set(k, v)
       grow(growing, dayGrowth(cfg.growth, date.season, rained))
@@ -185,16 +185,12 @@ export default definePlugin({
     api.events.on('content:loaded', () => view.loadPacks())
     api.events.on('world:blockChanged', blockSoon)
     api.events.on('trails:changed', soon)
-    const solid = api.entities.world.with('blocker', 'transform')
+    const solid = api.entities.query('blocker', 'transform')
     const onBuilding = (e: { blocker?: { w?: number; d?: number } }) => {
       if (e.blocker && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) blockSoon()
     }
-    const offSolidAdd = solid.onEntityAdded.subscribe(onBuilding)
-    const offSolidRemove = solid.onEntityRemoved.subscribe(onBuilding)
-    api.onDispose(() => {
-      offSolidAdd()
-      offSolidRemove()
-    })
+    solid.onAdded(onBuilding)
+    solid.onRemoved(onBuilding)
 
     // Pick up grass tufts on lawns as weeds to tidy up the island (empty hand).
     api.registry('interactions').register({
@@ -275,7 +271,7 @@ export default definePlugin({
         !api.hooks.run('place:blocked', false, { x: ctx.x, y: ctx.y + 1, z: ctx.z }) &&
         api.world.getBlock(ctx.x, ctx.y + 1, ctx.z) === api.world.AIR,
       run: (ctx) => {
-        if (api.services.get('items:inventory').remove(ctx.actor, ctx.held!, 1) !== 1) return false
+        if (api.services.find('items:inventory')?.remove(ctx.actor, ctx.held!, 1) !== 1) return false
         planted.add(cellKey(ctx.x, ctx.z))
         dirty = true
       },

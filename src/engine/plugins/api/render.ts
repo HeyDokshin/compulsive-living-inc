@@ -13,6 +13,7 @@ import { gustAt, gustGain } from '../../render/wind'
 import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
+import { createWeatherLook, type WeatherLook } from './weatherLook'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
 export interface GroundMask {
@@ -169,7 +170,7 @@ export interface RenderApi {
       puddleAt(x: number, z: number): number
       /**
        * A layer of the island's ground under this id (`namespace:name`): put, replaced, or (null) taken away. There is
-       * room for four at a time, and their maps are all the island's size.
+       * room for four at a time, and their maps are all the island's size. A layer is taken away with its plugin.
        */
       layer(id: string, layer: GroundLayer | null): void
       /** The layer's map was written into: draw it anew. */
@@ -184,30 +185,13 @@ export interface RenderApi {
        * pass 1), `frost` — rime on the ground and the grass;
        * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
        * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
-       * (hex, multiplies their own; white: none). */
-      set(c: {
-        snow?: number
-        ice?: number
-        litter?: number
-        litterColors?: [string, string]
-        stars?: number
-        wet?: number
-        wetOpen?: number
-        wetShade?: number
-        rain?: number
-        frost?: number
-        clouds?: number
-        /** Weather coverage before daylight and shadow strength. */
-        cloudCover?: number
-        overcast?: number
-        mist?: number
-        lawn?: string
-      }): void
+       * (hex, multiplies their own; white: none). What a plugin set goes back to what it was when the plugin unloads. */
+      set(c: WeatherLook): void
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
       readonly drawsMist: boolean
-      /** How hard plants sway (1 = a light breeze). */
+      /** How hard plants sway (1 = a light breeze). Back to what it was when the plugin unloads. */
       wind(strength: number): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
@@ -216,7 +200,8 @@ export interface RenderApi {
     water: {
       /**
        * What kind of water stands where on the island: a map from `waterCharacter()` (a pond is still, a river runs
-       * to the sea, the sea rolls in). Without one all water looks like the sea; `null` removes it.
+       * to the sea, the sea rolls in). Without one all water looks like the sea; `null` removes it, and so does
+       * unloading the plugin that set it.
        */
       setCharacter(map: WaterCharacter | null): void
       /** The active float's contact with the water; null clears it on reel, cancel or reset. */
@@ -242,10 +227,16 @@ export interface RenderApi {
   }
 }
 
-const coverColor = new THREE.Color()
-
 export function createRenderApi(ctx: ApiContext): RenderApi {
   const { game, track } = ctx
+  const weather = createWeatherLook(game, track)
+  // what the plugin switched on in the engine is switched off with it, once however often it was set
+  const undone = new Set<string>()
+  const once = (what: string, undo: () => void) => {
+    if (undone.has(what)) return
+    undone.add(what)
+    track(undo)
+  }
   return {
     render: {
       three: THREE,
@@ -335,9 +326,11 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
         puddleAt: (x, z) => game.renderer.puddleAt(x, z),
-        layer: (id, layer) =>
+        layer: (id, layer) => {
+          ctx.mine('Ground layer', id)
+          if (layer) once(`layer:${id}`, () => game.renderer.cover.setLayer(id, null))
           game.renderer.cover.setLayer(
-            ctx.mine('Ground layer', id),
+            id,
             layer && {
               map: layer.map,
               paint: layer.paint && { block: layer.paint.block, color: layer.paint.color, on: game.blocks.resolve(layer.paint.on).map((b) => b.id) },
@@ -347,39 +340,19 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
               bare: layer.bare,
               gradual: layer.gradual,
             },
-          ),
+          )
+        },
         layerChanged: (id) => game.renderer.cover.layerChanged(id),
       },
       weather: {
-        set: (c) => {
-          const u = game.renderer.uniforms.terrain
-          if (c.snow !== undefined) u.uSnow.value = Math.max(0, Math.min(1, c.snow))
-          if (c.ice !== undefined) u.uIce.value = Math.max(0, Math.min(1, c.ice))
-          if (c.litter !== undefined) u.uLitter.value = Math.max(0, Math.min(1, c.litter))
-          if (c.stars !== undefined) u.uStars.value = Math.max(0, Math.min(1, c.stars))
-          if (c.wet !== undefined) u.uWetness.value = Math.max(0, Math.min(1, c.wet))
-          if (c.wetOpen !== undefined) u.uWetOpen.value = Math.max(0, Math.min(1, c.wetOpen))
-          if (c.wetShade !== undefined) u.uWetShade.value = Math.max(0, Math.min(1, c.wetShade))
-          if (c.rain !== undefined) u.uRain.value = Math.max(0, c.rain)
-          if (c.frost !== undefined) game.renderer.uniforms.style.uFrost.value = Math.max(0, Math.min(1, c.frost))
-          if (c.cloudCover !== undefined) game.renderer.cloudCover = Math.max(0, Math.min(1, c.cloudCover))
-          if (c.clouds !== undefined) game.renderer.clouds = Math.max(0, Math.min(1, c.clouds))
-          if (c.overcast !== undefined) game.renderer.overcast = Math.max(0, Math.min(1, c.overcast))
-          if (c.mist !== undefined) game.renderer.mist = Math.max(0, Math.min(1, c.mist))
-          if (c.lawn !== undefined) coverColor.set(c.lawn).toArray(u.uLawnTint.value)
-          if (c.litterColors) {
-            const [a, b] = c.litterColors.map((h) => new THREE.Color(h))
-            u.uLitterA.value = [a!.r, a!.g, a!.b]
-            u.uLitterB.value = [b!.r, b!.g, b!.b]
-          }
-        },
+        set: (c) => weather.set(c),
         get detail() {
           return game.renderer.uniforms.weather.uWeatherDetail.value
         },
         get drawsMist() {
           return game.renderer.drawsMist
         },
-        wind: (strength) => void (game.renderer.uniforms.style.uWind.value = strength),
+        wind: (strength) => weather.wind(strength),
         gust: (x, z) =>
           gustGain(
             gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
@@ -387,8 +360,14 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           ),
       },
       water: {
-        setCharacter: (map) => game.renderer.water.setCharacter(map),
-        setContact: (contact) => game.renderer.water.setContact(contact),
+        setCharacter: (map) => {
+          if (map) once('water:character', () => game.renderer.water.setCharacter(null))
+          game.renderer.water.setCharacter(map)
+        },
+        setContact: (contact) => {
+          if (contact) once('water:contact', () => game.renderer.water.setContact(null))
+          game.renderer.water.setContact(contact)
+        },
       },
       lights: {
         add: (x, y, z, c, intensity, reach) => game.renderer.lamps.add(x, y, z, c.r, c.g, c.b, intensity, reach),

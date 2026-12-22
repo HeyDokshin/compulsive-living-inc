@@ -9,7 +9,7 @@ const door = 8
 export const aisleOffset = 0.38
 const cell = (x: number, z: number) => z * 16 + x
 export function visit(api: PluginApi, id: string) {
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   if (!actor || api.interiors.changing) return
   const a = api.interiors.area(id)
   api.ui.close()
@@ -247,7 +247,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       api.ui.toast(s.label + ' · ' + (name ? t(name) : locale.value === 'en' ? 'Awaiting submission' : 'Ждём работы'))
     },
   })
-  const players = api.entities.world.with('player', 'transform')
+  const players = api.entities.query('player', 'transform')
   api.systems.add({
     id: 'workshopDoor',
     phase: 'update',

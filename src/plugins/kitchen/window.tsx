@@ -9,9 +9,9 @@ export function KitchenWindow({ api, kitchen }: { api: PluginApi; kitchen: Kitch
   const [tab, setTab] = useState<Tab>('cook')
   const [, redraw] = useState(0)
   // still fading out while a load takes the island (and its services) down
-  if (!api.services.has('items:inventory')) return null
+  if (!api.services.find('items:inventory')) return null
   api.services.get('items:inventory').version.value // re-render on pocket changes
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = [...api.entities.query('player', 'transform')][0]
   if (!actor) return null
   const done = (ok: boolean) => ok && redraw((n) => n + 1)
   const tabs = (

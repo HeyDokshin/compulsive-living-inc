@@ -271,7 +271,7 @@ export default definePlugin({
     api.services.provide('shop:counter', shop)
 
     // --- the stall -----------------------------------------------------------------------------
-    const stalls = () => [...api.entities.world.with('shopStall', 'transform')]
+    const stalls = () => [...api.entities.query('shopStall', 'transform')]
     try {
       api.registry('minimap:marks').register({
         id: 'shop:stall',
@@ -280,7 +280,7 @@ export default definePlugin({
         label: 'Лавка Тоши',
         order: 12,
         of: 'shopStall',
-        always: () => api.services.has('onboarding:stage') && api.services.get('onboarding:stage').value === 'shop',
+        always: () => api.services.find('onboarding:stage')?.value === 'shop',
       })
     } catch {
       // no map
@@ -311,18 +311,14 @@ export default definePlugin({
     const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
     let tosha: Keeper | null = null
     let talking = false
-    const stallQuery = api.entities.world.with('shopStall', 'transform')
-    const players = api.entities.world.with('player', 'transform')
+    const stallQuery = api.entities.query('shopStall', 'transform')
+    const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'keeper',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
       run: ({ dt }) => {
-        let stall: (typeof stallQuery.entities)[number] | undefined
-        for (const e of stallQuery) {
-          stall = e
-          break
-        }
+        const stall = stallQuery.first
         if (!stall) return
         if (!tosha) {
           tosha = makeKeeper(api, look)
@@ -331,14 +327,10 @@ export default definePlugin({
         const keeper = tosha.obj
         // behind the counter, in the back row of the stall
         keeper.position.set(stall.transform.x, stall.transform.y, stall.transform.z - cfg.depth / 2 + 0.55)
-        let pl: (typeof players.entities)[number] | undefined
-        for (const e of players) {
-          pl = e
-          break
-        }
+        const pl = players.first
         if (pl) {
           const face = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-          const want = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk').cheat(face) : face
+          const want = api.services.find('cutscene:talk')?.cheat(face) ?? face
           const d = Math.atan2(Math.sin(want - keeper.rotation.y), Math.cos(want - keeper.rotation.y))
           keeper.rotation.y += d * Math.min(1, dt * 5)
         }
@@ -369,8 +361,8 @@ export default definePlugin({
     api.events.on('interior:changed', ({ id }) => {
       if (id !== SHOP_ROOM || newsDay === api.time.dayIndex) return
       // not over the first day's introduction (Тоша hands the kit over in a scene of her own)
-      if (api.services.has('onboarding:stage') && api.services.get('onboarding:stage').value !== 'done') return
-      if (api.services.has('scenes:play') && api.services.get('scenes:play').current.value) return
+      if (api.services.find('onboarding:stage')?.value !== 'done') return
+      if (api.services.find('scenes:play')?.current.value) return
       newsDay = api.time.dayIndex
       news.value = true
       api.ui.open('shop:counter')
@@ -385,8 +377,8 @@ export default definePlugin({
       run: (ctx) => room.enter(ctx.actor),
     })
     // talking to Tosha is a close-up of the two of you (at the stall or behind the counter inside)
-    if (api.services.has('cutscene:talk'))
-      api.services.get('cutscene:talk').conversation('shop:counter', () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)))
+    if (api.services.find('cutscene:talk'))
+      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)))
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',

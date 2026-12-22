@@ -14,7 +14,7 @@ export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: D
   const lineupProps: Entity[] = []
   let lineupActive = false
   const clearLineup = () => {
-    for (const e of lineupProps) if (api.entities.world.has(e)) api.entities.despawn(e)
+    for (const e of lineupProps) if (api.entities.has(e)) api.entities.despawn(e)
     lineupProps.length = 0
     if (lineupActive) {
       lineupActive = false

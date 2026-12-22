@@ -100,7 +100,7 @@ export default definePlugin({
     const show = () => {
       lastDay = api.time.dayIndex
       lines.value = collect()
-      const scenes = api.services.has('scenes:play') ? api.services.get('scenes:play') : null
+      const scenes = api.services.find('scenes:play') ?? null
       if (scenes && api.interiors.current === null && api.registry('scenes:scripts').has(SCRIPT))
         void scenes.play(SCRIPT, { vars: narration(api, lines.value) })
       else api.ui.open('daily:summary')
@@ -126,7 +126,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if (openIn < 0) return
         // wait for other windows (menus, prompts) to close, and for scenes to end
-        const scenes = api.services.has('scenes:play') ? api.services.get('scenes:play') : null
+        const scenes = api.services.find('scenes:play') ?? null
         if (api.ui.modalOpen.value || api.ui.cinema.value || scenes?.current.value || api.hooks.run('daily:wait', false, NO_CTX)) return
         if ((openIn -= dt) <= 0) {
           openIn = -1

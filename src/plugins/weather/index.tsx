@@ -296,10 +296,6 @@ export default definePlugin({
       checkIn = 0
       learn()
     })
-    api.onDispose(() => {
-      api.render.weather.wind(1)
-      api.render.weather.set({ wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 })
-    })
 
     api.ui.slot(
       'hud.topRight',

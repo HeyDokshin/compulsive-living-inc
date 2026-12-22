@@ -58,7 +58,6 @@ export default definePlugin({
     }
     api.events.on('world:generated', fresh)
     if (api.world.sizeX) fresh()
-    api.onDispose(() => api.render.ground.layer(LAYER, null))
 
     api.save.register<number[][]>({
       version: 1,

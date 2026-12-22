@@ -186,7 +186,7 @@ class Nature {
     this.updateSurf(dt)
     const h = hour(this.api)
     const season = this.api.time.season
-    const weather = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast').current() : undefined
+    const weather = this.api.services.find('weather:forecast')?.current()
     const dry = !weather || weather.precipitation === 'none'
     const heard = this.api.interiors.outdoors ? 1 : this.cfg.indoors
     const list = (this.list ??= this.calls.all())

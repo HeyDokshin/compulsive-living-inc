@@ -73,7 +73,7 @@ export default definePlugin({
 
     const book = () => api.services.get('crafting:book')
     const inventory = () => api.services.get('items:inventory')
-    const playerEntity = () => [...api.entities.world.with('player', 'transform')][0]
+    const playerEntity = () => [...api.entities.query('player', 'transform')][0]
 
     const surfaceY = (x: number, zPos: number): number => {
       for (let y = api.world.height - 1; y >= 0; y--) {
@@ -97,7 +97,7 @@ export default definePlugin({
     }
 
     const despawnVisual = (recipeId: string) => {
-      for (const e of [...api.entities.world.with('recipeBottle')]) {
+      for (const e of [...api.entities.query('recipeBottle')]) {
         if (e.recipeBottle?.recipeId === recipeId) api.entities.despawn(e)
       }
     }
@@ -109,7 +109,7 @@ export default definePlugin({
       if (shoreDue) return
       const active = new Map(shoreBottles(state).map((r) => [r.recipeId, r]))
       const present = new Set<string>()
-      for (const e of [...api.entities.world.with('recipeBottle')]) {
+      for (const e of [...api.entities.query('recipeBottle')]) {
         const id = e.recipeBottle!.recipeId
         if (!active.has(id)) api.entities.despawn(e)
         else present.add(id)

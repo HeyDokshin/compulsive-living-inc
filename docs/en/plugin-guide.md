@@ -66,7 +66,7 @@ export default definePlugin({
     })
 
     const leaveGift = (): boolean => {
-      const player = [...api.entities.world.with('player', 'transform')][0]
+      const player = api.entities.query('player', 'transform').first
       if (!player) return false
       api.services.get('items:inventory').give(player, cfg.item, cfg.count)
       api.ui.toast(t('doorstep.gift'))

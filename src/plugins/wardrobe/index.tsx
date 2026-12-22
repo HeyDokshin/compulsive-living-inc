@@ -331,7 +331,7 @@ export default definePlugin({
 })
 
 function player(api: PluginApi): Entity | undefined {
-  for (const e of api.entities.world.with('player', 'model')) return e
+  for (const e of api.entities.query('player', 'model')) return e
   return undefined
 }
 
@@ -370,7 +370,7 @@ function Editor({
 
   /** The character likes it: a smile (and a little hop for a whole new look). */
   const react = (big: boolean) => {
-    if (api.services.has('faces:control')) api.services.get('faces:control').show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
+    api.services.find('faces:control')?.show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
     if (big && p.biped && !p.biped.action) p.biped.action = { name: 'cheer', t: 0 }
   }
   const apply = (

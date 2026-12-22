@@ -258,7 +258,6 @@ export default definePlugin({
         waterKinds()
       },
     })
-    api.onDispose(() => api.render.water.setCharacter(null))
 
     api.commands.register({
       name: 'island',

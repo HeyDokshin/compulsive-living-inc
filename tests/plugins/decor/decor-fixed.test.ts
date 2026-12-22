@@ -8,6 +8,7 @@ import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import decor from '../../../src/plugins/decor'
 import quests from '../../../src/plugins/quests'
 import type { PluginApi } from '../../../src/sdk'
+import { fakeQuery } from '../../helpers/fakeApi'
 
 /** Answers anything with more of itself. */
 const nothing: never = new Proxy(function () {}, {
@@ -33,13 +34,11 @@ function island() {
     createRegistry: registry,
     registry,
     entities: {
-      world: {
-        with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }),
-      },
+      query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn: (e: Entity) => (entities.add(e), e),
       despawn: (e: Entity) => entities.delete(e),
     },
-    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], has: (n: string) => n in services },
+    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], find: (n: string) => services[n] },
     commands: { register: (c: { name: string; run(args: string[]): string }) => (commands[c.name] = c) },
     interiors: { current: null, roomAt: () => null },
     world: { sizeX: 0, sizeZ: 0 },

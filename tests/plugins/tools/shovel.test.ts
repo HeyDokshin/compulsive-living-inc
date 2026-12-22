@@ -71,7 +71,7 @@ function island() {
       services: {
         provide: (name: string, v: unknown) => services.set(name, v),
         get: (name: string) => services.get(name) ?? nothing,
-        has: (name: string) => services.has(name),
+        find: (name: string) => services.get(name),
       },
       save: { register: (s: never) => savers.set(id, s) },
       events,

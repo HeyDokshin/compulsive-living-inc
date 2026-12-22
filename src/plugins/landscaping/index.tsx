@@ -323,7 +323,7 @@ export default definePlugin({
     })
 
     // --- its modes ----------------------------------------------------------------------------
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     const isHeld = (tag: string) => {
       const player = players.first
       const held = player && inventory().held(player)
