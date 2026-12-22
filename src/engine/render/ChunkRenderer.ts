@@ -37,6 +37,9 @@ export interface ChunkMaterials {
   readonly roundWaterMaterial: MeshStandardMaterial
 }
 
+/** Where the land comes among the solid things of a frame (they are 0; the see-through ones are drawn after all of them anyway). */
+const LAND_ORDER = 1
+
 /** Keeps one opaque + one transparent mesh per chunk in sync with the world, meshing in workers. */
 export class ChunkRenderer {
   readonly group = new Group()
@@ -340,6 +343,8 @@ export class ChunkRenderer {
     mesh.visible = this.isVisible(cx, cz)
     mesh.frustumCulled = false // see cull()
     mesh.castShadow = mat === this.opaqueMaterial || mat === this.roundMaterial
+    // the land is drawn after everything else that is solid: what stands on it hides it, and its pixels are the dearest of the frame
+    if (mesh.castShadow) mesh.renderOrder = LAND_ORDER
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     mesh.updateMatrix()

@@ -107,16 +107,21 @@ vec3 groundDx;
 vec3 groundDy;
 /** The finer layer lies turned against the coarse one: no tiles to see. */
 const mat2 FINE_TURN = mat2(0.799, 0.602, -0.602, 0.799);
+/** The mip a picture is read at when it is read without anisotropy: between the long and the short side of the pixel's footprint. */
+float groundLod(vec2 dx, vec2 dy) {
+  return 0.25 * log2(max(dot(dx, dx) * dot(dy, dy), 1e-16)) + log2(float(textureSize(uDetailAtlas, 0).x));
+}
 void groundFace(inout Ground g, float slot, vec2 p, vec2 dx, vec2 dy, float w, vec3 ax, vec3 ay) {
   vec4 c = textureGrad(uDetailAtlas, vec3(p, slot), dx, dy);
+  // the finer layer and the normals at one mip, no anisotropy: they model the light, their own sharpness at a slant is not seen,
+  // and an anisotropic read costs as much again as all the rest of the ground
+  float lod = groundLod(dx, dy);
   vec2 q = FINE_TURN * p * uDetailFineScale + vec2(0.37, 0.73);
-  vec2 qx = FINE_TURN * dx * uDetailFineScale;
-  vec2 qy = FINE_TURN * dy * uDetailFineScale;
-  vec4 f = textureGrad(uDetailAtlas, vec3(q, slot), qx, qy);
+  vec4 f = textureLod(uDetailAtlas, vec3(q, slot), lod + log2(uDetailFineScale));
   g.col += w * c.rgb * 2.0 * mix(vec3(1.0), f.rgb * 2.0, uDetailFine);
   g.h += w * mix(c.a, f.a, 0.4 * uDetailFine);
   if (uDetailNormalsOn > 0.5) {
-    vec3 n = textureGrad(uDetailNormals, vec3(p, slot), dx, dy).xyz;
+    vec3 n = textureLod(uDetailNormals, vec3(p, slot), lod).xyz;
     vec2 t = (n.xy - 0.502) * 2.0;
     g.bump += w * (ax * t.x + ay * t.y);
     g.ao += w * n.z;
