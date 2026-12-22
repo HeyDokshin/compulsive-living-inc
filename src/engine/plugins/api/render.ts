@@ -10,7 +10,7 @@ import type { SurfaceEdge } from '../../render/surfaceGrid'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
-import { gustAt, gustGain } from '../../render/wind'
+import { gustAt, gustGain, WIND_DIR } from '../../render/wind'
 import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
@@ -206,6 +206,8 @@ export interface RenderApi {
       daylight(hours: { sunrise: number; sunset: number } | null): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
+      /** Where the wind blows to (x, z; unit length): the way the gusts cross the island and the crowns lean. */
+      readonly direction: readonly [number, number]
     }
     /** The island water's surface. */
     water: {
@@ -369,6 +371,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
             gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
             game.renderer.uniforms.style.uGust.value[3],
           ),
+        direction: WIND_DIR,
       },
       water: {
         setCharacter: (map) => {
