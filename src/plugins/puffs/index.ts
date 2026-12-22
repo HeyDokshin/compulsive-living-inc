@@ -1,10 +1,11 @@
 /**
- * Puffs in the air outdoors: breath of everyone walking on the island in the cold, and steam rising from wet ground
- * when the sun comes out after rain. One pool of soft sprites drawn in one call; the wind carries them. Indoors there
+ * Puffs in the air outdoors: breath of everyone walking on the island in the cold, steam rising from wet ground
+ * when the sun comes out after rain, and smoke from the houses' chimneys when it is cold and at mealtimes. One pool of soft sprites drawn in one call; the wind carries them. Indoors there
  * are none (the room's air is its own), and nothing keeps making puffs once its weather has passed.
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
 import { breathAmount, PuffPool, scatter, steamAmount } from './pool'
+import { smokeAmount, smokeRise, turnSpot } from './smoke'
 
 /** The look of each puff (not the island's chances). */
 const jitter = scatter()
@@ -12,7 +13,7 @@ const jitter = scatter()
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
   /** Puffs at most at once: a full pool makes no new ones. */
-  pool: z.number().int().min(16).max(2048).default(320).meta({ step: 16 }),
+  pool: z.number().int().min(16).max(2048).default(448).meta({ step: 16 }),
   /** Walkers further than this from where the camera looks (blocks) don't breathe visibly. */
   near: z.number().min(2).max(60).default(18).meta({ step: 1 }),
   /** How the air carries puffs: the wind's speed at full strength (blocks/s), how fast they slow, how they rise. */
@@ -49,26 +50,62 @@ const Config = z.object({
       to: z.number().min(0).max(24).default(18).meta({ label: 'to (h)', step: 0.25 }),
     })
     .prefault({}),
+  /** Smoke from chimneys (`smoke` in a house's model): a stove from `from` °C, burning fully at `full`; by season on the
+   * island's own weather; a little at breakfast and supper (hours, each `meal` hours either side) whatever the weather.
+   * Puffs a second from a chimney at full smoke, from houses this near the focus (blocks, looked for every `scan` s);
+   * how fast it leaves the chimney (`push`, slowing as it goes) and keeps rising (`rise`), how much of the rising a
+   * strong wind takes, size, life, opacity, colour. */
+  smoke: z
+    .object({
+      from: z.number().min(-10).max(30).default(14).meta({ label: 'from (°C)', step: 0.5 }),
+      full: z.number().min(-30).max(20).default(0).meta({ label: 'full (°C)', step: 0.5 }),
+      seasons: z
+        .object({ spring: z.number().min(0).max(1), summer: z.number().min(0).max(1), autumn: z.number().min(0).max(1), winter: z.number().min(0).max(1) })
+        .default({ spring: 0.35, summer: 0, autumn: 0.55, winter: 1 }),
+      cooking: z.number().min(0).max(1).default(0.35).meta({ step: 0.05 }),
+      breakfast: z.number().min(0).max(24).default(7.5).meta({ label: 'breakfast (h)', step: 0.25 }),
+      supper: z.number().min(0).max(24).default(18.5).meta({ label: 'supper (h)', step: 0.25 }),
+      meal: z.number().min(0.25).max(4).default(1.5).meta({ label: 'meal (h)', step: 0.25 }),
+      rate: z.number().min(0).max(30).default(3).meta({ step: 0.5 }),
+      near: z.number().min(4).max(120).default(40).meta({ step: 1 }),
+      scan: z.number().min(0.25).max(10).default(2).meta({ label: 'scan (s)', step: 0.25 }),
+      push: z.number().min(0).max(3).default(0.4).meta({ step: 0.05 }),
+      rise: z.number().min(0).max(3).default(0.5).meta({ step: 0.05 }),
+      bend: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+      size: z.number().min(0.05).max(3).default(1.4).meta({ step: 0.05 }),
+      life: z.number().min(0.5).max(20).default(8).meta({ label: 'life (s)', step: 0.25 }),
+      opacity: z.number().min(0).max(1).default(0.55).meta({ step: 0.01 }),
+      color: color().default('#848b95'),
+    })
+    .prefault({}),
 })
 type Config = z.infer<typeof Config>
 
-/** Two kinds in one pool: the `size` attribute's sign tells which (breath > 0, steam < 0). */
+/** What a puff is: its look in the shader. */
+const BREATH = 0
+const STEAM = 1
+const SMOKE = 2
+
+/** Three kinds in one pool: breath, steam and smoke (`aPuff.z`, 0…2) — each its opacity; smoke its colour too. */
 const DECLS = `
-attribute vec2 aPuff;
+attribute vec3 aPuff;
 uniform float uPixels;
-uniform vec2 uOpacity;
+uniform vec3 uOpacity;
 varying float vPuffA;
+varying float vSmoke;
 `
 const BEGIN = `
 #include <begin_vertex>
 {
-  // aPuff: x = age / life (0…1), y = full size (blocks; negative for steam)
+  // aPuff: x = age / life (0…1), y = full size (blocks), z = which kind
   float t = aPuff.x;
-  float steam = step(aPuff.y, 0.0);
+  vSmoke = step(1.5, aPuff.z);
+  float opacity = aPuff.z < 0.5 ? uOpacity.x : aPuff.z < 1.5 ? uOpacity.y : uOpacity.z;
   // a puff swells as it goes and fades in quickly, out slowly
   float grow = mix(0.35, 1.0, sqrt(t));
-  vPuffA = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 1.0, t)) * mix(uOpacity.x, uOpacity.y, steam);
-  gl_PointSize = abs(aPuff.y) * grow * uPixels;
+  // (smoke lives long: it shows at once, out of the chimney)
+  vPuffA = smoothstep(0.0, mix(0.12, 0.02, vSmoke), t) * (1.0 - smoothstep(0.35, 1.0, t)) * opacity;
+  gl_PointSize = aPuff.y * grow * uPixels;
 }
 `
 
@@ -106,6 +143,12 @@ class Puffs {
   private beat = new WeakMap<object, number>()
   private clock = 0
   private steamDue = 0
+  private smokeDue = 0
+  private scanDue = 0
+  private models
+  /** Houses near the focus with a chimney (refilled every `smoke.scan` seconds). */
+  private chimneys: Array<{ model: { ref?: string }; transform: { x: number; y: number; z: number; rotY?: number } }> = []
+  private spot = { x: 0, y: 0, z: 0 }
   private outdoors = true
 
   constructor(
@@ -115,9 +158,11 @@ class Puffs {
     this.T = api.render.three
     this.uniforms = {
       uPixels: { value: 32 },
-      uOpacity: { value: new this.T.Vector2(0.4, 0.2) },
+      uOpacity: { value: new this.T.Vector3(0.4, 0.2, 0.3) },
+      uSmoke: { value: new this.T.Color() },
     }
     this.walkers = api.entities.query('biped', 'transform')
+    this.models = api.entities.query('model', 'transform')
     this.pool = new PuffPool(cfg.pool)
     this.build()
   }
@@ -128,10 +173,10 @@ class Puffs {
     if (this.pool.capacity !== this.cfg.pool) this.pool = new PuffPool(this.cfg.pool)
     const n = this.pool.capacity
     this.pos = new Float32Array(n * 3)
-    this.puff = new Float32Array(n * 2)
+    this.puff = new Float32Array(n * 3)
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.BufferAttribute(this.pos, 3).setUsage(T.DynamicDrawUsage))
-    geo.setAttribute('aPuff', new T.BufferAttribute(this.puff, 2).setUsage(T.DynamicDrawUsage))
+    geo.setAttribute('aPuff', new T.BufferAttribute(this.puff, 3).setUsage(T.DynamicDrawUsage))
     geo.setDrawRange(0, 0)
     const mat = new T.PointsMaterial({ color: this.cfg.color, size: 1, sizeAttenuation: false, transparent: true, depthWrite: false })
     const u = this.uniforms
@@ -140,12 +185,15 @@ class Puffs {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + DECLS).replace('#include <begin_vertex>', BEGIN)
       // (after three's own point size, which ours replaces)
       shader.vertexShader = shader.vertexShader.replace('gl_PointSize = size;', '')
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPuffA;').replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vPuffA;\nvarying float vSmoke;\nuniform vec3 uSmoke;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
           float d = length(gl_PointCoord - 0.5) * 2.0;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uSmoke, vSmoke);
           diffuseColor.a *= vPuffA * smoothstep(1.0, 0.2, d);`,
-      )
+        )
     }
     mat.customProgramCacheKey = () => 'puffs'
     const pts = new T.Points(geo, this.api.render.stylize(mat))
@@ -191,6 +239,7 @@ class Puffs {
     const h = this.api.time.sunHour
     const sun = h >= c.steam.from && h <= c.steam.to ? (now ? now.light.sun : 1) : 0
     this.steam(dt, steamAmount(ground?.wet ?? 0, sun, now?.precipitation === 'rain'), focus)
+    this.smoke(dt, smokeAmount(forecast?.temperature() ?? null, this.api.time.season as Season, h, c.smoke), strength, focus)
     const w = c.wind * strength
     this.pool.step(dt, dx * w, dz * w, c.drag, 0)
     this.upload(pts)
@@ -225,6 +274,7 @@ class Puffs {
           fz * b.push * (0.6 + 0.6 * j),
           b.life * (0.7 + 0.5 * jitter()),
           b.size * (0.8 + 0.4 * jitter()),
+          BREATH,
         )
       }
     }
@@ -242,7 +292,51 @@ class Puffs {
       const x = focus.x + (jitter() - 0.5) * s.across
       const z = focus.z + (jitter() - 0.5) * s.across
       const y = this.api.world.surfaceY(Math.floor(x), Math.floor(z))
-      if (!this.pool.spawn(x, y + 0.05, z, 0, s.rise * (0.7 + 0.6 * jitter()), 0, s.life * (0.7 + 0.6 * jitter()), -s.size * (0.7 + 0.6 * jitter()))) break
+      if (!this.pool.spawn(x, y + 0.05, z, 0, s.rise * (0.7 + 0.6 * jitter()), 0, s.life * (0.7 + 0.6 * jitter()), s.size * (0.7 + 0.6 * jitter()), STEAM))
+        break
+    }
+  }
+
+  /** Houses near the focus with a chimney, looked for now and then (not every frame: there are many models). */
+  private findChimneys(focus: { x: number; z: number }): void {
+    const near = this.cfg.smoke.near * this.cfg.smoke.near
+    this.chimneys.length = 0
+    for (const e of this.models) {
+      const ref = e.model.ref
+      if (!ref || (e.transform.x - focus.x) ** 2 + (e.transform.z - focus.z) ** 2 > near) continue
+      if (this.api.render.models.chimneys(ref).length) this.chimneys.push(e)
+    }
+  }
+
+  private smoke(dt: number, amount: number, wind: number, focus: { x: number; z: number }): void {
+    const s = this.cfg.smoke
+    this.scanDue -= dt
+    if (this.scanDue <= 0) {
+      this.scanDue = s.scan
+      this.findChimneys(focus)
+    }
+    if (amount <= 0 || !this.chimneys.length) {
+      this.smokeDue = 0
+      return
+    }
+    this.smokeDue += s.rate * amount * dt
+    const rise = smokeRise(s.rise, wind, s.bend)
+    const spot = this.spot
+    while (this.smokeDue >= 1) {
+      this.smokeDue--
+      for (const e of this.chimneys) {
+        const t = e.transform
+        for (const at of this.api.render.models.chimneys(e.model.ref!)) {
+          turnSpot(at, t.rotY ?? 0, spot)
+          const x = t.x + spot.x + (jitter() - 0.5) * 0.2
+          const z = t.z + spot.z + (jitter() - 0.5) * 0.2
+          const life = s.life * (0.7 + 0.6 * jitter())
+          const size = s.size * (0.7 + 0.6 * jitter())
+          const sx = (jitter() - 0.5) * s.push
+          const sz = (jitter() - 0.5) * s.push
+          if (!this.pool.spawn(x, t.y + spot.y, z, sx, s.push, sz, life, size, SMOKE, rise * (0.8 + 0.4 * jitter()))) return
+        }
+      }
     }
   }
 
@@ -253,8 +347,9 @@ class Puffs {
       this.pos[i * 3] = p.x[i]!
       this.pos[i * 3 + 1] = p.y[i]!
       this.pos[i * 3 + 2] = p.z[i]!
-      this.puff[i * 2] = p.age[i]! / p.life[i]!
-      this.puff[i * 2 + 1] = p.size[i]!
+      this.puff[i * 3] = p.age[i]! / p.life[i]!
+      this.puff[i * 3 + 1] = p.size[i]!
+      this.puff[i * 3 + 2] = p.kind[i]!
     }
     const geo = pts.geometry
     geo.setDrawRange(0, n)
@@ -263,6 +358,7 @@ class Puffs {
       geo.getAttribute('aPuff').needsUpdate = true
     }
     this.uniforms.uPixels.value = this.api.render.pixelsPerBlock
-    this.uniforms.uOpacity.value.set(this.cfg.breath.opacity, this.cfg.steam.opacity)
+    this.uniforms.uOpacity.value.set(this.cfg.breath.opacity, this.cfg.steam.opacity, this.cfg.smoke.opacity)
+    this.uniforms.uSmoke.value.set(this.cfg.smoke.color)
   }
 }

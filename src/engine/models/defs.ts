@@ -165,6 +165,8 @@ export const ModelDefSchema = z.looseObject({
       }),
     )
     .optional(),
+  /** Chimney tops smoke leaves from (voxels from the min corner, like `lights`). */
+  smoke: z.array(z.tuple([z.number(), z.number(), z.number()])).optional(),
   /** Specular smoothness per palette character (0 = matte felt/wool, 0.5 = leather/wood, 0.9 = rubber/metal/glossy nose). */
   gloss: z.record(z.string(), z.number().min(0).max(1)).optional(),
   /**

@@ -21,6 +21,9 @@ HOUSES = {
     2: ('house:mosswood', 37.4, [17.1, 8.1, 34.4], 1.6, 4.5, '#7d3a34'),
     3: ('house:mossroof', 39.2, [19.6, 7.8, 37.5], 1.8, 5, '#4f7398'),
 }
+# the top of each house's chimney (voxels from its least corner, as the game fits the mesh): smoke leaves from there.
+# Found as the highest narrow column on the roof, in a map of the mesh's heights.
+CHIMNEYS = {1: [18.4, 29.9, 10.4], 2: [5.4, 37.4, 14.6], 3: [6.5, 34.2, 13.5]}
 # the windows light up at dusk this brightly (1 = as a bare lamp): their glass is painted lit already
 WINDOW_LIGHT = 0.6
 
@@ -53,7 +56,8 @@ with open(OUT, 'w') as f:
         palette = json.dumps({'a': 'own', 'b': 'own', 'c': shutters})
         paint = f"paint: {{ pattern: 'a', glow: 'b', light: {WINDOW_LIGHT} }}"
         f.write(f"  {{\n    id: 'house:house_{level}',\n    scale: 0.125,\n    palette: {palette},\n")
-        f.write(f"    mesh: {{ file: '{file}', node: 'house', lod: 'house_lod', size: {size}, {paint} }},\n    lights: {lamp},\n  }},\n")
+        f.write(f"    mesh: {{ file: '{file}', node: 'house', lod: 'house_lod', size: {size}, {paint} }},\n    lights: {lamp},\n")
+        f.write(f"    smoke: {json.dumps([CHIMNEYS[level]])},\n  }},\n")
     for m in models:
         f.write(f"  {{\n    id: '{m['id']}',\n    scale: {m['scale']},\n    palette: {json.dumps(m['palette'])},\n")
         f.write("    layers: [\n")
