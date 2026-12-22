@@ -5,6 +5,7 @@ import { t as tr } from '../i18n/i18n'
 import type { SaveMeta } from '../save/format'
 import logo from '../ui/assets/logo.webp'
 import { Button } from '../ui/components'
+import { waveEdge } from '../ui/waveEdge'
 import { GAME_VERSION } from '../version'
 import { MAX_NAME, cleanName, parseSeed } from './names'
 import { ModsTab } from './ModsTab'
@@ -78,7 +79,7 @@ export function TitleScreen({ game }: { game: Game }) {
         {t.note.value && <div class="cl-pill">{t.note.value}</div>}
       </div>
       {!t.busy.value && view !== 'main' && (
-        <div class="cl-window cl-title-panel" role="dialog">
+        <div class="cl-window cl-title-panel" ref={waveEdge} data-pattern="leaves" role="dialog">
           <div class="cl-window-title">
             <span>{TITLE_KEYS[view] ? tr(TITLE_KEYS[view]) : ''}</span>
             <button class="cl-close" aria-label="Закрыть" onClick={() => (t.view.value = 'main')}>

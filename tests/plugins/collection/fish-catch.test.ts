@@ -45,6 +45,8 @@ function game() {
       if (s.id === 'pendingCatch') resume = s.run
     },
   }
+  // pockets of one cell and no quick bar, as the fake player has: a started session lays none out anew
+  Object.assign(g.api.config as object, { define: (schema: { parse(v: unknown): unknown }) => schema.parse({ hotbarSize: 0, pocketSize: 1 }) })
   g.load(items)
   g.load(collection)
   g.registry('collection:species').register({ id: fish, name: 'Кои', kind: 'fish', place: ['pond'] } as never, 'test')

@@ -326,6 +326,16 @@ export default definePlugin({
       run: () => void api.ui.open('quests:board'),
     })
 
+    // under the pockets, beside the wallet: the Pubbles
+    api.registry('items:pocket-info').register({
+      id: 'quests:points',
+      component: () => (
+        <ui.GlassPill title="Пабблы">
+          <span>{state.value.points.toLocaleString('ru-RU')}</span>
+          <span>💠</span>
+        </ui.GlassPill>
+      ),
+    })
     api.ui.slot(
       'hud.topRight',
       () => (

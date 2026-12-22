@@ -214,6 +214,7 @@ function Studio(props: Props & { start: string }) {
           <ui.Button
             key={x.id}
             tab
+            option
             secondary={branch !== i}
             onClick={() => {
               choose(i)
@@ -232,16 +233,16 @@ function Studio(props: Props & { start: string }) {
         </div>
       </div>
       <div style={row}>
-        <ui.Button secondary={mode !== 'bench'} onClick={() => tab('bench')}>
+        <ui.Button option secondary={mode !== 'bench'} onClick={() => tab('bench')}>
           {t('Верстак')} · {b.recipes.filter((r) => a.works[r]).length}/{b.recipes.length}
         </ui.Button>
-        <ui.Button secondary={mode !== 'orders'} onClick={() => tab('orders')}>
+        <ui.Button option secondary={mode !== 'orders'} onClick={() => tab('orders')}>
           {l('Заказы', 'Orders')} · {b.orders.filter((o) => a.orders.includes(o.recipe)).length}/{b.orders.length}
         </ui.Button>
-        <ui.Button secondary={mode !== 'paint'} onClick={() => tab('paint')}>
+        <ui.Button option secondary={mode !== 'paint'} onClick={() => tab('paint')}>
           {l('Отделка', 'Finish')}
         </ui.Button>
-        <ui.Button secondary={mode !== 'gallery'} onClick={() => tab('gallery')}>
+        <ui.Button option secondary={mode !== 'gallery'} onClick={() => tab('gallery')}>
           {l('Выставки', 'Exhibitions')}
         </ui.Button>
       </div>

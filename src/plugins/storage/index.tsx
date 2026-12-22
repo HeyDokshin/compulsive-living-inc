@@ -2,8 +2,12 @@
  * Chests: a decor piece (`decor:chest`, crafted at the workbench) that keeps things for you. Each chest
  * has its own slots, saved with it. A chest with things in it can't be picked up.
  */
-import { FinishSchema, definePlugin, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
+import { FinishSchema, definePlugin, moveCell, signal, ui, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { isEmpty, putInto, takeFrom, type Slot } from './slots'
+
+/** The two rows of cells in the chest's window, as drags name them. */
+const CHEST = 'chest'
+const POCKETS = 'pockets'
 
 declare module '@sdk' {
   interface Components {
@@ -87,6 +91,7 @@ function Chest({
   const items = api.registry('items')
   const actor = api.entities.player()
   const box = chest.value
+  const cell = ui.useSlotDrag({ onMove: (from, to) => drop(from, to) })
   if (!actor || !box) return null
   const slots = slotsOf(box)
   const pocket = inv.of(actor)?.slots ?? []
@@ -120,7 +125,24 @@ function Chest({
   }
   const fetchAll = () => slots.forEach((s, i) => s && fetch(i, s.count))
 
-  const grid = (list: readonly Slot[], onPick: (i: number, s: NonNullable<Slot>, one: boolean) => void) => (
+  // a thing dragged onto a cell goes exactly there: within the chest, within the pockets, or across
+  function drop(from: { box: string; index: number }, to: { box: string; index: number }) {
+    if (!actor) return
+    const moved =
+      from.box === to.box
+        ? from.box === POCKETS
+          ? inv.move(actor, from.index, to.index)
+          : moveCell(slots, from.index, slots, to.index, stack)
+        : from.box === POCKETS
+          ? inv.exchangeWith(actor, from.index, slots, to.index)
+          : inv.exchangeWith(actor, to.index, slots, from.index, true)
+    if (!moved) return
+    if (to.box === CHEST) api.audio.play('core:drop')
+    else if (from.box === CHEST) api.audio.play('core:pickup')
+    changed()
+  }
+
+  const grid = (box: string, list: readonly Slot[], onPick: (i: number, s: NonNullable<Slot>, one: boolean) => void) => (
     <ui.Grid columns={8}>
       {list.map((s, i) => (
         <ui.ItemSlot
@@ -129,6 +151,7 @@ function Chest({
           finish={s?.finish}
           count={s?.count}
           title={s ? items.get(s.id)?.name : undefined}
+          drag={cell(box, i, !!s)}
           onClick={() => s && onPick(i, s, false)}
           onContextMenu={() => s && onPick(i, s, true)}
         />
@@ -139,11 +162,13 @@ function Chest({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В сундуке</div>
-      {grid(slots, (i, s, one) => fetch(i, one ? 1 : s.count))}
+      {grid(CHEST, slots, (i, s, one) => fetch(i, one ? 1 : s.count))}
       <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>В карманах</div>
-      {grid(pocket, (i, s, one) => store(i, one ? 1 : s.count))}
+      {grid(POCKETS, pocket, (i, s, one) => store(i, one ? 1 : s.count))}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Клик — переложить всё, правый клик — одну штуку.</span>
+        <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+          Перетащите вещь в нужную ячейку. Клик — переложить всё, правый клик — одну штуку.
+        </span>
         <span style={{ display: 'flex', gap: '8px' }}>
           {isEmpty(slots) ? (
             <ui.Button secondary onClick={() => api.services.get('decor:pieces').take(actor, box) && api.ui.close()}>

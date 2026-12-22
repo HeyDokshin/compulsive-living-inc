@@ -502,7 +502,7 @@ export default definePlugin({
     api.ui.window({
       id: 'lighthouse:atlas',
       title: t('lh.atlas'),
-      pattern: 'leaves',
+      pattern: 'fish',
       component: () => (
         <Atlas
           api={api}

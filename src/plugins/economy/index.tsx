@@ -142,6 +142,16 @@ export default definePlugin({
       ),
       { order: 20 },
     )
+    // under the pockets: what is in the wallet
+    api.registry('items:pocket-info').register({
+      id: 'economy:wallet',
+      component: () => (
+        <ui.GlassPill title="Свистульки">
+          <span>{formatBells(bells.value)}</span>
+          <span>🪙</span>
+        </ui.GlassPill>
+      ),
+    })
     api
       .findRegistry('daily:sections')
       ?.register({ id: 'economy:wallet', order: 50, line: () => ({ icon: '🪙', text: `В кошельке ${formatBells(bells.value)} свистулек.` }) })
