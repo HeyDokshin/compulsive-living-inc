@@ -9,7 +9,9 @@ import { SAVE_FORMAT, type SaveData, type SaveMeta } from '../../../src/engine/s
 import { migrateSave } from '../../../src/engine/save/migrations'
 import { SaveService } from '../../../src/engine/save/SaveService'
 import { checkMigrations, migrateData } from '../../../src/engine/save/versions'
+import { BACKUP_SLOT, extraIslands, ISLAND_SLOT, keepBackup } from '../../../src/engine/session/oneIsland'
 import { unreadNotice } from '../../../src/engine/session/SessionManager'
+import { MemoryStorage } from '../../../src/engine/save/storage'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 
 const meta = { slot: 's', name: 'n', createdAt: 0, savedAt: 0, playTime: 0, seed: 1, gameVersion: 't' } as SaveMeta
@@ -109,6 +111,54 @@ describe('what a plugin could not read stays in the save', () => {
     expect(text.match(/bees/g)).toHaveLength(1)
     expect(text).toContain('3')
     expect(unreadNotice([], 2)).not.toContain('данные')
+    // only what a plugin could not read is held back from saving
+    expect(text).toContain('не сохраняется')
+    expect(unreadNotice([], 2)).not.toContain('не сохраняется')
+  })
+})
+
+describe('the island as it was read is kept beside it', () => {
+  it('one copy, listed with the other islands, and the island itself is not touched', async () => {
+    const storage = new MemoryStorage()
+    const island = {
+      format: SAVE_FORMAT,
+      meta: { ...meta, slot: ISLAND_SLOT, name: 'Дом' },
+      world: {},
+      entities: [],
+      components: {},
+      plugins: { bees: { version: 2, data: 'x' } },
+    } as unknown as SaveData
+    await storage.write(island)
+    await keepBackup(storage, island)
+    await keepBackup(storage, { ...island, plugins: { bees: { version: 3, data: 'y' } } })
+    const others = await extraIslands(storage)
+    expect(others.map((m) => [m.slot, m.name])).toEqual([[BACKUP_SLOT, 'Дом (копия до загрузки)']])
+    expect((await storage.read(BACKUP_SLOT))!.plugins.bees).toEqual({ version: 3, data: 'y' })
+    expect((await storage.read(ISLAND_SLOT))!.meta.name).toBe('Дом')
+  })
+})
+
+describe('a component that was renamed', () => {
+  it('comes back under its new name, with the version it was written in', () => {
+    const ents = entities()
+    ents.define('bees:hive', 'bees', z.object({ jars: z.number() }), {
+      was: ['beehive'],
+      version: 2,
+      migrations: { 1: (d) => ({ jars: (d as { n: number }).n }) },
+    })
+    expect(
+      restoreEntities([{ components: { uid: 1, beehive: { n: 4 } } }, { components: { uid: 2, 'bees:hive': { jars: 1 } } }], ents, { 'bees:hive': 2 }),
+    ).toEqual([])
+    expect([...ents.world.entities].map((e) => (e as unknown as Record<string, unknown>)['bees:hive'])).toEqual([{ jars: 4 }, { jars: 1 }])
+    expect((ents.world.entities[0] as unknown as Record<string, unknown>).beehive).toBeUndefined()
+  })
+
+  it('an old name somebody else has now stays theirs', () => {
+    const ents = entities()
+    ents.define('beehive', 'wasps', z.object({ n: z.number() }))
+    ents.define('bees:hive', 'bees', z.object({ jars: z.number() }), { was: ['beehive'] })
+    expect(restoreEntities([{ components: { uid: 1, beehive: { n: 4 } } }], ents)).toEqual([])
+    expect((ents.world.entities[0] as unknown as Record<string, unknown>).beehive).toEqual({ n: 4 })
   })
 })
 

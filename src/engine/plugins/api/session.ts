@@ -68,7 +68,7 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       },
       shift: (ms) => game.time.shift(ms),
       setDate: (y, m, d) => game.time.setDate(y, m, d),
-      claim: (key) => game.time.claim(key),
+      claim: (key) => game.time.claim(ctx.mine('Claim', key)),
       claimed: (key) => game.time.claimed(key),
     },
     session: {

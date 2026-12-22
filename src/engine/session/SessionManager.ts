@@ -6,7 +6,7 @@ import { decodeWorld, restoreEntities, saveFromJson, saveToJson } from '../save/
 import type { SaveData, SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
-import { ISLAND_SLOT, extraIslands, settleIsland, swapIsland } from './oneIsland'
+import { ISLAND_SLOT, extraIslands, keepBackup, settleIsland, swapIsland } from './oneIsland'
 
 const log = createLogger('session')
 
@@ -66,7 +66,8 @@ export function unreadNotice(failed: readonly LoadFailure[], lost: number): stri
   const parts: string[] = []
   if (failed.length) parts.push(`не прочитались данные: ${[...new Set(failed.map((f) => f.owner))].join(', ')}`)
   if (lost) parts.push(`не восстановилось предметов и жителей: ${lost}`)
-  return `Часть сохранения не загрузилась (${parts.join('; ')}). В файле она осталась как была — обновите игру или моды и загрузите остров снова.`
+  const held = failed.length ? ' Пока это не исправлено, новое в этих частях игры не сохраняется.' : ''
+  return `Часть сохранения не загрузилась (${parts.join('; ')}). В файле она осталась как была, копия острова лежит рядом — обновите игру или моды и загрузите остров снова.${held}`
 }
 
 export class SessionManager {
@@ -197,7 +198,10 @@ export class SessionManager {
       g.events.emit('session:started', { loaded: !!save, slot: this.session.slot })
       void g.renderer.warmUp().catch((e) => log.warn('shader warm-up:', e))
       g.time.flushCatchUp() // days that passed while away (plugins are listening now)
-      if (unread.failed.length || unread.lost) g.ui.notify(unreadNotice(unread.failed, unread.lost))
+      if (save && (unread.failed.length || unread.lost)) {
+        g.ui.notify(unreadNotice(unread.failed, unread.lost))
+        await keepBackup(this.storage, save).catch((e) => log.warn('the copy of the island as it was read could not be kept:', e))
+      }
       log.info(save ? `loaded "${save.meta.name}" (${save.meta.slot})` : `new island, seed ${g.worldConfig.seed}`)
     } finally {
       this.switching = false

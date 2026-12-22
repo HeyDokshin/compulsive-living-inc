@@ -6,8 +6,11 @@
 import { definePlugin, z } from '@sdk'
 
 declare module '@sdk' {
-  interface GameEvents {
-    'snow:roof': null | { x: number; z: number; w: number; d: number }
+  interface Services {
+    'snow:cover': {
+      /** A roof over these cells of the island (or none): no snow lies under it. */
+      roof(area: null | { x: number; z: number; w: number; d: number }): void
+    }
   }
 }
 
@@ -91,9 +94,11 @@ export default definePlugin({
     const clear = (x: number, z: number) => {
       if (x >= 0 && z >= 0 && x < api.world.sizeX && z < api.world.sizeZ) gone[x + z * api.world.sizeX] = BARE
     }
-    api.events.on('snow:roof', (area) => {
-      roof = area
-      refresh()
+    api.services.provide('snow:cover', {
+      roof: (area) => {
+        roof = area
+        refresh()
+      },
     })
     /** The ground drops away beside the cell (whose ground is at `y`). */
     const brink = (x: number, z: number, y: number) => {

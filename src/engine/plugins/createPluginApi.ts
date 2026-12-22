@@ -1,7 +1,7 @@
 import type { Game, GamePlugin } from '../Game'
 import { DisposableStack } from '../util/disposables'
 import { createLogger } from '../util/log'
-import type { ApiContext } from './api/context'
+import { ownName, type ApiContext } from './api/context'
 import { createContentApi } from './api/content'
 import { createCoreApi } from './api/core'
 import { createInputApi } from './api/input'
@@ -25,6 +25,8 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     owner,
     track: (fn) => (stack.add(fn), fn),
     ns: (name) => (name.includes(':') ? name : `${owner}:${name}`),
+    mine: (what, name) => ownName(owner, what, name),
+    builtIn: game.builtIn.has(owner),
   }
 
   const api: PluginApi = {

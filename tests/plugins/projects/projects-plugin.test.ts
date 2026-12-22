@@ -644,9 +644,7 @@ describe('walk-in greenhouse', () => {
   const id = 'projects:greenhouse'
   it('upgrades the miniature once without covering the doorway or duplicating beds on reload', () => {
     const roofs: unknown[] = []
-    i.events.on('snow:roof', (area) => {
-      roofs.push(area)
-    })
+    i.services['snow:cover'] = { roof: (area: unknown) => void roofs.push(area) }
     const sign = i.props('sign', id)[0]!
     sign.model!.ref = id
     const old = i.state(id)

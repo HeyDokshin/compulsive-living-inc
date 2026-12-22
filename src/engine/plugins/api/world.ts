@@ -223,7 +223,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
     },
     interiors: {
       define: (id, look) => {
-        game.transit.rooms.set(id, {
+        game.transit.rooms.set(ctx.mine('Room', id), {
           name: look.name,
           icon: look.icon,
           ...(look.echo !== undefined ? { echo: look.echo } : {}),

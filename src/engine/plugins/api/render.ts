@@ -337,7 +337,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         puddleAt: (x, z) => game.renderer.puddleAt(x, z),
         layer: (id, layer) =>
           game.renderer.cover.setLayer(
-            id,
+            ctx.mine('Ground layer', id),
             layer && {
               map: layer.map,
               paint: layer.paint && { block: layer.paint.block, color: layer.paint.color, on: game.blocks.resolve(layer.paint.on).map((b) => b.id) },

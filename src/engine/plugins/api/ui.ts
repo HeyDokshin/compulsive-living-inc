@@ -59,7 +59,7 @@ export function createUiApi(ctx: ApiContext): UiApi {
   return {
     ui: {
       slot: (slot, component, opts) => void track(game.ui.slot(slot, component, owner, opts?.order)),
-      window: (w) => void track(game.ui.window(w, owner)),
+      window: (w) => void track(game.ui.window({ ...w, id: ctx.mine('Window', w.id) }, owner)),
       open: (id) => game.ui.open(id),
       close: () => game.ui.close(),
       toggle: (id) => game.ui.toggle(id),

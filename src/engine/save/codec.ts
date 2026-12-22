@@ -108,13 +108,22 @@ export function componentVersions(entities: Entities): Record<string, number> {
 export function restoreEntities(saved: SavedEntity[], entities: Entities, versions: Record<string, number> = {}): SavedEntity[] {
   const failed: SavedEntity[] = []
   const defs = new Map(entities.componentDefs().map((d) => [d.name, d]))
+  // (a component that was renamed: its old name, unless somebody else has it now)
+  const renamed = new Map<string, string>()
+  for (const d of defs.values()) for (const old of d.was ?? []) if (!defs.has(old)) renamed.set(old, d.name)
   for (const s of saved) {
     try {
-      const components = structuredClone(s.components)
+      const components: Record<string, unknown> = {}
+      const written: Record<string, number> = {}
+      for (const [old, value] of Object.entries(structuredClone(s.components))) {
+        const name = renamed.get(old) ?? old
+        components[name] = value
+        written[name] = s.versions?.[old] ?? versions[old] ?? 1
+      }
       for (const name of Object.keys(components)) {
         const def = defs.get(name)
         if (!def) continue
-        const from = s.versions?.[name] ?? versions[name] ?? 1
+        const from = written[name]!
         if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations)
       }
       entities.spawn(components as Entity)

@@ -151,7 +151,7 @@ export class Game {
   readonly devConsole: DevConsole
 
   /** Ids mods can't take. */
-  private builtIn = new Set<string>(['engine', 'world', 'core', 'mods'])
+  readonly builtIn = new Set<string>(['engine', 'world', 'core', 'mods'])
   /** What `@sdk` is for mods (handed over at boot: the SDK sits above the engine). */
   private sdk: Record<string, unknown> = {}
   private files: Pick<BootOptions, 'contentFiles' | 'configFiles' | 'assetFiles'> = { contentFiles: {}, configFiles: {}, assetFiles: {} }

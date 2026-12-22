@@ -173,7 +173,8 @@ export function setupGreenhouse(api: PluginApi) {
   }
   const shelter = () => {
     const at = anchor()
-    if (!api.interiors.current) api.events.emit('snow:roof', at ? { x: Math.floor(at.x) - 3, z: Math.floor(at.z), ...HOUSE_SIZE } : null)
+    if (!api.interiors.current && api.services.has('snow:cover'))
+      api.services.get('snow:cover').roof(at ? { x: Math.floor(at.x) - 3, z: Math.floor(at.z), ...HOUSE_SIZE } : null)
   }
   let opacity = 1
   let view: ReturnType<typeof makeHouse> | undefined

@@ -11,6 +11,7 @@ export interface CoreApi {
   events: {
     on<K extends keyof GameEvents>(name: K, fn: (payload: GameEvents[K]) => void): Dispose
     once<K extends keyof GameEvents>(name: K, fn: (payload: GameEvents[K]) => void): Dispose
+    /** Tell everyone listening. A plugin emits its own events only (`owner:…`). */
     emit<K extends keyof GameEvents>(name: K, payload: GameEvents[K]): void
   }
 
@@ -33,11 +34,13 @@ export interface CoreApi {
      * Declare a component: its schema validates spawns and drives saves/inspector. A component is saved with its
      * entity unless `persistent: false`. When its saved shape changes, raise `version` and add the step from the
      * version before to `migrations` (`{ 1: (old) => new }`): entities of older saves go through every step in turn.
+     * A mod names its components `modid:name`. `was` lists the names it had before: saved entities that have it
+     * under one of them get it under the new one.
      */
     define(
       name: keyof Components & string,
       schema?: ZodType,
-      opts?: { persistent?: boolean; version?: number; migrations?: Record<number, (data: unknown) => unknown> },
+      opts?: { persistent?: boolean; version?: number; migrations?: Record<number, (data: unknown) => unknown>; was?: readonly string[] },
     ): void
   }
 
@@ -66,12 +69,12 @@ export interface CoreApi {
 }
 
 export function createCoreApi(ctx: ApiContext): CoreApi {
-  const { game, owner, track, ns } = ctx
+  const { game, owner, track, ns, mine } = ctx
   return {
     events: {
       on: (n, fn) => track(game.events.on(n, fn)),
       once: (n, fn) => track(game.events.once(n, fn)),
-      emit: (n, p) => game.events.emit(n, p),
+      emit: (n, p) => game.events.emit(mine('Event', n) as typeof n, p),
     },
     hooks: {
       tap: (n, fn, o) => track(game.hooks.tap(n, fn, o)),
@@ -81,7 +84,8 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       add: (s) => track(game.scheduler.add({ ...s, id: ns(s.id) }, owner)),
     },
     components: {
-      define: (name, schema, o) => void track(game.entities.define(name, owner, schema, o)),
+      // (the game's own components keep their short names; a mod's are its own by name, so two mods never meet in one)
+      define: (name, schema, o) => void track(game.entities.define(ctx.builtIn ? name : mine('Component', name), owner, schema, o)),
     },
     entities: {
       world: game.entities.world,
@@ -96,7 +100,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       register: (cmd) => game.commands.register({ ...cmd, id: cmd.id ?? `${owner}:${cmd.name}` }, owner),
     },
     services: {
-      provide: (name, impl) => void track(game.services.provide(name, impl, owner)),
+      provide: (name, impl) => void track(game.services.provide(mine('Service', name) as typeof name, impl, owner)),
       get: (name) => game.services.get(name),
       has: (name) => game.services.has(name),
     },
