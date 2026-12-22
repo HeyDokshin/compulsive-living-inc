@@ -6,6 +6,7 @@ import type { Scheduler } from './loop/Scheduler'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
+import { liftedFloor } from './render/FootGround'
 import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
@@ -105,6 +106,7 @@ export class Game extends GameCore {
     this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
+    this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
     this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)

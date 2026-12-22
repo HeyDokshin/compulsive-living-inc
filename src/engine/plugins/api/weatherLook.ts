@@ -18,6 +18,8 @@ export interface WeatherLook {
   cloudCover?: number
   overcast?: number
   mist?: number
+  pools?: number
+  seaGlow?: number
   lawn?: string
 }
 
@@ -59,10 +61,19 @@ export function createWeatherLook(game: Game, track: (undo: () => void) => unkno
       wetShade: u.uWetShade,
       rain: u.uRain,
       frost: r.uniforms.style.uFrost,
+      seaGlow: r.uniforms.water.uSeaGlow,
       clouds: field('clouds'),
       cloudCover: field('cloudCover'),
       overcast: field('overcast'),
       mist: field('mist'),
+      pools: {
+        get value() {
+          return r.mistPools.amount
+        },
+        set value(v: number) {
+          r.mistPools.amount = v
+        },
+      },
     })
   }
   const undo = new Map<string, () => void>()
@@ -108,6 +119,10 @@ export function createWeatherLook(game: Game, track: (undo: () => void) => unkno
         keep('daylight', () => void (game.daylight = was))
       }
       game.daylight = hours && { sunrise: hours.sunrise, sunset: hours.sunset }
+    },
+    mistPools(map: { sizeX: number; sizeZ: number; data: Uint8Array } | null): void {
+      if (!undo.has('mistPools')) keep('mistPools', () => game.renderer.mistPools.set(null))
+      game.renderer.mistPools.set(map)
     },
     wind(strength: number): void {
       const slot = game.renderer.uniforms.style.uWind

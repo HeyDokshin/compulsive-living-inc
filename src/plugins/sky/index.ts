@@ -5,6 +5,7 @@
  */
 import { definePlugin, registerStrings, t, z, type PluginApi, type RegistryEntry } from '@sdk'
 import { darkness, goldenAt, nightOf, pickGlow, roll, showerOn, type Shower } from './events'
+import { moonlight, seaGlowTonight } from './moon'
 
 type Three = PluginApi['render']['three']
 type ShowerDef = RegistryEntry & Shower
@@ -70,11 +71,29 @@ const Config = z.object({
   /** How dark the shadows of passing clouds are (0 = none), and seconds for them to gather. */
   cloudShadow: z.number().min(0).max(1).default(0.6).meta({ label: 'cloud shadow', step: 0.02 }),
   cloudEase: z.number().min(0.1).max(60).default(8).meta({ label: 'clouds gather (s)', step: 0.5 }),
+  /** Moonlight: the night's light at a new moon and at a full one (× its own), and the share of that the light from
+   * all round takes (see moon.ts). */
+  moon: z
+    .object({
+      dark: z.number().min(0.2).max(1).default(0.6).meta({ label: 'new moon light', step: 0.05 }),
+      bright: z.number().min(1).max(2).default(1.25).meta({ label: 'full moon light', step: 0.05 }),
+      ambient: z.number().min(0).max(1).default(0.4).meta({ label: 'moon on ambient', step: 0.05 }),
+    })
+    .prefault({}),
+  /** The sea glowing in its surf: the share of nights it does, and how brightly (see moon.ts). */
+  seaGlow: z
+    .object({
+      nights: z.number().min(0).max(1).default(0.1).meta({ label: 'glowing nights', step: 0.01 }),
+      bright: z.number().min(0).max(2).default(1).meta({ label: 'glow', step: 0.05 }),
+    })
+    .prefault({}),
 })
 type Config = z.infer<typeof Config>
 
 /** The weather's sun from which the night is clear enough for stars. */
 const CLEAR = 0.6
+/** (which nights the sea glows: a roll of its own) */
+const GLOW_SALT = 7
 
 export default definePlugin({
   id: 'sky',
@@ -95,6 +114,8 @@ export default definePlugin({
     }
     const evening = new Date()
     let forced = false
+    /** (the sea glows tonight whatever the night: `sky glow`) */
+    let glowing = false
     let rate = 0
     let clear = 1
     let check = 0
@@ -106,11 +127,12 @@ export default definePlugin({
       if (w && (w.precipitation !== 'none' || w.light.sun < CLEAR)) return 'clouds'
       return rate > 0 ? 'shower' : 'clear'
     })
-    const cover = { clouds: 0, cloudCover: 0 }
+    const cover = { clouds: 0, cloudCover: 0, seaGlow: 0 }
 
     const sun = new api.render.three.Color()
     const sky = new api.render.three.Color()
     let glowKey = ''
+    const moonLit = { sun: 1, ambient: 1 }
     api.hooks.tap('light:adjust', (st) => {
       if (!api.interiors.outdoors) return st
       const h = api.time.sunHour
@@ -129,6 +151,10 @@ export default definePlugin({
         st.sky.lerp(sky, k * 0.35)
       }
       st.ambient *= 1 + meteors.flash * cfg.flash
+      // the moon: brighter nights at full moon, dimmer at new, the shapes of things always readable
+      const moon = moonlight(h, api.time.moon, cfg.moon, moonLit)
+      st.sunIntensity *= moon.sun
+      st.ambient *= moon.ambient
       return st
     })
 
@@ -148,6 +174,7 @@ export default definePlugin({
           daylight = 1 - dark
           const seen = !w || (w.precipitation === 'none' && w.light.sun >= CLEAR)
           rate = forced ? 30 : out && seen ? rateOf(night, evening) * dark : 0
+          cover.seaGlow = out ? seaGlowTonight(glowing ? 0 : roll(api.world.seed, night, GLOW_SALT), dark, api.time.moon, cfg.seaGlow) : 0
         }
         clear += ((w ? Math.min(1, w.light.sun) : 1) - clear) * Math.min(1, dt)
         const want = out ? (w?.clouds ?? 0) * cfg.cloudShadow * daylight : 0
@@ -173,11 +200,13 @@ export default definePlugin({
     })
     api.commands.register({
       name: 'sky',
-      description: 'Небо: sky (что ночью) · sky stars (звездопад сейчас) · sky auto',
-      usage: '[stars | auto]',
+      description: 'Небо: sky (что ночью) · sky stars (звездопад сейчас) · sky glow (море светится) · sky auto',
+      usage: '[stars | glow | auto]',
       run: ([a]) => {
         if (a) forced = a === 'stars'
+        if (a) glowing = a === 'glow'
         check = 0
+        if (glowing) return 'море светится'
         return forced ? 'звездопад включён' : `сегодня ночью звёзд в минуту: ${rateOf(api.time.dayIndex, new Date(api.time.now().ms))}`
       },
     })

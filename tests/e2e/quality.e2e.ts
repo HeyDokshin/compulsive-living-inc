@@ -9,6 +9,8 @@ import { frame, gameUrl, NOISE, run, settled, skipLesson, type FrameCost, type G
 
 declare const game: G
 test.setTimeout(900_000)
+/** A change of place takes many frames, and on Ultra each draws the scene twice: in software GL that is minutes. */
+const SETTLE = 400_000
 
 /**
  * About 1.5 × what a frame cost when set (0.33, Chromium, 1100 × 700, default zoom): Low — island
@@ -27,8 +29,11 @@ test.setTimeout(900_000)
  * and 44 / 17k. Medium — island 93 / 568k and 144 / 713k; house 3 / 32k and 44 / 67k. Ultra — island
  * 93 / 716k and 147 / 1.02M; house 21 / 222k (the lamp's six faces) and 44 / 67k. The full-screen passes
  * are 26 calls wherever effects are on, the glass 2.
- * 0.82 (the grass on Ultra stands 2.5 times thicker, `render.vegetation.grass`): in July the island is 285 calls /
- * 2.75M triangles, the scene 158 / 1.93M (in December, under the snow, 263 / 1.74M and 147 / 1.04M).
+ * 0.82 (the water refracts what is under it, Ultra only: the scene is drawn once more without the water, and
+ * that draw counts as the scene's): Ultra — island 372 calls / 2.64M triangles, the scene 257 / 1.93M.
+ * 0.82 (the grass on Ultra stands 2.5 times thicker, `render.vegetation.grass`): with the refraction, in December
+ * under the snow — island 378 / 2.77M, the scene 260 / 2.06M, inside the budget above. In July the grass is not
+ * under snow: one draw of the scene is 158 / 1.93M, and the refraction draws it twice.
  * Raise on purpose, with a reason.
  */
 const pass = (calls: number, triangles: number) => ({ calls, triangles })
@@ -42,7 +47,7 @@ const BUDGETS = {
     room: { calls: 110, triangles: 140_000, shadows: pass(8, 48_000), scene: pass(66, 100_000) },
   },
   ultra: {
-    island: { calls: 340, triangles: 3_300_000, shadows: pass(140, 1_070_000), scene: pass(220, 2_300_000) },
+    island: { calls: 430, triangles: 3_100_000, shadows: pass(140, 1_070_000), scene: pass(310, 2_300_000) },
     room: { calls: 170, triangles: 320_000, shadows: pass(32, 330_000), scene: pass(66, 100_000) },
   },
 } as const
@@ -76,7 +81,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     await page.evaluate(() => game.title.create({ name: 'Проверка', player: 'Тест', seed: 7, intro: false }))
     // neighbours stay at home: where they wander would make the cost a matter of luck
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
-    await settled(page, null)
+    await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
     await skipLesson(page)
 
@@ -85,7 +90,7 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     within(island, budget.island, `${level} island`)
 
     await run(page, 'house in')
-    await settled(page, 'house:home')
+    await settled(page, 'house:home', SETTLE)
     const room = await frame(page, `${browserName} ${level} house`)
     info.annotations.push({ type: `${level} house frame`, description: JSON.stringify(room) })
     within(room, budget.room, `${level} house`)

@@ -34,6 +34,9 @@ export const renderConfig = z
     water: z
       .object({
         sceneReflections: z.boolean().default(false),
+        sceneRefraction: z.boolean().default(false),
+        localWaves: z.boolean().default(false),
+        refractionStrength: z.number().min(0).max(1.5).default(0.85).meta({ label: 'water refraction', step: 0.05 }),
         shallow: z.string().default('#48dfd6').meta({ color: true }),
         deep: z.string().default('#165f8c').meta({ color: true }),
         /** Depth (blocks) at which it has turned from the shallows' colour to the deep one. */
@@ -177,6 +180,8 @@ export const renderConfig = z
         style: z.enum(['auto', 'blocks']).default('auto'),
         /** Outer edge shading on block models, in voxel units. Zero keeps flat normals. */
         microBevel: z.number().min(0).max(0.25).default(0).meta({ step: 0.01 }),
+        /** Directional wood, stone relief and wear on marked block models. */
+        surfaceDetail: z.boolean().default(false),
         /** Bevel on the edges of boxes (voxels). */
         bevel: z.number().min(0).max(2).default(0.45).meta({ step: 0.05 }),
         /** More boxes than this and a small thing keeps plain voxel faces instead (a bevel on every voxel is too much). */
@@ -210,6 +215,8 @@ export const renderConfig = z
         density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
         /** The grass alone, over that: how many times thicker its tufts and the blades of its turf stand. */
         grass: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
+        trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })
       .prefault({}),
     /**

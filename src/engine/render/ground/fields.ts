@@ -31,6 +31,8 @@ export const createFieldsUniforms = () => ({
   uFieldsDry: { value: [0, 0, 0, 0] as Vec4 },
   /** …whether plants do not root on it, */
   uFieldsBare: { value: [0, 0, 0, 0] as Vec4 },
+  /** …whether fallen leaves gather on it, */
+  uFieldsLitter: { value: [0, 0, 0, 0] as Vec4 },
   /** …and whether it is the one drawn as a block (see `uWearSlot`, `uWearColor`, `uWearMask`). */
   uFieldsPaint: { value: [0, 0, 0, 0] as Vec4 },
 })
@@ -44,6 +46,7 @@ uniform vec4 uFieldsThin;
 uniform vec4 uFieldsClear;
 uniform vec4 uFieldsDry;
 uniform vec4 uFieldsBare;
+uniform vec4 uFieldsLitter;
 uniform vec4 uFieldsPaint;
 /** The layers at a point, 0…1 each (none off the island: an islet far off it has no layers). */
 vec4 groundFields(vec2 xz) {

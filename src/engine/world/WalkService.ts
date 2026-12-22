@@ -75,6 +75,12 @@ export class WalkService implements WalkGround {
     return y === NO_GROUND ? this.world.surfaceY(x, z) : y
   }
 
+  /** Surface near the animated foot, including the rounded edge the body walk already uses. */
+  footFloor(x: number, z: number, base: number, reach: number): number | undefined {
+    const y = this.simple.floorAt(x, z)
+    return y !== NO_GROUND && Math.abs(y - base) <= reach ? y : undefined
+  }
+
   /** The way from a cell (left out) to the first that will do; null — none. */
   path(from: Cell, spec: PathSpec): Cell[] | null {
     const { to, goal, avoid } = spec

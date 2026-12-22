@@ -32,3 +32,30 @@ export function heldPlace(
     reach: (top - grip[1]) * scale,
   }
 }
+
+/** The tip in the holder's axes, before the holder rotates around the grip. */
+export function heldTip(
+  place: HeldPlace,
+  scale: number,
+  pivot: readonly [number, number, number],
+  tip?: readonly [number, number, number],
+): [number, number, number] {
+  if (!tip) return [0, place.reach, 0]
+  return [
+    place.x + (tip[0] - pivot[0] * place.size) * scale,
+    place.y + (tip[1] - pivot[1] * place.size) * scale,
+    place.z + (tip[2] - pivot[2] * place.size) * scale,
+  ]
+}
+
+/** Relative wrist pitch in radians/s becomes an angular lag. Cap changes from dropped frames. */
+export function wristLag(pitchSpeed: number, seconds: number, previous: number, dt: number): number {
+  const target = Math.max(-0.26, Math.min(0.26, -pitchSpeed * seconds))
+  return previous + (target - previous) * -Math.expm1(-dt / 0.05)
+}
+
+/** A quick kick followed by a small, damped return. Age starts at the authored action hit. */
+export function toolRecoil(age: number, strength: number): number {
+  if (age <= 0 || age >= 0.45) return 0
+  return strength * -Math.expm1(-age / 0.011) * Math.exp(-age / 0.087) * Math.cos(age * 30)
+}

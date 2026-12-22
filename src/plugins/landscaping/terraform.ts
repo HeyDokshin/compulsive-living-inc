@@ -40,7 +40,7 @@ export interface Spot {
   hole: boolean
   /** There is ground all around it, as high as its own. */
   level: boolean
-  /** The level of the highest hole, and of the highest water, right next to it (top solid + 1; 0: none). */
+  /** The level of the highest hole right beside it, and of the highest water round it, corners too (top solid + 1; 0: none). */
   holeBy: number
   waterBy: number
 }

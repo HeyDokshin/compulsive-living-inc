@@ -35,8 +35,8 @@ export const run = (page: Page, line: string) => page.evaluate((l) => game.devCo
 export const WAIT = 150_000
 
 /** Wait until the veil is down and the place is meshed. */
-export async function settled(page: Page, place: string | null): Promise<void> {
-  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout: WAIT })
+export async function settled(page: Page, place: string | null, timeout = WAIT): Promise<void> {
+  await page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace && game.renderer.chunks.pending === 0, place, { timeout })
   await page.waitForTimeout(800)
   await page.evaluate(() => game.ui.close())
 }

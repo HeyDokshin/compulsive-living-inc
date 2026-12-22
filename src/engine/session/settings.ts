@@ -69,6 +69,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.wetSpecularAA': 1,
     'render.lamps.occlusion': 0.9,
     'render.models.microBevel': 0.14,
+    'render.models.surfaceDetail': true,
     'render.maxPixelRatio': 2,
     'render.maxPixels': 4,
     'render.shadows': true,
@@ -87,6 +88,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'High',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': true,
+    'render.water.localWaves': true,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -110,6 +113,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.wetSpecularAA': 0,
     'render.lamps.occlusion': 0,
     'render.models.microBevel': 0,
+    'render.models.surfaceDetail': true,
     'render.maxPixelRatio': 2,
     'render.maxPixels': 3,
     'render.shadows': true,
@@ -128,6 +132,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Medium',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': false,
+    'render.water.localWaves': false,
     'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
@@ -152,6 +158,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.wetSpecularAA': 0,
     'render.lamps.occlusion': 0,
     'render.models.microBevel': 0,
+    'render.models.surfaceDetail': false,
     'render.maxPixelRatio': 1.5,
     'render.maxPixels': 2.5,
     'render.shadows': true,
@@ -170,6 +177,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Performance',
     'fx.bloom.enabled': true,
     'fx.haze.enabled': true,
+    'render.water.sceneRefraction': false,
+    'render.water.localWaves': false,
     'fx.haze.volume': false,
     'render.water.reflections': true,
     'render.weatherDetail': 1,
@@ -194,6 +203,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.wetSpecularAA': 0,
     'render.lamps.occlusion': 0,
     'render.models.microBevel': 0,
+    'render.models.surfaceDetail': false,
     'render.maxPixelRatio': 1,
     'render.maxPixels': 1.5,
     'render.shadows': true,
@@ -212,6 +222,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.ao.quality': 'Performance',
     'fx.bloom.enabled': false,
     'fx.haze.enabled': false,
+    'render.water.sceneRefraction': false,
+    'render.water.localWaves': false,
     'fx.haze.volume': false,
     'render.water.reflections': false,
     'render.weatherDetail': 0,
@@ -368,7 +380,9 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   const clouds = query.get('clouds')
   values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
-  values['render.vegetation.foliageLight'] = living && query.get('leaves') !== '0' ? 1 : 0
+  values['render.water.sceneRefraction'] = level === 'ultra' && query.get('water') !== '0' && query.get('refraction') !== '0'
+  values['render.water.localWaves'] = level === 'ultra' && query.get('water') !== '0' && query.get('waves') !== '0'
+  values['render.vegetation.foliageLight'] = level === 'ultra' && query.get('leaves') !== '0' ? (living ? 1 : 0.78) : 0
   // Reset the governor when switching away from the experimental Ultra profile.
   if (query.get('living') === '1') values['fx.dynamic.targetFps'] = living ? 60 : 55
   if (living) {

@@ -18,6 +18,7 @@ import {
   type Shape,
 } from './shapes'
 
+import { TraceField } from './trace'
 import { nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
 
 /** Few and simple: clover, reeds, grass gone to seed. */
@@ -71,7 +72,12 @@ export class MeadowView {
     uGrow: { value: 1 },
     uRise: { value: 1 },
     uPush: { value: new Float32Array(PUSHERS * 4) },
+    uTrace: { value: null as Texture | null },
+    uTraceAt: { value: null as Vec3 | null },
   }
+  /** Where walkers pressed the grass down, and the picture of it the shader reads. */
+  private trace: TraceField
+  private traceMap: InstanceType<THREE['DataTexture']>
   private seasonNow: Season
   private walkers
   private focus: Vec3
@@ -96,6 +102,9 @@ export class MeadowView {
     this.seasonNow = api.time.season
     this.walkers = api.entities.query('biped', 'transform')
     this.focus = new this.T.Vector3()
+    this.trace = new TraceField(cfg.trace.cells, cfg.trace.cell)
+    this.traceMap = this.traceTexture()
+    this.shared.uTraceAt.value = new this.T.Vector3(0, 0, this.trace.size)
     for (let k = 0; k < KINDS; k++) {
       const look: KindLook = {
         root: new this.T.Color(),
@@ -130,7 +139,37 @@ export class MeadowView {
       this.clearPacks()
       this.weedGeo?.dispose()
       this.weedMat.dispose()
+      this.traceMap.dispose()
     })
+  }
+
+  private traceTexture() {
+    const T = this.T
+    const n = this.trace.cells
+    const map = new T.DataTexture(this.trace.data, n, n, T.RGBAFormat, T.UnsignedByteType)
+    map.magFilter = map.minFilter = T.LinearFilter
+    map.wrapS = map.wrapT = T.ClampToEdgeWrapping
+    map.generateMipmaps = false
+    map.needsUpdate = true
+    this.shared.uTrace.value = map
+    return map
+  }
+
+  /** Walkers press the grass where they are; what they pressed stands back up. */
+  private walkTrace(dt: number): void {
+    const c = this.cfg.trace
+    if (c.cells !== this.trace.cells || c.cell !== this.trace.cell) {
+      // the panel changed the square's size: start it again
+      this.traceMap.dispose()
+      this.trace = new TraceField(c.cells, c.cell)
+      this.traceMap = this.traceTexture()
+    }
+    const t = this.trace
+    t.follow(this.focus.x, this.focus.z)
+    t.decay(dt, c.recover)
+    for (const e of this.walkers) t.stamp(e.transform.x, e.transform.z, this.cfg.pushRadius, c.depth)
+    if (t.pack()) this.traceMap.needsUpdate = true
+    this.shared.uTraceAt.value!.set(t.originX, t.originZ, t.size)
   }
 
   private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false, turf = false): Material {
@@ -521,6 +560,7 @@ export class MeadowView {
     this.focus.copy(cam.target)
     // the nearest few to where the camera looks
     nearestWalkers(this.shared.uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
+    this.walkTrace(dt)
   }
   private dist = new Float64Array(PUSHERS)
 
