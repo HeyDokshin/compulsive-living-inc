@@ -426,6 +426,9 @@ export class Renderer {
     this.debug.follow(this.iso.target)
 
     this.uniforms.style.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    this.uniforms.style.uTrunkMoss.value = this.cfg.render.vegetation.trunkMoss
+    const noon = (this.cfg.light.sunAzimuth * Math.PI) / 180
+    this.uniforms.style.uNoon.value.set(Math.sin(noon), Math.cos(noon))
     advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
     this.uniforms.style.uTime.value += ctx.dt
     this.uniforms.style.uCurve.value = this.cfg.style.curvature

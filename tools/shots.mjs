@@ -618,7 +618,9 @@ try {
       await snap('sky-wind', { ...horizon, hour: '12:30', weather: 'windy' })
     }
     await snap('cloud-ground', { pos: spots.museum, hour: '12:30', month: 7, zoom: 1.8, weather: 'fair', wait: 8500 })
-    const forest = ['forest', 'forest-close', 'rays', 'leaves', ...['spring', 'summer', 'autumn', 'winter'].map((s) => `seasons-grove-${s}`)].some(want)
+    const forest = ['forest', 'forest-close', 'rays', 'leaves', ...['spring', 'summer', 'autumn', 'winter', 'close'].map((s) => `seasons-grove-${s}`)].some(
+      want,
+    )
       ? await page.evaluate(() => {
           const g = globalThis.game
           const trees = [...g.entities.world.with('tree', 'transform')].map((e) => e.transform)
@@ -649,6 +651,8 @@ try {
       ['winter', 1],
     ])
       await snap(`seasons-grove-${season}`, { pos: forest, hour: '13:00', month, zoom: 2.6, wait: 3500 })
+    // close: leaves blown against the trunks and moss on their shaded side
+    await snap('seasons-grove-close', { pos: forest, hour: '13:00', month: 10, zoom: 6, wait: 3500 })
     await snap('coast', { ...spots.coast, hour: '12:30', month: 7, zoom: 4.3, wait: 3000 })
     // one wind field (V09): a windy day over the meadow and by the water, twice — the front has moved on
     for (const n of [0, 1]) {

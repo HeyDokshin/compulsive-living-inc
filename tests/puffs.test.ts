@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breathAmount, PuffPool, steamAmount } from '../src/plugins/puffs/pool'
+import { breathAmount, PuffPool, scatter, steamAmount } from '../src/plugins/puffs/pool'
 
 describe('puffs', () => {
   it('never hold more than their pool, and are all gone once they have lived', () => {
@@ -36,5 +36,21 @@ describe('puffs', () => {
     expect(steamAmount(0.8, 1, true)).toBe(0)
     expect(steamAmount(0, 1, false)).toBe(0)
     expect(steamAmount(0.8, 0, false)).toBe(0)
+  })
+})
+
+describe('the scatter of puffs', () => {
+  it('spreads evenly over [0, 1) and repeats from the same seed', () => {
+    const a = scatter(7)
+    const b = scatter(7)
+    let sum = 0
+    for (let i = 0; i < 4000; i++) {
+      const v = a()
+      expect(v).toBe(b())
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThan(1)
+      sum += v
+    }
+    expect(sum / 4000).toBeCloseTo(0.5, 1)
   })
 })

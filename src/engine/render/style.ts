@@ -24,6 +24,10 @@ export const createStyleUniforms = () => ({
   /** The gusts crossing the island (see wind.ts): their wave. */
   uGust: { value: gustWave(22, 5, 0.7) },
   uFoliageLight: { value: 0 },
+  /** Where the midday sun stands (x, z towards it): the side of things that gets the most sun (light.sunAzimuth). */
+  uNoon: { value: new Vector2(0, 1) },
+  /** Moss at the foot of trunks on their shaded side (0…1). */
+  uTrunkMoss: { value: 0 },
   /** Rime on the ground and the plants (0…1). */
   uFrost: { value: 0 },
 })

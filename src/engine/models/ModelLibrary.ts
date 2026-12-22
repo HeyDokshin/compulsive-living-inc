@@ -17,7 +17,7 @@ import { addShutters } from './shutters'
 import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
-import { leafMaterial, MeshLibrary, type MeshModel } from './MeshLibrary'
+import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
 import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
@@ -238,6 +238,8 @@ export class ModelLibrary {
         const mesh = new Mesh(geo, material)
         mesh.castShadow = true
         mesh.receiveShadow = true
+        const shadow = leafShadow(material)
+        if (shadow) mesh.customDepthMaterial = shadow
         group.add(mesh)
       }
     })
@@ -538,7 +540,10 @@ export class ModelLibrary {
   ): Mesh | null {
     const { geo } = this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
-    const mesh = new Mesh(geo, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish))
+    const material = this.materialOf(id, def, geo, pattern, palette)
+    const mesh = new Mesh(geo, this.finishes.get(material, finish))
+    const shadow = leafShadow(material)
+    if (shadow) mesh.customDepthMaterial = shadow
     mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
     mesh.receiveShadow = true
     return mesh

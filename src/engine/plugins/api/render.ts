@@ -36,6 +36,8 @@ export interface GroundLayer {
   dry?: boolean
   /** Plants do not root on it (grass and flowers leave it). */
   bare?: boolean
+  /** Fallen leaves gather on it (in the seasons they lie): the more of the layer, the thicker. */
+  litter?: boolean
   /** It changes a little at a time (steps on a trail): `layerChanged` does not raise `snowVersion`. */
   gradual?: boolean
 }
@@ -352,6 +354,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
               snowClear: layer.snow?.clear,
               dry: layer.dry,
               bare: layer.bare,
+              litter: layer.litter,
               gradual: layer.gradual,
             },
           )

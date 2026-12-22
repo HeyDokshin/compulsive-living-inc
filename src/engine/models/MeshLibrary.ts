@@ -6,6 +6,7 @@ import {
   Color,
   DoubleSide,
   Matrix4,
+  MeshDepthMaterial,
   MeshLambertMaterial,
   SRGBColorSpace,
   Vector2,
@@ -162,13 +163,15 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
     uLeaf: { value: new Color(colors.l) },
     uLeafTone: { value: new Vector2((spec.leaf ?? 1) * spec.bright, colors.tint) },
     uLeafFill: { value: colors.fill },
+    uNoon: uniforms.style.uNoon,
+    uTrunkMoss: uniforms.style.uTrunkMoss,
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nvarying vec3 vLeafAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;')
+      .replace('#include <common>', '#include <common>\nuniform float uFoliageLight;\nuniform vec2 uNoon;\nvarying vec3 vLeafAt;\nvarying float vMossSide;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;\n' + MOSS_SIDE)
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
@@ -193,9 +196,9 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;',
+        '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;',
       )
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT + TRUNK_MOSS)
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
@@ -213,7 +216,30 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
       )
   }
   material.customProgramCacheKey = () => 'leaf'
-  return stylize(uniforms, material)
+  const drawn = stylize(uniforms, material)
+  if (colors.fill < 1) LEAF_SHADOWS.set(drawn, leafDepth(own))
+  return drawn
+}
+
+const LEAF_SHADOWS = new WeakMap<Material, Material>()
+
+/** What a thinned crown drawn with `material` casts its shadow with (the same clumps gone); none for a full one. */
+export const leafShadow = (material: Material): Material | undefined => LEAF_SHADOWS.get(material)
+
+/** The shadow pass of a thinned crown: the plain depth, but for the clumps the crown has lost (LEAF_FRAGMENT). */
+function leafDepth(own: Record<string, { value: unknown }>): Material {
+  const depth = new MeshDepthMaterial()
+  depth.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, own)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
+  }
+  depth.customProgramCacheKey = () => 'leaf-depth'
+  return depth
 }
 
 export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geometry'>, bright: number) =>
@@ -226,6 +252,27 @@ export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geom
     side: DoubleSide,
     userData: { shared: true },
   })
+
+/** Which way a face of the tree looks against the midday sun (1: right at it, -1: away). */
+const MOSS_SIDE = `
+#ifdef USE_INSTANCING
+  vMossSide = dot(normalize((modelMatrix * instanceMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+#else
+  vMossSide = dot(normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).xz, uNoon);
+#endif
+`
+
+/** Moss low on the bark, in patches, on the side the midday sun misses (after LEAF_FRAGMENT: not on leaves). */
+const TRUNK_MOSS = `
+if (uTrunkMoss > 0.0 && leafMask < 0.5) {
+  float low = 1.0 - smoothstep(1.0, 9.0, vLeafAt.y);
+  float shade = smoothstep(-0.5, 0.6, -vMossSide);
+  float patches = smoothstep(0.3, 0.6, 0.5 + 0.5 * sin(vLeafAt.x * 1.7 + vLeafAt.y * 0.9) * sin(vLeafAt.z * 1.3 - vLeafAt.y * 0.6));
+  float moss = clamp(low * (0.15 + 0.85 * shade) * patches * uTrunkMoss, 0.0, 1.0);
+  float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.55, 0.26) * clamp(lum * 2.6, 0.65, 1.2), moss);
+}
+`
 
 const LEAF_FRAGMENT = `
 float leafMask;

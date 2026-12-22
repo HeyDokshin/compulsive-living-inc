@@ -87,8 +87,12 @@ export const GROUND_LITTER = `
         vec2 loff = (vec2(vHash(lc + 7.1), vHash(lc + 13.7)) - 0.5) * 0.45;
         float la = lh * 6.2831;
         vec2 lr = mat2(cos(la), -sin(la), sin(la), cos(la)) * (lf - loff);
-        float leafShape = 1.0 - smoothstep(0.12, 0.24, length(lr * vec2(1.0, 1.85)));
-        float chance = step(1.0 - uLitter * (0.08 + 0.34 * cluster * cluster), lh);
+        // blown against what stands in the way (a layer that gathers leaves): drifts, thick at the foot, where the
+        // leaves lie bigger and overlap into a carpet
+        float drift = fieldsAny(uFieldsLitter) ? fieldsOf(groundFields(vWPos.xz), uFieldsLitter) : 0.0;
+        drift = smoothstep(0.05, 0.9, drift + (tNoise(vWPos.xz * 2.3 + 3.1) - 0.5) * 0.25);
+        float leafShape = 1.0 - smoothstep(0.12 + 0.16 * drift, 0.24 + 0.2 * drift, length(lr * vec2(1.0, 1.85 - 0.6 * drift)));
+        float chance = step(1.0 - uLitter * (0.08 + 0.34 * cluster * cluster + 1.4 * drift), lh);
         float l = up * leafShape * chance;
         vec3 leafCol = mix(uLitterA, uLitterB, vHash(lc + 19.4)) * (0.85 + 0.25 * vHash(lc + 29.1));
         diffuseColor.rgb = mix(diffuseColor.rgb, leafCol, l * 0.82);

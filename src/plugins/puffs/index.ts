@@ -4,7 +4,10 @@
  * are none (the room's air is its own), and nothing keeps making puffs once its weather has passed.
  */
 import { definePlugin, z, type PluginApi, type Season } from '@sdk'
-import { breathAmount, PuffPool, steamAmount } from './pool'
+import { breathAmount, PuffPool, scatter, steamAmount } from './pool'
+
+/** The look of each puff (not the island's chances). */
+const jitter = scatter()
 
 const color = () => z.string().meta({ color: true })
 const Config = z.object({
@@ -202,7 +205,7 @@ class Puffs {
       if ((t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 > near) continue
       let beat = this.beat.get(e)
       if (beat === undefined) {
-        beat = Math.random() * b.every
+        beat = jitter() * b.every
         this.beat.set(e, beat)
       }
       // once a beat, a breath of a few puffs (fainter breaths are fewer)
@@ -218,10 +221,10 @@ class Puffs {
           t.y + b.mouth,
           t.z + fz * b.ahead,
           fx * b.push * (0.6 + 0.6 * j),
-          0.08 + 0.1 * Math.random(),
+          0.08 + 0.1 * jitter(),
           fz * b.push * (0.6 + 0.6 * j),
-          b.life * (0.7 + 0.5 * Math.random()),
-          b.size * (0.8 + 0.4 * Math.random()),
+          b.life * (0.7 + 0.5 * jitter()),
+          b.size * (0.8 + 0.4 * jitter()),
         )
       }
     }
@@ -236,22 +239,10 @@ class Puffs {
     this.steamDue += s.rate * amount * dt
     while (this.steamDue >= 1) {
       this.steamDue--
-      const x = focus.x + (Math.random() - 0.5) * s.across
-      const z = focus.z + (Math.random() - 0.5) * s.across
+      const x = focus.x + (jitter() - 0.5) * s.across
+      const z = focus.z + (jitter() - 0.5) * s.across
       const y = this.api.world.surfaceY(Math.floor(x), Math.floor(z))
-      if (
-        !this.pool.spawn(
-          x,
-          y + 0.05,
-          z,
-          0,
-          s.rise * (0.7 + 0.6 * Math.random()),
-          0,
-          s.life * (0.7 + 0.6 * Math.random()),
-          -s.size * (0.7 + 0.6 * Math.random()),
-        )
-      )
-        break
+      if (!this.pool.spawn(x, y + 0.05, z, 0, s.rise * (0.7 + 0.6 * jitter()), 0, s.life * (0.7 + 0.6 * jitter()), -s.size * (0.7 + 0.6 * jitter()))) break
     }
   }
 

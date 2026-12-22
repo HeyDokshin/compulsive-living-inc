@@ -11,6 +11,7 @@ import {
   type Texture,
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { leafShadow } from '../models/MeshLibrary'
 import type { ModelSpec } from '../types'
 import { castByCopy, joinCopy } from './shadowCopy'
 import { transitionMaterial } from './lodTransition'
@@ -278,6 +279,8 @@ export class ModelBatches {
         batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
+          const shadow = leafShadow(material) // a thinned crown's shadow is thinned too
+          if (shadow) mesh.customDepthMaterial = shadow
           if (joined) castByCopy(mesh)
         })
         this.byKey.set(key, batch)

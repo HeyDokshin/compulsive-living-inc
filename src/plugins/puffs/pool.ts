@@ -108,3 +108,17 @@ export function steamAmount(water: number, sun: number, raining: boolean): numbe
   if (raining) return 0
   return Math.min(1, Math.max(0, water) * Math.max(0, sun))
 }
+
+/**
+ * Scatter for how a puff looks (where in the mouth's cloud, how big, how long): a small generator of its own, so
+ * the island's chances (`api.random`) are untouched by what is only the look of a frame. Values in [0, 1).
+ */
+export function scatter(seed = 0x9e3779b9): () => number {
+  let s = seed >>> 0 || 1
+  return () => {
+    s ^= s << 13
+    s ^= s >>> 17
+    s ^= s << 5
+    return (s >>> 0) / 4294967296
+  }
+}
