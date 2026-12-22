@@ -3,6 +3,7 @@ import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, MeshLambertMaterial, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
 import type { Registry } from '../registry/Registry'
 import { createCharacterMaterial } from '../render/characterMaterial'
+import { opticalMaterial } from '../render/opticalFinish'
 import type { ModelSpec } from '../types'
 import type { FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
@@ -167,6 +168,10 @@ export class ModelLibrary {
     }
     if (!places.length) return group
     this.voxelGeometry(id, opts.palette, (geo, scale, _key, material) => {
+      if (material.transparent) {
+        for (const place of places) group.add(sortedMesh(geo, material, place, scale))
+        return
+      }
       const mesh = new InstancedMesh(geo, material, places.length)
       const m = mesh.instanceMatrix.array
       placeMatrices(m, places, scale)
@@ -206,6 +211,10 @@ export class ModelLibrary {
       const byMaterial = new Map<Material, StillPart[]>()
       for (const t of things)
         this.voxelGeometry(t.model, t.palette, (geo, scale, _key, material) => {
+          if (material.transparent) {
+            group.add(sortedMesh(geo, material, t, scale))
+            return
+          }
           const parts = byMaterial.get(material)
           const part = { geo, at: t, scale: scale * (t.scale ?? 1) }
           if (parts) parts.push(part)
@@ -305,6 +314,10 @@ export class ModelLibrary {
   }
 
   private readonly expanded = new WeakMap<ModelDef, ModelDef>()
+  needsDepthSort(id: string): boolean {
+    const def = this.models.get(id)
+    return !def?.mesh && def?.opticalFinish?.kind === 'glass'
+  }
   /** A model's definition as it is drawn: with what it asks to be added (shutters). */
   private defOf(id: string): ModelDef | undefined {
     const def = this.models.get(id)
@@ -484,6 +497,15 @@ export class ModelLibrary {
       }
       return m
     }
+    if (def.opticalFinish) {
+      let material = this.fabricMaterials.get(id + '|optical')
+      if (!material) {
+        material = opticalMaterial(def.opticalFinish)
+        if (geo.hasAttribute('glow')) withGlow(material)
+        this.fabricMaterials.set(id + '|optical', material)
+      }
+      return material
+    }
     const hard = geo.hasAttribute('hardSurface')
     if (!hard && geo.hasAttribute('rimDistance') && !pattern) return this.crisp
     const fabric = this.fabric.slots(def, geo)
@@ -523,8 +545,17 @@ export class ModelLibrary {
     const { geo } = this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
     const mesh = new Mesh(geo, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish))
-    mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
+    mesh.castShadow = !geo.userData.map && !(mesh.material as Material).transparent
     mesh.receiveShadow = true
     return mesh
   }
+}
+
+function sortedMesh(geometry: BufferGeometry, material: Material, at: StillPart['at'], scale: number): Mesh {
+  const mesh = new Mesh(geometry, material)
+  mesh.position.set(at.x, at.y, at.z)
+  mesh.rotation.set(at.rotX ?? 0, at.rotY ?? 0, 0, 'YXZ')
+  mesh.scale.setScalar(scale * (at.scale ?? 1))
+  mesh.receiveShadow = true
+  return mesh
 }

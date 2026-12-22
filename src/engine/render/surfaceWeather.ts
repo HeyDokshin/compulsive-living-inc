@@ -171,9 +171,12 @@ export function withWeather<T extends Material>(material: T): T {
       uSnow: snowUniforms.uSnow,
       uWetness: puddleUniforms.uWetness,
     })
+    const lightSetup = shader.fragmentShader.includes('#include <lights_physical_fragment>')
+      ? '#include <lights_physical_fragment>'
+      : '#include <lights_lambert_fragment>'
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + DECLS)
-      .replace('#include <lights_lambert_fragment>', COVER + '#include <lights_lambert_fragment>')
+      .replace(lightSetup, COVER + lightSetup)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + SHEEN)
   }
   material.customProgramCacheKey = () => `${prevKey()}|weather`

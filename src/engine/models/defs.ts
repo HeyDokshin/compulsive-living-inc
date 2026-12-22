@@ -105,6 +105,14 @@ export const ModelDefSchema = z.looseObject({
   parts: z.record(z.string(), z.string()).optional(),
   /** Block models: surface and (for wood) grain axis per palette character in model space. */
   surface: z.record(z.string(), z.enum(['wood-x', 'wood-y', 'wood-z', 'stone'])).optional(),
+  /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
+  opticalFinish: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('metal'), axis: z.enum(['x', 'y', 'z']).default('y') }),
+      z.object({ kind: z.literal('glass'), thickness: z.number().min(0.04).max(0.5).default(0.18) }),
+      z.object({ kind: z.literal('glaze') }),
+    ])
+    .optional(),
   /**
    * Fur or hair on round rigs: how much grows on each palette character (0…1), how long and how
    * dense. Far away it fades out; close up it is drawn strand by strand (shells).
