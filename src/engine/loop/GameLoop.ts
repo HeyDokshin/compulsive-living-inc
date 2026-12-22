@@ -70,6 +70,11 @@ export class GameLoop {
     return ran
   }
 
+  /** Run one tick now, with no frame after it (a game with nothing to show it). */
+  tickNow(): void {
+    this.step()
+  }
+
   /** Run exactly one tick on the next frame, even while paused (debugging). */
   stepOnce(): void {
     this.stepsRequested++

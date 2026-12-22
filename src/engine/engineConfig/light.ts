@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DEFAULT_LIGHT_KEYS } from '../render/dayCycle'
+import { DEFAULT_LIGHT_KEYS } from '../render/lightKeys'
 
 export const lightConfig = z
   .object({

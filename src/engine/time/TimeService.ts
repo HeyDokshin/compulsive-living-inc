@@ -193,3 +193,11 @@ export class TimeService {
     }
   }
 }
+
+/** The clock as a part of every save. */
+export const clockSaver = (time: TimeService) => ({
+  version: 2,
+  save: () => time.save(),
+  load: (d: unknown) => time.load(d as SavedTime),
+  migrations: { 1: migrateSavedTime },
+})
