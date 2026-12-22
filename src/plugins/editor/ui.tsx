@@ -224,7 +224,7 @@ function Form(p: FormProps) {
     void work(() => p.onSave(entry, base))
   }
   const give = () => {
-    const actor = [...api.entities.query('player', 'transform')][0]
+    const actor = api.entities.player()
     if (actor) api.services.find('items:inventory')?.give(actor, p.entry.id, 1)
   }
 

@@ -62,7 +62,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   deps.archiveVersion()
   deps.exhibitVersion()
   deps.researchVersion()
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
     return fill(lines[Math.floor(Math.random() * lines.length)]!, vars)

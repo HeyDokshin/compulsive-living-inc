@@ -325,7 +325,7 @@ export default definePlugin({
         const keeper = tosha.obj
         // behind the counter, in the back row of the stall
         keeper.position.set(stall.transform.x, stall.transform.y, stall.transform.z - cfg.depth / 2 + 0.55)
-        const pl = players.first
+        const pl = api.entities.player()
         if (pl) {
           const face = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
           const want = api.services.find('cutscene:talk')?.cheat(face) ?? face

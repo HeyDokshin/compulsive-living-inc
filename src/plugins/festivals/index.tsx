@@ -130,10 +130,7 @@ export default definePlugin({
     const calendar = () => api.services.get('events:now')
     const phase = (def: ArcDef) => calendar().phase(def.event)
     const yearOf = (def: ArcDef) => calendar().year(def.event)
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const items = api.registry('items')
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     /** A recipe is the workbench's or the kitchen's: whichever has it teaches it. */

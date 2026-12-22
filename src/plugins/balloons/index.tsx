@@ -115,7 +115,7 @@ export default definePlugin({
 
     const inventory = () => api.services.get('items:inventory')
     const itemDefs = () => api.registry('items')
-    const playerEntity = () => [...api.entities.query('player', 'transform')][0]
+    const playerEntity = () => api.entities.player()
     const maxStackOf = (itemId: string) => itemDefs().get(itemId)?.stack ?? 10
     const itemNameOf = (itemId: string) => itemDefs().get(itemId)?.name ?? itemId
 

@@ -170,6 +170,31 @@ describe('the weather’s look', () => {
   })
 })
 
+describe('who plays', () => {
+  it('is the entity with a player and a place, asked of the engine once; none before an island is entered', () => {
+    const first = { value: undefined as unknown }
+    const asked: string[][] = []
+    const world = {
+      with: (...keys: string[]) => (
+        asked.push(keys),
+        {
+          get first() {
+            return first.value
+          },
+        }
+      ),
+    }
+    const api = createCoreApi(plugin('hud', { entities: { world } }).ctx)
+    expect(asked).toEqual([])
+    expect(api.entities.player()).toBeUndefined()
+    const me = { player: {}, transform: { x: 1, y: 2, z: 3, rotY: 0 } }
+    first.value = me
+    expect(api.entities.player()).toBe(me)
+    expect(api.entities.player()).toBe(me)
+    expect(asked).toEqual([['player', 'transform']])
+  })
+})
+
 describe('what a plugin switched on in the picture', () => {
   it('a ground layer and the water’s character are taken away with the plugin, once', () => {
     const calls: string[] = []

@@ -270,7 +270,7 @@ function Studio(props: Props & { start: string }) {
                 count={s.count}
                 title={t(api.registry('items').get(s.id)?.name ?? s.id)}
                 onClick={() => {
-                  const actor = [...api.entities.query('player', 'transform')][0]
+                  const actor = api.entities.player()
                   if (!actor || album.peek() !== a) return
                   const left = api.services.get('items:inventory').add(actor, s.id, s.count, { quiet: true, finish: s.finish })
                   if (left === s.count) return api.ui.toast(l('Карманы полны', 'Pockets full'))
@@ -421,7 +421,7 @@ function Studio(props: Props & { start: string }) {
 function Paint({ api, album, cfg }: Props) {
   const inv = api.services.get('items:inventory')
   inv.version.value
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const [index, select] = useState(-1)
   const [value, set] = useState<Finish>({ quality: 'normal', color: cfg.colors[0]! })
   const [note, say] = useState('')

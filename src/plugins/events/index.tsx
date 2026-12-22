@@ -273,14 +273,13 @@ export default definePlugin({
       },
     })
     // the guest looks at whoever comes close
-    const players = api.entities.query('player', 'transform')
     const guestQuery = api.entities.query('guest', 'transform')
     api.systems.add({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
       phase: 'frame',
       run: () => {
-        const pl = players.first
+        const pl = api.entities.player()
         if (!pl) return
         for (const g of guestQuery) {
           if (Math.hypot(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z) < 5)
@@ -362,7 +361,7 @@ function GuestTalk({
   const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
   const [text, setText] = useState(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
   const [shopping, setShopping] = useState(false)
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const items = api.registry('items')
   const wallet = api.services.find('economy:wallet') ?? null
   wallet?.bells.value

@@ -415,7 +415,7 @@ export default definePlugin({
         if (what === 'all') for (const d of dishes.all()) if (!knows(d.id)) state.known.push(d.id)
         if (what === 'reset') state = freshKitchen()
         if (what === 'stove') {
-          const p = [...api.entities.query('player', 'transform')][0]
+          const p = api.entities.player()
           if (p) decor().place(cfg.stovePiece, 'brick', Math.floor(p.transform.x) + 1, Math.floor(p.transform.z), 0)
         }
         return [

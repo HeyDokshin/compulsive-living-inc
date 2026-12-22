@@ -282,7 +282,7 @@ export default definePlugin({
       usage: '[seeds|ripe|grow]',
       run: ([what]) => {
         const all = [...api.entities.query('crop')]
-        const player = [...api.entities.query('player')][0]
+        const player = api.entities.player()
         if (what === 'seeds' && player) for (const c of crops.all()) inventory().give(player, seedsItem(c), 5)
         for (const e of all) {
           const c = crops.get(e.crop.crop)

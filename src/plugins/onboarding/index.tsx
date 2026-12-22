@@ -96,10 +96,7 @@ export default definePlugin({
       api.events.emit('onboarding:stage', { stage: s })
     }
 
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const inventory = () => api.services.get('items:inventory')
     const scenes = () => api.services.get('scenes:play')
     const visitors = () => api.services.get('visitors:people')

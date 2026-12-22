@@ -64,7 +64,7 @@ export function Counter(props: {
     setMode('confirm')
     setText(say('confirm', { name: nameOf(incoming), price: priceOf(incoming) }))
   }, [incoming])
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   if (!actor) return null
 
   const marketNews = () => {

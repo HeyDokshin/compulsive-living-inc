@@ -77,7 +77,7 @@ export function catchFlow(api: PluginApi, lookup: (id: string) => SpeciesDef | u
     restored = null
     if (!loaded || !saved) return
     const fish = lookup(saved.id)
-    const actor = [...api.entities.query('player', 'transform')][0]
+    const actor = api.entities.player()
     if (fish?.kind === 'fish' && actor) show({ fish, actor, first: saved.first }, { page: saved.discovered ? 'full' : 'discovery' })
   })
   // If the loading veil or another window temporarily owns input, resume when it clears.

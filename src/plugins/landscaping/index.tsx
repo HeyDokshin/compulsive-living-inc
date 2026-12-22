@@ -326,9 +326,8 @@ export default definePlugin({
     })
 
     // --- its modes ----------------------------------------------------------------------------
-    const players = api.entities.query('player', 'transform')
     const isHeld = (tag: string) => {
-      const player = players.first
+      const player = api.entities.player()
       const held = player && inventory().held(player)
       return !!held && api.registry('items').isTagged(held, tag)
     }
@@ -373,7 +372,7 @@ export default definePlugin({
     })
     /** Draw what would be done at the target; returns why nothing can be. */
     const look = (): string | null => {
-      const ctx = api.interactions.at(players.first!, target!.x, target!.z)
+      const ctx = api.interactions.at(api.entities.player()!, target!.x, target!.z)
       const def = api.interactions.options(ctx)[0]
       shape.x = ctx.x
       shape.z = ctx.z

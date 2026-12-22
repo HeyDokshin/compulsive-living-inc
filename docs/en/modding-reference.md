@@ -189,6 +189,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.createRegistry('my_mod:things', schema)` | a registry other mods can fill |
 | `api.entities.spawn(prefab, components)` / `despawn(entity)` | create or remove an entity |
 | `api.entities.query('player', 'transform')` | entities that have these components: a live list (`for…of`, `size`, `first`, `onAdded`, `onRemoved`) |
+| `api.entities.player()` | the player's entity, with where it stands; `undefined` before an island is entered. Free to ask every frame |
 | `api.entities.set(e, name, value)` / `unset(e, name)` / `has(e)` | give an entity a component (checked by its schema), take one away, ask whether the entity is still there |
 | `api.components.define(name, schema, { version, migrations })` | declare a component; it is saved with its entity and upgraded like saved data |
 | `api.interactions` | ask or perform what can be done at a cell |

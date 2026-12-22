@@ -730,7 +730,7 @@ export default definePlugin({
       title: t('exp.title'),
       component: () => {
         version.value
-        const actor = [...players][0]
+        const actor = api.entities.player()
         if (!actor) return null
         const inside = !!here()
         return (
@@ -820,7 +820,7 @@ export default definePlugin({
       description: 'Экспедиции: expedition (прогресс) · expedition <caves|cape|spring> (поплыть) · expedition home · expedition solve (решить загадки здесь)',
       usage: '[caves | cape | spring | home | solve]',
       run: ([what]) => {
-        const pl = [...players][0]
+        const pl = api.entities.player()
         if (!pl) return 'нет игрока'
         if (what === 'home') {
           api.interiors.exit(pl)

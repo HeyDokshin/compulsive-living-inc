@@ -31,7 +31,7 @@ export function Talk(props: Props) {
   props.state.value // re-render on changes
   const v = npc?.villager ? props.defs.get(npc.villager.id) : undefined
   const r = v ? props.state.value.residents[v.id] : undefined
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const inv = api.services.get('items:inventory')
   inv.version.value
   const items = api.registry('items')

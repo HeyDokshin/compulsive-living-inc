@@ -524,10 +524,7 @@ export function setupHall(
   })
 
   // --- inside: going out, the desk, looking at exhibits -----------------------------------------
-  const player = () => {
-    for (const e of api.entities.query('player', 'transform')) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   api.systems.add({
     id: 'hallDoor',
     phase: 'update',

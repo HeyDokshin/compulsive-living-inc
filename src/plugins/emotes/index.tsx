@@ -175,10 +175,7 @@ export default definePlugin({
     })
 
     // --- the player's own ------------------------------------------------------------------------
-    const player = () => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
     const key = api.input.action('wheel', ['KeyT', 'Pad10'], 'Эмоции')
     api.input.on(key, () => {
       if (api.ui.openId.value === 'emotes:wheel') api.ui.close()

@@ -217,10 +217,7 @@ export default definePlugin({
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
 
-    const player = () => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     // Sample cells around the player, then choose the kind of water evenly among those found — so a
     // small pond or a river next to the sea still gets its own fish.

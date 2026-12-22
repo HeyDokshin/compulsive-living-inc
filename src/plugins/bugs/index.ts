@@ -250,10 +250,7 @@ export default definePlugin({
     const bugs: Bug[] = []
     const hosts = new Set<Entity>()
 
-    const player = () => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     // --- where bugs can be ---------------------------------------------------------------------
     const topBlock = (x: number, z: number) => {

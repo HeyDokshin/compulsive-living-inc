@@ -55,11 +55,7 @@ interface Snow {
 export function activities(api: PluginApi, cfg: ActivitiesConfig, story: ActivityStory): void {
   api.components.define('festLantern', z.object({ lit: z.boolean() }))
   api.components.define('snowLight', z.object({ n: z.number() }))
-  const players = api.entities.query('player', 'transform')
-  const player = () => {
-    for (const e of players) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   const chime = (notes: number[]) =>
     notes.forEach((m, i) => api.audio.note({ wave: 'sine', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.22, gain: 0.08, at: i * 0.07, bus: 'sfx' }))
 

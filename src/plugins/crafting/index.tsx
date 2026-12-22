@@ -207,11 +207,7 @@ export default definePlugin({
 
     // --- the workbench and the lesson ------------------------------------------------------------------
     const benches = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
-    const players = api.entities.query('player', 'transform')
-    const player = () => {
-      for (const p of players) return p
-      return undefined
-    }
+    const player = () => api.entities.player()
     /** A free spot for the bench, nearest to (cx, cz) going outwards from `from` cells away. */
     const placeBench = (cx = Math.floor(api.world.sizeX / 2), cz = Math.floor(api.world.sizeZ / 2), from = 3) => {
       const at = api.placement.find({ x: cx, z: cz }, { building: true, ground: ['#core:ground'], apart: cfg.clearance }, from)

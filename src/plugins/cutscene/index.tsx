@@ -136,10 +136,7 @@ export default definePlugin({
     // --- the scene ---------------------------------------------------------------------------------
     let who: Target | null = null
     let window_: string | null = null
-    const player = () => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const pos = new T.Vector3()
     const gapAt = new T.Vector3()

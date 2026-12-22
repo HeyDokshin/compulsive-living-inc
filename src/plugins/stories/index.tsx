@@ -305,10 +305,7 @@ export default definePlugin({
     const here = (a: Tale) => !!bond().get(a.villager) || (!isArc(a) && !!bond().get(a.guest))
 
     // --- helpers -------------------------------------------------------------------------------------------
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const outdoors = () => api.interiors.current === null
     const rawName = (a: Tale) => bond().def(a.villager)?.name ?? a.villager
     const nameOf = (a: Tale) => t(rawName(a))

@@ -9,6 +9,9 @@ import type { ApiContext } from './context'
 import { QueryView, type EntityQuery } from './entityQuery'
 
 /** The plugin's own parts of the simulation: events, hooks, systems, components, entities, config, commands, services. */
+/** The player's entity: who plays, and where they stand. */
+export type PlayerEntity = Entity & Required<Pick<Components, 'player' | 'transform'>>
+
 export interface CoreApi {
   events: {
     on<K extends keyof GameEvents>(name: K, fn: (payload: GameEvents[K]) => void): Dispose
@@ -52,6 +55,8 @@ export interface CoreApi {
   entities: {
     /** Entities that have all these components, kept up to date by the engine. Asking again gives the same view. */
     query<K extends keyof Components>(...components: K[]): EntityQuery<Entity & Required<Pick<Components, K>>>
+    /** Who plays: the player's entity, where it stands. None before an island is entered. Costs nothing to ask each frame. */
+    player(): PlayerEntity | undefined
     spawn(source: string | Components, overrides?: Components): Entity
     despawn(entity: Entity): void
     /** Is the entity still there (spawned and not despawned)? */
@@ -110,6 +115,7 @@ export interface CoreApi {
 
 export function createCoreApi(ctx: ApiContext): CoreApi {
   const { game, owner, track, ns, mine } = ctx
+  let players: { first: PlayerEntity | undefined } | undefined
   // (one view of an engine query for the plugin, however often it asks)
   const views = new Map<object, unknown>()
   return {
@@ -144,6 +150,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
         if (!view) views.set(query, (view = new QueryView(query, track)))
         return view as never // (the same entities: miniplex's `With` and the API's type say one thing)
       },
+      player: () => (players ??= game.entities.world.with('player', 'transform')).first,
       spawn: (src, over) => game.entities.spawn(src, over),
       despawn: (e) => game.entities.despawn(e),
       has: (e) => game.entities.world.has(e),

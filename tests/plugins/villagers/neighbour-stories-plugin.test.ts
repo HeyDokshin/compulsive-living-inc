@@ -100,7 +100,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
       relax: realSites ? (attempt: (fits: () => number) => unknown) => attempt(() => 3) : () => ({ x: 4, z: 5, y: 3 }),
       find: () => ({ x: 4, z: 7, y: 3 }),
     },
-    entities: { query: (key: string) => (key === 'player' ? [actor] : []), spawn: (x: unknown) => x },
+    entities: { query: (key: string) => (key === 'player' ? [actor] : []), player: () => actor, spawn: (x: unknown) => x },
   }
   const api = new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : stub) }) as unknown as PluginApi
   villagers.setup!(api)

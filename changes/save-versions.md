@@ -25,6 +25,7 @@ bump: minor
 - В `@sdk` добавлены `seededRandom(seed)` и `daySeed(seed, day)`.
 - `api.deeds` — что сделал игрок: мод сообщает своё дело (`api.deeds.did('mymod:dance', { actor })`), и оно засчитывается в заданиях дня, историях соседей, праздниках и истории маяка (`track: 'mymod:dance'`); слушать дела всех плагинов — `api.deeds.on`.
 - Действие мода с тегом игры считается как её собственное: `core:net_swings`, `core:weeding`, `core:holes`, `core:hole_fills`, `core:paving`, `core:placing`, `core:flower_watering`, `core:tree_shakes` (как раньше `core:digs`).
+- `api.entities.player()` — сущность игрока, без своего запроса.
 - `api.random()` — случайность того, что происходит на острове: свой ряд чисел у каждого мода, от зерна острова, сохраняется вместе с ним (`pick`, `chance`, `range`, `int`).
 - У систем появилась фаза `frame` (раз в кадр, перед `render`): в ней то, что происходит, в `render` — то, как это выглядит. `priority` у систем убран: порядок внутри фазы задаётся именами, `after: ['characters:biped']` и `before: [...]`.
 - То, что добавлено через `api.render.add`, при выгрузке мода освобождается целиком: геометрии, материалы и нарисованные для них canvas- и data-текстуры. Освобождать их руками не нужно.

@@ -121,10 +121,7 @@ export default definePlugin({
     })
 
     // --- helpers ---------------------------------------------------------------------------------------------
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const outdoors = () => api.interiors.current === null
     const items = api.registry('items')
     const inventory = () => api.services.get('items:inventory')

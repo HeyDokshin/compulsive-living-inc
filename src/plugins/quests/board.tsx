@@ -33,7 +33,7 @@ export function Board(props: Props) {
   const [tab, setTab] = useState<Tab>('tasks')
   const [note, setNote] = useState('')
   const items = api.registry('items')
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const fmt = (n: number) => n.toLocaleString('ru-RU')
   const tabs: Array<[Tab, string]> = [
     ['tasks', '📋 Задания'],

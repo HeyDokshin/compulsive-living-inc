@@ -120,7 +120,6 @@ class Maps {
   private islandOpen = false
   private square = ''
 
-  private players
   private blockers
   private villagers
   private trees
@@ -138,7 +137,6 @@ class Maps {
     private api: PluginApi,
     private cfg: z.infer<typeof Config>,
   ) {
-    this.players = api.entities.query('player', 'transform')
     this.blockers = api.entities.query('blocker', 'transform')
     this.villagers = api.entities.query('villager', 'transform')
     this.trees = api.entities.query('tree', 'transform')
@@ -261,7 +259,7 @@ class Maps {
   /** The fog lifts round the player as they walk. */
   walk(): void {
     if (!this.api.interiors.outdoors || this.api.interiors.changing) return
-    const p = this.players.first?.transform
+    const p = this.api.entities.player()?.transform
     const g = this.here()
     const m = g.data
     if (!p || !m || !inBounds(m, p.x, p.z)) return
@@ -303,7 +301,7 @@ class Maps {
     view.data = m
     view.base = g.base
     view.fog = fog.open ? null : g.fogCanvas
-    const p = this.players.first?.transform ?? null
+    const p = this.api.entities.player()?.transform ?? null
     view.player = p && inBounds(m, p.x, p.z) ? p : api.interiors.back
     people.length = pins.length = 0
     let feet = 0

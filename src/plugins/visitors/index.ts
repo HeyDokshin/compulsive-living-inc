@@ -109,11 +109,7 @@ export default definePlugin({
     const about = new Map<string, Entity>()
     const staying = new Set<string>()
     const walks = new Map<string, Walk>()
-    const players = api.entities.query('player', 'transform')
-    const player = () => {
-      for (const e of players) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     const get = (id: string): Entity | undefined => {
       const e = about.get(id)

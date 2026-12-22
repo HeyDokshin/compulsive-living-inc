@@ -681,7 +681,7 @@ export default definePlugin({
       usage: '[all]',
       run: ([what]) => {
         if (what === 'all') {
-          const actor = [...api.entities.query('player', 'transform')][0]
+          const actor = api.entities.player()
           if (actor) for (const [id, what] of byItem) if (!what.variant.combo) void inventory().add(actor, id, 1, { quiet: true })
         }
         return pieces

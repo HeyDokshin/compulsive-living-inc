@@ -329,9 +329,7 @@ export default definePlugin({
       api.ui.open('villagers:talk')
       api.events.emit('villagers:talked', { id: npc.villager!.id })
       api.deeds.did('talk', { id: npc.villager!.id })
-      let actor: Entity | undefined
-      for (const e of api.entities.query('player', 'transform')) actor = e
-      lucky(npc.villager!.id, actor)
+      lucky(npc.villager!.id, api.entities.player())
     }
     interactions.register({
       id: 'villagers:talk',

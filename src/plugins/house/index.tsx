@@ -507,10 +507,7 @@ export default definePlugin({
       const a = areaOf(HOME)
       return { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI }
     }
-    const player = () => {
-      for (const e of api.entities.query('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
     const goOut = (actor: Entity) => {
       if (api.interiors.changing) return
       api.interiors.exit(actor) // out of the door, facing away from it

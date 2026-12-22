@@ -169,11 +169,7 @@ export default definePlugin({
 
     const cutscene = () => api.services.find('cutscene:talk') ?? null
     const control = () => api.services.get('player:control')
-    const players = api.entities.query('player', 'transform')
-    const player = (): Entity | undefined => {
-      for (const e of players) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const posOf = (t: Target): { x: number; z: number } | null => {
       if (isObj(t)) return { x: t.position.x, z: t.position.z }

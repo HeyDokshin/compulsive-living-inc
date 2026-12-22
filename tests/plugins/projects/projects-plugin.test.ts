@@ -169,6 +169,7 @@ function island(seed = 7) {
     },
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
+      player: () => fakeQuery(entities, ['player', 'transform']).first,
       set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
       spawn,
       despawn: (e: Entity) => entities.delete(e),

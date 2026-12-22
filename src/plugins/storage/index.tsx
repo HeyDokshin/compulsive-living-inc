@@ -85,7 +85,7 @@ function Chest({
   inv.version.value
   version.value
   const items = api.registry('items')
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   const box = chest.value
   if (!actor || !box) return null
   const slots = slotsOf(box)

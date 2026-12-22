@@ -68,7 +68,6 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const decor = api.services.get('decor:pieces')
-    const players = api.entities.query('player', 'transform')
     const dir = new api.render.three.Vector3()
     let push: Push | null = null
 
@@ -236,7 +235,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((lookIn -= dt) > 0) return
         lookIn = cfg.hintEvery
-        const who = players.first
+        const who = api.entities.player()
         const on = !!who && !!cell && !push && !api.ui.modalOpen.value && !api.ui.cinema.value && !!target(who, cell.x, cell.z)
         if (hint.value !== on) hint.value = on
       },

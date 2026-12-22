@@ -81,6 +81,7 @@ export function fakeGame() {
     deeds,
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
+      player: () => fakeQuery(entities, ['player', 'transform']).first,
       spawn,
       despawn: (e: Entity) => entities.delete(e),
       has: (e: Entity) => entities.has(e),

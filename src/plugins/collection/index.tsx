@@ -274,7 +274,7 @@ export default definePlugin({
       description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',
       usage: '<id | fish | bug | fossil | mineral | all>',
       run: ([what]) => {
-        const actor = [...api.entities.query('player', 'transform')][0]
+        const actor = api.entities.player()
         if (!actor) throw new Error('no player')
         if (what === 'all') {
           for (const s of all()) record(s.id)

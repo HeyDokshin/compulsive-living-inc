@@ -281,7 +281,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   wallet.bells.value
   const [sold, setSold] = useState<string | null>(null)
   const items = api.registry('items')
-  const actor = [...api.entities.query('player', 'transform')][0]
+  const actor = api.entities.player()
   if (!actor) return <div>Некому продавать.</div>
   const museum = api.services.find('museum:donations') ?? null
   const catalog = api.services.find('collection:catalog') ?? null

@@ -73,7 +73,7 @@ export default definePlugin({
 
     const book = () => api.services.get('crafting:book')
     const inventory = () => api.services.get('items:inventory')
-    const playerEntity = () => [...api.entities.query('player', 'transform')][0]
+    const playerEntity = () => api.entities.player()
 
     const surfaceY = (x: number, zPos: number): number => {
       for (let y = api.world.height - 1; y >= 0; y--) {

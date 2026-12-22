@@ -535,7 +535,7 @@ export default definePlugin({
       description: 'Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all',
       usage: '[place | in [expeditions|memory] | out | all]',
       run: ([what, sub]) => {
-        const pl = [...api.entities.query('player', 'transform')][0]
+        const pl = api.entities.player()
         if (what === 'in' && pl) {
           const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
           const at = hall.entrance(target)

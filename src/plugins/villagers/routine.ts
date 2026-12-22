@@ -194,10 +194,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       }
     },
   })
-  const player = () => {
-    for (const e of api.entities.query('player', 'transform')) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   api.systems.add({
     id: 'brains',
     outdoors: true, // the island waits while you're in a room
