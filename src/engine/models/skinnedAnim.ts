@@ -1,10 +1,12 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
-import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, type AnimationAction, type Object3D } from 'three'
+import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Object3D } from 'three'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
 import { cadence } from './rootMotion'
 import { FootPlacement, type FootGround } from './footPlacement'
 import { rootBone } from './skinnedTemplate'
+import { SoftMotion } from './softMotion'
+import { hangingOf, type Hanging } from './softParts'
 import type { Blending, SkinnedAnim, Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
@@ -25,16 +27,21 @@ const GLANCE_TIME = 0.28
 /** Seconds from one leg to the other and back. */
 const SWAY_EVERY = 7.3
 
-/** An overlay on one character's bone: how the bone is without it (put back before the clips play on). */
+/** An overlay on one character's bone. */
 interface Laid {
   bone: Object3D
   turn: Quaternion
+}
+/** A bone as the clips left it (put back before they play on), and how far off that it still is after a jump of theirs. */
+interface Posed {
+  bone: Object3D
   bare: Quaternion
+  off: Quaternion
 }
 const lay = (body: Object3D, list: readonly Overlay[]): Laid[] =>
   list.flatMap(({ bone, turn }) => {
     const o = body.getObjectByName(bone)
-    return o ? [{ bone: o, turn, bare: o.quaternion.clone() }] : []
+    return o ? [{ bone: o, turn }] : []
   })
 const NONE = new Quaternion()
 const part = new Quaternion()
@@ -88,8 +95,18 @@ export class Anim implements SkinnedAnim {
   private pitch: Laid[] = []
   private glance: Laid[] = []
   private sway: Laid[] = []
-  /** Everything laid over the clips. */
-  private laid: Laid[][] = []
+  /** Every bone the clips move, and the root's place. */
+  private posed: Posed[] = []
+  private hips: Object3D | null = null
+  private readonly hipsBare = new Vector3()
+  private readonly hipsOff = new Vector3()
+  /** A clip was wound back while it showed: what is left (1…0) of the way from the pose it was in. */
+  private jumped = false
+  private jump = 0
+  /** Ears, tail, bag. */
+  private soft: SoftMotion | null = null
+  /** How much of the leaning and the footing there is: none in a named loop. */
+  private freed = 1
   /** Which way the view faced last (null: not seen yet) and how fast it turns. */
   private yaw: number | null = null
   private turning = 0
@@ -112,7 +129,7 @@ export class Anim implements SkinnedAnim {
 
   constructor(private blending: Blending) {}
 
-  bind(body: Object3D, t: Template): void {
+  bind(body: Object3D, t: Template, worn: readonly Hanging[] = []): void {
     this.body = body
     this.mixer = new AnimationMixer(body)
     this.t = t
@@ -125,7 +142,13 @@ export class Anim implements SkinnedAnim {
     this.pitch = lay(body, t.pitch)
     this.glance = lay(body, t.glance)
     this.sway = lay(body, t.sway)
-    this.laid = [this.hold, this.grabbed, this.breath, this.lean, this.pitch, this.glance, this.sway]
+    this.hips = hips
+    if (hips) this.hipsBare.copy(hips.position)
+    const hanging = [...hangingOf(body, t.soft), ...worn]
+    body.traverse((o) => {
+      if ((o as Bone).isBone && !hanging.some((h) => h.object === o)) this.posed.push({ bone: o, bare: o.quaternion.clone(), off: new Quaternion() })
+    })
+    this.soft = hanging.length ? new SoftMotion(body, hanging) : null
     this.socket = body.getObjectByName('armR')
     this.names = [...new Set([...Object.keys(t.roles), ...t.clips.keys()])]
   }
@@ -145,8 +168,9 @@ export class Anim implements SkinnedAnim {
     this.loops.length = 0
     this.shots.length = 0
     this.shot = null
-    for (const list of this.laid) list.length = 0
-    this.laid.length = 0
+    this.posed.length = 0
+    this.hips = null
+    this.soft = null
     this.socket = undefined
   }
 
@@ -215,6 +239,8 @@ export class Anim implements SkinnedAnim {
     this.shot = tr
     tr.target = 1
     const a = tr.action
+    // the same move again before it is over: on from the pose it was in
+    if (tr.weight > 0 && a.time > 0) this.jumped = true
     a.reset().setLoop(LoopOnce, 1)
     a.clampWhenFinished = true
     a.timeScale = rate
@@ -272,6 +298,7 @@ export class Anim implements SkinnedAnim {
     }
 
     const slide = this.blending.blend > 0 ? dt / this.blending.blend : 1
+    const fresh = !this.started
     let sum = 0
     for (const tr of this.loops) sum += tr.weight = this.started ? approach(tr.weight, tr.target, slide) : tr.target
     // the one-shot leaves in time to be gone as its clip ends
@@ -285,11 +312,9 @@ export class Anim implements SkinnedAnim {
     const cover = Math.min(1, over)
     for (const tr of this.loops) put(tr.action, sum > 0 ? (tr.weight / sum) * (1 - cover) : 0)
     for (const tr of this.shots) put(tr.action, over > 0 ? (smooth(tr.weight) / over) * cover : 0, tr.target > 0)
-    this.started = true
     // the clips go on from the bones as they left them
-    for (const list of this.laid) for (const l of list) l.bone.quaternion.copy(l.bare)
-    mixer.update(dt)
-    for (const list of this.laid) for (const l of list) l.bare.copy(l.bone.quaternion)
+    this.pose(mixer, dt)
+    this.started = true
     this.holding = approach(this.holding, this.socket?.children.length ? 1 : 0, slide)
     if (this.holding > 0) layOver(this.hold, smooth(this.holding) * (1 - cover))
     this.grabbing = approach(this.grabbing, this.grabs ? 1 : 0, slide)
@@ -303,7 +328,8 @@ export class Anim implements SkinnedAnim {
     const moving = 1 - this.mix.idle
     this.leaning += (within(this.turning / FULL_TURN, 1) * moving - this.leaning) * follow(LEAN_TIME, dt)
     this.pitching += (push - this.pitching) * follow(LEAN_TIME, dt)
-    const free = this.named ? 0 : 1 - cover
+    this.freed = fresh ? (this.named ? 0 : 1) : approach(this.freed, this.named ? 0 : 1, slide)
+    const free = smooth(this.freed) * (1 - cover)
     layOver(this.lean, (this.leaning * b.lean * free) / 10)
     if (ground) this.feet?.update(dt, ground, free, yaw)
     else this.feet?.reset()
@@ -322,6 +348,39 @@ export class Anim implements SkinnedAnim {
     layOver(this.glance, (this.looking * b.glance) / 10)
     this.swaying = (this.swaying + dt / SWAY_EVERY) % 1
     layOver(this.sway, (Math.sin(this.swaying * Math.PI * 2) * b.sway * still) / 10)
+    this.soft?.update(dt, b.soft)
+  }
+
+  /** The clips' pose for this frame, leaving the one it was in gradually where a clip was wound back. */
+  private pose(mixer: AnimationMixer, dt: number): void {
+    const { hips, hipsBare, hipsOff } = this
+    const left = smooth(this.jump)
+    const jumped = this.jumped && this.started
+    this.jumped = false
+    for (const p of this.posed) {
+      p.bone.quaternion.copy(p.bare)
+      // (kept until the new pose is known: where it was, not how far off)
+      if (jumped) p.off.copy(p.bare).multiply(part.slerpQuaternions(NONE, p.off, left))
+    }
+    if (hips) {
+      hips.position.copy(hipsBare)
+      if (jumped) hipsOff.multiplyScalar(left).add(hipsBare)
+    }
+    mixer.update(dt)
+    for (const p of this.posed) {
+      p.bare.copy(p.bone.quaternion)
+      if (jumped) p.off.premultiply(part.copy(p.bare).invert())
+    }
+    if (hips) {
+      hipsBare.copy(hips.position)
+      if (jumped) hipsOff.sub(hipsBare)
+    }
+    const fade = this.blending.blend > 0 ? dt / this.blending.blend : 1
+    this.jump = jumped ? 1 : approach(this.jump, 0, fade)
+    const still = smooth(this.jump)
+    if (still <= 0) return
+    for (const p of this.posed) p.bone.quaternion.multiply(part.slerpQuaternions(NONE, p.off, still))
+    hips?.position.addScaledVector(hipsOff, still)
   }
 
   /** Set how much of a loop there should be. */

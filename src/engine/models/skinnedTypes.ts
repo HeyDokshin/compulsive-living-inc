@@ -2,6 +2,7 @@
 import type { AnimationClip, Object3D, Quaternion } from 'three'
 import type { Overlay } from './moves'
 import type { FootGround } from './footPlacement'
+import type { Hanging } from './softParts'
 
 /** Played on a skinned character's view (`view.userData.skinned`). Names are roles of the model's `clips` or clips' own names. */
 export interface SkinnedAnim {
@@ -57,6 +58,8 @@ export interface Template {
   pitch: Overlay[]
   glance: Overlay[]
   sway: Overlay[]
+  /** Ears, tail, bag, hem: bones that trail behind the body. */
+  soft: Hanging[]
   /** Turns the hand so that what it holds stands upright, facing forward (standing, thing in hand). */
   grip: Quaternion
 }
@@ -75,4 +78,6 @@ export interface Blending {
   lean: number
   glance: number
   sway: number
+  /** How far ears, tails, bags and hems trail behind (1: as made, 0: not at all). */
+  soft: number
 }

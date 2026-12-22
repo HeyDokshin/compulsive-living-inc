@@ -212,9 +212,20 @@ models.append({'id': 'onboarding:sign', 'scale': 0.0625, 'palette': {'p': '#8f5e
 
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Капа (content/onboarding/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
-  { id: 'onboarding:kapa', skinned: { height: 1.5, light: 'onboarding:kapa_light', clipsFrom: 'player:boy' } },
+  { id: 'onboarding:kapa', skinned: { height: 1.5, light: 'onboarding:kapa_light', clipsFrom: 'player:boy',
+      soft: [
+        { bone: 'spine005', from: [-0.23, 1.68, 0], to: [-0.25, 1.81, 0], size: [0.09, 0.1, 0.09], freq: 5, most: 10 },
+        { bone: 'spine005', from: [0.28, 1.64, -0.02], to: [0.29, 1.85, -0.02], size: [0.16, 0.2, 0.16], ramp: 0.25, freq: 4, most: 10 },
+      ],
+    },
+  },
   // Ося, the same way: a seal in a sailor's jersey.
-  { id: 'onboarding:osya', skinned: { height: 1.36, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' } } },
+  { id: 'onboarding:osya', skinned: { height: 1.36, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+      soft: [
+        { bone: 'spine003', from: [0, 0.9, 0.39], to: [0, 0.69, 0.45], size: [0.15, 0.05, 0.04], freq: 2.4, most: 10 },
+      ],
+    },
+  },
 """
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)

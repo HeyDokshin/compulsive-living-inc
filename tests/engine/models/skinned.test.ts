@@ -2,6 +2,7 @@ import { Group, Mesh, Quaternion, type Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { SkinnedLibrary } from '../../../src/engine/models/SkinnedLibrary'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import type { SkinnedAnim } from '../../../src/engine/models/skinnedTypes'
 
 const uniforms = createSceneUniforms()
 
@@ -16,7 +17,7 @@ function library(attachment?: unknown) {
     joint.position.y = 1
     joint.rotation.x = Math.PI / 2
     scene.add(new Mesh(), joint)
-    const none = { hold: [], grab: [], breath: [], lean: [], pitch: [], glance: [], sway: [] }
+    const none = { hold: [], grab: [], breath: [], lean: [], pitch: [], glance: [], sway: [], soft: [] }
     return { scene, scale: 1, clips: new Map(), roles: {}, hits: {}, grip: new Quaternion(), ...none }
   }
   Object.assign(lib, { load: () => new Promise((done) => arrive.push(() => done(template()))) })
@@ -72,4 +73,27 @@ it('attaches clothing to one clone in bind space and follows its bone', async ()
   joint.position.y += 1
   dressed.updateMatrixWorld()
   expect(wrap.matrixWorld.elements[13]).toBeCloseTo(3)
+})
+
+it('what one wears tilts as one moves, and in other clothes one starts at rest', async () => {
+  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], tilt: 10 })
+  const dress = async () => {
+    const wrap = new Group()
+    const view = lib.create('a:b', () => wrap)
+    if (arrive.length) arrive.pop()!()
+    await settle()
+    return { view, wrap, rest: wrap.quaternion.clone(), anim: view.userData.skinned as SkinnedAnim }
+  }
+  const { view, wrap, rest, anim } = await dress()
+  anim.update(1 / 60)
+  expect(wrap.quaternion.angleTo(rest)).toBeLessThan(1e-3)
+  for (let i = 0; i < 6; i++) {
+    view.position.x += 0.05
+    anim.update(1 / 60)
+  }
+  expect(wrap.quaternion.angleTo(rest)).toBeGreaterThan(0.05)
+  const other = await dress()
+  other.view.position.copy(view.position)
+  other.anim.update(1 / 60)
+  expect(other.wrap.quaternion.angleTo(other.rest)).toBeLessThan(1e-3)
 })
