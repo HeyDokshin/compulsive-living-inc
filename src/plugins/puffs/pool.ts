@@ -1,5 +1,5 @@
 /**
- * Puffs of breath and steam: a fixed pool of soft particles that rise, drift with the wind and fade. A full pool
+ * Puffs of breath, steam and smoke: a fixed pool of soft particles that rise, drift with the wind and fade. A full pool
  * drops new puffs instead of growing, and a puff that has lived is gone — sources never pile up. Pure: no three.js.
  */
 
@@ -16,6 +16,10 @@ export class PuffPool {
   readonly age: Float32Array
   readonly life: Float32Array
   readonly size: Float32Array
+  /** What each puff is (its look: the caller's own numbers, as breath 0, steam 1, smoke 2). */
+  readonly kind: Uint8Array
+  /** How fast a puff keeps rising whatever slows it (blocks/s): warm smoke does, breath hardly. */
+  readonly buoy: Float32Array
   /** Puffs alive: the first `alive` of each array. */
   alive = 0
 
@@ -29,10 +33,12 @@ export class PuffPool {
     this.age = new Float32Array(capacity)
     this.life = new Float32Array(capacity)
     this.size = new Float32Array(capacity)
+    this.kind = new Uint8Array(capacity)
+    this.buoy = new Float32Array(capacity)
   }
 
   /** A new puff; false (and nothing) when the pool is full. */
-  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number): boolean {
+  spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, kind = 0, buoy = 0): boolean {
     if (this.alive >= this.capacity || life <= 0) return false
     const i = this.alive++
     this.x[i] = x
@@ -44,6 +50,8 @@ export class PuffPool {
     this.age[i] = 0
     this.life[i] = life
     this.size[i] = size
+    this.kind[i] = kind
+    this.buoy[i] = buoy
     return true
   }
 
@@ -65,7 +73,7 @@ export class PuffPool {
       this.vy[i] = vy
       this.vz[i] = vz
       this.x[i] = this.x[i]! + (vx + windX) * dt
-      this.y[i] = this.y[i]! + vy * dt
+      this.y[i] = this.y[i]! + (vy + this.buoy[i]!) * dt
       this.z[i] = this.z[i]! + (vz + windZ) * dt
       i++
     }
@@ -86,6 +94,8 @@ export class PuffPool {
     this.age[to] = this.age[from]!
     this.life[to] = this.life[from]!
     this.size[to] = this.size[from]!
+    this.kind[to] = this.kind[from]!
+    this.buoy[to] = this.buoy[from]!
   }
 }
 

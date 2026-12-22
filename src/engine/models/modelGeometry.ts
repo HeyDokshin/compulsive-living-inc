@@ -4,7 +4,7 @@
  */
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, SRGBColorSpace, type Object3D, type Texture } from 'three'
 import type { ModelDef } from './defs'
-import type { ModelLamp } from './modelTypes'
+import type { ModelLamp, ModelSpot } from './modelTypes'
 import { surfaceFor, type FlatPicture } from './thingMesh'
 import { defaultPivot, type GeometryData, type VoxelModel } from './voxelModel'
 
@@ -200,6 +200,13 @@ export function lampsFor(def: ModelDef, model: VoxelModel): ModelLamp[] {
     const s = def.scale
     return { x: (l.at[0] - px) * s, y: (l.at[1] - py) * s, z: (l.at[2] - pz) * s, r: c.r, g: c.g, b: c.b, intensity: l.intensity, reach: l.reach }
   })
+}
+
+/** Where smoke leaves a model (`smoke` in its def), in blocks from where it stands. */
+export function chimneysFor(def: ModelDef, model: VoxelModel): ModelSpot[] {
+  const [px, py, pz] = def.pivot ?? defaultPivot(model)
+  const s = def.scale
+  return (def.smoke ?? []).map(([x, y, z]) => ({ x: (x - px) * s, y: (y - py) * s, z: (z - pz) * s }))
 }
 
 /** Instance matrices (16 numbers each, written into `out`) for copies standing at `places`, turned and scaled. */

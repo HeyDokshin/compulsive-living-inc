@@ -848,6 +848,17 @@ try {
   await snap('01-winter-closeup', { pos: spots.shore, hour: '17:00', month: 12, zoom: 5.0, hud: false, rotY: 0 })
   await snap('02-winter-hud', { pos: spots.shore, hour: '15:44', month: 12, zoom: 4.6, hud: true, rotY: 0 })
   await snap('03-spring-wide', { pos: spots.house, hour: '17:20', month: 4, zoom: 2.2, hud: false, rotY: 0 })
+  // HEY-222: smoke from the chimney on a winter morning; summer seeds floating over the lawn at noon. Smoke and seeds
+  // follow the calendar's season, not the look `seasons` previews: the date goes to that month, then back to today.
+  if (want('smoke-winter-house') || want('seeds-summer')) {
+    const today = await page.evaluate(() => new Date(globalThis.game.time.now().ms).toISOString().slice(0, 10))
+    const aside = { x: spots.house.x + 3, y: 0, z: spots.house.z - 5.5 }
+    await cmd(`time ${today.slice(0, 4)}-01-15`)
+    await snap('smoke-winter-house', { pos: aside, hour: '08:00', month: 1, zoom: 2.2, rotY: 0.4, wait: 9000 })
+    await cmd(`time ${today.slice(0, 4)}-07-15`)
+    await snap('seeds-summer', { pos: spots.house, hour: '13:00', month: 7, zoom: 2.6, rotY: 0.4, wait: 3000 })
+    await cmd(`time ${today}`)
+  }
   await snap('04-spring-closeup', { pos: spots.tree, hour: '17:15', month: 4, zoom: 4.8, hud: false, rotY: 0 })
   await snap('05-summer-shore', { pos: spots.oceanBeach, hour: '16:30', month: 7, zoom: 4.2, hud: false, rotY: 0.4 })
 

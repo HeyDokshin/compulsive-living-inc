@@ -24,11 +24,11 @@ import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
-import { lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
-import type { CharacterLook, FaceSlot, ModelLamp, Pattern } from './modelTypes'
+import { chimneysFor, lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
+import type { CharacterLook, FaceSlot, ModelLamp, ModelSpot, Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
-export type { CharacterLook, FaceSlot, ModelLamp } from './modelTypes'
+export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
 export { surfaceFor } from './thingMesh'
 
 const log = createLogger('models')
@@ -386,20 +386,28 @@ export class ModelLibrary {
   }
 
   private readonly lampCache = new Map<string, readonly ModelLamp[]>()
+  private readonly smokeCache = new Map<string, readonly ModelSpot[]>()
   /** The lamps on a model (`lights` in its def), in blocks from where it stands; none while it loads. */
   lampsOf(id: string): readonly ModelLamp[] {
-    const was = this.lampCache.get(id)
+    return this.spots(this.lampCache, id, (d) => !!d.lights?.length, lampsFor)
+  }
+  /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands; none while it loads. */
+  chimneysOf(id: string): readonly ModelSpot[] {
+    return this.spots(this.smokeCache, id, (d) => !!d.smoke?.length, chimneysFor)
+  }
+  private spots<T>(cache: Map<string, readonly T[]>, id: string, has: (d: ModelDef) => boolean, make: (d: ModelDef, m: VoxelModel) => T[]): readonly T[] {
+    const was = cache.get(id)
     if (was) return was
     const def = this.defOf(id)
-    if (!def?.lights?.length) {
-      this.lampCache.set(id, [])
+    if (!def || !has(def)) {
+      cache.set(id, [])
       return []
     }
     const model = this.ready.get(id)
     if (!model) return []
-    const lamps = lampsFor(def, model)
-    this.lampCache.set(id, lamps)
-    return lamps
+    const got = make(def, model)
+    cache.set(id, got)
+    return got
   }
 
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {
