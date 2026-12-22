@@ -5,6 +5,7 @@ import { effect } from '@preact/signals'
 import type { Scheduler } from './loop/Scheduler'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
+import { sunHour } from './render/dayCycle'
 import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
@@ -83,6 +84,8 @@ export class Game extends GameCore {
   readonly particles: Particles
   readonly sessions: SessionManager
   readonly title: Title
+  /** Sunrise and sunset by the clock as the weather tells them (`render.weather.daylight`); null: the config's own. */
+  daylight: { sunrise: number; sunset: number } | null = null
   readonly transit: RoomTransit
   readonly plugins: PluginManager<PluginApi>
   readonly mods: ModManager
@@ -459,7 +462,11 @@ export class Game extends GameCore {
       // the clock lights the island; the title has its own hour (sunset)
       this.title.tick(ctx.dt)
       const titleHour = this.title.visible.value ? this.engineConfig.title.hour : -1
-      if (this.engineConfig.time.drivesLight) this.engineConfig.light.time = titleHour >= 0 ? titleHour : this.time.now().hour
+      if (this.engineConfig.time.drivesLight) {
+        const light = this.engineConfig.light
+        const { sunrise, sunset } = this.daylight ?? light
+        light.time = titleHour >= 0 ? titleHour : sunHour(this.time.now().hour, sunrise, sunset)
+      }
       this.renderer.render(ctx)
       this.sessions.tick(ctx.dt, this.loop.paused)
       if (!this.engineConfig.debug.showPanel) return

@@ -9,7 +9,7 @@
 import { definePlugin, effect, signal, ui } from '@sdk'
 import { dayWeather, rainedOn, weatherAt } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
-import { LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
+import { daylightAt, LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
 import { Config, TypeSchema } from './config'
 import { Precipitation } from './precipitation'
 import type { Look, WeatherDef } from './types'
@@ -250,6 +250,8 @@ export default definePlugin({
     const fx = new Precipitation(api, cfg)
     const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0 }
     let flashIn = cfg.flashFrom
+    /** The daylight last told to the renderer (-1: the island's own). */
+    let sunKey = -1
     let thunderIn = -1
     api.systems.add({
       id: 'weather',
@@ -259,6 +261,13 @@ export default definePlugin({
           checkIn = 1
           if (wanted() && live.due(Date.now()) && navigator.onLine !== false) void refresh()
           check()
+          // the real sky's sunrise and sunset with the real weather; the island's own hours otherwise
+          const sun = wanted() && !cfg.force && live.sun ? daylightAt(live.sun, api.time.now().ms) : null
+          const key = sun ? sun.sunrise * 100 + sun.sunset : -1
+          if (key !== sunKey) {
+            sunKey = key
+            api.render.weather.daylight(sun)
+          }
         }
         const k = 1 - Math.exp((-3 / cfg.blend) * dt)
         for (const key of KEYS) look[key] += ((key === 'mist' ? Math.min(1, api.hooks.run('weather:mist', goal.mist, NO_CTX)) : goal[key]) - look[key]) * k

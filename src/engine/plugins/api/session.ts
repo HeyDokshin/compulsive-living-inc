@@ -8,6 +8,11 @@ export interface SessionApi {
   time: {
     now(): GameDate
     readonly hour: number
+    /**
+     * The hour of light: what the clock would read if the sun rose at 6 and set at 18. Ask it, not `hour`, for what
+     * follows the sun (stars, fireflies, the colours of dusk): sunrise and sunset move with the weather and the season.
+     */
+    readonly sunHour: number
     readonly dayIndex: number
     readonly season: Season
     /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
@@ -59,6 +64,9 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       now: () => game.time.now(),
       get hour() {
         return game.time.now().hour
+      },
+      get sunHour() {
+        return game.engineConfig.light.time
       },
       get dayIndex() {
         return game.time.now().dayIndex

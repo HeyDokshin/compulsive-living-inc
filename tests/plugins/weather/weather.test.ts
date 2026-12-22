@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import { dayWeather, rainedOn, weatherAt, weightAt } from '../../../src/plugins/weather/forecast'
-import { LiveWeather, momentAt, parseHourly, parsePlace, rainyDays, typeFor } from '../../../src/plugins/weather/live'
+import { daylightAt, LiveWeather, momentAt, parseHourly, parsePlace, parseSun, rainyDays, typeFor } from '../../../src/plugins/weather/live'
 
 const types = [
   { id: 'clear', weights: { spring: 4, summer: 6, autumn: 3, winter: 3 } },
@@ -85,6 +85,17 @@ describe('real weather', () => {
       { latitude: 37, longitude: -97, accuracy: 1000 },
     ])
       expect(parsePlace(bad, 0.1)).toBeNull()
+  })
+  it('reads when the sun comes up and goes down, by the clock of that day', () => {
+    const at = (h: number, m: number, day = 22) => new Date(2026, 11, day, h, m).getTime()
+    const sun = parseSun({ daily: { sunrise: [at(8, 30) / 1000, at(8, 15, 23) / 1000, 0], sunset: [at(16, 15) / 1000, at(16, 30, 23) / 1000, 0] } })!
+    expect(sun).toHaveLength(2) // a day with no sunrise is left out
+    expect(daylightAt(sun, at(3, 0))).toEqual({ sunrise: 8.5, sunset: 16.25 })
+    expect(daylightAt(sun, at(23, 59, 23))).toEqual({ sunrise: 8.25, sunset: 16.5 })
+    expect(daylightAt(sun, at(12, 0, 25))).toBeNull()
+    expect(parseSun(answer())).toBeNull()
+    expect(parseSun({ daily: { sunrise: [1], sunset: [] } })).toBeNull()
+    expect(parseSun({ daily: { sunrise: [0], sunset: [0] } })).toBeNull()
   })
   it('reads the hours and what is between them', () => {
     const h = parseHourly(answer())!

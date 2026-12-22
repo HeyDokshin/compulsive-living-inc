@@ -93,13 +93,14 @@ export default definePlugin({
 | `api.audio.play(id, { at, volume, pitch })` | звук из реестра `sounds` (синтез или файл); `at` — тише вдали от камеры |
 | `api.audio.note({ wave, freq, duration, at, bus })` / `api.audio.loop({...})` | отдельные ноты (генеративная музыка) и непрерывные звуки (прибой); `api.audio.ready` / `time` |
 | `api.fx.burst(id, at, { color, amount, scale })` | частицы из реестра `particles` |
-| `api.time.now()` / `hour` / `season` / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
+| `api.time.now()` / `hour` / `sunHour` (час света: как если бы солнце вставало в 6 и садилось в 18 — для звёзд, светлячков, красок заката) / `season` / `dayIndex` / `shift(ms)` | часы игры; события `time:hour`, `time:day` (`catchUp` для пропущенных дней), `time:season` |
 | хук `light:adjust` | поправить свет каждый кадр (погода) |
 | `api.content` | контент как данные: `registries()`, `schema(name)`, `get`, `without(name, id, mod)`, `check(name, entry)` — для редакторов |
 | `api.mods` | моды игрока: `list`, `create`, `read`, `write` (сразу в игре), `exportZip` |
 | слот `menu` | кнопка в Esc-меню (`api.ui.slot('menu', …)`) |
 | `api.render.views.offset(entity, x, y, z, roll?)` / `offset(entity, null)` | нарисовать сущность в стороне от её места (падающий фрукт) и вернуть обратно: только картинка, подбор и сейв — по настоящей клетке |
 | `api.render.weather.wind(strength)` | как сильно качаются растения (1 — лёгкий ветерок) |
+| `api.render.weather.daylight({ sunrise, sunset } \| null)` | когда по часам встаёт и садится солнце: весь световой день (цвета, путь солнца, окна) ложится между ними; `null` — часы движка (`light.sunrise`, `light.sunset`: 6 и 20). Погода с реальным прогнозом ставит настоящие восход и закат |
 | `api.render.weather.set({ snow?, ice?, litter?, litterColors?, stars?, wet?, rain?, frost?, clouds?, overcast?, mist? })` | что лежит на острове (0…1): снег на всём, что смотрит вверх, лёд от берегов, листья или лепестки двух цветов; звёзды в воде; мокрая земля с лужами, дождь по ним, иней; пасмурность (приглушает цвета); туман у земли, вдали гуще — рисует проход дымки, если он есть (`api.render.weather.drawsMist`), иначе плагин рисует свой |
 | `api.render.ground.puddleAt(x, z)` | сколько воды стоит в этой точке ровной земли (0…1; под снегом — 0) |
 | `api.session` | имя острова и игрока (`name`, `player`), `rename(...)`; событие `session:created` — новый остров показан, пора создавать персонажа |

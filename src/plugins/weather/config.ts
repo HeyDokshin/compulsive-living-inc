@@ -127,7 +127,7 @@ export const Config = z.object({
       forecastUrl: z
         .string()
         .default(
-          'https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=weather_code,precipitation,snowfall,cloud_cover,wind_speed_10m,temperature_2m&past_days=3&forecast_days=3&timeformat=unixtime',
+          'https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=weather_code,precipitation,snowfall,cloud_cover,wind_speed_10m,temperature_2m&daily=sunrise,sunset&timezone=auto&past_days=3&forecast_days=3&timeformat=unixtime',
         ),
       /** The place is rounded to this many degrees before it is kept or sent. */
       placeStep: z.number().min(0.01).max(2).default(0.1).meta({ label: 'place step°', step: 0.01 }),

@@ -198,6 +198,12 @@ export interface RenderApi {
       readonly drawsMist: boolean
       /** How hard plants sway (1 = a light breeze). Back to what it was when the plugin unloads. */
       wind(strength: number): void
+      /**
+       * When the sun comes up and goes down by the clock (hours, e.g. 8.5 and 16.25): the whole day of light — its
+       * colours, the sun's way, the windows lighting up — is laid between them. `null`: the engine's own hours
+       * (`light.sunrise`, `light.sunset`). Back to what it was when the plugin unloads.
+       */
+      daylight(hours: { sunrise: number; sunset: number } | null): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
     }
@@ -350,6 +356,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       weather: {
         set: (c) => weather.set(c),
+        daylight: (hours) => weather.daylight(hours),
         get detail() {
           return game.renderer.uniforms.weather.uWeatherDetail.value
         },

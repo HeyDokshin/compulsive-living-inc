@@ -22,6 +22,25 @@ const b = new Color()
 let sortedFor: LightKey[] | null = null
 let sorted: LightKey[] = []
 
+/** The hours the light keys are written for: the sun up at 6, down at 18. */
+const KEY_SUNRISE = 6
+const KEY_SUNSET = 18
+/** A day or a night shorter than this (hours) is not a day: the clock's hour is taken as it is. */
+const MIN_SPAN = 1
+
+/**
+ * The hour of light for the clock's `hour`: what the clock would read if the sun rose at 6 and set at 18, as the
+ * light keys have it. The day between `sunrise` and `sunset` is laid over 6…18, the night over 18…6.
+ */
+export function sunHour(hour: number, sunrise: number, sunset: number): number {
+  const day = sunset - sunrise
+  if (!(day >= MIN_SPAN && 24 - day >= MIN_SPAN)) return hour
+  const h = ((hour % 24) + 24) % 24
+  const since = (((h - sunrise) % 24) + 24) % 24
+  if (since <= day) return KEY_SUNRISE + (since / day) * (KEY_SUNSET - KEY_SUNRISE)
+  return (KEY_SUNSET + ((since - day) / (24 - day)) * (24 - (KEY_SUNSET - KEY_SUNRISE))) % 24
+}
+
 /** A reusable result object (sampleLight writes into it — no allocations per frame). */
 export function createLightState(): LightState {
   return {

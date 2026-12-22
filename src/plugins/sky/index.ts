@@ -40,7 +40,7 @@ const ShowerSchema = z.looseObject({
 
 const Glow = z.object({ sun: z.string().meta({ color: true }), sky: z.string().meta({ color: true }) })
 const Config = z.object({
-  /** Dawn and dusk: their hours, how wide they are, how strongly they colour the light. */
+  /** Dawn and dusk: their hours (of light: the sun up at 6, down at 18, see `api.time.sunHour`), how wide they are, how strongly they colour the light. */
   dawn: z.number().min(3).max(10).default(6.5).meta({ step: 0.1 }),
   dusk: z.number().min(15).max(22).default(18).meta({ step: 0.1 }),
   golden: z.number().min(0.2).max(5).default(1.8).meta({ label: 'golden width (h)', step: 0.1 }),
@@ -113,7 +113,7 @@ export default definePlugin({
     let glowKey = ''
     api.hooks.tap('light:adjust', (st) => {
       if (!api.interiors.outdoors) return st
-      const h = api.time.hour
+      const h = api.time.sunHour
       const morning = h < 12
       const k = goldenAt(h, morning ? cfg.dawn : cfg.dusk, cfg.golden) * cfg.glow * clear
       if (k > 0.002) {
@@ -140,7 +140,7 @@ export default definePlugin({
         const w = weather()
         if ((check -= dt) <= 0) {
           check = 0.5
-          const h = api.time.hour
+          const h = api.time.sunHour
           const now = api.time.now()
           const night = nightOf(now.dayIndex, h)
           evening.setTime(now.ms - (night === now.dayIndex ? 0 : 86_400_000))

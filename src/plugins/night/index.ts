@@ -36,7 +36,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((check -= dt) <= 0) {
           check = 0.5
-          const h = api.time.hour
+          const h = api.time.sunHour
           // dark from dusk to dawn, soft at both ends
           const dark = Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 6.5) / 1.2))
           const w = api.services.find('weather:forecast')?.current()

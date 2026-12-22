@@ -102,6 +102,13 @@ export function createWeatherLook(game: Game, track: (undo: () => void) => unkno
         }
       }
     },
+    daylight(hours: { sunrise: number; sunset: number } | null): void {
+      if (!undo.has('daylight')) {
+        const was = game.daylight
+        keep('daylight', () => void (game.daylight = was))
+      }
+      game.daylight = hours && { sunrise: hours.sunrise, sunset: hours.sunset }
+    },
     wind(strength: number): void {
       const slot = game.renderer.uniforms.style.uWind
       if (!undo.has('wind')) {

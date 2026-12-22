@@ -56,6 +56,9 @@ export function fakeGame() {
   const time = {
     dayIndex: 100,
     hour: 12,
+    get sunHour(): number {
+      return this.hour
+    },
     season: 'summer',
     claimed: (k: string) => claims.has(k),
     claim: (k: string) => !claims.has(k) && !!claims.add(k),

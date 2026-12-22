@@ -190,7 +190,7 @@ class Motes {
     u.uSpeed.value = c.speed
     u.uWobble.value = c.wobble
     // how many, by the hour and the weather
-    const h = this.api.time.hour
+    const h = this.api.time.sunHour
     const golden = Math.max(bump(h, c.morning, c.golden), bump(h, c.evening, c.golden))
     const daylight = h > c.morning && h < c.evening ? c.day : 0
     let amount = Math.max(golden, daylight) * c.seasons[this.api.time.season]

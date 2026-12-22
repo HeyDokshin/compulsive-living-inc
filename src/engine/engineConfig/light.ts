@@ -4,7 +4,11 @@ import { DEFAULT_LIGHT_KEYS } from '../render/lightKeys'
 export const lightConfig = z
   .object({
     dayCycle: z.boolean().default(true).meta({ label: 'day cycle' }),
+    /** The hour of light: as if the sun rose at 6 and set at 18 (the clock's hour goes through `sunrise` and `sunset` first). */
     time: z.number().min(0).max(24).default(10).meta({ label: 'time (h)', step: 0.1 }),
+    /** When the sun comes up and goes down by the clock, unless the weather says otherwise (`render.weather.daylight`). */
+    sunrise: z.number().min(0).max(12).default(6).meta({ step: 0.25 }),
+    sunset: z.number().min(12).max(24).default(20).meta({ step: 0.25 }),
     timeSpeed: z.number().min(0).max(4).default(0).meta({ label: 'hours / sec', step: 0.05 }),
     maxElevation: z.number().min(10).max(90).default(38).meta({ label: 'max sun elevation°', step: 1 }),
     /** The lowest the sun (and moon) goes: low enough for long golden-hour shadows, not endless ones. */
