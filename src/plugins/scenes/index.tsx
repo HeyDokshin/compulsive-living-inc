@@ -283,8 +283,10 @@ export default definePlugin({
       const actors: Record<string, Target> = { ...opts.actors, player: pl }
       lastPartner = null
       const vars = { player: api.session.player || t('друг'), island: api.session.name, ...opts.vars }
-      let unlock = control().lock(`scenes:${id}`)
-      api.ui.cinema.value = true
+      // the scene has the player from its first step to its last; the stage (no controls, no HUD) lets go for a task
+      const playing = api.control.hold('scenes:play')
+      const stage = () => api.control.hold('scenes:stage', { controls: true, hideHud: true })
+      let unlock = stage()
       const runner = new SceneRunner(script.steps)
       try {
         // nobody is a voice out of nowhere: who has lines and isn't here comes first
@@ -321,15 +323,13 @@ export default definePlugin({
             }
             case 'task': {
               cutscene()?.end()
-              api.ui.cinema.value = false
               unlock()
               // done: whatever they were still walking up to do would cut into the scene
               await task(id, s, actors, opts.tasks?.[s.task!] ?? tasks.get(s.task!), pl, () => {
                 control().stop()
-                unlock = control().lock(`scenes:${id}`)
+                unlock = stage()
               })
               if (wasSkipped()) break
-              api.ui.cinema.value = true
               runner.next()
               break
             }
@@ -392,7 +392,7 @@ export default definePlugin({
         const c = api.services.find('player:control') ? control() : null
         if (c?.walking) c.stop()
         cutscene()?.end()
-        api.ui.cinema.value = false
+        playing()
         current.value = null
         api.events.emit('scenes:ended', { id, skipped })
       }
@@ -420,7 +420,7 @@ export default definePlugin({
         if (partner) {
           cutscene()?.begin(partner)
           lastPartner = partner
-        } else api.ui.cinema.value = true
+        }
         const text = lineOf(s, vars)
         let answered = false
         const answer = (goto?: string) => {

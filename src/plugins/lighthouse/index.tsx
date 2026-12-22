@@ -450,7 +450,7 @@ export default definePlugin({
       phase: 'render',
       run: ({ dt }) => {
         const sc = scenes()
-        const busy = api.ui.modalOpen.value || api.ui.cinema.value || !!sc?.current.value || api.hooks.run('daily:wait', false, NO_CTX)
+        const busy = !api.control.free
         // Капа begins the story after a little calm on the island (not in automated tests)
         if (!story().started && !api.testing && outdoors() && !busy && order.length) {
           if ((calm += dt) >= cfg.startDelay && (rest -= dt) <= 0) begin()
@@ -604,9 +604,6 @@ export default definePlugin({
     })
   },
 })
-
-/** The `daily:wait` hook's (empty) context, asked every frame: made once. */
-const NO_CTX = {}
 
 /** Two beams turning over the sea from the lamp at night, and the lamp's glow; nothing until it's lit. */
 function lightBeam(api: PluginApi, cfg: Cfg, where: () => Cell | null, night: () => boolean): void {

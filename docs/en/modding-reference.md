@@ -227,6 +227,8 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interactio
 | `api.ui.notify(text, { icon })` | a notification on the phone |
 | `api.ui.window({ id, title, component })` | a window; `open(id)`, `toggle(id)`, `close()` |
 | `api.ui.slot(slot, component)` | something always on screen |
+| `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
+| `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
 | `api.fx.burst(id, { x, y, z })` | particles |

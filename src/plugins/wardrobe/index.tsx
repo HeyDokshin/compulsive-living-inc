@@ -237,6 +237,7 @@ export default definePlugin({
     // --- the close-up: the camera comes in, the character turns to it ---------------------------------
     const cam = api.render.camera
     const open = signal(false)
+    let aside: (() => void) | null = null
     /** How far the character is turned from facing the camera (radians): wanted, and shown. */
     const turn = signal(0)
     let shown = 0
@@ -255,13 +256,13 @@ export default definePlugin({
       cam.shot.pitch = cam.viewPitch
       cam.shot.zoom = cam.shownZoom
       cam.cut(true, cfg.blend)
-      api.ui.cinema.value = true // the clock and hints step aside
+      aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
     })
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'wardrobe:editor' || !open.value) return
       open.value = false
       cam.cut(false, cfg.blend)
-      api.ui.cinema.value = false
+      aside = aside?.() ?? null
     })
     /** "That's me!": the character is made. (A window closed any other way — the title came up — is not that.) */
     const finish = () => {

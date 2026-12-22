@@ -40,7 +40,6 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
   const cam = api.render.camera
   const { state, player, actor, spawnOsya, clearCast, seaLevel, welcome } = d
   const { group: boat, pose, spot, showBoat, placeBoat, onBoat, carry, carryOsya, splashes, pull } = d.boat
-  const control = () => api.services.get('player:control')
   const visitors = () => api.services.get('visitors:people')
   const sit = (e: Entity | undefined, pose: 'seated' | 'rowing' | 'seatedWave' | null) => {
     if (e) api.services.get('characters:pose').set(e, pose)
@@ -91,7 +90,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
         ],
         ...cfg.ashore,
       },
-      unlock: control().lock('onboarding:ride', { freeze: true }),
+      unlock: api.control.hold('onboarding:ride', { freeze: true, hideHud: true }),
     }
     // the camera: the view at the end looks the way the boat comes in (the usual one comes back after the welcome)
     boatAt(r, 1, pose)
@@ -113,7 +112,6 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     shotFor(0)
     cam.cut(true, 0.01)
     riding.value = true
-    api.ui.cinema.value = true
   }
 
   /** The camera at time `u` of the ride. */
@@ -160,7 +158,6 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     ride.unlock()
     ride = null
     sit(player(), null)
-    api.ui.cinema.value = false
     api.audio.play('core:step_wood')
     if (state.stage === 'arrive') void welcome() // (not when all of it was skipped on the way)
   }
@@ -282,10 +279,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     leaving: () => leaving !== null,
     dispose: () => {
       ride?.unlock()
-      if (riding.value) {
-        cam.cut(false, 0.1)
-        api.ui.cinema.value = false
-      }
+      if (riding.value) cam.cut(false, 0.1)
     },
   }
 }

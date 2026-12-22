@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import daily from '../../../src/plugins/daily'
-import { fakeGame } from '../../helpers/fakeApi'
+import { fakeControl, fakeGame } from '../../helpers/fakeApi'
 
 type Saver = { version: number; save(): unknown; load(d: unknown): void }
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
@@ -20,7 +20,8 @@ function withDaily() {
     save,
     systems: { add: (s: System) => void systems.push(s) },
     commands: { register: () => {} },
-    ui: { modalOpen: { value: false }, cinema: { value: false }, window: () => {}, open: (id: string) => void opened.push(id) },
+    control: fakeControl(),
+    ui: { modalOpen: { value: false }, window: () => {}, open: (id: string) => void opened.push(id) },
   })
   g.load(daily)
   /** A few seconds of play go by. */

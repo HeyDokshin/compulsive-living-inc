@@ -123,7 +123,7 @@ export default definePlugin({
         t: 0,
         seconds: cfg.pace * (l.high - l.low) + cfg.pace,
         heard: 0,
-        unlock: api.services.get('player:control').lock('ladder', { freeze: true, keepWalk: true }),
+        unlock: api.control.hold('ladder:climb', { freeze: true, keepWalk: true }),
         prop,
       }
       return true

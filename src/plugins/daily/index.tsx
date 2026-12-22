@@ -55,10 +55,6 @@ declare module '@sdk' {
   interface Registries {
     'daily:sections': DailySection
   }
-  interface GameHooks {
-    /** Hold the card back for now (an introduction is playing): return true. */
-    'daily:wait': { value: boolean; ctx: Record<string, never> }
-  }
 }
 
 const Config = z.object({
@@ -126,8 +122,7 @@ export default definePlugin({
       run: ({ dt }) => {
         if (openIn < 0) return
         // wait for other windows (menus, prompts) to close, and for scenes to end
-        const scenes = api.services.find('scenes:play') ?? null
-        if (api.ui.modalOpen.value || api.ui.cinema.value || scenes?.current.value || api.hooks.run('daily:wait', false, NO_CTX)) return
+        if (!api.control.free) return
         if ((openIn -= dt) <= 0) {
           openIn = -1
           show()
@@ -145,9 +140,6 @@ export default definePlugin({
     })
   },
 })
-
-/** The `daily:wait` hook's (empty) context: asked every frame while the summary waits, so made once. */
-const NO_CTX = {}
 
 function greeting(hour: number): string {
   if (hour < 5) return t('daily.greeting.night')

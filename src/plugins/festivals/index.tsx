@@ -88,7 +88,6 @@ const Config = z.object({
 export type Cfg = z.infer<typeof Config>
 
 const JOURNAL = 'festivals:journal'
-const NO_CTX = {}
 
 export default definePlugin({
   id: 'festivals',
@@ -441,7 +440,7 @@ export default definePlugin({
             s.scenes.shift()
             continue
           }
-          const busy = api.ui.modalOpen.value || api.ui.cinema.value || !!sc.current.value || api.hooks.run('daily:wait', false, NO_CTX)
+          const busy = !api.control.free
           if (busy || api.interiors.current !== null) return
           playingScene = true
           const guest = calendar().guest()

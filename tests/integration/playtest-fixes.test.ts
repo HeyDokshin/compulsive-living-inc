@@ -21,7 +21,7 @@ import villagers, { type Resident } from '../../src/plugins/villagers'
 import { Talk } from '../../src/plugins/villagers/talkUi'
 import type { PluginApi } from '../../src/sdk'
 import { button, mount, walk } from '../helpers/component'
-import { fakeGame, nothing, STAND } from '../helpers/fakeApi'
+import { type fakeControl, fakeGame, nothing, STAND } from '../helpers/fakeApi'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -280,8 +280,9 @@ describe('a scene task done (HEY-153)', () => {
     g.services['player:control'] = {
       walking: true,
       stop: () => void control.push('stop'),
-      lock: () => (control.push('lock'), () => void control.push('unlock')),
     }
+    const held = (g.api.control as ReturnType<typeof fakeControl>).holds
+    held.onHeld((h) => h.controls && control.push('lock'))
     g.load(scenes as never)
     g.registry('scenes:scripts').register({ id: 't:lesson', steps: [{ task: 't:learn', text: 'Выучи рецепт' }] } as never, 'test')
     g.player(4)
@@ -294,11 +295,14 @@ describe('a scene task done (HEY-153)', () => {
       tasks: { 't:learn': { check: () => learned } },
     })
     await tick(0.1)
-    expect(control).toEqual(['lock', 'unlock'])
+    expect(control).toEqual(['lock'])
+    expect(held.locked.value).toBe(false) // the task is the player's to do
+    expect(held.free).toBe(false) // …and the scene still has the moment
     learned = true
     await tick(0.016)
     // the task's card still says «done» for a moment, and the player already stands still
-    expect(control).toEqual(['lock', 'unlock', 'stop', 'lock'])
+    expect(control).toEqual(['lock', 'stop', 'lock'])
+    expect(held.locked.value).toBe(true)
   })
 })
 

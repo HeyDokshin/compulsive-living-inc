@@ -2,6 +2,7 @@ import { toggleCalendar } from '../../time/Clock'
 import type { HudLayout, UiSlot, WindowDef } from '../../ui/UiHost'
 import type { Notice } from '../../ui/notices'
 import type { Dispose } from '../../util/disposables'
+import type { Hold, HoldOptions } from '../../control/Holds'
 import type { ReadonlySignal, Signal } from '@preact/signals'
 import type { ComponentType } from 'preact'
 import type { ApiContext } from './context'
@@ -31,8 +32,8 @@ export interface UiApi {
     readonly modalOpen: ReadonlySignal<boolean>
     /** The window open now (its id), if any. */
     readonly openId: ReadonlySignal<string | null>
-    /** Cut-scene mode: set true and the HUD fades out (windows and the 'screen' slot stay). */
-    readonly cinema: Signal<boolean>
+    /** Cut-scene mode: the HUD is faded out (windows and the 'screen' slot stay). On while a hold hides the HUD (`api.control.hold`). */
+    readonly cinema: ReadonlySignal<boolean>
     /** Show every quiet part of the HUD (`ui.Quiet`) — e.g. while the phone is out. */
     readonly peek: Signal<boolean>
     /** How much the HUD shows: 'comfortable' (all of it) or 'minimal' (tools, a small map and clock). */
@@ -48,6 +49,25 @@ export interface UiApi {
   }
 
   /** Settings a plugin adds (registry `options`), as the player chose them on this device. */
+  /** Who has the player now: scenes, a ladder, the photo mode. What they take adds up; nobody switches another's off. */
+  control: {
+    /**
+     * Take the player for a while, for a reason of the plugin's own (`ladder:climb`): hide the HUD, take the
+     * controls, carry the player. Returns the way to give them back; a plugin's holds end with it.
+     */
+    hold(reason: string, opts?: HoldOptions): Dispose
+    /** The moment is not `free` while `fn()` is true: a tutorial under way, something that is a state and not a hold. */
+    wait(fn: () => boolean): Dispose
+    /** Hear of every hold as it is taken. */
+    onHeld(fn: (hold: Hold) => void): Dispose
+    /** Nothing has the player: no window, no hold, nothing asked to wait. The time to start something of one's own. */
+    readonly free: boolean
+    /** Some hold takes the controls (read in components: it follows a signal). */
+    readonly locked: boolean
+    /** Some hold carries the player: no walking or falling. */
+    readonly frozen: boolean
+  }
+
   options: {
     /** Current value (read in a component or `effect`, it stays current). */
     get(id: string): string | boolean
@@ -77,6 +97,20 @@ export function createUiApi(ctx: ApiContext): UiApi {
       toggleCalendar,
       hasWindow: (id) => game.ui.hasWindow(id),
       itemIcon: (id) => game.icons.item(id),
+    },
+    control: {
+      hold: (reason, opts) => track(game.ui.holds.hold(ctx.mine('Hold', reason), owner, opts)),
+      wait: (fn) => track(game.ui.holds.wait(fn)),
+      onHeld: (fn) => track(game.ui.holds.onHeld(fn)),
+      get free() {
+        return game.ui.holds.free
+      },
+      get locked() {
+        return game.ui.holds.locked.value
+      },
+      get frozen() {
+        return game.ui.holds.frozen.value
+      },
     },
     options: {
       get: (id) => game.options.get(id, game.optionDefs.get(id)?.default ?? false),

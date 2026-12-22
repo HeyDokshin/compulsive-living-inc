@@ -7,6 +7,8 @@ import { ownName, type ApiContext } from '../../../src/engine/plugins/api/contex
 import { createContentApi } from '../../../src/engine/plugins/api/content'
 import { createCoreApi } from '../../../src/engine/plugins/api/core'
 import { createRenderApi } from '../../../src/engine/plugins/api/render'
+import { createUiApi } from '../../../src/engine/plugins/api/ui'
+import { Holds } from '../../../src/engine/control/Holds'
 import { createWeatherLook } from '../../../src/engine/plugins/api/weatherLook'
 import { ServiceRegistry } from '../../../src/engine/plugins/ServiceRegistry'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -188,5 +190,27 @@ describe('what a plugin switched on in the picture', () => {
     calls.length = 0
     p.unload()
     expect(calls.sort()).toEqual(['character:off', 'trails:wear:off'])
+  })
+})
+
+describe('a hold on the player', () => {
+  const game = () => ({ ui: { holds: new Holds(() => false) } })
+  it("is under the plugin's own name", () => {
+    const p = plugin('ladder', game())
+    const control = createUiApi(p.ctx).control
+    expect(() => control.hold('player:walk')).toThrow(/ladder/)
+    control.hold('ladder:climb', { freeze: true })
+    expect([control.free, control.locked, control.frozen]).toEqual([false, true, true])
+  })
+  it('ends with the plugin that took it, and leaves the others', () => {
+    const g = game()
+    const scenes = plugin('scenes', g)
+    const photo = plugin('hud', g)
+    createUiApi(scenes.ctx).control.hold('scenes:stage', { controls: true, hideHud: true })
+    createUiApi(photo.ctx).control.hold('hud:photo', { hideHud: true })
+    scenes.unload()
+    expect([g.ui.holds.locked.value, g.ui.holds.cinema.value]).toEqual([false, true])
+    photo.unload()
+    expect(g.ui.holds.free).toBe(true)
   })
 })

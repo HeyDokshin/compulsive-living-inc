@@ -69,8 +69,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     cam.shot.clip = 200 // nothing between the camera and the island is cut away
     cam.cut(true, 0.35)
     active.value = true
-    unlock = api.services.find('player:control')?.lock('photo') ?? null
-    api.ui.cinema.value = true
+    unlock = api.control.hold('hud:photo', { controls: true, hideHud: true })
     syncCanvasFilter(filterId.value)
   }
 
@@ -80,7 +79,6 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     unlock?.()
     unlock = null
     api.render.camera.cut(false, 0.35)
-    api.ui.cinema.value = false
     const canvas = getCanvas()
     if (canvas) canvas.style.filter = ''
   }

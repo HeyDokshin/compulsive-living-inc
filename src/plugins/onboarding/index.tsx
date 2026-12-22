@@ -101,14 +101,13 @@ export default definePlugin({
       return undefined
     }
     const inventory = () => api.services.get('items:inventory')
-    const control = () => api.services.get('player:control')
     const scenes = () => api.services.get('scenes:play')
     const visitors = () => api.services.get('visitors:people')
     const { actor, spawnOsya, clearCast } = setupCast(api, cfg)
     const blocks = api.registry('blocks')
 
     // the HUD's first-days card and the morning card wait until the island is the player's own
-    api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done' || !!drill.at.value)
+    api.control.wait(() => stage.value !== 'done' || !!drill.at.value)
 
     const { stall, routeToShop, buildLanding, seaLevel } = setupPier(api, cfg)
     const boat = setupBoat(api, cfg, actor)
@@ -161,7 +160,7 @@ export default definePlugin({
       if (kapa) {
         // The talk system moves the listener to speaking distance. Crowd avoidance must
         // not push them back towards the boat on each simulation tick.
-        const release = control().lock('onboarding:welcome', { freeze: true })
+        const release = api.control.hold('onboarding:welcome', { freeze: true })
         try {
           await scenes().play('onboarding:welcome', { actors: { kapa } })
         } finally {

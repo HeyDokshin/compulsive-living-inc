@@ -2,6 +2,7 @@
  * A plugin API to test a real plugin with: real registries, hooks, events and schemas over flat ground, and
  * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it).
  */
+import { Holds, type Hold, type HoldOptions } from '../../src/engine/control/Holds'
 import { EventBus } from '../../src/engine/events/EventBus'
 import { Hooks } from '../../src/engine/events/Hooks'
 import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
@@ -66,6 +67,7 @@ export function fakeGame() {
     createRegistry,
     registry,
     findRegistry: registry,
+    control: fakeControl(() => ui.modalOpen.value),
     entities: {
       query: (...keys: string[]) => fakeQuery(entities, keys),
       spawn,
@@ -126,6 +128,26 @@ export function fakeGame() {
       const back = dayIndex < time.dayIndex
       time.dayIndex = dayIndex
       events.emit('time:day', { dayIndex, catchUp: false, back } as never)
+    },
+  }
+}
+
+/** `api.control` over the engine's own holds (no owner check): `holds` is the engine side, for a test to look at. */
+export function fakeControl(modal: () => boolean = () => false) {
+  const holds = new Holds(modal)
+  return {
+    holds,
+    hold: (reason: string, opts?: HoldOptions) => holds.hold(reason, 'test', opts),
+    wait: (fn: () => boolean) => holds.wait(fn),
+    onHeld: (fn: (hold: Hold) => void) => holds.onHeld(fn),
+    get free() {
+      return holds.free
+    },
+    get locked() {
+      return holds.locked.value
+    },
+    get frozen() {
+      return holds.frozen.value
     },
   }
 }

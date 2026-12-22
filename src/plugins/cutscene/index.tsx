@@ -115,6 +115,8 @@ export default definePlugin({
     const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
     const bars = signal(false)
+    /** The HUD is aside while the close-up lasts. */
+    let shot: (() => void) | null = null
 
     api.registry('options').register({
       id: OPTION,
@@ -176,7 +178,7 @@ export default definePlugin({
       cam.shot.clip = cfg.clip
       cam.cut(true, cfg.blendIn)
       bars.value = true
-      api.ui.cinema.value = true
+      shot = api.control.hold('cutscene:talk', { hideHud: true })
     }
     const end = () => {
       if (!who) return
@@ -189,7 +191,7 @@ export default definePlugin({
       window_ = null
       cam.cut(false, cfg.blendOut)
       bars.value = false
-      api.ui.cinema.value = false
+      shot = shot?.() ?? null
     }
 
     const service: Cutscene = {

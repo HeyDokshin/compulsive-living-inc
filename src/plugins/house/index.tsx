@@ -540,7 +540,7 @@ export default definePlugin({
       if (c.who.biped) c.who.biped.speed = 0
       c.unlock()
     }
-    const take = () => api.services.get('player:control').lock('stairs', { freeze: true })
+    const take = () => api.control.hold('house:stairs', { freeze: true })
     const startClimb = (who: Entity, to: Room) => {
       heading = null
       const room = here()

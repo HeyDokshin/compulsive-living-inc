@@ -61,7 +61,6 @@ const Config = z.object({
 })
 
 const GROUND = ['#core:ground']
-const NO_CTX = Object.freeze({}) as Record<string, never>
 
 export default definePlugin({
   id: 'projects',
@@ -483,9 +482,7 @@ export default definePlugin({
             }
             continue
           }
-          const busy =
-            api.ui.modalOpen.value || api.ui.cinema.value || !!api.services.get('scenes:play').current.value || api.hooks.run('daily:wait', false, NO_CTX)
-          if (!busy && show(p, n) === false) continue
+          if (api.control.free && show(p, n) === false) continue
           return
         }
       },

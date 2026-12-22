@@ -117,7 +117,7 @@ export default definePlugin({
           stuck: false,
           from: { x, y, z },
           t: 0,
-          unlock: api.services.get('player:control').lock('push', { freeze: true }),
+          unlock: api.control.hold('push:push', { freeze: true }),
         }
       },
     })
