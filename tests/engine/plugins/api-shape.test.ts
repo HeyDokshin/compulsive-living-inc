@@ -115,6 +115,7 @@ function renderer() {
     cloudCover: 0,
     overcast: 0,
     mist: 0,
+    mistPools: { amount: 0 },
     uniforms: {
       terrain: {
         uSnow: level(),
@@ -130,6 +131,7 @@ function renderer() {
         uLitterB: { value: [0.95, 0.6, 0.15] as [number, number, number] },
       },
       style: { uFrost: level(), uWind: level(1) },
+      water: { uSeaGlow: level() },
     },
   }
 }
@@ -138,7 +140,9 @@ describe('the weather’s look', () => {
   it('is set within its limits', () => {
     const r = renderer()
     const look = createWeatherLook({ renderer: r } as never, () => {})
-    look.set({ snow: 2, rain: 3, mist: -1, clouds: 0.4, frost: 0.5, lawn: '#ff0000', litterColors: ['#000000', '#ffffff'] })
+    look.set({ snow: 2, rain: 3, mist: -1, clouds: 0.4, frost: 0.5, lawn: '#ff0000', litterColors: ['#000000', '#ffffff'], pools: 0.6, seaGlow: 1.5 })
+    expect(r.mistPools.amount).toBe(0.6)
+    expect(r.uniforms.water.uSeaGlow.value).toBe(1)
     expect(r.uniforms.terrain.uSnow.value).toBe(1)
     expect(r.uniforms.terrain.uRain.value).toBe(3)
     expect(r.mist).toBe(0)
@@ -158,15 +162,18 @@ describe('the weather’s look', () => {
     a.set({ snow: 0.3 })
     a.set({ snow: 0.9, lawn: '#00ff00', litterColors: ['#000000', '#000000'] })
     a.wind(2.5)
-    b.set({ clouds: 0.7 })
+    b.set({ clouds: 0.7, seaGlow: 0.5, pools: 0.4 })
     seasons.unload()
     expect(r.uniforms.terrain.uSnow.value).toBe(0)
     expect(r.uniforms.terrain.uLawnTint.value).toEqual([1, 1, 1])
     expect(r.uniforms.terrain.uLitterA.value).toEqual([0.85, 0.35, 0.1])
     expect(r.uniforms.style.uWind.value).toBe(1)
     expect(r.clouds).toBe(0.7)
+    expect(r.uniforms.water.uSeaGlow.value).toBe(0.5)
     sky.unload()
     expect(r.clouds).toBe(0)
+    expect(r.uniforms.water.uSeaGlow.value).toBe(0)
+    expect(r.mistPools.amount).toBe(0)
   })
 })
 
