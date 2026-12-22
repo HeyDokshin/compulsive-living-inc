@@ -154,7 +154,7 @@ export default definePlugin({
         if (y !== null) {
           // Hand the scene over from the clear beach, outside the boat's silhouette.
           Object.assign(p.transform, { x: at.x + 0.5, y, z: at.z + 0.5, rotY: Math.atan2(-l.dx, -l.dz) })
-          cam.target.set(p.transform.x, y + api.engineConfig.camera.focusHeight, p.transform.z)
+          cam.jumpTo(p.transform.x, y + api.engineConfig.camera.focusHeight, p.transform.z)
         }
       }
       if (kapa) {

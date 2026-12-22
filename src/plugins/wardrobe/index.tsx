@@ -32,6 +32,7 @@ import {
   z,
   type ComponentChildren,
   type Entity,
+  type CameraShot,
   type PluginApi,
   type RegistryEntry,
   type Signal,
@@ -238,6 +239,7 @@ export default definePlugin({
     const cam = api.render.camera
     const open = signal(false)
     let aside: (() => void) | null = null
+    let take: CameraShot | null = null
     /** How far the character is turned from facing the camera (radians): wanted, and shown. */
     const turn = signal(0)
     let shown = 0
@@ -251,17 +253,14 @@ export default definePlugin({
       turn.value = 0
       shown = 0
       p.transform.rotY = (yaw * Math.PI) / 180
-      cam.shot.target.copy(cam.target)
-      cam.shot.yaw = cam.viewYaw
-      cam.shot.pitch = cam.viewPitch
-      cam.shot.zoom = cam.shownZoom
-      cam.cut(true, cfg.blend)
+      take = cam.shot(cfg.blend)
       aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
     })
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'wardrobe:editor' || !open.value) return
       open.value = false
-      cam.cut(false, cfg.blend)
+      take?.end(cfg.blend)
+      take = null
       aside = aside?.() ?? null
     })
     /** "That's me!": the character is made. (A window closed any other way — the title came up — is not that.) */
@@ -287,7 +286,8 @@ export default definePlugin({
         if (!t) return
         shown += (turn.value - shown) * Math.min(1, dt * 7)
         t.rotY = (yaw * Math.PI) / 180 + shown
-        const s = cam.shot
+        const s = take
+        if (!s) return
         const rad = (yaw * Math.PI) / 180
         // the character steps aside for the panel on wide screens, and up above it on tall ones
         const w = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
@@ -327,7 +327,6 @@ export default definePlugin({
         window.removeEventListener('pointerup', up)
       })
     }
-    api.onDispose(() => open.value && cam.cut(false, 0.01))
   },
 })
 

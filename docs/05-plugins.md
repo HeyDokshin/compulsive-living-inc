@@ -70,7 +70,8 @@ export default definePlugin({
 | `api.world.sketch(run)` | заново просчитать карты генерации острова из его зерна, не трогая мир: `run` получает контекст `worldgen`. Нужен тому, что генерация знает, а сейв не хранит (так `terrain` после загрузки узнаёт, где река, а где пруд) |
 | `api.registry('worldgen').register({ id, order, run(ctx) })` | шаг генерации мира |
 | `api.textures.pattern(name, fn)` | свой процедурный паттерн текстур |
-| `api.render.camera.shot` + `camera.cut(true, seconds)` | кинокадр поверх обычного вида: `target`, `zoom`, `pitch`, `yaw`, `clip` (срезать всё ближе к камере); `cut(false)` — обратно |
+| `const shot = api.render.camera.shot(seconds, { clip })` | кинокадр поверх обычного вида: начинается с того, что камера показывает сейчас; двигать — писать в `shot.target`, `zoom`, `pitch`, `yaw`, `clip` (срезать всё ближе к камере); `shot.end(seconds)` возвращает вид. Кадры разных плагинов складываются стопкой: виден последний, и никто не выключает чужой |
+| `api.render.camera` | остальное о камере — только чтение (`target`, `viewYaw`, `shownZoom`, `quarter`, `forwardXZ()`), плюс `rotate(steps)`, `tiltBy`, `jumpTo(x, y, z)` |
 | `api.render.pixelsPerBlock` / `api.render.models.eachFace(fn)` | детализация по зуму; нарисованные лица круглых ригов (`slot.picture(texture)`) |
 | `api.control.hold('мой:повод', { hideHud, controls, freeze })` | Занять игрока на время: спрятать HUD, забрать управление, везти его; возвращает функцию «отпустить». Поводы разных плагинов складываются |
 | `api.control.free` | Игрока никто не занял (нет окна, сцены, чужого повода) — можно начинать своё |

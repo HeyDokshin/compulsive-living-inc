@@ -9,7 +9,7 @@
  * report lines and typing (`line`, `typing`); the rest happens here. The player can turn the
  * close-ups off in the settings; faces still play then.
  */
-import { definePlugin, signal, z, type Entity, type PluginApi, type Services } from '@sdk'
+import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { shotFor, standOff, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -117,6 +117,8 @@ export default definePlugin({
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
+    /** The close-up itself: the camera's shot, moved every frame. */
+    let take: CameraShot | null = null
 
     api.registry('options').register({
       id: OPTION,
@@ -170,13 +172,8 @@ export default definePlugin({
       flip = false
       startYaw = cam.viewYaw
       if (!closeups()) return
-      // start the shot where the camera is now: no jump
-      cam.shot.target.copy(cam.target)
-      cam.shot.yaw = cam.viewYaw
-      cam.shot.pitch = cam.viewPitch
-      cam.shot.zoom = cam.shownZoom
-      cam.shot.clip = cfg.clip
-      cam.cut(true, cfg.blendIn)
+      // (the shot starts where the camera is now: no jump)
+      take = cam.shot(cfg.blendIn, { clip: cfg.clip })
       bars.value = true
       shot = api.control.hold('cutscene:talk', { hideHud: true })
     }
@@ -189,7 +186,8 @@ export default definePlugin({
       if (p) f?.look(p, null)
       who = null
       window_ = null
-      cam.cut(false, cfg.blendOut)
+      take?.end(cfg.blendOut)
+      take = null
       bars.value = false
       shot = shot?.() ?? null
     }
@@ -310,7 +308,7 @@ export default definePlugin({
         const k = Math.min(1, cfg.turnSpeed * dt)
         turn(pt, service.cheat(Math.atan2(dx, dz)), k)
         if (!isObj(t) && t.transform && !t.villager) turn(t.transform, service.cheat(Math.atan2(-dx, -dz)), k)
-        if (!closeups() || (cam.shotWeight === 0 && !bars.value)) return
+        if (!closeups() || !take) return
         if (moving || !framed) {
           p0.set(pt.x, pt.y, pt.z)
           input.px = p0.x
@@ -337,7 +335,7 @@ export default definePlugin({
         }
         // ease towards it, so someone else joining is a camera move, not a cut
         const f = 1 - Math.exp(-cfg.follow * dt)
-        const s = cam.shot
+        const s = take
         s.target.x += (goal.x - s.target.x) * f
         s.target.y += (goal.y - s.target.y) * f
         s.target.z += (goal.z - s.target.z) * f
@@ -346,9 +344,6 @@ export default definePlugin({
         s.zoom *= Math.pow(goal.zoom / s.zoom, f)
         s.clip += (goal.clip - s.clip) * f
       },
-    })
-    api.onDispose(() => {
-      cam.cut(false, 0.01)
     })
 
     /** Something standing at (x, z) reaches height y — a tree's crown spreads over the cells around it too. */

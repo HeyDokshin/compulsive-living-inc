@@ -22,6 +22,7 @@ bump: minor
 - `api.findRegistry(name)` — реестр плагина, которого может не быть (`undefined`, если его нет): добавить строку в утренние заметки или отметку на карту можно без try/catch.
 - Действие, которое копает землю, помечают `tags: ['core:digs']`: с его клетки сходит снег. В заданиях действие можно назвать тегом. У реестров появился `matches(id, ref)`.
 - В `@sdk` добавлены `seededRandom(seed)` и `daySeed(seed, day)`.
+- Камера: кадр берут `const shot = api.render.camera.shot(seconds, { clip })`, двигают полями `shot.target`, `yaw`, `pitch`, `zoom` и заканчивают `shot.end(seconds)`; прежние `camera.shot` (общий объект) и `camera.cut` убраны. `api.world.voxels` убран, `api.engineConfig` только для чтения.
 - Запись в реестр другого плагина (`api.findRegistry(…)?.register(…)`) больше не зависит от того, кто из двоих загрузился первым, и остаётся на месте, когда тот перезагружается.
 - `api.control.hold(повод, { hideHud, controls, freeze })` — занять игрока на время сцены или действия; `api.control.free` — никто его не занял. `api.ui.cinema` теперь только для чтения, `lock` у сервиса `player:control` и хук `daily:wait` убраны.
 - Мод с кодом, сделанный для SDK ниже 3, игра не загружает и пишет, что его нужно обновить. Моды из одних данных работают как раньше.

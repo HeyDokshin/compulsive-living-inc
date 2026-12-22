@@ -2,7 +2,7 @@
  * The way in: Ося rows the newcomer to the pier (the camera rides along), they step ashore, and the boat
  * lies there until it sails away.
  */
-import { signal, type Entity, type PluginApi } from '@sdk'
+import { signal, type CameraShot, type Entity, type PluginApi } from '@sdk'
 import { boatAt, departAt, quarterFacing, quarterTurn, shotAt, type Ride, type ShotPose } from './arrival'
 import { disembarkAt, type Disembark, type Step } from './ashore'
 import type { setupBoat } from './boat'
@@ -38,6 +38,8 @@ interface Deps {
 export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
   const T = api.render.three
   const cam = api.render.camera
+  /** The ride's own shot of the boat coming in. */
+  let view: CameraShot | null = null
   const { state, player, actor, spawnOsya, clearCast, seaLevel, welcome } = d
   const { group: boat, pose, spot, showBoat, placeBoat, onBoat, carry, carryOsya, splashes, pull } = d.boat
   const visitors = () => api.services.get('visitors:people')
@@ -107,10 +109,10 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     const kapaAt = pierPoint(l, -0.35)
     visitors().put('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) }, { stay: true })
     waveIn = 0
-    cam.target.set(pose.x, level, pose.z)
+    cam.jumpTo(pose.x, level, pose.z)
     land.set(pierPoint(l, 0).x, deckY, pierPoint(l, 0).z)
+    view = cam.shot(0.01, { clip: 200 })
     shotFor(0)
-    cam.cut(true, 0.01)
     riding.value = true
   }
 
@@ -123,11 +125,11 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     // the end: onto where the camera follows the player anyway — handing it back is invisible
     const s = Math.min(1, Math.max(0, (u - cfg.settleFrom) / (1 - cfg.settleFrom)))
     look.lerp(cam.target, s * s * (3 - 2 * s))
-    cam.shot.target.copy(look)
-    cam.shot.yaw = cam.targetYaw + shot.yaw
-    cam.shot.pitch = api.engineConfig.camera.pitch + shot.pitch
-    cam.shot.zoom = api.engineConfig.camera.zoom * shot.zoom
-    cam.shot.clip = 200
+    if (!view) return
+    view.target.copy(look)
+    view.yaw = cam.targetYaw + shot.yaw
+    view.pitch = api.engineConfig.camera.pitch + shot.pitch
+    view.zoom = api.engineConfig.camera.zoom * shot.zoom
   }
 
   const skipRide = () => {
@@ -138,7 +140,8 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     if (!ride) return
     const p = player()
     api.audio.play('onboarding:bell')
-    cam.cut(false, 0.35)
+    view?.end(0.35)
+    view = null
     riding.value = false
     title.value = null
     ride.phase = 'ashore'
@@ -279,7 +282,8 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     leaving: () => leaving !== null,
     dispose: () => {
       ride?.unlock()
-      if (riding.value) cam.cut(false, 0.1)
+      view?.end(0.1)
+      view = null
     },
   }
 }

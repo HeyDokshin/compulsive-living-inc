@@ -2,7 +2,7 @@ import type { Finish } from '../../items/finish'
 import type { FaceSlot } from '../../models/ModelLibrary'
 import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
-import type { IsoCamera } from '../../render/IsoCamera'
+import { createCameraView, type CameraView } from './camera'
 import type { SurfaceRect } from '../../render/Renderer'
 import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
@@ -43,7 +43,8 @@ export interface RenderApi {
   render: {
     readonly three: typeof THREE
     readonly scene: THREE.Scene
-    readonly camera: IsoCamera
+    /** Where the camera looks, and shots of the plugin's own (`camera.shot()`). */
+    readonly camera: CameraView
     /** Add an object to the scene; removed (and disposed if possible) when the plugin unloads. */
     add<T extends THREE.Object3D>(object: T): T
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
@@ -241,7 +242,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
     render: {
       three: THREE,
       scene: game.renderer.scene,
-      camera: game.renderer.iso,
+      camera: createCameraView(game.renderer.iso, track),
       stylize: (material, opts) => game.renderer.stylize(material, opts),
       snapshot: () => game.renderer.picture(),
       shake: (amplitude, seconds) => {

@@ -21,6 +21,8 @@ export type { RegistryEntry, RegistryView, RegistryChange } from '../engine/regi
 export type { SystemDef } from '../engine/loop/Scheduler'
 export type { Dispose } from '../engine/util/disposables'
 export type { Hold, HoldOptions } from '../engine/control/Holds'
+export type { CameraView } from '../engine/plugins/api/camera'
+export type { CameraShot } from '../engine/render/IsoCamera'
 export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
 export type {
