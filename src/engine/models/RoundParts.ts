@@ -194,10 +194,10 @@ export class RoundParts {
     plushUniforms.uSheen.value = l.sheen
     plushUniforms.uBump.value = l.bump
     plushUniforms.uShade.value = l.shade
-    // fabric weave fades in with the fur; its texture is as fine as a tile shows on screen
+    // Keep a stable mip chain as the zoom changes so regenerated fibers cannot jump between sizes.
     const near = l.fabric ? smoothstep(l.furFrom, l.furFull, pixelsPerVoxel) : 0
     fabricUniforms.uMatFade.value = near
-    if (this.fabric.textures && near > 0) this.fabric.textures.setLevel(Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, pixelsPerVoxel * 4))))))
+    if (this.fabric.textures && near > 0) this.fabric.textures.setLevel(128)
     const prune = ++this.furFrame % 60 === 0
     const changed = shells !== this.furShells
     if (!changed && !prune) return

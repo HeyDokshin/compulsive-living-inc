@@ -134,6 +134,8 @@ describe('experimental rendering profile', () => {
   it('keeps standard Ultra and explicit AA choices, and isolates the experiments', () => {
     const base = effectiveValues('ultra', {}, '')
     expect(base['render.maxPixels']).toBe(4)
+    expect(base['render.vegetation.foliageLight']).toBe(0.78)
+    expect(effectiveValues('ultra', {}, '?leaves=0')['render.vegetation.foliageLight']).toBe(0)
     expect(base['fx.haze.volume']).toBe(false)
     expect(base['render.water.sceneRefraction']).toBe(true)
     expect(effectiveValues('ultra', {}, '?refraction=0')['render.water.sceneRefraction']).toBe(false)

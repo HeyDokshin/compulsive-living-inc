@@ -74,6 +74,7 @@ export const ModelDefSchema = z.looseObject({
       /** Drawn longer (along z) without stretching its ends: the part `from`…`to` of its length is `by` times as long (a bed between the pillow and the foot). */
       longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
+      leafThickness: z.number().min(0.15).max(3).optional(),
       bright: z.number().positive().default(1),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
@@ -141,6 +142,9 @@ export const ModelDefSchema = z.looseObject({
       tile: z.number().min(0.25).max(64).default(4),
       /** How strongly the weave shows (0…1). */
       strength: z.number().min(0).max(1).default(0.7),
+      /** Cloth nap direction in model coordinates, and the strength of broad cloth folds. */
+      grain: z.enum(['x', 'y', 'z']).optional(),
+      folds: z.number().min(0).max(1).optional(),
       /** Shown at every distance (leaves), not only close up (clothes). */
       always: z.boolean().default(false),
     })

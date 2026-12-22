@@ -373,7 +373,7 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'
   values['render.water.sceneRefraction'] = level === 'ultra' && query.get('water') !== '0' && query.get('refraction') !== '0'
   values['render.water.localWaves'] = level === 'ultra' && query.get('water') !== '0' && query.get('waves') !== '0'
-  values['render.vegetation.foliageLight'] = living && query.get('leaves') !== '0' ? 1 : 0
+  values['render.vegetation.foliageLight'] = level === 'ultra' && query.get('leaves') !== '0' ? (living ? 1 : 0.78) : 0
   // Reset the governor when switching away from the experimental Ultra profile.
   if (query.get('living') === '1') values['fx.dynamic.targetFps'] = living ? 60 : 55
   if (living) {
