@@ -5,6 +5,9 @@ import { shIrradiance, skySH, type SkyLook } from '../../../src/engine/render/sk
 import { HazeEffect } from '../../../src/engine/render/HazeEffect'
 import { mistAt, type MistLook } from '../../../src/engine/render/mist'
 import { FrameGovernor, type GovernorSettings } from '../../../src/engine/render/frameGovernor'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 describe('grade LUT', () => {
   const out: [number, number, number] = [0, 0, 0]
@@ -193,7 +196,7 @@ describe('SceneLighting (Phase 3)', async () => {
 
     const origShadowChunk = three.ShaderChunk.shadowmap_pars_fragment
     try {
-      const lighting = new SceneLighting(scene, fakeRenderer, cfg)
+      const lighting = new SceneLighting(uniforms, scene, fakeRenderer, cfg)
       lighting.applyConfig()
       const waterMat = new three.MeshStandardMaterial()
       const target = new three.Vector3(0, 0, 0)
@@ -236,7 +239,6 @@ describe('GPU disposal contracts (Phase 4)', async () => {
   const { ChunkRenderer } = await import('../../../src/engine/render/ChunkRenderer')
   const { GlassPass } = await import('../../../src/engine/render/GlassPass')
   const { TerrainDetail } = await import('../../../src/engine/render/terrainDetail')
-  const { terrainUniforms } = await import('../../../src/engine/render/terrainMaterial')
   const { FabricTextures } = await import('../../../src/engine/render/fabric')
   const { PostFX } = await import('../../../src/engine/render/PostFX')
   const { HdrFX } = await import('../../../src/engine/render/HdrFX')
@@ -246,8 +248,8 @@ describe('GPU disposal contracts (Phase 4)', async () => {
   it('ChunkRenderer shares island materials into rooms without disposing shared materials on room exit', () => {
     const atlas = { texture: new three.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) } as never
     const pool = { cancel: () => {}, request: () => {}, clear: () => {}, dispose: () => {} } as never
-    const island = new ChunkRenderer(new VoxelWorld(), atlas, pool)
-    const room = new ChunkRenderer(new VoxelWorld(), atlas, pool, island)
+    const island = new ChunkRenderer(uniforms, new VoxelWorld(), atlas, pool)
+    const room = new ChunkRenderer(uniforms, new VoxelWorld(), atlas, pool, island)
 
     expect(room.opaqueMaterial).toBe(island.opaqueMaterial)
     expect(room.transparentMaterial).toBe(island.transparentMaterial)
@@ -310,8 +312,8 @@ describe('GPU disposal contracts (Phase 4)', async () => {
         normal: new Uint8Array(size * size * 4).fill(128),
       }),
     }
-    const detail = new TerrainDetail(mats as never)
-    const blank = terrainUniforms.uDetailAtlas.value!
+    const detail = new TerrainDetail(uniforms, mats as never)
+    const blank = uniforms.terrain.uDetailAtlas.value!
     expect(blank).toBeTruthy()
     const blankSpy = vi.spyOn(blank, 'dispose')
 
@@ -324,8 +326,8 @@ describe('GPU disposal contracts (Phase 4)', async () => {
       },
       { size: 4, anisotropy: 1, normals: true },
     )
-    const colorTex = terrainUniforms.uDetailAtlas.value!
-    const normalTex = terrainUniforms.uDetailNormals.value!
+    const colorTex = uniforms.terrain.uDetailAtlas.value!
+    const normalTex = uniforms.terrain.uDetailNormals.value!
     expect(colorTex).not.toBe(blank)
     const colorSpy = vi.spyOn(colorTex, 'dispose')
     const normalSpy = vi.spyOn(normalTex, 'dispose')
@@ -334,8 +336,8 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     expect(blankSpy).toHaveBeenCalledTimes(1)
     expect(colorSpy).toHaveBeenCalledTimes(1)
     expect(normalSpy).toHaveBeenCalledTimes(1)
-    expect(terrainUniforms.uDetailAtlas.value).toBeNull()
-    expect(terrainUniforms.uDetailNormals.value).toBeNull()
+    expect(uniforms.terrain.uDetailAtlas.value).toBeNull()
+    expect(uniforms.terrain.uDetailNormals.value).toBeNull()
   })
 
   it('FabricTextures disposes overwritten masks and drops pending async masks after dispose()', async () => {
@@ -435,7 +437,7 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     expect(hComp).toHaveBeenCalledTimes(1)
 
     const baseMat = new three.MeshLambertMaterial()
-    const twinMat = weathered(baseMat)
+    const twinMat = weathered(uniforms, baseMat)
     const twinSpy = vi.spyOn(twinMat, 'dispose')
     disposeWeathered(baseMat)
     expect(twinSpy).toHaveBeenCalledTimes(1)
@@ -463,7 +465,7 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     expect(QUALITY_PRESETS.low['fx.smaaPreset']).toBe('low')
     expect(QUALITY_PRESETS.low['fx.glass.enabled']).toBe(false)
 
-    const waterMat = createWaterMaterial()
+    const waterMat = createWaterMaterial(uniforms)
     const waterShader = {
       uniforms: {} as Record<string, { value: unknown }>,
       vertexShader: '#include <common>\n#include <begin_vertex>\n#include <project_vertex>',
@@ -480,7 +482,7 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     expect(waterShader.fragmentShader).toContain('if (uFoam > 0.0 && top > 0.5 && vShore < 0.64)')
     waterMat.dispose()
 
-    const charMat = createCharacterMaterial(undefined, {
+    const charMat = createCharacterMaterial(uniforms, undefined, {
       uMat0: { value: null as never },
       uMat1: { value: null as never },
       uMat2: { value: null as never },
@@ -570,7 +572,7 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     world.reset(4, 4, 16)
     const stubAtlas = { texture: null, table: {}, tableVersion: 1 } as never
     const stubPool = { capacity: 1, stats: () => ({ workers: 0 }), mesh: () => Promise.resolve({}) } as never
-    const cr = new ChunkRenderer(world, stubAtlas, stubPool)
+    const cr = new ChunkRenderer(uniforms, world, stubAtlas, stubPool)
     const nearMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
     const farMesh = new Mesh(new BufferGeometry(), cr.roundMaterial)
     nearMesh.visible = true

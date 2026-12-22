@@ -9,4 +9,22 @@ export interface ApiContext {
   track<T extends () => void>(fn: T): T
   /** A name with the plugin's namespace, unless it has one. */
   ns(name: string): string
+  /**
+   * The name, if it is the plugin's own (`owner:…` or the owner's id itself); otherwise throws. For every name a
+   * plugin creates that others see or a save keeps: two plugins never meet in one, and it is clear whose it is.
+   */
+  mine(what: string, name: string): string
+  /** Is the plugin a part of the game itself (not a mod)? */
+  readonly builtIn: boolean
+  /**
+   * The plugin took a thing by name (`weather:forecast`) or looked for it: while it loads, that makes it built on
+   * the thing's plugin, so it reloads with it. Afterwards it costs a flag check.
+   */
+  took: (name: string) => void
+}
+
+/** `name` if it is `owner`'s own (`owner:…`, or the owner's id itself); throws otherwise, saying what to call it. */
+export function ownName(owner: string, what: string, name: string): string {
+  if (name !== owner && !name.startsWith(`${owner}:`)) throw new Error(`${what} "${name}" of the plugin "${owner}" must be named "${owner}:…"`)
+  return name
 }

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { aroundObstacle, obstacleDistance, sampleWaterFlow, waterCharacter, type WaterObstacle } from '../../../src/engine/render/waterCharacter'
 import { visualWaterLevels } from '../../../src/plugins/terrain/waterCells'
 import { waterlineObstacle } from '../../../src/plugins/boulders/waterline'
-import { createTerrainMaterial, createWaterMaterial, waterUniforms } from '../../../src/engine/render/terrainMaterial'
+import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 import { ShaderLib, type Material, type WebGLRenderer } from 'three'
 import type { WaterKind } from '../../../src/engine/world/places'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const river = (x: number, z: number): WaterKind | null => (x >= 12 ? 'sea' : x >= 1 && z >= 1 && z < 7 ? 'river' : null)
 const options = (kind: (x: number, z: number) => WaterKind | null, obstacles: WaterObstacle[] = []) => ({
@@ -143,8 +146,8 @@ describe('water levels and geometry', () => {
 
 describe('shared surface shader controls', () => {
   it('uses the same flow, contact and shoreline textures in both passes', () => {
-    const ground = createTerrainMaterial(),
-      water = createWaterMaterial()
+    const ground = createTerrainMaterial(uniforms),
+      water = createWaterMaterial(uniforms)
     const compile = (m: Material, base: typeof ShaderLib.lambert) => {
       const shader = { ...base, uniforms: {} } as Parameters<Material['onBeforeCompile']>[0]
       m.onBeforeCompile(shader, {} as WebGLRenderer)
@@ -153,7 +156,7 @@ describe('shared surface shader controls', () => {
     const a = compile(ground, ShaderLib.lambert),
       b = compile(water, ShaderLib.standard)
     for (const key of ['uWaterMap', 'uShoreMap', 'uContactMap', 'uWaterMapOrigin', 'uSwellOffset'] as const) expect(a.uniforms[key]).toBe(b.uniforms[key])
-    expect(b.uniforms.uBobberContact).toBe(waterUniforms.uBobberContact)
+    expect(b.uniforms.uBobberContact).toBe(uniforms.water.uBobberContact)
     expect(a.fragmentShader).toContain('shoreMemory(swellPhase(vWPos.xz)')
     expect(b.fragmentShader).toContain('washHeight(phase,waterKind)')
     expect(b.fragmentShader).toContain('contact.xy * (1.-ice)')

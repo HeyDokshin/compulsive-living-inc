@@ -106,7 +106,7 @@ export default definePlugin({
 
     api.save.register<Album>({
       version: 2,
-      migrate: (d) => albumSchema.parse(d),
+      migrations: { 1: (d) => albumSchema.parse(d) },
       save: () => album.value,
       load: (data) => {
         album.value = albumSchema.parse(data)
@@ -115,7 +115,7 @@ export default definePlugin({
     api.events.on('session:started', () => {
       if (!api.save.hasData) album.value = fresh()
     })
-    if (api.services.has('rooms:kit'))
+    if (api.services.find('rooms:kit'))
       installRooms(
         api,
         album,
@@ -174,7 +174,7 @@ function Gallery({ api, album }: { api: PluginApi; album: Album }) {
             })}
           </section>
         ))}
-      {api.services.has('rooms:kit') && api.interiors.current !== hall && (
+      {api.services.find('rooms:kit') && api.interiors.current !== hall && (
         <ui.Button onClick={() => visit(api, hall)}>{l('Войти в выставочный зал', 'Visit the exhibition hall')}</ui.Button>
       )}
       <ui.Button onClick={() => api.ui.open('workshops:studio')}>{t('Мастерские')}</ui.Button>
@@ -245,7 +245,7 @@ function Studio(props: Props & { start: string }) {
           {l('Выставки', 'Exhibitions')}
         </ui.Button>
       </div>
-      {api.services.has('rooms:kit') && api.interiors.current !== b.id && (
+      {api.services.find('rooms:kit') && api.interiors.current !== b.id && (
         <ui.Button secondary onClick={() => visit(api, b.id)}>
           {l('В гости к мастеру', 'Visit the artisan')} · {t(b.speaker)}
         </ui.Button>
@@ -270,7 +270,7 @@ function Studio(props: Props & { start: string }) {
                 count={s.count}
                 title={t(api.registry('items').get(s.id)?.name ?? s.id)}
                 onClick={() => {
-                  const actor = [...api.entities.world.with('player', 'transform')][0]
+                  const actor = api.entities.player()
                   if (!actor || album.peek() !== a) return
                   const left = api.services.get('items:inventory').add(actor, s.id, s.count, { quiet: true, finish: s.finish })
                   if (left === s.count) return api.ui.toast(l('Карманы полны', 'Pockets full'))
@@ -421,7 +421,7 @@ function Studio(props: Props & { start: string }) {
 function Paint({ api, album, cfg }: Props) {
   const inv = api.services.get('items:inventory')
   inv.version.value
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   const [index, select] = useState(-1)
   const [value, set] = useState<Finish>({ quality: 'normal', color: cfg.colors[0]! })
   const [note, say] = useState('')

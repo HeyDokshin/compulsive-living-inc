@@ -121,7 +121,7 @@ describe('experimental rendering profile', () => {
   it('cannot turn on the extra effects below Ultra, including after a quality downgrade', () => {
     for (const q of ['low', 'medium', 'high'] as const) {
       const values = effectiveValues(q, {}, '?living=1&volume=1')
-      expect(values['fx.haze.volume']).toBe(false)
+      expect(values['fx.haze.volume']).toBe(q === 'high')
       expect(values['fx.sky.cloudMode']).toBe('off')
       expect(values['render.vegetation.foliageLight']).toBe(0)
       expect(values['render.water.sceneReflections']).toBe(false)
@@ -132,7 +132,9 @@ describe('experimental rendering profile', () => {
   it('keeps standard Ultra and explicit AA choices, and isolates the experiments', () => {
     const base = effectiveValues('ultra', {}, '')
     expect(base['render.maxPixels']).toBe(4)
-    expect(base['fx.haze.volume']).toBe(false)
+    expect(base['fx.haze.volume']).toBe(true)
+    expect(effectiveValues('high', {}, '')['fx.haze.volume']).toBe(true)
+    expect(effectiveValues('ultra', {}, '?volume=0')['fx.haze.volume']).toBe(false)
     const on = effectiveValues('ultra', {}, '?living=1')
     expect(on['fx.haze.volume']).toBe(true)
     expect(base['fx.sky.cloudMode']).toBe('off')

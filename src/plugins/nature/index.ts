@@ -214,7 +214,7 @@ export default definePlugin({
     const cellKey = (x: number, z: number) => `${x},${z}`
     /** On the home island (not an islet's tree). */
     const atHome = (e: { transform: { x: number; z: number } }) => !api.interiors.roomAt(e.transform.x, e.transform.z)
-    const homeTrees = () => [...api.entities.world.with('tree', 'transform')].filter(atHome)
+    const homeTrees = () => [...api.entities.query('tree', 'transform')].filter(atHome)
 
     // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
     const wobble = new Map<Entity, number>()
@@ -249,7 +249,7 @@ export default definePlugin({
       api.render.views.refresh(e)
     }
     const refreshAll = () => {
-      for (const e of api.entities.world.with('tree')) updateTree(e)
+      for (const e of api.entities.query('tree')) updateTree(e)
     }
     api.events.on('time:season', () => {
       seasonOverride = undefined
@@ -273,7 +273,7 @@ export default definePlugin({
         const w = cfg.wobble
         for (const [e, start] of wobble) {
           const age = clock - start
-          if (age < w.seconds && api.entities.world.has(e)) {
+          if (age < w.seconds && api.entities.has(e)) {
             // a sway that dies down, a little round both axes so it doesn't look like a hinge
             const fade = 1 - age / w.seconds
             const a = Math.sin(age * w.speed) * w.lean * fade * fade
@@ -285,7 +285,7 @@ export default definePlugin({
         }
         for (const [e, f] of falling) {
           const age = clock - f.start
-          const here = api.entities.world.has(e) // (picked up on its way down)
+          const here = api.entities.has(e) // (picked up on its way down)
           if (here && !f.landed && age >= cfg.fall.seconds) {
             f.landed = true
             api.audio.play(f.sound, { at: e.transform! })
@@ -412,7 +412,7 @@ export default definePlugin({
 
     const despawnAll = () => {
       for (const c of ['tree', 'rock', 'digSpot', 'stump'] as const)
-        for (const e of [...api.entities.world.with(c, 'transform')]) if (atHome(e)) api.entities.despawn(e)
+        for (const e of [...api.entities.query(c, 'transform')]) if (atHome(e)) api.entities.despawn(e)
     }
     const trees: Trees = {
       fruitOf: (id) => kinds.get(id)?.fruitItem,
@@ -441,7 +441,7 @@ export default definePlugin({
       for (const p of planned.rocks) {
         const y = ground(p.x, p.z)
         if (y === null) continue
-        api.entities.spawn('nature:rock', { transform: { x: p.x + 0.5, y, z: p.z + 0.5, rotY: Math.random() * Math.PI * 2 }, rock: { hits: 0, day: today } })
+        api.entities.spawn('nature:rock', { transform: { x: p.x + 0.5, y, z: p.z + 0.5, rotY: api.random() * Math.PI * 2 }, rock: { hits: 0, day: today } })
       }
       spawnDigSpots()
     }
@@ -449,7 +449,7 @@ export default definePlugin({
     // Dig spots: a few new ones every day, on grass or sand, deterministic per island and day.
     api.placement.mark('digSpot', 'wild')
     const spawnDigSpots = () => {
-      for (const e of [...api.entities.world.with('digSpot')]) api.entities.despawn(e)
+      for (const e of [...api.entities.query('digSpot')]) api.entities.despawn(e)
       const w = api.world
       const rand = dayRandom(w.seed, api.time.dayIndex)
       let placed = 0
@@ -466,7 +466,7 @@ export default definePlugin({
     // Sticks: windfall under the trees, every morning (the same for the island and the day).
     const sticksLying = () => {
       let n = 0
-      for (const e of api.entities.world.with('item')) if (e.item.id === cfg.sticks.item) n++
+      for (const e of api.entities.query('item')) if (e.item.id === cfg.sticks.item) n++
       return n
     }
     const stickLook = (e: Entity, r: number) => {
@@ -502,11 +502,11 @@ export default definePlugin({
         oneKind = !!d.oneKind
         morningDue = !!d.morningDue
       },
-      migrate: (d) => ({ ...(d as { seeded: boolean }), oneKind: true }),
+      migrations: { 1: (d) => ({ ...(d as { seeded: boolean }), oneKind: true }) },
     })
     const mixWild = () => {
       const wild = wildKinds()
-      for (const e of api.entities.world.with('tree', 'transform')) {
+      for (const e of api.entities.query('tree', 'transform')) {
         if (e.tree.kind !== wild[0]?.id) continue
         const x = Math.floor(e.transform.x)
         const z = Math.floor(e.transform.z)
@@ -520,7 +520,7 @@ export default definePlugin({
       if (oneKind) mixWild()
       oneKind = false
       // New island, or an older save from before this plugin existed: plant it now.
-      if (!api.save.hasData && ![...api.entities.world.with('tree')].length) {
+      if (!api.save.hasData && ![...api.entities.query('tree')].length) {
         spawnPlanned()
         dropSticks()
       }
@@ -534,12 +534,12 @@ export default definePlugin({
 
     // --- days ----------------------------------------------------------------------------------
     api.events.on('time:day', ({ dayIndex, catchUp }) => {
-      for (const e of api.entities.world.with('tree')) {
+      for (const e of api.entities.query('tree')) {
         const kind = kinds.get(e.tree.kind)
         if (liveDay(e.tree, dayIndex, !!kind?.fruitItem, rules())) updateTree(e)
       }
       // rocks and dig spots refill once per date: going back to a day already lived pays nothing twice
-      for (const e of api.entities.world.with('rock')) {
+      for (const e of api.entities.query('rock')) {
         if (dayIndex <= e.rock.day) continue
         e.rock.hits = 0
         e.rock.day = dayIndex
@@ -574,6 +574,7 @@ export default definePlugin({
 
     interactions.register({
       id: 'nature:shake',
+      tags: ['core:tree_shakes'],
       entity: 'tree',
       priority: 30,
       anim: 'none',
@@ -625,7 +626,7 @@ export default definePlugin({
           return
         }
         // one who has eaten brings it down; hungry, one only gathers its wood
-        const meter = api.services.has('energy:meter') ? api.services.get('energy:meter') : null
+        const meter = api.services.find('energy:meter') ?? null
         if (!meter || meter.eaten(ctx.actor) < cfg.fell.cost) {
           if (!gave) api.ui.toast('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить')
           return
@@ -738,12 +739,13 @@ export default definePlugin({
         rock.hits++
         const cell = freeCellsAround(api, ctx.target!, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
         api.events.emit('nature:rock_hit', { actor: ctx.actor, at: { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 } })
-        items().spawnDrop(Math.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
+        items().spawnDrop(api.random() < cfg.ironChance ? 'nature:iron' : 'core:stone', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
       },
     })
 
     interactions.register({
       id: 'nature:dig_spot',
+      tags: ['core:digs'],
       tool: '#core:diggers',
       entity: 'digSpot',
       priority: 60,
@@ -753,29 +755,25 @@ export default definePlugin({
       particleColor: 'block',
       run: (ctx) => {
         api.entities.despawn(ctx.target!)
-        const id = Math.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
+        const id = api.random() < cfg.fossilChance ? 'nature:fossil' : 'nature:iron'
         items().spawnDrop(id, 1, ctx.x + 0.5, ctx.y + 1, ctx.z + 0.5)
         api.fx.burst('core:sparkle', { x: ctx.x + 0.5, y: ctx.y + 1.3, z: ctx.z + 0.5 })
       },
     })
 
     // Morning note: dig spots and ripe fruit.
-    try {
-      api.registry('daily:sections').register({
-        id: 'nature:today',
-        order: 30,
-        line: () => {
-          const spots = [...api.entities.world.with('digSpot')].length
-          const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
-          if (!spots && !fruit) return null
-          const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
-          const text = parts.join(', ')
-          return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'nature:today',
+      order: 30,
+      line: () => {
+        const spots = [...api.entities.query('digSpot')].length
+        const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
+        if (!spots && !fruit) return null
+        const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
+        const text = parts.join(', ')
+        return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
+      },
+    })
 
     api.commands.register({
       name: 'trees',
@@ -800,7 +798,7 @@ const feet = (e: Entity) => ({ x: Math.floor(e.transform!.x), y: e.transform!.y,
 
 function entitiesAt(api: PluginApi, x: number, z: number): Entity[] {
   const out: Entity[] = []
-  for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)
+  for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) out.push(e)
   return out
 }
 

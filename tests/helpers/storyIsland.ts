@@ -8,10 +8,10 @@ import stories from '../../src/plugins/stories'
 import villagers from '../../src/plugins/villagers'
 import type { Entity } from '../../src/sdk'
 import { fakeGame, STAND } from './fakeApi'
+import { type Saver } from './saves'
 
 export const POND_FISH = 'collection:crucian'
 
-type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
 type Play = { actions?: Record<string, () => void> }
 type Choice = [string, () => void]
 

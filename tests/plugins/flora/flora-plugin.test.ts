@@ -17,12 +17,6 @@ function withFlora() {
   const g = fakeGame()
   const savers: Saver[] = []
   const commands: Record<string, () => string> = {}
-  const world = g.api.entities as { world: object }
-  const all = (world.world as { with(...k: string[]): Iterable<unknown> }).with
-  Object.assign(world.world, {
-    // a query flora follows: rocks and buildings coming and going
-    with: (...keys: string[]) => Object.assign(all(...keys), { onEntityAdded: { subscribe: () => () => {} }, onEntityRemoved: { subscribe: () => () => {} } }),
-  })
   Object.assign(g.api.world as object, { blockerAt: () => false, regenerateSoon: () => {} })
   Object.assign(g.api.config as object, { onChange: () => {} })
   Object.assign(g.api, {

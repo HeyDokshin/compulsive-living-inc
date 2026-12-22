@@ -37,7 +37,7 @@ function noiseTexture(): DataTexture {
   return tex
 }
 
-export const noiseUniforms = { uNoise: { value: noiseTexture() } }
+export const createNoiseUniforms = () => ({ uNoise: { value: noiseTexture() } })
 
 /**
  * Noise for looks alone (ragged edges, tints, wave/snow slopes): as `vNoise` and `vPatch`, but from a texture. What the

@@ -5,13 +5,23 @@ import { createLogger } from '../util/log'
 export interface SystemDef {
   id: string
   phase: Phase
-  /** Lower runs first. Engine systems use ±1000. */
+  /**
+   * Systems of the same phase that run before this one, by id (`characters:biped`). One that is not there (its
+   * plugin is off) asks for nothing. Without `after` and `before`, systems run in the order they were added.
+   */
+  after?: readonly string[]
+  /** Systems of the same phase that run after this one, by id. */
+  before?: readonly string[]
+  /** The engine's own, around everybody else's: lower runs first (±1000). Plugins say `after` and `before`. */
   priority?: number
   /** Only while the island is being played: paused while the player is in a room (villagers walking,
    * bugs, fish, growing things — the island waits, as it is, until you come back). */
   outdoors?: boolean
   run(ctx: TickContext): void
 }
+
+/** A system as a plugin adds one. */
+export type PluginSystemDef = Omit<SystemDef, 'priority'>
 
 interface SystemEntry extends SystemDef {
   owner: string
@@ -40,6 +50,7 @@ export class Scheduler {
     preUpdate: [],
     update: [],
     postUpdate: [],
+    frame: [],
     render: [],
   }
   private counter = 0
@@ -51,13 +62,25 @@ export class Scheduler {
 
   add(def: SystemDef, owner: string): Dispose {
     if (this.systems.some((s) => s.id === def.id)) throw new Error(`System "${def.id}" already exists`)
+    for (const id of [...(def.after ?? []), ...(def.before ?? [])]) {
+      const other = this.systems.find((s) => s.id === id)
+      if (other && other.phase !== def.phase)
+        throw new Error(`System "${def.id}" (${def.phase}) cannot be ordered against "${id}": it runs in another phase (${other.phase})`)
+    }
     const entry: SystemEntry = { ...def, owner, enabled: true, order: this.counter++, ms: 0 }
-    this.systems = [...this.systems, entry].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
-    this.buckets[def.phase] = [...this.buckets[def.phase], entry].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
+    const bucket = inOrder([...this.buckets[def.phase], entry])
+    if (!bucket) throw new Error(`System "${def.id}": its "after" and "before" make a circle with the systems already there`)
+    for (const s of this.systems) {
+      if (s.phase !== def.phase && (s.after?.includes(def.id) || s.before?.includes(def.id)))
+        log.warn(`System "${s.id}" (${s.phase}) is ordered against "${def.id}", which runs in another phase (${def.phase})`)
+    }
+    this.buckets[def.phase] = bucket
+    this.systems = [...this.systems, entry]
     return () => {
       if (!this.systems.includes(entry)) return
       this.systems = this.systems.filter((x) => x !== entry)
-      this.buckets[def.phase] = this.buckets[def.phase].filter((x) => x !== entry)
+      // (taking one away never makes a circle)
+      this.buckets[def.phase] = inOrder(this.buckets[def.phase].filter((x) => x !== entry)) ?? []
     }
   }
 
@@ -107,7 +130,40 @@ export class Scheduler {
     return { frames: this.profiledFrames, systems }
   }
 
+  /** Every system, phase by phase, in the order it runs. */
   list(): ReadonlyArray<Readonly<SystemEntry>> {
-    return this.systems
+    return PHASES.flatMap((p) => this.buckets[p])
   }
+}
+
+const PHASES: Phase[] = ['input', 'preUpdate', 'update', 'postUpdate', 'frame', 'render']
+
+/**
+ * The systems of one phase in the order they run: each after those it names in `after` and before those it names
+ * in `before`; otherwise the engine's own by `priority`, then as they were added. Null: the order asked for is a circle.
+ */
+function inOrder(list: SystemEntry[]): SystemEntry[] | null {
+  const byId = new Map(list.map((s) => [s.id, s]))
+  /** What must have run before each one. */
+  const waits = new Map<SystemEntry, Set<SystemEntry>>(list.map((s) => [s, new Set()]))
+  for (const s of list) {
+    for (const id of s.after ?? []) {
+      const first = byId.get(id)
+      if (first && first !== s) waits.get(s)!.add(first)
+    }
+    for (const id of s.before ?? []) {
+      const later = byId.get(id)
+      if (later && later !== s) waits.get(later)!.add(s)
+    }
+  }
+  const left = [...list].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.order - b.order)
+  const out: SystemEntry[] = []
+  while (left.length) {
+    const i = left.findIndex((s) => waits.get(s)!.size === 0)
+    if (i < 0) return null
+    const [next] = left.splice(i, 1)
+    out.push(next!)
+    for (const s of left) waits.get(s)!.delete(next!)
+  }
+  return out
 }

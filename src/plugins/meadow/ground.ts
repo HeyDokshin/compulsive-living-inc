@@ -8,7 +8,7 @@ import { Top, type MeadowGround } from './scatter'
 export function standing(api: PluginApi, g: MeadowGround, out?: Uint8Array): Uint8Array {
   const n = g.sizeX * g.sizeZ
   const taken = out && out.length === n ? out.fill(0) : new Uint8Array(n)
-  for (const e of api.entities.world.with('transform')) {
+  for (const e of api.entities.query('transform')) {
     if (e.biped || e.balloon) continue
     const x = Math.floor(e.transform.x)
     const z = Math.floor(e.transform.z)
@@ -44,7 +44,7 @@ export function readGround(
           grown: new Uint8Array(n),
           worn: new Uint8Array(n),
         }
-  const trails = api.services.has('trails:wear') ? api.services.get('trails:wear') : null
+  const trails = api.services.find('trails:wear') ?? null
   const blocks = api.registry('blocks')
   const liquid = new Set(blocks.resolve('#core:liquid').map((b) => b.id))
   const lawn = new Set(blocks.resolve(cfg.lawn).map((b) => b.id))

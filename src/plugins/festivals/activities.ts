@@ -55,11 +55,7 @@ interface Snow {
 export function activities(api: PluginApi, cfg: ActivitiesConfig, story: ActivityStory): void {
   api.components.define('festLantern', z.object({ lit: z.boolean() }))
   api.components.define('snowLight', z.object({ n: z.number() }))
-  const players = api.entities.world.with('player', 'transform')
-  const player = () => {
-    for (const e of players) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   const chime = (notes: number[]) =>
     notes.forEach((m, i) => api.audio.note({ wave: 'sine', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.22, gain: 0.08, at: i * 0.07, bus: 'sfx' }))
 
@@ -79,12 +75,12 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
       const c = api.placement.find({ x, z }, { ground: GROUND }, 0, Math.ceil(cfg.lights.apart / 2))
       if (c) out.push({ x: c.x, z: c.z })
     }
-    const pier = api.services.has('onboarding:pier') ? api.services.get('onboarding:pier')() : null
+    const pier = api.services.find('onboarding:pier')?.() ?? null
     if (pier) near(pier.end.x, pier.end.z)
     const guest = api.services.get('events:now').guest()?.transform
     if (guest) near(guest.x, guest.z)
     // by the doors: the cell in front of anything two cells wide or more
-    for (const e of api.entities.world.with('blocker', 'transform')) {
+    for (const e of api.entities.query('blocker', 'transform')) {
       const { w = 1, d = 1 } = e.blocker
       if (w >= 2 && d >= 2) near(e.transform.x, e.transform.z + d / 2 + 1)
     }
@@ -140,7 +136,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
     }
   }
   const clearLanterns = () => {
-    for (const e of [...api.entities.world.with('festLantern', 'transform')]) api.entities.despawn(e)
+    for (const e of [...api.entities.query('festLantern', 'transform')]) api.entities.despawn(e)
     lanterns.length = 0
   }
   api.registry('interactions').register({
@@ -168,13 +164,13 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
   let drift: DriftLook | null = null
   const spot = { x: 0, y: 0, z: 0 }
   const aim = (s: Snow, cx: number, cz: number) => {
-    snowSpot(spot, cx, cz, cfg.snow.radius, cfg.snow.height, Math.random)
+    snowSpot(spot, cx, cz, cfg.snow.radius, cfg.snow.height, api.random)
     s.tx = spot.x
     s.tz = spot.z
     s.h = spot.y
   }
   const clearSnow = () => {
-    for (const e of [...api.entities.world.with('snowLight', 'transform')]) api.entities.despawn(e)
+    for (const e of [...api.entities.query('snowLight', 'transform')]) api.entities.despawn(e)
     snow.length = 0
   }
   /** The snow light a net swung here would catch. */
@@ -248,7 +244,7 @@ export function activities(api: PluginApi, cfg: ActivitiesConfig, story: Activit
         catching = !!net
         if (!catching && snow.length) clearSnow()
         while (snow.length < (catching ? cfg.snow.count : 0))
-          snow.push({ entity: null, wait: snow.length * (cfg.snow.respawn / cfg.snow.count), tx: 0, tz: 0, h: 0, phase: Math.random() })
+          snow.push({ entity: null, wait: snow.length * (cfg.snow.respawn / cfg.snow.count), tx: 0, tz: 0, h: 0, phase: api.random() })
       }
       // lit lanterns twinkle now and then
       if (lanterns.length && look?.twinkle !== false && (glint -= dt) <= 0) {

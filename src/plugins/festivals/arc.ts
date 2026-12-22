@@ -75,6 +75,15 @@ export function tracked(step: StepDef, s: Pick<ArcState, 'mode'>): { track: stri
   return { track: t.track, params: t.params ?? {}, count: t.count }
 }
 
+/** Is there a step to move on by this: the active one, or an open activity? */
+export function counts(order: readonly StepDef[], s: ArcState, track: string): boolean {
+  const active = activeStep(order, s)
+  if (!active) return false
+  if (tracked(active, s).track === track) return true
+  for (const step of openActivities(order, s)) if (tracked(step, s).track === track) return true
+  return false
+}
+
 /**
  * Move on the active step, or else an open activity, that counts this (`track` and a matching
  * `params`) and may be done now (`open`: the plugin knows whether the evening has come). Returns

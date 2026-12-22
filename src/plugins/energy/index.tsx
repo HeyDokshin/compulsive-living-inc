@@ -50,7 +50,7 @@ export default definePlugin({
 
     const version = signal(0)
     const meterOf = (a: Entity): Eaten => {
-      if (!a.energy) api.entities.world.addComponent(a, 'energy', { eaten: 0 })
+      if (!a.energy) api.entities.set(a, 'energy', { eaten: 0 })
       return a.energy!
     }
     api.services.provide('energy:meter', {
@@ -82,7 +82,7 @@ export default definePlugin({
     )
     // a new day starts hungry
     api.events.on('time:day', () => {
-      for (const e of api.entities.world.with('player')) if (e.energy) e.energy.eaten = 0
+      for (const e of api.entities.query('player')) if (e.energy) e.energy.eaten = 0
       version.value++
     })
     api.events.on('session:started', () => void version.value++)
@@ -122,7 +122,7 @@ export default definePlugin({
     function Meter() {
       version.value
       let n = 0
-      for (const e of api.entities.world.with('player')) n = e.energy?.eaten ?? 0
+      for (const e of api.entities.query('player')) n = e.energy?.eaten ?? 0
       if (!n) return null
       return (
         <ui.Pill title={t('energy.title', { n, max: cfg.max })}>
@@ -141,7 +141,7 @@ export default definePlugin({
       description: 'Сытость игрока: eat 5',
       usage: '<n>',
       run: ([n]) => {
-        for (const e of api.entities.world.with('player')) meterOf(e).eaten = Math.max(0, Math.min(cfg.max, Math.round(Number(n ?? 1)) || 0))
+        for (const e of api.entities.query('player')) meterOf(e).eaten = Math.max(0, Math.min(cfg.max, Math.round(Number(n ?? 1)) || 0))
         version.value++
         return 'ok'
       },

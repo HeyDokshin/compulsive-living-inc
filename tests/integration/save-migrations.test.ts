@@ -16,8 +16,7 @@ import nature from '../../src/plugins/nature'
 import shop from '../../src/plugins/shop'
 import villagers from '../../src/plugins/villagers'
 import { fakeGame, nothing } from '../helpers/fakeApi'
-
-type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
+import { upgrade, type Saver } from '../helpers/saves'
 
 /** A plugin loaded, its saver, and a round trip through it from version 1. */
 function saverOf(plugin: { id: string; setup?(api: never): void }) {
@@ -37,8 +36,8 @@ function saverOf(plugin: { id: string; setup?(api: never): void }) {
     /** Version-1 data as an old island has it: migrated, loaded, saved again (as JSON, as on disk). */
     fromV1: (old: unknown) => {
       expect(saver.version).toBeGreaterThan(1)
-      expect(saver.migrate).toBeTypeOf('function')
-      saver.load(saver.migrate!(JSON.parse(JSON.stringify(old)), 1))
+      expect(saver.migrations).toBeTypeOf('object')
+      saver.load(upgrade(saver, JSON.parse(JSON.stringify(old)), 1))
       return JSON.parse(JSON.stringify(saver.save()))
     },
   }
@@ -79,13 +78,13 @@ describe('saves of older versions', () => {
       ['11,12', 'core:sand'],
     ]
     expect(fromV1(under)).toEqual({ under, mode: 'raise', dyes: [] })
-    saver.load(saver.migrate!({ under, mode: 'lower' }, 2))
+    saver.load(upgrade(saver, { under, mode: 'lower' }, 2))
     expect(saver.save()).toEqual({ under, mode: 'lower', dyes: [] })
   })
 
   it('nature: an island that knew one wild kind is marked to have its trees mixed, once', () => {
     const { saver, fromV1 } = saverOf(nature)
-    const migrated = saver.migrate!({ seeded: true }, 1) as { seeded: boolean; oneKind?: boolean }
+    const migrated = upgrade(saver, { seeded: true }, 1) as { seeded: boolean; oneKind?: boolean }
     expect(migrated).toEqual({ seeded: true, oneKind: true })
     // the mixing happens at the session's start and is not saved again
     expect(fromV1({ seeded: true })).toEqual({ seeded: true })

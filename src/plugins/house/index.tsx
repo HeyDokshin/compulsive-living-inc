@@ -239,7 +239,7 @@ export default definePlugin({
       load: (d) => (state.value = { ...fresh(), ...d }),
       // v2 had no per-room dyes. v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
       // after the basement came, still marked v1, keep theirs)
-      migrate: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }),
+      migrations: { 1: (d) => d, 2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }) },
     })
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
@@ -428,7 +428,7 @@ export default definePlugin({
       const shut = [...taken, ...all.flatMap(approach)]
       const walls = hidden(room)
       const panes = windowsOf(p, walls)
-      const things = [...api.entities.world.with('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
+      const things = [...api.entities.query('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
       const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x) - a.x, z: Math.floor(e.transform!.z) - a.z })
       const layer = (e: Entity) => (e.decor ? decor().get(e.decor.piece)?.layer : undefined)
       const move = (e: Entity, to: Cell) => {
@@ -507,10 +507,7 @@ export default definePlugin({
       const a = areaOf(HOME)
       return { x: a.x + p.spawn.x, y: cfg.floorY + 1, z: a.z + p.spawn.z, rotY: Math.PI }
     }
-    const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
     const goOut = (actor: Entity) => {
       if (api.interiors.changing) return
       api.interiors.exit(actor) // out of the door, facing away from it
@@ -540,7 +537,7 @@ export default definePlugin({
       if (c.who.biped) c.who.biped.speed = 0
       c.unlock()
     }
-    const take = () => api.services.get('player:control').lock('stairs', { freeze: true })
+    const take = () => api.control.hold('house:stairs', { freeze: true })
     const startClimb = (who: Entity, to: Room) => {
       heading = null
       const room = here()
@@ -657,7 +654,7 @@ export default definePlugin({
     )
 
     // --- outside: the house and the mailbox --------------------------------------------------------
-    const homes = () => [...api.entities.world.with('home', 'transform')]
+    const homes = () => [...api.entities.query('home', 'transform')]
     const houseModel = () => ({
       shape: 'voxel' as const,
       ref: levelDef()?.model ?? 'house:house_1',
@@ -665,11 +662,7 @@ export default definePlugin({
       color: '#f7ecd6',
       anchor: 'bottom' as const,
     })
-    try {
-      api.registry('minimap:marks').register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -707,8 +700,7 @@ export default definePlugin({
         const was = h.blocker?.w
         if (!was || was === cfg.size) continue
         Object.assign(h.transform, regrow(h.transform, was, cfg.size))
-        api.entities.world.removeComponent(h, 'blocker')
-        api.entities.world.addComponent(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
+        api.entities.set(h, 'blocker', { w: cfg.size, d: cfg.size, h: 5 })
         api.render.views.setModel(h, houseModel())
       }
       // every level's building loads now, so the house doesn't vanish for a while when it grows
@@ -732,7 +724,7 @@ export default definePlugin({
       const before = ROOMS.map((room) => plan(room))
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
       // pictures and shelves go out with the walls they hang on
-      for (const e of api.entities.world.with('decor', 'transform')) {
+      for (const e of api.entities.query('decor', 'transform')) {
         const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
         if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
         const a = areaOf(ROOMS[i]!)
@@ -765,9 +757,9 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: () => (api.services.has('mail:box') && api.services.get('mail:box').waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
+      label: () => (api.services.find('mail:box')?.waiting() ? t('Почтовый ящик') + ' ✉️' : t('Почтовый ящик')),
       // new letters first; the loan and the house from there
-      run: () => void api.ui.open(api.services.has('mail:box') && api.services.get('mail:box').waiting() ? 'mail:letters' : 'house:mailbox'),
+      run: () => void api.ui.open(api.services.find('mail:box')?.waiting() ? 'mail:letters' : 'house:mailbox'),
     })
     const atDoor = (ctx: { x: number; z: number }) => {
       if (!inside()) return false
@@ -877,25 +869,21 @@ export default definePlugin({
       component: () => <Mailbox api={api} state={state} set={set} levelDef={levelDef} />,
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'house:today',
-        order: 42,
-        line: () => {
-          const s = state.value
-          if (s.readyDay >= 0)
-            return { icon: '🏗', text: s.digging ? 'Строители копают подвал — к утру он будет готов.' : 'Строители заканчивают дом — к утру он станет больше.' }
-          if (s.debt > 0)
-            return {
-              icon: '🏠',
-              text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
-            }
-          return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'house:today',
+      order: 42,
+      line: () => {
+        const s = state.value
+        if (s.readyDay >= 0)
+          return { icon: '🏗', text: s.digging ? 'Строители копают подвал — к утру он будет готов.' : 'Строители заканчивают дом — к утру он станет больше.' }
+        if (s.debt > 0)
+          return {
+            icon: '🏠',
+            text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
+          }
+        return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
+      },
+    })
 
     api.commands.register({
       name: 'house',
@@ -963,7 +951,7 @@ function Mailbox(props: {
     props.set({ debt: cellar.cost, readyDay: api.time.dayIndex + 1, digging: true })
     api.audio.play('ui:pop')
   }
-  const mail = api.services.has('mail:box') ? api.services.get('mail:box') : undefined
+  const mail = api.services.find('mail:box')
   mail?.letters.value // re-render when letters come
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>

@@ -18,16 +18,23 @@ import type { Hooks } from '../events/Hooks'
 import { deepMerge } from '../util/objects'
 import type { Dispose } from '../util/disposables'
 
+import { checkMigrations, type Migrations } from '../save/versions'
+
 export interface ComponentDef {
   name: string
   owner: string
   schema?: ZodType
   /** false = runtime only (three.js objects, caches): skipped by saves and the inspector. */
   persistent: boolean
+  /** The version its saved shape is in, and the steps from each older one (see `save/versions.ts`). */
+  version: number
+  migrations?: Migrations
+  /** Names it had before: a saved entity that has it under one of them gets it under this one. */
+  was?: readonly string[]
 }
 
 /** Components every entity may have, known to the engine. */
-const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner'>[] = [
+const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner' | 'version'>[] = [
   { name: 'uid', persistent: true },
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
@@ -50,15 +57,22 @@ export class Entities {
     private events: EventBus<GameEvents>,
     private hooks: Hooks<GameHooks>,
   ) {
-    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine' })
+    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: 1 })
   }
 
-  define(name: string, owner: string, schema?: ZodType, persistent = true): Dispose {
+  define(
+    name: string,
+    owner: string,
+    schema?: ZodType,
+    opts: { persistent?: boolean; version?: number; migrations?: Migrations; was?: readonly string[] } = {},
+  ): Dispose {
+    const version = opts.version ?? 1
+    checkMigrations(`Component "${name}"`, version, opts.migrations)
     const existing = this.components.get(name)
     if (existing && existing.owner !== owner) {
       throw new Error(`Component "${name}" is already defined by "${existing.owner}"`)
     }
-    this.components.set(name, { name, owner, schema, persistent })
+    this.components.set(name, { name, owner, schema, persistent: opts.persistent ?? true, version, migrations: opts.migrations, was: opts.was })
     return () => {
       if (this.components.get(name)?.owner === owner) this.components.delete(name)
     }
@@ -98,27 +112,40 @@ export class Entities {
     this.events.emit('entity:despawned', { entity })
   }
 
+  /** Give an entity a component (checked like a spawn's), in place of the one it may have: queries re-index it. */
+  set<K extends keyof Components>(entity: Entity, name: K, value: NonNullable<Components[K]>): void {
+    const checked = this.check(name, value) as Entity[K]
+    if (entity[name] !== undefined) this.world.removeComponent(entity, name)
+    this.world.addComponent(entity, name, checked)
+  }
+
+  unset(entity: Entity, name: keyof Components): void {
+    this.world.removeComponent(entity, name)
+  }
+
   clear(): void {
     for (const e of [...this.world.entities]) this.despawn(e)
   }
 
   private validate(comps: Components): Components {
     const out: Record<string, unknown> = { ...comps }
-    for (const [key, value] of Object.entries(out)) {
-      const def = this.components.get(key)
-      if (!def) {
-        console.warn(`[entities] component "${key}" is not defined (api.components.define) — kept as-is`)
-        continue
-      }
-      if (def.schema) {
-        const r = def.schema.safeParse(value)
-        if (!r.success) {
-          const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
-          throw new Error(`Component "${key}" is invalid: ${issues}`)
-        }
-        out[key] = r.data
-      }
-    }
+    for (const [key, value] of Object.entries(out)) out[key] = this.check(key, value)
     return out as Components
+  }
+
+  /** A component's value as its schema gives it (defaults filled in); throws when it does not fit. */
+  private check(key: string, value: unknown): unknown {
+    const def = this.components.get(key)
+    if (!def) {
+      console.warn(`[entities] component "${key}" is not defined (api.components.define) — kept as-is`)
+      return value
+    }
+    if (!def.schema) return value
+    const r = def.schema.safeParse(value)
+    if (!r.success) {
+      const issues = r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+      throw new Error(`Component "${key}" is invalid: ${issues}`)
+    }
+    return r.data
   }
 }

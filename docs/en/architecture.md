@@ -24,7 +24,7 @@ Each layer may use only the ones below it. The engine knows nothing about fish. 
 
 **Entities** are plain objects made of components such as `transform`, `model` and `blocker`. Components must be serializable, because the engine saves them.
 
-**Systems** run every tick or frame, in this order: `input` → `preUpdate` → `update` → `postUpdate`, then `render`. The simulation ticks 20 times a second; `render` runs every frame.
+**Systems** run every tick or frame, in this order: `input` → `preUpdate` → `update` → `postUpdate`, then `frame` and `render`. The simulation ticks 20 times a second; `frame` and `render` run once every drawn frame. `frame` is for what happens at the rate of the screen (who steps where, what is due, what sounds); `render` is for how it looks (poses, pictures, what is drawn over them) and sees everything `frame` did. Within a phase systems run in the order they were added; one that needs a place names its neighbours: `after: ['characters:biped']`, `before: ['scenes:gesture']`.
 
 **Events** say that something happened (`time:day`, `interaction:performed`). **Hooks** let plugins change or cancel something about to happen (`movement:speed`, `world:beforeSetBlock`).
 
@@ -53,7 +53,7 @@ A plugin is a folder, `src/plugins/<id>/index.ts`. The game finds it by itself. 
 
 ## Saves
 
-Saves live in IndexedDB. A save holds the whole world, all entities and each plugin's own data with a version number. When the shape of a plugin's data changes, its version goes up and a `migrate` function upgrades old data.
+Saves live in IndexedDB. A save holds the whole world, all entities and each plugin's own data with a version number. When the shape of a plugin's data changes, its version goes up and a step is added to `migrations`: old data goes through every step in turn. Components of entities have versions the same way. What cannot be read stays in the save untouched, and the player is told.
 
 Data from a missing mod is kept, and comes back when the mod does.
 

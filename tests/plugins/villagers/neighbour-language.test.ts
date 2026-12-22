@@ -58,12 +58,13 @@ it.each(['ru', 'en'] as const)('drives the local voice synthesizer and honours m
   const api = {
     config: { define: (schema: ZodType) => schema.parse({}) },
     registry: () => ({ register: vi.fn() }),
+    findRegistry: () => undefined,
     services: {
       provide: (_: string, v: Voices) => {
         service = v
       },
       get: () => service,
-      has: () => !!service,
+      find: () => service,
     },
     options: { get: () => mode },
     audio,
@@ -95,7 +96,7 @@ it('uses the sender’s pitch and pace, skips expression tags and cancels playba
   try {
     const letter = vi.fn(),
       done = vi.fn()
-    const api = { services: { has: () => true, get: () => ({ letter }) } } as unknown as PluginApi
+    const api = { services: { find: () => ({ letter }) } } as unknown as PluginApi
     const stop = voiceLine(api, 261, 0.04, '[happy] А б', done)
     vi.advanceTimersByTime(39)
     expect(letter).not.toHaveBeenCalled()

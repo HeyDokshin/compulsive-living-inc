@@ -65,8 +65,14 @@ export class GameLoop {
     r.tick = this.tick
     r.alpha = this.accumulator / this.dt
     r.time = this.time
+    this.scheduler.run('frame', r)
     this.scheduler.run('render', r)
     return ran
+  }
+
+  /** Run one tick now, with no frame after it (a game with nothing to show it). */
+  tickNow(): void {
+    this.step()
   }
 
   /** Run exactly one tick on the next frame, even while paused (debugging). */

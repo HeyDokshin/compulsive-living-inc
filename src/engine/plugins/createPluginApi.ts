@@ -1,7 +1,7 @@
 import type { Game, GamePlugin } from '../Game'
 import { DisposableStack } from '../util/disposables'
 import { createLogger } from '../util/log'
-import type { ApiContext } from './api/context'
+import { ownName, type ApiContext } from './api/context'
 import { createContentApi } from './api/content'
 import { createCoreApi } from './api/core'
 import { createInputApi } from './api/input'
@@ -20,11 +20,19 @@ import type { PluginScope } from './PluginManager'
 export function createPluginScope(game: Game, def: GamePlugin): PluginScope<PluginApi> {
   const owner = def.id
   const stack = new DisposableStack()
+  const uses = new Set<string>()
   const ctx: ApiContext = {
     game,
     owner,
     track: (fn) => (stack.add(fn), fn),
     ns: (name) => (name.includes(':') ? name : `${owner}:${name}`),
+    mine: (what, name) => ownName(owner, what, name),
+    builtIn: game.builtIn.has(owner),
+    took: (name) => {
+      if (!scope.loading) return
+      const cut = name.indexOf(':')
+      if (cut > 0 && !name.startsWith(owner + ':')) uses.add(name.slice(0, cut))
+    },
   }
 
   const api: PluginApi = {
@@ -43,12 +51,15 @@ export function createPluginScope(game: Game, def: GamePlugin): PluginScope<Plug
     onDispose: (fn) => void ctx.track(fn),
   }
 
-  return {
+  const scope: PluginScope<PluginApi> = {
     api,
+    uses,
+    loading: false,
     dispose: () => {
       stack.dispose()
       game.registries.removeOwner(owner)
       game.events.emit('plugin:unloaded', { id: owner })
     },
   }
+  return scope
 }

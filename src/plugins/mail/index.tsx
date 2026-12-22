@@ -96,18 +96,14 @@ export default definePlugin({
       component: () => <Letters api={api} letters={letters} update={update} />,
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'mail:today',
-        order: 38,
-        line: () => {
-          const n = box.waiting()
-          return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
-        },
-      })
-    } catch {
-      // no morning note
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'mail:today',
+      order: 38,
+      line: () => {
+        const n = box.waiting()
+        return n ? { icon: '✉️', text: n === 1 ? t('В почтовом ящике письмо.') : `${t('В почтовом ящике писем')}: ${n}.` } : null
+      },
+    })
 
     api.commands.register({
       name: 'mail',
@@ -129,12 +125,12 @@ function Letters(props: { api: PluginApi; letters: ReadonlySignal<readonly Lette
   const all = props.letters.value
   const [openId, setOpen] = useState<number | null>(() => all.find((l) => !l.read)?.id ?? all[0]?.id ?? null)
   const items = api.registry('items')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   const open = all.find((l) => l.id === openId)
-  const bond = api.services.has('villagers:bond') ? api.services.get('villagers:bond') : undefined
+  const bond = api.services.find('villagers:bond')
   const sender = open?.fromId && bond?.def(open.fromId) ? bond.voice(open.fromId) : undefined
   const body = sender && bond && open ? bond.letterText(open.text) : (open?.text ?? '')
-  const canPlay = !!sender && api.services.has('voices:say') && api.options.get('voices:mode') !== 'off'
+  const canPlay = !!sender && api.services.find('voices:say') && api.options.get('voices:mode') !== 'off'
   const [playing, setPlaying] = useState(false)
   const language = locale.value
   useEffect(() => setPlaying(false), [openId, language, canPlay])

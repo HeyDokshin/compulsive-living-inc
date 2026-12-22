@@ -16,6 +16,8 @@ const num = (v: string | undefined, name: string): number => {
 
 /** Engine console commands. Plugins add their own with `api.commands.register`. */
 export function builtinCommands(game: Game): Cmd[] {
+  /** The `photo` command's hold: the HUD is hidden while it lasts. */
+  let shot: (() => void) | undefined
   return [
     {
       name: 'help',
@@ -150,7 +152,7 @@ export function builtinCommands(game: Game): Cmd[] {
         const weather = game.commands.all().find((c) => c.name === 'weather')
         if (hour === 'off') {
           game.config.set('engine', 'time.drivesLight', true)
-          game.ui.cinema.value = false
+          shot = shot?.() ?? undefined
           void weather?.run(['auto'], ctx)
           return 'photo off'
         }
@@ -162,7 +164,7 @@ export function builtinCommands(game: Game): Cmd[] {
         const iso = game.renderer.iso
         const q = quarter !== undefined ? num(quarter, 'quarter') : 0
         iso.rotate((((q - iso.quarter) % 4) + 4) % 4)
-        game.ui.cinema.value = true
+        shot ??= game.ui.holds.hold('engine:photo', 'engine', { hideHud: true })
         return `photo: ${h} h, ${game.renderer.pipeline}`
       },
     },
@@ -190,7 +192,7 @@ export function builtinCommands(game: Game): Cmd[] {
       run: () =>
         game.scheduler
           .list()
-          .map((s) => `${s.phase.padEnd(10)} ${String(s.priority ?? 0).padStart(6)}  ${s.id}${s.enabled ? '' : '  (DISABLED)'}`)
+          .map((s) => `${s.phase.padEnd(10)}  ${s.id}${s.enabled ? '' : '  (DISABLED)'}`)
           .join('\n'),
     },
     {
@@ -287,10 +289,11 @@ export function builtinCommands(game: Game): Cmd[] {
     },
     {
       name: 'frame',
-      description: 'Цена кадра: вызовы отрисовки и треугольники (все проходы)',
+      description: 'Цена кадра: вызовы отрисовки и треугольники — всего и по проходам (тени, сцена, пост-обработка, стекло)',
       run: () => {
         const f = game.renderer.frameStats()
-        return `draw calls ${f.calls}, triangles ${f.triangles}`
+        const passes = Object.entries(f.passes).map(([name, p]) => `${name} ${p.calls} / ${p.triangles}`)
+        return `draw calls ${f.calls}, triangles ${f.triangles} · ${passes.join(' · ')}`
       },
     },
     {

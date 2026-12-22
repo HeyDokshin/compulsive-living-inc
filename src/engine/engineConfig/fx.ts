@@ -62,12 +62,12 @@ export const fxConfig = z
       .object({
         enabled: z.boolean().default(true),
         /** At most this thick (0…1), starting this far (blocks) beyond the focus, thickening over `range` blocks. */
-        amount: z.number().min(0).max(1).default(0.36).meta({ step: 0.01 }),
+        amount: z.number().min(0).max(1).default(0.24).meta({ step: 0.01 }),
         start: z.number().min(0).max(100).default(8).meta({ step: 1 }),
         range: z.number().min(1).max(400).default(52).meta({ step: 1 }),
-        /** Experimental sun scattering. Radius in blocks, phase is the forward asymmetry. */
+        /** The sun's light in the air (the High and Ultra levels turn it on). Radius in blocks, phase is the forward asymmetry. */
         volume: z.boolean().default(false),
-        volumeDensity: z.number().min(0).max(1).default(0.31).meta({ step: 0.01 }),
+        volumeDensity: z.number().min(0).max(1).default(0.12).meta({ step: 0.01 }),
         volumeRadius: z.number().min(1).max(64).default(9),
         lampScatter: z.number().min(0).max(0.1).default(0.022).meta({ step: 0.001 }),
         volumePhase: z.number().min(0).max(0.8).default(0.28).meta({ step: 0.01 }),
@@ -135,10 +135,11 @@ export const fxConfig = z
     ao: z
       .object({
         enabled: z.boolean().default(true),
-        intensity: z.number().min(0).max(10).default(2.8).meta({ step: 0.1 }),
+        /** (strong and wide enough for a tuft, a bush and a wall to stand in the ground they grow from: with less the midday island is flat) */
+        intensity: z.number().min(0).max(10).default(3.6).meta({ step: 0.1 }),
         /** Reach of the occlusion, in blocks. */
-        radius: z.number().min(0.1).max(8).default(1.1).meta({ step: 0.05 }),
-        falloff: z.number().min(0.05).max(4).default(0.6).meta({ step: 0.05 }),
+        radius: z.number().min(0.1).max(8).default(1.8).meta({ step: 0.05 }),
+        falloff: z.number().min(0.05).max(4).default(1).meta({ step: 0.05 }),
         quality: z.enum(['Performance', 'Low', 'Medium', 'High', 'Ultra']).default('High'),
         halfRes: z.boolean().default(true).meta({ label: 'half resolution' }),
         /** Shade colour: a cool slate-blue reads airy and painted, black reads dirty. */

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MeshLambertMaterial } from 'three'
 import { clothShare, fuzz, glazeShare, highlight, SHEEN_GLSL, formShade } from '../../../src/engine/render/sheen'
-import { plushUniforms, withFormShade } from '../../../src/engine/render/characterMaterial'
+import { withFormShade } from '../../../src/engine/render/characterMaterial'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const CLOTH = 0
 const WOOD = 0.4
@@ -84,9 +87,9 @@ describe('form shade on a plain material (skinned characters)', () => {
   }
 
   it('shades the lit colour by the sun and its shadow, with the depth every figure shares', () => {
-    const mat = withFormShade(new MeshLambertMaterial())
+    const mat = withFormShade(uniforms, new MeshLambertMaterial())
     const shader = compile(mat)
-    expect(shader.uniforms.uShade).toBe(plushUniforms.uShade)
+    expect(shader.uniforms.uShade).toBe(uniforms.plush.uShade)
     expect(shader.fragmentShader).toContain('float sheenFormOf(')
     // after the lights (the sun with its shadow is known), before the colour is written out
     const at = (s: string) => shader.fragmentShader.indexOf(s)
@@ -96,7 +99,7 @@ describe('form shade on a plain material (skinned characters)', () => {
   })
 
   it('is its own program: not shared with the same material left plain', () => {
-    const mat = withFormShade(new MeshLambertMaterial())
+    const mat = withFormShade(uniforms, new MeshLambertMaterial())
     expect(mat.customProgramCacheKey()).not.toBe(new MeshLambertMaterial().customProgramCacheKey())
     mat.dispose()
   })

@@ -175,6 +175,7 @@ declare module '@sdk' {
     'villagers:moods': MoodDef
     'villagers:questions': QuestionDef
     'villagers:requests': RequestDef
+    'villagers:activities': ActivityDef
   }
   interface Services {
     'villagers:bond': Bond
@@ -216,6 +217,41 @@ export type Npc = Entity & Required<Pick<Entity, 'villager' | 'transform'>>
 export type Player = Entity & Required<Pick<Entity, 'player' | 'transform'>>
 /** A villager's house in the world. */
 export type Home = Entity & Required<Pick<Entity, 'villagerHome' | 'transform'>>
+
+/** Where an activity takes a villager, and what they turn to there. */
+export interface ActivityPlace {
+  /** The cell to walk to (none: they stay where they are). */
+  to?: Cell
+  /** Stop next to the cell, not on it (a flower bed, a stall). */
+  beside?: boolean
+  /** What to look at on arrival. */
+  face?: { x: number; z: number }
+}
+
+/** What an activity is told when a villager takes it up. The same object every time: read it, do not keep it. */
+export interface ActivityContext {
+  /** The villager's id (`villagers:mila`) and entity. */
+  id: string
+  entity: Entity
+  home: Entity
+  /** The cell before their door. */
+  door: Cell
+  /** A cell to stand on somewhere within `radius` of a point (null: none found). */
+  near(x: number, z: number, radius: number): Cell | null
+}
+
+/**
+ * Something a villager does at an hour of their schedule (`villagers:activities`, filled from code): a schedule
+ * names it (`[9, 12, 'mymod:dance']`; the game's own go by their short names: `plaza`, `visit`, `shore`, `own`),
+ * or the hook `villagers:activity` puts it in place of what the schedule says. Sleeping, being at home and
+ * watering flowers are the villagers' own and not in the registry.
+ */
+export interface ActivityDef extends RegistryEntry {
+  /** Where they go for it now; null: nowhere to do it (they stroll near home instead). */
+  place(ctx: ActivityContext): ActivityPlace | null
+  /** What may show over their head while at it (an emote id). */
+  emote?: string
+}
 
 /** What a villager is up to right now (not saved: worked out again from the hour). */
 export interface Brain {

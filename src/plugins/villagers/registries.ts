@@ -1,7 +1,7 @@
 /** The villagers' content registries: who they are, what they wear, say, ask and ask for. */
 import { z, type PluginApi, type RegistryEntry } from '@sdk'
 import { checkAnswers, FITS, type LineDef } from './talk'
-import type { MoodDef, OutfitDef, PersonalityDef, QuestionDef, RequestDef, VillagerDef } from './types'
+import type { ActivityDef, MoodDef, OutfitDef, PersonalityDef, QuestionDef, RequestDef, VillagerDef } from './types'
 
 export function defineRegistries(api: PluginApi) {
   const personalities = api.createRegistry<PersonalityDef>(
@@ -104,6 +104,8 @@ export function defineRegistries(api: PluginApi) {
       reward: z.object({ bells: z.number().int().min(0).optional(), item: z.string().optional(), count: z.number().int().min(1).optional() }),
     }),
   )
-  return { personalities, outfits, defs, lines, moods, questions, requests }
+  // (what they do at an hour: entries hold functions, so plugins fill it from code)
+  const activities = api.createRegistry<ActivityDef>('villagers:activities')
+  return { personalities, outfits, defs, lines, moods, questions, requests, activities }
 }
 export type VillagerRegistries = ReturnType<typeof defineRegistries>

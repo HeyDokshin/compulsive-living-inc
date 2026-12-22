@@ -2,10 +2,13 @@
  * A plugin API to test a real plugin with: real registries, hooks, events and schemas over flat ground, and
  * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it).
  */
+import { Holds, type Hold, type HoldOptions } from '../../src/engine/control/Holds'
+import { Deeds } from '../../src/engine/deeds/Deeds'
 import { EventBus } from '../../src/engine/events/EventBus'
 import { Hooks } from '../../src/engine/events/Hooks'
 import type { InteractionContext, InteractionDef } from '../../src/engine/interact/Interactions'
 import { Registry } from '../../src/engine/registry/Registry'
+import { islandRandom, RandomStreams } from '../../src/engine/util/RandomStreams'
 import type { Entity, GameEvents, GameHooks } from '../../src/engine/types'
 import type { PluginApi } from '../../src/sdk'
 
@@ -43,9 +46,19 @@ export function fakeGame() {
   const entities = new Set<Entity>()
   const claims = new Set<string>()
   const toasts: string[] = []
+  const seeded = new RandomStreams().stream('test')
+  // (as in the game: the engine tells of an action done, a window opened, a place entered)
+  const deeds = new Deeds({ has: (name) => name in registries, get: (name) => registries[name]! })
+  events.on('interaction:performed', ({ id, ctx }) => deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
+  events.on('ui:opened', ({ id }) => deeds.did('open', { id, facts: { window: id } }))
+  events.on('interior:changed', ({ id }) => id && deeds.did('visit', { id }))
+  let rolled: number | null = null
   const time = {
     dayIndex: 100,
     hour: 12,
+    get sunHour(): number {
+      return this.hour
+    },
     season: 'summer',
     claimed: (k: string) => claims.has(k),
     claim: (k: string) => !claims.has(k) && !!claims.add(k),
@@ -65,15 +78,23 @@ export function fakeGame() {
     config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
     createRegistry,
     registry,
+    findRegistry: registry,
+    control: fakeControl(() => ui.modalOpen.value),
+    random: islandRandom(() => rolled ?? seeded()),
+    deeds,
     entities: {
-      world: { with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }) },
+      query: (...keys: string[]) => fakeQuery(entities, keys),
+      player: () => fakeQuery(entities, ['player', 'transform']).first,
       spawn,
       despawn: (e: Entity) => entities.delete(e),
+      has: (e: Entity) => entities.has(e),
+      set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
+      unset: (e: Entity, k: string) => void delete (e as Record<string, unknown>)[k],
     },
     services: {
       provide: (name: string, impl: unknown) => void (services[name] = impl),
       get: (name: string) => services[name],
-      has: (name: string) => name in services,
+      find: (name: string) => services[name],
     },
     world: {
       sizeX: 64,
@@ -92,11 +113,16 @@ export function fakeGame() {
   } satisfies FakeApi
 
   return {
+    /** What somebody did, as plugins tell it (`g.deeds.did('catch', { actor, id, of: 'items' })`). */
+    deeds,
+    /** What `api.random` says from now on: this number every time (null: a steady row of them again). */
+    roll: (value: number | null) => void (rolled = value),
     /** What plugins are given: set or replace parts of it before `load` (a room to be in, a world's size, `testing`). */
     api: own as FakeApi,
     hooks,
     events,
     registry,
+    findRegistry: registry,
     services,
     entities,
     time,
@@ -122,5 +148,41 @@ export function fakeGame() {
       time.dayIndex = dayIndex
       events.emit('time:day', { dayIndex, catchUp: false, back } as never)
     },
+  }
+}
+
+/** `api.control` over the engine's own holds (no owner check): `holds` is the engine side, for a test to look at. */
+export function fakeControl(modal: () => boolean = () => false) {
+  const holds = new Holds(modal)
+  return {
+    holds,
+    hold: (reason: string, opts?: HoldOptions) => holds.hold(reason, 'test', opts),
+    wait: (fn: () => boolean) => holds.wait(fn),
+    onHeld: (fn: (hold: Hold) => void) => holds.onHeld(fn),
+    get free() {
+      return holds.free
+    },
+    get locked() {
+      return holds.locked.value
+    },
+    get frozen() {
+      return holds.frozen.value
+    },
+  }
+}
+
+/** What `api.entities.query` gives, over a test's own set of entities: it follows what comes and goes, as the engine's do. */
+export function fakeQuery(entities: Iterable<Entity>, keys: readonly string[]) {
+  const all = () => [...entities].filter((e) => keys.every((k) => k in e))
+  return {
+    [Symbol.iterator]: () => all()[Symbol.iterator](),
+    get size() {
+      return all().length
+    },
+    get first() {
+      return all()[0]
+    },
+    onAdded: () => () => {},
+    onRemoved: () => () => {},
   }
 }

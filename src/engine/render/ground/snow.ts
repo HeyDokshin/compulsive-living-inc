@@ -14,9 +14,9 @@ export const GROUND_SNOW = `
         float up = smoothstep(-lipW, lipW, lipLine);
         float drift = snowDrifts(vWPos.xz);
         float e = snowLine();
-        // shovelled off: it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
+        // cleared off (shovelled): it ends as thinly as a drift does by itself, along a line that wanders, not cut with a knife
         float shovel = 0.0;
-        if (uSnowGoneOn > 0.5) {
+        if (fieldsAny(uFieldsClear)) {
           float gone = snowGoneSoft(snowTop(vWPos.xz, normalize(vWNormal), min(0.42, max(0.0, down) * uBankLean)));
           gone += ((tNoise(vWPos.xz * 1.7 + 6.0) - 0.5) * 0.2 + (tNoise(vWPos.xz * 5.3 + 2.0) - 0.5) * 0.12) * smoothstep(0.02, 0.2, gone);
           float left = e + (${GONE_LINE} - gone) / ${GONE_SOFT} * uSnowEdge;

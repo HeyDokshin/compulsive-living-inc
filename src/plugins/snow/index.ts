@@ -6,10 +6,15 @@
 import { definePlugin, z } from '@sdk'
 
 declare module '@sdk' {
-  interface GameEvents {
-    'snow:roof': null | { x: number; z: number; w: number; d: number }
+  interface Services {
+    'snow:cover': {
+      /** A roof over these cells of the island (or none): no snow lies under it. */
+      roof(area: null | { x: number; z: number; w: number; d: number }): void
+    }
   }
 }
+
+const LAYER = 'snow:cleared'
 
 const Config = z.object({
   /** Cells beside a cleared one whose snow is nowhere thicker than this (blocks) are cleared with it. */
@@ -23,8 +28,8 @@ const Config = z.object({
 })
 
 const BARE = 255
-/** What opens the ground: the snow on the cell goes with it. */
-const DIGS = new Set(['landscaping:hole', 'landscaping:lower', 'nature:dig_spot', 'treasure:dig'])
+/** Actions that open the ground (holes, digging something up): the snow on the cell goes with it. A mod's too. */
+const DIGS = '#core:digs'
 
 export default definePlugin({
   id: 'snow',
@@ -42,18 +47,17 @@ export default definePlugin({
     const refresh = () => {
       combined.set(gone)
       if (roof) for (let dx = 0; dx < roof.w; dx++) for (let dz = 0; dz < roof.d; dz++) combined[roof.x + dx + (roof.z + dz) * api.world.sizeX] = BARE
-      api.render.ground.maskChanged('snowGone')
+      api.render.ground.layerChanged(LAYER)
     }
     const fresh = () => {
       const { sizeX, sizeZ } = api.world
       gone = new Uint8Array(sizeX * sizeZ)
       roof = null
       combined = gone.slice()
-      api.render.ground.mask('snowGone', { sizeX, sizeZ, data: combined })
+      api.render.ground.layer(LAYER, { map: { sizeX, sizeZ, data: combined }, snow: { clear: true } })
     }
     api.events.on('world:generated', fresh)
     if (api.world.sizeX) fresh()
-    api.onDispose(() => api.render.ground.mask('snowGone', null))
 
     api.save.register<number[][]>({
       version: 1,
@@ -89,9 +93,11 @@ export default definePlugin({
     const clear = (x: number, z: number) => {
       if (x >= 0 && z >= 0 && x < api.world.sizeX && z < api.world.sizeZ) gone[x + z * api.world.sizeX] = BARE
     }
-    api.events.on('snow:roof', (area) => {
-      roof = area
-      refresh()
+    api.services.provide('snow:cover', {
+      roof: (area) => {
+        roof = area
+        refresh()
+      },
     })
     /** The ground drops away beside the cell (whose ground is at `y`). */
     const brink = (x: number, z: number, y: number) => {
@@ -122,7 +128,11 @@ export default definePlugin({
       },
     })
     api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (!DIGS.has(id) || api.render.ground.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0) return
+      if (
+        !api.registry('interactions').isTagged(id, DIGS) ||
+        api.render.ground.snowDepth(ctx.x + 0.5, ctx.z + 0.5) + most(ctx.x - 1, ctx.z) + most(ctx.x + 1, ctx.z) <= 0
+      )
+        return
       const { sizeX, sizeZ } = api.world
       for (let z = Math.max(0, ctx.z - 1); z <= Math.min(sizeZ - 1, ctx.z + 1); z++)
         for (let x = Math.max(0, ctx.x - 1); x <= Math.min(sizeX - 1, ctx.x + 1); x++)

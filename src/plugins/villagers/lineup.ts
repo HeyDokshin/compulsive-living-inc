@@ -1,5 +1,5 @@
 /** `lineup`: the characters side by side in front of the camera, to compare with the concepts. */
-import type { Entity, PluginApi, RegistryView } from '@sdk'
+import type { CameraShot, Entity, PluginApi, RegistryView } from '@sdk'
 import type { dressOf as dress } from './dress'
 import type { Player, VillagerDef } from './types'
 
@@ -12,14 +12,12 @@ interface Deps {
 
 export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: Deps) {
   const lineupProps: Entity[] = []
-  let lineupActive = false
+  let lineup: CameraShot | null = null
   const clearLineup = () => {
-    for (const e of lineupProps) if (api.entities.world.has(e)) api.entities.despawn(e)
+    for (const e of lineupProps) if (api.entities.has(e)) api.entities.despawn(e)
     lineupProps.length = 0
-    if (lineupActive) {
-      lineupActive = false
-      api.render.camera.cut(false, 0.25)
-    }
+    lineup?.end(0.25)
+    lineup = null
   }
   api.events.on('session:started', clearLineup)
   api.events.on('interior:changed', clearLineup)
@@ -76,14 +74,11 @@ export function setupLineup(api: PluginApi, { defs, dressOf, wornBy, player }: D
           }),
         )
       })
-      const cam = api.render.camera
-      cam.shot.target.set(px, py + 0.72, pz)
-      cam.shot.yaw = 0
-      cam.shot.pitch = 13
-      cam.shot.zoom = Math.max(2.6, Math.min(4.8, 26 / ((list.length + 1.4) * step)))
-      cam.shot.clip = 200
-      cam.cut(true, 0.05)
-      lineupActive = true
+      lineup = api.render.camera.shot(0.05, { clip: 200 })
+      lineup.target.set(px, py + 0.72, pz)
+      lineup.yaw = 0
+      lineup.pitch = 13
+      lineup.zoom = Math.max(2.6, Math.min(4.8, 26 / ((list.length + 1.4) * step)))
       return `lineup: ${list.map((v) => v.name).join(', ')}`
     },
   })

@@ -18,8 +18,12 @@ export { z } from 'zod'
 export type { PluginApi } from '../engine/plugins/PluginApi'
 export type { PluginMeta } from '../engine/plugins/PluginManager'
 export type { RegistryEntry, RegistryView, RegistryChange } from '../engine/registry/Registry'
-export type { SystemDef } from '../engine/loop/Scheduler'
+export type { PluginSystemDef as SystemDef } from '../engine/loop/Scheduler'
 export type { Dispose } from '../engine/util/disposables'
+export type { Hold, HoldOptions } from '../engine/control/Holds'
+export type { CameraView } from '../engine/plugins/api/camera'
+export type { CameraShot } from '../engine/render/IsoCamera'
+export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
 export type {
   Components,
@@ -41,6 +45,9 @@ export type {
 export type { ItemDef } from '../engine/items/defs'
 export { have, matches, plan, tally, type HasTag, type Ingredient } from '../engine/items/recipes'
 export { hash01, pickDaily } from '../engine/util/daily'
+export { seededRandom, daySeed } from '../engine/util/random'
+export type { IslandRandom } from '../engine/util/RandomStreams'
+export type { Deed, DeedReport } from '../engine/deeds/Deeds'
 export { regrow } from '../engine/world/plot'
 export type { InteractionButton, InteractionDef, InteractionContext } from '../engine/interact/Interactions'
 export type { HudLayout, UiSlot, WindowDef } from '../engine/ui/UiHost'
@@ -84,7 +91,8 @@ export function definePlugin(def: Plugin): Plugin {
  * Without a line — one short sound.
  */
 export function voiceBlip(api: PluginApi, pitch: number, at = 1, text = ''): void {
-  if (api.services.has('voices:say')) return api.services.get('voices:say').letter(pitch, at, text)
+  const say = api.services.find('voices:say')
+  if (say) return say.letter(pitch, at, text)
   if (at % 2 === 0) return
   api.audio.note({ wave: 'triangle', freq: pitch * (0.85 + Math.random() * 0.35), duration: 0.045, gain: 0.05, attack: 0.004, bus: 'ui' })
 }

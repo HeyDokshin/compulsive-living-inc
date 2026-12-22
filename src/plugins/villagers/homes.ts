@@ -113,8 +113,9 @@ export function setupHomes(
       }
     shell?.dispose()
     shell = null
-    if (api.services.has('rooms:kit') && look)
-      shell = api.services.get('rooms:kit').build({
+    const kit = api.services.find('rooms:kit')
+    if (kit && look)
+      shell = kit.build({
         box: { x0: p.x0, z0: p.z0, w: ROOM, d: ROOM },
         floorY: FLOOR + 1,
         height: WALLS,
@@ -123,9 +124,9 @@ export function setupHomes(
         look: { wall: look.wall, wainscot: look.wainscot ?? null, floor: look.floor, trim: look.trim, door: look.door, curtain: look.curtain, mat: look.mat },
       })
     // their furniture, set up the first time anyone comes in (then it is saved with the island)
-    if (!opts.furnished(villagerId) && look && api.services.has('decor:pieces')) {
+    const decor = api.services.find('decor:pieces')
+    if (!opts.furnished(villagerId) && look && decor) {
       opts.setFurnished(villagerId)
-      const decor = api.services.get('decor:pieces')
       // floor things first, then what goes on them and on the walls
       const order = { floor: 0, rug: 1, top: 2, wall: 3 } as const
       const layer = (piece: string) => decor.get(piece)?.layer ?? 'floor'
@@ -157,10 +158,7 @@ export function setupHomes(
   api.onDispose(() => shell?.dispose())
 
   // out through the door
-  const player = () => {
-    for (const e of api.entities.world.with('player', 'transform')) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   api.systems.add({
     id: 'homeDoor',
     phase: 'update',
@@ -194,8 +192,7 @@ export function setupHomes(
     },
     clear(villagerId) {
       const room = roomId(villagerId)
-      for (const e of [...api.entities.world.with('decor', 'transform')])
-        if (api.interiors.roomAt(e.transform.x, e.transform.z) === room) api.entities.despawn(e)
+      for (const e of [...api.entities.query('decor', 'transform')]) if (api.interiors.roomAt(e.transform.x, e.transform.z) === room) api.entities.despawn(e)
     },
   }
 }

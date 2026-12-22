@@ -52,7 +52,7 @@ function template(id, name) {
   version: '1.0.0',
   author: '',
   description: '',
-  sdk: 2,
+  sdk: 3,
   main: 'main.js', // delete this line (and main.js) for a data-only mod
   dependsOn: ['items'],
 }
@@ -86,7 +86,7 @@ export default definePlugin({
 
     // a present on a new island
     api.events.on('session:created', () => {
-      const player = [...api.entities.world.with('player', 'transform')][0]
+      const player = api.entities.query('player', 'transform').first
       if (player) api.services.get('items:inventory').add(player, '${id}:trinket', cfg.gift)
     })
   },

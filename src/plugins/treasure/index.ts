@@ -95,7 +95,7 @@ export default definePlugin({
       if (markersDue) return
       // Remove any stale markers (discovered, obsolete or doubled).
       const standing = new Map<string, Entity>()
-      for (const e of [...api.entities.world.with('treasureSpot')]) {
+      for (const e of [...api.entities.query('treasureSpot')]) {
         const id = e.treasureSpot!.locationId
         if (isTreasureDiscovered(state, id) || !locationsReg.has(id) || standing.has(id)) api.entities.despawn(e)
         else standing.set(id, e)
@@ -119,7 +119,7 @@ export default definePlugin({
     }
 
     const despawnMarker = (locationId: string) => {
-      for (const e of [...api.entities.world.with('treasureSpot')]) {
+      for (const e of [...api.entities.query('treasureSpot')]) {
         if (e.treasureSpot?.locationId === locationId) api.entities.despawn(e)
       }
     }
@@ -135,8 +135,8 @@ export default definePlugin({
       const dropY = spawnAt ? spawnAt.y + 1 : surfaceY(coords.x, coords.z) + 1
       const dropZ = spawnAt ? spawnAt.z + 0.5 : coords.z + 0.5
       items().spawnDrop(res.reward.itemId, res.reward.count, dropX, dropY, dropZ)
-      if (res.reward.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.reward.bells)
+      if (res.reward.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.reward.bells)
         api.audio.play('economy:coins')
       }
       api.fx.burst('core:sparkle', { x: dropX, y: dropY + 0.4, z: dropZ })
@@ -172,7 +172,7 @@ export default definePlugin({
         state = loadTreasureState(data)
         version.value++
       },
-      migrate: migrateTreasureState,
+      migrations: { 1: migrateTreasureState },
     })
 
     api.events.on('session:started', () => {
@@ -186,6 +186,7 @@ export default definePlugin({
 
     api.registry('interactions').register({
       id: 'treasure:dig',
+      tags: ['core:digs'],
       tool: '#core:diggers',
       entity: 'treasureSpot',
       priority: 65,
@@ -200,19 +201,15 @@ export default definePlugin({
       },
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'treasure:today',
-        order: 35,
-        line: () => {
-          const left = undiscoveredLocations(state, locationsReg.all()).length
-          if (!left) return null
-          return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
-        },
-      })
-    } catch {
-      // daily plugin not installed
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'treasure:today',
+      order: 35,
+      line: () => {
+        const left = undiscoveredLocations(state, locationsReg.all()).length
+        if (!left) return null
+        return { icon: '🗺️', text: `На острове ещё спрятано кладов: ${left}.` }
+      },
+    })
 
     api.commands.register({
       name: 'treasure',

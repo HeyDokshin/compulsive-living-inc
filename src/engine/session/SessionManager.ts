@@ -1,12 +1,12 @@
 import { z } from 'zod'
 import type { Game } from '../Game'
-import { SaveService } from '../save/SaveService'
+import { SaveService, type LoadFailure } from '../save/SaveService'
 import { IndexedDbStorage, type SaveStorage } from '../save/storage'
 import { decodeWorld, restoreEntities, saveFromJson, saveToJson } from '../save/codec'
 import type { SaveData, SaveMeta } from '../save/format'
 import { GAME_VERSION } from '../version'
 import { createLogger } from '../util/log'
-import { ISLAND_SLOT, extraIslands, settleIsland, swapIsland } from './oneIsland'
+import { ISLAND_SLOT, extraIslands, keepBackup, settleIsland, swapIsland } from './oneIsland'
 
 const log = createLogger('session')
 
@@ -51,6 +51,7 @@ const SaveShape = z.object({
     })
     .loose(),
   entities: z.array(z.object({ components: z.record(z.string(), z.unknown()) })),
+  components: z.record(z.string(), z.number()).optional(),
   plugins: z.record(z.string(), z.object({ version: z.number(), data: z.unknown() })),
 })
 
@@ -60,6 +61,15 @@ const SaveShape = z.object({
  * older versions are offered for download, swapping in or deleting (see `oneIsland.ts`).
  * All switches go through the game's task queue.
  */
+/** What the player is told when part of a save did not load (it is kept in the save as it was). */
+export function unreadNotice(failed: readonly LoadFailure[], lost: number): string {
+  const parts: string[] = []
+  if (failed.length) parts.push(`не прочитались данные: ${[...new Set(failed.map((f) => f.owner))].join(', ')}`)
+  if (lost) parts.push(`не восстановилось предметов и жителей: ${lost}`)
+  const held = failed.length ? ' Пока это не исправлено, новое в этих частях игры не сохраняется.' : ''
+  return `Часть сохранения не загрузилась (${parts.join('; ')}). В файле она осталась как была, копия острова лежит рядом — обновите игру или моды и загрузите остров снова.${held}`
+}
+
 export class SessionManager {
   readonly saves = new SaveService()
   storage: SaveStorage = new IndexedDbStorage()
@@ -159,15 +169,20 @@ export class SessionManager {
         g.worldConfig.seed = seed
         g.time.reset() // a new island starts today
       }
+      // what happens by chance starts from the island's seed (a save puts its own rows back when it is read)
+      g.random.reset(g.worldConfig.seed)
       g.panel.refresh()
+      let unread: { failed: LoadFailure[]; lost: number } = { failed: [], lost: 0 }
       await g.plugins.loadAll(async () => {
         g.reloadContent({ reuseEngine: true })
         if (save) {
           g.world.acceptSteps()
           decodeWorld(save.world, g.world.island)
           g.events.emit('world:generated', { seed: g.worldConfig.seed, ms: 0 })
-          this.saves.keepEntities(restoreEntities(save.entities, g.entities))
-          this.saves.loadPlugins(save.plugins)
+          this.saves.keepComponentVersions(save.components, g.entities)
+          const lost = restoreEntities(save.entities, g.entities, save.components)
+          this.saves.keepEntities(lost)
+          unread = { failed: this.saves.loadPlugins(save.plugins), lost: lost.length }
           g.events.emit('save:loaded', { slot: save.meta.slot })
         } else {
           await g.world.regenerate()
@@ -185,6 +200,10 @@ export class SessionManager {
       g.events.emit('session:started', { loaded: !!save, slot: this.session.slot })
       void g.renderer.warmUp().catch((e) => log.warn('shader warm-up:', e))
       g.time.flushCatchUp() // days that passed while away (plugins are listening now)
+      if (save && (unread.failed.length || unread.lost)) {
+        g.ui.notify(unreadNotice(unread.failed, unread.lost))
+        await keepBackup(this.storage, save).catch((e) => log.warn('the copy of the island as it was read could not be kept:', e))
+      }
       log.info(save ? `loaded "${save.meta.name}" (${save.meta.slot})` : `new island, seed ${g.worldConfig.seed}`)
     } finally {
       this.switching = false

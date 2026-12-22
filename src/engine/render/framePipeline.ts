@@ -2,6 +2,7 @@
  * How the frame is drawn: straight to the screen, the light chain (`PostFX`) or the HDR picture
  * (`HdrFX`), at what resolution, and the switch from one to another when the config changes.
  */
+import type { SceneUniforms } from './SceneUniforms'
 import {
   ACESFilmicToneMapping,
   AgXToneMapping,
@@ -23,6 +24,7 @@ export type Pipeline = 'none' | 'classic' | 'hdr'
 
 /** Who draws the frame (the renderer itself). */
 export interface PipelineHost {
+  uniforms: SceneUniforms
   pipeline: Pipeline
   postfx: PostFX | null
   hdr: HdrFX | null
@@ -71,7 +73,7 @@ export function applyPipeline(
       host.postfx = null
     }
     if (!host.hdr) {
-      host.hdr = new HdrFX(renderer, scene, camera, sun)
+      host.hdr = new HdrFX(renderer, scene, camera, sun, host.uniforms.cloud)
       const w = container.clientWidth
       const h = container.clientHeight
       if (w > 0 && h > 0) host.hdr.setSize(w, h)

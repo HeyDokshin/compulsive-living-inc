@@ -97,7 +97,7 @@ describe('SaveService', () => {
         version: 2,
         save: () => loaded,
         load: (d) => void (loaded = d),
-        migrate: (d, from) => (from === 1 ? (d as number[][]).map(([x, z]) => ({ x, z })) : d),
+        migrations: { 1: (d) => (d as number[][]).map(([x, z]) => ({ x, z })) },
       },
       'tools',
     )
@@ -143,12 +143,13 @@ describe('SaveService', () => {
       },
       'shaky',
     )
-    expect(s.loadPlugins({ picky: { version: 1, data: 'old' }, shaky: { version: 1, data: 'before' } })).toEqual(['picky'])
+    expect(s.loadPlugins({ picky: { version: 1, data: 'old' }, shaky: { version: 1, data: 'before' } }).map((f) => f.key)).toEqual(['picky'])
     broken = true
     const out = s.collect(meta, world, {}, ents)
     expect(out.entities).toHaveLength(2)
-    expect(out.entities).toContainEqual(odd)
-    expect(out.plugins['picky#unread']).toEqual({ version: 1, data: 'old' })
+    expect(out.entities).toContainEqual({ ...odd, versions: { uid: 1, pocket: 1 } })
+    // what the picky one made up in its place is not written over what it could not read
+    expect(out.plugins.picky).toEqual({ version: 1, data: 'old' })
     expect(out.plugins.shaky).toEqual({ version: 1, data: 'before' })
     s.reset()
     expect(s.collect(meta, world, {}, ents).entities).toHaveLength(1)

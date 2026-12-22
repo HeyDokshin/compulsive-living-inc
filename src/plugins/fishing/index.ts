@@ -154,7 +154,7 @@ export default definePlugin({
     const T = api.render.three
     const catalog = () => api.services.get('collection:catalog')
     const water = () => api.services.get('terrain:water')
-    const faces = () => (api.services.has('faces:control') ? api.services.get('faces:control') : null)
+    const faces = () => api.services.find('faces:control') ?? null
     const liquid = (id: string) => api.registry('blocks').isTagged(id, '#core:liquid')
 
     /** Top water cell of a column (y), or -1. */
@@ -164,7 +164,7 @@ export default definePlugin({
       while (y + 1 < api.world.height && liquid(api.world.getBlock(x, y + 1, z))) y++
       return y
     }
-    const rocks = api.services.has('boulders:clearance') ? api.services.get('boulders:clearance') : null
+    const rocks = api.services.find('boulders:clearance') ?? null
     // Fish cannot cross a waterfall, even when both cells belong to the same river.
     let frameId = 0
     const channel = (kind: string, level: number, r: number): Wet => {
@@ -217,10 +217,7 @@ export default definePlugin({
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
 
-    const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     // Sample cells around the player, then choose the kind of water evenly among those found — so a
     // small pond or a river next to the sea still gets its own fish.
@@ -366,7 +363,7 @@ export default definePlugin({
       lineEnd.z = eye.z
     }
     const bobContact = { x: 0, y: 0, z: 0, radius: 0.09, strength: 0 }
-    const clearContact = () => api.render.water.setContact?.(null)
+    const clearContact = () => api.render.water.setContact(null)
     const floatPose = (c: Cast, bob: { x: number; y: number; z: number }, dt: number, landed: boolean) => {
       const model = c.bobber
       // The field affects only the visual tilt. The cast target and bite remain
@@ -395,7 +392,7 @@ export default definePlugin({
       bobContact.z = model.position.z + bobAxis.z * h
       bobContact.radius = 0.035 + 0.059 * Math.min(1, Math.max(0, (0.245 - h) / 0.045), Math.max(0, h / 0.066))
       bobContact.strength = strength
-      api.render.water.setContact?.(bobContact)
+      api.render.water.setContact(bobContact)
     }
     const scareOpts = { runRadius: 0, walkRadius: 0 }
     const linePos = new Float32Array((LINE_SEGMENTS + 1) * 3)
@@ -692,7 +689,7 @@ export default definePlugin({
       id: 'fishing',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
-      priority: 610, // after the held model and before drawing
+      after: ['items:heldModel'], // the rod is in the hand by now
       run: ({ dt }) => {
         frameId++
         time += dt

@@ -3,14 +3,14 @@ import { Vector2, Vector3, type Texture } from 'three'
 /** One tile of world space, in blocks. Shadows are stored in the plane of the cloud base. */
 export const CLOUD_PERIOD = 112
 export const CLOUD_THICKNESS = 6
-export const cloudUniforms = {
+export const createCloudUniforms = () => ({
   uCloudField: { value: null as Texture | null },
   uCloudBase: { value: 0 },
   uCloudSlope: { value: new Vector2() },
   uCloudSun: { value: new Vector3() },
   uCloudAt: { value: new Vector2() },
   uClouds: { value: 0 },
-}
+})
 
 export const CLOUD_PROJECT = `
 uniform highp sampler2D uCloudField;

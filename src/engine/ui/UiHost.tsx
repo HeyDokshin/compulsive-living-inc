@@ -10,6 +10,7 @@ import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
 import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
+import { Holds } from '../control/Holds'
 import { glassLook, liquidGlass } from './glass'
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
@@ -346,8 +347,10 @@ export class UiHost {
     if (c === undefined || (typeof c === 'function' ? c() : c)) this.close()
   }
 
-  /** Cut-scene mode: the HUD fades out (windows and the 'screen' slot stay). */
+  /** Cut-scene mode: the HUD fades out (windows and the 'screen' slot stay). On while some hold hides the HUD. */
   readonly cinema = signal(false)
+  /** Who has the player now (scenes, a ladder, the photo mode): see `control/Holds.ts`. */
+  readonly holds = new Holds(() => this.modalOpen.value, this.cinema)
   /** Played with fingers: bigger targets everywhere (`data-touch` on the root). */
   readonly touch = signal(false)
   /** What one plays with (`data-device` on the root: a gamepad always shows what is chosen). */

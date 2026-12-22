@@ -94,7 +94,7 @@ export class MeadowView {
   ) {
     this.T = api.render.three
     this.seasonNow = api.time.season
-    this.walkers = api.entities.world.with('biped', 'transform')
+    this.walkers = api.entities.query('biped', 'transform')
     this.focus = new this.T.Vector3()
     for (let k = 0; k < KINDS; k++) {
       const look: KindLook = {
@@ -118,13 +118,11 @@ export class MeadowView {
       sway: 0,
     }
     this.weedMat = this.material(this.weedLook, true)
-    this.weeds = api.entities.world.with('weed', 'transform')
-    const offAdd = this.weeds.onEntityAdded.subscribe(() => void (this.weedsDirty = true))
-    const offRemove = this.weeds.onEntityRemoved.subscribe(() => void (this.weedsDirty = true))
+    this.weeds = api.entities.query('weed', 'transform')
+    this.weeds.onAdded(() => void (this.weedsDirty = true))
+    this.weeds.onRemoved(() => void (this.weedsDirty = true))
     this.reshape()
     api.onDispose(() => {
-      offAdd()
-      offRemove()
       this.clear()
       this.clearWeeds()
       for (const g of this.geometries) g.dispose()
@@ -468,7 +466,7 @@ export class MeadowView {
   private buildWeeds(): void {
     this.weedsDirty = false
     this.clearWeeds()
-    const n = this.weeds.entities.length
+    const n = this.weeds.size
     if (!n || !this.weedGeo) return
     const T = this.T
     const variants = this.packs.get('weed') ?? [{ geo: this.weedGeo, mat: this.weedMat }]

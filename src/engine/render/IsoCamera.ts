@@ -14,6 +14,24 @@ export function miniatureDistance(halfHeight: number, fovDeg: number): number {
   return halfHeight / Math.max(1e-4, Math.tan(halfFov))
 }
 
+/** Everything nearer than this in front of a shot's focus is cut away (blocks), unless the shot says otherwise. */
+const DEFAULT_CLIP = 6
+
+/** A shot taken with `take`: write its fields to move it, `end` it when done. */
+export interface CameraShot {
+  /** Where it looks. */
+  readonly target: Vector3
+  zoom: number
+  /** Degrees above the horizon. */
+  pitch: number
+  /** Degrees round the island. */
+  yaw: number
+  /** Everything nearer than this in front of the focus is cut away (blocks): trees and walls never hide a face. */
+  clip: number
+  /** Give the view back, blending over `seconds`. */
+  end(seconds?: number): void
+}
+
 /**
  * The island's camera: a narrow-FOV telephoto perspective looking down at an angle (the miniature look).
  * Yaw snaps in 90° steps (starting at 45°) and animates smoothly; zoom scales the framing at the focus.
@@ -57,7 +75,7 @@ export class IsoCamera {
    * from which side and how low. Everything closer to the camera than `clip` blocks in front of the
    * focus is cut away, so trees and walls never hide the faces. Change it any time; `cut(on)` blends.
    */
-  readonly shot = { target: new Vector3(), zoom: 4, pitch: 14, yaw: 45, clip: 6 }
+  readonly shot = { target: new Vector3(), zoom: 4, pitch: 14, yaw: 45, clip: DEFAULT_CLIP }
   /** Is what stands in front of a shot cut away? Not in a room: its own walls step aside, and a cut would slice the floor. */
   cutsAway = true
   private shotGoal = 0
@@ -70,6 +88,38 @@ export class IsoCamera {
   cut(on: boolean, seconds = 1): void {
     this.shotGoal = on ? 1 : 0
     this.shotSeconds = Math.max(0.01, seconds)
+  }
+
+  /** Shots taken and not ended yet, oldest first: the camera shows the newest. */
+  private takes: CameraShot[] = []
+
+  /**
+   * Take a shot: it starts as the view is now and blends in over `seconds`; move it by writing its fields, any
+   * frame. Shots from several places stack: the newest is shown, and when it ends the one before it is, or the
+   * usual view when none is left. (`shot` and `cut` above are what the camera itself reads.)
+   */
+  take(seconds = 1, clip = DEFAULT_CLIP): CameraShot {
+    const take: CameraShot = {
+      target: (this.takes.length ? this.shot.target : this.target).clone(),
+      zoom: this.shownZoom,
+      pitch: this.viewPitch,
+      yaw: this.viewYaw,
+      clip,
+      end: (over = 1) => {
+        const i = this.takes.indexOf(take)
+        if (i < 0) return
+        this.takes.splice(i, 1)
+        if (!this.takes.length) this.cut(false, over)
+      },
+    }
+    this.takes.push(take)
+    this.cut(true, seconds)
+    return take
+  }
+
+  /** Is some shot taken (and not ended)? */
+  get taken(): boolean {
+    return this.takes.length > 0
   }
 
   /** Yaw and pitch actually shown (degrees), with the shot blended in. */
@@ -168,6 +218,14 @@ export class IsoCamera {
     this.shotT = MathUtils.clamp(this.shotT + (Math.sign(this.shotGoal - this.shotT) * dt) / this.shotSeconds, 0, 1)
     const w = (this.shotWeight = this.shotT * this.shotT * (3 - 2 * this.shotT))
     const s = this.shot
+    const top = this.takes[this.takes.length - 1]
+    if (top) {
+      s.target.copy(top.target)
+      s.zoom = top.zoom
+      s.pitch = top.pitch
+      s.yaw = top.yaw
+      s.clip = top.clip
+    }
     const shown = w > 0 ? this.zoomNow * Math.pow(s.zoom / this.zoomNow, w) : this.zoomNow
     this.viewYaw = this.yaw + w * (((((s.yaw - this.yaw) % 360) + 540) % 360) - 180)
     this.tiltNow += ((this.level ? 0 : this.tilt) - this.tiltNow) * (1 - Math.exp(-c.tiltSmoothing * dt))

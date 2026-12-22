@@ -3,7 +3,6 @@ import { cellContext } from '../../interact/cellContext'
 import type { Components, Entity } from '../../types'
 import { AIR } from '../../world/BlockPalette'
 import type { Fits, Site, SiteMark, SiteSpec } from '../../world/Placement'
-import type { VoxelWorld } from '../../world/VoxelWorld'
 import type { PathSpec } from '../../world/WalkService'
 import type { WorldGenContext } from '../../world/WorldGen'
 import type { WalkRules, Walking } from '../../world/land/walk'
@@ -64,8 +63,6 @@ export interface WorldApi {
      * to the world. For what generation knew and the blocks don't tell (a loaded island isn't generated).
      */
     sketch(run: (ctx: WorldGenContext) => void): WorldGenContext
-    /** Low-level storage for bulk edits (no hooks/events). Call `voxels.markAllDirty()` after. */
-    readonly voxels: VoxelWorld
   }
 
   /**
@@ -196,9 +193,6 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       regenerate: (seed) => game.world.regenerate(seed),
       regenerateSoon: () => game.world.regenerateSoon(),
       sketch: (run) => game.world.sketch(run),
-      get voxels() {
-        return game.world.voxels
-      },
     },
     walk: {
       stand: (x, z) => game.walk.stand(x, z),
@@ -223,7 +217,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
     },
     interiors: {
       define: (id, look) => {
-        game.transit.rooms.set(id, {
+        game.transit.rooms.set(ctx.mine('Room', id), {
           name: look.name,
           icon: look.icon,
           ...(look.echo !== undefined ? { echo: look.echo } : {}),

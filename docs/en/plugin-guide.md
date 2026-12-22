@@ -66,7 +66,7 @@ export default definePlugin({
     })
 
     const leaveGift = (): boolean => {
-      const player = [...api.entities.world.with('player', 'transform')][0]
+      const player = api.entities.query('player', 'transform').first
       if (!player) return false
       api.services.get('items:inventory').give(player, cfg.item, cfg.count)
       api.ui.toast(t('doorstep.gift'))
@@ -164,7 +164,7 @@ The [API section](modding-reference.md#api) of the modding reference lists the w
 
 - The plugin imports only `@sdk` and its own files.
 - Balance numbers are in the config, not in the code.
-- If the shape of saved data changed, raise `version` and add `migrate`.
+- If the shape of saved data changed, raise `version` and add a step to `migrations`.
 - `npm run check` passes.
 
 Then follow [Contributing](contributing.md#pull-requests).

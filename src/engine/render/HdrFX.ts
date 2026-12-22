@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   Color,
   HalfFloatType,
@@ -82,6 +83,7 @@ export class HdrFX {
     scene: Scene,
     private camera: PerspectiveCamera,
     private sun?: DirectionalLight,
+    private cloud?: SceneUniforms['cloud'],
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -244,7 +246,7 @@ export class HdrFX {
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
     if (fx.haze.enabled) {
-      list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined)))
+      list.push((this.haze = new HazeEffect(fx.haze.volume ? this.sun : undefined, this.cloud)))
       this.haze.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     }
     if (fx.bloom.enabled) list.push((this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: fx.bloom.threshold, intensity: fx.bloom.intensity })))

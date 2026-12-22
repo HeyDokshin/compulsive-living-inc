@@ -120,7 +120,6 @@ class Maps {
   private islandOpen = false
   private square = ''
 
-  private players
   private blockers
   private villagers
   private trees
@@ -138,13 +137,11 @@ class Maps {
     private api: PluginApi,
     private cfg: z.infer<typeof Config>,
   ) {
-    const w = api.entities.world
-    this.players = w.with('player', 'transform')
-    this.blockers = w.with('blocker', 'transform')
-    this.villagers = w.with('villager', 'transform')
-    this.trees = w.with('tree', 'transform')
+    this.blockers = api.entities.query('blocker', 'transform')
+    this.villagers = api.entities.query('villager', 'transform')
+    this.trees = api.entities.query('tree', 'transform')
     this.marks = api.registry('minimap:marks')
-    api.onDispose(this.marks.onChange(() => (this.sorted = null)))
+    this.marks.onChange(() => (this.sorted = null))
     this.view = { data: null as never, base: this.island.base, fog: null, player: null, footprints: this.footprints, people: this.people, pins: this.pins }
   }
 
@@ -204,7 +201,7 @@ class Maps {
     const { api } = this
     const w = api.world
     const blocks = api.registry('blocks')
-    const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+    const water = api.services.find('terrain:water') ?? null
     const at: Bounds = g.key === ISLAND ? { x: 0, z: 0, w: w.sizeX, d: w.sizeZ } : api.interiors.bounds(g.key)
     const data = scan(
       {
@@ -221,7 +218,7 @@ class Maps {
       k: this.cfg.detail,
       ground: w.ground,
       color: (id) => rgb(blocks.get(id)?.color ?? ''),
-      trees: this.trees.entities.map((e) => e.transform),
+      trees: Array.from(this.trees, (e) => e.transform),
       relief: g.key === ISLAND ? (x, z) => Math.max(0, api.render.ground.lift(x, z) - api.render.ground.snowDepth(x, z)) : undefined,
     })
     g.job = { data, steps }
@@ -262,7 +259,7 @@ class Maps {
   /** The fog lifts round the player as they walk. */
   walk(): void {
     if (!this.api.interiors.outdoors || this.api.interiors.changing) return
-    const p = this.players.first?.transform
+    const p = this.api.entities.player()?.transform
     const g = this.here()
     const m = g.data
     if (!p || !m || !inBounds(m, p.x, p.z)) return
@@ -284,7 +281,7 @@ class Maps {
   private placesOf(m: MapMark): Iterable<{ name?: string; transform: { x: number; z: number } }> {
     let q = this.ofs.get(m.of!)
     if (!q) {
-      q = this.api.entities.world.with(m.of!, 'transform') as Iterable<{ name?: string; transform: { x: number; z: number } }>
+      q = this.api.entities.query(m.of!, 'transform') as Iterable<{ name?: string; transform: { x: number; z: number } }>
       this.ofs.set(m.of!, q)
     }
     return q
@@ -304,7 +301,7 @@ class Maps {
     view.data = m
     view.base = g.base
     view.fog = fog.open ? null : g.fogCanvas
-    const p = this.players.first?.transform ?? null
+    const p = this.api.entities.player()?.transform ?? null
     view.player = p && inBounds(m, p.x, p.z) ? p : api.interiors.back
     people.length = pins.length = 0
     let feet = 0

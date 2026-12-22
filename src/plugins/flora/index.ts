@@ -105,10 +105,9 @@ export default definePlugin({
     api.events.on('world:generated', rebuild)
     const soon = () => void (dirty = true)
     api.events.on('session:started', soon)
-    const solid = api.entities.world.with('blocker', 'transform')
-    const offAdd = solid.onEntityAdded.subscribe(soon)
-    const offRemove = solid.onEntityRemoved.subscribe(soon)
-    api.onDispose(() => (offAdd(), offRemove()))
+    const solid = api.entities.query('blocker', 'transform')
+    solid.onAdded(soon)
+    solid.onRemoved(soon)
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
     // under the snow: flowers go first, grass thins out
     api.events.on('seasons:cover', ({ snow }) => view.cover(snow))

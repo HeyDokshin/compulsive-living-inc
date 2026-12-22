@@ -6,15 +6,13 @@ registerStrings('en', names)
 const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
 
 export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
-  let previous = false
+  // the catch is shown alone on the screen
+  let shown: (() => void) | null = null
   api.events.on('ui:opened', ({ id }) => {
-    if (id === windowId) {
-      previous = api.ui.cinema.value
-      api.ui.cinema.value = true
-    }
+    if (id === windowId) shown = api.control.hold('collection:catch', { hideHud: true })
   })
   api.events.on('ui:closed', ({ id }) => {
-    if (id === windowId) api.ui.cinema.value = previous
+    if (id === windowId) shown = shown?.() ?? null
   })
   api.ui.window({
     id: windowId,

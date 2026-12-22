@@ -167,13 +167,9 @@ export default definePlugin({
     /** Skipped meanwhile (set from the button, while the scene awaits). */
     const wasSkipped = () => skipped
 
-    const cutscene = () => (api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : null)
+    const cutscene = () => api.services.find('cutscene:talk') ?? null
     const control = () => api.services.get('player:control')
-    const players = api.entities.world.with('player', 'transform')
-    const player = (): Entity | undefined => {
-      for (const e of players) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const posOf = (t: Target): { x: number; z: number } | null => {
       if (isObj(t)) return { x: t.position.x, z: t.position.z }
@@ -200,8 +196,7 @@ export default definePlugin({
     const walkers = new Map<Target, { x: number; z: number; speed: number }>()
     api.systems.add({
       id: 'scene',
-      phase: 'render',
-      priority: 90,
+      phase: 'frame',
       run: ({ dt }) => {
         for (const [t, w] of walkers) {
           const p = posOf(t)
@@ -244,7 +239,7 @@ export default definePlugin({
     api.systems.add({
       id: 'gesture',
       phase: 'render',
-      priority: 600, // after whoever else moves them
+      after: ['characters:biped'], // over whoever else moves them (they say `before: ['scenes:gesture']`)
       run: ({ dt }) => {
         for (const [o, g] of gestures) {
           // what the last frame added is taken off first
@@ -283,8 +278,10 @@ export default definePlugin({
       const actors: Record<string, Target> = { ...opts.actors, player: pl }
       lastPartner = null
       const vars = { player: api.session.player || t('друг'), island: api.session.name, ...opts.vars }
-      let unlock = control().lock(`scenes:${id}`)
-      api.ui.cinema.value = true
+      // the scene has the player from its first step to its last; the stage (no controls, no HUD) lets go for a task
+      const playing = api.control.hold('scenes:play')
+      const stage = () => api.control.hold('scenes:stage', { controls: true, hideHud: true })
+      let unlock = stage()
       const runner = new SceneRunner(script.steps)
       try {
         // nobody is a voice out of nowhere: who has lines and isn't here comes first
@@ -321,15 +318,13 @@ export default definePlugin({
             }
             case 'task': {
               cutscene()?.end()
-              api.ui.cinema.value = false
               unlock()
               // done: whatever they were still walking up to do would cut into the scene
               await task(id, s, actors, opts.tasks?.[s.task!] ?? tasks.get(s.task!), pl, () => {
                 control().stop()
-                unlock = control().lock(`scenes:${id}`)
+                unlock = stage()
               })
               if (wasSkipped()) break
-              api.ui.cinema.value = true
               runner.next()
               break
             }
@@ -352,7 +347,7 @@ export default definePlugin({
             }
             case 'emote': {
               const who = actors[s.emote!]
-              if (who && !isObj(who) && api.services.has('emotes:show')) api.services.get('emotes:show').show(who, s.id!)
+              if (who && !isObj(who)) api.services.find('emotes:show')?.show(who, s.id!)
               runner.next()
               break
             }
@@ -389,10 +384,10 @@ export default definePlugin({
         hint.value = null
         for (const t of Object.values(actors)) walkers.delete(t)
         // the player plugin may be gone already (a reload ends the scene)
-        const c = api.services.has('player:control') ? control() : null
+        const c = api.services.find('player:control') ? control() : null
         if (c?.walking) c.stop()
         cutscene()?.end()
-        api.ui.cinema.value = false
+        playing()
         current.value = null
         api.events.emit('scenes:ended', { id, skipped })
       }
@@ -420,7 +415,7 @@ export default definePlugin({
         if (partner) {
           cutscene()?.begin(partner)
           lastPartner = partner
-        } else api.ui.cinema.value = true
+        }
         const text = lineOf(s, vars)
         let answered = false
         const answer = (goto?: string) => {
@@ -481,7 +476,7 @@ export default definePlugin({
       const speed = s.gait === 'run' ? cfg.walkSpeed * 1.8 : s.gait === 'sneak' ? cfg.walkSpeed * 0.5 : cfg.walkSpeed
       if (s.walk === 'player') {
         if (!control().walkTo(Math.floor(to.x), Math.floor(to.z), { gait: s.gait ?? 'walk' })) return
-        await waitUntil(() => !api.services.has('player:control') || !control().walking)
+        await waitUntil(() => !api.services.find('player:control') || !control().walking)
         return
       }
       walkers.set(who, { x: to.x, z: to.z, speed })
@@ -627,7 +622,7 @@ function Overlay(props: {
   const l = props.line.value
   const h = props.hint.value
   if (!props.current.value) return null
-  const scene = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk') : undefined
+  const scene = api.services.find('cutscene:talk')
   // keys this device has (a touch screen has no WASD: its card says what to do in words)
   const keys =
     h && !h.done && api.input.device.value !== 'touch' ? h.keys.map((k) => (k.includes(':') ? api.input.keyLabel(k) : k)).filter((k) => k !== '—') : []

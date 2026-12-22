@@ -1,11 +1,9 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { LIQUID_INSET } from '../world/mesher/mesher'
-import { CAUSTIC_GLSL, waterLightUniforms } from './waterLight'
-import { noiseUniforms, NOISE_TEXTURE_GLSL } from './ground/noise'
+import { CAUSTIC_GLSL } from './waterLight'
+import { NOISE_TEXTURE_GLSL } from './ground/noise'
 import { HORIZON_GLSL } from './lampHorizon'
 import type { Material, DataTexture } from 'three'
-import { giUniforms } from './gi/giShader'
-import { puddleUniforms } from './puddles'
-import { snowUniforms } from './snowCover'
 
 /**
  * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
@@ -18,7 +16,7 @@ import { snowUniforms } from './snowCover'
 /** Lamps that light the island at once (the nearest and brightest, see `LampList.choose`). */
 export const MAX_LAMPS = 4
 
-export const weatherUniforms = {
+export const createWeatherUniforms = () => ({
   /** 1 while the island is drawn; rooms, icons and other pictures stay dry. */
   uHasWaterHeight: { value: 0 },
   uWaterHeight: { value: null as DataTexture | null },
@@ -40,7 +38,7 @@ export const weatherUniforms = {
   uLampCount: { value: 0 },
   uLampAt: { value: new Float32Array(MAX_LAMPS * 4) as Float32Array<ArrayBufferLike> },
   uLampColor: { value: new Float32Array(MAX_LAMPS * 3) as Float32Array<ArrayBufferLike> },
-}
+})
 
 export const LAMP_DECLS = `
 uniform float uWeatherDetail;
@@ -162,14 +160,14 @@ if (uWeatherOn > 0.5) {
 `
 
 /** Add the weather to a stylized lit material, in place. */
-export function withWeather<T extends Material>(material: T): T {
+export function withWeather<T extends Material>(uniforms: SceneUniforms, material: T): T {
   const prev = material.onBeforeCompile
   const prevKey = material.customProgramCacheKey.bind(material)
   material.onBeforeCompile = (shader, renderer) => {
     prev.call(material, shader, renderer)
-    Object.assign(shader.uniforms, giUniforms, weatherUniforms, waterLightUniforms, noiseUniforms, {
-      uSnow: snowUniforms.uSnow,
-      uWetness: puddleUniforms.uWetness,
+    Object.assign(shader.uniforms, uniforms.gi, uniforms.weather, uniforms.waterLight, uniforms.noise, {
+      uSnow: uniforms.snow.uSnow,
+      uWetness: uniforms.puddle.uWetness,
     })
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + DECLS)
@@ -183,13 +181,13 @@ export function withWeather<T extends Material>(material: T): T {
 const twins = new WeakMap<Material, Material>()
 
 /** The same material out in the weather: a copy of it, one for all (characters and things in hand use the dry one). */
-export function weathered(base: Material): Material {
+export function weathered(uniforms: SceneUniforms, base: Material): Material {
   let m = twins.get(base)
   if (!m) {
     m = base.clone()
     m.onBeforeCompile = base.onBeforeCompile
     m.customProgramCacheKey = base.customProgramCacheKey
-    withWeather(m)
+    withWeather(uniforms, m)
     twins.set(base, m)
   }
   return m

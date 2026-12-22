@@ -2,7 +2,7 @@
  * Trails: bare earth worn into the lawn. A new island gets a network of footpaths between the doors
  * of its buildings and the ends of its bridges; after that, the ground wears wherever people keep
  * walking (the player and the neighbours) and grass slowly grows back over what nobody walks any more.
- * The engine draws the wear on the lawn (`render.ground.mask('wear', …)`); the meadow thins out on it.
+ * The engine draws the wear on the lawn (`render.ground.layer('trails:wear', …)`); the meadow thins out on it.
  *
  * Saved: the wear and the laid trails, as runs (`wear.ts`).
  */
@@ -23,6 +23,8 @@ declare module '@sdk' {
     'trails:changed': Record<string, never>
   }
 }
+
+const LAYER = 'trails:wear'
 
 const Config = z.object({
   /** How wide the laid trails are (blocks, across the middle), and how much cheaper an existing trail is to follow (0…1). */
@@ -53,6 +55,8 @@ const Config = z.object({
   bare: z.string().default('core:dirt'),
   /** The bare ground's colour (empty: the block's). */
   color: z.string().default('#ead6b0').meta({ color: true }),
+  /** How much thinner the snow lies on a trail: it shows through (0 = not at all). */
+  snowThin: z.number().min(0).max(1).default(0.88).meta({ label: 'thins snow', step: 0.05 }),
   /** Bridges and piers: their deck blocks, a tag (trails lead to both ends). */
   deck: z.string().default('#core:deck'),
 })
@@ -85,9 +89,16 @@ export default definePlugin({
     let sinceUpload = 0
     let sinceTold = 0
 
-    const look = () => ({ block: cfg.bare, on: cfg.on, color: cfg.color || undefined })
+    /** The wear as a layer of the ground: bare earth on the lawn, thin snow, no grass; steps change it a little at a time. */
     const show = () => {
-      if (grid) api.render.ground.mask('wear', { sizeX: grid.sizeX, sizeZ: grid.sizeZ, data: grid.data }, look())
+      if (!grid) return
+      api.render.ground.layer(LAYER, {
+        map: { sizeX: grid.sizeX, sizeZ: grid.sizeZ, data: grid.data },
+        paint: { block: cfg.bare, on: cfg.on, color: cfg.color || undefined },
+        snow: { thin: cfg.snowThin },
+        bare: true,
+        gradual: true,
+      })
     }
 
     api.services.provide('trails:wear', {
@@ -116,7 +127,7 @@ export default definePlugin({
 
     // --- walking wears the ground ----------------------------------------------------------------
     const lastCell = new WeakMap<Entity, number>()
-    const walkers = api.entities.world.with('biped', 'transform')
+    const walkers = api.entities.query('biped', 'transform')
     api.systems.add({
       id: 'wear',
       outdoors: true,
@@ -143,7 +154,7 @@ export default definePlugin({
         if (uploadDirty && sinceUpload > 0.5) {
           uploadDirty = false
           sinceUpload = 0
-          api.render.ground.maskChanged('wear')
+          api.render.ground.layerChanged(LAYER)
         }
         if (changed && sinceTold > 3) {
           changed = false
@@ -198,13 +209,9 @@ export default definePlugin({
       if (grid) layPending = true
     })
     // a new building gets its trail
-    api.onDispose(
-      api.entities.world.with('blocker', 'transform').onEntityAdded.subscribe((e) => {
-        if (live && grid && footprint(e) >= cfg.building) layPending = true
-      }),
-    )
-
-    api.onDispose(() => api.render.ground.mask('wear', null))
+    api.entities.query('blocker', 'transform').onAdded((e) => {
+      if (live && grid && footprint(e) >= cfg.building) layPending = true
+    })
 
     api.commands.register({
       name: 'trails',
@@ -217,7 +224,7 @@ export default definePlugin({
         } else if (what === 'clear' && grid) {
           grid.data.fill(0)
           grid.base.fill(0)
-          api.render.ground.maskChanged('wear')
+          api.render.ground.layerChanged(LAYER)
           changed = true
         }
         if (!grid) return 'no trails yet'
@@ -273,7 +280,7 @@ function anchors(api: PluginApi, cfg: Config, g: Ground): Anchor[] {
   const out: Anchor[] = []
   const { sizeX, sizeZ } = g
   const free = (x: number, z: number) => x >= 0 && z >= 0 && x < sizeX && z < sizeZ && Number.isFinite(g.cost(x + z * sizeX))
-  for (const e of api.entities.world.with('blocker', 'transform')) {
+  for (const e of api.entities.query('blocker', 'transform')) {
     if (footprint(e) < cfg.building) continue
     const t = e.transform
     const w = e.blocker.w ?? 1

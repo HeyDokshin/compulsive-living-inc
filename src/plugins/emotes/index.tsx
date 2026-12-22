@@ -153,7 +153,7 @@ export default definePlugin({
     api.systems.add({
       id: 'bubbles',
       phase: 'render',
-      priority: 700,
+      after: ['characters:biped', 'scenes:gesture', 'fishing:fishing'], // over heads where they are now
       run: ({ dt }) => {
         if (!shown.size) return
         // the same size on screen at any zoom
@@ -175,10 +175,7 @@ export default definePlugin({
     })
 
     // --- the player's own ------------------------------------------------------------------------
-    const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
     const key = api.input.action('wheel', ['KeyT', 'Pad10'], 'Эмоции')
     api.input.on(key, () => {
       if (api.ui.openId.value === 'emotes:wheel') api.ui.close()

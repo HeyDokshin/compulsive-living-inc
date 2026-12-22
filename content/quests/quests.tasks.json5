@@ -1,5 +1,5 @@
 // Daily tasks: 5 are picked each morning. `track` says what counts (see the quests plugin):
-//   catch {kind: fish|bug} · interact {ids: [...]} · pick {tag} · sell (bells) · craft · talk (different
+//   catch {kind: fish|bug} · interact {ids: [id или #тег действия]} · pick {tag} · sell (bells) · craft · talk (different
 //   neighbours) · gift · help · donate · buy · place (decor) · pave · harvest (from the garden) · cook
 // {count} in the text is the goal; `count: [min, max]`, `step` rounds it (500 → 1500, 2000…).
 {

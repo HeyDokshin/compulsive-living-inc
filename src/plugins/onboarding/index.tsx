@@ -63,27 +63,23 @@ export default definePlugin({
     api.services.provide('onboarding:pier', () =>
       state.landing ? { cells: pierCells(state.landing), end: pierPoint(state.landing, state.landing.length) } : null,
     )
-    try {
-      const at: Array<{ x: number; z: number }> = []
-      let of: Saved['landing'] = null
-      api.registry('minimap:marks').register({
-        id: 'onboarding:pier',
-        color: '#4f9fb5',
-        icon: '⚓',
-        label: 'Пирс',
-        order: 16,
-        places: () => {
-          if (of !== state.landing) {
-            of = state.landing
-            at.length = 0
-            if (of) at.push(pierPoint(of, of.length))
-          }
-          return at
-        },
-      })
-    } catch {
-      // no map
-    }
+    const at: Array<{ x: number; z: number }> = []
+    let of: Saved['landing'] = null
+    api.findRegistry('minimap:marks')?.register({
+      id: 'onboarding:pier',
+      color: '#4f9fb5',
+      icon: '⚓',
+      label: 'Пирс',
+      order: 16,
+      places: () => {
+        if (of !== state.landing) {
+          of = state.landing
+          at.length = 0
+          if (of) at.push(pierPoint(of, of.length))
+        }
+        return at
+      },
+    })
     api.save.register<Saved>({
       version: 1,
       save: () => ({ stage: state.stage, kit: state.kit.map((k) => ({ ...k })), landing: state.landing && { ...state.landing } }),
@@ -100,19 +96,15 @@ export default definePlugin({
       api.events.emit('onboarding:stage', { stage: s })
     }
 
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const inventory = () => api.services.get('items:inventory')
-    const control = () => api.services.get('player:control')
     const scenes = () => api.services.get('scenes:play')
     const visitors = () => api.services.get('visitors:people')
     const { actor, spawnOsya, clearCast } = setupCast(api, cfg)
     const blocks = api.registry('blocks')
 
     // the HUD's first-days card and the morning card wait until the island is the player's own
-    api.hooks.tap('daily:wait', (v) => v || stage.value !== 'done' || !!drill.at.value)
+    api.control.wait(() => stage.value !== 'done' || !!drill.at.value)
 
     const { stall, routeToShop, buildLanding, seaLevel } = setupPier(api, cfg)
     const boat = setupBoat(api, cfg, actor)
@@ -159,13 +151,13 @@ export default definePlugin({
         if (y !== null) {
           // Hand the scene over from the clear beach, outside the boat's silhouette.
           Object.assign(p.transform, { x: at.x + 0.5, y, z: at.z + 0.5, rotY: Math.atan2(-l.dx, -l.dz) })
-          cam.target.set(p.transform.x, y + api.engineConfig.camera.focusHeight, p.transform.z)
+          cam.jumpTo(p.transform.x, y + api.engineConfig.camera.focusHeight, p.transform.z)
         }
       }
       if (kapa) {
         // The talk system moves the listener to speaking distance. Crowd avoidance must
         // not push them back towards the boat on each simulation tick.
-        const release = control().lock('onboarding:welcome', { freeze: true })
+        const release = api.control.hold('onboarding:welcome', { freeze: true })
         try {
           await scenes().play('onboarding:welcome', { actors: { kapa } })
         } finally {
@@ -192,7 +184,7 @@ export default definePlugin({
     // --- home: Капа walks the player there -----------------------------------------------------------------
     /** The cell before the house's door. */
     const doorstep = (): { x: number; z: number } | null => {
-      for (const e of api.entities.world.with('home', 'transform')) {
+      for (const e of api.entities.query('home', 'transform')) {
         return { x: Math.floor(e.transform.x), z: Math.floor(e.transform.z + (e.blocker?.d ?? 0) / 2 + 0.5) }
       }
       return null
@@ -236,7 +228,7 @@ export default definePlugin({
       giveAll()
       setStage('done')
       visitors().release('kapa')
-      for (const e of [...api.entities.world.with('introActor')]) if (!ride.leaving()) api.entities.despawn(e)
+      for (const e of [...api.entities.query('introActor')]) if (!ride.leaving()) api.entities.despawn(e)
       if (!ride.leaving()) boat.showBoat(false)
       api.audio.play('onboarding:welcome')
       api.ui.toast(`🏝️ Остров «${api.session.name || 'Остров'}» — твой дом. Хорошего первого дня! ✿`, { ms: 5200 })
@@ -259,7 +251,7 @@ export default definePlugin({
       if (state.landing) ride.lieAt(seaLevel(state.landing))
       setStage('create')
       // no atelier (a mod took it away): straight onto the boat
-      if (!api.services.has('wardrobe:atelier')) {
+      if (!api.services.find('wardrobe:atelier')) {
         setStage('arrive')
         startArrival()
       }

@@ -1,13 +1,16 @@
 import { expect, it, vi } from 'vitest'
 import JSON5 from 'json5'
 import type { ZodType } from 'zod'
+import { Deeds } from '../../../src/engine/deeds/Deeds'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
+import { RandomStreams } from '../../../src/engine/util/RandomStreams'
 import type { GameEvents, GameHooks } from '../../../src/engine/types'
 import type { PluginApi } from '../../../src/sdk'
 import villagers from '../../../src/plugins/villagers'
 import stories from '../../../src/plugins/stories'
+import { upgrade } from '../../helpers/saves'
 
 const data = import.meta.glob<string>('../../../content/{stories,villagers}/*.json5', { query: '?raw', import: 'default', eager: true })
 const id = 'villagers:ponchik'
@@ -16,7 +19,8 @@ const stub: never = new Proxy(function () {}, { get: (_, key) => (key === Symbol
 interface Save<T> {
   save(): T
   load(d: unknown): void
-  migrate(d: unknown): T
+  version: number
+  migrations?: Record<number, (d: unknown) => unknown>
 }
 type People = {
   residents: Record<string, { points: number; level: number; today: { day: number; mood: string; outfit?: string } }>
@@ -64,17 +68,22 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
   ])
   const saves: unknown[] = []
   const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
+  const deeds = new Deeds({ has: (key) => regs.has(key), get: (key) => regs.get(key)! })
+  events.on('interaction:performed', ({ id, ctx }) => deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
   const own: Record<string, unknown> = {
+    deeds,
+    random: new RandomStreams().stream('villagers'),
     save,
     session: { player: 'Test' },
     hooks,
     events,
     registry,
+    findRegistry: registry,
     createRegistry: registry,
     config: { define: (schema: ZodType) => schema.parse({ leaveChance: 0 }) },
     services: {
       get: (name: string) => services.get(name),
-      has: (name: string) => services.has(name),
+      find: (name: string) => services.get(name),
       provide: (key: string, value: unknown) => services.set(key, value),
     },
     time: { dayIndex: 7, claim: (key: string) => !claims.has(key) && !!claims.add(key) },
@@ -91,7 +100,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
       relax: realSites ? (attempt: (fits: () => number) => unknown) => attempt(() => 3) : () => ({ x: 4, z: 5, y: 3 }),
       find: () => ({ x: 4, z: 7, y: 3 }),
     },
-    entities: { world: { with: (key: string) => (key === 'player' ? [actor] : []) }, spawn: (x: unknown) => x },
+    entities: { query: (key: string) => (key === 'player' ? [actor] : []), player: () => actor, spawn: (x: unknown) => x },
   }
   const api = new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : stub) }) as unknown as PluginApi
   villagers.setup!(api)
@@ -115,7 +124,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
 
 it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
   const { people, enter, hooks } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42 } } }))
   enter()
   const state = JSON.parse(JSON.stringify(people.save()))
   expect(state.past).toEqual({})
@@ -133,7 +142,7 @@ it('migrates v1 friendships, keeps the saved look and respects unfinished storie
 
 it('counts a skipped scene as neutral, restores progress and pays only once across a replay', async () => {
   const { people, story, choose, add } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42 } } }))
   await choose()
   const saved = JSON.parse(JSON.stringify(story.save()))
   expect(saved.arcs[arc].answers[arc + '_1']).toBe('neutral')
@@ -170,7 +179,7 @@ it('adds destinations to an old finale without replacing an existing marker or a
 
 it('keeps the bond after moving out and back in', () => {
   const { people, events } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
   events.emit('time:day', { dayIndex: 8, catchUp: true } as never)
   expect(people.save().past[id]).toMatchObject({ points: 42 })
   expect(people.save().residents[id]).toBeUndefined()
@@ -208,7 +217,7 @@ it('requires a separate visit for each ending even on an island without groves, 
 it('completes all 48 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
   const { people, story, enter, choose, walkTo, hooks, events, learn, send } = island(true, 'bad')
   const ids = hooks.run('villagers:first', [], {} as never)
-  people.load(people.migrate({ residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
+  people.load(upgrade(people, { residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
   for (const who of ids) {
     const key = who.replace('villagers:', 'stories:')
     for (let n = 1; n <= 3; n++) {
@@ -251,7 +260,7 @@ it('does not offer to spend materials when a visit already earned that ending', 
 it('resumes story arrivals on a full legacy island with no arrival date, without evicting anyone', () => {
   const { people, enter, events, hooks } = island()
   const original = ['kryak', 'kudryashka', 'plombir', 'shishka', 'pyatnyshko', 'pirozhok', 'ugu', 'tuchka'].map((name) => 'villagers:' + name)
-  people.load(people.migrate({ residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
+  people.load(upgrade(people, { residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
   enter()
   const first = hooks.run('villagers:first', [], {} as never)
   for (let dayIndex = 10; dayIndex <= 200; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)

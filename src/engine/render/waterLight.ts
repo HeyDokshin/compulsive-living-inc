@@ -1,8 +1,9 @@
+import type { SceneUniforms } from './SceneUniforms'
 import type { Material } from 'three'
-import { noiseUniforms, NOISE_TEXTURE_GLSL } from './ground/noise'
+import { NOISE_TEXTURE_GLSL } from './ground/noise'
 
 // Terrain, surface and swimmers must read the same live controls.
-export const waterLightUniforms = {
+export const createWaterLightUniforms = () => ({
   uDaylight: { value: 1 },
   uSwellOffset: { value: new Float32Array(2) },
   uCaustics: { value: 0.6 },
@@ -11,7 +12,7 @@ export const waterLightUniforms = {
   uIce: { value: 0 },
   uRain: { value: 0 },
   uStars: { value: 0 },
-}
+})
 
 // Integrate speed rather than multiplying the entire session time by today's wind.
 // Two bounded angles keep the phase precise even after long play sessions.
@@ -60,8 +61,8 @@ float caustic(vec2 p, float t) {
 
 export type WaterEffect = { depth: { value: number } } | 'bedShade' | 'wake'
 
-export function applyWaterLight(shader: Parameters<Material['onBeforeCompile']>[0], effect: WaterEffect) {
-  Object.assign(shader.uniforms, waterLightUniforms)
+export function applyWaterLight(uniforms: SceneUniforms, shader: Parameters<Material['onBeforeCompile']>[0], effect: WaterEffect) {
+  Object.assign(shader.uniforms, uniforms.waterLight)
   const weather = `uniform float uIce,uRain,uStars;
 `
   if (typeof effect === 'string') {
@@ -77,7 +78,7 @@ export function applyWaterLight(shader: Parameters<Material['onBeforeCompile']>[
       )
     return
   }
-  Object.assign(shader.uniforms, noiseUniforms, { fishDepth: effect.depth })
+  Object.assign(shader.uniforms, uniforms.noise, { fishDepth: effect.depth })
   // Sample after deformation, before the shared curvature projection.
   shader.vertexShader =
     'varying vec3 vWaterBack;\n' +

@@ -6,15 +6,21 @@ import type { PluginApi } from '@sdk'
 import { newPose } from '../../../src/plugins/fishing/pose'
 import { bedShade, waterMarks, wakeStrength } from '../../../src/plugins/fishing/waterMarks'
 import { stylize } from '../../../src/engine/render/style'
-import { createWaterMaterial, terrainUniforms } from '../../../src/engine/render/terrainMaterial'
+import { createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 import { GROUND_SHORE } from '../../../src/engine/render/ground/wet'
 import { GROUND_DECLS } from '../../../src/engine/render/ground/decls'
 import { waterDaylight, advanceSwell, SWELL_GLSL, CAUSTIC_GLSL } from '../../../src/engine/render/waterLight'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 function setup() {
   const group = new T.Group()
   const cleanup: (() => void)[] = []
-  const api = { render: { three: T, stylize }, onDispose: (f: () => void) => cleanup.push(f) } as unknown as PluginApi
+  const api = {
+    render: { three: T, stylize: <M extends T.Material>(m: M, o?: Parameters<typeof stylize>[2]) => stylize(uniforms, m, o) },
+    onDispose: (f: () => void) => cleanup.push(f),
+  } as unknown as PluginApi
   const fx = waterMarks(api, group)
   const [shade, wake] = group.children as [T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>, T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>]
   return { fx, group, shade, wake, dispose: () => cleanup.forEach((f) => f()) }
@@ -64,13 +70,13 @@ it('keeps marks below water and binds live rain, night and ice uniforms', () => 
     expect(mesh.material.depthWrite).toBe(false)
     expect(mesh.material.depthTest).toBe(true)
     expect(shader.fragmentShader).toContain('dot(vPatchUV,vPatchUV)')
-    for (const k of ['uIce', 'uRain', 'uStars'] as const) expect(shader.uniforms[k]).toBe(terrainUniforms[k])
+    for (const k of ['uIce', 'uRain', 'uStars'] as const) expect(shader.uniforms[k]).toBe(uniforms.terrain[k])
   }
   dispose()
 })
 it('shares the caustic field with the bed and rejects downward reflection rays', () => {
   expect(GROUND_DECLS).toContain(CAUSTIC_GLSL)
-  const water = createWaterMaterial()
+  const water = createWaterMaterial(uniforms)
   const shader = { ...T.ShaderLib.standard, uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0]
   water.onBeforeCompile(shader, {} as T.WebGLRenderer)
   expect(shader.fragmentShader).toContain('rayDir.y > 0.0 ? traceBank')
@@ -94,10 +100,10 @@ it('changes swell speed without jumping on gusts, pauses or wrapped phases', () 
   expect(other[1]).toBeCloseTo(offset[1]!, 4)
 })
 it('shares swell position, daylight and weather between surface, bed and swimmers', () => {
-  const water = createWaterMaterial()
+  const water = createWaterMaterial(uniforms)
   const shader = { ...T.ShaderLib.standard, uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0]
   water.onBeforeCompile(shader, {} as T.WebGLRenderer)
-  expect(shader.uniforms.uSwellOffset).toBe(terrainUniforms.uSwellOffset)
+  expect(shader.uniforms.uSwellOffset).toBe(uniforms.terrain.uSwellOffset)
   expect(shader.fragmentShader).toContain(SWELL_GLSL)
   expect(CAUSTIC_GLSL).toContain(SWELL_GLSL)
   expect(GROUND_SHORE).toContain('caustic(causticUV(vWPos.xz)')
@@ -133,7 +139,7 @@ it('stirs silt on a hard shallow turn, keeps bubbles submerged and clears on obs
     const shader = { ...T.ShaderLib.basic, uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0]
     mesh.material.onBeforeCompile(shader, {} as T.WebGLRenderer)
     expect(shader.fragmentShader).toContain(mesh === bubbles ? 'float glint' : 'float eddy')
-    expect(shader.uniforms.uIce).toBe(terrainUniforms.uIce)
+    expect(shader.uniforms.uIce).toBe(uniforms.terrain.uIce)
     expect(mesh.renderOrder).toBeLessThan(0)
   }
   const pos = bubbles.geometry.getAttribute('position')
@@ -200,11 +206,11 @@ it('tracks only exposed water, including edits and same-size island regeneration
 })
 
 it('uses the same caustic field on wet props and only below exposed water', () => {
-  const mat = stylize(new T.MeshLambertMaterial(), { weather: true })
+  const mat = stylize(uniforms, new T.MeshLambertMaterial(), { weather: true })
   const shader = { ...T.ShaderLib.lambert, uniforms: {} } as Parameters<T.Material['onBeforeCompile']>[0]
   mat.onBeforeCompile(shader, {} as T.WebGLRenderer)
-  expect(shader.uniforms.uSwellOffset).toBe(terrainUniforms.uSwellOffset)
-  expect(shader.uniforms.uDaylight).toBe(terrainUniforms.uDaylight)
+  expect(shader.uniforms.uSwellOffset).toBe(uniforms.terrain.uSwellOffset)
+  expect(shader.uniforms.uDaylight).toBe(uniforms.terrain.uDaylight)
   expect(shader.fragmentShader).toContain(CAUSTIC_GLSL)
   expect(shader.fragmentShader).toContain('texelFetch(uWaterHeight,cell,0)')
   expect(shader.fragmentShader).toContain('top>0.0 && depth>0.0')

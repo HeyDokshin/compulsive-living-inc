@@ -144,11 +144,13 @@ export class Audio {
 
     if (def.url) {
       void this.file(def.url).then((buf) => {
-        if (!buf) return
+        // (the sound's own gain leaves the graph with it: a file that did not load, and one that has played out)
+        if (!buf) return void out.disconnect()
         const src = ctx.createBufferSource()
         src.buffer = buf
         src.playbackRate.value = pitch
         src.connect(out)
+        src.onended = () => out.disconnect()
         src.start()
       })
       return

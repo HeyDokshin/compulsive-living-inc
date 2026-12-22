@@ -19,7 +19,7 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     api.events.on('nature:rock_hit', ({ actor, at }) => {
-      if (Math.random() >= cfg.chance) return
+      if (api.random() >= cfg.chance) return
       const catalog = api.services.get('collection:catalog')
       const found = catalog.pick('mineral', undefined)
       if (found) catalog.celebrate(actor, found.id, at)

@@ -9,7 +9,7 @@ If your idea works as a mod, [start there](modding-getting-started.md): it needs
 - **Mechanics are plugins.** They import only `@sdk`. If the SDK lacks something, add it there first.
 - **No magic numbers.** Balance values belong in the plugin's config schema, with defaults.
 - **Refer to tags, not ids.** Use `#core:fruits` instead of a list of fruit.
-- **Saved data has a version.** Any change to its shape, even a new field, raises `version` and adds a `migrate` with a test in `tests/integration/save-migrations.test.ts`.
+- **Saved data has a version.** Any change to its shape, even a new field, raises `version` and adds a step to `migrations` with a test in `tests/integration/save-migrations.test.ts`.
 - **Keep simulation separate from rendering,** and cover it with unit tests.
 - **Don't allocate in hot paths.** Code that runs every tick or frame reuses its vectors and arrays.
 - **Every text is in Russian and English.** Register both with `registerStrings`. CI checks this.

@@ -253,7 +253,12 @@ export interface GameHooks {
 // ---------- systems ----------
 
 export type TickPhase = 'input' | 'preUpdate' | 'update' | 'postUpdate'
-export type Phase = TickPhase | 'render'
+/**
+ * A fixed step of the simulation runs the tick phases in turn; then, once per drawn frame, `frame` (what happens at
+ * the rate of the screen: who moves where, what is due, what sounds) and `render` (how it looks now: poses, pictures,
+ * what is drawn over them), which sees everything `frame` did.
+ */
+export type Phase = TickPhase | 'frame' | 'render'
 
 export interface TickContext {
   /** Fixed step in seconds (simulation) or frame delta (render). */

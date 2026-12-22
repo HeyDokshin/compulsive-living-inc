@@ -115,9 +115,10 @@ export const ArcSchema = z.looseObject({
   hours: z.tuple([z.number().min(0).max(24), z.number().min(0).max(24)]).optional(),
   memoryNote: z.string(),
 })
-export const TRACKS = ['deliver', 'craft', 'talk', 'guest', 'light', 'catch', 'collect', 'cook', 'visit', 'morning'] as const
 const TrackedSchema = {
-  track: z.enum(TRACKS),
+  // the festival's own `deliver`, `guest`, `light`, `catch`, `morning`; or any deed: `craft`, `cook`, `visit`, `talk`,
+  // `collect` (what is caught for the collection), a mod's `mymod:dance`
+  track: z.string(),
   params: z.record(z.string(), z.unknown()).optional(),
   count: z.number().int().min(1).default(1),
 }

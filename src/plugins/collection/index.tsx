@@ -149,7 +149,7 @@ export default definePlugin({
 
     const conditions = (): Conditions => {
       const now = api.time.now()
-      const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
+      const w = api.services.find('weather:forecast')?.current()
       return { month: now.month, hour: now.hour, raining: w?.precipitation === 'rain', hemisphere: api.engineConfig.time.hemisphere }
     }
     const all = (kind?: Kind) => species.all().filter((s) => !kind || s.kind === kind)
@@ -173,12 +173,16 @@ export default definePlugin({
       )
     }
 
+    /** A catch, for whoever counts them: what was caught, and of which kind (`fish`, `bug`). */
+    const tell = (actor: Entity, id: string) => api.deeds.did('catch', { actor, id, of: 'items', facts: { kind: species.get(id)?.kind ?? '' } })
+
     const catches = catchFlow(
       api,
       (id) => species.get(id) ?? undefined,
       ({ actor, fish }) => {
         const isNew = record(fish.id)
         api.events.emit('collection:caught', { actor, id: fish.id, isNew })
+        tell(actor, fish.id)
       },
     )
     installCatchWindow(api, catches)
@@ -187,8 +191,8 @@ export default definePlugin({
       get: (id) => species.get(id) ?? undefined,
       all,
       available,
-      pick: (kind, place, rand = Math.random) => pickByRarity(available(kind, place), cfg.rarityWeights, rand),
-      weighted: (list, rand = Math.random) => pickByRarity(list, cfg.rarityWeights, rand),
+      pick: (kind, place, rand = api.random) => pickByRarity(available(kind, place), cfg.rarityWeights, rand),
+      weighted: (list, rand = api.random) => pickByRarity(list, cfg.rarityWeights, rand),
       conditions,
       has: (id) => caught.has(id),
       record,
@@ -220,6 +224,7 @@ export default definePlugin({
         const p = at ?? actor.transform!
         api.fx.burst('core:sparkle', { x: p.x, y: p.y + 1.2, z: p.z }, { amount: isNew ? 2 : 1 })
         api.events.emit('collection:caught', { actor, id, isNew })
+        tell(actor, id)
         return isNew
       },
     }
@@ -246,35 +251,30 @@ export default definePlugin({
     api.input.on(key, () => api.ui.toggle('collection:book'))
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
-    try {
-      api.registry('daily:sections').register({
-        id: 'collection:today',
-        order: 20,
-        line: () => {
-          const c = conditions()
-          const today = (kind: Kind) =>
-            all(kind).filter(
-              (s) =>
-                !caught.has(s.id) &&
-                Array.from({ length: 24 }, (_, h) => h).some((h) => isAvailable(s, { ...c, hour: h + 0.5, raining: s.weather === 'rain' })),
-            ).length
-          const fish = today('fish')
-          const bugs = today('bug')
-          if (!fish && !bugs) return { icon: '📖', text: 'Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).' }
-          const parts = [fish && `рыб — ${fish}`, bugs && `насекомых — ${bugs}`].filter(Boolean)
-          return { icon: '🎣', text: `Сегодня можно встретить новых: ${parts.join(', ')}.` }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'collection:today',
+      order: 20,
+      line: () => {
+        const c = conditions()
+        const today = (kind: Kind) =>
+          all(kind).filter(
+            (s) =>
+              !caught.has(s.id) && Array.from({ length: 24 }, (_, h) => h).some((h) => isAvailable(s, { ...c, hour: h + 0.5, raining: s.weather === 'rain' })),
+          ).length
+        const fish = today('fish')
+        const bugs = today('bug')
+        if (!fish && !bugs) return { icon: '📖', text: 'Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).' }
+        const parts = [fish && `рыб — ${fish}`, bugs && `насекомых — ${bugs}`].filter(Boolean)
+        return { icon: '🎣', text: `Сегодня можно встретить новых: ${parts.join(', ')}.` }
+      },
+    })
 
     api.commands.register({
       name: 'catch',
       description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',
       usage: '<id | fish | bug | fossil | mineral | all>',
       run: ([what]) => {
-        const actor = [...api.entities.world.with('player', 'transform')][0]
+        const actor = api.entities.player()
         if (!actor) throw new Error('no player')
         if (what === 'all') {
           for (const s of all()) record(s.id)
@@ -350,7 +350,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
                 </>
               )}
               цена {sel.price} 🪙
-              {api.services.has('museum:donations') && api.services.get('museum:donations').has(sel.id) ? ' · 🏛 в музее' : ''}
+              {api.services.find('museum:donations')?.has(sel.id) ? ' · 🏛 в музее' : ''}
             </div>
           </div>
         ) : sel ? (

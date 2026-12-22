@@ -9,8 +9,8 @@ import items from '../../src/plugins/items'
 import treasure from '../../src/plugins/treasure'
 import { resolveLocationCoords, TreasureConfig, TreasureLocationSchema } from '../../src/plugins/treasure/state'
 import { fakeGame, STAND } from '../helpers/fakeApi'
+import { upgrade, type Saver } from '../helpers/saves'
 
-type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 const ISLAND = 128
 const ROOM = 32
@@ -100,7 +100,7 @@ describe('treasure markers (HEY-156)', () => {
     }
     g.save.hasData = true
     const saver = g.savers[0]!
-    saver.load(saver.migrate!({ discovered: {} }, 1))
+    saver.load(upgrade(saver, { discovered: {} }, 1))
     g.start()
     expect(markers()).toEqual(expected())
   })
@@ -126,7 +126,7 @@ describe('treasure markers (HEY-156)', () => {
     const saver = g.savers[0]!
     expect(saver.version).toBe(2)
     g.save.hasData = true
-    saver.load(saver.migrate!({ discovered: { 'treasure:cove_chest': { locationId: 'treasure:cove_chest', day: 3, x: 52, z: 74 } } }, 1))
+    saver.load(upgrade(saver, { discovered: { 'treasure:cove_chest': { locationId: 'treasure:cove_chest', day: 3, x: 52, z: 74 } } }, 1))
     g.start()
     expect(markers().map((m) => m.id)).toEqual(['treasure:cliff_box'])
   })

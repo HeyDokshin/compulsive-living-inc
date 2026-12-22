@@ -3,7 +3,7 @@
  * controls via `IsoCamera.shot`, offers 5 live color filters (baked into the saved PNG), and
  * captures clean screenshots with a shutter flash and chime.
  */
-import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, type PluginApi } from '@sdk'
+import { downloadFile, PAD_BACK, PAD_CONFIRM, signal, t, type CameraShot, type PluginApi } from '@sdk'
 
 export interface PhotoFilter {
   id: string
@@ -59,18 +59,12 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   }
 
   let unlock: (() => void) | null = null
+  let shot: CameraShot | null = null
   const open = () => {
     if (active.value) return
-    const cam = api.render.camera
-    cam.shot.target.copy(cam.target)
-    cam.shot.zoom = cam.shownZoom
-    cam.shot.yaw = cam.viewYaw
-    cam.shot.pitch = cam.viewPitch
-    cam.shot.clip = 200 // nothing between the camera and the island is cut away
-    cam.cut(true, 0.35)
+    shot = api.render.camera.shot(0.35, { clip: 200 }) // (nothing between the camera and the island is cut away)
     active.value = true
-    unlock = api.services.has('player:control') ? api.services.get('player:control').lock('photo') : null
-    api.ui.cinema.value = true
+    unlock = api.control.hold('hud:photo', { controls: true, hideHud: true })
     syncCanvasFilter(filterId.value)
   }
 
@@ -79,15 +73,15 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
     active.value = false
     unlock?.()
     unlock = null
-    api.render.camera.cut(false, 0.35)
-    api.ui.cinema.value = false
+    shot?.end(0.35)
+    shot = null
     const canvas = getCanvas()
     if (canvas) canvas.style.filter = ''
   }
 
   const adjust = (dYaw: number, dPitch: number, zoomMul: number) => {
-    if (!active.value) return
-    const s = api.render.camera.shot
+    const s = shot
+    if (!active.value || !s) return
     s.yaw += dYaw
     const clamped = clampPhotoShot(s.pitch + dPitch, s.zoom * zoomMul)
     s.pitch = clamped.pitch
@@ -95,12 +89,12 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   }
 
   const resetShot = () => {
-    if (!active.value) return
+    if (!active.value || !shot) return
     const cam = api.render.camera
-    cam.shot.target.copy(cam.target)
-    cam.shot.yaw = cam.targetYaw
-    cam.shot.pitch = 44
-    cam.shot.zoom = 4.6
+    shot.target.copy(cam.target)
+    shot.yaw = cam.targetYaw
+    shot.pitch = 44
+    shot.zoom = 4.6
   }
 
   const snap = async () => {
@@ -174,7 +168,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   const zoomOut = api.input.action('photoFurther', ['Pad13'])
   api.systems.add({
     id: 'photo_pad',
-    phase: 'render',
+    phase: 'frame',
     run: ({ dt }) => {
       if (!active.value) return
       const { stick, look } = api.input
