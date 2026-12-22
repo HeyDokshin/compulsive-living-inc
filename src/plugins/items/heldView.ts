@@ -1,0 +1,159 @@
+import type { Entity, Finish, PluginApi } from '@sdk'
+import { heldPlace, heldTip, toolRecoil, wristLag } from './held'
+import { heldItem } from './inventory'
+
+interface HeldLook {
+  heldTurn: number
+  heldScale: number
+  smallScale: number
+  parcelScale: number
+  shownTilt: number
+  shownTiltRig: number
+}
+
+export function setupHeldViews(api: PluginApi, cfg: HeldLook, shownModel: (id: string) => string | undefined, parcel: string): void {
+  const items = api.registry('items')
+  type Holder = {
+    id: string | null
+    finish?: Finish
+    obj?: InstanceType<PluginApi['render']['three']['Object3D']>
+    /** The tilt it is carried or worked with, eased; a plugin's lean is added on top at once. */
+    tilt: number
+    /** Tip relative to the palm, in holder units. */
+    tip?: [number, number, number]
+    motion?: ToolMotion
+  }
+  const T = api.render.three
+  type ToolMotion = { last: InstanceType<typeof T.Quaternion>; seen: boolean; lag: number; angle: number }
+  const holders = new WeakMap<object, Holder>()
+  const leans = new WeakMap<Entity, number>()
+  const impacts = new WeakMap<Entity, { id: string; age: number }>()
+  const tipAt = new T.Vector3()
+  const wrist = new T.Quaternion()
+  const delta = new T.Quaternion()
+  const angle = (h: Holder, lean: number) => h.tilt + lean + (h.motion?.angle ?? 0)
+  const actions = api.registry('interactions')
+  api.events.on('interaction:performed', ({ id, ctx }) => {
+    if (!ctx.held || (ctx.button ?? 'primary') !== 'primary') return
+    const action = actions.get(id)
+    const tuning = items.get(ctx.held)?.held
+    if (!action?.tool || action.idle || !tuning?.recoil || (action.anim && action.anim !== (tuning.anim ?? 'swing'))) return
+    impacts.set(ctx.actor, { id: ctx.held, age: 0 })
+  })
+  api.services.provide('items:held', {
+    lean: (actor, radians) => {
+      leans.set(actor, radians)
+      // Fishing reads the tip immediately after changing the angle.
+      const h = actor.view && holders.get(actor.view)
+      if (h?.obj) h.obj.rotation.x = angle(h, radians)
+    },
+    tip(actor, out) {
+      const h = actor.view && holders.get(actor.view)
+      if (!h?.obj || !h.tip || !h.obj.visible) return false
+      h.obj.localToWorld(tipAt.set(...h.tip))
+      out.x = tipAt.x
+      out.y = tipAt.y
+      out.z = tipAt.z
+      return true
+    },
+  })
+  /** How the thing in someone's hand is tilted now: to work with it, shown to everyone, or carried. */
+  const tiltOf = (e: Entity, id: string): number => {
+    if (shownModel(id) === parcel) return 0
+    const held = items.get(id)?.held
+    const act = e.biped?.action?.name
+    const skinned = api.render.models.skinned(e.view!) !== null
+    if (act === 'present') return skinned ? cfg.shownTilt : cfg.shownTiltRig
+    if (skinned && held?.use !== undefined && act !== undefined && act === (held.anim ?? 'swing')) return held.use
+    return held?.tilt ?? 0
+  }
+  const heldViews = api.entities.query('inventory', 'view')
+  api.render.views?.afterPose?.((dt) => {
+    for (const e of heldViews) {
+      const h = holders.get(e.view)
+      const motion = h?.motion
+      const hand = h?.obj?.parent
+      if (!h?.id || !motion || !hand || !h.obj) continue
+      if (!e.view.visible || !h.obj.visible) {
+        motion.seen = false
+        motion.angle = motion.lag = 0
+        impacts.delete(e)
+        continue
+      }
+      hand.getWorldQuaternion(wrist)
+      delta.copy(motion.last).invert().multiply(wrist)
+      const pitchSpeed = motion.seen && dt > 0 ? (2 * Math.atan2(delta.x * Math.sign(delta.w), Math.abs(delta.w))) / dt : 0
+      const tuning = items.get(h.id)?.held
+      motion.lag = wristLag(pitchSpeed, tuning?.lag ?? 0, motion.lag, dt)
+      motion.last.copy(wrist)
+      motion.seen = true
+      const impact = impacts.get(e)
+      let kick = 0
+      if (impact) {
+        if (impact.id === h.id && impact.age < 0.45) kick = toolRecoil((impact.age += dt), tuning?.recoil ?? 0)
+        else impacts.delete(e)
+      }
+      motion.angle = motion.lag + kick
+      h.obj.rotation.x = angle(h, leans.get(e) ?? 0)
+    }
+  })
+  api.systems.add({
+    id: 'heldModel',
+    phase: 'render',
+    after: ['characters:biped'], // in the hand as it is posed now
+    run: ({ dt }) => {
+      for (const e of heldViews) {
+        const id = heldItem(e.inventory)
+        const h = holders.get(e.view) ?? { id: null, tilt: 0 }
+        // both hands are on something else
+        if (h.obj) h.obj.visible = !e.biped?.grip
+        const finish = e.inventory.equipped === null ? undefined : e.inventory.slots[e.inventory.equipped]?.finish
+        if (h.id === id && h.finish === finish && (h.obj || !id)) {
+          if (h.obj && id) {
+            h.tilt += (tiltOf(e, id) - h.tilt) * (1 - Math.exp(-dt / cfg.heldTurn))
+            h.obj.rotation.x = angle(h, leans.get(e) ?? 0)
+          }
+          continue
+        }
+        h.obj?.removeFromParent()
+        h.obj = undefined
+        h.tip = undefined
+        h.motion = undefined
+        h.id = id
+        h.finish = finish
+        holders.set(e.view, h)
+        const hand = e.view.getObjectByName('armR')
+        const model = id ? shownModel(id) : undefined
+        if (!hand || !model) continue
+        // a parcel is held upright at its own size, not by the grip or tilt of the thing inside
+        const hold = model === parcel ? undefined : items.get(id!)?.held
+        const holder = new T.Group()
+        if (hold?.lag || hold?.recoil) h.motion = { last: new T.Quaternion(), seen: false, lag: 0, angle: 0 }
+        holder.name = 'held'
+        // The arm lives in rig voxel space (arm → body → scaled rig root): undo the rig scale so the
+        // item keeps its own size (models are 1/16 block per voxel), times `heldScale`.
+        const rigScale = hand.parent?.parent?.scale.x ?? 1 / 12
+        const own = model === parcel ? cfg.parcelScale : (hold?.scale ?? 1)
+        const size = own === 1 && !items.isTagged(id!, '#core:tools') ? cfg.smallScale : own
+        const scale = ((1 / 16) * cfg.heldScale * size) / rigScale
+        holder.position.set(0, -3.4, 0.4) // the fist, at the end of the arm
+        h.tilt = tiltOf(e, id!)
+        holder.rotation.set(h.tilt + (leans.get(e) ?? 0), hold?.turn ?? 0, 0)
+        const obj = api.render.models.voxel(model, { finish, scale, palette: items.get(id!)?.palette })
+        holder.add(obj)
+        // Put the grip in the fist (e.g. a shovel by the top of its handle), whatever grid the model is drawn on.
+        const grip = hold?.grip
+        void api.render.models.info(model).then((info) => {
+          if (!info) return
+          const place = heldPlace(grip, info, scale)
+          obj.scale.setScalar(place.size)
+          obj.position.set(place.x, place.y, place.z)
+          // (still this thing in this hand: the model's size came a moment later)
+          if (h.obj === holder) h.tip = heldTip(place, scale, info.pivot, hold?.tip)
+        })
+        hand.add(holder)
+        h.obj = holder
+      }
+    },
+  })
+}

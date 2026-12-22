@@ -32,6 +32,11 @@ export const ItemDefSchema = z.looseObject({
   held: z
     .object({
       grip: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      /** Where a line leaves the tool, in the same coordinates as grip. */
+      tip: z.tuple([z.number(), z.number(), z.number()]).optional(),
+      /** How much the tool lags behind a moving wrist (seconds) and kicks on contact (radians). */
+      lag: z.number().min(0).max(0.1).optional(),
+      recoil: z.number().min(0).max(0.8).optional(),
       tilt: z.number().default(0),
       turn: z.number().optional(),
       use: z.number().optional(),
