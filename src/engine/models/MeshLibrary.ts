@@ -169,13 +169,18 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
         #ifdef USE_INSTANCING
         {
           // The island's gusts lean the crowns (see render/wind.ts): the front reaches each tree in its turn,
-          // the top a moment before the lower boughs. Undo instance rotation for the common wind direction.
+          // the top a moment before the lower boughs. The boughs are heavy (they swing back past their rest
+          // as a gust dies away), the lower ones stiff and the twigs at the top giving and fluttering faster
+          // (boughLean). Undo instance rotation for the common wind direction.
           vec2 anchor = (modelMatrix * instanceMatrix[3]).xz;
-          float gust = windGust(anchor, ${WIND_DELAY.crowns.toFixed(2)} + 0.5 - position.y * 0.03);
-          float flutter = sin(uTime * 2.3 + anchor.x * 0.7 + anchor.y * 0.5 + position.y * 0.16);
+          float delay = ${WIND_DELAY.crowns.toFixed(2)} + 0.5 - position.y * 0.03;
+          float gust = windGust(anchor, delay);
+          float tier = smoothstep(6.0, 26.0, position.y);
+          float lean = boughLean(gust, windGust(anchor, delay + BOUGH_LAG), tier);
+          float flutter = sin(uTime * (2.3 + 1.6 * tier) + anchor.x * 0.7 + anchor.y * 0.5 + position.y * 0.16);
           float bend = max(position.y,0.0)*smoothstep(0.0,12.0,position.y);
           vec3 wind = vec3(${WIND_DIR[0].toFixed(4)},0.0,${WIND_DIR[1].toFixed(4)}) * mat3(instanceMatrix);
-          transformed += normalize(wind) * bend * (0.004 + uGust.w * 0.05 * gust + 0.006 * flutter * (0.3 + gust)) * uWind;
+          transformed += normalize(wind) * bend * (0.004 + uGust.w * 0.05 * lean + 0.006 * flutter * (0.3 + gust) * (0.6 + 0.8 * tier)) * uWind;
         }
         #endif`,
     )
