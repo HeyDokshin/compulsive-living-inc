@@ -16,14 +16,13 @@ export function GameMenu({ game }: { game: Game }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: 'min(600px, 84vw)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '6px', background: 'var(--ui-bg-2)', padding: '4px', borderRadius: '999px', alignSelf: 'flex-start' }}>
+        <div style={{ display: 'flex', gap: '6px', alignSelf: 'flex-start' }}>
           {TABS.map((item) => (
             <button
               key={item.id}
               role="tab"
               aria-selected={tab === item.id}
-              class={`cl-btn${tab === item.id ? '' : ' secondary'}`}
-              style={{ boxShadow: 'none', padding: '6px 16px' }}
+              class={`cl-btn cl-pick${tab === item.id ? '' : ' secondary'}`}
               onClick={() => setTab(item.id)}
             >
               {tr(item.key)}

@@ -92,7 +92,7 @@ export default definePlugin({
       get title() {
         return t('Письма')
       },
-      pattern: 'hearts',
+      pattern: 'butterflies',
       component: () => <Letters api={api} letters={letters} update={update} />,
     })
 

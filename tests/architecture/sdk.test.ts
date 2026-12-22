@@ -40,6 +40,7 @@ const PUBLIC = [
   'lineWalkable',
   'locale',
   'matches',
+  'moveCell',
   'nearDrop',
   'pickDaily',
   'plan',

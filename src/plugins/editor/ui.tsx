@@ -72,7 +72,7 @@ export function Editor({ api, cfg, kinds }: Props) {
         <div style={row}>
           <span style={{ fontWeight: 800 }}>Мод:</span>
           {mods.map((m) => (
-            <ui.Button key={m.id} secondary={m.id !== mod.id} onClick={() => setPicked(m.id)}>
+            <ui.Button key={m.id} option secondary={m.id !== mod.id} onClick={() => setPicked(m.id)}>
               {m.name}
             </ui.Button>
           ))}

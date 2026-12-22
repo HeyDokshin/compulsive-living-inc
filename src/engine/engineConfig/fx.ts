@@ -118,7 +118,7 @@ export const fxConfig = z
         /** Blur of what is behind, px. */
         frost: z.number().min(0).max(30).default(5).meta({ step: 0.5 }),
         /** Dark and light grains over it. */
-        noise: z.number().min(0).max(0.5).default(0.16).meta({ step: 0.01 }),
+        noise: z.number().min(0).max(0.5).default(0.1).meta({ step: 0.01 }),
         /** A film of colour over it, and how thick: the labels on it stay readable. */
         tint: z.string().default('#000000').meta({ color: true }),
         tintAmount: z.number().min(0).max(1).default(0.24).meta({ label: 'tint amount', step: 0.01 }),
@@ -126,7 +126,7 @@ export const fxConfig = z
         brightShade: z.number().min(0).max(1).default(0.45).meta({ label: 'shade on bright', step: 0.01 }),
         brightFrom: z.number().min(0).max(0.95).default(0.5).meta({ label: 'bright from', step: 0.01 }),
         /** The faint drawn pattern over it. */
-        pattern: z.number().min(0).max(1).default(0.2).meta({ step: 0.01 }),
+        pattern: z.number().min(0).max(1).default(0.08).meta({ step: 0.01 }),
         /** The fine dark line around, and the soft shadow under it. */
         rim: z.number().min(0).max(1).default(0.38).meta({ step: 0.01 }),
         shadow: z.number().min(0).max(1).default(0).meta({ step: 0.01 }),

@@ -54,6 +54,7 @@ export type { HudLayout, UiSlot, WindowDef } from '../engine/ui/UiHost'
 export type { Notice } from '../engine/ui/notices'
 export { PAD_BACK, PAD_CONFIRM } from '../engine/ui/padNav'
 export type { UiPattern } from '../engine/ui/patterns'
+export type { WindowPattern } from '../engine/ui/windowPatterns'
 export type { ModelDef, RigDef } from '../engine/models/defs'
 export type { SkinnedAnim } from '../engine/models/SkinnedLibrary'
 export type { ModInfo } from '../engine/mods/ModManager'
@@ -128,3 +129,5 @@ export { Dye, FinishSchema, qualities, sameFinish, finishBackground, type Finish
 export { UI_PATTERNS } from '../engine/ui/patterns'
 export { FinishMaterials } from '../engine/models/finishMaterial'
 export { dyePalette } from '../engine/items/finish'
+/** A stack dragged from one cell onto another (pockets, a chest): it moves, tops the stack up, or the two swap. */
+export { moveCell, type Cell as StackCell } from '../engine/items/cells'

@@ -1,8 +1,9 @@
 /**
  * Items in the world and in pockets:
  * - `inventory` component + the `items:inventory` service other plugins use (add, remove, equip, drop…)
- * - pockets window (I / Tab), the tools in the dock (a tap takes one, again puts it away), the held
- *   thing's pill (when it is not a tool), cycling tools (R), dropping (G)
+ * - pockets window (I / Tab: a glass panel of cells, everything in it is dragged — `pockets.tsx`), the
+ *   quick bar in the dock (a tap takes a thing, again puts it away), the held thing's pill (when it is
+ *   not on the bar), cycling the bar (R), dropping (G)
  * - items on the ground (`item` component), picked up through the interaction matrix
  * - the held item appears in the character's hand
  * - shells washed up on beaches
@@ -19,13 +20,27 @@ import {
   type Entity,
   type EntityOf,
   type PluginApi,
+  type ComponentType,
   type ReadonlySignal,
   type RegistryEntry,
-  type Signal,
   seededRandom,
 } from '@sdk'
-import { refinish, addItems, countItems, createInventory, heldItem, moveSlot, removeItems, takeFromSlot, type Inventory, type Stack } from './inventory'
+import {
+  refinish,
+  addItems,
+  countItems,
+  createInventory,
+  heldItem,
+  layoutSlots,
+  moveBetween,
+  moveSlot,
+  removeItems,
+  takeFromSlot,
+  type Inventory,
+  type Stack,
+} from './inventory'
 import { heldPlace } from './held'
+import { DockTools, HeldHud, Pockets } from './pockets'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
 
@@ -33,29 +48,28 @@ registerStrings('en', {
   'Новое в карманах': 'New in your pockets',
   Подобрать: 'Pick up',
   Карманы: 'Pockets',
-  'Нажмите на предмет, чтобы выбрать; на другую ячейку — чтобы переложить. Правый клик — взять в руки.':
-    'Click an item to select it, then another slot to move it. Right-click to hold.',
-  'Коснитесь предмета, чтобы выбрать; другой ячейки — чтобы переложить.': 'Tap an item to select it, then tap another slot to move it.',
-  'B — выбрать, на другой ячейке — переложить. X — взять в руки.': 'Press B to select, then B on another slot to move. Press X to hold.',
-  Выбросить: 'Drop',
-  'Убрать из рук': 'Put away',
-  'В руки': 'Hold',
   'Карманы полны': 'Your pockets are full',
   'Здесь ничего не положить': 'You can’t put anything here',
 })
 
 export type { Inventory, Stack } from './inventory'
 
-/** Something more to do with an item in the pockets: a button beside "В руки". */
+/** What an item in the pockets is for (to be eaten): done by a double click on it. `label` names it. */
 export interface ItemAction extends RegistryEntry {
   label(): string
   when(actor: Entity, id: string): boolean
   run(actor: Entity, id: string): void
 }
 
+/** Something shown under the pockets, in a glass pill of its own (`ui.GlassPill`): what one has besides things — money. */
+export interface PocketInfo extends RegistryEntry {
+  component: ComponentType
+}
+
 declare module '@sdk' {
   interface Registries {
     'items:actions': ItemAction
+    'items:pocket-info': PocketInfo
   }
   interface Components {
     inventory?: Inventory
@@ -100,9 +114,17 @@ export interface InventoryService {
   count(actor: Entity, id: string): number
   held(actor: Entity): string | null
   equip(actor: Entity, slot: number | null): void
+  /** The next thing of the quick bar into the hands (after the last — empty hands). */
   cycleTools(actor: Entity, dir: 1 | -1): void
-  /** The n-th tool in the pockets (0-based, as the dock shows them) into the hands; again — hands empty. */
+  /** The n-th cell of the quick bar (0-based, as the dock shows it) into the hands; again — hands empty. */
   pickTool(actor: Entity, n: number): void
+  /** Put the stack of slot `from` on slot `to`: they swap, or merge when they hold the same thing. */
+  move(actor: Entity, from: number, to: number): boolean
+  /**
+   * The same between the pockets and another row of cells (a chest's): slot `slot` onto `cells[at]`, or —
+   * `into` — `cells[at]` onto the slot. The caller keeps `cells` and tells its own watchers.
+   */
+  exchangeWith(actor: Entity, slot: number, cells: Array<Stack | null>, at: number, into?: boolean): boolean
   /** Drop from a slot onto the cell in front of the actor. */
   drop(actor: Entity, slot: number, count?: number): Entity | null
   spawnDrop(id: string, count: number, x: number, y: number, z: number, finish?: Finish): Entity
@@ -116,7 +138,13 @@ const PARCEL = 'items:parcel'
 const Kit = z.array(z.object({ id: z.string(), count: z.number().int().min(1) }))
 
 const Config = z.object({
-  pocketSize: z.number().int().min(1).max(60).default(20).meta({ label: 'pocket slots', step: 1 }),
+  pocketSize: z.number().int().min(1).max(60).default(24).meta({ label: 'pocket slots', step: 1 }),
+  /** Cells of the quick bar: the first slots, shown in the dock (keys 1…9) and under the pockets. */
+  hotbarSize: z.number().int().min(0).max(9).default(6).meta({ label: 'quick bar slots', step: 1 }),
+  /** Cells in a row of the pockets' window. */
+  columns: z.number().int().min(2).max(12).default(8).meta({ label: 'pocket columns', step: 1 }),
+  /** Things with this tag go to the quick bar first when they come into the pockets. */
+  quickTag: z.string().default('#core:tools'),
   /** Entities spawned with this component get pockets and the starting kit. */
   giveTo: z.string().default('player'),
   startingKit: Kit.default([
@@ -150,7 +178,7 @@ type Config = z.infer<typeof Config>
 
 export default definePlugin({
   id: 'items',
-  version: '0.1.1',
+  version: '0.2.0',
   description: 'Предметы: карманы, предметы на земле, подбор, в руках',
   optionalDependsOn: ['onboarding'],
 
@@ -173,13 +201,18 @@ export default definePlugin({
     api.events.on('entity:spawned', ({ entity }) => entity.inventory && void version.value++)
     const maxStack = (id: string) => items.get(id)?.stack ?? 10
     const nameOf = (id: string) => tr(items.get(id)?.name ?? id)
+    const quick = (id: string) => items.isTagged(id, cfg.quickTag)
 
     api.components.define(
       'inventory',
       z.object({
         slots: z.array(z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1) }).nullable()),
+        hotbar: z.number().int().min(0).optional(),
         equipped: z.number().int().nullable().default(null),
       }),
+      // 2: the first `hotbar` slots are the quick bar. Pockets from before have none: the owner's get theirs
+      // when the island starts (tools first), anyone else's stay as they were.
+      { version: 2, migrations: { 1: (old) => old } },
     )
     api.components.define(
       'item',
@@ -190,8 +223,8 @@ export default definePlugin({
     api.hooks.tap('entity:beforeSpawn', (comps) => {
       const c = comps as Record<string, unknown>
       if (c[cfg.giveTo] === undefined || c.inventory) return comps
-      const inv = createInventory(cfg.pocketSize)
-      for (const k of cfg.startingKit) addItems(inv, k.id, k.count, maxStack(k.id))
+      const inv = createInventory(cfg.pocketSize, cfg.hotbarSize)
+      for (const k of cfg.startingKit) addItems(inv, k.id, k.count, maxStack(k.id), undefined, quick(k.id))
       return { ...comps, inventory: inv }
     })
     // Things added to the starting kit later reach islands made before (once each): kept with the island.
@@ -207,6 +240,12 @@ export default definePlugin({
       if (!api.save.hasData) kitGiven = new Set(cfg.legacyKit)
       const owner = [...api.entities.query(cfg.giveTo as 'player', 'inventory')][0]
       if (!owner) return
+      // pockets from before the quick bar (or of another size): laid out anew, nothing lost
+      const t = owner.transform
+      for (const s of layoutSlots(owner.inventory, cfg.hotbarSize, cfg.pocketSize, quick)) {
+        if (t) service.spawnDrop(s.id, s.count, t.x, t.y, t.z, s.finish).item!.dropped = true
+      }
+      version.value++
       for (const k of cfg.startingKit) {
         if (kitGiven.has(k.id) || !items.has(k.id)) continue
         if (service.count(owner, k.id) === 0) {
@@ -232,7 +271,7 @@ export default definePlugin({
         // (it needs a slot of its own then: without one nothing is rolled for)
         const id = opts?.fresh && actor.inventory.slots.includes(null) ? api.hooks.run('items:fresh', idAsked, { actor }) : idAsked
         if (!items.has(id)) api.log.warn(`unknown item "${id}"`)
-        const left = addItems(actor.inventory, id, count, maxStack(id), opts?.finish)
+        const left = addItems(actor.inventory, id, count, maxStack(id), opts?.finish, quick(id))
         const got = count - left
         if (got > 0) {
           changed(actor)
@@ -299,9 +338,10 @@ export default definePlugin({
       cycleTools(actor, dir) {
         const inv = actor.inventory
         if (!inv) return
-        // Cycle through tool slots and empty hands.
+        // Cycle through the quick bar (pockets without one: through their tools) and empty hands.
         const order: Array<number | null> = [null]
-        inv.slots.forEach((s, i) => s && items.isTagged(s.id, '#core:tools') && order.push(i))
+        const bar = inv.hotbar ?? 0
+        inv.slots.forEach((s, i) => s && (bar ? i < bar : quick(s.id)) && order.push(i))
         const at = Math.max(0, order.indexOf(inv.equipped))
         const next = order[(at + dir + order.length) % order.length]!
         service.equip(actor, next)
@@ -311,12 +351,26 @@ export default definePlugin({
       pickTool(actor, n) {
         const inv = actor.inventory
         if (!inv) return
+        if (inv.hotbar) return void (n < inv.hotbar && inv.slots[n] && service.equip(actor, inv.equipped === n ? null : n))
         let seen = 0
         for (let i = 0; i < inv.slots.length; i++) {
           const s = inv.slots[i]
-          if (!s || !items.isTagged(s.id, '#core:tools')) continue
+          if (!s || !quick(s.id)) continue
           if (seen++ === n) return service.equip(actor, inv.equipped === i ? null : i)
         }
+      },
+      move(actor, from, to) {
+        const inv = actor.inventory
+        if (!inv || !moveSlot(inv, from, to, maxStack)) return false
+        api.audio.play('core:equip')
+        changed(actor)
+        return true
+      },
+      exchangeWith(actor, slot, cells, at, into) {
+        const inv = actor.inventory
+        if (!inv || !moveBetween(inv, slot, cells, at, maxStack, into)) return false
+        changed(actor)
+        return true
       },
       drop(actor, slot, count) {
         const inv = actor.inventory
@@ -365,6 +419,7 @@ export default definePlugin({
     }
     api.services.provide('items:inventory', service)
     api.createRegistry<ItemAction>('items:actions')
+    api.createRegistry<PocketInfo>('items:pocket-info')
 
     // --- interactions --------------------------------------------------------------------
     const interactions = api.registry('interactions')
@@ -402,7 +457,7 @@ export default definePlugin({
     api.input.on(pocketsKey, () => api.ui.toggle('items:pockets'))
     api.input.on(cycleKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, 1)))
     api.input.on(cycleBackKey, () => !api.ui.modalOpen.value && withOwner((a) => service.cycleTools(a, -1)))
-    // 1…9: the tools in the dock's order (the same key again puts it away)
+    // 1…9: the cells of the quick bar, as the dock shows them (the same key again puts the thing away)
     for (let n = 1; n <= 9; n++) {
       const key = api.input.action(`tool${n}`, [`Digit${n}`], n === 1 ? 'Инструмент из дока (1…9)' : undefined)
       api.input.on(key, () => !api.ui.modalOpen.value && withOwner((a) => service.pickTool(a, n - 1)))
@@ -421,14 +476,16 @@ export default definePlugin({
     }
 
     // --- UI -------------------------------------------------------------------------------
-    const selected = signal<number | null>(null)
+    // one glass panel over the island, nothing else: no frame, no title, no veil
     api.ui.window({
       id: 'items:pockets',
       key: pocketsKey,
+      bare: true,
+      backdrop: 'clear',
       get title() {
         return tr('Карманы')
       },
-      component: () => <Pockets api={api} service={service} owner={owner} selected={selected} />,
+      component: () => <Pockets api={api} service={service} owner={owner} columns={cfg.columns} />,
     })
     api.ui.slot('hud.bottomRight', () => <HeldHud api={api} service={service} owner={owner} />, { order: -10 })
     api.ui.slot('hud.dock', () => <DockTools api={api} service={service} owner={owner} />, { order: 10 })
@@ -660,151 +717,4 @@ function scatterShells(api: PluginApi, cfg: Config, service: InventoryService): 
     left--
     service.spawnDrop('core:shell', 1, x + 0.5, y, z + 0.5)
   }
-}
-
-// --- components ---------------------------------------------------------------------------
-
-type Props = { api: PluginApi; service: InventoryService; owner: () => Entity | undefined }
-
-/** What is in hand, when it is not a tool (the dock shows those): a fruit, a present, a fish. */
-function HeldHud({ api, service, owner }: Props) {
-  service.version.value // re-render on changes
-  const a = owner()
-  const id = a ? service.held(a) : null
-  if (!id || api.registry('items').isTagged(id, '#core:tools')) return null
-  const name = tr(api.registry('items').get(id)?.name ?? id)
-  return (
-    <ui.Pill title={name}>
-      <ui.AsyncIcon src={api.ui.itemIcon(id)} size={30} />
-      <span class="cl-held-name">{name}</span>
-    </ui.Pill>
-  )
-}
-
-/** The tools in the pockets, in their order, in a glass pill in the middle of the tool bar; the one in hand is ringed. */
-function DockTools({ api, service, owner }: Props) {
-  service.version.value
-  const glass = ui.useGlass()
-  const a = owner()
-  const inv = a?.inventory
-  if (!a || !inv) return null
-  const items = api.registry('items')
-  if (!inv.slots.some((s) => s && items.isTagged(s.id, '#core:tools'))) return null
-  return (
-    <div class="cl-tools cl-lg" ref={glass}>
-      {inv.slots.map((s, i) =>
-        s && items.isTagged(s.id, '#core:tools') ? (
-          <ui.DockButton
-            key={i}
-            kind="tool"
-            title={tr(items.get(s.id)?.name ?? s.id)}
-            selected={inv.equipped === i}
-            onClick={() => service.equip(a, inv.equipped === i ? null : i)}
-          >
-            <ui.AsyncIcon src={api.ui.itemIcon(s.id)} size={44} />
-          </ui.DockButton>
-        ) : null,
-      )}
-    </div>
-  )
-}
-
-function Pockets({ api, service, owner, selected }: Props & { selected: Signal<number | null> }) {
-  service.version.value
-  const a = owner()
-  const inv = a?.inventory
-  if (!a || !inv) return <div>Нет карманов.</div>
-  if (!inv.slots.some(Boolean))
-    return (
-      <p>
-        {['create', 'arrive', 'shop'].includes(api.services.find('onboarding:stage')?.value ?? '')
-          ? 'Пока пусто. Инструменты ждут у Тоши в лавке.'
-          : 'Карманы пусты. Здесь появятся ваши находки.'}
-      </p>
-    )
-  const items = api.registry('items')
-  const sel = selected.value
-  const selStack = sel !== null ? inv.slots[sel] : null
-  const def = selStack ? items.get(selStack.id) : undefined
-  const click = (i: number) => {
-    if (sel === null) selected.value = inv.slots[i] ? i : null
-    else if (sel === i) selected.value = null
-    else {
-      moveSlot(inv, sel, i, (id) => items.get(id)?.stack ?? 10)
-      selected.value = null
-      service.equip(a, inv.equipped)
-    }
-  }
-  return (
-    <div class="cl-window-layout">
-      <div class="cl-window-scroll">
-        <ui.Grid columns={5}>
-          {inv.slots.map((s, i) => (
-            <ui.ItemSlot
-              key={i}
-              icon={s ? api.ui.itemIcon(s.id) : undefined}
-              finish={s?.finish}
-              count={s?.count}
-              title={s ? tr(items.get(s.id)?.name ?? s.id) : undefined}
-              selected={sel === i}
-              equipped={inv.equipped === i}
-              onClick={() => click(i)}
-              onContextMenu={() => s && service.equip(a, inv.equipped === i ? null : i)}
-            />
-          ))}
-        </ui.Grid>
-      </div>
-      <div class="cl-window-actions" style={{ width: 0, minWidth: '100%', minHeight: '108px', flexDirection: 'column', alignItems: 'stretch' }}>
-        {selStack && def ? (
-          <>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '16px' }}>
-                {tr(def.name)}
-                {selStack.count > 1 ? ` ×${selStack.count}` : ''}
-              </div>
-              <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>{tr(def.description ?? ' ')}</div>
-            </div>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              {api
-                .registry('items:actions')
-                .all()
-                .filter((x) => x.when(a, selStack.id))
-                .map((x) => (
-                  <ui.Button
-                    key={x.id}
-                    onClick={() => {
-                      x.run(a, selStack.id)
-                      if (!inv.slots[sel!]) selected.value = null
-                    }}
-                  >
-                    {x.label()}
-                  </ui.Button>
-                ))}
-              <ui.Button onClick={() => service.equip(a, inv.equipped === sel ? null : sel)}>
-                {inv.equipped === sel ? tr('Убрать из рук') : tr('В руки')}
-              </ui.Button>
-              <ui.Button
-                secondary
-                onClick={() => {
-                  service.drop(a, sel!)
-                  selected.value = null
-                  api.ui.close()
-                }}
-              >
-                {tr('Выбросить')}
-              </ui.Button>
-            </div>
-          </>
-        ) : (
-          <div style={{ color: 'var(--ui-text-soft)', fontSize: '13px' }}>
-            {api.input.device.value === 'gamepad'
-              ? tr('B — выбрать, на другой ячейке — переложить. X — взять в руки.')
-              : api.input.device.value === 'touch'
-                ? tr('Коснитесь предмета, чтобы выбрать; другой ячейки — чтобы переложить.')
-                : tr('Нажмите на предмет, чтобы выбрать; на другую ячейку — чтобы переложить. Правый клик — взять в руки.')}
-          </div>
-        )}
-      </div>
-    </div>
-  )
 }
