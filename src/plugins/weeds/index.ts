@@ -102,6 +102,7 @@ export default definePlugin({
     // --- pulling up ------------------------------------------------------------------------------
     api.registry('interactions').register({
       id: 'weeds:pull',
+      tags: ['core:weeding'],
       entity: 'weed',
       priority: 120, // the weed goes first: before what lies there is picked up, before a thing is put down
       anim: 'pickup',

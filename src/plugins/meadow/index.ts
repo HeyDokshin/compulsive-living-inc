@@ -278,7 +278,8 @@ export default definePlugin({
     })
     // Pulling a weed entity also clears any meadow grass tufts on that same cell
     api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (id !== 'weeds:pull') return
+      // a weed pulled, by whatever action pulls one
+      if (!api.registry('interactions').isTagged(id, '#core:weeding')) return
       take(ctx.x, ctx.z, Took.Grass)
     })
     api.config.onChange(() => {

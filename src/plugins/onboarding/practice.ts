@@ -12,8 +12,12 @@ interface Deps {
   ndc: InstanceType<THREE['Vector3']>
 }
 
+/** The action the practice is for: digging a hole, with whoever's shovel. */
+const HOLES = '#core:holes'
+
 export function setupPractice(api: PluginApi, cfg: OnboardingConfig, { player, inventory, marker, ndc }: Deps) {
   const cam = api.render.camera
+  const acts = api.registry('interactions')
   const practice = signal<{ x: number; z: number } | null>(null)
   const practiceShown = signal(false)
   let practiceLeft = 0
@@ -28,7 +32,8 @@ export function setupPractice(api: PluginApi, cfg: OnboardingConfig, { player, i
           const x = from.x + dx
           const z = from.z + dz
           const ctx = api.interactions.at(p, x, z)
-          if (api.interactions.find({ ...ctx, held: 'core:shovel', via: 'click' })?.id !== 'landscaping:hole') continue
+          const found = api.interactions.find({ ...ctx, held: 'core:shovel', via: 'click' })
+          if (!found || !acts.isTagged(found.id, HOLES)) continue
           if (!api.walk.path(from, { to: { x, z } })) continue
           practice.value = { x, z }
           practiceLeft = cfg.practiceSeconds
@@ -40,7 +45,7 @@ export function setupPractice(api: PluginApi, cfg: OnboardingConfig, { player, i
     practiceShown.value = false
   }
   api.events.on('interaction:performed', ({ id, ctx }) => {
-    if (ctx.actor.player && id === 'landscaping:hole') endPractice()
+    if (ctx.actor.player && acts.isTagged(id, HOLES)) endPractice()
   })
   api.events.on('interior:changed', ({ id }) => {
     if (id) endPractice()

@@ -99,6 +99,7 @@ export default definePlugin({
     const blocks = api.registry('blocks')
     interactions.register({
       id: 'tools:fill_hole',
+      tags: ['core:hole_fills'],
       tool: '#core:diggers',
       priority: 20,
       label: 'Закопать',
@@ -151,6 +152,7 @@ export default definePlugin({
     })
     interactions.register({
       id: 'tools:net_swing',
+      tags: ['core:net_swings'],
       tool: '#core:nets',
       priority: -10,
       label: 'Взмахнуть сачком',

@@ -74,6 +74,24 @@ it('the island is saved and read back as it was', async () => {
   expect(errors).not.toHaveBeenCalled()
 }, 60_000)
 
+it('every tag a plugin reacts to an action by is carried by some action of the game', async () => {
+  const game = await island(11)
+  const acts = game.registries.get('interactions')
+  // (snow under a shovel, bugs fleeing a net, grass gone with a weed, the shovel's preview, the first hole, the day's tasks)
+  const read = [
+    'core:digs',
+    'core:net_swings',
+    'core:weeding',
+    'core:hole_fills',
+    'core:holes',
+    'core:flower_watering',
+    'core:tree_shakes',
+    'core:placing',
+    'core:paving',
+  ]
+  expect(read.filter((tag) => acts.tagged(`#${tag}`).length === 0)).toEqual([])
+}, 60_000)
+
 it('the same seed makes the same island, another seed another', async () => {
   const [a, b, c] = await Promise.all([island(7), island(7), island(8)])
   expect(ground(a!)).toBe(ground(b!))

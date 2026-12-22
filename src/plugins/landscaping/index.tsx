@@ -161,6 +161,7 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'landscaping:pave',
+      tags: ['core:paving'],
       tool: '#landscaping:paths',
       priority: 25,
       label: 'Проложить дорожку',
@@ -274,7 +275,7 @@ export default definePlugin({
       ...shovel,
       tool: '#core:shovels',
       id: 'landscaping:hole',
-      tags: ['core:digs'],
+      tags: ['core:digs', 'core:holes'],
       priority: 10,
       label: 'Выкопать ямку',
       when: does('hole'),
@@ -387,7 +388,8 @@ export default definePlugin({
         preview.show(shape)
         return api.interactions.label(def, ctx)
       }
-      if (def.id === 'tools:fill_hole') {
+      // (whoever's action fills a hole in: the shovel's own, a mod's spade)
+      if (interactions.isTagged(def.id, '#core:hole_fills')) {
         shape.as = 'put'
         shape.y = holes.at(ctx.x, ctx.z)?.y ?? ctx.y + 1
         shape.h = 1

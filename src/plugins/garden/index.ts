@@ -249,6 +249,7 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'garden:water',
+      tags: ['core:flower_watering'],
       tool: '#core:watering_cans',
       entity: 'flower',
       priority: 30,

@@ -603,6 +603,7 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'decor:place',
+      tags: ['core:placing'],
       tool: '#decor:pieces',
       priority: 30,
       label: (ctx) => `${tr('Поставить')}: ${tr(api.registry('items').get(ctx.held ?? '')?.name ?? '')}`,

@@ -11,6 +11,8 @@ interface Saved {
 function island() {
   const g = fakeGame()
   let saver!: { save(): Saved }
+  // (every task there is, every day)
+  Object.assign(g.api, { config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({ daily: 10 }) } })
   Object.assign(g.api, { save: { hasData: false, register: (s: typeof saver) => void (saver ??= s) } })
   g.items({ id: 't:apple', tags: ['core:fruits'] }, { id: 't:stone' }, { id: 't:carp' }, { id: 't:ant' })
   g.registry('interactions').register({ id: 'tools:dig', tags: ['core:digs'] } as never, 'test')
@@ -21,6 +23,7 @@ function island() {
   task('t:fruit', 'pick', 3, { tag: '#core:fruits' })
   task('t:dig', 'interact', 1, { ids: ['#core:digs'] })
   task('t:talk', 'talk', 2)
+  task('t:pave', 'pave', 2)
   // (a kind no plugin of the game knows of: a mod tells it, a mod's task asks for it)
   task('t:dance', 'mymod:dance', 2)
   const me = g.player(4)
@@ -49,6 +52,15 @@ it("what a neighbour did is not the player's, and a word with the same neighbour
   g.deeds.did('talk', { id: 'v:toma' })
   expect(progress()).toMatchObject({ 't:talk': 'done' })
   expect(stats()).toMatchObject({ talks: 3 })
+})
+
+it("an action counts by its tag: a mod's way of laying a path is a path laid", () => {
+  const { g, me, progress, stats } = island()
+  g.registry('interactions').register({ id: 'mymod:cobble', tags: ['core:paving'] } as never, 'test')
+  g.events.emit('interaction:performed', { id: 'mymod:cobble', ctx: { actor: me } } as never)
+  g.events.emit('interaction:performed', { id: 'tools:dig', ctx: { actor: me } } as never)
+  expect(progress()).toMatchObject({ 't:pave': 1 })
+  expect(stats()).toMatchObject({ paved: 1 })
 })
 
 it("a mod's deed counts like the game's own, with nothing in the quests plugin knowing of it", () => {

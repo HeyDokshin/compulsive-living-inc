@@ -264,13 +264,14 @@ export default definePlugin({
       sell: 'bells_earned',
     }
     const CAUGHT: Record<string, string> = { fish: 'fish', bug: 'bugs' }
-    /** Actions that are a number of their own, and those a task asks for by a name of its own. */
-    const ACTS: Record<string, { stat?: string; track?: string }> = {
-      'garden:water': { stat: 'watered' },
-      'nature:shake': { stat: 'shaken' },
-      'decor:place': { stat: 'decor_placed', track: 'place' },
-      'landscaping:pave': { stat: 'paved', track: 'pave' },
-    }
+    /** Actions that are a number of their own, and those a task asks for by a name of its own: by tag, so a mod's count too. */
+    const ACTS: ReadonlyArray<{ tag: string; stat?: string; track?: string }> = [
+      { tag: '#core:flower_watering', stat: 'watered' },
+      { tag: '#core:tree_shakes', stat: 'shaken' },
+      { tag: '#core:placing', stat: 'decor_placed', track: 'place' },
+      { tag: '#core:paving', stat: 'paved', track: 'pave' },
+    ]
+    const acts = api.registry('interactions')
     // Whatever the player did, whoever's plugin it was: a task of that kind moves on, if the deed is what it asks for
     // (`kind: 'fish'`, `tag: '#core:fruits'`, `ids: ['#core:digs']`). A mod's deed counts like the game's own.
     api.deeds.on((deed) => {
@@ -284,9 +285,12 @@ export default definePlugin({
         state.value.talked = [...state.value.talked, deed.id]
       }
       bump(deed.kind, deed.count, (p) => api.deeds.fits(deed, p))
-      const act = deed.kind === 'interact' ? ACTS[deed.id ?? ''] : undefined
-      if (act?.track) bump(act.track, 1)
-      if (act?.stat) stat(act.stat)
+      if (deed.kind !== 'interact' || !deed.id) return
+      for (const act of ACTS) {
+        if (!acts.isTagged(deed.id, act.tag)) continue
+        if (act.track) bump(act.track, 1)
+        if (act.stat) stat(act.stat)
+      }
     })
 
     // --- the island board ------------------------------------------------------------------------------

@@ -466,7 +466,8 @@ export default definePlugin({
     })
     // A miss scares bugs nearby.
     api.events.on('interaction:performed', ({ ctx, id }) => {
-      if (id !== 'tools:net_swing') return
+      // a net swung at nothing, whoever's net it is
+      if (!interactions.isTagged(id, '#core:net_swings')) return
       const t = ctx.actor.transform
       if (!t) return
       for (const b of bugs) if (Math.hypot(b.x - t.x, b.z - t.z) < cfg.missScareRadius) flee(b)

@@ -574,6 +574,7 @@ export default definePlugin({
 
     interactions.register({
       id: 'nature:shake',
+      tags: ['core:tree_shakes'],
       entity: 'tree',
       priority: 30,
       anim: 'none',
