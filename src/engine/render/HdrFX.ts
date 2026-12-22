@@ -90,6 +90,7 @@ export class HdrFX {
     private water?: Material,
     private cloud?: SceneUniforms['cloud'],
     private opticsUniforms?: SceneUniforms['waterOptics'],
+    private roll?: SceneUniforms['style'],
   ) {
     this.composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, stencilBuffer: true, depthBuffer: true })
     this.ao = new N8AOPostPass(scene, camera, 1, 1)
@@ -130,7 +131,8 @@ export class HdrFX {
   }
 
   apply(fx: FxConfig, reflect = this.history !== undefined, refract = this.optics !== undefined): void {
-    if (refract && this.water && this.opticsUniforms && !this.optics) this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water)
+    if (refract && this.water && this.opticsUniforms && this.roll && !this.optics)
+      this.optics = new WaterOptics(this.opticsUniforms, this.scene, this.camera, this.water, this.roll)
     else if (!refract && this.optics) {
       this.optics.dispose()
       this.optics = undefined

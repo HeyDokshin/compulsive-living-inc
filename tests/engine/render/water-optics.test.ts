@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, ShaderLib, WebGLRenderTarget, type WebGLRenderer } from 'three'
+import {
+  BoxGeometry,
+  type BufferGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Scene,
+  ShaderLib,
+  WebGLRenderTarget,
+  type WebGLRenderer,
+} from 'three'
 import { WaterOptics } from '../../../src/engine/render/WaterOptics'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 const uniforms = createSceneUniforms()
@@ -14,7 +26,7 @@ function setup() {
   const opaque = new MeshBasicMaterial()
   const transparent = new MeshBasicMaterial({ transparent: true, depthWrite: false })
   const surface = transparent.clone()
-  const water = new Mesh(geo, surface)
+  const water = new Mesh<BufferGeometry>(geo, surface)
   const fish = new Mesh(geo, opaque)
   const wetLine = new Mesh(geo, transparent)
   wetLine.renderOrder = -1
@@ -24,7 +36,7 @@ function setup() {
   group.add(water, fish)
   water.layers.enable(4)
   scene.add(group, wetLine, dryLine)
-  const optics = new WaterOptics(waterOptics, scene, camera, surface)
+  const optics = new WaterOptics(waterOptics, scene, camera, surface, uniforms.style)
   const previous = new WebGLRenderTarget(8, 8)
   let target: WebGLRenderTarget | null = previous
   const fake = {
@@ -44,12 +56,21 @@ function setup() {
       expect(target).not.toBe(previous)
     }),
   }
-  return { optics, renderer: fake as unknown as WebGLRenderer, fake, water, fish, dryLine, previous, camera }
+  return { optics, renderer: fake as unknown as WebGLRenderer, fake, scene, surface, water, dryLine, previous, camera }
 }
 afterEach(() => {
   waterOptics.uOpticsReady.value = waterOptics.uWaterCapture.value = 0
   waterOptics.uOpticsColor.value = waterOptics.uOpticsDepth.value = null
+  uniforms.style.uCurve.value = 0
+  uniforms.style.uCurveCenter.value.set(0, 0, 0)
+  uniforms.style.uCurveDir.value.set(0, 0)
 })
+
+/** Bend the world away along -z from the origin, as for a camera that looks that way. */
+const roll = (curve: number) => {
+  uniforms.style.uCurve.value = curve
+  uniforms.style.uCurveDir.value.set(0, -1)
+}
 
 describe('current frame water optics', () => {
   it('captures the bed, fish and wet marks with depth while excluding water and dry overlays', () => {
@@ -77,6 +98,7 @@ describe('current frame water optics', () => {
     const { optics, renderer, fake, camera, water } = setup()
     expect(optics.capture(renderer, 320, 240)).toBe(true)
     camera.position.set(10, 7, 8)
+    camera.lookAt(0, 0, 0)
     camera.updateMatrixWorld()
     camera.near = 5
     camera.updateProjectionMatrix()
@@ -89,6 +111,74 @@ describe('current frame water optics', () => {
     expect(fake.render).toHaveBeenCalledTimes(2)
     expect(waterOptics.uOpticsReady.value).toBe(0)
     expect(waterOptics.uOpticsDepth.value).toBeNull()
+    optics.dispose()
+  })
+
+  it('does not draw the island a second time when all water is outside the picture', () => {
+    const { optics, renderer, fake, water, dryLine, camera } = setup()
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    // moved, as the camera was, without anybody having updated the matrices yet
+    water.position.x = 100
+    expect(optics.capture(renderer, 640, 360)).toBe(false)
+    expect(fake.render).not.toHaveBeenCalled()
+    expect(waterOptics.uOpticsReady.value).toBe(0)
+    expect(waterOptics.uOpticsColor.value).toBeNull()
+    expect(water.layers.mask).toBe(17)
+    expect(dryLine.layers.mask).toBe(1)
+    water.position.x = 0
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    optics.dispose()
+  })
+
+  it('captures while any one of the water meshes is in the picture', () => {
+    const { optics, renderer, scene, surface, water, camera } = setup()
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    const pond = new Mesh(new BoxGeometry(), surface)
+    pond.position.x = 100
+    scene.add(pond)
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    water.position.x = -100
+    expect(optics.capture(renderer, 640, 360)).toBe(false)
+    pond.position.x = 0
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    optics.dispose()
+  })
+
+  it('looks for water where the rolling world draws it, not where it lies flat', () => {
+    const { optics, renderer, water } = setup()
+    // above the picture while flat, rolled down into it
+    water.position.set(0, 20, -40)
+    expect(optics.capture(renderer, 640, 360)).toBe(false)
+    roll(0.0125)
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    // and in the picture while flat, rolled away below it
+    water.position.set(0, 0, -40)
+    expect(optics.capture(renderer, 640, 360)).toBe(false)
+    uniforms.style.uCurve.value = 0
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    optics.dispose()
+  })
+
+  it('keeps a long stretch of water whose ends are rolled away while its middle is in sight', () => {
+    const { optics, renderer, water } = setup()
+    water.position.y = -2
+    water.scale.z = 200
+    roll(0.05)
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    optics.dispose()
+  })
+
+  it('looks past the box round a whole mesh: water on both sides of the picture is not water in it', () => {
+    const { optics, renderer, water, camera } = setup()
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    // one mesh, a pool far to each side
+    water.geometry = mergeGeometries([new BoxGeometry().translate(-100, 0, 0), new BoxGeometry().translate(100, 0, 0)])
+    expect(optics.capture(renderer, 640, 360)).toBe(false)
+    water.position.x = 100
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
     optics.dispose()
   })
 
