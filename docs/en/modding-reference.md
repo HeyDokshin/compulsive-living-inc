@@ -239,7 +239,7 @@ Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `AsyncIcon`, `D
 
 ### Services
 
-Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`. A service of a plugin that may be missing (`optionalDependsOn`) is looked for with `api.services.find(name)`, which gives `undefined` when it is not there: `api.services.find('weather:forecast')?.current()`. The same goes for its registries: `api.findRegistry('daily:sections')?.register({ … })`.
+Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`. A service of a plugin that may be missing (`optionalDependsOn`) is looked for with `api.services.find(name)`, which gives `undefined` when it is not there: `api.services.find('weather:forecast')?.current()`. The same goes for its registries: `api.findRegistry('daily:sections')?.register({ … })`. What you add stays there when that plugin reloads, and it does not matter which of the two loads first. Ask for an optional plugin's service when you need it, not once at load: a plugin that took one while loading is reloaded together with its provider.
 
 | | |
 |---|---|

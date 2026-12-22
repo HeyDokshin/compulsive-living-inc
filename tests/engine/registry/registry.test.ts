@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { RegistryHub } from '../../../src/engine/registry/RegistryHub'
@@ -44,6 +44,30 @@ describe('Registry', () => {
     r.removeOwner('mod')
     expect(r.matches('mod:mango', '#core:fruits')).toBe(false)
     expect(r.resolve('#core:fruits').map((e) => e.id)).toEqual(['core:apple'])
+  })
+
+  it("a registry waits out its plugin's reload with what others put into it", () => {
+    const hub = new RegistryHub()
+    const notes = hub.create<{ id: string }>('daily:sections', undefined, 'daily')
+    notes.register({ id: 'daily:weather' }, 'daily')
+    notes.register({ id: 'garden:harvest' }, 'garden')
+    hub.removeOwner('daily')
+    // away: nobody finds it, and nobody else may take the name
+    expect([hub.has('daily:sections'), hub.names()]).toEqual([false, []])
+    expect(() => hub.get('daily:sections')).toThrow(/Unknown registry/)
+    expect(() => hub.create('daily:sections', undefined, 'garden')).toThrow()
+    // back: the same registry, the plugin's own entries gone, the others' still there
+    expect(hub.create('daily:sections', undefined, 'daily')).toBe(notes)
+    expect(hub.get('daily:sections').ids()).toEqual(['garden:harvest'])
+    // put in ahead of a plugin that has not loaded yet, and checked when it comes with its schema
+    const marks = hub.ahead<{ id: string; icon: string }>('minimap:marks', 'minimap')
+    marks.register({ id: 'garden:bed', icon: '🌱' }, 'garden')
+    marks.register({ id: 'garden:broken' } as never, 'garden')
+    expect(hub.has('minimap:marks')).toBe(false)
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const made = hub.create('minimap:marks', z.object({ id: z.string(), icon: z.string(), size: z.number().default(1) }), 'minimap')
+    quiet.mockRestore()
+    expect(made.all()).toEqual([{ id: 'garden:bed', icon: '🌱', size: 1 }])
   })
 
   it('hub drops registries created by an owner', () => {

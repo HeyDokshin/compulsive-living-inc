@@ -59,6 +59,24 @@ export class Registry<T extends RegistryEntry> {
     readonly owner = 'engine',
   ) {}
 
+  /**
+   * The owner is here (first, or back from a reload) with the schema its code has: what others put in meanwhile is
+   * checked against it, and an entry that does not pass is left out with an error in the console.
+   */
+  reschema(schema: ZodType<T> | undefined): void {
+    this.schema = schema
+    if (!schema) return
+    for (const [id, b] of [...this.base]) {
+      try {
+        b.entry = this.validate(b.entry)
+        this.cache.delete(id)
+      } catch (e) {
+        console.error(e)
+        this.unregister(id)
+      }
+    }
+  }
+
   register(entry: T, owner: string): T {
     assertId(entry.id)
     const existing = this.base.get(entry.id)

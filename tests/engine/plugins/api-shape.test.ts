@@ -17,6 +17,7 @@ import { RegistryHub } from '../../../src/engine/registry/RegistryHub'
 /** A plugin's context over a game made of `parts`; `unload()` runs what it tracked, last first. */
 function plugin(owner: string, parts: object) {
   const undo: (() => void)[] = []
+  const took: string[] = []
   const ctx: ApiContext = {
     game: parts as never,
     owner,
@@ -24,9 +25,11 @@ function plugin(owner: string, parts: object) {
     ns: (name) => (name.includes(':') ? name : `${owner}:${name}`),
     mine: (what, name) => ownName(owner, what, name),
     builtIn: true,
+    took: (name) => void took.push(name),
   }
   return {
     ctx,
+    took,
     unload: () =>
       undo
         .splice(0)
@@ -52,7 +55,7 @@ describe('services', () => {
 describe('registries of plugins that may be missing', () => {
   it('findRegistry gives the registry or undefined, and what is added through it is the plugin’s', () => {
     const registries = new RegistryHub()
-    const p = plugin('bees', { registries })
+    const p = plugin('bees', { registries, plugins: { get: () => undefined } })
     const api = createContentApi(p.ctx)
     expect(api.findRegistry('daily:sections' as never)).toBeUndefined()
     expect(() => api.registry('daily:sections' as never)).toThrow('Unknown registry')
@@ -212,5 +215,31 @@ describe('a hold on the player', () => {
     expect([g.ui.holds.locked.value, g.ui.holds.cinema.value]).toEqual([false, true])
     photo.unload()
     expect(g.ui.holds.free).toBe(true)
+  })
+})
+
+describe("what a plugin takes of another's", () => {
+  it('is noted for a service, a registry that is missing, and what a registry holds, but not for adding to one', () => {
+    const registries = new RegistryHub()
+    registries.create<{ id: string }>('daily:sections', undefined, 'daily')
+    registries.create<{ id: string }>('blocks', undefined, 'engine')
+    // (the phone is in the game and loads after the garden; nobody has a minimap)
+    const plugins = { get: (id: string) => (id === 'phone' ? { id } : undefined) }
+    const p = plugin('garden', { registries, services: new ServiceRegistry(), plugins })
+    const content = createContentApi(p.ctx) as unknown as {
+      registry(name: string): { register(e: { id: string }): unknown; ids(): string[] }
+      findRegistry(name: string): { register(e: { id: string }): unknown; ids(): string[] } | undefined
+    }
+    content.findRegistry('daily:sections')?.register({ id: 'garden:harvest' })
+    content.registry('blocks').ids()
+    expect(p.took).toEqual([])
+    content.findRegistry('daily:sections')?.ids()
+    content.findRegistry('minimap:marks')
+    content.findRegistry('phone:apps')?.register({ id: 'garden:app' })
+    ;(createCoreApi(p.ctx).services.find as (name: string) => unknown)('weather:forecast')
+    expect(p.took).toEqual(['daily:sections', 'minimap:marks', 'weather:forecast'])
+    // what went into the phone's registry ahead of the phone is there when the phone makes it
+    expect(registries.has('phone:apps')).toBe(false)
+    expect(registries.create('phone:apps', undefined, 'phone').ids()).toEqual(['garden:app'])
   })
 })

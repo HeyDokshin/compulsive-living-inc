@@ -124,8 +124,8 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
     },
     services: {
       provide: (name, impl) => void track(game.services.provide(mine('Service', name) as typeof name, impl, owner)),
-      get: (name) => game.services.get(name),
-      find: (name) => (game.services.has(name) ? game.services.get(name) : undefined),
+      get: (name) => (ctx.took(name), game.services.get(name)),
+      find: (name) => (ctx.took(name), game.services.has(name) ? game.services.get(name) : undefined),
     },
   }
 }

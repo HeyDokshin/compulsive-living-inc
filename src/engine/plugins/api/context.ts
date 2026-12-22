@@ -16,6 +16,11 @@ export interface ApiContext {
   mine(what: string, name: string): string
   /** Is the plugin a part of the game itself (not a mod)? */
   readonly builtIn: boolean
+  /**
+   * The plugin took a thing by name (`weather:forecast`) or looked for it: while it loads, that makes it built on
+   * the thing's plugin, so it reloads with it. Afterwards it costs a flag check.
+   */
+  took: (name: string) => void
 }
 
 /** `name` if it is `owner`'s own (`owner:…`, or the owner's id itself); throws otherwise, saying what to call it. */
