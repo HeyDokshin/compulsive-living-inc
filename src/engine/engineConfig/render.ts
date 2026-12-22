@@ -208,6 +208,8 @@ export const renderConfig = z
       .object({
         foliageLight: z.number().min(0).max(2).default(0),
         density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+        /** The grass alone, over that: how many times thicker its tufts and the blades of its turf stand. */
+        grass: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
       })
       .prefault({}),
     /**

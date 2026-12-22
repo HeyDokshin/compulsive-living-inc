@@ -64,6 +64,8 @@ export interface RenderApi {
     setZoom(zoom: number): void
     /** How many plants to draw as geometry (grass blades, clover…), as a share of the full count: set by the quality level. */
     readonly vegetationDensity: number
+    /** The grass alone, over that: how many times thicker it stands (tufts, blades of turf). Set by the quality level. */
+    readonly grassDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
     readonly pixelsPerBlock: number
     /** Camera smoothly follows this entity (null = free camera). */
@@ -267,6 +269,9 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       },
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density
+      },
+      get grassDensity() {
+        return game.engineConfig.render.vegetation.grass
       },
       follow: (entity) => {
         game.camera.follow = entity
