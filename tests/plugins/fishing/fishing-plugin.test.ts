@@ -16,7 +16,7 @@ function pond(x0: number, x1: number, z0: number, z1: number, into = new Set<str
   return into
 }
 
-function game(cells: Set<string>, config: Record<string, unknown> = {}) {
+function game(cells: Set<string>, config: Record<string, unknown> = {}, latePose = false) {
   const g = fakeGame()
   const rocks = new RockClearance(64)
   g.services['boulders:clearance'] = rocks
@@ -35,9 +35,13 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   const bobbers: THREE.Object3D[] = []
   let contact: { x: number; y: number; z: number; radius: number; strength: number } | null = null
   const current = { x: 1, z: 0, strength: 0 }
+  const scene = new THREE.Scene()
+  let afterPose: (() => void) | undefined
+  let handTip: { x: number; y: number; z: number } | undefined
   g.api.render = {
     three: THREE,
-    add: <O>(o: O) => o,
+    add: <O extends THREE.Object3D>(o: O) => (scene.add(o), o),
+    views: { afterPose: (fn: () => void) => (afterPose = fn) },
     stylize: <M>(m: M) => m,
     models: {
       voxel: () => {
@@ -51,7 +55,10 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   }
   // the rod in the hand: how far it leans (no model is drawn here, so the line starts before the angler)
   const leans: number[] = []
-  g.services['items:held'] = { lean: (_a: Entity, r: number) => void leans.push(r), tip: () => false }
+  g.services['items:held'] = {
+    lean: (_a: Entity, r: number) => void leans.push(r),
+    tip: (_a: Entity, out: object) => (handTip ? !!Object.assign(out, handTip) : false),
+  }
   const systems: Array<{ id: string; run(c: { dt: number }): void }> = []
   g.api.systems = { add: (s: (typeof systems)[0]) => void systems.push(s) }
   const commands: Record<string, { run(): string }> = {}
@@ -66,7 +73,10 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
   }
   g.load(fishing)
   const player = g.spawn({ player: {}, transform: { x: 11.5, y: STAND, z: 11.5, rotY: Math.PI / 2 } })
-  const frame = (dt = 0.05) => systems.forEach((s) => s.run({ dt }))
+  const frame = (dt = 0.05) => {
+    systems.forEach((s) => s.run({ dt }))
+    if (!latePose) afterPose?.()
+  }
   const label = () => (g.registry('interactions').get('fishing:reel') as unknown as { label(): string }).label()
   /** Frames until `until` holds or the seconds run out; whether it held. */
   const wait = (until: () => boolean, seconds: number) => {
@@ -81,6 +91,11 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}) {
     g,
     player,
     frame,
+    scene,
+    pose: (tip: typeof handTip) => {
+      handTip = tip
+      afterPose?.()
+    },
     label,
     wait,
     shadows,
@@ -361,4 +376,19 @@ describe('water clearance and cast alignment', () => {
     expect(f.waterImpulse).not.toHaveBeenCalled()
     expect(f.leans.at(-1)).toBe(0)
   })
+})
+
+it('draws the line from the rod after this frame is posed, without casting or moving the float twice', () => {
+  const f = game(pond(12, 18, 8, 14), {}, true)
+  expect(f.cast(14, 11)).toBeTruthy()
+  f.frame(0.1)
+  const position = f.bobbers[0]!.position.clone()
+  const tip = { x: 12.25, y: STAND + 2, z: 11.5 }
+  f.pose(tip)
+  const line = f.scene.getObjectByName('fishing:line-air') as THREE.LineSegments
+  const coordinates = line.geometry.getAttribute('position')
+  expect(line.geometry.drawRange.count).toBeGreaterThan(0)
+  expect([coordinates.getX(0), coordinates.getY(0), coordinates.getZ(0)]).toEqual([tip.x, tip.y, tip.z])
+  expect(f.bobbers[0]!.position.equals(position)).toBe(true)
+  expect(f.waterImpulse).not.toHaveBeenCalled()
 })

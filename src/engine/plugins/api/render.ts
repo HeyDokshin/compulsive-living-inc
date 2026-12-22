@@ -131,6 +131,8 @@ export interface RenderApi {
     }
     /** What is drawn for an entity: its model and how it is posed. */
     views: {
+      /** Run after this frame’s entity poses and before the scene is drawn. */
+      afterPose(fn: (dt: number) => void): () => void
       /**
        * A house's own light: its windows and lamps are `k` (0…1) of what the hour asks — dark while nobody is in,
        * a night-light while they sleep; 1 lights it as usual, `null` forgets it (the house is gone). Changes ease in.
@@ -329,6 +331,11 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
       },
       views: {
+        afterPose: (fn) => {
+          const callbacks = game.renderer.entityRenderer.posed
+          callbacks.add(fn)
+          return track(() => void callbacks.delete(fn))
+        },
         refresh: (e) => game.renderer.entityRenderer.refresh(e),
         tilt: (e, part, x, z) => game.renderer.entityRenderer.tilt(e, part, x, z),
         offset: (e, x, y, z, roll) => game.renderer.entityRenderer.offset(e, x, y, z, roll),
