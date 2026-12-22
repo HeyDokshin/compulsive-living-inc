@@ -8,10 +8,12 @@ import type { Dispose } from '../util/disposables'
 import { PadKeyboard } from './PadKeyboard'
 import { closestBox, PAD_BACK, PAD_CONFIRM, stepTab } from './padNav'
 import { boxOf, firstOf, isContent, focusFirst, focusables, moveFocus, type Box, nudgeSlider, typingIn, type Dir } from './focus'
-import { patternFor, type UiPattern } from './patterns'
 import { UI_CSS } from './theme'
 import { Holds } from '../control/Holds'
 import { glassLook, liquidGlass } from './glass'
+import { waveEdge } from './waveEdge'
+import { windowPatternFor, type WindowPattern } from './windowPatterns'
+import { cancelSlotDrag } from './slotDrag'
 
 /** A toast's icon is a picture (an item icon: data/blob/http URL or a path) or a short text such as an emoji. */
 export const isImageUrl = (icon: string): boolean => /^(data:|blob:|https?:|\.{0,2}\/)/.test(icon) || /\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(icon)
@@ -64,10 +66,10 @@ export interface WindowDef {
   align?: 'center' | 'left' | 'right' | 'bottom'
   /** Room for a tool with several columns. */
   wide?: boolean
+  /** The quiet motif drifting behind the window's text (default: one chosen from the id). */
+  pattern?: WindowPattern
   /** No frame or title: the component draws all of itself (a phone, a card). */
   bare?: boolean
-  /** The quiet pattern behind the window's text (default: one chosen from the id). */
-  pattern?: UiPattern
   /** Clicking outside the window closes it (default true). Set false for previews where clicking/dragging interacts with the 3D scene. */
   closeOnBackdrop?: boolean
   /** The action that opens it (its id): its gamepad button closes the window again. */
@@ -566,7 +568,13 @@ function WindowView({ host, win, leaving }: { host: UiHost; win: WindowDef; leav
           <win.component />
         </div>
       ) : (
-        <div class={`cl-window${win.wide ? ' wide' : ''}`} data-pattern={win.pattern ?? patternFor(win.id)} role="dialog" aria-label={win.title}>
+        <div
+          class={`cl-window${win.wide ? ' wide' : ''}`}
+          ref={waveEdge}
+          data-pattern={win.pattern ?? windowPatternFor(win.id)}
+          role="dialog"
+          aria-label={win.title}
+        >
           <div class="cl-window-inner">
             <div class="cl-window-title">
               <span>{win.title}</span>
@@ -657,8 +665,8 @@ function Root({ host }: { host: UiHost }) {
       if (e.key !== 'Escape' || e.repeat || host.keyCapture.value) return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
-      // One owner for Esc: close the open window, or (nothing open) ask for the menu.
-      host.back()
+      // One owner for Esc: put back what is being dragged, close the open window, or (nothing open) ask for the menu.
+      if (!cancelSlotDrag()) host.back()
       e.stopImmediatePropagation()
     }
     const onNav = (e: KeyboardEvent) => {
@@ -671,7 +679,7 @@ function Root({ host }: { host: UiHost }) {
       e.stopImmediatePropagation()
     }
     const onClick = (e: PointerEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('.cl-ui button, .cl-ui .cl-slotbox')) host.onSound?.('ui:click')
+      if ((e.target as HTMLElement | null)?.closest?.('.cl-ui button:not(.cl-cell:empty), .cl-ui .cl-slotbox')) host.onSound?.('ui:click')
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('keydown', onNav, true)

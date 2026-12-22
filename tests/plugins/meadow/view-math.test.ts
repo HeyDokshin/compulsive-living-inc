@@ -40,6 +40,7 @@ describe('how much grass the quality and the zoom allow', () => {
     expect(turfBladesFor(0.3, turf)).toBe(0)
     expect(turfBladesFor(1.25, turf)).toBe(24)
     expect(turfBladesFor(2, turf)).toBe(24)
+    expect(turfBladesFor(1.25, turf, 1.5)).toBe(36)
     expect(turfBladesFor(0.775, turf)).toBe(12)
     // `full` at or below `from`: a step
     expect(turfBladesFor(0.5, { blades: 10, from: 0.5, full: 0.5 })).toBe(0)

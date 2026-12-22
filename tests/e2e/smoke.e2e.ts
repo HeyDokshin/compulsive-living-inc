@@ -50,7 +50,8 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
     const t = [...game.entities.world.with('player', 'transform')][0]!.transform
     return { x: Math.floor(t.x), z: Math.floor(t.z) }
   })
-  // the starting kit in the dock: shovel, axe, net, rod, watering can, big shovel, slingshot — 3 is the net
+  // the quick bar takes six of the starting kit: shovel, axe, net, rod, watering can, big shovel — 3 is the net,
+  // the slingshot waits in the pockets
   const held = () => page.evaluate(() => game.services.get('items:inventory').held!([...game.entities.world.with('player', 'transform')][0]))
   await page.keyboard.press('Digit3')
   expect(await held()).toBe('core:net')
@@ -100,7 +101,11 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   expect(await page.evaluate(({ x, y, z }) => game.world.voxels.getId(x, y, z), spot!)).toBe('air')
 
   // the slingshot: a balloon flying by, the key sends a pebble after it and the present is in the pockets
-  await page.keyboard.press('Digit7')
+  await page.keyboard.press('KeyI')
+  await page.getByRole('button', { name: 'Рогатка' }).click({ timeout: WAIT })
+  await page.keyboard.press('KeyI')
+  // (a key pressed as a window closes is not an action: the player's `menuGrace`)
+  await page.waitForTimeout(500)
   expect(await held()).toBe('balloons:slingshot')
   await run(page, 'balloon spawn')
   await page.evaluate(() => {

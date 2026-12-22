@@ -4,6 +4,8 @@
 # the engine of the macOS app and Safari — and the GitHub-only walks: the one file needs nothing
 # else on the disk, a year on one island, an island of the previous release still loads; and how
 # much the game file grew, as a comment on the pull request. The game is built once and handed on.
+# A pull request that touches nothing but documents (docs/, changes/, *.md at the root) builds and
+# walks nothing: the game it would make is the one main already has.
 # Pull requests into main: also the release rule (the change described in changes/<name>.md).
 # By hand only: the Medium visual captures.
 name: Test
@@ -27,6 +29,7 @@ jobs:
     # every pull request into main describes itself in changes/<name>.md (docs/02-architecture.md §13)
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -36,10 +39,37 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
 
+  changes:
+    name: What changed
+    # is there anything to build and walk: no, if a pull request touches documents alone. The jobs after
+    # `build` are skipped with it, and a skipped job does not hold a pull request back.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      game: ${{ steps.files.outputs.game }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          game=true
+          if [ -n "$PR" ]; then
+            # (mods/**/*.md go into the game file, so only the documents' own folders count)
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
+            if [ -n "$files" ] && ! grep -qvE '^(docs/|changes/|[^/]+\.md$)' <<< "$files"; then game=false; fi
+          fi
+          echo "game=$game" >> "$GITHUB_OUTPUT"
+          echo "The game is built and walked: $game" >> "$GITHUB_STEP_SUMMARY"
+
   check:
     name: Check
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -53,8 +83,10 @@ jobs:
 
   build:
     name: Build
-    if: github.event_name != 'push'
+    needs: changes
+    if: needs.changes.outputs.game == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -224,6 +256,7 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # the comment on the pull request (one, updated on every push)
     permissions:
       contents: read
@@ -263,6 +296,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

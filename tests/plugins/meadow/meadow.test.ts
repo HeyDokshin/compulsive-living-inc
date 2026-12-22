@@ -121,6 +121,13 @@ describe('meadow', () => {
     expect(other.items[Kind.Tuft]![0]).not.toBe(a.items[Kind.Tuft]![0])
   })
 
+  it('grows the grass alone thicker with the quality level, and nothing else', () => {
+    const a = growMeadow(ground(), 7, rules)
+    const lush = growMeadow(ground(), 7, { ...rules, grass: 2 })
+    expect(lush.counts[Kind.Tuft]!).toBeGreaterThan(a.counts[Kind.Tuft]! * 1.6)
+    for (const k of [Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Reed]) expect(lush.counts[k]).toBe(a.counts[k])
+  })
+
   it('keeps clear of blocked cells and reuses its arrays', () => {
     const g = ground()
     for (let z = 0; z < 5; z++) for (let x = 0; x < 5; x++) g.blocked![x + z * g.sizeX] = 1

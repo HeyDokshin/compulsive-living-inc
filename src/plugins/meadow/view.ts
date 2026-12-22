@@ -364,9 +364,9 @@ export class MeadowView {
 
   /** Blades of turf per cell. */
   turfBlades = 0
-  /** Turf for that much vegetation (the quality level's). */
-  turf(density: number): void {
-    const n = turfBladesFor(density, this.cfg.turf)
+  /** Turf for that much vegetation and that much grass over it (the quality level's). */
+  turf(density: number, grass = 1): void {
+    const n = turfBladesFor(density, this.cfg.turf, grass)
     if (n === this.turfBlades) return
     this.turfBlades = n
     this.geometries[Kind.Turf]!.dispose()

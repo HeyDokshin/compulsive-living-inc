@@ -2,8 +2,10 @@ import { finishBackground, type Finish } from '../items/finish'
 /** Small UI building blocks shared by all plugins (exported from '@sdk' as `ui`). */
 import type { ComponentChildren } from 'preact'
 import { useGlass } from './glass'
+import { waveEdge } from './waveEdge'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { uiPrefs } from './prefs'
+import { useSlotDrag, type SlotDragProps } from './slotDrag'
 
 export function Pill({ children, title }: { children: ComponentChildren; title?: string }) {
   return (
@@ -48,13 +50,16 @@ export function Button(props: {
   disabled?: boolean
   /** One of a row of tabs (the one not `secondary` is open): a gamepad's LB and RB go through them. */
   tab?: boolean
+  /** One of a row of choices of a setting (the one not `secondary` is the chosen one). */
+  option?: boolean
 }) {
   return (
     <button
       type="button"
       role={props.tab ? 'tab' : undefined}
       aria-selected={props.tab ? !props.secondary : undefined}
-      class={`cl-btn${props.secondary ? ' secondary' : ''}`}
+      aria-pressed={props.option ? !props.secondary : undefined}
+      class={`cl-btn${props.secondary ? ' secondary' : ''}${props.tab || props.option ? ' cl-pick' : ''}`}
       disabled={props.disabled}
       onClick={props.onClick}
     >
@@ -86,6 +91,8 @@ export function ItemSlot(props: {
   equipped?: boolean
   onClick?: () => void
   onContextMenu?: () => void
+  /** Its thing can be dragged onto other cells: `cell(box, index, filled)` of `ui.useSlotDrag`. */
+  drag?: SlotDragProps
 }) {
   const cls = ['cl-slotbox', props.selected && 'selected', props.equipped && 'equipped'].filter(Boolean).join(' ')
   return (
@@ -95,6 +102,7 @@ export function ItemSlot(props: {
       tabIndex={0}
       role="button"
       title={props.title}
+      {...props.drag}
       onClick={props.onClick}
       onContextMenu={(e) => {
         if (props.onContextMenu) {
@@ -105,6 +113,56 @@ export function ItemSlot(props: {
     >
       {props.icon && <AsyncIcon src={props.icon} />}
       {props.count !== undefined && props.count > 1 && <span class="cl-count">{props.count}</span>}
+    </div>
+  )
+}
+
+/**
+ * A round cell on glass (the pockets, the quick bar): a thing's picture, how many of it. `held` — the
+ * one in the hands (dark); `carried` — picked to be put elsewhere without a pointer (ringed).
+ * `onSecond`: a right click, a gamepad's X.
+ */
+export function Cell(props: {
+  finish?: Finish
+  icon?: Promise<string> | string
+  count?: number
+  title?: string
+  held?: boolean
+  carried?: boolean
+  drag?: SlotDragProps
+  onClick?: () => void
+  onSecond?: () => void
+  onDouble?: () => void
+}) {
+  return (
+    <button
+      type="button"
+      class="cl-cell"
+      style={props.finish ? { background: finishBackground(props.finish) } : undefined}
+      title={props.title}
+      aria-label={props.title}
+      aria-pressed={props.held || undefined}
+      data-carried={props.carried || undefined}
+      {...props.drag}
+      onClick={props.onClick}
+      onDblClick={props.onDouble}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        props.onSecond?.()
+      }}
+    >
+      {props.icon && <AsyncIcon src={props.icon} size={32} />}
+      {props.count !== undefined && props.count > 1 && <span class="cl-cell-count">{props.count}</span>}
+    </button>
+  )
+}
+
+/** A glass pill with a few words or a number in it (what one has, under the pockets). */
+export function GlassPill({ children, title }: { children: ComponentChildren; title?: string }) {
+  const glass = useGlass()
+  return (
+    <div class="cl-gpill cl-lg" ref={glass} title={title}>
+      {children}
     </div>
   )
 }
@@ -169,7 +227,14 @@ export function Dialogue(props: {
   }
   return (
     <div class="cl-dialogue-wrap">
-      <div class="cl-dialogue" data-typing={typing || undefined} onClick={skip} style={{ cursor: typing ? 'pointer' : 'default' }}>
+      <div
+        class="cl-dialogue"
+        ref={waveEdge}
+        data-pattern="dots"
+        data-typing={typing || undefined}
+        onClick={skip}
+        style={{ cursor: typing ? 'pointer' : 'default' }}
+      >
         <div class="cl-dialogue-speaker">{props.speaker}</div>
         {typing ? text.slice(0, shown) : text}
         {typing && <span style={{ opacity: 0.4 }}>▍</span>}
@@ -210,6 +275,8 @@ export function DockButton(props: {
   selected?: boolean
   extra?: boolean
   place?: string
+  /** A tool that can be dragged onto other cells: `cell(box, index, filled)` of `ui.useSlotDrag`. */
+  drag?: SlotDragProps
 }) {
   const kind = props.kind ?? 'small'
   // a small button is a glass drop of its own; tools sit in their own glass pill
@@ -223,6 +290,7 @@ export function DockButton(props: {
       title={props.title}
       aria-label={props.title}
       aria-pressed={props.selected}
+      {...props.drag}
       onClick={props.onClick}
     >
       {props.children}
@@ -246,5 +314,8 @@ export function Modes(props: { items: ReadonlyArray<{ id: string; label: string 
 }
 
 /** Put on an element as its `ref`: liquid glass, drawn by the renderer, under it (see engine/ui/glass). */
-export { useGlass }
+export { useGlass, waveEdge }
+/** Things dragged between cells with a mouse or a finger (see engine/ui/slotDrag). */
+export { useSlotDrag }
+export type { SlotDragOptions, SlotDragProps, SlotRef } from './slotDrag'
 export { FinishPicker } from './FinishPicker'

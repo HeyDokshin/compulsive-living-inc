@@ -213,6 +213,8 @@ export const renderConfig = z
       .object({
         foliageLight: z.number().min(0).max(2).default(0),
         density: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+        /** The grass alone, over that: how many times thicker its tufts and the blades of its turf stand. */
+        grass: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
         /** Moss at the foot of trunks, on the side the midday sun misses (0…1). */
         trunkMoss: z.number().min(0).max(1).default(0.75).meta({ label: 'moss on trunks', step: 0.05 }),
       })

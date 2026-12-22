@@ -10,7 +10,7 @@
  * The meadow follows from the world (`scatter.ts`, a hash per cell and the seed): only what was taken
  * from it (pebbles, bushes and flowers dug up; grass still growing back) and the bushes planted are saved.
  * Weeds are the weeds plugin's entities; they are drawn here, in the same grass, wind and snow.
- * How much of it is drawn is the quality level's `vegetationDensity`.
+ * How much of it is drawn is the quality level's `vegetationDensity`, and of the grass `grassDensity` times that.
  */
 import { definePlugin, type Entity, type InteractionContext } from '@sdk'
 import { Config } from './config'
@@ -48,6 +48,7 @@ export default definePlugin({
     let settle = true
     let taken: Uint8Array | undefined
     let density = -1
+    let grass = -1
 
     api.save.register<MeadowSave>({
       version: 3,
@@ -67,6 +68,7 @@ export default definePlugin({
     const rebuild = () => {
       dirty = false
       density = api.render.vegetationDensity
+      grass = api.render.grassDensity
       view.loadPacks()
       ground = readGround(api, cfg, took, planted, growing, ground)
       if (settle || !ground.edges) {
@@ -75,13 +77,14 @@ export default definePlugin({
         ground.edges = lawnEdges(ground, taken, ground.edges)
       }
       const date = api.time.now()
-      view.turf(density)
+      view.turf(density, grass)
       meadow = growMeadow(
         ground,
         api.world.seed,
         {
           ...cfg,
           density,
+          grass,
           bushEdge: cfg.bushes.edge,
           bushNear: cfg.bushes.near,
           bushField: cfg.bushes.field,
@@ -141,11 +144,11 @@ export default definePlugin({
       run: ({ dt }) => {
         if (dirty) {
           if (rebuildDelay > 0) rebuildDelay -= dt
-          if (rebuildDelay <= 0 || density !== api.render.vegetationDensity) {
+          if (rebuildDelay <= 0 || density !== api.render.vegetationDensity || grass !== api.render.grassDensity) {
             rebuildDelay = 0
             rebuild()
           }
-        } else if (density !== api.render.vegetationDensity) {
+        } else if (density !== api.render.vegetationDensity || grass !== api.render.grassDensity) {
           rebuild()
         }
         view.frame(dt)

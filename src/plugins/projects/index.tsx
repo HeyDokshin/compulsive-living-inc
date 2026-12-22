@@ -554,7 +554,7 @@ export default definePlugin({
     api.ui.window({
       id: 'projects:project',
       title: t('pr.title'),
-      pattern: 'leaves',
+      pattern: 'tools',
       component: () => (
         <ProjectWindow
           state={state}

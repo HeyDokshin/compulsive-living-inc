@@ -19,7 +19,7 @@ import type { QuestState, RewardDef } from '../../src/plugins/quests'
 import { Board } from '../../src/plugins/quests/board'
 import villagers, { type Resident } from '../../src/plugins/villagers'
 import { Talk } from '../../src/plugins/villagers/talkUi'
-import type { PluginApi } from '../../src/sdk'
+import { ui, type PluginApi } from '../../src/sdk'
 import { button, mount, walk } from '../helpers/component'
 import { type fakeControl, fakeGame, nothing, STAND } from '../helpers/fakeApi'
 
@@ -404,46 +404,42 @@ describe('toasts and hints (HEY-153)', () => {
   })
 })
 
-describe('the pockets window (HEY-153)', () => {
-  it('keeps its width whatever the thing chosen says: the text below the slots takes theirs', () => {
+describe('the pockets window', () => {
+  it('is nothing but round cells — the pockets, then the quick bar: a click holds a thing, a second click on two cells moves it', () => {
     const g = fakeGame()
-    const windows: Record<string, () => VNode<Record<string, unknown>>> = {}
+    const windows: Record<string, { bare?: boolean; component(): VNode<Record<string, unknown>> }> = {}
     Object.assign(g.api, {
       ui: new Proxy(
-        { window: (w: { id: string; component(): VNode<Record<string, unknown>> }) => void (windows[w.id] = w.component) },
+        { window: (w: { id: string; component(): VNode<Record<string, unknown>> }) => void (windows[w.id] = w) },
         {
           get: (o, k) => (k in o ? o[k as never] : nothing),
         },
       ),
     })
-    g.items({ id: 't:apple', name: 'Яблоко' })
-    g.registry('items').register({ id: 't:scroll', name: 'Свиток', stack: 1, tags: [], description: 'Очень длинное описание '.repeat(20) } as never, 'test')
+    g.items({ id: 't:apple', name: 'Яблоко' }, { id: 't:scroll', name: 'Свиток', stack: 1 })
     g.load(items as never)
-    const me = g.player(10)
-    me.inventory!.slots[0] = { id: 't:apple', count: 3 }
-    me.inventory!.slots[1] = { id: 't:scroll', count: 1 }
-    const window = windows['items:pockets']!()
+    const inv = g.services['items:inventory'] as InventoryService
+    const me = g.player(8)
+    me.inventory!.hotbar = 2
+    me.inventory!.slots[2] = { id: 't:apple', count: 3 }
+    me.inventory!.slots[0] = { id: 't:scroll', count: 1 }
+    expect(windows['items:pockets']!.bare).toBe(true) // no frame, title or close button around it
+    const window = windows['items:pockets']!.component()
     const pockets = mount(window.type as (p: object) => ComponentChildren, window.props)
-    const selected = window.props.selected as { value: number | null }
-    /** The box under the slots, and every style inside it. */
-    const below = () => {
-      const box = [...walk(pockets.render())].find((v) => (v.props.style as { minHeight?: string } | undefined)?.minHeight)!
-      return {
-        box: box.props.style as Record<string, unknown>,
-        inside: [...walk(box.props.children as ComponentChildren)].map((v) => (v.props.style ?? {}) as Record<string, unknown>),
-      }
-    }
-    for (const sel of [null, 0, 1]) {
-      selected.value = sel
-      const { box, inside } = below()
-      // as wide as the slots above, not as its text
-      expect(box).toMatchObject({ width: 0, minWidth: '100%' })
-      expect(inside.filter((s) => s.maxWidth !== undefined || s.whiteSpace === 'nowrap')).toEqual([])
-      // the buttons go on to a new line rather than push the window wider
-      const rows = inside.filter((s) => s.display === 'flex' && s.flexDirection === undefined)
-      expect(rows.length).toBe(sel === null ? 0 : 1)
-      for (const s of rows) expect(s.flexWrap).toBe('wrap')
-    }
+    const cells = () => [...walk(pockets.render())].filter((v) => v.type === ui.Cell)
+    // the pockets first (slots 2…7), the quick bar under them (slots 0, 1)
+    expect(cells().map((c) => c.props.title)).toEqual(['Яблоко', undefined, undefined, undefined, undefined, undefined, 'Свиток', undefined])
+    expect([...walk(pockets.render())].filter((v) => v.type === ui.Button || v.type === 'button')).toEqual([])
+    ;(cells()[0]!.props.onClick as () => void)()
+    expect(inv.held(me)).toBe('t:apple')
+    expect(cells()[0]!.props.held).toBe(true)
+    // without a pointer: picked with the second button, put on another cell with it
+    ;(cells()[0]!.props.onSecond as () => void)()
+    expect(cells()[0]!.props.carried).toBe(true)
+    ;(cells()[7]!.props.onSecond as () => void)()
+    expect(me.inventory!.slots.map((s) => s?.id)).toEqual(['t:scroll', 't:apple', undefined, undefined, undefined, undefined, undefined, undefined])
+    expect(inv.held(me)).toBe('t:apple') // still in the hands, now on the bar
+    expect(cells().some((c) => c.props.carried)).toBe(false)
   })
 })
 

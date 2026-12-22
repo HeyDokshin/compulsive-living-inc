@@ -10,6 +10,7 @@ import crafting from '../../src/plugins/crafting'
 import { loadProgress, migrateProgress } from '../../src/plugins/expeditions/progress'
 import festivals from '../../src/plugins/festivals'
 import house from '../../src/plugins/house'
+import items from '../../src/plugins/items'
 import landscaping from '../../src/plugins/landscaping'
 import { loadResearchState, migrateResearchState } from '../../src/plugins/museum/research'
 import nature from '../../src/plugins/nature'
@@ -54,6 +55,33 @@ describe('saves of older versions', () => {
     expect(after.residents['villagers:rue'].level).toBeTypeOf('number') // known before letters: no letter owed
     expect(after.news).toEqual([])
     expect(after.past).toEqual({})
+  })
+
+  it('items: pockets from before the quick bar keep every thing; the owner’s get a bar with the tools on it', () => {
+    const g = fakeGame()
+    const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =
+      {}
+    Object.assign(g.api, {
+      testing: false,
+      save: { hasData: true, register: () => {} },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      components: { define: (name: string, schema: never, opts?: never) => void (defs[name] = { schema, opts }) },
+    })
+    g.items({ id: 'core:axe', stack: 1, tags: ['core:tools'] }, { id: 'core:apple' }, { id: 'core:fishing_rod', stack: 1, tags: ['core:tools'] })
+    g.load(items as never)
+    const def = defs.inventory!
+    expect(def.opts?.version).toBe(2)
+    const old = { slots: [{ id: 'core:apple', count: 3 }, { id: 'core:axe', count: 1 }, null, { id: 'core:fishing_rod', count: 1 }], equipped: 3 }
+    const pockets = def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old)))) as typeof old & { hotbar?: number }
+    expect(pockets).toEqual(old) // nothing of it is touched by the step itself
+    const me = g.player(0)
+    me.inventory = pockets
+    g.events.emit('session:started', { loaded: true } as never)
+    expect(me.inventory!.hotbar).toBe(6)
+    expect(me.inventory!.slots).toHaveLength(30)
+    expect(me.inventory!.slots.slice(0, 2).map((x) => x?.id)).toEqual(['core:axe', 'core:fishing_rod'])
+    expect(me.inventory!.slots[6]).toEqual({ id: 'core:apple', count: 3 })
+    expect(me.inventory!.slots[me.inventory!.equipped!]!.id).toBe('core:fishing_rod')
   })
 
   it('shop: the day’s purchases stay, and the shop as it was is the first level', () => {

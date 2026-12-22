@@ -60,6 +60,8 @@ export interface MeadowRules {
   lilies: number
   /** Overall share (the quality level's vegetation density). */
   density: number
+  /** The grass alone, over that: how many times thicker its tufts stand (the quality level's; 1 if absent). */
+  grass?: number
   /**
    * 0…1: how much a cell's tufts gather into clumps around a spot of their own instead of spreading
    * evenly (no grid of grass), and how much larger patches of tall grass stand out.
@@ -149,7 +151,7 @@ const EDGE = 0.28
 const BRINK = 0.1
 /** …and from any side at all. */
 const INSET = 0.04
-const MAX_PER_CELL = 8
+const MAX_PER_CELL = 10
 /** Worn this much (0…1) the ground is a trail: no bush or flower stands on it. */
 const TRAIL = 0.2
 
@@ -260,9 +262,10 @@ export function growMeadow(g: MeadowGround, seed: number, r: MeadowRules, out?: 
         const inset = (INSET + BRINK) / 2
         const bank = box[0]! - x > inset || x + 1 - box[1]! > inset || box[2]! - z > inset || z + 1 - box[3]! > inset
         const edging = borderSand || bank || (bare > 0.08 && bare < 0.5) ? (r.edging ?? 0) : 0
-        const want = r.tufts * Math.min(1.3, thick + edging) * r.density * trodden
+        const want = r.tufts * Math.min(1.3, thick + edging) * r.density * (r.grass ?? 1) * trodden
         // the cell's tufts gather around a spot of their own; tall grass in larger patches
-        const clump = r.clump ?? 0
+        // (thicker grass spreads over the cell: more of it in one clump is not seen)
+        const clump = (r.clump ?? 0) / Math.max(1, r.grass ?? 1)
         const cu = hash(x, z, 80, seed)
         const cv = hash(x, z, 81, seed)
         const tall = 1 + (r.tall ?? 0) * (patch(x * r.patchScale * 0.6 + 41, z * r.patchScale * 0.6 - 13, seed) - 0.4) * 1.5

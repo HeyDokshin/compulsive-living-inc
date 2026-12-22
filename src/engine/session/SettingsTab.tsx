@@ -71,7 +71,7 @@ export function SettingsTab({ game }: { game: Game }) {
           <Row label={t('settings.quality')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               {QUALITY_IDS.map((qid) => (
-                <Button key={qid} secondary={s.quality !== qid} onClick={() => set({ quality: qid, graphics: {} })}>
+                <Button key={qid} option secondary={s.quality !== qid} onClick={() => set({ quality: qid, graphics: {} })}>
                   {t(`settings.quality.${qid}`)}
                 </Button>
               ))}
@@ -101,7 +101,7 @@ export function SettingsTab({ game }: { game: Game }) {
           <Row label={t('settings.language')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {LOCALES.map((loc) => (
-                <Button key={loc.id} secondary={s.locale !== loc.id} onClick={() => set({ locale: loc.id })}>
+                <Button key={loc.id} option secondary={s.locale !== loc.id} onClick={() => set({ locale: loc.id })}>
                   {loc.label}
                 </Button>
               ))}
@@ -110,7 +110,7 @@ export function SettingsTab({ game }: { game: Game }) {
           <Row label={t('settings.uiScale')}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {UI_SCALES.map((k) => (
-                <Button key={k} secondary={s.uiScale !== k} onClick={() => set({ uiScale: k })}>
+                <Button key={k} option secondary={s.uiScale !== k} onClick={() => set({ uiScale: k })}>
                   {Math.round(k * 100)}%
                 </Button>
               ))}
@@ -132,7 +132,7 @@ export function SettingsTab({ game }: { game: Game }) {
                 <Row label={t(o.label)}>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {o.choices.map(([v, label]) => (
-                      <Button key={label} secondary={v !== value} onClick={() => set({ options: { ...s.options, [o.id]: v } })}>
+                      <Button key={label} option secondary={v !== value} onClick={() => set({ options: { ...s.options, [o.id]: v } })}>
                         {t(label)}
                       </Button>
                     ))}
@@ -162,7 +162,7 @@ function Graphics({ game, s, set }: { game: Game; s: UserSettings; set(patch: Pa
             <span style={{ fontWeight: 700 }}>{t(o.label)}</span>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {o.choices.map((c) => (
-                <Button key={c.id} secondary={now !== c.id} onClick={() => set({ graphics: { ...s.graphics, [o.id]: c.id } })}>
+                <Button key={c.id} option secondary={now !== c.id} onClick={() => set({ graphics: { ...s.graphics, [o.id]: c.id } })}>
                   {t(c.label)}
                 </Button>
               ))}

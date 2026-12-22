@@ -454,7 +454,7 @@ function Editor({
         )}
         <div role="tablist" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
           {pages.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={page === id} class={`cl-btn${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
+            <button key={id} role="tab" aria-selected={page === id} class={`cl-btn cl-pick${page === id ? '' : ' secondary'}`} onClick={() => setPage(id)}>
               {local(label)}
             </button>
           ))}
@@ -567,7 +567,7 @@ function Editor({
                           ['basket', 'Рогожка', 'Basket weave'],
                         ] as const
                       ).map(([weave, ru, en]) => (
-                        <ui.Button key={en} secondary={current.weave !== weave} onClick={() => change({ ...current, weave })}>
+                        <ui.Button key={en} option secondary={current.weave !== weave} onClick={() => change({ ...current, weave })}>
                           {locale.value === 'en' ? en : ru}
                         </ui.Button>
                       ))}
