@@ -30,6 +30,20 @@ function withSnow() {
 }
 
 describe('snow plugin', () => {
+  it('whatever digs takes the snow off its cell, a mod’s spade too; other actions leave it', () => {
+    const g = withSnow()
+    const acts = g.registry('interactions')
+    acts.register({ id: 'spade:dig', tags: ['core:digs'] } as never, 'spade')
+    acts.register({ id: 'spade:pat' } as never, 'spade')
+    g.events.emit('interaction:performed', { id: 'spade:pat', ctx: { x: 4, z: 4 } } as never)
+    expect(g.cell(4, 4)).toBe(0)
+    g.events.emit('interaction:performed', { id: 'spade:dig', ctx: { x: 4, z: 4 } } as never)
+    expect(g.cell(4, 4)).toBe(255)
+    // trodden round the hole, not cleared
+    expect(g.cell(5, 4)).toBeGreaterThan(0)
+    expect(g.cell(5, 4)).toBeLessThan(255)
+  })
+
   it('a cleared cell stays clear through a save, and new snow buries it', () => {
     const g = withSnow()
     const ctx = { x: 10, z: 12 }

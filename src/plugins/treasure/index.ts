@@ -186,6 +186,7 @@ export default definePlugin({
 
     api.registry('interactions').register({
       id: 'treasure:dig',
+      tags: ['core:digs'],
       tool: '#core:diggers',
       entity: 'treasureSpot',
       priority: 65,

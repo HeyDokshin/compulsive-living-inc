@@ -274,6 +274,7 @@ export default definePlugin({
       ...shovel,
       tool: '#core:shovels',
       id: 'landscaping:hole',
+      tags: ['core:digs'],
       priority: 10,
       label: 'Выкопать ямку',
       when: does('hole'),
@@ -295,6 +296,7 @@ export default definePlugin({
     interactions.register({
       ...shovel,
       id: 'landscaping:lower',
+      tags: ['core:digs'],
       priority: 20,
       label: 'Срыть',
       when: does('lower'),

@@ -37,7 +37,12 @@ describe('Registry', () => {
         .sort(),
     ).toEqual(['core:apple', 'mod:mango'])
     expect(r.resolve('core:apple')).toHaveLength(1)
+    // a rule in content names one thing or a tag
+    expect(r.matches('mod:mango', '#core:fruits')).toBe(true)
+    expect(r.matches('mod:mango', 'mod:mango')).toBe(true)
+    expect(r.matches('mod:mango', 'core:apple')).toBe(false)
     r.removeOwner('mod')
+    expect(r.matches('mod:mango', '#core:fruits')).toBe(false)
     expect(r.resolve('#core:fruits').map((e) => e.id)).toEqual(['core:apple'])
   })
 

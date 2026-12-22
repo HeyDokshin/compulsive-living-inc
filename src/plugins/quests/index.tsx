@@ -261,9 +261,11 @@ export default definePlugin({
       if (kind === 'bug') stat('bugs')
     })
     const STATS: Record<string, string> = { 'garden:water': 'watered', 'nature:shake': 'shaken', 'decor:place': 'decor_placed', 'landscaping:pave': 'paved' }
+    // (a task names actions by id or by tag: `#core:digs` counts a mod's shovel too)
+    const acts = api.registry('interactions')
     api.events.on('interaction:performed', ({ id, ctx }) => {
       if (!isPlayer(ctx.actor)) return
-      bump('interact', 1, (p) => Array.isArray(p.ids) && p.ids.includes(id))
+      bump('interact', 1, (p) => Array.isArray(p.ids) && p.ids.some((ref) => acts.matches(id, String(ref))))
       if (id === 'decor:place') bump('place', 1)
       if (id === 'landscaping:pave') bump('pave', 1)
       if (STATS[id]) stat(STATS[id]!)

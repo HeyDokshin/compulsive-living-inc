@@ -744,6 +744,7 @@ export default definePlugin({
 
     interactions.register({
       id: 'nature:dig_spot',
+      tags: ['core:digs'],
       tool: '#core:diggers',
       entity: 'digSpot',
       priority: 60,

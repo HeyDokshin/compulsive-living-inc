@@ -246,7 +246,11 @@ export default definePlugin({
       'items:picked',
       ({ actor, id, count }) => isPlayer(actor) && track('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)),
     )
-    api.events.on('interaction:performed', ({ id, ctx }) => isPlayer(ctx.actor) && track('interact', 1, (p) => Array.isArray(p.ids) && p.ids.includes(id)))
+    api.events.on(
+      'interaction:performed',
+      ({ id, ctx }) =>
+        isPlayer(ctx.actor) && track('interact', 1, (p) => Array.isArray(p.ids) && p.ids.some((ref) => api.registry('interactions').matches(id, String(ref)))),
+    )
     api.events.on('crafting:crafted', () => track('craft'))
     api.events.on('economy:sold', ({ bells }) => track('sell', bells))
     api.events.on('villagers:gifted', () => track('gift'))

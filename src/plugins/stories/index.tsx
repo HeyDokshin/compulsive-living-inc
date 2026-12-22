@@ -775,7 +775,7 @@ export default definePlugin({
       if (!ctx.actor.player) return
       for (const a of order) {
         const ch = peek(a).started ? current(a) : null
-        if (ch && advance(mine(a), ch.task.ways, 'act', 1, (w) => !!w.ids?.includes(id))) touch()
+        if (ch && advance(mine(a), ch.task.ways, 'act', 1, (w) => !!w.ids?.some((ref) => api.registry('interactions').matches(id, ref)))) touch()
       }
     })
     api.events.on('villagers:talked', ({ id }) => {

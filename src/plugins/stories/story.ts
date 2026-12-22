@@ -18,7 +18,7 @@ export interface Way {
   item?: string
   /** visit: a kind of place on the island (`PLACE_KINDS`), or `spot` — their own place. */
   place?: string
-  /** act: interaction ids. */
+  /** act: interactions, by id or by tag (`#core:digs`). */
   ids?: string[]
   count: number
   /** Only for friends with this many hearts: an easier way, never the only one. */
