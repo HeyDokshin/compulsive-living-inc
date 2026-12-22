@@ -1,5 +1,5 @@
 import type { SaverDef } from '../../save/SaveService'
-import type { GameDate, Season } from '../../time/calendar'
+import { moonFull, type GameDate, type Season } from '../../time/calendar'
 import type { ApiContext } from './context'
 
 /** The island being played: its clock, its names, its saves. */
@@ -15,6 +15,8 @@ export interface SessionApi {
     readonly sunHour: number
     readonly dayIndex: number
     readonly season: Season
+    /** How full the moon is on the island's date (0 new … 1 full). */
+    readonly moon: number
     /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
     shift(ms: number): void
     /** Set the island's date (month 0–11), keeping the hour; starts that day (see `time:day`). */
@@ -73,6 +75,9 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       },
       get season() {
         return game.time.now().season
+      },
+      get moon() {
+        return moonFull(game.time.now().ms)
       },
       shift: (ms) => game.time.shift(ms),
       setDate: (y, m, d) => game.time.setDate(y, m, d),

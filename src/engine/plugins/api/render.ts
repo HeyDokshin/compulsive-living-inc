@@ -11,7 +11,7 @@ import type { Tread } from '../../render/FootGround'
 import type { PatternFn } from '../../render/textures'
 import type { WaterCharacter } from '../../render/waterCharacter'
 import type { WaterContact } from '../../render/waterField'
-import { gustAt, gustGain } from '../../render/wind'
+import { gustAt, gustGain, WIND_DIR } from '../../render/wind'
 import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
@@ -37,6 +37,8 @@ export interface GroundLayer {
   dry?: boolean
   /** Plants do not root on it (grass and flowers leave it). */
   bare?: boolean
+  /** Fallen leaves gather on it (in the seasons they lie): the more of the layer, the thicker. */
+  litter?: boolean
   /** It changes a little at a time (steps on a trail): `layerChanged` does not raise `snowVersion`. */
   gradual?: boolean
 }
@@ -194,13 +196,16 @@ export interface RenderApi {
        * first, `wetShade` — for ground under crowns and by walls, which dries last), `rain` — how hard it rains into them now (may
        * pass 1), `frost` — rime on the ground and the grass;
        * `clouds` — how dark the shadows of passing clouds are; `overcast` — how grey the sky is: it mutes the colours; `mist` — a layer of mist over the
-       * ground, thicker far away (only where `drawsMist`); `lawn` — the season's colour over grass and soil
+       * ground, thicker far away (only where `drawsMist`); `pools` — mist lying where `mistPools` says, near and far; `seaGlow` — the sea's surf glowing where it breaks (never a river's); `lawn` — the season's colour over grass and soil
        * (hex, multiplies their own; white: none). What a plugin set goes back to what it was when the plugin unloads. */
       set(c: WeatherLook): void
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
       readonly drawsMist: boolean
+      /** Where mist pools (a byte a column of the island, 0 … 255: hollows, water, woods), drawn as much as `set({ pools })`
+       * says; write into the map and call again to draw it anew. `null`: nowhere. Gone when the plugin unloads. */
+      mistPools(map: GroundMask | null): void
       /** How hard plants sway (1 = a light breeze). Back to what it was when the plugin unloads. */
       wind(strength: number): void
       /**
@@ -211,6 +216,10 @@ export interface RenderApi {
       daylight(hours: { sunrise: number; sunset: number } | null): void
       /** The gust passing over world (x, z) now: × the wind's strength (1 on average, less in a lull). What plants, water and fur sway by. */
       gust(x: number, z: number): number
+      /** Where the wind blows to (x, z; unit length): the way the gusts cross the island and the crowns lean. */
+      readonly direction: readonly [number, number]
+      /** Where the midday sun stands (x, z; unit length, towards it): the side of things that gets the most sun. */
+      readonly noon: readonly [number, number]
     }
     /** The island water's surface. */
     water: {
@@ -366,6 +375,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
               snowClear: layer.snow?.clear,
               dry: layer.dry,
               bare: layer.bare,
+              litter: layer.litter,
               gradual: layer.gradual,
             },
           )
@@ -381,12 +391,18 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         get drawsMist() {
           return game.renderer.drawsMist
         },
+        mistPools: (map) => weather.mistPools(map),
         wind: (strength) => weather.wind(strength),
         gust: (x, z) =>
           gustGain(
             gustAt(x, z, game.renderer.uniforms.style.uTime.value, game.renderer.uniforms.style.uGust.value),
             game.renderer.uniforms.style.uGust.value[3],
           ),
+        direction: WIND_DIR,
+        get noon(): readonly [number, number] {
+          const az = (game.engineConfig.light.sunAzimuth * Math.PI) / 180
+          return [Math.sin(az), Math.cos(az)]
+        },
       },
       water: {
         setCharacter: (map) => {

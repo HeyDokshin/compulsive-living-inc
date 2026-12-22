@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../../../src/engine/render/wind'
+import { BOUGH, boughLean, gustAt, gustGain, gustWave, WIND_DELAY, WIND_GLSL, WIND_DIR } from '../../../src/engine/render/wind'
 
 describe('the gusts of the wind', () => {
   const wave = gustWave(22, 5, 0.7)
@@ -43,5 +43,21 @@ describe('the gusts of the wind', () => {
   it('the wave says how deep the lulls are', () => {
     expect(gustWave(22, 5, 0.7)[3]).toBe(0.7)
     expect(Math.hypot(WIND_DIR[0], WIND_DIR[1])).toBeCloseTo(1)
+  })
+})
+
+describe('boughs in the wind', () => {
+  it('the top of a crown gives more than its lower boughs', () => {
+    expect(boughLean(0.8, 0.8, 1)).toBeGreaterThan(boughLean(0.8, 0.8, 0) * 1.5)
+  })
+  it('swing past their rest as a gust drops away, and lean on before it as it rises', () => {
+    // the gust has passed: it was strong a moment ago, now it is calm
+    expect(boughLean(0, 0.9, 0.5)).toBeLessThan(0)
+    // a gust arriving leans the bough a little further than the gust alone would
+    expect(boughLean(0.6, 0.1, 0.5)).toBeGreaterThan(boughLean(0.6, 0.6, 0.5))
+  })
+  it('is the same in the shaders', () => {
+    expect(WIND_GLSL).toContain('float boughLean(float now, float late, float tier)')
+    expect(WIND_GLSL).toContain(BOUGH.give.toFixed(3))
   })
 })

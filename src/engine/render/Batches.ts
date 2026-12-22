@@ -11,6 +11,7 @@ import {
   type Texture,
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import { leafShadow } from '../models/MeshLibrary'
 import type { ModelSpec } from '../types'
 import { castByCopy, joinCopy } from './shadowCopy'
 import { transitionMaterial } from './lodTransition'
@@ -212,6 +213,8 @@ export class ModelBatches {
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
       mesh.receiveShadow = true
       mesh.castShadow = near
+      // the shadow of a thinned crown stays thinned through the fade
+      mesh.customDepthMaterial = source.mesh.customDepthMaterial
       if (near) castByCopy(mesh)
     })
     this.transitions.set(source, batch)
@@ -278,6 +281,8 @@ export class ModelBatches {
         batch = new Instances(this.parent, geo, weathered(this.uniforms, material), (mesh) => {
           mesh.castShadow = !geo.userData.map // a flat picture's shadow would be its square
           mesh.receiveShadow = true
+          const shadow = leafShadow(material) // a thinned crown's shadow is thinned too
+          if (shadow) mesh.customDepthMaterial = shadow
           if (joined) castByCopy(mesh)
         })
         this.byKey.set(key, batch)

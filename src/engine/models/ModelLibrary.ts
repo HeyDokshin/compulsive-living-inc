@@ -19,12 +19,12 @@ import { addShutters } from './shutters'
 import { defaultPivot, parseLayers, parseVox, type VoxelModel } from './voxelModel'
 import { createLogger } from '../util/log'
 import { SkinnedLibrary } from './SkinnedLibrary'
-import { leafMaterial, MeshLibrary, type MeshModel } from './MeshLibrary'
+import { leafMaterial, leafShadow, MeshLibrary, type MeshModel } from './MeshLibrary'
 import { mergeStill, type StillPart, type StillThing } from './still'
 import { paintKey, paintMaterial } from './paintMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
-import { lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
+import { lampsFor, leafFill, leafKey, placeMatrices, resolveColors } from './modelGeometry'
 import type { CharacterLook, FaceSlot, ModelLamp, Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
 
@@ -249,6 +249,8 @@ export class ModelLibrary {
         const mesh = new Mesh(geo, material)
         mesh.castShadow = true
         mesh.receiveShadow = true
+        const shadow = leafShadow(material)
+        if (shadow) mesh.customDepthMaterial = shadow
         group.add(mesh)
       }
     })
@@ -516,7 +518,7 @@ export class ModelLibrary {
       let m = this.fabricMaterials.get(key)
       if (!m) {
         const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0, fill: leafFill(palette) })))
       }
       return m
     }
@@ -570,7 +572,10 @@ export class ModelLibrary {
   ): Mesh | null {
     const { geo } = this.geometries.of(id, model, pivot, palette, def)
     if (!geo.index!.count) return null
-    const mesh = new Mesh(geo, this.finishes.get(this.materialOf(id, def, geo, pattern, palette), finish))
+    const material = this.materialOf(id, def, geo, pattern, palette)
+    const mesh = new Mesh(geo, this.finishes.get(material, finish))
+    const shadow = leafShadow(material)
+    if (shadow) mesh.customDepthMaterial = shadow
     mesh.castShadow = !geo.userData.map && !(mesh.material as Material).transparent
     mesh.receiveShadow = true
     return mesh

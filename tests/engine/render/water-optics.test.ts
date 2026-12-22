@@ -126,4 +126,15 @@ describe('current frame water optics', () => {
     water.dispose()
     bed.dispose()
   })
+
+  it('a rare night glows in the sea foam, never in a river or a pond', () => {
+    const water = createWaterMaterial(uniforms)
+    const shader = { ...ShaderLib.standard, uniforms: {} } as Parameters<typeof water.onBeforeCompile>[0]
+    water.onBeforeCompile(shader, {} as WebGLRenderer)
+    expect(shader.uniforms.uSeaGlow).toBe(uniforms.water.uSeaGlow)
+    expect(uniforms.water.uSeaGlow.value).toBe(0)
+    // only where the foam is the sea's surf
+    expect(shader.fragmentShader).toContain('uSeaGlowColor * foam * seaSurf(waterKind)')
+    water.dispose()
+  })
 })

@@ -3,7 +3,7 @@
 // stick: shaking it may bring a stick down (chance, once a day).
 // looks: rigs it may look like (by where it stands); weight: how often it grows wild.
 // seasons: leaf colors per season (l leaves, d and h darker and lighter ones that fly off it; `tint`: how far
-// the tree's own colors lean to l, 0…1).
+// the tree's own colors lean to l, 0…1; `fill`: how full the crown is, 0…1 — evergreens stay full).
 [
   { id: 'nature:apple', name: 'Яблоня', fruitItem: 'core:apple', fruitModel: 'nature:fruit_apple',
     looks: ['nature:tree_fruit', 'nature:tree_round', 'nature:tree_broad'], sapling: 'nature:sapling_apple' },
@@ -44,19 +44,19 @@
     } },
   { id: 'nature:spruce', name: 'Ель', sapling: 'nature:sapling_spruce', looks: ['nature:tree_spruce', 'nature:tree_fir'], weight: 3,
     seasons: {
-      spring: { tint: '0' }, summer: { tint: '0' }, autumn: { tint: '0' }, winter: { tint: '0' },
+      spring: { tint: '0', fill: '1' }, summer: { tint: '0', fill: '1' }, autumn: { tint: '0', fill: '1' }, winter: { tint: '0', fill: '1' },
     } },
   { id: 'nature:pine', name: 'Сосна', sapling: 'nature:sapling_pine', looks: ['nature:tree_pine'], weight: 2,
     seasons: {
-      spring: { tint: '0' }, summer: { tint: '0' }, autumn: { tint: '0' }, winter: { tint: '0' },
+      spring: { tint: '0', fill: '1' }, summer: { tint: '0', fill: '1' }, autumn: { tint: '0', fill: '1' }, winter: { tint: '0', fill: '1' },
     } },
   { id: 'nature:cypress', name: 'Кипарис', sapling: 'nature:sapling_cypress', looks: ['nature:tree_slim'], weight: 1,
     seasons: {
-      spring: { tint: '0' }, summer: { tint: '0' }, autumn: { tint: '0' }, winter: { tint: '0' },
+      spring: { tint: '0', fill: '1' }, summer: { tint: '0', fill: '1' }, autumn: { tint: '0', fill: '1' }, winter: { tint: '0', fill: '1' },
     } },
   { id: 'nature:sakura', name: 'Сакура', sapling: 'nature:sapling_sakura', looks: ['nature:tree_sakura'], weight: 1.5,
     seasons: {
-      spring: { tint: '0' }, summer: { tint: '0' }, autumn: { l: '#dc7050', d: '#b0503c', h: '#f0986a' },
+      spring: { tint: '0', fill: '1' }, summer: { tint: '0' }, autumn: { l: '#dc7050', d: '#b0503c', h: '#f0986a' },
     } },
   { id: 'nature:willow', name: 'Ива', sapling: 'nature:sapling_willow', looks: ['nature:tree_willow'], weight: 1.5,
     seasons: {
@@ -68,7 +68,7 @@
     } },
   { id: 'nature:juniper', name: 'Можжевельник', sapling: 'nature:sapling_juniper', looks: ['nature:tree_bonsai'], weight: 0.7,
     seasons: {
-      spring: { tint: '0' }, summer: { tint: '0' }, autumn: { tint: '0' }, winter: { tint: '0' },
+      spring: { tint: '0', fill: '1' }, summer: { tint: '0', fill: '1' }, autumn: { tint: '0', fill: '1' }, winter: { tint: '0', fill: '1' },
     } },
   { id: 'nature:snag', name: 'Сухостой', looks: ['nature:tree_dead'], weight: 0.3, },
 ]

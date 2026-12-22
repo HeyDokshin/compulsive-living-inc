@@ -10,6 +10,8 @@ import {
   type Scene,
   type Material,
   type WebGLRenderer,
+  type Texture,
+  type Vector4,
 } from 'three'
 import {
   BloomEffect,
@@ -203,11 +205,12 @@ export class HdrFX {
     return this.haze !== null
   }
 
-  /** Ground mist (0…1), drifted so far (blocks); none indoors. */
-  setMist(amount: number, drift: number): void {
+  /** Ground mist (0…1), drifted so far (blocks); and mist pooling by `pools.map` (`pools.amount`, 0…1; see HazeEffect.setPools). None indoors. */
+  setMist(amount: number, drift: number, pools: { map: Texture | null; amount: number; at: Vector4 }): void {
     const look = this.cfg?.mist
     if (!this.haze || !look) return
     this.haze.setMist(amount, look, this.hazeOn)
+    this.haze.setPools(pools.map, pools.amount, pools.at, this.hazeOn)
     this.haze.setMistAir(look.mute, look.light, look.layers, look.scale, drift)
   }
 

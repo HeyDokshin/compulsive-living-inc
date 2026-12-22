@@ -29,6 +29,16 @@ export const Config = z.object({
   sway: z.number().min(0).max(0.5).default(0.06).meta({ step: 0.01 }),
   pushRadius: z.number().min(0.1).max(3).default(0.65).meta({ label: 'push radius', step: 0.05 }),
   pushStrength: z.number().min(0).max(2).default(1).meta({ label: 'push strength', step: 0.05 }),
+  /** Where walkers went the grass stays pressed and stands back up: the square kept around the focus (cells, block
+   * per cell), how many seconds the grass takes to rise (time constant), how deep a step presses (0 … 1). */
+  trace: z
+    .object({
+      cells: z.number().int().min(16).max(256).default(96).meta({ step: 8 }),
+      cell: z.number().min(0.05).max(1).default(0.25).meta({ step: 0.05 }),
+      recover: z.number().min(0.1).max(60).default(6).meta({ label: 'recover (s)', step: 0.1 }),
+      depth: z.number().min(0).max(1).default(0.7).meta({ step: 0.05 }),
+    })
+    .prefault({}),
   /** Screen pixels per block below which the grass has sunk into the ground, and above which it stands full. */
   fadeOut: z.number().min(0).max(200).default(12).meta({ label: 'fade out (px/block)', step: 1 }),
   fadeIn: z.number().min(0).max(200).default(24).meta({ label: 'fade in (px/block)', step: 1 }),

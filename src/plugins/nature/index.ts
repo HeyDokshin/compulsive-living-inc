@@ -71,13 +71,14 @@ declare module '@sdk' {
   }
 }
 
-// l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1)
+// l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1); fill: how full the crown is
+// (0…1) — leafing out in spring, thinning in autumn, bare boughs in winter (evergreens say `fill: '1'`)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6' },
-  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3' },
-  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '0.8' },
+  summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
+  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '0.78' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3' },
+  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '0.3' },
 }
 
 const Config = z.object({

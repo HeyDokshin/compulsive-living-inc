@@ -29,6 +29,15 @@ describe('layers of the ground', () => {
     expect(u.uFieldsClear.value).toEqual([0, 0, 1, 0])
   })
 
+  it('a layer can gather fallen leaves', () => {
+    const { c, u } = cover()
+    c.setLayer('a:shade', { map: map(), dry: true })
+    c.setLayer('b:drifts', { map: map(), litter: true, gradual: true })
+    expect(u.uFieldsLitter.value).toEqual([0, 1, 0, 0])
+    c.setLayer('b:drifts', null)
+    expect(u.uFieldsLitter.value).toEqual([0, 0, 0, 0])
+  })
+
   it('the snow lies by the layers, whoever brought them', () => {
     const { c } = cover()
     const open = c.snowDepth(4.5, 4.5)

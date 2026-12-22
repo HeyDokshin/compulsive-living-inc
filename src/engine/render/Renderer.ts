@@ -2,6 +2,7 @@ import { meterPasses, type FrameCost, type FrameCostReport } from './FrameCost'
 import type { SceneUniforms } from './SceneUniforms'
 import { type Material, Color, Scene, Vector3, WebGLRenderer, type DirectionalLight, type HemisphereLight, type LightProbe, type Mesh } from 'three'
 import type { EngineConfig } from '../engineConfig'
+import { MistPools } from './MistPools'
 import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -35,7 +36,7 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { ScenePicker } from './ScenePicker'
-import { stylize, type StyleOptions } from './style'
+import { placeMoss, stylize, type StyleOptions } from './style'
 import type { SurfaceEdge } from './surfaceGrid'
 import { swellAt } from '../world/land/swell'
 import type { ThingHit } from '../world/pickThing'
@@ -348,6 +349,8 @@ export class Renderer {
   /** How misty it is (0…1): a layer over the ground, drawn by the haze pass. */
   mist = 0
   private mistDrift = 0
+  /** Where mist pools and how much of it lies (`render.weather.mistPools`, `set({ pools })`). */
+  readonly mistPools = new MistPools(() => this.island.world)
   /** Does this picture have a pass for the mist (else whoever wants mist draws it)? */
   get drawsMist(): boolean {
     return this.pipeline === 'hdr' && this.hdr !== null && this.hdr.drawsMist
@@ -428,6 +431,7 @@ export class Renderer {
     this.debug.follow(this.iso.target)
 
     this.uniforms.style.uFoliageLight.value = onIsland && this.pipeline === 'hdr' ? this.cfg.render.vegetation.foliageLight : 0
+    placeMoss(this.uniforms.style, this.cfg.render.vegetation.trunkMoss, this.cfg.light.sunAzimuth)
     advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
     this.uniforms.style.uTime.value += ctx.dt
     this.uniforms.style.uCurve.value = this.cfg.style.curvature
@@ -441,7 +445,7 @@ export class Renderer {
       this.hdr.setIsland(onIsland)
       this.hdr.focus.copy(this.iso.target)
       this.mistDrift += ctx.dt * this.uniforms.style.uWind.value * this.cfg.fx.mist.drift
-      this.hdr.setMist(this.mist, this.mistDrift)
+      this.hdr.setMist(this.mist, this.mistDrift, this.mistPools)
       this.hdr.render(ctx.dt)
     } else if (this.pipeline === 'classic' && this.postfx) {
       this.postfx.render(ctx.dt)
