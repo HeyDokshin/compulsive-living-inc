@@ -86,15 +86,31 @@ export class ModelLibrary {
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
   ) {
-    this.crisp = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
-    this.material = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true }))
-    this.glowMaterial = withGlow(uniforms, stylize(uniforms, new MeshLambertMaterial({ vertexColors: true })))
+    this.crisp = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true, shared: true } }))
+    // (lent to every model: `shared`, so a plugin's object being released leaves them)
+    this.material = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { shared: true } }))
+    this.glowMaterial = withGlow(uniforms, stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { shared: true } })))
     this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.fabricMaterials)
     this.skinned = new SkinnedLibrary(uniforms, models)
     this.meshes = new MeshLibrary(uniforms, models)
   }
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
+  private built = ''
+  /**
+   * The models or rigs were registered again: forget what was built from them, unless they are what they were
+   * (plugins reloading put the same content back). Clearing for nothing would rebuild every view, and what plugins
+   * still hold of the freed pictures would go back to the graphics card with nobody left to free it.
+   * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
+   */
+  refresh(files: number): boolean {
+    const now = `${files}|${JSON.stringify(this.models.all())}|${JSON.stringify(this.rigs.all())}`
+    if (now === this.built) return false
+    this.built = now
+    this.clear()
+    return true
+  }
+
   clear(): void {
     this.geometries.clear()
     this.round.clear()

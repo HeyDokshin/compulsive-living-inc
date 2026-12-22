@@ -4,6 +4,7 @@ import type { SkinnedAnim } from '../../models/SkinnedLibrary'
 import type { StillThing } from '../../models/still'
 import { createCameraView, type CameraView } from './camera'
 import type { SurfaceRect } from '../../render/Renderer'
+import { release, shared } from '../../render/release'
 import { type StyleOptions } from '../../render/style'
 import type { SurfaceEdge } from '../../render/surfaceGrid'
 import type { PatternFn } from '../../render/textures'
@@ -45,7 +46,10 @@ export interface RenderApi {
     readonly scene: THREE.Scene
     /** Where the camera looks, and shots of the plugin's own (`camera.shot()`). */
     readonly camera: CameraView
-    /** Add an object to the scene; removed (and disposed if possible) when the plugin unloads. */
+    /**
+     * Add an object to the scene. When the plugin unloads it is removed and what it held is freed: geometries,
+     * materials and the canvas or data textures on them. No need to dispose those by hand.
+     */
     add<T extends THREE.Object3D>(object: T): T
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
     stylize<T extends THREE.Material>(material: T, opts?: StyleOptions): T
@@ -275,16 +279,15 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         })
         return mesh
       },
-      material: (id, size = 256) => game.materialTextures.get(id, size),
+      material: (id, size = 256) => shared(game.materialTextures.get(id, size)),
       add: (obj) => {
         game.renderer.scene.add(obj)
         track(() => {
           obj.removeFromParent()
+          // (the object's own way of freeing itself first, then everything in it)
           ;(obj.userData.dispose as (() => void) | undefined)?.()
-          obj.traverse((o) => {
-            const g = (o as THREE.Mesh).geometry
-            if (g && !g.userData.shared) g.dispose()
-          })
+          obj.userData.dispose = undefined
+          release(obj)
         })
         return obj
       },
@@ -302,7 +305,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
         },
         preload: (ids) => game.modelLibrary.preload(ids),
-        meshParts: (id, light) => game.modelLibrary.meshParts(id, light),
+        meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
       },
       views: {

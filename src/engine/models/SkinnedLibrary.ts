@@ -124,10 +124,13 @@ export class SkinnedLibrary {
     if (!p) {
       const epoch = this.epoch
       p = this.load(id, file).then((t) => {
-        if (t) {
-          if (epoch === this.epoch) this.loaded.push(t)
-          else disposeTemplate(t)
+        if (t && epoch !== this.epoch) {
+          // (the content was read again meanwhile: this one is nobody's to free later. Whoever still wants the
+          // character has asked again by now, and gets that one; nothing more is read for a view that is gone)
+          disposeTemplate(t)
+          return this.templates.get(key) ?? null
         }
+        if (t) this.loaded.push(t)
         return t
       })
       this.templates.set(key, p)

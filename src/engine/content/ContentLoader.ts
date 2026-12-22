@@ -25,7 +25,11 @@ export class ContentLoader {
 
   constructor(private registries: RegistryHub) {}
 
+  /** Grows each time the files are given anew: a file may have changed behind the same address. */
+  filesVersion = 0
+
   setFiles(files: Record<string, string>, assets?: Record<string, string>): void {
+    this.filesVersion++
     this.files = files
     if (assets) this.assets = assets
     this.engineLoaded = false

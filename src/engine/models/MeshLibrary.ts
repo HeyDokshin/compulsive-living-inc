@@ -99,11 +99,11 @@ export class MeshLibrary {
     return { geometry, lod, size: [size.x * k, size.y * k, size.z * k], material, map: src.map, normalMap: src.normalMap, mask, mean: [a, b, c] }
   }
 
-  private file(id: string) {
+  private file(id: string): Promise<{ scene: Object3D; materials: Map<string, Material> }> {
     let p = this.files.get(id)
     if (!p) {
       const epoch = this.epoch
-      p = (async () => {
+      p = (async (): Promise<{ scene: Object3D; materials: Map<string, Material> }> => {
         const url = this.models.get(id)?.url
         if (!url) throw new Error(`no .glb file "${id}"`)
         const data = await (await fetch(url)).arrayBuffer()
@@ -111,7 +111,12 @@ export class MeshLibrary {
         scene.updateMatrixWorld(true)
         const pack = { scene, materials: new Map<string, Material>() }
         if (epoch === this.epoch) this.loaded.push(pack)
-        else disposeGltfPack(pack)
+        else {
+          // the content was read again while this file was on its way: what it brought is nobody's to free later,
+          // so it is freed now and the file is read as the new content has it
+          disposeGltfPack(pack)
+          return this.file(id)
+        }
         return pack
       })()
       this.files.set(id, p)
@@ -205,6 +210,7 @@ export const plainMaterial = (model: Pick<MeshModel, 'map' | 'normalMap' | 'geom
     vertexColors: !!model.geometry.getAttribute('color'),
     flatShading: !model.geometry.getAttribute('normal'),
     side: DoubleSide,
+    userData: { shared: true },
   })
 
 const LEAF_FRAGMENT = `

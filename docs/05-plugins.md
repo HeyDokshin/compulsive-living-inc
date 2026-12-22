@@ -60,7 +60,7 @@ export default definePlugin({
 | сервис `emotes:show` | `show(entity, 'emotes:joy')`, `say(entity, 'Привет!')` — эмоция или реплика над головой; событие `emotes:shown`; эмоции — реестр `emotes:emotes` |
 | `biped.action = { name, t: 0 }` | анимация: `swing`, `pickup`, `wave`, `cheer`, `nod`, `sad`, `clap` |
 | `api.commands.register(...)` | команда консоли (`` ` `` / `ё`) |
-| `api.render.add(object3D)` | объект сцены three.js |
+| `api.render.add(object3D)` | объект сцены three.js; при выгрузке плагина убирается, а его геометрии, материалы и canvas-/data-текстуры освобождаются сами. Одолженное у движка (`render.material(id)`, материалы моделей) помечено `userData.shared` и остаётся; часть со своим `userData.dispose` освобождает себя сама |
 | `api.render.models.voxel(id, { scale?, palette?, shadow? })` / `api.render.models.instanced(id, places, { palette? })` | модель как объект three.js (`shadow: false` — без своей тени); много неподвижных копий одной модели одним вызовом отрисовки на часть модели (`places`: `{ x, y, z, rotY?, scale? }`), освобождать — `obj.userData.dispose()` |
 | `api.render.ground.flatten(cells)` | клетки (`x + z * sizeX`), где земля не поднимается под снегом: настилы и прочее, что нарисовано моделью; `null` — таких нет |
 | `api.render.models.still(things)` | много разных неподвижных вещей (`{ model, x, y, z, rotY?, rotX?, scale? }`) одним объектом: по отрисовке на материал; `userData.dispose()` освобождает |

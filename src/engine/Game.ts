@@ -474,8 +474,7 @@ export class Game {
     this.modelsScheduled = true
     setTimeout(() => {
       this.modelsScheduled = false
-      this.modelLibrary.clear()
-      this.icons.clear()
+      if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
       this.renderer.entityRenderer.rebuildAll()
     })
   }

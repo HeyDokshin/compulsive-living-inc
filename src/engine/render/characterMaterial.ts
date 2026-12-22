@@ -267,7 +267,7 @@ const FABRIC_BUMP = `#include <normal_fragment_maps>
 
 /** The body of a round character; with `face`, the face picture is painted on it; with `fabric`, the weave of its clothes. */
 export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUniforms, fabric?: FabricSlots, pattern?: PatternUniforms): MeshLambertMaterial {
-  const mat = new MeshLambertMaterial({ vertexColors: true })
+  const mat = new MeshLambertMaterial({ vertexColors: true, userData: { shared: true } })
   const local = !!face || !!fabric || !!pattern
   const mapped = !!fabric || !!pattern
   mat.onBeforeCompile = (shader) => {
@@ -356,6 +356,7 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
   // writes the stencil like the body does: fur covering the body must not count as "the body is
   // hidden", or see-through silhouettes would shine between the strands
   const mat = new MeshLambertMaterial({
+    userData: { shared: true },
     vertexColors: true,
     stencilWrite: true,
     stencilRef: 1,

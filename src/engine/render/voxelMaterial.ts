@@ -17,6 +17,7 @@ uniform float uDetailPrevRes;
  */
 export function createVoxelMaterial(uniforms: SceneUniforms, atlas: Texture, opts: { transparent?: boolean; opacity?: number } = {}): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({
+    userData: { shared: true },
     map: atlas,
     vertexColors: true,
     transparent: !!opts.transparent,

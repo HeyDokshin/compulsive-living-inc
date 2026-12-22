@@ -41,7 +41,7 @@ export function disposeTemplate(t: Template): void {
 /** The file's PBR material as the game's own soft Lambert (the same light, form shade and grading as everything else). */
 export function plain(uniforms: SceneUniforms, src: MeshStandardMaterial): Material {
   if (src.map) src.map.colorSpace = SRGBColorSpace
-  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color })
+  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color, userData: { shared: true } })
   src.dispose()
   return stylize(uniforms, withFormShade(uniforms, m))
 }
