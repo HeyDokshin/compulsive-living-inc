@@ -68,7 +68,7 @@ export default definePlugin({
     const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'calm',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if (dt <= 0) return
         let x = NaN

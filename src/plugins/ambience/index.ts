@@ -72,7 +72,7 @@ export default definePlugin({
     const nature = new Nature(api, cfg, api.createRegistry<CallDef>('ambience:calls', CallSchema))
     api.systems.add({
       id: 'soundscape',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if (!api.audio.ready) return
         music.update()

@@ -278,7 +278,7 @@ export default definePlugin({
     api.systems.add({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
-      phase: 'render',
+      phase: 'frame',
       run: () => {
         const pl = players.first
         if (!pl) return

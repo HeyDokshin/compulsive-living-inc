@@ -223,7 +223,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
   let leaving: { t: number; ride: Ride; level: number } | null = null
   api.systems.add({
     id: 'boat',
-    phase: 'render',
+    phase: 'frame',
     run: ({ dt, alpha }) => {
       if (!boat.visible) return
       d.boat.roll(dt)

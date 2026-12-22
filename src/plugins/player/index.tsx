@@ -517,7 +517,7 @@ export default definePlugin({
     api.systems.add({
       id: 'cursor',
       phase: 'render',
-      priority: 800,
+      after: ['characters:biped', 'fishing:fishing'],
       run: ({ dt }) => {
         const walking = st.walk?.target
         // the mouse moved since the last key: it is what one plays with now, no frame on the blocks

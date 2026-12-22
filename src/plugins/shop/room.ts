@@ -287,6 +287,7 @@ export function setupShopRoom(
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
+    before: ['scenes:gesture'],
     run: ({ dt }) => {
       if (!inside()) return
       clearLeaving()

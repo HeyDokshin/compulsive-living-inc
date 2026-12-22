@@ -206,7 +206,7 @@ export default definePlugin({
     // made there — perhaps behind the title screen, where no window opens) is making their character.
     api.systems.add({
       id: 'studioDoor',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if (!studio.inside || leaving || api.ui.modalOpen.value || api.interiors.changing) return void (idle = 0)
         if ((idle += dt) < cfg.openAfter) return
@@ -277,8 +277,7 @@ export default definePlugin({
     }
     api.systems.add({
       id: 'closeup',
-      phase: 'render',
-      priority: 95,
+      phase: 'frame',
       run: ({ dt }) => {
         if (!open.value) return
         const p = player(api)

@@ -48,7 +48,6 @@ export function setupPractice(api: PluginApi, cfg: OnboardingConfig, { player, i
   api.systems.add({
     id: 'practice-marker',
     phase: 'render',
-    priority: 1,
     run: ({ dt }) => {
       const cell = practice.value
       if (!cell) return

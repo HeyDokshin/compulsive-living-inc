@@ -328,7 +328,7 @@ export default definePlugin({
     let look = 0
     api.systems.add({
       id: 'leave',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((look -= dt) > 0) return
         look = 0.5

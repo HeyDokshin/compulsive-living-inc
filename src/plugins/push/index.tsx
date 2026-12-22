@@ -232,7 +232,7 @@ export default definePlugin({
     })
     api.systems.add({
       id: 'hint',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((lookIn -= dt) > 0) return
         lookIn = cfg.hintEvery

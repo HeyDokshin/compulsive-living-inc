@@ -168,7 +168,7 @@ export function setupPhotoMode(api: PluginApi): { open: () => void; active: { va
   const zoomOut = api.input.action('photoFurther', ['Pad13'])
   api.systems.add({
     id: 'photo_pad',
-    phase: 'render',
+    phase: 'frame',
     run: ({ dt }) => {
       if (!active.value) return
       const { stick, look } = api.input

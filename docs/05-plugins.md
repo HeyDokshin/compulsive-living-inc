@@ -43,7 +43,7 @@ export default definePlugin({
 | `api.entities.set(e, 'blocker', value)` / `unset(e, 'blocker')` | дать сущности компонент (проверяется схемой, заменяет прежний) или забрать его |
 | `api.services.get('items:inventory')` / `find('weather:forecast')` | сервис жёсткой зависимости (есть всегда) / необязательной (`undefined`, если плагина нет) |
 | `api.components.define(name, schema, { version, migrations })` | объявить компонент (валидация, сохранения, инспектор); при смене формы — новая версия и шаг миграции, как у `save.register` |
-| `api.systems.add({ id, phase, priority, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), `render` (каждый кадр) |
+| `api.systems.add({ id, phase, after, before, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), затем каждый кадр `frame` (что происходит) и `render` (как выглядит). Порядок внутри фазы — по именам: `after: ['characters:biped']`, `before: ['scenes:gesture']`; без них — как добавлены |
 | `api.events.on/emit` | «что-то случилось» |
 | `api.hooks.tap(name, fn, { priority })` | «что-то вот-вот случится» — изменить значение или отменить |
 | `api.config.define(schema)` | живые настройки, файл `config/<id>.json5`, панель F2 |

@@ -153,7 +153,7 @@ export default definePlugin({
     api.systems.add({
       id: 'bubbles',
       phase: 'render',
-      priority: 700,
+      after: ['characters:biped', 'scenes:gesture', 'fishing:fishing'], // over heads where they are now
       run: ({ dt }) => {
         if (!shown.size) return
         // the same size on screen at any zoom

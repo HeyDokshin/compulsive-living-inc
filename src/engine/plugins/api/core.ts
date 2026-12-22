@@ -1,4 +1,4 @@
-import type { SystemDef } from '../../loop/Scheduler'
+import type { PluginSystemDef } from '../../loop/Scheduler'
 import type { CommandDef, Components, Entity, GameEvents, GameHooks, Services } from '../../types'
 import type { Dispose } from '../../util/disposables'
 import type { PlainObject } from '../../util/objects'
@@ -25,8 +25,11 @@ export interface CoreApi {
   }
 
   systems: {
-    /** `id` is prefixed with the plugin namespace if it has none. */
-    add(def: SystemDef): Dispose
+    /**
+     * `id` is prefixed with the plugin namespace if it has none, and so are the ids in `after` and `before`.
+     * Order among systems of one phase is said by name: `after: ['characters:biped']`.
+     */
+    add(def: PluginSystemDef): Dispose
   }
 
   components: {
@@ -96,7 +99,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       run: (n, v, c) => game.hooks.run(n, v, c),
     },
     systems: {
-      add: (s) => track(game.scheduler.add({ ...s, id: ns(s.id) }, owner)),
+      add: (s) => track(game.scheduler.add({ ...s, id: ns(s.id), after: s.after?.map(ns), before: s.before?.map(ns) }, owner)),
     },
     components: {
       // (the game's own components keep their short names; a mod's are its own by name, so two mods never meet in one)

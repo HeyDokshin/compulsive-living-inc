@@ -257,7 +257,7 @@ export default definePlugin({
     api.systems.add({
       id: 'faces',
       phase: 'render',
-      priority: 600,
+      after: ['characters:biped'],
       run: ({ dt }) => {
         time += dt
         frameDt = dt

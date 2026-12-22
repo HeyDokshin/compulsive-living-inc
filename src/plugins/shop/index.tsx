@@ -313,6 +313,7 @@ export default definePlugin({
       id: 'keeper',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
+      before: ['scenes:gesture'], // her gestures go over where she is put
       run: ({ dt }) => {
         const stall = stallQuery.first
         if (!stall) return

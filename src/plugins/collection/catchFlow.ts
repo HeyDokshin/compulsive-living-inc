@@ -83,7 +83,7 @@ export function catchFlow(api: PluginApi, lookup: (id: string) => SpeciesDef | u
   // If the loading veil or another window temporarily owns input, resume when it clears.
   api.systems.add({
     id: 'pendingCatch',
-    phase: 'render',
+    phase: 'frame',
     run: () => {
       if (current.peek() && !api.ui.openId.peek()) api.ui.open(windowId)
     },

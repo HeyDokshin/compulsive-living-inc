@@ -511,7 +511,7 @@ export default definePlugin({
     api.systems.add({
       id: 'heldModel',
       phase: 'render',
-      priority: 600,
+      after: ['characters:biped'], // in the hand as it is posed now
       run: ({ dt }) => {
         for (const e of heldViews) {
           const id = heldItem(e.inventory)

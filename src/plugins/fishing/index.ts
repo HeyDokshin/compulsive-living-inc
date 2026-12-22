@@ -692,7 +692,7 @@ export default definePlugin({
       id: 'fishing',
       outdoors: true, // the island waits while you're in a room
       phase: 'render',
-      priority: 610, // after the held model and before drawing
+      after: ['items:heldModel'], // the rod is in the hand by now
       run: ({ dt }) => {
         frameId++
         time += dt

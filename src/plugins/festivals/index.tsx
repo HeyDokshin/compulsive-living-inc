@@ -427,7 +427,7 @@ export default definePlugin({
     let playingScene = false
     api.systems.add({
       id: 'story',
-      phase: 'render',
+      phase: 'frame',
       run: () => {
         if (playingScene) return
         for (let i = 0; i < defs.length; i++) {

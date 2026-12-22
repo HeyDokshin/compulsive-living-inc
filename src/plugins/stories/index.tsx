@@ -788,7 +788,7 @@ export default definePlugin({
     let shine = 0
     api.systems.add({
       id: 'visits',
-      phase: 'render',
+      phase: 'frame',
       outdoors: true,
       run: ({ dt }) => {
         if ((wait -= dt) > 0) return

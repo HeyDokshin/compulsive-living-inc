@@ -168,7 +168,6 @@ export default definePlugin({
     api.systems.add({
       id: 'biped',
       phase: 'render',
-      priority: 500,
       run: ({ dt }) => {
         time += dt
         for (const e of bipeds) {

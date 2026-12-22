@@ -447,7 +447,7 @@ export default definePlugin({
     let playing = false
     api.systems.add({
       id: 'story',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         const sc = scenes()
         const busy = !api.control.free

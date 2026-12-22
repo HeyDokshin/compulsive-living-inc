@@ -24,7 +24,7 @@ Each layer may use only the ones below it. The engine knows nothing about fish. 
 
 **Entities** are plain objects made of components such as `transform`, `model` and `blocker`. Components must be serializable, because the engine saves them.
 
-**Systems** run every tick or frame, in this order: `input` → `preUpdate` → `update` → `postUpdate`, then `render`. The simulation ticks 20 times a second; `render` runs every frame.
+**Systems** run every tick or frame, in this order: `input` → `preUpdate` → `update` → `postUpdate`, then `frame` and `render`. The simulation ticks 20 times a second; `frame` and `render` run once every drawn frame. `frame` is for what happens at the rate of the screen (who steps where, what is due, what sounds); `render` is for how it looks (poses, pictures, what is drawn over them) and sees everything `frame` did. Within a phase systems run in the order they were added; one that needs a place names its neighbours: `after: ['characters:biped']`, `before: ['scenes:gesture']`.
 
 **Events** say that something happened (`time:day`, `interaction:performed`). **Hooks** let plugins change or cancel something about to happen (`movement:speed`, `world:beforeSetBlock`).
 

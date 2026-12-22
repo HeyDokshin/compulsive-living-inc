@@ -200,8 +200,7 @@ export default definePlugin({
     const walkers = new Map<Target, { x: number; z: number; speed: number }>()
     api.systems.add({
       id: 'scene',
-      phase: 'render',
-      priority: 90,
+      phase: 'frame',
       run: ({ dt }) => {
         for (const [t, w] of walkers) {
           const p = posOf(t)
@@ -244,7 +243,7 @@ export default definePlugin({
     api.systems.add({
       id: 'gesture',
       phase: 'render',
-      priority: 600, // after whoever else moves them
+      after: ['characters:biped'], // over whoever else moves them (they say `before: ['scenes:gesture']`)
       run: ({ dt }) => {
         for (const [o, g] of gestures) {
           // what the last frame added is taken off first

@@ -343,7 +343,7 @@ export default definePlugin({
     api.systems.add({
       id: 'glints',
       outdoors: true, // the island waits while you're in a room
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((glintIn -= dt) > 0) return
         glintIn = 0.7

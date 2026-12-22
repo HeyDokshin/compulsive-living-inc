@@ -277,8 +277,7 @@ export default definePlugin({
     let stood = false
     api.systems.add({
       id: 'shot',
-      phase: 'render',
-      priority: 100,
+      phase: 'frame',
       run: ({ dt }) => {
         const t = who
         const p = player()

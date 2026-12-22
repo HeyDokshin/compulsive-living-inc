@@ -118,7 +118,7 @@ export default definePlugin({
     })
     api.systems.add({
       id: 'open',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if (openIn < 0) return
         // wait for other windows (menus, prompts) to close, and for scenes to end

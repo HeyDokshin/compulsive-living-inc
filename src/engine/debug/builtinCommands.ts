@@ -192,7 +192,7 @@ export function builtinCommands(game: Game): Cmd[] {
       run: () =>
         game.scheduler
           .list()
-          .map((s) => `${s.phase.padEnd(10)} ${String(s.priority ?? 0).padStart(6)}  ${s.id}${s.enabled ? '' : '  (DISABLED)'}`)
+          .map((s) => `${s.phase.padEnd(10)}  ${s.id}${s.enabled ? '' : '  (DISABLED)'}`)
           .join('\n'),
     },
     {

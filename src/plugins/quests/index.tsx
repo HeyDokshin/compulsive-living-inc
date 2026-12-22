@@ -439,7 +439,7 @@ export default definePlugin({
     api.systems.add({
       id: 'fountain',
       outdoors: true, // the island waits while you're in a room
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((sparkle -= dt) > 0) return
         sparkle = 0.5

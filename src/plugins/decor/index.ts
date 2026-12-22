@@ -920,7 +920,7 @@ function setupSounds(api: PluginApi, piece: (id: string) => PieceDef | undefined
   const at = { x: 0, z: 0 }
   api.systems.add({
     id: 'decorSounds',
-    phase: 'render',
+    phase: 'frame',
     run: ({ dt }) => {
       if (!api.audio.ready || api.interiors.changing) return
       for (const e of due.keys()) if (!api.entities.has(e)) due.delete(e)

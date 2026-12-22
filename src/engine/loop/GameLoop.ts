@@ -65,6 +65,7 @@ export class GameLoop {
     r.tick = this.tick
     r.alpha = this.accumulator / this.dt
     r.time = this.time
+    this.scheduler.run('frame', r)
     this.scheduler.run('render', r)
     return ran
   }
