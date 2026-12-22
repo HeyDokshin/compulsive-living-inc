@@ -132,7 +132,8 @@ export function setupShopRoom(
   const clearLeaving = () => {
     for (const obj of leaving) {
       obj.removeFromParent()
-      ;(obj.userData.dispose as () => void)()
+      // (what the engine already freed with the plugin has no way of its own left)
+      ;(obj.userData.dispose as (() => void) | undefined)?.()
     }
     leaving.length = 0
   }
