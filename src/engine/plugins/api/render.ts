@@ -116,6 +116,9 @@ export interface RenderApi {
           face?: Record<string, string | number | boolean>
         },
       ): THREE.Object3D
+      /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands, before it is
+       * turned; none for other models, and none until the model has loaded. The same array every call. */
+      chimneys(id: string): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }>
       /** Size (voxels), origin and scale of a voxel model — to hold, lay down or attach it precisely. */
       info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
       /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
@@ -327,6 +330,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
           return { size: m.model.size, pivot: m.def.pivot ?? [sx / 2, 0, sz / 2], scale: m.def.scale }
         },
         preload: (ids) => game.modelLibrary.preload(ids),
+        chimneys: (id) => game.modelLibrary.chimneysOf(id),
         meshParts: (id, light) => game.modelLibrary.meshParts(id, light).then((parts) => (parts?.map && shared(parts.map), parts)),
         eachFace: (fn) => game.modelLibrary.eachFace(fn),
       },

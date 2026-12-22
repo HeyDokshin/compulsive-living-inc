@@ -9,7 +9,7 @@ import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 
-function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean }) {
+function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean }, opts: { walker?: boolean; house?: boolean } = {}) {
   const g = fakeGame()
   const systems: System[] = []
   const added: THREE.Points[] = []
@@ -25,6 +25,7 @@ function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean 
         camera: { target: new THREE.Vector3(10, 5, 10) },
         pixelsPerBlock: 20,
         weather: { direction: [1, 0] },
+        models: { chimneys: (id: string) => (id === 'house:house_1' ? [{ x: 0.5, y: 3.8, z: -1 }] : []) },
       },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },
     ),
@@ -35,7 +36,8 @@ function withPuffs(weather: { temp: number | null; wet?: number; rain?: boolean 
     temperature: () => weather.temp,
     ground: () => ({ wet: weather.wet ?? 0, frost: 0 }),
   }
-  g.spawn({ biped: {}, transform: { x: 10.5, y: 4, z: 10.5, rotY: 0 } })
+  if (opts.walker !== false) g.spawn({ biped: {}, transform: { x: 10.5, y: 4, z: 10.5, rotY: 0 } })
+  if (opts.house) g.spawn({ model: { shape: 'voxel', ref: 'house:house_1' }, transform: { x: 14, y: 4, z: 12, rotY: 0 } })
   g.load(puffs)
   const points = added[0]!
   /** The most puffs drawn at once over `seconds` more of the game. */
@@ -63,6 +65,15 @@ describe('puffs plugin', () => {
     const rain = withPuffs({ temp: 18, wet: 0.9, rain: true })
     rain.time.hour = 12
     expect(rain.after(2)).toBe(0)
+  })
+
+  it('a house’s chimney smokes in the cold, not on a warm afternoon', () => {
+    const cold = withPuffs({ temp: -6 }, { walker: false, house: true })
+    cold.time.hour = 14
+    expect(cold.after(4)).toBeGreaterThan(3)
+    const warm = withPuffs({ temp: 24 }, { walker: false, house: true })
+    warm.time.hour = 14
+    expect(warm.after(4)).toBe(0)
   })
 
   it('in a room there are none, and none are made', () => {

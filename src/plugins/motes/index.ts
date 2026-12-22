@@ -1,7 +1,7 @@
 /**
  * Motes in the air: pollen and dust drifting in the light, glinting — thickest in the low sun of
  * morning and evening, a few at midday, none at night (the fireflies are the night plugin's) or in
- * rain and snow. They live in a box around where the camera looks and wrap around it, so a few
+ * rain and snow. And in summer, all day, seeds on their fluff floating by: bigger, slower, white. They live in a box around where the camera looks and wrap around it, so a few
  * hundred points fill the view wherever one goes.
  *
  * After Drei's `Sparkles` (pmndrs), redone for this game: sized for the island's camera (in
@@ -33,8 +33,45 @@ const Config = z.object({
     .default({ spring: 1.3, summer: 1, autumn: 0.75, winter: 0.3 }),
   dayColor: color().default('#fff3cf'),
   goldenColor: color().default('#ffc777'),
+  /** Seeds on their fluff: how many at full, their box (blocks across and up), size, drift, how they rise and fall,
+   * how much they shimmer (0…1), how bright; from and to which hour (they fade an hour either side); by season. */
+  seeds: z
+    .object({
+      count: z.number().int().min(0).max(1000).default(180).meta({ step: 10 }),
+      across: z.number().min(8).max(120).default(48).meta({ step: 1 }),
+      up: z.number().min(1).max(20).default(6).meta({ step: 0.5 }),
+      size: z.number().min(0.02).max(0.8).default(0.3).meta({ step: 0.01 }),
+      speed: z.number().min(0).max(3).default(0.6).meta({ step: 0.05 }),
+      wobble: z.number().min(0).max(2).default(0.55).meta({ step: 0.05 }),
+      twinkle: z.number().min(0).max(1).default(0.1).meta({ step: 0.05 }),
+      glow: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+      from: z.number().min(0).max(24).default(8.5).meta({ label: 'from (h)', step: 0.25 }),
+      to: z.number().min(0).max(24).default(19).meta({ label: 'to (h)', step: 0.25 }),
+      seasons: z
+        .object({ spring: z.number().min(0).max(2), summer: z.number().min(0).max(2), autumn: z.number().min(0).max(2), winter: z.number().min(0).max(2) })
+        .default({ spring: 0.25, summer: 1, autumn: 0.15, winter: 0 }),
+      color: color().default('#fbf8f0'),
+    })
+    .prefault({}),
 })
 type Config = z.infer<typeof Config>
+
+/** How much the motes glint (0…1; seeds have theirs in the config). */
+const MOTE_TWINKLE = 0.45
+
+/** One kind of mote: how they look and move, and how many show at an hour of a season (before the weather). */
+interface Layer {
+  readonly key: string
+  /** Glints add light; seeds are things. */
+  readonly additive: boolean
+  count(): number
+  look(): { across: number; up: number; size: number; speed: number; wobble: number; twinkle: number }
+  amount(hour: number, season: 'spring' | 'summer' | 'autumn' | 'winter'): number
+  /** Their colour at an hour, into `out`. */
+  color(hour: number, out: InstanceType<PluginApi['render']['three']['Color']>): void
+  /** Read the colours from the config again (once, not every frame). */
+  refresh(): void
+}
 
 const DECLS = `
 attribute vec4 aMote;
@@ -43,6 +80,7 @@ uniform vec3 uBox;
 uniform vec2 uDrift;
 uniform float uSpeed;
 uniform float uWobble;
+uniform float uTwinkle;
 uniform float uClock;
 uniform float uAmount;
 varying float vMoteA;
@@ -66,7 +104,7 @@ const BEGIN = `
   // fade at the box's sides (they wrap there), twinkle, and only the share the hour wants
   vec2 e = abs(local.xz) * 2.0;
   float edge = 1.0 - smoothstep(0.7, 1.0, max(e.x, e.y));
-  float tw = 0.55 + 0.45 * sin(uClock * (1.5 + 3.0 * aMote.z) + ph);
+  float tw = 1.0 - uTwinkle + uTwinkle * sin(uClock * (1.5 + 3.0 * aMote.z) + ph);
   vMoteA = edge * tw * tw * step(aMote.w, uAmount);
 }
 `
@@ -79,15 +117,63 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const view = new Motes(api, cfg)
+    const T = api.render.three
+    const dayColor = new T.Color()
+    const goldenColor = new T.Color()
+    const seedColor = new T.Color()
+    /** (one object, refilled: read every frame) */
+    const moteLook = { across: 0, up: 0, size: 0, speed: 0, wobble: 0, twinkle: MOTE_TWINKLE }
+    const golden = (h: number) => Math.max(bump(h, cfg.morning, cfg.golden), bump(h, cfg.evening, cfg.golden))
+    const motes: Layer = {
+      key: 'motes',
+      additive: true,
+      count: () => cfg.count,
+      look: () => {
+        moteLook.across = cfg.across
+        moteLook.up = cfg.up
+        moteLook.size = cfg.size
+        moteLook.speed = cfg.speed
+        moteLook.wobble = cfg.wobble
+        return moteLook
+      },
+      amount: (h, season) => {
+        const daylight = h > cfg.morning && h < cfg.evening ? cfg.day : 0
+        return Math.max(golden(h), daylight) * cfg.seasons[season]
+      },
+      color: (h, out) => void out.copy(dayColor).lerp(goldenColor, golden(h)).multiplyScalar(cfg.glow),
+      refresh: () => {
+        dayColor.set(cfg.dayColor)
+        goldenColor.set(cfg.goldenColor)
+      },
+    }
+    const seeds: Layer = {
+      key: 'motes:seeds',
+      additive: false,
+      count: () => cfg.seeds.count,
+      look: () => cfg.seeds,
+      // all day, fading in and out an hour either side of `from` and `to`
+      amount: (h, season) => {
+        const s = cfg.seeds
+        return Math.min(1, Math.max(0, h - s.from + 1), Math.max(0, s.to + 1 - h)) * s.seasons[season]
+      },
+      color: (_h, out) => void out.copy(seedColor).multiplyScalar(cfg.seeds.glow),
+      refresh: () => void seedColor.set(cfg.seeds.color),
+    }
+    const views = [new Motes(api, motes), new Motes(api, seeds)]
     api.systems.add({
       id: 'drift',
       outdoors: true,
       phase: 'render',
-      run: (ctx) => view.frame(ctx.dt),
+      run: (ctx) => {
+        for (const v of views) v.frame(ctx.dt)
+      },
     })
-    api.config.onChange(() => view.build())
-    api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
+    api.config.onChange(() => {
+      for (const v of views) v.build()
+    })
+    api.events.on('interior:changed', ({ id }) => {
+      for (const v of views) v.setVisible(!id)
+    })
   },
 })
 
@@ -101,14 +187,12 @@ class Motes {
   private T: PluginApi['render']['three']
   private points: InstanceType<PluginApi['render']['three']['Points']> | null = null
   private readonly uniforms
-  private dayColor
-  private goldenColor
   private clock = 0
   private visible = true
 
   constructor(
     private api: PluginApi,
-    private cfg: Config,
+    private layer: Layer,
   ) {
     this.T = api.render.three
     const T = this.T
@@ -118,11 +202,10 @@ class Motes {
       uDrift: { value: new T.Vector2(1, 0.3) },
       uSpeed: { value: 0.25 },
       uWobble: { value: 0.35 },
+      uTwinkle: { value: 0.45 },
       uClock: { value: 0 },
       uAmount: { value: 0 },
     }
-    this.dayColor = new T.Color()
-    this.goldenColor = new T.Color()
     this.build()
   }
 
@@ -134,7 +217,8 @@ class Motes {
       ;(this.points.material as InstanceType<typeof T.Material>).dispose()
       this.points = null
     }
-    const n = this.cfg.count
+    this.layer.refresh()
+    const n = this.layer.count()
     if (!n) return
     const pos = new Float32Array(n * 3)
     const mote = new Float32Array(n * 4)
@@ -151,7 +235,8 @@ class Motes {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.BufferAttribute(pos, 3))
     geo.setAttribute('aMote', new T.BufferAttribute(mote, 4))
-    const mat = new T.PointsMaterial({ color: 0xffffff, size: 4, sizeAttenuation: false, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+    const blending = this.layer.additive ? T.AdditiveBlending : T.NormalBlending
+    const mat = new T.PointsMaterial({ color: 0xffffff, size: 4, sizeAttenuation: false, transparent: true, depthWrite: false, blending })
     const u = this.uniforms
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, u)
@@ -163,14 +248,13 @@ class Motes {
           diffuseColor.a *= vMoteA * pow(max(0.0, 1.0 - d), 1.8);`,
       )
     }
-    mat.customProgramCacheKey = () => 'motes'
+    const key = this.layer.key
+    mat.customProgramCacheKey = () => key
     const pts = new T.Points(geo, this.api.render.stylize(mat))
     pts.frustumCulled = false
     pts.renderOrder = 10
     pts.visible = this.visible
     this.points = this.api.render.add(pts)
-    this.dayColor.set(this.cfg.dayColor)
-    this.goldenColor.set(this.cfg.goldenColor)
   }
 
   setVisible(v: boolean): void {
@@ -181,7 +265,7 @@ class Motes {
   frame(dt: number): void {
     const p = this.points
     if (!p) return
-    const c = this.cfg
+    const c = this.layer.look()
     const u = this.uniforms
     this.clock += dt
     u.uClock.value = this.clock
@@ -189,20 +273,21 @@ class Motes {
     u.uBox.value.set(c.across, c.up, c.across)
     u.uSpeed.value = c.speed
     u.uWobble.value = c.wobble
+    u.uTwinkle.value = c.twinkle
     // how many, by the hour and the weather
     const h = this.api.time.sunHour
-    const golden = Math.max(bump(h, c.morning, c.golden), bump(h, c.evening, c.golden))
-    const daylight = h > c.morning && h < c.evening ? c.day : 0
-    let amount = Math.max(golden, daylight) * c.seasons[this.api.time.season]
+    let amount = this.layer.amount(h, this.api.time.season)
     const forecast = this.api.services.find('weather:forecast') ?? null
     const w = forecast?.current()
     if (w) amount *= w.precipitation === 'none' ? Math.min(1, w.light.sun) : 0
     const wind = forecast ? forecast.wind() : 0.3
     u.uDrift.value.set(0.6 + wind * 2, 0.25 + wind * 0.6)
     u.uAmount.value = amount * Math.min(1, this.api.render.vegetationDensity)
+    // none to show (seeds in winter, motes at night): not drawn at all
+    p.visible = this.visible && u.uAmount.value > 0
     // in blocks on screen, whatever the zoom
     const m = p.material as InstanceType<typeof this.T.PointsMaterial>
     m.size = Math.max(1.5, c.size * this.api.render.pixelsPerBlock)
-    m.color.copy(this.dayColor).lerp(this.goldenColor, golden).multiplyScalar(c.glow)
+    this.layer.color(h, m.color)
   }
 }

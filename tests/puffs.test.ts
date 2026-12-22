@@ -54,3 +54,26 @@ describe('the scatter of puffs', () => {
     expect(sum / 4000).toBeCloseTo(0.5, 1)
   })
 })
+
+describe('the kinds of puffs', () => {
+  it('keep what they are when others in the pool are gone', () => {
+    const p = new PuffPool(4)
+    p.spawn(0, 0, 0, 0, 0, 0, 0.5, 0.2, 0)
+    p.spawn(1, 0, 0, 0, 0, 0, 5, 0.2, 2)
+    p.step(1, 0, 0, 1, 0)
+    expect(p.alive).toBe(1)
+    expect(p.x[0]).toBe(1)
+    expect(p.kind[0]).toBe(2)
+  })
+})
+
+describe('rising puffs', () => {
+  it('keep rising however the air slows them, while plain ones settle', () => {
+    const p = new PuffPool(4)
+    p.spawn(0, 0, 0, 0, 0.5, 0, 20, 0.2, 0, 0)
+    p.spawn(0, 0, 0, 0, 0.5, 0, 20, 0.2, 2, 0.4)
+    for (let i = 0; i < 100; i++) p.step(0.1, 0, 0, 1.6, 0)
+    expect(p.y[0]).toBeLessThan(0.4)
+    expect(p.y[1]).toBeGreaterThan(3.5)
+  })
+})

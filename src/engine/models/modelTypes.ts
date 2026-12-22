@@ -18,6 +18,13 @@ export interface ModelLamp {
   reach: number
 }
 
+/** A spot on a model (a chimney's top): where it is from the model's foot (blocks), before the model is turned. */
+export interface ModelSpot {
+  x: number
+  y: number
+  z: number
+}
+
 /** A drawn face on a round rig's head. */
 export interface FaceSlot {
   /** The head's body mesh (its world matrix places the face). */
