@@ -32,7 +32,13 @@ export class ModelFabrics {
   set(geo: BufferGeometry, colorIndex: ArrayLike<number>, model: VoxelModel, def: ModelDef): void {
     const f = this.of(model, def)
     if (!f) return
-    geo.setAttribute('fabric', new Float32BufferAttribute(fabricWeights(colorIndex, def.palette, f), 3))
+    const weights = fabricWeights(colorIndex, def.palette, f)
+    const surface = geo.getAttribute('hardSurface')
+    if (surface) {
+      for (let i = 0; i < colorIndex.length; i++) if (surface.getX(i)) weights.fill(0, i * 3, i * 3 + 3)
+      if (!weights.some((weight) => weight > 0)) return
+    }
+    geo.setAttribute('fabric', new Float32BufferAttribute(weights, 3))
     geo.userData.fabric = f
   }
 

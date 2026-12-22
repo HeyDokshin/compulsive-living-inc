@@ -152,6 +152,7 @@ export function applyCharacterLook(library: ModelLibrary, entities: EntityRender
   weatherUniforms.uWetSpecularAA.value = render.wetSpecularAA
   microWidth.value = render.models.microBevel
   library.microBevel = microWidth.value > 0
+  library.surfaceDetail = render.models.surfaceDetail
   Object.assign(library.build, render.models)
   return lookKey
 }

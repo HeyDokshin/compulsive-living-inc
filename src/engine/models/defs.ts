@@ -103,6 +103,8 @@ export const ModelDefSchema = z.looseObject({
    * `{ seat: 'pP' }`. Without it neighbouring shades of one material merge by themselves.
    */
   parts: z.record(z.string(), z.string()).optional(),
+  /** Block models: surface and (for wood) grain axis per palette character in model space. */
+  surface: z.record(z.string(), z.enum(['wood-x', 'wood-y', 'wood-z', 'stone'])).optional(),
   /**
    * Fur or hair on round rigs: how much grows on each palette character (0…1), how long and how
    * dense. Far away it fades out; close up it is drawn strand by strand (shells).

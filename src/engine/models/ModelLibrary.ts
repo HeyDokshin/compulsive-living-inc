@@ -6,6 +6,7 @@ import { createCharacterMaterial } from '../render/characterMaterial'
 import type { ModelSpec } from '../types'
 import type { FabricTextures } from '../render/fabric'
 import { stylize } from '../render/style'
+import { withHardSurface } from '../render/hardSurface'
 import { withGlow } from '../render/glow'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
 import { TINY_NO_SHADOW_PARTS } from '../render/lod'
@@ -38,6 +39,7 @@ export class ModelLibrary {
   private parsed = new Map<string, Promise<VoxelModel | null>>()
   private ready = new Map<string, VoxelModel | null>()
   microBevel = false
+  surfaceDetail = false
   private readonly crisp = stylize(new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
   readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
   /** The same, for models with parts that light up at dusk (`glow`). */
@@ -482,17 +484,22 @@ export class ModelLibrary {
       }
       return m
     }
-    if (geo.hasAttribute('rimDistance') && !pattern) return this.crisp
+    const hard = geo.hasAttribute('hardSurface')
+    if (!hard && geo.hasAttribute('rimDistance') && !pattern) return this.crisp
     const fabric = this.fabric.slots(def, geo)
     const map = geo.userData.map as Texture | undefined
     const glow = !!geo.getAttribute('glow')
     const gloss = !!def.gloss || !!def.sdf
-    if (!fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
+    if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
+    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
-      const mat = createCharacterMaterial(undefined, fabric, pat)
+      const mat = fabric || pat || map || gloss ? createCharacterMaterial(undefined, fabric, pat) : stylize(new MeshLambertMaterial({ vertexColors: true }))
+      if (hard) {
+        mat.userData.microBevel = true
+        withHardSurface(mat)
+      }
       if (glow) withGlow(mat)
       if (map) {
         mat.map = map

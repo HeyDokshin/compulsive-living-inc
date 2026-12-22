@@ -59,7 +59,7 @@ for x in (1, 12):
     b.box(x, x + 1, 0, 4, 1, 2, 'q').box(x, x + 1, 0, 4, 6, 7, 'q')
 b.box(0, 13, 5, 6, 1, 7, lambda x, y, z: 'p' if z % 2 else 'P')
 b.box(0, 13, 7, 11, 0, 1, lambda x, y, z: 'p' if y % 2 else 'P')
-add('decor:bench', b, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a'})
+add('decor:bench', b, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'a': '#8a5a3a'})
 
 # crate
 c = G()
@@ -138,11 +138,11 @@ add('decor:flower_pot', fp, {'p': '#e08a5a', 'e': '#7a5232', 'l': '#7cc45e', 'r'
 wb = G()
 for (x, z) in [(1, 1), (12, 1), (1, 8), (12, 8)]:
     wb.box(x, x + 1, 0, 7, z, z + 1, 'q')
-wb.box(0, 14, 2, 2, 1, 9, 'q')
+wb.box(0, 14, 2, 2, 1, 9, 's')
 wb.box(0, 14, 8, 9, 0, 10, lambda x, y, z: 'p' if x % 3 else 'P')
 wb.box(2, 7, 10, 10, 2, 3, 'm').box(2, 2, 10, 11, 2, 3, 'h')
 wb.box(9, 12, 10, 10, 6, 6, 'h').box(12, 13, 10, 11, 5, 7, 'm')
-add('decor:workbench', wb, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'm': '#b9bcc6', 'h': '#6e4630'})
+add('decor:workbench', wb, {'p': '#d9a56c', 'P': '#c99560', 'q': '#8a5a3a', 'm': '#b9bcc6', 'h': '#6e4630', 's': '#8a5a3a'})
 
 
 # ===== indoor furniture =====================================================================
@@ -416,7 +416,7 @@ SHAPES = {}  # id → (samples per voxel, shapes)
 SHAPES['decor:bench'] = (1.7, [P('q', [x + 1, 0.7, z], [x + 1, 5.2, z], 0.9) for x in (1, 12) for z in (2, 7)]
     + [bx('p' if z % 2 else 'P', 0, 13, 5, 6, z, z, round=0.4, k=0.05) for z in range(1, 8)]
     + [bx('p' if y % 2 else 'P', 0, 13, y, y, 0, 1, round=0.4, k=0.05) for y in range(7, 12)]
-    + [P('q', [x, 8.2, 1.2], [x, 8.2, 6.8], 0.55, k=0.1) for x in (0.6, 13.4)]
+    + [P('a', [x, 8.2, 1.2], [x, 8.2, 6.8], 0.55, k=0.1) for x in (0.6, 13.4)]
     + [P('q', [x, 6.8, 6.8], [x, 8.2, 6.8], 0.5, k=0.1) for x in (0.6, 13.4)])
 
 lo, hi, top = 0.6, 11.4, 9.4
@@ -464,7 +464,7 @@ SHAPES['decor:flower_pot'] = (1.7, [E('p', [c, 1.7, c], [3.4, 2.1, 3.4]), E('p',
     + [E('y', [6.5, 11.4, 6.5], [0.7, 0.6, 0.7], k=0.05)])
 
 SHAPES['decor:workbench'] = (1.6, [P('q', [x + 1, 0.8, z + 1], [x + 1, 7.6, z + 1], 0.95) for x, z in ((1, 1), (12, 1), (1, 8), (12, 8))]
-    + [bx('q', 0, 14, 2, 2, 1, 9, round=0.3, k=0.05)]
+    + [bx('s', 0, 14, 2, 2, 1, 9, round=0.3, k=0.05)]
     + [bx('P' if i % 2 else 'p', 3 * i, 3 * i + 2, 8, 9, 0, 10, round=0.4, k=0.05) for i in range(5)]
     + [B('m', [5, 10.3, 3], [3, 0.32, 1], round=0.15), E('h', [2.3, 10.75, 3], [0.9, 0.8, 1.1], k=0.1),
        P('h', [9.3, 10.45, 6.5], [12.6, 10.45, 6.5], 0.42), P('m', [13, 10.8, 5.5], [13, 10.8, 7.5], 0.62, k=0.05)])
@@ -659,21 +659,23 @@ for m in models:
 
 # How things shine (see sheen.ts: cloth to about 0.05, glaze and glass from 0.8) and glow.
 EXTRA = {
+    'decor:bench': ["surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y', a: 'wood-z' }"],
+    'decor:crate': ["surface: { p: 'wood-x', P: 'wood-x', q: 'wood-y' }"],
     'decor:lamp': ["glow: { g: 1 }", "gloss: { p: 0.6, q: 0.6, g: 0.9 }"],
-    'decor:stone_lantern': ["glow: { g: 1 }"],
+    'decor:stone_lantern': ["glow: { g: 1 }", "surface: { s: 'stone', S: 'stone' }"],
     'decor:vase': ["gloss: { p: 0.42, w: 0.25 }"],
     'decor:teapot': ["gloss: { p: 0.45, k: 0.5 }"],
     'decor:candle': ["glow: { f: 1 }", "gloss: { q: 0.55, p: 0.18 }"],
     'decor:shell_lamp': ["glow: { p: 0.65 }", "gloss: { p: 0.4, P: 0.35, q: 0.2 }"],
     'decor:flower_pot': ["gloss: { p: 0.45 }"],
-    'decor:barrel': ["gloss: { k: 0.55 }"],
+    'decor:barrel': ["gloss: { k: 0.55 }", "surface: { p: 'wood-y', P: 'wood-y' }"],
     'decor:wind_chime': ["gloss: { m: 0.7 }"],
     'decor:armchair': ["gloss: { p: 0.02, P: 0.02, w: 0.0 }"],
     'decor:rug_round': ["gloss: { p: 0.0, P: 0.0, w: 0.0 }"],
     'decor:rug_square': ["gloss: { p: 0.0, P: 0.0, q: 0.0 }"],
     'decor:wall_clock': ["gloss: { w: 0.5 }"],
     'decor:wall_shelf': ["gloss: { l: 0.45, c: 0.85 }"],
-    'decor:workbench': ["gloss: { m: 0.7 }"],
+    'decor:workbench': ["gloss: { m: 0.7 }", "surface: { p: 'wood-z', P: 'wood-z', q: 'wood-y', h: 'wood-x', s: 'wood-x' }"],
     'decor:gift_box': ["gloss: { r: 0.3 }"],
 }
 
