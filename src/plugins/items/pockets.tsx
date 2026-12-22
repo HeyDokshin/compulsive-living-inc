@@ -39,8 +39,10 @@ export function DockTools({ api, service, owner }: PocketsProps) {
   const inv = a?.inventory
   // (the pockets' own window shows the bar itself)
   if (!a || !inv || api.ui.openId.value === 'items:pockets') return null
+  // (an emptied bar stays while the pockets hold anything: with no bar the dock hides, the pockets' button with
+  // it, and a phone has no other way into the pockets)
+  if (!inv.slots.some(Boolean)) return null
   const bar = inv.slots.slice(0, inv.hotbar ?? 0)
-  if (!bar.some(Boolean)) return null
   const items = api.registry('items')
   return (
     <div class="cl-tools cl-lg" ref={glass}>
