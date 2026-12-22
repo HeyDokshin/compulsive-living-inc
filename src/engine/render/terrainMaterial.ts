@@ -1,4 +1,6 @@
 import type { SceneUniforms } from './SceneUniforms'
+import { WATER_OPTICS_GLSL } from './WaterOptics'
+import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
 import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
 import { SWELL_GLSL } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
@@ -23,7 +25,8 @@ import { WIND_DELAY, WIND_GLSL } from './wind'
  */
 
 /** The ground's own uniforms; what it shares with the snow, the puddles, the water and the weather are the same objects as theirs. */
-export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fields' | 'puddle' | 'waterLight' | 'weather'>) => ({
+export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fields' | 'puddle' | 'waterLight' | 'weather' | 'waterOptics'>) => ({
+  uWaterCapture: uniforms.waterOptics.uWaterCapture,
   /** The materials, a layer per slot: color (about the average) and height; normals and openness, if on (see TerrainDetail). */
   uDetailAtlas: { value: null as DataArrayTexture | null },
   uDetailNormals: { value: null as DataArrayTexture | null },
@@ -132,6 +135,7 @@ export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fi
 
 /** The water's look (set from `render.water` by the renderer). */
 export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>) => ({
+  uRefractionStrength: { value: 0.85 },
   /** Depth (blocks) at which the water has turned from the shallows' colour to the deep one. */
   uClarity: { value: 2.2 },
   /** How opaque the shallows and the deep water are. */
@@ -207,7 +211,10 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.14, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms.terrain, uniforms.water, reflections, uniforms.noise, { uTime: uniforms.style.uTime, uGust: uniforms.style.uGust })
+    Object.assign(shader.uniforms, uniforms.terrain, uniforms.water, reflections, uniforms.waterOptics, uniforms.wave, uniforms.noise, {
+      uTime: uniforms.style.uTime,
+      uGust: uniforms.style.uGust,
+    })
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -249,6 +256,10 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         uniform float uTime;
         ${WATER_FIELD_GLSL}
         ${MENISCUS_GLSL}
+        ${WATER_OPTICS_GLSL}
+        #ifdef LOCAL_WATER_WAVES
+        ${LOCAL_WAVE_GLSL}
+        #endif
         ${WIND_GLSL}
         varying vec3 vWPos;
         varying vec3 vWNormal;
@@ -277,6 +288,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         vec3 emissiveAccum = vec3(0.0);
         float foam = 0.0;
         float ice = 0.0;
+        float waterCoverage = 1.0;
         float deep = smoothstep(0.0, uClarity, vDepth);
         vec2 phase = swellPhase(vWPos.xz);
         // The run-up film describes the shoreline only. Open water has no exposed sand to thin over.
@@ -408,7 +420,8 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           }
           // thin as glass where it runs out over the sand, gone where the sand comes through (ice melts away softly)
           float thin = mix(1.0, film * film * (3.0 - 2.0 * film), top);
-          alpha *= mix(shown * max(foam, 0.45 + 0.55 * thin), thin, ice);
+          waterCoverage = mix(shown * max(foam, 0.45 + 0.55 * thin), thin, ice);
+          alpha *= waterCoverage;
           diffuseColor.rgb *= col;
           diffuseColor.a *= alpha;
         }`,
@@ -420,7 +433,14 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         `#include <normal_fragment_maps>
         vec2 rippleUV = vWPos.xz * uWaveScale;
         float footprint = max(length(dFdx(rippleUV)), length(dFdy(rippleUV)));
-        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0)) {
+        vec2 localSlope = vec2(0.);
+        #ifdef LOCAL_WATER_WAVES
+        if (vWNormal.y > 0.5 && uWaveReady > 0. && ice < .95) {
+          float resolved = 1.-smoothstep(.1,.35,footprint/uWaveScale);
+          if(resolved > 0.) localSlope = localWaveSlope(vWPos.xz) * resolved * (1.-ice) * (1.-foam) * smoothstep(.16,.58,film);
+        }
+        #endif
+        if (vWNormal.y > 0.5 && (uWaveStrength > 0.0 || contact.z > 0.0 || dot(localSlope,localSlope) > 0.)) {
           float fine = 1.0 - smoothstep(0.11, 0.48, footprint);
           vec2 ripple = waveGrad(rippleUV, uTime) * fine;
           vec2 swell = swellSlope(phase);
@@ -429,7 +449,8 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           // (and each gust ruffles the water as it crosses it, after the crowns and the grass)
           float ws = uWaveStrength * (0.6 + 0.4 * uWind * windGain(vWPos.xz, ${WIND_DELAY.water.toFixed(2)})) * (1.0 - foam) * (1.0 - ice * 0.9);
           vec2 capillary = contact.xy * (1.-ice) * (1.-foam);
-          vec3 nw = normalize(vec3(-g.x * ws-capillary.x, 1.0, -g.y * ws-capillary.y));
+          vec2 slope = g*ws+capillary+localSlope;
+          vec3 nw = normalize(vec3(-slope.x, 1.0, -slope.y));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`,
       )
@@ -445,6 +466,7 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
         float resolved = 1.0 - smoothstep(0.12, 0.42, max(glintPixel.x, glintPixel.y));
         if (uGlints > 0.0 && vWNormal.y > 0.5 && resolved > 0.0) {
           vec2 gs = waveGrad(glintUV, uTime) * 2.6;
+          gs += localSlope;
           vec3 crest = normalize((viewMatrix * vec4(normalize(vec3(-gs.x, 1.0, -gs.y)), 0.0)).xyz);
           float spark = pow(max(dot(crest, normalize(directLight.direction + geometryViewDir)), 0.0), 210.0);
           reflectedLight.directSpecular += directLight.color * spark * uGlints * resolved * (1.0 - foam) * (1.0 - ice) * smoothstep(0.1, 0.65, vDepth) * smoothstep(0.2, 0.6, film);
@@ -471,6 +493,19 @@ export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMateri
           float weight = bankHit.a * (1.0-ice) * (1.0-foam) * (0.38 + 0.52*pow(1.0-clamp(worldEye.y,0.0,1.0),2.0));
           outgoingLight = mix(outgoingLight, bankHit.rgb * vec3(0.82,0.96,1.0), weight);
           diffuseColor.a = mix(diffuseColor.a,1.0,weight);
+        }
+        #endif
+        #ifdef WATER_REFRACTION
+        if(uOpticsReady>.5 && vWNormal.y>.5 && ice<.95 && foam<.95 && waterCoverage>.01) {
+          vec4 transmitted=waterTransmission(-vViewPosition,normal,vWPos.y,waterKind,
+            (1.-foam)*(1.-ice)*smoothstep(.14,.72,film));
+          // Match the old alpha blend exactly when transmission is invalid.
+          // The accepted background replaces only the previously transparent share;
+          // the lit surface, foam, reflections and the thin film retain their coverage.
+          float added=max(0.,waterCoverage-diffuseColor.a)*transmitted.a*(1.-ice);
+          float combined=diffuseColor.a+added;
+          outgoingLight=(outgoingLight*diffuseColor.a+transmitted.rgb*added)/max(.0001,combined);
+          diffuseColor.a=combined;
         }
         #endif
         #include <opaque_fragment>`,

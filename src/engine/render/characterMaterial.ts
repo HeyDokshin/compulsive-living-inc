@@ -2,7 +2,7 @@ import type { SceneUniforms } from './SceneUniforms'
 import { AlwaysStencilFunc, MeshLambertMaterial, ReplaceStencilOp, Vector4, type Material, type Texture } from 'three'
 import { SHEEN_GLSL } from './sheen'
 import { stylize } from './style'
-import { WIND_DELAY } from './wind'
+import { WIND_DELAY, WIND_DIR } from './wind'
 
 /**
  * Materials for round characters:
@@ -189,6 +189,9 @@ export interface FabricSlots {
   uMatStrength: { value: number }
   /** 1: shown at every distance (leaves); 0: grows in with the zoom (clothes). */
   uMatAlways: { value: number }
+  uClothSlots: { value: [number, number, number] }
+  uClothGrain: { value: [number, number, number] }
+  uClothFolds: { value: number }
 }
 
 /** A rare pattern laid over a model: a motif mask from a material, in one color. */
@@ -223,29 +226,55 @@ uniform float uMatScale;
 uniform float uMatStrength;
 uniform float uMatFade;
 uniform float uMatAlways;
+uniform vec3 uClothSlots, uClothGrain;
+uniform float uClothFolds;
 varying vec3 vFabric;
 varying vec3 vMatPos;
-vec3 tri3(sampler2D t, vec3 p, vec3 w) {
-  return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z;
+varying vec3 vClothDirection;
+vec3 tri3(sampler2D t, vec3 p, vec3 w, vec3 dx, vec3 dy) {
+  return textureGrad(t,p.zy,dx.zy,dy.zy).rgb*w.x + textureGrad(t,p.xz,dx.xz,dy.xz).rgb*w.y + textureGrad(t,p.xy,dx.xy,dy.xy).rgb*w.z;
 }
 `
 const FABRIC_SAMPLE = `
   float matFade = max(uMatFade, uMatAlways);
+  vec3 mp = vMatPos * uMatScale;
+  vec3 matDx = dFdx(mp), matDy = dFdy(mp);
+  float matPixel = max(length(matDx), length(matDy));
+  float clothMask = clamp(dot(uClothSlots, vFabric), 0.0, 1.0);
+  float weaveFade = 1.0 - smoothstep(0.20, 0.83, matPixel);
+  vec3 fabricWeight = vFabric * mix(vec3(1.0), vec3(weaveFade), uClothSlots);
+  float along = dot(vObjPos, uClothGrain);
+  vec3 across = vObjPos - along * uClothGrain;
+  float foldPhase = 1.2 * dot(across, vec3(0.93,0.82,0.68)) + 0.52 * sin(along * 0.65);
+  float fold = sin(foldPhase) * (1.0 - smoothstep(0.7, 2.7, fwidth(foldPhase)));
+  fold *= uClothFolds * clothMask * (0.58 + 0.42 * sin(along * 0.43 + 1.1));
   float fabricH = 0.5;
   if (matFade > 0.001) {
-    float fSum = vFabric.x + vFabric.y + vFabric.z;
+    float fSum = fabricWeight.x + fabricWeight.y + fabricWeight.z;
     if (fSum > 0.001) {
       vec3 tw = pow(abs(normalize(vObjNormal)), vec3(4.0));
       tw /= (tw.x + tw.y + tw.z + 1e-5);
-      vec3 mp = vMatPos * uMatScale;
       float rest = max(0.0, 1.0 - fSum);
       vec3 detail = vec3(0.5) * rest;
-      if (vFabric.x > 0.001) detail += tri3(uMat0, mp, tw) * vFabric.x;
-      if (vFabric.y > 0.001) detail += tri3(uMat1, mp, tw) * vFabric.y;
-      if (vFabric.z > 0.001) detail += tri3(uMat2, mp, tw) * vFabric.z;
+      if (fabricWeight.x > 0.001) detail += tri3(uMat0, mp, tw, matDx, matDy) * fabricWeight.x;
+      if (fabricWeight.y > 0.001) detail += tri3(uMat1, mp, tw, matDx, matDy) * fabricWeight.y;
+      if (fabricWeight.z > 0.001) detail += tri3(uMat2, mp, tw, matDx, matDy) * fabricWeight.z;
       diffuseColor.rgb *= mix(vec3(1.0), detail * 2.0, matFade * uMatStrength);
       fabricH = dot(detail, vec3(0.333));
     }
+  }
+  diffuseColor.rgb *= 1.0 + 0.12 * fold;
+`
+const CLOTH_NAP = `
+  if (clothMask > 0.001) {
+    vec3 clothAxis = normalize(vClothDirection + vec3(1e-6));
+    vec3 tangent = clothAxis - dot(clothAxis,normal) * normal;
+    tangent /= max(1.0e-3,length(tangent));
+    vec3 eye = normalize(vViewPosition);
+    float grazing = pow(1.0 - max(0.0,dot(normal,eye)),1.6);
+    float back = smoothstep(-0.1,0.85,-dot(eye,sunDir));
+    float nap = pow(max(0.0,1.0-abs(dot(tangent,normalize(sunDir+eye+vec3(1e-5))))),2.0);
+    outgoingLight += sqrt(max(diffuseColor.rgb,vec3(0.0))) * sunCol * (clothMask * grazing * back * (0.035 + 0.19 * nap));
   }
 `
 /**
@@ -253,15 +282,16 @@ const FABRIC_SAMPLE = `
  * normal from its screen-space slope (no normal maps, no tangents).
  */
 const FABRIC_BUMP = `#include <normal_fragment_maps>
-  if (matFade > 0.0 && uBump > 0.0) {
-    float bh = (fabricH - 0.5) * matFade * uMatStrength * uBump * 0.02;
+  {
+    float bh = ((fabricH - 0.5) * matFade * uMatStrength * 0.02 + 0.007 * fold) * uBump;
+    vec2 dh = vec2(dFdx(bh), dFdy(bh));
     vec3 dpx = dFdx(-vViewPosition);
     vec3 dpy = dFdy(-vViewPosition);
     vec3 r1 = cross(dpy, normal);
     vec3 r2 = cross(normal, dpx);
     float det = dot(dpx, r1);
-    vec3 grad = sign(det) * (dFdx(bh) * r1 + dFdy(bh) * r2);
-    normal = normalize(abs(det) * normal - grad);
+    vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
+    if (abs(det) > 1e-10) normal = normalize(abs(det) * normal - grad);
   }
 `
 
@@ -290,7 +320,7 @@ export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUnif
           'attribute float gloss;\nvarying float vGloss;\n' +
           (local ? 'varying vec3 vObjPos;\nvarying vec3 vObjNormal;\n' : '') +
           (mapped ? 'varying vec3 vMatPos;\n' : '') +
-          (fabric ? 'attribute vec3 fabric;\nvarying vec3 vFabric;' : ''),
+          (fabric ? 'attribute vec3 fabric;\nuniform vec3 uClothGrain;\nvarying vec3 vFabric, vClothDirection;' : ''),
       )
       .replace(
         '#include <begin_vertex>',
@@ -298,7 +328,14 @@ export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUnif
           'vGloss = gloss;\n' +
           (local ? 'vObjPos = position; vObjNormal = normal;' : '') +
           (mapped ? matPos : '') +
-          (fabric ? 'vFabric = fabric;' : ''),
+          (fabric
+            ? `vFabric = fabric;
+            vec3 grain = uClothGrain;
+            #ifdef USE_INSTANCING
+              grain = mat3(instanceMatrix) * grain;
+            #endif
+            vClothDirection = mat3(viewMatrix * modelMatrix) * grain;`
+            : ''),
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -324,7 +361,7 @@ export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUnif
       )
       .replace('#include <normal_fragment_maps>', fabric ? FABRIC_BUMP : '#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)
-      .replace('#include <opaque_fragment>', RIM + '#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', RIM + (fabric ? CLOTH_NAP : '') + '#include <opaque_fragment>')
   }
   mat.customProgramCacheKey = () => `character:${face ? 'face' : 'plain'}:${fabric ? 'fabric' : ''}:${pattern ? 'pattern' : ''}`
   return stylize(uniforms, mat)
@@ -337,9 +374,7 @@ export function createCharacterMaterial(uniforms: SceneUniforms, face?: FaceUnif
  */
 const FUR_SHEEN = `
   {
-    vec3 downV = (viewMatrix * vec4(0.0, -1.0, 0.0, 0.0)).xyz;
-    vec3 along = downV - normal * dot(downV, normal);
-    vec3 strand = normalize(mix(normal, along, clamp(uFurDroop, 0.0, 1.0)) + vec3(1e-4));
+    vec3 strand = normalize(vFurDirection + vec3(1e-5));
     vec3 hv = normalize(sunDir + normalize(vViewPosition));
     // shifted a little toward the root, like a real hair's cuticle
     float th = dot(strand, hv) + 0.1 * (furHash - 0.5) - 0.08;
@@ -395,6 +430,7 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
         varying float vShell;
         varying float vFur;
         varying vec3 vFurPos;
+        varying vec3 vFurDirection;
         varying vec3 vObjPos;
         varying vec3 vObjNormal;`,
       )
@@ -417,11 +453,14 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
           // "down" in the part's own space: tips hang under gravity whatever the pose
           vec3 down = normalize(transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0));
           float ph = uTime * (1.7 + uWind * 0.55) + position.x * 0.9 + position.z * 0.7;
-          vec3 windDir = normalize(transpose(mat3(modelMatrix)) * vec3(1.0, 0.0, 0.35));
+          vec3 windDir = normalize(transpose(mat3(modelMatrix)) * vec3(${WIND_DIR[0].toFixed(4)},0.0,${WIND_DIR[1].toFixed(4)}));
           // (the island's gust presses it downwind as it passes, see wind.ts)
           float furGust = windGust(modelMatrix[3].xz, ${WIND_DELAY.fur.toFixed(2)});
-          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.12 + 0.09 * uWind) + windDir * (uWind * (0.07 * sin(uTime * 1.4 + position.y * 0.6) + uGust.w * 0.16 * furGust));
-          transformed += normal * shell * len + (down * uFurDroop + sway) * shell * shell * len;
+          vec3 sway = vec3(sin(ph), 0.0, cos(ph * 0.8)) * (0.045 + 0.065 * uWind) + windDir * (uWind * (0.05 * sin(uTime * 1.4 + position.y * 0.6) + uGust.w * 0.28 * furGust));
+          vec3 bend = down * uFurDroop + sway;
+          transformed += (normal + bend * shell) * shell * len;
+          // The tangent is the derivative of that bent strand at this shell.
+          vFurDirection = mat3(viewMatrix * modelMatrix) * (normal + 2.0 * shell * bend);
         }`,
       )
     shader.fragmentShader = shader.fragmentShader
@@ -431,11 +470,11 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
         ${PLUSH_DECLS}
         uniform float uFurDensity;
         uniform float uFurThick;
-        uniform float uFurDroop;
         varying float vShellCoverage;
         varying float vShell;
         varying float vFur;
         varying vec3 vFurPos;
+        varying vec3 vFurDirection;
         ${face ? FACE_DECLS : 'varying vec3 vObjPos;\nvarying vec3 vObjNormal;'}`,
       )
       .replace(
@@ -443,6 +482,8 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
         `#include <color_fragment>
         float glossVal = 0.0;
         float furHash = 0.5;
+        float fiberPixel = max(length(dFdx(vFurPos)),length(dFdy(vFurPos))) * uFurDensity;
+        float fiberDetail = 1.0 - smoothstep(0.30,1.05,fiberPixel);
         {
           if (vShell > vFur) discard;
           // organic curl-tuft clumping: softly pull strands toward plush curl centers so hair/wool reads as soft tufts, not static noise
@@ -459,8 +500,8 @@ export function createFurMaterial(uniforms: SceneUniforms, look: FurLook, face?:
           ${face ? FACE_SAMPLE + 'if (faceColor.a > 0.25) discard;' : ''}
           // warm rich roots, soft sunlit wool tips, gentle tuft variation
           float tuft = 0.93 + 0.07 * sin(dot(vFurPos, vec3(1.9, 2.3, 1.7)));
-          diffuseColor.rgb *= mix(vec3(0.66, 0.62, 0.60), vec3(1.14, 1.12, 1.08), vShell) * (0.93 + 0.14 * h.y) * tuft;
-          furHash = h.z;
+          diffuseColor.rgb *= mix(vec3(0.66, 0.62, 0.60), vec3(1.14, 1.12, 1.08), vShell) * mix(1.0,(0.93 + 0.14 * h.y) * tuft,fiberDetail);
+          furHash = mix(0.5,h.z,fiberDetail);
         }`,
       )
       .replace('#include <lights_fragment_begin>', SUN_AFTER_LIGHTS)

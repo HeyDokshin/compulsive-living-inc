@@ -13,6 +13,8 @@ import { createWeatherUniforms } from './surfaceWeather'
 import { createTerrainUniforms, createWaterUniforms } from './terrainMaterial'
 import { createWaterFieldUniforms } from './waterField'
 import { createWaterLightUniforms } from './waterLight'
+import { createWaveMapUniforms, createWaveUniforms } from './LocalWaterWaves'
+import { createWaterOpticsUniforms } from './WaterOptics'
 
 /**
  * Everything the materials of one picture share: the season, the weather, the light, the look. A material takes
@@ -26,6 +28,9 @@ export interface SceneUniforms {
   water: ReturnType<typeof createWaterUniforms>
   waterLight: ReturnType<typeof createWaterLightUniforms>
   waterField: ReturnType<typeof createWaterFieldUniforms>
+  waterOptics: ReturnType<typeof createWaterOpticsUniforms>
+  wave: ReturnType<typeof createWaveUniforms>
+  waveMap: ReturnType<typeof createWaveMapUniforms>
   weather: ReturnType<typeof createWeatherUniforms>
   snow: ReturnType<typeof createSnowUniforms>
   fields: ReturnType<typeof createFieldsUniforms>
@@ -49,12 +54,16 @@ export function createSceneUniforms(): SceneUniforms {
   const waterLight = createWaterLightUniforms()
   const waterField = createWaterFieldUniforms()
   const weather = createWeatherUniforms()
+  const waterOptics = createWaterOpticsUniforms()
   return {
     style: createStyleUniforms(),
-    terrain: createTerrainUniforms({ snow, fields, puddle, waterLight, weather }),
+    terrain: createTerrainUniforms({ snow, fields, puddle, waterLight, weather, waterOptics }),
     water: createWaterUniforms({ waterField }),
     waterLight,
     waterField,
+    waterOptics,
+    wave: createWaveUniforms(),
+    waveMap: createWaveMapUniforms(),
     weather,
     snow,
     fields,

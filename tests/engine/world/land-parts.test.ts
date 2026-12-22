@@ -4,6 +4,7 @@ import { landGrid } from '../../../src/engine/world/land/landGrid'
 import { landMaterials } from '../../../src/engine/world/land/landMaterials'
 import { LAND_PAD, type LandInput } from '../../../src/engine/world/land/landParams'
 import { landShore } from '../../../src/engine/world/land/landShore'
+import { landSide } from '../../../src/engine/world/land/landSide'
 
 const GRASS = 1
 const WATER = 2
@@ -87,7 +88,8 @@ describe('the materials of the ground at a point', () => {
 
 describe('the shore and the wet ground', () => {
   const input = chunk(world, { shoreWarp: 0.3 })
-  const { soft, softAt, wet, wetAt } = landShore(landGrid(input), input, 0, 3)
+  const grid = landGrid(input)
+  const { soft, softAt, wet, wetAt } = landShore(grid, landSide(grid, input), input, 0, 3)
 
   it('faces the water from the land beside it, and has nothing to say inland', () => {
     softAt(1.5, 4)
@@ -113,5 +115,26 @@ describe('the shore and the wet ground', () => {
     expect(wet.near).toBeGreaterThan(0)
     wetAt(12.5, 4, 6.5)
     expect(wet).toEqual({ under: -0.7, near: 0 })
+  })
+})
+
+describe('the land between water and a dry pit', () => {
+  // water at x 6, a dry pit at x 8, a wall between them
+  const input = chunk((x, y) => (y === 3 && x === 6 ? WATER : y === 3 && x === 8 ? 0 : y <= 3 ? SAND : 0))
+  const { hasOpen, sideAt } = landSide(landGrid(input), input)
+
+  it('is the side of the nearer one, half and half in the middle', () => {
+    expect(sideAt(3, 6.5, 8)).toBe(1)
+    expect(sideAt(3, 7, 8)).toBe(1)
+    expect(sideAt(3, 7.5, 8)).toBeCloseTo(0.5)
+    expect(sideAt(3, 8, 8)).toBe(0)
+    expect(sideAt(3, 8.5, 8)).toBe(0)
+  })
+
+  it('is all the water’s where nothing is open', () => {
+    expect(hasOpen(3)).toBe(true)
+    expect(hasOpen(2)).toBe(false)
+    expect(sideAt(2, 7.5, 8)).toBe(1)
+    expect(sideAt(3, 2.5, 8)).toBe(1)
   })
 })

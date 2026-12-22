@@ -165,6 +165,7 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
     uLeafFill: { value: colors.fill },
     uNoon: uniforms.style.uNoon,
     uTrunkMoss: uniforms.style.uTrunkMoss,
+    uLeafThickness: { value: spec.leafThickness ?? 1 },
   }
   const material = plainMaterial(model, spec.bright)
   material.onBeforeCompile = (shader) => {
@@ -196,7 +197,7 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uFoliageLight;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;',
+        '#include <common>\nuniform float uFoliageLight, uLeafThickness;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;',
       )
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT + TRUNK_MOSS)
       .replace(
@@ -209,7 +210,9 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
           float rim = 1.0 - abs(dot(normal, geometryViewDir));
           float back = smoothstep(-0.2, 0.95, -dot(geometryViewDir, towardSun));
           vec3 scatterTint = sqrt(max(diffuseColor.rgb,vec3(0.0))) * vec3(1.0,0.98,0.55);
-          reflectedLight.indirectDiffuse += scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
+          float path = uLeafThickness * mix(1.28,0.68,leafThinness) / max(0.44,through);
+          vec3 transmitted = exp(-path * vec3(0.55,0.75,1.28));
+          reflectedLight.indirectDiffuse += transmitted * scatterTint * directionalLights[0].color * clSunLight * leafMask * uFoliageLight
             * (0.05+back*0.32) * (through*0.75+rim*rim*0.65);
         }
         #endif`,
@@ -275,7 +278,7 @@ if (uTrunkMoss > 0.0 && leafMask < 0.5) {
 `
 
 const LEAF_FRAGMENT = `
-float leafMask;
+float leafMask, leafThinness;
 {
   vec3 own = diffuseColor.rgb;
   float most = max(max(own.r, own.g), max(own.b, 1e-4));
@@ -284,6 +287,7 @@ float leafMask;
   float leaf = max(green, pink);
   leafMask = leaf;
   float tone = clamp(dot(own, vec3(0.2126, 0.7152, 0.0722)) / uLeafTone.x, 0.35, 1.7);
+  leafThinness = smoothstep(0.48,1.32,tone);
   vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
   diffuseColor.rgb = mix(own, turned, leaf);
   // a thinner crown out of season: whole clumps of leaves (cells of a few voxels) are gone
