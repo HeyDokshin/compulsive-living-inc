@@ -138,7 +138,8 @@ function PageMap(props: Props & { page: PageDef; here: FindDef[] }) {
   const size = Math.min(260, Math.floor(window.innerWidth * 0.8))
   useEffect(() => {
     const c = ref.current
-    if (!c || !api.services.has('minimap:island')) return
+    const island = api.services.find('minimap:island')
+    if (!c || !island) return
     const g = c.getContext('2d')!
     const W = c.width
     const sx = api.world.sizeX
@@ -147,7 +148,7 @@ function PageMap(props: Props & { page: PageDef; here: FindDef[] }) {
     g.fillStyle = '#7fcde6'
     g.fillRect(0, 0, W, W)
     g.imageSmoothingEnabled = true
-    g.drawImage(api.services.get('minimap:island').picture(), 0, 0, sx * k, sz * k)
+    g.drawImage(island.picture(), 0, 0, sx * k, sz * k)
     // an old map's tint
     g.fillStyle = 'rgba(240, 222, 180, 0.16)'
     g.fillRect(0, 0, W, W)

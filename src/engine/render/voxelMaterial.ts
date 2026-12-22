@@ -1,5 +1,5 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { MeshLambertMaterial, type Texture } from 'three'
-import { detailUniforms } from './AtlasDetail'
 import { stylize } from './style'
 
 const DETAIL_DECLS = `
@@ -15,8 +15,9 @@ uniform float uDetailPrevRes;
  * Lambert material that samples a tile of the block atlas and repeats it across greedy-merged quads:
  * `uv` is in block units and `tile` is the atlas rect, so uv = rect.xy + fract(uv) * rect.zw.
  */
-export function createVoxelMaterial(atlas: Texture, opts: { transparent?: boolean; opacity?: number } = {}): MeshLambertMaterial {
+export function createVoxelMaterial(uniforms: SceneUniforms, atlas: Texture, opts: { transparent?: boolean; opacity?: number } = {}): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({
+    userData: { shared: true },
     map: atlas,
     vertexColors: true,
     transparent: !!opts.transparent,
@@ -24,7 +25,7 @@ export function createVoxelMaterial(atlas: Texture, opts: { transparent?: boolea
     depthWrite: !opts.transparent,
   })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, detailUniforms)
+    Object.assign(shader.uniforms, uniforms.detail)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 tile;\nvarying vec4 vTile;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTile = tile;')
@@ -49,5 +50,5 @@ export function createVoxelMaterial(atlas: Texture, opts: { transparent?: boolea
     )
   }
   mat.customProgramCacheKey = () => 'voxel-atlas'
-  return stylize(mat, { flowUv: !!opts.transparent })
+  return stylize(uniforms, mat, { flowUv: !!opts.transparent })
 }

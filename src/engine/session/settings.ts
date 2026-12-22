@@ -90,6 +90,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': true,
     'render.water.localWaves': true,
+    'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
@@ -132,6 +133,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.haze.volume': true,
     'render.water.reflections': true,
     'render.weatherDetail': 2,
     'render.terrain.detailSize': 512,
@@ -175,6 +177,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': true,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.haze.volume': false,
     'render.water.reflections': true,
     'render.weatherDetail': 1,
     'render.terrain.detailSize': 256,
@@ -218,6 +221,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'fx.haze.enabled': false,
     'render.water.sceneRefraction': false,
     'render.water.localWaves': false,
+    'fx.haze.volume': false,
     'render.water.reflections': false,
     'render.weatherDetail': 0,
     'render.terrain.detailSize': 128,
@@ -367,7 +371,8 @@ export function effectiveValues(level: Quality, graphics: Record<string, string>
   const values: PresetValues = { ...QUALITY_PRESETS[level] }
   const query = new URLSearchParams(search)
   const living = level === 'ultra' && query.get('living') === '1'
-  values['fx.haze.volume'] = level === 'ultra' && (living ? query.get('volume') !== '0' : query.get('volume') === '1')
+  // the sun's light in the air belongs to High and Ultra; `?volume=0` is the way out of it on a machine it does not suit
+  if (query.get('volume') === '0') values['fx.haze.volume'] = false
   const clouds = query.get('clouds')
   values['fx.sky.cloudMode'] = !living || clouds === '0' ? 'off' : clouds === 'layers' ? 'layers' : 'volume'
   values['render.water.sceneReflections'] = living && query.get('water') !== '0'

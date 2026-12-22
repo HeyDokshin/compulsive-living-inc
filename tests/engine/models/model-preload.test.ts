@@ -2,6 +2,9 @@ import { it, expect } from 'vitest'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const models = new Registry('models', ModelDefSchema)
 models.register(
@@ -14,7 +17,7 @@ models.register(
   }),
   'test',
 )
-const lib = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+const lib = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
 
 it('a preloaded model is ready at once: its lamps are known without waiting', async () => {
   expect(lib.lampsOf('test:lamp_post')).toEqual([])

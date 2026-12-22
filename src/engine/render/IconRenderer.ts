@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   AmbientLight,
   Box3,
@@ -14,7 +15,6 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { styleUniforms } from './style'
 
 /**
  * Item icons drawn from the things themselves: the model as the game shows it (soft edges, flat rugs,
@@ -32,6 +32,7 @@ export class IconRenderer {
   private clear = new Color()
 
   constructor(
+    private uniforms: SceneUniforms,
     private renderer: WebGLRenderer,
     private library: ModelLibrary,
     private px = 128,
@@ -58,11 +59,11 @@ export class IconRenderer {
     }
     const r = this.renderer
     const before = r.getRenderTarget()
-    const curve = styleUniforms.uCurve.value
+    const curve = this.uniforms.style.uCurve.value
     r.getClearColor(this.clear)
     const alpha = r.getClearAlpha()
     const info = { calls: r.info.render.calls, triangles: r.info.render.triangles }
-    styleUniforms.uCurve.value = 0
+    this.uniforms.style.uCurve.value = 0
     r.setRenderTarget(this.target)
     r.setClearColor(0x000000, 0)
     r.clear()
@@ -71,7 +72,7 @@ export class IconRenderer {
     r.readRenderTargetPixels(this.target, 0, 0, this.px, this.px, pixels)
     r.setRenderTarget(before)
     r.setClearColor(this.clear, alpha)
-    styleUniforms.uCurve.value = curve
+    this.uniforms.style.uCurve.value = curve
     // the frame being counted for the game is not this one
     r.info.render.calls = info.calls
     r.info.render.triangles = info.triangles

@@ -1,0 +1,90 @@
+/** What a villager does at an hour is an entry of `villagers:activities`: the game's own by short names, a mod's by its id. */
+import { expect, it } from 'vitest'
+import { Config } from '../../../src/plugins/villagers/config'
+import { setupRoutine } from '../../../src/plugins/villagers/routine'
+import type { ActivityDef, Brain } from '../../../src/plugins/villagers/types'
+import { fakeGame } from '../../helpers/fakeApi'
+
+function village(schedule: Array<[number, number, string]>) {
+  const g = fakeGame()
+  let tick!: (ctx: { dt: number }) => void
+  const asked: Array<{ to: { x: number; z: number }; beside: boolean }> = []
+  Object.assign(g.api, {
+    systems: { add: (s: { id: string; run: typeof tick }) => void (s.id === 'brains' && (tick = s.run)) },
+    walk: {
+      stand: () => 4,
+      floorAt: () => 4,
+      // (a straight way there: the cell asked for, or the one before it when told to stop beside)
+      path: (_from: unknown, o: { to: { x: number; z: number }; goal?: unknown }) => (asked.push({ to: o.to, beside: !!o.goal }), [o.to]),
+    },
+    onDispose: () => {},
+  })
+  Object.assign(g.api.interiors as object, { roomAt: () => null })
+  Object.assign(g.time, { hour: 10 })
+  const activities = g.registry('villagers:activities') as unknown as Parameters<typeof setupRoutine>[1]['activities']
+  const home = g.spawn({ villagerHome: { id: 'v:mila' }, transform: { x: 30.5, y: 4, z: 30.5, rotY: 0 } } as never)
+  const npc = g.spawn({ villager: { id: 'v:mila' }, biped: { speed: 0 }, transform: { x: 12.5, y: 4, z: 12.5, rotY: 0 } } as never)
+  const one = <T>(value: T) => ({ get: () => value }) as never
+  const routine = setupRoutine(new Proxy(g.api, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as never, {
+    cfg: Config.parse({}),
+    defs: one({ id: 'v:mila', personality: 'p:calm', she: true }),
+    personalities: one({ id: 'p:calm', schedule }),
+    lines: { all: () => [] } as never,
+    activities,
+    npcs: [npc] as never,
+    homeOf: () => home as never,
+    door: () => ({ x: 30, z: 32 }),
+    resident: () => undefined,
+    situation: () => ({}) as never,
+    moodDefOf: () => undefined,
+    wearMood: () => {},
+  })
+  const brain = (): Brain => (tick({ dt: 5 }), routine.brains.get(npc)!)
+  return { g, activities, brain, asked, npc }
+}
+const nothing: never = new Proxy(function () {}, { get: () => nothing, apply: () => nothing }) as never
+
+it("a mod's activity is where its villager goes at its hour, and what they turn to there", () => {
+  const v = village([[0, 24, 'mymod:dance']])
+  const seen: string[] = []
+  v.activities.register({
+    id: 'mymod:dance',
+    emote: 'emotes:note',
+    place: (ctx) => (seen.push(`${ctx.id} from ${ctx.door.x},${ctx.door.z}`), { to: { x: 20, z: 21 }, face: { x: 20.5, z: 25.5 } }),
+  } satisfies ActivityDef as never)
+  const b = v.brain()
+  expect(b.activity).toBe('mymod:dance')
+  expect(seen).toEqual(['v:mila from 30,32'])
+  expect(v.asked).toEqual([{ to: { x: 20, z: 21 }, beside: false }])
+  expect(b.face).toEqual({ x: 20.5, z: 25.5 })
+})
+
+it("the game's own go by their short names, and an activity nobody knows is a stroll near home", () => {
+  const plaza = village([[0, 24, 'plaza']])
+  expect(plaza.g.registry('villagers:activities').ids().sort()).toEqual(['villagers:own', 'villagers:plaza', 'villagers:shore', 'villagers:visit'])
+  plaza.brain()
+  // the plaza is south of the island's middle (64 × 64)
+  expect(plaza.asked).toHaveLength(1)
+  expect(Math.hypot(plaza.asked[0]!.to.x - 32, plaza.asked[0]!.to.z - 38)).toBeLessThan(9)
+
+  const lost = village([[0, 24, 'mymod:gone']])
+  lost.brain()
+  expect(lost.asked).toHaveLength(1)
+  expect(Math.hypot(lost.asked[0]!.to.x - 30, lost.asked[0]!.to.z - 34)).toBeLessThan(9)
+})
+
+it('an activity may send them beside a thing, not onto it, or nowhere at all', () => {
+  const v = village([[0, 24, 'mymod:stall']])
+  let open = true
+  v.activities.register({ id: 'mymod:stall', place: () => (open ? { to: { x: 8, z: 8 }, beside: true } : null) } as never)
+  v.brain()
+  expect(v.asked).toEqual([{ to: { x: 8, z: 8 }, beside: true }])
+  // closed: nowhere to do it, so a stroll near home the next time they think of where to go
+  open = false
+  const b = v.brain()
+  b.path = []
+  b.wait = 0
+  v.brain()
+  expect(v.asked.length).toBeGreaterThan(1)
+  expect(v.asked.at(-1)!.beside).toBe(false)
+})

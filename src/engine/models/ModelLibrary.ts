@@ -1,3 +1,4 @@
+import type { SceneUniforms } from '../render/SceneUniforms'
 import { FinishMaterials } from './finishMaterial'
 import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, MeshLambertMaterial, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
@@ -41,10 +42,10 @@ export class ModelLibrary {
   private ready = new Map<string, VoxelModel | null>()
   microBevel = false
   surfaceDetail = false
-  private readonly crisp = stylize(new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true } }))
-  readonly material: Material = stylize(new MeshLambertMaterial({ vertexColors: true }))
+  private readonly crisp: Material
+  readonly material: Material
   /** The same, for models with parts that light up at dusk (`glow`). */
-  private glowMaterial: Material = withGlow(stylize(new MeshLambertMaterial({ vertexColors: true })))
+  private glowMaterial: Material
   /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
   look: CharacterLook = {
     round: true,
@@ -72,7 +73,7 @@ export class ModelLibrary {
   readonly skinned: SkinnedLibrary
   private readonly fabric = new ModelFabrics(this)
   private readonly geometries = new ModelGeometries(this, this.fabric, this.meshModels)
-  private readonly round = new RoundParts(this, this.geometries, this.fabric, this.fabricMaterials)
+  private readonly round: RoundParts
 
   /** Fabric detail textures (set by the game once materials exist). */
   get fabrics(): FabricTextures | null {
@@ -83,14 +84,36 @@ export class ModelLibrary {
   }
 
   constructor(
+    /** What every material made here shares with the rest of the picture. */
+    readonly uniforms: SceneUniforms,
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
   ) {
-    this.skinned = new SkinnedLibrary(models)
-    this.meshes = new MeshLibrary(models)
+    this.crisp = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { microBevel: true, shared: true } }))
+    // (lent to every model: `shared`, so a plugin's object being released leaves them)
+    this.material = stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { shared: true } }))
+    this.glowMaterial = withGlow(uniforms, stylize(uniforms, new MeshLambertMaterial({ vertexColors: true, userData: { shared: true } })))
+    this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.fabricMaterials)
+    this.skinned = new SkinnedLibrary(uniforms, models)
+    this.meshes = new MeshLibrary(uniforms, models)
   }
 
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
+  private built = ''
+  /**
+   * The models or rigs were registered again: forget what was built from them, unless they are what they were
+   * (plugins reloading put the same content back). Clearing for nothing would rebuild every view, and what plugins
+   * still hold of the freed pictures would go back to the graphics card with nobody left to free it.
+   * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
+   */
+  refresh(files: number): boolean {
+    const now = `${files}|${JSON.stringify(this.models.all())}|${JSON.stringify(this.rigs.all())}`
+    if (now === this.built) return false
+    this.built = now
+    this.clear()
+    return true
+  }
+
   clear(): void {
     this.geometries.clear()
     this.round.clear()
@@ -140,7 +163,7 @@ export class ModelLibrary {
       const s = opts.scale ?? def.scale
       mesh.scale.setScalar(s)
       if (opts.shadow === false) mesh.castShadow = false
-      if (opts.weather) mesh.material = weathered(mesh.material as Material)
+      if (opts.weather) mesh.material = weathered(this.uniforms, mesh.material as Material)
       group.add(mesh)
     })
     return group
@@ -484,7 +507,7 @@ export class ModelLibrary {
       if (own && def.mesh.paint) {
         const key = id + paintKey(def, palette, pat && pattern)
         let m = this.fabricMaterials.get(key)
-        if (!m) this.fabricMaterials.set(key, (m = paintMaterial(own, def, palette, pat)))
+        if (!m) this.fabricMaterials.set(key, (m = paintMaterial(this.uniforms, own, def, palette, pat)))
         return m
       }
       const look = leafKey(def, palette)
@@ -493,15 +516,15 @@ export class ModelLibrary {
       let m = this.fabricMaterials.get(key)
       if (!m) {
         const l = palette!.l!
-        this.fabricMaterials.set(key, (m = leafMaterial(own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
+        this.fabricMaterials.set(key, (m = leafMaterial(this.uniforms, own, def.mesh, { l, tint: Number(palette!.tint ?? 0) || 0 })))
       }
       return m
     }
     if (def.opticalFinish) {
       let material = this.fabricMaterials.get(id + '|optical')
       if (!material) {
-        material = opticalMaterial(def.opticalFinish)
-        if (geo.hasAttribute('glow')) withGlow(material)
+        material = opticalMaterial(this.uniforms, def.opticalFinish)
+        if (geo.hasAttribute('glow')) withGlow(this.uniforms, material)
         this.fabricMaterials.set(id + '|optical', material)
       }
       return material
@@ -517,12 +540,15 @@ export class ModelLibrary {
     const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
-      const mat = fabric || pat || map || gloss ? createCharacterMaterial(undefined, fabric, pat) : stylize(new MeshLambertMaterial({ vertexColors: true }))
+      const mat =
+        fabric || pat || map || gloss
+          ? createCharacterMaterial(this.uniforms, undefined, fabric, pat)
+          : stylize(this.uniforms, new MeshLambertMaterial({ vertexColors: true }))
       if (hard) {
         mat.userData.microBevel = true
         withHardSurface(mat)
       }
-      if (glow) withGlow(mat)
+      if (glow) withGlow(this.uniforms, mat)
       if (map) {
         mat.map = map
         mat.alphaTest = 0.5

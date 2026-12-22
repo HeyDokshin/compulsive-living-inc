@@ -142,38 +142,30 @@ export default definePlugin({
       ),
       { order: 20 },
     )
-    try {
-      api
-        .registry('daily:sections')
-        .register({ id: 'economy:wallet', order: 50, line: () => ({ icon: '🪙', text: `В кошельке ${formatBells(bells.value)} свистулек.` }) })
-      api.registry('daily:sections').register({
-        id: 'economy:market',
-        order: 45,
-        line: () => {
-          const hot = cats
-            .all()
-            .map((c) => [c, market.demand(c)] as const)
-            .filter(([, m]) => m > 1.05)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 3)
-          if (!hot.length) return { icon: '📉', text: 'Сегодня на рынке всё дёшево — может, лучше подождать.' }
-          return { icon: '📈', text: `Сегодня в цене: ${hot.map(([c, m]) => `${c.name.toLowerCase()} ${formatDemand(m)}`).join(', ')}.` }
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api
+      .findRegistry('daily:sections')
+      ?.register({ id: 'economy:wallet', order: 50, line: () => ({ icon: '🪙', text: `В кошельке ${formatBells(bells.value)} свистулек.` }) })
+    api.findRegistry('daily:sections')?.register({
+      id: 'economy:market',
+      order: 45,
+      line: () => {
+        const hot = cats
+          .all()
+          .map((c) => [c, market.demand(c)] as const)
+          .filter(([, m]) => m > 1.05)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+        if (!hot.length) return { icon: '📉', text: 'Сегодня на рынке всё дёшево — может, лучше подождать.' }
+        return { icon: '📈', text: `Сегодня в цене: ${hot.map(([c, m]) => `${c.name.toLowerCase()} ${formatDemand(m)}`).join(', ')}.` }
+      },
+    })
 
     // --- the sell box -------------------------------------------------------------------------
-    const boxes = () => [...api.entities.world.with('sellBox', 'transform')]
+    const boxes = () => [...api.entities.query('sellBox', 'transform')]
     api.placement.mark('sellBox', 'building')
-    try {
-      api
-        .registry('minimap:marks')
-        .register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
-    } catch {
-      // no map
-    }
+    api
+      .findRegistry('minimap:marks')
+      ?.register({ id: 'economy:sell_box', color: '#c98f4a', icon: '📦', label: 'Ящик для продажи', order: 22, minor: true, of: 'sellBox' })
     const placeBox = (): Entity | null => {
       // a free ring around it, and not right next to a big building (its door and steps)
       const spec = { building: true, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -289,10 +281,10 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
   wallet.bells.value
   const [sold, setSold] = useState<string | null>(null)
   const items = api.registry('items')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   if (!actor) return <div>Некому продавать.</div>
-  const museum = api.services.has('museum:donations') ? api.services.get('museum:donations') : null
-  const catalog = api.services.has('collection:catalog') ? api.services.get('collection:catalog') : null
+  const museum = api.services.find('museum:donations') ?? null
+  const catalog = api.services.find('collection:catalog') ?? null
   const missing = (id: string) => !!museum && !!catalog?.get(id) && !museum.has(id)
   const price = (id: string) => market.sellPrice(id)
   const trend = (id: string) => {
@@ -311,6 +303,7 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
     const pay = price(id) * got
     wallet.add(pay)
     api.events.emit('economy:sold', { actor, id, count: got, bells: pay })
+    api.deeds.did('sell', { actor, id, of: 'items', count: pay })
     return pay
   }
   const done = (pay: number, what: string) => {

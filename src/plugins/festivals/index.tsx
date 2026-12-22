@@ -31,6 +31,7 @@ import {
   tracked,
   type ArcState,
   type Part,
+  counts,
 } from './arc'
 import { ArcSchema, StepSchema, titleKey, type ArcDef, type ArcStatus, type FestStepDef, type FestivalArcs, type Reward, type Saved } from './defs'
 import { Journal } from './journal'
@@ -88,7 +89,6 @@ const Config = z.object({
 export type Cfg = z.infer<typeof Config>
 
 const JOURNAL = 'festivals:journal'
-const NO_CTX = {}
 
 export default definePlugin({
   id: 'festivals',
@@ -130,21 +130,18 @@ export default definePlugin({
     const calendar = () => api.services.get('events:now')
     const phase = (def: ArcDef) => calendar().phase(def.event)
     const yearOf = (def: ArcDef) => calendar().year(def.event)
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const items = api.registry('items')
     const itemName = (id: string) => t(items.get(id)?.name ?? id)
     /** A recipe is the workbench's or the kitchen's: whichever has it teaches it. */
     const bookOf = (recipe: string) => {
-      if (api.services.has('crafting:book') && api.registry('crafting:recipes').has(recipe)) return api.services.get('crafting:book')
-      if (api.services.has('kitchen:book') && api.registry('kitchen:dishes').has(recipe)) return api.services.get('kitchen:book')
+      if (api.findRegistry('crafting:recipes')?.has(recipe)) return api.services.find('crafting:book') ?? null
+      if (api.findRegistry('kitchen:dishes')?.has(recipe)) return api.services.find('kitchen:book') ?? null
       return null
     }
     /** What a recipe makes: a decor piece, an item, or a dish (which is an item of the same id). */
     const recipeName = (id: string) => {
-      const r = api.registry('crafting:recipes').get(id)
+      const r = api.findRegistry('crafting:recipes')?.get(id)
       return r?.piece ? t(api.registry('decor:pieces').get(r.piece)?.name ?? r.piece) : itemName(r?.item ?? id)
     }
     const pockets = () => api.services.get('items:inventory')
@@ -212,7 +209,7 @@ export default definePlugin({
         }
       }
       api.time.claim(key)
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
       for (const id of r.recipes ?? []) bookOf(id)?.learn(id)
       api.ui.notify(t('fest.reward', { what: rewardText(r) }), { icon: '🎁' })
       return true
@@ -235,7 +232,7 @@ export default definePlugin({
       }
     }
     const letters = () => {
-      if (!api.services.has('mail:box')) return
+      if (!api.services.find('mail:box')) return
       for (const def of defs) {
         const s = state.value.arcs[def.id]
         if (!s?.mode) continue
@@ -243,7 +240,7 @@ export default definePlugin({
           const l = def.parts[part].letter
           if (!l || !partDone(orderOf(def.id), part, s.done) || !api.time.claim(claimKey(def, s.year, `${part}:letter`))) continue
           const gift = l.gift && items.has(l.gift.item) ? l.gift : undefined
-          api.services.get('mail:box').send({ from: t(l.from), text: t(l.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+          api.services.find('mail:box')?.send({ from: t(l.from), text: t(l.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
         }
       }
     }
@@ -275,7 +272,7 @@ export default definePlugin({
     }
     const trackArc = (def: ArcDef, kind: string, by: number, match?: (p: Record<string, unknown>) => boolean) => {
       const s = state.value.arcs[def.id]
-      if (!s?.mode || !playing(def)) return
+      if (!s?.mode || !playing(def) || !counts(orderOf(def.id), s, kind)) return
       // an activity counts in its hours only (a fish of the morning is not the night's bite)
       const may = openNow(def, s)
       const inHours = s.mode === 'memory' || evening(def)
@@ -336,11 +333,17 @@ export default definePlugin({
     })
     api.events.on('session:started', refresh)
     api.events.on('events:started', refresh)
-    api.events.on('crafting:crafted', ({ actor, recipe }) => actor.player && track('craft', 1, (p) => !p.recipe || p.recipe === recipe))
-    api.events.on('collection:caught', ({ actor, id }) => actor.player && track('collect', 1, (p) => typeof p.tag !== 'string' || items.isTagged(id, p.tag)))
-    api.events.on('kitchen:cooked', ({ dish }) => track('cook', 1, (p) => !p.dish || p.dish === dish))
-    api.events.on('interior:changed', ({ id }) => id && track('visit', 1, (p) => typeof p.place === 'string' && id.startsWith(`${p.place}:`)))
-    api.events.on('villagers:talked', ({ id }) => {
+    /** What only the festival itself counts: handing things over, its guest, its evening games, a new morning. */
+    const OWN = new Set(['deliver', 'guest', 'light', 'catch', 'morning'])
+    // Whatever else a step counts is a deed of the player's, whoever's plugin it was done in (a mod's too). What is
+    // caught for the collection is `collect` here: `catch` is the festival's own game of the evening.
+    api.deeds.on((deed) => {
+      const kind = deed.kind === 'catch' ? 'collect' : deed.kind
+      if (OWN.has(kind) || !api.deeds.byPlayer(deed)) return
+      if (kind !== 'talk') return track(kind, deed.count, (p) => api.deeds.fits(deed, p))
+      // a word with each neighbour counts once a step
+      const id = deed.id
+      if (!id) return
       for (const def of defs) {
         const s = state.value.arcs[def.id]
         const step = s?.mode ? activeStep(orderOf(def.id), s) : null
@@ -428,7 +431,7 @@ export default definePlugin({
     let playingScene = false
     api.systems.add({
       id: 'story',
-      phase: 'render',
+      phase: 'frame',
       run: () => {
         if (playingScene) return
         for (let i = 0; i < defs.length; i++) {
@@ -436,12 +439,12 @@ export default definePlugin({
           const s = state.value.arcs[def.id]
           const next = s?.scenes[0]
           if (!s || !next) continue
-          const sc = api.services.has('scenes:play') ? api.services.get('scenes:play') : null
-          if (!sc || !api.registry('scenes:scripts').has(next)) {
+          const sc = api.services.find('scenes:play') ?? null
+          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) {
             s.scenes.shift()
             continue
           }
-          const busy = api.ui.modalOpen.value || api.ui.cinema.value || !!sc.current.value || api.hooks.run('daily:wait', false, NO_CTX)
+          const busy = !api.control.free
           if (busy || api.interiors.current !== null) return
           playingScene = true
           const guest = calendar().guest()
@@ -493,26 +496,18 @@ export default definePlugin({
       retry()
       touch()
     })
-    try {
-      api.registry('phone:apps').register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
-    } catch {
-      // no phone: the command opens the journal
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'festivals:story',
-        order: 6,
-        line: () => {
-          const def = defs.find((d) => statusOf(d) === 'live')
-          if (!def) return null
-          const s = arcState(def.id)
-          const step = activeStep(orderOf(def.id), s)
-          return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
-        },
-      })
-    } catch {
-      // no morning card
-    }
+    api.findRegistry('phone:apps')?.register({ id: 'festivals:journal', name: t('fest.journal'), icon: '🏮', color: '#ffe2a8', order: 35, window: JOURNAL })
+    api.findRegistry('daily:sections')?.register({
+      id: 'festivals:story',
+      order: 6,
+      line: () => {
+        const def = defs.find((d) => statusOf(d) === 'live')
+        if (!def) return null
+        const s = arcState(def.id)
+        const step = activeStep(orderOf(def.id), s)
+        return step ? { icon: '🏮', text: t('fest.daily', { name: t(def.name), step: stepTitle(step, s) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'festival',

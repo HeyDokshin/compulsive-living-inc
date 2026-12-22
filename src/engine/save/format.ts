@@ -1,5 +1,5 @@
 /** Save file format. Bump SAVE_FORMAT and add a migration in migrations.ts when it changes. */
-export const SAVE_FORMAT = 3
+export const SAVE_FORMAT = 4
 
 export interface SaveMeta {
   slot: string
@@ -31,6 +31,11 @@ export interface SavedWorld {
 
 export interface SavedEntity {
   components: Record<string, unknown>
+  /**
+   * Versions its components were written in, where they differ from the save's own table (`SaveData.components`):
+   * an entity that could not be read is kept as it was, while the rest of the save moves on.
+   */
+  versions?: Record<string, number>
 }
 
 export interface SavedPlugin {
@@ -43,5 +48,7 @@ export interface SaveData {
   meta: SaveMeta
   world: SavedWorld
   entities: SavedEntity[]
+  /** The version each kind of component was written in (one not listed: 1). */
+  components: Record<string, number>
   plugins: Record<string, SavedPlugin>
 }

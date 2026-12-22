@@ -39,7 +39,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const { personalities, outfits, defs, lines, moods, questions, requests } = defineRegistries(api)
+    const { personalities, outfits, defs, lines, moods, questions, requests, activities } = defineRegistries(api)
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
@@ -50,7 +50,7 @@ export default definePlugin({
       version: 2,
       save: () => state.value,
       // v1 had no days of their own and no memory of those who left: both start empty
-      migrate: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }),
+      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }) },
       load: (d) => {
         // friendships from before letters: already known, no letter about them
         for (const r of Object.values(d.residents ?? {})) r.level ??= hearts(r.points)
@@ -62,8 +62,8 @@ export default definePlugin({
     // Photos: a decor piece per villager (given at 5 hearts).
     const photoId = (v: VillagerDef) => `villagers:photo_${v.id.split(':').pop()}`
     const registerPhotos = () => {
-      if (!api.services.has('decor:pieces')) return
-      const pieces = api.registry('decor:pieces')
+      const pieces = api.findRegistry('decor:pieces')
+      if (!pieces) return
       for (const v of defs.all()) {
         if (pieces.has(photoId(v))) continue
         pieces.register({
@@ -87,8 +87,8 @@ export default definePlugin({
     registerPhotos()
 
     // --- homes and bodies ------------------------------------------------------------------------
-    const npcs = api.entities.world.with('villager', 'transform')
-    const homes = api.entities.world.with('villagerHome', 'transform')
+    const npcs = api.entities.query('villager', 'transform')
+    const homes = api.entities.query('villagerHome', 'transform')
     const npcOf = (id: string) => {
       for (const e of npcs) if (e.villager.id === id) return e
       return undefined
@@ -97,21 +97,17 @@ export default definePlugin({
       for (const e of homes) if (e.villagerHome.id === id) return e
       return undefined
     }
-    try {
-      api.registry('minimap:marks').register({
-        id: 'villagers:homes',
-        color: '#7fa86a',
-        icon: '🏡',
-        get label() {
-          return t('Дом соседа')
-        },
-        order: 30,
-        minor: true,
-        of: 'villagerHome',
-      })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'villagers:homes',
+      color: '#7fa86a',
+      icon: '🏡',
+      get label() {
+        return t('Дом соседа')
+      },
+      order: 30,
+      minor: true,
+      of: 'villagerHome',
+    })
     const { door, placeHome, wornBy, dressOf, applyOutfit, wakeUp, moodDefOf, wearMood, spawnBody } = setupBodies(api, {
       cfg,
       defs,
@@ -220,8 +216,7 @@ export default definePlugin({
         const was = home.blocker?.w
         if (!was || was === cfg.homeSize) continue
         Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
-        api.entities.world.removeComponent(home, 'blocker')
-        api.entities.world.addComponent(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
+        api.entities.set(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
         api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
       }
       // bodies or homes lost (content changed): put them back
@@ -271,16 +266,16 @@ export default definePlugin({
         const all = turn === 'first' ? first : turn === 'other' ? others : []
         const skinned = all.filter((v) => v.skin)
         const from = skinned.length ? skinned : all
-        const v = from[Math.floor(Math.random() * from.length)]
+        const v = from[Math.floor(api.random() * from.length)]
         if (v) moveIn(v)
         st.nextArrival = dayIndex + cfg.arrivalEvery
       }
       // someone who never really made friends may think about moving (one at a time)
-      if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && Math.random() < cfg.leaveChance) {
+      if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && api.random() < cfg.leaveChance) {
         const lonely = living.filter(
           ([id, r]) => hearts(r.points) <= cfg.leaveMaxHearts && dayIndex - r.since >= cfg.leaveAfterDays && api.hooks.run('villagers:mayLeave', true, { id }),
         )
-        const pick = lonely[Math.floor(Math.random() * lonely.length)]
+        const pick = lonely[Math.floor(api.random() * lonely.length)]
         if (pick) pick[1].leaving = dayIndex + cfg.leaveNoticeDays
       }
       touch()
@@ -291,6 +286,7 @@ export default definePlugin({
       defs,
       personalities,
       lines,
+      activities,
       npcs,
       homeOf,
       door,
@@ -333,9 +329,8 @@ export default definePlugin({
       talkWith(npc)
       api.ui.open('villagers:talk')
       api.events.emit('villagers:talked', { id: npc.villager!.id })
-      let actor: Entity | undefined
-      for (const e of api.entities.world.with('player', 'transform')) actor = e
-      lucky(npc.villager!.id, actor)
+      api.deeds.did('talk', { id: npc.villager!.id })
+      lucky(npc.villager!.id, api.entities.player())
     }
     interactions.register({
       id: 'villagers:talk',
@@ -387,7 +382,7 @@ export default definePlugin({
     /** What each said lately (only until the page closes). */
     const said = new Map<string, string[]>()
     // a conversation is a close-up of the two of you
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('villagers:talk', () => talking.value)
+    api.services.find('cutscene:talk')?.conversation('villagers:talk', () => talking.value)
     api.ui.window({
       id: 'villagers:talk',
       get title() {
@@ -444,24 +439,20 @@ export default definePlugin({
     api.events.on('session:started', () => held.clear())
 
     // --- notes, commands ---------------------------------------------------------------------------
-    try {
-      api.registry('daily:sections').register({
-        id: 'villagers:news',
-        order: 25,
-        line: () => {
-          const st = state.value
-          const news = st.news
-          st.news = []
-          if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
-          const asks = Object.entries(st.residents)
-            .filter(([, r]) => r.request)
-            .map(([id]) => t(defs.get(id)?.name ?? id))
-          return asks.length ? { icon: '📝', text: `${t('Ждут вашей помощи')}: ${asks.join(', ')}.` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'villagers:news',
+      order: 25,
+      line: () => {
+        const st = state.value
+        const news = st.news
+        st.news = []
+        if (news.length) return { icon: '🏡', text: news.map((x) => t(x)).join(' ') }
+        const asks = Object.entries(st.residents)
+          .filter(([, r]) => r.request)
+          .map(([id]) => t(defs.get(id)?.name ?? id))
+        return asks.length ? { icon: '📝', text: `${t('Ждут вашей помощи')}: ${asks.join(', ')}.` } : null
+      },
+    })
 
     registerCommands(api, {
       cfg,

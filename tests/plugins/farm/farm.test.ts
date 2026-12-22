@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterHarvest, daysToRipe, growDay, harvestYield, moist, RIPE, type CropRule, type Plot } from '../../../src/plugins/farm/growth'
+import { afterHarvest, daysToRipe, growDay, harvestYield, isRipe, moist, ripeStage, type CropRule, type Plot } from '../../../src/plugins/farm/growth'
 
 const tomato: CropRule = { seasons: ['summer'], stageDays: [1, 2, 2], thirst: 0, regrow: 2 }
 const potato: CropRule = { seasons: ['spring', 'summer'], stageDays: [2, 2, 2], thirst: 2 }
@@ -42,7 +42,7 @@ describe('crop growth', () => {
     const p: Plot = { stage: 0, days: 0, watered: 0 }
     expect(daysToRipe(tomato, p)).toBe(5)
     let day = 0
-    while (p.stage < RIPE && day < 20) {
+    while (!isRipe(tomato, p) && day < 20) {
       p.watered = day
       growDay(tomato, p, day++, 'summer', dry)
     }
@@ -73,5 +73,39 @@ it('grows sheltered crops out of season, still needs water and retains shelter a
   expect(growDay(tomato, p, 10, 'winter', () => true)).toBe(false)
   p.watered = 10
   expect(growDay(tomato, p, 10, 'winter', dry)).toBe(true)
-  expect(afterHarvest(tomato, { ...p, stage: RIPE })).toMatchObject({ stage: 2, sheltered: true })
+  expect(afterHarvest(tomato, { ...p, stage: ripeStage(tomato) })).toMatchObject({ stage: 2, sheltered: true })
+})
+
+it('a crop goes through as many stages as it names, and a rule of its own may overrule the usual one', () => {
+  const slow: CropRule = { seasons: ['summer'], stageDays: [1, 1, 1, 1, 1], thirst: 0, regrow: 3 }
+  const p: Plot = { stage: 0, days: 0, watered: -1 }
+  expect(ripeStage(slow)).toBe(5)
+  // dry and out of season, but its own rule says the day counts
+  for (let day = 0; day < 5; day++)
+    expect(
+      growDay(
+        slow,
+        p,
+        day,
+        'winter',
+        () => false,
+        () => true,
+      ),
+    ).toBe(true)
+  expect(isRipe(slow, p)).toBe(true)
+  expect(daysToRipe(slow, { stage: 2, days: 0, watered: 0 })).toBe(3)
+  expect(afterHarvest(slow, p)).toMatchObject({ stage: 3, days: 0 })
+  // and a good day by the usual rule that its own rule refuses
+  const q: Plot = { stage: 0, days: 0, watered: 7 }
+  expect(
+    growDay(
+      slow,
+      q,
+      7,
+      'summer',
+      () => true,
+      () => false,
+    ),
+  ).toBe(false)
+  expect(growDay(slow, q, 7, 'summer', () => true)).toBe(true)
 })

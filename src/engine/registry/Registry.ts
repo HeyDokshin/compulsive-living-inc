@@ -35,6 +35,8 @@ export interface RegistryView<T extends RegistryEntry> {
   tagged(tag: string): T[]
   isTagged(id: string, tag: string): boolean
   resolve(ref: string): T[]
+  /** Is `id` what `ref` names: the same id, or (`#tag`) one of the tagged? What a rule in content is checked with. */
+  matches(id: string, ref: string): boolean
   onChange(fn: (change: RegistryChange) => void): Dispose
 }
 
@@ -56,6 +58,24 @@ export class Registry<T extends RegistryEntry> {
     private schema?: ZodType<T>,
     readonly owner = 'engine',
   ) {}
+
+  /**
+   * The owner is here (first, or back from a reload) with the schema its code has: what others put in meanwhile is
+   * checked against it, and an entry that does not pass is left out with an error in the console.
+   */
+  reschema(schema: ZodType<T> | undefined): void {
+    this.schema = schema
+    if (!schema) return
+    for (const [id, b] of [...this.base]) {
+      try {
+        b.entry = this.validate(b.entry)
+        this.cache.delete(id)
+      } catch (e) {
+        console.error(e)
+        this.unregister(id)
+      }
+    }
+  }
 
   register(entry: T, owner: string): T {
     assertId(entry.id)
@@ -167,6 +187,10 @@ export class Registry<T extends RegistryEntry> {
   }
 
   /** `#ns:tag` → all tagged entries; `ns:id` → that entry (or nothing). */
+  matches(id: string, ref: string): boolean {
+    return ref.startsWith('#') ? this.isTagged(id, ref) : ref === id
+  }
+
   resolve(ref: string): T[] {
     if (ref.startsWith('#')) return this.tagged(ref)
     const e = this.get(ref)
@@ -222,6 +246,7 @@ export class Registry<T extends RegistryEntry> {
       tagged: (t) => this.tagged(t),
       isTagged: (id, t) => this.isTagged(id, t),
       resolve: (r) => this.resolve(r),
+      matches: (id, ref) => this.matches(id, ref),
       onChange: (fn) => {
         const off = this.onChange(fn)
         track(off)

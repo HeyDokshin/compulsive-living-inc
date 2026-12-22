@@ -7,6 +7,9 @@ import { describe, expect, it } from 'vitest'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../../../src/engine/render/lod'
 import { ghostOpacity } from '../../../src/engine/render/ghost'
 import { miniatureDistance } from '../../../src/engine/render/IsoCamera'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 describe('distance LOD and shadow culling helpers', () => {
   it('keeps full fur shells up close, thins at medium distance, and drops them far away', () => {
@@ -89,7 +92,7 @@ describe('distance LOD and shadow culling helpers', () => {
       'test',
     )
     rigs.register(RigDefSchema.parse({ id: 'test:pet', round: {}, parts: [{ name: 'body', model: 'test:coat', pivot: [0, 0, 0], at: [0, 0, 0] }] }), 'test')
-    const lib = new ModelLibrary(models, rigs)
+    const lib = new ModelLibrary(uniforms, models, rigs)
     try {
       const root = lib.createRig('test:pet')
       new Scene().add(root)

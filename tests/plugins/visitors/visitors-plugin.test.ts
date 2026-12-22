@@ -5,7 +5,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import visitors, { type Visitors } from '../../../src/plugins/visitors'
-import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing, STAND } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
@@ -13,7 +12,6 @@ type System = { id: string; run(ctx: { dt: number; time: number }): void }
 function withVisitors() {
   const g = fakeGame()
   const systems: System[] = []
-  Object.assign((g.api.entities as { world: object }).world, { has: (e: Entity) => g.entities.has(e) })
   Object.assign(g.api, {
     systems: { add: (s: System) => void systems.push(s) },
     walk: {

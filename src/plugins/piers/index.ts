@@ -52,7 +52,7 @@ export default definePlugin({
     api.onDispose(() => {
       clear()
       api.render.ground.flatten(null)
-      if (api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('piers', [])
+      api.services.find('terrain:water')?.setObstacles?.('piers', [])
     })
 
     api.services.provide('piers:deck', { lay: (x, y, z) => void api.world.setBlock(x, y - 1, z, DECK) })
@@ -100,7 +100,7 @@ export default definePlugin({
         }))
         obstacles.push({ x: at.x, z: at.z, radius: Math.hypot(halfW, halfD), low: at.y, high: at.y + layers.length * scale, outline })
       }
-      if (inside === null && api.services.has('terrain:water')) api.services.get('terrain:water').setObstacles?.('piers', obstacles)
+      if (inside === null) api.services.find('terrain:water')?.setObstacles?.('piers', obstacles)
       for (const [part, list] of places) group.add(api.render.models.instanced(`piers:${part}`, list))
     }
 

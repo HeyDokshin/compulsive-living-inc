@@ -1,4 +1,5 @@
 /** Where weeds come up (pure: tested without the game). */
+import { daySeed, seededRandom } from '@sdk'
 
 export interface SpotQuery {
   /** The island's seed and the day: the same island on the same day grows the same weeds. */
@@ -18,8 +19,7 @@ export interface SpotQuery {
 
 /** Distinct cells for new weeds, in the order found (deterministic per seed and day). */
 export function chooseSpots(q: SpotQuery): Array<{ x: number; z: number }> {
-  let s = (q.seed ^ Math.imul(q.day + 1, 0x9e3779b1) ^ 0x3eed) >>> 0
-  const rand = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+  const rand = seededRandom(daySeed(q.seed, q.day + 1) ^ 0x3eed)
   const out: Array<{ x: number; z: number }> = []
   const taken = new Set<number>()
   const spanX = q.sizeX - q.margin * 2

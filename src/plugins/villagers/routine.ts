@@ -6,13 +6,21 @@ import { t, voiceLine, type Cell, type Entity, type PluginApi } from '@sdk'
 import type { VillagersConfig } from './config'
 import type { VillagerRegistries } from './registries'
 import { activityAt, endings, fill, pickLine, type Situation } from './talk'
-import type { Brain, Home, MoodDef, Npc, Resident, VillagerDef } from './types'
+import type { ActivityContext, Brain, Home, MoodDef, Npc, Resident, VillagerDef } from './types'
 import { windowLight } from './windows'
+
+/** The four cells beside one. */
+const SIDES: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+]
 
 /** What shows over a neighbour's head on an ordinary day (a note twice as often). */
 const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
 
-interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines'> {
+interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines' | 'activities'> {
   cfg: VillagersConfig
   npcs: Iterable<Npc>
   homeOf: (id: string) => Home | undefined
@@ -23,7 +31,10 @@ interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'line
   wearMood: (npc: Entity) => void
 }
 
-export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, npcs, homeOf, door, resident, situation, moodDefOf, wearMood }: Deps) {
+export function setupRoutine(
+  api: PluginApi,
+  { cfg, defs, personalities, lines, activities, npcs, homeOf, door, resident, situation, moodDefOf, wearMood }: Deps,
+) {
   const brains = new Map<Entity, Brain>()
   const blocks = api.registry('blocks')
   /** Not out at the rim of the world, nor into a room. */
@@ -38,13 +49,65 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   }
   const randomNear = (cx: number, cz: number, r: number): Cell | null => {
     for (let i = 0; i < 12; i++) {
-      const x = Math.floor(cx + (Math.random() * 2 - 1) * r)
-      const zz = Math.floor(cz + (Math.random() * 2 - 1) * r)
+      const x = Math.floor(cx + (api.random() * 2 - 1) * r)
+      const zz = Math.floor(cz + (api.random() * 2 - 1) * r)
       if (standY(x, zz) !== null) return { x, z: zz }
     }
     return null
   }
-  const landmarks = () => [...api.entities.world.with('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
+  const activityOf = (name: string) => activities.get(name.includes(':') ? name : `villagers:${name}`)
+  /** What an activity is told: one object, filled anew for whoever takes one up. */
+  const doing: ActivityContext = {
+    id: '',
+    entity: null as unknown as Entity,
+    home: null as unknown as Entity,
+    door: { x: 0, z: 0 },
+    near: (x, zz, r) => randomNear(x, zz, r),
+  }
+  const landmarks = () => [...api.entities.query('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
+  // --- what the game's own neighbours do out of doors (a mod adds its own to `villagers:activities`) ---------
+  activities.register({
+    id: 'villagers:own',
+    // a place of their own, if a story gave them one
+    place: ({ id }) => {
+      const spot = api.hooks.run('villagers:spot', null, { id })
+      return spot && { to: { x: Math.floor(spot.x), z: Math.floor(spot.z) }, face: spot.face }
+    },
+  })
+  activities.register({
+    id: 'villagers:plaza',
+    place: ({ near }) => {
+      const c = near(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
+      return c && { to: c }
+    },
+  })
+  activities.register({
+    id: 'villagers:visit',
+    // before something big that stands on the island, looking at it
+    place: ({ near }) => {
+      const all = landmarks()
+      const lm = all[Math.floor(api.random() * all.length)]
+      if (!lm) return null
+      const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
+      return { to: near(front.x + 0.5, front.z + 0.5, 1.5) ?? front, face: { x: lm.transform!.x, z: lm.transform!.z } }
+    },
+  })
+  activities.register({
+    id: 'villagers:shore',
+    // at the water's edge, looking out
+    place: ({ entity, near }) => {
+      const water = api.services.find('terrain:water') ?? null
+      const at = entity.transform!
+      if (!water) return null
+      for (let i = 0; i < 20; i++) {
+        const c = near(at.x, at.z, 14)
+        const wet = c && SIDES.find(([dx, dz]) => water.kindAt(c.x + dx, c.z + dz))
+        if (c && wet) return { to: c, face: { x: c.x + wet[0] + 0.5, z: c.z + wet[1] + 0.5 } }
+      }
+      return null
+    },
+  })
+
   const planNext = (npc: Entity, b: Brain, home: Entity) => {
     const t = npc.transform!
     b.water = undefined
@@ -66,18 +129,10 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       }
       case 'up':
         return // woken by a knock: at the door
-      case 'own': {
-        const spot = api.hooks.run('villagers:spot', null, { id: npc.villager!.id })
-        if (!spot) break
-        if (Math.floor(t.x) !== Math.floor(spot.x) || Math.floor(t.z) !== Math.floor(spot.z))
-          b.path = pathTo(npc, { x: Math.floor(spot.x), z: Math.floor(spot.z) }) ?? []
-        b.face = spot.face
-        return
-      }
       case 'garden': {
         let best: Entity | null = null
         let bestD = 14
-        for (const f of api.entities.world.with('flower', 'transform')) {
+        for (const f of api.entities.query('flower', 'transform')) {
           const dd = Math.hypot(f.transform.x - t.x, f.transform.z - t.z) + (f.flower.watered === api.time.dayIndex ? 8 : 0)
           if (dd < bestD) ((best = f), (bestD = dd))
         }
@@ -92,41 +147,18 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         }
         break
       }
-      case 'plaza': {
-        const c = randomNear(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
-        if (c) b.path = pathTo(npc, c) ?? []
+      default: {
+        // whatever else a schedule names: the game's own by their short names, a mod's by its id
+        doing.id = npc.villager!.id
+        doing.entity = npc
+        doing.home = home
+        doing.door = d
+        const place = activityOf(b.activity)?.place(doing)
+        if (!place) break
+        const to = place.to
+        if (to && (place.beside || Math.floor(t.x) !== to.x || Math.floor(t.z) !== to.z)) b.path = pathTo(npc, to, place.beside) ?? []
+        b.face = place.face
         return
-      }
-      case 'visit': {
-        const all = landmarks()
-        const lm = all[Math.floor(Math.random() * all.length)]
-        if (lm) {
-          const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
-          const c = randomNear(front.x + 0.5, front.z + 0.5, 1.5) ?? front
-          b.path = pathTo(npc, c) ?? []
-          b.face = { x: lm.transform!.x, z: lm.transform!.z }
-          return
-        }
-        break
-      }
-      case 'shore': {
-        const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-        if (!water) break
-        for (let i = 0; i < 20; i++) {
-          const c = randomNear(t.x, t.z, 14)
-          if (!c) continue
-          const wet = [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ].find(([dx, dz]) => water.kindAt(c.x + dx!, c.z + dz!))
-          if (!wet) continue
-          b.path = pathTo(npc, c) ?? []
-          b.face = { x: c.x + wet[0]! + 0.5, z: c.z + wet[1]! + 0.5 }
-          return
-        }
-        break
       }
     }
     const c = randomNear(d.x + 0.5, d.z + 2.5, 6)
@@ -145,11 +177,11 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
   const held = new Set<string>()
   const activityCtx = { id: '', hour: 0 }
   let hailIn = 4
-  const emotes = () => (api.services.has('emotes:show') ? api.services.get('emotes:show') : null)
-  const raining = () => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').current()?.precipitation === 'rain' : false)
+  const emotes = () => api.services.find('emotes:show') ?? null
+  const raining = () => api.services.find('weather:forecast')?.current()?.precipitation === 'rain'
   /** A line for a moment outside a conversation. */
   const line = (v: VillagerDef, r: Resident, topic: string) => {
-    const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, Math.random)
+    const text = pickLine(lines.all(), topic, { ...situation(v, r), raining: raining() }, api.random)
     return fill(t(text ?? ''), {
       name: t(v.name),
       phrase: t(v.phrase),
@@ -159,17 +191,19 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
     })
   }
   const moodOf = (id: string, b: Brain): string => {
-    if (raining() && Math.random() < cfg.emoteChance.rain) return 'emotes:rain'
-    if (api.time.season === 'winter' && Math.random() < cfg.emoteChance.cold) return 'emotes:cold'
+    if (raining() && api.random() < cfg.emoteChance.rain) return 'emotes:rain'
+    if (api.time.season === 'winter' && api.random() < cfg.emoteChance.cold) return 'emotes:cold'
     if (b.activity === 'garden') return 'emotes:flower'
+    const at = activityOf(b.activity)?.emote
+    if (at && api.random() < cfg.emoteChance.mood) return at
     const own = moodDefOf(id)?.emotes
-    if (own?.length && Math.random() < cfg.emoteChance.mood) return own[Math.floor(Math.random() * own.length)]!
-    return IDLE_EMOTES[Math.floor(Math.random() * IDLE_EMOTES.length)]!
+    if (own?.length && api.random() < cfg.emoteChance.mood) return own[Math.floor(api.random() * own.length)]!
+    return IDLE_EMOTES[Math.floor(api.random() * IDLE_EMOTES.length)]!
   }
   // Neighbours who see the player's emote turn and answer a moment later.
   const answers: Array<{ npc: Entity; id: string; in: number }> = []
   api.events.on('emotes:shown', ({ entity, id }) => {
-    const reply = entity.player && api.services.has('emotes:show') ? api.registry('emotes:emotes').get(id)?.reply : undefined
+    const reply = entity.player && api.services.find('emotes:show') ? api.findRegistry('emotes:emotes')?.get(id)?.reply : undefined
     if (!reply?.length) return
     for (const npc of npcs) {
       const b = brains.get(npc)
@@ -178,7 +212,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       b.path = []
       b.wait = 2.5
       b.hail = false
-      answers.push({ npc, id: reply[Math.floor(Math.random() * reply.length)]!, in: 0.5 + Math.random() * 0.7 })
+      answers.push({ npc, id: reply[Math.floor(api.random() * reply.length)]!, in: 0.5 + api.random() * 0.7 })
     }
   })
   api.systems.add({
@@ -190,14 +224,11 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         const a = answers[i]!
         if ((a.in -= dt) > 0) continue
         answers.splice(i, 1)
-        if (api.entities.world.has(a.npc)) emotes()?.show(a.npc, a.id)
+        if (api.entities.has(a.npc)) emotes()?.show(a.npc, a.id)
       }
     },
   })
-  const player = () => {
-    for (const e of api.entities.world.with('player', 'transform')) return e
-    return undefined
-  }
+  const player = () => api.entities.player()
   api.systems.add({
     id: 'brains',
     outdoors: true, // the island waits while you're in a room
@@ -217,10 +248,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         if (!b) {
           // in the house (a save made at night): asleep there until the morning wakes them
           const asleep = Math.abs(t.x - home.transform.x) < 1.5 && Math.abs(t.z - home.transform.z) < 1.5
-          brains.set(
-            npc,
-            (b = { path: [], wait: Math.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: Math.random() * cfg.emoteEvery, steps: 0 }),
-          )
+          brains.set(npc, (b = { path: [], wait: api.random() * 2, activity: asleep ? 'sleep' : '', asleep, emoteIn: api.random() * cfg.emoteEvery, steps: 0 }))
         }
         const busy = talkingTo === npc || held.has(npc.villager.id)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
@@ -260,7 +288,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
           continue
         }
         if ((b.emoteIn -= dt) <= 0) {
-          b.emoteIn = cfg.emoteEvery * (0.5 + Math.random())
+          b.emoteIn = cfg.emoteEvery * (0.5 + api.random())
           wearMood(npc)
           if (!b.hail && !busy) emotes()?.show(npc, moodOf(npc.villager.id, b), { silent: !pl || Math.hypot(pl.transform.x - t.x, pl.transform.z - t.z) > 8 })
         }
@@ -283,7 +311,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         // in a conversation: stand and look at the player
         if (busy && pl) {
           const face = Math.atan2(pl.transform.x - t.x, pl.transform.z - t.z)
-          t.rotY = api.services.has('cutscene:talk') ? api.services.get('cutscene:talk').cheat(face) : face
+          t.rotY = api.services.find('cutscene:talk')?.cheat(face) ?? face
           npc.biped!.speed = 0
           continue
         }
@@ -317,17 +345,17 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
             if (npc.inventory) npc.inventory.equipped = prevEq
             if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
             b.water = undefined
-            b.wait = 2 + Math.random() * 3
+            b.wait = 2 + api.random() * 3
             continue
           }
           if (b.face) {
             t.rotY = Math.atan2(b.face.x - t.x, b.face.z - t.z)
             b.face = undefined
-            b.wait = 4 + Math.random() * 8
+            b.wait = 4 + api.random() * 8
             continue
           }
           planNext(npc, b, home)
-          if (!b.path.length && !b.asleep) b.wait = 1 + Math.random() * 3
+          if (!b.path.length && !b.asleep) b.wait = 1 + api.random() * 3
           continue
         }
         // walk to the next cell center; wait if the player is right there
@@ -360,7 +388,7 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
           const sound = blocks.get(api.world.getBlock(Math.floor(t.x), Math.round(t.y) - 1, Math.floor(t.z)))?.sounds?.step
           if (sound) api.audio.play(sound, { at: t, volume: cfg.stepVolume })
         }
-        if (!b.path.length) b.wait = 2 + Math.random() * 6
+        if (!b.path.length) b.wait = 2 + api.random() * 6
       }
     },
   })

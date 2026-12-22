@@ -12,14 +12,18 @@ export type Ending = (typeof ENDINGS)[number]
 
 /** One way to do what a chapter asks; which one was done may decide how the story ends. */
 export interface Way {
-  /** bring something · come to a place · do something (interactions) · talk with other neighbours */
+  /** bring something · come to a place · do something (a deed) · talk with other neighbours */
   do: 'bring' | 'visit' | 'act' | 'talk'
   /** bring: an item id or a `#tag`. */
   item?: string
   /** visit: a kind of place on the island (`PLACE_KINDS`), or `spot` — their own place. */
   place?: string
-  /** act: interaction ids. */
+  /** act: interactions, by id or by tag (`#core:digs`). */
   ids?: string[]
+  /** act: the deed that counts (`cook`, a mod's `mymod:dance`); an interaction unless said. */
+  deed?: string
+  /** act: what the deed must be, as `api.deeds.fits` reads it (`{ dish: 'kitchen:soup' }`). */
+  params?: Record<string, unknown>
   count: number
   /** Only for friends with this many hearts: an easier way, never the only one. */
   minHearts?: number

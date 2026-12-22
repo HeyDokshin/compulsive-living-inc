@@ -14,7 +14,6 @@ const STEP = 50
  * beside it), then lower its ceiling or take it off the list. Nothing new is added here.
  */
 const KNOWN: Record<string, number> = {
-  'src/engine/Game.ts': 650,
   'src/engine/ui/UiHost.tsx': 750,
   'src/plugins/bugs/index.ts': 750,
   'src/plugins/decor/index.ts': 950,
@@ -23,9 +22,9 @@ const KNOWN: Record<string, number> = {
   'src/plugins/house/index.tsx': 1050,
   'src/plugins/items/index.tsx': 850,
   'src/plugins/lighthouse/index.tsx': 700,
-  'src/plugins/museum/interior.ts': 700,
+  'src/plugins/museum/interior.ts': 650,
   'src/plugins/nature/index.ts': 900,
-  'src/plugins/player/index.tsx': 1050,
+  'src/plugins/player/index.tsx': 1000,
   'src/plugins/projects/index.tsx': 700,
   'src/plugins/rooms/index.ts': 1050,
   'src/plugins/scenes/index.tsx': 700,

@@ -182,8 +182,8 @@ export default definePlugin({
     const claimArchive = (id: string): { claimed: boolean; bells: number } => {
       const res = claimArchiveReward(archiveState, archiveEntries(), id, api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       archiveVersion.value++
@@ -208,8 +208,8 @@ export default definePlugin({
     const claimExhibit = (id: string): { claimed: boolean; bells: number } => {
       const res = claimExhibitReward(exhibitState, exhibitsReg.all(), id, (sid) => donated.has(sid), api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       exhibitVersion.value++
@@ -230,14 +230,14 @@ export default definePlugin({
     }
     /** Take the chains as far as what's been done on the island allows (old saves too: see reconcileResearch). */
     const advanceResearch = () => {
-      const exp = api.services.has('expeditions:progress') ? api.services.get('expeditions:progress') : null
+      const exp = api.services.find('expeditions:progress') ?? null
       const completed = reconcileResearch(
         researchState,
         allChains(),
         {
           donated: [...donated.keys()].map((id) => ({ id, kind: catalog().get(id)?.kind ?? '' })),
           arrived: exp?.arrived() ?? [],
-          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.registry('expeditions:notes').get(id)?.place ?? '' })),
+          notes: (exp?.notes() ?? []).map((id) => ({ id, place: api.findRegistry('expeditions:notes')?.get(id)?.place ?? '' })),
           finished: exp?.finished() ?? [],
         },
         api.time.dayIndex,
@@ -265,8 +265,8 @@ export default definePlugin({
     const claimResearch = (stepId: string): { claimed: boolean; bells: number } => {
       const res = claimResearchReward(researchState, allChains(), stepId, api.time.dayIndex)
       if (!res.claimed) return res
-      if (res.bells > 0 && api.services.has('economy:wallet')) {
-        api.services.get('economy:wallet').add(res.bells)
+      if (res.bells > 0 && api.services.find('economy:wallet')) {
+        api.services.find('economy:wallet')?.add(res.bells)
         api.audio.play('economy:coins')
       }
       researchVersion.value++
@@ -356,7 +356,7 @@ export default definePlugin({
       {
         version: 2,
         save: () => researchState,
-        migrate: migrateResearchState,
+        migrations: { 1: migrateResearchState },
         load: (data) => {
           researchState = loadResearchState(data)
           researchVersion.value++
@@ -369,14 +369,10 @@ export default definePlugin({
 
     // --- placing the building ------------------------------------------------------------------
     const museumEntity = () => {
-      for (const e of api.entities.world.with('museum', 'transform')) return e
+      for (const e of api.entities.query('museum', 'transform')) return e
       return undefined
     }
-    try {
-      api.registry('minimap:marks').register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
-    } catch {
-      // no map
-    }
+    api.findRegistry('minimap:marks')?.register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
     const place = () => {
       // on the ground level only: buildings never go on raised land
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground }
@@ -414,7 +410,7 @@ export default definePlugin({
       if (api.interiors.current && ALL_HALL_IDS.includes(api.interiors.current)) {
         hall.build() // a save made inside any hall
         // the hall may have been laid out anew since: nobody stays walled in
-        for (const p of api.entities.world.with('player', 'transform')) {
+        for (const p of api.entities.query('player', 'transform')) {
           const at = hall.freeSpot(p.transform.x, p.transform.z)
           if (at) Object.assign(p.transform, at)
         }
@@ -441,6 +437,7 @@ export default definePlugin({
       if (unlocked.length) archiveVersion.value++
       hall.refresh()
       api.events.emit('museum:donated', { id, kind: s.kind })
+      api.deeds.did('donate', { id, of: 'items', facts: { kind: s.kind } })
       for (const entry of unlocked) api.events.emit('museum:archive_unlocked', { id: entry.id, speciesId: id })
       jingle()
       celebrateAt()
@@ -450,7 +447,7 @@ export default definePlugin({
     const identify = (actor: Entity): string | null => {
       const all = catalog().all('fossil')
       const missing = all.filter((s) => !donated.has(s.id) && !inventory().count(actor, s.id))
-      const pool = missing.length && Math.random() < cfg.newFossilChance ? missing : all
+      const pool = missing.length && api.random() < cfg.newFossilChance ? missing : all
       const pick = catalog().weighted(pool)
       if (!pick || inventory().remove(actor, cfg.unknownFossil, 1) < 1) return null
       const t = actor.transform!
@@ -460,15 +457,11 @@ export default definePlugin({
       return pick.id
     }
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'museum:today',
-        order: 40,
-        line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'museum:today',
+      order: 40,
+      line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
+    })
 
     api.registry('interactions').register({
       id: 'museum:enter',
@@ -488,7 +481,7 @@ export default definePlugin({
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
     // talking to Mira is a close-up of the two of you
-    if (api.services.has('cutscene:talk')) api.services.get('cutscene:talk').conversation('museum:desk', () => hall.curator())
+    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator())
     const enterHall = (actor: Entity, hallId: string) => {
       const at = hall.entrance(hallId)
       if (!at) return
@@ -542,7 +535,7 @@ export default definePlugin({
       description: 'Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all',
       usage: '[place | in [expeditions|memory] | out | all]',
       run: ([what, sub]) => {
-        const pl = [...api.entities.world.with('player', 'transform')][0]
+        const pl = api.entities.player()
         if (what === 'in' && pl) {
           const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
           const at = hall.entrance(target)

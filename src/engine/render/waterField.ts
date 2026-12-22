@@ -9,7 +9,7 @@ export interface WaterContact {
   strength: number
 }
 
-export const waterFieldUniforms = {
+export const createWaterFieldUniforms = () => ({
   uWaterMap: { value: null as Texture | null },
   uWaterMapOn: { value: 0 },
   uWaterMapOrigin: { value: [0, 0] as [number, number] },
@@ -21,7 +21,7 @@ export const waterFieldUniforms = {
   uContactTexel: { value: [1, 1] as [number, number] },
   uBobberContact: { value: [0, 0, 0, 0.09] as [number, number, number, number] },
   uBobberContactStrength: { value: 0 },
-}
+})
 
 export const WATER_FIELD_GLSL = `
 uniform sampler2D uWaterMap, uShoreMap, uContactMap;

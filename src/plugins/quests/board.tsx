@@ -33,7 +33,7 @@ export function Board(props: Props) {
   const [tab, setTab] = useState<Tab>('tasks')
   const [note, setNote] = useState('')
   const items = api.registry('items')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   const fmt = (n: number) => n.toLocaleString('ru-RU')
   const tabs: Array<[Tab, string]> = [
     ['tasks', '📋 Задания'],
@@ -72,8 +72,8 @@ export function Board(props: Props) {
       if (!actor) return
       if (s.points < r.cost) return setNote('Не хватает пабблов.')
       if (r.bells) {
-        if (!api.services.has('economy:wallet')) return
-        api.services.get('economy:wallet').add(r.bells)
+        if (!api.services.find('economy:wallet')) return
+        api.services.find('economy:wallet')?.add(r.bells)
       } else api.services.get('items:inventory').give(actor, r.item, r.count, { quiet: true, fresh: true })
       s.points -= r.cost
       props.touch()

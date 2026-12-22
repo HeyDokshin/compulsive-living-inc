@@ -3,16 +3,25 @@ import { it, expect, afterAll } from 'vitest'
 import JSON5 from 'json5'
 import * as T from 'three'
 import type { PluginApi } from '@sdk'
-import { stylize, styleUniforms } from '../../../src/engine/render/style'
-import { terrainUniforms } from '../../../src/engine/render/terrainMaterial'
+import { stylize } from '../../../src/engine/render/style'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { fishBody, gait } from '../../../src/plugins/fishing/body'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const models = new Registry('models', ModelDefSchema)
-const lib = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
-const api = { registry: () => models, render: { three: T, stylize, models: { voxel: lib.createVoxel.bind(lib) } } } as unknown as PluginApi
+const lib = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
+const api = {
+  registry: () => models,
+  render: {
+    three: T,
+    stylize: <M extends T.Material>(m: M, o?: Parameters<typeof stylize>[2]) => stylize(uniforms, m, o),
+    models: { voxel: lib.createVoxel.bind(lib) },
+  },
+} as unknown as PluginApi
 const json = (path: string) => JSON5.parse(readFileSync(path, 'utf8'))
 for (const d of json('content/collection/models.json5')) models.register(d, 'test')
 const fish = ['collection', 'expeditions'].flatMap((k) =>
@@ -29,11 +38,11 @@ function compile(material: T.Material) {
   expect(shader.fragmentShader).toContain('fishMotion.z < 1.')
   expect(shader.fragmentShader).toContain('caustic(causticUV(vWaterBack.xy),uTime)')
   expect(shader.fragmentShader).toContain('smoothstep(.12,.72,fishDepth) * (1.0-uWaterCapture)')
-  expect(shader.uniforms.uWaterCapture).toBe(terrainUniforms.uWaterCapture)
-  expect(shader.uniforms.uSwellOffset).toBe(terrainUniforms.uSwellOffset)
-  expect(shader.uniforms.uCaustics).toBe(terrainUniforms.uCaustics)
-  expect(shader.uniforms.uIce).toBe(terrainUniforms.uIce)
-  expect(shader.uniforms.uTime).toBe(styleUniforms.uTime)
+  expect(shader.uniforms.uWaterCapture).toBe(uniforms.terrain.uWaterCapture)
+  expect(shader.uniforms.uSwellOffset).toBe(uniforms.terrain.uSwellOffset)
+  expect(shader.uniforms.uCaustics).toBe(uniforms.terrain.uCaustics)
+  expect(shader.uniforms.uIce).toBe(uniforms.terrain.uIce)
+  expect(shader.uniforms.uTime).toBe(uniforms.style.uTime)
   expect(shader.vertexShader.indexOf('float beat=fishMotion.x')).toBeLessThan(shader.vertexShader.indexOf('vWaterBack ='))
   return shader.uniforms.fishMotion!.value as T.Vector3
 }
@@ -116,7 +125,7 @@ it('shares cached geometry without sharing the beat or fade', async () => {
 })
 
 it('keeps a volume with rounded geometry disabled', async () => {
-  const blocks = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  const blocks = new ModelLibrary(uniforms, models, new Registry('rigs', RigDefSchema))
   blocks.look.round = false
   try {
     for (const id of fish) {

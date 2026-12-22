@@ -18,8 +18,8 @@ import '../../../src/plugins/museum/strings'
 import type { Entity } from '../../../src/sdk'
 import { button, mount, walk } from '../../helpers/component'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
+import { upgrade, type Saver } from '../../helpers/saves'
 
-type Saver = { version: number; save(): unknown; load(d: unknown): void; migrate?(d: unknown, from: number): unknown }
 type Species = { id: string; kind: string; name: string; tags?: string[] }
 
 const read = <T>(path: string) => (JSON5.parse(readFileSync(new URL(`../../../content/${path}.json5`, import.meta.url), 'utf8')) as { entries: T[] }).entries
@@ -136,7 +136,7 @@ describe('museum plugin (HEY-161)', () => {
     g.savers['']!.load({ [fish[0]!]: 3, [fish[1]!]: 4, 'expeditions:tide_goby': 5 })
     const research = g.savers['research']!
     g.savers['research']!.load(
-      research.migrate!({ progress: { 'museum:q_tides_1': 1 }, completedSteps: { 'museum:q_tides_1': 3 }, unlockedArtifacts: {}, claimedRewards: {} }, 1),
+      upgrade(research, { progress: { 'museum:q_tides_1': 1 }, completedSteps: { 'museum:q_tides_1': 3 }, unlockedArtifacts: {}, claimedRewards: {} }, 1),
     )
     g.savers['archive']!.load(undefined) // saved before the archive existed
     g.expeditions.arrived.push('expeditions:caves')

@@ -251,59 +251,54 @@ export default definePlugin({
           value: state.value.stats[a.stat] ?? 0,
         })),
     })
-    const isPlayer = (e: Entity) => !!e.player
     const items = api.registry('items')
-    api.events.on('collection:caught', ({ actor, id }) => {
-      if (!isPlayer(actor)) return
-      const kind = api.services.has('collection:catalog') ? api.services.get('collection:catalog').get(id)?.kind : undefined
-      bump('catch', 1, (p) => !p.kind || p.kind === kind)
-      if (kind === 'fish') stat('fish')
-      if (kind === 'bug') stat('bugs')
+    /** What a deed adds to the lifetime numbers the achievements go by. */
+    const STATS: Record<string, string> = {
+      craft: 'crafted',
+      talk: 'talks',
+      gift: 'gifts',
+      help: 'helped',
+      donate: 'donations',
+      harvest: 'harvested',
+      cook: 'cooked',
+      sell: 'bells_earned',
+    }
+    const CAUGHT: Record<string, string> = { fish: 'fish', bug: 'bugs' }
+    /** Actions that are a number of their own, and those a task asks for by a name of its own: by tag, so a mod's count too. */
+    const ACTS: ReadonlyArray<{ tag: string; stat?: string; track?: string }> = [
+      { tag: '#core:flower_watering', stat: 'watered' },
+      { tag: '#core:tree_shakes', stat: 'shaken' },
+      { tag: '#core:placing', stat: 'decor_placed', track: 'place' },
+      { tag: '#core:paving', stat: 'paved', track: 'pave' },
+    ]
+    const acts = api.registry('interactions')
+    // Whatever the player did, whoever's plugin it was: a task of that kind moves on, if the deed is what it asks for
+    // (`kind: 'fish'`, `tag: '#core:fruits'`, `ids: ['#core:digs']`). A mod's deed counts like the game's own.
+    api.deeds.on((deed) => {
+      if (!api.deeds.byPlayer(deed)) return
+      const known = STATS[deed.kind] ?? (deed.kind === 'catch' ? CAUGHT[deed.facts?.kind ?? ''] : undefined)
+      if (known) stat(known, deed.count)
+      if (deed.kind === 'talk') {
+        roll()
+        // a word with each neighbour counts once a day
+        if (!deed.id || state.value.talked.includes(deed.id)) return
+        state.value.talked = [...state.value.talked, deed.id]
+      }
+      bump(deed.kind, deed.count, (p) => api.deeds.fits(deed, p))
+      if (deed.kind !== 'interact' || !deed.id) return
+      for (const act of ACTS) {
+        if (!acts.isTagged(deed.id, act.tag)) continue
+        if (act.track) bump(act.track, 1)
+        if (act.stat) stat(act.stat)
+      }
     })
-    const STATS: Record<string, string> = { 'garden:water': 'watered', 'nature:shake': 'shaken', 'decor:place': 'decor_placed', 'landscaping:pave': 'paved' }
-    api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (!isPlayer(ctx.actor)) return
-      bump('interact', 1, (p) => Array.isArray(p.ids) && p.ids.includes(id))
-      if (id === 'decor:place') bump('place', 1)
-      if (id === 'landscaping:pave') bump('pave', 1)
-      if (STATS[id]) stat(STATS[id]!)
-    })
-    api.events.on(
-      'items:picked',
-      ({ actor, id, count }) => isPlayer(actor) && bump('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)),
-    )
-    api.events.on('economy:sold', ({ bells }) => {
-      bump('sell', bells)
-      stat('bells_earned', bells)
-    })
-    api.events.on('crafting:crafted', () => {
-      bump('craft', 1)
-      stat('crafted')
-    })
-    api.events.on('villagers:talked', ({ id }) => {
-      stat('talks')
-      roll()
-      if (state.value.talked.includes(id)) return
-      state.value.talked = [...state.value.talked, id]
-      bump('talk', 1)
-    })
-    api.events.on('villagers:gifted', () => (bump('gift', 1), stat('gifts')))
-    api.events.on('villagers:helped', () => (bump('help', 1), stat('helped')))
-    api.events.on('museum:donated', () => (bump('donate', 1), stat('donations')))
-    api.events.on('shop:bought', () => bump('buy', 1))
-    api.events.on('farm:harvested', ({ count }) => (bump('harvest', count), stat('harvested', count)))
-    api.events.on('kitchen:cooked', () => (bump('cook', 1), stat('cooked')))
 
     // --- the island board ------------------------------------------------------------------------------
-    const boards = () => [...api.entities.world.with('questBoard', 'transform')]
+    const boards = () => [...api.entities.query('questBoard', 'transform')]
     api.placement.mark('questBoard', 'building')
-    try {
-      api
-        .registry('minimap:marks')
-        .register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
-    } catch {
-      // no map
-    }
+    api
+      .findRegistry('minimap:marks')
+      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
       const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
@@ -350,19 +345,19 @@ export default definePlugin({
           const y = api.world.surfaceY(x, z)
           if (y > 0 && blocks.isTagged(api.world.getBlock(x, y - 1, z), '#landscaping:paved')) paths++
         }
-      const catalog = api.services.has('collection:catalog') ? api.services.get('collection:catalog') : null
-      const museum = api.services.has('museum:donations') ? api.services.get('museum:donations') : null
+      const catalog = api.services.find('collection:catalog') ?? null
+      const museum = api.services.find('museum:donations') ?? null
       const total = catalog?.all().length ?? 0
       return rate({
-        decor: [...api.entities.world.with('decor', 'transform')].filter(
+        decor: [...api.entities.query('decor', 'transform')].filter(
           (e) => !api.interiors.roomAt(e.transform.x, e.transform.z) && !api.hooks.run('decor:fixed', false, { entity: e }),
         ).length,
-        flowers: [...api.entities.world.with('flower')].length,
-        trees: [...api.entities.world.with('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
+        flowers: [...api.entities.query('flower')].length,
+        trees: [...api.entities.query('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
         paths,
-        villagers: [...api.entities.world.with('villager')].length,
+        villagers: [...api.entities.query('villager')].length,
         museumShare: museum && total ? catalog!.all().filter((s) => museum.has(s.id)).length / total : 0,
-        houseLevel: api.services.has('house:info') ? api.services.get('house:info').level() : 1,
+        houseLevel: api.services.find('house:info')?.level() ?? 1,
         projects: Object.values(state.value.projects).filter((p) => p.state === 'built').length,
       })
     }
@@ -370,7 +365,7 @@ export default definePlugin({
       if (state.value.projects[p.id]) return 'Уже в работе.'
       if (rating().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
       const inv = api.services.get('items:inventory')
-      const wallet = api.services.has('economy:wallet') ? api.services.get('economy:wallet') : null
+      const wallet = api.services.find('economy:wallet') ?? null
       if (!wallet || wallet.bells.value < p.bells) return 'Не хватает свистулек.'
       for (const it of p.items)
         if (inv.count(actor, it.item) < it.count) return `Нужно ещё: ${items.get(it.item)?.name ?? it.item} ×${it.count - inv.count(actor, it.item)}.`
@@ -407,7 +402,7 @@ export default definePlugin({
       return true
     }
     const buildPier = () => {
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const water = api.services.find('terrain:water') ?? null
       if (!water) return false
       const cx = api.world.sizeX / 2
       const cz = api.world.sizeZ / 2
@@ -441,11 +436,11 @@ export default definePlugin({
     api.systems.add({
       id: 'fountain',
       outdoors: true, // the island waits while you're in a room
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((sparkle -= dt) > 0) return
         sparkle = 0.5
-        for (const f of api.entities.world.with('fountain', 'transform'))
+        for (const f of api.entities.query('fountain', 'transform'))
           api.fx.burst('core:splash', { x: f.transform.x, y: f.transform.y + 1.8, z: f.transform.z }, { amount: 0.35, scale: 0.6 })
       },
     })
@@ -470,19 +465,15 @@ export default definePlugin({
       ),
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'quests:today',
-        order: 15,
-        line: () => {
-          roll()
-          const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
-          return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
-        },
-      })
-    } catch {
-      // no daily notes
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'quests:today',
+      order: 15,
+      line: () => {
+        roll()
+        const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
+        return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
+      },
+    })
 
     api.commands.register({
       name: 'quests',

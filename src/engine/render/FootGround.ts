@@ -1,4 +1,5 @@
 import type { FootGround } from '../models/footPlacement'
+import type { WalkService } from '../world/WalkService'
 
 /** The top of a drawn board, in world coordinates. */
 export interface Tread {
@@ -10,6 +11,15 @@ export interface Tread {
 }
 
 /** Room stairs are finer than their collision blocks. Sample the very boards that are drawn. */
+/** The walked floor as feet meet it: the blocks' tops with the drawn ground's lift (swells, hills, snow) over them. */
+export const liftedFloor =
+  (walking: Pick<WalkService, 'footFloor'>, lift: (x: number, z: number) => number): FootGround =>
+  (x, z, base, reach) => {
+    const up = lift(x, z)
+    const floor = walking.footFloor(x, z, base - up, reach)
+    return floor === undefined ? undefined : floor + up
+  }
+
 export class FootSurfaces {
   private readonly flights = new Set<readonly Tread[]>()
   floor: FootGround = () => undefined

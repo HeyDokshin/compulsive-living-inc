@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
+import { frame, gameUrl, NOISE, run, settled, skipLesson, type FrameCost, type G } from './walk'
 
 declare const game: G
 test.setTimeout(900_000)
@@ -22,13 +22,44 @@ test.setTimeout(900_000)
  * shadow faces), so 320 k; Low — house 46 / 16 k.
  * 0.54 (simple shadows on Low, detailed trees, lawn grass, petaled flowers): Low — island 178 calls /
  * 705k tris; Medium — island 268 / 1.26M, house 74 / 63k; Ultra — island 294 / 1.68M.
+ * 0.80 (the cost by pass, `Renderer.frameStats().passes`): the shadow maps are about a third of an island
+ * frame's calls and nearly half its triangles. Low — island shadows 84 / 436k, scene 112 / 401k; house 4 / 9k
+ * and 44 / 17k. Medium — island 93 / 568k and 144 / 713k; house 3 / 32k and 44 / 67k. Ultra — island
+ * 93 / 716k and 147 / 1.02M; house 21 / 222k (the lamp's six faces) and 44 / 67k. The full-screen passes
+ * are 26 calls wherever effects are on, the glass 2.
+ * 0.82 (the water refracts what is under it, Ultra only: the scene is drawn once more without the water, and
+ * that draw counts as the scene's): Ultra — island 372 calls / 2.64M triangles, the scene 257 / 1.93M.
  * Raise on purpose, with a reason.
  */
+const pass = (calls: number, triangles: number) => ({ calls, triangles })
 const BUDGETS = {
-  low: { island: { calls: 220, triangles: 950_000 }, room: { calls: 80, triangles: 35_000 } },
-  medium: { island: { calls: 320, triangles: 1_750_000 }, room: { calls: 110, triangles: 140_000 } },
-  ultra: { island: { calls: 340, triangles: 2_500_000 }, room: { calls: 170, triangles: 320_000 } },
+  low: {
+    island: { calls: 220, triangles: 950_000, shadows: pass(130, 650_000), scene: pass(170, 600_000) },
+    room: { calls: 80, triangles: 35_000, shadows: pass(10, 15_000), scene: pass(66, 26_000) },
+  },
+  medium: {
+    island: { calls: 320, triangles: 1_750_000, shadows: pass(140, 850_000), scene: pass(215, 1_070_000) },
+    room: { calls: 110, triangles: 140_000, shadows: pass(8, 48_000), scene: pass(66, 100_000) },
+  },
+  ultra: {
+    island: { calls: 430, triangles: 3_100_000, shadows: pass(140, 1_070_000), scene: pass(310, 2_300_000) },
+    room: { calls: 170, triangles: 320_000, shadows: pass(32, 330_000), scene: pass(66, 100_000) },
+  },
 } as const
+/** Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. */
+const QUADS = { post: 40, glass: 6 }
+
+type Budget = (typeof BUDGETS)[keyof typeof BUDGETS]['island' | 'room']
+function within(cost: FrameCost, budget: Budget, label: string): void {
+  expect(cost.calls, `${label}: calls`).toBeLessThan(budget.calls)
+  expect(cost.triangles, `${label}: triangles`).toBeLessThan(budget.triangles)
+  for (const name of ['shadows', 'scene'] as const) {
+    expect(cost.passes[name].calls, `${label}: ${name} calls`).toBeLessThan(budget[name].calls)
+    expect(cost.passes[name].triangles, `${label}: ${name} triangles`).toBeLessThan(budget[name].triangles)
+  }
+  expect(cost.passes.post.calls, `${label}: full-screen passes`).toBeLessThan(QUADS.post)
+  expect(cost.passes.glass.calls, `${label}: glass`).toBeLessThan(QUADS.glass)
+}
 
 for (const [level, budget] of Object.entries(BUDGETS)) {
   test(`a frame on ${level} stays within its budget`, async ({ page, browserName }, info) => {
@@ -51,15 +82,13 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
 
     const island = await frame(page, `${browserName} ${level} island`)
     info.annotations.push({ type: `${level} island frame`, description: JSON.stringify(island) })
-    expect(island.calls).toBeLessThan(budget.island.calls)
-    expect(island.triangles).toBeLessThan(budget.island.triangles)
+    within(island, budget.island, `${level} island`)
 
     await run(page, 'house in')
     await settled(page, 'house:home')
     const room = await frame(page, `${browserName} ${level} house`)
     info.annotations.push({ type: `${level} house frame`, description: JSON.stringify(room) })
-    expect(room.calls).toBeLessThan(budget.room.calls)
-    expect(room.triangles).toBeLessThan(budget.room.triangles)
+    within(room, budget.room, `${level} house`)
 
     expect(errors).toEqual([])
   })

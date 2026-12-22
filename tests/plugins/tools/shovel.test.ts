@@ -11,7 +11,7 @@ import type { ItemDef } from '../../../src/engine/items/defs'
 import type { BlockDef, Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import type { PluginApi } from '../../../src/sdk'
 import tools, { type Holes } from '../../../src/plugins/tools'
-import landscaping from '../../../src/plugins/landscaping'
+import landscaping, { type GroundWork } from '../../../src/plugins/landscaping'
 
 /** Answers anything with more of itself. */
 const nothing: never = new Proxy(function () {}, {
@@ -63,6 +63,7 @@ function island() {
       id,
       config: { define: (schema: { parse(v: unknown): unknown }) => schema.parse({}) },
       registry: (name: string) => registries[name] ?? { all: () => [], get: () => undefined, has: () => false, onChange: () => {} },
+      findRegistry: (name: string) => registries[name],
       createRegistry: (name: string) => {
         const r = new Registry<{ id: string }>(name)
         registries[name] = r
@@ -71,7 +72,7 @@ function island() {
       services: {
         provide: (name: string, v: unknown) => services.set(name, v),
         get: (name: string) => services.get(name) ?? nothing,
-        has: (name: string) => services.has(name),
+        find: (name: string) => services.get(name),
       },
       save: { register: (s: never) => savers.set(id, s) },
       events,
@@ -106,7 +107,15 @@ function island() {
     return inter.perform({ actor, held: 'core:shovel', x, y, z, block: world.getBlock(x, y, z), entities: [] })?.id
   }
   const holes = () => services.get('tools:holes') as Holes
-  return { world, hooks, grid, savers, fresh, dig, holes, said }
+  /** The cell as an interaction is told of it, for one standing right by it. */
+  const cell = (x: number, z: number) => {
+    let y = 9
+    while (y >= 0 && world.getBlock(x, y, z) === 'air') y--
+    const actor = { player: {}, transform: { x: x - 0.5, y: y + 1, z: z + 0.5, rotY: 0 } } as unknown as Entity
+    return { actor, held: 'mymod:hoe', x, y, z, block: world.getBlock(x, y, z), entities: [] } as never
+  }
+  const ground = () => services.get('landscaping:ground') as GroundWork
+  return { world, hooks, grid, savers, fresh, dig, holes, said, cell, ground }
 }
 
 describe('the shovel', () => {
@@ -160,5 +169,27 @@ describe('the shovel', () => {
     expect(i.hooks.run('movement:blocked', false, { x: 4, y: GROUND + 1, z: 4 })).toBe(true)
     expect(i.dig(4, 4)).toBe('tools:fill_hole')
     expect(i.world.getBlock(4, GROUND, 4)).toBe('core:grass')
+  })
+
+  it("another tool works the ground by the shovel's rules: what it would do, doing it, and why not", () => {
+    const g = i.ground()
+    expect(g.job(i.cell(4, 4), 'hole')).toEqual({ op: 'hole', step: 1 })
+    expect(g.work(i.cell(4, 4), 'hole')).toBe(true)
+    expect(i.holes().at(4, 4)).toMatchObject({ y: GROUND })
+    // the hole is meant now, in whatever way the tool works
+    expect(g.job(i.cell(4, 4), 'lower')).toEqual({ op: 'fill', step: 1 })
+    expect(g.work(i.cell(4, 4), 'raise')).toBe(true)
+    expect(i.holes().at(4, 4)).toBeUndefined()
+    // a step of land on, and off again
+    expect(g.job(i.cell(5, 6), 'raise')).toEqual({ op: 'raise', step: 2 })
+    expect(g.work(i.cell(5, 6), 'raise')).toBe(true)
+    expect(i.world.surfaceY(5, 6)).toBe(GROUND + 3)
+    // by the water no hole, and in words why; nothing is done
+    const before = new Map(i.grid)
+    const refused = g.job(i.cell(1, 4), 'hole')
+    expect(refused).toBe('water')
+    expect(g.reason(refused as never)).toMatch(/вода/)
+    expect(g.work(i.cell(1, 4), 'hole')).toBe(false)
+    expect(i.grid).toEqual(before)
   })
 })

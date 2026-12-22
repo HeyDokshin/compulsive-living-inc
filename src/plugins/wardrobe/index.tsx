@@ -32,6 +32,7 @@ import {
   z,
   type ComponentChildren,
   type Entity,
+  type CameraShot,
   type PluginApi,
   type RegistryEntry,
   type Signal,
@@ -205,7 +206,7 @@ export default definePlugin({
     // made there — perhaps behind the title screen, where no window opens) is making their character.
     api.systems.add({
       id: 'studioDoor',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if (!studio.inside || leaving || api.ui.modalOpen.value || api.interiors.changing) return void (idle = 0)
         if ((idle += dt) < cfg.openAfter) return
@@ -237,6 +238,8 @@ export default definePlugin({
     // --- the close-up: the camera comes in, the character turns to it ---------------------------------
     const cam = api.render.camera
     const open = signal(false)
+    let aside: (() => void) | null = null
+    let take: CameraShot | null = null
     /** How far the character is turned from facing the camera (radians): wanted, and shown. */
     const turn = signal(0)
     let shown = 0
@@ -250,18 +253,15 @@ export default definePlugin({
       turn.value = 0
       shown = 0
       p.transform.rotY = (yaw * Math.PI) / 180
-      cam.shot.target.copy(cam.target)
-      cam.shot.yaw = cam.viewYaw
-      cam.shot.pitch = cam.viewPitch
-      cam.shot.zoom = cam.shownZoom
-      cam.cut(true, cfg.blend)
-      api.ui.cinema.value = true // the clock and hints step aside
+      take = cam.shot(cfg.blend)
+      aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
     })
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'wardrobe:editor' || !open.value) return
       open.value = false
-      cam.cut(false, cfg.blend)
-      api.ui.cinema.value = false
+      take?.end(cfg.blend)
+      take = null
+      aside = aside?.() ?? null
     })
     /** "That's me!": the character is made. (A window closed any other way — the title came up — is not that.) */
     const finish = () => {
@@ -277,8 +277,7 @@ export default definePlugin({
     }
     api.systems.add({
       id: 'closeup',
-      phase: 'render',
-      priority: 95,
+      phase: 'frame',
       run: ({ dt }) => {
         if (!open.value) return
         const p = player(api)
@@ -286,7 +285,8 @@ export default definePlugin({
         if (!t) return
         shown += (turn.value - shown) * Math.min(1, dt * 7)
         t.rotY = (yaw * Math.PI) / 180 + shown
-        const s = cam.shot
+        const s = take
+        if (!s) return
         const rad = (yaw * Math.PI) / 180
         // the character steps aside for the panel on wide screens, and up above it on tall ones
         const w = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
@@ -326,12 +326,11 @@ export default definePlugin({
         window.removeEventListener('pointerup', up)
       })
     }
-    api.onDispose(() => open.value && cam.cut(false, 0.01))
   },
 })
 
 function player(api: PluginApi): Entity | undefined {
-  for (const e of api.entities.world.with('player', 'model')) return e
+  for (const e of api.entities.query('player', 'model')) return e
   return undefined
 }
 
@@ -370,7 +369,7 @@ function Editor({
 
   /** The character likes it: a smile (and a little hop for a whole new look). */
   const react = (big: boolean) => {
-    if (api.services.has('faces:control')) api.services.get('faces:control').show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
+    api.services.find('faces:control')?.show(p, Math.random() < 0.5 ? 'happy' : 'joy', 1.6)
     if (big && p.biped && !p.biped.action) p.biped.action = { name: 'cheer', t: 0 }
   }
   const apply = (

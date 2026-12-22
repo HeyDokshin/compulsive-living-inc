@@ -8,6 +8,11 @@ export interface SessionApi {
   time: {
     now(): GameDate
     readonly hour: number
+    /**
+     * The hour of light: what the clock would read if the sun rose at 6 and set at 18. Ask it, not `hour`, for what
+     * follows the sun (stars, fireflies, the colours of dusk): sunrise and sunset move with the weather and the season.
+     */
+    readonly sunHour: number
     readonly dayIndex: number
     readonly season: Season
     /** Move the clock (debug / time travel), e.g. `shift(3 * 86_400_000)`. Going back starts the day again. */
@@ -36,7 +41,9 @@ export interface SessionApi {
   save: {
     /**
      * `save()` returns plain data; `load(data)` gets it back before `start()` runs.
-     * Bump `version` when the data shape changes and upgrade old data in `migrate(data, fromVersion)`.
+     * Raise `version` when the data shape changes and add the step from the version before to `migrations`
+     * (`{ 1: (old) => new }`): old data goes through every step in turn. `schema` checks what is loaded. Data
+     * that fails to load is not lost: it stays in the save as it was, and the player is told.
      */
     register<T>(def: SaverDef<T>, name?: string): void
     /** True when this session was restored from a save (skip first-time setup in `start`). */
@@ -58,6 +65,9 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       get hour() {
         return game.time.now().hour
       },
+      get sunHour() {
+        return game.engineConfig.light.time
+      },
       get dayIndex() {
         return game.time.now().dayIndex
       },
@@ -66,7 +76,7 @@ export function createSessionApi(ctx: ApiContext): SessionApi {
       },
       shift: (ms) => game.time.shift(ms),
       setDate: (y, m, d) => game.time.setDate(y, m, d),
-      claim: (key) => game.time.claim(key),
+      claim: (key) => game.time.claim(ctx.mine('Claim', key)),
       claimed: (key) => game.time.claimed(key),
     },
     session: {

@@ -8,6 +8,12 @@ import type { ApiContext } from './context'
 export interface ContentApi {
   /** A built-in or plugin registry: `api.registry('blocks')`, `api.registry('fishing:baits')`. */
   registry<K extends keyof Registries & string>(name: K): RegistryView<Registries[K] & RegistryEntry>
+  /**
+   * The registry of a plugin that may be missing (`optionalDependsOn`): undefined when it is. (When that plugin is in
+   * the game and loads later, what is put in waits for it.) To add to the
+   * morning notes only if there are any: `api.findRegistry('daily:sections')?.register({…})`.
+   */
+  findRegistry<K extends keyof Registries & string>(name: K): RegistryView<Registries[K] & RegistryEntry> | undefined
 
   /** Create a registry other plugins and content packs can add to. Name must be `<plugin id>:<name>`. */
   createRegistry<T extends RegistryEntry>(name: string, schema?: ZodType<T>): RegistryView<T>
@@ -43,8 +49,40 @@ export interface ContentApi {
 
 export function createContentApi(ctx: ApiContext): ContentApi {
   const { game, owner, track } = ctx
+  /**
+   * A plugin's view of a registry. Another plugin's registry outlives that plugin's reload, and what this one puts
+   * into it stays; but what it reads there while loading it is built on, so the reading is noted.
+   */
+  const view = <T extends RegistryEntry>(name: string, registry = game.registries.get<T>(name)): RegistryView<T> => {
+    const v = registry.view(owner, track)
+    if (!name.includes(':') || name.startsWith(owner + ':')) return v
+    const took = ctx.took
+    return {
+      ...v,
+      get: (id) => (took(name), v.get(id)),
+      require: (id) => (took(name), v.require(id)),
+      has: (id) => (took(name), v.has(id)),
+      all: () => (took(name), v.all()),
+      ids: () => (took(name), v.ids()),
+      tagged: (tag) => (took(name), v.tagged(tag)),
+      isTagged: (id, tag) => (took(name), v.isTagged(id, tag)),
+      resolve: (ref) => (took(name), v.resolve(ref)),
+      matches: (id, ref) => (took(name), v.matches(id, ref)),
+      onChange: (fn) => (took(name), v.onChange(fn)),
+    }
+  }
   return {
-    registry: <K extends keyof Registries & string>(name: K) => game.registries.get<Registries[K] & RegistryEntry>(name).view(owner, track),
+    registry: <K extends keyof Registries & string>(name: K) => view<Registries[K] & RegistryEntry>(name),
+    findRegistry: <K extends keyof Registries & string>(name: K) => {
+      if (game.registries.has(name)) return view<Registries[K] & RegistryEntry>(name)
+      // its plugin is in the game and has not loaded yet (the two name each other as optional): what is put in waits for it
+      const from = name.slice(0, name.indexOf(':'))
+      if (from !== owner && game.plugins.get(from) && game.plugins.get(from)!.enabled !== false) {
+        return view<Registries[K] & RegistryEntry>(name, game.registries.ahead<Registries[K] & RegistryEntry>(name, from))
+      }
+      ctx.took(name) // (looked for it and built without it: it reloads if the registry's plugin comes)
+      return undefined
+    },
     createRegistry: <T extends RegistryEntry>(name: string, schema?: ZodType<T>) => {
       if (!name.startsWith(owner + ':')) throw new Error(`Registry "${name}" must be namespaced "${owner}:…"`)
       return game.registries.create<T>(name, schema, owner).view(owner, track)

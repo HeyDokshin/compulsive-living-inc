@@ -12,6 +12,7 @@ import {
   type MeadowGround,
   type MeadowRules,
 } from '../../../src/plugins/meadow/scatter'
+import { upgrade } from '../../helpers/saves'
 
 const rules: MeadowRules = { tufts: 3, patchScale: 0.15, patchiness: 0.6, clover: 0.08, pebbles: 0.04, shells: 0.1, reeds: 0.5, lilies: 0.3, density: 1 }
 
@@ -372,7 +373,8 @@ describe('meadow shapes', async () => {
 
 describe('how the lawn grows', async () => {
   const { dayGrowth, grow, tallness, thickness, throughYear } = await import('../../../src/plugins/meadow/growth')
-  const { migrateMeadow } = await import('../../../src/plugins/meadow/index')
+  const { MEADOW_MIGRATIONS } = await import('../../../src/plugins/meadow/index')
+  const migrateMeadow = (data: unknown, from: number) => upgrade({ version: 3, migrations: MEADOW_MIGRATIONS }, data, from)
   const g = { perDay: { spring: 0.34, summer: 0.25, autumn: 0.17, winter: 0 }, rain: 1.6 }
 
   it('brings back what was pulled up in a few days, sooner in spring and after rain, not in winter', () => {

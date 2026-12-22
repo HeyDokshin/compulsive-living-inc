@@ -1,7 +1,7 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three'
 import type { MaterialService } from '../materials/MaterialService'
 import type { DetailPlan } from './BlockAtlas'
-import { terrainUniforms } from './terrainMaterial'
 
 /** What the weather makes of any ground: mud where water stands, the crust of lying snow. */
 const MUD_TAG = '#core:ground_mud'
@@ -26,10 +26,13 @@ export class TerrainDetail {
   private readonly blank: DataArrayTexture
   private last: { plan: DetailPlan; look: DetailLook } | null = null
 
-  constructor(private materials: MaterialService) {
+  constructor(
+    private uniforms: SceneUniforms,
+    private materials: MaterialService,
+  ) {
     // until the pictures are drawn the ground keeps its plain color
     this.blank = layered(new Uint8Array(4).fill(128), 1, 1, 1)
-    terrainUniforms.uDetailAtlas.value = terrainUniforms.uDetailNormals.value = this.blank
+    this.uniforms.terrain.uDetailAtlas.value = this.uniforms.terrain.uDetailNormals.value = this.blank
   }
 
   /** Draw the same materials anew if they should look otherwise now. */
@@ -67,7 +70,7 @@ export class TerrainDetail {
     this.normal?.dispose()
     this.color = layered(color, size, layers, look.anisotropy)
     this.normal = normal && layered(normal, size, layers, look.anisotropy)
-    const u = terrainUniforms
+    const u = this.uniforms.terrain
     u.uDetailAtlas.value = this.color
     u.uDetailNormals.value = this.normal ?? this.color
     u.uDetailNormalsOn.value = this.normal ? 1 : 0
@@ -86,8 +89,8 @@ export class TerrainDetail {
     this.color = null
     this.normal = null
     this.last = null
-    terrainUniforms.uDetailAtlas.value = null
-    terrainUniforms.uDetailNormals.value = null
+    this.uniforms.terrain.uDetailAtlas.value = null
+    this.uniforms.terrain.uDetailNormals.value = null
   }
 }
 

@@ -86,8 +86,8 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
   }, [])
   const now = api.time.now()
   const time = `${String(Math.floor(now.hour)).padStart(2, '0')}:${String(now.minute).padStart(2, '0')}`
-  const bells = api.services.has('economy:wallet') ? api.services.get('economy:wallet').bells.value : null
-  const leaves = api.services.has('quests:progress') ? api.services.get('quests:progress').points.value : null
+  const bells = api.services.find('economy:wallet')?.bells.value ?? null
+  const leaves = api.services.find('quests:progress')?.points.value ?? null
   return (
     <div class="cl-phone">
       <div class="cl-phone-bar">
@@ -214,7 +214,7 @@ function Home({ api, apps, screen }: { api: PluginApi; apps: RegistryView<PhoneA
 
 /** Each achievement as a track of milestones: a dot per tier, filled as far as the stat goes. */
 function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
-  const progress = api.services.has('quests:progress') ? api.services.get('quests:progress') : null
+  const progress = api.services.find('quests:progress') ?? null
   progress?.points.value // re-render as points come in
   const list = progress?.milestones() ?? []
   const reached = list.reduce((n, m) => n + m.tier, 0)

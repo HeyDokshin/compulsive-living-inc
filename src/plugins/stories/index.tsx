@@ -33,6 +33,7 @@ import {
   type Circumstances,
   type Ending,
   type Fit,
+  type Way,
 } from './story'
 import './strings'
 
@@ -144,6 +145,8 @@ export default definePlugin({
               item: z.string().optional(),
               place: z.string().optional(),
               ids: z.array(z.string()).optional(),
+              deed: z.string().optional(),
+              params: z.record(z.string(), z.unknown()).optional(),
               count: z.number().int().min(1).default(1),
               minHearts: z.number().int().min(0).max(5).optional(),
               ending: z.enum(['a', 'b']).optional(),
@@ -302,10 +305,7 @@ export default definePlugin({
     const here = (a: Tale) => !!bond().get(a.villager) || (!isArc(a) && !!bond().get(a.guest))
 
     // --- helpers -------------------------------------------------------------------------------------------
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const outdoors = () => api.interiors.current === null
     const rawName = (a: Tale) => bond().def(a.villager)?.name ?? a.villager
     const nameOf = (a: Tale) => t(rawName(a))
@@ -379,9 +379,9 @@ export default definePlugin({
       notes.forEach((m, i) => api.audio.note({ wave: 'triangle', freq: 440 * 2 ** ((m - 69) / 12), duration: 0.2, gain: 0.08, at: i * 0.1, bus: 'sfx' }))
 
     const recipeName = (id: string) => {
-      const r = api.services.has('crafting:book') ? api.registry('crafting:recipes').get(id) : undefined
+      const r = api.services.find('crafting:book') ? api.findRegistry('crafting:recipes')?.get(id) : undefined
       if (!r) return id
-      return t((r.piece ? api.registry('decor:pieces').get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
+      return t((r.piece ? api.findRegistry('decor:pieces')?.get(r.piece)?.name : items.get(r.item ?? '')?.name) ?? id)
     }
     /** Everything a chapter gives; the last one gives the big piece as it stands in their place now, and the keepsake. */
     const rewardOf = (a: Tale, ch: ChapterDef, ending?: Ending): Reward => {
@@ -407,9 +407,8 @@ export default definePlugin({
         const left = p ? inventory().add(p, it.item, it.count) : it.count
         if (left > 0 && p?.transform) inventory().spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
-      if (r.recipe && api.services.has('crafting:book') && api.services.get('crafting:book').learn(r.recipe))
-        api.ui.notify(t('st.recipe_new', { name: recipeName(r.recipe) }), { icon: '📜' })
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
+      if (r.recipe && api.services.find('crafting:book')?.learn(r.recipe)) api.ui.notify(t('st.recipe_new', { name: recipeName(r.recipe) }), { icon: '📜' })
     }
 
     // --- places: where a story sends one, and the neighbours' own ------------------------------------------
@@ -417,8 +416,8 @@ export default definePlugin({
     let finder: PlaceFinder | null = null
     const placeFinder = () => {
       if (finder) return finder
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
-      const spots = (c: 'tree' | 'flower') => [...api.entities.world.with(c, 'transform')].map((e) => e.transform)
+      const water = api.services.find('terrain:water') ?? null
+      const spots = (c: 'tree' | 'flower') => [...api.entities.query(c, 'transform')].map((e) => e.transform)
       const blocks = api.registry('blocks')
       const map = islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
         blocks.isTagged(b, '#core:beach'),
@@ -464,13 +463,13 @@ export default definePlugin({
       if (cell) api.placement.clear({ x: cell.x, z: cell.z }, spec)
       return cell
     }
-    const spotEntities = () => [...api.entities.world.with('storySpot', 'transform')]
+    const spotEntities = () => [...api.entities.query('storySpot', 'transform')]
     const spawnSpot = (a: ArcDef) => {
       const c = state.value.spots[a.id]
-      if (!c || !api.services.has('decor:pieces')) return
+      const pieces = api.services.find('decor:pieces')
+      if (!c || !pieces) return
       const ending = peek(a).ending
       const big = ending ? { ...a.place.big, variant: a.endings[ending].variant } : a.place.big
-      const pieces = api.services.get('decor:pieces')
       ;[big, a.place.small].forEach((ref, i) => {
         const piece = pieces.get(ref.piece)
         if (!piece) return
@@ -584,11 +583,11 @@ export default definePlugin({
     }
     /** Whoever is away writes once for each chapter that waits: it can be read and answered from the journal. */
     const nudge = () => {
-      if (!api.services.has('mail:box')) return
+      if (!api.services.find('mail:box')) return
       for (const a of order) {
         const ch = byLetter(a) && !peek(a).started ? current(a) : null
         if (!ch || !api.time.claim(`stories:away:${ch.id}`)) continue
-        api.services.get('mail:box').send({
+        api.services.find('mail:box')?.send({
           from: rawName(a),
           fromId: a.villager,
           text: t('st.away_letter', { player: api.session.player || t('st.neighbour'), title: t(ch.title), name: nameOf(a) }),
@@ -639,8 +638,8 @@ export default definePlugin({
       const ending = isArc(a) ? closed : null
       delete state.value.goals[a.id]
       if (api.time.claim(`stories:${ch.id}`)) give(rewardOf(a, ch, ending ?? undefined))
-      if (api.services.has('mail:box'))
-        api.services.get('mail:box').send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
+      if (api.services.find('mail:box'))
+        api.services.find('mail:box')?.send({ from: rawName(a), fromId: a.villager, text: ch.letter.replaceAll('{player}', api.session.player || 'сосед') })
       api.events.emit('stories:chapter', { arc: a.id, chapter: ch.id })
       if (ending) api.events.emit('stories:finished', { arc: a.id, ending })
       nudge()
@@ -676,7 +675,7 @@ export default definePlugin({
       return ready.map((i): [string, () => void] => [`📖 ${t(ch.task.ways[i]!.hand)}`, then(() => void finish(a, i))])
     }
     // --- a recipe for a thing they need (and, for nothing, by the day's lucky roll) --------------------------
-    const book = () => (api.services.has('crafting:book') ? api.services.get('crafting:book') : null)
+    const book = () => api.services.find('crafting:book') ?? null
     /** Their recipes not told yet, from the chapter that opens them on. */
     const toTell = (id: string): ExchangeDef[] => {
       const b = book()
@@ -732,7 +731,7 @@ export default definePlugin({
       return may || (!!a && !over(a))
     })
     /** Is a festival on today? (Those who had a story together are there together.) */
-    const festive = () => api.services.has('events:now') && api.services.get('events:now').phase() === 'on'
+    const festive = () => api.services.find('events:now')?.phase() === 'on'
     api.hooks.tap('villagers:flags', (flags, { id }) => {
       const a = arcOf(id)
       const s = a && peek(a)
@@ -772,24 +771,29 @@ export default definePlugin({
     })
 
     // --- doing what was asked ------------------------------------------------------------------------------
-    api.events.on('interaction:performed', ({ id, ctx }) => {
-      if (!ctx.actor.player) return
+    // A way to `act` is a deed of the player's: an interaction by default (`ids`), or any other by name (`deed`).
+    const acts = api.registry('interactions')
+    api.deeds.on((deed) => {
+      if (!api.deeds.byPlayer(deed)) return
+      const id = deed.id
       for (const a of order) {
-        const ch = peek(a).started ? current(a) : null
-        if (ch && advance(mine(a), ch.task.ways, 'act', 1, (w) => !!w.ids?.includes(id))) touch()
-      }
-    })
-    api.events.on('villagers:talked', ({ id }) => {
-      for (const a of order) {
-        const ch = peek(a).started && a.villager !== id && (isArc(a) || a.guest !== id) ? current(a) : null
-        if (ch && talkedWith(mine(a), ch.task.ways, id)) touch()
+        if (!peek(a).started) continue
+        if (deed.kind === 'talk') {
+          const ch = id && a.villager !== id && (isArc(a) || a.guest !== id) ? current(a) : null
+          if (ch && talkedWith(mine(a), ch.task.ways, id!)) touch()
+          continue
+        }
+        const ch = current(a)
+        const fits = (w: Way) =>
+          (w.deed ?? 'interact') === deed.kind && (!w.ids || (!!id && w.ids.some((ref) => acts.matches(id, ref)))) && api.deeds.fits(deed, w.params)
+        if (ch && advance(mine(a), ch.task.ways, 'act', deed.count, fits)) touch()
       }
     })
     let wait = 0
     let shine = 0
     api.systems.add({
       id: 'visits',
-      phase: 'render',
+      phase: 'frame',
       outdoors: true,
       run: ({ dt }) => {
         if ((wait -= dt) > 0) return
@@ -866,80 +870,72 @@ export default definePlugin({
     })
     const marks: Array<{ x: number; z: number }> = []
     const markPool: Array<{ x: number; z: number }> = []
-    try {
-      api.registry('minimap:marks').register({
-        id: 'stories:goals',
-        color: '#8a6ad0',
-        icon: '⭐',
-        get label() {
-          return t('Место из истории')
-        },
-        order: 5,
-        always: true,
-        places: () => {
-          marks.length = 0
-          let n = 0
-          for (let k = 0; k < order.length; k++) {
-            const a = order[k]!
-            const s = peek(a)
-            const goals = state.value.goals[a.id]
-            if (s.started && goals)
-              for (const i in goals)
-                if (!s.progress[+i]) {
-                  const m = (markPool[n++] ??= { x: 0, z: 0 })
-                  m.x = goals[i]!.x + 0.5
-                  m.z = goals[i]!.z + 0.5
-                  marks.push(m)
-                }
-          }
-          return marks
-        },
-      })
-      // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
-      const people: Array<{ x: number; z: number }> = []
-      let peopleAt = -Infinity
-      api.registry('minimap:marks').register({
-        id: 'stories:people',
-        color: '#f2b84a',
-        icon: '💬',
-        get label() {
-          return t('Сосед с историей')
-        },
-        quiet: true,
-        order: 6,
-        places: () => {
-          const now = performance.now()
-          if (now - peopleAt < cfg.peopleEvery * 1000) return people
-          peopleAt = now
-          people.length = 0
-          for (let k = 0; k < order.length; k++) {
-            const a = order[k]!
-            if (over(a) || (peek(a).started && !anyDone(a))) continue
-            if (!current(a)) continue
-            const at = (bond().get(a.villager) && bond().body(a.villager)?.transform) || (!isArc(a) && bond().get(a.guest) && bond().body(a.guest)?.transform)
-            if (at) people.push(at)
-          }
-          return people
-        },
-      })
-    } catch {
-      // no map
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'stories:today',
-        order: 26,
-        line: () => {
-          const here = order.filter((a) => current(a) && bond().get(a.villager))
-          const busy = here.find((a) => peek(a).started)
-          if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
-          const next = here[0]
-          return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: t(current(next)!.title) }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'stories:goals',
+      color: '#8a6ad0',
+      icon: '⭐',
+      get label() {
+        return t('Место из истории')
+      },
+      order: 5,
+      always: true,
+      places: () => {
+        marks.length = 0
+        let n = 0
+        for (let k = 0; k < order.length; k++) {
+          const a = order[k]!
+          const s = peek(a)
+          const goals = state.value.goals[a.id]
+          if (s.started && goals)
+            for (const i in goals)
+              if (!s.progress[+i]) {
+                const m = (markPool[n++] ??= { x: 0, z: 0 })
+                m.x = goals[i]!.x + 0.5
+                m.z = goals[i]!.z + 0.5
+                marks.push(m)
+              }
+        }
+        return marks
+      },
+    })
+    // who has something to tell: asked as the map is drawn, worked out again only every `peopleEvery`
+    const people: Array<{ x: number; z: number }> = []
+    let peopleAt = -Infinity
+    api.findRegistry('minimap:marks')?.register({
+      id: 'stories:people',
+      color: '#f2b84a',
+      icon: '💬',
+      get label() {
+        return t('Сосед с историей')
+      },
+      quiet: true,
+      order: 6,
+      places: () => {
+        const now = performance.now()
+        if (now - peopleAt < cfg.peopleEvery * 1000) return people
+        peopleAt = now
+        people.length = 0
+        for (let k = 0; k < order.length; k++) {
+          const a = order[k]!
+          if (over(a) || (peek(a).started && !anyDone(a))) continue
+          if (!current(a)) continue
+          const at = (bond().get(a.villager) && bond().body(a.villager)?.transform) || (!isArc(a) && bond().get(a.guest) && bond().body(a.guest)?.transform)
+          if (at) people.push(at)
+        }
+        return people
+      },
+    })
+    api.findRegistry('daily:sections')?.register({
+      id: 'stories:today',
+      order: 26,
+      line: () => {
+        const here = order.filter((a) => current(a) && bond().get(a.villager))
+        const busy = here.find((a) => peek(a).started)
+        if (busy) return { icon: '📖', text: t('st.daily_task', { task: t(current(busy)!.task.title) }) }
+        const next = here[0]
+        return next ? { icon: '📖', text: t('st.daily_new', { name: nameOf(next), title: t(current(next)!.title) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'stories',

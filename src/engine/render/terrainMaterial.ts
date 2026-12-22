@@ -1,22 +1,20 @@
-import { waterOptics, WATER_OPTICS_GLSL } from './WaterOptics'
-import { LOCAL_WAVE_GLSL, waveUniforms } from './LocalWaterWaves'
-import { WATER_FIELD_GLSL, MENISCUS_GLSL, waterFieldUniforms } from './waterField'
-import { SWELL_GLSL, waterLightUniforms } from './waterLight'
+import type { SceneUniforms } from './SceneUniforms'
+import { WATER_OPTICS_GLSL } from './WaterOptics'
+import { LOCAL_WAVE_GLSL } from './LocalWaterWaves'
+import { WATER_FIELD_GLSL, MENISCUS_GLSL } from './waterField'
+import { SWELL_GLSL } from './waterLight'
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial, ShaderChunk, type DataArrayTexture } from 'three'
-import { puddleUniforms } from './puddles'
-import { SNOW_NOISE_GLSL, snowUniforms } from './snowCover'
+import { SNOW_NOISE_GLSL } from './snowCover'
 import { GROUND_BLEND, GROUND_LITTER } from './ground/blend'
 import { GROUND_CLIFF } from './ground/cliff'
 import { GROUND_DECLS, MAX_SLOTS } from './ground/decls'
 import { GROUND_LIGHTS, GROUND_NORMALS } from './ground/lights'
-import { NOISE_TEXTURE_GLSL, noiseUniforms } from './ground/noise'
+import { NOISE_TEXTURE_GLSL } from './ground/noise'
 import { GROUND_SNOW } from './ground/snow'
 import { GROUND_FROST, GROUND_PUDDLES, GROUND_SHORE } from './ground/wet'
-import { stylize, styleUniforms } from './style'
+import { stylize } from './style'
 import { reflections, WATER_TRACE } from './WaterHistory'
-import { wearUniforms } from './wear'
 import { WIND_DELAY, WIND_GLSL } from './wind'
-import { weatherUniforms } from './surfaceWeather'
 
 /**
  * Materials of the rounded island (no pixel textures):
@@ -26,8 +24,9 @@ import { weatherUniforms } from './surfaceWeather'
  * - water: a soft color with moving glints and lighter edges, all in the shader.
  */
 
-export const terrainUniforms = {
-  uWaterCapture: waterOptics.uWaterCapture,
+/** The ground's own uniforms; what it shares with the snow, the puddles, the water and the weather are the same objects as theirs. */
+export const createTerrainUniforms = (uniforms: Pick<SceneUniforms, 'snow' | 'fields' | 'puddle' | 'waterLight' | 'weather' | 'waterOptics'>) => ({
+  uWaterCapture: uniforms.waterOptics.uWaterCapture,
   /** The materials, a layer per slot: color (about the average) and height; normals and openness, if on (see TerrainDetail). */
   uDetailAtlas: { value: null as DataArrayTexture | null },
   uDetailNormals: { value: null as DataArrayTexture | null },
@@ -59,21 +58,11 @@ export const terrainUniforms = {
   uVarietyTint: { value: 1 },
   uVarietySoft: { value: 0.24 },
   /** Season cover (0…1): snow lying on what faces up, ice on the water from the banks; their colors (linear). */
-  uSnow: snowUniforms.uSnow,
+  uSnow: uniforms.snow.uSnow,
   uSnowColor: { value: [0.78, 0.9, 1.0] as [number, number, number] },
   /** Snow lies in slabs this thick (blocks) where it is deep, with a rounded rim this soft (in drift units); contact rim shadow & glints. */
-  uSnowDepth: snowUniforms.uSnowDepth,
-  uSnowEdge: snowUniforms.uSnowEdge,
-  uSnowGone: snowUniforms.uSnowGone,
-  uShelterMap: snowUniforms.uShelterMap,
-  uShelterOn: snowUniforms.uShelterOn,
-  uShelterOrigin: snowUniforms.uShelterOrigin,
-  uShelterSize: snowUniforms.uShelterSize,
-  uSnowShelter: snowUniforms.uSnowShelter,
-  uSnowGoneOn: snowUniforms.uSnowGoneOn,
-  uSnowGoneOrigin: snowUniforms.uSnowGoneOrigin,
-  uSnowGoneSize: snowUniforms.uSnowGoneSize,
-  uSnowTrail: snowUniforms.uSnowTrail,
+  uSnowDepth: uniforms.snow.uSnowDepth,
+  uSnowEdge: uniforms.snow.uSnowEdge,
   uSnowRimShadow: { value: 0.36 },
   /** How wide that shadow is (blocks). */
   uSnowRim: { value: 0.22 },
@@ -91,7 +80,7 @@ export const terrainUniforms = {
   uSoilSpill: { value: [0.08, 0.5] as [number, number] },
   /** How ragged borders between ground materials are (noise on the border, in shares). */
   uEdgeRagged: { value: 0.35 },
-  ...wearUniforms,
+  ...uniforms.fields,
   /** What worn ground turns into: colour (linear) and detail slot; which detail slots wear (1 per slot). */
   uWearColor: { value: [0.5, 0.35, 0.22] as [number, number, number] },
   uWearSlot: { value: -1 },
@@ -107,7 +96,7 @@ export const terrainUniforms = {
   uPebbles: { value: 0.5 },
   /** Light and shade of the material detail as relief (bump), 0 = flat. */
   uDetailBump: { value: 1.5 },
-  uIce: waterLightUniforms.uIce,
+  uIce: uniforms.waterLight.uIce,
   uIceColor: { value: [0.36, 0.74, 1.0] as [number, number, number] },
   /** How opaque clear ice is. */
   uIceAlpha: { value: 0.64 },
@@ -116,36 +105,36 @@ export const terrainUniforms = {
   uLitterA: { value: [0.85, 0.35, 0.1] as [number, number, number] },
   uLitterB: { value: [0.95, 0.6, 0.15] as [number, number, number] },
   /** Night (0…1): stars twinkle in the water. */
-  uStars: waterLightUniforms.uStars,
-  uDaylight: waterLightUniforms.uDaylight,
-  uSwellOffset: waterLightUniforms.uSwellOffset,
+  uStars: uniforms.waterLight.uStars,
+  uDaylight: uniforms.waterLight.uDaylight,
+  uSwellOffset: uniforms.waterLight.uSwellOffset,
   /** Caustics: the light the waves focus on the shallow bed (0…1), their size (per block), how fast they fade with depth. */
-  uCaustics: waterLightUniforms.uCaustics,
-  uCausticScale: waterLightUniforms.uCausticScale,
-  uCausticFade: waterLightUniforms.uCausticFade,
+  uCaustics: uniforms.waterLight.uCaustics,
+  uCausticScale: uniforms.waterLight.uCausticScale,
+  uCausticFade: uniforms.waterLight.uCausticFade,
   /** How strongly the water over the bed takes its light's red away (per block of depth): the bed turns turquoise. */
   uBedTint: { value: 0.6 },
   /** Wet ground at the water's edge: how much darker it gets (0…1). */
   uWetDark: { value: 0.45 },
   /** Rain on the land: how wet it is and how far puddles spread, how hard it rains into them, the sky they mirror (linear), how dark soaked ground gets. */
-  uWetness: puddleUniforms.uWetness,
-  uWetOpen: puddleUniforms.uWetOpen,
-  uWetShade: puddleUniforms.uWetShade,
+  uWetness: uniforms.puddle.uWetness,
+  uWetOpen: uniforms.puddle.uWetOpen,
+  uWetShade: uniforms.puddle.uWetShade,
   /** Sheltered ground stays wet longest. By walls and cliffs: the share of the sky a spot sees (the bounced light's) below which it is fully sheltered, and from which not at all. */
   uShelter: { value: [0.2, 0.42] as [number, number] },
-  /** (under crowns and at walls: the shelter map of snowCover.ts, `snowUniforms`) */
+  /** (under crowns and at walls: the shelter map of snowCover.ts, `uniforms.snow`) */
   /** Sheltered ground still damp when the open ground has dried: how much darker it shows (× its wetness over the open ground's). */
   uShelterDark: { value: 2.5 },
-  uPuddles: puddleUniforms.uPuddles,
-  uRain: waterLightUniforms.uRain,
-  uPuddleSky: weatherUniforms.uPuddleSky,
+  uPuddles: uniforms.puddle.uPuddles,
+  uRain: uniforms.waterLight.uRain,
+  uPuddleSky: uniforms.weather.uPuddleSky,
   uSoaked: { value: 0.14 },
-  /** How white rime at its thickest is (`styleUniforms.uFrost` says how thick). */
+  /** How white rime at its thickest is (the style's `uFrost` says how thick). */
   uFrostWhite: { value: 0.6 },
-}
+})
 
 /** The water's look (set from `render.water` by the renderer). */
-export const waterUniforms = {
+export const createWaterUniforms = (uniforms: Pick<SceneUniforms, 'waterField'>) => ({
   uRefractionStrength: { value: 0.85 },
   /** Depth (blocks) at which the water has turned from the shallows' colour to the deep one. */
   uClarity: { value: 2.2 },
@@ -161,21 +150,21 @@ export const waterUniforms = {
   uWaveStrength: { value: 0.35 },
   /** Sparks of the sun in the wave crests: how bright. */
   uGlints: { value: 0.38 },
-  ...waterFieldUniforms,
+  ...uniforms.waterField,
   /** How much of its swell, surf and ripples a pond and a river lose (0…1). */
   uPondCalm: { value: 0.9 },
   uRiverCalm: { value: 0.5 },
   /** A river's run: blocks a second, how much its streaks show (0…1). */
   uFlowSpeed: { value: 0.9 },
   uFlow: { value: 0.6 },
-}
+})
 
-export function createTerrainMaterial(): MeshLambertMaterial {
+export function createTerrainMaterial(uniforms: SceneUniforms): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterFieldUniforms, weatherUniforms, noiseUniforms, {
-      uTime: styleUniforms.uTime,
-      uFrost: styleUniforms.uFrost,
+    Object.assign(shader.uniforms, uniforms.terrain, uniforms.waterField, uniforms.weather, uniforms.noise, {
+      uTime: uniforms.style.uTime,
+      uFrost: uniforms.style.uFrost,
     })
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -215,16 +204,16 @@ export function createTerrainMaterial(): MeshLambertMaterial {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${GROUND_NORMALS}`)
   }
   mat.customProgramCacheKey = () => 'terrain-round'
-  return stylize(mat)
+  return stylize(uniforms, mat)
 }
 
-export function createWaterMaterial(): MeshStandardMaterial {
+export function createWaterMaterial(uniforms: SceneUniforms): MeshStandardMaterial {
   // physical: the sun glints off the waves and the sky shows in it (`envMap`, set by the renderer)
   const mat = new MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, roughness: 0.14, metalness: 0 })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, terrainUniforms, waterUniforms, reflections, waterOptics, waveUniforms, noiseUniforms, {
-      uTime: styleUniforms.uTime,
-      uGust: styleUniforms.uGust,
+    Object.assign(shader.uniforms, uniforms.terrain, uniforms.water, reflections, uniforms.waterOptics, uniforms.wave, uniforms.noise, {
+      uTime: uniforms.style.uTime,
+      uGust: uniforms.style.uGust,
     })
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -525,5 +514,5 @@ export function createWaterMaterial(): MeshStandardMaterial {
       .replace('#include <lights_fragment_maps>', ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''))
   }
   mat.customProgramCacheKey = () => 'water-round'
-  return stylize(mat)
+  return stylize(uniforms, mat)
 }

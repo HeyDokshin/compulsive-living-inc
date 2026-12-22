@@ -4,6 +4,7 @@ import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { mergeStill } from '../../../src/engine/models/still'
 import { Registry } from '../../../src/engine/registry/Registry'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 it('maps surfaces by palette through the model library without changing shape or recoloring', async () => {
   const models = new Registry('models', ModelDefSchema)
@@ -19,7 +20,7 @@ it('maps surfaces by palette through the model library without changing shape or
     },
     'test',
   )
-  const lib = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  const lib = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
   try {
     await lib.preload(['test:material_sample'])
     const model = () => lib.createVoxel('test:material_sample', { palette: { w: '#9a5151' } }).children[0] as Mesh<BufferGeometry, Material>

@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -36,6 +37,9 @@ export interface ChunkMaterials {
   readonly roundWaterMaterial: MeshStandardMaterial
 }
 
+/** Where the land comes among the solid things of a frame (they are 0; the see-through ones are drawn after all of them anyway). */
+const LAND_ORDER = 1
+
 /** Keeps one opaque + one transparent mesh per chunk in sync with the world, meshing in workers. */
 export class ChunkRenderer {
   readonly group = new Group()
@@ -68,6 +72,7 @@ export class ChunkRenderer {
   inView: (x: number, y: number, z: number, r: number) => boolean = () => true
 
   constructor(
+    private uniforms: SceneUniforms,
     readonly world: VoxelWorld,
     private atlas: BlockAtlas,
     private pool: MesherPool,
@@ -75,10 +80,10 @@ export class ChunkRenderer {
   ) {
     this.group.name = 'chunks'
     this.ownsMaterials = !shared
-    this.opaqueMaterial = shared?.opaqueMaterial ?? createVoxelMaterial(atlas.texture)
-    this.transparentMaterial = shared?.transparentMaterial ?? createVoxelMaterial(atlas.texture, { transparent: true, opacity: 0.78 })
-    this.roundMaterial = shared?.roundMaterial ?? createTerrainMaterial()
-    this.roundWaterMaterial = shared?.roundWaterMaterial ?? createWaterMaterial()
+    this.opaqueMaterial = shared?.opaqueMaterial ?? createVoxelMaterial(this.uniforms, atlas.texture)
+    this.transparentMaterial = shared?.transparentMaterial ?? createVoxelMaterial(this.uniforms, atlas.texture, { transparent: true, opacity: 0.78 })
+    this.roundMaterial = shared?.roundMaterial ?? createTerrainMaterial(this.uniforms)
+    this.roundWaterMaterial = shared?.roundWaterMaterial ?? createWaterMaterial(this.uniforms)
   }
 
   set waterOpacity(v: number) {
@@ -338,6 +343,8 @@ export class ChunkRenderer {
     mesh.visible = this.isVisible(cx, cz)
     mesh.frustumCulled = false // see cull()
     mesh.castShadow = mat === this.opaqueMaterial || mat === this.roundMaterial
+    // the land is drawn after everything else that is solid: what stands on it hides it, and its pixels are the dearest of the frame
+    if (mesh.castShadow) mesh.renderOrder = LAND_ORDER
     mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     mesh.updateMatrix()

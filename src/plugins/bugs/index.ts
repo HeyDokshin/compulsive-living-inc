@@ -250,10 +250,7 @@ export default definePlugin({
     const bugs: Bug[] = []
     const hosts = new Set<Entity>()
 
-    const player = () => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     // --- where bugs can be ---------------------------------------------------------------------
     const topBlock = (x: number, z: number) => {
@@ -270,7 +267,7 @@ export default definePlugin({
       return d >= cfg.minSpawnDistance && d <= cfg.radius
     }
     const nearHost = (component: 'flower' | 'tree' | 'rock', px: number, pz: number): Entity | null => {
-      const list = [...api.entities.world.with(component, 'transform')].filter((e) => !hosts.has(e) && inRing(e, px, pz))
+      const list = [...api.entities.query(component, 'transform')].filter((e) => !hosts.has(e) && inRing(e, px, pz))
       if (component === 'tree') return list.filter((e) => e.blocker).sort(() => Math.random() - 0.5)[0] ?? null
       return list[Math.floor(Math.random() * list.length)] ?? null
     }
@@ -311,7 +308,7 @@ export default definePlugin({
             const liquid = blocks.isTagged(top.above, '#core:liquid')
             const spot = { x: c.x + 0.5, y: top.y, z: c.z + 0.5, host: null, heading }
             if (place === 'water') {
-              const kind = api.services.has('terrain:water') ? api.services.get('terrain:water').kindAt(c.x, c.z) : null
+              const kind = api.services.find('terrain:water')?.kindAt(c.x, c.z) ?? null
               if (liquid && (kind === 'river' || kind === 'pond')) return { ...spot, y: top.y + 0.84 }
               continue
             }
@@ -466,7 +463,8 @@ export default definePlugin({
     })
     // A miss scares bugs nearby.
     api.events.on('interaction:performed', ({ ctx, id }) => {
-      if (id !== 'tools:net_swing') return
+      // a net swung at nothing, whoever's net it is
+      if (!interactions.isTagged(id, '#core:net_swings')) return
       const t = ctx.actor.transform
       if (!t) return
       for (const b of bugs) if (Math.hypot(b.x - t.x, b.z - t.z) < cfg.missScareRadius) flee(b)

@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, ShaderLib, WebGLRenderTarget, type WebGLRenderer } from 'three'
-import { WaterOptics, waterOptics } from '../../../src/engine/render/WaterOptics'
+import { WaterOptics } from '../../../src/engine/render/WaterOptics'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
+const waterOptics = uniforms.waterOptics
 import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 
 function setup() {
@@ -20,7 +24,7 @@ function setup() {
   group.add(water, fish)
   water.layers.enable(4)
   scene.add(group, wetLine, dryLine)
-  const optics = new WaterOptics(scene, camera, surface)
+  const optics = new WaterOptics(waterOptics, scene, camera, surface)
   const previous = new WebGLRenderTarget(8, 8)
   let target: WebGLRenderTarget | null = previous
   const fake = {
@@ -104,8 +108,8 @@ describe('current frame water optics', () => {
   })
 
   it('uses the same capture uniform in the bed and water shaders, and keeps the fallback tint', () => {
-    const water = createWaterMaterial()
-    const bed = createTerrainMaterial()
+    const water = createWaterMaterial(uniforms)
+    const bed = createTerrainMaterial(uniforms)
     const compile = (mat: typeof water | typeof bed, source: typeof ShaderLib.standard) => {
       const shader = { ...source, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
       mat.onBeforeCompile(shader, {} as WebGLRenderer)

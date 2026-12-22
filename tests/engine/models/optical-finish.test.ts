@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { Registry } from '../../../src/engine/registry/Registry'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 it('keeps glass props in individual depth-sorted draws and lights opaque finishes separately', async () => {
   const models = new Registry('models', ModelDefSchema)
@@ -12,7 +13,7 @@ it('keeps glass props in individual depth-sorted draws and lights opaque finishe
       'test',
     )
   }
-  const lib = new ModelLibrary(models, new Registry('rigs', RigDefSchema))
+  const lib = new ModelLibrary(createSceneUniforms(), models, new Registry('rigs', RigDefSchema))
   try {
     await lib.preload(models.all().map((d) => d.id))
     const parts = (kind: string) => lib.createVoxel('test:' + kind, { weather: true }).children[0] as Mesh

@@ -94,8 +94,9 @@ export function setupShopRoom(
       }
     shell?.dispose()
     shell = null
-    if (!api.services.has('rooms:kit')) return
-    shell = api.services.get('rooms:kit').build({
+    const kit = api.services.find('rooms:kit')
+    if (!kit) return
+    shell = kit.build({
       box: { x0: p.x0, z0: p.z0, w: W, d: D },
       floorY: FLOOR + 1,
       night: opts.night,
@@ -131,7 +132,8 @@ export function setupShopRoom(
   const clearLeaving = () => {
     for (const obj of leaving) {
       obj.removeFromParent()
-      ;(obj.userData.dispose as () => void)()
+      // (what the engine already freed with the plugin has no way of its own left)
+      ;(obj.userData.dispose as (() => void) | undefined)?.()
     }
     leaving.length = 0
   }
@@ -261,7 +263,7 @@ export function setupShopRoom(
 
   // --- Тоша behind the counter ------------------------------------------------------------------------
   let tosha: Keeper | null = null
-  const players = api.entities.world.with('player', 'transform')
+  const players = api.entities.query('player', 'transform')
   /** Where she walks to (kept between frames, no allocation). */
   const goal = { x: 0, z: 0 }
   const blocked = (x: number, z: number) => api.world.getBlock(x, FLOOR + 1, z) !== api.world.AIR
@@ -280,14 +282,13 @@ export function setupShopRoom(
     )
   }
   // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
-  const inScene = () =>
-    (api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null) ||
-    (api.services.has('cutscene:talk') && api.services.get('cutscene:talk').active)
+  const inScene = () => api.services.find('scenes:play')?.current.value !== null || api.services.find('cutscene:talk')?.active
   /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
   let leaveAt = -Infinity
   api.systems.add({
     id: 'shopRoom',
     phase: 'render',
+    before: ['scenes:gesture'],
     run: ({ dt }) => {
       if (!inside()) return
       clearLeaving()

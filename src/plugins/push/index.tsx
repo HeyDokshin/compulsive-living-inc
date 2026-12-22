@@ -68,7 +68,6 @@ export default definePlugin({
   setup(api) {
     const cfg = api.config.define(Config)
     const decor = api.services.get('decor:pieces')
-    const players = api.entities.world.with('player', 'transform')
     const dir = new api.render.three.Vector3()
     let push: Push | null = null
 
@@ -117,7 +116,7 @@ export default definePlugin({
           stuck: false,
           from: { x, y, z },
           t: 0,
-          unlock: api.services.get('player:control').lock('push', { freeze: true }),
+          unlock: api.control.hold('push:push', { freeze: true }),
         }
       },
     })
@@ -168,7 +167,7 @@ export default definePlugin({
         if (!p) return
         const at = p.who.transform
         const to = p.thing.transform
-        if (!at || !to || !api.entities.world.has(p.thing)) return end()
+        if (!at || !to || !api.entities.has(p.thing)) return end()
         const held = api.input.isDown(p.action) && !api.ui.modalOpen.value
         p.t += dt
         const near = Math.min(1, p.t / cfg.reach)
@@ -232,11 +231,11 @@ export default definePlugin({
     })
     api.systems.add({
       id: 'hint',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((lookIn -= dt) > 0) return
         lookIn = cfg.hintEvery
-        const who = players.first
+        const who = api.entities.player()
         const on = !!who && !!cell && !push && !api.ui.modalOpen.value && !api.ui.cinema.value && !!target(who, cell.x, cell.z)
         if (hint.value !== on) hint.value = on
       },

@@ -1,3 +1,5 @@
+import { createCloudUniforms } from './cloudField'
+import type { SceneUniforms } from './SceneUniforms'
 import {
   Matrix4,
   Uniform,
@@ -90,7 +92,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
 export class HazeEffect extends Effect {
   private air?: SunAir
-  constructor(private readonly sun?: DirectionalLight) {
+  constructor(
+    private readonly sun?: DirectionalLight,
+    cloud?: SceneUniforms['cloud'],
+  ) {
     super('HazeEffect', fragment(!!sun), {
       blendFunction: BlendFunction.NORMAL,
       attributes: EffectAttribute.DEPTH,
@@ -125,7 +130,7 @@ export class HazeEffect extends Effect {
       this.uniforms.set('volumeSun', new Uniform(new Vector3()))
       this.uniforms.set('volumeEye', new Uniform(new Vector3()))
       this.uniforms.set('volumeReady', new Uniform(0))
-      this.air = new SunAir(this.uniforms)
+      this.air = new SunAir(this.uniforms, cloud ?? createCloudUniforms())
       this.uniforms.set('sunAir', new Uniform(this.air.target.texture))
     }
   }

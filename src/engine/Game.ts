@@ -1,19 +1,12 @@
-import JSON5 from 'json5'
+import { createSceneUniforms } from './render/SceneUniforms'
 import { NOTICES_VERSION } from './ui/notices'
-import type { ZodType } from 'zod'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
-import { EventBus } from './events/EventBus'
-import { Hooks } from './events/Hooks'
-import { RegistryHub } from './registry/RegistryHub'
-import type { Registry } from './registry/Registry'
-import { Entities } from './ecs/Entities'
-import { Scheduler } from './loop/Scheduler'
-import { GameLoop } from './loop/GameLoop'
-import { ConfigService } from './config/ConfigService'
-import { ContentLoader } from './content/ContentLoader'
+import type { Scheduler } from './loop/Scheduler'
 import { Input } from './input/Input'
 import { Renderer } from './render/Renderer'
+import { sunHour } from './render/dayCycle'
+import { liftedFloor } from './render/FootGround'
 import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
 import { DevConsole } from './debug/Console'
@@ -22,45 +15,30 @@ import { runProfile, type ProfileReport } from './debug/profiler'
 import { PluginManager, type PluginDefinition } from './plugins/PluginManager'
 import type { PluginApi } from './plugins/PluginApi'
 import { createPluginScope } from './plugins/createPluginApi'
-import { ServiceRegistry } from './plugins/ServiceRegistry'
-import { EngineConfigSchema, WorldConfigSchema, type EngineConfig, type WorldConfig } from './engineConfig'
-import { TextureSchema, type TextureDef } from './render/textures'
-import { MaterialSchema, type MaterialDef } from './materials/schema'
 import { MaterialService } from './materials/MaterialService'
 import { AtlasDetail } from './render/AtlasDetail'
 import { FabricTextures } from './render/fabric'
 import { TerrainDetail, type DetailLook } from './render/terrainDetail'
 import { MaterialTextures } from './render/materialTextures'
 import { IconRenderer } from './render/IconRenderer'
-import { WorldService } from './world/WorldService'
-import type { WorldGenStep } from './world/WorldGen'
-import { ModelDefSchema, RigDefSchema, type ModelDef, type RigDef } from './models/defs'
 import { ModelLibrary } from './models/ModelLibrary'
-import { ItemDefSchema, type ItemDef } from './items/defs'
-import { Interactions, type InteractionDef } from './interact/Interactions'
 import { UiHost } from './ui/UiHost'
 import { IconService } from './ui/IconService'
 import { FpsMeter } from './ui/FpsMeter'
 import { ModManager } from './mods/ModManager'
-import { Options, type OptionDef } from './session/options'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
 import { applyUserSettings, autoFloor, deviceInfo, loadUserSettings, lowerQuality, resolveQuality, updateUserSettings } from './session/settings'
 import { Audio } from './audio/Audio'
-import { SoundDefSchema, type SoundDef } from './audio/defs'
 import { Particles } from './fx/Particles'
-import { ParticleDefSchema, type ParticleDef } from './fx/defs'
-import { BlockSchema, PrefabSchema, type BlockDef, type CommandDef, type GameEvents, type GameHooks, type PrefabDef } from './types'
 import { createLogger } from './util/log'
-import { TimeService, migrateSavedTime, type SavedTime } from './time/TimeService'
 import { ClockPill, DateCard } from './time/Clock'
-import { Placement } from './world/Placement'
-import { Blockers } from './world/Blockers'
-import { WalkService } from './world/WalkService'
-import type { Interiors } from './world/Interiors'
 import { RoomTransit } from './session/RoomTransit'
-import { isPlainObject, type PlainObject } from './util/objects'
+import { GameCore } from './GameCore'
+import { clockSaver } from './time/TimeService'
+import { randomSaver } from './util/RandomStreams'
+import { parseConfigFiles } from './config/files'
 
 export type GamePlugin = PluginDefinition<PluginApi>
 
@@ -85,25 +63,10 @@ const log = createLogger('engine')
  * Composition root: creates the engine services, wires them together and hands each plugin a
  * scoped API. Feature logic lives in the services (sessions, camera, renderer…), not here.
  */
-export class Game {
-  readonly events = new EventBus<GameEvents>()
-  readonly hooks = new Hooks<GameHooks>()
-  readonly registries = new RegistryHub()
-  readonly config = new ConfigService()
-  readonly scheduler = new Scheduler()
+export class Game extends GameCore {
   readonly input = new Input()
   readonly ui = new UiHost()
-  readonly services = new ServiceRegistry()
-  /** Settings plugins added, as the player chose them. */
-  readonly options = new Options()
 
-  // registries
-  readonly blocks: Registry<BlockDef>
-  readonly prefabs: Registry<PrefabDef>
-  readonly commands: Registry<CommandDef>
-  readonly optionDefs: Registry<OptionDef>
-  readonly textures: Registry<TextureDef>
-  readonly materialDefs: Registry<MaterialDef>
   /** Procedural materials rendered at any size (off the main thread). */
   readonly materials: MaterialService
   /** Procedural materials as textures for plugins (`api.render.material`). */
@@ -112,45 +75,24 @@ export class Game {
   private terrainDetail!: TerrainDetail
   private iconRenderer!: IconRenderer
   private readonly disposers: Array<() => void> = []
-  readonly worldgen: Registry<WorldGenStep>
-  readonly models: Registry<ModelDef>
-  readonly rigs: Registry<RigDef>
-  readonly items: Registry<ItemDef>
-  readonly interactionDefs: Registry<InteractionDef>
-  readonly sounds: Registry<SoundDef>
-  readonly particleDefs: Registry<ParticleDef>
 
   // services
-  readonly engineConfig: EngineConfig
-  /** Started for automated tests (`?test` in the address): plugins skip what only gets in a test's way. */
-  readonly testing: boolean
-  readonly worldConfig: WorldConfig
-  readonly entities: Entities
-  readonly content: ContentLoader
-  readonly world: WorldService
-  readonly loop: GameLoop
   readonly modelLibrary: ModelLibrary
   readonly renderer: Renderer
   readonly camera: CameraController
-  readonly interactions: Interactions
   readonly icons: IconService
   readonly audio: Audio
   readonly particles: Particles
   readonly sessions: SessionManager
   readonly title: Title
-  readonly time: TimeService
-  readonly blockers: Blockers
-  readonly walk: WalkService
-  readonly placement: Placement
+  /** Sunrise and sunset by the clock as the weather tells them (`render.weather.daylight`); null: the config's own. */
+  daylight: { sunrise: number; sunset: number } | null = null
   readonly transit: RoomTransit
-  readonly interiors: Interiors
   readonly plugins: PluginManager<PluginApi>
   readonly mods: ModManager
   readonly panel: DebugPanel
   readonly devConsole: DevConsole
 
-  /** Ids mods can't take. */
-  private builtIn = new Set<string>(['engine', 'world', 'core', 'mods'])
   /** What `@sdk` is for mods (handed over at boot: the SDK sits above the engine). */
   private sdk: Record<string, unknown> = {}
   private files: Pick<BootOptions, 'contentFiles' | 'configFiles' | 'assetFiles'> = { contentFiles: {}, configFiles: {}, assetFiles: {} }
@@ -158,45 +100,25 @@ export class Game {
   private modPlugins: string[] = []
 
   constructor(container: HTMLElement, opts: { testing?: boolean } = {}) {
-    this.testing = !!opts.testing
-    const reg = <T extends { id: string }>(name: string, schema?: ZodType<T>) => this.registries.create<T>(name, schema, 'engine')
-    this.blocks = reg('blocks', BlockSchema as ZodType<BlockDef>)
-    this.prefabs = reg('prefabs', PrefabSchema as ZodType<PrefabDef>)
-    this.commands = reg<CommandDef>('commands')
-    this.optionDefs = reg<OptionDef>('options')
-    this.textures = reg('textures', TextureSchema as ZodType<TextureDef>)
-    this.materialDefs = reg('materials', MaterialSchema as ZodType<MaterialDef>)
+    super(opts)
+    this.tickEnded = () => this.input.endTick()
     this.materials = new MaterialService(this.materialDefs)
-    this.worldgen = reg<WorldGenStep>('worldgen')
-    this.models = reg('models', ModelDefSchema as ZodType<ModelDef>)
-    this.rigs = reg('rigs', RigDefSchema as ZodType<RigDef>)
-    this.items = reg('items', ItemDefSchema as ZodType<ItemDef>)
-    this.interactionDefs = reg<InteractionDef>('interactions')
-    this.sounds = reg('sounds', SoundDefSchema as ZodType<SoundDef>)
-    this.particleDefs = reg('particles', ParticleDefSchema as ZodType<ParticleDef>)
-
-    this.engineConfig = this.config.define('engine', EngineConfigSchema, 'engine')
-    this.worldConfig = this.config.define('world', WorldConfigSchema, 'engine')
-    this.entities = new Entities(this.prefabs, this.events, this.hooks)
-    this.content = new ContentLoader(this.registries)
-    this.world = new WorldService(this.worldConfig, this.blocks, this.worldgen, this.events, this.hooks)
-    this.loop = new GameLoop(this.scheduler, { tickRate: this.engineConfig.loop.tickRate, onTickEnd: () => this.input.endTick() })
-    this.modelLibrary = new ModelLibrary(this.models, this.rigs)
-    this.renderer = new Renderer(container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
+    this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
+    this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
     this.input.attach(this.renderer.renderer.domElement)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
-    this.terrainDetail = new TerrainDetail(this.materials)
+    this.terrainDetail = new TerrainDetail(this.renderer.uniforms, this.materials)
     this.materialTextures = new MaterialTextures(this.materials, () => this.renderer.maxAnisotropy)
-    this.renderer.detail = new AtlasDetail(this.renderer.atlas, this.materials, (id) => this.textures.get(id))
+    this.renderer.detail = new AtlasDetail(this.renderer.uniforms, this.renderer.atlas, this.materials, (id) => this.textures.get(id))
     this.camera = new CameraController(this.renderer.iso, this.engineConfig.camera, this.input, this.entities, this.world)
-    this.interactions = new Interactions(this.interactionDefs, this.items, this.blocks, this.hooks, this.events)
     this.icons = new IconService(this.items, this.blocks, this.modelLibrary, this.renderer.atlas)
     // icons drawn from the things as the game shows them
-    this.iconRenderer = new IconRenderer(this.renderer.renderer, this.modelLibrary)
+    this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary)
     this.icons.render = (id, palette, style) => this.iconRenderer.draw(id, palette, style)
     this.audio = new Audio(this.sounds, this.engineConfig.audio)
-    this.particles = new Particles(this.renderer.scene, this.particleDefs)
+    this.particles = new Particles(this.renderer.uniforms, this.renderer.scene, this.particleDefs)
     this.mods = new ModManager({
       isBuiltIn: (id) => this.builtIn.has(id),
       sdk: this.sdk,
@@ -205,28 +127,9 @@ export class Game {
     this.content.onError = (pack, message) => this.mods.report(pack, message)
     this.sessions = new SessionManager(this)
     this.title = new Title(this)
-    this.time = new TimeService(this.engineConfig.time, this.events)
-    this.blockers = new Blockers(this.entities)
-    this.placement = new Placement(
-      this.world.island,
-      this.blocks,
-      this.entities,
-      this.hooks,
-      () => this.engineConfig.placement,
-      () => this.interiors.back,
-    )
-    // Engine-level answer: entities with a `blocker` footprint are walked around, and so is furniture
-    // (the space on a table is for things, not for feet).
-    this.hooks.tap('movement:blocked', (b, { x, y, z }) => b || this.blockers.isBlocked(x, y, z) || this.world.isFurniture(x, y - 1, z), { priority: -100 })
-    this.hooks.tap('movement:round', (r, { x, y, z }) => r || this.blockers.roundAt(x, y, z), { priority: -100 })
-    this.walk = new WalkService(this.world, this.hooks, this.blockers)
-    this.renderer.setFootGround(this.walk)
     // The clock is part of every save; days missed while away are replayed after the session starts.
-    this.sessions.saves.register(
-      'engine:time',
-      { version: 2, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime), migrate: (d) => migrateSavedTime(d) },
-      'engine',
-    )
+    this.sessions.saves.register('engine:time', clockSaver(this.time), 'engine')
+    this.sessions.saves.register('engine:random', randomSaver(this.random), 'engine')
     // the phone's notifications go with the island
     this.sessions.saves.register(
       'engine:notices',
@@ -235,7 +138,6 @@ export class Game {
     )
     this.renderer.adjustLight = (state, hour) => this.hooks.run('light:adjust', state, { hour })
     this.transit = new RoomTransit(this)
-    this.interiors = this.transit.interiors
     this.camera.insideRoom = () => !this.outdoors
     this.panel = new DebugPanel(this.config)
     this.devConsole = new DevConsole(this.commands)
@@ -319,19 +221,6 @@ export class Game {
     this.mods.guard(false)
     this.events.emit('engine:started', {})
     log.info(`ready: ${this.plugins.loadedIds().length} plugins, ${this.entities.world.entities.length} entities`)
-  }
-
-  /** Session switches and hot reloads run one at a time (two quick file saves must not interleave). */
-  /**
-   * Called by boot once the files of the game and of its mods are in. The queue waits for it: an island
-   * asked for earlier (a script, a test on a slow machine) would be built out of no content at all.
-   */
-  private prepared: () => void = () => undefined
-  private queue: Promise<unknown> = new Promise<void>((done) => (this.prepared = done))
-  serial<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn, fn)
-    this.queue = next.catch(() => undefined)
-    return next
   }
 
   /**
@@ -443,12 +332,6 @@ export class Game {
     this.events.emit('content:loaded', { packs: [id] })
   }
 
-  reloadContent(opts?: { reuseEngine?: boolean }): string[] {
-    const packs = opts?.reuseEngine ? this.content.reloadPluginRegistries() : this.content.reloadAll()
-    this.events.emit('content:loaded', { packs })
-    return packs
-  }
-
   private atlasScheduled = false
   /** Coalesce many registry changes (e.g. a content reload) into one atlas rebuild. */
   scheduleAtlas(): void {
@@ -474,25 +357,14 @@ export class Game {
     this.modelsScheduled = true
     setTimeout(() => {
       this.modelsScheduled = false
-      this.modelLibrary.clear()
-      this.icons.clear()
+      if (this.modelLibrary.refresh(this.content.filesVersion)) this.icons.clear()
       this.renderer.entityRenderer.rebuildAll()
     })
   }
 
   /** `config/<id>.json5` of the game with the active mods' values over them (all, or just some ids). */
   private setConfigFiles(only?: string[]): void {
-    const base = new Map<string, PlainObject>()
-    for (const [path, raw] of Object.entries(this.files.configFiles)) {
-      const id = /config\/([a-z0-9_-]+)\.json5$/.exec(path)?.[1]
-      if (!id) continue
-      try {
-        const data: unknown = JSON5.parse(raw)
-        base.set(id, isPlainObject(data) ? data : {})
-      } catch (e) {
-        log.error(`${path}:`, e)
-      }
-    }
+    const base = parseConfigFiles(this.files.configFiles)
     for (const id of only ?? new Set([...base.keys(), ...this.mods.configIds()])) this.config.setFileData(id, this.mods.mergeConfig(id, base.get(id) ?? {}))
   }
 
@@ -592,7 +464,11 @@ export class Game {
       // the clock lights the island; the title has its own hour (sunset)
       this.title.tick(ctx.dt)
       const titleHour = this.title.visible.value ? this.engineConfig.title.hour : -1
-      if (this.engineConfig.time.drivesLight) this.engineConfig.light.time = titleHour >= 0 ? titleHour : this.time.now().hour
+      if (this.engineConfig.time.drivesLight) {
+        const light = this.engineConfig.light
+        const { sunrise, sunset } = this.daylight ?? light
+        light.time = titleHour >= 0 ? titleHour : sunHour(this.time.now().hour, sunrise, sunset)
+      }
       this.renderer.render(ctx)
       this.sessions.tick(ctx.dt, this.loop.paused)
       if (!this.engineConfig.debug.showPanel) return

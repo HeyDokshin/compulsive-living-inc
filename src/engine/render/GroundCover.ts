@@ -1,24 +1,39 @@
 /**
  * What lies on the island's ground and is drawn by its shader: worn paths, snow (how deep, where it
- * was shovelled, where crowns shelter it) and puddles. The maps come from plugins (`render.setWear`…).
+ * was shovelled, where crowns shelter it) and puddles. What changes it from place to place is layers plugins
+ * bring (`render.ground.layer`): the cover knows none of them by name.
  */
-import { Color, DataTexture, LinearFilter, RedFormat } from 'three'
+import type { SceneUniforms } from './SceneUniforms'
+import { Color } from 'three'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
 import type { ChunkRenderer } from './ChunkRenderer'
+import { CHANNELS, type CoverMap } from './ground/fields'
+import { GroundFields } from './GroundFields'
 import { puddleAt } from './puddles'
-import { snowBuries, snowLift, snowUniforms, type SnowLook } from './snowCover'
-import { terrainUniforms } from './terrainMaterial'
+import { snowBuries, snowLift, type SnowLayer, type SnowLook } from './snowCover'
 
-export interface CoverMap {
-  sizeX: number
-  sizeZ: number
-  data: Uint8Array
-}
+export type { CoverMap }
 export interface WearLook {
   block: string
   on: string[]
   color?: string
+}
+/** A layer of the island's ground: a map and what it does where it lies (see the plugin API's `render.ground.layer`). */
+export interface GroundLayer {
+  map: CoverMap
+  /** Drawn as this block on these blocks (ids), in this colour. One layer at a time is. */
+  paint?: WearLook
+  /** How much thinner the snow lies on it (0…1). */
+  snowThin?: number
+  /** The snow is cleared off it. */
+  snowClear?: boolean
+  /** Rain does not reach it. */
+  dry?: boolean
+  /** Plants do not root on it. */
+  bare?: boolean
+  /** It changes a little at a time: what stands in the snow is not looked at again each time. */
+  gradual?: boolean
 }
 
 /**
@@ -51,8 +66,8 @@ export class GroundCover {
   /** Goes up when the snow lies differently than it did (more of it, less, or shovelled). */
   get snowVersion(): number {
     const seen = this.snowSeen
-    const snow = terrainUniforms.uSnow.value
-    const edge = terrainUniforms.uSnowEdge.value
+    const snow = this.uniforms.terrain.uSnow.value
+    const edge = this.uniforms.terrain.uSnowEdge.value
     if (seen.snow !== snow || seen.edge !== edge || seen.gone !== this.snowGoneCount) {
       seen.snow = snow
       seen.edge = edge
@@ -63,29 +78,98 @@ export class GroundCover {
   }
 
   constructor(
+    private uniforms: SceneUniforms,
     private island: ChunkRenderer,
     private atlas: BlockAtlas,
     private palette: VoxelWorld['palette'],
-  ) {}
+  ) {
+    this.fields = new GroundFields(uniforms.fields)
+  }
+
+  /** The maps, in one texture. */
+  private fields: GroundFields
+  /** Before a frame is drawn: maps written into since the last go to the texture. */
+  flush(): void {
+    this.fields.flush()
+  }
+  private layers = new Map<string, { channel: number; layer: GroundLayer }>()
+  private snowLayers: SnowLayer[] = []
+
+  /** A layer of the island's ground by its id: put, replaced, or (null) taken away. */
+  setLayer(id: string, layer: GroundLayer | null): void {
+    const had = this.layers.get(id)
+    const world = this.island.world
+    if (!layer) {
+      if (!had) return
+      this.fields.set(had.channel, null, world.originX, world.originZ)
+      this.layers.delete(id)
+    } else {
+      let channel = had?.channel
+      if (channel === undefined) {
+        const taken = new Set([...this.layers.values()].map((l) => l.channel))
+        for (let c = 0; c < CHANNELS && channel === undefined; c++) if (!taken.has(c)) channel = c
+        if (channel === undefined) throw new Error(`Ground layer "${id}": there is room for ${CHANNELS} (${[...this.layers.keys()].join(', ')})`)
+      }
+      if (layer.paint)
+        for (const [other, l] of this.layers)
+          if (other !== id && l.layer.paint) throw new Error(`Ground layer "${id}": "${other}" is drawn as a block already, and only one layer can be`)
+      this.fields.set(channel, layer.map, world.originX, world.originZ, id)
+      this.layers.set(id, { channel, layer })
+      if (layer.paint) this.wearLook = layer.paint
+    }
+    this.applyLayers()
+    this.snowGoneCount++
+  }
+
+  /** The layer's map was written into. */
+  layerChanged(id: string): void {
+    const l = this.layers.get(id)
+    if (!l) return
+    this.fields.changed(l.channel)
+    if (!l.layer.gradual && (l.layer.snowClear || (l.layer.snowThin ?? 0) > 0)) this.snowGoneCount++
+  }
+
+  /** What each channel does, for the shaders and for the snow's own sums. */
+  private applyLayers(): void {
+    const u = this.uniforms.fields
+    const world = this.island.world
+    for (const v of [u.uFieldsThin, u.uFieldsClear, u.uFieldsDry, u.uFieldsBare, u.uFieldsPaint]) v.value.fill(0)
+    this.snowLayers.length = 0
+    let painted = false
+    for (const { channel, layer } of this.layers.values()) {
+      const thin = Math.max(0, Math.min(1, layer.snowThin ?? 0))
+      u.uFieldsThin.value[channel] = thin
+      u.uFieldsClear.value[channel] = layer.snowClear ? 1 : 0
+      u.uFieldsDry.value[channel] = layer.dry ? 1 : 0
+      u.uFieldsBare.value[channel] = layer.bare ? 1 : 0
+      u.uFieldsPaint.value[channel] = layer.paint ? 1 : 0
+      painted ||= !!layer.paint
+      // (the island's corner, even while a room is shown)
+      if (thin > 0 || layer.snowClear)
+        this.snowLayers.push({ map: { ...layer.map, originX: world.originX, originZ: world.originZ }, thin, clear: !!layer.snowClear })
+    }
+    this.snowLook.layers = this.snowLayers
+    if (painted) this.refreshWearLook()
+  }
 
   /** How deep the snow lies at world (x, z) of the island (blocks). */
   snowDepth(x: number, z: number): number {
     const s = this.snowLook
-    s.snow = terrainUniforms.uSnow.value
-    s.depth = terrainUniforms.uSnowDepth.value
-    s.edge = terrainUniforms.uSnowEdge.value
+    s.snow = this.uniforms.terrain.uSnow.value
+    s.depth = this.uniforms.terrain.uSnowDepth.value
+    s.edge = this.uniforms.terrain.uSnowEdge.value
     return snowLift(x, z, s)
   }
   /** Is a plant at world (x, z) wholly under the snow (see `snowBuries`)? */
   snowBuries(x: number, z: number): boolean {
     const s = this.snowLook
-    s.snow = terrainUniforms.uSnow.value
-    s.edge = terrainUniforms.uSnowEdge.value
+    s.snow = this.uniforms.terrain.uSnow.value
+    s.edge = this.uniforms.terrain.uSnowEdge.value
     return snowBuries(x, z, s)
   }
   /** How much rain water stands on flat, snowless ground at world (x, z) (0…1), as the ground's shader draws it. */
   puddle(x: number, z: number): number {
-    return puddleAt(x, z, terrainUniforms.uWetness.value, terrainUniforms.uPuddles.value, this.soaksAt(x, z))
+    return puddleAt(x, z, this.uniforms.terrain.uWetness.value, this.uniforms.terrain.uPuddles.value, this.soaksAt(x, z))
   }
   /** How much of the rain the block on top at (x, z) drinks up. */
   private soaksAt(x: number, z: number): number {
@@ -95,125 +179,11 @@ export class GroundCover {
     return this.atlas.table.soaks?.[w.get(bx, w.surfaceY(bx, bz) - 1, bz)] ?? 0
   }
 
-  /** How thin the snow lies on worn paths and under crowns (config). */
-  setSnowLook(trail: number, shelter: number): void {
-    if (snowUniforms.uSnowTrail.value !== trail) this.snowGoneCount++
-    snowUniforms.uSnowTrail.value = this.snowLook.thin = trail
-    if (snowUniforms.uSnowShelter.value !== shelter) this.snowGoneCount++
-    snowUniforms.uSnowShelter.value = this.snowLook.sheltered = shelter
-  }
-
-  private wearTexture: DataTexture | null = null
   private wearLook: WearLook = { block: 'core:dirt', on: [] }
 
-  /** Worn ground on the island (see the plugin API's `render.setWear`); `on` are block ids. */
-  setWear(map: CoverMap | null, look?: WearLook): void {
-    const u = terrainUniforms
-    if (look) this.wearLook = look
-    if (!map) {
-      this.wearTexture?.dispose()
-      this.wearTexture = null
-      u.uWear.value = null
-      u.uWearOn.value = 0
-      this.snowLook.trail = null
-      this.snowGoneCount++
-      return
-    }
-    const t = this.wearTexture
-    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
-      t?.dispose()
-      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-      tex.magFilter = LinearFilter
-      tex.minFilter = LinearFilter
-      tex.unpackAlignment = 1
-      tex.needsUpdate = true
-      this.wearTexture = tex
-      u.uWear.value = tex
-    }
-    // the island's, even while a room is shown
-    u.uWearOrigin.value = [this.island.world.originX, this.island.world.originZ]
-    u.uWearSize.value = [map.sizeX, map.sizeZ]
-    u.uWearOn.value = 1
-    this.snowLook.trail = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
-    this.snowGoneCount++
-    this.refreshWearLook()
-  }
-
-  private snowGoneTexture: DataTexture | null = null
-
-  /** Snow shovelled off the island (see the plugin API's `render.setSnowGone`). */
-  setSnowGone(map: CoverMap | null): void {
-    const u = snowUniforms
-    this.snowGoneCount++
-    this.snowGoneTexture?.dispose()
-    this.snowGoneTexture = null
-    u.uSnowGoneOn.value = map ? 1 : 0
-    this.snowLook.gone = null
-    u.uSnowGone.value = null
-    if (!map) return
-    const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-    tex.magFilter = tex.minFilter = LinearFilter
-    tex.unpackAlignment = 1
-    tex.needsUpdate = true
-    this.snowGoneTexture = tex
-    u.uSnowGone.value = tex
-    const { originX, originZ } = this.island.world
-    u.uSnowGoneOrigin.value = [originX, originZ]
-    u.uSnowGoneSize.value = [map.sizeX, map.sizeZ]
-    this.snowLook.gone = { ...map, originX, originZ }
-  }
-
-  snowGoneChanged(): void {
-    this.snowGoneCount++
-    if (this.snowGoneTexture) this.snowGoneTexture.needsUpdate = true
-  }
-
-  private shelterTexture: DataTexture | null = null
-
-  /** Ground the crowns shelter (see the plugin API's `render.setShelter`). */
-  setShelter(map: CoverMap | null): void {
-    const u = terrainUniforms
-    const t = this.shelterTexture
-    if (!map) {
-      t?.dispose()
-      this.shelterTexture = null
-      u.uShelterMap.value = null
-      u.uShelterOn.value = 0
-      this.snowLook.shelter = null
-      this.snowGoneCount++
-      return
-    }
-    if (!t || t.image.data !== map.data || t.image.width !== map.sizeX || t.image.height !== map.sizeZ) {
-      t?.dispose()
-      const tex = new DataTexture(map.data, map.sizeX, map.sizeZ, RedFormat)
-      tex.magFilter = LinearFilter
-      tex.minFilter = LinearFilter
-      tex.unpackAlignment = 1
-      tex.needsUpdate = true
-      this.shelterTexture = tex
-      u.uShelterMap.value = tex
-    }
-    // the island's, even while a room is shown
-    u.uShelterOrigin.value = [this.island.world.originX, this.island.world.originZ]
-    u.uShelterSize.value = [map.sizeX, map.sizeZ]
-    u.uShelterOn.value = 1
-    // (the snow lies thinner there: what stands in it is looked at again)
-    this.snowLook.shelter = { ...map, originX: this.island.world.originX, originZ: this.island.world.originZ }
-    this.snowGoneCount++
-  }
-
-  shelterChanged(): void {
-    if (this.shelterTexture) this.shelterTexture.needsUpdate = true
-    this.snowGoneCount++
-  }
-
-  wearChanged(): void {
-    if (this.wearTexture) this.wearTexture.needsUpdate = true
-  }
-
-  /** What worn ground looks like and where it can show: from the atlas (detail slots, block colours). */
+  /** What the layer drawn as a block looks like and where it can show: from the atlas (detail slots, block colours). */
   refreshWearLook(): void {
-    const u = terrainUniforms
+    const u = this.uniforms.terrain
     const table = this.atlas.table
     const variants = this.atlas.detail.variants
     const peek = (id: string) => this.palette.peek(id)
@@ -234,11 +204,6 @@ export class GroundCover {
   }
 
   dispose(): void {
-    this.wearTexture?.dispose()
-    this.wearTexture = null
-    this.shelterTexture?.dispose()
-    this.shelterTexture = null
-    this.snowGoneTexture?.dispose()
-    this.snowGoneTexture = null
+    this.fields.dispose()
   }
 }

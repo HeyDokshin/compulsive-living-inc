@@ -45,14 +45,13 @@ export default definePlugin({
     const key = (x: number, z: number) => x * 65536 + z
     const byCell = new Map<number, Entity>()
     const cellOf = (e: Entity) => key(Math.floor(e.transform!.x), Math.floor(e.transform!.z))
-    const weeds = api.entities.world.with('weed', 'transform')
-    const offAdd = weeds.onEntityAdded.subscribe((e) => void byCell.set(cellOf(e), e))
-    const offRemove = weeds.onEntityRemoved.subscribe((e) => {
+    const weeds = api.entities.query('weed', 'transform')
+    weeds.onAdded((e) => void byCell.set(cellOf(e), e))
+    weeds.onRemoved((e) => {
       const k = cellOf(e)
       if (byCell.get(k) === e) byCell.delete(k)
     })
     for (const e of weeds) byCell.set(cellOf(e), e)
-    api.onDispose(() => (offAdd(), offRemove()))
 
     const weedAt = (x: number, y: number, z: number): Entity | undefined => {
       const e = byCell.get(key(x, z))
@@ -103,6 +102,7 @@ export default definePlugin({
     // --- pulling up ------------------------------------------------------------------------------
     api.registry('interactions').register({
       id: 'weeds:pull',
+      tags: ['core:weeding'],
       entity: 'weed',
       priority: 120, // the weed goes first: before what lies there is picked up, before a thing is put down
       anim: 'pickup',

@@ -9,7 +9,7 @@ const door = 8
 export const aisleOffset = 0.38
 const cell = (x: number, z: number) => z * 16 + x
 export function visit(api: PluginApi, id: string) {
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   if (!actor || api.interiors.changing) return
   const a = api.interiors.area(id)
   api.ui.close()
@@ -146,7 +146,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         obj.position.z -= aisleOffset
         artisan = s
         mentor = obj
-        const player = players.first?.transform
+        const player = api.entities.player()?.transform
         let start = workstation(api.time.hour)
         if (player && Math.abs(player.z - obj.position.z) < 1 && Math.abs(player.x - (ox + start + 0.5)) < 1) start = start === 7 ? 5 : 7
         stands.delete(cell(s.x, s.z))
@@ -247,13 +247,12 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       api.ui.toast(s.label + ' · ' + (name ? t(name) : locale.value === 'en' ? 'Awaiting submission' : 'Ждём работы'))
     },
   })
-  const players = api.entities.world.with('player', 'transform')
   api.systems.add({
     id: 'workshopDoor',
     phase: 'update',
     run: ({ dt }) => {
       if (!active || api.interiors.changing) return
-      const p = players.first
+      const p = api.entities.player()
       if (!p) return
       if (mentor && artisan) {
         elapsed += dt

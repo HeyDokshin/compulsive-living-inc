@@ -36,10 +36,10 @@ export default definePlugin({
       run: ({ dt }) => {
         if ((check -= dt) <= 0) {
           check = 0.5
-          const h = api.time.hour
+          const h = api.time.sunHour
           // dark from dusk to dawn, soft at both ends
           const dark = Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 6.5) / 1.2))
-          const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
+          const w = api.services.find('weather:forecast')?.current()
           const clear = w ? Math.max(0, Math.min(1, w.light.sun)) : 1
           const inside = !api.interiors.outdoors
           api.render.weather.set({ stars: inside ? 0 : dark * clear * cfg.stars })
@@ -54,7 +54,6 @@ export default definePlugin({
         flies.update(dt, want)
       },
     })
-    api.onDispose(() => api.render.weather.set({ stars: 0 }))
   },
 })
 

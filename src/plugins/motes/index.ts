@@ -190,11 +190,11 @@ class Motes {
     u.uSpeed.value = c.speed
     u.uWobble.value = c.wobble
     // how many, by the hour and the weather
-    const h = this.api.time.hour
+    const h = this.api.time.sunHour
     const golden = Math.max(bump(h, c.morning, c.golden), bump(h, c.evening, c.golden))
     const daylight = h > c.morning && h < c.evening ? c.day : 0
     let amount = Math.max(golden, daylight) * c.seasons[this.api.time.season]
-    const forecast = this.api.services.has('weather:forecast') ? this.api.services.get('weather:forecast') : null
+    const forecast = this.api.services.find('weather:forecast') ?? null
     const w = forecast?.current()
     if (w) amount *= w.precipitation === 'none' ? Math.min(1, w.light.sun) : 0
     const wind = forecast ? forecast.wind() : 0.3

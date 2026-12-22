@@ -90,7 +90,7 @@ export default definePlugin({
       version: 2,
       save: () => ({ known: [...known], before }),
       // v1 was the known recipes alone, on islands that had their bench from the start
-      migrate: (d) => ({ known: d as string[], before: true }),
+      migrations: { 1: (d) => ({ known: d as string[], before: true }) },
       load: (d) => {
         known.clear()
         fresh.value = null
@@ -206,20 +206,16 @@ export default definePlugin({
     })
 
     // --- the workbench and the lesson ------------------------------------------------------------------
-    const benches = () => [...api.entities.world.with('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
-    const players = api.entities.world.with('player', 'transform')
-    const player = () => {
-      for (const p of players) return p
-      return undefined
-    }
+    const benches = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.benchPiece)
+    const player = () => api.entities.player()
     /** A free spot for the bench, nearest to (cx, cz) going outwards from `from` cells away. */
     const placeBench = (cx = Math.floor(api.world.sizeX / 2), cz = Math.floor(api.world.sizeZ / 2), from = 3) => {
       const at = api.placement.find({ x: cx, z: cz }, { building: true, ground: ['#core:ground'], apart: cfg.clearance }, from)
       return at && decor().place(cfg.benchPiece, 'natural', at.x, at.z, 0)
     }
     const LESSON = 'crafting:lesson'
-    const intro = () => (api.services.has('onboarding:stage') ? api.services.get('onboarding:stage').value : 'done')
-    const scenes = () => (api.services.has('scenes:play') ? api.services.get('scenes:play') : null)
+    const intro = () => api.services.find('onboarding:stage')?.value ?? 'done'
+    const scenes = () => api.services.find('scenes:play') ?? null
     let lessonOn = false
     let lessonTimer: ReturnType<typeof setTimeout> | undefined
     /** The lesson's end (or its skip): the bench stays, the card is known, and it's never given again. */
@@ -237,7 +233,7 @@ export default definePlugin({
       if (lessonOn || !p || (!again && api.time.claimed(LESSON)) || intro() !== 'done' || api.interiors.current !== null) return
       // no scenes (a mod took them away): just the bench
       if (!s) return finishLesson()
-      if (s.current.value || (!again && api.hooks.run('daily:wait', false, {}))) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
+      if (s.current.value || (!again && !api.control.free)) return void (lessonTimer = setTimeout(() => void lesson(), 1000))
       const bench = benches()[0] ?? placeBench(Math.floor(p.transform.x), Math.floor(p.transform.z), 2)
       if (!bench) return api.log.warn('no place for the workbench')
       lessonOn = true
@@ -249,7 +245,7 @@ export default definePlugin({
         actions: {
           lead: () => {
             const t = bench.transform
-            if (t && api.services.has('visitors:people')) api.services.get('visitors:people').lead('kapa', { x: Math.floor(t.x), z: Math.floor(t.z) }, 1.5)
+            if (t) api.services.find('visitors:people')?.lead('kapa', { x: Math.floor(t.x), z: Math.floor(t.z) }, 1.5)
           },
           card: () => {
             const inv = inventory()

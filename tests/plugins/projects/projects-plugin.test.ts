@@ -5,6 +5,7 @@
 import { signal } from '@preact/signals'
 import JSON5 from 'json5'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { Deeds } from '../../../src/engine/deeds/Deeds'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import type { InteractionDef } from '../../../src/engine/interact/Interactions'
@@ -13,6 +14,7 @@ import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import projects from '../../../src/plugins/projects'
 import type { ProjectState } from '../../../src/plugins/projects/logic'
 import { findPath, type Cell, type PluginApi } from '../../../src/sdk'
+import { fakeControl, fakeQuery } from '../../helpers/fakeApi'
 import projectData from '../../../content/projects/projects.projects.json5?raw'
 import stageData from '../../../content/projects/projects.stages.json5?raw'
 
@@ -39,6 +41,7 @@ interface Win {
 function island(seed = 7) {
   const hooks = new Hooks<GameHooks>()
   const events = new EventBus<GameEvents>()
+  const deeds = new Deeds({ has: () => false, get: () => undefined as never })
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
   for (const id of [
@@ -147,6 +150,7 @@ function island(seed = 7) {
     engineConfig: { placement: { edge: 0, clearance: 1, step: 1 } },
     createRegistry: (name: string) => registry(name),
     registry,
+    findRegistry: registry,
     components: { define: () => {} },
     walk: {
       path: (start: Cell, { to, avoid }: { to: Cell; avoid?: (x: number, z: number) => boolean }) =>
@@ -164,22 +168,23 @@ function island(seed = 7) {
       find: (n: { x: number; z: number }) => ({ ...n, y: STAND }),
     },
     entities: {
-      world: {
-        // follows what comes and goes, as the engine's queries do
-        with: (...keys: string[]) => ({ [Symbol.iterator]: () => [...entities].filter((e) => keys.every((k) => k in e))[Symbol.iterator]() }),
-        addComponent: (e: Entity, k: string, v: unknown) => Object.assign(e, { [k]: v }),
-      },
+      query: (...keys: string[]) => fakeQuery(entities, keys),
+      player: () => fakeQuery(entities, ['player', 'transform']).first,
+      set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
       spawn,
       despawn: (e: Entity) => entities.delete(e),
     },
-    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], has: (n: string) => n in services },
+    services: { provide: (n: string, v: unknown) => (services[n] = v), get: (n: string) => services[n], find: (n: string) => services[n] },
     save: { ...save, register: (s: never) => (saver = s), saveNow: () => Promise.resolve() },
     time: { hour: 12, dayIndex: 3, claim: (k: string) => !claims.has(k) && !!claims.add(k) },
-    ui: new Proxy({ modalOpen: modal, cinema: signal(false), window: (w: Win) => windows.push(w) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+    // (the real scenes take a hold while one plays; here a playing scene is just this signal)
+    control: fakeControl(() => modal.value || !!scene.value),
+    ui: new Proxy({ modalOpen: modal, window: (w: Win) => windows.push(w) }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
     systems: { add: (s: never) => systems.push(s) },
     interiors: inside,
     commands: { register: (c: never) => (command = c) },
     events,
+    deeds,
     hooks,
     world,
   }
@@ -197,6 +202,7 @@ function island(seed = 7) {
     ...{
       far,
       registry,
+      findRegistry: registry,
       services,
       camera,
       events,
@@ -229,7 +235,7 @@ function island(seed = 7) {
     command: (args: string[]) => command.run(args),
     /** The button in the window: the n-th kind of help of the stage. */
     give: (n: number) => windows[0]!.component().props.give(TRAIL, n),
-    talk: (id: string) => events.emit('villagers:talked', { id } as never),
+    talk: (id: string) => deeds.did('talk', { id }),
     tick: () => systems.forEach((s) => inside.outdoors && s.phase === 'update' && s.run({ dt: 1 })),
     out: () => ((inside.current = null), (inside.outdoors = true), events.emit('interior:changed', { id: null } as never)),
     in: () => ((inside.current = 'house'), (inside.outdoors = false), events.emit('interior:changed', { id: 'house' } as never)),
@@ -644,9 +650,7 @@ describe('walk-in greenhouse', () => {
   const id = 'projects:greenhouse'
   it('upgrades the miniature once without covering the doorway or duplicating beds on reload', () => {
     const roofs: unknown[] = []
-    i.events.on('snow:roof', (area) => {
-      roofs.push(area)
-    })
+    i.services['snow:cover'] = { roof: (area: unknown) => void roofs.push(area) }
     const sign = i.props('sign', id)[0]!
     sign.model!.ref = id
     const old = i.state(id)

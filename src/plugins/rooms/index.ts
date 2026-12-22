@@ -251,7 +251,7 @@ export default definePlugin({
           night = Math.max(0, Math.min(1, (0.45 - amount) / 0.3))
           lightColor.set(cfg.sunlight).lerp(tmpA.set(cfg.moonlight), night).multiplyScalar(amount)
         }
-        const w = api.services.has('weather:forecast') ? api.services.get('weather:forecast').current() : undefined
+        const w = api.services.find('weather:forecast')?.current()
         const wet = w && w.precipitation === 'rain' ? Math.min(1, 0.5 + w.intensity * 0.5) : 0
         rain += (wet - rain) * Math.min(1, dt * 0.8)
         const grey = w ? 1 - Math.min(0.6, (1 - w.light.sun) * 0.7) : 1

@@ -48,10 +48,10 @@ export const GROUND_BLEND = `
         diffuseColor.rgb *= mix(vec3(1.0), tone, uMacro * mix(0.45, 1.0, lawn));
       }
       float bare = 0.0;
-      if (uWearOn > 0.5 && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
-        // worn ground: trails where people walk, their edge ragged, grass tongues left in the middle
+      if (fieldsAny(uFieldsPaint) && detailSlot > -0.5 && uWearMask[int(floor(detailSlot + 0.5))] > 0.5) {
+        // the layer drawn as a block (worn ground: trails where people walk), its edge ragged, grass tongues left in the middle
         vec3 wn = normalize(vWNormal);
-        float wv = texture2D(uWear, (vWPos.xz - uWearOrigin) / uWearSize).r;
+        float wv = fieldsOf(groundFields(vWPos.xz), uFieldsPaint);
         float wr = (tNoise(vWPos.xz * 1.3 + 2.7) - 0.5) * 0.42 + (tNoise(vWPos.xz * 4.7) - 0.5) * 0.24;
         float trail = wv + wr;
         if (trail > 0.28) {

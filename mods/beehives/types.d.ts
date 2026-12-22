@@ -3,6 +3,6 @@ import '@sdk'
 
 declare module '@sdk' {
   interface Components {
-    beehive?: { jars: number }
+    'beehives:state'?: { jars: number }
   }
 }

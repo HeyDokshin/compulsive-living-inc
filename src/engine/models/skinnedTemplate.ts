@@ -1,4 +1,5 @@
 /** A skinned character's file made ready: plain materials, borrowed clips, its stride, its poses and the hand that holds things. */
+import type { SceneUniforms } from '../render/SceneUniforms'
 import {
   AnimationMixer,
   Group,
@@ -39,11 +40,11 @@ export function disposeTemplate(t: Template): void {
 }
 
 /** The file's PBR material as the game's own soft Lambert (the same light, form shade and grading as everything else). */
-export function plain(src: MeshStandardMaterial): Material {
+export function plain(uniforms: SceneUniforms, src: MeshStandardMaterial): Material {
   if (src.map) src.map.colorSpace = SRGBColorSpace
-  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color })
+  const m = new MeshLambertMaterial({ map: src.map, normalMap: src.normalMap, color: src.color, userData: { shared: true } })
   src.dispose()
-  return stylize(withFormShade(m))
+  return stylize(uniforms, withFormShade(uniforms, m))
 }
 
 /** Another character's clips for this one's skeleton: the same turns of the bones, its own proportions. */

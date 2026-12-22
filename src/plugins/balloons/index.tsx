@@ -115,12 +115,12 @@ export default definePlugin({
 
     const inventory = () => api.services.get('items:inventory')
     const itemDefs = () => api.registry('items')
-    const playerEntity = () => [...api.entities.world.with('player', 'transform')][0]
+    const playerEntity = () => api.entities.player()
     const maxStackOf = (itemId: string) => itemDefs().get(itemId)?.stack ?? 10
     const itemNameOf = (itemId: string) => itemDefs().get(itemId)?.name ?? itemId
 
     const despawnVisual = (recordId: string) => {
-      for (const e of [...api.entities.world.with('balloon')]) {
+      for (const e of [...api.entities.query('balloon')]) {
         if (e.balloon?.recordId === recordId) api.entities.despawn(e)
       }
     }
@@ -209,7 +209,7 @@ export default definePlugin({
         version.value++
       },
       // version 1 had no `morningDue`
-      migrate: (d) => d as BalloonState,
+      migrations: { 1: (d) => d },
     })
 
     api.events.on('session:started', () => {
@@ -235,7 +235,7 @@ export default definePlugin({
 
     // Drift live visual balloons across the island; despawning transitions them to `'missed'` (recoverable).
     // A missed balloon is despawned mid-loop, so walk a snapshot (same order as the query's own iterator).
-    const flying = api.entities.world.with('balloon', 'transform')
+    const flying = api.entities.query('balloon', 'transform')
     const drifting: Entity[] = []
     api.systems.add({
       id: 'drift',
@@ -243,9 +243,8 @@ export default definePlugin({
       run: ({ dt, time }) => {
         // away from the island they wait where they are: the world's edge here is not the island's
         if (api.interiors.current) return
-        const list = flying.entities
         drifting.length = 0
-        for (let i = list.length - 1; i >= 0; i--) drifting.push(list[i]!)
+        for (const e of flying) drifting.push(e)
         for (let i = 0; i < drifting.length; i++) {
           const e = drifting[i]!
           const b = e.balloon!
@@ -275,8 +274,8 @@ export default definePlugin({
     })
 
     // --- the slingshot -------------------------------------------------------------------------
-    const balloons = api.entities.world.with('balloon', 'transform')
-    const pebbles = api.entities.world.with('pebble', 'transform')
+    const balloons = api.entities.query('balloon', 'transform')
+    const pebbles = api.entities.query('pebble', 'transform')
     /** Balloons a pebble is already on its way to (one is enough). */
     const aimed = new Set<string>()
     /** The balloon in range nearest to the actor, not shot at yet. */
@@ -391,34 +390,26 @@ export default definePlugin({
       },
     })
 
-    try {
-      api.registry('daily:sections').register({
-        id: 'balloons:missed',
-        order: 55,
-        line: () => {
-          const missed = recoverableBalloons(state)
-          if (!missed.length) return null
-          return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
-        },
-      })
-    } catch {
-      // daily plugin not installed
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'balloons:missed',
+      order: 55,
+      line: () => {
+        const missed = recoverableBalloons(state)
+        if (!missed.length) return null
+        return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
+      },
+    })
 
     // missed gifts are collected from the phone (keyboard, gamepad and touch alike); shown only while some wait
-    try {
-      api.registry('phone:apps').register({
-        id: 'balloons:missed',
-        name: APP_NAME,
-        icon: '🎈',
-        color: '#ffd6e0',
-        order: 1, // first: it is there only while something waits
-        window: 'balloons:recovery',
-        waiting: () => (version.value, recoverableBalloons(state).length),
-      })
-    } catch {
-      // phone plugin not installed: the console command still opens the window
-    }
+    api.findRegistry('phone:apps')?.register({
+      id: 'balloons:missed',
+      name: APP_NAME,
+      icon: '🎈',
+      color: '#ffd6e0',
+      order: 1, // first: it is there only while something waits
+      window: 'balloons:recovery',
+      waiting: () => (version.value, recoverableBalloons(state).length),
+    })
 
     api.ui.window({
       id: 'balloons:recovery',

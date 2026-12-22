@@ -6,34 +6,54 @@
  * sold. Seeds are sold next to the flower seeds.
  */
 import { definePlugin, t, z, type Entity, type InteractionContext, type RegistryEntry, type Season } from '@sdk'
-import { afterHarvest, daysToRipe, growDay, harvestYield, inSeason, RIPE, type CropRule } from './growth'
+import { afterHarvest, daysToRipe, growDay, harvestYield, inSeason, isRipe, ripeStage, type CropRule } from './growth'
 import './strings'
 
 export interface CropDef extends RegistryEntry, CropRule {
-  short: string
+  /** The crop's short name; what follows the colon of its id unless said. Its other names come from it. */
+  short?: string
+  /** What is picked: an item id (`<ns>:<short>` unless said; made by the farm if nobody registered it). */
+  item?: string
+  /** What it is sown from (`<ns>:seeds_<short>` unless said; made by the farm if nobody registered it). */
+  seeds?: string
+  /** Its name, or the key of it (`<ns>.c.<short>` unless said). */
+  name?: string
+  /** Models of the stages before ripe, in order (the farm's mound, sprout and young plant unless said). */
+  stages?: string[]
+  /** The model of the ripe plant (`<ns>:plant_<short>` unless said). */
+  plant?: string
   yield: [number, number]
   price: number
 }
 
-const CropSchema = z.looseObject({
-  id: z.string(),
-  short: z.string(),
-  seasons: z.array(z.enum(['spring', 'summer', 'autumn', 'winter'])).min(1),
-  stageDays: z.array(z.number().int().min(1)).length(RIPE),
-  thirst: z.number().int().min(0).default(0),
-  regrow: z
-    .number()
-    .int()
-    .min(0)
-    .max(RIPE - 1)
-    .optional(),
-  yield: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
-  price: z.number().int().min(0).default(50),
-})
+const CropSchema = z
+  .looseObject({
+    id: z.string(),
+    short: z.string().optional(),
+    item: z.string().optional(),
+    seeds: z.string().optional(),
+    name: z.string().optional(),
+    stages: z.array(z.string()).optional(),
+    plant: z.string().optional(),
+    seasons: z.array(z.enum(['spring', 'summer', 'autumn', 'winter'])).min(1),
+    stageDays: z.array(z.number().int().min(1)).min(1).max(8),
+    thirst: z.number().int().min(0).default(0),
+    regrow: z.number().int().min(0).optional(),
+    yield: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+    price: z.number().int().min(0).default(50),
+  })
+  .refine((c) => c.regrow === undefined || c.regrow < c.stageDays.length, { message: 'regrow must be a stage before ripe', path: ['regrow'] })
 
 declare module '@sdk' {
   interface Components {
     crop?: { crop: string; stage: number; days: number; sheltered?: boolean; watered: number }
+  }
+  interface GameHooks {
+    /**
+     * Did yesterday count for this crop? The value is the usual rule's answer (in season or under glass, and
+     * with water); a crop with a rule of its own answers for itself.
+     */
+    'farm:grows': { value: boolean; ctx: { crop: CropDef; entity: Entity; day: number; season: Season } }
   }
   interface Registries {
     'farm:crops': CropDef
@@ -52,9 +72,18 @@ const Config = z.object({
 })
 
 const STAGE_MODELS = ['farm:mound', 'farm:sprout', 'farm:young']
-const produceItem = (c: CropDef) => `farm:${c.short}`
-const seedsItem = (c: CropDef) => `farm:seeds_${c.short}`
-const cropName = (c: CropDef) => t(`farm.c.${c.short}`)
+// A crop's names come from its id: `farm:carrot` is picked as `farm:carrot` and sown from `farm:seeds_carrot`,
+// a mod's `mymod:radish` as `mymod:radish` from `mymod:seeds_radish`.
+const nsOf = (c: CropDef) => c.id.slice(0, Math.max(0, c.id.indexOf(':'))) || 'farm'
+const shortOf = (c: CropDef) => c.short ?? c.id.slice(c.id.indexOf(':') + 1)
+const produceItem = (c: CropDef) => c.item ?? `${nsOf(c)}:${shortOf(c)}`
+const seedsItem = (c: CropDef) => c.seeds ?? `${nsOf(c)}:seeds_${shortOf(c)}`
+const cropName = (c: CropDef) => t(c.name ?? `${nsOf(c)}.c.${shortOf(c)}`)
+/** The model of a stage: the crop's own, or the farm's three spread over however many stages it has. */
+const stageModel = (c: CropDef, stage: number) => {
+  if (stage >= ripeStage(c)) return c.plant ?? `${nsOf(c)}:plant_${shortOf(c)}`
+  return c.stages?.[stage] ?? STAGE_MODELS[Math.min(STAGE_MODELS.length - 1, Math.floor((stage * STAGE_MODELS.length) / ripeStage(c)))]!
+}
 const seasonsText = (seasons: readonly Season[]) => seasons.map((s) => t(`farm.season.${s}`)).join(', ')
 
 export default definePlugin({
@@ -119,7 +148,7 @@ export default definePlugin({
       if (!c) return
       api.render.views.setModel(e, {
         shape: 'voxel',
-        ref: p.stage >= RIPE ? `farm:plant_${c.short}` : STAGE_MODELS[p.stage]!,
+        ref: stageModel(c, p.stage),
         palette: { m: p.watered === api.time.dayIndex ? cfg.wetSoil : cfg.drySoil },
         size: [1, 1, 1],
         color: '#ccc',
@@ -129,16 +158,19 @@ export default definePlugin({
       e.name = cropName(c)
     }
     api.events.on('plugin:loaded', ({ id }) => {
-      if (id === api.id) for (const e of api.entities.world.with('crop')) look(e)
+      if (id === api.id) for (const e of api.entities.query('crop')) look(e)
     })
 
     // --- each morning: yesterday's good day ---------------------------------------------------
-    const rainedOn = (day: number) => (api.services.has('weather:forecast') ? api.services.get('weather:forecast').rainedOn(day) : false)
+    // (one object told to every crop's judges of a morning: nothing made anew for each)
+    const asked = { crop: null as unknown as CropDef, entity: null as unknown as Entity, day: 0, season: 'spring' as Season }
+    const judged = (crop: CropDef, entity: Entity, day: number, season: Season) => Object.assign(asked, { crop, entity, day, season })
+    const rainedOn = (day: number) => api.services.find('weather:forecast')?.rainedOn(day) ?? false
     api.events.on('time:day', ({ dayIndex }) => {
       const season = api.time.season
-      for (const e of api.entities.world.with('crop')) {
+      for (const e of api.entities.query('crop')) {
         const c = crops.get(e.crop.crop)
-        if (c && growDay(c, e.crop, dayIndex - 1, season, rainedOn)) look(e)
+        if (c && growDay(c, e.crop, dayIndex - 1, season, rainedOn, (good) => api.hooks.run('farm:grows', good, judged(c, e, dayIndex - 1, season)))) look(e)
         else if (e.crop.watered === dayIndex - 1) look(e) // the soil dries
       }
     })
@@ -147,7 +179,7 @@ export default definePlugin({
     const blocks = api.registry('blocks')
     api.events.on('session:started', () => {
       if (api.interiors.current) return
-      for (const { crop, transform } of api.entities.world.with('crop', 'transform')) {
+      for (const { crop, transform } of api.entities.query('crop', 'transform')) {
         const x = Math.floor(transform.x),
           z = Math.floor(transform.z)
         crop.sheltered = blocks.isTagged(api.world.getBlock(x, api.world.surfaceY(x, z) - 1, z), '#farm:sheltered')
@@ -161,7 +193,7 @@ export default definePlugin({
       const ground = api.world.getBlock(x, y - 1, z)
       if (!blocks.isTagged(ground, '#core:flora_soil') && !blocks.isTagged(ground, '#farm:sheltered')) return false
       if (api.hooks.run('movement:blocked', false, { x, y, z }) || api.hooks.run('place:blocked', false, { x, y, z })) return false
-      for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
+      for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return false
       return true
     }
     const fromSeeds = (held: string | null) => crops.all().find((c) => seedsItem(c) === held) ?? null
@@ -182,7 +214,7 @@ export default definePlugin({
           api.ui.toast(t('farm.sow.off', { name: cropName(c), seasons: seasonsText(c.seasons) }))
           return false
         }
-        if ([...api.entities.world.with('crop')].length >= cfg.maxCrops) return false
+        if ([...api.entities.query('crop')].length >= cfg.maxCrops) return false
         if (inventory().remove(ctx.actor, ctx.held!, 1) !== 1) return false
         const e = api.entities.spawn({
           transform: { x: ctx.x + 0.5, y: ctx.y + 1, z: ctx.z + 0.5, rotY: harvestYield([0, 3], ctx.x, ctx.z, 0) * (Math.PI / 2) },
@@ -232,7 +264,7 @@ export default definePlugin({
       label: (ctx) => {
         const p = ctx.target!.crop!
         const c = crops.get(p.crop)
-        if (!c || p.stage >= RIPE) return t('farm.pick')
+        if (!c || isRipe(c, p)) return t('farm.pick')
         if (!p.sheltered && !inSeason(c, api.time.season)) return t('farm.waiting', { name: cropName(c), seasons: seasonsText(c.seasons) })
         return t('farm.growing', { name: cropName(c), days: daysToRipe(c, p) })
       },
@@ -245,7 +277,7 @@ export default definePlugin({
         const e = ctx.target!
         const p = e.crop!
         const c = crops.get(p.crop)
-        if (!c || p.stage < RIPE) return false
+        if (!c || !isRipe(c, p)) return false
         const x = Math.floor(e.transform!.x)
         const z = Math.floor(e.transform!.z)
         const n = harvestYield(c.yield, x, z, api.time.dayIndex)
@@ -257,6 +289,7 @@ export default definePlugin({
         }
         if (left > 0) inventory().spawnDrop(item, left, e.transform!.x, e.transform!.y, e.transform!.z)
         api.events.emit('farm:harvested', { crop: c.id, item, count: n })
+        api.deeds.did('harvest', { id: item, of: 'items', count: n, facts: { crop: c.id } })
         const next = afterHarvest(c, p)
         if (!next) return void api.entities.despawn(e)
         Object.assign(p, next)
@@ -265,32 +298,31 @@ export default definePlugin({
     })
 
     // the morning narrator mentions what is ripe
-    try {
-      api.registry('daily:sections').register({
-        id: 'farm:ripe',
-        order: 30,
-        line: () => {
-          let n = 0
-          for (const e of api.entities.world.with('crop')) if (e.crop.stage >= RIPE) n++
-          return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'farm:ripe',
+      order: 30,
+      line: () => {
+        let n = 0
+        for (const e of api.entities.query('crop')) {
+          const c = crops.get(e.crop.crop)
+          if (c && isRipe(c, e.crop)) n++
+        }
+        return n ? { icon: '🥕', text: t('farm.daily', { count: n }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'farm',
       description: 'Грядки: farm (что растёт) · farm seeds (по 5 семян всех культур) · farm ripe (всё созрело) · farm grow (+1 хороший день)',
       usage: '[seeds|ripe|grow]',
       run: ([what]) => {
-        const all = [...api.entities.world.with('crop')]
-        const player = [...api.entities.world.with('player')][0]
+        const all = [...api.entities.query('crop')]
+        const player = api.entities.player()
         if (what === 'seeds' && player) for (const c of crops.all()) inventory().give(player, seedsItem(c), 5)
         for (const e of all) {
           const c = crops.get(e.crop.crop)
           if (!c) continue
-          if (what === 'ripe') Object.assign(e.crop, { stage: RIPE, days: 0 })
+          if (what === 'ripe') Object.assign(e.crop, { stage: ripeStage(c), days: 0 })
           if (what === 'grow') growDay(c, e.crop, api.time.dayIndex, c.seasons[0]!, () => true)
           if (what === 'ripe' || what === 'grow') look(e)
         }
@@ -298,7 +330,7 @@ export default definePlugin({
         for (const e of all) {
           const k = crops.get(e.crop.crop) ? cropName(crops.get(e.crop.crop)!) : e.crop.crop
           const s = by.get(k) ?? [0, 0, 0, 0]
-          s[e.crop.stage]!++
+          s[e.crop.stage] = (s[e.crop.stage] ?? 0) + 1
           by.set(k, s)
         }
         return [...by].map(([k, s]) => `${k.padEnd(12)} ${s.join(' / ')}`).join('\n') || 'грядок нет'

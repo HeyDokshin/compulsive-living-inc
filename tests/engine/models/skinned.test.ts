@@ -1,11 +1,14 @@
 import { Group, Mesh, Quaternion, type Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { SkinnedLibrary } from '../../../src/engine/models/SkinnedLibrary'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 /** A library whose files arrive when the test says so. */
 function library(attachment?: unknown) {
   const arrive: Array<() => void> = []
-  const lib = new SkinnedLibrary({ get: () => ({ skinned: { attachment } }) } as never)
+  const lib = new SkinnedLibrary(uniforms, { get: () => ({ skinned: { attachment } }) } as never)
   const template = () => {
     const scene = new Group()
     const joint = new Group()

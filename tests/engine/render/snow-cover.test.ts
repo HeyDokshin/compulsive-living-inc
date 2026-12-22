@@ -63,7 +63,7 @@ describe('snow slabs on the CPU', () => {
         expect(snowLift(x, z, look(0.5))).toBeGreaterThan(0)
       }
     expect(buried).toBeGreaterThan(0)
-    expect(snowBuries(11.5, 21.5, { ...look(1), gone })).toBe(false)
+    expect(snowBuries(11.5, 21.5, { ...look(1), layers: [{ map: gone, thin: 0, clear: true }] })).toBe(false)
   })
 
   it('is gone where it was shovelled, and only there', () => {
@@ -72,8 +72,8 @@ describe('snow slabs on the CPU', () => {
     expect(goneAt(gone, 11.5, 21.5)).toBe(1)
     expect(goneAt(gone, 10.5, 21.5)).toBe(0)
     expect(snowLift(11.5, 21.5, look(1))).toBeGreaterThan(0)
-    expect(snowLift(11.5, 21.5, { ...look(1), gone })).toBe(0)
-    expect(snowLift(12.5, 22.5, { ...look(1), gone })).toBe(snowLift(12.5, 22.5, look(1)))
+    expect(snowLift(11.5, 21.5, { ...look(1), layers: [{ map: gone, thin: 0, clear: true }] })).toBe(0)
+    expect(snowLift(12.5, 22.5, { ...look(1), layers: [{ map: gone, thin: 0, clear: true }] })).toBe(snowLift(12.5, 22.5, look(1)))
   })
 
   it('leaves no sliver between cleared cells that meet, at a side or a corner', () => {
@@ -88,7 +88,7 @@ describe('snow slabs on the CPU', () => {
     /** A trail along z through the middle column of five. */
     const wear = { data: new Uint8Array(5 * 40), sizeX: 5, sizeZ: 40, originX: 0, originZ: 0 }
     for (let z = 0; z < 40; z++) wear.data[2 + z * 5] = 255
-    const on = (thin: number) => ({ ...look(1), trail: wear, thin })
+    const on = (thin: number) => ({ ...look(1), layers: [{ map: wear, thin, clear: false }] })
 
     it('lies as it did when trails are not to show', () => {
       for (let z = 1; z < 39; z += 0.7) expect(snowLift(2.5, z, on(0))).toBe(snowLift(2.5, z, look(1)))
@@ -119,7 +119,7 @@ describe('snow slabs on the CPU', () => {
     /** A crown over the middle of a 9 × 9 island. */
     const shelter = { data: new Uint8Array(81), sizeX: 9, sizeZ: 9, originX: 0, originZ: 0 }
     for (let z = 3; z <= 5; z++) for (let x = 3; x <= 5; x++) shelter.data[x + z * 9] = 255
-    const on = (sheltered: number) => ({ ...look(1), shelter, sheltered })
+    const on = (sheltered: number) => ({ ...look(1), layers: [{ map: shelter, thin: sheltered, clear: false }] })
 
     it('lies as it did when shelter is not to show', () => {
       expect(snowLift(4.5, 4.5, on(0))).toBe(snowLift(4.5, 4.5, look(1)))
@@ -133,7 +133,9 @@ describe('snow slabs on the CPU', () => {
       expect(under).toBeGreaterThanOrEqual(0)
       expect(snowLift(0.5, 0.5, on(0.7))).toBe(snowLift(0.5, 0.5, look(1)))
       const trail = { data: new Uint8Array(81).fill(255), sizeX: 9, sizeZ: 9, originX: 0, originZ: 0 }
-      expect(snowLift(4.5, 4.5, { ...on(0.5), trail, thin: 0.9 })).toBeLessThanOrEqual(snowLift(4.5, 4.5, on(0.5)))
+      expect(snowLift(4.5, 4.5, { ...look(1), layers: [...on(0.5).layers, { map: trail, thin: 0.9, clear: false }] })).toBeLessThanOrEqual(
+        snowLift(4.5, 4.5, on(0.5)),
+      )
     })
 
     it('slopes down under the crown without a step, and buries nothing there', () => {

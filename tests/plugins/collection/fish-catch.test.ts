@@ -4,7 +4,7 @@ import { locale, signal, type Services } from '../../../src/sdk'
 import items from '../../../src/plugins/items'
 import collection from '../../../src/plugins/collection'
 import { windowId } from '../../../src/plugins/collection/catchFlow'
-import { fakeGame, nothing } from '../../helpers/fakeApi'
+import { type fakeControl, fakeGame, nothing } from '../../helpers/fakeApi'
 import { button, mount, text, walk } from '../../helpers/component'
 
 afterEach(() => {
@@ -16,7 +16,6 @@ function game() {
   vi.stubGlobal('document', nothing)
   const g = fakeGame()
   const openId = signal<string | null>(null)
-  const cinema = signal(false)
   let win!: { id: string; closable: boolean; closeOnBackdrop: boolean; onBack: () => boolean; component: () => ComponentChildren }
   let saver!: { save(): unknown; load(data: unknown): void }
   let resume!: () => void
@@ -24,7 +23,6 @@ function game() {
   g.events.on('collection:caught', ({ isNew }) => events.push(isNew))
   Object.assign(g.api.ui as object, {
     openId,
-    cinema,
     window: (w: typeof win) => {
       if (w.id === windowId) win = w
     },
@@ -65,7 +63,22 @@ function game() {
     bag.equipped = 0
     bag.slots[0] = { id: 'test:shell', count: 4, finish: { color: '#df795e', quality: 'mythical' } }
   }
-  return { g, cat, actor, shoot, actions, press, fill, win, saver, resume, events, bag, openId, cinema }
+  return {
+    g,
+    cat,
+    actor,
+    shoot,
+    actions,
+    press,
+    fill,
+    win,
+    saver,
+    resume,
+    events,
+    bag,
+    openId,
+    cinema: (g.api.control as ReturnType<typeof fakeControl>).holds.cinema,
+  }
 }
 it('shows a named discovery before storing exactly one fish; repeats with space go straight to pockets', () => {
   const f = game()

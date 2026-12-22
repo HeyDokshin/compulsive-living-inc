@@ -2,7 +2,8 @@ import { CanvasTexture, NearestFilter, SRGBColorSpace } from 'three'
 import type { BlockDef } from '../types'
 import type { BlockPalette } from '../world/BlockPalette'
 import { KIND_AIR, KIND_OPAQUE, KIND_TRANSPARENT, type BlockTable } from '../world/mesher/mesher'
-import { BUILTIN_PATTERNS, MISSING_PATTERN, TILE, mulberry32, shade, type PatternContext, type PatternFn, type TextureDef } from './textures'
+import { mulberry32 } from '../util/random'
+import { BUILTIN_PATTERNS, MISSING_PATTERN, TILE, shade, type PatternContext, type PatternFn, type TextureDef } from './textures'
 import { createLogger } from '../util/log'
 
 const log = createLogger('atlas')

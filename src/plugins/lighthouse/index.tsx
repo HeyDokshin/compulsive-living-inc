@@ -111,7 +111,8 @@ export default definePlugin({
         chapter: z.string(),
         order: z.number(),
         title: z.string(),
-        track: z.enum(['visit', 'deliver', 'find', 'catch', 'pick', 'talk', 'gift', 'donate', 'craft', 'sell', 'open', 'interact']),
+        // the story's own `visit` (the cape), `deliver`, `find`; or any deed: `catch`, `pick`, `talk`, `open`, a mod's `mymod:dance`
+        track: z.string(),
         params: z.record(z.string(), z.unknown()).optional(),
         count: z.number().int().min(1).default(1),
         scene: z.string().optional(),
@@ -150,13 +151,10 @@ export default definePlugin({
     })
 
     // --- helpers ----------------------------------------------------------------------------------------
-    const player = (): Entity | undefined => {
-      for (const e of api.entities.world.with('player', 'transform')) return e
-      return undefined
-    }
+    const player = (): Entity | undefined => api.entities.player()
     const items = api.registry('items')
     const itemName = (id: string) => items.get(id)?.name ?? id
-    const scenes = () => (api.services.has('scenes:play') ? api.services.get('scenes:play') : null)
+    const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
     const evening = () => {
       const h = api.time.now().hour
@@ -177,7 +175,7 @@ export default definePlugin({
         const left = p ? inv.add(p, it.item, it.count) : it.count
         if (left > 0 && p?.transform) inv.spawnDrop(it.item, left, p.transform.x, p.transform.y, p.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
     }
     const rewardText = (r: Reward | undefined): string =>
       [
@@ -204,9 +202,9 @@ export default definePlugin({
         if (ch) {
           queue(ch.end)
           give(ch.reward)
-          if (ch.letter && api.services.has('mail:box')) {
+          if (ch.letter && api.services.find('mail:box')) {
             const gift = ch.letter.gift && items.has(ch.letter.gift.item) ? ch.letter.gift : undefined
-            api.services.get('mail:box').send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
+            api.services.find('mail:box')?.send({ from: t(ch.letter.from), text: t(ch.letter.text, { player: api.session.player }), ...(gift ? { gift } : {}) })
           }
           api.events.emit('lighthouse:chapter', { id: ch.id })
           api.ui.notify(t('lh.chapter.done', { title: t(ch.title) }), { icon: '📜' })
@@ -237,32 +235,24 @@ export default definePlugin({
 
     // --- game events ------------------------------------------------------------------------------------
     const isPlayer = (e: Entity) => !!e.player
-    api.events.on('collection:caught', ({ actor, id }) => {
-      if (!isPlayer(actor)) return
-      const kind = api.services.has('collection:catalog') ? api.services.get('collection:catalog').get(id)?.kind : undefined
-      track('catch', 1, (p) => !p.kind || p.kind === kind)
-    })
-    api.events.on(
-      'items:picked',
-      ({ actor, id, count }) => isPlayer(actor) && track('pick', count, (p) => typeof p.tag === 'string' && items.isTagged(id, p.tag)),
-    )
-    api.events.on('interaction:performed', ({ id, ctx }) => isPlayer(ctx.actor) && track('interact', 1, (p) => Array.isArray(p.ids) && p.ids.includes(id)))
-    api.events.on('crafting:crafted', () => track('craft'))
-    api.events.on('economy:sold', ({ bells }) => track('sell', bells))
-    api.events.on('villagers:gifted', () => track('gift'))
-    api.events.on('museum:donated', () => track('donate'))
-    api.events.on('ui:opened', ({ id }) => track('open', 1, (p) => p.window === id))
-    api.events.on('villagers:talked', ({ id }) => {
-      const s = story()
-      if (activeQuest(order, s)?.track !== 'talk' || s.talked.includes(id)) return
-      s.talked.push(id)
-      track('talk')
+    /** What only the story itself counts: coming to the cape, handing things over, the finds around the island. */
+    const OWN = new Set(['visit', 'deliver', 'find'])
+    // Whatever else a quest counts is a deed of the player's, whoever's plugin it was done in (a mod's too).
+    api.deeds.on((deed) => {
+      if (OWN.has(deed.kind) || !api.deeds.byPlayer(deed)) return
+      if (deed.kind === 'talk') {
+        // a word with each neighbour counts once
+        const s = story()
+        if (!deed.id || activeQuest(order, s)?.track !== 'talk' || s.talked.includes(deed.id)) return
+        s.talked.push(deed.id)
+      }
+      track(deed.kind, deed.count, (p) => api.deeds.fits(deed, p))
     })
 
     // --- places: the lighthouse on the cape, the finds around the island ---------------------------------
-    const spots = (component: 'tree' | 'flower') => [...api.entities.world.with(component, 'transform')].map((e) => e.transform)
+    const spots = (component: 'tree' | 'flower') => [...api.entities.query(component, 'transform')].map((e) => e.transform)
     const map = () => {
-      const water = api.services.has('terrain:water') ? api.services.get('terrain:water') : null
+      const water = api.services.find('terrain:water') ?? null
       const blocks = api.registry('blocks')
       return islandMap(api.world, water && ((x, z) => water.kindAt(x, z)), { trees: spots('tree'), flowers: spots('flower') }, (b) =>
         blocks.isTagged(b, '#core:beach'),
@@ -305,8 +295,8 @@ export default definePlugin({
     }
 
     // --- entities ----------------------------------------------------------------------------------------
-    const towers = () => [...api.entities.world.with('lighthouse', 'transform')]
-    const markers = () => [...api.entities.world.with('storyFind', 'transform')]
+    const towers = () => [...api.entities.query('lighthouse', 'transform')]
+    const markers = () => [...api.entities.query('storyFind', 'transform')]
     const towerModel = () => (opened('tower') ? 'lighthouse:tower' : 'lighthouse:ruin')
     const spawnTower = () => {
       const c = state.value.sites.lighthouse
@@ -443,10 +433,10 @@ export default definePlugin({
     let playing = false
     api.systems.add({
       id: 'story',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         const sc = scenes()
-        const busy = api.ui.modalOpen.value || api.ui.cinema.value || !!sc?.current.value || api.hooks.run('daily:wait', false, NO_CTX)
+        const busy = !api.control.free
         // Капа begins the story after a little calm on the island (not in automated tests)
         if (!story().started && !api.testing && outdoors() && !busy && order.length) {
           if ((calm += dt) >= cfg.startDelay && (rest -= dt) <= 0) begin()
@@ -455,7 +445,7 @@ export default definePlugin({
         // the next story scene, when nothing else is going on
         const next = story().scenes[0]
         if (next && !playing && !busy && outdoors()) {
-          if (!sc || !api.registry('scenes:scripts').has(next)) story().scenes.shift()
+          if (!sc || !api.findRegistry('scenes:scripts')?.has(next)) story().scenes.shift()
           else {
             playing = true
             void sc
@@ -490,7 +480,7 @@ export default definePlugin({
     /** What a scene's `run` steps do: remember answers, light the lamp. */
     const actionsFor = (scene: string): Record<string, () => void> => {
       const out: Record<string, () => void> = {}
-      for (const step of api.registry('scenes:scripts').get(scene)?.steps ?? []) {
+      for (const step of api.findRegistry('scenes:scripts')?.get(scene)?.steps ?? []) {
         const run = step.run
         if (!run) continue
         const [what, key, value] = run.split(':')
@@ -528,41 +518,33 @@ export default definePlugin({
         />
       ),
     })
-    try {
-      api.registry('minimap:marks').register({
-        id: 'lighthouse:tower',
-        color: '#e46a5c',
-        icon: '🗼',
-        label: 'lh.map.tower',
-        order: 14,
-        places: () => {
-          const c = state.value.sites.lighthouse
-          return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
-        },
-      })
-      api.registry('minimap:marks').register({
-        id: 'lighthouse:hints',
-        color: '#5a7a9a',
-        label: 'lh.map.hints',
-        order: 40,
-        always: true,
-        places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
-      })
-    } catch {
-      // no map
-    }
-    try {
-      api.registry('daily:sections').register({
-        id: 'lighthouse:story',
-        order: 12,
-        line: () => {
-          const q = activeQuest(order, story()) as QuestDef | null
-          return q ? { icon: '🗼', text: t('lh.daily', { quest: questTitle(q) }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('minimap:marks')?.register({
+      id: 'lighthouse:tower',
+      color: '#e46a5c',
+      icon: '🗼',
+      label: 'lh.map.tower',
+      order: 14,
+      places: () => {
+        const c = state.value.sites.lighthouse
+        return c ? [{ x: c.x + 0.5, z: c.z + 0.5 }] : []
+      },
+    })
+    api.findRegistry('minimap:marks')?.register({
+      id: 'lighthouse:hints',
+      color: '#5a7a9a',
+      label: 'lh.map.hints',
+      order: 40,
+      always: true,
+      places: () => (opened('hints') ? hintCircles(state.value, cfg.hintRadius) : []),
+    })
+    api.findRegistry('daily:sections')?.register({
+      id: 'lighthouse:story',
+      order: 12,
+      line: () => {
+        const q = activeQuest(order, story()) as QuestDef | null
+        return q ? { icon: '🗼', text: t('lh.daily', { quest: questTitle(q) }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'lighthouse',
@@ -608,9 +590,6 @@ export default definePlugin({
     })
   },
 })
-
-/** The `daily:wait` hook's (empty) context, asked every frame: made once. */
-const NO_CTX = {}
 
 /** Two beams turning over the sea from the lamp at night, and the lamp's glow; nothing until it's lit. */
 function lightBeam(api: PluginApi, cfg: Cfg, where: () => Cell | null, night: () => boolean): void {

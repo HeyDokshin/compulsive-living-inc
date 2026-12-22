@@ -2,20 +2,35 @@ import type { Dispose } from '../util/disposables'
 import type { Entities } from '../ecs/Entities'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { createLogger } from '../util/log'
-import { encodeWorld, serializeEntities } from './codec'
+import { componentVersions, encodeWorld, serializeEntities } from './codec'
 import { SAVE_FORMAT, type SaveData, type SavedEntity, type SaveMeta, type SavedPlugin } from './format'
 import { migrateSave } from './migrations'
+import { checkMigrations, migrateData, type Migrations } from './versions'
+
+/** Anything with zod's `parse`: checks loaded data and gives it back in the shape the plugin expects. */
+interface Parses<T> {
+  parse(data: unknown): T
+}
 
 const log = createLogger('save')
 
 /** How a plugin puts its own state into saves. */
 export interface SaverDef<T = unknown> {
-  /** Bump when the shape of `save()` output changes, and handle old versions in `migrate`. */
+  /** Goes up when the shape of what `save()` returns changes; `migrations` then gets the step from the version before. */
   version: number
   save(): T
   load(data: T): void
-  /** Upgrade data written by an older version (called step by step is not required — you get `from`). */
-  migrate?(data: unknown, from: number): T
+  /** A step per older version: `migrations[n]` turns data of version n into version n + 1. Old data goes through all of them in turn. */
+  migrations?: Migrations
+  /** Checks what is loaded (after migrating) before `load` sees it; data that fails is kept aside untouched. */
+  schema?: Parses<T>
+}
+
+/** What did not load from a save: it stays in the file as it was. */
+export interface LoadFailure {
+  key: string
+  owner: string
+  reason: string
 }
 
 /** Collects and distributes everything a save holds. Pure orchestration — storage lives elsewhere. */
@@ -29,9 +44,17 @@ export class SaveService {
   private lostEntities: SavedEntity[] = []
   /** What each saver last gave or got, in case it throws while saving. */
   private lastGood: Record<string, SavedPlugin> = {}
+  /**
+   * Data a saver could not read (a migration threw, it is newer than the plugin, it does not fit the schema): written
+   * back as it was until it can be, instead of what the plugin made up in its place.
+   */
+  private unread: Record<string, SavedPlugin> = {}
+  /** Versions of components the loaded save has that nobody defines now (a mod that is off). */
+  private strangers: Record<string, number> = {}
 
   register(key: string, def: SaverDef, owner: string): Dispose {
     if (this.savers.has(key) && this.savers.get(key)!.owner !== owner) throw new Error(`Saver "${key}" already registered`)
+    checkMigrations(`Saver "${key}"`, def.version, def.migrations)
     this.savers.set(key, { ...def, owner })
     return () => {
       if (this.savers.get(key)?.owner === owner) this.savers.delete(key)
@@ -45,6 +68,10 @@ export class SaveService {
   collect(meta: SaveMeta, world: VoxelWorld, worldConfig: Record<string, unknown>, entities: Entities): SaveData {
     const plugins: Record<string, SavedPlugin> = { ...structuredClone(this.orphans) }
     for (const [key, s] of this.savers) {
+      if (this.unread[key]) {
+        plugins[key] = this.unread[key]
+        continue
+      }
       try {
         this.lastGood[key] = plugins[key] = { version: s.version, data: structuredClone(s.save()) }
       } catch (e) {
@@ -57,6 +84,7 @@ export class SaveService {
       meta,
       world: encodeWorld(world, worldConfig),
       entities: [...serializeEntities(entities), ...this.lostEntities],
+      components: { ...this.strangers, ...componentVersions(entities) },
       plugins,
     }
   }
@@ -96,7 +124,7 @@ export class SaveService {
       if (!owners.includes(s.owner)) continue
       delete this.orphans[key]
       try {
-        s.load(saved.version < s.version && s.migrate ? s.migrate(saved.data, saved.version) : saved.data)
+        s.load(this.read(key, s, saved))
         this.loadedKeys.add(key)
         this.lastGood[key] = { version: saved.version, data: saved.data }
       } catch (e) {
@@ -110,37 +138,44 @@ export class SaveService {
     return migrateSave(data)
   }
 
-  /** Hand each plugin its data (migrated if older). Returns keys that failed. */
-  loadPlugins(plugins: Record<string, SavedPlugin>): string[] {
-    const failed: string[] = []
+  /** A saver's data as it reads it now: brought up to its version and checked. */
+  private read(key: string, s: SaverDef, saved: SavedPlugin): unknown {
+    const data = migrateData(`"${key}"`, saved.data, saved.version, s.version, s.migrations)
+    return s.schema ? s.schema.parse(data) : data
+  }
+
+  /**
+   * Hand each plugin its data (migrated if older), in the order the plugins registered. Returns what failed:
+   * that data stays in the save as it was, and the plugin goes on with what it starts with.
+   */
+  loadPlugins(plugins: Record<string, SavedPlugin>): LoadFailure[] {
+    const failed: LoadFailure[] = []
     this.orphans = {}
     this.lastGood = {}
+    this.unread = {}
     this.loadedKeys.clear()
-    for (const [key, saved] of Object.entries(plugins)) {
-      const s = this.savers.get(key)
-      if (!s) {
-        this.orphans[key] = saved
-        continue
-      }
+    for (const [key, saved] of Object.entries(plugins)) if (!this.savers.has(key)) this.orphans[key] = saved
+    for (const [key, s] of this.savers) {
+      const saved = plugins[key]
+      if (!saved) continue
       try {
-        let data = saved.data
-        if (saved.version < s.version) {
-          if (!s.migrate) throw new Error(`data is v${saved.version}, plugin is v${s.version} and has no migrate()`)
-          data = s.migrate(data, saved.version)
-        } else if (saved.version > s.version) {
-          log.warn(`"${key}" data is newer (v${saved.version}) than the plugin (v${s.version}); trying anyway`)
-        }
-        s.load(data)
+        s.load(this.read(key, s, saved))
         this.loadedKeys.add(key)
         this.lastGood[key] = saved
       } catch (e) {
-        failed.push(key)
-        this.orphans[`${key}#unread`] = saved // not lost: it can be looked at or repaired
-        log.error(`loading "${key}" failed:`, e)
+        this.unread[key] = saved
+        failed.push({ key, owner: s.owner, reason: e instanceof Error ? e.message : String(e) })
+        log.error(`loading "${key}" failed, its data stays in the save as it was:`, e)
       }
     }
     if (Object.keys(this.orphans).length) log.info(`kept data of missing plugins: ${Object.keys(this.orphans).join(', ')}`)
     return failed
+  }
+
+  /** Versions of the components in the save being loaded: those nobody defines now are written back as they came. */
+  keepComponentVersions(saved: Record<string, number>, entities: Entities): void {
+    const known = new Set(entities.componentDefs().map((d) => d.name))
+    this.strangers = Object.fromEntries(Object.entries(saved).filter(([name]) => !known.has(name)))
   }
 
   /** Entities of the loaded save that could not be spawned. */
@@ -153,6 +188,8 @@ export class SaveService {
     this.orphans = {}
     this.lostEntities = []
     this.lastGood = {}
+    this.unread = {}
+    this.strangers = {}
     this.loadedKeys.clear()
   }
 }

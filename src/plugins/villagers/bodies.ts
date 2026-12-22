@@ -1,5 +1,5 @@
 /** Villagers' houses and bodies in the world: where a home goes, what they wear, the day's mood on their face. */
-import { ringSearch, type Entity, type PluginApi, type Services } from '@sdk'
+import { ringSearch, seededRandom, type Entity, type PluginApi, type Services } from '@sdk'
 import type { VillagersConfig } from './config'
 import { homeSeed } from './arrivals'
 import { dayLook } from './day'
@@ -35,8 +35,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
         return fits(x, z, spec) !== null
       }
       // somewhere around the middle of the island; on a crowded one, wherever there is room
-      let seed = first
-      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      const rand = seededRandom(first)
       for (let tries = 0; tries < 900; tries++) {
         const a = rand() * Math.PI * 2
         const d = 10 + rand() * 34
@@ -93,7 +92,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   /** Their face rests in the day's mood. */
   const wearMood = (npc: Entity) => {
     const face = moodDefOf(npc.villager!.id)?.face
-    if (face && api.services.has('faces:control')) api.services.get('faces:control').mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
+    if (face) api.services.find('faces:control')?.mood(npc, face as Parameters<Services['faces:control']['mood']>[1])
   }
 
   const spawnBody = (v: VillagerDef, home: Entity) => {

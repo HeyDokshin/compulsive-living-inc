@@ -5,11 +5,22 @@
  * "islands from older versions" until the player downloads, swaps in or deletes them.
  * Pure orchestration over a `SaveStorage` (tested in tests/engine/save/save.test.ts).
  */
-import type { SaveMeta } from '../save/format'
+import type { SaveData, SaveMeta } from '../save/format'
 import type { SaveStorage } from '../save/storage'
 
 /** Where the one island is kept (the first slot of older versions, so most saves stay where they are). */
 export const ISLAND_SLOT = 'slot1'
+
+/** Where the island is copied as it was read, when part of it would not load (one copy: the latest such load). */
+export const BACKUP_SLOT = 'unread-backup'
+
+/**
+ * Keep the island as it was read, beside the island itself: listed with the islands of older versions, so it can
+ * be downloaded or swapped back in. Whatever the game then writes over the island, this is what was there.
+ */
+export async function keepBackup(storage: SaveStorage, save: SaveData): Promise<void> {
+  await storage.write({ ...save, meta: { ...save.meta, slot: BACKUP_SLOT, name: `${save.meta.name} (копия до загрузки)` } })
+}
 
 /** Islands left in the slots of older versions, newest first. */
 export async function extraIslands(storage: SaveStorage): Promise<SaveMeta[]> {

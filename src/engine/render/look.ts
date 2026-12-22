@@ -2,6 +2,7 @@
  * The config's look, handed to those who draw: the island's mesh settings, the uniforms of the
  * ground, the water and the weather, how characters are built, the bounced light's settings.
  */
+import type { SceneUniforms } from './SceneUniforms'
 import type { Color, MeshStandardMaterial } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { ModelLibrary } from '../models/ModelLibrary'
@@ -9,9 +10,6 @@ import type { LandParams } from '../world/land/landMesher'
 import type { EntityRenderer } from './EntityRenderer'
 import type { GiSettings } from './gi/IrradianceVolume'
 import { microWidth } from './microBevel'
-import { styleUniforms } from './style'
-import { weatherUniforms } from './surfaceWeather'
-import { terrainUniforms, waterUniforms } from './terrainMaterial'
 import { gustWave } from './wind'
 
 type Render = EngineConfig['render']
@@ -63,77 +61,77 @@ export function islandMeshLook(render: Render, curvature: number, seed: number, 
 }
 
 /** The ground's and the weather's uniforms. */
-export function applyTerrainLook(render: Render): void {
+export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void {
   const tr = render.terrain
-  terrainUniforms.uDetailStrength.value = tr.detail
-  terrainUniforms.uDetailScale.value = tr.detailScale
-  terrainUniforms.uDetailFine.value = tr.detailFine
-  terrainUniforms.uDetailFineScale.value = tr.detailFineScale
-  terrainUniforms.uDetailSharp.value = tr.detailSharp
-  terrainUniforms.uDetailContrast.value = tr.detailContrast
-  terrainUniforms.uDetailBump.value = tr.detailBump
-  terrainUniforms.uEdgeHeight.value = tr.edgeHeight
-  terrainUniforms.uMacro.value = tr.macro
-  terrainUniforms.uEdgeRagged.value = tr.edgeRagged
-  terrainUniforms.uLip.value = tr.lip
-  terrainUniforms.uUnderLip.value = tr.underLip
-  terrainUniforms.uStrata.value = tr.strata
-  terrainUniforms.uPebbles.value = tr.pebbles
-  terrainUniforms.uBankLean.value = tr.bankLean
-  terrainUniforms.uSnowDepth.value = tr.snowDepth
-  terrainUniforms.uSnowEdge.value = tr.snowEdge
-  terrainUniforms.uSnowRimShadow.value = tr.snowRimShadow
-  terrainUniforms.uSnowGlint.value = tr.snowGlint
-  terrainUniforms.uPuddles.value = tr.puddles
-  terrainUniforms.uSoaked.value = tr.soaked
-  terrainUniforms.uSnowBreak.value = tr.snowBreak
-  terrainUniforms.uSnowRelief.value = tr.snowRelief
-  weatherUniforms.uThingWet.value = tr.thingWet
-  weatherUniforms.uWetSheen.value = tr.wetSheen
-  weatherUniforms.uThingSnow.value = tr.thingSnow
-  weatherUniforms.uWeatherDetail.value = render.weatherDetail
-  styleUniforms.uGust.value = gustWave(render.wind.gustLength, render.wind.gustSpeed, render.wind.gustDepth)
-  terrainUniforms.uFrostWhite.value = tr.frost
-  terrainUniforms.uVarietyScale.value = tr.varietyScale
-  terrainUniforms.uVarietyTint.value = tr.varietyTint
-  terrainUniforms.uVarietySoft.value = tr.varietySoft
+  uniforms.terrain.uDetailStrength.value = tr.detail
+  uniforms.terrain.uDetailScale.value = tr.detailScale
+  uniforms.terrain.uDetailFine.value = tr.detailFine
+  uniforms.terrain.uDetailFineScale.value = tr.detailFineScale
+  uniforms.terrain.uDetailSharp.value = tr.detailSharp
+  uniforms.terrain.uDetailContrast.value = tr.detailContrast
+  uniforms.terrain.uDetailBump.value = tr.detailBump
+  uniforms.terrain.uEdgeHeight.value = tr.edgeHeight
+  uniforms.terrain.uMacro.value = tr.macro
+  uniforms.terrain.uEdgeRagged.value = tr.edgeRagged
+  uniforms.terrain.uLip.value = tr.lip
+  uniforms.terrain.uUnderLip.value = tr.underLip
+  uniforms.terrain.uStrata.value = tr.strata
+  uniforms.terrain.uPebbles.value = tr.pebbles
+  uniforms.terrain.uBankLean.value = tr.bankLean
+  uniforms.terrain.uSnowDepth.value = tr.snowDepth
+  uniforms.terrain.uSnowEdge.value = tr.snowEdge
+  uniforms.terrain.uSnowRimShadow.value = tr.snowRimShadow
+  uniforms.terrain.uSnowGlint.value = tr.snowGlint
+  uniforms.terrain.uPuddles.value = tr.puddles
+  uniforms.terrain.uSoaked.value = tr.soaked
+  uniforms.terrain.uSnowBreak.value = tr.snowBreak
+  uniforms.terrain.uSnowRelief.value = tr.snowRelief
+  uniforms.weather.uThingWet.value = tr.thingWet
+  uniforms.weather.uWetSheen.value = tr.wetSheen
+  uniforms.weather.uThingSnow.value = tr.thingSnow
+  uniforms.weather.uWeatherDetail.value = render.weatherDetail
+  uniforms.style.uGust.value = gustWave(render.wind.gustLength, render.wind.gustSpeed, render.wind.gustDepth)
+  uniforms.terrain.uFrostWhite.value = tr.frost
+  uniforms.terrain.uVarietyScale.value = tr.varietyScale
+  uniforms.terrain.uVarietyTint.value = tr.varietyTint
+  uniforms.terrain.uVarietySoft.value = tr.varietySoft
 }
 
 /** The water's colours, waves and foam. */
-export function applyWaterLook(wa: Render['water'], material: MeshStandardMaterial, tmp: Color): void {
+export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], material: MeshStandardMaterial, tmp: Color): void {
   const lin = (hex: string, out: [number, number, number]) => {
     const c = tmp.set(hex)
     out[0] = c.r
     out[1] = c.g
     out[2] = c.b
   }
-  lin(wa.shallow, terrainUniforms.uWaterShallow.value)
-  lin(wa.deep, terrainUniforms.uWaterDeep.value)
-  lin(wa.foamColor, waterUniforms.uFoamColor.value)
-  waterUniforms.uRefractionStrength.value = wa.refractionStrength
-  waterUniforms.uClarity.value = wa.clarity
-  waterUniforms.uShallowAlpha.value = wa.shallowAlpha
-  waterUniforms.uDeepAlpha.value = wa.deepAlpha
-  waterUniforms.uFoam.value = wa.foam
-  waterUniforms.uFoamWidth.value = wa.foamWidth
-  waterUniforms.uGlints.value = wa.glints
-  waterUniforms.uWaveScale.value = wa.waveScale
-  waterUniforms.uWaveStrength.value = wa.waveStrength
-  waterUniforms.uPondCalm.value = wa.pondCalm
-  waterUniforms.uRiverCalm.value = wa.riverCalm
-  waterUniforms.uFlowSpeed.value = wa.flowSpeed
-  waterUniforms.uFlow.value = wa.flow
-  terrainUniforms.uCaustics.value = wa.caustics
-  terrainUniforms.uCausticScale.value = wa.causticScale
-  terrainUniforms.uCausticFade.value = wa.causticFade
-  terrainUniforms.uWetDark.value = wa.wetDark
-  terrainUniforms.uBedTint.value = wa.bedTint
+  lin(wa.shallow, uniforms.terrain.uWaterShallow.value)
+  lin(wa.deep, uniforms.terrain.uWaterDeep.value)
+  lin(wa.foamColor, uniforms.water.uFoamColor.value)
+  uniforms.water.uRefractionStrength.value = wa.refractionStrength
+  uniforms.water.uClarity.value = wa.clarity
+  uniforms.water.uShallowAlpha.value = wa.shallowAlpha
+  uniforms.water.uDeepAlpha.value = wa.deepAlpha
+  uniforms.water.uFoam.value = wa.foam
+  uniforms.water.uFoamWidth.value = wa.foamWidth
+  uniforms.water.uGlints.value = wa.glints
+  uniforms.water.uWaveScale.value = wa.waveScale
+  uniforms.water.uWaveStrength.value = wa.waveStrength
+  uniforms.water.uPondCalm.value = wa.pondCalm
+  uniforms.water.uRiverCalm.value = wa.riverCalm
+  uniforms.water.uFlowSpeed.value = wa.flowSpeed
+  uniforms.water.uFlow.value = wa.flow
+  uniforms.terrain.uCaustics.value = wa.caustics
+  uniforms.terrain.uCausticScale.value = wa.causticScale
+  uniforms.terrain.uCausticFade.value = wa.causticFade
+  uniforms.terrain.uWetDark.value = wa.wetDark
+  uniforms.terrain.uBedTint.value = wa.bedTint
   material.roughness = wa.roughness
   material.envMapIntensity = wa.reflectionStrength
 }
 
 /** How characters and models are built and move. The key changes when every view has to be built again. */
-export function applyCharacterLook(library: ModelLibrary, entities: EntityRenderer, render: Render): string {
+export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrary, entities: EntityRenderer, render: Render): string {
   const look = render.characters
   const lookKey = JSON.stringify([look.round, look.fur, look.faces, look.fabric, look.maxShells, look.light, render.models])
   Object.assign(library.look, look)
@@ -149,7 +147,7 @@ export function applyCharacterLook(library: ModelLibrary, entities: EntityRender
   entities.turnTime = look.turn
   entities.lodTransition = render.lodTransition
   entities.lodDistance = render.lodDistance
-  weatherUniforms.uWetSpecularAA.value = render.wetSpecularAA
+  uniforms.weather.uWetSpecularAA.value = render.wetSpecularAA
   microWidth.value = render.models.microBevel
   library.microBevel = microWidth.value > 0
   library.surfaceDetail = render.models.surfaceDetail

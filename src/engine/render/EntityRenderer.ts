@@ -1,3 +1,4 @@
+import type { SceneUniforms } from './SceneUniforms'
 import { FinishMaterials } from '../models/finishMaterial'
 import {
   BoxGeometry,
@@ -61,6 +62,7 @@ export class EntityRenderer {
   private unsubRemoved: () => void
 
   constructor(
+    private uniforms: SceneUniforms,
     private scene: Scene,
     private entities: Entities,
     private library: ModelLibrary,
@@ -69,8 +71,8 @@ export class EntityRenderer {
   ) {
     this.models = modelQuery(entities)
     this.placed = placedQuery(entities)
-    this.blobs = new BlobBatch(scene, makeBlobTexture())
-    this.batches = new ModelBatches(scene, library)
+    this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
+    this.batches = new ModelBatches(uniforms, scene, library)
     // things leave softly: the view shrinks away instead of vanishing
     this.unsubRemoved = entities.world.onEntityRemoved.subscribe((e) => {
       this.farMeshes.delete(e)
@@ -345,7 +347,7 @@ export class EntityRenderer {
       this.boxGeometries.set(gKey, geo)
     }
     let mat = this.boxMaterials.get(spec.color)
-    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(new MeshLambertMaterial({ color: spec.color }), { weather: true })))
+    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(this.uniforms, new MeshLambertMaterial({ color: spec.color }), { weather: true })))
     const mesh = new Mesh(geo, this.boxFinishes.get(mat, spec.finish))
     mesh.castShadow = mesh.receiveShadow = true
     return mesh
@@ -357,6 +359,7 @@ export class EntityRenderer {
     let mat = this.silhouetteMaterials.get(key)
     if (!mat) {
       mat = stylize(
+        this.uniforms,
         new MeshBasicMaterial({
           color: s.color,
           transparent: true,

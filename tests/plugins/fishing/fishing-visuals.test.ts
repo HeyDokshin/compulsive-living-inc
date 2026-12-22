@@ -8,6 +8,9 @@ import { scaleColors, scaleSheen } from '../../../src/shared/scaleSheen'
 import { portraitMaterial } from '../../../src/plugins/collection/portraitMaterial'
 import { stylize } from '../../../src/engine/render/style'
 import type { PluginApi } from '@sdk'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const split = (p: number[], level: (x: number, z: number) => number) => {
   const pieces: Array<{ wet: boolean; a: number[]; b: number[] }> = []
@@ -51,7 +54,10 @@ describe('fishing line', () => {
   })
   it('retains the endpoints, matches world curvature, and composites the wet part before water', () => {
     const onDispose: Array<() => void> = []
-    const api = { render: { three: T, stylize }, onDispose: (f: () => void) => onDispose.push(f) } as unknown as PluginApi
+    const api = {
+      render: { three: T, stylize: <M extends T.Material>(m: M, o?: Parameters<typeof stylize>[2]) => stylize(uniforms, m, o) },
+      onDispose: (f: () => void) => onDispose.push(f),
+    } as unknown as PluginApi
     const line = fishingLine(api, () => 1)
     line.update(new Float32Array([0, 2, 0, 0, 0, 0]))
     const [wet, dry] = line.group.children as T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>[]

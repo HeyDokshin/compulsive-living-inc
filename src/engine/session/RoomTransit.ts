@@ -1,7 +1,7 @@
 import { waitForTerrain } from '../render/ChunkRenderer'
 import type { Game } from '../Game'
 import type { Entity } from '../types'
-import { fromCorner, Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
+import { fromCorner, type Interiors, legacyCorners, type Place, type SavedInteriorsV1 } from '../world/Interiors'
 import { VoxelWorld } from '../world/VoxelWorld'
 
 /**
@@ -10,9 +10,10 @@ import { VoxelWorld } from '../world/VoxelWorld'
  * the game between them.
  */
 export class RoomTransit {
-  readonly interiors = new Interiors()
+  readonly interiors: Interiors
 
   constructor(private readonly game: Game) {
+    this.interiors = game.interiors
     this.wire(this.interiors)
   }
 
@@ -44,7 +45,7 @@ export class RoomTransit {
           if (data.slots) this.leaveCorners(data)
         },
         // v1 → v2: the corner rooms move into worlds of their own when the data is loaded (above)
-        migrate: (d) => d as SavedInteriorsV1,
+        migrations: { 1: (d) => d },
       },
       'engine',
     )

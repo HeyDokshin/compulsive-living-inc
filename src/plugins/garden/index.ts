@@ -3,7 +3,7 @@
  * (content/garden/garden.species.json5). Each morning, flowers that were watered (or rained on)
  * may give a new flower next to them — sometimes in a new color. Wild patches grow on new islands.
  */
-import { FinishSchema, type Finish, definePlugin, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
+import { FinishSchema, type Finish, definePlugin, seededRandom, z, type Entity, type InteractionContext, type RegistryEntry } from '@sdk'
 import { breedColor, type BreedRule } from './genetics'
 
 export interface Species extends RegistryEntry {
@@ -139,7 +139,7 @@ export default definePlugin({
     }
     const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish) => {
       const e = api.entities.spawn({
-        transform: { x: x + 0.5, y, z: z + 0.5, rotY: Math.random() * Math.PI * 2 },
+        transform: { x: x + 0.5, y, z: z + 0.5, rotY: api.random() * Math.PI * 2 },
         flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex },
         blobShadow: { radius: 0.18, opacity: 0.2 },
       })
@@ -154,7 +154,7 @@ export default definePlugin({
       if (api.world.getBlock(x, y, z) !== api.world.AIR) return null
       if (api.hooks.run('movement:blocked', false, { x, y, z })) return null // tree, rock, hole…
       if (api.hooks.run('place:blocked', false, { x, y, z })) return null // weeds…
-      for (const e of api.entities.world.with('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return null
+      for (const e of api.entities.query('transform')) if (Math.floor(e.transform.x) === x && Math.floor(e.transform.z) === z) return null
       return y
     }
 
@@ -164,8 +164,7 @@ export default definePlugin({
     // --- wild patches on a new island ---------------------------------------------------------
     const spawnWild = () => {
       const w = api.world
-      let seed = (w.seed ^ 0xf10e) >>> 0
-      const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      const rand = seededRandom(w.seed ^ 0xf10e)
       const all = species.all()
       if (!all.length) return
       for (let p = 0, tries = 0; p < cfg.wildPatches && tries < 500; tries++) {
@@ -191,14 +190,14 @@ export default definePlugin({
     api.events.on('session:started', () => {
       live = true
       // New island, or an older save from before this plugin existed: plant it now.
-      if (!api.save.hasData && ![...api.entities.world.with('flower')].length) spawnWild()
+      if (!api.save.hasData && ![...api.entities.query('flower')].length) spawnWild()
     })
     api.events.on('plugin:loaded', ({ id }) => {
-      if (id === api.id) for (const e of api.entities.world.with('flower')) look(e) // from a save, or colors changed
+      if (id === api.id) for (const e of api.entities.query('flower')) look(e) // from a save, or colors changed
     })
     api.events.on('world:generated', () => {
       if (!live) return
-      for (const e of [...api.entities.world.with('flower')]) api.entities.despawn(e)
+      for (const e of [...api.entities.query('flower')]) api.entities.despawn(e)
       spawnWild()
     })
 
@@ -207,15 +206,15 @@ export default definePlugin({
       // once per date: going back to a day already lived brings up nothing twice
       if (!api.time.claim(`garden:morning:${dayIndex}`)) return
       const yesterday = dayIndex - 1
-      const forecast = api.services.has('weather:forecast') ? api.services.get('weather:forecast') : null
+      const forecast = api.services.find('weather:forecast') ?? null
       const rained = !!forecast?.rainedOn(yesterday)
-      const flowers = [...api.entities.world.with('flower', 'transform')]
+      const flowers = [...api.entities.query('flower', 'transform')]
       if (flowers.length >= cfg.maxFlowers) return
       const at = new Map<string, Entity>(flowers.map((e) => [`${Math.floor(e.transform.x)},${Math.floor(e.transform.z)}`, e]))
       const watered = (e: Entity) => rained || e.flower!.watered === yesterday
       let born = 0
       for (const e of flowers) {
-        if (!watered(e) || Math.random() > cfg.breedChance) continue
+        if (!watered(e) || api.random() > cfg.breedChance) continue
         const cx = Math.floor(e.transform.x)
         const cz = Math.floor(e.transform.z)
         // a watered partner of the same species next to it
@@ -232,11 +231,11 @@ export default definePlugin({
         }
         const s = species.get(e.flower!.species)
         if (!partners.length || !spots.length || !s) continue
-        const partner = partners[Math.floor(Math.random() * partners.length)]!
-        for (const [x, z] of spots.sort(() => Math.random() - 0.5)) {
+        const partner = partners[Math.floor(api.random() * partners.length)]!
+        for (const [x, z] of spots.sort(() => api.random() - 0.5)) {
           const y = wildAt(x, z)
           if (y === null) continue
-          const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, Math.random)
+          const color = breedColor(s.breeding, e.flower!.color, partner.flower!.color, api.random)
           at.set(`${x},${z}`, spawnFlower(s.id, color, x, y, z))
           born++
           break
@@ -250,6 +249,7 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'garden:water',
+      tags: ['core:flower_watering'],
       tool: '#core:watering_cans',
       entity: 'flower',
       priority: 30,
@@ -335,7 +335,7 @@ export default definePlugin({
       when: (ctx) => plantable(ctx) && species.all().some((s) => seedsItem(s) === ctx.held),
       run: (ctx) => {
         const s = species.all().find((x) => seedsItem(x) === ctx.held)!
-        return plant(ctx, s.id, s.base[Math.floor(Math.random() * s.base.length)]!)
+        return plant(ctx, s.id, s.base[Math.floor(api.random() * s.base.length)]!)
       },
     })
 
@@ -344,13 +344,13 @@ export default definePlugin({
     api.systems.add({
       id: 'glints',
       outdoors: true, // the island waits while you're in a room
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((glintIn -= dt) > 0) return
         glintIn = 0.7
         const today = api.time.dayIndex
         const c = api.render.camera.target
-        for (const e of api.entities.world.with('flower', 'transform')) {
+        for (const e of api.entities.query('flower', 'transform')) {
           if (e.flower.watered !== today || Math.random() > 0.35) continue
           if (Math.hypot(e.transform.x - c.x, e.transform.z - c.z) > 14) continue
           api.fx.burst('core:glint', { x: e.transform.x, y: e.transform.y + 0.45, z: e.transform.z }, { color: '#bfe8ff', amount: 0.5 })
@@ -363,7 +363,7 @@ export default definePlugin({
       description: 'Цветы на острове по видам и цветам',
       run: () => {
         const by = new Map<string, number>()
-        for (const e of api.entities.world.with('flower')) {
+        for (const e of api.entities.query('flower')) {
           const k = `${species.get(e.flower.species)?.name ?? e.flower.species}, ${COLOR_NAMES[e.flower.color] ?? e.flower.color}`
           by.set(k, (by.get(k) ?? 0) + 1)
         }

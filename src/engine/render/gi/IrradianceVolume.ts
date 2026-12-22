@@ -1,5 +1,6 @@
+import type { SceneUniforms } from '../SceneUniforms'
 import { Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3, type Color } from 'three'
-import { GI_RANGE as RANGE, giUniforms } from './giShader'
+import { GI_RANGE as RANGE } from './giShader'
 import type { BlockTable } from '../../world/mesher/mesher'
 import type { VoxelWorld } from '../../world/VoxelWorld'
 import { GiBaker, type GiBox, type GiParams, type GiVolume, type GiWorld } from './irradiance'
@@ -41,6 +42,7 @@ export class IrradianceVolume {
   private baked = false
 
   constructor(
+    private uniforms: SceneUniforms,
     private readonly world: VoxelWorld,
     private readonly table: () => BlockTable,
     /** Things that stop light (houses, rocks…), in world blocks. */
@@ -74,7 +76,7 @@ export class IrradianceVolume {
   /** Every frame on the island: keep the bake fresh and fade the new one in. */
   update(dt: number, sunDir: Vector3, s: GiSettings): void {
     if (Number.isFinite(dt)) this.now += dt
-    const u = giUniforms
+    const u = this.uniforms.gi
     u.uGIBias.value = s.bias
     u.uGISky.value = s.sky
     if (this.fading < 1) {
@@ -113,7 +115,7 @@ export class IrradianceVolume {
 
   /** What one stored unit of bounce is worth this frame. */
   setSun(color: Color, intensity: number, bounce: number): void {
-    giUniforms.uGISun.value.copy(color).multiplyScalar(intensity * bounce * RANGE)
+    this.uniforms.gi.uGISun.value.copy(color).multiplyScalar(intensity * bounce * RANGE)
   }
 
   private send(m: GiRequest): void {
@@ -135,7 +137,7 @@ export class IrradianceVolume {
 
   /** The new bake fades in over what is shown now (a fade still running ends at once). */
   private show(v: GiVolume): void {
-    const u = giUniforms
+    const u = this.uniforms.gi
     const shown = u.uGIB.value
     const sameSize = shown.image.width === v.nx && shown.image.height === v.ny && shown.image.depth === v.nz
     if (!this.baked || !sameSize) {
@@ -199,8 +201,8 @@ export class IrradianceVolume {
     this.worker?.terminate()
     this.worker = null
     if (this.baked) {
-      giUniforms.uGIA.value.dispose()
-      giUniforms.uGIB.value.dispose()
+      this.uniforms.gi.uGIA.value.dispose()
+      this.uniforms.gi.uGIB.value.dispose()
       this.baked = false
     }
   }

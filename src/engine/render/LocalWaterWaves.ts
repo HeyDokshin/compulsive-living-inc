@@ -1,7 +1,7 @@
 import { HalfFloatType, LinearFilter, NoBlending, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { SCREEN_VERTEX } from './volume'
-import { waterFieldUniforms } from './waterField'
+import type { SceneUniforms } from './SceneUniforms'
 
 const SIZE = 128
 const CELL = 0.25
@@ -11,16 +11,18 @@ const MAX_STEPS = 3
 const MAX_IMPULSES = 12
 const TAIL = 2.5
 
-export const waveUniforms = {
+/** The local waves as the water's shader reads them. */
+export const createWaveUniforms = () => ({
   uLocalWaves: new Uniform<Texture | null>(null),
   uWaveOrigin: new Uniform(new Vector2()),
   uWaveReady: new Uniform(0),
-}
+})
 
-export const waveMapUniforms = {
+/** What the wave step knows of the water's map. */
+export const createWaveMapUniforms = () => ({
   hasWaveMask: new Uniform(0),
   seaLevel: new Uniform(0),
-}
+})
 
 /** Height and velocity live in RG of two alternating targets. The field follows the
  * camera in whole-texel shifts, retaining the overlapping part in world coordinates. */
@@ -34,32 +36,36 @@ export class LocalWaterWaves {
   private readonly headings = Array.from({ length: MAX_IMPULSES }, () => new Vector2())
   private readonly count = new Uniform(0)
   private readonly hasPrevious = new Uniform(0)
-  private readonly quad = new FullScreenQuad(
-    new ShaderMaterial({
-      uniforms: {
-        previousWave: this.previous,
-        waveOrigin: new Uniform(this.origin),
-        shift: new Uniform(this.shift),
-        hasPrevious: this.hasPrevious,
-        impulseCount: this.count,
-        impulses: new Uniform(this.impulses),
-        headings: new Uniform(this.headings),
-        uWaterMapSize: waterFieldUniforms.uWaterMapSize,
-        uWaterMapOrigin: waterFieldUniforms.uWaterMapOrigin,
-        uShoreMap: waterFieldUniforms.uShoreMap,
-        uHasShore: waterFieldUniforms.uHasShore,
-        ...waveMapUniforms,
-      },
-      vertexShader: SCREEN_VERTEX,
-      fragmentShader: WAVE_STEP_GLSL,
-      depthTest: false,
-      depthWrite: false,
-      blending: NoBlending,
-    }),
-  )
+  private readonly quad: FullScreenQuad
   private pending = 0
   private remaining = 0
   private elapsed = 0
+
+  constructor(private readonly uniforms: Pick<SceneUniforms, 'wave' | 'waveMap' | 'waterField'>) {
+    this.quad = new FullScreenQuad(
+      new ShaderMaterial({
+        uniforms: {
+          previousWave: this.previous,
+          waveOrigin: new Uniform(this.origin),
+          shift: new Uniform(this.shift),
+          hasPrevious: this.hasPrevious,
+          impulseCount: this.count,
+          impulses: new Uniform(this.impulses),
+          headings: new Uniform(this.headings),
+          uWaterMapSize: this.uniforms.waterField.uWaterMapSize,
+          uWaterMapOrigin: this.uniforms.waterField.uWaterMapOrigin,
+          uShoreMap: this.uniforms.waterField.uShoreMap,
+          uHasShore: this.uniforms.waterField.uHasShore,
+          ...this.uniforms.waveMap,
+        },
+        vertexShader: SCREEN_VERTEX,
+        fragmentShader: WAVE_STEP_GLSL,
+        depthTest: false,
+        depthWrite: false,
+        blending: NoBlending,
+      }),
+    )
+  }
 
   private target(): WebGLRenderTarget {
     return new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
@@ -107,16 +113,16 @@ export class LocalWaterWaves {
     }
     this.pending = 0
     this.remaining -= steps * STEP
-    waveUniforms.uLocalWaves.value = this.read.texture
-    waveUniforms.uWaveOrigin.value.copy(this.origin)
-    waveUniforms.uWaveReady.value = Math.min(1, this.remaining / 0.25)
+    this.uniforms.wave.uLocalWaves.value = this.read.texture
+    this.uniforms.wave.uWaveOrigin.value.copy(this.origin)
+    this.uniforms.wave.uWaveReady.value = Math.min(1, this.remaining / 0.25)
     if (this.remaining <= 0) this.reset()
   }
 
   reset(): void {
     this.pending = this.remaining = this.elapsed = this.hasPrevious.value = 0
-    waveUniforms.uLocalWaves.value = this.previous.value = null
-    waveUniforms.uWaveReady.value = 0
+    this.uniforms.wave.uLocalWaves.value = this.previous.value = null
+    this.uniforms.wave.uWaveReady.value = 0
   }
 
   dispose(): void {

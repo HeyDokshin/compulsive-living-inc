@@ -99,6 +99,33 @@ describe('PluginManager', () => {
     expect(log).toEqual(['dispose:nature', 'dispose:core', 'setup:core', 'setup:nature', 'start:core', 'start:nature'])
   })
 
+  it('a plugin that only names another as optional stays when that one reloads; one built on it reloads too', async () => {
+    const log: string[] = []
+    // (an API whose `take` is what `services.find` is in the game: noted only while the plugin loads)
+    type Taking = { take(from: string): void }
+    const pm = new PluginManager<Taking>((def) => {
+      const uses = new Set<string>()
+      const scope = {
+        api: { take: (from: string) => void (scope.loading && uses.add(from)) },
+        uses,
+        loading: false,
+        dispose: () => void log.push(`dispose:${def.id}`),
+      }
+      return scope
+    })
+    let later!: Taking
+    pm.register({ id: 'weather', setup: () => void log.push('setup:weather') })
+    pm.register({ id: 'hud', optionalDependsOn: ['weather'], setup: (api) => void (later = api) })
+    pm.register({ id: 'sky', optionalDependsOn: ['weather'], setup: (api) => api.take('weather') })
+    pm.register({ id: 'stars', dependsOn: ['sky'], setup: () => {} })
+    await pm.loadAll()
+    later.take('weather') // asked as it runs: it gets the new one each time
+    expect([...pm.withDependents(new Set(['weather']))].sort()).toEqual(['sky', 'stars', 'weather'])
+    log.length = 0
+    await pm.reload([{ id: 'weather', setup: () => void log.push('setup:weather') }])
+    expect(log).toEqual(['dispose:stars', 'dispose:sky', 'dispose:weather', 'setup:weather'])
+  })
+
   it('disposes scope and excludes plugin if start() throws', async () => {
     const { pm, log, def } = setup()
     pm.register(

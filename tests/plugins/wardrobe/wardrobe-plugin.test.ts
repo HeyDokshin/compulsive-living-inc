@@ -35,7 +35,6 @@ function withWardrobe() {
   }
   const ui = {
     modalOpen: { value: false },
-    cinema: { value: false },
     openId: { value: null as string | null },
     window: (w: Window) => void (windows[w.id] = w),
     open: (id: string) => ((ui.openId.value = id), (ui.modalOpen.value = true)),

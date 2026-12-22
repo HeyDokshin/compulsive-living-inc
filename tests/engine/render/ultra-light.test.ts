@@ -8,6 +8,9 @@ import { buildVoxelGeometry, type VoxelModel } from '../../../src/engine/models/
 import { stylize } from '../../../src/engine/render/style'
 import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 import type { Entity } from '../../../src/engine/types'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 describe('outdoor lamp visibility', () => {
   const solid = (id: number) => id === 1
@@ -57,7 +60,7 @@ describe('outdoor lamp visibility', () => {
     h.texture.dispose()
   })
   it('filters wet highlights once per surface before divergent branches', () => {
-    const mat = withWeather(stylize(new MeshLambertMaterial({ userData: { microBevel: true } })))
+    const mat = withWeather(uniforms, stylize(uniforms, new MeshLambertMaterial({ userData: { microBevel: true } })))
     const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
     mat.onBeforeCompile(shader, {} as WebGLRenderer)
     const src = shader.fragmentShader
@@ -109,8 +112,8 @@ describe('micro bevels', () => {
     expect(geo.rimDistance![vertex * 4 + 3]).toBe(255)
   })
   it('keeps shader variants distinct and suppresses subpixel highlights', () => {
-    const plain = stylize(new MeshLambertMaterial())
-    const mat = stylize(new MeshLambertMaterial({ userData: { microBevel: true } }))
+    const plain = stylize(uniforms, new MeshLambertMaterial())
+    const mat = stylize(uniforms, new MeshLambertMaterial({ userData: { microBevel: true } }))
     const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
     mat.onBeforeCompile(shader, {} as WebGLRenderer)
     expect(shader.fragmentShader).toContain('footprint')

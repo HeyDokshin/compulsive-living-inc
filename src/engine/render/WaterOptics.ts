@@ -15,7 +15,8 @@ import {
   type WebGLRenderer,
 } from 'three'
 
-export const waterOptics = {
+/** What the water and what is under it read of the captured scene (one set a picture, see SceneUniforms). */
+export const createWaterOpticsUniforms = () => ({
   uWaterCapture: new Uniform(0),
   uOpticsReady: new Uniform(0),
   uOpticsColor: new Uniform<Texture | null>(null),
@@ -23,7 +24,7 @@ export const waterOptics = {
   uOpticsSize: new Uniform(new Vector2(1, 1)),
   uOpticsInverse: new Uniform(new Matrix4()),
   uOpticsWorld: new Uniform(new Matrix4()),
-}
+})
 
 /** Current-frame, linear HDR color and opaque depth. Never sample the target being drawn.
  * Include submerged marks (negative render order), but not the water surface, dry line,
@@ -42,6 +43,7 @@ export class WaterOptics {
   private hasWater = false
 
   constructor(
+    private readonly uniforms: ReturnType<typeof createWaterOpticsUniforms>,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
     private readonly surface: Material,
@@ -61,8 +63,8 @@ export class WaterOptics {
   }
 
   reset(): void {
-    waterOptics.uWaterCapture.value = waterOptics.uOpticsReady.value = 0
-    waterOptics.uOpticsColor.value = waterOptics.uOpticsDepth.value = null
+    this.uniforms.uWaterCapture.value = this.uniforms.uOpticsReady.value = 0
+    this.uniforms.uOpticsColor.value = this.uniforms.uOpticsDepth.value = null
   }
 
   capture(renderer: WebGLRenderer, width: number, height: number): boolean {
@@ -80,21 +82,21 @@ export class WaterOptics {
       renderer.autoClear = renderer.autoClearDepth = renderer.autoClearColor = true
       // The bed is captured without its fallback tint. Transmission below absorbs that
       // light exactly once; the ordinary scene keeps the old tint for rejected samples.
-      waterOptics.uWaterCapture.value = 1
+      this.uniforms.uWaterCapture.value = 1
       renderer.setRenderTarget(this.target)
       renderer.render(this.scene, this.camera)
-      waterOptics.uOpticsSize.value.set(width, height)
-      waterOptics.uOpticsInverse.value.copy(this.camera.projectionMatrixInverse)
-      waterOptics.uOpticsWorld.value.copy(this.camera.matrixWorld)
-      waterOptics.uOpticsColor.value = this.target.texture
-      waterOptics.uOpticsDepth.value = this.target.depthTexture
-      waterOptics.uOpticsReady.value = 1
+      this.uniforms.uOpticsSize.value.set(width, height)
+      this.uniforms.uOpticsInverse.value.copy(this.camera.projectionMatrixInverse)
+      this.uniforms.uOpticsWorld.value.copy(this.camera.matrixWorld)
+      this.uniforms.uOpticsColor.value = this.target.texture
+      this.uniforms.uOpticsDepth.value = this.target.depthTexture
+      this.uniforms.uOpticsReady.value = 1
       return true
     } finally {
       // Always restore, including when changing world or if a render hook throws.
       for (let i = 0; i < this.excluded.length; i++) this.excluded[i]!.layers.mask = this.masks[i]!
       this.excluded.length = this.masks.length = 0
-      waterOptics.uWaterCapture.value = 0
+      this.uniforms.uWaterCapture.value = 0
       renderer.autoClear = autoClear
       renderer.autoClearDepth = autoDepth
       renderer.autoClearColor = autoColor

@@ -109,15 +109,11 @@ export default definePlugin({
     const about = new Map<string, Entity>()
     const staying = new Set<string>()
     const walks = new Map<string, Walk>()
-    const players = api.entities.world.with('player', 'transform')
-    const player = () => {
-      for (const e of players) return e
-      return undefined
-    }
+    const player = () => api.entities.player()
 
     const get = (id: string): Entity | undefined => {
       const e = about.get(id)
-      if (e && api.entities.world.has(e)) return e
+      if (e && api.entities.has(e)) return e
       about.delete(id)
       return undefined
     }
@@ -264,7 +260,7 @@ export default definePlugin({
     })
 
     // --- walking -----------------------------------------------------------------------------------
-    const emotes = () => (api.services.has('emotes:show') ? api.services.get('emotes:show') : null)
+    const emotes = () => api.services.find('emotes:show') ?? null
     const turn = (e: Entity, want: number, dt: number) => {
       const t = e.transform!
       const d = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
@@ -324,11 +320,11 @@ export default definePlugin({
     })
 
     // --- leaving -----------------------------------------------------------------------------------
-    const busy = () => api.services.has('scenes:play') && api.services.get('scenes:play').current.value !== null
+    const busy = () => api.services.find('scenes:play')?.current.value !== null
     let look = 0
     api.systems.add({
       id: 'leave',
-      phase: 'render',
+      phase: 'frame',
       run: ({ dt }) => {
         if ((look -= dt) > 0) return
         look = 0.5
@@ -345,7 +341,7 @@ export default definePlugin({
 
     const clear = () => {
       for (const id of [...about.keys()]) dismiss(id)
-      for (const e of [...api.entities.world.with('visitor')]) api.entities.despawn(e)
+      for (const e of [...api.entities.query('visitor')]) api.entities.despawn(e)
     }
     api.events.on('session:started', clear)
     api.onDispose(() => {
@@ -353,8 +349,8 @@ export default definePlugin({
     })
 
     // whoever a scene has a part for and nobody to play it
-    if (api.services.has('scenes:play')) {
-      const reg = api.registry('scenes:actors')
+    const reg = api.findRegistry('scenes:actors')
+    if (reg) {
       for (const id of Object.keys(cfg.people)) reg.register({ id: `visitors:${id}`, role: id, come: () => come(id) })
     }
   },

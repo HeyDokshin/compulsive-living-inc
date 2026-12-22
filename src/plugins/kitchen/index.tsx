@@ -207,11 +207,7 @@ export default definePlugin({
     const itemName = (id: string) => items.get(id)?.name ?? id
     const wantName = (w: Want) => (w.item ? itemName(w.item) : t(TAG_KEYS[w.tag ?? ''] ?? w.tag ?? ''))
     const villagerName = (id: string) => {
-      try {
-        return api.registry('villagers:villagers').get(id)?.name ?? id
-      } catch {
-        return id
-      }
+      return api.findRegistry('villagers:villagers')?.get(id)?.name ?? id
     }
     const num = (n: number) => n.toLocaleString(t('kitchen.numLocale'))
     const rewardText = (r: Reward) =>
@@ -276,7 +272,7 @@ export default definePlugin({
         const left = inv.add(actor, it.item, it.count)
         if (left > 0 && actor.transform) inv.spawnDrop(it.item, left, actor.transform.x, actor.transform.y, actor.transform.z)
       }
-      if (r.bells && api.services.has('economy:wallet')) api.services.get('economy:wallet').add(r.bells)
+      if (r.bells) api.services.find('economy:wallet')?.add(r.bells)
       if (r.recipe) learn(r.recipe, 'errand')
     }
     const removeAll = (actor: Entity, taken: Array<[string, number]>) => {
@@ -316,6 +312,7 @@ export default definePlugin({
         state.cooked++
         api.audio.play('kitchen:sizzle')
         api.events.emit('kitchen:cooked', { dish: d.id })
+        api.deeds.did('cook', { id: d.id, facts: { dish: d.id } })
         return true
       },
       give: (actor, e) => {
@@ -388,7 +385,7 @@ export default definePlugin({
     api.ui.window({ id: 'kitchen:stove', title: t('kitchen.window'), component: () => <KitchenWindow api={api} kitchen={kitchen} /> })
 
     // one stove near the middle of every island (new ones and older saves alike)
-    const stoves = () => [...api.entities.world.with('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
+    const stoves = () => [...api.entities.query('decor')].filter((e) => e.decor.piece === cfg.stovePiece)
     const placeStove = () => {
       const at = api.placement.find({ x: api.world.sizeX / 2, z: api.world.sizeZ / 2 }, { building: true, ground: ['#core:ground'] }, cfg.stoveRing)
       return at && decor().place(cfg.stovePiece, 'brick', at.x, at.z, 0)
@@ -401,18 +398,14 @@ export default definePlugin({
     })
 
     // the morning narrator mentions the board
-    try {
-      api.registry('daily:sections').register({
-        id: 'kitchen:errands',
-        order: 32,
-        line: () => {
-          const n = kitchen.errands().length
-          return n ? { icon: '📌', text: t('kitchen.daily', { count: n }) } : null
-        },
-      })
-    } catch {
-      // no morning narrator
-    }
+    api.findRegistry('daily:sections')?.register({
+      id: 'kitchen:errands',
+      order: 32,
+      line: () => {
+        const n = kitchen.errands().length
+        return n ? { icon: '📌', text: t('kitchen.daily', { count: n }) } : null
+      },
+    })
 
     api.commands.register({
       name: 'kitchen',
@@ -422,7 +415,7 @@ export default definePlugin({
         if (what === 'all') for (const d of dishes.all()) if (!knows(d.id)) state.known.push(d.id)
         if (what === 'reset') state = freshKitchen()
         if (what === 'stove') {
-          const p = [...api.entities.world.with('player', 'transform')][0]
+          const p = api.entities.player()
           if (p) decor().place(cfg.stovePiece, 'brick', Math.floor(p.transform.x) + 1, Math.floor(p.transform.z), 0)
         }
         return [

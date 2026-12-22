@@ -3,8 +3,10 @@ import { BufferGeometry, Texture } from 'three'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import type { MeshModel } from '../../../src/engine/models/MeshLibrary'
 import { paintMaterial } from '../../../src/engine/models/paintMaterial'
-import { glowUniforms } from '../../../src/engine/render/glow'
 import { LIT_GLSL, LIT_ZONES, LitZones, litAt } from '../../../src/engine/render/litZones'
+import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+
+const uniforms = createSceneUniforms()
 
 const house = (x: number, z: number) => ({ transform: { x, z } })
 
@@ -75,9 +77,9 @@ describe('windows of their own on things from files', () => {
       vertexShader: '#include <common>\n#include <begin_vertex>',
       fragmentShader: '#include <common>\n#include <map_fragment>\n#include <emissivemap_fragment>',
     }
-    paintMaterial(model, def).onBeforeCompile(shader as never, {} as never)
-    expect(shader.uniforms.uLitZones).toBe(glowUniforms.uLitZones)
-    expect(shader.uniforms.uLitZone).toBe(glowUniforms.uLitZone)
+    paintMaterial(uniforms, model, def).onBeforeCompile(shader as never, {} as never)
+    expect(shader.uniforms.uLitZones).toBe(uniforms.glow.uLitZones)
+    expect(shader.uniforms.uLitZone).toBe(uniforms.glow.uLitZone)
     expect(shader.vertexShader).toContain('litAt(')
     expect(shader.fragmentShader).toContain('vLit')
   })

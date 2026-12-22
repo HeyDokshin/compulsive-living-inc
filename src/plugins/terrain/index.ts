@@ -252,14 +252,14 @@ export default definePlugin({
     api.systems.add({
       id: 'water-field',
       phase: 'render',
-      priority: 500, // after the boulder and pier geometry, before the fishing pose
+      after: ['boulders:rebuild', 'piers:piers'], // the water is measured against the rocks and piers as they are now, and the fishing pose against the water
+      before: ['fishing:fishing'],
       run: ({ dt }) => {
         if (api.interiors.current || !dirty || (delay -= dt) > 0) return
         dirty = false
         waterKinds()
       },
     })
-    api.onDispose(() => api.render.water.setCharacter(null))
 
     api.commands.register({
       name: 'island',

@@ -24,6 +24,13 @@ export interface PluginDefinition<Api> extends PluginMeta {
 export interface PluginScope<Api> {
   api: Api
   dispose(): void
+  /** True while the plugin's `setup` or `start` runs (the manager sets it). */
+  loading?: boolean
+  /**
+   * The plugins whose things this one took while loading (a service, what a registry holds): it was built on them,
+   * so it reloads when they do. What it asks for later, as it runs, it gets fresh each time and needs no reload for.
+   */
+  uses?: ReadonlySet<string>
 }
 
 export type PluginState = 'loaded' | 'failed' | 'skipped'
@@ -33,7 +40,7 @@ const log = createLogger('plugins')
 /** An error as a line of text: a browser's console may show an Error object as its name alone. */
 const why = (e: unknown): string => (e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e))
 
-/** Dependency-ordered plugin lifecycle with hot reload of a plugin and everything that depends on it. */
+/** Dependency-ordered plugin lifecycle with hot reload of a plugin and everything built on it. */
 export class PluginManager<Api> {
   private defs = new Map<string, PluginDefinition<Api>>()
   private scopes = new Map<string, PluginScope<Api>>()
@@ -156,7 +163,10 @@ export class PluginManager<Api> {
     this.unload([...this.order])
   }
 
-  /** `ids` + every loaded plugin that (transitively) depends on any of them. */
+  /**
+   * `ids` + every plugin that can't be without one of them or was built on one (transitively). A plugin that only
+   * names another in `optionalDependsOn` and asks for its things as it runs stays as it is.
+   */
   withDependents(ids: Set<string>): Set<string> {
     const result = new Set(ids)
     let grew = true
@@ -164,14 +174,20 @@ export class PluginManager<Api> {
       grew = false
       for (const def of this.defs.values()) {
         if (result.has(def.id)) continue
-        const deps = [...(def.dependsOn ?? []), ...(def.optionalDependsOn ?? [])]
-        if (deps.some((d) => result.has(d))) {
+        if ((def.dependsOn ?? []).some((d) => result.has(d)) || this.builtOn(def.id, result)) {
           result.add(def.id)
           grew = true
         }
       }
     }
     return result
+  }
+
+  /** Did the plugin take, while loading, something of one of `ids`? */
+  private builtOn(id: string, ids: ReadonlySet<string>): boolean {
+    const uses = this.scopes.get(id)?.uses
+    if (uses) for (const used of uses) if (ids.has(used)) return true
+    return false
   }
 
   private async loadIds(ids: string[], afterSetup?: () => void | Promise<void>): Promise<void> {
@@ -184,12 +200,15 @@ export class PluginManager<Api> {
         continue
       }
       const scope = this.createScope(def)
+      scope.loading = true
       try {
         await def.setup(scope.api)
+        scope.loading = false
         this.scopes.set(id, scope)
         this.order.push(id)
         started.push(id)
       } catch (e) {
+        scope.loading = false
         scope.dispose()
         this.states.set(id, { state: 'failed', reason: String(e instanceof Error ? e.message : e) })
         log.error(`setup of "${id}" failed: ${why(e)}`, e)
@@ -201,11 +220,14 @@ export class PluginManager<Api> {
       const def = this.defs.get(id)!
       const scope = this.scopes.get(id)
       if (!scope) continue
+      scope.loading = true
       try {
         await def.start?.(scope.api)
+        scope.loading = false
         this.states.set(id, { state: 'loaded' })
         log.info(`loaded ${id}${def.version ? '@' + def.version : ''}`)
       } catch (e) {
+        scope.loading = false
         scope.dispose()
         this.scopes.delete(id)
         const idx = this.order.indexOf(id)

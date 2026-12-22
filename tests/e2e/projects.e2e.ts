@@ -70,7 +70,7 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
               .map((v) => ({ id: v.villager.id, d: Math.round(Math.hypot(v.transform.x - p.x, v.transform.z - p.z) * 10) / 10 }))
               .sort((a, b) => a.d - b.d)[0]
           })(),
-          locked: game.services.get<Services['player:control']>('player:control').locked,
+          locked: game.ui.holds.locked.value,
           modal: game.ui.modalOpen.value,
           scene: game.services.get<Services['scenes:play']>('scenes:play').current.value,
         }))

@@ -1,5 +1,6 @@
 import { MeshPhysicalMaterial, type BufferGeometry } from 'three'
 import type { ModelDef } from '../models/defs'
+import type { SceneUniforms } from './SceneUniforms'
 import { stylize } from './style'
 
 type OpticalFinish = NonNullable<ModelDef['opticalFinish']>
@@ -9,7 +10,7 @@ export function setScratchCoordinates(geometry: BufferGeometry): void {
   geometry.setAttribute('scratchPosition', geometry.getAttribute('position'))
 }
 
-export function opticalMaterial(finish: OpticalFinish): MeshPhysicalMaterial {
+export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish): MeshPhysicalMaterial {
   const material = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.48 })
   if (finish.kind === 'glaze') {
     material.clearcoat = 0.95
@@ -68,5 +69,5 @@ export function opticalMaterial(finish: OpticalFinish): MeshPhysicalMaterial {
     }
   }
   material.customProgramCacheKey = () => 'optical-finish:' + (finish.kind === 'metal' ? finish.kind + ':' + finish.axis : finish.kind)
-  return stylize(material)
+  return stylize(uniforms, material)
 }

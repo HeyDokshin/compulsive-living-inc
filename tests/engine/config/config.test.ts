@@ -60,6 +60,55 @@ describe('ConfigService', () => {
   })
 })
 
+describe('what is told, and what a bad file costs', () => {
+  it('tells nobody when nothing is different: the same value set, the same file read, the same reset', () => {
+    const c = new ConfigService()
+    c.setFileData('p', { speed: 5 })
+    c.define('p', Schema, 'p')
+    const told = vi.fn()
+    const any = vi.fn()
+    c.onChange('p', told)
+    c.onAnyChange(any)
+    c.set('p', 'speed', 5)
+    c.setMany('p', { speed: 5, 'nested.on': true, nested: { on: true, color: '#fff' } })
+    c.setFileData('p', { speed: 5 })
+    c.resetToFile('p')
+    c.define('p', Schema, 'p')
+    expect(told).not.toHaveBeenCalled()
+    c.set('p', 'speed', 6)
+    expect(told).toHaveBeenCalledTimes(1)
+    expect(any).toHaveBeenCalledWith('p')
+    // (told by hand after changing a value in place, as the debug panel does: always heard)
+    c.notify('p')
+    expect(told).toHaveBeenCalledTimes(2)
+  })
+
+  it('a value the schema refuses falls back alone; the rest of the file stands', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const c = new ConfigService()
+    c.setFileData('p', { speed: 'fast', nested: { on: false, color: 7 } })
+    expect(c.define('p', Schema, 'p')).toEqual({ speed: 2, nested: { on: false, color: '#fff' } })
+    expect(error.mock.calls.flat().join(' ')).toMatch(/speed.*nested\.color/s)
+    // a file that is not an object at all: the defaults
+    c.setFileData('p', [] as never)
+    expect(c.get('p')).toEqual({ speed: 2, nested: { on: true, color: '#fff' } })
+    error.mockRestore()
+  })
+
+  it('what the game keeps moving is live in the config and stays out of the file', () => {
+    const c = new ConfigService()
+    c.setFileData('p', { nested: { color: '#abc' } })
+    const v = c.define('p', Schema, 'p')
+    c.transient('p', ['speed', 'nested.color'])
+    v.speed = 9
+    v.nested.color = '#000'
+    v.nested.on = false
+    // (speed was not in the file: it is left out, for its default; the colour is as the file had it)
+    expect(c.forFile('p')).toEqual({ nested: { on: false, color: '#abc' } })
+    expect(v.speed).toBe(9)
+  })
+})
+
 describe('describeSchema', () => {
   it('extracts ranges, steps, colors and nesting for the debug panel', () => {
     const info = describeSchema(Schema)

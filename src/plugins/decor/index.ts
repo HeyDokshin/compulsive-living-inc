@@ -345,8 +345,8 @@ export default definePlugin({
     const roll = (): PatternDef | null => {
       const all = patterns.all()
       const total = all.reduce((n, p) => n + p.weight, 0)
-      if (!total || Math.random() >= cfg.rareChance) return null
-      let r = Math.random() * total
+      if (!total || api.random() >= cfg.rareChance) return null
+      let r = api.random() * total
       for (const p of all) if ((r -= p.weight) <= 0) return p
       return all[all.length - 1] ?? null
     }
@@ -385,7 +385,7 @@ export default definePlugin({
     // --- placing and taking back -------------------------------------------------------------
     const blocks = api.registry('blocks')
     const inventory = () => api.services.get('items:inventory')
-    const decorQuery = api.entities.world.with('decor', 'transform')
+    const decorQuery = api.entities.query('decor', 'transform')
     const layerOf = (e: Entity): Layer => pieces.get(e.decor!.piece)?.layer ?? 'floor'
     const sizeOf = (e: Entity): Size => pieces.get(e.decor!.piece)?.size ?? ONE
     const rect = (e: Entity): Rect => rectAt(e.transform!.x, e.transform!.z, sizeOf(e), e.transform!.rotY)
@@ -423,7 +423,7 @@ export default definePlugin({
         api.hooks.run('place:blocked', false, { x, y, z })
       )
         return null
-      for (const e of api.entities.world.with('transform')) {
+      for (const e of api.entities.query('transform')) {
         if (Math.floor(e.transform.x) !== x || Math.floor(e.transform.z) !== z) continue
         if (!e.decor || layerOf(e) !== 'rug') return null
       }
@@ -444,7 +444,7 @@ export default definePlugin({
         const b = api.world.blockerAt(c.x, c.z)
         if (b ? !b.decor : api.hooks.run('movement:blocked', false, at)) return false
       }
-      for (const e of api.entities.world.with('transform')) {
+      for (const e of api.entities.query('transform')) {
         if (e === self || e === by || Math.abs(e.transform.x - x) > REACH * 2 || Math.abs(e.transform.z - z) > REACH * 2) continue
         if (e.decor) {
           if (layerOf(e) === 'floor' && overlap(r, rect(e))) return false
@@ -562,8 +562,7 @@ export default definePlugin({
     const settled = (e: Entity) => {
       const piece = pieceOf(e.decor!.piece)
       if (!e.blocker || !piece) return
-      api.entities.world.removeComponent(e, 'blocker')
-      api.entities.world.addComponent(e, 'blocker', blockerOf(piece, e.transform!.rotY))
+      api.entities.set(e, 'blocker', blockerOf(piece, e.transform!.rotY)!)
     }
     /** Furniture saved when it was smaller (a bed of one cell): made room for, as near as there is any. */
     const outgrown = () => {
@@ -604,6 +603,7 @@ export default definePlugin({
     const interactions = api.registry('interactions')
     interactions.register({
       id: 'decor:place',
+      tags: ['core:placing'],
       tool: '#decor:pieces',
       priority: 30,
       label: (ctx) => `${tr('Поставить')}: ${tr(api.registry('items').get(ctx.held ?? '')?.name ?? '')}`,
@@ -668,7 +668,7 @@ export default definePlugin({
     })
     // Views come back from saves without a model; after a reload the pieces may look different.
     api.events.on('plugin:loaded', ({ id }) => {
-      if (id === api.id) for (const e of api.entities.world.with('decor')) look(e)
+      if (id === api.id) for (const e of api.entities.query('decor')) look(e)
     })
 
     // --- glow after dark -----------------------------------------------------------------------
@@ -681,7 +681,7 @@ export default definePlugin({
       usage: '[all]',
       run: ([what]) => {
         if (what === 'all') {
-          const actor = [...api.entities.world.with('player', 'transform')][0]
+          const actor = api.entities.player()
           if (actor) for (const [id, what] of byItem) if (!what.variant.combo) void inventory().add(actor, id, 1, { quiet: true })
         }
         return pieces
@@ -848,7 +848,7 @@ function setupGlow(
     return Math.min(1, Math.max(0, (Math.abs(h - 12.5) - 5.5) / 1.5))
   }
   let time = 0
-  const decor = api.entities.world.with('decor', 'transform')
+  const decor = api.entities.query('decor', 'transform')
   /** From the scene towards the camera (unit). */
   const toCamera = new T.Vector3()
   api.systems.add({
@@ -867,7 +867,7 @@ function setupGlow(
         for (const l of lit.values()) l.at[0] = NaN
       }
       for (const [e, l] of lit) {
-        if (!api.entities.world.has(e) || !e.decor) {
+        if (!api.entities.has(e) || !e.decor) {
           drop(l)
           lit.delete(e)
         }
@@ -917,14 +917,14 @@ function setupGlow(
 /** Pieces that make a sound over and over (a clock, a fire), heard where the player is. */
 function setupSounds(api: PluginApi, piece: (id: string) => PieceDef | undefined) {
   const due = new Map<Entity, number>()
-  const decor = api.entities.world.with('decor', 'transform')
+  const decor = api.entities.query('decor', 'transform')
   const at = { x: 0, z: 0 }
   api.systems.add({
     id: 'decorSounds',
-    phase: 'render',
+    phase: 'frame',
     run: ({ dt }) => {
       if (!api.audio.ready || api.interiors.changing) return
-      for (const e of due.keys()) if (!api.entities.world.has(e)) due.delete(e)
+      for (const e of due.keys()) if (!api.entities.has(e)) due.delete(e)
       const room = api.interiors.current
       for (const e of decor) {
         const s = piece(e.decor.piece)?.sound

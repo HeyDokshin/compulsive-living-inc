@@ -33,7 +33,7 @@ export function setupKit(api: PluginApi, cfg: OnboardingConfig, { state, player,
 
   const kitScene = async (since = performance.now()) => {
     if (!alive() || state.stage !== 'shop' || api.interiors.current !== 'shop:room' || scenes().current.value) return
-    const shop = api.services.has('shop:counter') ? api.services.get('shop:counter') : null
+    const shop = api.services.find('shop:counter') ?? null
     const tosha = shop?.keeper() ?? undefined
     // the room puts her in on its first frame, which a slow device draws late
     if (shop && !tosha && performance.now() - since < cfg.keeperWait * 1000) {

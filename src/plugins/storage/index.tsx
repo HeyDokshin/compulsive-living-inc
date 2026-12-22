@@ -35,7 +35,7 @@ export default definePlugin({
     const version = signal(0)
 
     const slotsOf = (chest: Entity): Slot[] => {
-      if (!chest.storage) api.entities.world.addComponent(chest, 'storage', { slots: Array.from({ length: cfg.slots }, () => null) })
+      if (!chest.storage) api.entities.set(chest, 'storage', { slots: Array.from({ length: cfg.slots }, () => null) })
       const s = chest.storage!.slots
       while (s.length < cfg.slots) s.push(null) // more slots configured since it was made
       return s
@@ -85,7 +85,7 @@ function Chest({
   inv.version.value
   version.value
   const items = api.registry('items')
-  const actor = [...api.entities.world.with('player', 'transform')][0]
+  const actor = api.entities.player()
   const box = chest.value
   if (!actor || !box) return null
   const slots = slotsOf(box)

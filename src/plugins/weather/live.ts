@@ -71,6 +71,31 @@ export function parseHourly(data: unknown): Hourly | null {
   return { time: time.map((t) => t * 1000), code, rain, snow, cloud, wind, temp }
 }
 
+/** The sun's days out of the forecast service's answer: when it comes up and goes down (ms), a pair a day. Null when it has none. */
+export function parseSun(data: unknown): Array<[number, number]> | null {
+  const d = obj(obj(data).daily)
+  const { sunrise, sunset } = d
+  if (!Array.isArray(sunrise) || !Array.isArray(sunset) || sunrise.length !== sunset.length) return null
+  const out: Array<[number, number]> = []
+  sunrise.forEach((up, i) => {
+    const down = sunset[i] as unknown
+    // (a polar day or night has no such hours: the service writes 0 or nothing)
+    if (typeof up === 'number' && typeof down === 'number' && up > 0 && down > up) out.push([up * 1000, down * 1000])
+  })
+  return out.length ? out : null
+}
+
+/** The clock's hours (local) of sunrise and sunset on the day of `ms`, or null when the forecast has not that day. */
+export function daylightAt(sun: ReadonlyArray<readonly [number, number]>, ms: number): { sunrise: number; sunset: number } | null {
+  const day = new Date(ms).toDateString()
+  const hours = (t: number) => {
+    const d = new Date(t)
+    return d.getHours() + d.getMinutes() / 60
+  }
+  for (const [up, down] of sun) if (new Date(up).toDateString() === day) return { sunrise: hours(up), sunset: hours(down) }
+  return null
+}
+
 /** The weather at a moment: the code of its hour, the amounts on their way to the next one. Null outside the forecast. */
 export function momentAt(h: Hourly, ms: number): Moment | null {
   const first = h.time[0]
@@ -122,6 +147,7 @@ interface Cache {
   placeAt?: number
   hourly?: Hourly
   hourlyAt?: number
+  sun?: Array<[number, number]>
 }
 
 export class LiveWeather {
@@ -142,6 +168,11 @@ export class LiveWeather {
 
   get hourly(): Hourly | null {
     return this.cache.hourly ?? null
+  }
+
+  /** Sunrise and sunset (ms) of the days the forecast covers, when the service told them. */
+  get sun(): Array<[number, number]> | null {
+    return this.cache.sun ?? null
   }
 
   get place(): Place | null {
@@ -166,9 +197,10 @@ export class LiveWeather {
     try {
       const place = await this.findPlace(now, abort.signal)
       const url = this.cfg.forecastUrl.replace('{lat}', String(place.lat)).replace('{lon}', String(place.lon))
-      const hourly = parseHourly(await this.ask(url, abort.signal))
+      const answer = await this.ask(url, abort.signal)
+      const hourly = parseHourly(answer)
       if (!hourly) throw new Error('unexpected forecast')
-      this.cache = { ...this.cache, hourly, hourlyAt: now }
+      this.cache = { ...this.cache, hourly, hourlyAt: now, sun: parseSun(answer) ?? undefined }
       this.store.write(this.cache)
       return true
     } catch (e) {

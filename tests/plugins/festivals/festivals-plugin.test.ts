@@ -262,7 +262,7 @@ describe('festival stories', () => {
         .arcs()
         .active()
         ?.activities.map((a) => a.id)
-    const caught = (id: string) => s.g.events.emit('collection:caught' as never, { actor: p, id, isNew: false } as never)
+    const caught = (id: string) => s.g.deeds.did('catch', { actor: p, id, of: 'items' })
     // during the preparation nothing of the day counts
     s.turn('prep', 101)
     caught('fish:carp')
@@ -280,12 +280,12 @@ describe('festival stories', () => {
     expect(s.lanterns()).toHaveLength(5)
     // a bug is not a fish; another actor's catch is not the player's
     caught('bug:ant')
-    s.g.events.emit('collection:caught' as never, { actor: {}, id: 'fish:carp', isNew: false } as never)
+    s.g.deeds.did('catch', { actor: {} as never, id: 'fish:carp', of: 'items' })
     expect(s.arcs().progress('fest:fish')).toBe(0)
     caught('fish:carp')
     caught('fish:carp')
     expect(s.arcs().progress('fest:fish')).toBe(2)
-    s.g.events.emit('kitchen:cooked' as never, { dish: 'kitchen:soup' } as never)
+    s.g.deeds.did('cook', { id: 'kitchen:soup', facts: { dish: 'kitchen:soup' } })
     expect(open()).toEqual(['fest:snow', 'fest:lights'])
     expect(s.wallet.bells).toBe(40)
   })

@@ -18,9 +18,9 @@ function withMinerals() {
   }
   g.load(minerals)
   const hit = (roll: number) => {
-    vi.spyOn(Math, 'random').mockReturnValue(roll)
+    g.roll(roll)
     g.events.emit('nature:rock_hit', { actor: 'me', at: { x: 3, y: 5, z: 4 } } as never)
-    vi.restoreAllMocks()
+    g.roll(null)
   }
   return { hit, asked, found }
 }

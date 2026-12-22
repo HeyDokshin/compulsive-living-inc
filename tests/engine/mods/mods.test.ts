@@ -9,6 +9,7 @@ import { crc32, readZip, writeZip } from '../../../src/engine/mods/zip'
 import { RegistryHub } from '../../../src/engine/registry/RegistryHub'
 import { ItemDefSchema } from '../../../src/engine/items/defs'
 import { afterNight } from '../../../mods/beehives/lib/honey.js'
+import { SDK_VERSION } from '../../../src/engine/version'
 
 const bytes = (s: string) => new TextEncoder().encode(s)
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b)
@@ -57,6 +58,11 @@ describe('mod packages', () => {
     expect(parseManifest(`{ id: 'bees', name: 'Пчёлы' }`)).toMatchObject({ id: 'bees', version: '1.0.0', sdk: 1, dependsOn: [], enabled: true })
     expect(() => parseManifest(`{ id: 'Bees', name: 'x' }`)).toThrow('id')
     expect(() => parseManifest(`{ id: 'bees', name: 'x', sdk: 99 }`)).toThrow('SDK 99')
+    // a mod with code made for an SDK that is gone is refused by name, not left to fail in its setup; data alone goes on working
+    expect(() => parseManifest(`{ id: 'bees', name: 'x', sdk: 1, main: 'main.js' }`)).toThrow('обновите мод')
+    expect(() => parseManifest(`{ id: 'bees', name: 'x', main: 'main.js' }`)).toThrow('SDK 1')
+    expect(parseManifest(`{ id: 'bees', name: 'x', sdk: 1 }`).sdk).toBe(1)
+    expect(parseManifest(`{ id: 'bees', name: 'x', sdk: ${SDK_VERSION}, main: 'main.js' }`).main).toBe('main.js')
     expect(() => parseManifest(`oops`)).toThrow('mod.json5')
   })
   it('finds the root inside a zip and groups folders', () => {

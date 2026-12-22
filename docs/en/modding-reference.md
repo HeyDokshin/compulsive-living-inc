@@ -27,7 +27,7 @@ Only `.json5`, `.json`, `.js`, `.md`, `.txt`, `.png` and `.vox` files are used. 
 | `name` | required | shown to players, up to 60 characters |
 | `version` | `'1.0.0'` | your mod's version |
 | `author`, `description` | `''` | shown in the list of mods |
-| `sdk` | `1` | the SDK version it was made for; the current one is 2, and a new mod should say `2` |
+| `sdk` | `1` | the SDK version it was made for; the current one is 3, and a new mod should say `3` |
 | `main` | none | the code's entry file; leave it out for a data-only mod |
 | `dependsOn` | `[]` | plugins and mods that must be there; they load first |
 | `enabled` | `true` | for mods in `mods/`: on until the player decides otherwise |
@@ -170,7 +170,8 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
 | Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
-| Chance | `pickDaily` (same choice all day), `hash01`, `jitter` |
+| Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
+| Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place) |
 | Water | `waterCharacter` (where water is still and where it flows), `sampleWaterFlow` (the current's direction and strength at a point) |
 | Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette` |
@@ -187,9 +188,13 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.registry(name)` | `get`, `all`, `register`, `modify`, `tagged('#ns:tag')`, `onChange` |
 | `api.createRegistry('my_mod:things', schema)` | a registry other mods can fill |
 | `api.entities.spawn(prefab, components)` / `despawn(entity)` | create or remove an entity |
-| `api.entities.world.with('player', 'transform')` | find entities by their components |
-| `api.components.define(name, schema)` | declare a component |
+| `api.entities.query('player', 'transform')` | entities that have these components: a live list (`for…of`, `size`, `first`, `onAdded`, `onRemoved`) |
+| `api.entities.player()` | the player's entity, with where it stands; `undefined` before an island is entered. Free to ask every frame |
+| `api.entities.set(e, name, value)` / `unset(e, name)` / `has(e)` | give an entity a component (checked by its schema), take one away, ask whether the entity is still there |
+| `api.components.define(name, schema, { version, migrations })` | declare a component; it is saved with its entity and upgraded like saved data |
 | `api.interactions` | ask or perform what can be done at a cell |
+| Action tags | An entry of `interactions` may carry `tags`; other plugins know an action by its tag, never by its id, so a mod's action with the same tag counts the same. The game's tags: `core:digs`, `core:holes`, `core:hole_fills`, `core:net_swings`, `core:weeding`, `core:flower_watering`, `core:tree_shakes`, `core:placing`, `core:paving` |
+| Extension points for mods | A crop of your own: an entry of `farm:crops` under your id (`mymod:radish` is picked as `mymod:radish`, sown from `mymod:seeds_radish`; any number of stages in `stageDays`; the hook `farm:grows` for a growth rule of its own). A villager's activity: an entry of `villagers:activities` (`{ id, place(ctx) }`), named in a schedule by its id. A ground tool: the service `landscaping:ground` (`job`, `work`, `reason`) works a cell by the shovel's rules |
 
 ### Time and logic
 
@@ -197,11 +202,13 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 |---|---|
 | `api.events.on(name, fn)` / `emit` | events |
 | `api.hooks.tap(name, fn)` | hooks |
-| `api.systems.add({ id, phase, run })` | run something every tick or frame |
+| `api.systems.add({ id, phase, after, before, run })` | run something every tick (`input`, `preUpdate`, `update`, `postUpdate`) or frame (`frame`, then `render`); `after` and `before` name systems of the same phase it must follow or precede |
 | `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
+| `api.time.sunHour` | the hour of light: what the clock would read if the sun rose at 6 and set at 18 — for what follows the sun (stars, fireflies, dusk colours) |
+| `api.render.weather.daylight({ sunrise, sunset } \| null)` | when the sun comes up and goes down by the clock; `null` for the engine's own hours |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
-| `api.save.register({ version, save, load, migrate })` | saved data |
+| `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
 | `api.commands.register({ name, description, run })` | a console command |
 
 Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
@@ -226,6 +233,9 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `interactio
 | `api.ui.notify(text, { icon })` | a notification on the phone |
 | `api.ui.window({ id, title, component })` | a window; `open(id)`, `toggle(id)`, `close()` |
 | `api.ui.slot(slot, component)` | something always on screen |
+| `api.control.hold('mymod:reason', { hideHud, controls, freeze })` | take the player for a while: hide the HUD, take the controls, carry them; call what it returns to give them back |
+| `api.control.free` | nothing has the player (no window, no scene, no hold): the time to start something of your own |
+| `api.render.camera.shot(seconds, { clip })` | a shot over the usual view; write its `target`, `yaw`, `pitch`, `zoom` to move it, `end(seconds)` to give the view back. Shots stack |
 | `api.input.action(name, keys, label)` / `on(action, fn)` | keys |
 | `api.audio.play(id, { at, volume })` | a sound |
 | `api.fx.burst(id, { x, y, z })` | particles |
@@ -236,7 +246,7 @@ Components in `ui`: `Button`, `Pill`, `Key`, `Grid`, `ItemSlot`, `AsyncIcon`, `D
 
 ### Services
 
-Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`.
+Get one with `api.services.get(name)`, and put the plugin that provides it (the part before the colon) in `dependsOn`. A service of a plugin that may be missing (`optionalDependsOn`) is looked for with `api.services.find(name)`, which gives `undefined` when it is not there: `api.services.find('weather:forecast')?.current()`. The same goes for its registries: `api.findRegistry('daily:sections')?.register({ … })`. What you add stays there when that plugin reloads, and it does not matter which of the two loads first. Ask for an optional plugin's service when you need it, not once at load: a plugin that took one while loading is reloaded together with its provider.
 
 | | |
 |---|---|
@@ -254,7 +264,7 @@ The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 - **If a start with mods never finishes,** the next one runs without them. Fix or switch off the mod, then click **Применить** (Apply).
 - **Saves remember which mods were used.** If a mod is removed, its items stay in the save and return with it.
 - **An installed copy wins** over a folder in `mods/` with the same id.
-- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`.
+- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`. Version 3 replaced `migrate(data, from)` with a chain of steps (`migrations: { 1: fn, 2: fn }`), gave components `version` and `migrations`, and the game no longer loads a mod with code made for an older SDK. Everything a mod creates that others see or a save keeps is named `modid:…` — the events it emits, its services, windows, rooms, ground layers, `time.claim` keys and components (`beehives:state`); a renamed component lists its old names in `was`. It also replaced `api.render.ground.mask(kind, map)` with layers: `api.render.ground.layer(id, { map, paint?, snow?, dry?, bare? })` puts a map of the island (a byte per column) on the ground and says what it does there — is drawn as a block (`paint: { block, on, color }`), thins or clears the snow (`snow: { thin }`, `snow: { clear: true }`), keeps the rain off (`dry`), lets no plant root (`bare`); `layerChanged(id)` after writing into the map, `layer(id, null)` takes it away. There is room for four layers, the game uses three (`trails:wear`, `weather:shelter`, `snow:cleared`), and one layer at a time can be painted.
 
 ## Troubleshooting
 

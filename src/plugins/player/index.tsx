@@ -14,7 +14,7 @@
  * Click-to-walk cuts the grid path's corners, takes new clicks without stopping, and follows the
  * cursor while the button is held.
  */
-import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type Signal, type InteractionButton, type WalkRules } from '@sdk'
+import { definePlugin, signal, ui, z, type Cell, type Entity, type PluginApi, type InteractionButton, type WalkRules } from '@sdk'
 import { inView, spawnCell } from './spawn'
 import { gaitOf, steer, type Gait, type SteerRules } from './physics'
 import { Pace } from './pace'
@@ -39,17 +39,9 @@ declare module '@sdk' {
   }
 }
 
-/** Scenes take the player by the hand: no controls for a while, walk somewhere, ride a boat. */
+/** Scenes take the player by the hand: walk somewhere, stop. (Taking the controls away is `api.control.hold`.) */
 export interface PlayerControl {
-  /**
-   * Take the controls away (keys, clicks, the use key) until the returned function is called; locks
-   * from several plugins add up. `freeze`: no walking or falling either — the player is carried
-   * (set their transform yourself). `keepWalk`: the walk under way goes on afterwards.
-   */
-  lock(reason: string, opts?: { freeze?: boolean; keepWalk?: boolean }): () => void
-  /** Some lock is on (read in components: it is a signal). */
-  readonly locked: boolean
-  /** Walk to the cell (x, z) round obstacles, at a gait (default walk); false: no way there. Works while locked. */
+  /** Walk to the cell (x, z) round obstacles, at a gait (default walk); false: no way there. Works while the controls are held (`api.control.hold`). */
   walkTo(x: number, z: number, opts?: { gait?: Gait }): boolean
   /** A walk (a click or `walkTo`) is under way. */
   readonly walking: boolean
@@ -80,8 +72,6 @@ interface Shared {
   /** performance.now() of the last movement key, stick or action key (the marker is for them, not the mouse). */
   keysAt: number
   /** Who took the controls away, and whether one of them carries the player. */
-  locks: Map<string, { freeze: boolean }>
-  lockCount: Signal<number>
   /** Pace of a walk a scene asked for (null: the keys decide). */
   walkGait: Gait | null
   /** The click-walk is a run (a double click or tap). */
@@ -101,8 +91,6 @@ const stateOf = (api: PluginApi) => {
         clickAt: 0,
         lookIn: 0,
         keysAt: -Infinity,
-        locks: new Map(),
-        lockCount: signal(0),
         walkGait: null,
         clickRun: false,
       }),
@@ -264,7 +252,7 @@ export default definePlugin({
       rescueAt = now + cfg.rescueEvery * 1000
       walker.rescue(body, Math.max(api.world.sizeX, api.world.sizeZ), sameFloor)
     }
-    const folk = api.entities.world.with('biped', 'transform', 'view')
+    const folk = api.entities.query('biped', 'transform', 'view')
     const crowd = new Crowd()
     /** Who is near enough to bump into (those one sees: at home, or hidden by a scene, they aren't here). */
     const gather = (self: Entity) => {
@@ -297,7 +285,7 @@ export default definePlugin({
     const footprints = new Footprints(api, cfg.footprints)
     let stepDist = 0
     let printDist = 0
-    const players = api.entities.world.with('player', 'transform')
+    const players = api.entities.query('player', 'transform')
     api.systems.add({
       id: 'move',
       phase: 'update',
@@ -313,14 +301,14 @@ export default definePlugin({
           const p = e.player
           const t = e.transform
           // Carried (a boat): the scene moves the player.
-          if (frozen(st)) {
+          if (api.control.frozen) {
             p.vx = p.vz = p.vy = 0
             continue
           }
           // Input: keys + left stick, relative to the camera (up = away from the camera).
           // No walking while a window is open or during a tool swing / pickup; a scene's lock takes the keys only.
           const busy = api.ui.modalOpen.value || !!e.biped?.action
-          const locked = busy || st.locks.size > 0
+          const locked = busy || api.control.locked
           let r = locked ? 0 : Number(api.input.isDown(keys.right)) - Number(api.input.isDown(keys.left)) + api.input.stick.x
           let u = locked ? 0 : Number(api.input.isDown(keys.up)) - Number(api.input.isDown(keys.down)) - api.input.stick.y
           const mag = Math.hypot(r, u)
@@ -364,7 +352,7 @@ export default definePlugin({
             if (next && Math.abs(api.world.surfaceY(next.x, next.z) - t.y) > cfg.step + 0.1 && linked(Math.floor(t.x), Math.floor(t.z), next.x, next.z)) {
               api.events.emit('player:link', { ax: Math.floor(t.x), az: Math.floor(t.z), bx: next.x, bz: next.z })
               // nobody took the player across: no way on
-              if (!frozen(st)) st.walk = null
+              if (!api.control.frozen) st.walk = null
               continue
             }
             if (next) {
@@ -523,19 +511,19 @@ export default definePlugin({
     api.events.on('world:blockChanged', () => (pickKey = ''))
     // Mouse hover: show the hovered cell for a while after the mouse moves.
     const hovered = (): Cell | null => {
-      if (api.ui.modalOpen.value || st.locks.size || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
+      if (api.ui.modalOpen.value || api.control.locked || performance.now() - api.input.pointer.movedAt > cfg.hoverTimeout * 1000) return null
       return pointed()
     }
     api.systems.add({
       id: 'cursor',
       phase: 'render',
-      priority: 800,
+      after: ['characters:biped', 'fishing:fishing'],
       run: ({ dt }) => {
         const walking = st.walk?.target
         // the mouse moved since the last key: it is what one plays with now, no frame on the blocks
         const ptr = api.input.pointer
         const mouse = ptr.inside && ptr.movedAt > st.keysAt
-        cursor.update(player, dt, walking ?? hovered(), (!cfg.cursorOnHover && (mouse || !!walking)) || st.locks.size > 0)
+        cursor.update(player, dt, walking ?? hovered(), (!cfg.cursorOnHover && (mouse || !!walking)) || api.control.locked)
       },
     })
 
@@ -548,7 +536,7 @@ export default definePlugin({
         const p = pending
         if (!p) return
         // called off: another action took over, a window opened, a scene began
-        if (!player.biped?.action || api.ui.modalOpen.value || st.locks.size) return void (pending = null)
+        if (!player.biped?.action || api.ui.modalOpen.value || api.control.locked) return void (pending = null)
         if ((p.in -= dt) > 0) return
         pending = null
         // the world may have changed meanwhile: only what was meant to happen does
@@ -586,7 +574,7 @@ export default definePlugin({
     })
     /** The one action: what there is to do with the cell (a choice when there are two things). */
     const act = (x: number, z: number, via: 'click' | 'key' = 'key') => {
-      if (api.ui.modalOpen.value || st.locks.size) return
+      if (api.ui.modalOpen.value || api.control.locked) return
       const ctx = { ...api.interactions.at(player, x, z), via }
       const options = api.interactions.options(ctx)
       const first = options[0]
@@ -611,7 +599,7 @@ export default definePlugin({
       api.ui.open('player:choice')
     }
     const perform = (x: number, z: number, button: InteractionButton, via: 'click' | 'key') => {
-      if (api.ui.modalOpen.value || player.biped?.action || st.locks.size) return
+      if (api.ui.modalOpen.value || player.biped?.action || api.control.locked) return
       const ctx = { ...api.interactions.at(player, x, z), button, via }
       const found = api.interactions.find(ctx)
       const anim = found?.anim ?? (ctx.held ? api.registry('items').get(ctx.held)?.held?.anim : undefined) ?? 'swing'
@@ -645,7 +633,7 @@ export default definePlugin({
     api.input.on(useKey, () => {
       // the press that closed a window (or answered it) is not a new action
       st.keysAt = performance.now()
-      if (!api.ui.modalOpen.value && !st.locks.size && performance.now() - modalAt > cfg.menuGrace * 1000) {
+      if (!api.ui.modalOpen.value && !api.control.locked && performance.now() - modalAt > cfg.menuGrace * 1000) {
         st.useHeld = true
         st.press = { x: cursor.front.x, z: cursor.front.z, via: 'key', at: performance.now() }
       }
@@ -654,7 +642,7 @@ export default definePlugin({
       id: 'use',
       phase: 'preUpdate',
       run: () => {
-        if (api.ui.modalOpen.value || st.locks.size) {
+        if (api.ui.modalOpen.value || api.control.locked) {
           modalAt = performance.now()
           st.useHeld = false
         }
@@ -687,7 +675,7 @@ export default definePlugin({
     }
     api.input.on(api.input.action('pickUp', ['KeyF', 'Pad2'], 'Подобрать'), () => {
       const t = player.transform
-      if (!t || api.ui.modalOpen.value || st.locks.size || player.biped?.action) return
+      if (!t || api.ui.modalOpen.value || api.control.locked || player.biped?.action) return
       if (pickAt(cursor.front.x, cursor.front.z)) return
       for (const [dx, dz] of PICK_AROUND) if (pickAt(Math.floor(t.x) + dx, Math.floor(t.z) + dz)) return
     })
@@ -735,7 +723,7 @@ export default definePlugin({
     /** The walk the last press put an end to: a second finger (zoom, turn, tilt) gives it back. */
     let before: { walk: Walk | null; run: boolean } | null = null
     api.input.on('player:click', () => {
-      if (api.ui.modalOpen.value || st.locks.size) return
+      if (api.ui.modalOpen.value || api.control.locked) return
       before = { walk: st.walk, run: st.clickRun }
       // twice in a row, still on the way there: run (already there, it is one more try at what's there)
       const again = taps.press(performance.now() / 1000, api.input.pointer.x, api.input.pointer.y)
@@ -778,12 +766,12 @@ export default definePlugin({
       phase: 'preUpdate',
       run: ({ dt }) => {
         if (!st.clickHeld) return
-        if (!api.input.isDown('player:click') || api.ui.modalOpen.value || st.locks.size) {
+        if (!api.input.isDown('player:click') || api.ui.modalOpen.value || api.control.locked) {
           st.clickHeld = false
           const p = st.press
           st.press = null
           // a tap after all
-          if (p?.via === 'click' && !api.ui.modalOpen.value && !st.locks.size && !walkTo(p, true)) api.audio.play('ui:close')
+          if (p?.via === 'click' && !api.ui.modalOpen.value && !api.control.locked && !walkTo(p, true)) api.audio.play('ui:close')
           return
         }
         if (st.press?.via === 'click') {
@@ -810,22 +798,16 @@ export default definePlugin({
       else act(x, z, 'click')
     })
 
+    // taken by a scene, a ladder, a photo: the hands let go of what they held
+    api.control.onHeld((hold) => {
+      if (!hold.controls) return
+      st.useHeld = false
+      st.clickHeld = false
+      st.press = null
+      if (!st.walkGait && !hold.keepWalk) st.walk = null // the player's own walk ends; a scene's goes on
+    })
+
     const control: PlayerControl = {
-      lock(reason, opts) {
-        st.locks.set(reason, { freeze: !!opts?.freeze })
-        st.lockCount.value = st.locks.size
-        st.useHeld = false
-        st.clickHeld = false
-        st.press = null
-        if (!st.walkGait && !opts?.keepWalk) st.walk = null // the player's own walk ends; a scene's goes on
-        return () => {
-          st.locks.delete(reason)
-          st.lockCount.value = st.locks.size
-        }
-      },
-      get locked() {
-        return st.lockCount.value > 0
-      },
       walkTo(x, z, opts) {
         const ok = walkTo({ x, z }, false, false, true)
         if (ok) {
@@ -845,23 +827,11 @@ export default definePlugin({
     api.services.provide('player:control', control)
     // through a door: the path led to the place left behind
     api.events.on('interior:changed', () => control.stop())
-    // a new island or a load starts with free hands
-    api.onDispose(() => {
-      st.locks.clear()
-      st.lockCount.value = 0
-      st.walkGait = null
-    })
   },
 })
 
-const frozen = (st: Shared): boolean => {
-  if (!st.locks.size) return false
-  for (const l of st.locks.values()) if (l.freeze) return true
-  return false
-}
-
 function playerEntity(api: PluginApi): Entity | undefined {
-  for (const e of api.entities.world.with('player')) return e
+  for (const e of api.entities.query('player')) return e
   return undefined
 }
 
