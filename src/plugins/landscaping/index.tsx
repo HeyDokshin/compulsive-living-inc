@@ -9,7 +9,7 @@
 import { pavingDyes } from './dyes'
 import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
-import { isJob, shovelJob, TERRAFORM_MODES, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
+import { isJob, shovelJob, TERRAFORM_MODES, type Job, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
 
 export interface PathDef extends RegistryEntry {
   name: string
@@ -19,9 +19,25 @@ export interface PathDef extends RegistryEntry {
   look?: { material: string; color: string }
 }
 
+/**
+ * Shaping the ground by the shovel's own rules, for whoever brings another tool to it (a hoe, a spade of a
+ * mod's): what may be done at a cell and why not, and doing it.
+ */
+export interface GroundWork {
+  /** What a tool working in this way would do at the cell (`ctx` as an interaction gets it), or why it would not. */
+  job(ctx: InteractionContext, mode: ShovelMode): Job | Refusal
+  /** Do it: dig the hole or fill it in, put a step of land on, take one off. False: nothing was done. */
+  work(ctx: InteractionContext, mode: ShovelMode): boolean
+  /** A refusal in words, for a label or a toast. */
+  reason(refusal: Refusal): string
+}
+
 declare module '@sdk' {
   interface Registries {
     'landscaping:paths': PathDef
+  }
+  interface Services {
+    'landscaping:ground': GroundWork
   }
 }
 
@@ -270,6 +286,31 @@ export default definePlugin({
       const job = jobAt(ctx, mode.value)
       return isJob(job) ? job.step : 0
     }
+    const raise = (ctx: InteractionContext, n: number) => {
+      const soil = ctx.block === cfg.top ? cfg.under : ctx.block
+      for (let i = 0; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, soil)
+      return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
+    }
+    const lower = (ctx: InteractionContext, n: number) => {
+      for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
+      // the new top is like the old one
+      return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
+    }
+    // (the same rules and the same work for a tool that is not the shovel)
+    api.services.provide('landscaping:ground', {
+      job: (ctx, m) => {
+        const job = jobAt(ctx, m)
+        return isJob(job) ? { op: job.op, step: job.step } : job
+      },
+      work: (ctx, m) => {
+        const job = jobAt(ctx, m)
+        if (!isJob(job)) return false
+        if (job.op === 'fill') return holes.fill(ctx.x, ctx.z)
+        if (job.op === 'hole') return holes.dig(ctx.x, ctx.y, ctx.z)
+        return job.op === 'raise' ? raise(ctx, job.step) : lower(ctx, job.step)
+      },
+      reason: (refusal) => REFUSALS[refusal],
+    })
     const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({
       ...shovel,
@@ -287,12 +328,7 @@ export default definePlugin({
       priority: 20,
       label: 'Насыпать',
       when: does('raise'),
-      run: (ctx) => {
-        const n = stepOf(ctx)
-        const soil = ctx.block === cfg.top ? cfg.under : ctx.block
-        for (let i = 0; i < n; i++) api.world.setBlock(ctx.x, ctx.y + i, ctx.z, soil)
-        return api.world.setBlock(ctx.x, ctx.y + n, ctx.z, ctx.block === cfg.under ? cfg.top : ctx.block)
-      },
+      run: (ctx) => raise(ctx, stepOf(ctx)),
     })
     interactions.register({
       ...shovel,
@@ -301,12 +337,7 @@ export default definePlugin({
       priority: 20,
       label: 'Срыть',
       when: does('lower'),
-      run: (ctx) => {
-        const n = stepOf(ctx)
-        for (let i = 0; i < n; i++) if (!api.world.setBlock(ctx.x, ctx.y - i, ctx.z, api.world.AIR)) return false
-        // the new top is like the old one
-        return api.world.setBlock(ctx.x, ctx.y - n, ctx.z, ctx.block)
-      },
+      run: (ctx) => lower(ctx, stepOf(ctx)),
     })
     interactions.register({
       id: 'landscaping:shovel_refuse',

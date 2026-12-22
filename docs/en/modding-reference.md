@@ -194,6 +194,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.components.define(name, schema, { version, migrations })` | declare a component; it is saved with its entity and upgraded like saved data |
 | `api.interactions` | ask or perform what can be done at a cell |
 | Action tags | An entry of `interactions` may carry `tags`; other plugins know an action by its tag, never by its id, so a mod's action with the same tag counts the same. The game's tags: `core:digs`, `core:holes`, `core:hole_fills`, `core:net_swings`, `core:weeding`, `core:flower_watering`, `core:tree_shakes`, `core:placing`, `core:paving` |
+| Extension points for mods | A crop of your own: an entry of `farm:crops` under your id (`mymod:radish` is picked as `mymod:radish`, sown from `mymod:seeds_radish`; any number of stages in `stageDays`; the hook `farm:grows` for a growth rule of its own). A villager's activity: an entry of `villagers:activities` (`{ id, place(ctx) }`), named in a schedule by its id. A ground tool: the service `landscaping:ground` (`job`, `work`, `reason`) works a cell by the shovel's rules |
 
 ### Time and logic
 

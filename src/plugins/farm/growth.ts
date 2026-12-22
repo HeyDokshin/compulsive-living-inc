@@ -1,6 +1,6 @@
 /**
- * How a crop grows (pure, tested in tests/plugins/farm/farm.test.ts). A crop goes seed → sprout → young → ripe;
- * each step takes `stageDays[i]` good days. A good day is one in the crop's seasons after which it
+ * How a crop grows (pure, tested in tests/plugins/farm/farm.test.ts). A crop goes seed → sprout → young → ripe
+ * (or through as many stages as its `stageDays` name); each step takes `stageDays[i]` good days. A good day is one in the crop's seasons after which it
  * had water (watered or rained on) within its `thirst` (days it does without). Out of season or dry
  * it simply waits: nothing withers, a missed day never costs the harvest.
  */
@@ -8,7 +8,7 @@ import type { Season } from '@sdk'
 
 export interface CropRule {
   seasons: Season[]
-  /** Good days from each stage to the next: three numbers (seed → sprout → young → ripe). */
+  /** Good days from each stage to the next: three numbers for seed → sprout → young → ripe; more or fewer for a crop of its own pace. */
   stageDays: number[]
   /** Days it keeps growing after the last water (0: needs water every day). */
   thirst: number
@@ -17,7 +17,7 @@ export interface CropRule {
 }
 
 export interface Plot {
-  /** 0 seed, 1 sprout, 2 young, 3 ripe. */
+  /** 0 seed, 1 sprout, 2 young, 3 ripe (ripe is the stage after the crop's last `stageDays`). */
   stage: number
   /** Good days gathered towards the next stage. */
   days: number
@@ -29,7 +29,9 @@ export interface Plot {
   grown?: number
 }
 
-export const RIPE = 3
+/** The stage at which the crop is ripe: one for each of its `stageDays`. */
+export const ripeStage = (rule: Pick<CropRule, 'stageDays'>): number => rule.stageDays.length
+export const isRipe = (rule: Pick<CropRule, 'stageDays'>, plot: Pick<Plot, 'stage'>): boolean => plot.stage >= ripeStage(rule)
 
 export const inSeason = (rule: CropRule, season: Season): boolean => rule.seasons.includes(season)
 
@@ -39,12 +41,24 @@ export function moist(rule: CropRule, plot: Plot, day: number, rainedOn: (day: n
   return false
 }
 
+/** Was `day` good for growing by the usual rule: in season (or under glass) and with water? */
+export const goodDay = (rule: CropRule, plot: Plot, day: number, season: Season, rainedOn: (day: number) => boolean): boolean =>
+  (!!plot.sheltered || inSeason(rule, season)) && moist(rule, plot, day, rainedOn)
+
 /**
- * One morning: did yesterday count? `day` is yesterday's index, `season` its season.
- * Returns true when the plot changed (a good day was counted).
+ * One morning: did yesterday count? `day` is yesterday's index, `season` its season. `judge` may overrule
+ * the usual rule (a crop that grows by a rule of its own). Returns true when the plot changed (a good day
+ * was counted).
  */
-export function growDay(rule: CropRule, plot: Plot, day: number, season: Season, rainedOn: (day: number) => boolean): boolean {
-  if (plot.stage >= RIPE || (!plot.sheltered && !inSeason(rule, season)) || !moist(rule, plot, day, rainedOn)) return false
+export function growDay(
+  rule: CropRule,
+  plot: Plot,
+  day: number,
+  season: Season,
+  rainedOn: (day: number) => boolean,
+  judge: (good: boolean) => boolean = (good) => good,
+): boolean {
+  if (isRipe(rule, plot) || !judge(goodDay(rule, plot, day, season, rainedOn))) return false
   if (plot.grown !== undefined && day <= plot.grown) return false
   plot.grown = day
   plot.days++
@@ -58,14 +72,14 @@ export function growDay(rule: CropRule, plot: Plot, day: number, season: Season,
 /** Good days left until ripe. */
 export function daysToRipe(rule: CropRule, plot: Plot): number {
   let left = -plot.days
-  for (let s = plot.stage; s < RIPE; s++) left += rule.stageDays[s] ?? 1
+  for (let s = plot.stage; s < ripeStage(rule); s++) left += rule.stageDays[s] ?? 1
   return Math.max(0, left)
 }
 
 /** After picking a ripe crop: the plot to keep (grows back) or null (dug out). */
 export function afterHarvest(rule: CropRule, plot: Plot): Plot | null {
   if (rule.regrow === undefined) return null
-  return { ...plot, stage: Math.min(RIPE - 1, Math.max(0, rule.regrow)), days: 0 }
+  return { ...plot, stage: Math.min(ripeStage(rule) - 1, Math.max(0, rule.regrow)), days: 0 }
 }
 
 /** How many a harvest gives: deterministic for a place and day (no lucky rolls). */

@@ -39,7 +39,7 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    const { personalities, outfits, defs, lines, moods, questions, requests } = defineRegistries(api)
+    const { personalities, outfits, defs, lines, moods, questions, requests, activities } = defineRegistries(api)
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
@@ -286,6 +286,7 @@ export default definePlugin({
       defs,
       personalities,
       lines,
+      activities,
       npcs,
       homeOf,
       door,

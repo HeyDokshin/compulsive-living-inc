@@ -6,13 +6,21 @@ import { t, voiceLine, type Cell, type Entity, type PluginApi } from '@sdk'
 import type { VillagersConfig } from './config'
 import type { VillagerRegistries } from './registries'
 import { activityAt, endings, fill, pickLine, type Situation } from './talk'
-import type { Brain, Home, MoodDef, Npc, Resident, VillagerDef } from './types'
+import type { ActivityContext, Brain, Home, MoodDef, Npc, Resident, VillagerDef } from './types'
 import { windowLight } from './windows'
+
+/** The four cells beside one. */
+const SIDES: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+]
 
 /** What shows over a neighbour's head on an ordinary day (a note twice as often). */
 const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
 
-interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines'> {
+interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'lines' | 'activities'> {
   cfg: VillagersConfig
   npcs: Iterable<Npc>
   homeOf: (id: string) => Home | undefined
@@ -23,7 +31,10 @@ interface Deps extends Pick<VillagerRegistries, 'defs' | 'personalities' | 'line
   wearMood: (npc: Entity) => void
 }
 
-export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, npcs, homeOf, door, resident, situation, moodDefOf, wearMood }: Deps) {
+export function setupRoutine(
+  api: PluginApi,
+  { cfg, defs, personalities, lines, activities, npcs, homeOf, door, resident, situation, moodDefOf, wearMood }: Deps,
+) {
   const brains = new Map<Entity, Brain>()
   const blocks = api.registry('blocks')
   /** Not out at the rim of the world, nor into a room. */
@@ -44,7 +55,59 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
     }
     return null
   }
+  const activityOf = (name: string) => activities.get(name.includes(':') ? name : `villagers:${name}`)
+  /** What an activity is told: one object, filled anew for whoever takes one up. */
+  const doing: ActivityContext = {
+    id: '',
+    entity: null as unknown as Entity,
+    home: null as unknown as Entity,
+    door: { x: 0, z: 0 },
+    near: (x, zz, r) => randomNear(x, zz, r),
+  }
   const landmarks = () => [...api.entities.query('blocker', 'transform')].filter((e) => (e.blocker.w ?? 1) > 1 && !e.villagerHome)
+  // --- what the game's own neighbours do out of doors (a mod adds its own to `villagers:activities`) ---------
+  activities.register({
+    id: 'villagers:own',
+    // a place of their own, if a story gave them one
+    place: ({ id }) => {
+      const spot = api.hooks.run('villagers:spot', null, { id })
+      return spot && { to: { x: Math.floor(spot.x), z: Math.floor(spot.z) }, face: spot.face }
+    },
+  })
+  activities.register({
+    id: 'villagers:plaza',
+    place: ({ near }) => {
+      const c = near(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
+      return c && { to: c }
+    },
+  })
+  activities.register({
+    id: 'villagers:visit',
+    // before something big that stands on the island, looking at it
+    place: ({ near }) => {
+      const all = landmarks()
+      const lm = all[Math.floor(api.random() * all.length)]
+      if (!lm) return null
+      const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
+      return { to: near(front.x + 0.5, front.z + 0.5, 1.5) ?? front, face: { x: lm.transform!.x, z: lm.transform!.z } }
+    },
+  })
+  activities.register({
+    id: 'villagers:shore',
+    // at the water's edge, looking out
+    place: ({ entity, near }) => {
+      const water = api.services.find('terrain:water') ?? null
+      const at = entity.transform!
+      if (!water) return null
+      for (let i = 0; i < 20; i++) {
+        const c = near(at.x, at.z, 14)
+        const wet = c && SIDES.find(([dx, dz]) => water.kindAt(c.x + dx, c.z + dz))
+        if (c && wet) return { to: c, face: { x: c.x + wet[0] + 0.5, z: c.z + wet[1] + 0.5 } }
+      }
+      return null
+    },
+  })
+
   const planNext = (npc: Entity, b: Brain, home: Entity) => {
     const t = npc.transform!
     b.water = undefined
@@ -66,14 +129,6 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
       }
       case 'up':
         return // woken by a knock: at the door
-      case 'own': {
-        const spot = api.hooks.run('villagers:spot', null, { id: npc.villager!.id })
-        if (!spot) break
-        if (Math.floor(t.x) !== Math.floor(spot.x) || Math.floor(t.z) !== Math.floor(spot.z))
-          b.path = pathTo(npc, { x: Math.floor(spot.x), z: Math.floor(spot.z) }) ?? []
-        b.face = spot.face
-        return
-      }
       case 'garden': {
         let best: Entity | null = null
         let bestD = 14
@@ -92,41 +147,18 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
         }
         break
       }
-      case 'plaza': {
-        const c = randomNear(api.world.sizeX / 2, api.world.sizeZ / 2 + 6, 6)
-        if (c) b.path = pathTo(npc, c) ?? []
+      default: {
+        // whatever else a schedule names: the game's own by their short names, a mod's by its id
+        doing.id = npc.villager!.id
+        doing.entity = npc
+        doing.home = home
+        doing.door = d
+        const place = activityOf(b.activity)?.place(doing)
+        if (!place) break
+        const to = place.to
+        if (to && (place.beside || Math.floor(t.x) !== to.x || Math.floor(t.z) !== to.z)) b.path = pathTo(npc, to, place.beside) ?? []
+        b.face = place.face
         return
-      }
-      case 'visit': {
-        const all = landmarks()
-        const lm = all[Math.floor(api.random() * all.length)]
-        if (lm) {
-          const front = { x: Math.floor(lm.transform!.x), z: Math.floor(lm.transform!.z + (lm.blocker!.d ?? 1) / 2 + 1) }
-          const c = randomNear(front.x + 0.5, front.z + 0.5, 1.5) ?? front
-          b.path = pathTo(npc, c) ?? []
-          b.face = { x: lm.transform!.x, z: lm.transform!.z }
-          return
-        }
-        break
-      }
-      case 'shore': {
-        const water = api.services.find('terrain:water') ?? null
-        if (!water) break
-        for (let i = 0; i < 20; i++) {
-          const c = randomNear(t.x, t.z, 14)
-          if (!c) continue
-          const wet = [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ].find(([dx, dz]) => water.kindAt(c.x + dx!, c.z + dz!))
-          if (!wet) continue
-          b.path = pathTo(npc, c) ?? []
-          b.face = { x: c.x + wet[0]! + 0.5, z: c.z + wet[1]! + 0.5 }
-          return
-        }
-        break
       }
     }
     const c = randomNear(d.x + 0.5, d.z + 2.5, 6)
@@ -162,6 +194,8 @@ export function setupRoutine(api: PluginApi, { cfg, defs, personalities, lines, 
     if (raining() && api.random() < cfg.emoteChance.rain) return 'emotes:rain'
     if (api.time.season === 'winter' && api.random() < cfg.emoteChance.cold) return 'emotes:cold'
     if (b.activity === 'garden') return 'emotes:flower'
+    const at = activityOf(b.activity)?.emote
+    if (at && api.random() < cfg.emoteChance.mood) return at
     const own = moodDefOf(id)?.emotes
     if (own?.length && api.random() < cfg.emoteChance.mood) return own[Math.floor(api.random() * own.length)]!
     return IDLE_EMOTES[Math.floor(api.random() * IDLE_EMOTES.length)]!
