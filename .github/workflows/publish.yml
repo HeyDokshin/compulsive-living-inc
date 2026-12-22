@@ -19,6 +19,7 @@ jobs:
   version:
     name: Version
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       sha: ${{ steps.assemble.outputs.sha }}
     steps:
@@ -49,6 +50,7 @@ jobs:
     name: Check and build
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       BUILT_SHA: ${{ needs.version.outputs.sha }}
     steps:
@@ -88,6 +90,7 @@ jobs:
     name: macOS app
     needs: [version, web]
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,6 +134,7 @@ jobs:
     name: Release
     needs: [version, web, mac]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       BUILT_SHA: ${{ needs.version.outputs.sha }}
     steps:
