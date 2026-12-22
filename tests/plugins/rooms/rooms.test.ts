@@ -132,13 +132,16 @@ describe('stairs', () => {
   it('rise in equal steps to the landing, whole in their cells', () => {
     for (const line of lines)
       for (const closed of [true, false]) {
-        const b = builders()
+        const supports: number[] = []
+        const b = { ...builders(), support: (_x0: number, _x1: number, _z0: number, _z1: number, y: number) => supports.push(y) }
         buildFlight(b, line, 9, 4, closed, sizes)
         for (const k of ['body', 'tread', 'trim', 'rail'] as const) sound(b[k])
         const ys = tops(b.tread)
         expect(ys).toHaveLength(line.cells.length * 3)
         for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeCloseTo(4 / (line.cells.length * 3), 2)
         expect(ys.at(-1)).toBe(13)
+        expect(supports).toHaveLength(line.cells.length * sizes.steps + 1)
+        expect([...new Set(supports.map((y) => Math.round(y * 1000) / 1000))]).toEqual(ys)
         // across: within the row of cells, nothing through the wall
         const across = line.dir.x ? 2 : 0
         const from = line.dir.x ? 30 : 20

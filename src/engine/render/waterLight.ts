@@ -78,7 +78,7 @@ export function applyWaterLight(uniforms: SceneUniforms, shader: Parameters<Mate
       )
     return
   }
-  Object.assign(shader.uniforms, uniforms.noise, { fishDepth: effect.depth })
+  Object.assign(shader.uniforms, uniforms.noise, { fishDepth: effect.depth, uWaterCapture: uniforms.waterOptics.uWaterCapture })
   // Sample after deformation, before the shared curvature projection.
   shader.vertexShader =
     'varying vec3 vWaterBack;\n' +
@@ -92,7 +92,7 @@ export function applyWaterLight(uniforms: SceneUniforms, shader: Parameters<Mate
     weather +
     `
     varying vec3 vWaterBack;
-    uniform float fishDepth,uTime,uCaustics,uCausticScale,uCausticFade;
+    uniform float fishDepth,uTime,uCaustics,uCausticScale,uCausticFade,uWaterCapture;
     ${NOISE_TEXTURE_GLSL}
     ${CAUSTIC_GLSL}
   ` +

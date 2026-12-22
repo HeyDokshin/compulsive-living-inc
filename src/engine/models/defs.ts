@@ -74,6 +74,7 @@ export const ModelDefSchema = z.looseObject({
       /** Drawn longer (along z) without stretching its ends: the part `from`…`to` of its length is `by` times as long (a bed between the pillow and the foot). */
       longer: z.object({ from: z.number().min(0).max(1), to: z.number().min(0).max(1), by: z.number().min(0.2).max(8) }).optional(),
       leaf: z.number().positive().optional(),
+      leafThickness: z.number().min(0.15).max(3).optional(),
       bright: z.number().positive().default(1),
       paint: z
         .object({ pattern: z.enum(['a', 'b', 'c']).default('a'), glow: z.enum(['a', 'b', 'c']).optional(), light: z.number().min(0).max(2).default(0.45) })
@@ -103,6 +104,16 @@ export const ModelDefSchema = z.looseObject({
    * `{ seat: 'pP' }`. Without it neighbouring shades of one material merge by themselves.
    */
   parts: z.record(z.string(), z.string()).optional(),
+  /** Block models: surface and (for wood) grain axis per palette character in model space. */
+  surface: z.record(z.string(), z.enum(['wood-x', 'wood-y', 'wood-z', 'stone'])).optional(),
+  /** Optical finish of a voxel prop. Glass uses its own sorted draw. */
+  opticalFinish: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('metal'), axis: z.enum(['x', 'y', 'z']).default('y') }),
+      z.object({ kind: z.literal('glass'), thickness: z.number().min(0.04).max(0.5).default(0.18) }),
+      z.object({ kind: z.literal('glaze') }),
+    ])
+    .optional(),
   /**
    * Fur or hair on round rigs: how much grows on each palette character (0…1), how long and how
    * dense. Far away it fades out; close up it is drawn strand by strand (shells).
@@ -131,6 +142,9 @@ export const ModelDefSchema = z.looseObject({
       tile: z.number().min(0.25).max(64).default(4),
       /** How strongly the weave shows (0…1). */
       strength: z.number().min(0).max(1).default(0.7),
+      /** Cloth nap direction in model coordinates, and the strength of broad cloth folds. */
+      grain: z.enum(['x', 'y', 'z']).optional(),
+      folds: z.number().min(0).max(1).optional(),
       /** Shown at every distance (leaves), not only close up (clothes). */
       always: z.boolean().default(false),
     })

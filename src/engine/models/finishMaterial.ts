@@ -54,8 +54,9 @@ export class FinishMaterials {
  ${
    f.weave
      ? `vec2 yarn=cloth*6.2831853;
- float contrast=1.-smoothstep(.8,3.,max(fwidth(yarn.x),fwidth(yarn.y)));
- float thread=${{ rib: 'cos(2.*yarn.x)', twill: 'cos(2.*(yarn.x-yarn.y))', basket: 'cos(1.5*yarn.x)*cos(1.5*yarn.y)' }[f.weave]};
+ vec2 phase=${{ rib: 'vec2(2.*yarn.x,0.)', twill: 'vec2(2.*(yarn.x-yarn.y),0.)', basket: '1.5*yarn' }[f.weave]};
+ float contrast=1.-smoothstep(.85,2.85,max(fwidth(phase.x),fwidth(phase.y)));
+ float thread=cos(phase.x)*cos(phase.y);
  dye*=1.+.23*contrast*thread;`
      : ''
  }
