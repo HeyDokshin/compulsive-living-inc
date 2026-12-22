@@ -54,14 +54,13 @@ function handOver(index: BufferAttribute, weight: BufferAttribute, vertex: numbe
 const sides = (p: SoftPart): SoftPart[] => (p.mirror ? [p, { ...p, from: [-p.from[0], p.from[1], p.from[2]], to: [-p.to[0], p.to[1], p.to[2]] }] : [p])
 
 /** Give the body (as it stands in the file) a bone for each part it has the parent bone of. */
-export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Array<Hanging & { side: Vector3 }> {
-  const out: Array<Hanging & { side: Vector3 }> = []
+export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hanging[] {
+  const out: Hanging[] = []
   scene.updateMatrixWorld(true)
   const meshes: SkinnedMesh[] = []
   scene.traverse((o) => void ((o as SkinnedMesh).isSkinnedMesh && meshes.push(o as SkinnedMesh)))
   const inScene = new Matrix4().copy(scene.matrixWorld).invert()
   const place = new Matrix4()
-  const at = new Vector3()
   for (const [i, part] of parts.flatMap(sides).entries()) {
     const parent = scene.getObjectByName(part.bone)
     if (!parent) continue
@@ -71,14 +70,10 @@ export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Array
     place.multiplyMatrices(inScene, parent.matrixWorld).invert()
     bone.position.set(...part.from).applyMatrix4(place)
     const tip = new Vector3(...part.to).applyMatrix4(place).sub(bone.position)
-    const side = new Vector3(...part.from)
-      .add(at.set(1, 0, 0))
-      .applyMatrix4(place)
-      .sub(bone.position)
     parent.add(bone)
     bone.updateMatrixWorld(true)
     for (const mesh of meshes) take(mesh, parent as Bone, bone, part, inScene)
-    out.push({ object: bone, tip, side, freq: part.freq, damp: part.damp, most: part.most })
+    out.push({ object: bone, tip, freq: part.freq, damp: part.damp, most: part.most })
   }
   return out
 }

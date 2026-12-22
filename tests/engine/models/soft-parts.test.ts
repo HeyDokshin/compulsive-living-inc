@@ -59,7 +59,8 @@ describe('a bone for a soft part', () => {
       expect(sum).toBeCloseTo(1)
     }
     // turned a quarter to the side: the tip goes over, the root stays
-    bone!.object.quaternion.premultiply(new Quaternion().setFromUnitVectors(bone!.tip.clone().normalize(), bone!.side.clone().normalize()))
+    const over = new Vector3(1, 0, 0).cross(bone!.tip).normalize()
+    bone!.object.quaternion.premultiply(new Quaternion().setFromAxisAngle(over, Math.PI / 2))
     scene.updateMatrixWorld(true)
     expect(at(mesh, 0).distanceTo(before[0]!)).toBeLessThan(1e-5)
     expect(at(mesh, 1).distanceTo(before[1]!)).toBeLessThan(1e-5)
