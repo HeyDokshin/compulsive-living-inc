@@ -1,5 +1,6 @@
 import type { Material } from 'three'
 import { noiseUniforms, NOISE_TEXTURE_GLSL } from './ground/noise'
+import { waterOptics } from './WaterOptics'
 
 // Terrain, surface and swimmers must read the same live controls.
 export const waterLightUniforms = {
@@ -77,7 +78,7 @@ export function applyWaterLight(shader: Parameters<Material['onBeforeCompile']>[
       )
     return
   }
-  Object.assign(shader.uniforms, noiseUniforms, { fishDepth: effect.depth })
+  Object.assign(shader.uniforms, noiseUniforms, { fishDepth: effect.depth, uWaterCapture: waterOptics.uWaterCapture })
   // Sample after deformation, before the shared curvature projection.
   shader.vertexShader =
     'varying vec3 vWaterBack;\n' +
@@ -91,7 +92,7 @@ export function applyWaterLight(shader: Parameters<Material['onBeforeCompile']>[
     weather +
     `
     varying vec3 vWaterBack;
-    uniform float fishDepth,uTime,uCaustics,uCausticScale,uCausticFade;
+    uniform float fishDepth,uTime,uCaustics,uCausticScale,uCausticFade,uWaterCapture;
     ${NOISE_TEXTURE_GLSL}
     ${CAUSTIC_GLSL}
   ` +

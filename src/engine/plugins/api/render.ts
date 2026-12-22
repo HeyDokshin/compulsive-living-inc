@@ -212,6 +212,8 @@ export interface RenderApi {
       setCharacter(map: WaterCharacter | null): void
       /** The active float's contact with the water; null clears it on reel, cancel or reset. */
       setContact(contact: WaterContact | null): void
+      /** Add a ripple, or a V-shaped wake when given a travel heading in radians. */
+      impulse(x: number, z: number, radius: number, strength: number, heading?: number): void
     }
     /** Small lights of the scene (lamps, windows, fires). */
     lights: {
@@ -375,6 +377,9 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       water: {
         setCharacter: (map) => game.renderer.water.setCharacter(map),
         setContact: (contact) => game.renderer.water.setContact(contact),
+        impulse: (x, z, radius, strength, heading) => {
+          if (game.renderer.chunks === game.renderer.island) game.renderer.water.impulse(x, z, radius, strength, heading)
+        },
       },
       lights: {
         add: (x, y, z, c, intensity, reach) => game.renderer.lamps.add(x, y, z, c.r, c.g, c.b, intensity, reach),

@@ -210,6 +210,7 @@ export class Renderer {
    * stay, hidden; a room's are made fresh each time and thrown away when you leave.
    */
   useSpace(world: VoxelWorld | null, outdoors = !world): void {
+    this.water.reset()
     if (this.active !== this.island) {
       this.active.dispose()
       this.active.group.removeFromParent()
@@ -275,6 +276,7 @@ export class Renderer {
 
     const prevPipeline = this.pipeline
     this.pipeline = pipelineFor(this.cfg, this.renderer)
+    this.water.configure(render.water, this.pipeline === 'hdr')
     if (this.pipeline === 'hdr' && fx.sky.enabled && fx.sky.cloudMode !== 'off') this.cloudLayer ??= new CloudLayer(this.scene)
     else if (this.cloudLayer) {
       this.cloudLayer.dispose()
@@ -432,6 +434,7 @@ export class Renderer {
     const f = this.iso.forwardXZ()
     styleUniforms.uCurveDir.value.set(f.x, f.z)
     this.gpu.begin()
+    if (onIsland) this.water.update(this.renderer, ctx.dt, this.curveCenter.x, this.curveCenter.z)
     if (this.cloudLayer) drawClouds(this.cloudLayer, onIsland && outdoors, this, this.cfg)
     if (this.pipeline === 'hdr' && this.hdr) {
       this.hdr.setIsland(onIsland)

@@ -206,6 +206,7 @@ export default definePlugin({
       map = waterCharacter(sx, sz, (x, z) => (height[x + z * sx] ? waterKindAt(terrain, x + z * sx) : null), {
         levelAt: (x, z) => height[x + z * sx]!,
         groundAt: (x, z) => ground[x + z * sx]!,
+        seaLevel: w.sea,
         obstacles: [...geometry.values()].flat(),
       })
       api.render.water.setCharacter(map)

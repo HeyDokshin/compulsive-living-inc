@@ -110,6 +110,7 @@ export function applyWaterLook(wa: Render['water'], material: MeshStandardMateri
   lin(wa.shallow, terrainUniforms.uWaterShallow.value)
   lin(wa.deep, terrainUniforms.uWaterDeep.value)
   lin(wa.foamColor, waterUniforms.uFoamColor.value)
+  waterUniforms.uRefractionStrength.value = wa.refractionStrength
   waterUniforms.uClarity.value = wa.clarity
   waterUniforms.uShallowAlpha.value = wa.shallowAlpha
   waterUniforms.uDeepAlpha.value = wa.deepAlpha

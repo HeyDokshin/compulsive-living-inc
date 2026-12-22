@@ -1,5 +1,7 @@
 /** The island water's maps for its shader: flow, shoreline and what stands in it, and where a bobber touches it. */
-import { DataTexture, LinearFilter, MathUtils, RedFormat, RGBAFormat } from 'three'
+import { DataTexture, LinearFilter, MathUtils, RedFormat, RGBAFormat, type WebGLRenderer } from 'three'
+import type { EngineConfig } from '../engineConfig'
+import { LocalWaterWaves, waveMapUniforms } from './LocalWaterWaves'
 import type { ChunkRenderer } from './ChunkRenderer'
 import { waterUniforms } from './terrainMaterial'
 import type { WaterCharacter } from './waterCharacter'
@@ -10,7 +12,44 @@ export class WaterMaps {
   private shoreMapTexture: DataTexture | null = null
   private contactMapTexture: DataTexture | null = null
 
+  private waves?: LocalWaterWaves
+
   constructor(private island: ChunkRenderer) {}
+
+  configure(look: EngineConfig['render']['water'], hdr: boolean): void {
+    const active = hdr && this.island.round !== null
+    const waves = active && look.localWaves
+    if (waves) this.waves ??= new LocalWaterWaves()
+    else if (this.waves) {
+      this.waves.dispose()
+      this.waves = undefined
+    }
+    const material = this.island.roundWaterMaterial
+    const defines = (material.defines ??= {})
+    const refract = active && look.sceneRefraction
+    if (!!defines.WATER_REFRACTION !== refract) {
+      if (refract) defines.WATER_REFRACTION = 1
+      else delete defines.WATER_REFRACTION
+      material.needsUpdate = true
+    }
+    if (!!defines.LOCAL_WATER_WAVES !== waves) {
+      if (waves) defines.LOCAL_WATER_WAVES = 1
+      else delete defines.LOCAL_WATER_WAVES
+      material.needsUpdate = true
+    }
+  }
+
+  reset(): void {
+    this.waves?.reset()
+  }
+
+  update(renderer: WebGLRenderer, dt: number, x: number, z: number): void {
+    this.waves?.update(renderer, dt, x, z)
+  }
+
+  impulse(x: number, z: number, radius: number, strength: number, heading?: number): void {
+    this.waves?.add(x, z, radius, strength, heading)
+  }
 
   /** Is there a map of the water's character to draw by? */
   get on(): boolean {
@@ -44,10 +83,13 @@ export class WaterMaps {
     u.uShoreMap.value = this.shoreMapTexture = upload(this.shoreMapTexture, map?.shore, sx, sz, false, false)
     u.uContactMap.value = this.contactMapTexture = upload(this.contactMapTexture, map?.contact, sx * res, sz * res, true)
     u.uHasShore.value = this.shoreMapTexture ? 1 : 0
+    waveMapUniforms.hasWaveMask.value = map?.waveMask ? 1 : 0
+    waveMapUniforms.seaLevel.value = map?.seaLevel ?? 0
     u.uHasContact.value = this.contactMapTexture ? 1 : 0
     if (!map) {
       u.uWaterMapOn.value = 0
       this.setContact(null)
+      this.reset()
       return
     }
     u.uWaterMapOrigin.value = [this.island.world.originX, this.island.world.originZ]
@@ -71,5 +113,7 @@ export class WaterMaps {
 
   dispose(): void {
     this.setCharacter(null)
+    this.waves?.dispose()
+    this.waves = undefined
   }
 }
