@@ -189,7 +189,7 @@ export default definePlugin({
       save: () => progress,
       // a broken or partial save loses only what's broken
       load: (d) => void (progress = loadProgress(d)),
-      migrate: migrateProgress,
+      migrations: { 1: migrateProgress },
     })
     api.events.on('session:started', () => {
       if (!api.save.hasData) progress = freshProgress()

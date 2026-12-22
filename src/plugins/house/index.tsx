@@ -239,7 +239,7 @@ export default definePlugin({
       load: (d) => (state.value = { ...fresh(), ...d }),
       // v2 had no per-room dyes. v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
       // after the basement came, still marked v1, keep theirs)
-      migrate: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }),
+      migrations: { 1: (d) => d, 2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }) },
     })
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 

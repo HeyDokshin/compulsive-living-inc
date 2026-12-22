@@ -1,6 +1,6 @@
 import JSON5 from 'json5'
 import { z } from 'zod'
-import { SDK_VERSION } from '../version'
+import { SDK_VERSION, MIN_SDK_VERSION } from '../version'
 
 /** `mod.json5` at the root of a mod. */
 export const ModManifestSchema = z.looseObject({
@@ -45,6 +45,9 @@ export function parseManifest(raw: string): ModManifest {
   const r = ModManifestSchema.safeParse(data)
   if (!r.success) throw new Error(`mod.json5: ${r.error.issues.map((i) => `${i.path.join('.') || 'файл'} — ${i.message}`).join('; ')}`)
   if (r.data.sdk > SDK_VERSION) throw new Error(`мод сделан для SDK ${r.data.sdk}, а в игре SDK ${SDK_VERSION} — обновите игру`)
+  // (a mod of data alone calls nothing: it goes on working)
+  if (r.data.main && r.data.sdk < MIN_SDK_VERSION)
+    throw new Error(`мод сделан для SDK ${r.data.sdk}, а игра работает с SDK ${MIN_SDK_VERSION} и новее — обновите мод`)
   return r.data
 }
 

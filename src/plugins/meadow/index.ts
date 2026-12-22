@@ -16,11 +16,11 @@ import { definePlugin, type Entity, type InteractionContext } from '@sdk'
 import { Config } from './config'
 import { readGround, standing } from './ground'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
-import { migrateMeadow, type MeadowSave } from './save'
+import { MEADOW_MIGRATIONS, type MeadowSave } from './save'
 import { cellsOf, growMeadow, hash, lawnEdges, Kind, STRIDE, Took, type Meadow, type MeadowGround } from './scatter'
 import { MeadowView } from './view'
 
-export { migrateMeadow } from './save'
+export { MEADOW_MIGRATIONS } from './save'
 
 export default definePlugin({
   id: 'meadow',
@@ -52,7 +52,7 @@ export default definePlugin({
     api.save.register<MeadowSave>({
       version: 3,
       save: () => ({ took: [...took], planted: [...planted], growing: [...growing].map(([k, v]) => [k, Math.round(v * 1000) / 1000]) }),
-      migrate: migrateMeadow,
+      migrations: MEADOW_MIGRATIONS,
       load: (d) => {
         growing.clear()
         for (const [k, v] of d.growing) growing.set(k, v)

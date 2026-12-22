@@ -502,7 +502,7 @@ export default definePlugin({
         oneKind = !!d.oneKind
         morningDue = !!d.morningDue
       },
-      migrate: (d) => ({ ...(d as { seeded: boolean }), oneKind: true }),
+      migrations: { 1: (d) => ({ ...(d as { seeded: boolean }), oneKind: true }) },
     })
     const mixWild = () => {
       const wild = wildKinds()

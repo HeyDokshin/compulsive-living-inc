@@ -53,7 +53,7 @@ A plugin is a folder, `src/plugins/<id>/index.ts`. The game finds it by itself. 
 
 ## Saves
 
-Saves live in IndexedDB. A save holds the whole world, all entities and each plugin's own data with a version number. When the shape of a plugin's data changes, its version goes up and a `migrate` function upgrades old data.
+Saves live in IndexedDB. A save holds the whole world, all entities and each plugin's own data with a version number. When the shape of a plugin's data changes, its version goes up and a step is added to `migrations`: old data goes through every step in turn. Components of entities have versions the same way. What cannot be read stays in the save untouched, and the player is told.
 
 Data from a missing mod is kept, and comes back when the mod does.
 

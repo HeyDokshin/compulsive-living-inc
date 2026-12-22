@@ -2,6 +2,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import type { Entities } from '../ecs/Entities'
 import type { Entity } from '../types'
 import type { SavedEntity, SavedWorld } from './format'
+import { migrateData } from './versions'
 
 /** Run-length encode: [value, run, value, run, …]. */
 export function rleEncode(data: ArrayLike<number>): Uint32Array {
@@ -91,18 +92,39 @@ export function serializeEntities(entities: Entities): SavedEntity[] {
   return out
 }
 
+/** The version each persistent component is written in now (the first is left out: it is what a missing entry means). */
+export function componentVersions(entities: Entities): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const d of entities.componentDefs()) if (d.persistent && d.version > 1) out[d.name] = d.version
+  return out
+}
+
 /**
- * Spawn saved entities as they were (uids kept). Unknown components are restored as-is. Returns the
- * ones that can't be spawned (a component changed shape): they stay out but must not be lost.
+ * Spawn saved entities as they were (uids kept), each component brought up from the version it was written in
+ * (`versions`: the save's table) to the one defined now. Unknown components are restored as-is. Returns the ones
+ * that can't be spawned (a component that would not migrate or no longer fits its schema), marked with the versions
+ * they were written in: they stay out but must not be lost.
  */
-export function restoreEntities(saved: SavedEntity[], entities: Entities): SavedEntity[] {
+export function restoreEntities(saved: SavedEntity[], entities: Entities, versions: Record<string, number> = {}): SavedEntity[] {
   const failed: SavedEntity[] = []
+  const defs = new Map(entities.componentDefs().map((d) => [d.name, d]))
   for (const s of saved) {
     try {
-      entities.spawn(structuredClone(s.components) as Entity)
+      const components = structuredClone(s.components)
+      for (const name of Object.keys(components)) {
+        const def = defs.get(name)
+        if (!def) continue
+        const from = s.versions?.[name] ?? versions[name] ?? 1
+        if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations)
+      }
+      entities.spawn(components as Entity)
     } catch (e) {
       console.error('[save] an entity could not be restored:', e)
-      failed.push(s)
+      // (every component named, the first version too: the table of the save it is written into next may say otherwise)
+      failed.push({
+        components: s.components,
+        versions: Object.fromEntries(Object.keys(s.components).map((name) => [name, s.versions?.[name] ?? versions[name] ?? 1])),
+      })
     }
   }
   return failed

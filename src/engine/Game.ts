@@ -224,7 +224,7 @@ export class Game {
     // The clock is part of every save; days missed while away are replayed after the session starts.
     this.sessions.saves.register(
       'engine:time',
-      { version: 2, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime), migrate: (d) => migrateSavedTime(d) },
+      { version: 2, save: () => this.time.save(), load: (d) => this.time.load(d as SavedTime), migrations: { 1: migrateSavedTime } },
       'engine',
     )
     // the phone's notifications go with the island

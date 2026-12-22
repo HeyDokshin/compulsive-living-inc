@@ -168,7 +168,7 @@ api.events.on('session:started', () => {
 })
 ```
 
-When you change the shape of the data, raise `version` and add `migrate: (data, from) => …` to upgrade old saves. Without it, players lose what your mod had stored.
+When you change the shape of the data, raise `version` and add a step to `migrations`: `migrations: { 1: (old) => ({ ...old, visits: 0 }) }` turns version 1 into version 2, and version 3 will add `2: …`. The game refuses a version that has no step. A component changes the same way: `api.components.define('pats', schema, { version: 2, migrations: { 1: … } })`. Without it, players lose what your mod had stored.
 
 ## Show a window
 

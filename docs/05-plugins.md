@@ -39,7 +39,7 @@ export default definePlugin({
 |---|---|
 | `api.registry('blocks')` / `api.createRegistry('garden:seeds', schema)` | контент: `register`, `modify`, `tag`, `get`, `tagged('#ns:tag')`, `onChange` |
 | `api.entities.spawn(prefabOrComponents, overrides)` | создать сущность; `api.entities.world.with('a','b')` — запросы ECS |
-| `api.components.define(name, schema)` | объявить компонент (валидация, сохранения, инспектор) |
+| `api.components.define(name, schema, { version, migrations })` | объявить компонент (валидация, сохранения, инспектор); при смене формы — новая версия и шаг миграции, как у `save.register` |
 | `api.systems.add({ id, phase, priority, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), `render` (каждый кадр) |
 | `api.events.on/emit` | «что-то случилось» |
 | `api.hooks.tap(name, fn, { priority })` | «что-то вот-вот случится» — изменить значение или отменить |
@@ -242,7 +242,8 @@ api.save.register({
   version: 2,
   save: () => [...holes],                        // обычные данные (структурно клонируемые)
   load: (data) => { holes = new Map(data) },     // вызывается до start()
-  migrate: (data, from) => (from === 1 ? upgradeV1(data) : data),
+  migrations: { 1: upgradeV1 },                  // шаг с версии 1 на 2; у версии 3 появится ещё `2: …`
+  schema: HolesSchema,                           // необязательно: проверить то, что загружается
 })
 ```
 

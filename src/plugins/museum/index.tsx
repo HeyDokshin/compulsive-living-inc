@@ -356,7 +356,7 @@ export default definePlugin({
       {
         version: 2,
         save: () => researchState,
-        migrate: migrateResearchState,
+        migrations: { 1: migrateResearchState },
         load: (data) => {
           researchState = loadResearchState(data)
           researchVersion.value++

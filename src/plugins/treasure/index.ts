@@ -172,7 +172,7 @@ export default definePlugin({
         state = loadTreasureState(data)
         version.value++
       },
-      migrate: migrateTreasureState,
+      migrations: { 1: migrateTreasureState },
     })
 
     api.events.on('session:started', () => {

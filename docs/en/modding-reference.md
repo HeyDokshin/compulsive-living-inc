@@ -188,7 +188,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.createRegistry('my_mod:things', schema)` | a registry other mods can fill |
 | `api.entities.spawn(prefab, components)` / `despawn(entity)` | create or remove an entity |
 | `api.entities.world.with('player', 'transform')` | find entities by their components |
-| `api.components.define(name, schema)` | declare a component |
+| `api.components.define(name, schema, { version, migrations })` | declare a component; it is saved with its entity and upgraded like saved data |
 | `api.interactions` | ask or perform what can be done at a cell |
 
 ### Time and logic
@@ -201,7 +201,7 @@ The parts you'll use most. The complete, commented list is in [`src/engine/plugi
 | `api.time.hour`, `season`, `dayIndex`, `now()` | the game's clock |
 | `api.time.claim(key)` | `true` only the first time; for one-time and daily rewards |
 | `api.config.define(schema)` | settings |
-| `api.save.register({ version, save, load, migrate })` | saved data |
+| `api.save.register({ version, save, load, migrations, schema })` | saved data; `migrations[n]` upgrades version n to n + 1 |
 | `api.commands.register({ name, description, run })` | a console command |
 
 Common events: `session:created` (a new island), `session:started` (any island is ready), `time:hour`, `time:day`, `time:season`, `interaction:performed`, `world:blockChanged`, `interior:changed`.
@@ -254,7 +254,7 @@ The [plugin guide](../05-plugins.md) covers the rest, in Russian.
 - **If a start with mods never finishes,** the next one runs without them. Fix or switch off the mod, then click **Применить** (Apply).
 - **Saves remember which mods were used.** If a mod is removed, its items stay in the save and return with it.
 - **An installed copy wins** over a folder in `mods/` with the same id.
-- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`. Version 3 replaced `api.render.ground.mask(kind, map)` with layers: `api.render.ground.layer(id, { map, paint?, snow?, dry?, bare? })` puts a map of the island (a byte per column) on the ground and says what it does there — is drawn as a block (`paint: { block, on, color }`), thins or clears the snow (`snow: { thin }`, `snow: { clear: true }`), keeps the rain off (`dry`), lets no plant root (`bare`); `layerChanged(id)` after writing into the map, `layer(id, null)` takes it away. There is room for four layers, the game uses three (`trails:wear`, `weather:shelter`, `snow:cleared`), and one layer at a time can be painted.
+- **SDK version.** Additions don't change it. It goes up when something is removed or renamed, and the game won't load a mod made for a newer SDK than its own. Version 2 grouped `api.render` by concern — `models`, `views`, `ground`, `weather`, `water`, `lights` (so `voxelModel` became `models.voxel`, `setCover` became `weather.set`, `lamp` became `lights.add`) — and took the game's own fish and pier helpers out of `@sdk`. Version 3 replaced `migrate(data, from)` with a chain of steps (`migrations: { 1: fn, 2: fn }`), gave components `version` and `migrations`, and the game no longer loads a mod with code made for an older SDK. It also replaced `api.render.ground.mask(kind, map)` with layers: `api.render.ground.layer(id, { map, paint?, snow?, dry?, bare? })` puts a map of the island (a byte per column) on the ground and says what it does there — is drawn as a block (`paint: { block, on, color }`), thins or clears the snow (`snow: { thin }`, `snow: { clear: true }`), keeps the rain off (`dry`), lets no plant root (`bare`); `layerChanged(id)` after writing into the map, `layer(id, null)` takes it away. There is room for four layers, the game uses three (`trails:wear`, `weather:shelter`, `snow:cleared`), and one layer at a time can be painted.
 
 ## Troubleshooting
 

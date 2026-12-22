@@ -90,7 +90,7 @@ export default definePlugin({
       version: 2,
       save: () => ({ known: [...known], before }),
       // v1 was the known recipes alone, on islands that had their bench from the start
-      migrate: (d) => ({ known: d as string[], before: true }),
+      migrations: { 1: (d) => ({ known: d as string[], before: true }) },
       load: (d) => {
         known.clear()
         fresh.value = null

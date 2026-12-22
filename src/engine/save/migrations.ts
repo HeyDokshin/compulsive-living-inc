@@ -22,6 +22,8 @@ const MIGRATIONS: Record<number, (data: SaveData) => SaveData> = {
   // so, or buildings and newcomers find no ground level to stand on.
   1: (d) => ({ ...d, format: 2, world: { ...d.world, config: { ground: 9, sea: 8, ...d.world.config } } }),
   // 0.50: raised land is two blocks high; islands made before keep their one. The mattock is the big shovel now.
+  // 0.81: components have versions; before, every one was the first.
+  3: (d) => ({ ...d, format: 4, components: {} }),
   2: (d) => ({ ...renamed(d, 'landscaping:mattock', 'landscaping:big_shovel'), format: 3, world: { ...d.world, config: { tier: 1, ...d.world.config } } }),
 }
 

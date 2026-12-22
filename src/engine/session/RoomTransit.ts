@@ -44,7 +44,7 @@ export class RoomTransit {
           if (data.slots) this.leaveCorners(data)
         },
         // v1 → v2: the corner rooms move into worlds of their own when the data is loaded (above)
-        migrate: (d) => d as SavedInteriorsV1,
+        migrations: { 1: (d) => d },
       },
       'engine',
     )

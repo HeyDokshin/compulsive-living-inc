@@ -8,6 +8,7 @@ import type { GameEvents, GameHooks } from '../../../src/engine/types'
 import type { PluginApi } from '../../../src/sdk'
 import villagers from '../../../src/plugins/villagers'
 import stories from '../../../src/plugins/stories'
+import { upgrade } from '../../helpers/saves'
 
 const data = import.meta.glob<string>('../../../content/{stories,villagers}/*.json5', { query: '?raw', import: 'default', eager: true })
 const id = 'villagers:ponchik'
@@ -16,7 +17,8 @@ const stub: never = new Proxy(function () {}, { get: (_, key) => (key === Symbol
 interface Save<T> {
   save(): T
   load(d: unknown): void
-  migrate(d: unknown): T
+  version: number
+  migrations?: Record<number, (d: unknown) => unknown>
 }
 type People = {
   residents: Record<string, { points: number; level: number; today: { day: number; mood: string; outfit?: string } }>
@@ -115,7 +117,7 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
 
 it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
   const { people, enter, hooks } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42 } } }))
   enter()
   const state = JSON.parse(JSON.stringify(people.save()))
   expect(state.past).toEqual({})
@@ -133,7 +135,7 @@ it('migrates v1 friendships, keeps the saved look and respects unfinished storie
 
 it('counts a skipped scene as neutral, restores progress and pays only once across a replay', async () => {
   const { people, story, choose, add } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42 } } }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42 } } }))
   await choose()
   const saved = JSON.parse(JSON.stringify(story.save()))
   expect(saved.arcs[arc].answers[arc + '_1']).toBe('neutral')
@@ -170,7 +172,7 @@ it('adds destinations to an old finale without replacing an existing marker or a
 
 it('keeps the bond after moving out and back in', () => {
   const { people, events } = island()
-  people.load(people.migrate({ residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
+  people.load(upgrade(people, { residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
   events.emit('time:day', { dayIndex: 8, catchUp: true } as never)
   expect(people.save().past[id]).toMatchObject({ points: 42 })
   expect(people.save().residents[id]).toBeUndefined()
@@ -208,7 +210,7 @@ it('requires a separate visit for each ending even on an island without groves, 
 it('completes all 48 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
   const { people, story, enter, choose, walkTo, hooks, events, learn, send } = island(true, 'bad')
   const ids = hooks.run('villagers:first', [], {} as never)
-  people.load(people.migrate({ residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
+  people.load(upgrade(people, { residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
   for (const who of ids) {
     const key = who.replace('villagers:', 'stories:')
     for (let n = 1; n <= 3; n++) {
@@ -251,7 +253,7 @@ it('does not offer to spend materials when a visit already earned that ending', 
 it('resumes story arrivals on a full legacy island with no arrival date, without evicting anyone', () => {
   const { people, enter, events, hooks } = island()
   const original = ['kryak', 'kudryashka', 'plombir', 'shishka', 'pyatnyshko', 'pirozhok', 'ugu', 'tuchka'].map((name) => 'villagers:' + name)
-  people.load(people.migrate({ residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
+  people.load(upgrade(people, { residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
   enter()
   const first = hooks.run('villagers:first', [], {} as never)
   for (let dayIndex = 10; dayIndex <= 200; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)

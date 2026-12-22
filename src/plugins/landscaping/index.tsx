@@ -145,7 +145,7 @@ export default definePlugin({
         for (const [k, v] of d.under) under.set(k, v)
         mode.value = isTerraform(d.mode) ? d.mode : 'raise'
       },
-      migrate: (d, from) => (from === 2 ? (d as Saved) : { under: d as Saved['under'], mode: 'raise' }),
+      migrations: { 1: (d) => ({ under: d as Saved['under'], mode: 'raise' }), 2: (d) => d },
     })
     api.events.on('world:generated', () => {
       const sx = api.world.sizeX

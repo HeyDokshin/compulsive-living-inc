@@ -189,7 +189,7 @@ export default definePlugin({
       version: 2,
       save: () => ({ day, bought: Object.fromEntries(bought), met, level, newsDay }),
       // v1 had no levels: the shop as it was is the first one
-      migrate: (d) => ({ level: 1, newsDay: -1, ...(d as Omit<Saved, 'level' | 'newsDay'>) }),
+      migrations: { 1: (d) => ({ level: 1, newsDay: -1, ...(d as Omit<Saved, 'level' | 'newsDay'>) }) },
       load: (d) => {
         day = d.day
         met = d.met

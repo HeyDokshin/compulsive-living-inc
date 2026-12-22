@@ -50,7 +50,7 @@ export default definePlugin({
       version: 2,
       save: () => state.value,
       // v1 had no days of their own and no memory of those who left: both start empty
-      migrate: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }),
+      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }) },
       load: (d) => {
         // friendships from before letters: already known, no letter about them
         for (const r of Object.values(d.residents ?? {})) r.level ??= hearts(r.points)

@@ -185,7 +185,7 @@ export default definePlugin({
         version.value++
       },
       // version 1 had no `morningDue`
-      migrate: (d) => d as BottleState,
+      migrations: { 1: (d) => d },
     })
 
     api.events.on('session:started', () => {

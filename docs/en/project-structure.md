@@ -158,5 +158,5 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | add text | the plugin's `strings.ts`, in both languages |
 | let plugins do something new | the engine (`src/engine/plugins/api/<domain>.ts`), then export it from `src/sdk/index.ts` |
 | share game code between two plugins | `src/shared/`, not the SDK |
-| change how saved data looks | the plugin's `api.save.register`, with a new version and `migrate` |
+| change how saved data looks | the plugin's `api.save.register`, with a new version and a step in `migrations` |
 | try an idea without touching the game | a mod: [Start modding](modding-getting-started.md) |

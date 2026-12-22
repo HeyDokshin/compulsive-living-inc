@@ -18,16 +18,21 @@ import type { Hooks } from '../events/Hooks'
 import { deepMerge } from '../util/objects'
 import type { Dispose } from '../util/disposables'
 
+import { checkMigrations, type Migrations } from '../save/versions'
+
 export interface ComponentDef {
   name: string
   owner: string
   schema?: ZodType
   /** false = runtime only (three.js objects, caches): skipped by saves and the inspector. */
   persistent: boolean
+  /** The version its saved shape is in, and the steps from each older one (see `save/versions.ts`). */
+  version: number
+  migrations?: Migrations
 }
 
 /** Components every entity may have, known to the engine. */
-const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner'>[] = [
+const ENGINE_COMPONENTS: Omit<ComponentDef, 'owner' | 'version'>[] = [
   { name: 'uid', persistent: true },
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
@@ -50,15 +55,17 @@ export class Entities {
     private events: EventBus<GameEvents>,
     private hooks: Hooks<GameHooks>,
   ) {
-    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine' })
+    for (const c of ENGINE_COMPONENTS) this.components.set(c.name, { ...c, owner: 'engine', version: 1 })
   }
 
-  define(name: string, owner: string, schema?: ZodType, persistent = true): Dispose {
+  define(name: string, owner: string, schema?: ZodType, opts: { persistent?: boolean; version?: number; migrations?: Migrations } = {}): Dispose {
+    const version = opts.version ?? 1
+    checkMigrations(`Component "${name}"`, version, opts.migrations)
     const existing = this.components.get(name)
     if (existing && existing.owner !== owner) {
       throw new Error(`Component "${name}" is already defined by "${existing.owner}"`)
     }
-    this.components.set(name, { name, owner, schema, persistent })
+    this.components.set(name, { name, owner, schema, persistent: opts.persistent ?? true, version, migrations: opts.migrations })
     return () => {
       if (this.components.get(name)?.owner === owner) this.components.delete(name)
     }

@@ -36,7 +36,9 @@ export interface SessionApi {
   save: {
     /**
      * `save()` returns plain data; `load(data)` gets it back before `start()` runs.
-     * Bump `version` when the data shape changes and upgrade old data in `migrate(data, fromVersion)`.
+     * Raise `version` when the data shape changes and add the step from the version before to `migrations`
+     * (`{ 1: (old) => new }`): old data goes through every step in turn. `schema` checks what is loaded. Data
+     * that fails to load is not lost: it stays in the save as it was, and the player is told.
      */
     register<T>(def: SaverDef<T>, name?: string): void
     /** True when this session was restored from a save (skip first-time setup in `start`). */

@@ -29,8 +29,16 @@ export interface CoreApi {
   }
 
   components: {
-    /** Declare a component: its schema validates spawns and drives saves/inspector. */
-    define(name: keyof Components & string, schema?: ZodType, opts?: { persistent?: boolean }): void
+    /**
+     * Declare a component: its schema validates spawns and drives saves/inspector. A component is saved with its
+     * entity unless `persistent: false`. When its saved shape changes, raise `version` and add the step from the
+     * version before to `migrations` (`{ 1: (old) => new }`): entities of older saves go through every step in turn.
+     */
+    define(
+      name: keyof Components & string,
+      schema?: ZodType,
+      opts?: { persistent?: boolean; version?: number; migrations?: Record<number, (data: unknown) => unknown> },
+    ): void
   }
 
   entities: {
@@ -73,7 +81,7 @@ export function createCoreApi(ctx: ApiContext): CoreApi {
       add: (s) => track(game.scheduler.add({ ...s, id: ns(s.id) }, owner)),
     },
     components: {
-      define: (name, schema, o) => void track(game.entities.define(name, owner, schema, o?.persistent ?? true)),
+      define: (name, schema, o) => void track(game.entities.define(name, owner, schema, o)),
     },
     entities: {
       world: game.entities.world,

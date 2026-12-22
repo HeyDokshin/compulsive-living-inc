@@ -106,7 +106,7 @@ export default definePlugin({
 
     api.save.register<Album>({
       version: 2,
-      migrate: (d) => albumSchema.parse(d),
+      migrations: { 1: (d) => albumSchema.parse(d) },
       save: () => album.value,
       load: (data) => {
         album.value = albumSchema.parse(data)
