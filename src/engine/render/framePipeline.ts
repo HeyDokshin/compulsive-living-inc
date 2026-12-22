@@ -73,7 +73,7 @@ export function applyPipeline(
       host.postfx = null
     }
     if (!host.hdr) {
-      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics)
+      host.hdr = new HdrFX(renderer, scene, camera, sun, water, host.uniforms.cloud, host.uniforms.waterOptics, host.uniforms.style)
       const w = container.clientWidth
       const h = container.clientHeight
       if (w > 0 && h > 0) host.hdr.setSize(w, h)

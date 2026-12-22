@@ -1,13 +1,19 @@
+import type { SceneUniforms } from './SceneUniforms'
 import {
+  Box3,
   DepthTexture,
+  Frustum,
   HalfFloatType,
   Matrix4,
   NearestFilter,
   Uniform,
   UnsignedIntType,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
+  type BufferGeometry,
   type Material,
+  type Mesh,
   type Object3D,
   type PerspectiveCamera,
   type Scene,
@@ -26,7 +32,42 @@ export const createWaterOpticsUniforms = () => ({
   uOpticsWorld: new Uniform(new Matrix4()),
 })
 
+/** The grid (blocks) water is split by to see whether any is in view: fine enough to tell a sea's near edge from its far one. */
+const PART = 8
+
+/**
+ * Boxes round a geometry's triangles, gathered by the grid cell each triangle's middle is in. Every triangle
+ * lies whole inside one of them, however coarse it is, so nothing drawn is outside them all. The first box is
+ * round them all: most water is far out of view, and one box says so.
+ */
+function boxesOf(geometry: BufferGeometry): Box3[] {
+  const position = geometry.getAttribute('position')
+  const index = geometry.index
+  const count = index ? index.count : position.count
+  const parts = new Map<string, Box3>()
+  const corners = [new Vector3(), new Vector3(), new Vector3()] as const
+  for (let i = 0; i < count; i += 3) {
+    for (let j = 0; j < 3; j++) corners[j]!.fromBufferAttribute(position, index ? index.getX(i + j) : i + j)
+    const [a, b, c] = corners
+    const key = `${Math.floor((a.x + b.x + c.x) / (3 * PART))}:${Math.floor((a.z + b.z + c.z) / (3 * PART))}`
+    let part = parts.get(key)
+    if (!part) parts.set(key, (part = new Box3()))
+    part.expandByPoint(a).expandByPoint(b).expandByPoint(c)
+  }
+  const whole = new Box3()
+  for (const part of parts.values()) whole.union(part)
+  return [whole, ...parts.values()]
+}
+
+/** A water geometry's boxes, where its mesh puts them: kept until that moves. */
+interface Placed {
+  local: Box3[]
+  world: Box3[]
+  matrix: Matrix4
+}
+
 /** Current-frame, linear HDR color and opaque depth. Never sample the target being drawn.
+ * Drawn only while some water is inside the camera's view: it is a second drawing of the island.
  * Include submerged marks (negative render order), but not the water surface, dry line,
  * splashes or UI-like transparent overlays, which are drawn by the regular scene pass.
  * Layer masks are used rather than hiding parents: children and lights retain their own state.
@@ -41,25 +82,77 @@ export class WaterOptics {
   private readonly excluded: Object3D[] = []
   private readonly masks: number[] = []
   private hasWater = false
+  private readonly frustum = new Frustum()
+  private readonly viewProjection = new Matrix4()
+  private readonly box = new Box3()
+  /** Made once a geometry (a remeshed chunk brings a new one). */
+  private readonly placed = new WeakMap<BufferGeometry, Placed>()
 
   constructor(
     private readonly uniforms: ReturnType<typeof createWaterOpticsUniforms>,
     private readonly scene: Scene,
     private readonly camera: PerspectiveCamera,
     private readonly surface: Material,
+    private readonly roll: Pick<SceneUniforms['style'], 'uCurve' | 'uCurveCenter' | 'uCurveDir'>,
   ) {}
 
   private readonly collect = (o: Object3D) => {
     const m = (o as Object3D & { material?: Material | Material[] }).material
     if (!m || !(o.layers.mask & this.camera.layers.mask)) return
     const water = Array.isArray(m) ? m.every((mat) => mat === this.surface) : m === this.surface
-    if (water) this.hasWater = true
+    if (water) this.hasWater ||= this.inPicture(o as Mesh)
     const overlay = o.renderOrder >= 0 && (Array.isArray(m) ? m.every((mat) => mat.transparent && !mat.depthWrite) : m.transparent && !m.depthWrite)
     if (water || overlay) {
       this.excluded.push(o)
       this.masks.push(o.layers.mask)
       o.layers.mask = 0
     }
+  }
+
+  /** Can any of this water show in the picture? */
+  private inPicture(mesh: Mesh): boolean {
+    const boxes = this.place(mesh)
+    if (!this.sees(boxes[0]!)) return false
+    for (let i = 1; i < boxes.length; i++) if (this.sees(boxes[i]!)) return true
+    return false
+  }
+
+  private place(mesh: Mesh): Box3[] {
+    mesh.updateWorldMatrix(true, false)
+    let placed = this.placed.get(mesh.geometry)
+    if (!placed) {
+      const local = boxesOf(mesh.geometry)
+      // a zero matrix is no mesh's: the first look places the boxes
+      placed = { local, world: local.map(() => new Box3()), matrix: new Matrix4().multiplyScalar(0) }
+      this.placed.set(mesh.geometry, placed)
+    }
+    if (!placed.matrix.equals(mesh.matrixWorld)) {
+      placed.matrix.copy(mesh.matrixWorld)
+      for (let i = 0; i < placed.local.length; i++) placed.world[i]!.copy(placed.local[i]!).applyMatrix4(mesh.matrixWorld)
+    }
+    return placed.world
+  }
+
+  /** Is the box in view once lowered as the rolling world lowers the vertices inside it (see `stylize`)? */
+  private sees(world: Box3): boolean {
+    const box = this.box.copy(world)
+    const curve = this.roll.uCurve.value
+    if (curve > 0) {
+      const at = this.roll.uCurveCenter.value
+      const dir = this.roll.uCurveDir.value
+      // how far along the roll the box reaches: from the least of its corners to the greatest
+      const x0 = (box.min.x - at.x) * dir.x
+      const x1 = (box.max.x - at.x) * dir.x
+      const z0 = (box.min.z - at.z) * dir.y
+      const z1 = (box.max.z - at.z) * dir.y
+      const from = Math.min(x0, x1) + Math.min(z0, z1)
+      const to = Math.max(x0, x1) + Math.max(z0, z1)
+      // water across the roll's crest is not lowered there at all
+      const least = from > 0 ? from : to < 0 ? to : 0
+      box.min.y -= curve * Math.max(from * from, to * to)
+      box.max.y -= curve * least * least
+    }
+    return this.frustum.intersectsBox(box)
   }
 
   reset(): void {
@@ -71,6 +164,9 @@ export class WaterOptics {
     this.reset()
     if (width < 1 || height < 1) return false
     this.hasWater = false
+    // the camera has moved since it was last drawn with
+    this.camera.updateMatrixWorld()
+    this.frustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse))
     const previous = renderer.getRenderTarget()
     const autoClear = renderer.autoClear
     const autoDepth = renderer.autoClearDepth
