@@ -104,6 +104,8 @@ export class GameCore {
     this.particleDefs = reg('particles', ParticleDefSchema as ZodType<ParticleDef>)
 
     this.engineConfig = this.config.define('engine', EngineConfigSchema, 'engine')
+    // (the clock moves the hour of the light: it is not what the file should keep)
+    this.config.transient('engine', ['light.time'])
     this.worldConfig = this.config.define('world', WorldConfigSchema, 'engine')
     this.entities = new Entities(this.prefabs, this.events, this.hooks)
     this.content = new ContentLoader(this.registries)

@@ -1,5 +1,5 @@
 import type { ZodType } from 'zod'
-import { assignDeep, isPlainObject, setPath, type PlainObject } from '../util/objects'
+import { assignDeep, dropPath, getPath, isPlainObject, sameDeep, setPath, type PlainObject } from '../util/objects'
 import type { Dispose } from '../util/disposables'
 import { createLogger } from '../util/log'
 
@@ -22,6 +22,7 @@ export class ConfigService {
   private entries = new Map<string, ConfigEntry>()
   private files = new Map<string, PlainObject>()
   private globalListeners = new Set<(id: string) => void>()
+  private transients = new Map<string, readonly string[]>()
 
   define<T extends PlainObject>(id: string, schema: ZodType<T>, owner: string): T {
     const existing = this.entries.get(id)
@@ -65,12 +66,15 @@ export class ConfigService {
   /** Set multiple dotted-path values in one clone, validation, and notification. */
   setMany(id: string, patches: Record<string, unknown>): void {
     const entry = this.require(id)
+    // (what is set to what it already is costs nothing: no copy, no check, nobody told)
+    let same = true
+    for (const path in patches) if (!sameDeep(getPath(entry.values, path), patches[path])) same = false
+    if (same) return
     const next = structuredClone(entry.values)
     for (const [path, value] of Object.entries(patches)) setPath(next, path, value)
     const r = entry.schema.safeParse(next)
     if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '))
-    assignDeep(entry.values, r.data as PlainObject)
-    this.notify(id)
+    this.put(entry, r.data as PlainObject)
   }
 
   resetToDefaults(id: string): void {
@@ -79,6 +83,14 @@ export class ConfigService {
 
   resetToFile(id: string): void {
     this.reparse(this.require(id), this.files.get(id) ?? {})
+  }
+
+  /**
+   * Values that the game itself keeps moving (the hour of the light, while the clock drives it): they are live
+   * in the config, but are not what a file should hold, so saving to the file leaves them as the file had them.
+   */
+  transient(id: string, paths: readonly string[]): void {
+    this.transients.set(id, paths)
   }
 
   /** Call after mutating values directly (e.g. a debug panel binding). */
@@ -116,25 +128,53 @@ export class ConfigService {
 
   /** Dev only: persist current values to config/<id>.json5 through the Vite dev server. */
   async saveToFile(id: string): Promise<void> {
-    const entry = this.require(id)
-    const res = await fetch(`/__dev/config/${encodeURIComponent(id)}`, {
-      method: 'POST',
-      body: JSON.stringify(entry.values),
-    })
+    const data = this.forFile(id)
+    const res = await fetch(`/__dev/config/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify(data) })
     if (!res.ok) throw new Error(`Saving config "${id}" failed: ${await res.text()}`)
-    this.files.set(id, structuredClone(entry.values))
+    this.files.set(id, data)
   }
 
-  private reparse(entry: ConfigEntry, data: PlainObject): void {
-    const r = entry.schema.safeParse(data)
-    let parsed: unknown
-    if (r.success) parsed = r.data
-    else {
-      log.error(`config/${entry.id}.json5 is invalid, using defaults:`, r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '))
-      parsed = entry.schema.parse({})
+  /** What a file is to hold: the values as they are, but for those the game keeps moving, which stay as the file had them. */
+  forFile(id: string): PlainObject {
+    const data = structuredClone(this.require(id).values)
+    const file = this.files.get(id)
+    for (const path of this.transients.get(id) ?? []) {
+      const kept = getPath(file, path)
+      if (kept === undefined) dropPath(data, path.split('.'))
+      else setPath(data, path, kept)
     }
+    return data
+  }
+
+  /**
+   * Read data in place of the values. A value the schema refuses falls back to its default by itself, and is
+   * named in the log; the rest of the file stands.
+   */
+  private reparse(entry: ConfigEntry, data: PlainObject): void {
+    let r = entry.schema.safeParse(data)
+    if (!r.success) {
+      const left = structuredClone(data)
+      const refused: string[] = []
+      // (taking a refused value away may show another behind it: a few rounds, then the defaults)
+      for (let round = 0; !r.success && round < 4; round++) {
+        for (const issue of r.error.issues) {
+          refused.push(`${issue.path.join('.')}: ${issue.message}`)
+          if (issue.path.length) dropPath(left, issue.path)
+          else round = 4
+        }
+        r = entry.schema.safeParse(left)
+      }
+      log.error(`config/${entry.id}.json5: ${r.success ? 'these values are refused, their defaults stand in' : 'invalid, using defaults'}:`, refused.join('; '))
+    }
+    const parsed = r.success ? r.data : entry.schema.parse({})
     if (!isPlainObject(parsed)) throw new Error(`Config "${entry.id}" schema must describe an object`)
-    assignDeep(entry.values, parsed)
+    this.put(entry, parsed)
+  }
+
+  /** Put checked values in place of the live ones; whoever listens is told only if anything is different. */
+  private put(entry: ConfigEntry, values: PlainObject): void {
+    if (sameDeep(entry.values, values)) return
+    assignDeep(entry.values, values)
     this.notify(entry.id)
   }
 

@@ -49,7 +49,7 @@ export default definePlugin({
 | `api.systems.add({ id, phase, after, before, run })` | фазы: `input → preUpdate → update → postUpdate` (тик 20 Гц), затем каждый кадр `frame` (что происходит) и `render` (как выглядит). Порядок внутри фазы — по именам: `after: ['characters:biped']`, `before: ['scenes:gesture']`; без них — как добавлены |
 | `api.events.on/emit` | «что-то случилось» |
 | `api.hooks.tap(name, fn, { priority })` | «что-то вот-вот случится» — изменить значение или отменить |
-| `api.config.define(schema)` | живые настройки, файл `config/<id>.json5`, панель F2 |
+| `api.config.define(schema)` | живые настройки, файл `config/<id>.json5`, панель F2. `api.config.onChange` зовут, только когда значения действительно изменились; неверное значение в файле заменяется умолчанием (и названо в логе), остальной файл действует |
 | `api.input.action('jump', ['Space', 'Pad0'], 'Прыжок')` | действие ввода; `isDown`, `wasPressed`, `on`; с подписью — игрок может переназначить в настройках |
 | `api.input.keyLabel('jump_mod:jump')` | что написать на клавише (следует за привязками и устройством) |
 | `api.input.device` | чем играют сейчас: `'keyboard'`, `'gamepad'` или `'touch'` (сигнал) |
