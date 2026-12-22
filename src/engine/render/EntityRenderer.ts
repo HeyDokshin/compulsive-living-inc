@@ -101,6 +101,7 @@ export class EntityRenderer {
     }
   }
 
+  readonly posed = new Set<(dt: number) => void>()
   private frame = 0
   /** Entities whose view appeared once (a rebuilt view of the same entity doesn't pop in again). */
   private seen = new WeakSet<Entity>()
@@ -245,6 +246,7 @@ export class EntityRenderer {
     if (this.born.length && this.born.length <= 6) for (const v of this.born) this.arriving.set(v, 0)
     this.born.length = 0
     this.animate(ctx.dt)
+    for (const fn of this.posed) fn(ctx.dt)
   }
 
   /** Grow-in and shrink-out of views (eased; no allocations per frame beyond the lists). */

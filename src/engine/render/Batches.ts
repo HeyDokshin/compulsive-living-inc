@@ -213,6 +213,8 @@ export class ModelBatches {
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
       mesh.receiveShadow = true
       mesh.castShadow = near
+      // the shadow of a thinned crown stays thinned through the fade
+      mesh.customDepthMaterial = source.mesh.customDepthMaterial
       if (near) castByCopy(mesh)
     })
     this.transitions.set(source, batch)

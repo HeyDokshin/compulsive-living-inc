@@ -250,9 +250,8 @@ export default definePlugin({
 
     const fx = new Precipitation(api, cfg)
     const night = new NightMist(api, cfg)
-    api.events.on('world:generated', () => night.build())
-    api.events.on('time:day', () => night.build())
-    if (api.world.sizeX) night.build()
+    api.events.on('world:generated', () => night.stale())
+    api.events.on('time:day', () => night.stale())
     const cover = { wet: 0, wetOpen: 0, wetShade: 0, frost: 0, rain: 0, overcast: 0, mist: 0, pools: 0 }
     let flashIn = cfg.flashFrom
     /** The daylight last told to the renderer (-1: the island's own). */
@@ -304,11 +303,13 @@ export default definePlugin({
     api.config.onChange(() => {
       checkIn = 0
       fx.showShelter()
+      night.stale()
     })
     api.events.on('session:started', () => {
       fresh = true
       current = undefined
       checkIn = 0
+      night.stale()
       learn()
     })
 

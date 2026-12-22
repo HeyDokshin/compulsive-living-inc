@@ -1,6 +1,6 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
 import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, type AnimationAction, type Object3D } from 'three'
-import { approach, follow, gaitMix, smooth, turned, within, type GaitMix } from './motion'
+import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
 import { type Overlay } from './moves'
 import { cadence } from './rootMotion'
 import { FootPlacement, type FootGround } from './footPlacement'
@@ -97,6 +97,7 @@ export class Anim implements SkinnedAnim {
   private pitching = 0
   private looking = 0
   private lookAt = 0
+  private gazeTarget: Parameters<SkinnedAnim['gaze']>[0] = null
   private lookIn = Math.random() * GLANCE_EVERY[1]
   private swaying = Math.random()
   /** Everyone stands in a moment and at a pace of their own. */
@@ -196,6 +197,10 @@ export class Anim implements SkinnedAnim {
     this.named = null
     this.wantedGround = ground
     this.wantedSpeed = speed
+  }
+
+  gaze(target: Parameters<SkinnedAnim['gaze']>[0]): void {
+    this.gazeTarget = target
   }
 
   grab(on: boolean, back = false): void {
@@ -310,7 +315,10 @@ export class Anim implements SkinnedAnim {
       this.lookAt = Math.random() < 0.5 ? 0 : Math.random() * 2 - 1
     }
     const still = this.mix.idle * free
-    this.looking += (this.lookAt * still - this.looking) * follow(GLANCE_TIME, dt)
+    const focus = this.gazeTarget
+    const origin = this.body?.parent?.position
+    const glance = focus && origin ? glanceToward(this.lookAt, yaw, focus.x - origin.x, focus.y - origin.y, focus.z - origin.z) : this.lookAt
+    this.looking += (glance * still - this.looking) * follow(GLANCE_TIME, dt)
     layOver(this.glance, (this.looking * b.glance) / 10)
     this.swaying = (this.swaying + dt / SWAY_EVERY) % 1
     layOver(this.sway, (Math.sin(this.swaying * Math.PI * 2) * b.sway * still) / 10)

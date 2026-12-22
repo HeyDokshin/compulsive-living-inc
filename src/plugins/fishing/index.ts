@@ -413,9 +413,13 @@ export default definePlugin({
       (m) => api.render.stylize(m),
     )
     api.onDispose(spray.dispose)
-    const updateLine = () => {
+    let lineDirty = false
+    const drawLine = () => {
       writeFishingLine(linePos, LINE_SEGMENTS, tip, lineEnd, rodAnim.lineTension, time, cfg.rod)
       drawnLine.update(linePos)
+    }
+    const updateLine = () => {
+      lineDirty = true
     }
     const mouth = new T.Vector3()
     const forward = new T.Vector3()
@@ -656,6 +660,16 @@ export default definePlugin({
     // --- per frame -----------------------------------------------------------------------------
     let spawnIn = 0
     /** Where the line leaves the rod: its tip as it is drawn, or (no rod drawn in the hand) a spot before the angler. */
+    // Skeletal poses and interpolation are applied after the fishing system. Redraw the line
+    // from the final rod tip without advancing the cast, reel or bites a second time.
+    api.render.views.afterPose(() => {
+      if (!lineDirty) return
+      lineDirty = false
+      const actor = cast?.actor ?? reeled?.actor
+      if (!actor) return
+      held().tip(actor, tip)
+      drawLine()
+    })
     const rodTip = (actor: Entity) => {
       if (held().tip(actor, tip)) return
       const t = actor.transform!
