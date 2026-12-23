@@ -171,9 +171,12 @@ export function nearest(x: number, z: number, p: RoomPlan, free: (x: number, z: 
   return best
 }
 
-/** As `nearest`, but never one of the places that must stay clear themselves (the way to the stairs, the step at a door). */
+/**
+ * As `nearest`, but only on the floor of the room (a doorway is an open cell of the wall: no place for a chair), and
+ * never one of the places that must stay clear themselves (the way to the stairs, the step at a door).
+ */
 export function nearestClear(x: number, z: number, p: RoomPlan, clear: ReadonlyArray<Cell>, free: (x: number, z: number) => boolean): Cell | null {
-  return nearest(x, z, p, (cx, cz) => free(cx, cz) && !clear.some((c) => c.x === cx && c.z === cz))
+  return nearest(x, z, p, (cx, cz) => p.kindAt(cx, cz) === 'floor' && free(cx, cz) && !clear.some((c) => c.x === cx && c.z === cz))
 }
 
 /** May the next house be ordered: is there one, is the loan paid, are no works under way (`readyDay` ≥ 0)? */

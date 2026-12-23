@@ -175,6 +175,15 @@ describe('stairs between the floors', () => {
     expect(nearestClear(p.x0 + 1, p.z0 + 4, p, clear, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 3 })
     expect(nearestClear(p.x0 + 1, p.z0 + 4, p, [], free)).toEqual(clear[0])
   })
+
+  it('nor into a doorway: an open cell of the wall is no place for a chair', () => {
+    const p = levels[0]!.room
+    // a thing on the step at a door in the back wall; everything is free, the doorway too
+    const step = { x: p.x0 + p.w - 2, z: p.z0 + 1 }
+    const to = nearestClear(step.x, step.z, p, [step], () => true)!
+    expect(p.kindAt(to.x, to.z)).toBe('floor')
+    expect(to).not.toEqual({ x: step.x, z: p.z0 })
+  })
 })
 
 describe('ordering the next house', () => {
