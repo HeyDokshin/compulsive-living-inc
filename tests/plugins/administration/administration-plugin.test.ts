@@ -8,6 +8,7 @@ import { t, type Entity, type InteractionContext, type PluginApi } from '../../.
 import { mount, walk } from '../../helpers/component'
 import { nothing } from '../../helpers/fakeApi'
 import { island } from '../../helpers/storyIsland'
+import catalogData from '../../../content/administration/administration.catalogs.json5?raw'
 import levelData from '../../../content/administration/administration.levels.json5?raw'
 
 const MARKER = 'administration:plot_marker'
@@ -27,7 +28,15 @@ function office() {
       return took
     },
   }
+  const letters: Array<{ from: string; text: string; gift?: { item: string; count: number } }> = []
+  i.services['mail:box'] = { send: (l: (typeof letters)[number]) => void letters.push(l) }
+  for (let n = 0; n < 40; n++)
+    i.registry('items').register({ id: `decor:thing_${n}`, name: `Вещь ${n}`, price: 100 + n, tags: ['decor:pieces'] } as never, 'test')
+  for (let n = 0; n < 10; n++)
+    i.registry('items').register({ id: `decor:rare_${n}`, name: `Редкость ${n}`, price: 900, tags: ['decor:pieces', 'decor:rare'] } as never, 'test')
+  i.registry('items').register({ id: 'house:wall_a', name: 'Обои', price: 50, tags: ['house:finishes', 'house:wallpapers'] } as never, 'test')
   i.load(administration)
+  for (const c of (JSON5.parse(catalogData) as { entries: Array<{ id: string }> }).entries) i.registry('administration:catalogs').register(c as never, 'test')
   for (const l of (JSON5.parse(levelData) as { entries: Array<{ id: string }> }).entries) i.registry('administration:levels').register(l as never, 'test')
   i.start()
   const desk = () => i.services['administration:desk'] as Desk
@@ -36,7 +45,7 @@ function office() {
   const use = (x: number, z: number) =>
     i.act('administration:move_home', { actor: i.player, x, z, y: 4, entities: [], held: MARKER } as Partial<InteractionContext>)
   const levels = () => desk().levels()
-  return { i, desk, buildings, home, use, pockets, bells, levels, residents: () => i.bond().ids() }
+  return { i, desk, buildings, home, use, pockets, bells, levels, letters, residents: () => i.bond().ids() }
 }
 
 describe('the office building', () => {
@@ -80,8 +89,8 @@ describe('the office’s own levels', () => {
 
   it('a level not in the game yet takes nothing', () => {
     const { i, desk, bells } = office()
-    i.commands.office!(['level', '2'])
-    expect(desk().next()).toMatchObject({ level: 3, soon: true })
+    i.commands.office!(['level', '4'])
+    expect(desk().next()).toMatchObject({ level: 5, soon: true })
     bells.value = 99999
     expect(desk().bring({ bells: 1000 })).toBe(0)
     expect(bells.value).toBe(99999)
@@ -169,5 +178,123 @@ describe('the window', () => {
     expect(texts()).toContain(t('ad.buildings.locked'))
     o.i.commands.office!(['level', '2'])
     expect(texts()).not.toContain(t('ad.buildings.locked'))
+  })
+})
+
+describe('the catalogue', () => {
+  const page = (o: ReturnType<typeof office>, id: string) =>
+    o
+      .desk()
+      .catalog()
+      .find((c) => c.def.id === id)
+
+  it('is closed below the third level; opens with twelve things and four special ones, then twice as many and the wallpaper', () => {
+    const o = office()
+    expect(o.desk().catalog()).toEqual([])
+    o.i.commands.office!(['level', '3'])
+    expect(page(o, 'administration:furniture')!.goods).toHaveLength(12)
+    expect(page(o, 'administration:special')!.goods).toHaveLength(4)
+    expect(page(o, 'administration:wallpapers')).toBeUndefined()
+    const before = page(o, 'administration:furniture')!.goods.map((g) => g.id)
+    o.i.commands.office!(['level', '4'])
+    expect(page(o, 'administration:furniture')!.goods).toHaveLength(24)
+    expect(
+      page(o, 'administration:furniture')!
+        .goods.map((g) => g.id)
+        .slice(0, 12),
+    ).toEqual(before)
+    expect(page(o, 'administration:special')!.goods).toHaveLength(8)
+    expect(page(o, 'administration:wallpapers')!.goods.map((g) => g.id)).toEqual(['house:wall_a'])
+    // (furniture has no rare things among it)
+    expect(page(o, 'administration:furniture')!.goods.every((g) => !g.id.startsWith('decor:rare'))).toBe(true)
+  })
+
+  it('an order is paid for at once and comes by letter the next morning, once', () => {
+    const o = office()
+    o.i.commands.office!(['level', '3'])
+    o.letters.length = 0
+    o.i.day(5)
+    const good = page(o, 'administration:furniture')!.goods[0]!
+    o.bells.value = good.price + 10
+    expect(o.desk().order(good.id)).toBe('ok')
+    expect(o.bells.value).toBe(10)
+    expect(o.desk().order(good.id)).toBe('poor')
+    expect(o.desk().state.value.orders).toHaveLength(1)
+    expect(o.letters).toHaveLength(0)
+    o.i.day(6)
+    expect(o.letters.map((l) => l.gift)).toEqual([{ item: good.id, count: 1 }])
+    expect(o.desk().state.value.orders).toEqual([])
+    o.i.reload()
+    o.i.day(7)
+    expect(o.letters).toHaveLength(1)
+  })
+
+  it('takes no order for what is not in it', () => {
+    const o = office()
+    o.i.commands.office!(['level', '3'])
+    o.bells.value = 99999
+    expect(o.desk().order('house:wall_a')).toBe('closed')
+    expect(o.desk().order('decor:nothing')).toBe('closed')
+    expect(o.bells.value).toBe(99999)
+  })
+})
+
+describe('the big shovel', () => {
+  it('comes by letter with the third level, once; the shop holds it back until then', () => {
+    const o = office()
+    const withheld = () => o.i.hooks.run('shop:withheld', false, { item: 'landscaping:big_shovel' })
+    expect(withheld()).toBe(true)
+    expect(o.i.hooks.run('shop:withheld', false, { item: 'core:shovel' })).toBe(false)
+    const want = o.desk().next()!
+    o.bells.value = want.bells
+    o.desk().bring({ bells: want.bells })
+    for (const it of want.items) {
+      o.pockets.set(it.item, it.count)
+      o.desk().bring({ item: it.item, count: it.count })
+    }
+    expect(o.desk().state.value.level).toBe(2)
+    expect(o.letters).toHaveLength(0)
+    const next = o.desk().next()!
+    o.bells.value = next.bells
+    o.desk().bring({ bells: next.bells })
+    for (const it of next.items) {
+      o.pockets.set(it.item, it.count)
+      o.desk().bring({ item: it.item, count: it.count })
+    }
+    expect(o.desk().state.value).toMatchObject({ level: 3, shovel: true })
+    expect(o.letters.map((l) => l.gift)).toEqual([{ item: 'landscaping:big_shovel', count: 1 }])
+    expect(withheld()).toBe(false)
+    o.i.reload()
+    expect(o.letters).toHaveLength(1)
+  })
+
+  it('is not sent again to one who has it already', () => {
+    const o = office()
+    o.pockets.set('landscaping:big_shovel', 1)
+    o.i.commands.office!(['level', '3'])
+    expect(o.letters).toHaveLength(0)
+    expect(o.desk().state.value.shovel).toBe(true)
+  })
+})
+
+describe('the catalogue in the window', () => {
+  it('is locked until the third level, then orders with a button', () => {
+    const o = office()
+    const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
+    const win = mount(OfficeWindow, { api, desk: o.desk() })
+    const nodes = () => [...walk(win.render())]
+    const press = (text: string, n = 0) => (nodes().filter((v) => [v.props.children].flat().includes(t(text)))[n]!.props.onClick as () => void)()
+    press('ad.tab.catalog')
+    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.catalog.locked'))
+    o.i.commands.office!(['level', '3'])
+    o.bells.value = 99999
+    expect(
+      nodes()
+        .filter((v) => v.props['data-catalog'])
+        .map((v) => v.props['data-catalog']),
+    ).toEqual(['administration:furniture', 'administration:special'])
+    press('ad.catalog.order')
+    expect(o.desk().state.value.orders).toHaveLength(1)
+    expect(o.bells.value).toBeLessThan(99999)
   })
 })

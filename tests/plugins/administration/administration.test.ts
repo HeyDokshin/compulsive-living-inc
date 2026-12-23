@@ -52,11 +52,29 @@ describe('the office’s levels', () => {
 
 describe('the office as saved', () => {
   it('opens from nothing and from broken data as a first-level office', () => {
-    expect(loadOffice(undefined)).toEqual({ level: 1, fund: noFund(), marker: null })
-    expect(loadOffice({ level: 'x', fund: { bells: -5, items: { a: 'b' } }, marker: 7 })).toEqual({ level: 1, fund: noFund(), marker: null })
+    expect(loadOffice(undefined)).toEqual({ level: 1, fund: noFund(), marker: null, orders: [], shovel: false })
+    expect(loadOffice({ level: 'x', fund: { bells: -5, items: { a: 'b' } }, marker: 7, orders: 'no' })).toEqual({
+      level: 1,
+      fund: noFund(),
+      marker: null,
+      orders: [],
+      shovel: false,
+    })
   })
   it('keeps what it has', () => {
-    const saved = { level: 2, fund: { bells: 300, items: { 'core:wood': 2 } }, marker: 'villagers:rue' }
+    const saved = {
+      level: 3,
+      fund: { bells: 300, items: { 'core:wood': 2 } },
+      marker: 'villagers:rue',
+      orders: [{ item: 'decor:bench_white', day: 4 }],
+      shovel: true,
+    }
     expect(loadOffice(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
+  })
+  it('drops orders that are not orders, keeping the rest', () => {
+    const got = loadOffice({ level: 3, fund: noFund(), marker: null, orders: [{ item: 'a', day: 2 }, { item: 5, day: 2 }, null, { item: 'b' }], shovel: 1 })
+    expect(got.orders).toEqual([{ item: 'a', day: 2 }])
+    expect(got.shovel).toBe(false)
+    expect(got.level).toBe(3)
   })
 })

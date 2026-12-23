@@ -8,6 +8,7 @@
  * `villagers:office` and `villagers:tourists`, of buildings through their own services.
  */
 import { definePlugin, signal, t, z, type Signal } from '@sdk'
+import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
 import { funded, give, loadOffice, nextLevel, noFund, type LevelDef, type OfficeState } from './logic'
 import './strings'
 import { OfficeWindow } from './ui'
@@ -23,6 +24,10 @@ export interface Desk {
   /** A plot marker for this resident's home (replacing the one given before). */
   marker(id: string): boolean
   moveCost: number
+  /** The catalogue's open pages, with what each holds and for how much. */
+  catalog(): Array<{ def: CatalogDef; goods: Array<{ id: string; price: number }> }>
+  /** Order a thing of the catalogue: paid for now, it comes the next morning. */
+  order(item: string): 'ok' | 'poor' | 'closed'
 }
 
 declare module '@sdk' {
@@ -31,6 +36,7 @@ declare module '@sdk' {
   }
   interface Registries {
     'administration:levels': LevelDef
+    'administration:catalogs': CatalogDef
   }
   interface Services {
     'administration:desk': Desk
@@ -50,6 +56,19 @@ const Config = z.object({
   /** Whistles for moving a home. */
   moveCost: z.number().int().min(0).max(100000).default(3000).meta({ label: 'move a home (whistles)', step: 100 }),
   marker: z.string().default('administration:plot_marker'),
+  /** What the third level sends by letter, and the shop holds back until then. */
+  shovel: z.string().default('landscaping:big_shovel'),
+  shovelLevel: z.number().int().min(1).max(5).default(3).meta({ step: 1 }),
+})
+
+const CatalogSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  tag: z.string(),
+  exclude: z.array(z.string()).default([]),
+  counts: z.array(z.number().int().min(-1)).length(5),
+  markup: z.number().min(0.1).max(10).default(1),
+  order: z.number().default(0),
 })
 
 const LevelSchema = z.object({
@@ -65,14 +84,21 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Администрация острова: жители, перестановка домов, улучшение зданий и её собственные уровни',
   dependsOn: ['items', 'villagers'],
-  optionalDependsOn: ['economy', 'house', 'shop', 'minimap', 'rating'],
+  optionalDependsOn: ['economy', 'house', 'shop', 'minimap', 'rating', 'mail'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     const levels = api.createRegistry<LevelDef>('administration:levels', LevelSchema)
     api.components.define('office', z.object({}))
     const state = signal<OfficeState>(loadOffice(undefined))
-    api.save.register<OfficeState>({ version: 1, save: () => state.value, load: (d) => (state.value = loadOffice(d)) })
+    const catalogs = api.createRegistry<CatalogDef>('administration:catalogs', CatalogSchema)
+    api.save.register<OfficeState>({
+      version: 2,
+      save: () => state.value,
+      load: (d) => (state.value = loadOffice(d)),
+      // 1 → 2: the catalogue's orders and the big shovel of the third level
+      migrations: { 1: (d) => ({ ...(d as object), orders: [], shovel: false }) },
+    })
 
     const inventory = () => api.services.get('items:inventory')
     const wallet = () => api.services.find('economy:wallet') ?? null
@@ -99,6 +125,7 @@ export default definePlugin({
     api.events.on('session:started', () => {
       if (!api.save.hasData) state.value = loadOffice(undefined)
       if (!offices.first && !place()) api.log.warn('no place for the island office')
+      grown()
     })
     api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: t('ad.title'), order: 13, of: 'office' })
     api.registry('interactions').register({
@@ -131,9 +158,58 @@ export default definePlugin({
       if (up) {
         api.ui.notify(t('ad.growth.up', { level: def.level }), { icon: '🏛' })
         api.events.emit('administration:level', { level: def.level })
+        grown()
       }
       return took
     }
+
+    // --- the big shovel: sent once when the office is big enough; the shop holds it back until then ----
+    const post = (text: string, item: string) => {
+      const mail = api.services.find('mail:box')
+      if (mail) mail.send({ from: t('ad.title'), text, gift: { item, count: 1 } })
+      else if (player()) inventory().give(player()!, item, 1)
+    }
+    const grown = () => {
+      const actor = player()
+      if (state.value.shovel || state.value.level < cfg.shovelLevel || !actor) return
+      if (inventory().count(actor, cfg.shovel) === 0) post(t('ad.shovel.letter'), cfg.shovel)
+      state.value = { ...state.value, shovel: true }
+    }
+    api.hooks.tap('shop:withheld', (is, { item }) => is || (item === cfg.shovel && state.value.level < cfg.shovelLevel))
+
+    // --- the catalogue ----------------------------------------------------------------------------------
+    const items = api.registry('items')
+    const catalog: Desk['catalog'] = () =>
+      catalogs
+        .all()
+        .sort((a, b) => a.order - b.order)
+        .flatMap((def) => {
+          const count = pageCount(def, state.value.level)
+          if (count === null) return []
+          const pool = items
+            .tagged(def.tag)
+            .map((i) => i.id)
+            .filter((id) => !def.exclude.some((x) => items.isTagged(id, x)))
+          const goods = pageOf(pool, count, api.world.seed, def.id).map((id) => ({ id, price: priceOf(items.get(id)?.price ?? 0, def.markup) }))
+          return goods.length ? [{ def, goods }] : []
+        })
+    const order: Desk['order'] = (item) => {
+      const good = catalog()
+        .flatMap((c) => c.goods)
+        .find((g) => g.id === item)
+      if (!good) return 'closed'
+      if (!wallet()?.spend(good.price)) return 'poor'
+      state.value = { ...state.value, orders: [...state.value.orders, { item, day: api.time.dayIndex }] }
+      api.audio.play('economy:coins')
+      return 'ok'
+    }
+    // (what came leaves the list in the same step: a load or a date set back brings nothing twice)
+    api.events.on('time:day', ({ dayIndex }) => {
+      const { come, wait } = arrivals(state.value.orders, dayIndex)
+      if (!come.length) return
+      state.value = { ...state.value, orders: wait }
+      for (const o of come) post(t('ad.catalog.letter', { name: t(items.get(o.item)?.name ?? o.item) }), o.item)
+    })
 
     // --- moving a home --------------------------------------------------------------------------------
     const marker: Desk['marker'] = (id) => {
@@ -176,7 +252,7 @@ export default definePlugin({
       },
     })
 
-    const desk: Desk = { state, levels: () => levels.all(), next, bring, marker, moveCost: cfg.moveCost }
+    const desk: Desk = { state, levels: () => levels.all(), next, bring, marker, moveCost: cfg.moveCost, catalog, order }
     api.services.provide('administration:desk', desk)
     api.ui.window({
       id: 'administration:office',
@@ -191,12 +267,15 @@ export default definePlugin({
       description: 'Администрация: office (уровень и взносы) · office level N · office open',
       usage: '[level N | open]',
       run: ([what, n]) => {
-        if (what === 'level') state.value = { ...state.value, level: Math.max(1, Math.min(5, Number(n) || 1)), fund: noFund() }
+        if (what === 'level') {
+          state.value = { ...state.value, level: Math.max(1, Math.min(5, Number(n) || 1)), fund: noFund() }
+          grown()
+        }
         if (what === 'open') api.ui.open('administration:office')
         const s = state.value
         return `уровень ${s.level} · внесено ${s.fund.bells} 🪙 ${Object.entries(s.fund.items)
           .map(([id, c]) => `${id}×${c}`)
-          .join(' ')} · колышек: ${s.marker ?? '—'}`
+          .join(' ')} · колышек: ${s.marker ?? '—'} · заказов: ${s.orders.length}`
       },
     })
   },

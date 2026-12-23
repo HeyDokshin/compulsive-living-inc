@@ -3,7 +3,7 @@ import { t, ui, useState, type PluginApi } from '@sdk'
 import type { Desk } from './index'
 import { left } from './logic'
 
-type Tab = 'people' | 'buildings' | 'growth'
+type Tab = 'people' | 'buildings' | 'catalog' | 'growth'
 
 const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
 const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
@@ -132,6 +132,34 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
           <div style={soft}>{t('ad.homes.soon')}</div>
         </div>
       )
+  } else if (tab === 'catalog') {
+    const pages = desk.catalog()
+    const coming = s.orders.map((o) => t(items.get(o.item)?.name ?? o.item))
+    body = !pages.length ? (
+      <div style={{ fontSize: '13px' }}>{t('ad.catalog.locked')}</div>
+    ) : (
+      <div style={column}>
+        {coming.length > 0 && <div style={soft}>{t('ad.catalog.coming', { names: coming.join(', ') })}</div>}
+        {pages.map(({ def, goods }) => (
+          <div key={def.id} style={column} data-catalog={def.id}>
+            <div style={{ fontWeight: 800 }}>{t(def.title)}</div>
+            {goods.map((g) => {
+              const name = t(items.get(g.id)?.name ?? g.id)
+              return (
+                <div key={g.id} style={row}>
+                  <div style={{ flex: 1, fontSize: '13px' }}>{name}</div>
+                  <span style={soft}>{t('ad.bells', { n: fmt(g.price) })}</span>
+                  <ui.Button secondary disabled={!wallet || wallet.bells.value < g.price} onClick={() => again(t(`ad.catalog.${desk.order(g.id)}`, { name }))}>
+                    {t('ad.catalog.order')}
+                  </ui.Button>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+        {s.level >= 4 && <div style={soft}>{t('ad.catalog.tickets')}</div>}
+      </div>
+    )
   } else {
     const def = desk.next()
     const want = def && left(def, s.fund)
@@ -181,6 +209,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
   const tabs: Array<[Tab, string]> = [
     ['people', t('ad.tab.people')],
     ['buildings', t('ad.tab.buildings')],
+    ['catalog', t('ad.tab.catalog')],
     ['growth', t('ad.tab.growth')],
   ]
   return (

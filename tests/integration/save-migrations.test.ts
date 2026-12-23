@@ -4,6 +4,7 @@
  * data, and what it saves afterwards is checked.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import administration from '../../src/plugins/administration'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
 import crafting from '../../src/plugins/crafting'
@@ -57,6 +58,12 @@ describe('saves of older versions', () => {
     expect(after.tourists).toEqual({ queue: [], here: null, next: -1 }) // from before tourists: none yet
     expect(after.news).toEqual([])
     expect(after.past).toEqual({})
+  })
+
+  it('administration: the level and what was brought stay; no orders yet, and the big shovel not yet sent', () => {
+    const { fromV1 } = saverOf(administration)
+    const after = fromV1({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue' })
+    expect(after).toEqual({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue', orders: [], shovel: false })
   })
 
   it('items: pockets from before the quick bar keep every thing; the owner’s get a bar with the tools on it', () => {

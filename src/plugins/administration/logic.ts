@@ -4,6 +4,7 @@
  * than is wanted.
  */
 import type { RegistryEntry } from '@sdk'
+import type { Order } from './catalog'
 
 export interface LevelDef extends RegistryEntry {
   /** 2…5 (the office starts at 1). */
@@ -25,6 +26,10 @@ export interface OfficeState {
   fund: Fund
   /** Whose home the plot marker in the player's pockets moves. */
   marker: string | null
+  /** What was ordered from the catalogue and has not come yet. */
+  orders: Order[]
+  /** The big shovel of the third level was sent (or its owner had one). */
+  shovel: boolean
 }
 
 export const noFund = (): Fund => ({ bells: 0, items: {} })
@@ -65,9 +70,15 @@ export function loadOffice(d: unknown): OfficeState {
   const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
   const items = Object.entries((f.items ?? {}) as Record<string, unknown>)
   const sound = whole(s.level) && s.level >= 1 && whole(f.bells) && items.every(([, n]) => whole(n))
+  const orders = Array.isArray(s.orders) ? (s.orders as unknown[]) : []
   return {
     level: sound ? (s.level as number) : 1,
     fund: sound ? { bells: f.bells as number, items: Object.fromEntries(items) as Record<string, number> } : noFund(),
     marker: sound && typeof s.marker === 'string' ? s.marker : null,
+    orders: orders.flatMap((o) => {
+      const { item, day } = (o ?? {}) as Partial<Record<keyof Order, unknown>>
+      return typeof item === 'string' && whole(day) ? [{ item, day }] : []
+    }),
+    shovel: s.shovel === true,
   }
 }
