@@ -76,8 +76,13 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => {
     const a = game.interiors.area('house:home')
     const p = [...game.entities.world.with('player', 'transform')][0]!.transform
-    // the starting room is 8 × 8, centered in its 16 × 16 area: the window is the 3rd cell of the back wall
-    Object.assign(p, { x: a.x + 4 + 2 + 0.5, z: a.z + 4 + 1 + 0.5, rotY: Math.PI })
+    // the room is centered in its 16 × 16 area. A new island's tent is 6 × 6 with one window in the middle of the
+    // back wall; from 8 cells wide there are two, the left one the 3rd cell of the wall (house/room.ts, windowsOf)
+    const works = (game as unknown as { services: { get(id: string): { rooms(): Array<{ w: number; d: number }> } } }).services.get('house:works')
+    const hall = works.rooms()[0]!
+    const x0 = (16 - hall.w) / 2
+    const z0 = (16 - hall.d) / 2
+    Object.assign(p, { x: a.x + x0 + (hall.w >= 8 ? 2 : Math.floor(hall.w / 2)) + 0.5, z: a.z + z0 + 1 + 0.5, rotY: Math.PI })
   })
   // no hint on screen says what E does: the curtains' own label tells whether they are drawn
   const curtains = () =>
