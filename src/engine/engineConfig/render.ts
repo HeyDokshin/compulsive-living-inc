@@ -41,6 +41,8 @@ export const renderConfig = z
         sceneReflections: z.boolean().default(false),
         sceneRefraction: z.boolean().default(false),
         localWaves: z.boolean().default(false),
+        /** How the step of the local waves is computed. `webgpu` is an experiment: a compute pass where the browser has WebGPU, the WebGL step where it has not. */
+        waveCompute: z.enum(['webgl', 'webgpu']).default('webgl'),
         refractionStrength: z.number().min(0).max(1.5).default(0.85).meta({ label: 'water refraction', step: 0.05 }),
         shallow: z.string().default('#48dfd6').meta({ color: true }),
         deep: z.string().default('#165f8c').meta({ color: true }),

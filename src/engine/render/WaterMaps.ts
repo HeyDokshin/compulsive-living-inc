@@ -2,7 +2,8 @@
 import type { SceneUniforms } from './SceneUniforms'
 import { DataTexture, LinearFilter, MathUtils, RedFormat, RGBAFormat, type WebGLRenderer } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import { LocalWaterWaves } from './LocalWaterWaves'
+import { LocalWaterWaves, type WaterWaves } from './LocalWaterWaves'
+import { WaterWavesGpu, waveDevice } from './webgpu/WaterWavesGpu'
 import type { ChunkRenderer } from './ChunkRenderer'
 import type { WaterCharacter } from './waterCharacter'
 import type { WaterContact } from './waterField'
@@ -12,7 +13,12 @@ export class WaterMaps {
   private shoreMapTexture: DataTexture | null = null
   private contactMapTexture: DataTexture | null = null
 
-  private waves?: LocalWaterWaves
+  private waves?: WaterWaves
+  /** The WebGPU device of the experimental wave step, once the browser has given one. */
+  private device: GPUDevice | null = null
+  private asked = false
+  private look?: EngineConfig['render']['water']
+  private hdr = false
 
   constructor(
     private uniforms: SceneUniforms,
@@ -22,11 +28,16 @@ export class WaterMaps {
   configure(look: EngineConfig['render']['water'], hdr: boolean): void {
     const active = hdr && this.island.round !== null
     const waves = active && look.localWaves
-    if (waves) this.waves ??= new LocalWaterWaves(this.uniforms)
-    else if (this.waves) {
+    this.look = look
+    this.hdr = hdr
+    if (waves && look.waveCompute === 'webgpu' && !this.asked) void this.askDevice()
+    // the WebGL step is the game's own; the WebGPU one stands in only while a device is in hand
+    const gpu = waves && look.waveCompute === 'webgpu' ? this.device : null
+    if (this.waves && (!waves || this.waves instanceof WaterWavesGpu !== !!gpu)) {
       this.waves.dispose()
       this.waves = undefined
     }
+    if (waves) this.waves ??= gpu ? new WaterWavesGpu(this.uniforms, gpu) : new LocalWaterWaves(this.uniforms)
     const material = this.island.roundWaterMaterial
     const defines = (material.defines ??= {})
     const refract = active && look.sceneRefraction
@@ -40,6 +51,21 @@ export class WaterMaps {
       else delete defines.LOCAL_WATER_WAVES
       material.needsUpdate = true
     }
+  }
+
+  /** Ask the browser for a device once; when it answers, or the device is lost later, choose the wave step again. */
+  private async askDevice(): Promise<void> {
+    this.asked = true
+    const device = await waveDevice()
+    // the picture may have been taken down while the browser was thinking
+    if (!this.look) return device?.destroy()
+    this.device = device
+    void device?.lost.then(() => {
+      if (this.device !== device) return
+      this.device = null
+      if (this.look) this.configure(this.look, this.hdr)
+    })
+    if (device && this.look) this.configure(this.look, this.hdr)
   }
 
   reset(): void {
@@ -118,5 +144,12 @@ export class WaterMaps {
     this.setCharacter(null)
     this.waves?.dispose()
     this.waves = undefined
+    this.look = undefined
+    const { device } = this
+    this.device = null
+    if (device) {
+      device.destroy()
+      this.asked = false
+    }
   }
 }
