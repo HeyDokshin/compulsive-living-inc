@@ -56,6 +56,7 @@ export class MuseumDeskPage extends WindowPage {
 
   async hearOut(): Promise<void> {
     await this.speech.click()
+    await expect(this.speech, 'the line should be shown whole once it is clicked').not.toHaveAttribute('data-typing')
   }
 
   async donate(name: string): Promise<void> {

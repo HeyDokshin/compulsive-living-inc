@@ -1,12 +1,14 @@
 /**
  * Talking to Тоша over her counter: she speaks first (her words type themselves out), then offers the answers —
  * to look at the day's goods, to sell, to hear about the market, to grow the shop, or to say goodbye. A thing
- * picked from the goods is asked about once more before it is bought.
+ * picked from the goods is asked about once more before it is bought. Her speech (`ui.Dialogue`) has no role, label
+ * or testid: it is found by its class, as a last resort, to hear a line out without waiting for it to be typed.
  */
 import { expect, type Locator, type Page } from '@playwright/test'
 import { WindowPage } from './window'
 
 export class ShopCounterPage extends WindowPage {
+  readonly speech: Locator
   readonly buyButton: Locator
   readonly backButton: Locator
   readonly sellButton: Locator
@@ -21,6 +23,7 @@ export class ShopCounterPage extends WindowPage {
 
   constructor(page: Page) {
     super(page, 'shop:counter', 'Лавка Тоши')
+    this.speech = this.dialog.locator('.cl-dialogue')
     this.buyButton = this.dialog.getByRole('button', { name: 'Купить', exact: true })
     this.backButton = this.dialog.getByRole('button', { name: 'Назад', exact: true })
     this.sellButton = this.dialog.getByRole('button', { name: 'Продать', exact: true })
@@ -39,11 +42,18 @@ export class ShopCounterPage extends WindowPage {
     return this.dialog.getByRole('button', { name, exact: true })
   }
 
+  async hearOut(): Promise<void> {
+    await this.speech.click()
+    await expect(this.speech, 'the line should be shown whole once it is clicked').not.toHaveAttribute('data-typing')
+  }
+
   async browseGoods(): Promise<void> {
+    await this.hearOut()
     await this.buyButton.click()
   }
 
   async stopBrowsing(): Promise<void> {
+    await this.hearOut()
     await this.backButton.click()
   }
 
@@ -53,35 +63,44 @@ export class ShopCounterPage extends WindowPage {
 
   async buy(name: string): Promise<void> {
     await this.good(name).click()
+    await this.hearOut()
     await this.confirmPurchaseButton.click()
   }
 
   async declinePurchase(): Promise<void> {
+    await this.hearOut()
     await this.declinePurchaseButton.click()
   }
 
   async goSell(): Promise<void> {
+    await this.hearOut()
     await this.sellButton.click()
   }
 
   async askMarketNews(): Promise<void> {
+    await this.hearOut()
     await this.marketNewsButton.click()
   }
 
   async seePrices(): Promise<void> {
+    await this.hearOut()
     await this.pricesButton.click()
   }
 
   async growShop(): Promise<void> {
+    await this.hearOut()
     await this.growShopButton.click()
+    await this.hearOut()
     await this.investButton.click()
   }
 
   async putOffGrowingShop(): Promise<void> {
+    await this.hearOut()
     await this.laterButton.click()
   }
 
   async sayBye(): Promise<void> {
+    await this.hearOut()
     await this.byeButton.click()
   }
 
