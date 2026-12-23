@@ -23,6 +23,8 @@ export type { Dispose } from '../engine/util/disposables'
 export type { Hold, HoldOptions } from '../engine/control/Holds'
 export type { CameraView } from '../engine/plugins/api/camera'
 export type { CameraShot } from '../engine/render/IsoCamera'
+export { VIEW_MODES, nextView } from '../engine/render/viewModes'
+export type { ViewMode } from '../engine/render/viewModes'
 export type { EntityQuery, EntityOf } from '../engine/plugins/api/entityQuery'
 export type { FaceSlot } from '../engine/models/ModelLibrary'
 export type {

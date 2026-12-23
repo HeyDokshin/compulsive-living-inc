@@ -9,6 +9,7 @@
     { id: 'administration:special', title: 'ad.catalog.special', tag: '#decor:rare', exclude: [], counts: [-1, -1, 4, 8, 8], markup: 1.2, order: 20 },
     { id: 'administration:wallpapers', title: 'ad.catalog.wallpapers', tag: '#house:wallpapers', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 30 },
     { id: 'administration:floors', title: 'ad.catalog.floors', tag: '#house:floorings', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 40 },
+    { id: 'administration:paths', title: 'ad.catalog.paths', tag: '#landscaping:catalog_paths', exclude: [], counts: [-1, -1, 0, 0, 0], markup: 1, order: 25 },
     { id: 'administration:tickets', title: 'ad.catalog.tickets', tag: '#expeditions:tickets', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 50 },
   ],
 }

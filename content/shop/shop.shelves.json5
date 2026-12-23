@@ -14,7 +14,7 @@
     { id: 'shop:finishes', name: 'Обои и полы', tag: '#house:finishes', count: 2, levels: [2, 2, 2, 2, -1], stock: 1, markup: 1, order: 15 },
     { id: 'shop:wallpapers', name: 'Каталог обоев', tag: '#house:wallpapers', count: 0, levels: [-1, -1, -1, -1, 0], stock: 0, markup: 1, order: 16 },
     { id: 'shop:floors', name: 'Каталог полов', tag: '#house:floorings', count: 0, levels: [-1, -1, -1, -1, 0], stock: 0, markup: 1, order: 17 },
-    { id: 'shop:paths', name: 'Для дорожек', tag: '#landscaping:paths', count: 0, stock: 0, markup: 1, order: 45 },
+    { id: 'shop:paths', name: 'Для дорожек', tag: '#landscaping:paths', exclude: '#landscaping:catalog_paths', count: 0, stock: 0, markup: 1, order: 45 },
     { id: 'shop:cards', name: 'Открытки с рецептами', tag: '#crafting:cards', count: 2, stock: 1, markup: 1, order: 20 },
     { id: 'shop:plants', name: 'Саженцы', tag: '#nature:saplings', exclude: '#nature:away_saplings', count: 2, stock: 3, markup: 2, order: 30 },
     { id: 'shop:seeds', name: 'Семена', tag: '#garden:seeds', count: 0, stock: 0, markup: 1, order: 40 },
