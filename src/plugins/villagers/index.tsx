@@ -11,6 +11,7 @@
 import { definePlugin, regrow, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
 import { noTourists } from './tourism'
+import { setupOffice } from './office'
 import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
 import { registerCommands } from './commands'
@@ -493,6 +494,19 @@ export default definePlugin({
       morningPost,
     })
     setupLineup(api, { defs, dressOf, wornBy, player })
+    setupOffice(api, {
+      cfg,
+      resident,
+      touch,
+      homes,
+      homeOf,
+      npcOf,
+      door,
+      outside: (npc) => {
+        const b = brains.get(npc)
+        if (b) Object.assign(b, { home: false, asleep: false, path: [] })
+      },
+    })
     const tourists = setupTourists(api, {
       cfg,
       defs,
