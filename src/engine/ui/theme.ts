@@ -26,7 +26,7 @@ ${windowPatternCss('#a9773f', 0.085)}
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
   --ui-radius: 20px;
-  --ui-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
   --ui-glass: rgba(255, 255, 255, .26);
   --ui-glass-dim: var(--lg-film-dim, rgba(0, 0, 0, .46));

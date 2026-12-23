@@ -310,7 +310,7 @@ export function paint(
   const size = opts.icon * unit
   const spots: LabelSpot[] = []
   const names: string[] = []
-  if (opts.labels) g.font = `700 ${Math.round(11.5 * unit)}px system-ui, sans-serif`
+  if (opts.labels) g.font = `700 ${Math.round(11.5 * unit)}px Nunito, system-ui, sans-serif`
   for (let i = view.pins.length - 1; i >= 0; i--) {
     // the most important last, so on top
     const p = view.pins[i]!
