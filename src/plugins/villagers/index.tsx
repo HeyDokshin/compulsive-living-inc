@@ -16,7 +16,7 @@ import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
 import { registerCommands } from './commands'
 import { Config } from './config'
-import { setupHomes } from './homes'
+import { houseOf, setupHomes } from './homes'
 import { letterText } from './language'
 import { letterGifts } from './letterGifts'
 import { setupLetters } from './letters'
@@ -65,10 +65,18 @@ export default definePlugin({
     const state: Signal<VillagerState> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
     api.save.register<VillagerState>({
-      version: 3,
+      version: 4,
       save: () => state.value,
-      // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists
-      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }), 2: (d) => ({ ...(d as VillagerState), tourists: noTourists() }) },
+      // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists;
+      // v3 knew no tents: whoever lived on the island then has a house
+      migrations: {
+        1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }),
+        2: (d) => ({ ...(d as VillagerState), tourists: noTourists() }),
+        3: (d) => {
+          const old = d as VillagerState
+          return { ...old, residents: Object.fromEntries(Object.entries(old.residents ?? {}).map(([id, r]) => [id, { ...r, tent: false }])) }
+        },
+      },
       load: (d) => {
         // friendships from before letters: already known, no letter about them
         for (const r of Object.values(d.residents ?? {})) r.level ??= hearts(r.points)
@@ -153,7 +161,8 @@ export default definePlugin({
       },
     })
     const moveIn = (v: VillagerDef, quiet = false) => {
-      const home = placeHome(v)
+      // whoever comes pitches a tent first
+      const home = placeHome(v, true)
       if (!home) return false
       spawnBody(v, home)
       const day = api.time.dayIndex
@@ -170,6 +179,7 @@ export default definePlugin({
         leaving: -1,
         // back again: the friendship goes on from where it was
         ...state.value.past[v.id],
+        tent: true,
       }
       delete state.value.past[v.id]
       wakeUp(v.id)
@@ -242,7 +252,7 @@ export default definePlugin({
         const v = defs.get(id)
         if (!v) continue
         wakeUp(id)
-        const home = homeOf(id) ?? placeHome(v)
+        const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
         // a body from a save made before they had a skinned model (or after it is gone)
@@ -373,6 +383,7 @@ export default definePlugin({
         const v = defs.get(id)
         const npc = npcOf(id)
         const b = npc ? brains.get(npc) : undefined
+        if (resident(id)?.tent) return void api.ui.toast(t('В палатке тесно: в гости зовут, когда построен дом.'))
         if (b?.home) {
           api.audio.play('ui:open')
           visits.enter(ctx.actor, id)
@@ -502,6 +513,7 @@ export default definePlugin({
       homeOf,
       npcOf,
       door,
+      houseFor: (id) => houseOf(cfg.houses, id, defs.get(id)?.building),
       outside: (npc) => {
         const b = brains.get(npc)
         if (b) Object.assign(b, { home: false, asleep: false, path: [] })

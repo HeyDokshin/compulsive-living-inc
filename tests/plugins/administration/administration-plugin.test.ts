@@ -315,3 +315,38 @@ describe('the home computer', () => {
     expect(o.letters).toHaveLength(1)
   })
 })
+
+describe('a house for a neighbour', () => {
+  const tents = (o: ReturnType<typeof office>) => o.i.services['villagers:office'] as { inTent(id: string): boolean }
+
+  it('is built over their tent from the second level, for whistles and things, once', () => {
+    const o = office()
+    const who = o.residents()[0]!
+    const cost = o.desk().homeCost
+    expect(tents(o).inTent(who)).toBe(true)
+    o.bells.value = cost.bells
+    for (const it of cost.items) o.pockets.set(it.item, it.count)
+    expect(o.desk().buildHome(who)).toBe('locked')
+    o.i.commands.office!(['level', '2'])
+    expect(o.desk().buildHome(who)).toBe('ok')
+    expect(tents(o).inTent(who)).toBe(false)
+    expect(o.bells.value).toBe(0)
+    for (const it of cost.items) expect(o.pockets.get(it.item)).toBe(0)
+    expect(o.desk().buildHome(who)).toBe('built')
+  })
+
+  it('takes nothing when there is not all of the price', () => {
+    const o = office()
+    const who = o.residents()[0]!
+    const cost = o.desk().homeCost
+    o.i.commands.office!(['level', '2'])
+    o.bells.value = cost.bells - 1
+    for (const it of cost.items) o.pockets.set(it.item, it.count)
+    expect(o.desk().buildHome(who)).toBe('poor')
+    o.bells.value = cost.bells
+    o.pockets.set(cost.items[0]!.item, cost.items[0]!.count - 1)
+    expect(o.desk().buildHome(who)).toBe('short')
+    expect(o.bells.value).toBe(cost.bells)
+    expect(tents(o).inTent(who)).toBe(true)
+  })
+})

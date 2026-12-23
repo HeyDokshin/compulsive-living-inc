@@ -108,6 +108,8 @@ export interface Resident {
   since: number
   /** Day they move out (-1 = staying). */
   leaving: number
+  /** They live in a tent still (the island office has a house built in its place); absent on islands from before tents. */
+  tent?: boolean
   /** Day they last came up to say hello. */
   hailDay?: number
   /** Their room is furnished (set up on the first visit). */

@@ -97,7 +97,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     const nextHouse = house?.next() ?? null
     const nextShop = shop?.next() ?? null
     body =
-      s.level < 2 ? (
+      s.level < desk.buildingsLevel ? (
         <div style={{ fontSize: '13px' }}>{t('ad.buildings.locked')}</div>
       ) : (
         <div style={column}>
@@ -129,7 +129,27 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
               {nextShop && actor && <ui.Button onClick={() => again(t(`ad.shop.${shop.upgrade(actor)}`))}>{t('ad.shop.upgrade')}</ui.Button>}
             </div>
           )}
-          <div style={soft}>{t('ad.homes.soon')}</div>
+          <div style={{ ...column, borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}>
+            <div style={{ fontWeight: 800 }}>{t('ad.homes')}</div>
+            <div style={soft}>
+              {t('ad.homes.cost', {
+                cost: [
+                  t('ad.bells', { n: fmt(desk.homeCost.bells) }),
+                  ...desk.homeCost.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`),
+                ].join(', '),
+              })}
+            </div>
+            {bond.ids().map((id) => (
+              <div key={id} style={row} data-home={id}>
+                <div style={{ flex: 1, fontSize: '13px' }}>
+                  {nameOf(id)} · {t(office.inTent(id) ? 'ad.homes.tent' : 'ad.homes.house')}
+                </div>
+                {office.inTent(id) && (
+                  <ui.Button onClick={() => again(t(`ad.homes.${desk.buildHome(id)}`, { name: nameOf(id) }))}>{t('ad.homes.build')}</ui.Button>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )
   } else if (tab === 'catalog') {
@@ -212,14 +232,14 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     ['growth', t('ad.tab.growth')],
   ]
   return (
-    <div style={{ ...column, gap: '12px', width: 'min(480px, 90vw)', maxHeight: '70vh', overflowY: 'auto' }}>
+    <div style={{ ...column, gap: '12px', width: 'min(540px, 92vw)', maxHeight: '70vh', overflowY: 'auto' }}>
       <div role="tablist" aria-label={t('ad.title')} style={row}>
         {tabs.map(([id, label]) => (
           <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
             {label}
           </ui.Button>
         ))}
-        <span style={{ ...soft, marginLeft: 'auto' }}>{t('ad.level', { level: s.level })}</span>
+        <span style={{ ...soft, marginLeft: 'auto', whiteSpace: 'nowrap' }}>{t('ad.level', { level: s.level })}</span>
       </div>
       {body}
       {note && <div style={{ fontSize: '13px' }}>{note}</div>}

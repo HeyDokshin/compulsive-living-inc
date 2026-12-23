@@ -51,17 +51,17 @@ export const config = z.object({
 })
 type Settings = z.infer<typeof config>
 const l = (ru: string, en: string) => (locale.value === 'en' ? en : ru)
-const row = { display: 'flex', flexWrap: 'wrap' as const, gap: 7, alignItems: 'center' }
+const row = { display: 'flex', flexWrap: 'wrap' as const, gap: '7px', alignItems: 'center' }
 const panel = {
   display: 'grid',
   gridTemplateColumns: 'minmax(0,1fr)',
-  gap: 12,
+  gap: '12px',
   width: 'min(580px,88vw)',
   maxHeight: '66vh',
   overflowY: 'auto' as const,
-  padding: 6,
+  padding: '6px',
 }
-const card = { display: 'grid', gap: 7, background: '#ffffff55', padding: 12, borderRadius: 16 }
+const card = { display: 'grid', gap: '7px', background: '#ffffff55', padding: '12px', borderRadius: '16px' }
 const fresh = () => albumSchema.parse({})
 export default definePlugin({
   id: 'workshops',
@@ -226,7 +226,7 @@ function Studio(props: Props & { start: string }) {
           </ui.Button>
         ))}
       </div>
-      <div style={{ ...row, background: b.accent, borderRadius: 18, padding: 10 }}>
+      <div style={{ ...row, background: b.accent, borderRadius: '18px', padding: '10px' }}>
         <ui.AsyncIcon src={api.ui.itemIcon(api.services.get('decor:pieces').itemId(b.project, 'default'))} size={68} />
         <div style={{ flex: 1 }}>
           <ui.Dialogue speaker={t(b.speaker)} text={lesson || t(b.intro)} onBlip={(i, s) => voiceBlip(api, b.pitch, i, s)} />
@@ -355,7 +355,7 @@ function Studio(props: Props & { start: string }) {
               <div key={o.recipe} style={card}>
                 <div style={row}>
                   <strong>{name(o.recipe)}</strong>
-                  {o.color && <span style={{ background: o.color, borderRadius: 8, width: 24, height: 24 }} />}
+                  {o.color && <span style={{ background: o.color, borderRadius: '8px', width: '24px', height: '24px' }} />}
                   {done ? '✓' : '+' + cfg.orderReward}
                 </div>
                 {t(o.hint)}
@@ -487,7 +487,7 @@ function Paint({ api, album, cfg }: Props) {
       {s ? (
         <>
           <strong>{t(api.registry('items').get(s.id)?.name ?? s.id)} · ×1</strong>
-          <div style={{ height: 26, borderRadius: 10, background: finishBackground(value) }} />
+          <div style={{ height: '26px', borderRadius: '10px', background: finishBackground(value) }} />
           <ui.FinishPicker colors={colors} value={value} own={api.services.find('patterns:saved')?.saved.value} onChange={set} />
           <div style={row}>
             <ui.Button onClick={() => apply(value)}>

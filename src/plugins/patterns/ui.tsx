@@ -48,11 +48,11 @@ export function Editor({ desk }: { desk: Desk }) {
               aria-pressed={on}
               data-cell={i}
               style={{
-                width: CELL,
-                height: CELL,
+                width: `${CELL}px`,
+                height: `${CELL}px`,
                 padding: 0,
                 border: 0,
-                borderRadius: 3,
+                borderRadius: '3px',
                 cursor: 'pointer',
                 background: on ? 'var(--ui-text)' : 'var(--ui-paper, #fff8ea)',
               }}
@@ -71,7 +71,7 @@ export function Editor({ desk }: { desk: Desk }) {
           <div style={soft}>{t('pt.preview')}</div>
           <div
             data-preview
-            style={{ height: 72, borderRadius: 12, background: finishBackground({ quality: 'patterned', color, pattern: encodePattern(cells) }) }}
+            style={{ height: '72px', borderRadius: '12px', background: finishBackground({ quality: 'patterned', color, pattern: encodePattern(cells) }) }}
           />
           <div style={{ ...row, gap: '5px' }}>
             {dyePalette.map((c) => (
@@ -82,9 +82,9 @@ export function Editor({ desk }: { desk: Desk }) {
                 aria-label={c}
                 aria-pressed={c === color}
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 7,
+                  width: '22px',
+                  height: '22px',
+                  borderRadius: '7px',
                   cursor: 'pointer',
                   background: c,
                   border: c === color ? '3px solid var(--ui-text)' : '1px solid #0002',
@@ -128,16 +128,16 @@ export function Editor({ desk }: { desk: Desk }) {
                 title={p.name}
                 aria-label={p.name}
                 style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 10,
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '10px',
                   cursor: 'pointer',
                   border: '1px solid #0002',
                   background: finishBackground({ quality: 'patterned', color, pattern: p.id }),
                 }}
                 onClick={() => (setCells(decodePattern(p.id) ?? blank()), setName(p.name), setNote(''))}
               />
-              <span style={{ ...soft, maxWidth: 72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+              <span style={{ ...soft, maxWidth: '72px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
               <ui.Button secondary onClick={() => desk.drop(p.id)}>
                 {t('pt.delete')}
               </ui.Button>

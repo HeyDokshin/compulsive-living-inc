@@ -18,7 +18,7 @@ export function FinishPicker({
   own?: ReadonlyArray<{ id: OwnPattern; name: string }>
   onChange: (f: Finish) => void
 }) {
-  const row = { display: 'flex', flexWrap: 'wrap' as const, gap: 5 }
+  const row = { display: 'flex', flexWrap: 'wrap' as const, gap: '5px' }
   const sample = (f: Finish, name: string, selected: boolean) => (
     <button
       key={name}
@@ -28,9 +28,9 @@ export function FinishPicker({
       aria-pressed={selected}
       style={{
         background: finishBackground(f),
-        width: 34,
-        height: 34,
-        borderRadius: 10,
+        width: '34px',
+        height: '34px',
+        borderRadius: '10px',
         border: selected ? '3px solid var(--ui-text)' : '1px solid #0002',
         cursor: 'pointer',
       }}
@@ -38,7 +38,7 @@ export function FinishPicker({
     />
   )
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gap: '8px' }}>
       <div style={row}>
         {qualities.map((quality, i) => (
           <button

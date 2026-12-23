@@ -12,6 +12,8 @@ export const Config = z.object({
     .prefault({}),
   /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. */
   houses: z.array(z.string()).min(1).default(['villagers:house_wharf', 'villagers:house_timber']),
+  /** What a newcomer lives in until a house is built: a tent (a model id). */
+  tent: z.string().default('villagers:tent'),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),

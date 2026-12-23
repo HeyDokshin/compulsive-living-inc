@@ -20,6 +20,10 @@ export interface Office {
   fits(id: string, x: number, z: number): boolean
   /** Move their home there, and them to its door; false, and nothing moved, when it doesn't fit. */
   moveHome(id: string, x: number, z: number): boolean
+  /** Do they live in a tent still? */
+  inTent(id: string): boolean
+  /** A house in place of their tent, on the same plot; false when there is no tent to build over. */
+  build(id: string): boolean
 }
 
 declare module '@sdk' {
@@ -28,6 +32,7 @@ declare module '@sdk' {
   }
   interface GameEvents {
     'villagers:homeMoved': { id: string }
+    'villagers:homeBuilt': { id: string }
   }
 }
 
@@ -39,11 +44,13 @@ interface Deps {
   homeOf: (id: string) => Entity | undefined
   npcOf: (id: string) => Entity | undefined
   door: (home: Entity) => { x: number; z: number }
+  /** The house (a model id) that is theirs to have built. */
+  houseFor: (id: string) => string
   /** They are out of doors again, with nowhere they were going. */
   outside: (npc: Entity) => void
 }
 
-export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, outside }: Deps) {
+export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, houseFor, outside }: Deps) {
   const fits = (id: string, x: number, z: number) => {
     const home = homeOf(id)
     const blocker = home?.blocker
@@ -95,6 +102,18 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
         outside(npc)
       }
       api.events.emit('villagers:homeMoved', { id })
+      return true
+    },
+    inTent: (id) => !!resident(id)?.tent,
+    build: (id) => {
+      const r = resident(id)
+      const home = homeOf(id)
+      if (!r?.tent || !home?.model) return false
+      r.tent = false
+      home.model.ref = houseFor(id)
+      api.render.views.refresh(home)
+      touch()
+      api.events.emit('villagers:homeBuilt', { id })
       return true
     },
   })

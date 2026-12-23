@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { funded, give, left, loadOffice, nextLevel, noFund, type LevelDef } from '../../../src/plugins/administration/logic'
+import { funded, give, left, loadOffice, nextLevel, noFund, payable, type LevelDef } from '../../../src/plugins/administration/logic'
 
 const level = (n: number, more: Partial<LevelDef> = {}): LevelDef => ({
   id: `administration:level_${n}`,
@@ -78,5 +78,16 @@ describe('the office as saved', () => {
     expect(got.orders).toEqual([{ item: 'a', day: 2 }])
     expect(got.shovel).toBe(false)
     expect(got.level).toBe(3)
+  })
+})
+
+describe('a price in whistles and things', () => {
+  const cost = { bells: 500, items: [{ item: 'core:wood', count: 3 }] }
+  const has = (n: number) => (item: string) => (item === 'core:wood' ? n : 0)
+  it('is paid only when there is all of it', () => {
+    expect(payable(cost, 500, has(3))).toBe('ok')
+    expect(payable(cost, 499, has(3))).toBe('poor')
+    expect(payable(cost, 500, has(2))).toBe('short')
+    expect(payable({ bells: 0, items: [] }, 0, has(0))).toBe('ok')
   })
 })

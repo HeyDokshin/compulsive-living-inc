@@ -9,7 +9,7 @@
  */
 import { definePlugin, signal, t, z, type Signal } from '@sdk'
 import { arrivals, pageCount, pageOf, priceOf, type CatalogDef } from './catalog'
-import { funded, give, loadOffice, nextLevel, noFund, type LevelDef, type OfficeState } from './logic'
+import { funded, give, loadOffice, nextLevel, noFund, payable, type Cost, type LevelDef, type OfficeState } from './logic'
 import './strings'
 import { OfficeWindow } from './ui'
 
@@ -24,10 +24,16 @@ export interface Desk {
   /** A plot marker for this resident's home (replacing the one given before). */
   marker(id: string): boolean
   moveCost: number
+  /** The office's level from which buildings are improved here. */
+  buildingsLevel: number
   /** The catalogue's open pages, with what each holds and for how much. */
   catalog(): Array<{ def: CatalogDef; goods: Array<{ id: string; price: number }> }>
   /** Order a thing of the catalogue: paid for now, it comes the next morning. */
   order(item: string): 'ok' | 'poor' | 'closed'
+  /** What a house in place of a neighbour's tent costs. */
+  homeCost: Cost
+  /** Have a house built over a neighbour's tent (from the level that opens buildings). */
+  buildHome(id: string): 'ok' | 'poor' | 'short' | 'built' | 'locked'
 }
 
 declare module '@sdk' {
@@ -56,6 +62,17 @@ const Config = z.object({
   /** Whistles for moving a home. */
   moveCost: z.number().int().min(0).max(100000).default(3000).meta({ label: 'move a home (whistles)', step: 100 }),
   marker: z.string().default('administration:plot_marker'),
+  /** The office's level from which buildings are improved here, and what a house over a neighbour's tent costs. */
+  buildingsLevel: z.number().int().min(1).max(5).default(2).meta({ step: 1 }),
+  homeCost: z
+    .object({ bells: z.number().int().min(0).default(8000), items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]) })
+    .default({
+      bells: 8000,
+      items: [
+        { item: 'core:wood', count: 20 },
+        { item: 'core:stone', count: 10 },
+      ],
+    }),
   /** What the third level sends by letter, and the shop holds back until then. */
   shovel: z.string().default('landscaping:big_shovel'),
   shovelLevel: z.number().int().min(1).max(5).default(3).meta({ step: 1 }),
@@ -221,6 +238,20 @@ export default definePlugin({
       for (const o of come) post(t('ad.catalog.letter', { name: t(items.get(o.item)?.name ?? o.item) }), o.item)
     })
 
+    // --- a house over a neighbour's tent ---------------------------------------------------------------
+    const buildHome: Desk['buildHome'] = (id) => {
+      const actor = player()
+      if (state.value.level < cfg.buildingsLevel || !actor) return 'locked'
+      if (!office().inTent(id)) return 'built'
+      const may = payable(cfg.homeCost, wallet()?.bells.value ?? 0, (item) => inventory().count(actor, item))
+      if (may !== 'ok') return may
+      if (cfg.homeCost.bells > 0) wallet()?.spend(cfg.homeCost.bells)
+      for (const it of cfg.homeCost.items) inventory().remove(actor, it.item, it.count)
+      office().build(id)
+      api.audio.play('economy:coins')
+      return 'ok'
+    }
+
     // --- moving a home --------------------------------------------------------------------------------
     const marker: Desk['marker'] = (id) => {
       const actor = player()
@@ -262,7 +293,19 @@ export default definePlugin({
       },
     })
 
-    const desk: Desk = { state, levels: () => levels.all(), next, bring, marker, moveCost: cfg.moveCost, catalog, order }
+    const desk: Desk = {
+      state,
+      levels: () => levels.all(),
+      next,
+      bring,
+      marker,
+      moveCost: cfg.moveCost,
+      catalog,
+      order,
+      homeCost: cfg.homeCost,
+      buildHome,
+      buildingsLevel: cfg.buildingsLevel,
+    }
     api.services.provide('administration:desk', desk)
     api.ui.window({
       id: 'administration:office',

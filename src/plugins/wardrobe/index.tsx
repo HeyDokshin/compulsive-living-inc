@@ -558,7 +558,7 @@ function Editor({
                 }
                 return (
                   <>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                       {(
                         [
                           [undefined, 'Гладь', 'Plain'],
