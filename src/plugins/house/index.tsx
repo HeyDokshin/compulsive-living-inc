@@ -15,7 +15,6 @@ import {
   basementWell,
   behind,
   moveToWall,
-  nearest,
   onSteps,
   planRoom,
   stairsUp,
@@ -25,6 +24,7 @@ import {
   type RoomPlan,
   type Steps,
 } from './room'
+import { roomMaker } from './clearing'
 import { Config } from './config'
 import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
 import { choices, setupInterior } from './interior'
@@ -355,7 +355,14 @@ export default definePlugin({
       shell.setCurtains(state.value.curtains)
     }
     /** Where walking takes you out of the room you are in (world cells), set when it is built. */
-    let ways: { room: Room; door: Cell | null; doors: Array<{ to: Room; cell: Cell }>; stairs: Array<{ to: Room; steps: Steps }>; solid: Cell[] } | null = null
+    let ways: {
+      room: Room
+      door: Cell | null
+      doors: Array<{ to: Room; cell: Cell }>
+      steps: Cell[]
+      stairs: Array<{ to: Room; steps: Steps }>
+      solid: Cell[]
+    } | null = null
     const leave = () => {
       dropShell()
       ways = null
@@ -372,6 +379,8 @@ export default definePlugin({
         room,
         door: room === HOME ? world(p.door) : null,
         doors: doorsIn(room).map((d) => ({ to: d.to, cell: world(d.cell) })),
+        // (in the room's own cells: where one steps in at each door)
+        steps: doorsIn(room).map((d) => stepIn(p, d.wall)),
         stairs: all,
         solid: all.flatMap(({ steps }) => [...steps.cells, ...(steps.landing ? [steps.landing] : [])]).map(world),
       }
@@ -398,64 +407,27 @@ export default definePlugin({
       makeRoom(room)
       showShell()
     }
-    /**
-     * Things where the stairs now are (an island from before them, a bigger house) go to the nearest free place
-     * of the room, with what stands on them; pictures behind them, to the nearest free wall. No place: they stay.
-     */
-    const makeRoom = (room: Room) => {
-      const p = plan(room)
-      const a = areaOf(room)
-      const all = stairsIn(room).map((st) => st.steps)
-      const steps = doorsIn(room).map((d) => stepIn(p, d.wall))
-      if (!all.length && !steps.length) return
-      const on = (cells: ReadonlyArray<Cell>, x: number, z: number) => cells.some((c) => c.x === x && c.z === z)
-      const taken = all.flatMap((st) => (st.landing ? [...st.cells, st.landing] : st.cells))
-      // (nor may furniture shut them off)
-      const shut = [...taken, ...all.flatMap(approach), ...steps]
-      const walls = hidden(room)
-      const panes = windowsOf(p, walls)
-      const things = [...api.entities.query('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
-      const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x) - a.x, z: Math.floor(e.transform!.z) - a.z })
-      const layer = (e: Entity) => (e.decor ? decor().get(e.decor.piece)?.layer : undefined)
-      const move = (e: Entity, to: Cell) => {
-        e.transform!.x = a.x + to.x + 0.5
-        e.transform!.z = a.z + to.z + 0.5
-        api.world.updateBlocker(e)
-      }
-      const free = (x: number, z: number) => decor().freeCell(a.x + x, a.z + z) !== null
-      // furniture first (what stands on it goes along), then rugs and what lies about
-      for (const e of things.sort((m, n) => Number(layer(n) === 'floor') - Number(layer(m) === 'floor'))) {
-        const c = cellOf(e)
-        const kind = layer(e)
-        if (kind === 'wall') {
-          if (!on(walls, c.x, c.z)) continue
-          const hung = (x: number, z: number) => things.some((o) => o !== e && layer(o) === 'wall' && cellOf(o).x === x && cellOf(o).z === z)
-          const corner = (x: number, z: number) => (x === p.x0 || x === p.x0 + p.w - 1) && (z === p.z0 || z === p.z0 + p.d - 1)
-          const to = nearest(c.x, c.z, p, (x, z) => p.kindAt(x, z) === 'wall' && !corner(x, z) && !on(walls, x, z) && !on(panes, x, z) && !hung(x, z))
-          if (!to) continue
-          move(e, to)
-          // facing into the room from whichever wall it is now
-          e.transform!.rotY = to.z === p.z0 ? 0 : to.z === p.z0 + p.d - 1 ? Math.PI : to.x === p.x0 ? Math.PI / 2 : -Math.PI / 2
-        } else if (on(kind === 'floor' ? shut : taken, c.x, c.z)) {
-          const rug = (x: number, z: number) => things.some((o) => layer(o) === 'rug' && cellOf(o).x === x && cellOf(o).z === z)
-          const to = nearest(c.x, c.z, p, (x, z) => free(x, z) && (kind !== 'rug' || !rug(x, z)))
-          if (!to) continue
-          if (kind === 'floor') decor().shift(e, a.x + to.x, a.z + to.z)
-          else move(e, to)
-        }
-      }
-    }
+    const makeRoom = roomMaker<Room>(api, {
+      plan,
+      flights: (room) => stairsIn(room).map((st) => st.steps),
+      doorSteps: (room) => doorsIn(room).map((d) => stepIn(plan(room), d.wall)),
+      hidden: (room) => hidden(room),
+    })
     // nobody steps onto them (or off a rail) by themselves, however low they are there
     api.hooks.tap('movement:blocked', (no, { x, z }) => {
       if (no || !ways) return no
       for (const c of ways.solid) if (c.x === x && c.z === z) return true
       return false
     })
-    // the way up to the stairs stays free: furniture there would shut them off
+    // the way up to the stairs and the step at a door stay free: furniture there would shut them off
     api.hooks.tap('place:blocked', (no, { x, z }) => {
       if (no || !ways) return no
       const a = areaOf(ways.room)
-      return ways.stairs.some(({ steps }) => approach(steps).some((c) => a.x + c.x === Math.floor(x) && a.z + c.z === Math.floor(z)))
+      const lx = Math.floor(x) - a.x
+      const lz = Math.floor(z) - a.z
+      if (ways.stairs.some(({ steps }) => approach(steps).some((c) => c.x === lx && c.z === lz))) return true
+      for (const c of ways.steps) if (c.x === lx && c.z === lz) return true
+      return false
     })
     const furnish = () => {
       if (state.value.furnished) return

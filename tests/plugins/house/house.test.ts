@@ -8,6 +8,7 @@ import {
   mayOrder,
   moveToWall,
   nearest,
+  nearestClear,
   onSteps,
   payment,
   planRoom,
@@ -164,6 +165,15 @@ describe('stairs between the floors', () => {
     const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
     expect(nearest(p.x0 + 1, p.z0 + 4, p, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 4 })
     expect(nearest(p.x0 + 1, p.z0 + 4, p, () => false)).toBeNull()
+  })
+
+  it('never to a place that must stay clear itself (the way to the stairs, the step at a door)', () => {
+    const p = levels[0]!.room
+    const clear = [{ x: p.x0 + 2, z: p.z0 + 4 }]
+    const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, clear, free)).not.toEqual(clear[0])
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, clear, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 3 })
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, [], free)).toEqual(clear[0])
   })
 })
 

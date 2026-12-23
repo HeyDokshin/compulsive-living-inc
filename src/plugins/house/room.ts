@@ -171,6 +171,11 @@ export function nearest(x: number, z: number, p: RoomPlan, free: (x: number, z: 
   return best
 }
 
+/** As `nearest`, but never one of the places that must stay clear themselves (the way to the stairs, the step at a door). */
+export function nearestClear(x: number, z: number, p: RoomPlan, clear: ReadonlyArray<Cell>, free: (x: number, z: number) => boolean): Cell | null {
+  return nearest(x, z, p, (cx, cz) => free(cx, cz) && !clear.some((c) => c.x === cx && c.z === cz))
+}
+
 /** May the next house be ordered: is there one, is the loan paid, are no works under way (`readyDay` ≥ 0)? */
 export function mayOrder(debt: number, readyDay: number, next: boolean): 'ok' | 'max' | 'debt' | 'busy' {
   return !next ? 'max' : debt > 0 ? 'debt' : readyDay >= 0 ? 'busy' : 'ok'
