@@ -245,9 +245,10 @@ export default definePlugin({
       if (!office().inTent(id)) return 'built'
       const may = payable(cfg.homeCost, wallet()?.bells.value ?? 0, (item) => inventory().count(actor, item))
       if (may !== 'ok') return may
+      // (built first: nothing is taken for a house that could not be put up)
+      if (!office().build(id)) return 'locked'
       if (cfg.homeCost.bells > 0) wallet()?.spend(cfg.homeCost.bells)
       for (const it of cfg.homeCost.items) inventory().remove(actor, it.item, it.count)
-      office().build(id)
       api.audio.play('economy:coins')
       return 'ok'
     }

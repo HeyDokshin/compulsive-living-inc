@@ -126,4 +126,17 @@ describe('what a star brings', () => {
     g.day(102)
     expect(letters.map((l) => l.gift?.item)).toEqual(['meadow:bush'])
   })
+
+  it('whistles wait for a purse to put them in', () => {
+    const { g, put, letters, bells } = island()
+    const purse = g.services['economy:wallet']
+    delete g.services['economy:wallet']
+    furnish(put, 7)
+    g.day(101)
+    expect(letters.map((l) => l.gift?.item)).toEqual(['meadow:bush'])
+    g.services['economy:wallet'] = purse
+    g.day(102)
+    expect(letters).toHaveLength(2)
+    expect(bells()).toBe(1500)
+  })
 })

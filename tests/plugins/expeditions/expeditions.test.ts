@@ -151,4 +151,8 @@ describe('boarding the boat', () => {
     expect(boarding({ ticket: 'expeditions:ticket' }, pockets(2))).toBe('ticket')
     expect(boarding({ ticket: 'expeditions:ticket' }, pockets(0))).toBe('none')
   })
+  it('nobody sails twice at once: no second ticket goes while the boat is under way', () => {
+    expect(boarding({ ticket: 'expeditions:ticket' }, pockets(2), true)).toBe('busy')
+    expect(boarding({}, pockets(0), true)).toBe('busy')
+  })
 })

@@ -66,7 +66,11 @@ export function goalOpen(p: Progress, puzzles: readonly string[]): boolean {
   return puzzles.every((id) => p.solved.includes(id))
 }
 
-/** May one sail there: the route's islets are free, a far one takes a ticket from the pockets ('none': there is no ticket). */
-export function boarding(place: { ticket?: string }, count: (item: string) => number): 'free' | 'ticket' | 'none' {
+/**
+ * May one sail there: the route's islets are free, a far one takes a ticket from the pockets ('none': there is no
+ * ticket). While the boat is under way (or one is there already) nobody boards: no second ticket goes ('busy').
+ */
+export function boarding(place: { ticket?: string }, count: (item: string) => number, sailing = false): 'free' | 'ticket' | 'none' | 'busy' {
+  if (sailing) return 'busy'
   return !place.ticket ? 'free' : count(place.ticket) > 0 ? 'ticket' : 'none'
 }

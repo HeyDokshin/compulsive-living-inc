@@ -62,7 +62,7 @@ export function Editor({ desk }: { desk: Desk }) {
                 setCells(paint(cells, i, !on))
                 setNote('')
               }}
-              onPointerEnter={() => brush !== null && setCells(paint(cells, i, brush))}
+              onPointerEnter={() => brush !== null && setCells((now) => paint(now, i, brush))}
               onClick={(e) => e.detail === 0 && setCells(paint(cells, i, !on))}
             />
           ))}

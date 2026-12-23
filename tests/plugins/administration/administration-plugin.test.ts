@@ -335,6 +335,19 @@ describe('a house for a neighbour', () => {
     expect(o.desk().buildHome(who)).toBe('built')
   })
 
+  it('takes nothing when the house cannot be built after all', () => {
+    const o = office()
+    const who = o.residents()[0]!
+    const cost = o.desk().homeCost
+    o.i.commands.office!(['level', '2'])
+    o.bells.value = cost.bells
+    for (const it of cost.items) o.pockets.set(it.item, it.count)
+    o.i.services['villagers:office'] = { ...(o.i.services['villagers:office'] as object), build: () => false }
+    expect(o.desk().buildHome(who)).toBe('locked')
+    expect(o.bells.value).toBe(cost.bells)
+    for (const it of cost.items) expect(o.pockets.get(it.item)).toBe(it.count)
+  })
+
   it('takes nothing when there is not all of the price', () => {
     const o = office()
     const who = o.residents()[0]!

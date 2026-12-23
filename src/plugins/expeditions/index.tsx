@@ -713,7 +713,8 @@ export default definePlugin({
       const place = places.get(id)
       if (!place) return
       const inv = api.services.find('items:inventory')
-      const may = boarding(place, (item) => inv?.count(actor, item) ?? 0)
+      const may = boarding(place, (item) => inv?.count(actor, item) ?? 0, api.interiors.changing || api.interiors.current === id)
+      if (may === 'busy') return
       if (may === 'none') return void api.ui.toast(t('exp.ticket_none'))
       if (may === 'ticket') inv?.remove(actor, place.ticket!, 1)
       api.ui.close()

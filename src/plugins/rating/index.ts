@@ -99,9 +99,11 @@ export default definePlugin({
       }
       const mail = api.services.find('mail:box') ?? null
       for (const m of milestones.all()) {
-        if (m.stars > stars || state.claimed.includes(m.id) || (m.gift && !mail)) continue
+        const wallet = api.services.find('economy:wallet')
+        // (nothing to give it with: it waits)
+        if (m.stars > stars || state.claimed.includes(m.id) || (m.gift && !mail) || (m.bells && !wallet)) continue
         state.claimed = [...state.claimed, m.id]
-        if (m.bells) api.services.find('economy:wallet')?.add(m.bells)
+        if (m.bells) wallet?.add(m.bells)
         mail?.send({
           from: t('rt.from'),
           text: t(m.gift ? 'rt.letter.gift' : 'rt.letter.bells', { stars: m.stars, bells: m.bells }),
