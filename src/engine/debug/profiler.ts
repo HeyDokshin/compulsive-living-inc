@@ -21,16 +21,23 @@ export interface MetricSummary {
 
 /**
  * The GPU's time: `ok` — measured; `unsupported` — the browser has no timer queries (Safari, software GL);
- * `no-answer` — it has them, but no frame was answered during the run (the numbers are absent, not zero).
+ * `no-answer` — it has them, but no frame was answered during the run (the numbers are absent, not zero);
+ * `overread` — they read longer than the frames took to come, which no GPU can do frame after frame: on Metal
+ * (Chrome on a Mac) an answer counts the frames before it that are still being drawn. The numbers are a ceiling.
  */
 export interface GpuTimes {
   supported: boolean
-  status: 'ok' | 'unsupported' | 'no-answer'
+  status: 'ok' | 'unsupported' | 'no-answer' | 'overread'
   /** Frames answered. */
   frames: number
   meanMs: number | null
   /** The whole frame, milliseconds. */
   frameMs: MetricSummary | null
+  /**
+   * `ok` — the passes are timed; `overlap` — this GPU's queries overlap (Metal), so a pass cannot be told from
+   * the ones before it and no times are given; `no-answer` — there is nothing to give.
+   */
+  passStatus: 'ok' | 'overlap' | 'no-answer'
   passes: Record<FramePass, MetricSummary> | null
 }
 
@@ -116,13 +123,25 @@ export function summarizeNumbers(values: readonly number[]): MetricSummary {
   }
 }
 
-/** The GPU's part of the report from the frames the timers answered. */
-export function gpuReport(supported: boolean, times: PassTimes): GpuTimes {
-  if (!supported || !times.frames) return { supported, status: supported ? 'no-answer' : 'unsupported', frames: 0, meanMs: null, frameMs: null, passes: null }
+/** Passes that add up to more than this many times the frame were not timed apart. */
+const OVERLAP = 1.5
+
+/** GPU time on average this many times the time between frames is more than the timers' own error. */
+const OVERREAD = 1.1
+
+/** The GPU's part of the report from the frames the timers answered; `intervalMs` — from one frame to the next, on average. */
+export function gpuReport(supported: boolean, times: PassTimes, intervalMs = Infinity): GpuTimes {
+  if (!supported || !times.frames)
+    return { supported, status: supported ? 'no-answer' : 'unsupported', frames: 0, meanMs: null, frameMs: null, passStatus: 'no-answer', passes: null }
   const frameMs = summarizeNumbers(times.total)
+  const status = frameMs.mean > intervalMs * OVERREAD ? 'overread' : 'ok'
+  const whole = { supported, status, frames: times.frames, meanMs: frameMs.mean, frameMs } as const
+  const sums = (times.passes[0] ?? []).map((_, i) => times.passes.reduce((sum, p) => sum + p[i]!, 0))
+  if (!sums.length) return { ...whole, passStatus: 'no-answer', passes: null }
+  if (summarizeNumbers(sums).p50 > frameMs.p50 * OVERLAP) return { ...whole, passStatus: 'overlap', passes: null }
   const passes = {} as Record<FramePass, MetricSummary>
   FRAME_PASSES.forEach((name, i) => (passes[name] = summarizeNumbers(times.passes[i] ?? [])))
-  return { supported, status: 'ok', frames: times.frames, meanMs: frameMs.mean, frameMs, passes }
+  return { ...whole, passStatus: 'ok', passes }
 }
 
 interface ChromePerformanceMemory {
@@ -143,7 +162,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
   const seconds = Math.max(0.1, opts.seconds ?? 5)
   const top = Math.max(1, opts.top ?? 15)
   const gpu = game.renderer.gpu
-  const unwatch = gpu.watch()
+  const unwatch = gpu.watch(true)
   gpu.restart()
   const drawnInto = (game.renderer.cost.targets = new Set())
   game.scheduler.startProfile()
@@ -182,7 +201,8 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
   const wallMs = performance.now() - t0
   const { frames, systems } = game.scheduler.stopProfile()
   // read before the timers are let go: stopping drops what is not answered yet, without waiting for it
-  const gpuTimes = gpuReport(gpu.supported, gpu.read())
+  const rafSummary = summarizeNumbers(rafIntervals)
+  const gpuTimes = gpuReport(gpu.supported, gpu.read(), rafSummary.mean)
   unwatch()
   game.renderer.cost.targets = null
   const buffers = [canvasInfo(game.renderer.renderer)]
@@ -201,7 +221,6 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
   const meshedAfter = game.renderer.chunks.meshedCount
   const now = game.time.now()
   const cfg = game.engineConfig
-  const rafSummary = summarizeNumbers(rafIntervals)
   let hitchesOver50ms = 0
   for (const ms of rafIntervals) if (ms > 50) hitchesOver50ms++
 
@@ -278,9 +297,17 @@ export function formatProfileReport(r: ProfileReport): string {
 
 function gpuLine(gpu: GpuTimes): string {
   if (!gpu.supported) return 'GPU: timer queries not supported on this browser/device'
-  if (!gpu.frameMs || !gpu.passes) return 'GPU: timer queries gave no answer during the run'
+  if (!gpu.frameMs) return 'GPU: timer queries gave no answer during the run'
+  const p50 = gpu.frameMs.p50.toFixed(2)
+  const p95 = gpu.frameMs.p95.toFixed(2)
+  const frame =
+    gpu.status === 'overread'
+      ? `GPU at most p50 ${p50} ms, p95 ${p95} ms over ${gpu.frames} frames (longer than the frames took: this GPU's timers count its queue too)`
+      : `GPU p50=${p50} ms, p95=${p95} ms over ${gpu.frames} frames`
+  if (!gpu.passes)
+    return `${frame} · by pass: ${gpu.passStatus === 'overlap' ? 'cannot be told apart, timer queries overlap on this GPU' : 'no answer during the run'}`
   const passes = FRAME_PASSES.map((name) => `${name} ${gpu.passes![name].p50.toFixed(2)} / ${gpu.passes![name].p95.toFixed(2)}`)
-  return `GPU p50=${gpu.frameMs.p50.toFixed(2)} ms, p95=${gpu.frameMs.p95.toFixed(2)} ms over ${gpu.frames} frames · by pass, p50 / p95: ${passes.join(' · ')}`
+  return `${frame} · by pass, p50 / p95: ${passes.join(' · ')}`
 }
 
 /** Buffers the text names one by one; the rest are summed (`--json` lists them all). */

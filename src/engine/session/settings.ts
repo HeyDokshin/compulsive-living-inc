@@ -7,7 +7,7 @@ const log = createLogger('settings')
 const KEY = 'cl-settings'
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra'
-/** The player's choice: a level, or 'auto' (picked for the device, lowered if frames run late). */
+/** The player's choice: a level, or 'auto' (picked for the device; with dynamic resolution, lowered if frames run late). */
 export type QualityChoice = Quality | 'auto'
 export const QUALITY_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra']
 
@@ -39,6 +39,8 @@ export interface UserSettings {
   graphics: Record<string, string>
   /** The picture's size follows the frame time (lowered when frames run late, raised back when calm). */
   dynamicResolution: boolean
+  /** Which defaults these were saved over (see `readSettings`). */
+  revision: number
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
@@ -59,7 +61,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   bindings: {},
   options: {},
   graphics: {},
-  dynamicResolution: true,
+  dynamicResolution: false,
+  revision: 1,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -481,13 +484,24 @@ export function startsWithPostfx(): boolean {
   }
 }
 
+/** Settings as they were stored, brought up to date. */
+export function readSettings(stored: Record<string, unknown>): UserSettings {
+  // `cameraMode` (isometric or miniature) is gone: the camera is the miniature one now
+  const { cameraMode: _gone, ...saved } = stored as Partial<UserSettings> & { cameraMode?: unknown }
+  // All settings are stored together, so before revision 1 dynamic resolution was written down as on for everyone
+  // who changed anything, and the level it had brought 'auto' down to with it: neither was the player's choice.
+  if (!saved.revision) {
+    delete saved.dynamicResolution
+    delete saved.autoQuality
+  }
+  return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
+}
+
 export function loadUserSettings(): UserSettings {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
-    // `cameraMode` (isometric or miniature) is gone: the camera is the miniature one now
-    const { cameraMode: _gone, ...saved } = JSON.parse(raw) as Partial<UserSettings> & { cameraMode?: unknown }
-    return { ...DEFAULT_SETTINGS, ...saved }
+    return readSettings(JSON.parse(raw) as Record<string, unknown>)
   } catch {
     return { ...DEFAULT_SETTINGS } // private mode, blocked storage…
   }

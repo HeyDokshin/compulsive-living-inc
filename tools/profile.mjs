@@ -105,7 +105,7 @@ try {
     const u = route.request().url()
     return u.startsWith('file:') || u.startsWith('data:') || u.startsWith('blob:') ? route.continue() : route.abort()
   })
-  await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false, dynamicResolution: true })), opts.quality)
+  await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q, showFps: false, dynamicResolution: false })), opts.quality)
 
   async function settle(place = null, extraMs = 500) {
     await page.waitForFunction(
@@ -488,10 +488,15 @@ try {
       )
     }
     await page.evaluate((cfg) => {
-      globalThis.game.config.setMany('engine', { ...cfg, 'fx.dynamic.enabled': true })
+      globalThis.game.config.setMany('engine', cfg)
       globalThis.game.scheduler.setEnabled('villagers:brains', true)
     }, defaults)
     passIsolation = rows
+  }
+
+  /** On Metal the timers count the queue too: a time longer than a frame took to come is only a ceiling. */
+  function gpuText(ms, fps) {
+    return `${ms > (1000 / fps) * 1.1 ? '≤ ' : ''}${ms.toFixed(2)}`
   }
 
   function summarizeRuns(name) {
@@ -582,7 +587,7 @@ try {
     `|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|`,
     ...['village', 'shore', 'interior'].map((k) => {
       const s = summary[k]
-      const gpuStr = s.gpuSupported && s.gpuMeanMs !== null ? `${s.gpuMeanMs.toFixed(2)} ms` : 'unsupported'
+      const gpuStr = s.gpuSupported && s.gpuMeanMs !== null ? `${gpuText(s.gpuMeanMs, s.fpsMedian)} ms` : 'unsupported'
       return `| ${k} | ${s.framesMedian} | ${s.fpsMedian} | ${s.rafP50MedianMs} | ${s.rafP95MedianMs} | ${s.rafMaxMs} | ${s.systemsTotalMedianMs.toFixed(2)} | ${s.drawCallsMedian} | ${s.trianglesMedian} | ${s.renderScaleLast} | ${gpuStr} |`
     }),
     '',
@@ -610,7 +615,7 @@ try {
           `|---|---:|---:|---:|---:|---:|---:|---:|---|`,
           ...passIsolation.map(
             (r) =>
-              `| ${r.name} | ${r.fps} | ${r.rafP50Ms} | ${r.rafP95Ms} | ${r.cpuRenderP50Ms ?? 'n/a'} | ${r.gpuMeanMs ?? 'unsupported'} | ${r.drawCalls} | ${r.triangles} | ${r.bufferSize} |`,
+              `| ${r.name} | ${r.fps} | ${r.rafP50Ms} | ${r.rafP95Ms} | ${r.cpuRenderP50Ms ?? 'n/a'} | ${r.gpuMeanMs === null ? 'unsupported' : gpuText(r.gpuMeanMs, r.fps)} | ${r.drawCalls} | ${r.triangles} | ${r.bufferSize} |`,
           ),
           '',
         ]

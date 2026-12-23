@@ -98,6 +98,14 @@ describe('FrameGovernor CPU vs GPU separation', () => {
     expect(g.scale).toBeLessThan(1)
   })
 
+  it('does not lower render scale when the GPU is over budget but the frame is late for something else', () => {
+    const g = new FrameGovernor()
+    // a busy page holds every frame for 40 ms; a GPU with time to spare runs slowly and reads 20 ms
+    const said = new Set<string>()
+    for (let i = 0; i < 100; i++) said.add(g.update(0.04, GOV, { cpuTime: 0.004, gpuTime: 0.02 }))
+    expect([...said]).toEqual(['none'])
+  })
+
   it('does not lower render scale on CPU-bound frames when GPU timer queries are unavailable', () => {
     const g = new FrameGovernor()
     let verdict: string = 'none'

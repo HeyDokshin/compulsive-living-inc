@@ -1,8 +1,12 @@
 /**
- * What a frame costs the GPU, by pass: a timer query (`EXT_disjoint_timer_query_webgl2`) around each run of one
- * pass, answered by the GPU a few frames later and never waited for. Only one such query can be open at a time,
- * so the passes are timed one after another: entering a pass closes the query of the pass before. No three.js
- * here: it talks to the few GL calls it needs, so a test can stand in for the GPU.
+ * What a frame costs the GPU: a timer query (`EXT_disjoint_timer_query_webgl2`) around the whole frame, answered
+ * by the GPU a few frames later and never waited for. With `byPass`, every other frame is timed by pass instead:
+ * only one query can be open at a time, so entering a pass closes the query of the pass before.
+ *
+ * The frame's time is never the sum of its passes. On Metal (Chrome on a Mac) a query answers with the time since
+ * the start of the commands it was sent with, so the queries of one frame overlap and add up to several times
+ * what the frame took. Even the whole frame's answer there counts the frames before it that are still being drawn:
+ * a ceiling, not the cost (`gpuReport` tells the two apart). No three.js here: it talks to the few GL calls it needs, so a test can stand in for the GPU.
  */
 export interface TimerGl {
   readonly QUERY_RESULT_AVAILABLE: number
@@ -16,11 +20,12 @@ export interface TimerGl {
   getParameter(what: number): unknown
 }
 
-/** The frames measured (each list has one number a frame, in milliseconds). */
+/** What was measured (each list has one number a frame, in milliseconds). */
 export interface PassTimes {
+  /** Frames timed whole. */
   frames: number
   total: number[]
-  /** By pass, in the order of the passes. */
+  /** By pass, in the order of the passes: of other frames than `total`, and empty unless asked for (`byPass`). */
   passes: number[][]
 }
 
@@ -35,9 +40,13 @@ interface Frame {
   queries: unknown[]
   passes: Int8Array
   count: number
+  /** Timed by pass, not whole. */
+  split: boolean
 }
 
 export class PassTimer {
+  /** Time the passes too (every other frame). */
+  byPass = false
   private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null
   private looked = false
   private on = false
@@ -48,12 +57,15 @@ export class PassTimer {
   private cur: Frame | null = null
   private active = -1
   private opened = false
-  /** The latest frames, round a ring: the whole frame, and each pass. */
+  /** The latest frames timed whole, and the latest timed by pass, each round a ring. */
   private total: Float64Array
-  private byPass: Float64Array
+  private parts: Float64Array
   private sum: Float64Array
   private n = 0
   private head = 0
+  private partsN = 0
+  private partsHead = 0
+  private lastSplit = false
 
   constructor(
     private gl: TimerGl,
@@ -61,7 +73,7 @@ export class PassTimer {
     private keep = 600,
   ) {
     this.total = new Float64Array(keep)
-    this.byPass = new Float64Array(keep * passCount)
+    this.parts = new Float64Array(keep * passCount)
     this.sum = new Float64Array(passCount)
   }
 
@@ -111,16 +123,18 @@ export class PassTimer {
     this.pending.length = 0
     for (const q of this.pool) this.gl.deleteQuery(q as never)
     this.pool.length = 0
-    this.n = 0
-    this.head = 0
+    this.forget()
   }
 
   /** Forget the frames measured so far, and those not answered yet. */
   restart(): void {
     for (const f of this.pending) this.recycle(f)
     this.pending.length = 0
-    this.n = 0
-    this.head = 0
+    this.forget()
+  }
+
+  private forget(): void {
+    this.n = this.head = this.partsN = this.partsHead = 0
   }
 
   /** A frame's drawing starts, in `pass`. */
@@ -128,8 +142,9 @@ export class PassTimer {
     if (!this.on || !this.ext || this.cur) return
     // answers that do not come (a driver that never gives them) must not pile queries up
     if (this.pending.length >= MAX_PENDING) return
-    const f = this.spare.pop() ?? { queries: [], passes: new Int8Array(MAX_RUNS), count: 0 }
+    const f = this.spare.pop() ?? { queries: [], passes: new Int8Array(MAX_RUNS), count: 0, split: false }
     f.count = 0
+    f.split = this.lastSplit = this.byPass && !this.lastSplit
     this.cur = f
     this.open(pass)
   }
@@ -137,7 +152,7 @@ export class PassTimer {
   /** `pass` is drawn from here. */
   pass(pass: number): void {
     const f = this.cur
-    if (!f || pass === this.active || f.count >= MAX_RUNS) return
+    if (!f || !f.split || pass === this.active || f.count >= MAX_RUNS) return
     this.close()
     this.open(pass)
   }
@@ -163,16 +178,20 @@ export class PassTimer {
       // queries are answered in order: the frame is whole once its last one is
       if (f.count && !gl.getQueryParameter(f.queries[f.count - 1] as never, gl.QUERY_RESULT_AVAILABLE)) break
       this.sum.fill(0)
-      let total = 0
+      let ms = 0
       for (let i = 0; i < f.count; i++) {
-        const ms = Number(gl.getQueryParameter(f.queries[i] as never, gl.QUERY_RESULT)) * 1e-6
+        ms = Number(gl.getQueryParameter(f.queries[i] as never, gl.QUERY_RESULT)) * 1e-6
         this.sum[f.passes[i]!]! += ms
-        total += ms
       }
-      this.total[this.head] = total
-      this.byPass.set(this.sum, this.head * this.passCount)
-      this.head = (this.head + 1) % this.keep
-      if (this.n < this.keep) this.n++
+      if (f.split) {
+        this.parts.set(this.sum, this.partsHead * this.passCount)
+        this.partsHead = (this.partsHead + 1) % this.keep
+        if (this.partsN < this.keep) this.partsN++
+      } else if (f.count) {
+        this.total[this.head] = ms
+        this.head = (this.head + 1) % this.keep
+        if (this.n < this.keep) this.n++
+      }
       this.pending.shift()
       this.recycle(f)
     }
@@ -183,10 +202,10 @@ export class PassTimer {
     const total: number[] = []
     const passes: number[][] = []
     for (let p = 0; p < this.passCount; p++) passes.push([])
-    for (let k = this.n; k >= 1; k--) {
-      const at = (this.head - k + this.keep) % this.keep
-      total.push(this.total[at]!)
-      for (let p = 0; p < this.passCount; p++) passes[p]!.push(this.byPass[at * this.passCount + p]!)
+    for (let k = this.n; k >= 1; k--) total.push(this.total[(this.head - k + this.keep) % this.keep]!)
+    for (let k = this.partsN; k >= 1; k--) {
+      const at = (this.partsHead - k + this.keep) % this.keep
+      for (let p = 0; p < this.passCount; p++) passes[p]!.push(this.parts[at * this.passCount + p]!)
     }
     return { frames: this.n, total, passes }
   }

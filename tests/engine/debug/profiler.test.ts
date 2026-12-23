@@ -113,6 +113,43 @@ describe('profiler statistics', () => {
     expect(text).toContain('post 0.50 / 0.50')
   })
 
+  it('gives no times by pass where the queries overlap, and says why; the frame is still timed', () => {
+    const gpu = gpuReport(true, {
+      frames: 3,
+      total: [24, 24, 24],
+      passes: [
+        [8, 8],
+        [20, 20],
+        [130, 130],
+        [0, 0],
+      ],
+    })
+    expect(gpu).toMatchObject({ status: 'ok', passStatus: 'overlap', passes: null })
+    expect(gpu.frameMs?.p50).toBe(24)
+    const text = formatProfileReport({ ...base, gpu })
+    expect(text).toContain('GPU p50=24.00 ms')
+    expect(text).toContain('overlap')
+    expect(text).not.toContain('post 130')
+  })
+
+  it('does not pass off as the cost of a frame a time longer than frames take', () => {
+    // 155 frames a second, 6.4 ms from one to the next: the GPU cannot work 22 ms on each
+    const times = { frames: 3, total: [22, 21, 23], passes: [[], [], [], []] }
+    const gpu = gpuReport(true, times, 6.4)
+    expect(gpu).toMatchObject({ status: 'overread', meanMs: 22 })
+    const text = formatProfileReport({ ...base, gpu })
+    expect(text).toContain('at most')
+    expect(text).not.toContain('GPU p50=22.00 ms')
+    expect(gpuReport(true, times, 22.5).status).toBe('ok')
+    // frames held to the screen's rate: a little over is the timers' own error
+    expect(gpuReport(true, times, 21.5).status).toBe('ok')
+  })
+
+  it('says when only the frame was answered, not its passes', () => {
+    const gpu = gpuReport(true, { frames: 2, total: [9, 9], passes: [[], [], [], []] })
+    expect(gpu).toMatchObject({ status: 'ok', passStatus: 'no-answer', passes: null })
+  })
+
   it('lists what the frame is drawn into, largest first, and the memory estimate', () => {
     const text = formatProfileReport(base)
     expect(text).toContain('buffers ≈ 59.3 MB in 2: hdr 1280×760 RGBA16F+D ×4 51.9 MB, canvas 1280×760 RGBA8+D 7.4 MB')

@@ -3,8 +3,8 @@ import { FRAME_PASSES } from './FrameCost'
 import { PassTimer, type PassTimes } from './passTimer'
 
 /**
- * What a frame costs the GPU: timer queries around each pass (`passTimer.ts`), their sum for the whole frame;
- * a small panel of FPS, CPU and GPU milliseconds by `stats-gl` (`debug.showGpu`); and the times by pass for the
+ * What a frame costs the GPU: a timer query around the whole frame, and around each pass for who asks
+ * (`passTimer.ts`); a small panel of FPS, CPU and GPU milliseconds by `stats-gl` (`debug.showGpu`); and the times by pass for the
  * `profile` command. Measured only while something asks for it — the queries cost a little themselves — and
  * dropped without waiting for the GPU when nothing does. Where the browser has no timer queries (Safari,
  * software GL) the GPU reads 0 and `supported` is false.
@@ -12,6 +12,7 @@ import { PassTimer, type PassTimes } from './passTimer'
 export class GpuStats {
   private stats: Stats | null = null
   private users = 0
+  private splitters = 0
   private shown = false
   /** Told by the frame's counter which pass is drawn (`meterPasses`). */
   readonly passes: PassTimer
@@ -20,9 +21,14 @@ export class GpuStats {
     this.passes = new PassTimer(gl, FRAME_PASSES.length)
   }
 
-  /** Measure while the returned function hasn't been called (the panel and `profile` each hold one). */
-  watch(): () => void {
+  /**
+   * Measure while the returned function hasn't been called (the panel, dynamic resolution and `profile` each hold
+   * one). `byPass`: the passes as well as the whole frame.
+   */
+  watch(byPass = false): () => void {
     this.users++
+    if (byPass) this.splitters++
+    this.passes.byPass = this.splitters > 0
     if (!this.stats) {
       // the panel is not given the GL context: its own query around the frame could not be open with ours
       this.stats = new Stats({ trackGPU: true, trackHz: false, logsPerSecond: 4, samplesLog: 40, horizontal: true, precision: 2 })
@@ -33,6 +39,8 @@ export class GpuStats {
     return () => {
       if (done) return
       done = true
+      if (byPass) this.splitters--
+      this.passes.byPass = this.splitters > 0
       if (--this.users > 0) return
       this.passes.stop()
       this.stats?.dom.remove()

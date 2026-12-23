@@ -6,11 +6,16 @@ const DISJOINT = 0x8fbb
 const AVAILABLE = 0x8867
 const RESULT = 0x8866
 
-/** A GL that times each query by what the test "draws" while it is open, and answers `lag` frames later. */
-function fakeGl(opts: { ext?: boolean; lag?: number } = {}) {
+/**
+ * A GL that times each query by what the test "draws" while it is open, and answers `lag` frames later.
+ * `overlap`: as on Metal, where a query answers with the time since the frame's commands began.
+ */
+function fakeGl(opts: { ext?: boolean; lag?: number; overlap?: boolean } = {}) {
   const lag = opts.lag ?? 1
   let ids = 0
   let frame = 0
+  /** What the GPU has worked since the frame began. */
+  let since = 0
   let open: { id: number; ns: number; frame: number } | null = null
   const done = new Map<number, { ns: number; frame: number }>()
   const log = { created: 0, deleted: 0, begun: 0, ended: 0, asked: 0, read: 0, errors: [] as string[] }
@@ -30,7 +35,7 @@ function fakeGl(opts: { ext?: boolean; lag?: number } = {}) {
     endQuery: () => {
       if (!open) return void log.errors.push('a query was ended that was not begun')
       log.ended++
-      done.set(open.id, { ns: open.ns, frame: open.frame })
+      done.set(open.id, { ns: opts.overlap ? since : open.ns, frame: open.frame })
       open = null
     },
     getQueryParameter: (q, what) => {
@@ -47,8 +52,14 @@ function fakeGl(opts: { ext?: boolean; lag?: number } = {}) {
     log,
     state,
     /** The GPU works `ms` for whatever query is open. */
-    work: (ms: number) => void (open && (open.ns += ms * 1e6)),
-    next: () => void frame++,
+    work: (ms: number) => {
+      since += ms * 1e6
+      if (open) open.ns += ms * 1e6
+    },
+    next: () => {
+      frame++
+      since = 0
+    },
     get open() {
       return !!open
     },
@@ -72,26 +83,60 @@ function frame(t: PassTimer, g: ReturnType<typeof fakeGl>, ms: [number, number, 
   g.next()
 }
 
-describe('GPU time by pass', () => {
-  it('gives each pass the time its queries took, and the frame the sum', () => {
+/** A timer that also times the passes (as `profile` asks). */
+function splitting(g: ReturnType<typeof fakeGl>, keep?: number): PassTimer {
+  const t = new PassTimer(g.gl, 4, keep)
+  t.byPass = true
+  t.start()
+  return t
+}
+
+describe('GPU time of a frame', () => {
+  it('is one query round the whole frame while nobody asks for the passes', () => {
     const g = fakeGl()
     const t = new PassTimer(g.gl, 4)
     t.start()
-    expect(t.supported).toBe(true)
     for (let i = 0; i < 6; i++) frame(t, g, [1, 4, 2, 0.5])
+    expect(g.log.begun).toBe(6)
     const r = t.read()
-    expect(g.log.errors).toEqual([])
     expect(r.frames).toBe(5) // the last frame's answer has not come yet
-    expect(r.passes.map((p) => p[0])).toEqual([1, 4, 2, 0.5])
     expect(r.total[0]).toBeCloseTo(7.5, 6)
+    expect(r.passes).toEqual([[], [], [], []])
     expect(t.meanMs).toBeCloseTo(7.5, 6)
     expect(t.lastMs).toBeCloseTo(7.5, 6)
+    expect(g.log.errors).toEqual([])
+  })
+
+  it('stays true where queries overlap (Metal: each answers from the start of the frame), passes asked for or not', () => {
+    const g = fakeGl({ overlap: true })
+    const t = splitting(g)
+    for (let i = 0; i < 9; i++) frame(t, g, [1, 4, 2, 0.5])
+    const r = t.read()
+    expect(r.frames).toBeGreaterThan(2)
+    expect(r.total.every((ms) => Math.abs(ms - 7.5) < 1e-6)).toBe(true)
+    expect(t.meanMs).toBeCloseTo(7.5, 6)
+    // the passes add up to more than there was: the report can tell by that
+    expect(r.passes.reduce((sum, p) => sum + p[0]!, 0)).toBeGreaterThan(15)
+  })
+})
+
+describe('GPU time by pass', () => {
+  it('times the passes of every other frame, and the whole of the ones between', () => {
+    const g = fakeGl()
+    const t = splitting(g)
+    expect(t.supported).toBe(true)
+    for (let i = 0; i < 7; i++) frame(t, g, [1, 4, 2, 0.5])
+    const r = t.read()
+    expect(g.log.errors).toEqual([])
+    expect(r.frames).toBe(3)
+    expect(r.passes.map((p) => p.length)).toEqual([3, 3, 3, 3])
+    expect(r.passes.map((p) => p[0])).toEqual([1, 4, 2, 0.5])
+    expect(r.total[0]).toBeCloseTo(7.5, 6)
   })
 
   it('opens one query for a run of the same pass, never one inside another', () => {
     const g = fakeGl()
-    const t = new PassTimer(g.gl, 4)
-    t.start()
+    const t = splitting(g)
     frame(t, g, [1, 1, 1, 1])
     // scene (opened by begin), shadows, scene, post (both full-screen passes in one), glass
     expect(g.log.begun).toBe(5)
@@ -102,8 +147,7 @@ describe('GPU time by pass', () => {
 
   it('uses the same queries again instead of making new ones every frame', () => {
     const g = fakeGl()
-    const t = new PassTimer(g.gl, 4)
-    t.start()
+    const t = splitting(g)
     for (let i = 0; i < 4; i++) frame(t, g, [1, 1, 1, 1])
     const made = g.log.created
     for (let i = 0; i < 50; i++) frame(t, g, [1, 1, 1, 1])
@@ -130,8 +174,7 @@ describe('GPU time by pass', () => {
 
   it('stops without waiting for the GPU: what is pending is dropped unread', () => {
     const g = fakeGl({ lag: 3 })
-    const t = new PassTimer(g.gl, 4)
-    t.start()
+    const t = splitting(g)
     frame(t, g, [1, 1, 1, 1])
     frame(t, g, [1, 1, 1, 1])
     t.begin(1)
@@ -169,8 +212,7 @@ describe('GPU time by pass', () => {
 
   it('does not pile queries up when answers never come', () => {
     const g = fakeGl({ lag: 1e9 })
-    const t = new PassTimer(g.gl, 4)
-    t.start()
+    const t = splitting(g)
     for (let i = 0; i < 200; i++) frame(t, g, [1, 1, 1, 1])
     expect(g.log.created).toBeLessThan(80)
     expect(t.read().frames).toBe(0)

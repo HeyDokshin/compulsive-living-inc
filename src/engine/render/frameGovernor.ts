@@ -83,9 +83,11 @@ export class FrameGovernor {
     const budget = 1 / s.targetFps
     const limit = budget * (1 + s.headroom)
     // When hardware GPU timer queries are available, only treat the frame as GPU-bound if GPU time
-    // itself is over budget. Otherwise (Safari / WebKit / software GL), avoid scaling down resolution
-    // when synchronous CPU work alone accounts for >= 85% of the frame time (CPU-bound hitch).
-    const cpuBound = hasGpu ? meanGpu <= limit : meanCpu > budget && meanCpu >= mean * 0.85
+    // itself is over budget and explains the lateness: a GPU with time to spare runs slowly and may read
+    // over budget while something else holds the frames back. (On Metal the timer reads high whatever the cause, so
+    // there a busy CPU may still be taken for the GPU.) Without timers (Safari / WebKit / software GL), avoid scaling
+    // down resolution when synchronous CPU work alone accounts for >= 85% of the frame time (CPU-bound hitch).
+    const cpuBound = hasGpu ? meanGpu <= limit || meanGpu < mean * BUSY : meanCpu > budget && meanCpu >= mean * BUSY
     // Frames must really come late: an idle GPU runs slowly to save power, so its timer reads high at a steady rate.
     const gpuOverBudget = mean > limit && !cpuBound
     if (gpuOverBudget) {
@@ -113,5 +115,8 @@ export class FrameGovernor {
     return 'none'
   }
 }
+
+/** What keeps a frame late is busy for at least this share of it. */
+const BUSY = 0.85
 
 const round = (v: number) => Math.round(v * 1000) / 1000

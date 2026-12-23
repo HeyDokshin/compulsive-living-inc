@@ -279,10 +279,10 @@ export const fxConfig = z
         fade: z.boolean().default(true).meta({ label: 'blue-noise fades' }),
       })
       .prefault({}),
-    /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). */
+    /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). Off unless the player asks for it. */
     dynamic: z
       .object({
-        enabled: z.boolean().default(true),
+        enabled: z.boolean().default(false),
         targetFps: z.number().min(20).max(144).default(55).meta({ label: 'target fps', step: 1 }),
         minScale: z.number().min(0.3).max(1).default(0.5).meta({ label: 'min scale', step: 0.05 }),
         step: z.number().min(0.02).max(0.5).default(0.1).meta({ step: 0.01 }),
