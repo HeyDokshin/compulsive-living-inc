@@ -12,7 +12,7 @@ export const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback
 export type G = {
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
   title: { create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
-  ui: { close(): void }
+  ui: { open(id: string): void; close(): void }
   devConsole: { execute(line: string): Promise<void> }
   interiors: { current: string | null; area(id: string): { x: number; z: number } }
   changingPlace: boolean

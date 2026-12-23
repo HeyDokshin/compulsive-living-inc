@@ -1,8 +1,8 @@
 /**
  * The title screen as a player uses it: the menu on the left, the chosen page as a panel beside it, and the
- * form of a new island. Specs take `titlePage` from the `test` exported here.
+ * form of a new island. Specs take `titlePage` from the `test` of ./index.
  */
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { gameUrl, WAIT } from '../walk'
 
 export interface NewIsland {
@@ -131,11 +131,3 @@ export class TitlePage {
     await expect(this.logo, 'the title screen should give way to the island').toBeHidden({ timeout: WAIT })
   }
 }
-
-export const test = base.extend<{ titlePage: TitlePage }>({
-  titlePage: async ({ page }, use) => {
-    await use(new TitlePage(page))
-  },
-})
-
-export { expect }
