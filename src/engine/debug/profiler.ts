@@ -1,8 +1,12 @@
 import type { Game } from '../Game'
 import type { SystemCost } from '../loop/Scheduler'
-import { canvasSize, gpuRendererInfo, memoryStats } from '../render/renderStats'
+import { FRAME_PASSES, type FramePass } from '../render/FrameCost'
+import { megabytes } from '../render/gpuMemory'
+import type { PassTimes } from '../render/passTimer'
+import { canvasInfo, canvasSize, gpuRendererInfo, memoryStats, sceneMemory, targetInfo, type BufferInfo } from '../render/renderStats'
 import { deviceInfo, loadUserSettings, resolveQuality } from '../session/settings'
 import type { Season } from '../time/calendar'
+import type { RenderTarget } from 'three'
 import { GAME_VERSION } from '../version'
 
 export interface MetricSummary {
@@ -13,6 +17,21 @@ export interface MetricSummary {
   p95: number
   p99: number
   max: number
+}
+
+/**
+ * The GPU's time: `ok` — measured; `unsupported` — the browser has no timer queries (Safari, software GL);
+ * `no-answer` — it has them, but no frame was answered during the run (the numbers are absent, not zero).
+ */
+export interface GpuTimes {
+  supported: boolean
+  status: 'ok' | 'unsupported' | 'no-answer'
+  /** Frames answered. */
+  frames: number
+  meanMs: number | null
+  /** The whole frame, milliseconds. */
+  frameMs: MetricSummary | null
+  passes: Record<FramePass, MetricSummary> | null
 }
 
 export interface ProfileReport {
@@ -38,7 +57,11 @@ export interface ProfileReport {
   cpuRenderMs: MetricSummary
   drawCalls: MetricSummary
   triangles: MetricSummary
-  gpu: { supported: boolean; meanMs: number | null }
+  gpu: GpuTimes
+  /** What the frame is drawn into: the canvas and every render target used during the run. */
+  buffers: BufferInfo[]
+  /** Estimates from sizes and formats (the driver's own numbers are not given to a page). */
+  memoryEstimateMB: { buffers: number; textures: number; geometry: number; total: number }
   memory: { geometries: number; textures: number; programs: number; jsHeapUsedMB: number | null }
   systemsTotalMsPerFrame: number
   systems: SystemCost[]
@@ -93,6 +116,15 @@ export function summarizeNumbers(values: readonly number[]): MetricSummary {
   }
 }
 
+/** The GPU's part of the report from the frames the timers answered. */
+export function gpuReport(supported: boolean, times: PassTimes): GpuTimes {
+  if (!supported || !times.frames) return { supported, status: supported ? 'no-answer' : 'unsupported', frames: 0, meanMs: null, frameMs: null, passes: null }
+  const frameMs = summarizeNumbers(times.total)
+  const passes = {} as Record<FramePass, MetricSummary>
+  FRAME_PASSES.forEach((name, i) => (passes[name] = summarizeNumbers(times.passes[i] ?? [])))
+  return { supported, status: 'ok', frames: times.frames, meanMs: frameMs.mean, frameMs, passes }
+}
+
 interface ChromePerformanceMemory {
   usedJSHeapSize?: number
 }
@@ -113,6 +145,7 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
   const gpu = game.renderer.gpu
   const unwatch = gpu.watch()
   gpu.restart()
+  const drawnInto = (game.renderer.cost.targets = new Set())
   game.scheduler.startProfile()
 
   const rafIntervals: number[] = []
@@ -148,9 +181,17 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
 
   const wallMs = performance.now() - t0
   const { frames, systems } = game.scheduler.stopProfile()
-  const timed = gpu.supported
-  const gpuMeanMs = timed ? gpu.gpuMs : null
+  // read before the timers are let go: stopping drops what is not answered yet, without waiting for it
+  const gpuTimes = gpuReport(gpu.supported, gpu.read())
   unwatch()
+  game.renderer.cost.targets = null
+  const buffers = [canvasInfo(game.renderer.renderer)]
+  for (const target of drawnInto) buffers.push(targetInfo(target as RenderTarget))
+  const scene = sceneMemory(game.renderer.scene)
+  const estimate = { buffers: 0, textures: megabytes(scene.textureBytes), geometry: megabytes(scene.geometryBytes), total: 0 }
+  for (const b of buffers) estimate.buffers += b.mb
+  estimate.buffers = Math.round(estimate.buffers * 100) / 100
+  estimate.total = Math.round((estimate.buffers + estimate.textures + estimate.geometry) * 100) / 100
 
   const settings = loadUserSettings()
   const resolved = resolveQuality(settings, deviceInfo(game))
@@ -193,7 +234,9 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
     cpuRenderMs: summarizeNumbers(cpuSamples),
     drawCalls: summarizeNumbers(callSamples),
     triangles: summarizeNumbers(triSamples),
-    gpu: { supported: timed, meanMs: gpuMeanMs },
+    gpu: gpuTimes,
+    buffers: largestFirst(buffers),
+    memoryEstimateMB: estimate,
     memory: { ...memoryStats(game.renderer.renderer), jsHeapUsedMB: readJsHeapUsedMB() },
     systemsTotalMsPerFrame: systems.reduce((a, s) => a + s.msPerFrame, 0),
     systems: systems.slice(0, top),
@@ -225,9 +268,32 @@ export function formatProfileReport(r: ProfileReport): string {
   const lines = r.systems.map((s) => `${s.msPerFrame.toFixed(2).padStart(7)} ms  ${s.phase.padEnd(10)} ${s.id}`)
   return [
     `${r.frames} frames in ${(r.wallMs / 1000).toFixed(1)} s (${r.fps.toFixed(1)} fps, p50=${r.rafMs.p50.toFixed(2)} ms, p95=${r.rafMs.p95.toFixed(2)} ms); systems ${r.systemsTotalMsPerFrame.toFixed(2)} ms/frame; draw calls p50=${Math.round(r.drawCalls.p50)}, triangles p50=${Math.round(r.triangles.p50)}; scale=${r.renderScale.toFixed(2)} (${r.preset}/${r.pipeline})`,
-    r.gpu.supported && r.gpu.meanMs !== null
-      ? `GPU ${r.gpu.meanMs.toFixed(2)} ms/frame (stats-gl, all passes)`
-      : 'GPU: timer queries not supported on this browser/device',
+    gpuLine(r.gpu),
+    buffersLine(r),
+    `textures ≈ ${r.memoryEstimateMB.textures.toFixed(1)} MB, geometry ≈ ${r.memoryEstimateMB.geometry.toFixed(1)} MB (estimates from sizes and formats)`,
     ...lines,
   ].join('\n')
 }
+
+function gpuLine(gpu: GpuTimes): string {
+  if (!gpu.supported) return 'GPU: timer queries not supported on this browser/device'
+  if (!gpu.frameMs || !gpu.passes) return 'GPU: timer queries gave no answer during the run'
+  const passes = FRAME_PASSES.map((name) => `${name} ${gpu.passes![name].p50.toFixed(2)} / ${gpu.passes![name].p95.toFixed(2)}`)
+  return `GPU p50=${gpu.frameMs.p50.toFixed(2)} ms, p95=${gpu.frameMs.p95.toFixed(2)} ms over ${gpu.frames} frames · by pass, p50 / p95: ${passes.join(' · ')}`
+}
+
+/** Buffers the text names one by one; the rest are summed (`--json` lists them all). */
+const BUFFERS_NAMED = 6
+
+function buffersLine(r: ProfileReport): string {
+  const all = largestFirst(r.buffers)
+  const rest = all.slice(BUFFERS_NAMED)
+  let restMb = 0
+  for (const b of rest) restMb += b.mb
+  const more = rest.length ? `, and ${rest.length} more ${restMb.toFixed(1)} MB` : ''
+  return `buffers ≈ ${r.memoryEstimateMB.buffers.toFixed(1)} MB in ${all.length}: ${all.slice(0, BUFFERS_NAMED).map(bufferText).join(', ')}${more}`
+}
+
+const largestFirst = (buffers: BufferInfo[]): BufferInfo[] => [...buffers].sort((a, b) => b.mb - a.mb)
+
+const bufferText = (b: BufferInfo): string => `${b.name} ${b.width}×${b.height} ${b.format}${b.samples ? ` ×${b.samples}` : ''} ${b.mb.toFixed(1)} MB`

@@ -298,7 +298,8 @@ export function builtinCommands(game: Game): Cmd[] {
     },
     {
       name: 'profile',
-      description: 'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра и временем GPU',
+      description:
+        'Сколько миллисекунд кадра уходит на каждую систему (за N секунд) · вместе с ценой кадра, временем GPU по проходам, буферами и оценкой памяти',
       usage: '[--json] [seconds=5] [top=15]',
       run: async (args) => {
         const json = args.includes('--json')

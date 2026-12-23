@@ -137,7 +137,7 @@ export class Renderer {
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
-    this.cost = meterPasses(this.renderer, this.scene)
+    this.cost = meterPasses(this.renderer, this.scene, this.gpu.passes)
     // asking the driver about errors waits for every shader: only while developing
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
@@ -339,7 +339,7 @@ export class Renderer {
     return this.lastCpuTime * 1000
   }
 
-  private cost: FrameCost
+  readonly cost: FrameCost
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
   cloudCover = 0
