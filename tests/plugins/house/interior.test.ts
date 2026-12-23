@@ -1,0 +1,68 @@
+/** The interior editor of the house: the lights, the curtains, and the wallpapers and floors carried in the pockets. */
+import { describe, expect, it } from 'vitest'
+import { choices, InteriorWindow, type InteriorDeps } from '../../../src/plugins/house/interior'
+import { t } from '../../../src/sdk'
+import { mount, walk } from '../../helpers/component'
+
+const kinds: Record<string, 'wall' | 'floor'> = { 'house:wall_rose': 'wall', 'house:wall_mint': 'wall', 'house:floor_oak': 'floor' }
+
+describe('finishes in the pockets', () => {
+  it('are found by kind, each with the slot it lies in', () => {
+    const slots = [{ id: 'core:shovel' }, null, { id: 'house:wall_rose' }, { id: 'house:floor_oak' }, { id: 'house:wall_mint' }]
+    expect(choices(slots, (id) => kinds[id], 'wall')).toEqual([
+      { index: 2, id: 'house:wall_rose' },
+      { index: 4, id: 'house:wall_mint' },
+    ])
+    expect(choices(slots, (id) => kinds[id], 'floor')).toEqual([{ index: 3, id: 'house:floor_oak' }])
+    expect(choices(undefined, (id) => kinds[id], 'floor')).toEqual([])
+  })
+})
+
+describe('the interior window', () => {
+  const opened = (over: Partial<InteriorDeps> = {}) => {
+    const done: string[] = []
+    const deps: InteriorDeps = {
+      room: () => ({ name: 'Зал', windows: true, wall: 'house:wall_logs', floor: 'house:floor_planks' }),
+      lights: () => true,
+      curtains: () => false,
+      setLights: (on) => void done.push(`lights ${on}`),
+      setCurtains: (on) => void done.push(`curtains ${on}`),
+      carried: (kind) => (kind === 'wall' ? [{ index: 2, id: 'house:wall_rose' }] : []),
+      nameOf: (id) => id,
+      apply: (index) => (done.push(`apply ${index}`), true),
+      ...over,
+    }
+    const win = mount(InteriorWindow, { deps })
+    const nodes = () => [...walk(win.render())]
+    const has = (text: string) => nodes().some((v) => [v.props.children].flat().includes(text))
+    const press = (text: string) => (nodes().find((v) => [v.props.children].flat().includes(text))!.props.onClick as () => void)()
+    return { done, has, press, nodes }
+  }
+
+  it('switches the light and the curtains', () => {
+    const { done, press } = opened()
+    press(t('house.interior.lightsOff'))
+    press(t('house.interior.curtainsClose'))
+    expect(done).toEqual(['lights false', 'curtains true'])
+  })
+
+  it('puts up a wallpaper carried in the pockets, and says when there is no floor to lay', () => {
+    const { done, press, has, nodes } = opened()
+    expect(
+      nodes()
+        .filter((v) => v.props['data-finish'])
+        .map((v) => v.props['data-finish']),
+    ).toEqual(['house:wall_rose'])
+    press(t('house.interior.put'))
+    expect(done).toEqual(['apply 2'])
+    expect(has(t('house.interior.none'))).toBe(true)
+  })
+
+  it('has no curtains where there are no windows, and says so outside the house', () => {
+    const cellar = opened({ room: () => ({ name: 'Подвал', windows: false, wall: 'house:wall_stone', floor: 'house:floor_flags' }) })
+    expect(cellar.has(t('house.interior.curtainsClose'))).toBe(false)
+    const outside = opened({ room: () => null })
+    expect(outside.has(t('house.interior.outside'))).toBe(true)
+    expect(outside.has(t('house.interior.lightsOff'))).toBe(false)
+  })
+})

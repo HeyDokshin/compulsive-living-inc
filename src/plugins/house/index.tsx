@@ -7,21 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import {
-  sameFinish,
-  type Finish,
-  t,
-  regrow,
-  definePlugin,
-  signal,
-  ui,
-  z,
-  type Entity,
-  type PluginApi,
-  type ReadonlySignal,
-  type RegistryEntry,
-  type Services,
-} from '@sdk'
+import { sameFinish, type Finish, t, regrow, definePlugin, signal, z, type Entity, type RegistryEntry, type Services } from '@sdk'
 import {
   approach,
   atticWell,
@@ -31,7 +17,6 @@ import {
   moveToWall,
   nearest,
   onSteps,
-  payment,
   planRoom,
   stairsUp,
   wayLength,
@@ -39,14 +24,14 @@ import {
   type Cell,
   type RoomPlan,
   type Steps,
-  mayOrder,
 } from './room'
+import { ATTIC, BASEMENT, HOME } from './ids'
+import { choices, setupInterior } from './interior'
+import { Mailbox } from './mailbox'
+import { extendRoom, noWings, type Wings } from './wings'
+import { setupWorks, type Works } from './works'
 
-export const HOME = 'house:home'
-/** The attic of the biggest house, up the stairs. */
-export const ATTIC = 'house:attic'
-/** The basement, down the stairs. */
-export const BASEMENT = 'house:basement'
+export { ATTIC, BASEMENT, HOME }
 const ROOMS = [HOME, ATTIC, BASEMENT] as const
 type Room = (typeof ROOMS)[number]
 
@@ -76,7 +61,9 @@ export interface FinishDef extends RegistryEntry {
   wainscot?: Surface & { height: number }
 }
 
-interface HouseState {
+export interface HouseState {
+  /** Cells added to each room on the sides the player chose. */
+  wings: Partial<Record<string, Wings>>
   installed: Record<string, Finish>
   level: number
   debt: number
@@ -110,10 +97,11 @@ declare module '@sdk' {
   interface Services {
     'house:info': { level(): number; debt(): number; basement(): boolean }
     /** The next house, and ordering it on credit as at the mailbox (the island office does). */
-    'house:works': { next(): { name: string; cost: number } | null; order(): ReturnType<typeof mayOrder> }
+    'house:works': Works
   }
 }
 
+export type HouseConfig = z.infer<typeof Config>
 const Config = z.object({
   floorY: z.number().int().min(2).max(24).default(8).meta({ label: 'floor y', step: 1 }),
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
@@ -135,6 +123,16 @@ const Config = z.object({
   stairStyle: z.enum(['closed', 'open']).default('closed').meta({ label: 'stairs' }),
   stairCells: z.number().int().min(2).max(8).default(5).meta({ label: 'stairs up (cells)', step: 1 }),
   basementStairCells: z.number().int().min(2).max(8).default(4).meta({ label: 'basement stairs (cells)', step: 1 }),
+  /** Wings (the island office builds them): cells added at a time, the most on one side, the price in the hall and its share underground and upstairs. */
+  wingCells: z.number().int().min(1).max(2).default(2).meta({ label: 'wing (cells)', step: 1 }),
+  wingMost: z.number().int().min(0).max(2).default(2).meta({ label: 'wing: most cells on a side', step: 1 }),
+  wingBells: z.number().int().min(0).default(12000).meta({ label: 'wing price', step: 500 }),
+  wingItems: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([
+    { item: 'core:wood', count: 15 },
+    { item: 'core:stone', count: 10 },
+  ]),
+  wingBasement: z.number().min(0.1).max(1).default(0.75).meta({ label: 'wing price: basement share', step: 0.05 }),
+  wingAttic: z.number().min(1).max(4).default(1.5).meta({ label: 'wing price: attic share', step: 0.05 }),
   stairs: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:panel', color: '#f4ead8' }),
   stairsTop: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#d8a878' }),
   stairsRail: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#b98655' }),
@@ -213,6 +211,7 @@ export default definePlugin({
     const decor = () => api.services.get('decor:pieces')
 
     const fresh = (): HouseState => ({
+      wings: {},
       installed: {},
       level: 1,
       debt: 0,
@@ -237,30 +236,22 @@ export default definePlugin({
     }
     let shell: Shell | null = null
     api.save.register<HouseState>({
-      version: 3,
+      version: 4,
       save: () => state.value,
       load: (d) => (state.value = { ...fresh(), ...d }),
       // v2 had no per-room dyes. v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
       // after the basement came, still marked v1, keep theirs)
-      migrations: { 1: (d) => d, 2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }) },
+      // v3 had no wings: no room has any
+      migrations: { 1: (d) => d, 2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }), 3: (d) => ({ ...(d as object), wings: {} }) },
     })
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
     const levelDef = (n = state.value.level) => levels.all().find((l) => l.level === n)
-    api.services.provide('house:works', {
-      next: () => levelDef(state.value.level + 1) ?? null,
-      order: () => {
-        const next = levelDef(state.value.level + 1)
-        const may = mayOrder(state.value.debt, state.value.readyDay, !!next)
-        if (may === 'ok') set({ debt: next!.cost, readyDay: api.time.dayIndex + 1 })
-        return may
-      },
-    })
     const plan = (room: Room = HOME): RoomPlan => {
       const l = levelDef()
       const a = areaOf(room)
       const size = room === ATTIC ? l?.attic : room === BASEMENT ? l?.basement : l?.room
-      return planRoom(size?.w ?? 8, size?.d ?? 8, a.w, a.d)
+      return extendRoom(planRoom(size?.w ?? 8, size?.d ?? 8, a.w, a.d), state.value.wings[room] ?? noWings())
     }
     /** Does the house have this room? */
     const has = (room: Room): boolean => room === HOME || (room === ATTIC ? !!levelDef()?.attic : state.value.basement && !!levelDef()?.basement)
@@ -722,6 +713,32 @@ export default definePlugin({
       for (const h of homes()) api.render.views.setModel(h, houseModel())
     }
 
+    /** Pictures and shelves go out with the walls they hang on, when rooms grow from what they `before` were. */
+    const rehang = (before: RoomPlan[]) => {
+      for (const e of api.entities.query('decor', 'transform')) {
+        const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
+        if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
+        const a = areaOf(ROOMS[i]!)
+        const at = moveToWall(before[i]!, plan(ROOMS[i]!), Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
+        if (!at) continue
+        e.transform.x = a.x + at.x + 0.5
+        e.transform.z = a.z + at.z + 0.5
+        api.world.updateBlocker(e)
+      }
+    }
+    setupWorks(api, {
+      state,
+      set,
+      cfg,
+      levelDef,
+      rooms: () => ROOMS.filter(has).map((id) => ({ id, plan: plan(id), area: areaOf(id) })),
+      grown: (change) => {
+        const before = ROOMS.map((room) => plan(room))
+        change()
+        rehang(before)
+        if (here()) build()
+      },
+    })
     // The builders work overnight.
     api.events.on('time:day', ({ dayIndex }) => {
       const s = state.value
@@ -735,17 +752,7 @@ export default definePlugin({
       const next = levelDef(s.level + 1)
       const before = ROOMS.map((room) => plan(room))
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
-      // pictures and shelves go out with the walls they hang on
-      for (const e of api.entities.query('decor', 'transform')) {
-        const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
-        if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
-        const a = areaOf(ROOMS[i]!)
-        const at = moveToWall(before[i]!, plan(ROOMS[i]!), Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
-        if (!at) continue
-        e.transform.x = a.x + at.x + 0.5
-        e.transform.z = a.z + at.z + 0.5
-        api.world.updateBlocker(e)
-      }
+      rehang(before)
       refreshHouse()
       if (here()) build()
       if (next)
@@ -841,6 +848,29 @@ export default definePlugin({
       },
       run: () => void set({ curtains: !state.value.curtains }),
     })
+    /** Put up the wallpaper or the floor from a pocket slot in the room one stands in; the old one comes back. */
+    const applyFinish = (actor: Entity, index: number | null | undefined): boolean => {
+      if (index === null || index === undefined) return false
+      const slot = actor.inventory?.slots[index]
+      const f = finishes.get(slot?.id ?? '')
+      const room = here()
+      if (!f || !slot || !room) return false
+      const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
+      const key = FINISH[room][f.kind]
+      const installed = { ...state.value.installed }
+      const previous = installed[key]
+      if (old === f.id && sameFinish(previous, slot.finish)) {
+        api.ui.toast('Уже так и есть.')
+        return false
+      }
+      if (!inventory().take(actor, index, 1)) return false
+      if (slot.finish) installed[key] = slot.finish
+      else delete installed[key]
+      set({ [key]: f.id, installed })
+      inventory().give(actor, old, 1, { quiet: true, finish: previous }) // the old one comes back
+      build()
+      return true
+    }
     interactions.register({
       id: 'house:finish',
       tool: '#house:finishes',
@@ -848,31 +878,29 @@ export default definePlugin({
       label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? 'Постелить пол' : 'Поклеить обои'),
       sound: 'core:dig',
       when: (ctx) => !!here() && !!finishes.get(ctx.held ?? ''),
-      run: (ctx) => {
-        const f = finishes.get(ctx.held!)
-        const room = here()
-        if (!f || !room) return false
-        const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
-        const key = FINISH[room][f.kind]
-        const installed = { ...state.value.installed }
-        const previous = installed[key]
-        const index = ctx.actor.inventory?.equipped
-        if (index === null || index === undefined) return false
-        const slot = ctx.actor.inventory?.slots[index]
-        if (slot?.id !== f.id) return false
-        if (old === f.id && sameFinish(previous, slot.finish)) {
-          api.ui.toast('Уже так и есть.')
-          return false
-        }
-        if (!inventory().take(ctx.actor, index, 1)) return false
-        if (slot.finish) installed[key] = slot.finish
-        else delete installed[key]
-        set({ [key]: f.id, installed })
-        inventory().give(ctx.actor, old, 1, { quiet: true, finish: previous }) // the old one comes back
-        build()
-      },
+      run: (ctx) => applyFinish(ctx.actor, ctx.actor.inventory?.equipped),
     })
 
+    setupInterior(api, {
+      room: () => {
+        const room = here()
+        return (
+          room && {
+            name: t(room === ATTIC ? 'Мансарда' : room === BASEMENT ? 'Подвал' : 'Зал'),
+            windows: room !== BASEMENT,
+            wall: wallOf(room),
+            floor: floorOf(room),
+          }
+        )
+      },
+      lights: () => state.value.lights,
+      curtains: () => state.value.curtains,
+      setLights: (lights) => set({ lights }),
+      setCurtains: (curtains) => set({ curtains }),
+      carried: (kind) => choices(player()?.inventory?.slots, (id) => finishes.get(id)?.kind, kind),
+      nameOf: (id) => t(finishes.get(id)?.name ?? id),
+      apply: (index) => !!player() && applyFinish(player()!, index),
+    })
     api.ui.window({
       id: 'house:mailbox',
       get title() {
@@ -929,101 +957,6 @@ export default definePlugin({
     })
   },
 })
-
-// --- the mailbox: the loan ----------------------------------------------------------------------
-
-function Mailbox(props: {
-  api: PluginApi
-  state: ReadonlySignal<HouseState>
-  set: (p: Partial<HouseState>) => void
-  levelDef: (n?: number) => LevelDef | undefined
-}) {
-  const { api } = props
-  const s = props.state.value
-  const wallet = api.services.get('economy:wallet')
-  const bells = wallet.bells.value
-  const cur = props.levelDef(s.level)
-  const next = props.levelDef(s.level + 1)
-  const fmt = (n: number) => n.toLocaleString('ru-RU')
-  const pay = (want: number) => {
-    const n = payment(want, s.debt, bells)
-    if (!n || !wallet.spend(n)) return
-    props.set({ debt: s.debt - n })
-    api.audio.play('economy:coins')
-    if (s.debt - n === 0) api.ui.notify('Кредит выплачен полностью! Теперь дом можно расширить.', { icon: '🏠' })
-  }
-  const build = () => {
-    if (!next || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: next.cost, readyDay: api.time.dayIndex + 1 })
-    api.audio.play('ui:pop')
-  }
-  const cellar = s.basement ? undefined : cur?.basement
-  const dig = () => {
-    if (!cellar || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: cellar.cost, readyDay: api.time.dayIndex + 1, digging: true })
-    api.audio.play('ui:pop')
-  }
-  const mail = api.services.find('mail:box')
-  mail?.letters.value // re-render when letters come
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
-      {mail && (
-        <ui.Button secondary onClick={() => api.ui.open('mail:letters')}>
-          ✉️ {t('Письма')}
-          {mail.waiting() ? ` · ${t('новых')}: ${mail.waiting()}` : ''}
-        </ui.Button>
-      )}
-      <div>
-        <div style={{ fontWeight: 800, fontSize: '16px' }}>{cur?.name ?? 'Дом'}</div>
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          Комната {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} · в кошельке {fmt(bells)} 🪙
-        </div>
-      </div>
-      {s.debt > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div>
-            Кредит за дом: <b>{fmt(s.debt)} 🪙</b>. Процентов нет, сроков тоже — платите, когда удобно.
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {[1000, 10000].map((n) => (
-              <ui.Button key={n} secondary disabled={bells < 1} onClick={() => pay(n)}>
-                Внести {fmt(Math.min(n, s.debt))}
-              </ui.Button>
-            ))}
-            <ui.Button disabled={bells < 1} onClick={() => pay(s.debt)}>
-              Внести {fmt(Math.min(s.debt, bells))}
-            </ui.Button>
-          </div>
-        </div>
-      ) : null}
-      {s.readyDay >= 0 ? (
-        <div style={{ color: 'var(--ui-accent)', fontWeight: 700 }}>🏗 Строители работают — к утру будет {s.digging ? 'подвал' : next?.name.toLowerCase()}.</div>
-      ) : next ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            Следующий: <b>{next.name}</b>, комната {next.room.w}×{next.room.d}. Кредит {fmt(next.cost)} 🪙.
-            {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>Сначала выплатите текущий кредит.</div>}
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={build}>
-            Расширить
-          </ui.Button>
-        </div>
-      ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>Это самый большой дом. Обставляйте!</div>
-      )}
-      {cellar && s.readyDay < 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            <b>Подвал</b>, комната {cellar.w}×{cellar.d}. Кредит {fmt(cellar.cost)} 🪙.
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={dig}>
-            Выкопать
-          </ui.Button>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Wall lamps of a room without windows: two on the back wall, one or two on each side (area cells). */
 const lampsOf = (p: RoomPlan): Cell[] => {

@@ -39,9 +39,13 @@ export function setupView(api: PluginApi) {
   api.input.on(key, turn)
   // every island is first seen from above
   api.events.on('session:started', () => set('top'))
+  // (in a room the camera is the room's own: no button there)
+  const indoors = signal(false)
+  api.events.on('interior:changed', () => void (indoors.value = !!api.interiors.current && !api.interiors.outdoors))
   api.ui.slot(
     'hud.time',
     () =>
+      !indoors.value &&
       api.input.device.value !== 'gamepad' && (
         <ui.DockButton title={t('hud.view.button', { name: t(`hud.view.${mode.value}`), key: api.input.keyLabel(key) })} place="view" onClick={turn}>
           <span data-view={mode.value} style={{ fontSize: '18px', lineHeight: '24px' }}>

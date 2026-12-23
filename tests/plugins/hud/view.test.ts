@@ -10,14 +10,27 @@ function hud() {
   const toasts: string[] = []
   let press = () => {}
   let started = () => {}
+  let moved = () => {}
+  let draw: () => unknown = () => null
+  const interiors = { current: null as string | null, outdoors: false }
   const api = {
     render: { camera },
+    interiors,
     input: { action: (id: string) => `hud:${id}`, on: (_k: string, fn: () => void) => void (press = fn), keyLabel: () => 'Y', device: signal('keyboard') },
-    ui: { modalOpen, toast: (text: string) => void toasts.push(text), slot: () => {} },
-    events: { on: (name: string, fn: () => void) => name === 'session:started' && void (started = fn) },
+    ui: { modalOpen, toast: (text: string) => void toasts.push(text), slot: (_slot: string, fn: () => unknown) => void (draw = fn) },
+    events: {
+      on: (name: string, fn: () => void) => {
+        if (name === 'session:started') started = fn
+        if (name === 'interior:changed') moved = fn
+      },
+    },
   } as unknown as PluginApi
   const view = setupView(api)
-  return { camera, modalOpen, toasts, view, press: () => press(), start: () => started() }
+  const go = (room: string | null, outdoors = false) => {
+    Object.assign(interiors, { current: room, outdoors })
+    moved()
+  }
+  return { camera, modalOpen, toasts, view, press: () => press(), start: () => started(), go, shown: () => !!draw() }
 }
 
 describe('the camera view button', () => {
@@ -50,5 +63,16 @@ describe('the camera view button', () => {
     h.press()
     h.start()
     expect([h.camera.view, h.view.mode.value]).toEqual(['top', 'top'])
+  })
+
+  it('is not shown in a room, where the camera is the room’s own; an islet is out of doors', () => {
+    const h = hud()
+    expect(h.shown()).toBe(true)
+    h.go('house:home')
+    expect(h.shown()).toBe(false)
+    h.go('expeditions:far_grove', true)
+    expect(h.shown()).toBe(true)
+    h.go(null)
+    expect(h.shown()).toBe(true)
   })
 })

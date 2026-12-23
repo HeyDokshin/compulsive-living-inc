@@ -96,6 +96,9 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     const shop = api.services.find('shop:counter') ?? null
     const nextHouse = house?.next() ?? null
     const nextShop = shop?.next() ?? null
+    const cellar = house?.cellar() ?? null
+    const price = (c: { bells: number; items: Array<{ item: string; count: number }> }) =>
+      [t('ad.bells', { n: fmt(c.bells) }), ...c.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`)].join(', ')
     body =
       s.level < desk.buildingsLevel ? (
         <div style={{ fontSize: '13px' }}>{t('ad.buildings.locked')}</div>
@@ -110,6 +113,34 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
               {nextHouse && <ui.Button onClick={() => again(t(`ad.house.${house.order()}`))}>{t('ad.house.order')}</ui.Button>}
             </div>
           )}
+          {house && cellar && (
+            <div style={row}>
+              <div style={{ ...soft, flex: 1 }}>{t('ad.rooms.cellar', { w: cellar.w, d: cellar.d, cost: fmt(cellar.cost) })}</div>
+              <ui.Button secondary onClick={() => again(t(`ad.house.${house.dig()}`))}>
+                {t('ad.rooms.dig')}
+              </ui.Button>
+            </div>
+          )}
+          {house?.rooms().map((room) => (
+            <div key={room.id} style={row} data-room={room.id}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '13px' }}>{t('ad.rooms.room', { name: room.name, w: room.w, d: room.d })}</div>
+                <div style={soft}>{room.sides.some((sd) => sd.may === 'ok') ? t('ad.rooms.cost', { cost: price(room.cost) }) : t('ad.rooms.full')}</div>
+              </div>
+              {room.sides
+                .filter((sd) => sd.may === 'ok')
+                .map((sd) => (
+                  <ui.Button
+                    key={sd.side}
+                    secondary
+                    data-side={sd.side}
+                    onClick={() => again(t(`ad.rooms.${house.extend(room.id, sd.side)}`, { name: room.name }))}
+                  >
+                    {t(`ad.rooms.${sd.side}`)}
+                  </ui.Button>
+                ))}
+            </div>
+          ))}
           {shop && (
             <div style={row}>
               <div style={{ flex: 1 }}>

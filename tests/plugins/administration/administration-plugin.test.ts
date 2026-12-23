@@ -350,3 +350,53 @@ describe('a house for a neighbour', () => {
     expect(tents(o).inTent(who)).toBe(true)
   })
 })
+
+describe('rooms of the house in the window', () => {
+  it('lists each room with the sides a wing may go on, and orders the one pressed', () => {
+    const o = office()
+    const asked: string[] = []
+    const cost = { bells: 12000, items: [{ item: 'core:wood', count: 15 }] }
+    o.i.services['house:works'] = {
+      next: () => null,
+      order: () => 'ok',
+      cellar: () => ({ w: 8, d: 8, cost: 25000 }),
+      dig: () => (asked.push('dig'), 'ok'),
+      rooms: () => [
+        {
+          id: 'house:home',
+          name: 'Зал',
+          w: 8,
+          d: 8,
+          cost,
+          sides: [
+            { side: 'left', may: 'ok' },
+            { side: 'right', may: 'most' },
+            { side: 'back', may: 'ok' },
+          ],
+        },
+      ],
+      extend: (room: string, side: string) => (asked.push(`${room} ${side}`), 'ok'),
+    }
+    o.i.commands.office!(['level', '2'])
+    const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
+    const win = mount(OfficeWindow, { api, desk: o.desk() })
+    const nodes = () => [...walk(win.render())]
+    const press = (text: string, n = 0) => (nodes().filter((v) => [v.props.children].flat().includes(t(text)))[n]!.props.onClick as () => void)()
+    press('ad.tab.buildings')
+    expect(
+      nodes()
+        .filter((v) => v.props['data-room'])
+        .map((v) => v.props['data-room']),
+    ).toEqual(['house:home'])
+    // the side that has its wing offers no button
+    expect(
+      nodes()
+        .filter((v) => v.props['data-side'])
+        .map((v) => v.props['data-side']),
+    ).toEqual(['left', 'back'])
+    press('ad.rooms.dig')
+    press('ad.rooms.back')
+    expect(asked).toEqual(['dig', 'house:home back'])
+    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.rooms.ok', { name: 'Зал' }))
+  })
+})

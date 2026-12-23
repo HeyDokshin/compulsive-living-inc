@@ -19,7 +19,7 @@ const KNOWN: Record<string, number> = {
   'src/plugins/decor/index.ts': 950,
   'src/plugins/expeditions/index.tsx': 900,
   'src/plugins/fishing/index.ts': 1000,
-  'src/plugins/house/index.tsx': 1050,
+  'src/plugins/house/index.tsx': 980,
   'src/plugins/items/index.tsx': 630,
   'src/plugins/lighthouse/index.tsx': 700,
   'src/plugins/museum/interior.ts': 650,
