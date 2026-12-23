@@ -123,7 +123,7 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | `tests/architecture/` | the rules: layers, plugin dependencies, file size, SDK exports, links in docs | `npx vitest run tests/architecture` |
 | `tests/tools/` | the scripts in `tools/` | |
 | `tests/e2e/` | the built game in a real browser | `npm run e2e:smoke` |
-| `tests/ci/` | slow checks, on GitHub only | `npm run test:ci`, `npm run e2e:ci` |
+| `tests/ci/` | slow walks, on GitHub only | `npm run e2e:ci` |
 | `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
 
 ## Tools
