@@ -376,6 +376,12 @@ describe('rooms of the house in the window', () => {
         },
       ],
       extend: (room: string, side: string) => (asked.push(`${room} ${side}`), 'ok'),
+      sideRooms: () => [
+        { side: 'left', id: 'house:room_left', name: 'Комната слева', may: 'built', cost: { bells: 30000, items: [] } },
+        { side: 'right', id: 'house:room_right', name: 'Комната справа', may: 'ok', cost: { bells: 30000, items: [] } },
+        { side: 'back', id: 'house:room_back', name: 'Комната сзади', may: 'ok', cost: { bells: 30000, items: [] } },
+      ],
+      addRoom: (side: string) => (asked.push(`room ${side}`), 'ok'),
     }
     o.i.commands.office!(['level', '2'])
     const api = new Proxy({ ...o.i.api } as object, { get: (a, k) => (k in a ? a[k as never] : nothing) }) as unknown as PluginApi
@@ -395,8 +401,17 @@ describe('rooms of the house in the window', () => {
         .map((v) => v.props['data-side']),
     ).toEqual(['left', 'back'])
     press('ad.rooms.dig')
-    press('ad.rooms.back')
+    ;(nodes().find((v) => v.props['data-side'] === 'back')!.props.onClick as () => void)()
     expect(asked).toEqual(['dig', 'house:home back'])
     expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.rooms.ok', { name: 'Зал' }))
+    // a separate room: only the sides that have none
+    expect(
+      nodes()
+        .filter((v) => v.props['data-add-room'])
+        .map((v) => v.props['data-add-room']),
+    ).toEqual(['right', 'back'])
+    ;(nodes().find((v) => v.props['data-add-room'] === 'back')!.props.onClick as () => void)()
+    expect(asked.at(-1)).toBe('room back')
+    expect(JSON.stringify(nodes().map((v) => v.props.children))).toContain(t('ad.newroom.ok'))
   })
 })

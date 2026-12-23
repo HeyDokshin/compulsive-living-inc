@@ -165,6 +165,8 @@ describe('saves of older versions', () => {
     expect(after.basementWall).toBeTypeOf('string')
     expect(after.basementFloor).toBeTypeOf('string')
     expect(after.wings).toEqual({}) // from before wings: no room has any
+    expect(after.rooms).toEqual({}) // from before separate rooms: none is built
+    expect(after.level).toBe(3) // a house that stood stays a house: no tent again
     // saved after the basement came while still marked v1: its own basement stays
     expect(fromV1({ ...v1, basement: true, basementWall: 'house:wall_rose' })).toMatchObject({ basement: true, basementWall: 'house:wall_rose' })
   })

@@ -115,3 +115,65 @@ describe('wings of the house', () => {
     expect(room(HOME)!.sides.find((s) => s.side === 'left')!.may).toBe('most')
   })
 })
+
+describe('the house starts as a tent', () => {
+  it('a new island has a tent: a small room, no wings and no rooms yet, and a hut to build next', () => {
+    const { works, room, g } = home(0)
+    expect((g.services['house:info'] as Services['house:info']).level()).toBe(0)
+    expect([room(HOME)!.w, room(HOME)!.d]).toEqual([6, 6])
+    expect(room(HOME)!.sides.map((s) => s.may)).toEqual(['tent', 'tent', 'tent'])
+    expect(works().extend(HOME, 'left')).toBe('tent')
+    expect(
+      works()
+        .sideRooms()
+        .map((r) => r.may),
+    ).toEqual(['tent', 'tent', 'tent'])
+    expect(works().next()).toMatchObject({ name: 'Хижина' })
+    expect(works().next()!.cost).toBeGreaterThan(0)
+  })
+
+  it('a house that was never saved is a tent', () => {
+    const g = fakeGame()
+    const savers: Saver[] = []
+    Object.assign(g.api, {
+      save: { hasData: false, register: (s: Saver) => void savers.push(s) },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      interiors: { current: null, roomAt: () => null, define: () => {}, area: () => ({ x: 0, z: 0, w: 16, d: 16 }) },
+    })
+    g.load(house as never)
+    expect((savers[0]!.save() as { level: number }).level).toBe(0)
+  })
+})
+
+describe('separate rooms of the house', () => {
+  it('one may be built on each side but the front, each once', () => {
+    const { works } = home(1)
+    expect(works().sideRooms()).toMatchObject([
+      { side: 'left', id: 'house:room_left', may: 'ok' },
+      { side: 'right', id: 'house:room_right', may: 'ok' },
+      { side: 'back', id: 'house:room_back', may: 'ok' },
+    ])
+  })
+
+  it('is paid for at once, is there at once, and may get wings of its own', () => {
+    const { works, bells, pockets, room, saver } = home(1)
+    const cost = works().sideRooms()[0]!.cost
+    expect(works().addRoom('left')).toBe('poor')
+    bells.value = cost.bells
+    for (const it of cost.items) pockets.set(it.item, it.count)
+    expect(works().addRoom('left')).toBe('ok')
+    expect(bells.value).toBe(0)
+    expect(works().addRoom('left')).toBe('built')
+    expect(works().sideRooms()[0]!.may).toBe('built')
+    expect([room('house:room_left')!.w, room('house:room_left')!.d]).toEqual([8, 8])
+    expect(room('house:room_left')!.sides.map((s) => s.may)).toEqual(['ok', 'ok', 'ok'])
+    const saved = saver.save() as { rooms: Record<string, { wall: string; floor: string }> }
+    expect(Object.keys(saved.rooms)).toEqual(['house:room_left'])
+    expect(saved.rooms['house:room_left']!.wall).toBeTypeOf('string')
+  })
+
+  it('costs more than a wing', () => {
+    const { works, room } = home(1)
+    expect(works().sideRooms()[0]!.cost.bells).toBeGreaterThan(room(HOME)!.cost.bells)
+  })
+})

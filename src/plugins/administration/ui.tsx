@@ -97,6 +97,7 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
     const nextHouse = house?.next() ?? null
     const nextShop = shop?.next() ?? null
     const cellar = house?.cellar() ?? null
+    const sideRooms = house?.sideRooms() ?? []
     const price = (c: { bells: number; items: Array<{ item: string; count: number }> }) =>
       [t('ad.bells', { n: fmt(c.bells) }), ...c.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`)].join(', ')
     body =
@@ -121,11 +122,29 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
               </ui.Button>
             </div>
           )}
+          {house && sideRooms.some((r) => r.may === 'ok') && (
+            <div style={row}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '13px' }}>{t('ad.newroom')}</div>
+                <div style={soft}>{t('ad.newroom.cost', { cost: price(sideRooms[0]!.cost) })}</div>
+              </div>
+              {sideRooms
+                .filter((r) => r.may === 'ok')
+                .map((r) => (
+                  <ui.Button key={r.side} secondary data-add-room={r.side} onClick={() => again(t(`ad.newroom.${house.addRoom(r.side)}`))}>
+                    {t(`ad.rooms.${r.side}`)}
+                  </ui.Button>
+                ))}
+            </div>
+          )}
+          {house && sideRooms.some((r) => r.may === 'tent') && <div style={soft}>{t('ad.rooms.tent')}</div>}
           {house?.rooms().map((room) => (
             <div key={room.id} style={row} data-room={room.id}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: '13px' }}>{t('ad.rooms.room', { name: room.name, w: room.w, d: room.d })}</div>
-                <div style={soft}>{room.sides.some((sd) => sd.may === 'ok') ? t('ad.rooms.cost', { cost: price(room.cost) }) : t('ad.rooms.full')}</div>
+                {!room.sides.some((sd) => sd.may === 'tent') && (
+                  <div style={soft}>{room.sides.some((sd) => sd.may === 'ok') ? t('ad.rooms.cost', { cost: price(room.cost) }) : t('ad.rooms.full')}</div>
+                )}
               </div>
               {room.sides
                 .filter((sd) => sd.may === 'ok')
