@@ -160,6 +160,8 @@ export function defaultGiSettings(): GiSettings {
   return {
     enabled: true,
     sky: 0.85,
+    bent: 0,
+    bentStep: 2,
     bounce: 0.9,
     bias: 0.6,
     sunStep: 4,
@@ -178,6 +180,8 @@ export function defaultGiSettings(): GiSettings {
 export function applyGiConfig(gs: GiSettings, gi: EngineConfig['fx']['gi'], tmp: Color, lampDecay: number, floor: { value: number }): void {
   gs.enabled = gi.enabled
   gs.sky = gi.sky
+  gs.bent = gi.bent
+  gs.bentStep = gi.bentStep
   gs.bounce = gi.bounce
   gs.bias = gi.bias
   gs.sunStep = gi.sunStep

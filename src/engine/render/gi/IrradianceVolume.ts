@@ -13,6 +13,9 @@ import GiWorker from './gi.worker?worker&inline'
 export interface GiSettings extends GiParams {
   enabled: boolean
   sky: number
+  /** Bent normals: how far the fill light's normal leans to the open sky (0 = off), over a step of so many blocks. */
+  bent: number
+  bentStep: number
   bounce: number
   bias: number
   sunStep: number
@@ -104,6 +107,8 @@ export class IrradianceVolume {
     const u = this.uniforms.gi
     u.uGIBias.value = s.bias
     u.uGISky.value = s.sky
+    u.uGIBent.value = s.bent
+    u.uGIBentStep.value = s.bentStep
     if (this.fading < 1) {
       this.fading = s.fade > 0 ? Math.min(1, this.fading + dt / s.fade) : 1
       u.uGIMix.value = this.fading

@@ -1,4 +1,5 @@
 import { CLOUD_PROJECT, type createCloudUniforms } from '../cloudField'
+import { BENT_GLSL } from './bent'
 import { ShaderChunk, Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector3 } from 'three'
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
@@ -21,6 +22,9 @@ export const createGiUniforms = (cloud: ReturnType<typeof createCloudUniforms>) 
   uGIBias: { value: 0.6 },
   /** How much the sky's fill follows the sky seen (0…1). */
   uGISky: { value: 0.85 },
+  /** Bent normals: how far the fill light's normal leans to the open sky (0 = off), and the step (blocks) the slope is taken over. */
+  uGIBent: { value: 0 },
+  uGIBentStep: { value: 2 },
   /** Sun colour × intensity × bounce strength × GI_RANGE: what one stored unit of bounce is worth. */
   uGISun: { value: new Color(0, 0, 0) },
   /** The lamps' own bounce (`LampBounce`), on the island and in rooms: 0 = none to show. */
@@ -73,6 +77,8 @@ uniform vec3 uGIOrigin;
 uniform vec3 uGIScale;
 uniform float uGIBias;
 uniform float uGISky;
+uniform float uGIBent;
+uniform float uGIBentStep;
 uniform vec3 uGISun;
 uniform float uGILampsOn;
 uniform highp sampler3D uGILamps;
@@ -109,6 +115,7 @@ if (uGIOn > 0.5) {
   vec4 giS = uGIMix <= 0.001 ? texture(uGIA, giUvw) : (uGIMix >= 0.999 ? texture(uGIB, giUvw) : mix(texture(uGIA, giUvw), texture(uGIB, giUvw), uGIMix));
   // the bounce comes mostly from the ground below: walls, sides and undersides take it, not the ground itself
   float giFace = 1.0 - 0.85 * max(giN.y, 0.0);
+  ${BENT_GLSL}
   irradiance = irradiance * mix(1.0, giS.a, uGISky) + giS.rgb * uGISun * giFace;
 }
 if (uGILampsOn > 0.5) {

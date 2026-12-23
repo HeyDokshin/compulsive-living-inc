@@ -40,6 +40,12 @@ export const fxConfig = z
         enabled: z.boolean().default(true),
         /** How much the sky's fill light follows how much sky a spot sees (0 = not at all). */
         sky: z.number().min(0).max(1).default(0.85).meta({ label: 'sky occlusion', step: 0.05 }),
+        /**
+         * Bent normals (an experiment, off): the sky's fill is taken along a normal leaning to where the spot sees
+         * more sky, by this much; the slope of the sky seen is taken over `bentStep` blocks. Six more lookups a pixel.
+         */
+        bent: z.number().min(0).max(4).default(0).meta({ label: 'bent normals', step: 0.1 }),
+        bentStep: z.number().min(0.5).max(8).default(2).meta({ label: 'bent step', step: 0.5 }),
         /** Strength of the sunlight bounced off coloured surfaces. */
         bounce: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
         /** Blocks per probe across, rays per probe, how far (blocks) a ray looks. */
