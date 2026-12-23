@@ -73,6 +73,7 @@ registerStrings('ru', {
   'ad.catalog.coming': 'В пути: {names}',
   'ad.catalog.tickets': 'Билеты',
   'ad.catalog.letter': 'Ваш заказ из каталога: {name}. Спасибо, что развиваете остров!',
+  'ad.computer.letter': 'Администрация развита полностью! Вот домашний компьютер: поставьте его где удобно и рисуйте за ним свои узоры для вещей.',
   'ad.shovel.letter': 'Администрация выросла, и острову пора меняться. Вот большая лопата: ею насыпают и срывают землю.',
 })
 
@@ -149,5 +150,6 @@ registerStrings('en', {
   'ad.catalog.coming': 'On the way: {names}',
   'ad.catalog.tickets': 'Tickets',
   'ad.catalog.letter': 'Your order from the catalogue: {name}. Thank you for growing the island!',
+  'ad.computer.letter': 'The office is fully grown! Here is a home computer: put it where you like and draw your own patterns for things at it.',
   'ad.shovel.letter': 'The office has grown, and it is time the island changed. Here is the big shovel: it puts land on and takes it off.',
 })

@@ -68,7 +68,7 @@ export default definePlugin({
   version: '1.0.0',
   description: 'Мастерские острова',
   dependsOn: ['crafting', 'economy', 'rooms', 'museum'],
-  optionalDependsOn: ['phone'],
+  optionalDependsOn: ['phone', 'patterns'],
   setup(api) {
     const cfg = api.config.define(config)
     const trades = api.createRegistry<Trade>('workshops:trades', tradeSchema)
@@ -488,7 +488,7 @@ function Paint({ api, album, cfg }: Props) {
         <>
           <strong>{t(api.registry('items').get(s.id)?.name ?? s.id)} · ×1</strong>
           <div style={{ height: 26, borderRadius: 10, background: finishBackground(value) }} />
-          <ui.FinishPicker colors={colors} value={value} onChange={set} />
+          <ui.FinishPicker colors={colors} value={value} own={api.services.find('patterns:saved')?.saved.value} onChange={set} />
           <div style={row}>
             <ui.Button onClick={() => apply(value)}>
               {l('Нанести', 'Apply')} · {cfg.cost[value.quality]}

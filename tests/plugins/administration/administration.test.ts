@@ -52,13 +52,14 @@ describe('the office’s levels', () => {
 
 describe('the office as saved', () => {
   it('opens from nothing and from broken data as a first-level office', () => {
-    expect(loadOffice(undefined)).toEqual({ level: 1, fund: noFund(), marker: null, orders: [], shovel: false })
+    expect(loadOffice(undefined)).toEqual({ level: 1, fund: noFund(), marker: null, orders: [], shovel: false, computer: false })
     expect(loadOffice({ level: 'x', fund: { bells: -5, items: { a: 'b' } }, marker: 7, orders: 'no' })).toEqual({
       level: 1,
       fund: noFund(),
       marker: null,
       orders: [],
       shovel: false,
+      computer: false,
     })
   })
   it('keeps what it has', () => {
@@ -68,6 +69,7 @@ describe('the office as saved', () => {
       marker: 'villagers:rue',
       orders: [{ item: 'decor:bench_white', day: 4 }],
       shovel: true,
+      computer: true,
     }
     expect(loadOffice(JSON.parse(JSON.stringify(saved)))).toEqual(saved)
   })

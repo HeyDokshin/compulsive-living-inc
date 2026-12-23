@@ -176,7 +176,7 @@ export default definePlugin({
   version: '0.2.0',
   description: 'Ателье: детальный редактор персонажа (новый остров — в студии, потом на C)',
   dependsOn: ['player'],
-  optionalDependsOn: ['faces'],
+  optionalDependsOn: ['faces', 'patterns'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -572,7 +572,12 @@ function Editor({
                         </ui.Button>
                       ))}
                     </div>
-                    <ui.FinishPicker colors={dyePalette} value={current} onChange={(next) => change({ ...next, weave: current.weave })} />
+                    <ui.FinishPicker
+                      colors={dyePalette}
+                      value={current}
+                      own={api.services.find('patterns:saved')?.saved.value}
+                      onChange={(next) => change({ ...next, weave: current.weave })}
+                    />
                     <ui.Button secondary onClick={() => change()}>
                       {locale.value === 'en' ? 'Original fabric' : 'Исходная ткань'}
                     </ui.Button>

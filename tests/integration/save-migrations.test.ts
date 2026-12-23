@@ -60,10 +60,10 @@ describe('saves of older versions', () => {
     expect(after.past).toEqual({})
   })
 
-  it('administration: the level and what was brought stay; no orders yet, and the big shovel not yet sent', () => {
+  it('administration: the level and what was brought stay; no orders yet, the big shovel and the home computer not yet sent', () => {
     const { fromV1 } = saverOf(administration)
     const after = fromV1({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue' })
-    expect(after).toEqual({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue', orders: [], shovel: false })
+    expect(after).toEqual({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue', orders: [], shovel: false, computer: false })
   })
 
   it('items: pockets from before the quick bar keep every thing; the owner’s get a bar with the tools on it', () => {

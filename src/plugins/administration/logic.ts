@@ -30,6 +30,8 @@ export interface OfficeState {
   orders: Order[]
   /** The big shovel of the third level was sent (or its owner had one). */
   shovel: boolean
+  /** The home computer of the fifth level was sent. */
+  computer: boolean
 }
 
 export const noFund = (): Fund => ({ bells: 0, items: {} })
@@ -80,5 +82,6 @@ export function loadOffice(d: unknown): OfficeState {
       return typeof item === 'string' && whole(day) ? [{ item, day }] : []
     }),
     shovel: s.shovel === true,
+    computer: s.computer === true,
   }
 }

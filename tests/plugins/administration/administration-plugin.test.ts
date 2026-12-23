@@ -88,10 +88,10 @@ describe('the office’s own levels', () => {
     expect(grown).toEqual([2])
   })
 
-  it('a level not in the game yet takes nothing', () => {
+  it('at the fifth level there is nothing more to bring', () => {
     const { i, desk, bells } = office()
-    i.commands.office!(['level', '4'])
-    expect(desk().next()).toMatchObject({ level: 5, soon: true })
+    i.commands.office!(['level', '5'])
+    expect(desk().next()).toBeNull()
     bells.value = 99999
     expect(desk().bring({ bells: 1000 })).toBe(0)
     expect(bells.value).toBe(99999)
@@ -298,5 +298,20 @@ describe('the catalogue in the window', () => {
     press('ad.catalog.order')
     expect(o.desk().state.value.orders).toHaveLength(1)
     expect(o.bells.value).toBeLessThan(99999)
+  })
+})
+
+describe('the home computer', () => {
+  it('comes by letter with the fifth level, once', () => {
+    const o = office()
+    o.pockets.set('landscaping:big_shovel', 1)
+    o.i.commands.office!(['level', '4'])
+    expect(o.letters).toHaveLength(0)
+    o.i.commands.office!(['level', '5'])
+    expect(o.letters.map((l) => l.gift)).toEqual([{ item: 'decor:computer_white', count: 1 }])
+    expect(o.desk().state.value.computer).toBe(true)
+    o.i.reload()
+    o.i.commands.office!(['level', '5'])
+    expect(o.letters).toHaveLength(1)
   })
 })

@@ -59,6 +59,9 @@ const Config = z.object({
   /** What the third level sends by letter, and the shop holds back until then. */
   shovel: z.string().default('landscaping:big_shovel'),
   shovelLevel: z.number().int().min(1).max(5).default(3).meta({ step: 1 }),
+  /** What the fifth level sends by letter: the home computer (patterns of one's own are drawn at it). */
+  computer: z.string().default('decor:computer_white'),
+  computerLevel: z.number().int().min(1).max(5).default(5).meta({ step: 1 }),
 })
 
 const CatalogSchema = z.object({
@@ -93,11 +96,12 @@ export default definePlugin({
     const state = signal<OfficeState>(loadOffice(undefined))
     const catalogs = api.createRegistry<CatalogDef>('administration:catalogs', CatalogSchema)
     api.save.register<OfficeState>({
-      version: 2,
+      version: 3,
       save: () => state.value,
       load: (d) => (state.value = loadOffice(d)),
       // 1 → 2: the catalogue's orders and the big shovel of the third level
-      migrations: { 1: (d) => ({ ...(d as object), orders: [], shovel: false }) },
+      // 2 → 3: the home computer of the fifth level
+      migrations: { 1: (d) => ({ ...(d as object), orders: [], shovel: false }), 2: (d) => ({ ...(d as object), computer: false }) },
     })
 
     const inventory = () => api.services.get('items:inventory')
@@ -163,7 +167,7 @@ export default definePlugin({
       return took
     }
 
-    // --- the big shovel: sent once when the office is big enough; the shop holds it back until then ----
+    // --- the big shovel and the home computer: each sent once when the office is big enough; the shop holds the shovel back until then
     const post = (text: string, item: string) => {
       const mail = api.services.find('mail:box')
       if (mail) mail.send({ from: t('ad.title'), text, gift: { item, count: 1 } })
@@ -171,9 +175,15 @@ export default definePlugin({
     }
     const grown = () => {
       const actor = player()
-      if (state.value.shovel || state.value.level < cfg.shovelLevel || !actor) return
-      if (inventory().count(actor, cfg.shovel) === 0) post(t('ad.shovel.letter'), cfg.shovel)
-      state.value = { ...state.value, shovel: true }
+      if (!actor) return
+      if (!state.value.shovel && state.value.level >= cfg.shovelLevel) {
+        if (inventory().count(actor, cfg.shovel) === 0) post(t('ad.shovel.letter'), cfg.shovel)
+        state.value = { ...state.value, shovel: true }
+      }
+      if (!state.value.computer && state.value.level >= cfg.computerLevel) {
+        post(t('ad.computer.letter'), cfg.computer)
+        state.value = { ...state.value, computer: true }
+      }
     }
     api.hooks.tap('shop:withheld', (is, { item }) => is || (item === cfg.shovel && state.value.level < cfg.shovelLevel))
 
