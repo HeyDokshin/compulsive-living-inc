@@ -5,6 +5,7 @@ import { EaveDrops } from './eaveDrops'
 import { eavePoints } from './eaves'
 import { stampCrown, stampWalls } from './shelter'
 import { type WeatherConfig } from './config'
+import { GpuField } from './gpuField'
 import { CROWNS, Crowns, Field, Mist } from './particles'
 import type { Look } from './types'
 
@@ -15,8 +16,9 @@ const RAIN_HISS = 1700
 
 /** Rain streaks, snow flakes and drifting mist around the camera, with their sounds. */
 export class Precipitation {
-  private rain: Field
-  private snow: Field
+  /** Rain and snow, by who moves them: made when first asked for (`simulate`), the other kept hidden. */
+  private readonly rains: { cpu?: Field; gpu?: GpuField } = {}
+  private readonly snows: { cpu?: Field; gpu?: GpuField } = {}
   private mist: Mist
   private crowns: Crowns
   private rainSound: LoopHandle | null = null
@@ -48,9 +50,6 @@ export class Precipitation {
     private api: PluginApi,
     private cfg: WeatherConfig,
   ) {
-    const T = api.render.three
-    this.rain = new Field(api, new T.BoxGeometry(1, 1, 1), '#dbe8f4', cfg.rainOpacity, 4000)
-    this.snow = new Field(api, new T.IcosahedronGeometry(0.5, 0), '#f4f8ff', 0.62, 4000, true)
     this.mist = new Mist(api)
     this.crowns = new Crowns(api)
     this.eaveDrops = new EaveDrops(api, (x, z) => this.crowns.at(x, z))
@@ -61,18 +60,33 @@ export class Precipitation {
   }
 
   /** `out` = 1 outdoors, 0 in a room (nothing falls there, little is heard); `wetShade` — how wet the ground under the crowns still is, `snow` — how much fresh snow lies. */
+  /** The field of rain or snow moved the way asked; the one moved the other way, if there is one, is put away. */
+  private falling(of: { cpu?: Field; gpu?: GpuField }, how: 'cpu' | 'gpu', flakes: boolean): Field | GpuField {
+    const T = this.api.render.three
+    const other = of[how === 'gpu' ? 'cpu' : 'gpu']
+    other?.update(0, 0, this.api.render.camera.target, 1, this.rainMotion)
+    const geo = () => (flakes ? new T.IcosahedronGeometry(0.5, 0) : new T.BoxGeometry(1, 1, 1))
+    const make = <F>(Kind: new (...a: ConstructorParameters<typeof Field>) => F) =>
+      flakes ? new Kind(this.api, geo(), '#f4f8ff', 0.62, 4000, true) : new Kind(this.api, geo(), '#dbe8f4', this.cfg.rainOpacity, 4000)
+    if (how === 'gpu') return (of.gpu ??= make(GpuField))
+    return (of.cpu ??= make(Field))
+  }
+
   update(dt: number, look: Look, out: number, wetShade: number, snow: number): void {
     this.time += dt
     const c = this.api.render.camera.target
     const r = this.cfg.radius
     // (the island's gust passing over the camera: rain and snow slant with it)
     const gust = look.wind * this.api.render.weather.gust(c.x, c.z)
-    this.rain.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
+    const how = this.cfg.simulate
+    const drops = this.falling(this.rains, how, false)
+    const flakes = this.falling(this.snows, how, true)
+    drops.shape(this.cfg.rainWidth, this.cfg.rainLength, this.cfg.rainOpacity)
     this.rainMotion.drift = 0.5 + gust * 5
-    this.rain.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)
-    this.snow.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
+    drops.update(dt, Math.round(this.cfg.rainDrops * look.rain * out), c, r, this.rainMotion)
+    flakes.sizes(this.cfg.flakeSmall, this.cfg.flakeLarge)
     this.snowMotion.drift = 0.15 + gust * 2.4
-    this.snow.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, this.snowMotion)
+    flakes.update(dt, Math.round(this.cfg.snowFlakes * look.snow * out), c, r, this.snowMotion)
     this.mist.update(dt, look.mist * (this.api.render.weather.drawsMist ? this.cfg.mistWisps : this.cfg.mist) * out, c, 0.25 + gust * 1.5)
 
     if (this.api.audio.ready && (this.soundIn -= dt) <= 0) {

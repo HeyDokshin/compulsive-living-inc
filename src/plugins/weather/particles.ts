@@ -215,6 +215,7 @@ export class Field {
     this.time += dt
     const n = Math.min(this.max, count)
     this.mesh.count = n
+    this.mesh.visible = n > 0
     if (!n) return
     // streaks lean the way they fall
     if (!this.varyScale) this.m.makeRotationZ(Math.atan2(motion.drift, motion.fall)).multiply(this.streak)

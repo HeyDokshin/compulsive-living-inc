@@ -26,6 +26,8 @@ export const Config = z.object({
   force: z.string().default(''),
   /** Seconds to blend between two weathers. */
   blend: z.number().min(0.5).max(60).default(8).meta({ step: 0.5 }),
+  /** Who moves the rain and snow: the graphics card (each drop placed by the shader from the time) or the processor (each drop moved and sent every frame). */
+  simulate: z.enum(['gpu', 'cpu']).default('gpu'),
   rainDrops: z.number().int().min(0).max(4000).default(1300).meta({ label: 'rain drops', step: 50 }),
   /** A streak of rain: how thick and long (blocks), how opaque. */
   rainWidth: z.number().min(0.001).max(0.05).default(0.007).meta({ label: 'rain width', step: 0.001 }),
