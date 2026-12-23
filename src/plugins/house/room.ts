@@ -170,3 +170,8 @@ export function nearest(x: number, z: number, p: RoomPlan, free: (x: number, z: 
     }
   return best
 }
+
+/** May the next house be ordered: is there one, is the loan paid, are no works under way (`readyDay` ≥ 0)? */
+export function mayOrder(debt: number, readyDay: number, next: boolean): 'ok' | 'max' | 'debt' | 'busy' {
+  return !next ? 'max' : debt > 0 ? 'debt' : readyDay >= 0 ? 'busy' : 'ok'
+}

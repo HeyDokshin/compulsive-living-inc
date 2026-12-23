@@ -77,11 +77,20 @@ describe('moving a home', () => {
     const { i, office, residents, home } = settled()
     const who = residents()[0]!
     const was = { ...home(who).transform! }
-    ;(i.api.placement as { fits: () => number | null }).fits = () => null
+    ;(i.api.placement as { relax: () => null }).relax = () => null
     expect(office().fits(who, 70, 20)).toBe(false)
     expect(office().moveHome(who, 70, 20)).toBe(false)
     expect(home(who).transform).toEqual(was)
     expect(home(who).blocker).toBeTruthy()
+  })
+
+  it('a plot the strict rules refuse fits when the eased ones take it, as a new home’s does', () => {
+    const { i, office, residents, home } = settled()
+    const who = residents()[0]!
+    ;(i.api.placement as { fits: () => number | null }).fits = () => null
+    expect(office().fits(who, 70, 20)).toBe(true)
+    expect(office().moveHome(who, 70, 20)).toBe(true)
+    expect([home(who).transform!.x, home(who).transform!.z]).toEqual([72, 22])
   })
 
   it('not right next to another home, though its own old plot is no hindrance', () => {

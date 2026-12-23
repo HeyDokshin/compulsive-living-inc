@@ -1,0 +1,200 @@
+/** The island office's window: residents and tourists, buildings, and the office's own next level. */
+import { t, ui, useState, type PluginApi } from '@sdk'
+import type { Desk } from './index'
+import { left } from './logic'
+
+type Tab = 'people' | 'buildings' | 'growth'
+
+const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
+const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
+const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' } as const
+const fmt = (n: number) => n.toLocaleString('ru-RU')
+
+export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
+  const [tab, setTab] = useState<Tab>('people')
+  const [note, setNote] = useState('')
+  const [asking, setAsking] = useState<string | null>(null)
+  const [, redraw] = useState(0)
+  const again = (text = '') => (setNote(text), redraw((n) => n + 1))
+  const s = desk.state.value
+  const bond = api.services.get('villagers:bond')
+  const office = api.services.get('villagers:office')
+  const tourists = api.services.find('villagers:tourists') ?? null
+  const wallet = api.services.find('economy:wallet') ?? null
+  wallet?.bells.value
+  const actor = api.entities.player()
+  const items = api.registry('items')
+  const nameOf = (id: string) => t(bond.def(id)?.name ?? id)
+
+  let body
+  if (tab === 'people') {
+    const here = tourists?.here() ?? null
+    const queue = tourists?.queue() ?? []
+    const ids = bond.ids()
+    body = (
+      <div style={column}>
+        <div style={soft}>{t('ad.people.count', { count: ids.length, max: office.limit() })}</div>
+        {ids.map((id) => {
+          const hearts = bond.get(id)?.hearts ?? 0
+          const leaving = office.leaving(id) >= 0
+          return (
+            <div key={id} style={row} data-resident={id}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 800 }}>{nameOf(id)}</div>
+                <div style={soft}>
+                  {'♥'.repeat(hearts)}
+                  {'♡'.repeat(5 - hearts)}
+                  {leaving ? ` · ${t('ad.people.leaving')}` : ''}
+                </div>
+              </div>
+              <ui.Button secondary onClick={() => (desk.marker(id), api.ui.close())}>
+                {t('ad.people.move')}
+              </ui.Button>
+              {leaving ? (
+                <ui.Button secondary onClick={() => (office.keep(id), again())}>
+                  {t('ad.people.keep')}
+                </ui.Button>
+              ) : (
+                <ui.Button secondary onClick={() => (setAsking(id), setNote(''))}>
+                  {t('ad.people.ask')}
+                </ui.Button>
+              )}
+            </div>
+          )
+        })}
+        {asking && (
+          <div style={{ ...column, padding: '10px', borderRadius: '12px', background: 'var(--ui-line)' }} data-confirm={asking}>
+            <div style={{ fontSize: '13px' }}>{t('ad.confirm', { name: nameOf(asking) })}</div>
+            <div style={row}>
+              <ui.Button onClick={() => (office.askToLeave(asking), setAsking(null), again())}>{t('ad.confirm.yes')}</ui.Button>
+              <ui.Button secondary onClick={() => setAsking(null)}>
+                {t('ad.confirm.no')}
+              </ui.Button>
+            </div>
+          </div>
+        )}
+        <div style={{ ...row, borderTop: '1px solid var(--ui-line)', paddingTop: '8px' }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 800 }}>{here ? t('ad.tourist', { name: nameOf(here) }) : t('ad.tourist.none')}</div>
+            {queue.length > 0 && <div style={soft}>{t('ad.tourist.next', { names: queue.map(nameOf).join(', ') })}</div>}
+          </div>
+          {here && tourists && (
+            <ui.Button
+              onClick={() => {
+                const no = tourists.invite()
+                again(t(no ? `ad.tourist.${no}` : 'ad.tourist.stays'))
+              }}
+            >
+              {t('ad.tourist.invite')}
+            </ui.Button>
+          )}
+        </div>
+      </div>
+    )
+  } else if (tab === 'buildings') {
+    const house = api.services.find('house:works') ?? null
+    const shop = api.services.find('shop:counter') ?? null
+    const nextHouse = house?.next() ?? null
+    const nextShop = shop?.next() ?? null
+    body =
+      s.level < 2 ? (
+        <div style={{ fontSize: '13px' }}>{t('ad.buildings.locked')}</div>
+      ) : (
+        <div style={column}>
+          {house && (
+            <div style={row}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 800 }}>{t('ad.house')}</div>
+                <div style={soft}>{nextHouse ? t('ad.house.next', { name: t(nextHouse.name), cost: fmt(nextHouse.cost) }) : t('ad.house.max')}</div>
+              </div>
+              {nextHouse && <ui.Button onClick={() => again(t(`ad.house.${house.order()}`))}>{t('ad.house.order')}</ui.Button>}
+            </div>
+          )}
+          {shop && (
+            <div style={row}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 800 }}>{t('ad.shop')}</div>
+                <div style={soft}>
+                  {t('ad.shop.level', { level: shop.level() })}{' '}
+                  {nextShop
+                    ? t('ad.shop.next', {
+                        cost: [
+                          t('ad.bells', { n: fmt(nextShop.bells) }),
+                          ...nextShop.items.map((it) => `${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`),
+                        ].join(', '),
+                      })
+                    : t('ad.shop.max')}
+                </div>
+              </div>
+              {nextShop && actor && <ui.Button onClick={() => again(t(`ad.shop.${shop.upgrade(actor)}`))}>{t('ad.shop.upgrade')}</ui.Button>}
+            </div>
+          )}
+          <div style={soft}>{t('ad.homes.soon')}</div>
+        </div>
+      )
+  } else {
+    const def = desk.next()
+    const want = def && left(def, s.fund)
+    body = (
+      <div style={column}>
+        <div style={{ fontSize: '13px' }}>
+          <b>{t('ad.level', { level: s.level })}.</b> {t(`ad.opens.${s.level}`)}
+        </div>
+        {!def || !want ? (
+          <div style={soft}>{t('ad.growth.done')}</div>
+        ) : (
+          <div style={column} data-next-level={def.level}>
+            <div style={{ fontWeight: 800 }}>
+              {t('ad.growth.next', { level: def.level })} · <span style={{ fontWeight: 400 }}>{t(`ad.opens.${def.level}`)}</span>
+            </div>
+            {def.soon && <div style={soft}>{t('ad.growth.soon')}</div>}
+            <div style={row}>
+              <div style={{ flex: 1, fontSize: '13px' }}>{t('ad.growth.bells', { have: fmt(def.bells - want.bells), need: fmt(def.bells) })}</div>
+              {!def.soon && want.bells > 0 && (
+                <ui.Button disabled={!wallet || wallet.bells.value < 1} onClick={() => (desk.bring({ bells: want.bells }), again())}>
+                  {t('ad.growth.give')}
+                </ui.Button>
+              )}
+            </div>
+            {def.items.map((it) => {
+              const need = want.items.find((x) => x.item === it.item)?.count ?? 0
+              const have = actor ? api.services.get('items:inventory').count(actor, it.item) : 0
+              return (
+                <div key={it.item} style={row}>
+                  <div style={{ flex: 1, fontSize: '13px' }}>
+                    {t('ad.growth.item', { name: t(items.get(it.item)?.name ?? it.item), have: it.count - need, need: it.count })}
+                  </div>
+                  {!def.soon && need > 0 && (
+                    <ui.Button disabled={have < 1} onClick={() => (desk.bring({ item: it.item, count: need }), again())}>
+                      {t('ad.growth.give')}
+                    </ui.Button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const tabs: Array<[Tab, string]> = [
+    ['people', t('ad.tab.people')],
+    ['buildings', t('ad.tab.buildings')],
+    ['growth', t('ad.tab.growth')],
+  ]
+  return (
+    <div style={{ ...column, gap: '12px', width: 'min(480px, 90vw)', maxHeight: '70vh', overflowY: 'auto' }}>
+      <div role="tablist" aria-label={t('ad.title')} style={row}>
+        {tabs.map(([id, label]) => (
+          <ui.Button key={id} tab secondary={tab !== id} onClick={() => (setTab(id), setNote(''), setAsking(null))}>
+            {label}
+          </ui.Button>
+        ))}
+        <span style={{ ...soft, marginLeft: 'auto' }}>{t('ad.level', { level: s.level })}</span>
+      </div>
+      {body}
+      {note && <div style={{ fontSize: '13px' }}>{note}</div>}
+    </div>
+  )
+}

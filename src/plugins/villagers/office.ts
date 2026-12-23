@@ -8,6 +8,8 @@ import type { VillagersConfig } from './config'
 import type { Resident } from './types'
 
 export interface Office {
+  /** As many may live on the island. */
+  limit(): number
   /** Ask them to move away: they leave the next morning (false: they don't live here, or are leaving already). */
   askToLeave(id: string): boolean
   /** They stay after all (false: they weren't leaving). */
@@ -50,12 +52,15 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
     for (const h of homes) if (h !== home && Math.hypot(h.transform.x - (x + n / 2), h.transform.z - (z + n / 2)) < cfg.homeSpacing) return false
     // (the home itself stands in the way of a plot that overlaps its own)
     api.entities.unset(home, 'blocker')
-    const level = api.placement.fits(x, z, { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance })
+    // (with the rules eased one by one, as for a home that is new: the player chose the place)
+    const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance }
+    const level = api.placement.relax((ok) => ok(x, z, spec))
     api.entities.set(home, 'blocker', blocker)
     return level !== null
   }
 
   api.services.provide('villagers:office', {
+    limit: () => cfg.maxResidents,
     askToLeave: (id) => {
       const r = resident(id)
       if (!r || r.leaving >= 0) return false

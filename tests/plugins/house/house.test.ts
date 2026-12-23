@@ -5,6 +5,7 @@ import {
   basementStairs,
   basementWell,
   behind,
+  mayOrder,
   moveToWall,
   nearest,
   onSteps,
@@ -163,5 +164,14 @@ describe('stairs between the floors', () => {
     const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
     expect(nearest(p.x0 + 1, p.z0 + 4, p, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 4 })
     expect(nearest(p.x0 + 1, p.z0 + 4, p, () => false)).toBeNull()
+  })
+})
+
+describe('ordering the next house', () => {
+  it('takes a next level, no loan unpaid and no works under way', () => {
+    expect(mayOrder(0, -1, true)).toBe('ok')
+    expect(mayOrder(0, -1, false)).toBe('max')
+    expect(mayOrder(500, -1, true)).toBe('debt')
+    expect(mayOrder(0, 12, true)).toBe('busy')
   })
 })

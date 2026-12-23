@@ -1,0 +1,203 @@
+/**
+ * The island office (stage 36): a building where the player decides who lives on the island and where
+ * the homes stand. Level 1: move a home with a plot marker, ask a tourist to stay, ask a resident to
+ * move away (confirmed; the friendship is kept). Level 2: order the next house and the shop's next
+ * level from here. Its own levels are bought in parts, one after another (content/administration).
+ *
+ * The rules of paying are pure (logic.ts); what it asks of the neighbours it asks through
+ * `villagers:office` and `villagers:tourists`, of buildings through their own services.
+ */
+import { definePlugin, signal, t, z, type Signal } from '@sdk'
+import { funded, give, loadOffice, nextLevel, noFund, type LevelDef, type OfficeState } from './logic'
+import './strings'
+import { OfficeWindow } from './ui'
+
+/** What the office's window does (and tests, without a window). */
+export interface Desk {
+  readonly state: Signal<OfficeState>
+  levels(): LevelDef[]
+  /** The level being paid for (null: all five are there). */
+  next(): LevelDef | null
+  /** Bring whistles or things towards the next level, as many as are wanted and the player has: how many were taken. */
+  bring(gift: { bells: number } | { item: string; count: number }): number
+  /** A plot marker for this resident's home (replacing the one given before). */
+  marker(id: string): boolean
+  moveCost: number
+}
+
+declare module '@sdk' {
+  interface Components {
+    office?: Record<string, never>
+  }
+  interface Registries {
+    'administration:levels': LevelDef
+  }
+  interface Services {
+    'administration:desk': Desk
+  }
+  interface GameEvents {
+    'administration:level': { level: number }
+  }
+}
+
+const Config = z.object({
+  /** The building (a model id), and the plot it stands on (cells square). */
+  building: z.string().default('administration:office'),
+  size: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
+  /** Where it stands: this far north of the island's middle (cells), or as near as there is room; free ground around it. */
+  offset: z.number().int().min(-40).max(40).default(12).meta({ step: 1 }),
+  clearance: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
+  /** Whistles for moving a home. */
+  moveCost: z.number().int().min(0).max(100000).default(3000).meta({ label: 'move a home (whistles)', step: 100 }),
+  marker: z.string().default('administration:plot_marker'),
+})
+
+const LevelSchema = z.object({
+  id: z.string(),
+  level: z.number().int().min(2).max(5),
+  bells: z.number().int().min(0),
+  items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
+  soon: z.boolean().default(false),
+})
+
+export default definePlugin({
+  id: 'administration',
+  version: '0.1.0',
+  description: 'Администрация острова: жители, перестановка домов, улучшение зданий и её собственные уровни',
+  dependsOn: ['items', 'villagers'],
+  optionalDependsOn: ['economy', 'house', 'shop', 'minimap', 'rating'],
+
+  setup(api) {
+    const cfg = api.config.define(Config)
+    const levels = api.createRegistry<LevelDef>('administration:levels', LevelSchema)
+    api.components.define('office', z.object({}))
+    const state = signal<OfficeState>(loadOffice(undefined))
+    api.save.register<OfficeState>({ version: 1, save: () => state.value, load: (d) => (state.value = loadOffice(d)) })
+
+    const inventory = () => api.services.get('items:inventory')
+    const wallet = () => api.services.find('economy:wallet') ?? null
+    const office = () => api.services.get('villagers:office')
+    const nameOf = (id: string) => t(api.services.get('villagers:bond').def(id)?.name ?? id)
+    const player = () => api.entities.player()
+
+    // --- the building ---------------------------------------------------------------------------------
+    const offices = api.entities.query('office', 'transform')
+    const place = () => {
+      const n = cfg.size
+      const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
+      const plot = api.placement.find({ x: api.world.sizeX / 2 - n / 2, z: api.world.sizeZ / 2 - cfg.offset - n / 2 }, spec, 0)
+      if (!plot) return null
+      api.placement.clear(plot, spec)
+      return api.entities.spawn({
+        name: t('ad.title'),
+        transform: { x: plot.x + n / 2, y: plot.y, z: plot.z + n / 2, rotY: 0 },
+        model: { shape: 'voxel', ref: cfg.building, size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
+        blocker: { w: n, d: n, h: 4 },
+        office: {},
+      })
+    }
+    api.events.on('session:started', () => {
+      if (!api.save.hasData) state.value = loadOffice(undefined)
+      if (!offices.first && !place()) api.log.warn('no place for the island office')
+    })
+    api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: t('ad.title'), order: 13, of: 'office' })
+    api.registry('interactions').register({
+      id: 'administration:enter',
+      entity: 'office',
+      priority: 60,
+      anim: 'none',
+      sound: 'ui:open',
+      label: () => t('ad.enter'),
+      when: (ctx) => !!ctx.actor.player,
+      run: () => void api.ui.open('administration:office'),
+    })
+
+    // --- its own levels -------------------------------------------------------------------------------
+    const next = () => nextLevel(levels.all(), state.value.level)
+    const bring: Desk['bring'] = (gift) => {
+      const def = next()
+      const actor = player()
+      if (!def || !actor) return 0
+      // (no more than the player has)
+      const have = 'bells' in gift ? (wallet()?.bells.value ?? 0) : inventory().count(actor, gift.item)
+      const offer = 'bells' in gift ? { bells: Math.min(gift.bells, have) } : { item: gift.item, count: Math.min(gift.count, have) }
+      const { fund, took } = give(def, state.value.fund, offer)
+      if (!took) return 0
+      if ('bells' in gift) wallet()?.spend(took)
+      else inventory().remove(actor, gift.item, took)
+      const up = funded(def, fund)
+      state.value = up ? { ...state.value, level: def.level, fund: noFund() } : { ...state.value, fund }
+      api.audio.play('economy:coins')
+      if (up) {
+        api.ui.notify(t('ad.growth.up', { level: def.level }), { icon: '🏛' })
+        api.events.emit('administration:level', { level: def.level })
+      }
+      return took
+    }
+
+    // --- moving a home --------------------------------------------------------------------------------
+    const marker: Desk['marker'] = (id) => {
+      const actor = player()
+      if (!actor || !api.services.get('villagers:bond').get(id)) return false
+      const inv = inventory()
+      inv.remove(actor, cfg.marker, inv.count(actor, cfg.marker))
+      inv.give(actor, cfg.marker, 1, { quiet: true })
+      state.value = { ...state.value, marker: id }
+      api.ui.notify(t('ad.marker.given', { name: nameOf(id), cost: cfg.moveCost }), { icon: '📍' })
+      return true
+    }
+    /** The plot whose middle is the cell pointed at. */
+    const corner = (x: number, z: number) => ({ x: x - Math.floor(cfg.size / 2), z: z - Math.floor(cfg.size / 2) })
+    api.registry('interactions').register({
+      id: 'administration:move_home',
+      tool: cfg.marker,
+      priority: 40,
+      anim: 'dig',
+      label: () => t('ad.marker.use', { name: state.value.marker ? nameOf(state.value.marker) : '' }),
+      when: (ctx) => !!ctx.actor.player && !api.interiors.current && !!state.value.marker && !ctx.entities.length,
+      run: (ctx) => {
+        const id = state.value.marker!
+        const say = (key: string) => (api.ui.notify(t(key, { name: nameOf(id), cost: cfg.moveCost }), { icon: '📍' }), false)
+        const done = () => {
+          inventory().remove(ctx.actor, cfg.marker, 1)
+          state.value = { ...state.value, marker: null }
+        }
+        if (!api.services.get('villagers:bond').get(id)) return (done(), say('ad.marker.gone'))
+        const at = corner(ctx.x, ctx.z)
+        if (!office().fits(id, at.x, at.z)) return say('ad.marker.nofit')
+        if (cfg.moveCost > 0 && !wallet()?.spend(cfg.moveCost)) return say('ad.marker.poor')
+        if (!office().moveHome(id, at.x, at.z)) {
+          wallet()?.add(cfg.moveCost)
+          return say('ad.marker.nofit')
+        }
+        done()
+        say('ad.marker.moved')
+        return true
+      },
+    })
+
+    const desk: Desk = { state, levels: () => levels.all(), next, bring, marker, moveCost: cfg.moveCost }
+    api.services.provide('administration:desk', desk)
+    api.ui.window({
+      id: 'administration:office',
+      get title() {
+        return t('ad.title')
+      },
+      component: () => <OfficeWindow api={api} desk={desk} />,
+    })
+
+    api.commands.register({
+      name: 'office',
+      description: 'Администрация: office (уровень и взносы) · office level N · office open',
+      usage: '[level N | open]',
+      run: ([what, n]) => {
+        if (what === 'level') state.value = { ...state.value, level: Math.max(1, Math.min(5, Number(n) || 1)), fund: noFund() }
+        if (what === 'open') api.ui.open('administration:office')
+        const s = state.value
+        return `уровень ${s.level} · внесено ${s.fund.bells} 🪙 ${Object.entries(s.fund.items)
+          .map(([id, c]) => `${id}×${c}`)
+          .join(' ')} · колышек: ${s.marker ?? '—'}`
+      },
+    })
+  },
+})

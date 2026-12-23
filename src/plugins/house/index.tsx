@@ -39,6 +39,7 @@ import {
   type Cell,
   type RoomPlan,
   type Steps,
+  mayOrder,
 } from './room'
 
 export const HOME = 'house:home'
@@ -108,6 +109,8 @@ declare module '@sdk' {
   }
   interface Services {
     'house:info': { level(): number; debt(): number; basement(): boolean }
+    /** The next house, and ordering it on credit as at the mailbox (the island office does). */
+    'house:works': { next(): { name: string; cost: number } | null; order(): ReturnType<typeof mayOrder> }
   }
 }
 
@@ -244,6 +247,15 @@ export default definePlugin({
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
     const levelDef = (n = state.value.level) => levels.all().find((l) => l.level === n)
+    api.services.provide('house:works', {
+      next: () => levelDef(state.value.level + 1) ?? null,
+      order: () => {
+        const next = levelDef(state.value.level + 1)
+        const may = mayOrder(state.value.debt, state.value.readyDay, !!next)
+        if (may === 'ok') set({ debt: next!.cost, readyDay: api.time.dayIndex + 1 })
+        return may
+      },
+    })
     const plan = (room: Room = HOME): RoomPlan => {
       const l = levelDef()
       const a = areaOf(room)
