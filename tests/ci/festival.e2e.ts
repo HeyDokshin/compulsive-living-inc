@@ -6,9 +6,9 @@
  * each with its own guest, its activities out in its own hours and the things they put into the
  * world — and nothing is written to the console as an error on the way.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { NOISE, WAIT, gameUrl, run, settled, skipLesson } from '../e2e/walk'
+import { NOISE, WAIT, gameUrl, lived, run, settled, skipLesson } from '../e2e/walk'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const game: any
@@ -17,6 +17,20 @@ declare const game: any
 // every game second, a frame moves the game a quarter of a second at most, and CI's software GPU takes
 // seconds a frame — so these waits are the walks' minutes (`WAIT`), not one.
 const ARC = 'festivals:winter_lights'
+
+/**
+ * A scene the story has started is skipped (the walk is about the steps), and one it starts after that as well.
+ * The story looks at the calendar every game second: two of them are lived each time, by the game's frames —
+ * three seconds by the clock were, on a slow runner, less than one frame, and the scene came up after the look.
+ */
+async function pastScenes(page: Page): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    await lived(page, 2)
+    if (!(await page.evaluate(() => game.services.get('scenes:play').current.value !== null))) return
+    await run(page, 'scene skip')
+  }
+  expect(await page.evaluate(() => game.services.get('scenes:play').current.value), 'the scenes come to an end').toBeNull()
+}
 
 test('Winter Lights: preparation, the evening and the morning after', async ({ page }) => {
   const errors: string[] = []
@@ -58,37 +72,29 @@ test('Winter Lights: preparation, the evening and the morning after', async ({ p
       },
       [day, hour],
     )
-  /** A scene the story has started is skipped: the walk is about the steps. */
-  const pastScenes = async () => {
-    for (let i = 0; i < 6; i++) {
-      await page.waitForTimeout(3000)
-      if (!(await page.$('.cl-scene-skip'))) return
-      await run(page, 'scene skip')
-    }
-  }
 
   // a week before: the guest is here, the preparation is on, the evening is not
   await december(9, 12)
-  await pastScenes()
-  expect(await look()).toMatchObject({ state: 'live', step: 'festivals:wl_materials', activities: [], lanterns: 0, snow: 0 })
+  await pastScenes(page)
+  await expect.poll(look, { timeout: WAIT }).toMatchObject({ state: 'live', step: 'festivals:wl_materials', activities: [], lanterns: 0, snow: 0 })
   await run(page, 'festival next')
   await run(page, 'festival next')
-  await pastScenes()
+  await pastScenes(page)
   // the evening's step waits for the festival's days
-  expect((await look()).step).toBe('festivals:wl_craft')
+  await expect.poll(async () => (await look()).step, { timeout: WAIT }).toBe('festivals:wl_craft')
   await page.evaluate(() => game.services.get('festivals:arcs').track('craft', 1, () => true))
   expect((await look()).step).toBe('festivals:wl_craft')
 
   // an evening of the festival: lanterns to light and snow lights to catch are out
   await december(16, 19)
-  await pastScenes()
+  await pastScenes(page)
   await expect.poll(async () => (await look()).lanterns, { timeout: WAIT }).toBe(5)
   await expect.poll(async () => (await look()).snow, { timeout: WAIT }).toBeGreaterThan(0)
-  expect((await look()).activities).toEqual(['festivals:wl_island_lights', 'festivals:wl_snow_lights'])
+  await expect.poll(async () => (await look()).activities, { timeout: WAIT }).toEqual(['festivals:wl_island_lights', 'festivals:wl_snow_lights'])
   await run(page, 'festival next')
   await run(page, 'festival next')
-  await pastScenes()
-  expect((await look()).step).toBe('festivals:wl_letter')
+  await pastScenes(page)
+  await expect.poll(async () => (await look()).step, { timeout: WAIT }).toBe('festivals:wl_letter')
 
   // every lantern lit and every snow light caught: the lanterns stay alight for the evening
   await page.evaluate(() => {
@@ -96,14 +102,14 @@ test('Winter Lights: preparation, the evening and the morning after', async ({ p
     story.track('light', 5)
     story.track('catch', 12)
   })
-  await pastScenes()
+  await pastScenes(page)
   await expect.poll(async () => (await look()).lit, { timeout: WAIT }).toBe(5)
   await expect.poll(async () => (await look()).snow, { timeout: WAIT }).toBe(0)
-  expect((await look()).activities).toEqual([])
+  await expect.poll(async () => (await look()).activities, { timeout: WAIT }).toEqual([])
 
   // the morning after: the letter comes, the festival is over, nothing of the evening is left
   await run(page, 'day')
-  await pastScenes()
+  await pastScenes(page)
   await expect.poll(async () => (await look()).state, { timeout: WAIT }).toBe('finished')
   await expect.poll(async () => (await look()).lanterns, { timeout: WAIT }).toBe(0)
 
@@ -201,50 +207,45 @@ test('Spring Bloom, the Summer Festival and the Harvest Fair, one after another'
       },
       [next, month, day, hour],
     )
-  const pastScenes = async () => {
-    for (let i = 0; i < 6; i++) {
-      await page.waitForTimeout(3000)
-      if (!(await page.$('.cl-scene-skip'))) return
-      await run(page, 'scene skip')
-    }
-  }
 
   for (const f of YEAR) {
     // a week before, in the afternoon (the summer guest is on the plaza from 14:00): the festival's own guest has come to prepare
     await date(f.prep[0]!, f.prep[1]!, 15)
-    await pastScenes()
+    await pastScenes(page)
     await expect.poll(async () => (await look(f.arc)).guest, { timeout: WAIT }).toBe(f.guest)
-    expect(await look(f.arc), f.arc).toMatchObject({ state: 'live', arc: f.arc, step: `festivals:${f.p}_materials`, activities: [], setOut: 0, adrift: 0 })
+    await expect
+      .poll(() => look(f.arc), { timeout: WAIT, message: f.arc })
+      .toMatchObject({ state: 'live', arc: f.arc, step: `festivals:${f.p}_materials`, activities: [], setOut: 0, adrift: 0 })
     await run(page, 'festival next')
-    expect((await look(f.arc)).step).toBe(f.second)
+    await expect.poll(async () => (await look(f.arc)).step, { timeout: WAIT }).toBe(f.second)
     await run(page, 'festival next')
-    await pastScenes()
-    expect((await look(f.arc)).step).toBe(`festivals:${f.p}_craft`)
+    await pastScenes(page)
+    await expect.poll(async () => (await look(f.arc)).step, { timeout: WAIT }).toBe(`festivals:${f.p}_craft`)
 
     // a day of the festival, in the hours of its activities: what they put into the world is out
     await date(f.day[0]!, f.day[1]!, f.hour)
-    await pastScenes()
+    await pastScenes(page)
     await expect.poll(async () => (await look(f.arc)).activities, { timeout: WAIT }).toEqual(f.activities)
     await expect.poll(async () => (await look(f.arc)).setOut, { timeout: WAIT }).toBe(f.setOut)
     if (f.adrift) await expect.poll(async () => (await look(f.arc)).adrift, { timeout: WAIT }).toBeGreaterThan(0)
     await run(page, 'festival next')
     await run(page, 'festival next')
-    await pastScenes()
-    expect((await look(f.arc)).step).toBe(`festivals:${f.p}_letter`)
+    await pastScenes(page)
+    await expect.poll(async () => (await look(f.arc)).step, { timeout: WAIT }).toBe(`festivals:${f.p}_letter`)
 
     // both activities done: things set out stay, done, until the hours are over
     await page.evaluate(() => {
       const story = game.services.get('festivals:arcs')
       for (const kind of ['light', 'catch', 'collect', 'cook']) story.track(kind, 12)
     })
-    await pastScenes()
-    expect((await look(f.arc)).activities).toEqual([])
+    await pastScenes(page)
+    await expect.poll(async () => (await look(f.arc)).activities, { timeout: WAIT }).toEqual([])
     await expect.poll(async () => (await look(f.arc)).done, { timeout: WAIT }).toBe(f.setOut)
     await expect.poll(async () => (await look(f.arc)).adrift, { timeout: WAIT }).toBe(0)
 
     // the morning after: the letter, the festival is played, nothing of it is left on the island
     await run(page, 'day')
-    await pastScenes()
+    await pastScenes(page)
     await expect.poll(async () => (await look(f.arc)).state, { timeout: WAIT }).toBe('finished')
     await expect.poll(async () => (await look(f.arc)).setOut, { timeout: WAIT }).toBe(0)
   }

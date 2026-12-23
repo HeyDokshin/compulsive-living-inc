@@ -73,7 +73,22 @@ describe('SDF plush body builder (sdfBody)', () => {
     }
     const geo = buildSdfGeometry(def, palette, [0, 0, 0])
     expect(geo.position.length / 3).toBeGreaterThan(60)
+    // the cone: its tip is the top
     expect(geo.max[1]).toBeGreaterThan(6)
+    const [box, cone, bite] = def.shapes
+    const built = (shapes: SdfDef['shapes']) => buildSdfGeometry({ res: 2, shapes }, palette, [0, 0, 0])
+    expect(built([box!]).max[1]).toBeLessThan(5)
+    // the turn: a box turned about the upright axis reaches further sideways than one that stands square
+    const square = built([{ ...box!, rot: [0, 0, 0] } as SdfDef['shapes'][number], cone!, bite!])
+    expect(geo.max[0]).toBeGreaterThan(square.max[0] + 0.1)
+    // the bite: no surface is left in the middle of the ball taken out of the front, and there was one without it
+    const near = (g: typeof geo) => {
+      let n = 0
+      for (let i = 0; i < g.position.length; i += 3) if (Math.hypot(g.position[i]!, g.position[i + 1]! - 2, g.position[i + 2]! - 1.8) < 0.4) n++
+      return n
+    }
+    expect(near(built([box!, cone!]))).toBeGreaterThan(0)
+    expect(near(geo)).toBe(0)
   })
 
   it('auto-voxelizes pure SDF definitions for icon and low-spec fallbacks', () => {

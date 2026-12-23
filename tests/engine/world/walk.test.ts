@@ -134,6 +134,7 @@ describe('on any island', () => {
         thing: (x, z) => (x < 0 || z < 0 || x >= N || z >= N ? -1 : things[x + z * N]!),
       }
       const w = new Walking(ground, rules)
+      let walked = 0
       for (let n = 0; n < 12; n++) {
         const a = { x: Math.floor(r() * N), z: Math.floor(r() * N) }
         const t = { x: Math.floor(r() * N), z: Math.floor(r() * N) }
@@ -149,7 +150,10 @@ describe('on any island', () => {
           }
           expect(left).toBeGreaterThan(0)
         }
+        if (path.length > 0) walked++
       }
+      // (a search that finds nothing would pass all of the above)
+      expect(walked).toBeGreaterThan(0)
     })
   }
 })

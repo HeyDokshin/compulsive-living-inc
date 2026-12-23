@@ -82,10 +82,13 @@ describe('interiors', () => {
     expect(j.exit()).toBeNull()
   })
 
-  it('fits the museum plan in a room', () => {
-    const area = new Interiors().area('museum')
-    expect(area.w).toBeGreaterThanOrEqual(16)
-    expect(area.d).toBeGreaterThanOrEqual(16)
+  it('gives the museum a room of its plan’s size (32 × 22, as the hall plan above is)', () => {
+    const i = new Interiors()
+    i.setSize('museum', 32, 22)
+    expect(i.area('museum')).toMatchObject({ w: 32, d: 22 })
+    // and no room is bigger than the biggest there is
+    i.setSize('museum', MAX_ROOM_SIZE + 10, 22)
+    expect(i.area('museum').w).toBe(MAX_ROOM_SIZE)
   })
 })
 
@@ -124,79 +127,46 @@ describe('museum living memory archive (HEY-21, HEY-161)', async () => {
     expect(plan.slots.archive.length).toBeGreaterThanOrEqual(1)
   })
 
-  it('validates find -> donate -> display -> unlock -> claim, duplicate donation, old save, and reload without duplicate rewards', () => {
+  it('unlocks an archive entry with its species once, and pays for it once, through saves and loads', () => {
     const entries = archiveFile.entries.map((e) => ArchiveEntrySchema.parse(e))
     const pilot = entries[0]!
+    const reloaded = (a: unknown) => loadArchive(JSON.parse(JSON.stringify(a)))
 
-    // 1. Old island save without an archive slot opens cleanly with existing donations intact
-    const oldDonated = new Map<string, number>([['collection:crucian', 1]])
+    // an old island saved without an archive opens with it empty: what was donated before unlocks nothing of it
+    const donated = new Map<string, number>([['collection:crucian', 1]])
     let archive = loadArchive(undefined)
     expect(archive).toEqual(freshArchive())
-    expect(reconcileArchive(archive, entries, oldDonated)).toEqual([])
+    expect(reconcileArchive(archive, entries, donated)).toEqual([])
     expect(pilot.id in archive.unlocked).toBe(false)
 
-    // 2. Reload before unlock keeps archive locked and reward unclaimable
-    archive = loadArchive(JSON.parse(JSON.stringify(archive)))
+    // locked: nothing to claim, after a reload either
+    archive = reloaded(archive)
     expect(claimArchiveReward(archive, entries, pilot.id, 2)).toEqual({ claimed: false, bells: 0 })
 
-    // 3. Player finds 2 copies of the expedition specimen (inventory count = 2)
-    let inventoryCount = 2
-    let bells = 0
-    const donate = (speciesId: string, day: number) => {
-      if (oldDonated.has(speciesId) || inventoryCount < 1) return { ok: false, unlocked: [] as typeof entries }
-      inventoryCount -= 1
-      oldDonated.set(speciesId, day)
-      const unlocked = unlockForSpecies(archive, entries, speciesId, day)
-      return { ok: true, unlocked }
-    }
-
-    // First donation consumes 1 copy, records donation day, displays on archive slot, and unlocks archive
-    const first = donate(pilot.speciesId, 3)
-    expect(first.ok).toBe(true)
-    expect(inventoryCount).toBe(1)
-    expect(oldDonated.get(pilot.speciesId)).toBe(3)
-    expect(first.unlocked.map((e) => e.id)).toEqual([pilot.id])
+    // the islet's species is donated on day 3: its entry unlocks, unpaid yet
+    expect(unlockForSpecies(archive, entries, pilot.speciesId, 3).map((e) => e.id)).toEqual([pilot.id])
     expect(archive.unlocked[pilot.id]).toBe(3)
     expect(pilot.id in archive.claimed).toBe(false)
-
-    // 4. Duplicate donation with a second copy is rejected (inventory untouched, no second unlock/reward)
-    const dup = donate(pilot.speciesId, 4)
-    expect(dup.ok).toBe(false)
-    expect(inventoryCount).toBe(1)
-    expect(oldDonated.get(pilot.speciesId)).toBe(3)
+    // a second copy unlocks nothing more, and the day of the first stays
     expect(unlockForSpecies(archive, entries, pilot.speciesId, 4)).toEqual([])
-
-    // 5. Reload after unlock (before claim) preserves donation + unlock and keeps reward claimable once
-    const savedBeforeClaim = JSON.stringify({ donated: Object.fromEntries(oldDonated), archive })
-    const parsedBeforeClaim = JSON.parse(savedBeforeClaim) as { donated: Record<string, number>; archive: unknown }
-    const reloadedDonated = new Map<string, number>(Object.entries(parsedBeforeClaim.donated))
-    archive = loadArchive(parsedBeforeClaim.archive)
-    reconcileArchive(archive, entries, reloadedDonated)
-    expect(reloadedDonated.get(pilot.speciesId)).toBe(3)
     expect(archive.unlocked[pilot.id]).toBe(3)
 
-    // Claim grants reward once
-    const claim1 = claimArchiveReward(archive, entries, pilot.id, 5)
-    expect(claim1).toEqual({ claimed: true, bells: pilot.reward.bells })
-    bells += claim1.bells
-    expect(bells).toBe(pilot.reward.bells)
+    // saved before the claim: still unlocked on that day, and a donation already counted unlocks nothing anew
+    donated.set(pilot.speciesId, 3)
+    archive = reloaded(archive)
+    expect(reconcileArchive(archive, entries, donated)).toEqual([])
+    expect(archive.unlocked[pilot.id]).toBe(3)
 
-    // Repeated claim grants nothing
-    const claim2 = claimArchiveReward(archive, entries, pilot.id, 5)
-    expect(claim2).toEqual({ claimed: false, bells: 0 })
-    expect(bells).toBe(pilot.reward.bells)
+    // the reward is paid once
+    expect(claimArchiveReward(archive, entries, pilot.id, 5)).toEqual({ claimed: true, bells: pilot.reward.bells })
+    expect(claimArchiveReward(archive, entries, pilot.id, 5)).toEqual({ claimed: false, bells: 0 })
 
-    // 6. Reload after claim preserves display, unlock, and claimed state without granting reward again
-    const savedAfterClaim = JSON.stringify({ donated: Object.fromEntries(reloadedDonated), archive })
-    const parsedAfterClaim = JSON.parse(savedAfterClaim) as { donated: Record<string, number>; archive: unknown }
-    const reloadedDonated2 = new Map<string, number>(Object.entries(parsedAfterClaim.donated))
-    archive = loadArchive(parsedAfterClaim.archive)
-    reconcileArchive(archive, entries, reloadedDonated2)
-    expect(reloadedDonated2.get(pilot.speciesId)).toBe(3)
+    // saved after the claim: unlocked, claimed, and not paid again
+    archive = reloaded(archive)
+    expect(reconcileArchive(archive, entries, donated)).toEqual([])
     expect(archive.unlocked[pilot.id]).toBe(3)
     expect(archive.claimed[pilot.id]).toBe(5)
     expect(claimArchiveReward(archive, entries, pilot.id, 6)).toEqual({ claimed: false, bells: 0 })
-    expect(bells).toBe(pilot.reward.bells)
   })
 })
 

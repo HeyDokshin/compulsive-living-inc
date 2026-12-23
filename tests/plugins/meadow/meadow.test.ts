@@ -76,6 +76,7 @@ describe('meadow', () => {
       expect(y).toBe(1)
     })
     // lilies further out, on the surface
+    expect(m.counts[Kind.Lily]).toBeGreaterThan(0)
     each(m, Kind.Lily, (x, y) => {
       expect(x).toBeGreaterThanOrEqual(26)
       expect(x).toBeLessThan(28)
@@ -94,17 +95,26 @@ describe('meadow', () => {
     expect(before.size).toBeGreaterThan(0)
     const pulled = ground()
     for (let z = 12; z < 30; z += 3) for (let x = 2; x < 18; x += 3) pulled.blocked![x + z * pulled.sizeX] = 2
-    for (const b of bushes(growMeadow(pulled, 7, BUSHY))) expect(before).toContain(b)
+    const after = bushes(growMeadow(pulled, 7, BUSHY))
+    // (bushes still grow where nothing was pulled up, and fewer of them)
+    expect(after.size).toBeGreaterThan(0)
+    expect(after.size).toBeLessThan(before.size)
+    for (const b of after) expect(before).toContain(b)
   })
 
   it('stands everything on its cell, keeping off the edge where the ground drops', () => {
     const g = ground()
     const m = growMeadow(g, 7, rules)
+    let onEdge = 0
     each(m, Kind.Tuft, (x, y, z) => {
       expect(y).toBe(g.land[Math.floor(x) + Math.floor(z) * g.sizeX])
       // the raised step's edge at x = 10 (the high side) faces lower ground to the west
-      if (y === 4 && Math.floor(x) === 10) expect(x - 10).toBeGreaterThanOrEqual(0.09)
+      if (y === 4 && Math.floor(x) === 10) {
+        onEdge++
+        expect(x - 10).toBeGreaterThanOrEqual(0.09)
+      }
     })
+    expect(onEdge).toBeGreaterThan(0)
   })
 
   it('is the same for the same world and seed, and follows the density', () => {
@@ -190,7 +200,9 @@ describe('meadow shapes', async () => {
   it('keeps a tuft cheap and its roots still', () => {
     const t = all.tuft
     expect(t.index.length / 3).toBeLessThanOrEqual(7 * 5)
-    for (let v = 0; v < t.bend.length; v++) if (t.position[v * 3 + 1]! < 1e-6) expect(t.bend[v]).toBe(0)
+    const roots = Array.from(t.bend).filter((_, v) => t.position[v * 3 + 1]! < 1e-6)
+    expect(roots.length).toBeGreaterThan(0)
+    expect(Math.max(...roots.map(Math.abs))).toBe(0)
   })
 
   it('leaves trodden ground bare, with gravel on it', () => {

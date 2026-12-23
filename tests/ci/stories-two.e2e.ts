@@ -103,14 +103,15 @@ test('part II: an arc, a recipe for a thing, a story of two, and all of it after
   // --- their recipe: asked for a thing, told when it is brought, once -------------------------------
   const knows = () => page.evaluate((r) => game.services.get('crafting:book').knows(r), plan.trade.recipe)
   expect(await knows()).toBe(false)
-  await stories(page, 'trade', short(plan.guest.id))
+  // (asked, not refused: a refusal would leave the recipe untold for another reason)
+  expect(await stories(page, 'trade', short(plan.guest.id))).not.toContain('refused')
   await quiet(page)
   expect(await knows(), 'nothing is told for nothing').toBe(false)
   await page.evaluate((w) => {
     const p = [...game.entities.world.with('player', 'transform')][0]!
     game.services.get('items:inventory').add(p, w.wants, w.count, { quiet: true })
   }, plan.trade)
-  await stories(page, 'trade', short(plan.guest.id))
+  expect(await stories(page, 'trade', short(plan.guest.id))).not.toContain('refused')
   await expect.poll(knows, { timeout: WAIT }).toBe(true)
   await quiet(page)
   expect(await owned(plan.trade.wants), 'what was asked for was given').toBe(0)

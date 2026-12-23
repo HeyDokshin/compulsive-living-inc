@@ -1,6 +1,7 @@
 /**
  * A plugin API to test a real plugin with: real registries, hooks, events and schemas over flat ground, and
- * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it).
+ * the least of the rest that will do. What a plugin asks for that isn't here answers with nothing (and more of it),
+ * and `unfaked()` tells which parts those were.
  */
 import { Holds, type Hold, type HoldOptions } from '../../src/engine/control/Holds'
 import { Deeds } from '../../src/engine/deeds/Deeds'
@@ -40,12 +41,33 @@ export function fakeGame() {
   const events = new EventBus<GameEvents>()
   const registries: Record<string, Registry<{ id: string }>> = {}
   const registry = (name: string) => (registries[name] ??= new Registry<{ id: string }>(name))
-  /** A plugin's own registry checks what is registered with the plugin's schema, as in the game. */
-  const createRegistry = (name: string, schema?: never) => (registries[name] ??= new Registry<{ id: string }>(name, schema))
+  /**
+   * A plugin's own registry checks what is registered with the plugin's schema, as in the game — what a test put
+   * there before the plugin was loaded as well (as the engine checks what came ahead of a registry's owner), and
+   * here an entry that does not pass is an error, not one quietly left out.
+   */
+  const createRegistry = (name: string, schema?: never) => {
+    const early = registries[name]
+    if (!early) return (registries[name] = new Registry<{ id: string }>(name, schema))
+    const had = early.ids().length
+    early.reschema(schema)
+    if (early.ids().length !== had) throw new Error(`[${name}] an entry registered before its plugin was loaded does not pass the plugin's schema`)
+    return early
+  }
   const services: Record<string, unknown> = {}
   const entities = new Set<Entity>()
   const claims = new Set<string>()
   const toasts: string[] = []
+  /** The parts of the API a plugin asked for that this fake has not got (and answered with `nothing`), as `ui.window`. */
+  const unfaked = new Set<string>()
+  const lacking = <T extends object>(o: T, path: string): T =>
+    new Proxy(o, {
+      get: (t, k) => {
+        if (k in t) return t[k as never]
+        if (typeof k === 'string') unfaked.add(path + k)
+        return nothing
+      },
+    })
   const seeded = new RandomStreams().stream('test')
   // (as in the game: the engine tells of an action done, a window opened, a place entered)
   const deeds = new Deeds({ has: (name) => name in registries, get: (name) => registries[name]! })
@@ -109,7 +131,7 @@ export function fakeGame() {
     time,
     events,
     hooks,
-    ui: new Proxy(ui, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+    ui: lacking(ui, 'ui.'),
   } satisfies FakeApi
 
   return {
@@ -128,8 +150,12 @@ export function fakeGame() {
     time,
     toasts,
     spawn,
-    load: (plugin: Plugin) =>
-      plugin.setup!(new Proxy({ ...own, id: plugin.id }, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as unknown as PluginApi),
+    load: (plugin: Plugin) => plugin.setup!(lacking({ ...own, id: plugin.id }, '') as unknown as PluginApi),
+    /**
+     * What the plugins loaded so far asked of the API that is not faked: there they ran on `nothing`, so a test
+     * that is about such a part has to put it into `api` first (`expect(g.unfaked()).not.toContain('placement')`).
+     */
+    unfaked: () => [...unfaked].sort(),
     items: (...defs: Array<{ id: string; name?: string; price?: number; stack?: number; tags?: string[] }>) =>
       defs.forEach((d) => registry('items').register({ name: d.id, stack: 10, tags: [], ...d } as never, 'test')),
     /** Someone with pockets of so many slots. */

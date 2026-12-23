@@ -1,7 +1,7 @@
 /** The furniture set: finishes for each part, every combination a thing of its own, old ids as they were. */
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { locale, t } from '../../../src/engine/i18n/i18n'
@@ -123,8 +123,8 @@ const nothing: never = new Proxy(function () {}, {
   get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
   apply: () => nothing,
 }) as never
-beforeAll(() => void vi.stubGlobal('document', nothing)) // the glow of lamps is drawn on a canvas
-afterAll(() => void vi.unstubAllGlobals())
+// the glow of lamps is drawn on a canvas (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(() => void vi.stubGlobal('document', nothing))
 
 /** The decor plugin over the real content. */
 function shop() {

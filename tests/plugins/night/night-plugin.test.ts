@@ -3,7 +3,7 @@
  * fireflies only in their months, at their hours, outdoors and in the dry.
  */
 import * as THREE from 'three'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import night from '../../../src/plugins/night'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 
@@ -11,8 +11,8 @@ type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Weather = { light: { sun: number }; precipitation: string }
 
 // the fireflies' glow is painted on a canvas when the plugin is set up; other test files get the real `document` back
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(() => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) }))
 
 function withNight() {
   const g = fakeGame()

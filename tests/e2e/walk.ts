@@ -60,6 +60,21 @@ export const seen = (page: Page): Promise<void> =>
     for (let i = 0; i < 2; i++) await frame()
   })
 
+/**
+ * So many of the game's own seconds have passed: a frame moves the game a quarter of a second at most
+ * (`GameLoop`), so on a CI runner, where a frame takes seconds, a wait by the clock may be no frame at all —
+ * and what was to happen in the meantime (a scene starting, a thing sliding to rest) has not. By frames instead.
+ */
+export const lived = (page: Page, seconds: number): Promise<void> =>
+  page.evaluate(async (seconds) => {
+    const frame = () => new Promise<number>((r) => requestAnimationFrame(r))
+    for (let last = await frame(), lived = 0; lived < seconds;) {
+      const now = await frame()
+      lived += Math.min(0.25, (now - last) / 1000)
+      last = now
+    }
+  }, seconds)
+
 /** What a frame cost: the whole, and each pass (the shadow maps, the scene, the full-screen passes, the glass). */
 export interface FrameCost {
   calls: number

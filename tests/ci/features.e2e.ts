@@ -506,8 +506,15 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   expect(bottle, 'a bottle with a recipe not known yet').not.toBeNull()
   const b = bottle!
   expect(await page.evaluate((id) => game.services.get('crafting:book').knows(id), b.recipeId)).toBe(false)
+  // (what the project and the treasure above have said is not the bottle's word)
+  const said = await notices(page)
   await useAt(page, b, () => page.evaluate((id) => game.services.get('crafting:book').knows(id), b.recipeId), 'opening the bottle')
-  await expect.poll(async () => (await notices(page)).some((n) => n.includes('«'))).toBe(true)
+  // its note, signed («…»), or that a recipe was learnt
+  await expect
+    .poll(async () => (await notices(page)).filter((n) => !said.includes(n)).some((n) => n.includes('«') || n.includes('рецепт')), {
+      message: 'the bottle says what was in it',
+    })
+    .toBe(true)
   expect(await page.evaluate(() => [...game.entities.world.with('recipeBottle')].length)).toBe(0)
   clean('the bottle')
 

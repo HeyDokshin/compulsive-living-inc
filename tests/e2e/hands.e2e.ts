@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl, NOISE, run, seen, settled, WAIT, type G } from './walk'
+import { gameUrl, lived, NOISE, run, seen, settled, WAIT, type G } from './walk'
 
 type T = { x: number; y: number; z: number; rotY: number }
 type Ent = {
@@ -202,7 +202,6 @@ function digging(page: Page) {
   }
   const digs = async (key: string, how: 'key' | 'click', label: string) => {
     const c = await atGrass(page, how === 'click')
-    expect(c, label).not.toBeNull()
     await take(key)
     await still(page)
     const go = async () => {
@@ -247,7 +246,7 @@ function digging(page: Page) {
           { c, to, dx, dz },
         )
         if (!level) continue
-        await page.waitForTimeout(1200)
+        await lived(page, 1.2)
         await seen(page)
         const here = await me(page)
         if (Math.hypot(here.x - to.x, here.z - to.z) > 0.1) continue
@@ -263,10 +262,10 @@ function digging(page: Page) {
 /** A date and the hour of the day: the island redrawn for its season. */
 async function season(page: Page, date: readonly [number, number, number]) {
   await page.evaluate((to) => game.time.setDate(...(to as [number, number, number])), date)
-  await page.waitForTimeout(2000)
+  await lived(page, 2)
   await settled(page, null)
   await run(page, 'time 11:00')
-  await page.waitForTimeout(2500)
+  await lived(page, 2.5)
   await page.evaluate(() => game.ui.close())
 }
 
@@ -321,7 +320,7 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
     ({ x, z }) => Object.assign([...game.entities.world.with('player', 'transform')][0]!.transform, { x: x - 0.5, z: z + 0.5, rotY: Math.PI / 2 }),
     c,
   )
-  await page.waitForTimeout(800)
+  await lived(page, 0.8)
   await seen(page)
   const was = await at()
   await page.keyboard.down('KeyE')
@@ -330,14 +329,15 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
     await shot('no grip')
     throw new Error(`no grip: ${JSON.stringify({ c, was, me: await me(page), acts: (await acts(page)).slice(-3) })}`)
   })
-  await page.waitForTimeout(700)
+  // (some of the game's time goes by with the thing in hand, however slow the frames)
+  await lived(page, 0.7)
   expect((await at()).x, 'held, it stays').toBe(was.x)
   await shot('holding')
   await page.keyboard.down(east!)
   await page.waitForFunction((x) => (globalThis as unknown as { thing: Ent }).thing.transform.x >= x + 0.5, was.x, { timeout: WAIT })
   await shot('pushing')
   await page.keyboard.up(east!)
-  await page.waitForTimeout(800)
+  await lived(page, 0.8)
   const pushed = await at()
   expect((pushed.x - was.x) % 0.5, 'by half cells').toBe(0)
   await page.keyboard.down(west!)
@@ -345,7 +345,7 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
   expect((await me(page)).grip).toBe('pull')
   await shot('pulling')
   await page.keyboard.up(west!)
-  await page.waitForTimeout(800)
+  await lived(page, 0.8)
   await page.keyboard.up('KeyE')
   await page.waitForFunction(() => ![...game.entities.world.with('player', 'transform')][0]!.biped?.grip, null, { timeout: WAIT })
   const rest = await at()
@@ -357,7 +357,7 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
   expect(await thing('decor:bed', 1)).toBe(true)
   const r = await page.evaluate(() => game.services.get('decor:pieces').rect((globalThis as unknown as { thing: Ent }).thing))
   expect([r.x1 - r.x0, r.z1 - r.z0]).toEqual([1, 2])
-  await page.waitForTimeout(800)
+  await lived(page, 0.8)
   await shot('bed')
 
   // an island saved when a bed took one cell: it finds room for the whole of it

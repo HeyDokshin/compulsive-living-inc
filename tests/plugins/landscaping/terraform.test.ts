@@ -60,10 +60,14 @@ describe('the big shovel', () => {
     expect(shovelJob('hole', spot({ waterBy: 8 }), lim)).toBe('water')
   })
   it('can always take off what it put on: one is never locked in', () => {
+    let raised = 0
     for (const feet of [8, 10, 12]) {
       const up = shovelJob('raise', spot({ stand: feet, feet }), lim)
       if (!isJob(up)) continue
+      raised++
       expect(shovelJob('lower', spot({ stand: feet + up.step, feet }), lim)).toEqual({ op: 'lower', step: up.step })
     }
+    // (somewhere the ground could be raised at all)
+    expect(raised).toBeGreaterThan(0)
   })
 })

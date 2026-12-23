@@ -9,7 +9,8 @@ import { ROOT } from './sources'
  */
 
 /** Not read: history (what was true then), plans and specs of single tasks, things that aren't ours; and every dot-folder (other checkouts live in one). */
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'e2e-report', 'e2e-results', 'incoming', 'superpowers'])
+// (`__boundary_test_tmp__`: boundaries.test.ts writes its fixtures there and takes them away while this runs)
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'e2e-report', 'e2e-results', 'incoming', 'superpowers', '__boundary_test_tmp__'])
 const SKIP_FILES = new Set(['CHANGELOG.md'])
 
 /** Paths a document names on purpose though they aren't there: `file → why`. */

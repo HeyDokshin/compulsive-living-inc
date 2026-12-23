@@ -364,7 +364,7 @@ function overlaySheet(plugin: { id: string }, setup: (g: ReturnType<typeof game>
   } finally {
     vi.unstubAllGlobals()
   }
-  // (a plugin puts its sheet in once a page: drawn before in this worker, there is none to see)
+  // (a plugin puts its sheet in once a page, and this page is new)
   if (!sheets.length) throw new Error(`${plugin.id}: no style sheet put in`)
   return cssRules(sheets.join('\n'))
 }

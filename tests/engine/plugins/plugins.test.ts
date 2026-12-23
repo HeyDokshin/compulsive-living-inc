@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginManager, type PluginDefinition } from '../../../src/engine/plugins/PluginManager'
 
 type Api = { id: string }
@@ -17,9 +17,12 @@ function setup() {
 }
 
 describe('PluginManager', () => {
-  vi.spyOn(console, 'log').mockImplementation(() => {})
-  vi.spyOn(console, 'warn').mockImplementation(() => {})
-  vi.spyOn(console, 'error').mockImplementation(() => {})
+  // the manager says what it skips and what failed: quiet for each test, the console put back after it
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
 
   it('loads in dependency order, setup before start, content between', async () => {
     const { pm, log, def } = setup()
@@ -73,7 +76,6 @@ describe('PluginManager', () => {
   it('an optional dependency that leads back round is no fault: both load, whatever needs them too', async () => {
     const { pm, def } = setup()
     const warned = vi.mocked(console.warn)
-    warned.mockClear()
     pm.register(def('bottles', ['crafting']))
     pm.register(def('crafting', [], { optionalDependsOn: ['museum'] }))
     pm.register(def('museum', [], { optionalDependsOn: ['economy'] }))

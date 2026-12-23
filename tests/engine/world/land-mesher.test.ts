@@ -340,6 +340,59 @@ describe('a wall between water and a dry pit', () => {
   }
 })
 
+/**
+ * The edges of a mesh that no neighbouring triangle shares — cracks — but for those that are meant to be open:
+ * the chunk's own border, a bank's foot where there is ground under it, ground that goes on under a terrace.
+ */
+function openEdges(m: ReturnType<typeof meshLand>['opaque'], height: (x: number, z: number) => number, hills = false): string[] {
+  // the level a point stands on: hills only lift the ground, by less than a block
+  const level = (y: number) => (hills ? Math.floor(y + 1e-3) : y)
+  const at = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!] as const
+  // a point as snow leaves it: where it is, and how far it faces up
+  const key = (v: number) => [...at(v), m.normal[v * 3 + 1]!].map((c) => c.toFixed(3)).join()
+  const edges = new Set<string>()
+  const all: Array<[number, number]> = []
+  for (let i = 0; i < m.index.length; i += 3)
+    for (let s = 0; s < 3; s++) {
+      const e: [number, number] = [m.index[i + s]!, m.index[i + ((s + 1) % 3)]!]
+      if (key(e[0]) === key(e[1])) continue
+      all.push(e)
+      edges.add(key(e[0]) + '>' + key(e[1]))
+    }
+  const open: string[] = []
+  for (const [a, b] of all) {
+    if (edges.has(key(b) + '>' + key(a))) continue
+    const [ax, ay, az] = at(a)
+    const [bx, by, bz] = at(b)
+    const x = (ax + bx) / 2
+    const z = (az + bz) / 2
+    // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
+    if (x < 1 || z < 1 || x > 15 || z > 15) continue
+    const i = Math.floor(x + 0.5)
+    const j = Math.floor(z + 0.5)
+    const y = hills ? level((ay + by) / 2) : Math.round((ay + by) / 2)
+    const land = (l: number) =>
+      edgeAt(
+        cornerMask((cx, cz) => l < height(cx, cz), i, j),
+        x - i,
+        z - j,
+        { d: 0, nx: 0, nz: 0 },
+      ).d
+    if (m.bank![a] && m.bank![b] && level(ay) === level(by) && Number.isInteger(level(ay)) && land(y - 1) > land(y) + 0.01) continue
+    if (
+      edgeAt(
+        cornerMask((cx, cz) => y < height(cx, cz), i, j),
+        x - i,
+        z - j,
+        { d: 0, nx: 0, nz: 0 },
+      ).d > -1e-4
+    )
+      continue
+    open.push(`${key(a)} > ${key(b)}`)
+  }
+  return open
+}
+
 describe('terraces', () => {
   // a straight step two blocks high along x = 8 (world), into chunk 1 along z = 8 in the second
   const step = (x: number, y: number) => (y <= 4 || (y <= 6 && x < 8) ? GRASS : 0)
@@ -437,50 +490,7 @@ describe('terraces', () => {
       return 5
     }
     const m = meshLand(chunk(0, (x, y, z) => (y < height(x, z) ? GRASS : 0))).opaque
-    const at = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!] as const
-    // a point as snow leaves it: where it is, and how far it faces up
-    const key = (v: number) => [...at(v), m.normal[v * 3 + 1]!].map((c) => c.toFixed(3)).join()
-    const edges = new Set<string>()
-    const all: Array<[number, number]> = []
-    for (let i = 0; i < m.index.length; i += 3)
-      for (let s = 0; s < 3; s++) {
-        const e: [number, number] = [m.index[i + s]!, m.index[i + ((s + 1) % 3)]!]
-        if (key(e[0]) === key(e[1])) continue
-        all.push(e)
-        edges.add(key(e[0]) + '>' + key(e[1]))
-      }
-    const open: string[] = []
-    for (const [a, b] of all) {
-      if (edges.has(key(b) + '>' + key(a))) continue
-      const [ax, ay, az] = at(a)
-      const [bx, by, bz] = at(b)
-      const x = (ax + bx) / 2
-      const z = (az + bz) / 2
-      // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
-      if (x < 1 || z < 1 || x > 15 || z > 15) continue
-      const i = Math.floor(x + 0.5)
-      const j = Math.floor(z + 0.5)
-      const y = Math.round((ay + by) / 2)
-      const land = (l: number) =>
-        edgeAt(
-          cornerMask((cx, cz) => l < height(cx, cz), i, j),
-          x - i,
-          z - j,
-          { d: 0, nx: 0, nz: 0 },
-        ).d
-      if (m.bank![a] && m.bank![b] && ay === by && Number.isInteger(ay) && land(y - 1) > land(y) + 0.01) continue
-      if (
-        edgeAt(
-          cornerMask((cx, cz) => y < height(cx, cz), i, j),
-          x - i,
-          z - j,
-          { d: 0, nx: 0, nz: 0 },
-        ).d > -1e-4
-      )
-        continue
-      open.push(`${key(a)} > ${key(b)}`)
-    }
-    expect(open).toEqual([])
+    expect(openEdges(m, height)).toEqual([])
   })
 })
 
@@ -624,6 +634,7 @@ describe('small hills', () => {
     inp.hills = sliceHillField(f, 0, 0, 16, 16, HILL_SLICE_PAD)
     const m = meshLand(inp).opaque
     expect(m.position.length).toBeGreaterThan(0)
+    expect(openEdges(m, height, true)).toEqual([])
     for (let v = 0; v < m.position.length / 3; v++) {
       const ny = m.normal[v * 3 + 1]!
       expect(Number.isFinite(ny)).toBe(true)

@@ -209,6 +209,18 @@ describe('SceneLighting (Phase 3)', async () => {
       const expected = skyLightMod.shIrradiance(new Float32Array(lighting.probe.sh.coefficients.flatMap((v) => [v.x, v.y, v.z])), 0, 1, 0)
       expect(expected[1]).toBeGreaterThan(0)
 
+      // The same sky again: the probe is not worked out anew (what was written into it stays)…
+      const first = lighting.probe.sh.coefficients[0]!
+      const was = first.x
+      first.x = 99
+      lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+      expect(first.x).toBe(99)
+      // …and another hour's sky is
+      cfg.light.time = 18.5
+      lighting.update({ dt: 0, cull, target, cameraQuat: quat, pipeline: 'hdr', hdr: null, waterMaterial: waterMat })
+      expect(first.x).not.toBe(99)
+      expect(first.x).not.toBe(was)
+
       // Indoor room allocates 1 bulb and respects shadows; simulate a shadow map and disable outdoors
       lighting.outdoors = false
       lighting.lamps.add(1, 2, 3, 1, 0.8, 0.5, 2, 6)
@@ -276,23 +288,34 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     const glass = new GlassPass()
     const cfg = EngineConfigSchema.parse({}).fx.glass
     const internals = glass as unknown as {
-      frost: { dispose: () => void } | null
+      frost: { dispose: () => void; width: number; height: number } | null
       frostGeo: { dispose: () => void }
       picture: { dispose: () => void } | null
       glassMaterial: { uniforms: { uScene: { value: unknown }; uFrost: { value: unknown } } }
     }
     expect(internals.frost).toBeNull()
 
-    let picDisposed = 0
-    let frostDisposed = 0
-    internals.picture = { dispose: () => picDisposed++ }
-    internals.frost = { dispose: () => frostDisposed++ }
-    internals.glassMaterial.uniforms.uScene.value = internals.picture
-    internals.glassMaterial.uniforms.uFrost.value = internals.frost
+    // nothing to draw, nothing made; the first shape drawn makes the frost, four times smaller than the canvas
+    const renderer = {
+      domElement: { width: 400, height: 200 },
+      autoClear: true,
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      copyFramebufferToTexture: () => {},
+      render: () => {},
+    } as unknown as WebGLRenderer
+    glass.apply({ ...cfg, enabled: true })
+    glass.render(renderer, 0, 1)
+    expect(internals.frost).toBeNull()
+    glass.render(renderer, 1, 1)
+    expect(internals.frost).toMatchObject({ width: 100, height: 50 })
+    expect(internals.glassMaterial.uniforms.uScene.value).toBe(internals.picture)
 
+    const picSpy = vi.spyOn(internals.picture!, 'dispose')
+    const frostSpy = vi.spyOn(internals.frost!, 'dispose')
     glass.apply({ ...cfg, enabled: false })
-    expect(picDisposed).toBe(1)
-    expect(frostDisposed).toBe(1)
+    expect(picSpy).toHaveBeenCalledTimes(1)
+    expect(frostSpy).toHaveBeenCalledTimes(1)
     expect(internals.picture).toBeNull()
     expect(internals.frost).toBeNull()
     expect(internals.glassMaterial.uniforms.uScene.value).toBeNull()
@@ -353,6 +376,8 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     }
     const fabrics = new FabricTextures(mats as never)
     const maskU = fabrics.mask('core:knit')
+    // until its picture is drawn, a mask is the neutral texture
+    const neutral = maskU.value
     resolveMask(new Uint8Array(256 * 256 * 4).fill(200))
     await Promise.resolve()
     await Promise.resolve()
@@ -372,9 +397,12 @@ describe('GPU disposal contracts (Phase 4)', async () => {
     fabrics.invalidate()
     fabrics.dispose()
     expect(secondSpy).toHaveBeenCalledTimes(1)
+    expect(maskU.value).toBe(neutral)
     resolveMask(new Uint8Array(256 * 256 * 4).fill(80))
     await Promise.resolve()
-    expect(maskU.value).not.toBe(secondTex)
+    await Promise.resolve()
+    // the late picture is not made into a texture nobody would dispose of
+    expect(maskU.value).toBe(neutral)
   })
 
   it('PostFX, HdrFX (N8AO internals), and disposeWeathered clean all owned resources', () => {

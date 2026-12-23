@@ -29,9 +29,14 @@ describe('the experimental WebGPU step of the ripples', () => {
 
   it('its shader carries the same numbers as the WebGL step', () => {
     // every constant of the sum, as each language writes it
+    // (a whole number of its own: `.7` is not found in `.75` or `1.7`), and as many times in each
+    const times = (source: string, n: string) => {
+      const sign = n.startsWith('-') ? '' : '(?<![\\d.])'
+      return [...source.matchAll(new RegExp(`${sign}${n.replace(/[.-]/g, '\\$&')}(?![\\d])`, 'g'))].length
+    }
     for (const n of ['.52', '-32.', '.046', '.965', '.55', '.24', '.13', '.22', '.99', '.7', '-6.', '.35', '.65', '1.65', '10.']) {
-      expect(WAVE_STEP_GLSL, n).toContain(n)
-      expect(WAVE_STEP_WGSL, n).toContain(n)
+      expect(times(WAVE_STEP_GLSL, n), `${n} in GLSL`).toBeGreaterThan(0)
+      expect(times(WAVE_STEP_WGSL, n), `${n} in WGSL`).toBe(times(WAVE_STEP_GLSL, n))
     }
   })
 })

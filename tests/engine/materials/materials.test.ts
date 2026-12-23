@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fbm, periodicNoise, renderMaterial, renderSurface } from '../../../src/engine/materials/generate'
-import { MaterialSchema, type MaterialDef } from '../../../src/engine/materials/schema'
+import { LAYER_KINDS, MaterialSchema, type MaterialDef } from '../../../src/engine/materials/schema'
 
 const stone: MaterialDef = MaterialSchema.parse({
   id: 'test:stone',
@@ -60,39 +60,15 @@ describe('procedural materials', () => {
     for (let c = 0; c < 3; c++) expect(Math.abs(small[c]! - big[c]!)).toBeLessThan(18)
   })
 
-  it('every pattern renders', () => {
-    for (const kind of [
-      'fill',
-      'noise',
-      'ridged',
-      'cells',
-      'cracks',
-      'strata',
-      'wood',
-      'boards',
-      'grain',
-      'fibers',
-      'knit',
-      'pebbles',
-      'twill',
-      'weave',
-      'stripes',
-      'dots',
-      'stars',
-      'hearts',
-      'flowers',
-      'checker',
-      'waves',
-      'marble',
-      'terrazzo',
-      'scales',
-      'herringbone',
-      'zigzag',
-      'timber',
-    ] as const) {
+  it('every pattern draws something: two colours make more than one tone (a fill makes one)', () => {
+    expect(LAYER_KINDS.length).toBeGreaterThan(20)
+    for (const kind of LAYER_KINDS) {
       const m = MaterialSchema.parse({ id: 't:' + kind, layers: [{ kind, colors: ['#000000', '#ffffff'] }] })
-      const d = renderMaterial(m, 16)
-      expect(d.some((v, i) => i % 4 !== 3 && Number.isFinite(v))).toBe(true)
+      const d = renderMaterial(m, 128)
+      const tones = new Set<number>()
+      for (let i = 0; i < d.length; i += 4) tones.add(d[i]!)
+      if (kind === 'fill') expect(tones.size, kind).toBe(1)
+      else expect(tones.size, kind).toBeGreaterThan(1)
     }
   })
 

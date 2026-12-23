@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import * as THREE from 'three'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import collection from '../../../src/plugins/collection'
 import museum from '../../../src/plugins/museum'
 import { ArchiveEntrySchema } from '../../../src/plugins/museum/archive'
@@ -125,8 +125,10 @@ const species = (kind: string, n: number) =>
     .map((s) => s.id)
 
 // some plugins write styles and paint on a canvas when they are set up; other test files get the real `document` back
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(
+  () => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } }),
+)
 
 describe('museum plugin (HEY-161)', () => {
   it('opens an old island: donations of version 1, research saved with its old counts', () => {
@@ -275,7 +277,9 @@ describe('past festivals in the archive (stage 34)', () => {
 
   it('has no «Праздники» without the festival stories', () => {
     const g = withMuseum()
-    expect(() => g.curator().choose('Праздники')).toThrow()
+    // (the curator's talk itself comes up: only this answer is not in it)
+    const view = g.curator()
+    expect(() => view.choose('Праздники')).toThrow('no answer "Праздники"')
   })
 
   it('offers to play a missed festival from memory, and takes what its step asks right there', () => {
@@ -286,7 +290,7 @@ describe('past festivals in the archive (stage 34)', () => {
     button(view.render(), 'Пройти по памяти')()
     expect(calls).toEqual([`remember ${WINTER}`])
     // being remembered: no such button any more; the step that asks for things is handed over here
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
     fake.step = { id: 'festivals:wl_materials', title: 'Принести древесину', track: 'deliver', count: 6 }
     button(view.render(), 'Отдать')()
     expect(calls).toEqual([`remember ${WINTER}`, `deliver ${WINTER}`])
@@ -309,9 +313,9 @@ describe('past festivals in the archive (stage 34)', () => {
     view.choose('Праздники')
     const said = [...walk(view.render())].map((v) => (typeof v.props.children === 'string' ? v.props.children : '')).join(' ')
     expect(said).toContain('Подготовка → Вечер огней → Наутро')
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
     fake.state = 'live'
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
   })
 })
 

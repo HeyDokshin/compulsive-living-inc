@@ -52,6 +52,8 @@ it('draws the tools three times as fine, in plain voxels, as tall as they were (
 it('keeps all four authored grips at the palm through tool lag and recoil and measures the real rod tip', () => {
   const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync('content/items/models.json5', 'utf8')))
   const items = ItemDefSchema.array().parse(JSON5.parse(readFileSync('content/items/items.json5', 'utf8')).entries)
+  // (the tip that is measured is the rod's: it has one)
+  expect(items.find((d) => d.id === 'core:fishing_rod')!.held!.tip).toHaveLength(3)
   for (const id of ['core:axe', 'core:shovel', 'core:net', 'core:fishing_rod']) {
     const item = items.find((d) => d.id === id)!
     const model = defs.find((d) => d.id === item.model)!

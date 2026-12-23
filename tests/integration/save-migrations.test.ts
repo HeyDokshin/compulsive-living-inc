@@ -3,6 +3,7 @@
  * lost on the way (HEY-171). Each plugin is loaded as it is in the game; its saver is taken, given version-1
  * data, and what it saves afterwards is checked.
  */
+import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
@@ -18,6 +19,7 @@ import shop from '../../src/plugins/shop'
 import villagers from '../../src/plugins/villagers'
 import { fakeGame, nothing } from '../helpers/fakeApi'
 import { upgrade, type Saver } from '../helpers/saves'
+import { ROOT } from '../architecture/sources'
 
 /** A plugin loaded, its saver, and a round trip through it from version 1. */
 function saverOf(plugin: { id: string; setup?(api: never): void }) {
@@ -43,6 +45,52 @@ function saverOf(plugin: { id: string; setup?(api: never): void }) {
     },
   }
 }
+
+/**
+ * Where each plugin whose save (or a saved component) has moved past its first version is tested from an older one:
+ * here, unless another file is named. A plugin that raises its `version` has to be put in — with the test.
+ */
+const TESTED: Record<string, string> = {
+  balloons: 'tests/integration/save-migrations.test.ts',
+  bottles: 'tests/integration/save-migrations.test.ts',
+  crafting: 'tests/integration/save-migrations.test.ts',
+  expeditions: 'tests/integration/save-migrations.test.ts',
+  house: 'tests/integration/save-migrations.test.ts',
+  items: 'tests/integration/save-migrations.test.ts',
+  landscaping: 'tests/integration/save-migrations.test.ts',
+  meadow: 'tests/plugins/meadow/meadow.test.ts',
+  museum: 'tests/integration/save-migrations.test.ts',
+  nature: 'tests/integration/save-migrations.test.ts',
+  shop: 'tests/integration/save-migrations.test.ts',
+  treasure: 'tests/integration/finds-plugins.test.ts',
+  villagers: 'tests/integration/save-migrations.test.ts',
+  workshops: 'tests/plugins/workshops/workshops.test.ts',
+}
+
+describe('every save that has an older version', () => {
+  const plugins = readdirSync(`${ROOT}/src/plugins`, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name)
+  /** Plugins that say `version: 2` or more anywhere in their code (a saver's, or a saved component's). */
+  const moved = plugins.filter((id) =>
+    (readdirSync(`${ROOT}/src/plugins/${id}`, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f))
+      .some((f) => /\bversion: (?:[2-9]|\d\d)/.test(readFileSync(`${ROOT}/src/plugins/${id}/${f}`, 'utf8'))),
+  )
+
+  it('is loaded from one in a test', () => {
+    expect(moved.length).toBeGreaterThan(10)
+    expect(moved.filter((id) => !TESTED[id])).toEqual([])
+    // and nothing is listed that has gone
+    expect(Object.keys(TESTED).filter((id) => !moved.includes(id))).toEqual([])
+  })
+
+  it.each(Object.entries(TESTED))('%s: the file named brings its old data up (`upgrade`, `fromV1` or its `migrations`)', (id, file) => {
+    const text = readFileSync(`${ROOT}/${file}`, 'utf8')
+    expect(text).toMatch(new RegExp(`plugins/${id}\\b`))
+    expect(text).toMatch(/upgrade[(<]|fromV1\(|migrations!?\[|migrate\w+\(/)
+  })
+})
 
 describe('saves of older versions', () => {
   afterEach(() => vi.unstubAllGlobals())

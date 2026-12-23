@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { MeshLambertMaterial, ShaderLib } from 'three'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
+import { upgrade, type Saver } from '../../helpers/saves'
 import { FinishSchema, UI_PATTERNS, finishBackground, locale, t, plan, type Finish, type Services } from '../../../src/sdk'
 import { ModelSchema } from '../../../src/engine/types'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
@@ -30,7 +31,7 @@ function island() {
   g.load(items)
   g.load(decor)
   g.load(crafting)
-  let saved!: { save: () => Album; load: (a: Album) => void }
+  let saved!: Omit<Saver, 'save' | 'load'> & { save: () => Album; load: (a: Album) => void }
   g.api.save = {
     register: (s: typeof saved) => {
       saved = s
@@ -42,6 +43,16 @@ function island() {
   }
   return { g, saved, services: g.services as unknown as Services }
 }
+it('an album saved by the first version of the save opens: what was made stays, what it had not yet starts empty', () => {
+  const { saved } = island()
+  expect(saved.version).toBe(2)
+  const made = { item: 'workshops:basket', finish }
+  const old = { works: { 'workshops:basket_recipe': made }, orders: ['workshops:basket_recipe'] }
+  saved.load(upgrade<Album>(saved, JSON.parse(JSON.stringify(old)), 1))
+  expect(JSON.parse(JSON.stringify(saved.save()))).toEqual({ ...old, shelf: [], displays: {} })
+  // and what is not an album at all is not taken for one
+  expect(() => upgrade(saved, { works: [1] }, 1)).toThrow()
+})
 it('registers 30 distinct giftable pieces, models, translated lessons and recipes with real plugin schemas', () => {
   const { g, services, saved } = island()
   const player = g.player(24)

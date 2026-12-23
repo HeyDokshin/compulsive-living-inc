@@ -39,7 +39,10 @@ describe('the outline of the land', () => {
 
   it('is the same from any cell: a corner decides it alone', () => {
     const solid = (x: number, z: number) => x + z < 5
-    expect(cornerMask(solid, 3, 3)).toBe(cornerMask(solid, 3, 3))
+    // of the four cells round the corner (3, 3) only (2, 2) is land
+    expect(cornerMask(solid, 3, 3)).toBe(1)
+    // …and land further off changes nothing
+    expect(cornerMask((x, z) => solid(x, z) || x > 4 || z > 4, 3, 3)).toBe(1)
     expect(edgeAt(1, -0.5, -0.5, e).d).toBeGreaterThan(0)
     expect(edgeAt(1, 0.5, 0.5, e).d).toBeLessThan(0)
   })

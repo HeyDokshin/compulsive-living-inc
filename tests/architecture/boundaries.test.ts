@@ -109,18 +109,23 @@ describe('architecture layer boundaries', () => {
       }
     }
 
+    // (what a run that was cut short left behind)
+    rmSync(tmpDir, { recursive: true, force: true })
     try {
       const good = lintFile('good.ts', `import { definePlugin } from '@sdk'\nimport { helper } from './local'\nexport { helper, definePlugin }\n`)
       expect(good.ok).toBe(true)
 
       const badEngineAlias = lintFile('bad-alias.ts', `import { Game } from '@engine/Game'\nexport { Game }\n`)
       expect(badEngineAlias.ok).toBe(false)
+      expect(badEngineAlias.output).toContain('no-restricted-imports')
 
       const badThree = lintFile('bad-three.ts', `import { Scene } from 'three'\nexport { Scene }\n`)
       expect(badThree.ok).toBe(false)
+      expect(badThree.output).toContain('no-restricted-imports')
 
       const badRelative = lintFile('bad-rel.ts', `import { Game } from '../../engine/Game'\nexport { Game }\n`)
       expect(badRelative.ok).toBe(false)
+      expect(badRelative.output).toContain('no-restricted-imports')
 
       const shared = lintFile('shared.ts', `import { catchSpray } from '@shared/catchSpray'\nexport { catchSpray }\n`)
       expect(shared.ok).toBe(true)

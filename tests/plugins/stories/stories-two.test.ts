@@ -4,13 +4,15 @@
  * roll, once), a story whose tellers moved away goes on by letter, and the day's rolls of a talk are not
  * rolled or given again by another talk, a reload or a change of date.
  */
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Entity } from '../../../src/sdk'
 import { nothing } from '../../helpers/fakeApi'
 import { file, island } from '../../helpers/storyIsland'
 
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(
+  () => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } }),
+)
 
 type Cross = {
   id: string

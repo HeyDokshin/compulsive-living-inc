@@ -37,8 +37,13 @@ describe('grass trace', () => {
     const f = new TraceField(32, 0.25)
     f.follow(0, 0)
     f.stamp(0, 0, 0.6, 1)
+    const first = at(f, 0, 0)
+    expect(first).toBeGreaterThan(0.9)
     f.stamp(0, 0, 0.6, 1)
-    expect(at(f, 0, 0)).toBeLessThanOrEqual(1)
+    expect(at(f, 0, 0)).toBe(first)
+    // nor does a lighter one lift what lies
+    f.stamp(0, 0, 0.6, 0.3)
+    expect(at(f, 0, 0)).toBe(first)
   })
 
   it('keeps a trace where it is in the world when the window moves along', () => {

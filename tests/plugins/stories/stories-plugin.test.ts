@@ -4,7 +4,7 @@
  * stories ask of the villagers: who may leave, who wakes for a knock, who moves in over the limit, and the
  * friendship that waits for someone who moved away. Scenes, pockets, post and wallet are stand-ins.
  */
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nothing } from '../../helpers/fakeApi'
 import { file, island, POND_FISH } from '../../helpers/storyIsland'
 
@@ -36,8 +36,10 @@ const stories_ = (g: ReturnType<typeof island>) => g.savers['stories']!.save() a
 const folk = (g: ReturnType<typeof island>) => g.savers['villagers']!.save() as Villagers
 
 // some plugins write styles and paint on a canvas when they are set up; other test files get the real `document` back
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(
+  () => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } }),
+)
 
 describe('stories as a plugin (HEY-163)', () => {
   it('plays a chapter: the talk, the deed, the reward and the letter — once, through a reload', async () => {
@@ -121,12 +123,15 @@ describe('stories as a plugin (HEY-163)', () => {
 })
 
 describe('villagers with stories (HEY-163)', () => {
+  /** Nobody thinks of leaving (the plugin rolls it with `api.random`, by its `leaveChance`). */
+  const STAYING = {
+    config: { onChange: () => {}, define: (schema: { parse(v: unknown): object }) => ({ ...schema.parse({}), leaveChance: 0 }) },
+  }
   const NOT_STORY = (g: ReturnType<typeof island>) =>
     (file('villagers/villagers.villagers') as Array<{ id: string }>).map((v) => v.id).filter((id) => !g.arcs.some((a) => a.villager === id))
 
   it('lets a neighbour with a story move in over the limit of eight on an old full island', () => {
-    const g = island()
-    vi.spyOn(Math, 'random').mockReturnValue(0.99) // nobody thinks of leaving
+    const g = island(STAYING)
     // (only seven neighbours have no story of their own: the eighth has one)
     const eight = [...NOT_STORY(g), g.arcs[0]!.villager].slice(0, 8)
     expect(eight).toHaveLength(8)
@@ -143,12 +148,10 @@ describe('villagers with stories (HEY-163)', () => {
     const now = Object.keys(folk(g).residents)
     expect(now).toHaveLength(9)
     expect(g.arcs.map((a) => a.villager)).toContain(now.find((id) => !eight.includes(id)))
-    vi.restoreAllMocks()
   })
 
   it('keeps the friendship of someone who moved away for when they come back', () => {
-    const g = island()
-    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const g = island(STAYING)
     const base = { met: true, talkDay: -1, giftDay: -1, gifts: 0, request: null, requestDay: -1, photo: false, since: 1 }
     g.savers['villagers']!.load({ residents: { [PONCHIK]: { ...base, points: 120, leaving: 101 } }, nextArrival: 102, news: [], past: {} })
     ;(g.api.save as { hasData: boolean }).hasData = true
@@ -160,7 +163,6 @@ describe('villagers with stories (HEY-163)', () => {
     for (let day = 102; day < 140 && !folk(g).residents[PONCHIK]; day++) g.day(day)
     expect(folk(g).residents[PONCHIK]!.points).toBe(120)
     expect(folk(g).past[PONCHIK]).toBeUndefined()
-    vi.restoreAllMocks()
   })
 
   it('keeps the mood of the day across a reload, and wakes up to a new one the next day', () => {

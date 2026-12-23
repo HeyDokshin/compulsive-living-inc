@@ -66,7 +66,9 @@ describe('boulders', () => {
     const south = rocks.filter((r) => r.x < 13 && r.z >= 32).length / 16
     expect(north).toBeGreaterThan(south)
     // beach pebbles are small
-    for (const r of rocks) if (r.x < 13 && r.z >= 33) expect(r.size).toBeLessThan(0.75)
+    const pebbles = rocks.filter((r) => r.x < 13 && r.z >= 33)
+    expect(pebbles.length).toBeGreaterThan(0)
+    expect(Math.max(...pebbles.map((r) => r.size))).toBeLessThan(0.75)
   })
 
   it('never reaches far over ground one walks on', () => {
