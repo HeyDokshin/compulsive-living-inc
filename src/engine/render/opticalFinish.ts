@@ -34,7 +34,12 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
             vec3 tint = pow(max(diffuseColor.rgb, vec3(0.035)), vec3(0.44));
             float absorption = 1.0 - exp(-path * (1.3 - 0.55 * dot(tint, vec3(0.333))));
             diffuseColor.a = clamp(absorption + 0.22 * rim, 0.0, 0.86);
-            outgoingLight = 0.70 * outgoingLight + tint * (0.23 + 0.24 * rim) + vec3(0.14 * rim);
+            // What the glass mirrors lies on it whole: only the glass's own colour is thinned by its clearness.
+            vec3 body = 0.70 * (outgoingLight - totalSpecular) + tint * (0.23 + 0.24 * rim) + vec3(0.14 * rim);
+            float mirrored = clamp(max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)), 0.0, 1.0);
+            float clear = diffuseColor.a;
+            diffuseColor.a = clear + (1.0 - clear) * mirrored;
+            outgoingLight = (body * clear + totalSpecular) / max(diffuseColor.a, 1e-3);
           }
           #include <opaque_fragment>`,
       )
