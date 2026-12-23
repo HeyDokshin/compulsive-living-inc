@@ -126,6 +126,8 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | `tests/ci/` | slow checks, on GitHub only | `npm run test:ci`, `npm run e2e:ci` |
 | `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
 
+On a pull request the walks of `tests/e2e/` are shared out among runners by how long each takes: `tools/e2eLanes.mjs` reads `tests/e2e/durations.json` and gives every walk Playwright lists to one lane (`npm run e2e:lane -- --project chromium --lane 3/9`; add `--dry` to see the lane only). A new walk needs nothing: it weighs as the middle one until it is timed. To refresh the times, download the `e2e-*` artifacts of a green run and pass their `report.json` files to `node tools/e2eLanes.mjs --record`.
+
 ## Tools
 
 | Path | Use |

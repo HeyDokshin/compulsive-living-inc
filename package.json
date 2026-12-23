@@ -21,6 +21,7 @@
     "play": "npm run build && open dist/index.html",
     "format:check": "prettier --check .",
     "e2e": "playwright test --trace off",
+    "e2e:lane": "node tools/e2eLanes.mjs",
     "e2e:smoke": "playwright test smoke --project chromium --trace off",
     "shots": "node tools/shots.mjs",
     "profile": "node tools/profile.mjs",

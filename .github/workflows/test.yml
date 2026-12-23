@@ -102,10 +102,11 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    # the walks are slow on a software GPU: each browser's are shared out among runners side by side
-    # (a share is a few whole walks, in the order of the files; `fullyParallel` in playwright.config.ts
-    # lets one file's walks go apart). Chromium has more shares: it alone measures the frame budgets, and
-    # its software GPU is the slower one.
+    # the walks are slow on a software GPU: each browser's are shared out among runners side by side,
+    # by how long each takes (tools/e2eLanes.mjs, tests/e2e/durations.json), so no runner is left with
+    # twenty minutes of them while another has two seconds. A walk cannot be split, so the longest one
+    # (about eight minutes in Chromium) is the least any lane can take: Chromium has nine lanes, none
+    # much over that; WebKit is two to three times faster and three lanes keep it under Chromium.
     name: Play (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.of }})
     needs: build
     runs-on: ubuntu-latest
@@ -114,13 +115,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1, of: 7 }
-          - { browser: chromium, shard: 2, of: 7 }
-          - { browser: chromium, shard: 3, of: 7 }
-          - { browser: chromium, shard: 4, of: 7 }
-          - { browser: chromium, shard: 5, of: 7 }
-          - { browser: chromium, shard: 6, of: 7 }
-          - { browser: chromium, shard: 7, of: 7 }
+          - { browser: chromium, shard: 1, of: 9 }
+          - { browser: chromium, shard: 2, of: 9 }
+          - { browser: chromium, shard: 3, of: 9 }
+          - { browser: chromium, shard: 4, of: 9 }
+          - { browser: chromium, shard: 5, of: 9 }
+          - { browser: chromium, shard: 6, of: 9 }
+          - { browser: chromium, shard: 7, of: 9 }
+          - { browser: chromium, shard: 8, of: 9 }
+          - { browser: chromium, shard: 9, of: 9 }
           - { browser: webkit, shard: 1, of: 3 }
           - { browser: webkit, shard: 2, of: 3 }
           - { browser: webkit, shard: 3, of: 3 }
@@ -145,7 +148,7 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npm run e2e -- --project ${{ matrix.browser }} --shard ${{ matrix.shard }}/${{ matrix.of }}
+      - run: npm run e2e:lane -- --project ${{ matrix.browser }} --lane ${{ matrix.shard }}/${{ matrix.of }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

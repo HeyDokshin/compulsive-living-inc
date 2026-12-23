@@ -1,0 +1,38 @@
+{
+  "chromium": {
+    "hands.e2e.ts › a neighbour in the way: one stops or goes round, never through, and is never shut in": 264,
+    "hands.e2e.ts › digging after a save and a load": 228,
+    "hands.e2e.ts › digging in summer: either shovel, by key and by click, and a dig spot": 360,
+    "hands.e2e.ts › digging in winter: either shovel, by key and by click, and a dig spot": 228,
+    "hands.e2e.ts › furniture: held, pushed and pulled by half cells; a bed over two cells, also from an old save": 468,
+    "onboarding.e2e.ts › the first day: atelier, boat, welcome, the kit from the shop": 450,
+    "projects.e2e.ts › walk into the greenhouse and grow a crop with ordinary mouse actions": 438,
+    "quality.e2e.ts › a frame on low stays within its budget": 192,
+    "quality.e2e.ts › a frame on medium stays within its budget": 252,
+    "quality.e2e.ts › a frame on ultra stays within its budget": 372,
+    "reflections.e2e.ts › real water shader rejects disjoint depths and fades previous-frame edges": 0,
+    "rooms.e2e.ts › into the house and the museum and back, saved and loaded in a room": 402,
+    "shop.e2e.ts › buying, a new day, the biggest shop, a walk round and out": 264,
+    "smoke.e2e.ts › the island comes up, walks, digs, saves and loads": 108,
+    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 1,
+    "water-waves.e2e.ts › GPU wakes move the surface normals, stop at dry cells and decay": 1
+  },
+  "webkit": {
+    "hands.e2e.ts › a neighbour in the way: one stops or goes round, never through, and is never shut in": 78,
+    "hands.e2e.ts › digging after a save and a load": 84,
+    "hands.e2e.ts › digging in summer: either shovel, by key and by click, and a dig spot": 102,
+    "hands.e2e.ts › digging in winter: either shovel, by key and by click, and a dig spot": 138,
+    "hands.e2e.ts › furniture: held, pushed and pulled by half cells; a bed over two cells, also from an old save": 84,
+    "onboarding.e2e.ts › the first day: atelier, boat, welcome, the kit from the shop": 168,
+    "projects.e2e.ts › walk into the greenhouse and grow a crop with ordinary mouse actions": 132,
+    "quality.e2e.ts › a frame on low stays within its budget": 0,
+    "quality.e2e.ts › a frame on medium stays within its budget": 0,
+    "quality.e2e.ts › a frame on ultra stays within its budget": 0,
+    "reflections.e2e.ts › real water shader rejects disjoint depths and fades previous-frame edges": 1,
+    "rooms.e2e.ts › into the house and the museum and back, saved and loaded in a room": 216,
+    "shop.e2e.ts › buying, a new day, the biggest shop, a walk round and out": 228,
+    "smoke.e2e.ts › the island comes up, walks, digs, saves and loads": 0,
+    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 1,
+    "water-waves.e2e.ts › GPU wakes move the surface normals, stop at dry cells and decay": 1
+  }
+}
