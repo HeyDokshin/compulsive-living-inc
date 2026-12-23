@@ -194,6 +194,8 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       doors: [at(door, 15)],
       windows: [at(3, 0), at(8, 0), at(12, 0), at(0, 7), at(15, 7)],
       lamps: [at(0, 3), at(15, 11)],
+      // (a workshop keeps its blinds half down: the sun lies on the floor in stripes)
+      blinds: 5,
       look: {
         wall: { material: 'museum:damask', color: accent },
         floor: { material: 'museum:parquet', color: '#dfb789' },
