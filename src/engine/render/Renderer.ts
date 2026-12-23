@@ -29,7 +29,7 @@ import { drawClouds, driftClouds } from './frameSky'
 import type { HdrFX } from './HdrFX'
 import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
-import { applyPipeline, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
+import { applyPipeline, canvasAntialias, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
 import { GpuStats } from './gpuStats'
 import { aimCull, inView, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
@@ -133,7 +133,7 @@ export class Renderer {
     private world: VoxelWorld,
     private library: ModelLibrary,
   ) {
-    this.renderer = new WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
+    this.renderer = new WebGLRenderer({ antialias: canvasAntialias(cfg.style), stencil: true, powerPreference: 'high-performance' })
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false

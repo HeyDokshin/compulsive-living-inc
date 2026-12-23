@@ -18,6 +18,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
+import { named } from './renderStats'
 import { GLASS_MAX, GLASS_STRIDE } from './glassShapes'
 
 type GlassConfig = EngineConfig['fx']['glass']
@@ -249,7 +250,7 @@ export class GlassPass {
       this.picture = new FramebufferTexture(w, h)
       this.picture.minFilter = this.picture.magFilter = LinearFilter
       if (!this.frost) {
-        this.frost = new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+        this.frost = named(new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }), 'glass.frost')
         this.glassMaterial.uniforms.uFrost!.value = this.frost.texture
       }
       this.frost.setSize(Math.max(1, Math.ceil(w / FROST_DOWN)), Math.max(1, Math.ceil(h / FROST_DOWN)))

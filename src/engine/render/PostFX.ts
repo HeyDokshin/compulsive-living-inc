@@ -4,6 +4,7 @@ import { Pass } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import type { EngineConfig } from '../engineConfig'
+import { named } from './renderStats'
 
 /** Soft color grade in linear space: saturation, contrast, warmth, lifted blacks, vignette. */
 const GradeShader = {
@@ -43,7 +44,7 @@ const GradeShader = {
 /** Draws the scene into a target of its own: the only antialiased one, and the only one with depth and stencil. */
 class ScenePass extends Pass {
   override needsSwap = false
-  readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, stencilBuffer: true })
+  readonly target = named(new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4, stencilBuffer: true }), 'classic.scene')
 
   constructor(
     private scene: Scene,
@@ -87,7 +88,7 @@ export class PostFX {
   private size = new Vector2()
 
   constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
-    this.composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }))
+    this.composer = new EffectComposer(renderer, named(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }), 'classic.buffer'))
     this.scenePass = new ScenePass(scene, camera)
     this.composer.addPass(this.scenePass)
     this.grade = new EffectPass(GradeShader)

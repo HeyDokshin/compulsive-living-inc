@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pixelRatio } from '../../../src/engine/render/pixelBudget'
+import { canvasAntialias, pixelRatio } from '../../../src/engine/render/pixelBudget'
 
 const render = { maxPixelRatio: 2, maxPixels: 4.5, supersample: 1 }
 
@@ -25,5 +25,13 @@ describe('how many pixels the picture is drawn with', () => {
 
   it('gives the plain ratio for a container with no size yet', () => {
     expect(pixelRatio(2, 0, 0, { ...render, supersample: 1.5 })).toBe(3)
+  })
+})
+
+describe('what the canvas itself needs', () => {
+  it('is antialiased only when the scene is drawn straight onto it', () => {
+    // with post effects the scene goes into targets of its own: the canvas gets a finished picture
+    expect(canvasAntialias({ postfx: true })).toBe(false)
+    expect(canvasAntialias({ postfx: false })).toBe(true)
   })
 })

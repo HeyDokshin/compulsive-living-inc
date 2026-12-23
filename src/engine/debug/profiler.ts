@@ -186,7 +186,8 @@ export async function runProfile(game: Game, opts: { seconds?: number; top?: num
   unwatch()
   game.renderer.cost.targets = null
   const buffers = [canvasInfo(game.renderer.renderer)]
-  for (const target of drawnInto) buffers.push(targetInfo(target as RenderTarget))
+  const sunShadow = game.renderer.sun.shadow.map
+  for (const target of drawnInto) buffers.push(targetInfo(target as RenderTarget, target === sunShadow ? 'shadow.sun' : undefined))
   const scene = sceneMemory(game.renderer.scene)
   const estimate = { buffers: 0, textures: megabytes(scene.textureBytes), geometry: megabytes(scene.geometryBytes), total: 0 }
   for (const b of buffers) estimate.buffers += b.mb

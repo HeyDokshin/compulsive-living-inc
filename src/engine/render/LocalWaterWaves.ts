@@ -1,5 +1,6 @@
 import { HalfFloatType, LinearFilter, NoBlending, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import { named } from './renderStats'
 import { SCREEN_VERTEX } from './volume'
 import type { SceneUniforms } from './SceneUniforms'
 
@@ -68,7 +69,10 @@ export class LocalWaterWaves {
   }
 
   private target(): WebGLRenderTarget {
-    return new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+    return named(
+      new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }),
+      'water.waves',
+    )
   }
 
   add(x: number, z: number, radius: number, strength: number, heading?: number): void {

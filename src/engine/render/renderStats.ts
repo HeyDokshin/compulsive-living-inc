@@ -109,8 +109,14 @@ function pixelFormat(tex: Texture): { bytes: number; name: string } {
 
 const usesMipmaps = (tex: Texture): boolean => tex.generateMipmaps && tex.minFilter !== NearestFilter && tex.minFilter !== LinearFilter
 
-/** What a render target is and takes. */
-export function targetInfo(target: RenderTarget): BufferInfo {
+/** Give a render target a name for the list of what the frame is drawn into (`profile`). */
+export function named<T extends RenderTarget>(target: T, name: string): T {
+  target.texture.name = name
+  return target
+}
+
+/** What a render target is and takes (`name` for one that could not be named when made, e.g. a shadow map). */
+export function targetInfo(target: RenderTarget, name = target.texture.name || 'target'): BufferInfo {
   const tex = target.texture
   const f = pixelFormat(tex)
   const colors = target.textures.length
@@ -126,7 +132,7 @@ export function targetInfo(target: RenderTarget): BufferInfo {
     depthBytes,
   })
   return {
-    name: tex.name || 'target',
+    name,
     width: target.width,
     height: target.height,
     format: f.name + (colors > 1 ? `×${colors}` : '') + (depthBytes ? '+D' : ''),

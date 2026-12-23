@@ -16,6 +16,8 @@ import {
 import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
 import { pixelRatio } from './pixelBudget'
+
+export { canvasAntialias } from './pixelBudget'
 import type { GpuStats } from './gpuStats'
 import { HdrFX } from './HdrFX'
 import type { IsoCamera } from './IsoCamera'

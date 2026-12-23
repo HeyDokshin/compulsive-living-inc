@@ -1,3 +1,4 @@
+import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
 import { HalfFloatType, NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import { CLOUD_PROJECT } from './cloudField'
@@ -117,7 +118,10 @@ void main() {
 
 /** One half-resolution target. RG stores transmittance and radiance, B stores linear depth. */
 export class SunAir {
-  readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter })
+  readonly target = named(
+    new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }),
+    'haze.air',
+  )
   readonly clip = new Vector2()
   readonly depth = new Uniform<Texture | null>(null)
   private quad: FullScreenQuad

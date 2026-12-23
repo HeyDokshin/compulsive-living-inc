@@ -17,3 +17,14 @@ export function pixelRatio(device: number, width: number, height: number, render
   const area = width * height
   return (area > 0 ? Math.min(ratio, Math.sqrt((render.maxPixels * 1e6) / area)) : ratio) * render.supersample
 }
+
+/**
+ * Should the canvas itself be multisampled? Only when the scene is drawn straight onto it (no post effects).
+ * With them the scene goes into targets of its own, antialiased there, and the canvas gets a finished picture:
+ * its samples would be memory nobody looks at — at 4 samples, five times the canvas — and a resolve every
+ * frame for the interface glass that reads the picture back. A canvas keeps what it was made with: this is
+ * asked once, when the game starts.
+ */
+export function canvasAntialias(style: { postfx: boolean }): boolean {
+  return !style.postfx
+}

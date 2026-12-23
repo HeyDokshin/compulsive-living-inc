@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema, WorldConfigSchema } from '../../../src/engine/engineConfig'
 import {
+  postfxAtStart,
   activeChoice,
   effectiveValues,
   GRAPHICS_OPTIONS,
@@ -28,6 +29,22 @@ describe('quality presets', () => {
         expect(got, `${name}: ${path}`).toBe(value)
       }
     }
+  })
+})
+
+describe('what the canvas is made for, before there is a renderer', () => {
+  const gpu = { hdr: true, touch: false, software: false }
+  it('expects post effects at every level but the lowest', () => {
+    for (const quality of ['medium', 'high', 'ultra'] as const) expect(postfxAtStart({ quality, graphics: {} }, gpu)).toBe(true)
+    expect(postfxAtStart({ quality: 'low', graphics: {} }, gpu)).toBe(false)
+  })
+
+  it("follows what 'auto' would pick for the device", () => {
+    expect(postfxAtStart({ quality: 'auto', graphics: {} }, gpu)).toBe(true)
+    expect(postfxAtStart({ quality: 'auto', graphics: {} }, { ...gpu, software: true })).toBe(false)
+    // a phone that 'auto' brought down to the lowest level starts there; a desktop GPU is never brought that low
+    expect(postfxAtStart({ quality: 'auto', autoQuality: 'low', graphics: {} }, { ...gpu, touch: true })).toBe(false)
+    expect(postfxAtStart({ quality: 'auto', autoQuality: 'low', graphics: {} }, gpu)).toBe(true)
   })
 })
 

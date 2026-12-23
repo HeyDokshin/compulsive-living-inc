@@ -12,6 +12,7 @@ import {
 } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { Pass } from 'postprocessing'
+import { named } from './renderStats'
 import { SCREEN_VERTEX } from './volume'
 
 export const reflections = {
@@ -26,12 +27,15 @@ export const reflections = {
 export class WaterHistory extends Pass {
   // Filtering depth across a silhouette creates a fictitious surface between
   // the bank and the background. Keep each colour paired with its own depth.
-  private readonly target = new WebGLRenderTarget(1, 1, {
-    type: HalfFloatType,
-    depthBuffer: false,
-    minFilter: NearestFilter,
-    magFilter: NearestFilter,
-  })
+  private readonly target = named(
+    new WebGLRenderTarget(1, 1, {
+      type: HalfFloatType,
+      depthBuffer: false,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    }),
+    'water.history',
+  )
   private readonly depth = new Uniform<Texture | null>(null)
   private readonly image = new Uniform<Texture | null>(null)
   private readonly planes = new Vector2()

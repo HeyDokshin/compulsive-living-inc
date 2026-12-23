@@ -1,3 +1,4 @@
+import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   Color,
@@ -125,8 +126,8 @@ function quad(fragmentShader: string, uniforms: ShaderMaterial['uniforms']) {
 }
 
 export class CloudLayer {
-  private tile = new WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping })
-  private sky = new WebGLRenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType })
+  private tile = named(new WebGLRenderTarget(256, 256, { depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping }), 'cloud.tile')
+  private sky = named(new WebGLRenderTarget(1, 1, { depthBuffer: false, type: HalfFloatType }), 'cloud.sky')
   private cover = { value: 0 }
   private bake: FullScreenQuad
   private view: ReturnType<CloudLayer['makeView']>

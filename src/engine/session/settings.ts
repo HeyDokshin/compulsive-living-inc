@@ -436,20 +436,44 @@ export function lowerQuality(q: Quality): Quality | null {
 
 /** The device as the renderer sees it. */
 export function deviceInfo(game: Game): DeviceInfo {
-  const r = game.renderer.renderer
+  return deviceOf(game.renderer.renderer.getContext())
+}
+
+/** The device as a WebGL context sees it. */
+function deviceOf(gl: WebGLRenderingContext | WebGL2RenderingContext): DeviceInfo {
   let name = ''
   try {
-    const gl = r.getContext()
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
   } catch {
     // no name: assume a GPU
   }
-  const ext = r.extensions
   return {
-    hdr: ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float'),
+    hdr: !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float')),
     touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
     software: /swiftshader|llvmpipe|softpipe|basic render/i.test(name),
+  }
+}
+
+/** Will the game start with post effects, at the level these settings give on this device? */
+export function postfxAtStart(s: Pick<UserSettings, 'quality' | 'autoQuality' | 'graphics'>, device: DeviceInfo): boolean {
+  return effectiveValues(resolveQuality(s, device), s.graphics ?? {})['style.postfx'] !== false
+}
+
+/**
+ * The same before there is a renderer: a canvas keeps the antialiasing it was made with, so what the scene
+ * will be drawn through has to be known first (`canvasAntialias`). The device is read off a context made for
+ * the question and let go at once. Without WebGL 2, or without the settings, the answer is the lowest level's.
+ */
+export function startsWithPostfx(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    if (!gl) return false
+    const device = deviceOf(gl)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return postfxAtStart(loadUserSettings(), device)
+  } catch {
+    return false
   }
 }
 
