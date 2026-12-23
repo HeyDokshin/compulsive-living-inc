@@ -23,6 +23,8 @@ export interface GiBox {
   x1: number
   y1: number
   z1: number
+  /** Its own colour (linear rgb); without one it takes the world's `boxColor`. */
+  color?: [number, number, number]
 }
 
 export interface GiWorld {
@@ -85,39 +87,62 @@ export function sphereDirections(n: number): Float32Array {
 const skyWeight = (dy: number) => 0.25 + 0.75 * Math.max(0, dy)
 
 /** What a ray found: -1 the sky; otherwise the face it hit (0…5: +x −x +y −y +z −z) and where. */
-interface Hit {
+export interface Hit {
   face: number
   x: number
   y: number
   z: number
   /** Block number (0 = a box). */
   block: number
+  /** For a box: which one (−1: one without a colour of its own). */
+  box: number
 }
+
+/** Where the probes of a world stand. */
+export interface GiGrid {
+  cell: number
+  nx: number
+  ny: number
+  nz: number
+  /** The lowest layer of probes (world blocks). */
+  y0: number
+}
+
+/** Boxes with a colour of their own that one cell of occupancy can name (the rest are neutral). */
+const TINTS = 253
 
 export class GiBaker {
   private readonly w: GiWorld
   private readonly occ: Uint8Array
-  private readonly hit: Hit = { face: -1, x: 0, y: 0, z: 0, block: 0 }
+  private readonly hit: Hit = { face: -1, x: 0, y: 0, z: 0, block: 0, box: -1 }
+  /** Colours of the boxes that have one, three numbers each. */
+  private readonly tints: number[] = []
 
   constructor(w: GiWorld) {
     this.w = w
-    // light-stopping cells: 1 = a solid block, 2 = a box
+    // light-stopping cells: 1 = a solid block, 2 = a box, 3… = a box with a colour of its own
     const { vol, sx, sy, sz, solid } = w
     this.occ = new Uint8Array(sx * sy * sz)
     for (let i = 0; i < vol.length; i++) {
       const b = vol[i]!
       if (b < solid.length && solid[b] === 1) this.occ[i] = 1
     }
-    for (const bx of w.boxes)
+    for (const bx of w.boxes) {
+      let mark = 2
+      if (bx.color && this.tints.length < TINTS * 3) {
+        mark = 3 + this.tints.length / 3
+        this.tints.push(bx.color[0], bx.color[1], bx.color[2])
+      }
       for (let y = Math.max(0, Math.floor(bx.y0)); y < Math.min(sy, Math.ceil(bx.y1)); y++)
         for (let z = Math.max(0, Math.floor(bx.z0)); z < Math.min(sz, Math.ceil(bx.z1)); z++)
           for (let x = Math.max(0, Math.floor(bx.x0)); x < Math.min(sx, Math.ceil(bx.x1)); x++) {
             const i = x + z * sx + y * sx * sz
-            if (!this.occ[i]) this.occ[i] = 2
+            if (!this.occ[i]) this.occ[i] = mark
           }
+    }
   }
 
-  private occAt(x: number, y: number, z: number): number {
+  occAt(x: number, y: number, z: number): number {
     const { sx, sy, sz } = this.w
     if (x < 0 || z < 0 || y < 0 || x >= sx || z >= sz || y >= sy) return 0
     return this.occ[x + z * sx + y * sx * sz]!
@@ -127,7 +152,7 @@ export class GiBaker {
    * March from (ox, oy, oz) along a unit direction through the voxels (Amanatides & Woo), at most
    * `reach` blocks; leaving the world's top or sides is the sky. Fills `this.hit`.
    */
-  private march(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number): Hit {
+  march(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, reach: number): Hit {
     const { sx, sy, sz } = this.w
     const h = this.hit
     let x = Math.floor(ox)
@@ -169,6 +194,7 @@ export class GiBaker {
         // under the world: bedrock
         h.face = 2
         h.block = 0
+        h.box = -1
         return h
       }
       const o = this.occ[x + z * sx + y * sx * sz]!
@@ -178,16 +204,14 @@ export class GiBaker {
         h.y = oy + dy * t
         h.z = oz + dz * t
         h.block = o === 1 ? this.w.vol[x + z * sx + y * sx * sz]! : 0
+        h.box = o - 3
         return h
       }
     }
   }
 
-  /**
-   * Bake the probes for a sun direction (unit, pointing at the sun). Probes span the whole island
-   * across, and up from just under the lowest open ground to `above` layers over the highest block.
-   */
-  bake(sun: [number, number, number], p: GiParams): GiVolume {
+  /** Probes span the whole world across, and up from just under the lowest open ground to `above` layers over the highest block. */
+  grid(p: { cell: number; above: number }): GiGrid {
     const { sx, sy, sz } = this.w
     const cell = Math.max(1, Math.round(p.cell))
     const nx = Math.ceil(sx / cell)
@@ -204,7 +228,43 @@ export class GiBaker {
         }
     if (lo > hi) lo = hi = 0
     const y0 = Math.max(0, lo - 1)
-    const ny = Math.max(1, Math.min(sy, hi + 1 + p.above) - y0)
+    return { cell, nx, ny: Math.max(1, Math.min(sy, hi + 1 + p.above) - y0), nz, y0 }
+  }
+
+  /** The colour (linear rgb) of what a ray hit, into `out`. */
+  tint(h: Hit, out: [number, number, number]): void {
+    const { topColor, sideColor, boxColor } = this.w
+    if (h.block > 0) {
+      const col = h.face === 2 ? topColor : sideColor
+      if (h.block * 3 + 2 < col.length) {
+        out[0] = col[h.block * 3]!
+        out[1] = col[h.block * 3 + 1]!
+        out[2] = col[h.block * 3 + 2]!
+        return
+      }
+    } else if (h.box >= 0) {
+      out[0] = this.tints[h.box * 3]!
+      out[1] = this.tints[h.box * 3 + 1]!
+      out[2] = this.tints[h.box * 3 + 2]!
+      return
+    }
+    out[0] = boxColor[0]
+    out[1] = boxColor[1]
+    out[2] = boxColor[2]
+  }
+
+  /** How tall the world is (blocks). */
+  get height(): number {
+    return this.w.sy
+  }
+
+  /**
+   * Bake the probes for a sun direction (unit, pointing at the sun). Probes span the whole island
+   * across, and up from just under the lowest open ground to `above` layers over the highest block.
+   */
+  bake(sun: [number, number, number], p: GiParams): GiVolume {
+    const { sy } = this.w
+    const { cell, nx, ny, nz, y0 } = this.grid(p)
     const n = nx * ny * nz
     const sky = new Float32Array(n)
     const r = new Float32Array(n)
@@ -216,7 +276,7 @@ export class GiBaker {
     for (let i = 0; i < p.rays; i++) wsum += skyWeight(dirs[i * 3 + 1]!)
     const [sxd, syd, szd] = sun
     const sunUp = syd > 0
-    const { topColor, sideColor, boxColor } = this.w
+    const tint: [number, number, number] = [0, 0, 0]
     for (let k = 0; k < nz; k++)
       for (let j = 0; j < ny; j++)
         for (let i = 0; i < nx; i++) {
@@ -246,24 +306,13 @@ export class GiBaker {
             const nZ = h.face === 4 ? 1 : h.face === 5 ? -1 : 0
             const cos = nX * sxd + nY * syd + nZ * szd
             if (cos <= 0) continue
-            const hx = h.x
-            const hy = h.y
-            const hz = h.z
-            const block = h.block
-            const face = h.face
+            // its colour, before the next ray overwrites the hit
+            this.tint(h, tint)
             // is that spot in the sun?
-            if (this.march(hx + nX * 0.01, hy + nY * 0.01, hz + nZ * 0.01, sxd, syd, szd, sy * 2).face >= 0) continue
-            let cr = boxColor[0]
-            let cg = boxColor[1]
-            let cb = boxColor[2]
-            if (block > 0) {
-              const col = face === 2 ? topColor : sideColor
-              if (block * 3 + 2 < col.length) {
-                cr = col[block * 3]!
-                cg = col[block * 3 + 1]!
-                cb = col[block * 3 + 2]!
-              }
-            }
+            if (this.march(h.x + nX * 0.01, h.y + nY * 0.01, h.z + nZ * 0.01, sxd, syd, szd, sy * 2).face >= 0) continue
+            const cr = tint[0]
+            const cg = tint[1]
+            const cb = tint[2]
             br += cr * cos
             bg += cg * cos
             bb += cb * cos
@@ -292,7 +341,7 @@ export class GiBaker {
  * Probes inside the ground take the mean of their open neighbours (a few rounds, spreading inward),
  * so a surface between an open probe and a buried one is not darkened by the buried one.
  */
-function fillInvalid(valid: Uint8Array, chans: Float32Array[], nx: number, ny: number, nz: number): void {
+export function fillInvalid(valid: Uint8Array, chans: Float32Array[], nx: number, ny: number, nz: number): void {
   const n = valid.length
   const next = new Uint8Array(valid)
   for (let round = 0; round < 3; round++) {

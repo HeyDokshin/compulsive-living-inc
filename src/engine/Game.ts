@@ -29,7 +29,16 @@ import { ModManager } from './mods/ModManager'
 import { Title } from './session/Title'
 import { SessionManager } from './session/SessionManager'
 import { GameMenu } from './session/GameMenu'
-import { applyUserSettings, autoFloor, deviceInfo, loadUserSettings, lowerQuality, resolveQuality, updateUserSettings } from './session/settings'
+import {
+  applyUserSettings,
+  autoFloor,
+  deviceInfo,
+  loadUserSettings,
+  lowerQuality,
+  resolveQuality,
+  startsWithPostfx,
+  updateUserSettings,
+} from './session/settings'
 import { Audio } from './audio/Audio'
 import { Particles } from './fx/Particles'
 import { createLogger } from './util/log'
@@ -104,6 +113,8 @@ export class Game extends GameCore {
     this.tickEnded = () => this.input.endTick()
     this.materials = new MaterialService(this.materialDefs)
     this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs)
+    // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
+    this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)

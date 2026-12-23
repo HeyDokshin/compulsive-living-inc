@@ -29,8 +29,11 @@ import type { EngineConfig } from '../engineConfig'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
 import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
+import { RoomReflections } from './RoomReflections'
 import { HdrFX } from './HdrFX'
+import { LampCells } from './lampCells'
 import { LAMP_STRIDE, LampList } from './lamps'
+import type { LampBounce } from './gi/LampBounce'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { MAX_LAMPS } from './surfaceWeather'
@@ -67,8 +70,14 @@ export class SceneLighting {
   readonly ambient = new HemisphereLight()
   /** Light from the whole sky (HDR picture; the hemisphere light stands in otherwise). */
   readonly probe = new LightProbe()
+  /** The island's lamps listed by cells of ground (`render.lamps.mode`). */
+  readonly lampCells: LampCells
+  /** What shiny things in the room the camera is in mirror (`api.render.reflections.room`). */
+  readonly reflections: RoomReflections
   /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`). */
   readonly lamps = new LampList()
+  /** Who bounces the lamps' light off what stands around (takes the list each frame, before it is cleared). */
+  bounce: LampBounce | null = null
   readonly bulbs: PointLight[] = []
   readonly sunDir = new Vector3()
   /** True when rendering outdoors (island or `open: true` rooms). */
@@ -135,6 +144,8 @@ export class SceneLighting {
     private cfg: EngineConfig,
   ) {
     this.pcssAvailable = ensurePcssChunk()
+    this.reflections = new RoomReflections(renderer, scene, uniforms.probe)
+    this.lampCells = new LampCells(uniforms.weather)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
@@ -189,6 +200,7 @@ export class SceneLighting {
   update(ctx: LightingUpdateContext): void {
     this.updateLight(ctx)
     this.updateLamps(ctx.target)
+    this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
     if (this.cfg.fx.haze.volume) ctx.hdr?.setLamp(this.outdoors ? undefined : this.bulbs[0])
   }
 
@@ -251,6 +263,7 @@ export class SceneLighting {
     // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
     const lit = outdoors ? n : 0
     this.uniforms.weather.uLampCount.value = lit
+    this.lampCells.update(this.lamps, target, c, c.outdoors, outdoors)
     for (let i = 0; i < lit; i++) {
       const o = this.lampPick[i]! * LAMP_STRIDE
       const at = this.uniforms.weather.uLampAt.value
@@ -291,6 +304,7 @@ export class SceneLighting {
       b.decay = c.decay
       b.shadow.camera.far = b.distance
     }
+    this.bounce?.collect(this.lamps, outdoors ? c.outdoors : c.intensity)
     this.lamps.clear()
   }
 
@@ -465,6 +479,8 @@ export class SceneLighting {
     }
     this.bulbs.length = 0
     this.lamps.clear()
+    this.reflections.dispose()
+    this.lampCells.dispose()
     this.skyEnv?.dispose()
     this.skyEnv = null
     this.skyPicture.dispose()

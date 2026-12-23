@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
 import { EngineConfigSchema, WorldConfigSchema } from '../../../src/engine/engineConfig'
 import {
+  postfxAtStart,
   activeChoice,
+  DEFAULT_SETTINGS,
   effectiveValues,
   GRAPHICS_OPTIONS,
   lowerQuality,
   QUALITY_LEVELS,
   QUALITY_PRESETS,
+  readSettings,
   resolveQuality,
 } from '../../../src/engine/session/settings'
 import { WorldService } from '../../../src/engine/world/WorldService'
@@ -28,6 +31,41 @@ describe('quality presets', () => {
         expect(got, `${name}: ${path}`).toBe(value)
       }
     }
+  })
+})
+
+describe('what the canvas is made for, before there is a renderer', () => {
+  const gpu = { hdr: true, touch: false, software: false }
+  it('expects post effects at every level but the lowest', () => {
+    for (const quality of ['medium', 'high', 'ultra'] as const) expect(postfxAtStart({ quality, graphics: {} }, gpu)).toBe(true)
+    expect(postfxAtStart({ quality: 'low', graphics: {} }, gpu)).toBe(false)
+  })
+
+  it("follows what 'auto' would pick for the device", () => {
+    expect(postfxAtStart({ quality: 'auto', graphics: {} }, gpu)).toBe(true)
+    expect(postfxAtStart({ quality: 'auto', graphics: {} }, { ...gpu, software: true })).toBe(false)
+    // a phone that 'auto' brought down to the lowest level starts there; a desktop GPU is never brought that low
+    expect(postfxAtStart({ quality: 'auto', autoQuality: 'low', graphics: {} }, { ...gpu, touch: true })).toBe(false)
+    expect(postfxAtStart({ quality: 'auto', autoQuality: 'low', graphics: {} }, gpu)).toBe(true)
+  })
+})
+
+describe('dynamic resolution', () => {
+  it('is off until the player asks for it, in the settings and in the engine config', () => {
+    expect(DEFAULT_SETTINGS.dynamicResolution).toBe(false)
+    expect(new ConfigService().define('engine', EngineConfigSchema, 'engine').fx.dynamic.enabled).toBe(false)
+  })
+
+  it('goes off for settings saved while it was on by default, with the level it had brought the picture down to', () => {
+    const s = readSettings({ quality: 'auto', autoQuality: 'medium', dynamicResolution: true, master: 0.3 })
+    expect(s.dynamicResolution).toBe(false)
+    expect(s.autoQuality).toBeUndefined()
+    expect(s.master).toBe(0.3)
+  })
+
+  it('stays on for a player who has switched it on since', () => {
+    const saved = JSON.parse(JSON.stringify({ ...readSettings({}), dynamicResolution: true, autoQuality: 'medium' })) as Record<string, unknown>
+    expect(readSettings(saved)).toMatchObject({ dynamicResolution: true, autoQuality: 'medium' })
   })
 })
 

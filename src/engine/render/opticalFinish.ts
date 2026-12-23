@@ -1,6 +1,7 @@
 import { MeshPhysicalMaterial, type BufferGeometry } from 'three'
 import type { ModelDef } from '../models/defs'
 import type { SceneUniforms } from './SceneUniforms'
+import { probeShader, reflectsRoom } from './RoomReflections'
 import { stylize } from './style'
 
 type OpticalFinish = NonNullable<ModelDef['opticalFinish']>
@@ -15,12 +16,14 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
   if (finish.kind === 'glaze') {
     material.clearcoat = 0.95
     material.clearcoatRoughness = 0.105
+    material.onBeforeCompile = (shader) => probeShader(uniforms.probe, shader)
   } else if (finish.kind === 'glass') {
     material.transparent = true
     material.depthWrite = false
     material.roughness = 0.14
     material.ior = 1.48
     material.onBeforeCompile = (shader) => {
+      probeShader(uniforms.probe, shader)
       shader.uniforms.uGlassThickness = { value: finish.thickness }
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlassThickness;').replace(
         '#include <opaque_fragment>',
@@ -31,7 +34,12 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
             vec3 tint = pow(max(diffuseColor.rgb, vec3(0.035)), vec3(0.44));
             float absorption = 1.0 - exp(-path * (1.3 - 0.55 * dot(tint, vec3(0.333))));
             diffuseColor.a = clamp(absorption + 0.22 * rim, 0.0, 0.86);
-            outgoingLight = 0.70 * outgoingLight + tint * (0.23 + 0.24 * rim) + vec3(0.14 * rim);
+            // What the glass mirrors lies on it whole: only the glass's own colour is thinned by its clearness.
+            vec3 body = 0.70 * (outgoingLight - totalSpecular) + tint * (0.23 + 0.24 * rim) + vec3(0.14 * rim);
+            float mirrored = clamp(max(totalSpecular.r, max(totalSpecular.g, totalSpecular.b)), 0.0, 1.0);
+            float clear = diffuseColor.a;
+            diffuseColor.a = clear + (1.0 - clear) * mirrored;
+            outgoingLight = (body * clear + totalSpecular) / max(diffuseColor.a, 1e-3);
           }
           #include <opaque_fragment>`,
       )
@@ -40,6 +48,7 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
     material.metalness = 0.52
     material.roughness = 0.35
     material.onBeforeCompile = (shader) => {
+      probeShader(uniforms.probe, shader)
       const axes = { x: 'yzx', y: 'xzy', z: 'xyz' } as const
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 scratchPosition; varying vec3 vScratch;')
@@ -62,12 +71,13 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
           '#include <opaque_fragment>',
           `// Broad reflection of the room or sky in the absence of a local probe.
           #if NUM_HEMI_LIGHTS > 0
-            outgoingLight += 0.42 * diffuseColor.rgb * getHemisphereLightIrradiance(hemisphereLights[0], normal);
+            outgoingLight += (1.0 - uProbeOn) * 0.42 * diffuseColor.rgb * getHemisphereLightIrradiance(hemisphereLights[0], normal);
           #endif
           #include <opaque_fragment>`,
         )
     }
   }
-  material.customProgramCacheKey = () => 'optical-finish:' + (finish.kind === 'metal' ? finish.kind + ':' + finish.axis : finish.kind)
+  material.customProgramCacheKey = () => 'optical-finish:probe:' + (finish.kind === 'metal' ? finish.kind + ':' + finish.axis : finish.kind)
+  reflectsRoom(uniforms.probe, material)
   return stylize(uniforms, material)
 }

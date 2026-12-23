@@ -67,8 +67,9 @@ describe('outdoor lamp visibility', () => {
     expect(shader.uniforms).toHaveProperty('uWetSpecularAA')
     expect(src.indexOf('wetVariance = wetNormalVariance(normal)')).toBeGreaterThan(src.indexOf('vec3 outward'))
     for (const [code, count] of [
-      [src, 3],
-      [GROUND_LIGHTS, 4],
+      // (a lamp's light is written out three times: the three ways of choosing lamps, HEY-226)
+      [src, 5],
+      [GROUND_LIGHTS, 6],
     ] as const) {
       expect(code.match(/wetNormalVariance\(normal\)/g)).toHaveLength(1)
       expect(code.match(/wetHighlight\(/g)).toHaveLength(count)

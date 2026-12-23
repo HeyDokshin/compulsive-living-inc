@@ -15,6 +15,7 @@ import { createWaterFieldUniforms } from './waterField'
 import { createWaterLightUniforms } from './waterLight'
 import { createWaveMapUniforms, createWaveUniforms } from './LocalWaterWaves'
 import { createWaterOpticsUniforms } from './WaterOptics'
+import { createProbeUniforms } from './RoomReflections'
 
 /**
  * Everything the materials of one picture share: the season, the weather, the light, the look. A material takes
@@ -43,6 +44,8 @@ export interface SceneUniforms {
   fur: ReturnType<typeof createFurUniforms>
   plush: ReturnType<typeof createPlushUniforms>
   fabric: ReturnType<typeof createFabricUniforms>
+  /** What shiny things mirror of the room they are in. */
+  probe: ReturnType<typeof createProbeUniforms>
 }
 
 export function createSceneUniforms(): SceneUniforms {
@@ -76,5 +79,6 @@ export function createSceneUniforms(): SceneUniforms {
     fur: createFurUniforms(),
     plush: createPlushUniforms(),
     fabric: createFabricUniforms(),
+    probe: createProbeUniforms(),
   }
 }

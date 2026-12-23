@@ -1,31 +1,48 @@
 import Stats from 'stats-gl'
+import { FRAME_PASSES } from './FrameCost'
+import { PassTimer, type PassTimes } from './passTimer'
 
 /**
- * What a frame costs the GPU, measured by `stats-gl` with a timer query around the whole frame (all
- * passes): a small panel of FPS, CPU and GPU milliseconds (`debug.showGpu`), and the GPU time for the
- * `profile` command. Made only while something asks for it — the queries cost a little themselves.
- * Where the browser has no timer queries (Safari, software GL) the GPU reads 0 and `supported` is false.
+ * What a frame costs the GPU: a timer query around the whole frame, and around each pass for who asks
+ * (`passTimer.ts`); a small panel of FPS, CPU and GPU milliseconds by `stats-gl` (`debug.showGpu`); and the times by pass for the
+ * `profile` command. Measured only while something asks for it — the queries cost a little themselves — and
+ * dropped without waiting for the GPU when nothing does. Where the browser has no timer queries (Safari,
+ * software GL) the GPU reads 0 and `supported` is false.
  */
 export class GpuStats {
   private stats: Stats | null = null
   private users = 0
+  private splitters = 0
   private shown = false
+  /** Told by the frame's counter which pass is drawn (`meterPasses`). */
+  readonly passes: PassTimer
 
-  constructor(private gl: WebGL2RenderingContext) {}
+  constructor(gl: WebGL2RenderingContext) {
+    this.passes = new PassTimer(gl, FRAME_PASSES.length)
+  }
 
-  /** Measure while the returned function hasn't been called (the panel and `profile` each hold one). */
-  watch(): () => void {
+  /**
+   * Measure while the returned function hasn't been called (the panel, dynamic resolution and `profile` each hold
+   * one). `byPass`: the passes as well as the whole frame.
+   */
+  watch(byPass = false): () => void {
     this.users++
+    if (byPass) this.splitters++
+    this.passes.byPass = this.splitters > 0
     if (!this.stats) {
+      // the panel is not given the GL context: its own query around the frame could not be open with ours
       this.stats = new Stats({ trackGPU: true, trackHz: false, logsPerSecond: 4, samplesLog: 40, horizontal: true, precision: 2 })
-      void this.stats.init(this.gl)
+      this.passes.start()
       this.place()
     }
     let done = false
     return () => {
       if (done) return
       done = true
+      if (byPass) this.splitters--
+      this.passes.byPass = this.splitters > 0
       if (--this.users > 0) return
+      this.passes.stop()
       this.stats?.dom.remove()
       this.stats?.dispose()
       this.stats = null
@@ -38,31 +55,37 @@ export class GpuStats {
     this.place()
   }
 
-  /** Can this browser time the GPU? (known once a frame has been measured) */
+  /** Can this browser time the GPU? (known while something measures) */
   get supported(): boolean {
-    return !!this.stats?.ext
+    return this.passes.supported
   }
 
   /** The GPU's milliseconds per frame, averaged over the last second or so (0 if not measured). */
   get gpuMs(): number {
-    const logs = this.stats?.averageGpu.logs
-    if (!logs?.length) return 0
-    let sum = 0
-    for (const v of logs) sum += v
-    return sum / logs.length
+    return this.passes.meanMs
   }
 
-  /** Forget what was measured so far (a `profile` run averages only its own frames). */
+  /** Forget what was measured so far (a `profile` run takes only its own frames). */
   restart(): void {
-    if (this.stats) this.stats.averageGpu.logs.length = 0
+    this.passes.restart()
+  }
+
+  /** The frames measured since `watch` or `restart`: the GPU's milliseconds of each, whole and by pass. */
+  read(): PassTimes {
+    return this.passes.read()
   }
 
   begin(): void {
-    this.stats?.begin()
+    if (!this.stats) return
+    this.stats.begin()
+    this.passes.begin(SCENE)
   }
 
   end(): void {
     if (!this.stats) return
+    this.passes.end()
+    // the panel draws what it is handed as the frame's GPU time
+    ;(this.stats as unknown as { totalGpuDuration: number }).totalGpuDuration = this.passes.lastMs
     this.stats.end()
     this.stats.update()
   }
@@ -80,3 +103,6 @@ export class GpuStats {
     if (!el.isConnected) document.body.appendChild(el)
   }
 }
+
+/** What is drawn before a pass is named counts as the scene (as in `FrameCost`). */
+const SCENE = FRAME_PASSES.indexOf('scene')

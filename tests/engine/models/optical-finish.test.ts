@@ -36,6 +36,12 @@ it('keeps glass props in individual depth-sorted draws and lights opaque finishe
     expect(still.children.map((o) => o.position.z)).toEqual([0, 2])
     still.userData.dispose()
     grouped.userData.dispose()
+    // what the glass mirrors is seen in full, however clear the glass: it is not thinned with it
+    const clear = glass.material as MeshPhysicalMaterial
+    const glassShader = { ...ShaderLib.physical, uniforms: {} } as Parameters<typeof clear.onBeforeCompile>[0]
+    clear.onBeforeCompile(glassShader, {} as WebGLRenderer)
+    expect(glassShader.fragmentShader).toContain('outgoingLight - totalSpecular')
+    expect(glassShader.fragmentShader).toContain('float mirrored')
     const metal = parts('metal')
     expect(metal.geometry.hasAttribute('scratchPosition')).toBe(true)
     expect(metal.material).toBeInstanceOf(MeshPhysicalMaterial)

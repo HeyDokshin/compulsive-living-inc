@@ -29,8 +29,14 @@ export class FrameCost {
   private open = false
   /** While set, every draw goes to this pass, whatever is drawn (the glass draws scenes of its own). */
   only: FramePass | null = null
+  /** While set, what the frames are drawn into is noted here (the canvas itself is not). */
+  targets: Set<object> | null = null
 
-  constructor(private counters: DrawCounters) {}
+  constructor(
+    private counters: DrawCounters,
+    /** Told the pass of every draw, to time the GPU by pass. */
+    private timer: PassListener | null = null,
+  ) {}
 
   /** A frame starts (the counters were just reset). What is drawn before a pass is named counts as the scene. */
   begin(): void {
@@ -44,14 +50,21 @@ export class FrameCost {
   /**
    * What was drawn since the last switch goes to the pass that was on; `pass` is on from here. Returns the pass
    * that was on, to go back to it (passes nest: the shadows are drawn inside the scene's). Between frames (icons,
-   * pictures) nothing is counted.
+   * pictures) nothing is counted. `drawing` is false when a whole render is over and nothing is drawn until the
+   * next one: the timer is not told, so two full-screen passes in a row are timed as one run.
    */
-  enter(pass: FramePass): FramePass {
+  enter(pass: FramePass, drawing = true): FramePass {
     const was = FRAME_PASSES[this.pass]!
     if (!this.open) return was
     this.settle()
     this.pass = FRAME_PASSES.indexOf(this.only ?? pass)
+    if (drawing) this.timer?.pass(this.pass)
     return was
+  }
+
+  /** The frame draws into `target` from here. */
+  into(target: object | null): void {
+    if (this.open && target) this.targets?.add(target)
   }
 
   /** The frame is drawn: its numbers are the ones `read` gives until the next one ends. */
@@ -84,10 +97,16 @@ export class FrameCost {
   }
 }
 
-/** What `meterPasses` needs of a `WebGLRenderer`: its counters and the two calls every draw goes through. */
+/** Hears which pass (its place in `FRAME_PASSES`) is drawn from now on. */
+export interface PassListener {
+  pass(index: number): void
+}
+
+/** What `meterPasses` needs of a `WebGLRenderer`: its counters and the calls every draw goes through. */
 export interface MeteredRenderer<S, C> {
   info: { render: DrawCounters }
   render(scene: S, camera: C): void
+  setRenderTarget?(target: object | null, face?: number, mip?: number): void
   shadowMap: { render(lights: never[], scene: never, camera: never): void }
 }
 
@@ -96,19 +115,29 @@ export interface MeteredRenderer<S, C> {
  * with a scene of its own) and the shadow maps through `shadowMap.render` inside it, so the two are wrapped
  * once, here: nothing else in the engine has to say which pass it is.
  */
-export function meterPasses<S, C>(renderer: MeteredRenderer<S, C>, scene: S): FrameCost {
-  const cost = new FrameCost(renderer.info.render)
+export function meterPasses<S, C>(renderer: MeteredRenderer<S, C>, scene: S, timer: PassListener | null = null): FrameCost {
+  const cost = new FrameCost(renderer.info.render, timer)
+  /** Renders running, one inside another. */
+  let depth = 0
   const draw = renderer.render.bind(renderer)
   renderer.render = (s, camera) => {
     const was = cost.enter(s === scene ? 'scene' : 'post')
+    depth++
     draw(s, camera)
-    cost.enter(was)
+    cost.enter(was, --depth > 0)
   }
   const shadows = renderer.shadowMap.render.bind(renderer.shadowMap)
   renderer.shadowMap.render = (lights, s, camera) => {
     const was = cost.enter('shadows')
+    depth++
     shadows(lights, s, camera)
-    cost.enter(was)
+    cost.enter(was, --depth > 0)
   }
+  const bind = renderer.setRenderTarget?.bind(renderer)
+  if (bind)
+    renderer.setRenderTarget = (target, face, mip) => {
+      cost.into(target)
+      bind(target, face, mip)
+    }
   return cost
 }

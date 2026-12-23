@@ -99,4 +99,64 @@ describe('the cost of a frame by pass', () => {
       },
     })
   })
+
+  /** A renderer that draws nothing: the island's render draws its shadows first. */
+  const stub = () => {
+    const island = { name: 'island' }
+    const quad = { name: 'quad' }
+    const renderer = {
+      info: { render: { calls: 0, triangles: 0 } },
+      shadowMap: { render: () => {} },
+      bound: [] as (object | null)[],
+      setRenderTarget(target: object | null) {
+        this.bound.push(target)
+      },
+      render(scene: { name: string }, _camera: null) {
+        if (scene === island) this.shadowMap.render()
+      },
+    }
+    return { island, quad, renderer }
+  }
+
+  it('tells the GPU timer which pass is drawn, and not that nothing is between two full-screen passes', () => {
+    const { island, quad, renderer } = stub()
+    const seen: number[] = []
+    const cost = meterPasses(renderer, island, { pass: (i) => void seen.push(i) })
+    // between frames (icons, pictures) the timer hears nothing
+    renderer.render(quad, null)
+    expect(seen).toEqual([])
+    cost.begin()
+    renderer.render(island, null)
+    renderer.render(quad, null)
+    renderer.render(quad, null)
+    cost.only = 'glass'
+    renderer.render(quad, null)
+    cost.only = null
+    cost.end()
+    const [shadows, scene, post, glass] = [0, 1, 2, 3]
+    // the scene comes back after its shadows (it is still being drawn); nothing comes back after a whole render
+    expect(seen).toEqual([scene, shadows, scene, post, post, glass])
+  })
+
+  it('notes what a frame was drawn into, while asked to', () => {
+    const { island, quad, renderer } = stub()
+    const cost = meterPasses(renderer, island)
+    const a = { name: 'a' }
+    const b = { name: 'b' }
+    const icon = { name: 'icon' }
+    cost.begin()
+    renderer.setRenderTarget(a)
+    cost.end()
+    cost.targets = new Set()
+    renderer.setRenderTarget(icon) // between frames
+    cost.begin()
+    renderer.setRenderTarget(b)
+    renderer.render(quad, null)
+    renderer.setRenderTarget(b)
+    renderer.setRenderTarget(null) // the canvas
+    cost.end()
+    expect([...cost.targets]).toEqual([b])
+    // the renderer still got every call
+    expect(renderer.bound).toEqual([a, icon, b, b, null])
+  })
 })

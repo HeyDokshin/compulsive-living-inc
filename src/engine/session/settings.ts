@@ -7,7 +7,7 @@ const log = createLogger('settings')
 const KEY = 'cl-settings'
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra'
-/** The player's choice: a level, or 'auto' (picked for the device, lowered if frames run late). */
+/** The player's choice: a level, or 'auto' (picked for the device; with dynamic resolution, lowered if frames run late). */
 export type QualityChoice = Quality | 'auto'
 export const QUALITY_LEVELS: Quality[] = ['low', 'medium', 'high', 'ultra']
 
@@ -39,6 +39,8 @@ export interface UserSettings {
   graphics: Record<string, string>
   /** The picture's size follows the frame time (lowered when frames run late, raised back when calm). */
   dynamicResolution: boolean
+  /** Which defaults these were saved over (see `readSettings`). */
+  revision: number
 }
 
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5]
@@ -59,7 +61,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   bindings: {},
   options: {},
   graphics: {},
-  dynamicResolution: true,
+  dynamicResolution: false,
+  revision: 1,
 }
 
 /** Engine config values per quality level (paths in config · engine). */
@@ -75,6 +78,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.shadows': true,
     'render.softShadows': true,
     'fx.gi.enabled': true,
+    'fx.reflections.enabled': true,
     'render.shadowMapSize': 4096,
     'render.msaa': 4,
     'style.postfx': true,
@@ -119,6 +123,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.shadows': true,
     'render.softShadows': true,
     'fx.gi.enabled': true,
+    'fx.reflections.enabled': true,
     'render.shadowMapSize': 2048,
     'render.msaa': 4,
     'style.postfx': true,
@@ -164,6 +169,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.shadows': true,
     'render.softShadows': false,
     'fx.gi.enabled': true,
+    'fx.reflections.enabled': true,
     'render.shadowMapSize': 1024,
     'render.msaa': 2,
     'style.postfx': true,
@@ -209,6 +215,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.shadows': true,
     'render.softShadows': false,
     'fx.gi.enabled': false,
+    'fx.reflections.enabled': false,
     'render.shadowMapSize': 1024,
     'render.msaa': 0,
     'style.postfx': false,
@@ -276,6 +283,11 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
     id: 'resolution',
     label: 'graphics.resolution',
     choices: [choice('res1', { 'render.maxPixelRatio': 1 }), choice('res15', { 'render.maxPixelRatio': 1.5 }), choice('res2', { 'render.maxPixelRatio': 2 })],
+  },
+  {
+    id: 'supersample',
+    label: 'graphics.supersample',
+    choices: [choice('ss100', { 'render.supersample': 1 }), choice('ss125', { 'render.supersample': 1.25 }), choice('ss150', { 'render.supersample': 1.5 })],
   },
   {
     id: 'aa',
@@ -431,30 +443,65 @@ export function lowerQuality(q: Quality): Quality | null {
 
 /** The device as the renderer sees it. */
 export function deviceInfo(game: Game): DeviceInfo {
-  const r = game.renderer.renderer
+  return deviceOf(game.renderer.renderer.getContext())
+}
+
+/** The device as a WebGL context sees it. */
+function deviceOf(gl: WebGLRenderingContext | WebGL2RenderingContext): DeviceInfo {
   let name = ''
   try {
-    const gl = r.getContext()
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
   } catch {
     // no name: assume a GPU
   }
-  const ext = r.extensions
   return {
-    hdr: ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float'),
+    hdr: !!(gl.getExtension('EXT_color_buffer_half_float') || gl.getExtension('EXT_color_buffer_float')),
     touch: typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches,
     software: /swiftshader|llvmpipe|softpipe|basic render/i.test(name),
   }
+}
+
+/** Will the game start with post effects, at the level these settings give on this device? */
+export function postfxAtStart(s: Pick<UserSettings, 'quality' | 'autoQuality' | 'graphics'>, device: DeviceInfo): boolean {
+  return effectiveValues(resolveQuality(s, device), s.graphics ?? {})['style.postfx'] !== false
+}
+
+/**
+ * The same before there is a renderer: a canvas keeps the antialiasing it was made with, so what the scene
+ * will be drawn through has to be known first (`canvasAntialias`). The device is read off a context made for
+ * the question and let go at once. Without WebGL 2, or without the settings, the answer is the lowest level's.
+ */
+export function startsWithPostfx(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    if (!gl) return false
+    const device = deviceOf(gl)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return postfxAtStart(loadUserSettings(), device)
+  } catch {
+    return false
+  }
+}
+
+/** Settings as they were stored, brought up to date. */
+export function readSettings(stored: Record<string, unknown>): UserSettings {
+  // `cameraMode` (isometric or miniature) is gone: the camera is the miniature one now
+  const { cameraMode: _gone, ...saved } = stored as Partial<UserSettings> & { cameraMode?: unknown }
+  // All settings are stored together, so before revision 1 dynamic resolution was written down as on for everyone
+  // who changed anything, and the level it had brought 'auto' down to with it: neither was the player's choice.
+  if (!saved.revision) {
+    delete saved.dynamicResolution
+    delete saved.autoQuality
+  }
+  return { ...DEFAULT_SETTINGS, ...saved, revision: DEFAULT_SETTINGS.revision }
 }
 
 export function loadUserSettings(): UserSettings {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
-    // `cameraMode` (isometric or miniature) is gone: the camera is the miniature one now
-    const { cameraMode: _gone, ...saved } = JSON.parse(raw) as Partial<UserSettings> & { cameraMode?: unknown }
-    return { ...DEFAULT_SETTINGS, ...saved }
+    return readSettings(JSON.parse(raw) as Record<string, unknown>)
   } catch {
     return { ...DEFAULT_SETTINGS } // private mode, blocked storage…
   }

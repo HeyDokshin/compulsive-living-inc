@@ -1,15 +1,29 @@
 import { HalfFloatType, LinearFilter, NoBlending, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import { named } from './renderStats'
 import { SCREEN_VERTEX } from './volume'
 import type { SceneUniforms } from './SceneUniforms'
+import { WAVE_CELL, WAVE_IMPULSES, WAVE_SIZE } from './waveStep'
 
-const SIZE = 128
-const CELL = 0.25
+const SIZE = WAVE_SIZE
+const CELL = WAVE_CELL
 const SPAN = SIZE * CELL
-const STEP = 1 / 60
-const MAX_STEPS = 3
-const MAX_IMPULSES = 12
-const TAIL = 2.5
+/** Seconds to a step, the most steps a frame makes up for, and how long the water runs on after the last impulse. */
+export const WAVE_STEP = 1 / 60
+export const WAVE_MAX_STEPS = 3
+export const WAVE_TAIL = 2.5
+const STEP = WAVE_STEP
+const MAX_STEPS = WAVE_MAX_STEPS
+const MAX_IMPULSES = WAVE_IMPULSES
+const TAIL = WAVE_TAIL
+
+/** The ripples round what moves in the water, whichever way their step is computed. */
+export interface WaterWaves {
+  add(x: number, z: number, radius: number, strength: number, heading?: number): void
+  update(renderer: WebGLRenderer, dt: number, x: number, z: number): void
+  reset(): void
+  dispose(): void
+}
 
 /** The local waves as the water's shader reads them. */
 export const createWaveUniforms = () => ({
@@ -26,7 +40,7 @@ export const createWaveMapUniforms = () => ({
 
 /** Height and velocity live in RG of two alternating targets. The field follows the
  * camera in whole-texel shifts, retaining the overlapping part in world coordinates. */
-export class LocalWaterWaves {
+export class LocalWaterWaves implements WaterWaves {
   private read = this.target()
   private write = this.target()
   private readonly previous = new Uniform<Texture | null>(null)
@@ -68,7 +82,10 @@ export class LocalWaterWaves {
   }
 
   private target(): WebGLRenderTarget {
-    return new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
+    return named(
+      new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter }),
+      'water.waves',
+    )
   }
 
   add(x: number, z: number, radius: number, strength: number, heading?: number): void {

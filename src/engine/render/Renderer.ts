@@ -29,7 +29,7 @@ import { drawClouds, driftClouds } from './frameSky'
 import type { HdrFX } from './HdrFX'
 import { HudGlass } from './HudGlass'
 import { FrameGovernor } from './frameGovernor'
-import { applyPipeline, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
+import { applyPipeline, canvasAntialias, compileScene, pipelineFor, Resolution, type Pipeline } from './framePipeline'
 import { GpuStats } from './gpuStats'
 import { aimCull, inView, type CullView } from './ViewCull'
 import { blockerBoxes } from './gi/boxes'
@@ -92,7 +92,7 @@ export class Renderer {
   }
   /** The island's chunks (kept, hidden, while a room is shown). */
   readonly island: ChunkRenderer
-  private readonly gi: IrradianceVolume
+  readonly gi: IrradianceVolume
   private readonly giSettings: GiSettings = defaultGiSettings()
   private active: ChunkRenderer
   readonly mesher = new MesherPool()
@@ -133,11 +133,11 @@ export class Renderer {
     private world: VoxelWorld,
     private library: ModelLibrary,
   ) {
-    this.renderer = new WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' })
+    this.renderer = new WebGLRenderer({ antialias: canvasAntialias(cfg.style), stencil: true, powerPreference: 'high-performance' })
     this.gpu = new GpuStats(this.renderer.getContext() as WebGL2RenderingContext)
     // counted per frame (every pass: shadows, scene, effects), not per render call
     this.renderer.info.autoReset = false
-    this.cost = meterPasses(this.renderer, this.scene)
+    this.cost = meterPasses(this.renderer, this.scene, this.gpu.passes)
     // asking the driver about errors waits for every shader: only while developing
     this.renderer.debug.checkShaderErrors = import.meta.env?.DEV === true
     container.appendChild(this.renderer.domElement)
@@ -163,6 +163,7 @@ export class Renderer {
       () => this.atlas.table,
       () => blockerBoxes(blockers),
     )
+    this.lighting.bounce = this.gi.lamps
     const onBlocker = (e: Entity) => {
       this.gi.boxesChanged()
       this.hills.blockerChanged(e)
@@ -240,7 +241,7 @@ export class Renderer {
     const { render, debug, style, fx } = this.cfg
     this.uniforms.glow.uGlowColor.value.set(render.glow.color)
     this.uniforms.glow.uGlowWarm.value = render.glow.warm
-    applyGiConfig(this.giSettings, fx.gi, this.tmpColor)
+    applyGiConfig(this.giSettings, fx.gi, this.tmpColor, this.cfg.render.lamps.decay, this.uniforms.gi.uGILampsFloor)
     this.glass.apply(fx.glass)
     this.weather.reset()
     this.lighting.applyConfig()
@@ -338,7 +339,7 @@ export class Renderer {
     return this.lastCpuTime * 1000
   }
 
-  private cost: FrameCost
+  readonly cost: FrameCost
   /** How dark the shadows of passing clouds on the island are (0…1). */
   clouds = 0
   cloudCover = 0
@@ -419,13 +420,12 @@ export class Renderer {
     this.weather.update(this.world, onIsland && outdoors)
     this.active.cullShadows(this.sun)
     // bounced light on the island only (rooms, icons and other pictures keep theirs)
-    if (onIsland) this.gi.update(ctx.dt, this.lighting.sunDir, this.giSettings)
+    this.gi.frame(ctx.dt, this.lighting.sunDir, this.giSettings, this.world, onIsland, outdoors ? this.entityRenderer.lampGlow : 1)
     driftClouds(this.uniforms, ctx.dt, !!this.cloudLayer)
     this.uniforms.gi.uClouds.value = outdoors && (onIsland || !this.cloudLayer) ? this.clouds : 0
     const strength = 1 - (outdoors ? this.overcast * this.cfg.style.overcastMute : 0)
     if (this.pipeline === 'hdr') this.hdr?.mute(strength)
     else if (this.pipeline === 'classic') this.postfx?.mute(strength, this.cfg.style)
-    this.uniforms.gi.uGIOn.value = onIsland && this.giSettings.enabled && this.gi.ready ? 1 : 0
     this.uniforms.weather.uWeatherOn.value = outdoors ? 1 : 0
     this.gi.setSun(this.sun.color, this.sun.intensity, this.giSettings.bounce)
     this.debug.follow(this.iso.target)
@@ -458,7 +458,7 @@ export class Renderer {
     }
     this.gpu.end()
     this.cost.end()
-    this.uniforms.gi.uGIOn.value = 0
+    this.gi.rest()
     this.uniforms.gi.uClouds.value = 0
     this.uniforms.weather.uWeatherOn.value = 0
     // read the picture now, before the browser clears the drawing buffer

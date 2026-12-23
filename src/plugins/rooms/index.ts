@@ -10,7 +10,9 @@
  */
 import { FinishMaterials, type Finish, definePlugin, z, type PluginApi } from '@sdk'
 import { MeshBuilder } from './geometry'
-import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, surfaceBoxes, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
+import { lightDirection } from './windowLight'
+import { buildWindowSun, directLight, poolLeft, type SunNow } from './windowSun'
 import { buildCutFlight, buildFlight, buildWell, type Cell, type StairLine } from './stairs'
 
 export type { RoomBox } from './shell'
@@ -55,6 +57,8 @@ export interface ShellSpec {
   foundation?: { surface: Surface; depth: number }
   /** Wall lamps besides those by the windows (cells of the wall ring). */
   lamps?: ReadonlyArray<Cell>
+  /** Slats of the blinds over the windows (none by default): they stripe the sun's patch. */
+  blinds?: number
   /** Below the ground: the hour outside makes no difference, the lamps are always lit. */
   underground?: boolean
   /** Its own light after dark, for a room its lamps don't reach across (default: the kit's `nightDim` and `evening`):
@@ -169,6 +173,26 @@ const Config = z.object({
   lightPool: z.number().min(0).max(1).default(0.42).meta({ label: 'light pool', step: 0.01 }),
   beam: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
   motes: z.number().int().min(0).max(200).default(36).meta({ label: 'dust motes per window', step: 1 }),
+  /** The sun's (and the moon's) own patch through each window: it follows the light and breaks at the walls (`windowSun.ts`). */
+  sun: z
+    .object({
+      light: z.number().min(0).max(1).default(0.62).meta({ step: 0.01 }),
+      /** What is left of the soft pool under a window while the sun's patch lies in the room (0…1). */
+      pool: z.number().min(0).max(1).default(0.45).meta({ label: 'pool under the sun', step: 0.05 }),
+      /** How high the sun stands at noon and where (degrees; 0: towards +z, 90: +x); it crosses half the sky in a day. */
+      noon: z.number().min(10).max(85).default(52).meta({ step: 1 }),
+      azimuth: z.number().min(0).max(360).default(135).meta({ step: 5 }),
+      panesX: z.number().int().min(1).max(6).default(2).meta({ label: 'panes across', step: 1 }),
+      panesY: z.number().int().min(1).max(6).default(2).meta({ label: 'panes up', step: 1 }),
+      bar: z.number().min(0).max(0.3).default(0.07).meta({ label: 'frame bar', step: 0.005 }),
+      soft: z.number().min(0).max(0.3).default(0.018).meta({ label: 'blur per block', step: 0.005 }),
+      fade: z.number().min(0).max(1).default(0.08).meta({ label: 'dimmer per block', step: 0.01 }),
+      margin: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+      leaves: z.number().min(0).max(1).default(0.14).meta({ label: 'leaf shade', step: 0.01 }),
+      leafSize: z.number().min(0.1).max(4).default(1).meta({ label: 'leaf size', step: 0.05 }),
+      leafSpeed: z.number().min(0).max(2).default(0.12).meta({ label: 'leaf stir', step: 0.01 }),
+    })
+    .prefault({}),
   /** Lamps on the walls: their glow and the warmth of the room in the evening. */
   lamp: Hex.default('#ffc978').meta({ color: true }),
   lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
@@ -234,6 +258,7 @@ export default definePlugin({
     )
 
     let time = 0
+    const sunNow: SunNow = { dir: [0, 1, 0], high: 0 }
     api.systems.add({
       id: 'interiors',
       phase: 'render',
@@ -259,7 +284,8 @@ export default definePlugin({
         // the walls towards the camera are low: in a close-up, towards where that looks from
         const cam = api.render.camera
         const yaw = cam.shotWeight > 0 ? cam.viewYaw : cam.targetYaw
-        for (const l of live) l.update(time, yaw, skyColor, lightColor, grey, night, rain, cfg)
+        sunNow.high = lightDirection(api.time.sunHour, cfg.sun.noon, cfg.sun.azimuth, sunNow.dir)
+        for (const l of live) l.update(time, yaw, skyColor, lightColor, grey, night, rain, cfg, sunNow)
       },
     })
   },
@@ -290,6 +316,7 @@ interface Live {
     night: number,
     rain: number,
     cfg: Config,
+    sun: SunNow,
   ): void
 }
 
@@ -329,6 +356,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     parent.add(m)
     return m
   }
+  // the lamps' light bounces off the walls and the floor in their colours (they are not blocks)
+  const surfaces = surfaceBoxes(box, Y, H)
+  for (const w of surfaces.walls) disposables.push({ dispose: api.render.lights.reflect(w, new T.Color(look.wall.color)) })
+  disposables.push(
+    { dispose: api.render.lights.reflect(surfaces.floor, new T.Color(look.floor.color)) },
+    { dispose: api.render.reflections.room(surfaces.inside) },
+  )
   const tiles = cfg.tiles
   const wallMat = surfaceMaterial(look.wall)
   const trimMat = surfaceMaterial(look.trim)
@@ -717,6 +751,11 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       motes.push(x, yy, z)
     }
   }
+  const sun = windows.length ? buildWindowSun(api, windows, box, Y, cfg.sill, cfg.windowTop, spec.blinds ?? 0) : null
+  if (sun) {
+    root.add(sun.mesh)
+    disposables.push(sun)
+  }
   let dust: InstanceType<Three['Points']> | null = null
   const motePos = new Float32Array(motes)
   if (motes.length) {
@@ -785,12 +824,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   let lastTime = 0
   // the walls drawn low let clicks through to the floor and things behind them
   const low = new Set<Side>()
+  let lowVersion = 0
   const unpick = api.world.pickThrough((x, y, z) => low.size > 0 && cutAway(box, Y, low, x, y, z, cutStairs))
   const state: Live = {
     lights: true,
     underground: !!spec.underground,
     night: spec.night,
-    update(time, yaw, sky, light, grey, night, rain, c) {
+    update(time, yaw, sky, light, grey, night, rain, c, sunAt) {
       // curtains glide (ease out) to where they were asked to be
       const dt = Math.min(0.1, Math.max(0, time - lastTime))
       lastTime = time
@@ -800,6 +840,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       if (yaw !== lastYaw) {
         lastYaw = yaw
         low.clear()
+        lowVersion++
         for (const v of views) {
           const near = facesCamera(v.run, yaw)
           v.full.visible = !near
@@ -822,10 +863,12 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       rainMat.opacity = rain * 0.85
       const strength = (light.r + light.g + light.b) / 3
       poolMat.color.copy(light)
-      poolMat.opacity = c.lightPool * Math.min(1, strength * 1.4) * (1 - rain * 0.6) * grey * shut
+      const direct = sun ? directLight(c.sun, strength, sunAt.high, grey, rain) * shut : 0
+      poolMat.opacity = c.lightPool * Math.min(1, strength * 1.4) * (1 - rain * 0.6) * grey * shut * poolLeft(c.sun, direct)
       beamMat.color.copy(light)
       beamMat.opacity = c.beam * Math.min(1, strength * 1.4) * (1 - rain * 0.7) * grey * shut
       for (const w of windowViews) for (const o of w.light) o.visible = poolMat.opacity > 0.005
+      sun?.update(sunAt.dir, light, direct, time, low, lowVersion, c.sun)
       // lamps: on in the evening and at night (if the room's lights are)
       const glow = this.lights ? (this.underground ? 1 : Math.max(night, 1 - Math.min(1, strength * 1.6))) * c.lampGlow : 0
       glowMat.opacity = Math.min(1, glow) * (0.85 + 0.15 * Math.sin(time * 2.1))

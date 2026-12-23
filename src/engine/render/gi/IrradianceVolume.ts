@@ -1,21 +1,28 @@
 import type { SceneUniforms } from '../SceneUniforms'
-import { Data3DTexture, LinearFilter, RGBAFormat, UnsignedByteType, Vector3, type Color } from 'three'
+import { Vector3, type Color } from 'three'
 import { GI_RANGE as RANGE } from './giShader'
 import type { BlockTable } from '../../world/mesher/mesher'
 import type { VoxelWorld } from '../../world/VoxelWorld'
-import { GiBaker, type GiBox, type GiParams, type GiVolume, type GiWorld } from './irradiance'
+import { GiBaker, type GiBox, type GiParams, type GiVolume } from './irradiance'
+import { giSnapshot, volumeTexture } from './giWorld'
 import type { GiRequest, GiResponse } from './gi.worker'
+import { LampBounce, type LampBounceSettings } from './LampBounce'
 // Inlined as a blob so the game also runs from a single HTML file opened via file://.
 import GiWorker from './gi.worker?worker&inline'
 
 export interface GiSettings extends GiParams {
   enabled: boolean
   sky: number
+  /** Bent normals: how far the fill light's normal leans to the open sky (0 = off), over a step of so many blocks. */
+  bent: number
+  bentStep: number
   bounce: number
   bias: number
   sunStep: number
   fade: number
   boxColor: [number, number, number]
+  /** The lamps' own bounce (`LampBounce`). */
+  lamps: LampBounceSettings
 }
 
 /**
@@ -40,6 +47,8 @@ export class IrradianceVolume {
   private fading = 1
   private now = 0
   private baked = false
+  /** The lamps' bounce, on the island and in rooms. */
+  readonly lamps: LampBounce
 
   constructor(
     private uniforms: SceneUniforms,
@@ -47,7 +56,9 @@ export class IrradianceVolume {
     private readonly table: () => BlockTable,
     /** Things that stop light (houses, rocks…), in world blocks. */
     private readonly boxes: () => GiBox[],
-  ) {}
+  ) {
+    this.lamps = new LampBounce(uniforms, table, boxes)
+  }
 
   private ensureWorker(): void {
     if (this.workerTried || typeof Worker === 'undefined') return
@@ -71,6 +82,23 @@ export class IrradianceVolume {
   /** Light-blocking things came or went. */
   boxesChanged(): void {
     this.boxesDirty = true
+    this.lamps.boxesChanged()
+  }
+
+  /**
+   * Every frame: the sun's bounce on the island only (rooms, icons and other pictures keep their light),
+   * the lamps' in whatever `world` is drawn; `lampGain` is how bright the lamps are as a whole (0…1).
+   */
+  frame(dt: number, sunDir: Vector3, s: GiSettings, world: VoxelWorld, onIsland: boolean, lampGain: number): void {
+    if (onIsland) this.update(dt, sunDir, s)
+    this.uniforms.gi.uGIOn.value = onIsland && s.enabled && this.baked ? 1 : 0
+    this.lamps.update(dt, world, lampGain, s.lamps)
+  }
+
+  /** After the frame: pictures drawn outside it (icons, previews) take none of this light. */
+  rest(): void {
+    this.uniforms.gi.uGIOn.value = 0
+    this.uniforms.gi.uGILampsOn.value = 0
   }
 
   /** Every frame on the island: keep the bake fresh and fade the new one in. */
@@ -79,6 +107,8 @@ export class IrradianceVolume {
     const u = this.uniforms.gi
     u.uGIBias.value = s.bias
     u.uGISky.value = s.sky
+    u.uGIBent.value = s.bent
+    u.uGIBentStep.value = s.bentStep
     if (this.fading < 1) {
       this.fading = s.fade > 0 ? Math.min(1, this.fading + dt / s.fade) : 1
       u.uGIMix.value = this.fading
@@ -99,18 +129,13 @@ export class IrradianceVolume {
     const turned = this.sunNow.angleTo(this.bakedSun) > (s.sunStep * Math.PI) / 180
     if (!worldDue && !turned) return
     if (worldDue) {
-      this.send({ kind: 'world', world: this.snapshot(s) })
+      this.send({ kind: 'world', world: giSnapshot(this.world, this.table(), this.boxes(), s.boxColor) })
       this.worldSent = true
       this.worldDirtyAt = -1
     }
     this.bakedSun.copy(this.sunNow)
     const params: GiParams = { cell: s.cell, rays: s.rays, reach: s.reach, above: s.above, range: RANGE }
     this.send({ kind: 'bake', id: this.nextId++, sun: [this.sunNow.x, this.sunNow.y, this.sunNow.z], params })
-  }
-
-  /** Is there a bake to show? */
-  get ready(): boolean {
-    return this.baked
   }
 
   /** What one stored unit of bounce is worth this frame. */
@@ -120,12 +145,12 @@ export class IrradianceVolume {
 
   private send(m: GiRequest): void {
     if (this.worker) {
-      if (m.kind === 'bake') this.waiting = m.id
+      if (m.kind !== 'world') this.waiting = m.id
       this.worker.postMessage(m, m.kind === 'world' ? [m.world.vol.buffer] : [])
       return
     }
     if (m.kind === 'world') this.baker = new GiBaker(m.world)
-    else if (this.baker) this.show(this.baker.bake(m.sun, m.params))
+    else if (m.kind === 'bake' && this.baker) this.show(this.baker.bake(m.sun, m.params))
   }
 
   private onBaked(r: GiResponse): void {
@@ -162,59 +187,14 @@ export class IrradianceVolume {
     this.baked = true
   }
 
-  /** The world as the baker needs it: blocks in one array, what is solid, colours, boxes. */
-  private snapshot(s: GiSettings): GiWorld {
-    const w = this.world
-    const sx = w.sizeX
-    const sz = w.sizeZ
-    const sy = w.height
-    const vol = new Uint16Array(sx * sy * sz)
-    for (const c of w.chunks) {
-      const ox = c.cx * 16
-      const oz = c.cz * 16
-      for (let y = 0; y < sy; y++)
-        for (let z = 0; z < 16; z++) {
-          const row = ox + (oz + z) * sx + y * sx * sz
-          const src = z * 16 + y * 256
-          vol.set(c.data.subarray(src, src + 16), row)
-        }
-    }
-    const t = this.table()
-    const n = t.kind.length
-    const solid = new Uint8Array(n)
-    for (let b = 1; b < n; b++) solid[b] = t.kind[b] !== 0 && !(t.liquid && t.liquid[b] === 1) ? 1 : 0
-    const boxes = this.boxes().map((b) => ({ ...b, x0: b.x0 - w.originX, x1: b.x1 - w.originX, z0: b.z0 - w.originZ, z1: b.z1 - w.originZ }))
-    return {
-      vol,
-      sx,
-      sy,
-      sz,
-      solid,
-      topColor: t.topColor?.slice() ?? new Float32Array(n * 3).fill(0.5),
-      sideColor: t.sideColor?.slice() ?? new Float32Array(n * 3).fill(0.5),
-      boxes,
-      boxColor: s.boxColor,
-    }
-  }
-
   dispose(): void {
     this.worker?.terminate()
     this.worker = null
+    this.lamps.dispose()
     if (this.baked) {
       this.uniforms.gi.uGIA.value.dispose()
       this.uniforms.gi.uGIB.value.dispose()
       this.baked = false
     }
   }
-}
-
-function volumeTexture(v: GiVolume, data: Uint8Array): Data3DTexture {
-  const t = new Data3DTexture(data, v.nx, v.ny, v.nz)
-  t.format = RGBAFormat
-  t.type = UnsignedByteType
-  t.minFilter = LinearFilter
-  t.magFilter = LinearFilter
-  t.unpackAlignment = 1
-  t.needsUpdate = true
-  return t
 }

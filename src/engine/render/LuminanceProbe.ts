@@ -1,5 +1,6 @@
 import { Pass } from 'postprocessing'
 import { NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
+import { named } from './renderStats'
 
 /** The probe's picture: so many pixels across and up, each the mean of so many taps a side. */
 const W = 16
@@ -12,7 +13,10 @@ const TAPS = 4
  * 8 bits (red, then green finer), and read back without waiting for the GPU. Draws nothing on the screen.
  */
 export class LuminanceProbe extends Pass {
-  private readonly target = new WebGLRenderTarget(W, H, { depthBuffer: false, stencilBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter })
+  private readonly target = named(
+    new WebGLRenderTarget(W, H, { depthBuffer: false, stencilBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }),
+    'exposure.probe',
+  )
   private readonly pixels = new Uint8Array(W * H * 4)
   private readonly material: ShaderMaterial
   private due = 0

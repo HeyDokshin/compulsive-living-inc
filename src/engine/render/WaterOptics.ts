@@ -1,3 +1,4 @@
+import { named } from './renderStats'
 import type { SceneUniforms } from './SceneUniforms'
 import {
   Box3,
@@ -73,12 +74,15 @@ interface Placed {
  * Layer masks are used rather than hiding parents: children and lights retain their own state.
  */
 export class WaterOptics {
-  private readonly target = new WebGLRenderTarget(1, 1, {
-    type: HalfFloatType,
-    minFilter: NearestFilter,
-    magFilter: NearestFilter,
-    depthTexture: new DepthTexture(1, 1, UnsignedIntType),
-  })
+  private readonly target = named(
+    new WebGLRenderTarget(1, 1, {
+      type: HalfFloatType,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+      depthTexture: new DepthTexture(1, 1, UnsignedIntType),
+    }),
+    'water.optics',
+  )
   private readonly excluded: Object3D[] = []
   private readonly masks: number[] = []
   private hasWater = false

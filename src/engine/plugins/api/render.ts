@@ -250,6 +250,21 @@ export interface RenderApi {
       add(x: number, y: number, z: number, color: THREE.Color, intensity: number, reach: number): void
       /** How many lamps get a real light (0: none — a plugin paints its own pools of light instead). */
       readonly max: number
+      /**
+       * A coloured surface that is not made of blocks (a room's wall, its floor): lamps' light bounces
+       * off it onto what stands near (`fx.gi.lamps`). A box in world blocks (min inclusive, max
+       * exclusive) and its colour; returns how to take it away.
+       */
+      reflect(box: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }, color: THREE.Color): () => void
+    }
+    /** What shiny things mirror. */
+    reflections: {
+      /**
+       * The camera is in a room whose inside is this box (world blocks): things of metal, glaze and glass in it
+       * mirror the room — the engine takes a picture of it from its middle (`fx.reflections`) and corrects it for
+       * where each thing stands. Returns how to say the room was left (the picture is freed).
+       */
+      room(box: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }): () => void
     }
   }
 
@@ -431,6 +446,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         get max() {
           return game.engineConfig.render.lamps.lights
         },
+        reflect: (box, color) => track(game.renderer.gi.lamps.reflect(box, color)),
+      },
+      reflections: {
+        room: (box) => track(game.renderer.lighting.reflections.room(box)),
       },
     },
     textures: {

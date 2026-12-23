@@ -12,6 +12,11 @@ export const renderConfig = z
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
     /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
     maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),
+    /**
+     * Supersampling: the picture is drawn with this many times more pixels along each side than the caps above
+     * allow, and scaled down by the browser. 1.25 costs 1.56× the pixels, 1.5 — 2.25×.
+     */
+    supersample: z.number().min(1).max(2).default(1).meta({ label: 'supersampling', step: 0.25 }),
     /** Shadows reach at most this far from the camera focus; zoomed in they cover just the picture. */
     shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
     /** Blocks around the picture that still cast shadows into it. */
@@ -36,6 +41,8 @@ export const renderConfig = z
         sceneReflections: z.boolean().default(false),
         sceneRefraction: z.boolean().default(false),
         localWaves: z.boolean().default(false),
+        /** How the step of the local waves is computed. `webgpu` is an experiment: a compute pass where the browser has WebGPU, the WebGL step where it has not. */
+        waveCompute: z.enum(['webgl', 'webgpu']).default('webgl'),
         refractionStrength: z.number().min(0).max(1.5).default(0.85).meta({ label: 'water refraction', step: 0.05 }),
         shallow: z.string().default('#48dfd6').meta({ color: true }),
         deep: z.string().default('#165f8c').meta({ color: true }),
@@ -228,6 +235,17 @@ export const renderConfig = z
     lamps: z
       .object({
         lights: z.number().int().min(0).max(8).default(4).meta({ step: 1 }),
+        /**
+         * How lamps light the island. top: the four that matter most where the camera looks (walking past a fifth
+         * switches one off). clustered: the ground is cut into cells, each lists the lamps that reach it, and a
+         * pixel adds up its cell's lamps — up to `most` shine at once, none is switched by walking. all: every one
+         * of `most` for every pixel (a yardstick for measuring the other two).
+         */
+        mode: z.enum(['top', 'clustered', 'all']).default('top'),
+        most: z.number().int().min(1).max(32).default(16).meta({ label: 'lamps at once', step: 1 }),
+        /** The grid of cells round the camera: cells along a side, and the blocks it spans. */
+        cells: z.number().int().min(8).max(128).default(48).meta({ step: 8 }),
+        span: z.number().min(16).max(256).default(96).meta({ step: 8 }),
         intensity: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
         /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
         decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),

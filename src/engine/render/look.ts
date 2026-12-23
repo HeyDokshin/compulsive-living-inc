@@ -160,6 +160,8 @@ export function defaultGiSettings(): GiSettings {
   return {
     enabled: true,
     sky: 0.85,
+    bent: 0,
+    bentStep: 2,
     bounce: 0.9,
     bias: 0.6,
     sunStep: 4,
@@ -170,13 +172,16 @@ export function defaultGiSettings(): GiSettings {
     reach: 16,
     above: 8,
     range: 1,
+    lamps: { enabled: true, strength: 0.7, cell: 2, rays: 48, reach: 6, above: 8, fade: 1.2, step: 0.2, decay: 1, boxColor: [0.5, 0.5, 0.5] },
   }
 }
 
 /** The bounced light's settings from the config. */
-export function applyGiConfig(gs: GiSettings, gi: EngineConfig['fx']['gi'], tmp: Color): void {
+export function applyGiConfig(gs: GiSettings, gi: EngineConfig['fx']['gi'], tmp: Color, lampDecay: number, floor: { value: number }): void {
   gs.enabled = gi.enabled
   gs.sky = gi.sky
+  gs.bent = gi.bent
+  gs.bentStep = gi.bentStep
   gs.bounce = gi.bounce
   gs.bias = gi.bias
   gs.sunStep = gi.sunStep
@@ -187,4 +192,16 @@ export function applyGiConfig(gs: GiSettings, gi: EngineConfig['fx']['gi'], tmp:
   gs.above = gi.above
   tmp.set(gi.boxColor)
   gs.boxColor = [tmp.r, tmp.g, tmp.b]
+  const l = gs.lamps
+  l.enabled = gi.enabled && gi.lamps.enabled
+  l.strength = gi.lamps.strength
+  l.cell = gi.cell
+  l.rays = gi.lamps.rays
+  l.reach = gi.lamps.reach
+  l.above = gi.above
+  l.fade = gi.lamps.fade
+  l.step = gi.lamps.step
+  l.decay = lampDecay
+  l.boxColor = gs.boxColor
+  floor.value = gi.lamps.floor
 }

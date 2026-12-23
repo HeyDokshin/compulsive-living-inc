@@ -3,7 +3,8 @@ import { LIQUID_INSET } from '../world/mesher/mesher'
 import { CAUSTIC_GLSL } from './waterLight'
 import { NOISE_TEXTURE_GLSL } from './ground/noise'
 import { HORIZON_GLSL } from './lampHorizon'
-import type { Material, DataTexture } from 'three'
+import { Vector4, type Material, type DataTexture } from 'three'
+import { CELL_LAMPS, GRID_LAMPS } from './lampGrid'
 
 /**
  * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
@@ -38,6 +39,11 @@ export const createWeatherUniforms = () => ({
   uLampCount: { value: 0 },
   uLampAt: { value: new Float32Array(MAX_LAMPS * 4) as Float32Array<ArrayBufferLike> },
   uLampColor: { value: new Float32Array(MAX_LAMPS * 3) as Float32Array<ArrayBufferLike> },
+  /** Lamps listed by cells of ground (`LampCells`): the lists, the lamps, and the grid's corner x, z, 1 / its span and the way (0 the four above, 1 all, 2 by cells). */
+  uLampCells: { value: null as DataTexture | null },
+  uLampData: { value: null as DataTexture | null },
+  uLampGrid: { value: new Vector4() },
+  uLampGridCount: { value: 0 },
 })
 
 export const LAMP_DECLS = `
@@ -59,29 +65,63 @@ ${HORIZON_GLSL}
 uniform int uLampCount;
 uniform vec4 uLampAt[${MAX_LAMPS}];
 uniform vec3 uLampColor[${MAX_LAMPS}];
+uniform highp sampler2D uLampCells;
+uniform highp sampler2D uLampData;
+uniform vec4 uLampGrid;
+uniform int uLampGridCount;
 `
 
 /**
  * Light of the lamps on a spot: `world` position and normal, `wet` 0…1 (a wet spot mirrors the lamp).
  * For after `lights_fragment_end`; Lambert materials drop `directSpecular`, so all goes into `directDiffuse`.
  */
-export const lampLight = (world: string, normal: string, wet: string) => `
+export const lampLight = (world: string, normal: string, wet: string) => {
+  /** One lamp's light: `at` = x, y, z, reach; `visible` may read `lampD`, the way to the lamp. */
+  const one = (at: string, color: string, visible: string) => `{
+      vec3 lampD = ${at}.xyz - ${world};
+      float lampR = length(lampD);
+      float lampFade = max(0.0, 1.0 - lampR / ${at}.w);
+      if (lampFade > 0.0) {
+        lampFade *= lampFade * ${visible};
+        vec3 lampL = lampD / max(lampR, 1e-3);
+        reflectedLight.directDiffuse += diffuseColor.rgb * ${color} * (lampFade * (0.25 + 0.75 * max(0.0, dot(lampN, lampL))));
+        vec3 lampH = normalize(lampL + lampV);
+        reflectedLight.directDiffuse += ${color} * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});
+      }
+    }`
+  /** A lamp out of the texture of lamps; the first few also have their shadows of houses (the horizon). */
+  const listed = (id: string) => `
+      vec4 lampAt = texelFetch(uLampData, ivec2(${id}, 0), 0);
+      vec3 lampColor = texelFetch(uLampData, ivec2(${id}, 1), 0).rgb;
+      ${one('lampAt', 'lampColor', `(${id} < uLampCount ? outdoorVisibility(lampD, lampAt.w, ${id}) : 1.0)`)}`
+  return `
 if (uWeatherDetail > 0.5) {
-  for (int i = 0; i < ${MAX_LAMPS}; i++) {
-    if (i >= uLampCount) break;
-    vec3 lampD = uLampAt[i].xyz - ${world};
-    float lampR = length(lampD);
-    float lampFade = max(0.0, 1.0 - lampR / uLampAt[i].w);
-    if (lampFade <= 0.0) continue;
-    lampFade *= lampFade * outdoorVisibility(lampD,uLampAt[i].w,i);
-    vec3 lampL = lampD / max(lampR, 1e-3);
-    vec3 lampN = ${normal};
-    reflectedLight.directDiffuse += diffuseColor.rgb * uLampColor[i] * (lampFade * (0.25 + 0.75 * max(0.0, dot(lampN, lampL))));
-    vec3 lampH = normalize(lampL + normalize(cameraPosition - ${world}));
-    reflectedLight.directDiffuse += uLampColor[i] * (lampFade * wetHighlight(dot(lampN, lampH), 60.0, wetVariance) * ${wet});
+  vec3 lampN = ${normal};
+  vec3 lampV = normalize(cameraPosition - ${world});
+  if (uLampGrid.w < 0.5) {
+    // the few lamps that matter most where the camera looks
+    for (int i = 0; i < ${MAX_LAMPS}; i++) {
+      if (i >= uLampCount) break;
+      ${one('uLampAt[i]', 'uLampColor[i]', 'outdoorVisibility(lampD, uLampAt[i].w, i)')}
+    }
+  } else if (uLampGrid.w < 1.5) {
+    // every lamp, for every pixel (the yardstick the cells are measured against)
+    for (int i = 0; i < ${GRID_LAMPS}; i++) {
+      if (i >= uLampGridCount) break;
+      ${listed('i')}
+    }
+  } else {
+    // the lamps that reach this pixel's cell of ground
+    vec4 lampCell = texture2D(uLampCells, (${world}.xz - uLampGrid.xy) * uLampGrid.z) * 255.0;
+    for (int s = 0; s < ${CELL_LAMPS}; s++) {
+      int lampId = int(lampCell[s] + 0.5) - 1;
+      if (lampId < 0) break;
+      ${listed('lampId')}
+    }
   }
 }
 `
+}
 
 const DECLS = `
 ${LAMP_DECLS}

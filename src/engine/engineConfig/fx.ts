@@ -40,6 +40,12 @@ export const fxConfig = z
         enabled: z.boolean().default(true),
         /** How much the sky's fill light follows how much sky a spot sees (0 = not at all). */
         sky: z.number().min(0).max(1).default(0.85).meta({ label: 'sky occlusion', step: 0.05 }),
+        /**
+         * Bent normals (an experiment, off): the sky's fill is taken along a normal leaning to where the spot sees
+         * more sky, by this much; the slope of the sky seen is taken over `bentStep` blocks. Six more lookups a pixel.
+         */
+        bent: z.number().min(0).max(4).default(0).meta({ label: 'bent normals', step: 0.1 }),
+        bentStep: z.number().min(0.5).max(8).default(2).meta({ label: 'bent step', step: 0.5 }),
         /** Strength of the sunlight bounced off coloured surfaces. */
         bounce: z.number().min(0).max(3).default(0.9).meta({ step: 0.05 }),
         /** Blocks per probe across, rays per probe, how far (blocks) a ray looks. */
@@ -55,6 +61,26 @@ export const fxConfig = z
         fade: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
         /** Colour of houses, rocks and other things that block light (linear rgb as hex). */
         boxColor: z.string().default('#8a7f70').meta({ color: true }),
+        /**
+         * The lamps' own light bounced off what stands around them, on the island and in rooms (HEY-200):
+         * a red wall by a lamp warms the floor at its foot. Baked apart from the sun's bounce, and only
+         * around a lamp that came on, went out or moved.
+         */
+        lamps: z
+          .object({
+            enabled: z.boolean().default(true),
+            strength: z.number().min(0).max(4).default(0.7).meta({ step: 0.05 }),
+            /** Rays per probe and how far (blocks) one looks for a lit surface. */
+            rays: z.number().int().min(8).max(128).default(48).meta({ step: 8 }),
+            reach: z.number().min(2).max(16).default(6).meta({ step: 1 }),
+            /** Seconds a lamp's bounce takes to come or go. */
+            fade: z.number().min(0).max(10).default(1.2).meta({ step: 0.1 }),
+            /** A lamp this much brighter or dimmer than when it was baked (a share of itself) is baked again. */
+            step: z.number().min(0.05).max(1).default(0.2).meta({ step: 0.05 }),
+            /** How much of its own bounce a floor is spared (0…1): it lights the walls, not itself. */
+            floor: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */
@@ -217,10 +243,46 @@ export const fxConfig = z
         offset: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
       })
       .prefault({}),
-    /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). */
-    dynamic: z
+    /**
+     * Reflections of the room the camera is in: shiny things (metal, glaze, glass) mirror a picture of the room
+     * taken from its middle, corrected for where they stand in it.
+     */
+    reflections: z
       .object({
         enabled: z.boolean().default(true),
+        /** baked: the room is pictured when entered; updated: and again every `every` seconds (what moves shows up). */
+        mode: z.enum(['baked', 'updated']).default('baked'),
+        every: z.number().min(0.5).max(60).default(4).meta({ label: 'update every (s)', step: 0.5 }),
+        /** The side of a face of the picture (pixels). */
+        size: z.number().int().min(32).max(512).default(128).meta({ label: 'face (px)', step: 32 }),
+        strength: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        /** How much of the picture also lights a thing evenly (0: the scene's own lights do that). */
+        diffuse: z.number().min(0).max(1).default(0).meta({ label: 'even light', step: 0.05 }),
+        /** Blocks above the floor the room is pictured from. */
+        eye: z.number().min(0.2).max(4).default(1.4).meta({ label: 'height', step: 0.1 }),
+        /** Rooms have no ceiling: how bright one is in the picture, in the room's ambient light. */
+        ceiling: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+      })
+      .prefault({}),
+    /**
+     * Blue noise (HDR pipeline): a grain before the picture becomes 8 bits, so slow gradients (fog, dusk sky)
+     * do not band; and the screen of holes a fading tree is cut by.
+     */
+    dither: z
+      .object({
+        enabled: z.boolean().default(true),
+        /** The grain's size in steps of the 8 bits (1 is enough to hide bands; more is seen as grain). */
+        amount: z.number().min(0).max(8).default(1).meta({ label: 'amount (8-bit steps)', step: 0.25 }),
+        /** The side of the square of noise that is tiled over the picture (pixels). */
+        size: z.number().int().min(16).max(128).default(64).meta({ label: 'tile (px)', step: 16 }),
+        /** Fades through a screen of holes (levels of detail) are cut by blue noise too. */
+        fade: z.boolean().default(true).meta({ label: 'blue-noise fades' }),
+      })
+      .prefault({}),
+    /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). Off unless the player asks for it. */
+    dynamic: z
+      .object({
+        enabled: z.boolean().default(false),
         targetFps: z.number().min(20).max(144).default(55).meta({ label: 'target fps', step: 1 }),
         minScale: z.number().min(0.3).max(1).default(0.5).meta({ label: 'min scale', step: 0.05 }),
         step: z.number().min(0.02).max(0.5).default(0.1).meta({ step: 0.01 }),

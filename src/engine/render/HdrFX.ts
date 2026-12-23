@@ -35,6 +35,7 @@ import { LuminanceProbe } from './LuminanceProbe'
 import { WaterHistory } from './WaterHistory'
 import { WaterOptics } from './WaterOptics'
 import { HazeEffect } from './HazeEffect'
+import { DitherEffect, setFadeNoise } from './ditherNoise'
 
 type FxConfig = EngineConfig['fx']
 
@@ -77,6 +78,7 @@ export class HdrFX {
   private tone: ToneMappingEffect | null = null
   private vignette: VignetteEffect | null = null
   private haze: HazeEffect | null = null
+  private dither: DitherEffect | null = null
   private hazeOn = true
   private near = 0
   private far = 0
@@ -182,7 +184,15 @@ export class HdrFX {
       this.ao.setQualityMode(fx.ao.quality)
     }
 
-    const key = JSON.stringify([fx.smaa, fx.smaaPreset, fx.bloom.enabled, fx.vignette.darkness > 0, fx.haze.enabled, fx.haze.volume])
+    const key = JSON.stringify([
+      fx.smaa,
+      fx.smaaPreset,
+      fx.bloom.enabled,
+      fx.vignette.darkness > 0,
+      fx.haze.enabled,
+      fx.haze.volume,
+      fx.dither.enabled && fx.dither.size,
+    ])
     if (key !== this.structure) {
       this.structure = key
       this.rebuild(fx)
@@ -194,6 +204,8 @@ export class HdrFX {
       this.bloom.mipmapBlurPass.radius = fx.bloom.radius
     }
     if (this.tone) this.tone.mode = TONE[fx.toneMapping]
+    if (this.dither) this.dither.amount = fx.dither.amount
+    setFadeNoise(fx.dither.enabled && fx.dither.fade, fx.dither.size)
     this.haze?.setVolume(fx.haze.volumeDensity, fx.haze.volumeRadius, fx.haze.volumePhase)
     this.haze?.set(this.hazeOn ? fx.haze.amount : 0, fx.haze.start, fx.haze.range)
     if (this.vignette) {
@@ -286,7 +298,7 @@ export class HdrFX {
       this.composer.removePass(this.effects)
       this.effects.dispose()
     }
-    this.bloom = this.vignette = this.haze = null
+    this.bloom = this.vignette = this.haze = this.dither = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
@@ -305,6 +317,8 @@ export class HdrFX {
     // the table is in display values (sRGB in, sRGB out)
     list.push(new LUT3DEffect(this.lut))
     if (fx.vignette.darkness > 0) list.push((this.vignette = new VignetteEffect({ darkness: fx.vignette.darkness, offset: fx.vignette.offset })))
+    // last: the grain goes over the finished picture, in display values
+    if (fx.dither.enabled) list.push((this.dither = new DitherEffect(fx.dither.size, fx.dither.amount)))
     this.effects = new EffectPass(this.camera, ...list)
     this.near = this.far = 0
     this.composer.addPass(this.effects)
@@ -354,6 +368,7 @@ export class HdrFX {
   }
 
   dispose(): void {
+    setFadeNoise(false)
     this.probe.dispose()
     this.optics?.dispose()
     this.effects?.dispose()
