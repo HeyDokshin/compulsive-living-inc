@@ -31,6 +31,7 @@ import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { RoomReflections } from './RoomReflections'
 import { HdrFX } from './HdrFX'
+import { LampCells } from './lampCells'
 import { LAMP_STRIDE, LampList } from './lamps'
 import type { LampBounce } from './gi/LampBounce'
 import { penumbraScale, withPcss } from './pcss'
@@ -69,6 +70,8 @@ export class SceneLighting {
   readonly ambient = new HemisphereLight()
   /** Light from the whole sky (HDR picture; the hemisphere light stands in otherwise). */
   readonly probe = new LightProbe()
+  /** The island's lamps listed by cells of ground (`render.lamps.mode`). */
+  readonly lampCells: LampCells
   /** What shiny things in the room the camera is in mirror (`api.render.reflections.room`). */
   readonly reflections: RoomReflections
   /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`). */
@@ -142,6 +145,7 @@ export class SceneLighting {
   ) {
     this.pcssAvailable = ensurePcssChunk()
     this.reflections = new RoomReflections(renderer, scene, uniforms.probe)
+    this.lampCells = new LampCells(uniforms.weather)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
@@ -259,6 +263,7 @@ export class SceneLighting {
     // outdoors they are not lights of the scene but a few numbers the island's materials read (any count, no recompiling)
     const lit = outdoors ? n : 0
     this.uniforms.weather.uLampCount.value = lit
+    this.lampCells.update(this.lamps, target, c, c.outdoors, outdoors)
     for (let i = 0; i < lit; i++) {
       const o = this.lampPick[i]! * LAMP_STRIDE
       const at = this.uniforms.weather.uLampAt.value
@@ -475,6 +480,7 @@ export class SceneLighting {
     this.bulbs.length = 0
     this.lamps.clear()
     this.reflections.dispose()
+    this.lampCells.dispose()
     this.skyEnv?.dispose()
     this.skyEnv = null
     this.skyPicture.dispose()

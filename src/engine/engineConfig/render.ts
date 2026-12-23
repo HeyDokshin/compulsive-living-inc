@@ -233,6 +233,17 @@ export const renderConfig = z
     lamps: z
       .object({
         lights: z.number().int().min(0).max(8).default(4).meta({ step: 1 }),
+        /**
+         * How lamps light the island. top: the four that matter most where the camera looks (walking past a fifth
+         * switches one off). clustered: the ground is cut into cells, each lists the lamps that reach it, and a
+         * pixel adds up its cell's lamps — up to `most` shine at once, none is switched by walking. all: every one
+         * of `most` for every pixel (a yardstick for measuring the other two).
+         */
+        mode: z.enum(['top', 'clustered', 'all']).default('top'),
+        most: z.number().int().min(1).max(32).default(16).meta({ label: 'lamps at once', step: 1 }),
+        /** The grid of cells round the camera: cells along a side, and the blocks it spans. */
+        cells: z.number().int().min(8).max(128).default(48).meta({ step: 8 }),
+        span: z.number().min(16).max(256).default(96).meta({ step: 8 }),
         intensity: z.number().min(0).max(4).default(1).meta({ step: 0.05 }),
         /** How fast the light falls off with distance (2: as real light — harsh right by a lamp; 1: softer). */
         decay: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
