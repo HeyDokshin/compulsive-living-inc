@@ -71,16 +71,29 @@ export interface FrameCost {
 export async function frame(page: Page, label: string): Promise<FrameCost> {
   await page.waitForTimeout(3000)
   // the median of a few frames in a row, taken once no chunk is being meshed: a chunk swapped while
-  // counting (a jump in time brings snow, wear, a new season) draws twice for a moment
+  // counting (a jump in time brings snow, wear, a new season) draws twice for a moment. And once the count holds
+  // still: levels of detail fade into each other over some 80 frames, both drawn, and in software GL the wait
+  // above is only a few frames. A scene that never holds still is counted as it is.
   const f = await page.evaluate(
     () =>
       new Promise<FrameCost>((done) => {
+        const FRAMES = 13
         let seen: FrameCost[] = []
+        let left = 150
+        const restless = () => {
+          const n = seen.map((s) => s.triangles)
+          return Math.max(...n) > Math.min(...n) * 1.005
+        }
         const next = () => {
+          left--
           if (game.renderer.chunks.pending > 0 || game.changingPlace) seen = []
           else seen.push(game.renderer.frameStats())
-          if (seen.length < 7) return requestAnimationFrame(next)
-          const mid = (of: (s: FrameCost) => number) => seen.map(of).sort((a, b) => a - b)[3]!
+          if (seen.length < FRAMES) return requestAnimationFrame(next)
+          if (left > 0 && restless()) {
+            seen.shift()
+            return requestAnimationFrame(next)
+          }
+          const mid = (of: (s: FrameCost) => number) => seen.map(of).sort((a, b) => a - b)[FRAMES >> 1]!
           const passes = {} as FrameCost['passes']
           for (const name of Object.keys(seen[0]!.passes) as (keyof FrameCost['passes'])[])
             passes[name] = { calls: mid((s) => s.passes[name].calls), triangles: mid((s) => s.passes[name].triangles) }
