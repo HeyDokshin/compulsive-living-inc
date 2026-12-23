@@ -125,7 +125,8 @@ export function FinalePanel({ finale, told }: { finale: LighthouseFinale; told: 
         const choice = c.state.steps.filter((s) => s.optional)
         const line = (s: (typeof must)[number]) => (
           <div key={`${s.metric}${s.optional ? '?' : ''}`} data-step={s.metric} style={{ fontSize: '13px', opacity: s.done ? 0.7 : 1 }}>
-            {s.done ? '✓' : ICONS[s.path]} {t(s.text, { count: s.count })} · {s.have}/{s.count}
+            {s.done ? '✓' : ICONS[s.path]} {t(s.text, { count: s.count })}
+            {!s.done && ` · ${t('lh.finale.have', { have: s.have })}`}
           </div>
         )
         return (
