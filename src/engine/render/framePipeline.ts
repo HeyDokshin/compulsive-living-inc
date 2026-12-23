@@ -15,6 +15,7 @@ import {
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { FrameGovernor, GovernorVerdict } from './frameGovernor'
+import { pixelRatio } from './pixelBudget'
 import type { GpuStats } from './gpuStats'
 import { HdrFX } from './HdrFX'
 import type { IsoCamera } from './IsoCamera'
@@ -35,11 +36,9 @@ export function pipelineFor(cfg: EngineConfig, renderer: WebGLRenderer): Pipelin
   return !cfg.style.postfx ? 'none' : cfg.fx.pipeline === 'hdr' && HdrFX.supported(renderer) ? 'hdr' : 'classic'
 }
 
-/** The device's pixel ratio, capped by the quality's ratio and by its budget of pixels (a big Retina screen costs 4× a plain one). */
+/** The picture's pixel ratio on this device and in this container (see `pixelBudget.ts`). */
 export function basePixelRatio(container: HTMLElement, render: EngineConfig['render']): number {
-  const ratio = Math.min(window.devicePixelRatio, render.maxPixelRatio)
-  const area = container.clientWidth * container.clientHeight
-  return area > 0 ? Math.min(ratio, Math.sqrt((render.maxPixels * 1e6) / area)) : ratio
+  return pixelRatio(window.devicePixelRatio, container.clientWidth, container.clientHeight, render)
 }
 
 /**

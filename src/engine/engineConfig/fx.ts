@@ -237,6 +237,21 @@ export const fxConfig = z
         offset: z.number().min(0).max(1).default(0.35).meta({ step: 0.01 }),
       })
       .prefault({}),
+    /**
+     * Blue noise (HDR pipeline): a grain before the picture becomes 8 bits, so slow gradients (fog, dusk sky)
+     * do not band; and the screen of holes a fading tree is cut by.
+     */
+    dither: z
+      .object({
+        enabled: z.boolean().default(true),
+        /** The grain's size in steps of the 8 bits (1 is enough to hide bands; more is seen as grain). */
+        amount: z.number().min(0).max(8).default(1).meta({ label: 'amount (8-bit steps)', step: 0.25 }),
+        /** The side of the square of noise that is tiled over the picture (pixels). */
+        size: z.number().int().min(16).max(128).default(64).meta({ label: 'tile (px)', step: 16 }),
+        /** Fades through a screen of holes (levels of detail) are cut by blue noise too. */
+        fade: z.boolean().default(true).meta({ label: 'blue-noise fades' }),
+      })
+      .prefault({}),
     /** Dynamic resolution: the render scale follows the frame time (see frameGovernor.ts). */
     dynamic: z
       .object({

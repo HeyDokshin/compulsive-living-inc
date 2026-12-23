@@ -12,6 +12,11 @@ export const renderConfig = z
     maxPixelRatio: z.number().min(0.5).max(3).default(2).meta({ step: 0.25 }),
     /** The picture has at most this many million pixels: a big Retina screen is drawn a little smaller, not at 4× the cost. */
     maxPixels: z.number().min(0.5).max(40).default(4.5).meta({ label: 'max megapixels', step: 0.25 }),
+    /**
+     * Supersampling: the picture is drawn with this many times more pixels along each side than the caps above
+     * allow, and scaled down by the browser. 1.25 costs 1.56× the pixels, 1.5 — 2.25×.
+     */
+    supersample: z.number().min(1).max(2).default(1).meta({ label: 'supersampling', step: 0.25 }),
     /** Shadows reach at most this far from the camera focus; zoomed in they cover just the picture. */
     shadowRange: z.number().min(10).max(200).default(60).meta({ label: 'shadow range', step: 1 }),
     /** Blocks around the picture that still cast shadows into it. */

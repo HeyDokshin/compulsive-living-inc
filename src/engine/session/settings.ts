@@ -278,6 +278,11 @@ export const GRAPHICS_OPTIONS: GraphicsOption[] = [
     choices: [choice('res1', { 'render.maxPixelRatio': 1 }), choice('res15', { 'render.maxPixelRatio': 1.5 }), choice('res2', { 'render.maxPixelRatio': 2 })],
   },
   {
+    id: 'supersample',
+    label: 'graphics.supersample',
+    choices: [choice('ss100', { 'render.supersample': 1 }), choice('ss125', { 'render.supersample': 1.25 }), choice('ss150', { 'render.supersample': 1.5 })],
+  },
+  {
     id: 'aa',
     label: 'graphics.aa',
     choices: [choice('aaSmaa', { 'fx.msaa': 0 }), choice('aaMsaa2', { 'fx.msaa': 2 }), choice('aaMsaa4', { 'fx.msaa': 4 })],
