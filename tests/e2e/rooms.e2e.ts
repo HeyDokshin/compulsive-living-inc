@@ -103,7 +103,53 @@ test('into the house and the museum and back, saved and loaded in a room', async
       .toBe('Открыть шторы')
       .catch(() => undefined)
   }
-  expect(await curtains()).toBe('Открыть шторы')
+  // what stood in the way, if they did not draw: said in the failure itself (a runner's screenshots are far away)
+  const stuck = await page.evaluate(() => {
+    const g = game as unknown as {
+      ui: { openId: { value: unknown }; modalOpen: { value: unknown }; cinema: { value: unknown }; holds: { locked: { value: unknown } } }
+      services: { get(id: string): { rooms(): unknown; current?: { value: unknown } } }
+    }
+    const e = [...game.entities.world.with('player', 'transform')][0]! as unknown as {
+      transform: { x: number; y: number; z: number; rotY: number }
+      biped?: { action?: unknown }
+    }
+    const t = e.transform
+    // which cells around the player the curtains answer to
+    const def = game.registries
+      .get('interactions')
+      .all()
+      .find((d) => d.id === 'house:curtains') as unknown as { when(ctx: object): boolean }
+    const near = [-1, 0, 1].flatMap((dz) =>
+      [-1, 0, 1].map((dx) => {
+        try {
+          return `${dx},${dz}:${def.when({ actor: e, x: Math.floor(t.x) + dx, z: Math.floor(t.z) + dz })}`
+        } catch (error) {
+          return `${dx},${dz}:${String(error)}`
+        }
+      }),
+    )
+    const safe = (read: () => unknown): unknown => {
+      try {
+        return read()
+      } catch (error) {
+        return String(error)
+      }
+    }
+    return JSON.stringify({
+      at: [t.x, t.y, t.z, t.rotY],
+      area: safe(() => game.interiors.area('house:home')),
+      place: game.interiors.current,
+      rooms: safe(() => g.services.get('house:works').rooms()),
+      window: safe(() => g.ui.openId.value),
+      modal: safe(() => g.ui.modalOpen.value),
+      cinema: safe(() => g.ui.cinema.value),
+      locked: safe(() => g.ui.holds.locked.value),
+      scene: safe(() => g.services.get('scenes:play').current?.value ?? null),
+      action: safe(() => e.biped?.action ?? null),
+      near,
+    })
+  })
+  expect(await curtains(), stuck).toBe('Открыть шторы')
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 
