@@ -13,7 +13,7 @@
  */
 import { definePlugin, signal, t, ui, z, type Entity, type PluginApi, type RegistryEntry, type Season } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
-import { freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
+import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import './strings'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
@@ -31,6 +31,8 @@ export interface PlaceDef extends RegistryEntry {
   trees: Array<{ kind: string; count: number }>
   arrive: string
   goal: { model: string; label: string; locked: string; story: string[]; reward: { bells: number } }
+  /** A far islet: sailing there takes one of this item (a ticket of the island office). */
+  ticket?: string
 }
 export interface NoteDef extends RegistryEntry {
   place: string
@@ -140,6 +142,7 @@ export default definePlugin({
         decor: z.record(z.string(), z.array(z.object({ model: z.string(), count: z.number().int().min(0) }))).default({}),
         trees: z.array(z.object({ kind: z.string(), count: z.number().int().min(0) })).default([]),
         arrive: z.string(),
+        ticket: z.string().optional(),
         goal: z.object({
           model: z.string(),
           label: z.string(),
@@ -709,6 +712,10 @@ export default definePlugin({
     const go = (actor: Entity, id: string) => {
       const place = places.get(id)
       if (!place) return
+      const inv = api.services.find('items:inventory')
+      const may = boarding(place, (item) => inv?.count(actor, item) ?? 0)
+      if (may === 'none') return void api.ui.toast(t('exp.ticket_none'))
+      if (may === 'ticket') inv?.remove(actor, place.ticket!, 1)
       api.ui.close()
       // the islet's layout says where one steps ashore: work it out first
       const a = api.interiors.area(id)
@@ -733,6 +740,7 @@ export default definePlugin({
         const actor = api.entities.player()
         if (!actor) return null
         const inside = !!here()
+        const tickets = (item: string) => api.services.find('items:inventory')?.count(actor, item) ?? 0
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(560px, 88vw)' }}>
             <div style={{ fontWeight: 800 }}>{inside ? t('exp.places') : t('exp.where')}</div>
@@ -746,8 +754,8 @@ export default definePlugin({
                   <div style={{ fontSize: '28px' }}>{p.icon}</div>
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' }}>
                     <b style={{ fontSize: '14px' }}>{p.name}</b>
-                    <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>
-                    <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>
+                    {ns.length > 0 && <span>{t('exp.notes', { n: ns.filter((n) => progress.notes.includes(n.id)).length, of: ns.length })}</span>}
+                    {ps.length > 0 && <span>{t('exp.puzzles', { n: ps.filter((x) => progress.solved.includes(x.id)).length, of: ps.length })}</span>}
                     <span>{t('exp.species', { n: sp.n, of: sp.of })}</span>
                     {fruitsOf(p).map((id) => (
                       <span key={id}>{t('exp.fruit', { name: progress.fruits.includes(id) ? (api.registry('items').get(id)?.name ?? id) : '???' })}</span>
@@ -763,7 +771,11 @@ export default definePlugin({
                           : t('exp.route_closed')}
                     </span>
                   </div>
-                  {!inside && <ui.Button onClick={() => go(actor, p.id)}>{t('exp.go')}</ui.Button>}
+                  {!inside && (
+                    <ui.Button disabled={boarding(p, tickets) === 'none'} onClick={() => go(actor, p.id)}>
+                      {t(p.ticket ? 'exp.go_ticket' : 'exp.go')}
+                    </ui.Button>
+                  )}
                 </div>
               )
             })}

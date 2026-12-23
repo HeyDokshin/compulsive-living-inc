@@ -157,7 +157,6 @@ export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
             })}
           </div>
         ))}
-        {s.level >= 4 && <div style={soft}>{t('ad.catalog.tickets')}</div>}
       </div>
     )
   } else {
