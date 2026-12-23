@@ -98,6 +98,12 @@ test('into the house and the museum and back, saved and loaded in a room', async
   // again only when a press long ago changed nothing, so one late press can't open them back
   for (let i = 0; i < 20 && (await curtains()) === 'Задёрнуть шторы'; i++) {
     await page.keyboard.press('KeyE')
+    // with something in the hand that also has a use at a wall, E asks which of the two: pick the curtains
+    const pick = page.getByRole('button', { name: 'Задёрнуть шторы' })
+    if (await pick.isVisible().catch(() => false)) {
+      console.log(`[choice] ${browserName}: ${(await page.getByRole('button').allInnerTexts()).join(' | ')}`)
+      await pick.click()
+    }
     await expect
       .poll(curtains, { timeout: 5000 })
       .toBe('Открыть шторы')
