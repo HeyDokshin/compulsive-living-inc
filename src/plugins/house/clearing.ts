@@ -57,7 +57,7 @@ export function roomMaker<R extends string>(api: PluginApi, d: Deps<R>) {
         // (furniture never to another place that must stay clear)
         const to = nearestClear(c.x, c.z, p, kind === 'floor' ? shut : taken, (x, z) => free(x, z) && (kind !== 'rug' || !rug(x, z)))
         if (!to) continue
-        if (kind === 'floor') decor().shift(e, a.x + to.x, a.z + to.z)
+        if (kind === 'floor') decor().shift(e, a.x + to.x + 0.5, a.z + to.z + 0.5)
         else move(e, to)
       }
     }
