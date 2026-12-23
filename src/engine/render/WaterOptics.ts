@@ -33,6 +33,9 @@ export const createWaterOpticsUniforms = () => ({
   uOpticsWorld: new Uniform(new Matrix4()),
 })
 
+/** Pixels drawn round the water's part of the picture: refraction looks up to 8 pixels aside (four taps there), waves lift the surface a little. */
+const MARGIN = 24
+
 /** The grid (blocks) water is split by to see whether any is in view: fine enough to tell a sea's near edge from its far one. */
 const PART = 8
 
@@ -68,7 +71,9 @@ interface Placed {
 }
 
 /** Current-frame, linear HDR color and opaque depth. Never sample the target being drawn.
- * Drawn only while some water is inside the camera's view: it is a second drawing of the island.
+ * Drawn only while some water is inside the camera's view, and only the part of the picture that water is
+ * in (the rest is left empty, which the water reads as "nothing there"): it is a second drawing of the island,
+ * and its pixels are the dearest of the frame.
  * Include submerged marks (negative render order), but not the water surface, dry line,
  * splashes or UI-like transparent overlays, which are drawn by the regular scene pass.
  * Layer masks are used rather than hiding parents: children and lights retain their own state.
@@ -89,6 +94,8 @@ export class WaterOptics {
   private readonly frustum = new Frustum()
   private readonly viewProjection = new Matrix4()
   private readonly box = new Box3()
+  /** The part of the picture water is in (clip space, −1…1), gathered while looking for it. */
+  private readonly seen = { x0: 1, y0: 1, x1: -1, y1: -1 }
   /** Made once a geometry (a remeshed chunk brings a new one). */
   private readonly placed = new WeakMap<BufferGeometry, Placed>()
 
@@ -117,8 +124,37 @@ export class WaterOptics {
   private inPicture(mesh: Mesh): boolean {
     const boxes = this.place(mesh)
     if (!this.sees(boxes[0]!)) return false
-    for (let i = 1; i < boxes.length; i++) if (this.sees(boxes[i]!)) return true
-    return false
+    let any = false
+    for (let i = 1; i < boxes.length; i++) {
+      if (!this.sees(boxes[i]!)) continue
+      any = true
+      this.cover(this.box)
+    }
+    return any
+  }
+
+  /** Widen the part of the picture to hold this box (as `sees` left it: lowered with the world's roll). */
+  private cover(box: Box3): void {
+    const e = this.viewProjection.elements
+    const seen = this.seen
+    for (let i = 0; i < 8; i++) {
+      const x = i & 1 ? box.max.x : box.min.x
+      const y = i & 2 ? box.max.y : box.min.y
+      const z = i & 4 ? box.max.z : box.min.z
+      const w = e[3]! * x + e[7]! * y + e[11]! * z + e[15]!
+      if (w <= 1e-6) {
+        // a corner behind the eye: where it would land in the picture says nothing
+        seen.x0 = seen.y0 = -1
+        seen.x1 = seen.y1 = 1
+        return
+      }
+      const px = (e[0]! * x + e[4]! * y + e[8]! * z + e[12]!) / w
+      const py = (e[1]! * x + e[5]! * y + e[9]! * z + e[13]!) / w
+      seen.x0 = Math.min(seen.x0, px)
+      seen.x1 = Math.max(seen.x1, px)
+      seen.y0 = Math.min(seen.y0, py)
+      seen.y1 = Math.max(seen.y1, py)
+    }
   }
 
   private place(mesh: Mesh): Box3[] {
@@ -168,6 +204,9 @@ export class WaterOptics {
     this.reset()
     if (width < 1 || height < 1) return false
     this.hasWater = false
+    const seen = this.seen
+    seen.x0 = seen.y0 = 1
+    seen.x1 = seen.y1 = -1
     // the camera has moved since it was last drawn with
     this.camera.updateMatrixWorld()
     this.frustum.setFromProjectionMatrix(this.viewProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse))
@@ -180,6 +219,16 @@ export class WaterOptics {
       if (!this.hasWater) return false
       this.target.setSize(width, height)
       renderer.autoClear = renderer.autoClearDepth = renderer.autoClearColor = true
+      // all of it emptied first: outside the water's part nothing is found, never last frame's picture
+      this.target.scissorTest = false
+      renderer.setRenderTarget(this.target)
+      renderer.clear()
+      const x0 = Math.max(0, Math.floor((seen.x0 * 0.5 + 0.5) * width) - MARGIN)
+      const y0 = Math.max(0, Math.floor((seen.y0 * 0.5 + 0.5) * height) - MARGIN)
+      const x1 = Math.min(width, Math.ceil((seen.x1 * 0.5 + 0.5) * width) + MARGIN)
+      const y1 = Math.min(height, Math.ceil((seen.y1 * 0.5 + 0.5) * height) + MARGIN)
+      this.target.scissor.set(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0))
+      this.target.scissorTest = true
       // The bed is captured without its fallback tint. Transmission below absorbs that
       // light exactly once; the ordinary scene keeps the old tint for rejected samples.
       this.uniforms.uWaterCapture.value = 1

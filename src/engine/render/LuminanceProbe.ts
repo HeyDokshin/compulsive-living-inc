@@ -1,5 +1,6 @@
 import { Pass } from 'postprocessing'
 import { NearestFilter, ShaderMaterial, Uniform, Vector2, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
+import { PixelReadback, type ReadbackGl } from './pixelReadback'
 import { named } from './renderStats'
 
 /** The probe's picture: so many pixels across and up, each the mean of so many taps a side. */
@@ -10,17 +11,17 @@ const TAPS = 4
 /**
  * How bright the frame is, for the eye to get used to it (`exposure.ts`): now and then the scene as drawn (linear
  * HDR, before tone mapping) is shrunk to a 16 × 9 picture of the mean log2 luminance under each pixel, encoded in
- * 8 bits (red, then green finer), and read back without waiting for the GPU. Draws nothing on the screen.
+ * 8 bits (red, then green finer), and read back without waiting for the GPU: the pixels are asked for here and
+ * taken at the start of a later frame (`collect`, see `pixelReadback.ts`). Draws nothing on the screen.
  */
 export class LuminanceProbe extends Pass {
   private readonly target = named(
     new WebGLRenderTarget(W, H, { depthBuffer: false, stencilBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }),
     'exposure.probe',
   )
-  private readonly pixels = new Uint8Array(W * H * 4)
+  private readonly readback = new PixelReadback(W, H)
   private readonly material: ShaderMaterial
   private due = 0
-  private pending = false
   /** Seconds between measurements. */
   every = 0.25
   /** What a measurement gets: the probe's pixels, and their size. */
@@ -61,22 +62,25 @@ export class LuminanceProbe extends Pass {
     this.due = 0
   }
 
+  /** Hand over a measurement that is ready. Called at the start of a frame, before it draws: there the GPU is not waited for. */
+  collect(): void {
+    const pixels = this.readback.collect()
+    if (pixels) this.onRead?.(pixels, W, H)
+  }
+
   override render(renderer: WebGLRenderer, inputBuffer: WebGLRenderTarget, _out: WebGLRenderTarget, dt = 0): void {
     this.due -= dt
-    if (this.due > 0 || this.pending || !this.onRead) return
+    if (this.due > 0 || this.readback.pending || !this.onRead) return
     this.due = this.every
     this.material.uniforms.map!.value = inputBuffer.texture
     renderer.setRenderTarget(this.target)
     renderer.render(this.scene, this.camera)
-    this.pending = true
-    renderer
-      .readRenderTargetPixelsAsync(this.target, 0, 0, W, H, this.pixels)
-      .then(() => this.onRead?.(this.pixels, W, H))
-      .catch(() => (this.onRead = null))
-      .finally(() => (this.pending = false))
+    // (the probe's target is still the bound framebuffer)
+    this.readback.request(renderer.getContext() as ReadbackGl)
   }
 
   override dispose(): void {
+    this.readback.dispose()
     this.target.dispose()
     this.material.dispose()
     super.dispose()

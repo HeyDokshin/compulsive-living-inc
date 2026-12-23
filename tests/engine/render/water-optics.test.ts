@@ -45,7 +45,17 @@ function setup() {
     autoClearColor: false,
     getRenderTarget: () => target,
     setRenderTarget: (t: WebGLRenderTarget | null) => (target = t),
+    clear: vi.fn(() => {
+      // the whole of it is emptied, not the water's part alone
+      expect(target).not.toBe(previous)
+      expect(target!.scissorTest).toBe(false)
+    }),
+    /** The part of the picture each capture drew: x, y, width, height. */
+    drawn: [] as number[][],
     render: vi.fn(() => {
+      expect(fake.clear).toHaveBeenCalled()
+      expect(target!.scissorTest).toBe(true)
+      fake.drawn.push(target!.scissor.toArray())
       expect(water.layers.mask).toBe(0)
       expect(dryLine.layers.mask).toBe(0)
       expect(wetLine.layers.mask).toBe(1)
@@ -128,6 +138,33 @@ describe('current frame water optics', () => {
     expect(dryLine.layers.mask).toBe(1)
     water.position.x = 0
     expect(optics.capture(renderer, 640, 360)).toBe(true)
+    optics.dispose()
+  })
+
+  it('draws only the part of the picture the water is in, with room round it for refraction', () => {
+    const { optics, renderer, fake, water, camera } = setup()
+    camera.position.set(0, 10, 10)
+    camera.lookAt(0, 0, 0)
+    // a small pond off to the right
+    water.position.x = 4
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    const [x, y, w, h] = fake.drawn[0] as [number, number, number, number]
+    expect(x).toBeGreaterThan(320)
+    expect(w * h).toBeLessThan(640 * 360 * 0.25)
+    // the pond's middle is inside it, and so is a margin round the pond
+    camera.updateMatrixWorld()
+    const mid = water.position.clone().project(camera)
+    const mx = (mid.x * 0.5 + 0.5) * 640
+    const my = (mid.y * 0.5 + 0.5) * 360
+    expect(mx).toBeGreaterThan(x + 24)
+    expect(mx).toBeLessThan(x + w - 24)
+    expect(my).toBeGreaterThan(y + 24)
+    expect(my).toBeLessThan(y + h - 24)
+    // water all over the picture: all of it is drawn
+    water.position.x = 0
+    water.scale.set(60, 1, 60)
+    expect(optics.capture(renderer, 640, 360)).toBe(true)
+    expect(fake.drawn[1]).toEqual([0, 0, 640, 360])
     optics.dispose()
   })
 

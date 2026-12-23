@@ -74,7 +74,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.models.microBevel': 0.14,
     'render.models.surfaceDetail': true,
     'render.maxPixelRatio': 2,
-    'render.maxPixels': 4,
+    // as High: the frame costs what its pixels cost, and at 4 megapixels it took 17 ms on an Apple M5 Pro (3 ms less at 3)
+    'render.maxPixels': 3,
     'render.shadows': true,
     'render.softShadows': true,
     'fx.gi.enabled': true,

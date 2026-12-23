@@ -325,6 +325,8 @@ export class HdrFX {
   }
 
   render(dt: number): void {
+    // (first of all: nothing of this frame is drawn yet, so taking the measurement waits for nothing)
+    this.probe.collect()
     this.adapt(dt)
     // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
     const { near, far } = this.camera
