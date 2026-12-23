@@ -89,8 +89,7 @@ registerStrings('en', {
   'ad.people.ask': 'Ask to move away',
   'ad.people.keep': 'Let them stay',
   'ad.people.leaving': 'leaves tomorrow morning',
-  'ad.confirm':
-    '{name} will leave tomorrow morning and say goodbye in a letter. The friendship and the story are kept and go on if {name} comes back. Ask them to move away?',
+  'ad.confirm': '{name} will leave tomorrow morning with a goodbye letter. The friendship and the story are kept if {name} comes back. Ask them to go?',
   'ad.confirm.yes': 'Yes, ask',
   'ad.confirm.no': 'No',
   'ad.tourist': 'Visiting: {name}',
