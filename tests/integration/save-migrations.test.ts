@@ -9,6 +9,7 @@ import bottles from '../../src/plugins/bottles'
 import crafting from '../../src/plugins/crafting'
 import { loadProgress, migrateProgress } from '../../src/plugins/expeditions/progress'
 import festivals from '../../src/plugins/festivals'
+import garden from '../../src/plugins/garden'
 import house from '../../src/plugins/house'
 import items from '../../src/plugins/items'
 import landscaping from '../../src/plugins/landscaping'
@@ -205,5 +206,22 @@ describe('saves of older versions', () => {
     // an island saved before the plugin existed
     saver.load(undefined)
     expect(saver.save()).toEqual({ arcs: {} })
+  })
+
+  it('garden: flowers from before wild ones were told apart stay, and count as planted', () => {
+    const g = fakeGame()
+    const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =
+      {}
+    Object.assign(g.api, {
+      testing: false,
+      save: { hasData: true, register: () => {} },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      components: { define: (name: string, schema: never, opts?: never) => void (defs[name] = { schema, opts }) },
+    })
+    g.load(garden as never)
+    const def = defs.flower!
+    expect(def.opts?.version).toBe(2)
+    const old = { species: 'garden:tulip', color: 'red', watered: 3, planted: 2 }
+    expect(def.schema.parse(def.opts!.migrations![1]!(JSON.parse(JSON.stringify(old))))).toEqual({ ...old, wild: false })
   })
 })
