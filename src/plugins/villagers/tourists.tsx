@@ -7,7 +7,6 @@
 import { registerStrings, signal, t, ui, useState, voiceBlip, z, type Entity, type PluginApi, type RegistryView, type Signal } from '@sdk'
 import type { VillagersConfig } from './config'
 import type { dressOf as dress } from './dress'
-import { endings } from './talk'
 import { mayInvite, noTourists, touristEvery, tourMorning, type Refusal } from './tourism'
 import type { VillagerDef, VillagerState } from './types'
 
@@ -38,16 +37,16 @@ registerStrings('ru', {
   'vt.title': 'Турист',
   'vt.speaker': '{name}, {animal} · в гостях на острове',
   'vt.talk': 'Поговорить: {name}',
-  'vt.came': 'На остров заглянул{a} {name}. Можно позвать жить!',
-  'vt.news.came': 'На остров заглянул{a} турист: {name}.',
-  'vt.news.left': '{name} уехал{a} дальше.',
-  'vt.greet': 'Какой уютный остров! Я {name}, заглянул{a} всего на денёк.',
+  'vt.came': 'На острове гость: {name}. Можно позвать жить!',
+  'vt.news.came': 'На острове турист: {name}.',
+  'vt.news.left': '{name} продолжает путешествие — уже не на острове.',
+  'vt.greet': 'Какой уютный остров! Я {name}, здесь всего на денёк.',
   'vt.ask': 'Позвать жить на острове',
   'vt.bye': 'Хорошего дня!',
   'vt.yes': 'Правда можно? Тогда я за вещами — и сразу сюда!',
   'vt.full': 'Спасибо, но у вас и так полно соседей: на острове живут все, кто помещается.',
-  'vt.rating': 'Я бы подумал{a}, когда остров станет чуть наряднее.',
-  'vt.space': 'Я бы остал{sya}, да дом поставить негде. Освободите ровное место?',
+  'vt.rating': 'Я подумаю, когда остров станет чуть наряднее.',
+  'vt.space': 'Я бы с радостью, да дом поставить негде. Освободите ровное место?',
 })
 registerStrings('en', {
   'vt.title': 'Tourist',
@@ -85,7 +84,7 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
   const active = () => stars() !== null && cfg.tourists.tiers.length > 0
   const tour = () => (state.value.tourists ??= noTourists())
   const bodies = api.entities.query('tourist', 'transform')
-  const name = (v: VillagerDef) => ({ ...endings(v.she), sya: v.she ? 'ась' : 'ся', name: t(v.name), animal: t(v.animal) })
+  const name = (v: VillagerDef) => ({ name: t(v.name), animal: t(v.animal) })
 
   /** The body on the island is the one the state tells of, and no other. */
   const settle = () => {
