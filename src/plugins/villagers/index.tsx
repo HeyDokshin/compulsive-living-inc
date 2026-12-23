@@ -221,7 +221,7 @@ export default definePlugin({
       // a new island (or a save from before villagers): the first neighbours
       if (!Object.keys(state.value.residents).length && !api.save.hasData) {
         const first = api.hooks.run('villagers:first', [], NO_CTX)
-        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, cfg.firstOverLimit)) moveIn(v, true)
+        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
       }
       // Older saves may contain residents but no scheduled arrival. Preserve a valid date.
       if (state.value.nextArrival < 0) {

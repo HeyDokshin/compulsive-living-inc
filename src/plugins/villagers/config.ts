@@ -18,7 +18,7 @@ export const Config = z.object({
   /** A home's plot: so many cells square (its house about as wide). */
   homeSize: z.number().int().min(2).max(6).default(4).meta({ label: 'home size', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
-  /** As many may live here besides the player (those with a story may still come over it, see below). */
+  /** As many may live here besides the player. An island that holds more from before keeps them all. */
   maxResidents: z.number().int().min(0).max(16).default(10).meta({ label: 'max residents', step: 1 }),
   /** Tourists: one comes every so many days from so many stars of the island's rating (the highest step reached counts), and stays so many days. */
   tourists: z
@@ -39,9 +39,9 @@ export const Config = z.object({
       range: z.number().int().min(1).max(60).default(24).meta({ step: 1 }),
     })
     .prefault({}),
-  /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
-  firstOverLimit: z.boolean().default(true).meta({ label: 'first over the limit' }),
-  /** How many may live here at most, those over the limit counted (every neighbour with a story fits by default). */
+  /** May those who come first (they have a story to tell) move in though the island is full? Not since the island holds ten: they wait for a place. */
+  firstOverLimit: z.boolean().default(false).meta({ label: 'first over the limit' }),
+  /** With `firstOverLimit`: how many may live here at most, those over the limit counted. */
   mostResidents: z.number().int().min(0).max(32).default(24).meta({ label: 'most residents (over the limit)', step: 1 }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),

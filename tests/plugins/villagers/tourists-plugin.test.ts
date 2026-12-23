@@ -89,4 +89,16 @@ describe('tourists', () => {
     expect(tourists().queue()).toEqual(queue)
     expect(bodies()).toEqual([who])
   })
+
+  it('no more than ten live on the island, those with a story included', () => {
+    for (const stars of [null, 5]) {
+      const { tourists, residents, morning } = visited(stars)
+      for (let d = 0; d < 80; d++) {
+        if (stars !== null && tourists().here()) tourists().invite()
+        morning()
+        expect(residents().length).toBeLessThanOrEqual(10)
+      }
+      expect(residents().length).toBeGreaterThan(6)
+    }
+  })
 })
