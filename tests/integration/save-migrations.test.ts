@@ -54,6 +54,7 @@ describe('saves of older versions', () => {
     expect(after.nextArrival).toBe(12)
     expect(after.residents['villagers:rue']).toMatchObject({ points: 120, day: 3 })
     expect(after.residents['villagers:rue'].level).toBeTypeOf('number') // known before letters: no letter owed
+    expect(after.tourists).toEqual({ queue: [], here: null, next: -1 }) // from before tourists: none yet
     expect(after.news).toEqual([])
     expect(after.past).toEqual({})
   })

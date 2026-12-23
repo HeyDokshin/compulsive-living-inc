@@ -10,6 +10,8 @@
  */
 import { definePlugin, regrow, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
+import { noTourists } from './tourism'
+import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
 import { registerCommands } from './commands'
 import { Config } from './config'
@@ -35,7 +37,22 @@ export default definePlugin({
   description: 'Жители: характеры, распорядок, диалоги, дружба, подарки, просьбы, переезды',
   dependsOn: ['items', 'characters'],
   // homes go up after the big buildings; photos are decor pieces
-  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'emotes', 'cutscene', 'mail', 'minimap'],
+  optionalDependsOn: [
+    'decor',
+    'museum',
+    'shop',
+    'house',
+    'economy',
+    'garden',
+    'terrain',
+    'weather',
+    'daily',
+    'emotes',
+    'cutscene',
+    'mail',
+    'minimap',
+    'rating',
+  ],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -43,14 +60,14 @@ export default definePlugin({
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
-    const fresh = (): VillagerState => ({ residents: {}, nextArrival: -1, news: [], past: {} })
+    const fresh = (): VillagerState => ({ residents: {}, nextArrival: -1, news: [], past: {}, tourists: noTourists() })
     const state: Signal<VillagerState> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
     api.save.register<VillagerState>({
-      version: 2,
+      version: 3,
       save: () => state.value,
-      // v1 had no days of their own and no memory of those who left: both start empty
-      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }) },
+      // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists
+      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }), 2: (d) => ({ ...(d as VillagerState), tourists: noTourists() }) },
       load: (d) => {
         // friendships from before letters: already known, no letter about them
         for (const r of Object.values(d.residents ?? {})) r.level ??= hearts(r.points)
@@ -259,7 +276,8 @@ export default definePlugin({
           firstHere,
           othersHere: living.length - firstHere,
           firstWaiting: first.length,
-          othersWaiting: others.length,
+          // (with tourists about, the others move in when asked to)
+          othersWaiting: tourists.active() ? 0 : others.length,
           room: living.length < cfg.maxResidents,
           firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
         })
@@ -270,6 +288,7 @@ export default definePlugin({
         if (v) moveIn(v)
         st.nextArrival = dayIndex + cfg.arrivalEvery
       }
+      tourists.morning(dayIndex)
       // someone who never really made friends may think about moving (one at a time)
       if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && api.random() < cfg.leaveChance) {
         const lonely = living.filter(
@@ -474,6 +493,25 @@ export default definePlugin({
       morningPost,
     })
     setupLineup(api, { defs, dressOf, wornBy, player })
+    const tourists = setupTourists(api, {
+      cfg,
+      defs,
+      state,
+      touch,
+      dressOf,
+      waiting: () => {
+        const first = api.hooks.run('villagers:first', [], NO_CTX)
+        return newcomers()
+          .filter((v) => !first.includes(v.id))
+          .map((v) => v.id)
+      },
+      living: () => Object.keys(state.value.residents).length,
+      moveIn,
+      voice: (id) => {
+        const p = personalities.get(defs.get(id)?.personality ?? '')
+        return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
+      },
+    })
   },
 })
 

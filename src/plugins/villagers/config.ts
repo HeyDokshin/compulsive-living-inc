@@ -18,7 +18,27 @@ export const Config = z.object({
   /** A home's plot: so many cells square (its house about as wide). */
   homeSize: z.number().int().min(2).max(6).default(4).meta({ label: 'home size', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
-  maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
+  /** As many may live here besides the player (those with a story may still come over it, see below). */
+  maxResidents: z.number().int().min(0).max(16).default(10).meta({ label: 'max residents', step: 1 }),
+  /** Tourists: one comes every so many days from so many stars of the island's rating (the highest step reached counts), and stays so many days. */
+  tourists: z
+    .object({
+      tiers: z.array(z.object({ stars: z.number().int().min(0).max(10), every: z.number().int().min(1).max(30) })).default([
+        { stars: 1, every: 4 },
+        { stars: 3, every: 3 },
+        { stars: 5, every: 2 },
+        { stars: 8, every: 1 },
+      ]),
+      stay: z.number().int().min(1).max(14).default(1).meta({ label: 'stay (days)', step: 1 }),
+      /** How many are known to come next. */
+      queue: z.number().int().min(1).max(10).default(3).meta({ step: 1 }),
+      /** Stars the island needs for a tourist to agree to stay. */
+      inviteFrom: z.number().int().min(0).max(10).default(1).meta({ label: 'invite from (stars)', step: 1 }),
+      /** Where they stand: this far south of the island middle (cells), or as near as there is room, at most `range` away. */
+      offset: z.number().int().min(-30).max(30).default(5).meta({ step: 1 }),
+      range: z.number().int().min(1).max(60).default(24).meta({ step: 1 }),
+    })
+    .prefault({}),
   /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
   firstOverLimit: z.boolean().default(true).meta({ label: 'first over the limit' }),
   /** How many may live here at most, those over the limit counted (every neighbour with a story fits by default). */

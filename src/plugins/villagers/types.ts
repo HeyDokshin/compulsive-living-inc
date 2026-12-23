@@ -1,5 +1,6 @@
 /** What the villagers plugin keeps and shows to others: the content's shapes, a resident, the hooks and events. */
 import type { Cell, Entity, RegistryEntry } from '@sdk'
+import type { TouristState } from './tourism'
 import type { DayLook } from './day'
 import type { Answer, Fit, LineDef } from './talk'
 
@@ -160,6 +161,8 @@ export interface VillagerState {
   news: string[]
   /** Friendships with those who moved away. */
   past: Record<string, Memory>
+  /** Who came to look at the island, and who comes next. */
+  tourists: TouristState
 }
 
 declare module '@sdk' {
