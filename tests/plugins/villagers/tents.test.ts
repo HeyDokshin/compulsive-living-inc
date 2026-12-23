@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Office } from '../../../src/plugins/villagers/office'
 import type { InteractionContext } from '../../../src/sdk'
+import { knockAnswer } from '../../../src/plugins/villagers/knock'
 import { island } from '../../helpers/storyIsland'
 
 function camp() {
@@ -37,6 +38,19 @@ describe('a neighbour’s tent', () => {
     expect(office().build('villagers:nobody')).toBe(false)
   })
 
+  it('one whose house was built comes back to a house, the others to a tent', () => {
+    const { i, office, residents } = camp()
+    const [a, b] = residents() as [string, string]
+    office().build(a)
+    let day = i.time.dayIndex
+    for (const id of [a, b]) office().askToLeave(id)
+    i.day(++day)
+    expect(residents()).not.toContain(a)
+    const invite = (id: string) => (i.services['villagers:bond'] as { invite(id: string): boolean }).invite(id)
+    expect([invite(a), invite(b)]).toEqual([true, true])
+    expect([office().inTent(a), office().inTent(b)]).toEqual([false, true])
+  })
+
   it('stays a tent, or a house, after a load', () => {
     const { i, office, residents, home } = camp()
     const [a, b] = residents() as [string, string]
@@ -62,5 +76,21 @@ describe('a neighbour’s tent', () => {
     said.length = 0
     knock()
     expect(said.join()).not.toContain('палатк')
+  })
+})
+
+describe('a knock at a neighbour’s door', () => {
+  const k = { tent: false, home: true, asleep: false, mayWake: false }
+  it('lets one in when they are in, but not into a tent', () => {
+    expect(knockAnswer(k)).toBe('enter')
+    expect(knockAnswer({ ...k, tent: true })).toBe('tent')
+  })
+  it('wakes one with something on their mind, in a tent as well', () => {
+    expect(knockAnswer({ ...k, home: false, asleep: true, mayWake: true })).toBe('wake')
+    expect(knockAnswer({ ...k, tent: true, home: false, asleep: true, mayWake: true })).toBe('wake')
+  })
+  it('says who sleeps and who is out, whatever they live in', () => {
+    expect(knockAnswer({ ...k, tent: true, home: false, asleep: true })).toBe('asleep')
+    expect(knockAnswer({ ...k, tent: true, home: false })).toBe('away')
   })
 })

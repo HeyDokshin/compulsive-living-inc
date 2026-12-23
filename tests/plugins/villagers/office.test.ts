@@ -33,6 +33,23 @@ describe('asking a neighbour to move away', () => {
     expect(pointsOf()).toBe(points)
   })
 
+  it('the place stays free for a few days: time to ask a tourist to stay', () => {
+    const { office, residents, morning } = settled()
+    for (let d = 0; d < 9; d++) morning()
+    const who = residents()[0]!
+    office().askToLeave(who)
+    morning()
+    expect(residents()).not.toContain(who)
+    const known = new Set([...residents(), who])
+    const newcomers = () => residents().filter((id) => !known.has(id))
+    morning()
+    morning()
+    morning()
+    expect(newcomers()).toEqual([])
+    for (let d = 0; d < 6; d++) morning()
+    expect(newcomers().length).toBeGreaterThan(0)
+  })
+
   it('until the morning they may be told to stay after all', () => {
     const { office, residents, morning } = settled()
     const who = residents()[0]!

@@ -47,6 +47,8 @@ export const Config = z.object({
   mostResidents: z.number().int().min(0).max(32).default(24).meta({ label: 'most residents (over the limit)', step: 1 }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
+  /** After someone leaves, nobody new moves in by themselves for this many days: time to ask a tourist to stay. */
+  vacancyDays: z.number().int().min(0).max(30).default(4).meta({ label: 'free place kept (days)', step: 1 }),
   /** Daily chance that a villager with few hearts thinks about moving. */
   leaveChance: z.number().min(0).max(1).default(0.12).meta({ label: 'leave chance', step: 0.01 }),
   /** How often what shows over a neighbour's head is the rain, the cold or their mood of the day. */

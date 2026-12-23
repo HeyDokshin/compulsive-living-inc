@@ -101,4 +101,28 @@ describe('tourists', () => {
       expect(residents().length).toBeGreaterThan(6)
     }
   })
+
+  it('a full island takes nobody in however they are asked: a story’s next teller waits for a place', () => {
+    const { i, residents, morning } = visited(null)
+    for (let d = 0; d < 60 && residents().length < 10; d++) morning()
+    expect(residents().length).toBe(10)
+    const waiting = i.arcs.map((a) => a.villager).find((id) => !residents().includes(id))!
+    expect((i.services['villagers:bond'] as { invite(id: string): boolean }).invite(waiting)).toBe(false)
+    expect(residents().length).toBe(10)
+  })
+
+  it('newcomers come every other morning, not every morning', () => {
+    const { residents, morning } = visited(null)
+    let before = residents().length
+    let last = -9
+    for (let d = 0; d < 12; d++) {
+      morning()
+      if (residents().length > before) {
+        expect(d - last, `day ${d}`).toBeGreaterThanOrEqual(2)
+        last = d
+      }
+      before = residents().length
+    }
+    expect(last).toBeGreaterThan(0)
+  })
 })

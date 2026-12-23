@@ -62,6 +62,13 @@ describe('saves of older versions', () => {
     expect(after.past).toEqual({})
   })
 
+  it('villagers: those who left before houses were remembered come back to a tent', () => {
+    const { saver } = saverOf(villagers)
+    const v4 = { residents: {}, nextArrival: 3, news: [], past: { 'villagers:rue': { points: 40, met: true } }, tourists: { queue: [], here: null, next: -1 } }
+    saver.load(upgrade(saver, JSON.parse(JSON.stringify(v4)), 4))
+    expect(JSON.parse(JSON.stringify(saver.save())).past['villagers:rue']).toEqual({ points: 40, met: true, house: false })
+  })
+
   it('administration: the level and what was brought stay; no orders yet, the big shovel and the home computer not yet sent', () => {
     const { fromV1 } = saverOf(administration)
     const after = fromV1({ level: 2, fund: { bells: 700, items: { 'core:wood': 3 } }, marker: 'villagers:rue' })

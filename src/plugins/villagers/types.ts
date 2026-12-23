@@ -129,7 +129,10 @@ export interface Resident {
 }
 
 /** What stays of a friendship when someone moves away: it goes on when they come back. */
-export type Memory = Pick<Resident, 'points' | 'met' | 'photo' | 'level' | 'answers'>
+export type Memory = Pick<Resident, 'points' | 'met' | 'photo' | 'level' | 'answers'> & {
+  /** A house was built for them before they left: they come back to a house. */
+  house?: boolean
+}
 
 /** The neighbours, for other plugins. */
 export interface Bond {
