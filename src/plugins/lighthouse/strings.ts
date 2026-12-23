@@ -5,6 +5,25 @@
 import { registerStrings } from '@sdk'
 
 registerStrings('ru', {
+  'lh.finale': 'Финал',
+  'lh.finale.about': 'История маяка рассказана. Дальше — три главы финала: к каждой ведут исследование, дружба и общие проекты. Собирать всё не нужно.',
+  'lh.finale.later': 'Сначала дослушайте историю маяка: главы финала откроются после неё. Но шаги к ним считаются уже сейчас.',
+  'lh.finale.choice': 'И ещё любые {need} из этих:',
+  'lh.finale.ready': 'Всё готово: глава откроется наутро.',
+  'lh.finale.open': 'Глава открыта.',
+  'lh.finale.after': 'Шаги покажутся после предыдущей главы.',
+  'lh.finale.opened': 'Открылась глава финала: {title}.',
+  'lh.f1': 'Свет зовёт',
+  'lh.f2': 'Остров собирается',
+  'lh.f3': 'Ночь маяка',
+  'lh.fs.finds': 'Найти страниц и находок атласа: {count}',
+  'lh.fs.friends': 'Близких друзей среди соседей: {count}',
+  'lh.fs.projects': 'Закончить общих проектов: {count}',
+  'lh.fs.islets': 'Побывать на островках: {count}',
+  'lh.fs.routes': 'Пройти маршрутов экспедиций до конца: {count}',
+  'lh.fs.stories': 'Дослушать историй соседей: {count}',
+  'lh.fs.office': 'Уровень администрации: {count}',
+  'lh.fs.rating': 'Звёзд у острова: {count}',
   'lh.map.tower': 'Маяк',
   'lh.map.hints': 'Где искать находки',
   // --- the cast
@@ -180,6 +199,26 @@ registerStrings('ru', {
 })
 
 registerStrings('en', {
+  'lh.finale': 'Finale',
+  'lh.finale.about':
+    'The lighthouse story is told. Three chapters of the finale follow: exploration, friendship and shared projects lead to each. You need not collect everything.',
+  'lh.finale.later': 'Hear the lighthouse story out first: the finale opens after it. The steps towards it count already.',
+  'lh.finale.choice': 'And any {need} of these:',
+  'lh.finale.ready': 'All is ready: the chapter opens in the morning.',
+  'lh.finale.open': 'The chapter is open.',
+  'lh.finale.after': 'Its steps show after the chapter before it.',
+  'lh.finale.opened': 'A chapter of the finale has opened: {title}.',
+  'lh.f1': 'The light calls',
+  'lh.f2': 'The island gathers',
+  'lh.f3': 'The night of the lighthouse',
+  'lh.fs.finds': 'Atlas pages and finds found: {count}',
+  'lh.fs.friends': 'Close friends among the neighbours: {count}',
+  'lh.fs.projects': 'Shared projects finished: {count}',
+  'lh.fs.islets': 'Islets visited: {count}',
+  'lh.fs.routes': 'Expedition routes walked to the end: {count}',
+  'lh.fs.stories': 'Neighbours’ stories heard to the end: {count}',
+  'lh.fs.office': 'The office’s level: {count}',
+  'lh.fs.rating': 'The island’s stars: {count}',
   'lh.map.tower': 'Lighthouse',
   'lh.map.hints': 'Where to look for finds',
   'lh.cast.kapa': 'Kapa',

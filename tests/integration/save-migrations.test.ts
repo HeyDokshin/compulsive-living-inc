@@ -14,6 +14,7 @@ import garden from '../../src/plugins/garden'
 import house from '../../src/plugins/house'
 import items from '../../src/plugins/items'
 import landscaping from '../../src/plugins/landscaping'
+import lighthouse from '../../src/plugins/lighthouse'
 import { loadResearchState, migrateResearchState } from '../../src/plugins/museum/research'
 import nature from '../../src/plugins/nature'
 import shop from '../../src/plugins/shop'
@@ -169,6 +170,17 @@ describe('saves of older versions', () => {
     expect(after.level).toBe(3) // a house that stood stays a house: no tent again
     // saved after the basement came while still marked v1: its own basement stays
     expect(fromV1({ ...v1, basement: true, basementWall: 'house:wall_rose' })).toMatchObject({ basement: true, basementWall: 'house:wall_rose' })
+  })
+
+  it('lighthouse: the story and where things lie stay; no chapter of the finale is open yet', () => {
+    const { fromV1 } = saverOf(lighthouse)
+    const v1 = {
+      story: { started: true, done: ['lighthouse:q1'], finds: ['lighthouse:f_shell'], pages: [], progress: {}, talked: [], choices: {}, scenes: [] },
+      sites: { lighthouse: { x: 10, y: 5, z: 12 }, finds: { 'lighthouse:f_shell': { x: 3, y: 4, z: 5 } } },
+    }
+    const after = fromV1(v1)
+    expect(after).toMatchObject(v1)
+    expect(after.finale).toEqual([])
   })
 
   it('expeditions: notes, riddles, routes and visits stay; islet trees and fruit start none', () => {
