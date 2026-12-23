@@ -22,6 +22,9 @@ globalThis.__CL_HMR__ = {
   mods: (text, assets) => void game.reloadModFolder(text, assets),
 }
 
+// The typeface is asked for before anything is drawn on a canvas (price tags, map labels): a canvas doesn't wait for it.
+void document.fonts?.load('700 16px Nunito')
+
 const splash = document.getElementById('splash')
 void game
   .boot({

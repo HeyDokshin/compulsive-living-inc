@@ -1,7 +1,7 @@
 /** The island board: today's tasks, rewards for Pubbles, achievements, the island rating and projects. */
-import { ui, useState, type Entity, type PluginApi, type RegistryView, type Signal } from '@sdk'
+import { t, ui, useState, type Entity, type PluginApi, type RegistryView, type Services, type Signal } from '@sdk'
 import type { AchievementDef, ProjectDef, QuestState, QuestsConfig, RewardDef, TaskDef } from './index'
-import { tierOf, type Rating } from './logic'
+import { tierOf } from './logic'
 
 interface Props {
   api: PluginApi
@@ -13,7 +13,7 @@ interface Props {
   /** The Pubbles catalogue for today. */
   catalog: () => RewardDef[]
   projects: RegistryView<ProjectDef>
-  rating: () => Rating
+  rating: () => Services['rating:island']
   fund: (p: ProjectDef, actor: Entity) => string | null
   roll: () => void
 }
@@ -134,20 +134,32 @@ export function Board(props: Props) {
       </div>
     )
   } else {
-    const r = props.rating()
+    const island = props.rating()
+    const r = island.now()
+    // (the hint is for the criterion with the most still to give)
+    const weakest = r.parts.reduce((a, b) => (b.max - b.points > a.max - a.points ? b : a))
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div>
-          <div style={{ fontSize: '26px', color: 'var(--ui-gold)', letterSpacing: '2px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ fontSize: '24px', color: 'var(--ui-gold)', letterSpacing: '1px' }}>
             {'★'.repeat(r.stars)}
-            <span style={{ color: 'var(--ui-line)' }}>{'★'.repeat(5 - r.stars)}</span>
+            <span style={{ color: 'var(--ui-line)' }}>{'★'.repeat(10 - r.stars)}</span>
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>Рейтинг острова · {r.score} очков уюта</div>
-          {r.tips.map((t) => (
-            <div key={t} style={{ fontSize: '13px' }}>
-              💡 {t}
+          <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
+            {t('rt.title')} · {t('rt.score', { score: r.score })} · {r.next === null ? t('rt.full') : t('rt.next', { left: r.next - r.score })}
+          </div>
+          {r.parts.map((p) => (
+            <div key={p.id} data-rating-part={p.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                <span>{island.about(p.id).name}</span>
+                <span style={{ color: 'var(--ui-text-soft)' }}>
+                  {Math.round(p.points)} / {p.max}
+                </span>
+              </div>
+              {bar(p.max ? p.points / p.max : 0, 'var(--ui-gold)')}
             </div>
           ))}
+          {r.next !== null && <div style={{ fontSize: '13px' }}>💡 {island.about(weakest.id).tip}</div>}
         </div>
         <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>Проекты</div>
         {props.projects.all().map((p) => {

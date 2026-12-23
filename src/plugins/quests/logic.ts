@@ -1,4 +1,4 @@
-/** Quests' pure parts (tested in tests/plugins/quests/quests.test.ts): today's tasks, achievement tiers, island rating. */
+/** Quests' pure parts (tested in tests/plugins/quests/quests.test.ts): today's tasks, achievement tiers. */
 import { daySeed, seededRandom } from '@sdk'
 
 export interface TaskTemplate {
@@ -57,50 +57,4 @@ export function tierOf(value: number, tiers: readonly number[]): number {
   let n = 0
   for (const t of tiers) if (value >= t) n++
   return n
-}
-
-export interface RatingInput {
-  decor: number
-  flowers: number
-  trees: number
-  paths: number
-  villagers: number
-  museumShare: number
-  houseLevel: number
-  projects: number
-}
-
-export interface Rating {
-  stars: number
-  score: number
-  /** The weakest parts, as hints. */
-  tips: string[]
-}
-
-const PARTS: Array<{ key: keyof RatingInput; weight: number; cap: number; tip: string }> = [
-  { key: 'decor', weight: 4, cap: 120, tip: 'Поставьте на острове больше поделок: скамейки, фонари, заборы.' },
-  { key: 'flowers', weight: 1, cap: 80, tip: 'Посадите цветы — они делают остров наряднее.' },
-  { key: 'trees', weight: 1, cap: 60, tip: 'Деревьев могло бы быть больше: посадите саженцы.' },
-  { key: 'paths', weight: 0.5, cap: 50, tip: 'Проложите дорожки между домами.' },
-  { key: 'villagers', weight: 15, cap: 90, tip: 'Подружитесь с соседями — пусть никто не уезжает.' },
-  { key: 'museumShare', weight: 100, cap: 100, tip: 'Пополните музей: пустые витрины ждут.' },
-  { key: 'houseLevel', weight: 20, cap: 60, tip: 'Расширьте дом.' },
-  { key: 'projects', weight: 40, cap: 80, tip: 'Постройте проекты на доске острова.' },
-]
-export const STAR_STEPS = [0, 80, 180, 300, 450]
-
-export function rate(input: RatingInput): Rating {
-  let score = 0
-  const parts = PARTS.map((p) => {
-    const v = Math.min(p.cap, input[p.key] * p.weight)
-    score += v
-    return { tip: p.tip, share: v / p.cap }
-  })
-  const stars = Math.max(1, STAR_STEPS.filter((s) => score >= s).length)
-  const tips = parts
-    .sort((a, b) => a.share - b.share)
-    .slice(0, 2)
-    .filter((p) => p.share < 1)
-    .map((p) => p.tip)
-  return { stars, score: Math.round(score), tips }
 }

@@ -1,5 +1,6 @@
 /** What the villagers plugin keeps and shows to others: the content's shapes, a resident, the hooks and events. */
 import type { Cell, Entity, RegistryEntry } from '@sdk'
+import type { TouristState } from './tourism'
 import type { DayLook } from './day'
 import type { Answer, Fit, LineDef } from './talk'
 
@@ -107,6 +108,8 @@ export interface Resident {
   since: number
   /** Day they move out (-1 = staying). */
   leaving: number
+  /** They live in a tent still (the island office has a house built in its place); absent on islands from before tents. */
+  tent?: boolean
   /** Day they last came up to say hello. */
   hailDay?: number
   /** Their room is furnished (set up on the first visit). */
@@ -126,7 +129,10 @@ export interface Resident {
 }
 
 /** What stays of a friendship when someone moves away: it goes on when they come back. */
-export type Memory = Pick<Resident, 'points' | 'met' | 'photo' | 'level' | 'answers'>
+export type Memory = Pick<Resident, 'points' | 'met' | 'photo' | 'level' | 'answers'> & {
+  /** A house was built for them before they left: they come back to a house. */
+  house?: boolean
+}
 
 /** The neighbours, for other plugins. */
 export interface Bond {
@@ -160,6 +166,8 @@ export interface VillagerState {
   news: string[]
   /** Friendships with those who moved away. */
   past: Record<string, Memory>
+  /** Who came to look at the island, and who comes next. */
+  tourists: TouristState
 }
 
 declare module '@sdk' {

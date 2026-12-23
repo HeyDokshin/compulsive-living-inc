@@ -24,7 +24,6 @@
     "e2e:smoke": "playwright test smoke --project chromium --trace off",
     "shots": "node tools/shots.mjs",
     "profile": "node tools/profile.mjs",
-    "test:ci": "vitest run --config vitest.ci.config.ts",
     "e2e:ci": "playwright test --config playwright.ci.config.ts --trace off"
   },
   "dependencies": {
