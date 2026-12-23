@@ -1,6 +1,7 @@
 import { MeshPhysicalMaterial, type BufferGeometry } from 'three'
 import type { ModelDef } from '../models/defs'
 import type { SceneUniforms } from './SceneUniforms'
+import { probeShader, reflectsRoom } from './RoomReflections'
 import { stylize } from './style'
 
 type OpticalFinish = NonNullable<ModelDef['opticalFinish']>
@@ -15,12 +16,14 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
   if (finish.kind === 'glaze') {
     material.clearcoat = 0.95
     material.clearcoatRoughness = 0.105
+    material.onBeforeCompile = (shader) => probeShader(uniforms.probe, shader)
   } else if (finish.kind === 'glass') {
     material.transparent = true
     material.depthWrite = false
     material.roughness = 0.14
     material.ior = 1.48
     material.onBeforeCompile = (shader) => {
+      probeShader(uniforms.probe, shader)
       shader.uniforms.uGlassThickness = { value: finish.thickness }
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlassThickness;').replace(
         '#include <opaque_fragment>',
@@ -40,6 +43,7 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
     material.metalness = 0.52
     material.roughness = 0.35
     material.onBeforeCompile = (shader) => {
+      probeShader(uniforms.probe, shader)
       const axes = { x: 'yzx', y: 'xzy', z: 'xyz' } as const
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute vec3 scratchPosition; varying vec3 vScratch;')
@@ -62,12 +66,13 @@ export function opticalMaterial(uniforms: SceneUniforms, finish: OpticalFinish):
           '#include <opaque_fragment>',
           `// Broad reflection of the room or sky in the absence of a local probe.
           #if NUM_HEMI_LIGHTS > 0
-            outgoingLight += 0.42 * diffuseColor.rgb * getHemisphereLightIrradiance(hemisphereLights[0], normal);
+            outgoingLight += (1.0 - uProbeOn) * 0.42 * diffuseColor.rgb * getHemisphereLightIrradiance(hemisphereLights[0], normal);
           #endif
           #include <opaque_fragment>`,
         )
     }
   }
-  material.customProgramCacheKey = () => 'optical-finish:' + (finish.kind === 'metal' ? finish.kind + ':' + finish.axis : finish.kind)
+  material.customProgramCacheKey = () => 'optical-finish:probe:' + (finish.kind === 'metal' ? finish.kind + ':' + finish.axis : finish.kind)
+  reflectsRoom(uniforms.probe, material)
   return stylize(uniforms, material)
 }

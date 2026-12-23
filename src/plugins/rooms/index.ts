@@ -359,7 +359,10 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   // the lamps' light bounces off the walls and the floor in their colours (they are not blocks)
   const surfaces = surfaceBoxes(box, Y, H)
   for (const w of surfaces.walls) disposables.push({ dispose: api.render.lights.reflect(w, new T.Color(look.wall.color)) })
-  disposables.push({ dispose: api.render.lights.reflect(surfaces.floor, new T.Color(look.floor.color)) })
+  disposables.push(
+    { dispose: api.render.lights.reflect(surfaces.floor, new T.Color(look.floor.color)) },
+    { dispose: api.render.reflections.room(surfaces.inside) },
+  )
   const tiles = cfg.tiles
   const wallMat = surfaceMaterial(look.wall)
   const trimMat = surfaceMaterial(look.trim)

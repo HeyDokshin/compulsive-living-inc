@@ -238,6 +238,27 @@ export const fxConfig = z
       })
       .prefault({}),
     /**
+     * Reflections of the room the camera is in: shiny things (metal, glaze, glass) mirror a picture of the room
+     * taken from its middle, corrected for where they stand in it.
+     */
+    reflections: z
+      .object({
+        enabled: z.boolean().default(true),
+        /** baked: the room is pictured when entered; updated: and again every `every` seconds (what moves shows up). */
+        mode: z.enum(['baked', 'updated']).default('baked'),
+        every: z.number().min(0.5).max(60).default(4).meta({ label: 'update every (s)', step: 0.5 }),
+        /** The side of a face of the picture (pixels). */
+        size: z.number().int().min(32).max(512).default(128).meta({ label: 'face (px)', step: 32 }),
+        strength: z.number().min(0).max(3).default(1).meta({ step: 0.05 }),
+        /** How much of the picture also lights a thing evenly (0: the scene's own lights do that). */
+        diffuse: z.number().min(0).max(1).default(0).meta({ label: 'even light', step: 0.05 }),
+        /** Blocks above the floor the room is pictured from. */
+        eye: z.number().min(0.2).max(4).default(1.4).meta({ label: 'height', step: 0.1 }),
+        /** Rooms have no ceiling: how bright one is in the picture, in the room's ambient light. */
+        ceiling: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
+      })
+      .prefault({}),
+    /**
      * Blue noise (HDR pipeline): a grain before the picture becomes 8 bits, so slow gradients (fog, dusk sky)
      * do not band; and the screen of holes a fading tree is cut by.
      */

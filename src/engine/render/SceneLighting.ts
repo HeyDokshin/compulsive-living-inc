@@ -29,6 +29,7 @@ import type { EngineConfig } from '../engineConfig'
 import { createLightState, sampleLight, type LightState } from './dayCycle'
 import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
+import { RoomReflections } from './RoomReflections'
 import { HdrFX } from './HdrFX'
 import { LAMP_STRIDE, LampList } from './lamps'
 import type { LampBounce } from './gi/LampBounce'
@@ -68,6 +69,8 @@ export class SceneLighting {
   readonly ambient = new HemisphereLight()
   /** Light from the whole sky (HDR picture; the hemisphere light stands in otherwise). */
   readonly probe = new LightProbe()
+  /** What shiny things in the room the camera is in mirror (`api.render.reflections.room`). */
+  readonly reflections: RoomReflections
   /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`). */
   readonly lamps = new LampList()
   /** Who bounces the lamps' light off what stands around (takes the list each frame, before it is cleared). */
@@ -138,6 +141,7 @@ export class SceneLighting {
     private cfg: EngineConfig,
   ) {
     this.pcssAvailable = ensurePcssChunk()
+    this.reflections = new RoomReflections(renderer, scene, uniforms.probe)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     const s = this.sun.shadow.camera
@@ -192,6 +196,7 @@ export class SceneLighting {
   update(ctx: LightingUpdateContext): void {
     this.updateLight(ctx)
     this.updateLamps(ctx.target)
+    this.reflections.update(ctx.dt, this.cfg.fx.reflections, this.ambient)
     if (this.cfg.fx.haze.volume) ctx.hdr?.setLamp(this.outdoors ? undefined : this.bulbs[0])
   }
 
@@ -469,6 +474,7 @@ export class SceneLighting {
     }
     this.bulbs.length = 0
     this.lamps.clear()
+    this.reflections.dispose()
     this.skyEnv?.dispose()
     this.skyEnv = null
     this.skyPicture.dispose()

@@ -167,8 +167,8 @@ export function dayBlend(keys: ReadonlyArray<{ h: number }>, hour: number): { i:
   return { i, j, k: ((h - keys[i]!.h + 24) % 24) / span }
 }
 
-/** The room's walls (four slabs of its ring, `height` tall) and its floor as boxes in world blocks: what lamp light bounces off. */
-export function surfaceBoxes(box: RoomBox, floorY: number, height: number): { walls: SurfaceBox[]; floor: SurfaceBox } {
+/** The room's walls (four slabs of its ring, `height` tall), its floor and the space inside them as boxes in world blocks: what lamp light bounces off, and what shiny things mirror. */
+export function surfaceBoxes(box: RoomBox, floorY: number, height: number): { walls: SurfaceBox[]; floor: SurfaceBox; inside: SurfaceBox } {
   const x1 = box.x0 + box.w
   const z1 = box.z0 + box.d
   const wall = (x0: number, z0: number, xb: number, zb: number): SurfaceBox => ({ x0, z0, x1: xb, z1: zb, y0: floorY, y1: floorY + height })
@@ -180,6 +180,7 @@ export function surfaceBoxes(box: RoomBox, floorY: number, height: number): { wa
       wall(x1 - 1, box.z0 + 1, x1, z1 - 1),
     ],
     floor: { x0: box.x0 + 1, z0: box.z0 + 1, x1: x1 - 1, z1: z1 - 1, y0: floorY - 1, y1: floorY },
+    inside: { x0: box.x0 + 1, z0: box.z0 + 1, x1: x1 - 1, z1: z1 - 1, y0: floorY, y1: floorY + height },
   }
 }
 
