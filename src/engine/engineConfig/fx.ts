@@ -55,6 +55,26 @@ export const fxConfig = z
         fade: z.number().min(0).max(10).default(2).meta({ step: 0.1 }),
         /** Colour of houses, rocks and other things that block light (linear rgb as hex). */
         boxColor: z.string().default('#8a7f70').meta({ color: true }),
+        /**
+         * The lamps' own light bounced off what stands around them, on the island and in rooms (HEY-200):
+         * a red wall by a lamp warms the floor at its foot. Baked apart from the sun's bounce, and only
+         * around a lamp that came on, went out or moved.
+         */
+        lamps: z
+          .object({
+            enabled: z.boolean().default(true),
+            strength: z.number().min(0).max(4).default(0.7).meta({ step: 0.05 }),
+            /** Rays per probe and how far (blocks) one looks for a lit surface. */
+            rays: z.number().int().min(8).max(128).default(48).meta({ step: 8 }),
+            reach: z.number().min(2).max(16).default(6).meta({ step: 1 }),
+            /** Seconds a lamp's bounce takes to come or go. */
+            fade: z.number().min(0).max(10).default(1.2).meta({ step: 0.1 }),
+            /** A lamp this much brighter or dimmer than when it was baked (a share of itself) is baked again. */
+            step: z.number().min(0.05).max(1).default(0.2).meta({ step: 0.05 }),
+            /** How much of its own bounce a floor is spared (0…1): it lights the walls, not itself. */
+            floor: z.number().min(0).max(1).default(0.85).meta({ step: 0.05 }),
+          })
+          .prefault({}),
       })
       .prefault({}),
     /** Aerial perspective: what lies beyond the focus fades into the horizon's colour. */

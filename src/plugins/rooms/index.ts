@@ -329,6 +329,20 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     parent.add(m)
     return m
   }
+  // the lamps' light bounces off the walls and the floor in their colours (they are not blocks)
+  const wallColor = new T.Color(look.wall.color)
+  const x1 = box.x0 + box.w
+  const z1 = box.z0 + box.d
+  for (const [bx0, bz0, bx1, bz1] of [
+    [box.x0, box.z0, x1, box.z0 + 1],
+    [box.x0, z1 - 1, x1, z1],
+    [box.x0, box.z0 + 1, box.x0 + 1, z1 - 1],
+    [x1 - 1, box.z0 + 1, x1, z1 - 1],
+  ] as const)
+    disposables.push({ dispose: api.render.lights.reflect({ x0: bx0, z0: bz0, x1: bx1, z1: bz1, y0: Y, y1: Y + H }, wallColor) })
+  disposables.push({
+    dispose: api.render.lights.reflect({ x0: box.x0 + 1, z0: box.z0 + 1, x1: x1 - 1, z1: z1 - 1, y0: Y - 1, y1: Y }, new T.Color(look.floor.color)),
+  })
   const tiles = cfg.tiles
   const wallMat = surfaceMaterial(look.wall)
   const trimMat = surfaceMaterial(look.trim)

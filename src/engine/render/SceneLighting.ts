@@ -31,6 +31,7 @@ import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { HdrFX } from './HdrFX'
 import { LAMP_STRIDE, LampList } from './lamps'
+import type { LampBounce } from './gi/LampBounce'
 import { penumbraScale, withPcss } from './pcss'
 import { skyEquirect, skySH, type SkyLook } from './skyLight'
 import { MAX_LAMPS } from './surfaceWeather'
@@ -69,6 +70,8 @@ export class SceneLighting {
   readonly probe = new LightProbe()
   /** Lamps that shine this frame: plugins add theirs every frame (`api.render.lamp`). */
   readonly lamps = new LampList()
+  /** Who bounces the lamps' light off what stands around (takes the list each frame, before it is cleared). */
+  bounce: LampBounce | null = null
   readonly bulbs: PointLight[] = []
   readonly sunDir = new Vector3()
   /** True when rendering outdoors (island or `open: true` rooms). */
@@ -291,6 +294,7 @@ export class SceneLighting {
       b.decay = c.decay
       b.shadow.camera.far = b.distance
     }
+    this.bounce?.collect(this.lamps, outdoors ? c.outdoors : c.intensity)
     this.lamps.clear()
   }
 

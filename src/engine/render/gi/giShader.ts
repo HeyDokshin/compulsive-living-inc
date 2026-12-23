@@ -3,6 +3,8 @@ import { ShaderChunk, Color, Data3DTexture, RGBAFormat, UnsignedByteType, Vector
 
 /** Stored bounce = real bounce / this (8 bits per channel hold 0…1). */
 export const GI_RANGE = 1.5
+/** The same for the lamps' bounce. */
+export const GI_LAMP_RANGE = 2
 
 /** Uniforms every stylized lit material reads (the island's bounced light, see `IrradianceVolume`). */
 export const createGiUniforms = (cloud: ReturnType<typeof createCloudUniforms>) => ({
@@ -21,12 +23,22 @@ export const createGiUniforms = (cloud: ReturnType<typeof createCloudUniforms>) 
   uGISky: { value: 0.85 },
   /** Sun colour × intensity × bounce strength × GI_RANGE: what one stored unit of bounce is worth. */
   uGISun: { value: new Color(0, 0, 0) },
+  /** The lamps' own bounce (`LampBounce`), on the island and in rooms: 0 = none to show. */
+  uGILampsOn: { value: 0 },
+  /** rgb = bounce / GI_LAMP_RANGE, a = the share of it that came up from floors and ground. */
+  uGILamps: { value: emptyVolume(0) },
+  uGILampsOrigin: { value: new Vector3() },
+  uGILampsScale: { value: new Vector3(1, 1, 1) },
+  /** What one stored unit is worth: how bright the lamps are now × strength × GI_LAMP_RANGE. */
+  uGILampsGain: { value: 0 },
+  /** How much of its own bounce a floor is spared (0…1). */
+  uGILampsFloor: { value: 0.85 },
   /** Shadows of passing clouds on the island: how dark (0 = none; rooms, icons), and where they have drifted (blocks). */
   ...cloud,
 })
 
-function emptyVolume(): Data3DTexture {
-  const t = new Data3DTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, 1)
+export function emptyVolume(sky = 255): Data3DTexture {
+  const t = new Data3DTexture(new Uint8Array([0, 0, 0, sky]), 1, 1, 1)
   t.format = RGBAFormat
   t.type = UnsignedByteType
   t.needsUpdate = true
@@ -62,6 +74,12 @@ uniform vec3 uGIScale;
 uniform float uGIBias;
 uniform float uGISky;
 uniform vec3 uGISun;
+uniform float uGILampsOn;
+uniform highp sampler3D uGILamps;
+uniform vec3 uGILampsOrigin;
+uniform vec3 uGILampsScale;
+uniform float uGILampsGain;
+uniform float uGILampsFloor;
 ${CLOUD_PROJECT}
 float cloudHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float cloudNoise(vec2 p) {
@@ -85,12 +103,17 @@ if (uCloudBase <= 0.0 && uClouds > 0.0) {
   float cloud = cloudNoise(cp * 0.06) * 0.68 + cloudNoise(cp * 0.15 + 7.3) * 0.32;
   reflectedLight.directDiffuse *= 1.0 - uClouds * smoothstep(0.42, 0.66, cloud);
 }
+vec3 giN = inverseTransformDirection(normal, viewMatrix);
 if (uGIOn > 0.5) {
-  vec3 giN = inverseTransformDirection(normal, viewMatrix);
   vec3 giUvw = (vGIWorld + giN * uGIBias - uGIOrigin) * uGIScale;
   vec4 giS = uGIMix <= 0.001 ? texture(uGIA, giUvw) : (uGIMix >= 0.999 ? texture(uGIB, giUvw) : mix(texture(uGIA, giUvw), texture(uGIB, giUvw), uGIMix));
   // the bounce comes mostly from the ground below: walls, sides and undersides take it, not the ground itself
   float giFace = 1.0 - 0.85 * max(giN.y, 0.0);
   irradiance = irradiance * mix(1.0, giS.a, uGISky) + giS.rgb * uGISun * giFace;
+}
+if (uGILampsOn > 0.5) {
+  // the lamps' light sent back by what stands around; a floor takes little of what came up from floors
+  vec4 giL = texture(uGILamps, (vGIWorld + giN * uGIBias - uGILampsOrigin) * uGILampsScale);
+  irradiance += giL.rgb * (uGILampsGain * (1.0 - uGILampsFloor * giL.a * max(giN.y, 0.0)));
 }
 `
