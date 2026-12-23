@@ -126,6 +126,10 @@ export function setupInterior(api: PluginApi, deps: InteriorDeps): void {
     },
     component: () => <InteriorWindow deps={deps} />,
   })
+  // (on a gamepad there is no key for it and no button: it is an app of the phone)
+  api
+    .findRegistry('phone:apps')
+    ?.register({ id: 'house:interior', name: t('house.interior.title'), icon: '🛋️', color: '#f3dcc0', order: 60, window: 'house:interior' })
   const key = api.input.action('interior', ['KeyH'], t('house.interior.key'))
   const open = () => {
     if (api.ui.modalOpen.value) return

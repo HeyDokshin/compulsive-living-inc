@@ -3,7 +3,7 @@
 // the builders finish it overnight. `basement`: the one that can be dug under it, a work (and a loan) of its own.
 {
   entries: [
-    { id: 'house:level_0', level: 0, name: 'Палатка', model: 'villagers:tent', room: { w: 6, d: 6 }, cost: 0 },
+    { id: 'house:level_0', level: 0, name: 'Палатка', model: 'house:tent', room: { w: 6, d: 6 }, cost: 0 },
     { id: 'house:level_1', level: 1, name: 'Хижина', model: 'house:house_1', room: { w: 8, d: 8 }, cost: 9800 },
     { id: 'house:level_2', level: 2, name: 'Домик', model: 'house:house_2', room: { w: 10, d: 10 }, basement: { w: 8, d: 8, cost: 25000 }, cost: 39800 },
     { id: 'house:level_3', level: 3, name: 'Дом с мансардой', model: 'house:house_3', room: { w: 12, d: 12 }, attic: { w: 10, d: 8 }, basement: { w: 10, d: 10, cost: 25000 }, cost: 98000 },

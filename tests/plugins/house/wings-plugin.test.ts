@@ -6,6 +6,7 @@ import house, { ATTIC, BASEMENT, HOME } from '../../../src/plugins/house'
 import type { Entity, Services } from '../../../src/sdk'
 import { fakeGame } from '../../helpers/fakeApi'
 import levelData from '../../../content/house/house.levels.json5?raw'
+import houseModels from '../../../content/house/models.json5?raw'
 
 type Saver = { version: number; save(): unknown; load(d: unknown): void }
 
@@ -129,6 +130,9 @@ describe('the house starts as a tent', () => {
         .map((r) => r.may),
     ).toEqual(['tent', 'tent', 'tent'])
     expect(works().next()).toMatchObject({ name: 'Хижина' })
+    // (its own tent, not a neighbour's: the house needs no villagers to stand)
+    expect((JSON5.parse(levelData) as { entries: Array<{ level: number; model: string }> }).entries.find((l) => l.level === 0)!.model).toBe('house:tent')
+    expect(houseModels).toContain("id: 'house:tent'")
     expect(works().next()!.cost).toBeGreaterThan(0)
   })
 

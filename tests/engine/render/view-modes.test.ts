@@ -86,3 +86,16 @@ it('a plugin reads the view and sets it', () => {
   expect(iso.view).toBe('eye')
   expect(view.eyeShown).toBe(iso.eyeShown)
 })
+
+it('from the eyes the lens is a wide one, not the far lens of the view from above; it comes back with the view', () => {
+  const iso = camera()
+  expect(iso.camera.fov).toBe(cfg.fov)
+  iso.setView('eye')
+  settle(iso)
+  expect(cfg.eyeFov).toBeGreaterThan(cfg.fov * 2)
+  expect(iso.camera.fov).toBeCloseTo(cfg.eyeFov, 1)
+  expect(iso.camera.near).toBe(cfg.eyeNear)
+  iso.setView('top')
+  settle(iso)
+  expect(iso.camera.fov).toBeCloseTo(cfg.fov, 1)
+})

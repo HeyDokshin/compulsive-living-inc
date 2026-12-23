@@ -36,6 +36,8 @@ export default definePlugin({
   id: 'patterns',
   version: '0.1.0',
   description: 'Домашний компьютер: свои узоры по клеточкам, которые подходят любой вещи как отделка',
+  // (drawn at a decor piece: the home computer)
+  dependsOn: ['decor'],
 
   setup(api) {
     const cfg = api.config.define(Config)

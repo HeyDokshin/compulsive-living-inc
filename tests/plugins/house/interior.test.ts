@@ -1,8 +1,9 @@
 /** The interior editor of the house: the lights, the curtains, and the wallpapers and floors carried in the pockets. */
 import { describe, expect, it } from 'vitest'
-import { choices, InteriorWindow, type InteriorDeps } from '../../../src/plugins/house/interior'
-import { t } from '../../../src/sdk'
+import { choices, InteriorWindow, setupInterior, type InteriorDeps } from '../../../src/plugins/house/interior'
+import { t, type PluginApi } from '../../../src/sdk'
 import { mount, walk } from '../../helpers/component'
+import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 const kinds: Record<string, 'wall' | 'floor'> = { 'house:wall_rose': 'wall', 'house:wall_mint': 'wall', 'house:floor_oak': 'floor' }
 
@@ -64,5 +65,19 @@ describe('the interior window', () => {
     const outside = opened({ room: () => null })
     expect(outside.has(t('house.interior.outside'))).toBe(true)
     expect(outside.has(t('house.interior.lightsOff'))).toBe(false)
+  })
+})
+
+describe('the interior window on a gamepad', () => {
+  it('is an app of the phone: there is no key and no button on the pad', () => {
+    const g = fakeGame()
+    const apps: Array<{ id: string; window?: string }> = []
+    const base = {
+      ...g.api,
+      findRegistry: (name: string) => (name === 'phone:apps' ? { register: (a: (typeof apps)[number]) => void apps.push(a) } : undefined),
+    }
+    const api = new Proxy(base as object, { get: (o, k) => (k in o ? o[k as never] : nothing) }) as unknown as PluginApi
+    setupInterior(api, { room: () => null } as unknown as InteriorDeps)
+    expect(apps).toEqual([expect.objectContaining({ id: 'house:interior', window: 'house:interior' })])
   })
 })

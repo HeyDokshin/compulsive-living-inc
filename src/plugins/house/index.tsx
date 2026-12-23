@@ -109,7 +109,7 @@ export default definePlugin({
   description: 'Дом: интерьер, мебель, обои и полы, кредит и расширение',
   dependsOn: ['items', 'decor', 'economy', 'rooms', 'player'],
   // placed after the museum, the shop and the sell box: the house takes the next free plot
-  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap'],
+  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -615,8 +615,7 @@ export default definePlugin({
         const x = Math.floor(t.x)
         const z = Math.floor(t.z)
         if (onCell(ways.door, x, z)) return goOut(pl)
-        const next = ways.doors.find((d) => onCell(d.cell, x, z))
-        if (next) return void (api.interiors.changing || api.interiors.enter(next.to, pl, through(next.to, ways.room)))
+        for (const d of ways.doors) if (onCell(d.cell, x, z)) return void (api.interiors.changing || api.interiors.enter(d.to, pl, through(d.to, ways.room)))
         const walking = api.services.get('player:control').walking
         const a = areaOf(ways.room)
         for (const { to, steps } of ways.stairs) {

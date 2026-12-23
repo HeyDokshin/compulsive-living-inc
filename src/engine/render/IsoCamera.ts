@@ -37,9 +37,6 @@ export interface CameraShot {
  * The island's camera: a narrow-FOV telephoto perspective looking down at an angle (the miniature look).
  * Yaw snaps in 90° steps (starting at 45°) and animates smoothly; zoom scales the framing at the focus.
  */
-/** From the eyes: how far ahead the camera looks, and how near it still draws. */
-const EYE_REACH = 12
-const EYE_NEAR = 0.12
 
 export class IsoCamera {
   readonly camera = new PerspectiveCamera(22, 1, 0.5, 600)
@@ -264,11 +261,17 @@ export class IsoCamera {
     if (w > 0) this.viewTarget.lerp(s.target, w)
     // Blend the close-up cut with the framing. A portrait cut applied at
     // full strength during a wide shot slices through the foreground.
-    const near = this.cutsAway ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
+    // from the eyes: the camera comes to the head and looks ahead, level, through a wide lens (the usual view in a
+    // room and during a shot)
+    const eyes = this.view === 'eye' && !this.level && !this.shotGoal ? 1 : 0
+    this.eyeShown += (eyes - this.eyeShown) * (1 - Math.exp(-c.eyeSmoothing * dt))
+    const e = this.eyeShown > 0.001 ? this.eyeShown : 0
+    const near = e > 0.5 ? c.eyeNear : this.cutsAway ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
     const far = dist + 240
+    const fov = e > 0.999 ? c.eyeFov : c.fov + (c.eyeFov - c.fov) * e
     const p = this.camera
-    if (p.fov !== c.fov || p.aspect !== this.aspect || p.near !== near || p.far !== far) {
-      p.fov = c.fov
+    if (p.fov !== fov || p.aspect !== this.aspect || p.near !== near || p.far !== far) {
+      p.fov = fov
       p.aspect = this.aspect
       p.near = near
       p.far = far
@@ -288,22 +291,13 @@ export class IsoCamera {
       this.viewTarget.y + dist * Math.sin(pitch),
       this.viewTarget.z + dist * Math.cos(pitch) * Math.cos(yaw),
     )
-    // from the eyes: the camera comes to the head and looks ahead, level (the usual one in a room and during a shot)
-    const eyes = this.view === 'eye' && !this.level && !this.shotGoal ? 1 : 0
-    this.eyeShown += (eyes - this.eyeShown) * (1 - Math.exp(-c.eyeSmoothing * dt))
-    if (this.eyeShown > 0.001) {
-      const e = this.eyeShown
+    if (e > 0) {
       const fx = -Math.sin(yaw)
       const fz = -Math.cos(yaw)
       const eye = this.eyeAt.set(this.target.x + fx * c.eyeAhead, this.target.y + c.eyeHeight, this.target.z + fz * c.eyeAhead)
-      const ahead = this.eyeLook.set(eye.x + fx * EYE_REACH, eye.y, eye.z + fz * EYE_REACH)
+      const ahead = this.eyeLook.set(eye.x + fx * c.eyeReach, eye.y, eye.z + fz * c.eyeReach)
       cam.position.lerp(eye, e)
       cam.lookAt(ahead.lerp(this.viewTarget, 1 - e))
-      const close = e > 0.5 ? EYE_NEAR : near
-      if (cam.near !== close) {
-        cam.near = close
-        cam.updateProjectionMatrix()
-      }
     } else cam.lookAt(this.viewTarget)
   }
   private readonly eyeAt = new Vector3()
