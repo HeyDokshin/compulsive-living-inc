@@ -12,7 +12,9 @@ const TAPS = 4
  * How bright the frame is, for the eye to get used to it (`exposure.ts`): now and then the scene as drawn (linear
  * HDR, before tone mapping) is shrunk to a 16 × 9 picture of the mean log2 luminance under each pixel, encoded in
  * 8 bits (red, then green finer), and read back without waiting for the GPU: the pixels are asked for here and
- * taken at the start of a later frame (`collect`, see `pixelReadback.ts`). Draws nothing on the screen.
+ * taken at the start of a later frame (`collect`, see `pixelReadback.ts`), and only when the GPU has caught up with
+ * the frames drawn since (`mark` at each frame's end); after `patience` seconds of a GPU that never catches up they
+ * are taken anyway, at the price of one wait. Draws nothing on the screen.
  */
 export class LuminanceProbe extends Pass {
   private readonly target = named(
@@ -22,8 +24,12 @@ export class LuminanceProbe extends Pass {
   private readonly readback = new PixelReadback(W, H)
   private readonly material: ShaderMaterial
   private due = 0
+  /** Seconds the measurement asked for has been awaited. */
+  private waited = 0
   /** Seconds between measurements. */
   every = 0.25
+  /** Seconds a measurement may wait for the GPU to catch up before it is taken anyway. */
+  patience = 4
   /** What a measurement gets: the probe's pixels, and their size. */
   onRead: ((pixels: Uint8Array, w: number, h: number) => void) | null = null
 
@@ -64,14 +70,21 @@ export class LuminanceProbe extends Pass {
 
   /** Hand over a measurement that is ready. Called at the start of a frame, before it draws: there the GPU is not waited for. */
   collect(): void {
-    const pixels = this.readback.collect()
+    const pixels = this.readback.collect(this.waited >= this.patience)
     if (pixels) this.onRead?.(pixels, W, H)
+  }
+
+  /** The frame is drawn. Called at its end. */
+  mark(): void {
+    this.readback.mark()
   }
 
   override render(renderer: WebGLRenderer, inputBuffer: WebGLRenderTarget, _out: WebGLRenderTarget, dt = 0): void {
     this.due -= dt
+    if (this.readback.pending) this.waited += dt
     if (this.due > 0 || this.readback.pending || !this.onRead) return
     this.due = this.every
+    this.waited = 0
     this.material.uniforms.map!.value = inputBuffer.texture
     renderer.setRenderTarget(this.target)
     renderer.render(this.scene, this.camera)
