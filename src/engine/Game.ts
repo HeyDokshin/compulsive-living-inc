@@ -172,6 +172,8 @@ export class Game extends GameCore {
     }
     // a window is open: the right stick scrolls it, the camera stays as it is
     this.camera.still = () => this.ui.modalOpen.value
+    // …and any window, a scene or a hold on the player wants the cursor: the view from the eyes lets the mouse go
+    this.camera.busy = () => !!this.ui.openId.value || this.ui.cinema.value || this.ui.holds.locked.value
     // fingers on the screen: bigger buttons and windows
     this.disposers.push(
       effect(() => {

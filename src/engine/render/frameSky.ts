@@ -38,7 +38,7 @@ export function drawClouds(uniforms: SceneUniforms, layer: CloudLayer, show: boo
     view.renderer,
     view.iso,
     uniforms.style.uCurveDir.value,
-    cfg.style.curvature,
+    uniforms.style.uCurve.value,
     view.cloudGround + sky.cloudAltitude,
     view.cloudCover,
     view.lighting,

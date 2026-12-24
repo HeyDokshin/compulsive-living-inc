@@ -1,3 +1,4 @@
+import { MouseLook } from './mouseLook'
 import { signal } from '@preact/signals'
 import type { Dispose } from '../util/disposables'
 import { isPadCode, keyName, shownKey, type Device } from './keyNames'
@@ -71,6 +72,8 @@ export class Input {
   private captures: Array<(code: string) => boolean> = []
   /** Mouse over the game canvas (client pixels); `movedAt` = performance.now() of the last move. */
   readonly pointer = { x: 0, y: 0, inside: false, movedAt: -Infinity }
+  /** The mouse captured by the picture to look around with (the camera asks for it in the view from the eyes). */
+  readonly mouseLook = new MouseLook(this.pointer)
   /** Left stick of the first gamepad, deadzone applied (x right, y down). */
   readonly stick = { x: 0, y: 0 }
   /** Right stick, likewise. Pushed sideways it is also a press of `LookLeft` / `LookRight`. */
@@ -416,6 +419,7 @@ export class Input {
       this.handlePadLost((e as GamepadEvent).gamepad?.index)
     }
     const mm = (e: MouseEvent) => {
+      if (this.mouseLook.moved(e)) return
       this.pointer.x = e.clientX
       this.pointer.y = e.clientY
       this.pointer.inside = true
@@ -424,6 +428,7 @@ export class Input {
     const ml = () => (this.pointer.inside = false)
     // the right button is the camera's: no browser menu over the picture
     const cm = (e: Event) => e.preventDefault()
+    const unlook = typeof document !== 'undefined' ? this.mouseLook.attach(target, document) : () => {}
     target.addEventListener('contextmenu', cm)
     target.addEventListener('mousemove', mm)
     target.addEventListener('mouseleave', ml)
@@ -442,6 +447,7 @@ export class Input {
     target.addEventListener('pointerup', pu)
     target.addEventListener('pointercancel', pu)
     this.detach = () => {
+      unlook()
       target.removeEventListener('contextmenu', cm)
       window.removeEventListener('pointerdown', anyTouch, true)
       window.removeEventListener('pointermove', mouseBack, true)

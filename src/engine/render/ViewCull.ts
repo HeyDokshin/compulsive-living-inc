@@ -31,6 +31,25 @@ export interface CullView {
   horizonFrom?: number
   horizonTop?: number
   horizonSlope?: number
+  /**
+   * Seen from the eyes (0 = not at all … 1 = wholly): the camera stands at (`eyeX`, `eyeY`, `eyeZ`) and looks along
+   * the same direction, up by the angle whose sine and cosine are `eyeSin` and `eyeCos` (level if left out), through a
+   * lens whose half angles have the tangents `eyeTanW` and `eyeTanH`. On the way between the two views what either
+   * one shows is drawn.
+   */
+  eyes?: number
+  eyeX?: number
+  eyeY?: number
+  eyeZ?: number
+  eyeTanW?: number
+  eyeTanH?: number
+  eyeSin?: number
+  eyeCos?: number
+}
+
+/** How fast the world rolls away now: `eyes` = 0 from above … 1 from the eyes (see `style.eyeCurvature`). */
+export function shownCurvature(style: { curvature: number; eyeCurvature: number }, eyes: number): number {
+  return style.curvature + (Math.min(style.curvature, style.eyeCurvature) - style.curvature) * eyes
 }
 
 /** Can a ball at (x, y, z) with radius r show up in the picture? */
@@ -47,12 +66,31 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
     if (near > v.horizonFrom && y + pad - v.curvature * near * near < v.horizonTop! - v.horizonSlope! * near) return false
   }
   const drop = v.curvature * fromCurveOrigin * fromCurveOrigin
+  if (v.eyes) {
+    const ex = x - v.eyeX!
+    const ez = z - v.eyeZ!
+    const flat = ex * v.fx + ez * v.fz
+    const high = y - drop - v.eyeY!
+    const sin = v.eyeSin ?? 0
+    const cos = v.eyeCos ?? 1
+    const ahead = flat * cos + high * sin
+    const tw = v.eyeTanW!
+    const th = v.eyeTanH!
+    const seen =
+      ahead > -pad &&
+      Math.abs(ex * -v.fz + ez * v.fx) <= ahead * tw + pad * Math.sqrt(1 + tw * tw) &&
+      Math.abs(high * cos - flat * sin) <= ahead * th + pad * Math.sqrt(1 + th * th)
+    if (seen || v.eyes >= EYES_ONLY) return seen
+  }
   const deep = fwd * Math.cos(v.pitch) - (y - v.y - drop) * Math.sin(v.pitch)
   const wider = v.dist && deep > 0 ? 1 + deep / v.dist : 1
   if (Math.abs(right) > v.halfW * wider + pad) return false
   const up = fwd * Math.sin(v.pitch) + (y - v.y - drop) * Math.cos(v.pitch)
   return Math.abs(up) <= v.halfH * wider + pad
 }
+
+/** From here on the camera is at the eyes for good: the view from above no longer adds to the picture. */
+const EYES_ONLY = 0.999
 
 /** Half width of the square the shadow map must cover: what the picture shows on the ground, plus `margin`. */
 export function shadowHalf(v: Pick<CullView, 'halfW' | 'halfH' | 'pitch'>, margin: number, max: number, step = 4): number {
@@ -71,6 +109,12 @@ export interface CullCamera {
   viewDistance: number
   /** Where the camera stands. */
   eye?: { x: number; y: number; z: number }
+  /** 0 = seen from above … 1 = from the eyes. */
+  eyeShown?: number
+  /** The lens (degrees up and down, width to height). */
+  camera?: { fov: number; aspect: number }
+  /** Degrees the eyes look up. */
+  eyePitch?: number
 }
 
 /**
@@ -82,10 +126,11 @@ export function aimCull(
   c: CullView,
   iso: CullCamera,
   curveCenter: { x: number; z: number },
-  curvature: number,
+  style: { curvature: number; eyeCurvature: number },
   render: { cullMargin: number; horizonDepth: number },
   sea?: number,
 ): void {
+  const curvature = shownCurvature(style, iso.eyeShown ?? 0)
   const f = iso.forwardXZ()
   const focus = iso.viewTarget
   c.x = focus.x
@@ -102,6 +147,17 @@ export function aimCull(
   c.margin = render.cullMargin
   c.horizonFrom = c.horizonTop = c.horizonSlope = undefined
   const eye = iso.eye
+  c.eyes = eye && iso.camera ? (iso.eyeShown ?? 0) : 0
+  if (c.eyes) {
+    c.eyeX = eye!.x
+    c.eyeY = eye!.y
+    c.eyeZ = eye!.z
+    c.eyeTanH = Math.tan((iso.camera!.fov * Math.PI) / 360)
+    c.eyeTanW = c.eyeTanH * iso.camera!.aspect
+    const up = ((iso.eyePitch ?? 0) * Math.PI) / 180
+    c.eyeSin = Math.sin(up)
+    c.eyeCos = Math.cos(up)
+  }
   if (sea === undefined || !eye || curvature <= 0) return
   const floor = sea - render.horizonDepth
   // the floor, rolled: y = floor - k·s². The line from the eye that touches it does so at s = touch

@@ -371,7 +371,7 @@ export class Renderer {
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
-    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style.curvature, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
+    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
@@ -434,7 +434,7 @@ export class Renderer {
     placeMoss(this.uniforms.style, this.cfg.render.vegetation.trunkMoss, this.cfg.light.sunAzimuth)
     advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
     this.uniforms.style.uTime.value += ctx.dt
-    this.uniforms.style.uCurve.value = this.cfg.style.curvature
+    this.uniforms.style.uCurve.value = this.cull.curvature // (as aimed this frame: gentler from the eyes)
     this.uniforms.style.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)

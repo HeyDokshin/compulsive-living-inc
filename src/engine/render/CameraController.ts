@@ -21,7 +21,8 @@ const ACTIONS = {
 /**
  * Where the camera looks: chases a followed entity (with look-ahead), or pans freely with keys.
  * Z/X (or the right stick) rotate in 90° steps, PageUp/PageDown, the right stick or dragging with the
- * right button tilt it up to the sky and back, the wheel zooms.
+ * right button tilt it up to the sky and back, the wheel zooms. From the eyes the mouse is captured and looks around;
+ * the right button (or Escape) gives the cursor back, the right button takes the mouse again.
  */
 export class CameraController {
   /** Entity the camera follows (`api.render.follow`). */
@@ -35,10 +36,16 @@ export class CameraController {
   private angle = 0
   /** Where the pointer was on the last frame of a tilting drag; null: not dragging. */
   private dragY: number | null = null
+  /** From the eyes the mouse is captured to look around with; the right button (or Escape) gave the cursor back. */
+  private cursor = false
+  /** The mouse was asked for and the browser has not given it (it refuses without a key or a click): not asked again every frame. */
+  private asked = false
   /** Called after a wheel zoom (the debug panel shows the zoom value). */
   onZoom?: () => void
   /** A window is open: no tilting. */
   still?: () => boolean
+  /** Something on the screen wants the cursor (any window, a scene, a hold on the player): the mouse is not captured. */
+  busy?: () => boolean
   private dir = new Vector3()
   private vel = new Vector3()
   private last = new Vector3()
@@ -65,7 +72,16 @@ export class CameraController {
     input.on(ACTIONS.rotL, () => !this.cinematic && !iso.shotWeight && iso.rotate(-1))
     input.on(ACTIONS.rotR, () => !this.cinematic && !iso.shotWeight && iso.rotate(1))
     // two fingers turned on a touch screen
-    input.onTilt = (dy) => !iso.level && !iso.shotWeight && iso.tiltBy(-dy * cfg.touchTilt)
+    input.onTilt = (dy) => !iso.level && !iso.shotWeight && (iso.view === 'eye' ? iso.lookBy(0, -dy * cfg.touchTilt) : iso.tiltBy(-dy * cfg.touchTilt))
+    // from the eyes the right button gives the cursor back, and takes the mouse again
+    input.on(ACTIONS.tiltDrag, () => {
+      if (!this.fromEyes()) return
+      this.cursor = input.mouseLook.locked
+      this.asked = !this.cursor
+      if (this.cursor) input.mouseLook.release()
+      else input.mouseLook.capture()
+    })
+    input.mouseLook.onLost = () => (this.cursor = true)
     input.onTwist = (dir) => !this.cinematic && !iso.shotWeight && iso.rotate(dir)
   }
 
@@ -89,13 +105,43 @@ export class CameraController {
     this.vel.set(0, 0, 0)
   }
 
+  /** Is the picture seen from the eyes, with nothing else holding the camera or the mouse? */
+  private fromEyes(): boolean {
+    const iso = this.iso
+    return iso.view === 'eye' && !iso.level && !iso.shotWeight && !this.cinematic && !this.still?.() && !this.busy?.()
+  }
+
+  /**
+   * From the eyes the mouse is the look: captured (unless the cursor was asked for), and given back whenever the
+   * view is not from the eyes — whenever, not on the way out: the browser may hand the mouse over late, with a
+   * window already open, and its buttons would get no clicks.
+   */
+  private mouse(): void {
+    const { iso, cfg } = this
+    const look = this.input.mouseLook
+    const eyes = this.fromEyes()
+    if (iso.view !== 'eye') this.cursor = false
+    if (!eyes) {
+      look.release()
+      this.asked = false
+    } else if (look.locked) this.asked = false
+    else if (!this.cursor && !this.asked) {
+      this.asked = true
+      look.capture()
+    }
+    if (look.locked && eyes && (look.dx || look.dy)) iso.lookBy(look.dx * cfg.eyeLook, -look.dy * cfg.eyeLook)
+    look.dx = look.dy = 0
+  }
+
   private tilt(dt: number): void {
     const { iso, cfg, input } = this
     if (this.still?.()) return void (this.dragY = null)
     const stick = Math.abs(input.look.y) > Math.abs(input.look.x) ? -input.look.y : 0
     const way = Number(input.isDown(ACTIONS.tiltUp)) - Number(input.isDown(ACTIONS.tiltDown)) + stick
-    if (way) iso.tiltBy(way * cfg.tiltSpeed * dt)
-    if (!input.isDown(ACTIONS.tiltDrag)) {
+    // from the eyes the same keys and stick look up and down (the mouse looks around: `mouse`)
+    const eyes = iso.view === 'eye'
+    if (way) eyes ? iso.lookBy(0, way * cfg.tiltSpeed * dt) : iso.tiltBy(way * cfg.tiltSpeed * dt)
+    if (eyes || !input.isDown(ACTIONS.tiltDrag)) {
       this.dragY = null
       return
     }
@@ -112,6 +158,7 @@ export class CameraController {
     iso.level = indoors || !!this.cinematic
     if (!iso.level && !iso.shotWeight) this.tilt(ctx.dt)
     else this.dragY = null
+    this.mouse()
     const drift = indoors ? null : this.cinematic
     iso.zoomOverride = drift ? drift.zoom : null
     if (drift) {

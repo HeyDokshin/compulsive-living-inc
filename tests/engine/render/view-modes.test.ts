@@ -99,3 +99,37 @@ it('from the eyes the lens is a wide one, not the far lens of the view from abov
   settle(iso)
   expect(iso.camera.fov).toBeCloseTo(cfg.fov, 1)
 })
+
+it('from the eyes: looking around turns the view freely and tilts it, within its limit', () => {
+  const iso = camera()
+  iso.setView('eye')
+  settle(iso)
+  const before = { ...iso.forwardXZ() }
+  iso.lookBy(30, 20)
+  iso.update(0.016)
+  const f = iso.forwardXZ()
+  // (at once, no easing: the look follows the hand)
+  expect(Math.acos(f.x * before.x + f.z * before.z)).toBeCloseTo(Math.PI / 6, 3)
+  settle(iso)
+  const looks = iso.camera.getWorldDirection(new Vector3())
+  expect(Math.asin(looks.y)).toBeCloseTo((20 * Math.PI) / 180, 2)
+  expect((looks.x * f.x + looks.z * f.z) / Math.hypot(looks.x, looks.z)).toBeGreaterThan(0.99)
+  iso.lookBy(0, 500)
+  expect(iso.eyePitch).toBe(cfg.eyePitchMax)
+  iso.lookBy(0, -1000)
+  expect(iso.eyePitch).toBe(-cfg.eyePitchMax)
+})
+
+it('looking around is for the eyes only; the other views take the nearest quarter and look level again', () => {
+  const iso = camera()
+  iso.lookBy(30, 20)
+  expect([iso.eyeTurn, iso.eyePitch]).toEqual([0, 0])
+  iso.setView('eye')
+  const quarter = iso.quarter
+  iso.lookBy(-100, 20)
+  expect(iso.targetYaw).toBe(45 + quarter * 90 + 100)
+  iso.setView('top')
+  expect(iso.quarter).toBe(quarter + 1)
+  expect([iso.eyeTurn, iso.eyePitch]).toEqual([0, 0])
+  expect(iso.targetYaw).toBe(45 + (quarter + 1) * 90)
+})

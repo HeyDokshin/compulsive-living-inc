@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aimCull, inView, shadowHalf, type CullView } from '../../../src/engine/render/ViewCull'
+import { aimCull, inView, shadowHalf, shownCurvature, type CullView } from '../../../src/engine/render/ViewCull'
 
 const view: CullView = { x: 64, y: 10, z: 64, fx: 0, fz: -1, halfW: 6, halfH: 4, pitch: Math.PI / 4, curvature: 0, margin: 2 }
 
@@ -35,7 +35,14 @@ describe('view culling', () => {
     }
     const aimed = (floor?: number, curvature = 0.02): CullView => {
       const c: CullView = { ...view }
-      aimCull(c, camera, { x: 64, z: 64 }, curvature, { cullMargin: 0, horizonDepth: 2 }, floor === undefined ? undefined : floor + 2)
+      aimCull(
+        c,
+        camera,
+        { x: 64, z: 64 },
+        { curvature, eyeCurvature: curvature },
+        { cullMargin: 0, horizonDepth: 2 },
+        floor === undefined ? undefined : floor + 2,
+      )
       return c
     }
     it('finds where the line of sight grazes the world', () => {
@@ -72,5 +79,57 @@ describe('view culling', () => {
   it('fits the shadow map to the picture, up to a limit', () => {
     expect(shadowHalf(view, 4, 60)).toBe(16)
     expect(shadowHalf({ ...view, halfW: 500 }, 4, 60)).toBe(60)
+  })
+})
+
+describe('how fast the world rolls away', () => {
+  const style = { curvature: 0.02, eyeCurvature: 0.0025 }
+  it('strongly from above, gently from the eyes, and in between on the way', () => {
+    expect(shownCurvature(style, 0)).toBe(0.02)
+    expect(shownCurvature(style, 1)).toBeCloseTo(0.0025)
+    expect(shownCurvature(style, 0.5)).toBeCloseTo(0.01125)
+  })
+  it('never more from the eyes than from above: a flat world stays flat', () => {
+    expect(shownCurvature({ curvature: 0, eyeCurvature: 0.0025 }, 1)).toBe(0)
+    expect(shownCurvature({ curvature: 0.001, eyeCurvature: 0.0025 }, 1)).toBeCloseTo(0.001)
+  })
+})
+
+describe('seen from the eyes', () => {
+  // standing at (64, 64), eyes 1.25 up, looking along +z through a lens of 60° by 90°
+  const view = (eyes: number): CullView => ({
+    ...{ x: 64, y: 8, z: 64, fx: 0, fz: 1, halfW: 3, halfH: 2, pitch: Math.PI / 6, curvature: 0, margin: 0, dist: 13 },
+    ...{ eyes, eyeX: 64, eyeY: 9.25, eyeZ: 64, eyeTanW: 1, eyeTanH: Math.tan(Math.PI / 6) },
+  })
+  it('draws what stands far ahead and to the side, which the view from above leaves out', () => {
+    expect(inView(view(0), 84, 9, 104, 1)).toBe(false)
+    expect(inView(view(1), 84, 9, 104, 1)).toBe(true)
+  })
+  it('leaves out what is behind the back, beside the lens or over it', () => {
+    expect(inView(view(1), 64, 9, 60, 1)).toBe(false)
+    expect(inView(view(1), 90, 9, 74, 1)).toBe(false)
+    expect(inView(view(1), 64, 40, 74, 1)).toBe(false)
+    // (a big thing reaches into the picture from outside it)
+    expect(inView(view(1), 90, 9, 74, 12)).toBe(true)
+  })
+  it('follows the ground as it rolls away', () => {
+    const rolled = { ...view(1), curvature: 0.01 }
+    // 40 ahead the ground has sunk by 16: a thing 16 up stands at the eyes' height there, one on the ground is under the lens
+    expect(inView(rolled, 64, 25, 104, 1)).toBe(true)
+    expect(inView({ ...rolled, eyeTanH: 0.2 }, 64, 9, 104, 1)).toBe(false)
+  })
+  it('looking up or down takes the lens with it', () => {
+    const up = { ...view(1), eyeSin: Math.sin(Math.PI / 3), eyeCos: Math.cos(Math.PI / 3) }
+    // high over the head: out of the level lens, in the one looking 60° up — which has lost the ground ahead
+    expect(inView(view(1), 64, 40, 74, 1)).toBe(false)
+    expect(inView(up, 64, 40, 74, 1)).toBe(true)
+    expect(inView(view(1), 64, 9, 84, 1)).toBe(true)
+    expect(inView(up, 64, 9, 84, 1)).toBe(false)
+  })
+  it('on the way between the views draws what either shows', () => {
+    // under the feet: in the picture from above, behind the lens
+    expect(inView(view(1), 64, 8, 63, 0.5)).toBe(false)
+    expect(inView(view(0.5), 64, 8, 63, 0.5)).toBe(true)
+    expect(inView(view(0.5), 84, 9, 104, 1)).toBe(true)
   })
 })

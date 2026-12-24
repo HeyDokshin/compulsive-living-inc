@@ -69,7 +69,24 @@ export class IsoCamera {
   }
 
   get targetYaw(): number {
-    return 45 + this.quarter * 90
+    return 45 + this.quarter * 90 + (this.fromEyes ? this.eyeTurn : 0)
+  }
+
+  /** Looking around from the eyes (degrees): turned away from the quarter's view, and up (+) or down. */
+  eyeTurn = 0
+  eyePitch = 0
+  /** Is the view from the eyes on now (not in a room, not during a shot)? */
+  private get fromEyes(): boolean {
+    return this.view === 'eye' && !this.level && !this.shotGoal
+  }
+
+  /** Look around from the eyes: `turn` degrees to the right, `up` degrees up. Nothing in the other views. */
+  lookBy(turn: number, up: number): void {
+    if (!this.fromEyes) return
+    this.eyeTurn -= turn
+    // (the look follows the hand at once: only the quarter turns ease in)
+    this.yaw -= turn
+    this.eyePitch = MathUtils.clamp(this.eyePitch + up, -this.cfg.eyePitchMax, this.cfg.eyePitchMax)
   }
 
   /**
@@ -157,6 +174,11 @@ export class IsoCamera {
   /** How far the view from the eyes is blended in (0…1); 0 in a room and during a shot. */
   eyeShown = 0
   setView(mode: ViewMode): void {
+    // (the other views know only the four quarters: the nearest one to where the eyes looked)
+    if (mode !== 'eye') {
+      this.quarter += Math.round(this.eyeTurn / 90)
+      this.eyeTurn = this.eyePitch = 0
+    }
     this.view = mode
     this.tilt = viewTilt(mode, this.cfg.pitch, this.cfg.minPitch)
   }
@@ -268,7 +290,7 @@ export class IsoCamera {
     // full strength during a wide shot slices through the foreground.
     // from the eyes: the camera comes to the head and looks ahead, level, through a wide lens (the usual view in a
     // room and during a shot)
-    const eyes = this.view === 'eye' && !this.level && !this.shotGoal ? 1 : 0
+    const eyes = this.fromEyes ? 1 : 0
     this.eyeShown += (eyes - this.eyeShown) * (1 - Math.exp(-c.eyeSmoothing * dt))
     const e = this.eyeShown > 0.001 ? this.eyeShown : 0
     const near = e > 0.5 ? c.eyeNear : this.cutsAway ? shotNear(dist, s.clip, this.shotGoal ? w : 0) : 0.4
@@ -300,7 +322,9 @@ export class IsoCamera {
       const fx = -Math.sin(yaw)
       const fz = -Math.cos(yaw)
       const eye = this.eyeAt.set(this.target.x + fx * c.eyeAhead, this.target.y + c.eyeHeight, this.target.z + fz * c.eyeAhead)
-      const ahead = this.eyeLook.set(eye.x + fx * c.eyeReach, eye.y, eye.z + fz * c.eyeReach)
+      const up = MathUtils.degToRad(this.eyePitch)
+      const reach = c.eyeReach * Math.cos(up)
+      const ahead = this.eyeLook.set(eye.x + fx * reach, eye.y + c.eyeReach * Math.sin(up), eye.z + fz * reach)
       cam.position.lerp(eye, e)
       cam.lookAt(ahead.lerp(this.viewTarget, 1 - e))
     } else cam.lookAt(this.viewTarget)

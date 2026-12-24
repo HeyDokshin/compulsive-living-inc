@@ -8,7 +8,17 @@ type Args = ConstructorParameters<typeof CameraController>
 describe('the camera after a teleport', () => {
   it('stays with the hero on the next frame, though they were last drawn where they left', () => {
     const iso = { target: new Vector3(), tiltBy() {}, rotate() {}, shotWeight: 0 }
-    const input = { define() {}, on() {}, isDown: () => false, look: { x: 0, y: 0 }, pointer: { y: 0 }, consumeWheel: () => 0, consumePinch: () => 1 }
+    const mouseLook = { locked: false, dx: 0, dy: 0, capture() {}, release() {} }
+    const input = {
+      define() {},
+      on() {},
+      isDown: () => false,
+      look: { x: 0, y: 0 },
+      pointer: { y: 0 },
+      mouseLook,
+      consumeWheel: () => 0,
+      consumePinch: () => 1,
+    }
     const cfg = { focusHeight: 0.5, lookAhead: 0.2, followSmoothing: 8 }
     const world = { surfaceY: () => 5, voxels: { sizeX: 64, sizeZ: 64 } }
     const cam = new CameraController(

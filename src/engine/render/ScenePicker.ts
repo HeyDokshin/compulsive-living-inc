@@ -1,4 +1,5 @@
 /** What is under a screen point: a block, the drawn ground, a thing or a person (corrected for the world's curve). */
+import { shownCurvature } from './ViewCull'
 import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import type { Entity } from '../types'
@@ -78,7 +79,7 @@ export class ScenePicker {
   }
 
   private pickCurve() {
-    return { k: this.o.cfg.style.curvature, center: this.o.curveCenter, forward: this.o.iso.forwardXZ() }
+    return { k: shownCurvature(this.o.cfg.style, this.o.iso.eyeShown), center: this.o.curveCenter, forward: this.o.iso.forwardXZ() }
   }
 
   private readonly viewBox = new Box3()
