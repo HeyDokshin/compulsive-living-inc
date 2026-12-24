@@ -100,6 +100,16 @@ test('into the house and the museum and back, saved and loaded in a room', async
   // again only when a press long ago changed nothing, so one late press can't open them back
   for (let i = 0; i < 20 && (await curtains()) === 'Задёрнуть шторы'; i++) {
     await page.keyboard.press('KeyE')
+    // a question about some other cell ("leave or light?" at the door) would hold every later press: say what it
+    // asked and put it away, as a player would
+    const asked = await page.evaluate(() => {
+      const ui = (game as unknown as { ui: { openId: { value: string | null } } }).ui
+      if (ui.openId.value !== 'player:choice') return null
+      const texts = [...document.querySelectorAll('button')].map((b) => b.textContent)
+      game.ui.close()
+      return texts
+    })
+    if (asked) console.log(`[choice] ${browserName}: ${asked.join(' | ')}`)
     await expect
       .poll(curtains, { timeout: 5000 })
       .toBe('Открыть шторы')
@@ -148,6 +158,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
       locked: safe(() => g.ui.holds.locked.value),
       scene: safe(() => g.services.get('scenes:play').current?.value ?? null),
       action: safe(() => e.biped?.action ?? null),
+      buttons: safe(() => [...document.querySelectorAll('button')].map((b) => b.textContent)),
       near,
     })
   })
