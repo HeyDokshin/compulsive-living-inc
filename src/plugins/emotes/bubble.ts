@@ -1,6 +1,6 @@
 /** Drawing bubbles over heads: an emoji, or a short line of speech. */
 const W = 512
-const FONT = '700 44px ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif'
+const FONT = '700 44px Nunito, ui-rounded, "SF Pro Rounded", system-ui, sans-serif'
 
 /** Break a line into rows no wider than `max` (measured by `width`). */
 export function wrapText(text: string, max: number, width: (s: string) => number): string[] {

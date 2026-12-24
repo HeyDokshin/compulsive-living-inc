@@ -1,0 +1,46 @@
+/** Every line of the island rating, in Russian and English. */
+import { registerStrings } from '@sdk'
+
+registerStrings('ru', {
+  'rt.title': 'Рейтинг острова',
+  'rt.score': '{score} очков уюта',
+  'rt.next': 'до следующей звезды: {left}',
+  'rt.full': 'все десять звёзд!',
+  'rt.plants': 'Кусты и цветы',
+  'rt.plants.tip': 'Посадите кусты и цветы: каждый новый добавляет немного меньше прежнего.',
+  'rt.count': 'Вещей на острове',
+  'rt.count.tip': 'Поставьте больше вещей под открытым небом. Одинаковые почти не считаются.',
+  'rt.variety': 'Разнообразие',
+  'rt.variety.tip': 'Поставьте вещи, каких на острове ещё нет.',
+  'rt.style': 'Общий стиль',
+  'rt.style.tip': 'Подберите вещи одного цвета и материала: разнобой снижает оценку.',
+  'rt.quality': 'Качество вещей',
+  'rt.quality.tip': 'Поставьте причудливые, узорные и мифические вещи.',
+  'rt.rose': 'Рейтинг острова вырос: {stars} из 10!',
+  'rt.fell': 'Рейтинг острова снизился: {stars} из 10.',
+  'rt.from': 'Администрация острова',
+  'rt.letter.gift': 'Остров получил звезду №{stars}! Примите подарок от всех соседей.',
+  'rt.letter.bells': 'Остров получил звезду №{stars}! Вам начислено {bells} свистулек на новые затеи.',
+})
+
+registerStrings('en', {
+  'rt.title': 'Island rating',
+  'rt.score': '{score} cosiness points',
+  'rt.next': 'to the next star: {left}',
+  'rt.full': 'all ten stars!',
+  'rt.plants': 'Bushes and flowers',
+  'rt.plants.tip': 'Plant bushes and flowers: each new one adds a little less than the last.',
+  'rt.count': 'Things on the island',
+  'rt.count.tip': 'Put more things out in the open. Copies of one thing hardly count.',
+  'rt.variety': 'Variety',
+  'rt.variety.tip': 'Put out things the island doesn’t have yet.',
+  'rt.style': 'Shared style',
+  'rt.style.tip': 'Choose things of one colour and material: a jumble lowers the mark.',
+  'rt.quality': 'Quality of things',
+  'rt.quality.tip': 'Put out whimsical, patterned and mythical things.',
+  'rt.rose': 'The island’s rating went up: {stars} of 10!',
+  'rt.fell': 'The island’s rating went down: {stars} of 10.',
+  'rt.from': 'Island office',
+  'rt.letter.gift': 'The island has earned star no. {stars}! Here is a present from all the neighbours.',
+  'rt.letter.bells': 'The island has earned star no. {stars}! {bells} whistles are yours for new plans.',
+})

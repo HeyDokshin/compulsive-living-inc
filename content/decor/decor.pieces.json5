@@ -76,6 +76,13 @@
         { id: 'blue', name: 'синий', palette: { p: '#6aa0d8' } },
       ],
     },
+    // sent once by the island office (its fifth level): patterns of one's own are drawn at it (the `patterns` plugin)
+    {
+      id: 'decor:computer', name: 'Домашний компьютер', description: 'За ним рисуют и сохраняют свои узоры для вещей.', model: 'decor:computer', price: 4000, blocker: true, given: true,
+      variants: [
+        { id: 'white', name: 'белый', palette: { p: '#f6f1e8', P: '#e6ded0' } },
+      ],
+    },
     {
       id: 'decor:chest', name: 'Сундук', description: 'Сюда помещается всё, что не влезло в карманы.', model: 'decor:chest', price: 500, blocker: true, push: true,
       parts: [{ zone: 'a', kind: 'wood', label: 'dc.part.planks', main: true }, { zone: 'b', kind: 'metal', label: 'dc.part.fittings' }],

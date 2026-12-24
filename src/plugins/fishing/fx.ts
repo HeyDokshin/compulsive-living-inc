@@ -109,7 +109,7 @@ function markCanvas(): HTMLCanvasElement {
   g.arc(48, 48, 38, 0, Math.PI * 2)
   g.fill()
   g.fillStyle = '#ff5a5a'
-  g.font = '900 60px system-ui, sans-serif'
+  g.font = '900 60px Nunito, system-ui, sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillText('!', 48, 51)

@@ -33,7 +33,13 @@ type Game = Omit<G, 'entities' | 'world'> & {
   }
   events: { on(name: string, fn: (e: { id: string; ctx?: { actor?: Ent } }) => void): void }
   services: {
-    get(id: 'items:inventory'): { held(actor: unknown): string | null }
+    get(id: 'items:inventory'): {
+      held(actor: unknown): string | null
+      count(actor: unknown, id: string): number
+      add(actor: unknown, id: string, count: number, opts: { quiet: boolean }): number
+      equip(actor: unknown, slot: number): void
+      of(actor: unknown): { slots: Array<{ id: string } | null> }
+    }
     get(id: 'decor:pieces'): {
       place(piece: string, variant: string, x: number, z: number, rotY?: number): Ent | null
       rect(e: Ent): { x0: number; z0: number; x1: number; z1: number }
@@ -197,7 +203,18 @@ function digging(page: Page) {
   const take = async (key: string) => {
     const want = key === 'Digit1' ? 'core:shovel' : 'landscaping:big_shovel'
     const held = () => page.evaluate(() => game.services.get('items:inventory').held([...game.entities.world.with('player', 'transform')][0]))
-    if ((await held()) !== want) await page.keyboard.press(key)
+    // (the big shovel is no longer in the starting kit: the island office sends it — here it is simply given and taken in hand)
+    if (key !== 'Digit1' && (await held()) !== want)
+      await page.evaluate((id) => {
+        const inv = game.services.get('items:inventory')
+        const me = [...game.entities.world.with('player', 'transform')][0]
+        if (!inv.count(me, id)) inv.add(me, id, 1, { quiet: true })
+        inv.equip(
+          me,
+          inv.of(me).slots.findIndex((s) => s?.id === id),
+        )
+      }, want)
+    else if ((await held()) !== want) await page.keyboard.press(key)
     expect(await held()).toBe(want)
   }
   const digs = async (key: string, how: 'key' | 'click', label: string) => {

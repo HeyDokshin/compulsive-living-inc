@@ -7,21 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import {
-  sameFinish,
-  type Finish,
-  t,
-  regrow,
-  definePlugin,
-  signal,
-  ui,
-  z,
-  type Entity,
-  type PluginApi,
-  type ReadonlySignal,
-  type RegistryEntry,
-  type Services,
-} from '@sdk'
+import { sameFinish, type Finish, t, regrow, definePlugin, signal, z, type Entity, type RegistryEntry, type Services } from '@sdk'
 import {
   approach,
   atticWell,
@@ -29,9 +15,7 @@ import {
   basementWell,
   behind,
   moveToWall,
-  nearest,
   onSteps,
-  payment,
   planRoom,
   stairsUp,
   wayLength,
@@ -40,14 +24,16 @@ import {
   type RoomPlan,
   type Steps,
 } from './room'
+import { roomMaker } from './clearing'
+import { Config } from './config'
+import { ATTIC, BASEMENT, HOME, ROOM_NAMES, ROOMS, SIDE_ROOM, type Room } from './ids'
+import { choices, setupInterior } from './interior'
+import { Mailbox } from './mailbox'
+import { doorOn, facingIn, opposite, stepIn, type Wall } from './doors'
+import { extendRoom, noWings, SIDES, type Wings } from './wings'
+import { setupWorks, type Works } from './works'
 
-export const HOME = 'house:home'
-/** The attic of the biggest house, up the stairs. */
-export const ATTIC = 'house:attic'
-/** The basement, down the stairs. */
-export const BASEMENT = 'house:basement'
-const ROOMS = [HOME, ATTIC, BASEMENT] as const
-type Room = (typeof ROOMS)[number]
+export { ATTIC, BASEMENT, HOME }
 
 type Shell = ReturnType<Services['rooms:kit']['build']>
 type Surface = Parameters<Services['rooms:kit']['build']>[0]['look']['wall']
@@ -75,7 +61,11 @@ export interface FinishDef extends RegistryEntry {
   wainscot?: Surface & { height: number }
 }
 
-interface HouseState {
+export interface HouseState {
+  /** Rooms built on the sides of the hall, with their wallpaper and floor. */
+  rooms: Partial<Record<string, { wall: string; floor: string }>>
+  /** Cells added to each room on the sides the player chose. */
+  wings: Partial<Record<string, Wings>>
   installed: Record<string, Finish>
   level: number
   debt: number
@@ -108,62 +98,10 @@ declare module '@sdk' {
   }
   interface Services {
     'house:info': { level(): number; debt(): number; basement(): boolean }
+    /** The next house, and ordering it on credit as at the mailbox (the island office does). */
+    'house:works': Works
   }
 }
-
-const Config = z.object({
-  floorY: z.number().int().min(2).max(24).default(8).meta({ label: 'floor y', step: 1 }),
-  wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
-  /** House footprint (cells) — matches the models (32 voxels at 1/8). */
-  size: z.number().int().min(2).max(8).default(5).meta({ step: 1 }),
-  frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
-  clearance: z.number().int().min(0).max(8).default(2).meta({ step: 1 }),
-  /** Starting finishes. */
-  wall: z.string().default('house:wall_cream'),
-  floor: z.string().default('house:floor_planks'),
-  /** The attic and the basement: lower walls, their own starting finishes. */
-  atticWallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'attic wall height', step: 1 }),
-  atticWall: z.string().default('house:wall_logs'),
-  atticFloor: z.string().default('house:floor_planks'),
-  basementWallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'basement wall height', step: 1 }),
-  basementWall: z.string().default('house:wall_stone'),
-  basementFloor: z.string().default('house:floor_flags'),
-  /** Stairs: panelled down to the floor (`closed`) or open under the steps, how many cells long, their surfaces. */
-  stairStyle: z.enum(['closed', 'open']).default('closed').meta({ label: 'stairs' }),
-  stairCells: z.number().int().min(2).max(8).default(5).meta({ label: 'stairs up (cells)', step: 1 }),
-  basementStairCells: z.number().int().min(2).max(8).default(4).meta({ label: 'basement stairs (cells)', step: 1 }),
-  stairs: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:panel', color: '#f4ead8' }),
-  stairsTop: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#d8a878' }),
-  stairsRail: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#b98655' }),
-  /** Seconds to walk over a cell of stairs; how far up or down them one comes into a room (cells). */
-  stairPace: z.number().min(0.1).max(2).default(0.34).meta({ label: 'stairs (s/cell)', step: 0.02 }),
-  stairArrive: z.number().min(0.5).max(6).default(2.2).meta({ label: 'arrive on the stairs', step: 0.1 }),
-  /** How briskly the legs go on them (`biped.speed`, 1 = walking). */
-  stairLegs: z.number().min(0).max(2).default(0.9).meta({ step: 0.05 }),
-  /** How far past the middle of the cell before them, facing them, one is taken up or down (cells; touching them is 0.2). */
-  stairCatch: z.number().min(0).max(0.2).default(0.15).meta({ step: 0.01 }),
-  /** What the house stands on once it has a basement (blocks deep): hides the opening in the floor from the side. */
-  footings: z
-    .object({ material: z.string(), color: z.string(), depth: z.number().min(0.5).max(5) })
-    .default({ material: 'house:masonry', color: '#b9ada0', depth: 2.4 }),
-  /** Trims, the door and the mat (rooms kit surfaces). */
-  trim: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:painted_wood', color: '#fbf6ee' }),
-  door: z.object({ material: z.string(), color: z.string() }).default({ material: 'core:wood', color: '#e9c9a3' }),
-  curtain: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:curtain', color: '#fffaf2' }),
-  mat: z.object({ material: z.string(), color: z.string() }).default({ material: 'house:doormat', color: '#e8d2ae' }),
-  /** The rooms after dark, where their wall lamps don't reach across: the ambient light left, and how far it turns to the lamps' colour. */
-  nightAmbient: z.number().min(0).max(4).default(1.4).meta({ label: 'night ambient', step: 0.05 }),
-  nightWarm: z.number().min(0).max(1).default(0.6).meta({ label: 'night warmth', step: 0.05 }),
-  /** With the lights off: share of the room light left. */
-  dark: z.number().min(0).max(1).default(0.4).meta({ label: 'lights off', step: 0.05 }),
-  /** Furniture put in the room the first time you come home. */
-  starter: z.array(z.object({ piece: z.string(), variant: z.string(), dx: z.number(), dz: z.number() })).default([
-    { piece: 'decor:bed', variant: 'mint', dx: -2, dz: -2 },
-    { piece: 'decor:rug_round', variant: 'pink', dx: 0, dz: 0 },
-    { piece: 'decor:table', variant: 'natural', dx: 2, dz: -2 },
-  ]),
-})
-type Config = z.infer<typeof Config>
 
 export default definePlugin({
   id: 'house',
@@ -171,7 +109,7 @@ export default definePlugin({
   description: 'Дом: интерьер, мебель, обои и полы, кредит и расширение',
   dependsOn: ['items', 'decor', 'economy', 'rooms', 'player'],
   // placed after the museum, the shop and the sell box: the house takes the next free plot
-  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap'],
+  optionalDependsOn: ['museum', 'shop', 'nature', 'garden', 'daily', 'mail', 'minimap', 'phone'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -203,6 +141,7 @@ export default definePlugin({
     api.interiors.define(HOME, { name: 'Мой дом', icon: '🏠' })
     api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
     api.interiors.define(BASEMENT, { name: 'Подвал', icon: '🕯️' })
+    for (const room of Object.values(SIDE_ROOM)) api.interiors.define(room, { name: ROOM_NAMES[room], icon: '🚪' })
     api.components.define('home', z.object({}))
     api.components.define('mailbox', z.object({}))
     const areaOf = (room: Room) => api.interiors.area(room)
@@ -210,8 +149,10 @@ export default definePlugin({
     const decor = () => api.services.get('decor:pieces')
 
     const fresh = (): HouseState => ({
+      wings: {},
+      rooms: {},
       installed: {},
-      level: 1,
+      level: 0,
       debt: 0,
       readyDay: -1,
       digging: false,
@@ -234,12 +175,18 @@ export default definePlugin({
     }
     let shell: Shell | null = null
     api.save.register<HouseState>({
-      version: 3,
+      version: 5,
       save: () => state.value,
       load: (d) => (state.value = { ...fresh(), ...d }),
       // v2 had no per-room dyes. v1 had no basement: none is dug or being dug, and its finishes are the starting ones (saves made
       // after the basement came, still marked v1, keep theirs)
-      migrations: { 1: (d) => d, 2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }) },
+      // v3 had no wings: no room has any. v4 had no separate rooms: none is built
+      migrations: {
+        1: (d) => d,
+        2: (d) => ({ ...fresh(), ...(d as Partial<HouseState>) }),
+        3: (d) => ({ ...(d as object), wings: {} }),
+        4: (d) => ({ ...(d as object), rooms: {} }),
+      },
     })
     api.services.provide('house:info', { level: () => state.value.level, debt: () => state.value.debt, basement: () => state.value.basement })
 
@@ -247,13 +194,34 @@ export default definePlugin({
     const plan = (room: Room = HOME): RoomPlan => {
       const l = levelDef()
       const a = areaOf(room)
-      const size = room === ATTIC ? l?.attic : room === BASEMENT ? l?.basement : l?.room
-      return planRoom(size?.w ?? 8, size?.d ?? 8, a.w, a.d)
+      const side = { w: cfg.roomSize, d: cfg.roomSize }
+      const size = room === ATTIC ? l?.attic : room === BASEMENT ? l?.basement : room === HOME ? l?.room : side
+      return extendRoom(planRoom(size?.w ?? 8, size?.d ?? 8, a.w, a.d), state.value.wings[room] ?? noWings())
     }
     /** Does the house have this room? */
-    const has = (room: Room): boolean => room === HOME || (room === ATTIC ? !!levelDef()?.attic : state.value.basement && !!levelDef()?.basement)
+    const has = (room: Room): boolean =>
+      room === HOME || (room === ATTIC ? !!levelDef()?.attic : room === BASEMENT ? state.value.basement && !!levelDef()?.basement : !!state.value.rooms[room])
+    /** The side of the hall a room is built on (the hall and the floors over and under it: none). */
+    const sideOf = (room: Room) => SIDES.find((side) => SIDE_ROOM[side] === room)
+    /** The doors of a room (area cells of its walls), the wall each is in and the room behind it. */
+    const doorsIn = (room: Room): Array<{ to: Room; wall: Wall; cell: Cell }> => {
+      const p = plan(room)
+      const side = sideOf(room)
+      if (side) return [{ to: HOME, wall: opposite(side), cell: doorOn(p, opposite(side)) }]
+      if (room !== HOME) return []
+      return SIDES.filter((s) => has(SIDE_ROOM[s])).map((s) => ({ to: SIDE_ROOM[s], wall: s, cell: doorOn(p, s) }))
+    }
+    /** Where one stands having come into a room through its door from another. */
+    const through = (to: Room, from: Room) => {
+      const door = doorsIn(to).find((d) => d.to === from)
+      if (!door) return entrance()
+      const at = stepIn(plan(to), door.wall)
+      const a = areaOf(to)
+      return { x: a.x + at.x + 0.5, y: cfg.floorY + 1, z: a.z + at.z + 0.5, rotY: facingIn(door.wall) }
+    }
     /** The stairs of a room (area cells) and where each goes. */
     const stairsIn = (room: Room): Array<{ to: Room; steps: Steps }> => {
+      if (sideOf(room)) return []
       const p = plan(room)
       const slope = (height: number, steps: Steps) => height / steps.cells.length
       const up = () => stairsUp(plan(HOME), cfg.wallHeight, cfg.stairCells)
@@ -267,7 +235,7 @@ export default definePlugin({
     }
     /** A basement could still be dug under the house. */
     const canDig = () => !state.value.basement && !!levelDef()?.basement
-    const hidden = (room: Room): Cell[] => stairsIn(room).flatMap((st) => behind(st.steps))
+    const hidden = (room: Room): Cell[] => [...stairsIn(room).flatMap((st) => behind(st.steps)), ...doorsIn(room).map((d) => d.cell)]
 
     // Finishes are items too.
     const registerItems = () => {
@@ -301,15 +269,30 @@ export default definePlugin({
       [ATTIC]: { wall: 'atticWall', floor: 'atticFloor' },
       [BASEMENT]: { wall: 'basementWall', floor: 'basementFloor' },
     } as const
-    const wallOf = (room: Room) => state.value[FINISH[room].wall]
-    const floorOf = (room: Room) => state.value[FINISH[room].floor]
-    const heightOf = (room: Room) => (room === HOME ? cfg.wallHeight : room === ATTIC ? cfg.atticWallHeight : cfg.basementWallHeight)
+    const own = (room: Room) => (room === HOME || room === ATTIC || room === BASEMENT ? FINISH[room] : null)
+    /** Under which name a room's wall or floor keeps its dye. */
+    const dyeKey = (room: Room, kind: 'wall' | 'floor'): string => own(room)?.[kind] ?? `${room}:${kind}`
+    const finishOf = (room: Room, kind: 'wall' | 'floor'): string => {
+      const o = own(room)
+      return o ? state.value[o[kind]] : (state.value.rooms[room]?.[kind] ?? cfg[kind])
+    }
+    const wallOf = (room: Room) => finishOf(room, 'wall')
+    const floorOf = (room: Room) => finishOf(room, 'floor')
+    const heightOf = (room: Room) => (room === ATTIC ? cfg.atticWallHeight : room === BASEMENT ? cfg.basementWallHeight : cfg.wallHeight)
     // Invisible blocks to walk on and into; the rooms kit draws the walls and the floor over them.
     // Under the stairs the floor is not one furniture can stand on, and they are solid: one is carried over them (see `climb`).
-    const columnId = (room: Room, p: RoomPlan, lx: number, lz: number, y: number, stairAt: (lx: number, lz: number) => number | null): string => {
+    const columnId = (
+      room: Room,
+      p: RoomPlan,
+      lx: number,
+      lz: number,
+      y: number,
+      stairAt: (lx: number, lz: number) => number | null,
+      doors: Cell[],
+    ): string => {
       const F = cfg.floorY
       const k = p.kindAt(lx, lz)
-      const kind = k === 'door' && room !== HOME ? 'wall' : k
+      const kind = doors.some((c) => c.x === lx && c.z === lz) ? 'door' : k === 'door' && room !== HOME ? 'wall' : k
       if (kind === 'outside' || y < F) return api.world.AIR
       const st = stairAt(lx, lz)
       if (y === F) return st !== null ? 'house:stairs' : blockOf(floorOf(room), 'core:planks')
@@ -332,7 +315,7 @@ export default definePlugin({
       const p = plan(room)
       const a = areaOf(room)
       const tint = (kind: 'wall' | 'floor', look: Surface) => {
-        const finish = state.value.installed[FINISH[room][kind]]
+        const finish = state.value.installed[dyeKey(room, kind)]
         return finish ? { ...look, finish } : look
       }
       const wall = surface(wallOf(room), 'wall')
@@ -346,7 +329,7 @@ export default definePlugin({
         floorY: cfg.floorY + 1,
         height: heightOf(room),
         night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
-        doors: room === HOME ? [cell(p.door)] : [],
+        doors: [...(room === HOME ? [p.door] : []), ...doorsIn(room).map((d) => d.cell)].map(cell),
         windows: under ? [] : windowsOf(p, hidden(room)).map(cell),
         look: {
           wall: tint('wall', wall?.look ?? { material: 'house:paper_dots', color: '#f7ecd6' }),
@@ -372,7 +355,14 @@ export default definePlugin({
       shell.setCurtains(state.value.curtains)
     }
     /** Where walking takes you out of the room you are in (world cells), set when it is built. */
-    let ways: { room: Room; door: Cell | null; stairs: Array<{ to: Room; steps: Steps }>; solid: Cell[] } | null = null
+    let ways: {
+      room: Room
+      door: Cell | null
+      doors: Array<{ to: Room; cell: Cell }>
+      steps: Cell[]
+      stairs: Array<{ to: Room; steps: Steps }>
+      solid: Cell[]
+    } | null = null
     const leave = () => {
       dropShell()
       ways = null
@@ -388,6 +378,9 @@ export default definePlugin({
       ways = {
         room,
         door: room === HOME ? world(p.door) : null,
+        doors: doorsIn(room).map((d) => ({ to: d.to, cell: world(d.cell) })),
+        // (in the room's own cells: where one steps in at each door)
+        steps: doorsIn(room).map((d) => stepIn(p, d.wall)),
         stairs: all,
         solid: all.flatMap(({ steps }) => [...steps.cells, ...(steps.landing ? [steps.landing] : [])]).map(world),
       }
@@ -400,76 +393,41 @@ export default definePlugin({
         }
         return null
       }
+      const doors = doorsIn(room).map((d) => d.cell)
       const w = api.world
       for (let lz = 0; lz < a.d; lz++)
         for (let lx = 0; lx < a.w; lx++) {
           const X = a.x + lx
           const Z = a.z + lz
           for (let y = 0; y < w.height; y++) {
-            const id = columnId(room, p, lx, lz, y, stairAt)
+            const id = columnId(room, p, lx, lz, y, stairAt, doors)
             if (w.getBlock(X, y, Z) !== id) w.setBlock(X, y, Z, id)
           }
         }
       makeRoom(room)
       showShell()
     }
-    /**
-     * Things where the stairs now are (an island from before them, a bigger house) go to the nearest free place
-     * of the room, with what stands on them; pictures behind them, to the nearest free wall. No place: they stay.
-     */
-    const makeRoom = (room: Room) => {
-      const p = plan(room)
-      const a = areaOf(room)
-      const all = stairsIn(room).map((st) => st.steps)
-      if (!all.length) return
-      const on = (cells: ReadonlyArray<Cell>, x: number, z: number) => cells.some((c) => c.x === x && c.z === z)
-      const taken = all.flatMap((st) => (st.landing ? [...st.cells, st.landing] : st.cells))
-      // (nor may furniture shut them off)
-      const shut = [...taken, ...all.flatMap(approach)]
-      const walls = hidden(room)
-      const panes = windowsOf(p, walls)
-      const things = [...api.entities.query('transform')].filter((e) => !e.player && api.interiors.roomAt(e.transform.x, e.transform.z) === room)
-      const cellOf = (e: Entity) => ({ x: Math.floor(e.transform!.x) - a.x, z: Math.floor(e.transform!.z) - a.z })
-      const layer = (e: Entity) => (e.decor ? decor().get(e.decor.piece)?.layer : undefined)
-      const move = (e: Entity, to: Cell) => {
-        e.transform!.x = a.x + to.x + 0.5
-        e.transform!.z = a.z + to.z + 0.5
-        api.world.updateBlocker(e)
-      }
-      const free = (x: number, z: number) => decor().freeCell(a.x + x, a.z + z) !== null
-      // furniture first (what stands on it goes along), then rugs and what lies about
-      for (const e of things.sort((m, n) => Number(layer(n) === 'floor') - Number(layer(m) === 'floor'))) {
-        const c = cellOf(e)
-        const kind = layer(e)
-        if (kind === 'wall') {
-          if (!on(walls, c.x, c.z)) continue
-          const hung = (x: number, z: number) => things.some((o) => o !== e && layer(o) === 'wall' && cellOf(o).x === x && cellOf(o).z === z)
-          const corner = (x: number, z: number) => (x === p.x0 || x === p.x0 + p.w - 1) && (z === p.z0 || z === p.z0 + p.d - 1)
-          const to = nearest(c.x, c.z, p, (x, z) => p.kindAt(x, z) === 'wall' && !corner(x, z) && !on(walls, x, z) && !on(panes, x, z) && !hung(x, z))
-          if (!to) continue
-          move(e, to)
-          // facing into the room from whichever wall it is now
-          e.transform!.rotY = to.z === p.z0 ? 0 : to.z === p.z0 + p.d - 1 ? Math.PI : to.x === p.x0 ? Math.PI / 2 : -Math.PI / 2
-        } else if (on(kind === 'floor' ? shut : taken, c.x, c.z)) {
-          const rug = (x: number, z: number) => things.some((o) => layer(o) === 'rug' && cellOf(o).x === x && cellOf(o).z === z)
-          const to = nearest(c.x, c.z, p, (x, z) => free(x, z) && (kind !== 'rug' || !rug(x, z)))
-          if (!to) continue
-          if (kind === 'floor') decor().shift(e, a.x + to.x, a.z + to.z)
-          else move(e, to)
-        }
-      }
-    }
+    const makeRoom = roomMaker<Room>(api, {
+      plan,
+      flights: (room) => stairsIn(room).map((st) => st.steps),
+      doorSteps: (room) => doorsIn(room).map((d) => stepIn(plan(room), d.wall)),
+      hidden: (room) => hidden(room),
+    })
     // nobody steps onto them (or off a rail) by themselves, however low they are there
     api.hooks.tap('movement:blocked', (no, { x, z }) => {
       if (no || !ways) return no
       for (const c of ways.solid) if (c.x === x && c.z === z) return true
       return false
     })
-    // the way up to the stairs stays free: furniture there would shut them off
+    // the way up to the stairs and the step at a door stay free: furniture there would shut them off
     api.hooks.tap('place:blocked', (no, { x, z }) => {
       if (no || !ways) return no
       const a = areaOf(ways.room)
-      return ways.stairs.some(({ steps }) => approach(steps).some((c) => a.x + c.x === Math.floor(x) && a.z + c.z === Math.floor(z)))
+      const lx = Math.floor(x) - a.x
+      const lz = Math.floor(z) - a.z
+      if (ways.stairs.some(({ steps }) => approach(steps).some((c) => c.x === lx && c.z === lz))) return true
+      for (const c of ways.steps) if (c.x === lx && c.z === lz) return true
+      return false
     })
     const furnish = () => {
       if (state.value.furnished) return
@@ -478,7 +436,9 @@ export default definePlugin({
       const a = areaOf(HOME)
       const cx = a.x + p.x0 + Math.floor(p.w / 2)
       const cz = a.z + p.z0 + Math.floor(p.d / 2)
-      for (const s of cfg.starter) decor().place(s.piece, s.variant, cx + s.dx, cz + s.dz, 0)
+      // (a tent is small: what stands far from the middle of a hut stands by its wall)
+      const near = (d: number, size: number) => Math.max(1 - Math.floor(size / 2), Math.min(d, size - 2 - Math.floor(size / 2)))
+      for (const s of cfg.starter) decor().place(s.piece, s.variant, cx + near(s.dx, p.w), cz + near(s.dz, p.d), 0)
     }
     api.events.on('interior:changed', ({ id }) => {
       if (!here()) {
@@ -627,6 +587,7 @@ export default definePlugin({
         const x = Math.floor(t.x)
         const z = Math.floor(t.z)
         if (onCell(ways.door, x, z)) return goOut(pl)
+        for (const d of ways.doors) if (onCell(d.cell, x, z)) return void (api.interiors.changing || api.interiors.enter(d.to, pl, through(d.to, ways.room)))
         const walking = api.services.get('player:control').walking
         const a = areaOf(ways.room)
         for (const { to, steps } of ways.stairs) {
@@ -710,6 +671,33 @@ export default definePlugin({
       for (const h of homes()) api.render.views.setModel(h, houseModel())
     }
 
+    /** Pictures and shelves go out with the walls they hang on, when rooms grow from what they `before` were. */
+    const rehang = (before: RoomPlan[]) => {
+      for (const e of api.entities.query('decor', 'transform')) {
+        const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
+        if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
+        const a = areaOf(ROOMS[i]!)
+        const at = moveToWall(before[i]!, plan(ROOMS[i]!), Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
+        if (!at) continue
+        e.transform.x = a.x + at.x + 0.5
+        e.transform.z = a.z + at.z + 0.5
+        api.world.updateBlocker(e)
+      }
+    }
+    setupWorks(api, {
+      state,
+      set,
+      cfg,
+      levelDef,
+      rooms: () => ROOMS.filter(has).map((id) => ({ id, plan: plan(id), area: areaOf(id) })),
+      built: (room) => has(room as Room),
+      grown: (change) => {
+        const before = ROOMS.map((room) => plan(room))
+        change()
+        rehang(before)
+        if (here()) build()
+      },
+    })
     // The builders work overnight.
     api.events.on('time:day', ({ dayIndex }) => {
       const s = state.value
@@ -723,17 +711,7 @@ export default definePlugin({
       const next = levelDef(s.level + 1)
       const before = ROOMS.map((room) => plan(room))
       set({ level: next ? s.level + 1 : s.level, readyDay: -1 })
-      // pictures and shelves go out with the walls they hang on
-      for (const e of api.entities.query('decor', 'transform')) {
-        const i = ROOMS.findIndex((room) => room === api.interiors.roomAt(e.transform.x, e.transform.z))
-        if (i < 0 || decor().get(e.decor.piece)?.layer !== 'wall') continue
-        const a = areaOf(ROOMS[i]!)
-        const at = moveToWall(before[i]!, plan(ROOMS[i]!), Math.floor(e.transform.x) - a.x, Math.floor(e.transform.z) - a.z)
-        if (!at) continue
-        e.transform.x = a.x + at.x + 0.5
-        e.transform.z = a.z + at.z + 0.5
-        api.world.updateBlocker(e)
-      }
+      rehang(before)
       refreshHouse()
       if (here()) build()
       if (next)
@@ -829,6 +807,34 @@ export default definePlugin({
       },
       run: () => void set({ curtains: !state.value.curtains }),
     })
+    /** Put up the wallpaper or the floor from a pocket slot in the room one stands in; the old one comes back. */
+    const applyFinish = (actor: Entity, index: number | null | undefined): boolean => {
+      if (index === null || index === undefined) return false
+      const slot = actor.inventory?.slots[index]
+      const f = finishes.get(slot?.id ?? '')
+      const room = here()
+      if (!f || !slot || !room) return false
+      const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
+      const key = dyeKey(room, f.kind)
+      const o = own(room)
+      const installed = { ...state.value.installed }
+      const previous = installed[key]
+      if (old === f.id && sameFinish(previous, slot.finish)) {
+        api.ui.toast('Уже так и есть.')
+        return false
+      }
+      if (!inventory().take(actor, index, 1)) return false
+      if (slot.finish) installed[key] = slot.finish
+      else delete installed[key]
+      set(
+        o
+          ? { [o[f.kind]]: f.id, installed }
+          : { rooms: { ...state.value.rooms, [room]: { wall: wallOf(room), floor: floorOf(room), [f.kind]: f.id } }, installed },
+      )
+      inventory().give(actor, old, 1, { quiet: true, finish: previous }) // the old one comes back
+      build()
+      return true
+    }
     interactions.register({
       id: 'house:finish',
       tool: '#house:finishes',
@@ -836,31 +842,29 @@ export default definePlugin({
       label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? 'Постелить пол' : 'Поклеить обои'),
       sound: 'core:dig',
       when: (ctx) => !!here() && !!finishes.get(ctx.held ?? ''),
-      run: (ctx) => {
-        const f = finishes.get(ctx.held!)
-        const room = here()
-        if (!f || !room) return false
-        const old = f.kind === 'wall' ? wallOf(room) : floorOf(room)
-        const key = FINISH[room][f.kind]
-        const installed = { ...state.value.installed }
-        const previous = installed[key]
-        const index = ctx.actor.inventory?.equipped
-        if (index === null || index === undefined) return false
-        const slot = ctx.actor.inventory?.slots[index]
-        if (slot?.id !== f.id) return false
-        if (old === f.id && sameFinish(previous, slot.finish)) {
-          api.ui.toast('Уже так и есть.')
-          return false
-        }
-        if (!inventory().take(ctx.actor, index, 1)) return false
-        if (slot.finish) installed[key] = slot.finish
-        else delete installed[key]
-        set({ [key]: f.id, installed })
-        inventory().give(ctx.actor, old, 1, { quiet: true, finish: previous }) // the old one comes back
-        build()
-      },
+      run: (ctx) => applyFinish(ctx.actor, ctx.actor.inventory?.equipped),
     })
 
+    setupInterior(api, {
+      room: () => {
+        const room = here()
+        return (
+          room && {
+            name: t(ROOM_NAMES[room]),
+            windows: room !== BASEMENT,
+            wall: wallOf(room),
+            floor: floorOf(room),
+          }
+        )
+      },
+      lights: () => state.value.lights,
+      curtains: () => state.value.curtains,
+      setLights: (lights) => set({ lights }),
+      setCurtains: (curtains) => set({ curtains }),
+      carried: (kind) => choices(player()?.inventory?.slots, (id) => finishes.get(id)?.kind, kind),
+      nameOf: (id) => t(finishes.get(id)?.name ?? id),
+      apply: (index) => !!player() && applyFinish(player()!, index),
+    })
     api.ui.window({
       id: 'house:mailbox',
       get title() {
@@ -917,101 +921,6 @@ export default definePlugin({
     })
   },
 })
-
-// --- the mailbox: the loan ----------------------------------------------------------------------
-
-function Mailbox(props: {
-  api: PluginApi
-  state: ReadonlySignal<HouseState>
-  set: (p: Partial<HouseState>) => void
-  levelDef: (n?: number) => LevelDef | undefined
-}) {
-  const { api } = props
-  const s = props.state.value
-  const wallet = api.services.get('economy:wallet')
-  const bells = wallet.bells.value
-  const cur = props.levelDef(s.level)
-  const next = props.levelDef(s.level + 1)
-  const fmt = (n: number) => n.toLocaleString('ru-RU')
-  const pay = (want: number) => {
-    const n = payment(want, s.debt, bells)
-    if (!n || !wallet.spend(n)) return
-    props.set({ debt: s.debt - n })
-    api.audio.play('economy:coins')
-    if (s.debt - n === 0) api.ui.notify('Кредит выплачен полностью! Теперь дом можно расширить.', { icon: '🏠' })
-  }
-  const build = () => {
-    if (!next || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: next.cost, readyDay: api.time.dayIndex + 1 })
-    api.audio.play('ui:pop')
-  }
-  const cellar = s.basement ? undefined : cur?.basement
-  const dig = () => {
-    if (!cellar || s.debt > 0 || s.readyDay >= 0) return
-    props.set({ debt: cellar.cost, readyDay: api.time.dayIndex + 1, digging: true })
-    api.audio.play('ui:pop')
-  }
-  const mail = api.services.find('mail:box')
-  mail?.letters.value // re-render when letters come
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: 'min(460px, 86vw)' }}>
-      {mail && (
-        <ui.Button secondary onClick={() => api.ui.open('mail:letters')}>
-          ✉️ {t('Письма')}
-          {mail.waiting() ? ` · ${t('новых')}: ${mail.waiting()}` : ''}
-        </ui.Button>
-      )}
-      <div>
-        <div style={{ fontWeight: 800, fontSize: '16px' }}>{cur?.name ?? 'Дом'}</div>
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>
-          Комната {cur?.room.w ?? '?'}×{cur?.room.d ?? '?'} · в кошельке {fmt(bells)} 🪙
-        </div>
-      </div>
-      {s.debt > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div>
-            Кредит за дом: <b>{fmt(s.debt)} 🪙</b>. Процентов нет, сроков тоже — платите, когда удобно.
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {[1000, 10000].map((n) => (
-              <ui.Button key={n} secondary disabled={bells < 1} onClick={() => pay(n)}>
-                Внести {fmt(Math.min(n, s.debt))}
-              </ui.Button>
-            ))}
-            <ui.Button disabled={bells < 1} onClick={() => pay(s.debt)}>
-              Внести {fmt(Math.min(s.debt, bells))}
-            </ui.Button>
-          </div>
-        </div>
-      ) : null}
-      {s.readyDay >= 0 ? (
-        <div style={{ color: 'var(--ui-accent)', fontWeight: 700 }}>🏗 Строители работают — к утру будет {s.digging ? 'подвал' : next?.name.toLowerCase()}.</div>
-      ) : next ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            Следующий: <b>{next.name}</b>, комната {next.room.w}×{next.room.d}. Кредит {fmt(next.cost)} 🪙.
-            {s.debt > 0 && <div style={{ color: 'var(--ui-text-soft)' }}>Сначала выплатите текущий кредит.</div>}
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={build}>
-            Расширить
-          </ui.Button>
-        </div>
-      ) : (
-        <div style={{ fontSize: '13px', color: 'var(--ui-text-soft)' }}>Это самый большой дом. Обставляйте!</div>
-      )}
-      {cellar && s.readyDay < 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <div style={{ fontSize: '13px' }}>
-            <b>Подвал</b>, комната {cellar.w}×{cellar.d}. Кредит {fmt(cellar.cost)} 🪙.
-          </div>
-          <ui.Button disabled={s.debt > 0} onClick={dig}>
-            Выкопать
-          </ui.Button>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Wall lamps of a room without windows: two on the back wall, one or two on each side (area cells). */
 const lampsOf = (p: RoomPlan): Cell[] => {

@@ -4,6 +4,11 @@
  * frame's worth, 16–57 ms measured, and far more when frames queue up). So the pixels are copied into a buffer
  * on the GPU with a fence after them (`request`), and taken out at the start of a later frame, before anything of
  * it is drawn, and only once the fence says the copy is done (`collect`). No three.js: tested against a fake context.
+ *
+ * A finished copy is not enough when the GPU is behind: the frames drawn since the copy still sit in its queue, and
+ * taking the pixels waits behind all of them (63–125 ms measured with the GPU at 20–35 ms a frame). So each frame
+ * that awaits a copy ends with a fence of its own (`mark`), and the pixels are taken only when the last of those has
+ * passed: nothing is queued, nothing to wait for. A caller that can't go without for ever takes them anyway (`force`).
  */
 
 /** The parts of WebGL2 this uses. */
@@ -33,6 +38,8 @@ export class PixelReadback {
   private gl: ReadbackGl | null = null
   private buffer: WebGLBuffer | null = null
   private sync: WebGLSync | null = null
+  /** A fence after everything the last frame drew (only while a copy is awaited). */
+  private tail: WebGLSync | null = null
 
   constructor(
     private readonly w: number,
@@ -64,14 +71,29 @@ export class PixelReadback {
     return this.sync !== null
   }
 
-  /** The pixels of the last request, once the GPU has them ready (else null). Call before the frame draws anything. */
-  collect(): Uint8Array | null {
+  /** The end of a frame: while a copy is awaited, a fence after all the frame drew, to tell when the GPU's queue is empty. */
+  mark(): void {
+    const gl = this.gl
+    if (!gl || !this.sync) return
+    if (this.tail) gl.deleteSync(this.tail)
+    this.tail = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+  }
+
+  /**
+   * The pixels of the last request, once the GPU has them ready and has nothing else queued (else null). Call before
+   * the frame draws anything. `force` takes a finished copy even behind a queue: that waits for the queue.
+   */
+  collect(force = false): Uint8Array | null {
     const gl = this.gl
     if (!gl || !this.sync) return null
     const state = gl.clientWaitSync(this.sync, 0, 0)
     if (state === gl.TIMEOUT_EXPIRED) return null
+    if (state !== gl.WAIT_FAILED && this.tail && !force && gl.clientWaitSync(this.tail, 0, 0) === gl.TIMEOUT_EXPIRED) return null
     gl.deleteSync(this.sync)
     this.sync = null
+    if (this.tail) gl.deleteSync(this.tail)
+    this.tail = null
     if (state === gl.WAIT_FAILED) {
       // the context was lost: its buffer went with it
       this.buffer = null
@@ -85,6 +107,8 @@ export class PixelReadback {
 
   dispose(): void {
     if (this.gl && this.sync) this.gl.deleteSync(this.sync)
+    if (this.gl && this.tail) this.gl.deleteSync(this.tail)
+    this.tail = null
     if (this.gl && this.buffer) this.gl.deleteBuffer(this.buffer)
     this.sync = null
     this.buffer = null

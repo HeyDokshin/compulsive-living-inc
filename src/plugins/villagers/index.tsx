@@ -8,12 +8,16 @@
  *
  * Other plugins (the neighbours' stories) join in through `villagers:bond` and the `villagers:*` hooks.
  */
+import { knockAnswer } from './knock'
 import { definePlugin, regrow, signal, t, z, type Entity, type Signal } from '@sdk'
 import { firstNeighbours, nextArrival } from './arrivals'
+import { noTourists } from './tourism'
+import { setupOffice } from './office'
+import { setupTourists } from './tourists'
 import { setupBodies } from './bodies'
 import { registerCommands } from './commands'
 import { Config } from './config'
-import { setupHomes } from './homes'
+import { houseOf, setupHomes } from './homes'
 import { letterText } from './language'
 import { letterGifts } from './letterGifts'
 import { setupLetters } from './letters'
@@ -23,7 +27,7 @@ import { giftOf, rollsFor } from './rolls'
 import { setupRoutine } from './routine'
 import { befriend, endings, hearts } from './talk'
 import { Talk } from './talkUi'
-import type { Resident, VillagerDef, VillagerState } from './types'
+import type { Memory, Resident, VillagerDef, VillagerState } from './types'
 
 export type * from './types'
 export type { VillagersConfig } from './config'
@@ -35,7 +39,22 @@ export default definePlugin({
   description: 'Жители: характеры, распорядок, диалоги, дружба, подарки, просьбы, переезды',
   dependsOn: ['items', 'characters'],
   // homes go up after the big buildings; photos are decor pieces
-  optionalDependsOn: ['decor', 'museum', 'shop', 'house', 'economy', 'garden', 'terrain', 'weather', 'daily', 'emotes', 'cutscene', 'mail', 'minimap'],
+  optionalDependsOn: [
+    'decor',
+    'museum',
+    'shop',
+    'house',
+    'economy',
+    'garden',
+    'terrain',
+    'weather',
+    'daily',
+    'emotes',
+    'cutscene',
+    'mail',
+    'minimap',
+    'rating',
+  ],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -43,14 +62,27 @@ export default definePlugin({
     api.components.define('villager', z.object({ id: z.string() }))
     api.components.define('villagerHome', z.object({ id: z.string() }))
 
-    const fresh = (): VillagerState => ({ residents: {}, nextArrival: -1, news: [], past: {} })
+    const fresh = (): VillagerState => ({ residents: {}, nextArrival: -1, news: [], past: {}, tourists: noTourists() })
     const state: Signal<VillagerState> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
     api.save.register<VillagerState>({
-      version: 2,
+      version: 5,
       save: () => state.value,
-      // v1 had no days of their own and no memory of those who left: both start empty
-      migrations: { 1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }) },
+      // v1 had no days of their own and no memory of those who left: both start empty; v2 knew no tourists;
+      // v3 knew no tents: whoever lived on the island then has a house; v4 did not remember the houses of those
+      // who left: they come back to a tent
+      migrations: {
+        1: (d) => ({ ...fresh(), ...(d as Partial<VillagerState>) }),
+        2: (d) => ({ ...(d as VillagerState), tourists: noTourists() }),
+        3: (d) => {
+          const old = d as VillagerState
+          return { ...old, residents: Object.fromEntries(Object.entries(old.residents ?? {}).map(([id, r]) => [id, { ...r, tent: false }])) }
+        },
+        4: (d) => {
+          const old = d as VillagerState
+          return { ...old, past: Object.fromEntries(Object.entries(old.past ?? {}).map(([id, m]) => [id, { ...m, house: false }])) }
+        },
+      },
       load: (d) => {
         // friendships from before letters: already known, no letter about them
         for (const r of Object.values(d.residents ?? {})) r.level ??= hearts(r.points)
@@ -135,7 +167,10 @@ export default definePlugin({
       },
     })
     const moveIn = (v: VillagerDef, quiet = false) => {
-      const home = placeHome(v)
+      // whoever comes pitches a tent first; one whose house was built before comes back to a house
+      const { house, ...known }: Partial<Memory> = state.value.past[v.id] ?? {}
+      const tent = !house
+      const home = placeHome(v, tent)
       if (!home) return false
       spawnBody(v, home)
       const day = api.time.dayIndex
@@ -151,7 +186,8 @@ export default definePlugin({
         since: day,
         leaving: -1,
         // back again: the friendship goes on from where it was
-        ...state.value.past[v.id],
+        ...known,
+        tent,
       }
       delete state.value.past[v.id]
       wakeUp(v.id)
@@ -187,7 +223,9 @@ export default definePlugin({
       if (home) api.render.views.setLit(home, null)
       if (home) api.entities.despawn(home)
       visits.clear(id)
-      if (gone) state.value.past[id] = { points: gone.points, met: gone.met, photo: gone.photo, level: gone.level, answers: gone.answers }
+      if (gone) state.value.past[id] = { points: gone.points, met: gone.met, photo: gone.photo, level: gone.level, answers: gone.answers, house: !gone.tent }
+      // the place stays free for a while: time to ask a tourist to stay
+      if (state.value.nextArrival >= 0) state.value.nextArrival = Math.max(state.value.nextArrival, api.time.dayIndex + cfg.vacancyDays)
       delete state.value.residents[id]
       if (v) state.value.news = [...state.value.news, `${v.name} переехал${v.she ? 'а' : ''} на другой остров. Будем скучать!`]
       touch()
@@ -204,7 +242,7 @@ export default definePlugin({
       // a new island (or a save from before villagers): the first neighbours
       if (!Object.keys(state.value.residents).length && !api.save.hasData) {
         const first = api.hooks.run('villagers:first', [], NO_CTX)
-        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, cfg.firstOverLimit)) moveIn(v, true)
+        for (const v of firstNeighbours(defs.all(), api.world.seed, first, cfg.startResidents, true)) moveIn(v, true)
       }
       // Older saves may contain residents but no scheduled arrival. Preserve a valid date.
       if (state.value.nextArrival < 0) {
@@ -224,7 +262,7 @@ export default definePlugin({
         const v = defs.get(id)
         if (!v) continue
         wakeUp(id)
-        const home = homeOf(id) ?? placeHome(v)
+        const home = homeOf(id) ?? placeHome(v, !!state.value.residents[id]!.tent)
         const npc = npcOf(id)
         if (home && !npc) spawnBody(v, home)
         // a body from a save made before they had a skinned model (or after it is gone)
@@ -250,7 +288,7 @@ export default definePlugin({
       if (!api.time.claim(`villagers:morning:${dayIndex}`)) return touch()
       morningPost()
       const living = Object.entries(st.residents)
-      if (st.nextArrival >= 0 && dayIndex >= st.nextArrival) {
+      if (state.value.nextArrival >= 0 && dayIndex >= state.value.nextArrival) {
         const first = firstOnes()
         const firstIds = api.hooks.run('villagers:first', [], NO_CTX)
         const others = newcomers().filter((v) => !firstIds.includes(v.id))
@@ -259,7 +297,8 @@ export default definePlugin({
           firstHere,
           othersHere: living.length - firstHere,
           firstWaiting: first.length,
-          othersWaiting: others.length,
+          // (with tourists about, the others move in when asked to)
+          othersWaiting: tourists.active() ? 0 : others.length,
           room: living.length < cfg.maxResidents,
           firstOverLimit: cfg.firstOverLimit && living.length < cfg.mostResidents,
         })
@@ -268,8 +307,10 @@ export default definePlugin({
         const from = skinned.length ? skinned : all
         const v = from[Math.floor(api.random() * from.length)]
         if (v) moveIn(v)
-        st.nextArrival = dayIndex + cfg.arrivalEvery
+        // (moving in and out replace the state: write to the one that is there now)
+        state.value.nextArrival = dayIndex + cfg.arrivalEvery
       }
+      tourists.morning(dayIndex)
       // someone who never really made friends may think about moving (one at a time)
       if (!living.some(([, r]) => r.leaving >= 0) && living.length > cfg.startResidents && api.random() < cfg.leaveChance) {
         const lonely = living.filter(
@@ -353,13 +394,20 @@ export default definePlugin({
         const v = defs.get(id)
         const npc = npcOf(id)
         const b = npc ? brains.get(npc) : undefined
-        if (b?.home) {
+        const answer = knockAnswer({
+          tent: !!resident(id)?.tent,
+          home: !!b?.home,
+          asleep: !!b?.asleep,
+          // something on their mind: they come out even at night
+          mayWake: !!npc?.transform && api.hooks.run('villagers:mayWake', false, { id }),
+        })
+        if (answer === 'tent') return void api.ui.toast(t('В палатке тесно: в гости зовут, когда построен дом.'))
+        if (answer === 'enter') {
           api.audio.play('ui:open')
           visits.enter(ctx.actor, id)
           return
         }
-        // something on their mind: they come out even at night
-        if (npc?.transform && b?.asleep && api.hooks.run('villagers:mayWake', false, { id })) {
+        if (answer === 'wake' && npc?.transform && b) {
           const d = door(ctx.target!)
           Object.assign(npc.transform, { x: d.x + 0.5, y: api.world.surfaceY(d.x, d.z), z: d.z + 0.5 })
           Object.assign(b, { asleep: false, up: cfg.upSeconds, activity: 'up', path: [] })
@@ -368,7 +416,7 @@ export default definePlugin({
           return
         }
         api.ui.toast(
-          b?.asleep
+          answer === 'asleep'
             ? t('Тишина… {name} спит. Zzz', { name: t(v?.name ?? 'Кто-то') })
             : t('{name} сейчас гуляет где-то на острове.', { name: t(v?.name ?? 'Хозяин') }),
         )
@@ -433,7 +481,7 @@ export default definePlugin({
       hold: (id, on) => void (on ? held.add(id) : held.delete(id)),
       invite: (id) => {
         const v = defs.get(id)
-        return !!v && !resident(id) && moveIn(v)
+        return !!v && !resident(id) && Object.keys(state.value.residents).length < (cfg.firstOverLimit ? cfg.mostResidents : cfg.maxResidents) && moveIn(v)
       },
     })
     api.events.on('session:started', () => held.clear())
@@ -474,6 +522,39 @@ export default definePlugin({
       morningPost,
     })
     setupLineup(api, { defs, dressOf, wornBy, player })
+    setupOffice(api, {
+      cfg,
+      resident,
+      touch,
+      homes,
+      homeOf,
+      npcOf,
+      door,
+      houseFor: (id) => houseOf(cfg.houses, id, defs.get(id)?.building),
+      outside: (npc) => {
+        const b = brains.get(npc)
+        if (b) Object.assign(b, { home: false, asleep: false, path: [] })
+      },
+    })
+    const tourists = setupTourists(api, {
+      cfg,
+      defs,
+      state,
+      touch,
+      dressOf,
+      waiting: () => {
+        const first = api.hooks.run('villagers:first', [], NO_CTX)
+        return newcomers()
+          .filter((v) => !first.includes(v.id))
+          .map((v) => v.id)
+      },
+      living: () => Object.keys(state.value.residents).length,
+      moveIn,
+      voice: (id) => {
+        const p = personalities.get(defs.get(id)?.personality ?? '')
+        return { voice: p?.voice ?? 320, speed: p?.speed ?? 0.028 }
+      },
+    })
   },
 })
 
