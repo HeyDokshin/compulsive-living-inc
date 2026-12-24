@@ -4,9 +4,11 @@
  * `collection:catalog` service: which species live in a place right now, a weighted pick, and
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
-import { definePlugin, signal, ui, useState, z, locale, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, ui, useState, z, locale, registerStrings, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
 import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
+import english from './species.en.json'
+import windows from './collection.en.json'
 import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
@@ -98,6 +100,10 @@ const Config = z.object({
 
 const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils', mineral: 'collection:minerals' }
 const KIND_VERB: Record<Kind, string> = { fish: 'Поймана рыба', bug: 'Поймано насекомое', fossil: 'Окаменелость', mineral: 'Найден минерал' }
+// the names and descriptions of the species, under their Russian text
+registerStrings('en', english)
+registerStrings('en', windows)
+
 const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости', mineral: 'Минералы' }
 const PLACE_NAMES: Record<string, string> = {
   river: 'река',
@@ -218,7 +224,7 @@ export default definePlugin({
         const text =
           playerFish && locale.value === 'en'
             ? `Caught a fish! ${t(s.name)}`
-            : `${KIND_VERB[s.kind]}: ${s.name}!${isNew ? ' Новая запись в энциклопедии.' : ''}${left ? ' (карманы полны — лежит рядом)' : ''}`
+            : `${t(KIND_VERB[s.kind])}: ${t(s.name)}!${isNew ? t(' Новая запись в энциклопедии.') : ''}${left ? t(' (карманы полны — лежит рядом)') : ''}`
         void api.ui.itemIcon(id).then((icon) => api.ui.toast(text, { icon, ms: 3200 }))
         jingle(isNew)
         const p = at ?? actor.transform!
@@ -246,8 +252,8 @@ export default definePlugin({
     style.textContent = '.cl-silhouette img { filter: brightness(0) opacity(.28); }'
     document.head.append(style)
     api.onDispose(() => style.remove())
-    api.ui.window({ id: 'collection:book', title: 'Энциклопедия', component: () => <Book api={api} catalog={catalog} /> })
-    const key = api.input.action('book', ['KeyB'], 'Энциклопедия')
+    api.ui.window({ id: 'collection:book', title: t('Энциклопедия'), component: () => <Book api={api} catalog={catalog} /> })
+    const key = api.input.action('book', ['KeyB'], t('Энциклопедия'))
     api.input.on(key, () => api.ui.toggle('collection:book'))
 
     // Morning note: how many not-yet-found species can turn up today (any hour, any weather).
@@ -263,36 +269,36 @@ export default definePlugin({
           ).length
         const fish = today('fish')
         const bugs = today('bug')
-        if (!fish && !bugs) return { icon: '📖', text: 'Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).' }
-        const parts = [fish && `рыб — ${fish}`, bugs && `насекомых — ${bugs}`].filter(Boolean)
-        return { icon: '🎣', text: `Сегодня можно встретить новых: ${parts.join(', ')}.` }
+        if (!fish && !bugs) return { icon: '📖', text: t('Всех, кто водится сегодня, вы уже нашли. Загляните в энциклопедию (B).') }
+        const parts = [fish && t('рыб — {fish}', { fish }), bugs && t('насекомых — {bugs}', { bugs })].filter(Boolean)
+        return { icon: '🎣', text: t('Сегодня можно встретить новых: {v}.', { v: parts.join(', ') }) }
       },
     })
 
     api.commands.register({
       name: 'catch',
-      description: 'Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)',
+      description: t('Получить экземпляр: catch collection:carp · catch fish (случайная рыба сейчас) · catch all (всё в энциклопедию)'),
       usage: '<id | fish | bug | fossil | mineral | all>',
       run: ([what]) => {
         const actor = api.entities.player()
         if (!actor) throw new Error('no player')
         if (what === 'all') {
           for (const s of all()) record(s.id)
-          return `записано: ${all().length}`
+          return t('записано: {length}', { length: all().length })
         }
         const id = KINDS.includes(what as Kind) ? catalog.pick(what as Kind, undefined)?.id : what
-        if (!id || !species.has(id)) throw new Error(`нет такого вида: ${what}`)
+        if (!id || !species.has(id)) throw new Error(t('нет такого вида: {what}', { what: what ?? '' }))
         catalog.celebrate(actor, id)
         return id
       },
     })
     api.commands.register({
       name: 'now',
-      description: 'Кто сейчас водится: now fish river · now bug flowers',
+      description: t('Кто сейчас водится: now fish river · now bug flowers'),
       usage: '<fish|bug> [place]',
       run: ([kind, place]) => {
         const list = available((kind as Kind) ?? 'fish', place)
-        return list.map((s) => `${s.id.padEnd(30)} ${s.name} [${s.place.join(', ')}] r${s.rarity}`).join('\n') || 'никого'
+        return list.map((s) => `${s.id.padEnd(30)} ${s.name} [${s.place.join(', ')}] r${s.rarity}`).join('\n') || t('никого')
       },
     })
   },
@@ -313,7 +319,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {KINDS.map((k) => (
           <ui.Button key={k} tab secondary={k !== kind} onClick={() => (setKind(k), setSelected(null))}>
-            {KIND_TITLE[k]} {catalog.all(k).filter((s) => catalog.has(s.id)).length}/{catalog.all(k).length}
+            {t(KIND_TITLE[k])} {catalog.all(k).filter((s) => catalog.has(s.id)).length}/{catalog.all(k).length}
           </ui.Button>
         ))}
       </div>
@@ -324,7 +330,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
             <div key={s.id} class={known ? undefined : 'cl-silhouette'}>
               <ui.ItemSlot
                 icon={api.ui.itemIcon(s.id)}
-                title={known ? s.name : '???'}
+                title={known ? t(s.name) : '???'}
                 selected={selected === s.id}
                 onClick={() => setSelected(selected === s.id ? null : s.id)}
               />
@@ -336,29 +342,27 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
         {sel && catalog.has(sel.id) ? (
           <div>
             <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--ui-text)' }}>
-              {sel.name}
+              {t(sel.name)}
               {alive(sel.kind) && isAvailable(sel, c) ? (
-                <span style={{ color: 'var(--ui-accent)', fontSize: '12px', marginLeft: '8px' }}>● сейчас можно поймать</span>
+                <span style={{ color: 'var(--ui-accent)', fontSize: '12px', marginLeft: '8px' }}>{t('● сейчас можно поймать')}</span>
               ) : null}
             </div>
-            <div>{sel.description}</div>
+            <div>{sel.description && t(sel.description)}</div>
             <div style={{ marginTop: '4px' }}>
               {alive(sel.kind) && (
                 <>
-                  {sel.place.map((p) => PLACE_NAMES[p] ?? p).join(', ')} · {describeMonths(sel.months)} · {describeHours(sel.hours)}
-                  {sel.weather === 'rain' ? ' · в дождь' : ''} ·{' '}
+                  {sel.place.map((p) => t(PLACE_NAMES[p] ?? p)).join(', ')} · {describeMonths(sel.months)} · {describeHours(sel.hours)}
+                  {sel.weather === 'rain' ? t(' · в дождь') : ''} ·{' '}
                 </>
               )}
-              цена {sel.price} 🪙
-              {api.services.find('museum:donations')?.has(sel.id) ? ' · 🏛 в музее' : ''}
+              {t('цена')} {sel.price} 🪙
+              {api.services.find('museum:donations')?.has(sel.id) ? t(' · 🏛 в музее') : ''}
             </div>
           </div>
         ) : sel ? (
-          <div>Ещё не найдено. Ищите в разное время дня и года.</div>
+          <div>{t('Ещё не найдено. Ищите в разное время дня и года.')}</div>
         ) : (
-          <div>
-            Найдено {got} из {list.length}. Нажмите на запись, чтобы прочитать о ней.
-          </div>
+          <div>{t('Найдено {got} из {total}. Нажмите на запись, чтобы прочитать о ней.', { got, total: list.length })}</div>
         )}
       </div>
     </div>

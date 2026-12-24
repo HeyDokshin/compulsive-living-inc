@@ -4,7 +4,7 @@
  * fossils fill their pedestals as you donate at the reception desk. Unknown fossils dug from dig
  * spots are identified there first. The hall itself is data (content/museum/museum.layouts.json5).
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, z, type Entity, type ReadonlySignal, t as tr } from '@sdk'
 import {
   ArchiveEntrySchema,
   claimArchiveReward,
@@ -138,11 +138,11 @@ export default definePlugin({
     // each hall's size comes from its layout (once the layout is read)
     const hallSizes = new Map<string, { w: number; d: number }>()
     const hallMeta = new Map<string, { name: string; icon: string }>([
-      [HALL_ID, { name: 'Музей острова', icon: '🏛️' }],
+      [HALL_ID, { name: tr('Музей острова'), icon: '🏛️' }],
       ...EXTRA_HALLS.map((h) => [h.id, { name: h.name, icon: h.icon }] as const),
     ])
     const defineHall = (id: string) => {
-      const m = hallMeta.get(id) ?? { name: 'Музей острова', icon: '🏛️' }
+      const m = hallMeta.get(id) ?? { name: tr('Музей острова'), icon: '🏛️' }
       const size = hallSizes.get(id)
       api.interiors.define(id, { name: m.name, icon: m.icon, echo: cfg.echo, ...(size ? { size } : {}) })
     }
@@ -372,7 +372,7 @@ export default definePlugin({
       for (const e of api.entities.query('museum', 'transform')) return e
       return undefined
     }
-    api.findRegistry('minimap:marks')?.register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: 'Музей', order: 13, of: 'museum' })
+    api.findRegistry('minimap:marks')?.register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: tr('Музей'), order: 13, of: 'museum' })
     const place = () => {
       // on the ground level only: buildings never go on raised land
       const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground }
@@ -384,7 +384,7 @@ export default definePlugin({
       api.placement.clear(plot, spec)
       const { x: x0, z: z0, y } = plot
       return api.entities.spawn({
-        name: 'Музей',
+        name: tr('Музей'),
         transform: { x: x0 + cfg.width / 2, y, z: z0 + cfg.depth / 2, rotY: 0 },
         model: { shape: 'voxel', ref: 'museum:building', size: [cfg.width, 5, cfg.depth], color: '#f7ecd6', anchor: 'bottom' },
         blocker: { w: cfg.width, d: cfg.depth, h: 6 },
@@ -460,14 +460,15 @@ export default definePlugin({
     api.findRegistry('daily:sections')?.register({
       id: 'museum:today',
       order: 40,
-      line: () => (museumEntity() ? { icon: '🏛', text: `В музее ${donated.size} из ${catalog().all().length} экспонатов.` } : null),
+      line: () =>
+        museumEntity() ? { icon: '🏛', text: tr('В музее {size} из {length} экспонатов.', { size: donated.size, length: catalog().all().length }) } : null,
     })
 
     api.registry('interactions').register({
       id: 'museum:enter',
       entity: 'museum',
       priority: 50,
-      label: 'Зайти в музей',
+      label: tr('Зайти в музей'),
       anim: 'none',
       sound: 'ui:open',
       run: (ctx) => {
@@ -490,7 +491,7 @@ export default definePlugin({
     }
     api.ui.window({
       id: 'museum:desk',
-      title: 'Музей острова',
+      title: tr('Музей острова'),
       backdrop: 'clear',
       align: 'bottom', // like a conversation: the curator stays in view
       component: () => (
@@ -532,7 +533,7 @@ export default definePlugin({
 
     api.commands.register({
       name: 'museum',
-      description: 'Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all',
+      description: tr('Музей: museum (что подарено) · museum place · museum in [expeditions|memory] / out · museum all'),
       usage: '[place | in [expeditions|memory] | out | all]',
       run: ([what, sub]) => {
         const pl = api.entities.player()
@@ -540,11 +541,11 @@ export default definePlugin({
           const target = sub === 'expeditions' ? 'museum:hall_expeditions' : sub === 'memory' ? 'museum:hall_memory' : HALL_ID
           const at = hall.entrance(target)
           if (at) api.interiors.enter(target, pl, at)
-          return `внутри (${target})`
+          return tr('внутри ({target})', { target })
         }
         if (what === 'out' && pl) {
           api.interiors.exit(pl)
-          return 'снаружи'
+          return tr('снаружи')
         }
         if (what === 'all') {
           for (const s of catalog().all()) donated.set(s.id, api.time.dayIndex)
@@ -553,25 +554,25 @@ export default definePlugin({
           archiveVersion.value++
           version.value++
           hall.refresh()
-          return `подарено: ${donated.size}`
+          return tr('подарено: {size}', { size: donated.size })
         }
         if (what === 'place') {
           const old = museumEntity()
           if (old) api.entities.despawn(old)
           const e = place()
-          if (!e) return 'нет места'
-          return `музей на ${Math.floor(e.transform!.x)}, ${Math.floor(e.transform!.z)}`
+          if (!e) return tr('нет места')
+          return tr('музей на {x}, {z}', { x: Math.floor(e.transform!.x), z: Math.floor(e.transform!.z) })
         }
         const counts = HALLS.map(
           (h) =>
-            `${h.title}: ${
+            `${tr(h.title)}: ${
               catalog()
                 .all(h.kind)
                 .filter((s) => donated.has(s.id)).length
             }/${catalog().all(h.kind).length}`,
         )
         const m = museumEntity()
-        return `${counts.join(' · ')}\nздание: ${m ? `${Math.floor(m.transform!.x)}, ${Math.floor(m.transform!.z)}` : 'нет'}`
+        return counts.join(' · ') + '\n' + tr('здание: {at}', { at: m ? `${Math.floor(m.transform!.x)}, ${Math.floor(m.transform!.z)}` : tr('нет') })
       },
     })
   },

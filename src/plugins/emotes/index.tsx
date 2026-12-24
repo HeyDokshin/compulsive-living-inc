@@ -2,8 +2,12 @@
  * Emotes and short speech over heads. The player picks one (T); anyone can show one through the
  * `emotes:show` service. Emotes are data: content/emotes/emotes.emotes.json5.
  */
-import { definePlugin, ui, z, type Entity, type RegistryEntry } from '@sdk'
+import { definePlugin, ui, z, type Entity, type RegistryEntry, registerStrings, t } from '@sdk'
 import { glyphBubble, textBubble } from './bubble'
+import english from './emotes.en.json'
+
+// English under the Russian text: the names of the gestures
+registerStrings('en', english)
 
 export interface EmoteDef extends RegistryEntry {
   glyph: string
@@ -203,7 +207,7 @@ export default definePlugin({
                   if (p) service.show(p, d.id)
                 }}
               >
-                {d.glyph} {d.name}
+                {d.glyph} {t(d.name)}
               </ui.Button>
             ))}
         </div>

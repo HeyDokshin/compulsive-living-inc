@@ -1,5 +1,5 @@
 /** The island office's window: residents and tourists, buildings, and the office's own next level. */
-import { t, ui, useState, type PluginApi } from '@sdk'
+import { formatNumber, type PluginApi, t, ui, useState } from '@sdk'
 import type { Desk } from './index'
 import { left } from './logic'
 
@@ -8,7 +8,7 @@ type Tab = 'people' | 'buildings' | 'catalog' | 'growth'
 const column = { display: 'flex', flexDirection: 'column', gap: '8px' } as const
 const row = { display: 'flex', alignItems: 'center', gap: '8px' } as const
 const soft = { fontSize: '12px', color: 'var(--ui-text-soft)' } as const
-const fmt = (n: number) => n.toLocaleString('ru-RU')
+const fmt = formatNumber
 
 export function OfficeWindow({ api, desk }: { api: PluginApi; desk: Desk }) {
   const [tab, setTab] = useState<Tab>('people')

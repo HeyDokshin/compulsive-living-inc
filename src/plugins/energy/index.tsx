@@ -88,7 +88,7 @@ export default definePlugin({
     api.events.on('session:started', () => void version.value++)
 
     // --- from the hands -------------------------------------------------------------------------
-    const nameOf = (id: string) => items.get(id)?.name ?? id
+    const nameOf = (id: string) => t(items.get(id)?.name ?? id)
     const eating = {
       anim: 'pickup',
       sound: 'core:eat',

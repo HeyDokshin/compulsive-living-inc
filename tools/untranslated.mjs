@@ -2,18 +2,20 @@
 /**
  * Russian text left in the code with no English beside it (HEY-124):
  *
- *   node tools/untranslated.mjs            how many, file by file
- *   node tools/untranslated.mjs <file>…    the texts themselves, with their lines
+ *   node tools/untranslated.mjs            how many, file by file and pack by pack
+ *   node tools/untranslated.mjs <file>…    the texts themselves, with their lines (of a pack of content: the texts)
  *   node tools/untranslated.mjs --write    record the present counts (tests/architecture/untranslated.json)
  *
  * A text counts when it has Russian letters, is not in a comment or in a `registerStrings('ru', …)` dictionary, and
- * is not itself a key of an English entry (`'Почтовый ящик': 'Mailbox'`). Also counted: numbers and dates
- * formatted for 'ru-RU' whatever the language. tests/architecture/i18n-coverage.test.ts holds every file to its
+ * is not itself a key of an English entry (`'Почтовый ящик': 'Mailbox'`, in a dictionary or in a `*.en.json`). Also counted: numbers and dates
+ * formatted for 'ru-RU' whatever the language, and the Russian texts of content/ with no English either in a
+ * dictionary or in a file of English under the Russian text (`src/plugins/<plugin>/<what>.en.json`). tests/architecture/i18n-coverage.test.ts holds every file to its
  * recorded count: fewer is fine, more is not.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import JSON5 from 'json5'
 
 const RUSSIAN = /[\u0400-\u04FF]/
 
@@ -184,10 +186,11 @@ export function fixedLocales(src) {
 /**
  * The counts of every file that has any, and the English entries under a Russian text.
  * @param {ReadonlyArray<{ path: string; text: string }>} sources
+ * @param {ReadonlyArray<{ path: string; text: string }>} [files] files of English under the Russian text (`*.en.json`)
  * @returns {{ texts: Record<string, number>; locales: Record<string, number>; pairs: Array<[string, string]> }}
  */
-export function report(sources) {
-  const entries = englishEntries(sources)
+export function report(sources, files = []) {
+  const entries = [...englishEntries(sources), ...files.flatMap(({ text }) => /** @type {Array<[string, string]>} */ (Object.entries(JSON.parse(text))))]
   const english = new Set(entries.map(([key]) => key))
   /** @type {Record<string, number>} */
   const found = {}
@@ -202,29 +205,79 @@ export function report(sources) {
   return { texts: found, locales, pairs: entries.filter(([key]) => RUSSIAN.test(key)) }
 }
 
+/**
+ * The Russian texts that files of English are keyed by (`<plugin>/<what>.en.json`: `{ "Лопата": "Shovel" }`).
+ * @param {ReadonlyArray<{ path: string; text: string }>} files
+ * @returns {Set<string>}
+ */
+export function fileKeys(files) {
+  return new Set(files.flatMap(({ text }) => Object.keys(JSON.parse(text))))
+}
+
+/**
+ * The Russian texts of a pack of content: its string values, however deep (comments, ids and keys are not text).
+ * @param {string} pack the JSON5 of the pack
+ * @returns {string[]}
+ */
+export function contentTexts(pack) {
+  /** @type {string[]} */
+  const out = []
+  const walk = (/** @type {unknown} */ value) => {
+    if (typeof value === 'string') RUSSIAN.test(value) && out.push(value)
+    else if (Array.isArray(value)) value.forEach(walk)
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk)
+  }
+  walk(JSON5.parse(pack))
+  return out
+}
+
+/**
+ * How many texts of each pack have no English, for the packs that have any.
+ * @param {ReadonlyArray<{ path: string; text: string }>} packs
+ * @param {ReadonlySet<string>} english
+ * @returns {Record<string, number>}
+ */
+export function contentReport(packs, english) {
+  /** @type {Record<string, number>} */
+  const found = {}
+  for (const { path, text } of [...packs].sort((a, b) => (a.path < b.path ? -1 : 1))) {
+    const count = contentTexts(text).filter((t) => !english.has(t)).length
+    if (count) found[path] = count
+  }
+  return found
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  /** @returns {string[]} */
-  const walk = (/** @type {string} */ dir) =>
-    readdirSync(dir).flatMap((name) => {
-      const path = join(dir, name)
-      return statSync(path).isDirectory() ? walk(path) : /\.tsx?$/.test(name) && !name.endsWith('.d.ts') ? [path] : []
-    })
-  const sources = walk(join(root, 'src')).map((path) => ({ path: relative(root, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }))
-  const { texts: found, locales } = report(sources)
+  /** @returns {Array<{ path: string; text: string }>} */
+  const read = (/** @type {string} */ dir, /** @type {(name: string) => boolean} */ wanted) =>
+    readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+      .map((name) => join(root, dir, name))
+      .filter((path) => wanted(path) && statSync(path).isFile())
+      .sort()
+      .map((path) => ({ path: relative(root, path).replaceAll('\\', '/'), text: readFileSync(path, 'utf8') }))
+  const sources = read('src', (name) => /\.tsx?$/.test(name) && !name.endsWith('.d.ts'))
+  const packs = read('content', (name) => /\.json5?$/.test(name))
+  const files = read('src', (name) => name.endsWith('.en.json'))
+  const { texts: found, locales } = report(sources, files)
+  const everyEnglish = new Set([...englishKeys(sources), ...fileKeys(files)])
+  const content = contentReport(packs, everyEnglish)
   const args = process.argv.slice(2)
   if (args[0] === '--write') {
-    writeFileSync(join(root, 'tests/architecture/untranslated.json'), `${JSON.stringify({ texts: found, locales }, null, 2)}\n`)
+    writeFileSync(join(root, 'tests/architecture/untranslated.json'), `${JSON.stringify({ texts: found, locales, content }, null, 2)}\n`)
   } else if (args.length) {
-    const english = englishKeys(sources)
     for (const want of args) {
       const source = sources.find((s) => s.path === want.replaceAll('\\', '/'))
-      if (!source) console.error(`no such file under src: ${want}`)
-      else for (const { line, text } of untranslated(source.text, english)) console.log(`${source.path}:${line}  ${text}`)
+      const pack = packs.find((p) => p.path === want.replaceAll('\\', '/'))
+      if (pack) for (const text of contentTexts(pack.text)) everyEnglish.has(text) || console.log(`${pack.path}  ${text}`)
+      else if (!source) console.error(`no such file under src or content: ${want}`)
+      else for (const { line, text } of untranslated(source.text, everyEnglish)) console.log(`${source.path}:${line}  ${text}`)
     }
   } else {
     for (const [path, count] of Object.entries(found).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
     const sum = (/** @type {Record<string, number>} */ counts) => Object.values(counts).reduce((a, b) => a + b, 0)
+    for (const [path, count] of Object.entries(content).sort((a, b) => b[1] - a[1])) console.log(`${String(count).padStart(4)}  ${path}`)
     console.log(`\n${sum(found)} Russian texts without English in ${Object.keys(found).length} files; ${sum(locales)} numbers or dates formatted for 'ru-RU'`)
+    console.log(`${sum(content)} Russian texts without English in ${Object.keys(content).length} packs of content`)
   }
 }

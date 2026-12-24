@@ -204,7 +204,7 @@ export default definePlugin({
     registerItems()
 
     // --- words ---------------------------------------------------------------------------------------
-    const itemName = (id: string) => items.get(id)?.name ?? id
+    const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const wantName = (w: Want) => (w.item ? itemName(w.item) : t(TAG_KEYS[w.tag ?? ''] ?? w.tag ?? ''))
     const villagerName = (id: string) => {
       return api.findRegistry('villagers:villagers')?.get(id)?.name ?? id

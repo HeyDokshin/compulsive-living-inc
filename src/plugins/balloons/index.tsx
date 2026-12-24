@@ -10,7 +10,8 @@
  *   down. With it in hand the action (key or tap, from where one stands) shoots a pebble at the nearest
  *   balloon in range; the pebble flies after it and pops it.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings, t as tr } from '@sdk'
+import english from './balloons.en.json'
 import {
   BalloonRewardSchema,
   canFitInInventory,
@@ -25,6 +26,9 @@ import {
   type BalloonState,
   type ClaimResult,
 } from './state'
+
+// English under the Russian text: what the balloons say and their window
+registerStrings('en', english)
 
 export interface BalloonService {
   state(): BalloonState
@@ -117,7 +121,7 @@ export default definePlugin({
     const itemDefs = () => api.registry('items')
     const playerEntity = () => api.entities.player()
     const maxStackOf = (itemId: string) => itemDefs().get(itemId)?.stack ?? 10
-    const itemNameOf = (itemId: string) => itemDefs().get(itemId)?.name ?? itemId
+    const itemNameOf = (itemId: string) => tr(itemDefs().get(itemId)?.name ?? itemId)
 
     const despawnVisual = (recordId: string) => {
       for (const e of [...api.entities.query('balloon')]) {
@@ -133,7 +137,7 @@ export default definePlugin({
       const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
-        name: def?.title ?? 'Воздушный подарок',
+        name: tr(def?.title ?? 'Воздушный подарок'),
         transform: { x, y: baseY, z: zPos, rotY: 0 },
         model: { shape: 'voxel', ref: cfg.model, size: [1, cfg.height, 1], color: def?.color ?? '#e6645a', anchor: 'bottom' },
         balloon: { recordId: rec.id, dir, baseY, phase: state.seq * 1.1, speed: cfg.speed },
@@ -150,7 +154,7 @@ export default definePlugin({
       spawnVisual(rec, def)
       version.value++
       api.events.emit('balloons:spawned', { id: rec.id, rewardId: rec.rewardId })
-      api.ui.toast('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?', { icon: '🎈' })
+      api.ui.toast(tr('Над островом летит воздушный шарик с подарком — собьёте его из рогатки?'), { icon: '🎈' })
       return rec
     }
 
@@ -181,10 +185,10 @@ export default definePlugin({
           count: res.record.count,
         })
         void api.ui.itemIcon(res.record.itemId).then((icon) => {
-          api.ui.toast(`Подарок: ${itemNameOf(res.record.itemId)} ×${res.record.count}`, { icon })
+          api.ui.toast(tr('Подарок: {itemId} ×{count}', { itemId: itemNameOf(res.record.itemId), count: res.record.count }), { icon })
         })
       } else if (res.reason === 'inventory_full') {
-        api.ui.toast('Карманы полны — подарок остался в бюро находок')
+        api.ui.toast(tr('Карманы полны — подарок остался в бюро находок'))
       }
       return res
     }
@@ -260,7 +264,7 @@ export default definePlugin({
       id: 'balloons:pop',
       entity: 'balloon',
       priority: 65,
-      label: 'Лопнуть шарик',
+      label: tr('Лопнуть шарик'),
       anim: 'none',
       run: ({ actor, target }) => {
         const b = target?.balloon
@@ -354,7 +358,7 @@ export default definePlugin({
       priority: 70,
       inPlace: true,
       anim: 'swing',
-      label: 'Выстрелить по шарику',
+      label: tr('Выстрелить по шарику'),
       when: (ctx) => !!aim(ctx.actor),
       run: (ctx) => {
         const target = aim(ctx.actor)
@@ -366,7 +370,7 @@ export default definePlugin({
         aimed.add(id)
         shooters.set(id, ctx.actor)
         api.entities.spawn({
-          name: 'Камешек',
+          name: tr('Камешек'),
           transform: { x: t.x + Math.sin(t.rotY) * 0.3, y: t.y + 1.2, z: t.z + Math.cos(t.rotY) * 0.3, rotY: 0 },
           model: { shape: 'box', size: [0.14, 0.14, 0.14], color: '#b8b0a2', anchor: 'center' },
           pebble: { recordId: id },
@@ -380,13 +384,13 @@ export default definePlugin({
       tool: '#balloons:slingshots',
       priority: -10,
       idle: true,
-      label: 'Шариков рядом нет',
+      label: tr('Шариков рядом нет'),
       sound: 'core:swing',
       run: () => {
         const now = performance.now() / 1000
         if (now - lastNote < cfg.noteCooldown) return
         lastNote = now
-        api.ui.toast(balloons.size ? 'Шарик далеко: подойдите поближе.' : 'Шариков сейчас нет: они пролетают над островом раз в день.')
+        api.ui.toast(balloons.size ? tr('Шарик далеко: подойдите поближе.') : tr('Шариков сейчас нет: они пролетают над островом раз в день.'))
       },
     })
 
@@ -396,7 +400,10 @@ export default definePlugin({
       line: () => {
         const missed = recoverableBalloons(state)
         if (!missed.length) return null
-        return { icon: '🎈', text: `Пропущенных подарков с шариков: ${missed.length} — заберите их в телефоне («${APP_NAME}»).` }
+        return {
+          icon: '🎈',
+          text: tr('Пропущенных подарков с шариков: {length} — заберите их в телефоне («{APP_NAME}»).', { length: missed.length, APP_NAME: tr(APP_NAME) }),
+        }
       },
     })
 
@@ -413,7 +420,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'balloons:recovery',
-      title: 'Воздушные подарки',
+      title: tr('Воздушные подарки'),
       component: () => (
         <RecoveryWindow
           api={api}
@@ -431,20 +438,20 @@ export default definePlugin({
 
     api.commands.register({
       name: 'balloon',
-      description: 'Воздушные шарики: balloon [spawn | list | recover]',
+      description: tr('Воздушные шарики: balloon [spawn | list | recover]'),
       usage: '[spawn | list | recover]',
       run: ([sub]) => {
         if (sub === 'spawn') {
           const rec = spawnBalloon()
-          return rec ? `запущен шарик ${rec.id} (${rec.itemId} ×${rec.count})` : 'нет наград'
+          return rec ? tr('запущен шарик {id} ({itemId} ×{count})', { id: rec.id, itemId: rec.itemId, count: rec.count }) : tr('нет наград')
         }
         if (sub === 'recover') {
           api.ui.open('balloons:recovery')
-          return `пропущенных: ${recoverableBalloons(state).length}`
+          return tr('пропущенных: {length}', { length: recoverableBalloons(state).length })
         }
         const missed = recoverableBalloons(state)
         const all = Object.values(state.records)
-        return `всего: ${all.length} · к получению: ${missed.length}`
+        return tr('всего: {length} · к получению: {length2}', { length: all.length, length2: missed.length })
       },
     })
   },
@@ -469,7 +476,7 @@ function RecoveryWindow({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(420px, 86vw)' }}>
       {list.length === 0 ? (
-        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>Все подарки с воздушных шариков уже получены.</div>
+        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>{tr('Все подарки с воздушных шариков уже получены.')}</div>
       ) : (
         list.map((rec) => (
           <div
@@ -490,7 +497,7 @@ function RecoveryWindow({
                 {itemName(rec.itemId)} ×{rec.count}
               </div>
             </div>
-            <ui.Button onClick={() => onClaim(rec.id)}>Забрать</ui.Button>
+            <ui.Button onClick={() => onClaim(rec.id)}>{tr('Забрать')}</ui.Button>
           </div>
         ))
       )}

@@ -39,6 +39,40 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   return out
 }
 
+/** How each language writes numbers and dates, and which form of a word goes with a number. */
+const TAGS: Record<Locale, string> = { ru: 'ru-RU', en: 'en-GB' }
+const numbers = { ru: new Intl.NumberFormat(TAGS.ru), en: new Intl.NumberFormat(TAGS.en) } satisfies Record<Locale, Intl.NumberFormat>
+const forms = { ru: new Intl.PluralRules(TAGS.ru), en: new Intl.PluralRules(TAGS.en) } satisfies Record<Locale, Intl.PluralRules>
+
+/** The active language as `Intl` and `toLocale…String` want it: for dates and times. */
+export function localeTag(): string {
+  return TAGS[locale.value]
+}
+
+/** A number as the active language writes it: 12 500 or 12,500. */
+export function formatNumber(n: number): string {
+  return numbers[locale.value].format(n)
+}
+
+/**
+ * A line with a number in it, in the form of the word that goes with the number: the keys are
+ * `key.one`, `key.few`, `key.many`, `key.other` (Russian has three forms, English two), and `{n}` is the
+ * number as the language writes it. A form nobody wrote is `key.other`; a line nobody wrote in the active
+ * language is the Russian one.
+ */
+export function tn(key: string, n: number, vars?: Record<string, string | number>): string {
+  const lang = locale.value
+  const line =
+    dicts[lang].get(`${key}.${forms[lang].select(n)}`) ??
+    dicts[lang].get(`${key}.other`) ??
+    dicts.ru.get(`${key}.${forms.ru.select(n)}`) ??
+    dicts.ru.get(`${key}.other`) ??
+    key
+  let out = line.replaceAll('{n}', formatNumber(n))
+  if (vars) for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v))
+  return out
+}
+
 // Core engine UI strings (Russian + English)
 registerStrings('ru', {
   'menu.continue': 'Продолжить',

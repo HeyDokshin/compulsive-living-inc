@@ -610,9 +610,8 @@ export function setupHall(
         api.ui.toast(`${s.archive.title} — ${s.species.name}. ${s.archive.curatorNote}`, { ms: cfg.storyToastMs })
         return
       }
-      api.ui.toast(s.species ? `${s.species.name}. ${s.species.description ?? ''}` : 'Здесь пока пусто. Подарите музею находку у стойки.', {
-        ms: cfg.plainToastMs,
-      })
+      const about = s.species && `${t(s.species.name)}. ${t(s.species.description ?? '')}`
+      api.ui.toast(about ?? 'Здесь пока пусто. Подарите музею находку у стойки.', { ms: cfg.plainToastMs })
     },
   })
   interactions.register({

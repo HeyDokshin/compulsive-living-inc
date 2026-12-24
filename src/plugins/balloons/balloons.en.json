@@ -1,0 +1,21 @@
+{
+  "Подарки шариков": "Balloon Gifts",
+  "Воздушные шарики с подарками и восстановление пропущенных наград": "Balloons with gifts, and recovery of missed rewards",
+  "Воздушный подарок": "Balloon gift",
+  "Над островом летит воздушный шарик с подарком — собьёте его из рогатки?": "A balloon with a gift is flying over the island: will you shoot it down with the slingshot?",
+  "Подарок: {itemId} ×{count}": "Gift: {itemId} ×{count}",
+  "Карманы полны — подарок остался в бюро находок": "Pockets full: the gift stays at the lost-and-found",
+  "Лопнуть шарик": "Pop the balloon",
+  "Выстрелить по шарику": "Shoot at the balloon",
+  "Шариков рядом нет": "No balloons nearby",
+  "Шарик далеко: подойдите поближе.": "The balloon is far away: come closer.",
+  "Шариков сейчас нет: они пролетают над островом раз в день.": "There are no balloons right now: they fly over the island once a day.",
+  "Пропущенных подарков с шариков: {length} — заберите их в телефоне («{APP_NAME}»).": "Missed balloon gifts: {length}. Collect them on the phone (“{APP_NAME}”).",
+  "Воздушные подарки": "Balloon gifts",
+  "Воздушные шарики: balloon [spawn | list | recover]": "Balloons: balloon [spawn | list | recover]",
+  "запущен шарик {id} ({itemId} ×{count})": "launched balloon {id} ({itemId} ×{count})",
+  "нет наград": "no rewards",
+  "пропущенных: {length}": "missed: {length}",
+  "всего: {length} · к получению: {length2}": "total: {length} · to collect: {length2}",
+  "Все подарки с воздушных шариков уже получены.": "All the balloon gifts have been collected."
+}

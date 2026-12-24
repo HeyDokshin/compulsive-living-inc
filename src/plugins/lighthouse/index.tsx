@@ -191,7 +191,7 @@ export default definePlugin({
     // --- helpers ----------------------------------------------------------------------------------------
     const player = (): Entity | undefined => api.entities.player()
     const items = api.registry('items')
-    const itemName = (id: string) => items.get(id)?.name ?? id
+    const itemName = (id: string) => t(items.get(id)?.name ?? id)
     const scenes = () => api.services.find('scenes:play') ?? null
     const outdoors = () => api.interiors.current === null
     const evening = () => {

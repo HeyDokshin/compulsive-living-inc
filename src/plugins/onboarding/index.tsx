@@ -10,7 +10,7 @@
  * a new island and kept here until Тоша gives it back. Капа is one of the `visitors`; Ося
  * in her boat is an entity of this plugin, tagged `introActor` and cleared away when an island is loaded.
  */
-import { definePlugin, signal, z, type Entity, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, z, type Entity, type ReadonlySignal, registerStrings } from '@sdk'
 import { setupBoat } from './boat'
 import { setupCast } from './cast'
 import { Config } from './config'
@@ -22,6 +22,10 @@ import { setupPier } from './pier'
 import { setupPractice } from './practice'
 import { setupRide } from './ride'
 import { SavedSchema, type Saved, type Stage } from './state'
+import english from './onboarding.en.json'
+
+// English under the Russian text: the first day, the workbench lesson and who speaks in them
+registerStrings('en', english)
 
 export type { Stage } from './state'
 

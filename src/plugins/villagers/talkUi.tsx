@@ -2,7 +2,20 @@
  * A conversation with a villager: chat, their question of the day (three answers), gifts, requests,
  * the talk about moving away, and whatever other plugins add (`villagers:choices`: their story).
  */
-import { t, hash01, pickDaily, ui, useState, voiceBlip, type Entity, type PluginApi, type RegistryEntry, type RegistryView, type Signal } from '@sdk'
+import {
+  type Entity,
+  formatNumber,
+  hash01,
+  pickDaily,
+  type PluginApi,
+  type RegistryEntry,
+  type RegistryView,
+  type Signal,
+  t,
+  ui,
+  useState,
+  voiceBlip,
+} from '@sdk'
 import type { PersonalityDef, QuestionDef, RequestDef, Resident, VillagerDef, VillagersConfig, VillagerState } from './index'
 import { befriend, endings, fill, giftTaste, hearts, MAX_POINTS, pickLine, questionsFor, type Answer, type LineDef, type Situation } from './talk'
 
@@ -89,7 +102,7 @@ export function Talk(props: Props) {
   const rewardText = (q: RequestDef) =>
     [
       q.reward.item && `${t(items.get(q.reward.item)?.name ?? q.reward.item)}${(q.reward.count ?? 1) > 1 ? ` ×${q.reward.count}` : ''}`,
-      q.reward.bells && `${q.reward.bells.toLocaleString('ru-RU')} 🪙`,
+      q.reward.bells && `${formatNumber(q.reward.bells)} 🪙`,
     ]
       .filter(Boolean)
       .join(', ')
@@ -132,7 +145,7 @@ export function Talk(props: Props) {
       api.events.emit('villagers:helped', { id: v.id, item: id })
       api.deeds.did('help', { id: v.id, facts: { item: id } })
       const bells = reward()
-      setText(`${say('request_thanks', { item: name })} (+${bells.toLocaleString('ru-RU')} 🪙)`)
+      setText(`${say('request_thanks', { item: name })} (+${formatNumber(bells)} 🪙)`)
       setMode('talk')
       return
     }
