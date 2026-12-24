@@ -50,15 +50,18 @@ export class ShopCounterPage extends WindowPage {
   async browseGoods(): Promise<void> {
     await this.hearOut()
     await this.buyButton.click()
+    await this.hearOut()
   }
 
   async stopBrowsing(): Promise<void> {
     await this.hearOut()
     await this.backButton.click()
+    await this.hearOut()
   }
 
   async askAbout(name: string): Promise<void> {
     await this.good(name).click()
+    await this.hearOut()
   }
 
   async buy(name: string): Promise<void> {
@@ -70,6 +73,7 @@ export class ShopCounterPage extends WindowPage {
   async declinePurchase(): Promise<void> {
     await this.hearOut()
     await this.declinePurchaseButton.click()
+    await this.hearOut()
   }
 
   async goSell(): Promise<void> {
@@ -80,6 +84,7 @@ export class ShopCounterPage extends WindowPage {
   async askMarketNews(): Promise<void> {
     await this.hearOut()
     await this.marketNewsButton.click()
+    await this.hearOut()
   }
 
   async seePrices(): Promise<void> {
@@ -97,6 +102,7 @@ export class ShopCounterPage extends WindowPage {
   async putOffGrowingShop(): Promise<void> {
     await this.hearOut()
     await this.laterButton.click()
+    await this.hearOut()
   }
 
   async sayBye(): Promise<void> {
