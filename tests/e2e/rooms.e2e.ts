@@ -23,9 +23,11 @@ import { frame, gameUrl, lived, run, seen, settled, skipLesson, test, type G } f
  * Ultra: quality.e2e.ts.
  * 0.54 (detailed trees, lawn grass, petaled flowers): High island measured ~286 calls / 1.60M–1.64M
  * triangles (Chromium/WebKit); raised triangle ceiling to 2.5M and call ceiling to 340.
+ * 0.88 (the horizon in the picture, more of the island drawn): High island 343–353 calls / 2.02M–2.09M
+ * triangles on CI (Chromium/WebKit); call ceiling 400.
  * Raise on purpose, with a reason.
  */
-const BUDGET = { island: { calls: 340, triangles: 2_500_000 }, room: { calls: 140, triangles: 150_000 } }
+const BUDGET = { island: { calls: 400, triangles: 2_500_000 }, room: { calls: 140, triangles: 150_000 } }
 
 const HOUSE = 'house:home'
 const MUSEUM = 'museum:hall'
