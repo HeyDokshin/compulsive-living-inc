@@ -4,6 +4,7 @@ import type { Hooks } from '../events/Hooks'
 import type { Registry } from '../registry/Registry'
 import { Blockers } from './Blockers'
 import { faultAt, isBuilding, mainland, NO_GROUND, relaxSteps, ringSearch, Use, type Relaxable, type SiteRules, type SiteShape } from './siteRules'
+import { regrowPlot } from './plot'
 import type { VoxelWorld } from './VoxelWorld'
 
 /** What to find a place for. */
@@ -25,6 +26,9 @@ export interface Site {
  * place, `body` — someone who walks.
  */
 export type SiteMark = 'building' | 'wild' | 'body'
+
+/** What became of a building asked to grow: it was the right size, grew where it stood, went elsewhere, or found no room (and stays as it was). */
+export type Grown = 'same' | 'grown' | 'moved' | 'stuck'
 
 /** The height a thing would stand at in a cell, or null if it can't go there. */
 export type Fits = (x: number, z: number, spec?: SiteSpec) => number | null
@@ -121,6 +125,45 @@ export class Placement {
       const { x, z } = e.transform
       if (x >= site.x - r && x < x1 && z >= site.z - r && z < z1 && this.markOf(e) === 'wild') this.entities.despawn(e)
     }
+  }
+
+  /**
+   * A building that stands on a bigger plot than when the island was saved: it grows in place, its front where it
+   * was, if the ground there is free; otherwise it goes to the nearest place that is. Nothing of the player's is
+   * moved or taken, and no tree is felled for it: only weeds on the new plot go, as under any new building.
+   */
+  grow(e: Entity, now: { w: number; d: number; h: number }, spec: SiteSpec = ANY): Grown {
+    const was = e.blocker
+    const at = e.transform
+    if (!was || !at || (was.w === now.w && was.d === now.d)) return 'same'
+    const mid = regrowPlot(at, { w: was.w ?? 1, d: was.d ?? 1 }, now)
+    const want = { x: Math.round(mid.x - now.w / 2), z: Math.round(mid.z - now.d / 2) }
+    // the building itself is not in its own way: it is off the island while a place is looked for
+    this.entities.unset(e, 'blocker')
+    this.entities.unset(e, 'transform')
+    // where it stands it needs only free, level ground under it: it was let stand this near its neighbours once
+    // already, and what has been put by its walls since stays there
+    const { apart: _apart, front: _front, ...ground } = spec
+    const inPlace = () => this.relax((fits) => fits(want.x, want.z, ground))
+    let here = inPlace()
+    if (here === null) {
+      // weeds that grew behind it make way (a tree does not: the building goes elsewhere)
+      this.clear(want, ground)
+      here = inPlace()
+    }
+    const site = here !== null ? { ...want, y: here } : this.find(want, spec, 0)
+    if (!site) {
+      this.entities.set(e, 'transform', at)
+      this.entities.set(e, 'blocker', was)
+      return 'stuck'
+    }
+    this.clear(site, spec)
+    at.x = site.x + now.w / 2
+    at.y = site.y
+    at.z = site.z + now.d / 2
+    this.entities.set(e, 'transform', at)
+    this.entities.set(e, 'blocker', now)
+    return site.x === want.x && site.z === want.z ? 'grown' : 'moved'
   }
 
   private ask(x: number, z: number, spec: SiteSpec, relaxed: readonly Relaxable[]): number | null {

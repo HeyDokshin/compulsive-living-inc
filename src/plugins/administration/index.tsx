@@ -52,10 +52,16 @@ declare module '@sdk' {
   }
 }
 
-const Config = z.object({
-  /** The building (a model id), and the plot it stands on (cells square). */
+export const Config = z.object({
+  /** The building (a model id), and the plot it stands on (cells): the hall's door is 120 % of the player
+   * (docs/20-visual-rules.md, «Масштаб»), which makes it 6.7 × 5.4 blocks. */
   building: z.string().default('administration:office'),
-  size: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
+  width: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
+  depth: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
+  /** How high it is to what flies or is thrown over it (blocks). */
+  height: z.number().int().min(2).max(12).default(8).meta({ step: 1 }),
+  /** A neighbour's plot (cells square, as the neighbours' `homeSize`): the marker's cell is its middle. */
+  homeSize: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
   /** Where it stands: this far north of the island's middle (cells), or as near as there is room; free ground around it. */
   offset: z.number().int().min(-40).max(40).default(12).meta({ step: 1 }),
   clearance: z.number().int().min(0).max(10).default(2).meta({ step: 1 }),
@@ -129,23 +135,35 @@ export default definePlugin({
 
     // --- the building ---------------------------------------------------------------------------------
     const offices = api.entities.query('office', 'transform')
+    const site = () => ({ w: cfg.width, d: cfg.depth, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance })
+    const model = () => ({
+      shape: 'voxel' as const,
+      ref: cfg.building,
+      size: [cfg.width, cfg.height, cfg.depth] as [number, number, number],
+      color: '#f7ecd6',
+      anchor: 'bottom' as const,
+    })
     const place = () => {
-      const n = cfg.size
-      const spec = { w: n, d: n, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
-      const plot = api.placement.find({ x: api.world.sizeX / 2 - n / 2, z: api.world.sizeZ / 2 - cfg.offset - n / 2 }, spec, 0)
+      const spec = site()
+      const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.offset - cfg.depth / 2 }, spec, 0)
       if (!plot) return null
       api.placement.clear(plot, spec)
       return api.entities.spawn({
         name: t('ad.title'),
-        transform: { x: plot.x + n / 2, y: plot.y, z: plot.z + n / 2, rotY: 0 },
-        model: { shape: 'voxel', ref: cfg.building, size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
-        blocker: { w: n, d: n, h: 4 },
+        transform: { x: plot.x + cfg.width / 2, y: plot.y, z: plot.z + cfg.depth / 2, rotY: 0 },
+        model: model(),
+        blocker: { w: cfg.width, d: cfg.depth, h: cfg.height },
         office: {},
       })
     }
     api.events.on('session:started', () => {
       if (!api.save.hasData) state.value = loadOffice(undefined)
       if (!offices.first && !place()) api.log.warn('no place for the island office')
+      // an office from a save made when it was a small house: as big as now, its front where it was
+      for (const e of offices) {
+        if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the island office to grow')
+        api.render.views.setModel(e, model())
+      }
       grown()
     })
     api.findRegistry('minimap:marks')?.register({ id: 'administration:office', color: '#3f6f5a', icon: '🏛', label: t('ad.title'), order: 13, of: 'office' })
@@ -265,7 +283,7 @@ export default definePlugin({
       return true
     }
     /** The plot whose middle is the cell pointed at. */
-    const corner = (x: number, z: number) => ({ x: x - Math.floor(cfg.size / 2), z: z - Math.floor(cfg.size / 2) })
+    const corner = (x: number, z: number) => ({ x: x - Math.floor(cfg.homeSize / 2), z: z - Math.floor(cfg.homeSize / 2) })
     api.registry('interactions').register({
       id: 'administration:move_home',
       tool: cfg.marker,

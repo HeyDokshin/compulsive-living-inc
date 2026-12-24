@@ -10,7 +10,6 @@ import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type R
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
-import { makeKeeper, type Keeper } from './keeper'
 import { nextLevel, shelfCount, shelfPool } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
 import english from './shop.en.json'
@@ -45,7 +44,7 @@ export interface DialogueDef extends RegistryEntry {
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 
 export interface Shop {
-  /** Тоша where the player sees her: behind the counter inside, or at the stall (null: not placed yet). */
+  /** Тоша where the player sees her: behind the counter inside (null: the player is not in the shop). */
   keeper(): Obj | null
   /** The player is inside the shop. */
   inside(): boolean
@@ -92,9 +91,12 @@ export const Config = z.object({
   wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
   /** The windows' sill: level with the counters that stand before them. */
   sill: z.number().min(0.5).max(2).default(1.05).meta({ label: 'window sill', step: 0.05 }),
-  /** Stall footprint (cells) — matches the model (48 × 32 voxels at 1/16). */
-  width: z.number().int().min(1).max(8).default(3).meta({ step: 1 }),
-  depth: z.number().int().min(1).max(8).default(2).meta({ step: 1 }),
+  /** The plot the shop stands on (cells): its door is 120 % of the player (docs/20-visual-rules.md, «Масштаб»),
+   * which makes the house 6.9 × 4.1 blocks. */
+  width: z.number().int().min(1).max(12).default(7).meta({ step: 1 }),
+  depth: z.number().int().min(1).max(12).default(5).meta({ step: 1 }),
+  /** How high the house is to what flies or is thrown over it (blocks). */
+  height: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
@@ -221,7 +223,7 @@ export default definePlugin({
 
     const withheld = (item: string) => api.hooks.run('shop:withheld', false, { item })
     const shop: Shop = {
-      keeper: () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)),
+      keeper: () => (room.inside() ? room.keeper() : null),
       inside: () => room.inside(),
       today: () => {
         roll()
@@ -296,63 +298,40 @@ export default definePlugin({
       of: 'shopStall',
       always: () => api.services.find('onboarding:stage')?.value === 'shop',
     })
+    const site = () => ({ w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance })
+    const stallModel = () => ({
+      shape: 'voxel' as const,
+      ref: 'shop:stall',
+      size: [cfg.width, cfg.height, cfg.depth] as [number, number, number],
+      color: '#d9a56c',
+      anchor: 'bottom' as const,
+    })
     const placeStall = () => {
-      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
+      const spec = site()
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec, 2)
       if (!plot) return null
       api.placement.clear(plot, spec)
       return api.entities.spawn({
         name: 'Лавка Тоши',
         transform: { x: plot.x + cfg.width / 2, y: plot.y, z: plot.z + cfg.depth / 2, rotY: 0 },
-        model: { shape: 'voxel', ref: 'shop:stall', size: [cfg.width, 3, cfg.depth], color: '#d9a56c', anchor: 'bottom' },
-        blocker: { w: cfg.width, d: cfg.depth, h: 3 },
+        model: stallModel(),
+        blocker: { w: cfg.width, d: cfg.depth, h: cfg.height },
         shopStall: {},
       })
     }
     api.events.on('session:started', () => {
       roll()
       if (!stalls().length && !placeStall()) api.log.warn('no place for the shop stall')
+      // a shop from a save made when it was an open stall: as big as the house is, its front where it was
+      for (const e of stalls()) {
+        if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the shop to grow')
+        api.render.views.setModel(e, stallModel())
+      }
     })
 
-    // The keeper behind the counter: breathes, turns to you, nods while talking.
-    const T = api.render.three
-    const group = api.render.add(new T.Group())
-    group.visible = !api.interiors.current
-    api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
     const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
-    let tosha: Keeper | null = null
     let talking = false
-    const stallQuery = api.entities.query('shopStall', 'transform')
     const players = api.entities.query('player', 'transform')
-    api.systems.add({
-      id: 'keeper',
-      outdoors: true, // the island waits while you're in a room
-      phase: 'render',
-      before: ['scenes:gesture'], // her gestures go over where she is put
-      run: ({ dt }) => {
-        const stall = stallQuery.first
-        if (!stall) return
-        if (!tosha) {
-          tosha = makeKeeper(api, look)
-          group.add(tosha.obj)
-        }
-        const keeper = tosha.obj
-        // behind the counter, in the back row of the stall
-        keeper.position.set(stall.transform.x, stall.transform.y, stall.transform.z - cfg.depth / 2 + 0.55)
-        const pl = api.entities.player()
-        if (pl) {
-          const face = Math.atan2(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-          const want = api.services.find('cutscene:talk')?.cheat(face) ?? face
-          const d = Math.atan2(Math.sin(want - keeper.rotation.y), Math.cos(want - keeper.rotation.y))
-          keeper.rotation.y += d * Math.min(1, dt * 5)
-        }
-        tosha.update(dt, talking)
-      },
-    })
-    api.events.on('session:started', () => {
-      tosha?.remove()
-      tosha = null
-    })
 
     // inside the shop: goods on the shelves, Tosha behind the counter
     const room = setupShopRoom(api, {
@@ -390,9 +369,8 @@ export default definePlugin({
       label: 'Зайти в лавку',
       run: (ctx) => room.enter(ctx.actor),
     })
-    // talking to Tosha is a close-up of the two of you (at the stall or behind the counter inside)
-    if (api.services.find('cutscene:talk'))
-      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)))
+    // talking to Tosha is a close-up of the two of you (behind the counter inside)
+    if (api.services.find('cutscene:talk')) api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : null))
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',

@@ -1,0 +1,81 @@
+/** Where the lighthouse stands: the cape it is put on, the plot it takes there, how near one is to its walls. */
+import { z, type Entity, type PluginApi } from '@sdk'
+import type { Cell } from './defs'
+
+/** Settings of the lighthouse's place. */
+export const Site = z
+  .object({
+    /** The plot it stands on (cells square), the biggest of these its cape has room for: the ruin with its annex
+     * and the stones about it is 7.7 × 7.1 blocks, the restored tower 4.1 × 4.4 (its door is 120 % of the player:
+     * docs/20-visual-rules.md, «Масштаб»; the ruin is as high as the tower, and is not entered). */
+    plots: z
+      .object({
+        ruin: z.array(z.number().int().min(1).max(12)).min(1).default([8, 5, 3]),
+        tower: z.array(z.number().int().min(1).max(12)).min(1).default([5, 3]),
+      })
+      .prefault({}),
+    /** How high it is to what flies over it (blocks), and its round shade (per cell of its plot's side). */
+    height: z.number().int().min(2).max(14).default(9).meta({ step: 1 }),
+    shade: z.number().min(0.1).max(1.5).default(0.6).meta({ step: 0.05 }),
+  })
+  .prefault({})
+
+/** A square plot of `n` cells whose middle cell is (x, z). */
+export const plotAt = (x: number, z: number, n: number) => ({
+  x: x - Math.floor(n / 2),
+  z: z - Math.floor(n / 2),
+  w: n,
+  d: n,
+  front: 1,
+  ground: ['#core:ground'],
+})
+
+export function lighthouseSite(
+  api: PluginApi,
+  plots: { ruin: readonly number[]; tower: readonly number[] },
+  on: {
+    /** The island's capes, best first. */
+    capes: () => Iterable<{ x: number; z: number }>
+    /** The tower stands again (it takes less room than the ruin). */
+    restored: () => boolean
+    towers: Iterable<Entity & { transform: NonNullable<Entity['transform']> }>
+  },
+) {
+  const siteLighthouse = (): Cell | null => {
+    // the best cape with room for the tower; on an island without one, the best that has room for anything
+    for (const sizes of [plots.ruin.filter((n) => n >= Math.min(...plots.tower)), plots.ruin]) {
+      const cell = api.placement.relax<Cell>((fits) => {
+        for (const p of on.capes())
+          for (const n of sizes) {
+            const plot = plotAt(p.x, p.z, n)
+            const y = fits(plot.x, plot.z, plot)
+            if (y !== null) return { x: p.x, y, z: p.z }
+          }
+        return null
+      })
+      if (cell) return cell
+    }
+    return null
+  }
+  /** The biggest of the plots its model wants that the ground round the site is free for (the smallest, if none is). */
+  const plotOf = (c: Cell) => {
+    const sizes = on.restored() ? plots.tower : plots.ruin
+    // size first: a big plot with a rule let go (the sea is near on a cape) before a smaller one
+    for (const size of sizes) {
+      const plot = plotAt(c.x, c.z, size)
+      if (api.placement.relax((fits) => fits(plot.x, plot.z, plot)) !== null) return plot
+    }
+    return plotAt(c.x, c.z, Math.min(...sizes))
+  }
+  /** How far a point is from the lighthouse's walls (blocks; Infinity with no lighthouse). */
+  const fromWalls = (x: number, z: number): number => {
+    let best = Infinity
+    for (const e of on.towers) {
+      const dx = Math.max(0, Math.abs(x - e.transform.x) - (e.blocker?.w ?? 1) / 2)
+      const dz = Math.max(0, Math.abs(z - e.transform.z) - (e.blocker?.d ?? 1) / 2)
+      best = Math.min(best, Math.hypot(dx, dz))
+    }
+    return best
+  }
+  return { siteLighthouse, plotOf, fromWalls }
+}

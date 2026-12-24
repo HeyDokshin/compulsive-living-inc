@@ -4,8 +4,10 @@
  */
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { Config as Office } from '../../src/plugins/administration'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
+import { Site as Lighthouse } from '../../src/plugins/lighthouse/site'
 import { Config as Nature } from '../../src/plugins/nature'
 import { Config as Rooms } from '../../src/plugins/rooms/config'
 import { SCONCE } from '../../src/plugins/rooms/shell'
@@ -60,6 +62,43 @@ for (const pack of packs) {
 
 /** Grown trees as they may look: the longest side of each model (voxels), which for a tree is its height or near it. */
 const trees = [...models.values()].filter((m) => m.id.startsWith('nature:tree_')).map((m): [string, number] => [m.id, m.mesh?.size ?? Number.NaN])
+
+/**
+ * Buildings one goes into, drawn from files: the box of each model (width × height × depth, in any unit: only the
+ * shares matter) and how much of its longest side its door opening takes, both measured on the model
+ * (docs/superpowers/specs/2026-12-24-proportions-design.md, part 3). `mesh.size` is that longest side in voxels.
+ */
+const shop = Shop.parse({})
+const office = Office.parse({})
+const lighthouse = Lighthouse.parse({})
+const buildings: Array<[string, { box: [number, number, number]; door: number; plot: [number, number] }]> = [
+  ['shop:stall', { box: [1.9, 1.8, 1.13], door: 0.97 / 4, plot: [shop.width, shop.depth] }],
+  ['administration:office', { box: [1.52, 1.9, 1.23], door: 0.8 / 4, plot: [office.width, office.depth] }],
+  ['lighthouse:tower', { box: [0.89, 1.9, 0.95], door: 0.77 / 4, plot: [lighthouse.plots.tower[0]!, lighthouse.plots.tower[0]!] }],
+]
+/** Blocks per unit of a model's box. */
+const blocksPer = (id: string, box: [number, number, number]) => {
+  const m = models.get(id)!
+  return (m.mesh!.size! * (m.scale ?? 1 / 12)) / Math.max(...box)
+}
+
+describe('proportions: buildings', () => {
+  it.each(buildings)('%s: its door opening is 120 %% of the player', (id, b) => {
+    expect(models.get(id)!.mesh!.size! * models.get(id)!.scale! * b.door).toBeCloseTo(H * 1.2, 1)
+  })
+
+  it.each(buildings)('%s: stands within its plot', (id, b) => {
+    expect(b.box[0] * blocksPer(id, b.box)).toBeLessThanOrEqual(b.plot[0])
+    expect(b.box[2] * blocksPer(id, b.box)).toBeLessThanOrEqual(b.plot[1])
+  })
+
+  it('the ruined lighthouse is as high as the restored one, and its stones lie within its plot', () => {
+    const ruin: [number, number, number] = [1.68, 1.9, 1.54]
+    expect(models.get('lighthouse:ruin')!.mesh!.size).toBe(models.get('lighthouse:tower')!.mesh!.size)
+    expect(ruin[0] * blocksPer('lighthouse:ruin', ruin)).toBeLessThanOrEqual(lighthouse.plots.ruin[0]!)
+    expect(lighthouse.height).toBeGreaterThanOrEqual(Math.floor(1.9 * blocksPer('lighthouse:tower', ruin)))
+  })
+})
 
 describe('proportions: trees', () => {
   const { treeScale, shape } = Nature.parse({})

@@ -53,7 +53,7 @@ describe('the office building', () => {
   it('stands on a new island, once', () => {
     const { i, buildings } = office()
     expect(buildings()).toHaveLength(1)
-    expect(buildings()[0]!.blocker).toMatchObject({ w: 4, d: 4 })
+    expect(buildings()[0]!.blocker).toMatchObject({ w: 7, d: 6 })
     i.reload()
     expect(buildings()).toHaveLength(1)
   })

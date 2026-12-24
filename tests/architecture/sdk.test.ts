@@ -55,6 +55,7 @@ const PUBLIC = [
   'plan',
   'registerStrings',
   'regrow',
+  'regrowPlot',
   'ringSearch',
   'seededRandom',
   'signal',
