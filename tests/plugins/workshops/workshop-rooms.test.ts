@@ -72,7 +72,8 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
       g.events.emit('interior:changed', { id })
     },
   }
-  Object.assign(g.api.world as object, { setBlock: vi.fn() })
+  const setBlock = vi.fn()
+  Object.assign(g.api.world as object, { setBlock, height: 16 })
   Object.assign(g.api, {
     interiors,
     systems: { add: ({ run }: { run: typeof tick }) => (tick = run) },
@@ -102,8 +103,12 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
   installRooms(api, book, speak, config.parse({}))
   g.events.emit('content:loaded', {} as never)
   expect(interiors.define).toHaveBeenCalledTimes(trades.length + 1) // each workshop and the hall
+  // walls three blocks high (two player heights), nothing solid above them
+  expect(config.parse({}).wallHeight).toBe(3)
   for (const b of trades) {
     visit(api, b.id)
+    expect(setBlock).toHaveBeenCalledWith(100, 10, 100, 'museum:wall')
+    expect(setBlock.mock.calls.filter(([, y, , id]) => y >= 11 && id === 'museum:wall')).toEqual([])
     const cells = layout(trades, b.id, book.value)
     expect(new Set(cells.map((s) => s.x + ',' + s.z)).size).toBe(cells.length)
     expect(draw.getObjectByName(b.mentor)).toBeInstanceOf(THREE.Object3D)

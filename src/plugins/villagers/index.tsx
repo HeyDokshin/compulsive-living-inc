@@ -153,6 +153,7 @@ export default definePlugin({
     // their homes inside: a visit while they are in
     const visits = setupHomes(api, {
       defs,
+      walls: cfg.homeWalls,
       body: npcOf,
       sendBack: (id) => {
         const npc = npcOf(id)

@@ -86,7 +86,9 @@ declare module '@sdk' {
   }
 }
 
-const Config = z.object({
+export const Config = z.object({
+  /** Walls of the room inside (blocks): about two player heights. */
+  wallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'wall height', step: 1 }),
   /** Stall footprint (cells) — matches the model (48 × 32 voxels at 1/16). */
   width: z.number().int().min(1).max(8).default(3).meta({ step: 1 }),
   depth: z.number().int().min(1).max(8).default(2).meta({ step: 1 }),
@@ -352,6 +354,7 @@ export default definePlugin({
     // inside the shop: goods on the shelves, Tosha behind the counter
     const room = setupShopRoom(api, {
       shop,
+      walls: cfg.wallHeight,
       version,
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },

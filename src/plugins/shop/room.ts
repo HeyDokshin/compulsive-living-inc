@@ -6,6 +6,7 @@
  * her about selling and prices. Sold-out things are gone from the shelves until tomorrow.
  */
 import type { Entity, PluginApi, ReadonlySignal, RegistryView, Services } from '@sdk'
+import { wallColumn } from '@shared/roomWalls'
 import { dressingAt, dressingPlace, wallIsCut, type DressingDef, type WallSide } from './dressing'
 import { makeKeeper, type Keeper, type KeeperLook } from './keeper'
 import { Display } from './display'
@@ -20,7 +21,6 @@ type Shell = ReturnType<Services['rooms:kit']['build']>
 
 export const SHOP_ROOM = 'shop:room'
 const FLOOR = 8
-const WALLS = 4
 /** A step this far further out (blocks), from where a conversation left one in the doorway, is leaving. */
 const DOORWAY = 0.05
 /** The island's whitewashed planks; the tops of the island and the till. */
@@ -41,6 +41,8 @@ export function setupShopRoom(
     shop: Services['shop:counter']
     version: ReadonlySignal<number>
     look: KeeperLook
+    /** How high the room's walls are (blocks). */
+    walls: number
     /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
     follow: { gap: number; speed: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
@@ -82,8 +84,8 @@ export function setupShopRoom(
         // the door's cell stays open: stepping into it is the way out
         const door = x === p.door.x && z === p.door.z
         const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + W - 1 || z === p.z0 + D - 1)
-        // (islands saved before this had a wall there too: cleared)
-        if (ring || door) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, door ? 'air' : 'shop:wall')
+        // (islands saved before this had a wall in the doorway, and taller walls: cleared)
+        if (ring || door) wallColumn(w, x, z, FLOOR + 1, opts.walls, door ? null : 'shop:wall')
       }
     // (islands remember the room's blocks: furniture that stood elsewhere before is cleared)
     const solid = new Set([...p.shelves, ...p.tables, ...p.counter, ...p.props].map((c) => `${c.x},${c.z}`))
@@ -100,7 +102,7 @@ export function setupShopRoom(
       box: { x0: p.x0, z0: p.z0, w: W, d: D },
       floorY: FLOOR + 1,
       night: opts.night,
-      height: WALLS,
+      height: opts.walls,
       doors: [p.door],
       windows: [p.z0 + D - 4, p.z0 + D - 3].flatMap((z) => [
         { x: p.x0, z },
@@ -108,7 +110,7 @@ export function setupShopRoom(
       ]),
       look: {
         wall: { material: 'house:panel', color: '#cfa06c' },
-        wainscot: { material: 'house:panel', color: '#ad7d4e', height: 1.1 },
+        wainscot: { material: 'house:panel', color: '#ad7d4e', height: 0.85 },
         floor: { material: 'house:parquet', color: '#d6a674' },
         trim: { material: 'core:wood', color: '#ad8a68' },
         door: { material: 'core:wood', color: '#b9794f' },

@@ -1,8 +1,15 @@
 /** Which house a neighbour lives in: one of the configured buildings, the same one every time for the same neighbour. */
 import { describe, expect, it } from 'vitest'
+import { Config } from '../../../src/plugins/villagers/config'
 import { houseOf } from '../../../src/plugins/villagers/homes'
 
 const HOUSES = ['villagers:house_wharf', 'villagers:house_timber']
+
+describe('a neighbour’s room', () => {
+  it('has walls three blocks high: about two player heights', () => {
+    expect(Config.parse({}).homeWalls).toBe(3)
+  })
+})
 
 describe('a neighbour’s house', () => {
   it('is always the same building for the same neighbour', () => {

@@ -19,6 +19,8 @@ export const Config = z.object({
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
   /** A home's plot: so many cells square (its house about as wide). */
   homeSize: z.number().int().min(2).max(6).default(4).meta({ label: 'home size', step: 1 }),
+  /** Walls of a neighbour's room (blocks): about two player heights. */
+  homeWalls: z.number().int().min(2).max(8).default(3).meta({ label: 'home wall height', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
   /** As many may live here besides the player. An island that holds more from before keeps them all. */
   maxResidents: z.number().int().min(0).max(16).default(10).meta({ label: 'max residents', step: 1 }),

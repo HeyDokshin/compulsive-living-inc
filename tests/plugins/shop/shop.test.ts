@@ -2,11 +2,18 @@ import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { repoPath, repoText } from '../../helpers/content'
+import { Config } from '../../../src/plugins/shop'
 import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../../../src/plugins/shop/dressing'
 import { goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount, shelfPool } from '../../../src/plugins/shop/levels'
 import { eveningAt, layPools } from '../../../src/plugins/shop/pools'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
+
+describe('the shop room', () => {
+  it('has walls three blocks high: about two player heights', () => {
+    expect(Config.parse({}).wallHeight).toBe(3)
+  })
+})
 
 describe('shop levels', () => {
   it('a shelf leaves out what is held back for now', () => {
