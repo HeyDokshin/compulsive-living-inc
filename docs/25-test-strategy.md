@@ -47,7 +47,7 @@ Two ownership rules are specific to this team:
 1. **The author adapts tests to their change, so the author cannot be the only reviewer of a deleted or loosened assertion.** Any diff that removes an `expect`, raises a budget, or adds a file to the `Math.random` allow-list is called out in the pull request description and approved by the owner.
 2. **Acceptance has one person.** It is therefore limited to what automation cannot judge: readability of a new screen, whether a cutscene lands, whether a new mechanic is discoverable.
 
-The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 browser walks. Walks are slow on a software GPU (Chromium needs 7 shards), so a new walk must justify itself against an integration test on the headless island.
+The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 browser walks. Walks are slow on a software GPU (Chromium needs 9 shards), so a new walk must justify itself against an integration test on the headless island.
 
 ## 3. Test types
 
@@ -59,7 +59,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 - **Packaging:** the file opened from disk with nothing beside it (`tests/ci/file.e2e.ts`); build size diff commented on each pull request.
 - **Performance as render cost:** per-quality-level budgets of draw calls and triangles (`tests/e2e/quality.e2e.ts`). Deterministic on CI, unlike frame time.
 - **Cross-engine:** Chromium and WebKit on every pull request; Firefox nightly.
-- **Localization:** every string present in both languages (`tests/ci/i18n.test.ts`).
+- **Localization:** every string present in both languages (`tests/architecture/i18n.test.ts`).
 - **Supply-chain security:** `npm audit` on pull requests and weekly; CodeQL default setup.
 
 **Deprioritized, with reasons**
