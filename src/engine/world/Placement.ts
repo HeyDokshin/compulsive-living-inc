@@ -36,6 +36,8 @@ export type Fits = (x: number, z: number, spec?: SiteSpec) => number | null
 /** How far around its middle a body reaches into neighbouring cells (blocks). */
 const BODY = 0.3
 const ANY: SiteSpec = {}
+/** How near a grown building is looked a place for when the rules do not say. */
+const GROW_REACH = 12
 
 /**
  * The placement rules (`siteRules.ts`) against the island as it is now: its ground and everything on
@@ -54,13 +56,15 @@ export class Placement {
   /** Which palette numbers a `ground` list matches. */
   private grounds = new Map<string, Map<number, boolean>>()
   private cellCtx = { x: 0, y: 0, z: 0 }
+  /** Those who walk are not in the way just now: a building that grows moves them before its door. */
+  private aside = false
 
   constructor(
     private island: VoxelWorld,
     private blocks: Registry<BlockDef>,
     private entities: Entities,
     private hooks: Hooks<GameHooks>,
-    private rules: () => SiteRules & { relax: readonly Relaxable[] },
+    private rules: () => SiteRules & { relax: readonly Relaxable[]; growReach?: number },
     /** Where the player comes back to when they leave the room they are in. */
     private back: () => { x: number; z: number } | null,
   ) {
@@ -141,17 +145,18 @@ export class Placement {
     // the building itself is not in its own way: it is off the island while a place is looked for
     this.entities.unset(e, 'blocker')
     this.entities.unset(e, 'transform')
+    // whoever stands there steps aside: they are put before its door afterwards
+    this.aside = true
     // where it stands it needs only free, level ground under it: it was let stand this near its neighbours once
-    // already, and what has been put by its walls since stays there
-    const { apart: _apart, front: _front, ...ground } = spec
-    const inPlace = () => this.relax((fits) => fits(want.x, want.z, ground))
-    let here = inPlace()
-    if (here === null) {
-      // weeds that grew behind it make way (a tree does not: the building goes elsewhere)
-      this.clear(want, ground)
-      here = inPlace()
-    }
-    const site = here !== null ? { ...want, y: here } : this.find(want, spec, 0)
+    // already, what has been put by its walls since stays there, and a path trodden to its door is ground enough
+    const { apart: _apart, front: _front, ground: _ground, ...bare } = spec
+    const here = this.relax((fits) => fits(want.x, want.z, bare))
+    // else a few steps away, where the paths to it still lead, before anywhere on the island
+    const site =
+      here !== null
+        ? { ...want, y: here }
+        : (this.find(want, { ...bare, front: spec.front }, 1, this.rules().growReach ?? GROW_REACH) ?? this.find(want, spec, 0))
+    this.aside = false
     if (!site) {
       this.entities.set(e, 'transform', at)
       this.entities.set(e, 'blocker', was)
@@ -163,6 +168,12 @@ export class Placement {
     at.z = site.z + now.d / 2
     this.entities.set(e, 'transform', at)
     this.entities.set(e, 'blocker', now)
+    for (const body of this.entities.world.with('transform')) {
+      const t = body.transform
+      if (this.markOf(body) !== 'body' || t.x < site.x - BODY || t.x > site.x + now.w + BODY || t.z < site.z - BODY || t.z > site.z + now.d + BODY) continue
+      t.z = site.z + now.d + 0.5
+      t.y = site.y
+    }
     return site.x === want.x && site.z === want.z ? 'grown' : 'moved'
   }
 
@@ -214,11 +225,12 @@ export class Placement {
       if (e.blocker) {
         const flags = mark === 'building' || (!e.blocker.loose && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1) ? Use.Thing | Use.Building : Use.Thing
         for (const [cx, cz] of Blockers.footprint(e)) this.use(cx, cz, flags)
-      } else if (mark === 'body') this.body(x, z)
-      else this.use(Math.floor(x), Math.floor(z), mark === 'wild' ? Use.Wild : Use.Thing)
+      } else if (mark === 'body') {
+        if (!this.aside) this.body(x, z)
+      } else this.use(Math.floor(x), Math.floor(z), mark === 'wild' ? Use.Wild : Use.Thing)
     }
     const back = this.back()
-    if (back) this.body(back.x, back.z)
+    if (back && !this.aside) this.body(back.x, back.z)
   }
 
   /** A body stands in every cell it reaches into. */

@@ -59,7 +59,7 @@ export const Config = z.object({
   width: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
   depth: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
   /** How high it is to what flies or is thrown over it (blocks). */
-  height: z.number().int().min(2).max(12).default(8).meta({ step: 1 }),
+  height: z.number().int().min(2).max(12).default(9).meta({ step: 1 }),
   /** A neighbour's plot (cells square, as the neighbours' `homeSize`): the marker's cell is its middle. */
   homeSize: z.number().int().min(2).max(8).default(4).meta({ step: 1 }),
   /** Where it stands: this far north of the island's middle (cells), or as near as there is room; free ground around it. */
@@ -161,8 +161,9 @@ export default definePlugin({
       if (!offices.first && !place()) api.log.warn('no place for the island office')
       // an office from a save made when it was a small house: as big as now, its front where it was
       for (const e of offices) {
+        // no room anywhere: it stays the size it was, drawn as small as its plot lets it
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the island office to grow')
-        api.render.views.setModel(e, model())
+        else api.render.views.setModel(e, model())
       }
       grown()
     })

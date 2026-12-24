@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 for (const seed of [7, 4242, 20260101])
-  it(`seed ${seed}: the shop is 7 × 5, the office 7 × 6, the lighthouse as big as its cape lets it, nothing under them`, async () => {
+  it(`seed ${seed}: the shop is 7 × 5, the office 7 × 6, the lighthouse on five cells of its cape, nothing under them`, async () => {
     const game = await island(seed)
     game.tick(50)
     const shop = one(game, 'shopStall')
@@ -58,39 +58,54 @@ for (const seed of [7, 4242, 20260101])
     const tower = one(game, 'lighthouse')
     expect([shop.blocker.w, shop.blocker.d]).toEqual([7, 5])
     expect([office.blocker.w, office.blocker.d]).toEqual([7, 6])
-    // the ruin lies wide: on these islands the cape has room for more than the old three cells
-    expect([8, 5]).toContain(tower.blocker.w)
+    // the capes are narrow: the tower and its annex stand on five cells, the stones about them lie beyond (some in the sea)
+    expect(tower.blocker.w).toBe(5)
     expect(tower.blocker.d).toBe(tower.blocker.w)
     for (const b of [shop, office, tower]) expect(under(game, b).map((e) => e.name ?? e.model?.ref)).toEqual([])
     expect(errors).not.toHaveBeenCalled()
   }, 60_000)
 
-it('an island saved with the small stall and office: they grow, and stand on nothing', async () => {
-  const game = await island(4242)
-  game.tick(50)
-  // as they were saved before: a 3 × 2 stall and a 4 × 4 office, fronts and right edges where the big ones have them
-  const shrink = (e: Built, w: number, d: number) => {
-    e.transform.x += (e.blocker.w - w) / 2
-    e.transform.z += (e.blocker.d - d) / 2
-    e.blocker = { ...e.blocker, w, d }
-    game.blockers.update(e)
-  }
-  const before = { shop: plot(one(game, 'shopStall')), office: plot(one(game, 'office')) }
-  shrink(one(game, 'shopStall'), 3, 2)
-  shrink(one(game, 'office'), 4, 4)
-  expect(await game.sessions.save()).not.toBeNull()
-  await game.sessions.load()
-  game.tick(50)
-  const shop = one(game, 'shopStall')
-  const office = one(game, 'office')
-  expect([shop.blocker.w, shop.blocker.d]).toEqual([7, 5])
-  expect([office.blocker.w, office.blocker.d]).toEqual([7, 6])
-  // the ground was free (they stood there a moment ago): each is back where it was, front and right edge kept
-  expect(plot(shop)).toEqual(before.shop)
-  expect(plot(office)).toEqual(before.office)
-  for (const b of [shop, office]) expect(under(game, b).map((e) => e.name ?? e.model?.ref)).toEqual([])
-  expect(errors).not.toHaveBeenCalled()
-}, 60_000)
+/** An island as the release before made it: a 3 × 2 stall, a 4 × 4 office, a 3 × 3 lighthouse, the museum anywhere. */
+const OLD: Record<string, string> = {
+  '/config/shop.json5': '{ width: 3, depth: 2 }',
+  '/config/administration.json5': '{ width: 4, depth: 4 }',
+  '/config/lighthouse.json5': '{ site: { plots: { ruin: [3], tower: [3] } } }',
+  '/config/museum.json5': '{ clearance: 0 }',
+}
+it.each([7, 4242, 20260101, 1, 42, 99])(
+  'island %i saved with the small stall and office: they grow near where they stood, on nothing',
+  async (seed) => {
+    const game = await headless({ plugins, contentFiles, configFiles: { ...configFiles, ...OLD }, island: { seed } })
+    game.tick(50)
+    const was = { shopStall: one(game, 'shopStall'), office: one(game, 'office') }
+    expect([was.shopStall.blocker.w, was.shopStall.blocker.d]).toEqual([3, 2])
+    expect([was.office.blocker.w, was.office.blocker.d]).toEqual([4, 4])
+    const front = { shopStall: plot(was.shopStall), office: plot(was.office) }
+    expect(await game.sessions.save()).not.toBeNull()
+    for (const path of Object.keys(OLD)) game.config.setFileData(/config\/(\w+)\.json5$/.exec(path)![1]!, {})
+    await game.sessions.load()
+    game.tick(50)
+    const sizes = { shopStall: [7, 5], office: [7, 6] } as const
+    for (const component of ['shopStall', 'office'] as const) {
+      const b = one(game, component)
+      expect([b.blocker.w, b.blocker.d], component).toEqual(sizes[component])
+      // its door is a few steps from where it was at most: the paths that led to it still do
+      const now = plot(b)
+      const old = front[component]
+      const moved = Math.max(Math.abs((now.x + now.x1) / 2 - (old.x + old.x1) / 2), Math.abs(now.z1 - old.z1))
+      // (its middle shifts by half of what it grew by, too)
+      expect(moved, `${component} moved`).toBeLessThanOrEqual(NEAR + (now.x1 - now.x - (old.x1 - old.x)) / 2)
+      expect(
+        under(game, b).map((e) => e.name ?? e.model?.ref),
+        component,
+      ).toEqual([])
+    }
+    expect(errors).not.toHaveBeenCalled()
+  },
+  60_000,
+)
+/** How far a grown building's door may end up from where it was (cells). */
+const NEAR = 12
 
 it('a grown building that has no room where it stood goes to the nearest free place', async () => {
   const game = await island(4242)

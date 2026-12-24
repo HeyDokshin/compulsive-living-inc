@@ -11,5 +11,7 @@ export const placementConfig = z
     edge: z.number().int().min(0).max(4).default(1).meta({ label: 'keep off edges', step: 1 }),
     /** No room with all the rules: they are let go in this order (never: being inside something else). */
     relax: z.array(z.enum(['edge', 'clearance'])).default(['edge', 'clearance']),
+    /** A building whose plot grew and has no room where it stood is put within this many cells of there, if anywhere fits. */
+    growReach: z.number().int().min(1).max(40).default(12).meta({ label: 'grown building: how near', step: 1 }),
   })
   .prefault({})

@@ -92,6 +92,11 @@ describe('proportions: buildings', () => {
     expect(b.box[2] * blocksPer(id, b.box)).toBeLessThanOrEqual(b.plot[1])
   })
 
+  it.each(buildings)('%s: is as high to what flies over it as it is drawn', (id, b) => {
+    const high = { 'shop:stall': shop.height, 'administration:office': office.height, 'lighthouse:tower': lighthouse.height }[id]!
+    expect(high).toBeGreaterThanOrEqual(b.box[1] * blocksPer(id, b.box))
+  })
+
   it('the ruined lighthouse is as high as the restored one, and its stones lie within its plot', () => {
     const ruin: [number, number, number] = [1.68, 1.9, 1.54]
     expect(models.get('lighthouse:ruin')!.mesh!.size).toBe(models.get('lighthouse:tower')!.mesh!.size)

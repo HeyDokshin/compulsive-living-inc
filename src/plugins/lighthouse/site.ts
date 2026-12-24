@@ -42,15 +42,14 @@ export function lighthouseSite(
   },
 ) {
   const siteLighthouse = (): Cell | null => {
-    // the best cape with room for the tower; on an island without one, the best that has room for anything
-    for (const sizes of [plots.ruin.filter((n) => n >= Math.min(...plots.tower)), plots.ruin]) {
+    // the best cape with room for the whole ruin; on an island without one, the best with room for less of it
+    for (const n of plots.ruin) {
       const cell = api.placement.relax<Cell>((fits) => {
-        for (const p of on.capes())
-          for (const n of sizes) {
-            const plot = plotAt(p.x, p.z, n)
-            const y = fits(plot.x, plot.z, plot)
-            if (y !== null) return { x: p.x, y, z: p.z }
-          }
+        for (const p of on.capes()) {
+          const plot = plotAt(p.x, p.z, n)
+          const y = fits(plot.x, plot.z, plot)
+          if (y !== null) return { x: p.x, y, z: p.z }
+        }
         return null
       })
       if (cell) return cell

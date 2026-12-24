@@ -53,7 +53,7 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
         return
       }
       markerTime += dt
-      const above = toShop ? cfg.markerHeight : cfg.leadHeight
+      const above = toShop ? (s.blocker?.h ?? 0) + cfg.markerHeight : cfg.leadHeight
       marker.scale.setScalar(toShop ? 1 : cfg.leadScale)
       const lift = api.render.ground.lift(s.transform.x, s.transform.z)
       marker.position.set(s.transform.x, s.transform.y + lift + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)

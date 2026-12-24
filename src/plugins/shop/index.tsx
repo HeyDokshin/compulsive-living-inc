@@ -96,7 +96,7 @@ export const Config = z.object({
   width: z.number().int().min(1).max(12).default(7).meta({ step: 1 }),
   depth: z.number().int().min(1).max(12).default(5).meta({ step: 1 }),
   /** How high the house is to what flies or is thrown over it (blocks). */
-  height: z.number().int().min(2).max(12).default(6).meta({ step: 1 }),
+  height: z.number().int().min(2).max(12).default(7).meta({ step: 1 }),
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
@@ -324,8 +324,9 @@ export default definePlugin({
       if (!stalls().length && !placeStall()) api.log.warn('no place for the shop stall')
       // a shop from a save made when it was an open stall: as big as the house is, its front where it was
       for (const e of stalls()) {
+        // no room anywhere: it stays the size it was, drawn as small as its plot lets it
         if (api.placement.grow(e, { w: cfg.width, d: cfg.depth, h: cfg.height }, site()) === 'stuck') api.log.warn('no room for the shop to grow')
-        api.render.views.setModel(e, stallModel())
+        else api.render.views.setModel(e, stallModel())
       }
     })
 
