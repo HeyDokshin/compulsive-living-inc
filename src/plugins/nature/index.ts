@@ -87,13 +87,14 @@ declare module '@sdk' {
 }
 
 // l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1); fill: how full the crown is
-// (0…1) — leafing out in spring, thinning in autumn, bare boughs in winter (evergreens say `fill: '1'`)
+// (0…1). Crowns stay whole all year: a tree is one closed shell with no boughs inside, so a thinned crown shows
+// torn holes and crumbs, not bare boughs; a kind may still thin its own (`seasons` in its def)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '0.8' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '1' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
-  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '0.78' },
+  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '0.3' },
+  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '1' },
 }
 
 const Config = z.object({
@@ -130,12 +131,13 @@ const Config = z.object({
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
-  /** Snow on a crown comes down when the tree is shaken: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up. */
+  /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up; the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
   snow: z
     .object({
       reach: z.number().min(0.5).max(6).default(2.6).meta({ step: 0.1 }),
       deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
       height: z.number().min(0.5).max(5).default(2.2).meta({ step: 0.1 }),
+      crown: z.number().min(0.1).max(2).default(0.6).meta({ step: 0.1 }),
     })
     .prefault({}),
   treeScale: z
@@ -581,9 +583,15 @@ export default definePlugin({
       )
       return d > cfg.snow.deep
     }
+    /** The snow on its crown comes down, if there is any left on it. */
+    const snowOff = (e: Entity) => {
+      const t = e.transform!
+      if (snowy(t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
+        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + cfg.snow.height, z: t.z })
+    }
     const leaves = (e: Entity) => {
       const t = e.transform!
-      if (snowy(t.x, t.z)) api.fx.burst('nature:snowfall', { x: t.x, y: t.y + cfg.snow.height, z: t.z })
+      snowOff(e)
       const colors = canopyColors(e)
       api.fx.burst('nature:leaves', { x: t.x, y: t.y + 1.6, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
     }
@@ -632,6 +640,7 @@ export default definePlugin({
         const e = ctx.target!
         const today = api.time.dayIndex
         startWobble(e)
+        snowOff(e)
         const gave = chop(e.tree!, today, rules())
         if (gave) {
           const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)

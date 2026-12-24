@@ -163,6 +163,8 @@ export const renderConfig = z
         wetSheen: z.number().min(0).max(2).default(0.6).meta({ label: 'wet sheen', step: 0.05 }),
         /** How thick snow lies on things at full cover. */
         thingSnow: z.number().min(0).max(1.5).default(1).meta({ label: 'snow on things', step: 0.05 }),
+        /** Snow knocked off a thing (a shaken tree, a bush walked through) lies on it again after this long (s). */
+        thingSnowBack: z.number().min(5).max(3600).default(240).meta({ label: 'snow gathers again, s', step: 5 }),
         /** Rime at its thickest: how white it makes the ground. */
         frost: z.number().min(0).max(1).default(0.6).meta({ step: 0.05 }),
         /** Materials with normals of their own: the sun models blades, stones and cracks (costs texture reads). */

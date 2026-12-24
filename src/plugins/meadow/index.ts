@@ -13,6 +13,7 @@
  * How much of it is drawn is the quality level's `vegetationDensity`, and of the grass `grassDensity` times that.
  */
 import { definePlugin, type Entity, type InteractionContext } from '@sdk'
+import { bushNear } from './bushSnow'
 import { Config } from './config'
 import { readGround, standing } from './ground'
 import { dayGrowth, grow, tallness, throughYear, type Growing } from './growth'
@@ -143,6 +144,30 @@ export default definePlugin({
       api.ui.toast('Карманы полны')
       return false
     }
+    // Snow comes off a bush someone walks through.
+    const walkers = api.entities.query('biped', 'transform')
+    let sinceBrush = 0
+    api.systems.add({
+      id: 'bush-snow',
+      outdoors: true,
+      phase: 'render',
+      run: ({ dt }) => {
+        const c = cfg.bushes.snow
+        if ((sinceBrush += dt) < c.every || !meadow) return
+        sinceBrush = 0
+        const bushes = meadow.items[Kind.Bush]!
+        const n = meadow.counts[Kind.Bush]!
+        for (const e of walkers) {
+          const { x, z } = e.transform
+          if (api.render.ground.snowDepth(x, z) < c.deep) continue
+          for (let i = bushNear(bushes, n, x, z, c.reach); i >= 0; i = bushNear(bushes, n, x, z, c.reach, i + 1)) {
+            const o = i * STRIDE
+            if (api.render.weather.shedSnow(bushes[o]!, bushes[o + 2]!, c.radius))
+              api.fx.burst('meadow:snow_puff', { x: bushes[o]!, y: bushes[o + 1]! + c.height, z: bushes[o + 2]! })
+          }
+        }
+      },
+    })
     let rebuildDelay = 0
     api.systems.add({
       id: 'grow',

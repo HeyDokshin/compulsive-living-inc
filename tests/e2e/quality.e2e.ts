@@ -36,6 +36,10 @@ const SETTLE = 400_000
  * 0.82 (the grass on Ultra stands 2.5 times thicker, `render.vegetation.grass`): with the refraction, in December
  * under the snow — island 378 / 2.77M, the scene 260 / 2.06M, inside the budget above. In July the grass is not
  * under snow: one draw of the scene is 158 / 1.93M, and with water in view the refraction draws it twice.
+ * 0.88 (the horizon in the picture: the world rolls away and the camera sees the island up to its far shore,
+ * so more of it is drawn; plants in near and far copies): on CI — Medium island 334 calls / 1.57M, the scene
+ * 225 / 1.05M; Ultra island 569 / 4.20M, the scene 460 / 3.54M (it is drawn twice with water in view, and now
+ * water is in view). The shadow maps did not grow (80 calls). Low and the rooms are as they were.
  * Raise on purpose, with a reason.
  */
 const pass = (calls: number, triangles: number) => ({ calls, triangles })
@@ -45,11 +49,11 @@ const BUDGETS = {
     room: { calls: 80, triangles: 35_000, shadows: pass(10, 15_000), scene: pass(66, 26_000) },
   },
   medium: {
-    island: { calls: 320, triangles: 1_750_000, shadows: pass(140, 850_000), scene: pass(215, 1_070_000) },
+    island: { calls: 390, triangles: 1_900_000, shadows: pass(140, 850_000), scene: pass(270, 1_300_000) },
     room: { calls: 110, triangles: 140_000, shadows: pass(8, 48_000), scene: pass(66, 100_000) },
   },
   ultra: {
-    island: { calls: 430, triangles: 3_100_000, shadows: pass(140, 1_070_000), scene: pass(310, 2_300_000) },
+    island: { calls: 650, triangles: 4_800_000, shadows: pass(140, 1_070_000), scene: pass(530, 4_100_000) },
     room: { calls: 170, triangles: 320_000, shadows: pass(32, 330_000), scene: pass(66, 100_000) },
   },
 } as const
