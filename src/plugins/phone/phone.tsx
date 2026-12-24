@@ -1,5 +1,5 @@
 /** The phone's screens: home (apps), notifications (the bell), milestones. */
-import { t, ui, useEffect, useState, type PluginApi, type RegistryView } from '@sdk'
+import { formatNumber, type PluginApi, type RegistryView, t, ui, useEffect, useState } from '@sdk'
 import type { PhoneApp } from './index'
 
 export type Screen = 'home' | 'notices' | 'milestones'
@@ -95,8 +95,8 @@ export function Phone({ api, apps, screen }: { api: PluginApi; apps: RegistryVie
         <span>{time}</span>
         <span class="cl-phone-right">
           <span class="cl-phone-chips">
-            {bells !== null && <span class="cl-phone-chip">🪙 {bells.toLocaleString('ru-RU')}</span>}
-            {leaves !== null && <span class="cl-phone-chip">💠 {leaves.toLocaleString('ru-RU')}</span>}
+            {bells !== null && <span class="cl-phone-chip">🪙 {formatNumber(bells)}</span>}
+            {leaves !== null && <span class="cl-phone-chip">💠 {formatNumber(leaves)}</span>}
           </span>
           <Bell
             unread={api.ui.notices.value.filter((n) => !n.read).length}
@@ -242,7 +242,7 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
               <span class="cl-ms-icon">{m.icon}</span>
               <div>
                 <div class="cl-ms-name">{m.name}</div>
-                <div class="cl-ms-text">{m.text.replace('{value}', m.value.toLocaleString('ru-RU'))}</div>
+                <div class="cl-ms-text">{m.text.replace('{value}', formatNumber(m.value))}</div>
               </div>
             </div>
             <div class="cl-ms-track">
@@ -253,8 +253,8 @@ function Milestones({ api, back }: { api: PluginApi; back: () => void }) {
               ))}
             </div>
             <div class="cl-ms-foot">
-              <span>{m.value.toLocaleString('ru-RU')}</span>
-              <span>{next !== undefined ? `до следующей: ${(next - m.value).toLocaleString('ru-RU')}` : 'все вехи пройдены ✨'}</span>
+              <span>{formatNumber(m.value)}</span>
+              <span>{next !== undefined ? `до следующей: ${formatNumber(next - m.value)}` : 'все вехи пройдены ✨'}</span>
             </div>
           </div>
         )

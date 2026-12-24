@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { doorOn, facingIn, opposite, stepIn } from '../../../src/plugins/house/doors'
-import { approach, basementWell, planRoom, stairsUp, windowsOf } from '../../../src/plugins/house/room'
+import { approach, basementWell, lampsOf, onCell, planRoom, stairsUp, windowsOf } from '../../../src/plugins/house/room'
 import { extendRoom } from '../../../src/plugins/house/wings'
 
 describe('doors between the rooms of the house', () => {
@@ -44,5 +44,21 @@ describe('doors between the rooms of the house', () => {
       const panes = windowsOf(p, doors)
       for (const d of doors) expect(panes.some((c) => c.x === d.x && c.z === d.z)).toBe(false)
     }
+  })
+})
+
+describe('the lamps of a room without windows', () => {
+  it('hang on the walls of the room: seven of them, no two on one cell', () => {
+    const p = planRoom(8, 8)
+    const lamps = lampsOf(p)
+    expect(lamps).toHaveLength(7)
+    expect(new Set(lamps.map((c) => `${c.x},${c.z}`)).size).toBe(7)
+    for (const c of lamps) expect(c.x === p.x0 || c.x === p.x0 + p.w - 1 || c.z === p.z0 || c.z === p.z0 + p.d - 1).toBe(true)
+  })
+
+  it('a cell is told from another, and from none', () => {
+    expect(onCell({ x: 2, z: 3 }, 2, 3)).toBe(true)
+    expect(onCell({ x: 2, z: 3 }, 3, 2)).toBe(false)
+    expect(onCell(null, 2, 3)).toBe(false)
   })
 })

@@ -1,5 +1,9 @@
 /** The furniture set in Russian and English: things, their parts and finishes. */
 import { registerStrings } from '@sdk'
+import english from './decor.en.json'
+
+// English under the Russian text: the furniture of content/decor, its finishes and patterns
+registerStrings('en', english)
 
 registerStrings('ru', {
   'dc.wood.oak': 'дуб',

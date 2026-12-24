@@ -4,10 +4,25 @@
  * with fossils. Trees change color with the seasons. Everything advances on `time:day`, including days
  * missed while away. Trees on an expedition's islet are the same entities at the islet's coordinates.
  */
-import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import {
+  definePlugin,
+  nearDrop,
+  z,
+  type Entity,
+  type InteractionContext,
+  type PluginApi,
+  type RegistryEntry,
+  type Season,
+  registerStrings,
+  t as tr,
+} from '@sdk'
 import { fallPose, type FallPose } from './fall'
 import { DEFAULT_RULES, chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import english from './nature.en.json'
+
+// English under the Russian text: trees, saplings and what lies on the ground
+registerStrings('en', english)
 
 /** Trees for other plugins (an islet grows its own). */
 export interface Trees {
@@ -246,7 +261,7 @@ export default definePlugin({
               instanced: true,
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
-      e.name = kind ? (t.stage < 2 ? `${kind.name} (молодое)` : kind.name) : 'Дерево'
+      e.name = kind ? (t.stage < 2 ? tr('{name} (молодое)', { name: tr(kind.name) }) : tr(kind.name)) : tr('Дерево')
       api.render.views.refresh(e)
     }
     const refreshAll = () => {
@@ -579,7 +594,7 @@ export default definePlugin({
       entity: 'tree',
       priority: 30,
       anim: 'none',
-      label: (ctx) => (ctx.target!.tree!.stage < 2 ? 'Подрастает…' : 'Потрясти'),
+      label: (ctx) => (ctx.target!.tree!.stage < 2 ? tr('Подрастает…') : tr('Потрясти')),
       when: (ctx) => !isAxe(ctx.held) && !(ctx.target!.tree!.stage < 2 && api.registry('items').isTagged(ctx.held ?? '', '#core:shovels')),
       run: (ctx) => {
         const e = ctx.target!
@@ -609,7 +624,7 @@ export default definePlugin({
       tool: '#core:axes',
       entity: 'tree',
       priority: 40,
-      label: 'Рубить',
+      label: tr('Рубить'),
       when: (ctx) => ctx.target!.tree!.stage === 2,
       sound: 'nature:chop',
       particles: 'nature:chips',
@@ -623,13 +638,13 @@ export default definePlugin({
           items().spawnDrop('core:wood', 1, cell.x + 0.5, cell.y, cell.z + 0.5)
         }
         if (e.tree!.native) {
-          if (!gave) api.ui.toast('Сегодня это дерево уже отдало всю древесину. Пусть растёт: оно здесь родное')
+          if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Пусть растёт: оно здесь родное'))
           return
         }
         // one who has eaten brings it down; hungry, one only gathers its wood
         const meter = api.services.find('energy:meter') ?? null
         if (!meter || meter.eaten(ctx.actor) < cfg.fell.cost) {
-          if (!gave) api.ui.toast('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить')
+          if (!gave) api.ui.toast(tr('Сегодня это дерево уже отдало всю древесину. Перекусите — и его можно будет срубить'))
           return
         }
         if (cut(e.tree!, today, cfg.fell.blows)) {
@@ -655,7 +670,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'stump',
       priority: 40,
-      label: 'Выкопать пень',
+      label: tr('Выкопать пень'),
       sound: 'core:dig',
       particles: 'core:clods',
       run: (ctx) => api.entities.despawn(ctx.target!),
@@ -665,7 +680,7 @@ export default definePlugin({
       tool: '#core:shovels',
       entity: 'tree',
       priority: 40,
-      label: 'Выкопать',
+      label: tr('Выкопать'),
       when: (ctx) => ctx.target!.tree!.stage < 2,
       sound: 'core:dig',
       particles: 'core:clods',
@@ -692,14 +707,14 @@ export default definePlugin({
         tree: newTree(kindId, api.time.dayIndex, 0, 0, rules()),
       })
       updateTree(e)
-      api.ui.toast(`Посажено: ${kind?.name ?? 'дерево'}. Подрастёт через пару дней.`)
+      api.ui.toast(tr('Посажено: {v}. Подрастёт через пару дней.', { v: tr(kind?.name ?? 'дерево') }))
     }
     interactions.register({
       id: 'nature:plant_fruit',
       tool: '#core:fruits',
       block: '#core:flora_soil',
       priority: 10,
-      label: 'Посадить',
+      label: tr('Посадить'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -711,7 +726,7 @@ export default definePlugin({
       tool: '#nature:saplings',
       block: '#core:flora_soil',
       priority: 10,
-      label: 'Посадить',
+      label: tr('Посадить'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -724,7 +739,7 @@ export default definePlugin({
       tool: '#nature:rock_tools',
       entity: 'rock',
       priority: 40,
-      label: 'Ударить',
+      label: tr('Ударить'),
       sound: 'nature:rock_hit',
       particles: 'nature:rock_chips',
       run: (ctx) => {
@@ -734,7 +749,7 @@ export default definePlugin({
           rock.day = api.time.dayIndex
         }
         if (rock.hits >= cfg.rockHitsPerDay) {
-          api.ui.toast('Камень на сегодня всё. Приходите завтра!')
+          api.ui.toast(tr('Камень на сегодня всё. Приходите завтра!'))
           return
         }
         rock.hits++
@@ -750,7 +765,7 @@ export default definePlugin({
       tool: '#core:diggers',
       entity: 'digSpot',
       priority: 60,
-      label: 'Раскопать',
+      label: tr('Раскопать'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -770,7 +785,7 @@ export default definePlugin({
         const spots = [...api.entities.query('digSpot')].length
         const fruit = homeTrees().filter((e) => e.tree.fruit > 0).length
         if (!spots && !fruit) return null
-        const parts = [spots && `мест раскопок: ${spots}`, fruit && `деревьев с фруктами: ${fruit}`].filter(Boolean) as string[]
+        const parts = [spots && tr('мест раскопок: {spots}', { spots }), fruit && tr('деревьев с фруктами: {fruit}', { fruit })].filter(Boolean) as string[]
         const text = parts.join(', ')
         return { icon: '⛏', text: text[0]!.toUpperCase() + text.slice(1) + '.' }
       },
@@ -778,7 +793,7 @@ export default definePlugin({
 
     api.commands.register({
       name: 'trees',
-      description: 'Деревья острова: сколько, каких, с фруктами',
+      description: tr('Деревья острова: сколько, каких, с фруктами'),
       run: () => {
         const by = new Map<string, { n: number; fruit: number; young: number }>()
         for (const e of homeTrees()) {
@@ -788,7 +803,13 @@ export default definePlugin({
           if (e.tree.stage < 2) s.young++
           by.set(e.tree.kind, s)
         }
-        return [...by].map(([k, s]) => `${(kinds.get(k)?.name ?? k).padEnd(10)} ${s.n} (молодых ${s.young}), фруктов ${s.fruit}`).join('\n') || 'деревьев нет'
+        return (
+          [...by]
+            .map(([k, s]) =>
+              tr('{v} {n} (молодых {young}), фруктов {fruit}', { v: (kinds.get(k)?.name ?? k).padEnd(10), n: s.n, young: s.young, fruit: s.fruit }),
+            )
+            .join('\n') || tr('деревьев нет')
+        )
       },
     })
   },

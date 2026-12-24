@@ -7,7 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { sameFinish, type Finish, t, regrow, definePlugin, signal, z, type Entity, type RegistryEntry, type Services } from '@sdk'
+import { definePlugin, type Entity, type Finish, formatNumber, type RegistryEntry, regrow, sameFinish, type Services, signal, t, z } from '@sdk'
 import {
   approach,
   atticWell,
@@ -22,6 +22,8 @@ import {
   windowsOf,
   type Cell,
   type RoomPlan,
+  lampsOf,
+  onCell,
   type Steps,
 } from './room'
 import { roomMaker } from './clearing'
@@ -138,9 +140,9 @@ export default definePlugin({
         wainscot: z.object({ material: z.string(), color: z.string(), height: z.number().min(0.1).max(3) }).optional(),
       }),
     )
-    api.interiors.define(HOME, { name: 'Мой дом', icon: '🏠' })
-    api.interiors.define(ATTIC, { name: 'Мансарда', icon: '🪜' })
-    api.interiors.define(BASEMENT, { name: 'Подвал', icon: '🕯️' })
+    api.interiors.define(HOME, { name: t('Мой дом'), icon: '🏠' })
+    api.interiors.define(ATTIC, { name: t('Мансарда'), icon: '🪜' })
+    api.interiors.define(BASEMENT, { name: t('Подвал'), icon: '🕯️' })
     for (const room of Object.values(SIDE_ROOM)) api.interiors.define(room, { name: ROOM_NAMES[room], icon: '🚪' })
     api.components.define('home', z.object({}))
     api.components.define('mailbox', z.object({}))
@@ -245,7 +247,7 @@ export default definePlugin({
         items.register({
           id: f.id,
           name: f.name,
-          description: f.kind === 'wall' ? 'Используйте дома, чтобы поклеить.' : 'Используйте дома, чтобы постелить.',
+          description: f.kind === 'wall' ? t('Используйте дома, чтобы поклеить.') : t('Используйте дома, чтобы постелить.'),
           stack: 1,
           price: f.price,
           icon: { block: f.block },
@@ -623,7 +625,7 @@ export default definePlugin({
       color: '#f7ecd6',
       anchor: 'bottom' as const,
     })
-    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: 'Мой дом', order: 10, of: 'home' })
+    api.findRegistry('minimap:marks')?.register({ id: 'house:home', color: '#e07a5f', icon: '🏠', label: t('Мой дом'), order: 10, of: 'home' })
     const placeHouse = () => {
       // the house, a free column (its ring) and one for the mailbox, in front of the house's corner
       const spec = { w: cfg.size + 2, d: cfg.size, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
@@ -631,14 +633,14 @@ export default definePlugin({
       if (!plot) return null
       api.placement.clear(plot, spec)
       const home = api.entities.spawn({
-        name: 'Мой дом',
+        name: t('Мой дом'),
         transform: { x: plot.x + cfg.size / 2, y: plot.y, z: plot.z + cfg.size / 2, rotY: 0 },
         model: houseModel(),
         blocker: { w: cfg.size, d: cfg.size, h: 5 },
         home: {},
       })
       api.entities.spawn({
-        name: 'Почтовый ящик',
+        name: t('Почтовый ящик'),
         transform: { x: plot.x + cfg.size + 1.5, y: plot.y, z: plot.z + cfg.size + 0.5, rotY: 0 },
         model: {
           shape: 'voxel',
@@ -705,7 +707,7 @@ export default definePlugin({
       if (s.digging) {
         set({ basement: true, digging: false, readyDay: -1 })
         if (here()) build()
-        api.ui.notify('Готово: подвал! Вниз — по лестнице у левой стены.', { icon: '🏠' })
+        api.ui.notify(t('Готово: подвал! Вниз — по лестнице у левой стены.'), { icon: '🏠' })
         return
       }
       const next = levelDef(s.level + 1)
@@ -714,8 +716,8 @@ export default definePlugin({
       rehang(before)
       refreshHouse()
       if (here()) build()
-      if (next)
-        api.ui.notify(next.attic ? `Готово: ${next.name}! Наверх — по лестнице у задней стены.` : `Готово: ${next.name}! Комната стала больше.`, { icon: '🏠' })
+      const done = next?.attic ? 'Готово: {name}! Наверх — по лестнице у задней стены.' : 'Готово: {name}! Комната стала больше.'
+      if (next) api.ui.notify(t(done, { name: t(next.name) }), { icon: '🏠' })
     })
 
     // --- interactions -----------------------------------------------------------------------------
@@ -726,7 +728,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Войти домой',
+      label: t('Войти домой'),
       run: (ctx) => api.interiors.enter(HOME, ctx.actor, entrance()),
     })
     interactions.register({
@@ -749,7 +751,7 @@ export default definePlugin({
       id: 'house:leave',
       priority: 60,
       anim: 'none',
-      label: 'Выйти',
+      label: t('Выйти'),
       when: atDoor,
       run: (ctx) => goOut(ctx.actor),
     })
@@ -759,7 +761,7 @@ export default definePlugin({
       priority: 60,
       anim: 'none',
       sound: 'ui:click',
-      label: () => (state.value.lights ? 'Выключить свет' : 'Включить свет'),
+      label: () => (state.value.lights ? t('Выключить свет') : t('Включить свет')),
       // (a click on the stairs is for walking them: the action button asks which)
       when: (ctx) => atDoor(ctx) || (ctx.via !== 'click' && !!stairsAt(ctx)),
       run: () => void set({ lights: !state.value.lights }),
@@ -779,7 +781,7 @@ export default definePlugin({
       // a click on them from anywhere in the room: straight to the first step
       reach: 32,
       anim: 'none',
-      label: (ctx) => ((stairsAt(ctx)?.steps.rise ?? 1) > 0 ? 'Подняться' : 'Спуститься'),
+      label: (ctx) => ((stairsAt(ctx)?.steps.rise ?? 1) > 0 ? t('Подняться') : t('Спуститься')),
       when: (ctx) => !!ctx.actor.player && !climb && !!stairsAt(ctx),
       run: (ctx) => {
         const st = stairsAt(ctx)
@@ -800,7 +802,7 @@ export default definePlugin({
       priority: 55,
       anim: 'none',
       sound: 'ui:click',
-      label: () => (state.value.curtains ? 'Открыть шторы' : 'Задёрнуть шторы'),
+      label: () => (state.value.curtains ? t('Открыть шторы') : t('Задёрнуть шторы')),
       when: (ctx) => {
         const room = here()
         return !!room && room !== BASEMENT && windowsOf(plan(room), hidden(room)).some((c) => c.x === ctx.x - areaOf(room).x && c.z === ctx.z - areaOf(room).z)
@@ -820,7 +822,7 @@ export default definePlugin({
       const installed = { ...state.value.installed }
       const previous = installed[key]
       if (old === f.id && sameFinish(previous, slot.finish)) {
-        api.ui.toast('Уже так и есть.')
+        api.ui.toast(t('Уже так и есть.'))
         return false
       }
       if (!inventory().take(actor, index, 1)) return false
@@ -839,7 +841,7 @@ export default definePlugin({
       id: 'house:finish',
       tool: '#house:finishes',
       priority: 25,
-      label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? 'Постелить пол' : 'Поклеить обои'),
+      label: (ctx) => (finishes.get(ctx.held ?? '')?.kind === 'floor' ? t('Постелить пол') : t('Поклеить обои')),
       sound: 'core:dig',
       when: (ctx) => !!here() && !!finishes.get(ctx.held ?? ''),
       run: (ctx) => applyFinish(ctx.actor, ctx.actor.inventory?.equipped),
@@ -879,19 +881,22 @@ export default definePlugin({
       line: () => {
         const s = state.value
         if (s.readyDay >= 0)
-          return { icon: '🏗', text: s.digging ? 'Строители копают подвал — к утру он будет готов.' : 'Строители заканчивают дом — к утру он станет больше.' }
+          return {
+            icon: '🏗',
+            text: s.digging ? t('Строители копают подвал — к утру он будет готов.') : t('Строители заканчивают дом — к утру он станет больше.'),
+          }
         if (s.debt > 0)
           return {
             icon: '🏠',
-            text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
+            text: t('Кредит за дом: {debt} 🪙. Платить можно у почтового ящика.', { debt: formatNumber(s.debt) }),
           }
-        return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
+        return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: t('Дом построен полностью. Самое время его обставить!') }
       },
     })
 
     api.commands.register({
       name: 'house',
-      description: 'Дом: house · house in / up / down / out · house level 2 · house basement · house paid',
+      description: t('Дом: house · house in / up / down / out · house level 2 · house basement · house paid'),
       usage: '[in | up | down | out | level N | basement | paid]',
       run: ([what, n]) => {
         const pl = player()
@@ -916,24 +921,18 @@ export default definePlugin({
         }
         if (what === 'paid') set({ debt: 0 })
         const s = state.value
-        return `${levelDef()?.name} (уровень ${s.level}), подвал ${s.basement ? 'есть' : 'нет'}, долг ${s.debt}, обои ${s.wall}, пол ${s.floor}, свет ${s.lights ? 'вкл' : 'выкл'}`
+        const yes = (on: boolean, a: string, b: string) => t(on ? a : b)
+        const about = {
+          name: t(levelDef()?.name ?? ''),
+          level: s.level,
+          v: yes(s.basement, 'есть', 'нет'),
+          debt: s.debt,
+          wall: s.wall,
+          floor: s.floor,
+          v2: yes(s.lights, 'вкл', 'выкл'),
+        }
+        return t('{name} (уровень {level}), подвал {v}, долг {debt}, обои {wall}, пол {floor}, свет {v2}', about)
       },
     })
   },
 })
-
-/** Wall lamps of a room without windows: two on the back wall, one or two on each side (area cells). */
-const lampsOf = (p: RoomPlan): Cell[] => {
-  const x1 = p.x0 + p.w - 1
-  return [
-    { x: p.x0 + Math.floor(p.w / 2) - 1, z: p.z0 },
-    { x: x1 - 1, z: p.z0 },
-    { x: x1, z: p.z0 + 3 },
-    { x: x1, z: p.z0 + p.d - 3 },
-    { x: p.x0, z: p.z0 + p.d - 2 },
-    { x: p.x0 + 2, z: p.z0 + p.d - 1 },
-    { x: x1 - 2, z: p.z0 + p.d - 1 },
-  ]
-}
-
-const onCell = (c: { x: number; z: number } | null, x: number, z: number) => !!c && c.x === x && c.z === z

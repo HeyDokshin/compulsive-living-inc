@@ -10,19 +10,26 @@
  */
 import {
   definePlugin,
+  type Entity,
+  formatNumber,
+  type PluginApi,
+  type RegistryEntry,
+  type RegistryView,
   ringSearch,
   signal,
+  type Signal,
   ui,
   useState,
   voiceBlip,
   z,
-  type Entity,
-  type PluginApi,
-  type RegistryEntry,
-  type RegistryView,
-  type Signal,
+  registerStrings,
+  t,
 } from '@sdk'
 import { phaseOf, yearOf, type When } from './calendar'
+import english from './events.en.json'
+
+// English under the Russian text: the guests of the fairs and the days of the calendar
+registerStrings('en', english)
 
 export interface EventDef extends RegistryEntry, When {
   name: string
@@ -296,7 +303,7 @@ export default definePlugin({
       entity: 'guest',
       priority: 70,
       anim: 'none',
-      label: (ctx) => `Поговорить: ${guests.get(ctx.target!.guest!.id)?.name ?? ''}`,
+      label: (ctx) => `Поговорить: ${t(guests.get(ctx.target!.guest!.id)?.name ?? '')}`,
       run: (ctx) => {
         talking.value = ctx.target!
         api.events.emit('events:talked', { guest: ctx.target!.guest!.id, event: ctx.target!.guest!.event })
@@ -317,7 +324,7 @@ export default definePlugin({
       order: 5,
       line: () => {
         const ev = today()
-        return ev ? { icon: '🎉', text: `${ev.name}! ${ev.note}` } : null
+        return ev ? { icon: '🎉', text: `${t(ev.name)}! ${t(ev.note)}` } : null
       },
     })
 
@@ -358,7 +365,7 @@ function GuestTalk({
   const ev = e?.guest ? calendar.get(e.guest.event) : undefined
   const line = (topic: string) => {
     const l = g?.lines[topic] ?? ['…']
-    return l[Math.floor(Math.random() * l.length)]!
+    return t(l[Math.floor(Math.random() * l.length)]!)
   }
   const ctx = g && ev ? { guest: g, event: ev, phase: phase() } : null
   const [text, setText] = useState(() => (ctx && api.hooks.run('events:greet', null, ctx)) ?? line('greet'))
@@ -384,7 +391,7 @@ function GuestTalk({
   return (
     <div style={{ width: 'min(600px, 90vw)' }}>
       <ui.Dialogue
-        speaker={`${g.name}, ${g.animal} · ${ev.name}`}
+        speaker={`${t(g.name)}, ${t(g.animal)} · ${t(ev.name)}`}
         text={text}
         typeSpeed={g.speed}
         onBlip={(i, s) => voiceBlip(api, g.voice, i, s)}
@@ -395,10 +402,10 @@ function GuestTalk({
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {ev.shop.map((s) => (
               <div key={s.item} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '76px', gap: '2px' }}>
-                <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={items.get(s.item)?.name} onClick={() => buy(s.item, s.price)} />
-                <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(s.item)?.name ?? s.item}</span>
+                <ui.ItemSlot icon={api.ui.itemIcon(s.item)} title={t(items.get(s.item)?.name ?? s.item)} onClick={() => buy(s.item, s.price)} />
+                <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{t(items.get(s.item)?.name ?? s.item)}</span>
                 <span style={{ fontSize: '11px', fontWeight: 800, color: (wallet?.bells.value ?? 0) >= s.price ? 'var(--ui-text)' : '#d9774a' }}>
-                  {s.price.toLocaleString('ru-RU')} 🪙
+                  {formatNumber(s.price)} 🪙
                 </span>
               </div>
             ))}
