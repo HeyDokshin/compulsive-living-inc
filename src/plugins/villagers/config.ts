@@ -10,8 +10,8 @@ export const Config = z.object({
       asleep: z.number().min(0).max(1).default(0.3).meta({ step: 0.02 }),
     })
     .prefault({}),
-  /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. */
-  houses: z.array(z.string()).min(1).default(['villagers:house_wharf', 'villagers:house_timber']),
+  /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. The timber house is kept for the player. */
+  houses: z.array(z.string()).min(1).default(['villagers:house_wharf']),
   /** What a newcomer lives in until a house is built: a tent (a model id). */
   tent: z.string().default('villagers:tent'),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
