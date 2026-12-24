@@ -66,6 +66,8 @@ describe('layers of the ground', () => {
     expect(u.uFieldsBare.value).toEqual([0, 1, 0, 0])
     // taking away what is not there is nothing
     c.setLayer('nobody', null)
+    expect(u.uFieldsDry.value).toEqual([1, 0, 0, 0])
+    expect(u.uFieldsBare.value).toEqual([0, 1, 0, 0])
   })
 
   it('there is room for four, and one of them is drawn as a block: more is refused by name', () => {

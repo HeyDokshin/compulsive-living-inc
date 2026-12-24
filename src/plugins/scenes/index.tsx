@@ -599,10 +599,11 @@ const CSS = `
   .cl-scene-skip { top: calc(var(--cl-row2, 72px) + var(--cl-map-size, 128px) + 28px); }
 }
 `
-let styled = false
+/** The page the sheet was put into: once a page. */
+let styledIn: Document | null = null
 function useStyle(): void {
-  if (styled || typeof document === 'undefined') return
-  styled = true
+  if (typeof document === 'undefined' || styledIn === document) return
+  styledIn = document
   const s = document.createElement('style')
   s.textContent = CSS
   document.head.appendChild(s)

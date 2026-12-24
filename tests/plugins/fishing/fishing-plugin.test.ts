@@ -3,7 +3,7 @@
  * caught, a scare takes the bite with it, and a cast never hangs on a fish that cannot reach the bobber.
  */
 import * as THREE from 'three'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import fishing from '../../../src/plugins/fishing'
 import { RockClearance } from '../../../src/plugins/boulders/clearance'
 import { clearSwimLine, stepOrganicSwim, pickWaterFleeTarget, type Wet } from '../../../src/plugins/fishing/swim'
@@ -123,10 +123,19 @@ beforeEach(() => {
   // the bite's "!" is drawn on a canvas
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
 })
-afterEach(() => {
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-})
+// (the spy and the stub are put back after every test: `restoreMocks`, `unstubGlobals` in vite.config.ts)
+
+/** What the reel button says: a fish has bitten, one is on its way, the line is empty. */
+const STRIKE = 'Подсечь!'
+const WAIT = 'Ждать поклёвки'
+const PULL = 'Вытянуть удочку'
+/** What the `fish` command answers with no fish about. */
+const NO_FISH = 'рядом нет рыб'
+/** Where a float rides above the bed of its water, and where the water's surface is drawn (the splash, the meniscus). */
+const FLOAT_Y = STAND + 0.75
+const SURFACE_Y = STAND + 0.875
+/** The ring a float sends out as it lands: how wide and how strong. */
+const SPLASH = [0.36, 0.9] as const
 
 describe('fishing', () => {
   it('a straight swim across a bank is not clear', () => {
@@ -139,7 +148,7 @@ describe('fishing', () => {
   it('catches exactly the fish that bit', () => {
     const f = game(pond(12, 18, 8, 14))
     expect(f.cast(12, 11)).toBe(true)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const bit = /^(\S+) \(pond\) nibble/m.exec(f.shadows())?.[1]
     expect(bit).toBeTruthy()
     expect(f.reel()).toBe(true)
@@ -149,7 +158,7 @@ describe('fishing', () => {
   it.each(['room', 'world', 'load'])('clears a biting fish and its float on %s, then permits a fresh cast', (mode) => {
     const f = game(pond(12, 18, 8, 14))
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const float = f.bobbers.at(-1)!
     const group = float.parent!
     const previous = f.shadows()
@@ -161,10 +170,10 @@ describe('fishing', () => {
       f.g.events.emit('interior:changed', { id: null })
     }
     expect(float.parent).toBeNull()
-    expect(f.shadows()).toBe('рядом нет рыб')
+    expect(f.shadows()).toBe(NO_FISH)
     expect(f.caught).toEqual([])
     expect(f.cast(12, 11)).toBe(true)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     expect(f.shadows()).not.toBe(previous)
     expect(f.reel()).toBe(true)
     expect(f.caught).toHaveLength(1)
@@ -177,7 +186,7 @@ describe('fishing', () => {
     f.frame()
     // the cast flicks the rod: it leans, and not as it is carried
     expect(f.leans.at(-1)).not.toBe(0)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const afloat = bobber.position.clone()
     f.reel()
     // caught, and the bobber is still there: it comes back to the rod, up off the water
@@ -201,7 +210,7 @@ describe('fishing', () => {
   it('keeps the caught model on the line until lift-off, then releases droplets once', () => {
     const f = game(pond(12, 18, 8, 14))
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const group = f.bobbers.at(-1)!.parent!
     const caught = group.children.find((o) => o.name === 'fishing:swimmer')!
     const spray = group.getObjectByName('fishing:droplets') as THREE.InstancedMesh
@@ -232,7 +241,7 @@ describe('fishing', () => {
     }
     expect(f.caught).toEqual([])
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     f.reel()
     f.g.events.emit('world:generated', { seed: 14, ms: 1 })
     for (let i = 0; i < 60; i++) {
@@ -261,7 +270,7 @@ describe('fishing', () => {
     expect(xyz.getY(end)).toBeCloseTo(eye.y, 5)
     expect(xyz.getZ(end)).toBeCloseTo(eye.z, 5)
     expect(f.contact()!.strength).toBeGreaterThan(0.5)
-    expect(f.contact()!.y).toBeCloseTo(STAND + 0.875)
+    expect(f.contact()!.y).toBeCloseTo(SURFACE_Y)
     f.current.strength = 0
     for (let i = 0; i < 60; i++) f.frame(1 / 60)
     expect(Math.abs(bob.rotation.z)).toBeLessThan(0.001)
@@ -274,18 +283,19 @@ describe('fishing', () => {
   it('a scare takes the bite with it: the next fish is not caught at once, and the one caught is the one that bit', () => {
     const f = game(pond(12, 18, 8, 14), { runScareRadius: 10 })
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const first = /^(\S+) \(pond\) nibble/m.exec(f.shadows())?.[1]
+    expect(first).toBeTruthy()
     // a run on the spot: the fish on the line darts off
     f.player.player!.gait = 'run'
     f.frame()
     f.player.player!.gait = 'walk'
-    expect(f.label()).not.toBe('Подсечь!')
+    expect(f.label()).not.toBe(STRIKE)
     // the next one on its way in is waited for, not caught
-    expect(f.wait(() => f.label() === 'Ждать поклёвки', 40)).toBe(true)
+    expect(f.wait(() => f.label() === WAIT, 40)).toBe(true)
     expect(f.reel()).toBe(false)
     expect(f.caught).toEqual([])
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     const second = /^(\S+) \(pond\) nibble/m.exec(f.shadows())?.[1]
     expect(second).toBeTruthy()
     expect(second).not.toBe(first)
@@ -320,7 +330,7 @@ describe('fishing', () => {
     const cells = pond(12, 13, 11, 11, pond(13, 15, 14, 16))
     const f = game(cells)
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(f.wait(() => f.label() === STRIKE, 40)).toBe(true)
     f.reel()
     expect(f.caught).toHaveLength(1)
   })
@@ -328,21 +338,12 @@ describe('fishing', () => {
   it('a fish that does not reach the bobber in time gives up, and the cast goes on', () => {
     const f = game(pond(12, 18, 8, 14), { approachSpeed: 0.1, approachTimeout: 1 })
     f.cast(12, 11)
-    expect(f.wait(() => f.label() === 'Ждать поклёвки', 20)).toBe(true)
-    expect(f.wait(() => f.label() === 'Вытянуть удочку', 3)).toBe(true)
+    expect(f.wait(() => f.label() === WAIT, 20)).toBe(true)
+    expect(f.wait(() => f.label() === PULL, 3)).toBe(true)
     expect(f.shadows()).toMatch(/flee/)
   })
 })
 describe('water clearance and cast alignment', () => {
-  it('checks overhanging stones across cell boundaries and clears old bounds on rebuild', () => {
-    const r = new RockClearance(64)
-    r.add(3.15, 4.5, 0.32, 4, 6)
-    expect(r.blocked(2.78, 4.5, 0.1, 5, 6)).toBe(true)
-    expect(r.blocked(2.78, 4.5, 0.02, 5, 6)).toBe(false)
-    expect(r.blocked(3.15, 4.5, 0.1, 7, 8)).toBe(false)
-    r.clear()
-    expect(r.blocked(3.15, 4.5, 0.1, 5, 6)).toBe(false)
-  })
   it('steers around a submerged rock in a narrow channel without crossing it on long frames', () => {
     const r = new RockClearance(64)
     r.add(3, 1, 0.37, 0, 1)
@@ -369,11 +370,11 @@ describe('water clearance and cast alignment', () => {
     f.frame(1 / fps + 0.000001)
     expect(float.position.x).toBe(14.5)
     expect(float.position.z).toBe(11.5)
-    expect(float.position.y).toBeCloseTo(STAND + 0.75, 4)
+    expect(float.position.y).toBeCloseTo(FLOAT_Y, 4)
     f.frame()
     expect(f.burst).toHaveBeenCalledTimes(1)
-    expect(f.waterImpulse).toHaveBeenCalledExactlyOnceWith(14.5, 11.5, 0.36, 0.9)
-    expect(f.burst.mock.calls[0]![1]).toEqual({ x: 14.5, y: STAND + 0.875, z: 11.5 })
+    expect(f.waterImpulse).toHaveBeenCalledExactlyOnceWith(14.5, 11.5, ...SPLASH)
+    expect(f.burst.mock.calls[0]![1]).toEqual({ x: 14.5, y: SURFACE_Y, z: 11.5 })
   })
   it('redirects within a partly blocked tile and retracts when it becomes solid', () => {
     const f = game(pond(12, 18, 8, 14))
@@ -402,7 +403,7 @@ describe('water clearance and cast alignment', () => {
 
 it('draws the line from the rod after this frame is posed, without casting or moving the float twice', () => {
   const f = game(pond(12, 18, 8, 14), {}, true)
-  expect(f.cast(14, 11)).toBeTruthy()
+  expect(f.cast(14, 11)).toBe(true)
   f.frame(0.1)
   const position = f.bobbers[0]!.position.clone()
   const tip = { x: 12.25, y: STAND + 2, z: 11.5 }

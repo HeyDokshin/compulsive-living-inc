@@ -26,7 +26,7 @@ declare module '@sdk' {
 
 const LAYER = 'trails:wear'
 
-const Config = z.object({
+export const Config = z.object({
   /** How wide the laid trails are (blocks, across the middle), and how much cheaper an existing trail is to follow (0…1). */
   width: z.number().min(0.3).max(3).default(1.5).meta({ step: 0.05 }),
   reuse: z.number().min(0.1).max(1).default(0.45).meta({ step: 0.05 }),

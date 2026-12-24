@@ -3,9 +3,9 @@
  * day, the biggest shop still fits, one can walk round the furniture with Тоша behind and leave by the door —
  * and an island saved with the furniture elsewhere opens with it in its place.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, WAIT, type G } from './walk'
+import { frame, gameUrl, run, settled, skipLesson, test, WAIT, type G } from './walk'
 
 /** About 1.2 × what it cost when set (HEY-134, High). */
 const BUDGET = { calls: 220, triangles: 300_000 }
@@ -54,6 +54,7 @@ const places = (page: Page) =>
       return {
         ...c,
         id: g?.id ?? null,
+        price: g?.price ?? 0,
         want: g && g.left > 0 ? `Купить: ${items.find((it) => it.id === g.id)?.name} · ${g.price} 🪙` : null,
         got: buy.when(c) ? buy.label(c) : null,
       }
@@ -73,11 +74,6 @@ const local = (page: Page) =>
   })
 
 test('buying, a new day, the biggest shop, a walk round and out', async ({ page, browserName }, info) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'high' })))
@@ -158,7 +154,8 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
   await ask()
   await page.getByText('Беру!', { exact: true }).click({ timeout: WAIT })
   await expect.poll(async () => (await owned())[0]).toBe(had + 1)
-  expect((await owned())[1]).toBeLessThan(bells)
+  expect(first.price, 'the thing has a price').toBeGreaterThan(0)
+  expect((await owned())[1]).toBe(bells - first.price)
   await page.evaluate(() => game.ui.close())
   await expect.poll(async () => (await places(page))[0]!.got).toBeNull()
   const after = await matches(page)
@@ -257,5 +254,4 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     return game.services.get('player:control').walkTo!(a.x + 2 + 6, a.z + 3 + 9)
   })
   await settled(page, null)
-  expect(errors).toEqual([])
 })

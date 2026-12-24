@@ -43,13 +43,20 @@ describe('a drop placed without being remembered', () => {
   })
 
   it('falls as far as the clock says, then starts again at the top somewhere else', () => {
-    const a = at(3, still)
-    const b = at(3, { ...still, fallen: 0.5 })
-    // (unless it wrapped in between)
-    if (b[1] < a[1]) {
-      expect(a[1] - b[1]).toBeCloseTo(0.5, 6)
-      expect(b[0]).toBeCloseTo(a[0], 6)
+    // half a block of fall: half a block lower in its own column, or round to the top
+    let straight = 0
+    for (let i = 0; i < 50; i++) {
+      const a = at(i, still)
+      const b = at(i, { ...still, fallen: 0.5 })
+      if (b[1] > a[1]) {
+        expect(b[1] - a[1], `drop ${i}`).toBeCloseTo(box.height - 0.5, 6)
+        continue
+      }
+      straight++
+      expect(a[1] - b[1], `drop ${i}`).toBeCloseTo(0.5, 6)
+      expect(b[0], `drop ${i}`).toBeCloseTo(a[0], 6)
     }
+    expect(straight).toBeGreaterThan(40)
     let moved = 0
     for (let i = 0; i < 50; i++) {
       const p = at(i, still)
@@ -69,10 +76,10 @@ describe('a drop placed without being remembered', () => {
   it('the camera does not drag the drops along: they stand in the world until they leave the box', () => {
     const p = at(5, still)
     const moved = at(5, still, { ...box, x: 100.4, z: 50.3 })
-    const sameX = Math.abs(moved[0] - p[0]) < 1e-6 || Math.abs(Math.abs(moved[0] - p[0]) - 30) < 1e-6
-    const sameZ = Math.abs(moved[2] - p[2]) < 1e-6 || Math.abs(Math.abs(moved[2] - p[2]) - 30) < 1e-6
-    expect(sameX).toBe(true)
-    expect(sameZ).toBe(true)
+    // where it was, or a whole box (30 across) away
+    const round = (v: number) => Math.round(Math.abs(v) * 1e6) / 1e6
+    expect([0, 30]).toContain(round(moved[0] - p[0]))
+    expect([0, 30]).toContain(round(moved[2] - p[2]))
   })
 
   it('wind carries them sideways, and flakes sway about their path', () => {

@@ -35,10 +35,11 @@ const CSS = `
 .cl-intro-edge::before { content: ''; position: absolute; left: -18px; top: -16px; border: 16px solid transparent; border-left: 26px solid var(--ui-accent);
   filter: drop-shadow(0 2px 4px rgba(40, 20, 30, .35)); }
 `
-let styled = false
+/** The page the sheet was put into: once a page. */
+let styledIn: Document | null = null
 function useStyle(): void {
-  if (styled || typeof document === 'undefined') return
-  styled = true
+  if (typeof document === 'undefined' || styledIn === document) return
+  styledIn = document
   const s = document.createElement('style')
   s.textContent = CSS
   document.head.appendChild(s)

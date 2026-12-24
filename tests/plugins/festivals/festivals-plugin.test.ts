@@ -17,6 +17,9 @@ type Choice = { id: string; label: string; run(): string | void }
 const ARC = 'festivals:test'
 const EVENT = 'events:test'
 const part = (title: string, more: object = {}) => ({ title, ...more })
+/** The lanterns of the evening as these tests set them: how many, and how far apart (cells). */
+const LANTERNS = 4
+const APART = 10
 
 type AddStep = (id: string, p: string, order: number, track: string, more?: object) => void
 
@@ -33,7 +36,7 @@ function game(more: { arc?: object; steps?: (step: AddStep) => void } = {}) {
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
     systems: { add: (s: System) => void systems.push(s) },
     placement: { find: (near: { x: number; z: number }) => ({ x: Math.floor(near.x), z: Math.floor(near.z), y: STAND }) },
-    config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+    config: { define: (s: { parse(v: unknown): unknown }) => s.parse({ lights: { count: LANTERNS, apart: APART } }), onChange: () => {} },
   })
   g.items(
     { id: 'fish:carp', tags: ['collection:fish'] },
@@ -142,7 +145,8 @@ describe('festival stories', () => {
     expect(s.inv().count(p, 'core:wood')).toBe(0)
     expect(s.arcs().progress('fest:wood')).toBe(2)
     expect(s.arcs().wanted(ARC)).toMatchObject({ left: 1, have: 0 })
-    expect(s.choices()[0]!.run()).toBeTypeOf('string')
+    // one short: the guest says so (a reply in words, with how many are missing) and takes nothing
+    expect(s.choices()[0]!.run()).toContain('1')
     expect(s.arcs().progress('fest:wood')).toBe(2)
     s.inv().add(p, 'core:wood', 5)
     s.choices()[0]!.run()
@@ -202,13 +206,13 @@ describe('festival stories', () => {
     s.tick()
     // as many as the config says (more than the step asks), all dark, apart from each other
     const dark = s.lanterns()
-    expect(dark).toHaveLength(5)
+    expect(dark).toHaveLength(LANTERNS)
     expect(dark.every((e) => e.festLantern!.lit === false)).toBe(true)
     // they look as the step says: its model in the colours it has until done, then the model of a done one
     expect(dark[0]!.model).toMatchObject({ ref: 'fest:lamp', palette: { p: '#888888' } })
     expect(dark[0]!.name).toBe('Lantern')
     for (const a of dark)
-      for (const b of dark) if (a !== b) expect(Math.hypot(a.transform!.x - b.transform!.x, a.transform!.z - b.transform!.z)).toBeGreaterThanOrEqual(12)
+      for (const b of dark) if (a !== b) expect(Math.hypot(a.transform!.x - b.transform!.x, a.transform!.z - b.transform!.z)).toBeGreaterThanOrEqual(APART)
     s.g.act('festivals:light', { actor: p, target: dark[0] })
     s.g.act('festivals:light', { actor: p, target: dark[1] })
     expect(s.arcs().progress('fest:lights')).toBe(2)
@@ -216,7 +220,7 @@ describe('festival stories', () => {
     expect(lit).toHaveLength(2)
     expect(lit[0]!.model).toMatchObject({ ref: 'fest:lamp_lit' })
     expect(lit[0]!.model!.palette).toBeUndefined()
-    expect(s.lanterns()).toHaveLength(5)
+    expect(s.lanterns()).toHaveLength(LANTERNS)
     // a snow light appears by the player; a net swung next to it catches it
     s.tick()
     const [light] = s.snowLights()
@@ -277,7 +281,7 @@ describe('festival stories', () => {
     s.g.time.hour = 12
     expect(open()).toEqual(['fest:snow', 'fest:lights', 'fest:fish', 'fest:dishes'])
     s.tick()
-    expect(s.lanterns()).toHaveLength(5)
+    expect(s.lanterns()).toHaveLength(LANTERNS)
     // a bug is not a fish; another actor's catch is not the player's
     caught('bug:ant')
     s.g.deeds.did('catch', { actor: {} as never, id: 'fish:carp', of: 'items' })

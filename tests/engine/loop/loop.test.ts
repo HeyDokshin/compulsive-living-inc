@@ -72,4 +72,40 @@ describe('GameLoop + Scheduler', () => {
     loop.advance(0.1)
     expect(s.stopProfile().frames).toBe(2)
   })
+
+  it('clamps negative dt and reuses TickContext without per-frame allocation', () => {
+    const scheduler = new Scheduler()
+    const seen: object[] = []
+    scheduler.add({ id: 'test:r', phase: 'render', run: (ctx) => void seen.push(ctx) }, 'test')
+    const loop = new GameLoop(scheduler, { tickRate: 60 })
+    expect(loop.advance(-0.5)).toBe(0)
+    expect(loop.tick).toBe(0)
+    loop.advance(0.02)
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBe(seen[1])
+  })
+
+  it('buckets Scheduler systems safely when a system adds or removes entries during a phase', () => {
+    const scheduler = new Scheduler()
+    const order: string[] = []
+    let offA = () => {}
+    offA = scheduler.add(
+      {
+        id: 'test:a',
+        phase: 'update',
+        priority: 0,
+        run: () => {
+          order.push('a')
+          offA()
+          scheduler.add({ id: 'test:c', phase: 'update', priority: 2, run: () => void order.push('c') }, 'test')
+        },
+      },
+      'test',
+    )
+    scheduler.add({ id: 'test:b', phase: 'update', priority: 1, run: () => void order.push('b') }, 'test')
+    scheduler.run('update', { dt: 0.016, tick: 0, alpha: 1, time: 0 })
+    expect(order).toEqual(['a', 'b'])
+    scheduler.run('update', { dt: 0.016, tick: 1, alpha: 1, time: 0.016 })
+    expect(order).toEqual(['a', 'b', 'b', 'c'])
+  })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { seasonOf, toGameDate, localDayIndex, zodiacOf, moonPhase, moonAge, formatLongDate } from '../../../src/engine/time/calendar'
 import { TimeService, migrateSavedTime } from '../../../src/engine/time/TimeService'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -58,10 +58,18 @@ function clock(mode: 'real' | 'scaled' | 'frozen', maxCatchUpDays = 30) {
 }
 
 describe('TimeService', () => {
+  // the service reads the device's clock: it stands at half past nine of a June morning, so that no test
+  // depends on the hour it runs at (nor crosses a midnight or a change of the clocks by itself)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 5, 10, 9, 30))
+  })
+  afterEach(() => void vi.useRealTimers())
+
   it('does not go past the last date there is', () => {
     const { t } = clock('real')
     const before = t.now().dayIndex
-    expect(() => t.shift(1e17)).toThrow()
+    expect(() => t.shift(1e17)).toThrow('такой даты не бывает')
     expect(t.now().dayIndex).toBe(before)
   })
 
@@ -71,8 +79,9 @@ describe('TimeService', () => {
     const start = t.now()
     for (let i = 0; i < 30; i++) t.tick(1, false) // 30 real s × 3600 = 30 game hours
     expect(t.now().ms - start.ms).toBeCloseTo(30 * 3_600_000, -3)
-    expect(days.length).toBeGreaterThanOrEqual(1)
-    expect(hours.length).toBeGreaterThanOrEqual(29)
+    // from 9:30 to 15:30 of the next day: one midnight, thirty new hours
+    expect(days).toHaveLength(1)
+    expect(hours).toHaveLength(30)
     const before = t.now().ms
     t.tick(10, true) // paused: no time passes
     expect(t.now().ms).toBe(before)
@@ -103,7 +112,7 @@ describe('TimeService', () => {
     expect(t.now().hour).toBeCloseTo(18.5, 1)
   })
 
-  it('going back starts the chosen day again (stage 29)', () => {
+  it('going back starts the chosen day again', () => {
     const { t, days } = clock('real')
     t.reset()
     const start = t.now().dayIndex

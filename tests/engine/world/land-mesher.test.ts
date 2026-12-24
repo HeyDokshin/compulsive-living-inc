@@ -2,32 +2,14 @@ import { shapeBed } from '../../../src/engine/render/surfaceGrid'
 import { describe, expect, it } from 'vitest'
 import { cornerMask, edgeAt } from '../../../src/engine/world/land/contour'
 import { buildHillField, HILL_SLICE_PAD, sliceHillField } from '../../../src/engine/world/land/hills'
-import { LAND_PAD, meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
+import { meshLand, type LandInput } from '../../../src/engine/world/land/landMesher'
+import { DRY, SHORE_FILL } from '../../../src/engine/world/land/landParams'
+import { GRASS, HILL_PARAMS, land0, landChunk, SAND, WATER } from './landFixtures'
 
-const GRASS = 1
-const WATER = 2
-const SAND = 3
-const table = {
-  kind: new Uint8Array([0, 1, 2, 1]),
-  tiles: new Float32Array(72),
-  liquid: new Uint8Array([0, 0, 1, 0]),
-  topColor: new Float32Array([0, 0, 0, 0.4, 0.8, 0.3, 0.5, 0.8, 0.9, 0.9, 0.85, 0.6]),
-  sideColor: new Float32Array([0, 0, 0, 0.7, 0.5, 0.3, 0.5, 0.8, 0.9, 0.9, 0.85, 0.6]),
-  detailTop: new Int16Array([-1, 0, -1, 2]),
-  detailSide: new Int16Array([-1, 1, -1, 2]),
-}
-const land0 = { subdiv: 3, lip: 0.16, lipWidth: 0.4, lean: 0.09, foot: 0.16, turf: 0.6, turfMax: 1.3, shoreDrop: 0.3, shoreLean: 0.75, ao: 0.4 }
 const H = 12
-const PAD = LAND_PAD
 
 /** A chunk of a world given by a block function over world coordinates. */
-function chunk(cx: number, block: (x: number, y: number, z: number) => number, r: LandInput['land'] = land0): LandInput {
-  const PX = 16 + PAD * 2
-  const vol = new Uint16Array(PX * PX * (H + 2))
-  for (let y = 0; y < H; y++)
-    for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = block(cx * 16 + x, y, z)
-  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, land: r, origin: [cx * 16, 0] }
-}
+const chunk = (cx: number, block: (x: number, y: number, z: number) => number, r: LandInput['land'] = land0) => landChunk(H, cx, block, r)
 
 // ground up to y 4 (stands at 5), a 6×6 plateau one higher across the chunk border at x 16, a single block
 const land = (x: number, y: number, z: number) => {
@@ -103,6 +85,7 @@ describe('the land', () => {
   it('colors tops and sides, and tags detail slots', () => {
     let top = 0
     let side = 0
+    let turf = 0
     for (let v = 0; v < a.color.length / 3; v++) {
       if (a.normal[v * 3 + 1]! > 0.95) {
         top++
@@ -110,6 +93,7 @@ describe('the land', () => {
         expect(a.color[v * 3 + 1]).toBeGreaterThan(a.color[v * 3]!) // green
       } else if (a.bank![v]! >= 1) {
         // the turf hangs over the bare side
+        turf++
         expect(a.detail![v]).toBe(0)
         expect(a.mat2![v * 2]).toBe(1)
       }
@@ -123,6 +107,7 @@ describe('the land', () => {
       if (Math.abs(n[1]!) / (Math.hypot(n[0]!, n[1]!, n[2]!) || 1) < 0.3) side++
     }
     expect(top).toBeGreaterThan(100)
+    expect(turf).toBeGreaterThan(0)
     expect(side).toBeGreaterThan(10)
   })
 
@@ -282,7 +267,7 @@ describe('water depth and wet shores', () => {
     let below = 0
     for (let v = 0; v < g.position.length / 3; v++) {
       const under = g.wetness![v * 2]!
-      if (under < -0.69) continue
+      if (under < -DRY + 0.01) continue
       expect(under).toBeCloseTo(s - g.position[v * 3 + 1]!, 3)
       if (under < 0) above++
       else below++
@@ -339,6 +324,59 @@ describe('a wall between water and a dry pit', () => {
     })
   }
 })
+
+/**
+ * The edges of a mesh that no neighbouring triangle shares — cracks — but for those that are meant to be open:
+ * the chunk's own border, a bank's foot where there is ground under it, ground that goes on under a terrace.
+ */
+function openEdges(m: ReturnType<typeof meshLand>['opaque'], height: (x: number, z: number) => number, hills = false): string[] {
+  // the level a point stands on: hills only lift the ground, by less than a block
+  const level = (y: number) => (hills ? Math.floor(y + 1e-3) : y)
+  const at = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!] as const
+  // a point as snow leaves it: where it is, and how far it faces up
+  const key = (v: number) => [...at(v), m.normal[v * 3 + 1]!].map((c) => c.toFixed(3)).join()
+  const edges = new Set<string>()
+  const all: Array<[number, number]> = []
+  for (let i = 0; i < m.index.length; i += 3)
+    for (let s = 0; s < 3; s++) {
+      const e: [number, number] = [m.index[i + s]!, m.index[i + ((s + 1) % 3)]!]
+      if (key(e[0]) === key(e[1])) continue
+      all.push(e)
+      edges.add(key(e[0]) + '>' + key(e[1]))
+    }
+  const open: string[] = []
+  for (const [a, b] of all) {
+    if (edges.has(key(b) + '>' + key(a))) continue
+    const [ax, ay, az] = at(a)
+    const [bx, by, bz] = at(b)
+    const x = (ax + bx) / 2
+    const z = (az + bz) / 2
+    // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
+    if (x < 1 || z < 1 || x > 15 || z > 15) continue
+    const i = Math.floor(x + 0.5)
+    const j = Math.floor(z + 0.5)
+    const y = hills ? level((ay + by) / 2) : Math.round((ay + by) / 2)
+    const land = (l: number) =>
+      edgeAt(
+        cornerMask((cx, cz) => l < height(cx, cz), i, j),
+        x - i,
+        z - j,
+        { d: 0, nx: 0, nz: 0 },
+      ).d
+    if (m.bank![a] && m.bank![b] && level(ay) === level(by) && Number.isInteger(level(ay)) && land(y - 1) > land(y) + 0.01) continue
+    if (
+      edgeAt(
+        cornerMask((cx, cz) => y < height(cx, cz), i, j),
+        x - i,
+        z - j,
+        { d: 0, nx: 0, nz: 0 },
+      ).d > -1e-4
+    )
+      continue
+    open.push(`${key(a)} > ${key(b)}`)
+  }
+  return open
+}
 
 describe('terraces', () => {
   // a straight step two blocks high along x = 8 (world), into chunk 1 along z = 8 in the second
@@ -437,50 +475,7 @@ describe('terraces', () => {
       return 5
     }
     const m = meshLand(chunk(0, (x, y, z) => (y < height(x, z) ? GRASS : 0))).opaque
-    const at = (v: number) => [m.position[v * 3]!, m.position[v * 3 + 1]!, m.position[v * 3 + 2]!] as const
-    // a point as snow leaves it: where it is, and how far it faces up
-    const key = (v: number) => [...at(v), m.normal[v * 3 + 1]!].map((c) => c.toFixed(3)).join()
-    const edges = new Set<string>()
-    const all: Array<[number, number]> = []
-    for (let i = 0; i < m.index.length; i += 3)
-      for (let s = 0; s < 3; s++) {
-        const e: [number, number] = [m.index[i + s]!, m.index[i + ((s + 1) % 3)]!]
-        if (key(e[0]) === key(e[1])) continue
-        all.push(e)
-        edges.add(key(e[0]) + '>' + key(e[1]))
-      }
-    const open: string[] = []
-    for (const [a, b] of all) {
-      if (edges.has(key(b) + '>' + key(a))) continue
-      const [ax, ay, az] = at(a)
-      const [bx, by, bz] = at(b)
-      const x = (ax + bx) / 2
-      const z = (az + bz) / 2
-      // the chunk's own border; a bank's foot where there is ground under it; ground that goes on under a terrace
-      if (x < 1 || z < 1 || x > 15 || z > 15) continue
-      const i = Math.floor(x + 0.5)
-      const j = Math.floor(z + 0.5)
-      const y = Math.round((ay + by) / 2)
-      const land = (l: number) =>
-        edgeAt(
-          cornerMask((cx, cz) => l < height(cx, cz), i, j),
-          x - i,
-          z - j,
-          { d: 0, nx: 0, nz: 0 },
-        ).d
-      if (m.bank![a] && m.bank![b] && ay === by && Number.isInteger(ay) && land(y - 1) > land(y) + 0.01) continue
-      if (
-        edgeAt(
-          cornerMask((cx, cz) => y < height(cx, cz), i, j),
-          x - i,
-          z - j,
-          { d: 0, nx: 0, nz: 0 },
-        ).d > -1e-4
-      )
-        continue
-      open.push(`${key(a)} > ${key(b)}`)
-    }
-    expect(open).toEqual([])
+    expect(openEdges(m, height)).toEqual([])
   })
 })
 
@@ -499,9 +494,9 @@ describe('shores drawn off their cells', () => {
     // (the top of the ground; the bed below also faces the water as a whole)
     const off = plain.map((a, i) => (a[1] > 4.6 ? Math.hypot(a[0] - wound[i]![0], a[2] - wound[i]![2]) : 0))
     expect(Math.max(...off)).toBeGreaterThan(0.05)
-    expect(Math.max(...off)).toBeLessThanOrEqual(0.24 * 1.8 + 1e-4)
+    expect(Math.max(...off)).toBeLessThanOrEqual(warped.shoreWarp * SHORE_FILL + 1e-4)
     // inland nothing moves
-    expect(plain.every((a, i) => a[0] > 9 || off[i] === 0)).toBe(true)
+    expect(plain.filter((a, i) => a[0] <= 9 && off[i] !== 0)).toEqual([])
   })
 
   it('meet the next chunk', () => {
@@ -532,7 +527,7 @@ describe('small hills', () => {
     sizeZ: 64,
     isWater: () => false,
     pads: [{ x0: 6, z0: 6, x1: 10, z1: 10 }],
-    params: { height: 0.67, scale: 0.045, coverage: 0.9, seed: 42 },
+    params: { ...HILL_PARAMS, coverage: 0.9 },
   })
   const withHills = (cx: number, block: (x: number, y: number, z: number) => number, f = field) => {
     const inp = chunk(cx, block, land0)
@@ -550,7 +545,7 @@ describe('small hills', () => {
       if (m.normal[v * 3 + 1]! < 0.999) tilted++
     }
     expect(maxY).toBeGreaterThan(5.2)
-    expect(maxY).toBeLessThanOrEqual(5.67 + 1e-4)
+    expect(maxY).toBeLessThanOrEqual(5 + HILL_PARAMS.height + 1e-4)
     expect(tilted).toBeGreaterThan(10)
   })
 
@@ -591,10 +586,11 @@ describe('small hills', () => {
       sizeX: 64,
       sizeZ: 64,
       isWater: (x, z) => x >= 6 && x < 10 && z >= 6 && z < 10,
-      params: { height: 0.67, scale: 0.045, coverage: 1, seed: 7 },
+      params: { ...HILL_PARAMS, coverage: 1, seed: 7 },
     })
     const pm = withHills(0, pondBlock, pondField)
     let rimChecked = 0
+    let bankChecked = 0
     for (let v = 0; v < pm.position.length / 3; v++) {
       const x = pm.position[v * 3]!
       const z = pm.position[v * 3 + 2]!
@@ -603,9 +599,11 @@ describe('small hills', () => {
         rimChecked++
       } else if (x >= 5 && x <= 11 && z >= 5 && z <= 11 && pm.normal[v * 3 + 1]! > 0.99) {
         expect(pm.position[v * 3 + 1]!).toBeLessThanOrEqual(5.01)
+        bankChecked++
       }
     }
     expect(rimChecked).toBeGreaterThan(0)
+    expect(bankChecked).toBeGreaterThan(0)
   })
 
   it('produces no cracks on terraced terrain with hills enabled', () => {
@@ -618,15 +616,16 @@ describe('small hills', () => {
       sizeX: 32,
       sizeZ: 32,
       isWater: () => false,
-      params: { height: 0.67, scale: 0.06, coverage: 0.85, seed: 11 },
+      params: { ...HILL_PARAMS, scale: 0.06, coverage: 0.85, seed: 11 },
     })
     const inp = chunk(0, (x, y, z) => (y < height(x, z) ? GRASS : 0), land0)
     inp.hills = sliceHillField(f, 0, 0, 16, 16, HILL_SLICE_PAD)
     const m = meshLand(inp).opaque
     expect(m.position.length).toBeGreaterThan(0)
+    expect(openEdges(m, height, true)).toEqual([])
+    // (a normal that is not a number fails both bounds)
     for (let v = 0; v < m.position.length / 3; v++) {
       const ny = m.normal[v * 3 + 1]!
-      expect(Number.isFinite(ny)).toBe(true)
       expect(ny).toBeGreaterThanOrEqual(-1.001)
       expect(ny).toBeLessThanOrEqual(1.001)
     }

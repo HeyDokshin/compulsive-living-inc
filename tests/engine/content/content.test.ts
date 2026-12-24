@@ -64,7 +64,10 @@ describe('shipped content', () => {
         if (path.endsWith('/rigs.json5')) for (const p of e.parts ?? []) if (p.model) wanted.push(p.model)
       }
     }
+    // (far more content files than this: fewer means the glob no longer finds them)
     expect(Object.keys(files).length).toBeGreaterThan(20)
+    expect(ids.size).toBeGreaterThan(0)
+    expect(wanted.length).toBeGreaterThan(0)
     expect(bad).toEqual([])
     expect(wanted.filter((m) => !ids.has(m))).toEqual([])
   })
@@ -155,6 +158,7 @@ describe('shipped content', () => {
     const models = new Set(all('models').map((e) => e.id))
     const kinds = new Map(all('nature.trees').map((e) => [e.id, e]))
     const fruit = [...kinds.values()].filter((k) => k.fruitItem)
+    // (the game shipped with 13 kinds of fruit tree: fewer means a file went missing)
     expect(fruit.length).toBeGreaterThanOrEqual(13)
     for (const k of fruit) {
       expect(items.get(k.fruitItem!)?.tags, k.id).toContain('core:fruits')
@@ -182,5 +186,45 @@ describe('shipped content', () => {
         .map((k) => k.id)
         .sort(),
     ).toEqual(grown.map((x) => x.kind).sort())
+  })
+})
+
+describe('ContentLoader after a plugin restarts', () => {
+  it('reloads only plugin registries when engine content files did not change, and reloads all after setFiles()', () => {
+    const hub = new RegistryHub()
+    const blocks = hub.create<{ id: string; color: string }>('blocks', undefined, 'engine')
+    const baits = hub.create<{ id: string; power: number }>('fishing:baits', undefined, 'fishing')
+    const loader = new ContentLoader(hub)
+
+    let blockChanges = 0
+    blocks.onChange(() => blockChanges++)
+
+    const files = {
+      '/content/core/blocks.json5': '[{ id: "core:grass", color: "#5a9e3c" }]',
+      '/content/core/fishing.baits.json5': '[{ id: "core:worm", power: 2 }]',
+    }
+    loader.setFiles(files)
+    loader.reloadAll()
+    expect(blocks.has('core:grass')).toBe(true)
+    expect(baits.has('core:worm')).toBe(true)
+    const changesAfterFirstLoad = blockChanges
+
+    // Simulate plugin restart: plugin-owned registry is dropped & recreated, engine registry stays.
+    hub.removeOwner('fishing')
+    const baits2 = hub.create<{ id: string; power: number }>('fishing:baits', undefined, 'fishing')
+    loader.reloadPluginRegistries()
+
+    expect(baits2.has('core:worm')).toBe(true)
+    expect(blocks.has('core:grass')).toBe(true)
+    expect(blockChanges).toBe(changesAfterFirstLoad)
+
+    // When mods/content change via setFiles(), reloadPluginRegistries falls back to a full reload.
+    loader.setFiles({
+      ...files,
+      '/content/mod1/blocks.json5': '[{ id: "mod1:gold", color: "#ffd700" }]',
+    })
+    loader.reloadPluginRegistries()
+    expect(blocks.has('mod1:gold')).toBe(true)
+    expect(blockChanges).toBeGreaterThan(changesAfterFirstLoad)
   })
 })

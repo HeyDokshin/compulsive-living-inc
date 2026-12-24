@@ -9,8 +9,8 @@
 
 const TAU = Math.PI * 2
 /** Polygon points to a wave along a side, and round a corner. */
-const PER_WAVE = 14
-const PER_CORNER = 8
+export const PER_WAVE = 14
+export const PER_CORNER = 8
 /** A corner holds a quarter of a wave: the four of them add one whole wave to the loop, so it closes. */
 const CORNER_WAVES = 0.25
 /** In the corners the wave is this much shallower: the round stays round. */

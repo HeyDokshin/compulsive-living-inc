@@ -55,7 +55,7 @@ describe('Registry', () => {
     // away: nobody finds it, and nobody else may take the name
     expect([hub.has('daily:sections'), hub.names()]).toEqual([false, []])
     expect(() => hub.get('daily:sections')).toThrow(/Unknown registry/)
-    expect(() => hub.create('daily:sections', undefined, 'garden')).toThrow()
+    expect(() => hub.create('daily:sections', undefined, 'garden')).toThrow('Registry "daily:sections" already exists')
     // back: the same registry, the plugin's own entries gone, the others' still there
     expect(hub.create('daily:sections', undefined, 'daily')).toBe(notes)
     expect(hub.get('daily:sections').ids()).toEqual(['garden:harvest'])
@@ -64,9 +64,8 @@ describe('Registry', () => {
     marks.register({ id: 'garden:bed', icon: '🌱' }, 'garden')
     marks.register({ id: 'garden:broken' } as never, 'garden')
     expect(hub.has('minimap:marks')).toBe(false)
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const made = hub.create('minimap:marks', z.object({ id: z.string(), icon: z.string(), size: z.number().default(1) }), 'minimap')
-    quiet.mockRestore()
     expect(made.all()).toEqual([{ id: 'garden:bed', icon: '🌱', size: 1 }])
   })
 
@@ -76,7 +75,7 @@ describe('Registry', () => {
     expect(hub.has('fishing:baits')).toBe(true)
     hub.removeOwner('fishing')
     expect(hub.has('fishing:baits')).toBe(false)
-    expect(() => hub.create('nonamespace', undefined, 'fishing')).toThrow()
+    expect(() => hub.create('nonamespace', undefined, 'fishing')).toThrow('Invalid registry name "nonamespace"')
   })
 
   it('tracks multi-owner tag memberships independently and emits tag changes on removeOwner', () => {

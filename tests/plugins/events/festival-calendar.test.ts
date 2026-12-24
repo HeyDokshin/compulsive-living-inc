@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { isOn, phaseOf, shifted, yearOf, type When } from '../../../src/plugins/events/calendar'
+import { repoJson5 } from '../../helpers/content'
 
 const lights: When = { from: [12, 15], to: [1, 7], season: 'winter', prep: 7 }
 const day = (month: number, d: number, year = 2026) => ({ month, day: d, weekday: 0, year })
@@ -56,7 +55,7 @@ describe('seasonal festivals', () => {
 /** The calendar as shipped, day by day through a year, the way the plugin reads it: the first event that is on, else the first being prepared. */
 describe('the calendar of the year, in both hemispheres', () => {
   type Ev = When & { id: string }
-  const events = (JSON5.parse(readFileSync('content/events/events.calendar.json5', 'utf8')) as { entries: Ev[] }).entries
+  const events = repoJson5<{ entries: Ev[] }>('content/events/events.calendar.json5').entries
   const stories = events.filter((e) => e.season)
   const LENGTHS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
   // 2026 began on a Thursday

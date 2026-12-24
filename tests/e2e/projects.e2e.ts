@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import type { Game } from '../../src/engine/Game'
 import type { Services } from '../../src/sdk'
 import { offline } from './offline'
-import { gameUrl, run, settled, WAIT } from './walk'
+import { gameUrl, lived, run, settled, test, WAIT } from './walk'
 
 declare const game: Game
 
@@ -14,8 +14,6 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
   await offline(page)
   await page.setViewportSize({ width: 850, height: 510 })
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low', instantText: true })))
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(gameUrl())
   await page.waitForFunction(() => typeof game !== 'undefined' && !document.querySelector('#splash') && game.title.visible.value, null, { timeout: WAIT * 2 })
   await page.evaluate(async () => {
@@ -76,9 +74,13 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
         }))
         throw new Error(JSON.stringify({ state, target: { x: at.x, z } }), { cause: error })
       })
-    await page.waitForTimeout(1800)
-    const p = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
-    expect(Math.hypot(p.x - at.x - 0.5, p.z - z - 0.5)).toBeLessThan(0.8)
+    // (the walk is over; the player comes to rest on the cell a few frames later)
+    await expect
+      .poll(async () => {
+        const p = await page.evaluate(() => [...game.entities.world.with('player', 'transform')][0]!.transform)
+        return Math.hypot(p.x - at.x - 0.5, p.z - z - 0.5)
+      })
+      .toBeLessThan(0.8)
   }
   // a run across the island takes minutes on a software GPU (under a frame a second with the glasshouse
   // in view): the player starts a few cells off the door and walks up from there
@@ -99,8 +101,9 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
     const actor = [...game.entities.world.with('player')][0]!
     game.services.get<Services['items:inventory']>('items:inventory').add(actor, 'farm:seeds_tomato', 1)
   })
-  const click = async (item: string | null) => {
-    const hit = await page.evaluate(
+  /** Where on the screen the bed is, with `item` in the hands. */
+  const bed = (item: string | null) =>
+    page.evaluate(
       ({ item, at }) => {
         const actor = [...game.entities.world.with('player', 'inventory')][0]!
         const inv = game.services.get<Services['items:inventory']>('items:inventory')
@@ -112,20 +115,56 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
             const cell = game.renderer.pick(x, y)
             if (cell?.x === at.x + 1 && cell.z === at.z + 2) points.push({ x, y })
           }
-        return points[Math.floor(points.length / 2)]
+        return points[Math.floor(points.length / 2)] ?? null
       },
       { item, at },
     )
-    expect(hit).toBeTruthy()
+  /** What could keep a click from doing its work: said when one did nothing. */
+  const state = () =>
+    page.evaluate(() => {
+      const p = [...game.entities.world.with('player', 'transform')][0]!
+      return {
+        window: game.ui.openId.value,
+        modal: game.ui.modalOpen.value,
+        locked: game.ui.holds.locked.value,
+        scene: game.services.get<Services['scenes:play']>('scenes:play').current.value,
+        action: p.biped?.action?.name ?? null,
+        velocity: { vx: p.player.vx, vz: p.player.vz },
+        position: { x: p.transform.x, z: p.transform.z },
+        held: game.services.get<Services['items:inventory']>('items:inventory').held(p),
+        day: game.time.now().dayIndex,
+        crops: [...game.entities.world.with('crop')].map((e) => ({ watered: e.crop.watered, sheltered: e.crop.sheltered })),
+      }
+    })
+  const click = async (item: string | null) => {
+    // one clicks at a thing that stays where it is: the move before is over (a click during it is not taken)
+    // and the camera, which follows the player with a delay, has come to rest — the bed is where it was a moment ago
+    await page.waitForFunction(() => ![...game.entities.world.with('player', 'transform')][0]!.biped?.action, null, { timeout: WAIT })
+    let hit = await bed(item)
+    await expect
+      .poll(
+        async () => {
+          const was = hit
+          hit = await bed(item)
+          return !!hit && was?.x === hit.x && was.y === hit.y
+        },
+        { message: `the bed stays where it is on the screen to click with ${item ?? 'empty hands'}`, timeout: WAIT },
+      )
+      .toBe(true)
     await page.mouse.click(hit!.x, hit!.y)
   }
+  /** The click did its work, or what kept it from that. */
+  const done = (what: string, check: () => boolean) =>
+    page.waitForFunction(check, null, { timeout: WAIT }).catch(async (error: unknown) => {
+      throw new Error(`${what}: ${JSON.stringify(await state())}`, { cause: error })
+    })
   await click('farm:seeds_tomato')
-  await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.sheltered))
+  await done('nothing was planted', () => [...game.entities.world.with('crop')].some((e) => e.crop.sheltered))
   for (let d = 0; d < 5; d++) {
     await click('core:watering_can')
-    await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.watered === game.time.now().dayIndex))
+    await done(`day ${d}: the bed was not watered`, () => [...game.entities.world.with('crop')].some((e) => e.crop.watered === game.time.now().dayIndex))
     await run(page, 'day next')
-    await page.waitForTimeout(900)
+    await lived(page, 0.9)
     await page.evaluate(() => game.ui.close())
   }
   const snow = await page.evaluate(({ x, z }) => {
@@ -146,5 +185,4 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
   await settled(page, null)
   await run(page, 'scene skip')
   expect(await page.evaluate(() => [...game.entities.world.with('projectProp')].filter((e) => e.projectProp.part === 'glasshouse').length)).toBe(1)
-  expect(errors).toEqual([])
 })

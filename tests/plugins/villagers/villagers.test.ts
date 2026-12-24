@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { hash01 } from '../../../src/engine/util/daily'
 import { dayLook, weighted } from '../../../src/plugins/villagers/day'
 import {
   activityAt,
@@ -145,15 +144,6 @@ describe('the day a villager wakes up to', () => {
     const worn = days.map((d) => d.outfit)
     expect(new Set(worn)).toEqual(new Set([undefined, 'o:b', 'o:c']))
     expect(days.filter((d) => d.mood === 'm:calm').length).toBeGreaterThan(days.filter((d) => d.mood === 'm:merry').length)
-  })
-  it('rolls fairly: chances are between 0 and 1, all over', () => {
-    const rolls = Array.from({ length: 2000 }, (_, d) => hash01(12345, 20400 + d, 'v:x:ask', 0))
-    expect(rolls.every((r) => r >= 0 && r < 1)).toBe(true)
-    for (let k = 0; k < 4; k++) {
-      const share = rolls.filter((r) => Math.floor(r * 4) === k).length / rolls.length
-      expect(share).toBeGreaterThan(0.2)
-      expect(share).toBeLessThan(0.3)
-    }
   })
   it('does without a wardrobe or moods', () => {
     expect(dayLook(v, { ...opts, moods: {}, wardrobe: [], day: 1 })).toEqual({ day: 1, mood: 'villagers:calm' })

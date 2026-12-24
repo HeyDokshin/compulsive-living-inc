@@ -66,9 +66,11 @@ describe('normals of every model shipped', () => {
   it('are never zero: one would turn the whole picture black', () => {
     const files = import.meta.glob<string>('../../../content/**/models.json5', { query: '?raw', import: 'default', eager: true })
     const bad: string[] = []
+    let round = 0
     for (const text of Object.values(files))
       for (const m of JSON5.parse(text) as Array<{ id: string; layers?: string[][]; palette: Record<string, string>; round?: typeof opts }>) {
         if (!m.round || !m.layers) continue
+        round++
         // as it stands on the island (ModelLibrary: thin parts are kept)
         const { normal } = buildSmoothGeometry(parseLayers(m.layers, m.palette), [0, 0, 0], { ...m.round, keep: 0.62 })
         for (let i = 0; i < normal.length; i += 3) {
@@ -78,6 +80,7 @@ describe('normals of every model shipped', () => {
           }
         }
       }
+    expect(round).toBeGreaterThan(0)
     expect(bad).toEqual([])
   })
 })

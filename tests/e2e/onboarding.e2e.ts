@@ -5,12 +5,9 @@
  * The pockets are empty until then and full after; no errors on the way; a reload in the middle
  * picks up where it was.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl } from './walk'
-
-// errors the browser prints about the software GPU, not about the game
-const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
+import { gameUrl, run, test, WAIT } from './walk'
 
 type G = {
   title: { visible: { value: boolean }; create(o: { name: string; player: string; seed: number; intro?: boolean }): Promise<void> }
@@ -23,14 +20,11 @@ type G = {
 }
 declare const game: G
 
-const run = (page: Page, line: string) => page.evaluate((l) => game.devConsole.execute(l), line)
 const pockets = (page: Page) =>
   page.evaluate(() => {
     for (const e of game.entities.world.with('player', 'inventory')) return e.inventory!.slots.filter((s) => s !== null).map((s) => s!.id)
     return []
   })
-// the software GPU of a shared CI runner draws a frame in seconds: everything here waits in minutes
-const WAIT = 150_000
 const at = (page: Page, place: string | null) => page.waitForFunction((p) => game.interiors.current === p && !game.changingPlace, place, { timeout: WAIT })
 const playing = (page: Page, id: string | null) => page.waitForFunction((i) => game.services.get('scenes:play').current!.value === i, id, { timeout: WAIT })
 
@@ -59,12 +53,7 @@ const talking = async (page: Page, who: string) => {
 test.use({ viewport: { width: 720, height: 450 } })
 test.setTimeout(600_000)
 
-test('the first day: atelier, boat, welcome, the kit from the shop', async ({ page }, info) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
+test('the first day: atelier, boat, welcome, the kit from the shop', async ({ page, errors }, info) => {
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
@@ -168,6 +157,4 @@ test('the first day: atelier, boat, welcome, the kit from the shop', async ({ pa
   await run(page, 'scene skip')
   await page.waitForFunction(() => (game.services.get('onboarding:stage') as { value?: string }).value === 'done', null, { timeout: WAIT })
   await page.waitForFunction(() => [...game.entities.world.with('introActor')].length === 0, null, { timeout: WAIT })
-
-  expect(errors).toEqual([])
 })

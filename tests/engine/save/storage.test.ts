@@ -1,8 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SaveData } from '../../../src/engine/save/format'
 import { IndexedDbStorage } from '../../../src/engine/save/storage'
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('saving to the browser', () => {
   it('commits at once: a page closing right after would drop a transaction left open', async () => {

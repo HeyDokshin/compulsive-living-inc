@@ -18,7 +18,8 @@ describe('who moves in next', () => {
     const c = count({ firstHere: 2, othersHere: 1, firstWaiting: 6, othersWaiting: 14 })
     const came: string[] = []
     const max = 8
-    for (;;) {
+    // (no more turns than there are neighbours waiting)
+    for (let left = c.firstWaiting + c.othersWaiting; left > 0; left--) {
       c.room = c.firstHere + c.othersHere < max
       const turn = nextArrival(c)
       if (!turn) break
@@ -28,6 +29,8 @@ describe('who moves in next', () => {
     }
     // turn about until the island is full, then only those with a story, over the limit
     expect(came).toEqual(['other', 'first', 'other', 'first', 'other', 'first', 'first', 'first', 'first'])
+    c.room = c.firstHere + c.othersHere < max
+    expect(nextArrival(c)).toBeNull()
     expect(c.firstWaiting).toBe(0)
     expect(c.othersHere).toBe(4)
   })

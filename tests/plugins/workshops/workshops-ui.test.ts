@@ -6,15 +6,15 @@ import { fakeGame, nothing } from '../../helpers/fakeApi'
 import economy from '../../../src/plugins/economy'
 import { UI_PATTERNS, locale, t, type PluginApi, type Services } from '../../../src/sdk'
 import { uiPrefs } from '../../../src/engine/ui/prefs'
-import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import voices from '../../../src/plugins/voices'
-import workshops from '../../../src/plugins/workshops'
+import workshops, { config } from '../../../src/plugins/workshops'
 import { tradeSchema, type Album } from '../../../src/plugins/workshops/progress'
 import items from '../../../src/plugins/items'
 import crafting from '../../../src/plugins/crafting'
 import decor from '../../../src/plugins/decor'
 import '../../../src/plugins/villagers/language'
+import { repoText } from '../../helpers/content'
 // Minimal Preact host: actual components, state, DOM event callbacks and typewriter timers.
 class El {
   childNodes: El[] = []
@@ -70,19 +70,20 @@ class El {
     return this.localName === 'button' || this.attrs.role === 'button' ? [this] : this.childNodes.flatMap((n) => n.buttons)
   }
 }
-const data = (file: string) => JSON5.parse(readFileSync('content/workshops/' + file + '.json5', 'utf8'))
+const data = (file: string) => JSON5.parse(repoText('content/workshops/' + file + '.json5'))
 const trades = tradeSchema.array().parse(data('workshops.trades'))
+const rewards = config.parse({})
 for (const lang of ['ru', 'en'] as const)
   for (const lean of [true, false])
     for (const b of trades)
       test((lean ? 'minimum ' : 'full ') + lang + ' ' + b.id + ' from lesson to exhibition', async () => {
-        vi.useFakeTimers()
         const g = fakeGame(),
           notes: { wave: string }[] = []
         const windows: Record<string, FunctionComponent> = {}
         const root = new El('div') as El & HTMLElement
         const old = uiPrefs.instantText.value
         try {
+          vi.useFakeTimers()
           vi.stubGlobal('document', nothing)
           vi.stubGlobal('window', globalThis)
           Object.assign(g.api.ui as object, {
@@ -167,13 +168,14 @@ for (const lang of ['ru', 'en'] as const)
           }
           const exhibit = async () => {
             await click(/^Выставки|^Exhibitions/)
-            for (let i = 0; i < 3; i++) await click(/^Открыть выставку|^Open museum display/)
-            expect(Object.keys(saved.save().displays)).toHaveLength(3)
+            // (each show, and the study with the project)
+            for (let i = 0; i <= b.shows.length; i++) await click(/^Открыть выставку|^Open museum display/)
+            expect(Object.keys(saved.save().displays)).toHaveLength(b.shows.length + 1)
           }
           if (lean) {
             await click(/^Заказы|^Orders/)
             await click(/^Показать работу|^Submit work/)
-            expect(bells.value).toBe(120)
+            expect(bells.value).toBe(rewards.orderReward)
           } else await exhibit()
           for (const o of b.orders.slice(1)) {
             await click(/^Отделка|^Finish$/)
@@ -187,9 +189,10 @@ for (const lang of ['ru', 'en'] as const)
             await click(/^Нанести|^Apply/)
           }
           await click(/^Заказы|^Orders/)
-          for (let i = lean ? 1 : 0; i < 4; i++) await click(/^Показать работу|^Submit work/)
-          expect(saved.save().orders).toHaveLength(4)
+          for (let i = lean ? 1 : 0; i < b.orders.length; i++) await click(/^Показать работу|^Submit work/)
+          expect(saved.save().orders).toHaveLength(b.orders.length)
           if (lean) await exhibit()
+          // every reward, less what the finishes the orders ask for cost
           expect(bells.value).toBe(b.id === 'workshops:loom' ? 1210 : 1240)
           expect(g.drops()).toHaveLength(0)
           if (!lean && b.id === 'workshops:kiln') expect(saved.save().shelf.length).toBeGreaterThan(0)
@@ -207,7 +210,7 @@ for (const lang of ['ru', 'en'] as const)
             await act(() => render(null, root))
           }
           await act(() => render(h(windows['workshops:gallery']!, {}), root))
-          expect(slots()).toHaveLength(10)
+          expect(slots()).toHaveLength(b.recipes.length)
         } finally {
           render(null, root)
           locale.value = 'ru'

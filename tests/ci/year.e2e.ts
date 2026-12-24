@@ -7,9 +7,9 @@
  * - the save stays a sensible size and no plugin throws.
  * The picture isn't drawn (the other walks look at it): a software GPU would take nearly all of the time.
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { gameUrl, NOISE, settled, type G } from '../e2e/walk'
+import { gameUrl, settled, test, type G } from '../e2e/walk'
 
 type Year = G & {
   sessions: G['sessions'] & { exportSlot(): Promise<string>; load(): Promise<void> }
@@ -22,14 +22,9 @@ declare const game: Year
 const DAY = 86_400_000
 const DAYS = 365
 
-test('a year of days, back and forth, saves and loads', async ({ page, browserName }) => {
+test('a year of days, back and forth, saves and loads', async ({ page, browserName, errors }) => {
   test.skip(browserName !== 'chromium', 'the year is lived in Chromium (the same code runs in every browser)')
   test.setTimeout(1_800_000)
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   // a request the page itself dropped (a reload mid-request) is not a failure
   page.on('requestfailed', (r) => {
     if (!r.failure()?.errorText.includes('ERR_ABORTED')) errors.push(`failed: ${r.url().slice(0, 160)} (${r.failure()?.errorText})`)
@@ -108,5 +103,4 @@ test('a year of days, back and forth, saves and loads', async ({ page, browserNa
   const lastSave = (await page.evaluate(() => game.sessions.exportSlot())).length
   console.log(`[year] save ${Math.round(firstSave / 1024)} KB → ${Math.round(lastSave / 1024)} KB, claims ${end.claims}, letters ${end.letters}`)
   expect(lastSave).toBeLessThan(firstSave * 3 + 2_000_000)
-  expect(errors).toEqual([])
 })

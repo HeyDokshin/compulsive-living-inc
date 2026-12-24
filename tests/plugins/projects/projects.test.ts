@@ -82,7 +82,8 @@ describe.each(['projects:shore_trail', 'projects:stars', 'projects:greenhouse', 
   })
   it('has a scene for every stage, with nothing missing in it', () => {
     const scripts = new Map(all<{ id: string }>('scenes.scripts').map((s) => [s.id, s]))
-    for (const st of all<{ id: string; scene: string }>('projects.stages')) {
+    expect(stages.length).toBeGreaterThan(0)
+    for (const st of stages as Array<(typeof stages)[number] & { id: string; scene: string }>) {
       expect(scripts.has(st.scene), st.id).toBe(true)
       expect(checkScript(scripts.get(st.scene) as never), st.scene).toEqual([])
     }

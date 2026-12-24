@@ -107,10 +107,10 @@ describe('what a plugin could not read stays in the save', () => {
       ],
       3,
     )
-    expect(text).toContain('bees')
-    expect(text.match(/bees/g)).toHaveLength(1)
-    expect(text).toContain('3')
-    expect(unreadNotice([], 2)).not.toContain('данные')
+    // each plugin once, however many of its savers failed
+    expect(text).toContain('не прочитались данные: bees;')
+    expect(text).toContain('не восстановилось предметов и жителей: 3)')
+    expect(unreadNotice([], 2)).toContain('(не восстановилось предметов и жителей: 2)')
     // only what a plugin could not read is held back from saving
     expect(text).toContain('не сохраняется')
     expect(unreadNotice([], 2)).not.toContain('не сохраняется')

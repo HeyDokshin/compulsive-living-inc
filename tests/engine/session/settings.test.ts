@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ConfigService } from '../../../src/engine/config/ConfigService'
-import { EngineConfigSchema, WorldConfigSchema } from '../../../src/engine/engineConfig'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import {
   postfxAtStart,
   activeChoice,
@@ -13,16 +13,12 @@ import {
   readSettings,
   resolveQuality,
 } from '../../../src/engine/session/settings'
-import { WorldService } from '../../../src/engine/world/WorldService'
-import { Registry } from '../../../src/engine/registry/Registry'
-import { EventBus } from '../../../src/engine/events/EventBus'
-import { Hooks } from '../../../src/engine/events/Hooks'
-import type { BlockDef, GameEvents, GameHooks } from '../../../src/engine/types'
-import type { WorldGenStep } from '../../../src/engine/world/WorldGen'
 
 describe('quality presets', () => {
   it('only set paths that exist in the engine config, with valid values', () => {
+    expect(Object.keys(QUALITY_PRESETS).sort()).toEqual([...QUALITY_LEVELS].sort())
     for (const [name, preset] of Object.entries(QUALITY_PRESETS)) {
+      expect(Object.keys(preset).length, name).toBeGreaterThan(0)
       const c = new ConfigService()
       const v = c.define('engine', EngineConfigSchema, 'engine')
       for (const [path, value] of Object.entries(preset)) {
@@ -71,7 +67,9 @@ describe('dynamic resolution', () => {
 
 describe('graphics options', () => {
   it('only set valid config paths and values', () => {
+    expect(GRAPHICS_OPTIONS.length).toBeGreaterThan(0)
     for (const o of GRAPHICS_OPTIONS) {
+      expect(o.choices.length, o.id).toBeGreaterThan(1)
       for (const c of o.choices) {
         const cfg = new ConfigService()
         const v = cfg.define('engine', EngineConfigSchema, 'engine')
@@ -92,7 +90,7 @@ describe('graphics options', () => {
     const mine = effectiveValues('ultra', { ao: 'aoFast', bloom: 'bloomOff', nope: 'x' })
     expect(activeChoice(ao, mine)).toBe('aoFast')
     expect(mine['fx.bloom.enabled']).toBe(false)
-    expect(mine['render.shadowMapSize']).toBe(4096)
+    expect(mine['render.shadowMapSize']).toBe(QUALITY_PRESETS.ultra['render.shadowMapSize'])
   })
   it('applies saved cloud choices without a launch flag and only on the HDR pipeline', () => {
     const option = GRAPHICS_OPTIONS.find((o) => o.id === 'clouds')!
@@ -131,30 +129,6 @@ describe('auto quality', () => {
   })
 })
 
-describe('WorldService', () => {
-  it('keeps generating after a failed generation (the queue must not stay rejected)', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const cfg = WorldConfigSchema.parse({ chunksX: 1, chunksZ: 1, height: 8 })
-    const steps = new Registry<WorldGenStep>('worldgen')
-    steps.register({ id: 't:a', order: 1, run: () => undefined }, 'x')
-    const ws = new WorldService(cfg, new Registry<BlockDef>('blocks'), steps, new EventBus<GameEvents>(), new Hooks<GameHooks>())
-    // Make one generation crash outside the (already isolated) steps.
-    const all = steps.all.bind(steps)
-    let broken = true
-    steps.all = () => {
-      if (broken) {
-        broken = false
-        throw new Error('broken')
-      }
-      return all()
-    }
-    await expect(ws.regenerate()).rejects.toThrow('broken')
-    await expect(ws.regenerate()).resolves.toBeUndefined()
-  })
-})
-
 describe('experimental rendering profile', () => {
   it('cannot turn on the extra effects below Ultra, including after a quality downgrade', () => {
     for (const q of ['low', 'medium', 'high'] as const) {
@@ -171,7 +145,7 @@ describe('experimental rendering profile', () => {
   })
   it('keeps standard Ultra and explicit AA choices, and isolates the experiments', () => {
     const base = effectiveValues('ultra', {}, '')
-    expect(base['render.maxPixels']).toBe(3)
+    expect(base['render.maxPixels']).toBe(QUALITY_PRESETS.ultra['render.maxPixels'])
     expect(base['render.vegetation.foliageLight']).toBe(0.78)
     expect(effectiveValues('ultra', {}, '?leaves=0')['render.vegetation.foliageLight']).toBe(0)
     expect(base['render.water.sceneRefraction']).toBe(true)

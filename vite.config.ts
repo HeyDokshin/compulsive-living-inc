@@ -85,5 +85,10 @@ export default defineConfig(({ command }) => ({
     exclude: ['tests/ci/**', 'node_modules/**'],
     // the test files share workers (no module state leaks between them): 2 s instead of 5
     isolate: false,
+    // …so nothing a test changes may outlive it: spies and stubbed globals are put back after every test,
+    // and tests/setup.ts puts back the language
+    restoreMocks: true,
+    unstubGlobals: true,
+    setupFiles: ['tests/setup.ts'],
   },
 }))

@@ -9,12 +9,16 @@ import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }
+type Seasons = Record<'spring' | 'summer' | 'autumn' | 'winter', number>
+type Config = { day: number; morning: number; evening: number; seasons: Seasons; seeds: { from: number; to: number; seasons: Seasons } }
 
 function withMotes() {
   const g = fakeGame()
   const systems: System[] = []
   const added: THREE.Points[] = []
-  Object.assign(g.api.config as object, { onChange: () => {} })
+  // the plugin's own settings, as it reads them
+  let cfg!: Config
+  Object.assign(g.api.config as object, { onChange: () => {}, define: (schema: { parse(v: unknown): Config }) => (cfg = schema.parse({})) })
   Object.assign(g.api, {
     systems: { add: (s: System) => void systems.push(s) },
     render: new Proxy(
@@ -44,34 +48,44 @@ function withMotes() {
     systems.find((s) => s.id === 'drift')!.run({ dt: 0.1, time: 0 })
     return shaders[layer]!.uniforms['uAmount']!.value as number
   }
-  return { ...g, points, seeds, at }
+  return { ...g, cfg, points, seeds, at }
 }
 
 describe('motes plugin', () => {
   it('thickest in the golden hours, a few at midday, none at night or in the rain', () => {
     const m = withMotes() // summer
-    expect(m.at(7.2)).toBeCloseTo(1)
-    expect(m.at(12.5)).toBeCloseTo(0.3)
+    const { day, morning, evening, seasons } = m.cfg
+    const noon = (morning + evening) / 2
+    // a few is fewer than all of them, and winter has fewer than summer
+    expect(day).toBeGreaterThan(0)
+    expect(day).toBeLessThan(seasons.summer)
+    expect(seasons.winter).toBeLessThan(seasons.summer)
+    expect(m.at(morning)).toBeCloseTo(seasons.summer)
+    expect(m.at(noon)).toBeCloseTo(day * seasons.summer)
     expect(m.at(1)).toBe(0)
     m.time.season = 'winter'
-    expect(m.at(7.2)).toBeCloseTo(0.3)
+    expect(m.at(morning)).toBeCloseTo(seasons.winter)
     m.services['weather:forecast'] = { current: () => ({ precipitation: 'rain', light: { sun: 0.4 } }), wind: () => 0.5 }
-    expect(m.at(7.2)).toBe(0)
+    expect(m.at(morning)).toBe(0)
   })
 
   it('summer seeds float all day in summer, not at night, in winter or in the rain', () => {
     const m = withMotes() // summer
-    expect(m.at(12.5, 1)).toBeCloseTo(1)
+    const seeds = m.cfg.seeds
+    const noon = (seeds.from + seeds.to) / 2
+    expect(seeds.seasons.summer).toBeGreaterThan(0)
+    expect(seeds.seasons.winter).toBe(0)
+    expect(m.at(noon, 1)).toBeCloseTo(seeds.seasons.summer)
     expect(m.at(1, 1)).toBe(0)
     m.time.season = 'winter'
-    expect(m.at(12.5, 1)).toBe(0)
+    expect(m.at(noon, 1)).toBe(0)
     // none to show: not drawn at all
     expect(m.seeds.visible).toBe(false)
     m.time.season = 'summer'
-    expect(m.at(12.5, 1)).toBeCloseTo(1)
+    expect(m.at(noon, 1)).toBeCloseTo(seeds.seasons.summer)
     expect(m.seeds.visible).toBe(true)
     m.services['weather:forecast'] = { current: () => ({ precipitation: 'rain', light: { sun: 0.4 } }), wind: () => 0.5 }
-    expect(m.at(12.5, 1)).toBe(0)
+    expect(m.at(noon, 1)).toBe(0)
   })
 
   it('hide in a room and come back outside', () => {

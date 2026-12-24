@@ -1,6 +1,6 @@
 /** Nothing is bought to be sold at a profit: the real market over the prices as shipped. */
 import JSON5 from 'json5'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import economy, { type Market } from '../../../src/plugins/economy'
 import { fakeGame } from '../../helpers/fakeApi'
 
@@ -18,22 +18,28 @@ const recipes = entries<{ id: string; learned?: string; cardPrice?: number }>('c
 const calendar = entries<{ id: string; shop?: Array<{ item: string; price: number }> }>('events.calendar.json5')
 const shelves = entries<{ id: string; tag?: string; markup: number }>('shop.shelves.json5')
 
-const g = fakeGame()
-for (const c of entries<{ id: string }>('economy.market.json5')) g.registry('economy:market').register(c, 'economy')
-g.items({ id: 't:piece', price: 1000, tags: ['decor:pieces'] }, { id: 't:card', price: 1000, tags: ['crafting:cards'] })
-g.load(economy as never)
-const market = g.services['economy:market'] as Market
-/** The most the box ever pays for a thing of this kind, as a share of its price. */
-const best = (id: string) => {
-  let most = 0
-  for (let day = 0; day < 2000; day++) {
-    g.time.dayIndex = day
-    most = Math.max(most, market.sellPrice(id) / 1000)
+/** What the two things the market is asked about cost in the shop. */
+const PRICE = 1000
+/** The most the box ever pays for a piece of furniture and for a recipe card, as a share of the price. */
+let piece = 0
+let card = 0
+beforeAll(() => {
+  const g = fakeGame()
+  for (const c of entries<{ id: string }>('economy.market.json5')) g.registry('economy:market').register(c, 'economy')
+  g.items({ id: 't:piece', price: PRICE, tags: ['decor:pieces'] }, { id: 't:card', price: PRICE, tags: ['crafting:cards'] })
+  g.load(economy as never)
+  const market = g.services['economy:market'] as Market
+  const best = (id: string) => {
+    let most = 0
+    for (let day = 0; day < 2000; day++) {
+      g.time.dayIndex = day
+      most = Math.max(most, market.sellPrice(id) / PRICE)
+    }
+    return most
   }
-  return most
-}
-const piece = best('t:piece')
-const card = best('t:card')
+  piece = best('t:piece')
+  card = best('t:card')
+})
 
 describe('buying to sell', () => {
   it('pays off on no shelf of the shop', () => {

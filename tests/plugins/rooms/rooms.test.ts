@@ -157,6 +157,11 @@ describe('stairs', () => {
   it('are cut low with their wall', () => {
     const b = builders()
     buildCutFlight(b, lines[0]!, 9, 4, 0.55, sizes)
+    // (there are stairs to look at, and they do come up to the cut)
+    expect(b.tread.empty).toBe(false)
+    expect(b.trim.empty).toBe(false)
+    const top = Math.max(...Array.from(b.tread.pos).filter((_, i) => i % 3 === 1))
+    expect(top).toBeGreaterThan(9)
     for (const k of ['body', 'tread', 'trim'] as const) {
       sound(b[k])
       for (let i = 1; i < b[k].pos.length; i += 3) expect(b[k].pos[i]).toBeLessThanOrEqual(9.6)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { flowAt, stillAt, waterCharacter } from '../../../src/engine/render/waterCharacter'
 import type { WaterKind } from '../../../src/engine/world/places'
 
-/** A little island, 12 × 7: a river runs along z = 3 from x = 2 to the sea at x ≥ 10; a pond at (3…4, 5…6)… */
+/** A little island, 12 × 7: a river runs along z = 3 from x = 2 to the sea at x ≥ 10; a pond at (5, 1)… */
 const kind = (x: number, z: number): WaterKind | null => {
   if (x >= 10) return 'sea'
   if (z === 3 && x >= 2) return 'river'

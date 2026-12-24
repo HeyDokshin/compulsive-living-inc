@@ -1,6 +1,5 @@
 /** The meadow's plants look like their models even though the content comes after the plugin has started. */
 import { existsSync, readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import * as three from 'three'
 import { describe, expect, it } from 'vitest'
 import { EventBus } from '../../../src/engine/events/EventBus'
@@ -9,14 +8,10 @@ import { Registry } from '../../../src/engine/registry/Registry'
 import type { GameEvents } from '../../../src/engine/types'
 import meadow from '../../../src/plugins/meadow'
 import type { PluginApi } from '../../../src/sdk'
+import { repoJson5, repoPath } from '../../helpers/content'
+import { nothing } from '../../helpers/fakeApi'
 
-/** Answers anything with more of itself. */
-const nothing: never = new Proxy(function () {}, {
-  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
-  apply: () => nothing,
-}) as never
-
-const defs = (JSON5.parse(readFileSync('content/meadow/models.json5', 'utf8')) as unknown[]).map((d) => ModelDefSchema.parse(d))
+const defs = repoJson5<unknown[]>('content/meadow/models.json5').map((d) => ModelDefSchema.parse(d))
 
 function start() {
   const models = new Registry<{ id: string }>('models')
@@ -58,7 +53,7 @@ describe('models of the meadow', () => {
     const ids = new Set(defs.map((d) => d.id))
     expect(start().wanted.filter((id) => !ids.has(id))).toEqual([])
     for (const d of defs) {
-      const file = `content/meadow/models/${d.mesh!.file.split(':')[1]}.glb`
+      const file = repoPath(`content/meadow/models/${d.mesh!.file.split(':')[1]}.glb`)
       expect(existsSync(file), file).toBe(true)
       const glb = readFileSync(file)
       const gltf = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as { nodes: Array<{ name: string }> }

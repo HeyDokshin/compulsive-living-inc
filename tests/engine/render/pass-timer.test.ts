@@ -112,8 +112,8 @@ describe('GPU time of a frame', () => {
     const t = splitting(g)
     for (let i = 0; i < 9; i++) frame(t, g, [1, 4, 2, 0.5])
     const r = t.read()
-    expect(r.frames).toBeGreaterThan(2)
-    expect(r.total.every((ms) => Math.abs(ms - 7.5) < 1e-6)).toBe(true)
+    expect(r.frames).toBe(4) // the frames timed by pass whose answers have come
+    expect(r.total.filter((ms) => Math.abs(ms - 7.5) >= 1e-6)).toEqual([])
     expect(t.meanMs).toBeCloseTo(7.5, 6)
     // the passes add up to more than there was: the report can tell by that
     expect(r.passes.reduce((sum, p) => sum + p[0]!, 0)).toBeGreaterThan(15)
@@ -206,7 +206,7 @@ describe('GPU time by pass', () => {
     for (let i = 0; i < 3; i++) frame(t, g, [1, 1, 1, 1])
     const r = t.read()
     expect(r.frames).toBe(2)
-    expect(r.total.every((ms) => Math.abs(ms - 4) < 1e-6)).toBe(true)
+    expect(r.total.filter((ms) => Math.abs(ms - 4) >= 1e-6)).toEqual([])
     expect(g.log.errors).toEqual([])
   })
 

@@ -3,7 +3,7 @@
  * fireflies only in their months, at their hours, outdoors and in the dry.
  */
 import * as THREE from 'three'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import night from '../../../src/plugins/night'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 
@@ -11,8 +11,8 @@ type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Weather = { light: { sun: number }; precipitation: string }
 
 // the fireflies' glow is painted on a canvas when the plugin is set up; other test files get the real `document` back
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(() => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing }) }))
 
 function withNight() {
   const g = fakeGame()
@@ -21,6 +21,9 @@ function withNight() {
   const cover = { stars: -1 }
   const clock = { hour: 12, month: 0 }
   const interiors = { outdoors: true }
+  // the plugin's own settings, as it reads them
+  let cfg!: { stars: number }
+  Object.assign(g.api.config as object, { define: (schema: { parse(v: unknown): typeof cfg }) => (cfg = schema.parse({})) })
   Object.defineProperty(g.api.time, 'hour', { get: () => clock.hour })
   Object.assign(g.api.time as object, { now: () => ({ month: clock.month }) })
   Object.assign(g.api, {
@@ -43,7 +46,7 @@ function withNight() {
   const fireflies = added.find((o) => o.name === 'night:fireflies')!
   const run = (dt = 1) => systems.find((s) => s.id === 'night')!.run({ dt, time: 0 })
   const weather = (w: Weather) => (g.services['weather:forecast'] = { current: () => w })
-  return { ...g, cover, clock, interiors, fireflies, run, weather }
+  return { ...g, cfg, cover, clock, interiors, fireflies, run, weather }
 }
 
 describe('night plugin', () => {
@@ -53,10 +56,11 @@ describe('night plugin', () => {
     expect(n.cover.stars).toBe(0)
     n.clock.hour = 1
     n.run()
-    expect(n.cover.stars).toBeCloseTo(0.9)
+    expect(n.cfg.stars).toBeGreaterThan(0)
+    expect(n.cover.stars).toBeCloseTo(n.cfg.stars)
     n.weather({ light: { sun: 0.5 }, precipitation: 'none' })
     n.run()
-    expect(n.cover.stars).toBeCloseTo(0.45)
+    expect(n.cover.stars).toBeCloseTo(n.cfg.stars * 0.5)
     n.interiors.outdoors = false
     n.run()
     expect(n.cover.stars).toBe(0)

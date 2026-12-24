@@ -76,8 +76,10 @@ it.each(['ru', 'en'] as const)('drives the local voice synthesizer and honours m
       if (/\p{L}/u.test(line[i]!)) voiceBlip(api, 320, i, line)
     }
   }
+  let spoken = 0
   for (const key of strings) {
     if (!key.includes('\n\n') && !key.startsWith('[')) continue
+    spoken++
     audio.note.mockClear()
     speak(t(key).replace(/^\[\w+\] /, ''))
     expect(
@@ -85,6 +87,7 @@ it.each(['ru', 'en'] as const)('drives the local voice synthesizer and honours m
       key,
     ).toBe(true)
   }
+  expect(spoken).toBeGreaterThan(0)
   mode = 'off'
   audio.note.mockClear()
   speak(t('Почему не спится'))

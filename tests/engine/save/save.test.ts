@@ -5,6 +5,7 @@ import { SaveService } from '../../../src/engine/save/SaveService'
 import { MemoryStorage } from '../../../src/engine/save/storage'
 import { migrateSave } from '../../../src/engine/save/migrations'
 import { SAVE_FORMAT, type SaveData } from '../../../src/engine/save/format'
+import { ISLAND_SLOT, backupName, extraIslands, settleIsland, swapIsland } from '../../../src/engine/session/oneIsland'
 import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { Entities } from '../../../src/engine/ecs/Entities'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -171,6 +172,16 @@ describe('SaveService', () => {
     expect(got).toBe('honey')
   })
 
+  it('tracks loadedKeys across named savers and SaveService.restore()', () => {
+    const s = new SaveService()
+    let restored = 0
+    s.register('shop:stock', { version: 1, save: () => ({ n: restored }), load: (d) => void (restored = (d as { n: number }).n) }, 'shop')
+    s.restore({ 'shop:stock': { version: 1, data: { n: 42 }, owner: 'shop' } }, ['shop'])
+    expect(restored).toBe(42)
+    expect(s.hasLoaded('shop')).toBe(true)
+    expect(s.hasLoaded('other')).toBe(false)
+  })
+
   it('refuses newer save formats and passes current ones through', () => {
     const d = { format: SAVE_FORMAT } as SaveData
     expect(migrateSave(d)).toBe(d)
@@ -192,8 +203,7 @@ describe('SaveService', () => {
   })
 })
 
-describe('one island (stage 29)', async () => {
-  const { ISLAND_SLOT, backupName, extraIslands, settleIsland, swapIsland } = await import('../../../src/engine/session/oneIsland')
+describe('one island: saves of the many-island versions', () => {
   const island = (slot: string, name: string, savedAt: number) =>
     ({ format: SAVE_FORMAT, meta: { ...meta, slot, name, savedAt }, world: {}, entities: [], plugins: {} }) as unknown as SaveData
 
@@ -236,15 +246,5 @@ describe('one island (stage 29)', async () => {
   it('names a downloaded copy after the island and the day', () => {
     expect(backupName({ name: 'Мой остров', savedAt: new Date(2026, 11, 9).getTime() })).toBe('compulsive-living-Мой-остров-2026-12-09.json')
     expect(backupName({ name: ' / ', savedAt: new Date(2026, 0, 2).getTime() })).toBe('compulsive-living-island-2026-01-02.json')
-  })
-
-  it('tracks loadedKeys across named savers and SaveService.restore()', () => {
-    const s = new SaveService()
-    let restored = 0
-    s.register('shop:stock', { version: 1, save: () => ({ n: restored }), load: (d) => void (restored = (d as { n: number }).n) }, 'shop')
-    s.restore({ 'shop:stock': { version: 1, data: { n: 42 }, owner: 'shop' } }, ['shop'])
-    expect(restored).toBe(42)
-    expect(s.hasLoaded('shop')).toBe(true)
-    expect(s.hasLoaded('other')).toBe(false)
   })
 })

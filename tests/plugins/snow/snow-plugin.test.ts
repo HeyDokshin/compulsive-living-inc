@@ -12,8 +12,11 @@ function withSnow() {
   const g = fakeGame()
   const savers: Saver[] = []
   let shown: Uint8Array | null = null
+  // (the plugin's own settings, as it reads them)
+  let cfg!: { bury: number }
   Object.assign(g.api.interiors as object, { outdoors: true })
   Object.assign(g.api, {
+    config: { define: (schema: { parse(v: unknown): typeof cfg }) => (cfg = schema.parse({})) },
     save: { hasData: false, register: (s: Saver) => void savers.push(s) },
     render: {
       ground: {
@@ -26,7 +29,7 @@ function withSnow() {
   })
   g.load(snow)
   const cell = (x: number, z: number) => shown![x + z * 64]
-  return { ...g, savers, cell }
+  return { ...g, savers, cell, cfg: () => cfg }
 }
 
 describe('snow plugin', () => {
@@ -63,7 +66,10 @@ describe('snow plugin', () => {
     // the cover as it is, then it snows more
     again.events.emit('seasons:cover', { snow: 0.3 } as never)
     expect(again.cell(10, 12)).toBe(255)
-    again.events.emit('seasons:cover', { snow: 0.6 } as never)
+    // a little more is not enough to bury it; as much as buries it is
+    again.events.emit('seasons:cover', { snow: 0.3 + again.cfg().bury / 2 } as never)
+    expect(again.cell(10, 12)).toBeGreaterThan(0)
+    again.events.emit('seasons:cover', { snow: 0.3 + again.cfg().bury * 1.5 } as never)
     expect(again.cell(10, 12)).toBe(0)
   })
 })

@@ -170,9 +170,11 @@ describe('out of the boat', () => {
     pace: 1.5,
     lift: 0.14,
   }
-  const step: Step = { x: 0, y: 0, z: 0, walking: false, done: false }
+  /** A step to be filled in: each test its own. */
+  const fresh = (): Step => ({ x: 0, y: 0, z: 0, walking: false, done: false })
 
   it('gets up from the seat first, then walks, and ends standing on the pier', () => {
+    const step = fresh()
     expect(disembarkAt(d, 0, step)).toMatchObject({ y: 0.2, z: 0, walking: false, done: false })
     expect(disembarkAt(d, 0.3, step).walking).toBe(false)
     expect(step.y).toBeGreaterThan(0.2)
@@ -184,10 +186,10 @@ describe('out of the boat', () => {
   })
 
   it('never goes back, never jumps, and lifts the feet over each step', () => {
-    let last = disembarkAt(d, 0, { ...step })
+    let last = disembarkAt(d, 0, fresh())
     let high = 0
     for (let t = 0.02; t <= disembarkSeconds(d); t += 0.02) {
-      const now = disembarkAt(d, t, { ...step })
+      const now = disembarkAt(d, t, fresh())
       expect(now.z).toBeGreaterThanOrEqual(last.z - 1e-9)
       expect(Math.hypot(now.z - last.z, now.y - last.y)).toBeLessThan(0.08)
       high = Math.max(high, now.y)

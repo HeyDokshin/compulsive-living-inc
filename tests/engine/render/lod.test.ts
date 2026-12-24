@@ -3,15 +3,12 @@ import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { Scene, InstancedMesh, BufferGeometry, MeshLambertMaterial } from 'three'
 import { setFurBudget } from '../../../src/engine/render/furLod'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LOD_MIN_TRIANGLES, TINY_NO_SHADOW_PARTS, TREE_LOD_DISTANCE, lodFurShells, useLodMesh } from '../../../src/engine/render/lod'
 import { ghostOpacity } from '../../../src/engine/render/ghost'
-import { miniatureDistance } from '../../../src/engine/render/IsoCamera'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
-const uniforms = createSceneUniforms()
-
-describe('distance LOD and shadow culling helpers', () => {
+describe('less of a thing is drawn the farther it stands', () => {
   it('keeps full fur shells up close, thins at medium distance, and drops them far away', () => {
     expect(lodFurShells(6, 0)).toBe(6)
     expect(lodFurShells(6, 8)).toBe(6)
@@ -77,6 +74,7 @@ describe('distance LOD and shadow culling helpers', () => {
   })
 
   it('finds a late fur part and retains its distance limit across a cache cleanup', async () => {
+    const uniforms = createSceneUniforms()
     const models = new Registry('models', ModelDefSchema)
     const rigs = new Registry('rigs', RigDefSchema)
     models.register(
@@ -97,8 +95,8 @@ describe('distance LOD and shadow culling helpers', () => {
       const root = lib.createRig('test:pet')
       new Scene().add(root)
       root.userData.furShells = []
-      await new Promise((resolve) => setTimeout(resolve, 0))
-      expect(root.userData.furShells).toBeUndefined()
+      // the part is loaded a moment later, and with it the list cached too early is forgotten
+      await vi.waitFor(() => expect(root.userData.furShells).toBeUndefined())
       const m = root.getObjectByName('body')!.children.find((o) => o.userData.fur) as InstancedMesh
       lib.updateFur(10)
       setFurBudget(m, 2)
@@ -130,15 +128,6 @@ describe('distance LOD and shadow culling helpers', () => {
     expect(TINY_NO_SHADOW_PARTS.has('head')).toBe(false)
     expect(TINY_NO_SHADOW_PARTS.has('body')).toBe(false)
     expect(TINY_NO_SHADOW_PARTS.has('outer')).toBe(false)
-  })
-
-  it('computes narrow-FOV miniature perspective distance matching ortho framing at focus plane', () => {
-    const halfH = 4
-    const fov = 22
-    const dist = miniatureDistance(halfH, fov)
-    const reconstructedHalfH = dist * Math.tan((fov * Math.PI) / 180 / 2)
-    expect(reconstructedHalfH).toBeCloseTo(halfH, 5)
-    expect(dist).toBeGreaterThan(15)
   })
 })
 

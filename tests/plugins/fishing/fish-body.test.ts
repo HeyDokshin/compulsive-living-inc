@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs'
-import { it, expect, afterAll } from 'vitest'
-import JSON5 from 'json5'
+import { it, expect, afterAll, beforeAll } from 'vitest'
 import * as T from 'three'
 import type { PluginApi } from '@sdk'
 import { stylize } from '../../../src/engine/render/style'
@@ -9,6 +7,7 @@ import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
 import { fishBody, gait } from '../../../src/plugins/fishing/body'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { repoJson5 } from '../../helpers/content'
 
 const uniforms = createSceneUniforms()
 
@@ -22,29 +21,42 @@ const api = {
     models: { voxel: lib.createVoxel.bind(lib) },
   },
 } as unknown as PluginApi
-const json = (path: string) => JSON5.parse(readFileSync(path, 'utf8'))
-for (const d of json('content/collection/models.json5')) models.register(d, 'test')
-const fish = ['collection', 'expeditions'].flatMap((k) =>
-  (json('content/' + k + '/collection.species.json5').entries as { id: string; kind: string; model?: string }[])
-    .filter((s) => s.kind === 'fish')
-    .map((s) => s.model ?? s.id),
-)
+/** The model of every fish there is to catch: the island's and the expeditions'. */
+let fish: string[] = []
+beforeAll(() => {
+  for (const d of repoJson5<Array<{ id: string }>>('content/collection/models.json5')) models.register(d as never, 'test')
+  fish = ['collection', 'expeditions'].flatMap((k) =>
+    repoJson5<{ entries: { id: string; kind: string; model?: string }[] }>('content/' + k + '/collection.species.json5')
+      .entries.filter((s) => s.kind === 'fish')
+      .map((s) => s.model ?? s.id),
+  )
+})
 afterAll(() => lib.clear())
+/** Fish as shipped: 52 of the island and 9 of the expeditions, swimming in six ways. */
+const FISH = 61
+const GAITS = 6
 const meshOf = (v: ReturnType<typeof fishBody>) => v.body.children[0]!.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
-function compile(material: T.Material) {
-  const shader = { ...T.ShaderLib.lambert, uniforms: {} } as Parameters<typeof material.onBeforeCompile>[0]
+type Shader = Parameters<T.Material['onBeforeCompile']>[0]
+/** The material's shader as the renderer would be given it. */
+function compile(material: T.Material): Shader {
+  const shader = { ...T.ShaderLib.lambert, uniforms: {} } as Shader
   material.onBeforeCompile(shader, {} as T.WebGLRenderer)
-  expect(shader.vertexShader).toContain('float beat=fishMotion.x')
-  expect(shader.fragmentShader).toContain('fishMotion.z < 1.')
-  expect(shader.fragmentShader).toContain('caustic(causticUV(vWaterBack.xy),uTime)')
-  expect(shader.fragmentShader).toContain('smoothstep(.12,.72,fishDepth) * (1.0-uWaterCapture)')
-  expect(shader.uniforms.uWaterCapture).toBe(uniforms.terrain.uWaterCapture)
-  expect(shader.uniforms.uSwellOffset).toBe(uniforms.terrain.uSwellOffset)
-  expect(shader.uniforms.uCaustics).toBe(uniforms.terrain.uCaustics)
-  expect(shader.uniforms.uIce).toBe(uniforms.terrain.uIce)
-  expect(shader.uniforms.uTime).toBe(uniforms.style.uTime)
-  expect(shader.vertexShader.indexOf('float beat=fishMotion.x')).toBeLessThan(shader.vertexShader.indexOf('vWaterBack ='))
-  return shader.uniforms.fishMotion!.value as T.Vector3
+  return shader
+}
+/** The beat, the turn and the fade of one fish, as its shader reads them. */
+const motionOf = (shader: Shader) => shader.uniforms.fishMotion!.value as T.Vector3
+/** The fish `id` is drawn swimming, under the water of the island: its stroke, the caustics, the scene's own uniforms. */
+function expectSwims(shader: Shader, id: string) {
+  expect(shader.vertexShader, id).toContain('float beat=fishMotion.x')
+  expect(shader.fragmentShader, id).toContain('fishMotion.z < 1.')
+  expect(shader.fragmentShader, id).toContain('caustic(causticUV(vWaterBack.xy),uTime)')
+  expect(shader.fragmentShader, id).toContain('smoothstep(.12,.72,fishDepth) * (1.0-uWaterCapture)')
+  expect(shader.uniforms.uWaterCapture, id).toBe(uniforms.terrain.uWaterCapture)
+  expect(shader.uniforms.uSwellOffset, id).toBe(uniforms.terrain.uSwellOffset)
+  expect(shader.uniforms.uCaustics, id).toBe(uniforms.terrain.uCaustics)
+  expect(shader.uniforms.uIce, id).toBe(uniforms.terrain.uIce)
+  expect(shader.uniforms.uTime, id).toBe(uniforms.style.uTime)
+  expect(shader.vertexShader.indexOf('float beat=fishMotion.x'), id).toBeLessThan(shader.vertexShader.indexOf('vWaterBack ='))
 }
 it('keeps fins, whiskers and arms attached by faces even without smoothing', () => {
   for (const id of fish) {
@@ -66,8 +78,8 @@ it('keeps fins, whiskers and arms attached by faces even without smoothing', () 
   }
 })
 it('renders every catch as a submerged volume with hard voxel faces and a swim stroke', async () => {
-  expect(new Set(fish).size).toBe(61)
-  expect(new Set(fish.map(gait)).size).toBe(6)
+  expect(new Set(fish).size).toBe(FISH)
+  expect(new Set(fish.map(gait)).size).toBe(GAITS)
   for (const id of fish) {
     await lib.getModel(id)
     const v = fishBody(api, id, 1.3)
@@ -98,9 +110,10 @@ it('renders every catch as a submerged volume with hard voxel faces and a swim s
     expect(box.max.y, id).toBeLessThan(0.31)
     expect(box.min.y, id).toBeGreaterThan(-0.31)
     expect(box.max.y - box.min.y, id).toBeGreaterThan(0.05)
-    const u = compile(mesh.material)
+    const shader = compile(mesh.material)
+    expectSwims(shader, id)
     v.update(1, 1, 0.7)
-    expect(u.z).toBe(0.7)
+    expect(motionOf(shader).z, id).toBe(0.7)
     v.dispose()
   }
 })
@@ -112,8 +125,8 @@ it('shares cached geometry without sharing the beat or fade', async () => {
   const first = meshOf(a),
     second = meshOf(b)
   expect(first.geometry).toBe(second.geometry)
-  const ma = compile(first.material),
-    mb = compile(second.material)
+  const ma = motionOf(compile(first.material)),
+    mb = motionOf(compile(second.material))
   a.update(3, 1, 0)
   b.update(5, 0, 1)
   expect(a.body.visible).toBe(false)

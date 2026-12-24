@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { closeSeams, openEdges, type Skin } from '../../tools/models/seams.mjs'
 import { readSkin, writeSkin } from '../../tools/models/skin_glb.mjs'
+import { repoPath } from '../helpers/content'
 
 /** A flat strip of two halves with a seam along x = 0, whose sides have different corners (a tear, `gap` wide). */
 function torn(gap: number): Skin {
@@ -65,23 +66,30 @@ describe('closing torn seams', () => {
   })
 })
 
-const characters = readdirSync('content', { recursive: true, encoding: 'utf8' })
+const CONTENT = repoPath('content')
+const characters = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
+  .map((f) => f.split('\\').join('/'))
   .filter((f) => f.endsWith('_light.glb'))
   .flatMap((f) => [f, f.replace('_light', '')])
-  .filter((f) => existsSync(join('content', f)))
+  .filter((f) => existsSync(join(CONTENT, f)))
 
 /** Most of a character's sides that may be torn (percent). Kolyuchka's dense quills never close fully; the body does. */
 const TORN = 0.6
 const OPEN: Record<string, number> = { 'villagers/models/kolyuchka.glb': 2.5, 'villagers/models/kolyuchka_light.glb': 4.5 }
 
 describe("the characters' files", () => {
+  it('are found, the ones with their own allowance among them', () => {
+    expect(characters.length).toBeGreaterThan(0)
+    expect(Object.keys(OPEN).filter((f) => !characters.includes(f))).toEqual([])
+  })
+
   it.each(characters)('%s has no holes along the seams (tools/models/close_seams.mjs)', (file) => {
-    const { open, total } = openEdges(readSkin(readFileSync(join('content', file))))
+    const { open, total } = openEdges(readSkin(readFileSync(join(CONTENT, file))))
     expect((open.length / total) * 100).toBeLessThanOrEqual(OPEN[file] ?? TORN)
   })
 
   it('are written back with the same mesh, skeleton and pictures', () => {
-    const file = readFileSync('content/onboarding/models/kapa_light.glb')
+    const file = readFileSync(join(CONTENT, 'onboarding/models/kapa_light.glb'))
     const again = writeSkin(file, readSkin(file))
     const json = (b: Buffer) => JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)))
     expect(json(again).nodes).toEqual(json(file).nodes)

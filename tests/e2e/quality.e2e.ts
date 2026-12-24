@@ -3,9 +3,9 @@
  * frame — the island and the house — stays within its level's budget of draw calls and triangles.
  * High is measured by the walk in rooms.e2e.ts.
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, type FrameCost, type G } from './walk'
+import { frame, gameUrl, run, settled, skipLesson, test, WAIT, type FrameCost, type G } from './walk'
 
 declare const game: G
 test.setTimeout(900_000)
@@ -71,11 +71,6 @@ function within(cost: FrameCost, budget: Budget, label: string): void {
 for (const [level, budget] of Object.entries(BUDGETS)) {
   test(`a frame on ${level} stays within its budget`, async ({ page, browserName }, info) => {
     test.skip(browserName !== 'chromium', 'budgets are measured in Chromium (WebKit plays the walks in rooms and onboarding)')
-    const errors: string[] = []
-    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-    })
     await offline(page)
     await page.addInitScript((q) => localStorage.setItem('cl-settings', JSON.stringify({ quality: q })), level)
     await page.goto(gameUrl())
@@ -86,6 +81,20 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
     await skipLesson(page)
+    // the hour was set a moment ago and its weather eases in over seconds of the game: the morning's mist
+    // (thirty wisps, a draw each) is still going, and a frame counted meanwhile is the cost of a change of
+    // weather, not of the island at 11 — which has no sprite in view
+    await page.waitForFunction(
+      () => {
+        let sprites = 0
+        game.renderer.scene.traverseVisible((o) => {
+          if (o.isSprite) sprites++
+        })
+        return sprites === 0
+      },
+      null,
+      { timeout: WAIT },
+    )
 
     const island = await frame(page, `${browserName} ${level} island`)
     info.annotations.push({ type: `${level} island frame`, description: JSON.stringify(island) })
@@ -96,7 +105,5 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     const room = await frame(page, `${browserName} ${level} house`)
     info.annotations.push({ type: `${level} house frame`, description: JSON.stringify(room) })
     within(room, budget.room, `${level} house`)
-
-    expect(errors).toEqual([])
   })
 }

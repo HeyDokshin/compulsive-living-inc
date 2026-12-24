@@ -76,6 +76,7 @@ describe('meadow', () => {
       expect(y).toBe(1)
     })
     // lilies further out, on the surface
+    expect(m.counts[Kind.Lily]).toBeGreaterThan(0)
     each(m, Kind.Lily, (x, y) => {
       expect(x).toBeGreaterThanOrEqual(26)
       expect(x).toBeLessThan(28)
@@ -94,17 +95,26 @@ describe('meadow', () => {
     expect(before.size).toBeGreaterThan(0)
     const pulled = ground()
     for (let z = 12; z < 30; z += 3) for (let x = 2; x < 18; x += 3) pulled.blocked![x + z * pulled.sizeX] = 2
-    for (const b of bushes(growMeadow(pulled, 7, BUSHY))) expect(before).toContain(b)
+    const after = bushes(growMeadow(pulled, 7, BUSHY))
+    // (bushes still grow where nothing was pulled up, and fewer of them)
+    expect(after.size).toBeGreaterThan(0)
+    expect(after.size).toBeLessThan(before.size)
+    for (const b of after) expect(before).toContain(b)
   })
 
   it('stands everything on its cell, keeping off the edge where the ground drops', () => {
     const g = ground()
     const m = growMeadow(g, 7, rules)
+    let onEdge = 0
     each(m, Kind.Tuft, (x, y, z) => {
       expect(y).toBe(g.land[Math.floor(x) + Math.floor(z) * g.sizeX])
       // the raised step's edge at x = 10 (the high side) faces lower ground to the west
-      if (y === 4 && Math.floor(x) === 10) expect(x - 10).toBeGreaterThanOrEqual(0.09)
+      if (y === 4 && Math.floor(x) === 10) {
+        onEdge++
+        expect(x - 10).toBeGreaterThanOrEqual(0.09)
+      }
     })
+    expect(onEdge).toBeGreaterThan(0)
   })
 
   it('is the same for the same world and seed, and follows the density', () => {
@@ -190,9 +200,13 @@ describe('meadow shapes', async () => {
   it('keeps a tuft cheap and its roots still', () => {
     const t = all.tuft
     expect(t.index.length / 3).toBeLessThanOrEqual(7 * 5)
-    for (let v = 0; v < t.bend.length; v++) if (t.position[v * 3 + 1]! < 1e-6) expect(t.bend[v]).toBe(0)
+    const roots = Array.from(t.bend).filter((_, v) => t.position[v * 3 + 1]! < 1e-6)
+    expect(roots.length).toBeGreaterThan(0)
+    expect(Math.max(...roots.map(Math.abs))).toBe(0)
   })
+})
 
+describe('what grows where on the meadow', () => {
   it('leaves trodden ground bare, with gravel on it', () => {
     const g = ground()
     g.worn = new Uint8Array(g.land.length)
@@ -380,21 +394,21 @@ describe('meadow shapes', async () => {
 
 describe('how the lawn grows', async () => {
   const { dayGrowth, grow, tallness, thickness, throughYear } = await import('../../../src/plugins/meadow/growth')
-  const { MEADOW_MIGRATIONS } = await import('../../../src/plugins/meadow/index')
-  const migrateMeadow = (data: unknown, from: number) => upgrade({ version: 3, migrations: MEADOW_MIGRATIONS }, data, from)
+  /** Days the winter is waited through before giving up: nothing grows then. */
+  const NEVER = 50
   const g = { perDay: { spring: 0.34, summer: 0.25, autumn: 0.17, winter: 0 }, rain: 1.6 }
 
   it('brings back what was pulled up in a few days, sooner in spring and after rain, not in winter', () => {
     const days = (season: 'spring' | 'autumn' | 'winter', rained: boolean) => {
       const growing = new Map([[7, 0]])
       let n = 0
-      while (growing.size && n < 50) (grow(growing, dayGrowth(g, season, rained)), n++)
+      while (growing.size && n < NEVER) (grow(growing, dayGrowth(g, season, rained)), n++)
       return n
     }
     expect(days('spring', false)).toBe(3)
     expect(days('spring', true)).toBe(2)
     expect(days('autumn', false)).toBe(6)
-    expect(days('winter', true)).toBe(50)
+    expect(days('winter', true)).toBe(NEVER)
   })
 
   it('sprouts few and short, then thick and tall', () => {
@@ -438,7 +452,9 @@ describe('how the lawn grows', async () => {
     })
     expect(total(growMeadow(land, 7, rules), Kind.Turf)).toBe(0)
   })
+})
 
+describe('kinds of wildflowers', () => {
   it('mixes into a patch only what is next to its own kind', () => {
     const tints = (mix: number) => {
       const m = growMeadow(ground(), 7, { ...rules, bloomShare: 0.9, bloomPer: 2, bloomMix: mix, bloomStray: 0.3 })
@@ -476,6 +492,13 @@ describe('how the lawn grows', async () => {
     expect(new Set(to.slice(12)).size).toBe(1)
     expect([...commonKinds(new Int32Array([1, 2, 3]), 3, 5)]).toEqual([0, 1, 2])
   })
+})
+
+describe('meadow saves', async () => {
+  const { MEADOW_MIGRATIONS } = await import('../../../src/plugins/meadow/index')
+  // a step for every past version: the version saved now is the one after the last of them
+  const version = Math.max(...Object.keys(MEADOW_MIGRATIONS).map(Number)) + 1
+  const migrateMeadow = (data: unknown, from: number) => upgrade({ version, migrations: MEADOW_MIGRATIONS }, data, from)
 
   it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {
     expect(

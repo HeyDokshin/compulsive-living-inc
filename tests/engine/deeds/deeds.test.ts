@@ -36,7 +36,7 @@ describe('telling and hearing', () => {
   it('nothing done is no deed, and one listener failing does not silence the next', () => {
     const d = deeds()
     const heard = vi.fn()
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     d.on(() => {
       throw new Error('broken counter')
     })
@@ -45,7 +45,6 @@ describe('telling and hearing', () => {
     expect(heard).not.toHaveBeenCalled()
     d.did('sell', { count: 40 })
     expect(heard).toHaveBeenCalledTimes(1)
-    error.mockRestore()
   })
 
   it("is the player's when they did it, or when nobody in particular did", () => {

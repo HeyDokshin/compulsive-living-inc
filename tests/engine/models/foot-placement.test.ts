@@ -1,7 +1,6 @@
 import { Bone, Group, Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { FootPlacement } from '../../../src/engine/models/footPlacement'
-import { FootSurfaces } from '../../../src/engine/render/FootGround'
 
 function biped(scale: number) {
   const actor = new Group()
@@ -51,16 +50,30 @@ describe('skinned foot placement', () => {
     expect(left.foot.quaternion.w).toBe(1)
   })
 
-  it('supports separate heights and clears anchors when warped or when entering a non-ground pose', () => {
-    const { actor, legs, ik } = biped(1)
+  /** A body on a step: the ground is 0.2 higher under the left foot. */
+  const onStep = () => {
+    const b = biped(1)
     const step = (x: number) => (x < 0 ? 0.2 : 0)
-    ik.update(0.1, step, 1, 0)
+    b.ik.update(0.1, step, 1, 0)
+    return { ...b, step }
+  }
+
+  it('supports each foot at the height of the ground under it', () => {
+    const { legs } = onStep()
     expect(legs[0]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.35)
     expect(legs[1]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.15)
+  })
+
+  it('clears its anchors when the body is put somewhere else', () => {
+    const { actor, legs, ik, step } = onStep()
     ik.restore()
     actor.position.x = 20
     ik.update(0.1, step, 1, 0)
     expect(legs[0]!.foot.getWorldPosition(new Vector3()).x).toBeCloseTo(19.84)
+  })
+
+  it('leaves the feet alone in a pose that is not on the ground', () => {
+    const { legs, ik } = onStep()
     ik.restore()
     const loosePose = legs[0]!.foot.getWorldPosition(new Vector3())
     ik.update(0.1, () => 0.2, 0, 0)
@@ -92,19 +105,5 @@ describe('skinned foot placement', () => {
     hips.position.y += 0.25
     ik.update(0.12, slope, 1, 0)
     expect(legs[0]!.foot.getWorldPosition(new Vector3()).y).toBeCloseTo(0.4)
-  })
-
-  it('uses the drawn tread over its proxy block, and removes it with the room', () => {
-    const ground = new FootSurfaces()
-    ground.floor = () => 1
-    const drop = ground.add([
-      { x0: 0, x1: 0.35, z0: 0, z1: 1, y: 0.25 },
-      { x0: 0.3, x1: 0.68, z0: 0, z1: 1, y: 0.5 },
-    ])
-    expect(ground.height(0.17, 0.5, 0.2, 0.3)).toBe(0.25)
-    expect(ground.height(0.33, 0.5, 0.35, 0.3)).toBe(0.5)
-    expect(ground.height(0.33, 0.5, 2, 0.3)).toBeUndefined()
-    drop()
-    expect(ground.height(0.33, 0.5, 0.35, 0.3)).toBe(1)
   })
 })

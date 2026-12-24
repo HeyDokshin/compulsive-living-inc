@@ -4,6 +4,7 @@ import { MeshLambertMaterial, ShaderLib, type Material } from 'three'
 import { describe, expect, it } from 'vitest'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { stylize } from '../../../src/engine/render/style'
+import { repoPath } from '../../helpers/content'
 import { createTerrainMaterial } from '../../../src/engine/render/terrainMaterial'
 
 type Shader = Parameters<Material['onBeforeCompile']>[0]
@@ -21,8 +22,8 @@ describe('the uniforms of a picture', () => {
       for (const [name, u] of Object.entries(a[group])) expect(u, `${group}.${name}`).not.toBe((b[group] as Record<string, unknown>)[name])
     a.style.uWind.value = 3
     a.snow.uSnow.value = 1
-    expect(b.style.uWind.value).not.toBe(3)
-    expect(b.snow.uSnow.value).not.toBe(1)
+    expect(b.style.uWind.value).toBe(1)
+    expect(b.snow.uSnow.value).toBe(0)
   })
 
   it('inside a set, what is lent is the same object: the ground reads the snow, the puddles and the water light', () => {
@@ -53,7 +54,7 @@ describe('the uniforms of a picture', () => {
         else if (/\.tsx?$/.test(name) && /^export const \w+Uniforms\s*=\s*\{/m.test(readFileSync(path, 'utf8'))) found.push(path)
       }
     }
-    walk('src/engine')
+    walk(repoPath('src/engine'))
     expect(found).toEqual([])
   })
 })

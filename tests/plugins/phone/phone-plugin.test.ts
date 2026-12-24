@@ -2,13 +2,12 @@
  * The phone as a plugin: its key takes it out and puts it away, not over another window; the HUD shows its
  * quiet parts while it is out; the apps of content/phone pass the plugin's own schema.
  */
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import phone from '../../../src/plugins/phone'
+import { repoJson5 } from '../../helpers/content'
 import { fakeGame } from '../../helpers/fakeApi'
 
-const APPS = JSON5.parse(readFileSync(new URL('../../../content/phone/phone.apps.json5', import.meta.url), 'utf8')) as Array<{ id: string; screen?: string }>
+const APPS = repoJson5<Array<{ id: string; screen?: string; color?: string }>>('content/phone/phone.apps.json5')
 
 function withPhone() {
   const g = fakeGame()
@@ -65,8 +64,11 @@ describe('phone plugin', () => {
     const apps = g.registry('phone:apps')
     for (const a of APPS) apps.register(a as never, 'test')
     expect(apps.all().length).toBe(APPS.length)
-    expect(apps.get('phone:milestones')).toMatchObject({ screen: 'milestones', color: '#ffe08a' })
+    // an app of the content keeps what the content says of it
+    const milestones = APPS.find((a) => a.id === 'phone:milestones')!
+    expect(milestones.color).toMatch(/^#/)
+    expect(apps.get('phone:milestones')).toMatchObject({ screen: 'milestones', color: milestones.color })
     expect(apps.register({ id: 'test:app', name: 'App', icon: '★', window: 'test:window' } as never, 'test')).toMatchObject({ color: '#e8e2d6', order: 100 })
-    expect(() => apps.register({ id: 'test:bad', name: 'Bad', icon: '?', screen: 'nowhere' } as never, 'test')).toThrow()
+    expect(() => apps.register({ id: 'test:bad', name: 'Bad', icon: '?', screen: 'nowhere' } as never, 'test')).toThrow('invalid entry "test:bad"')
   })
 })
