@@ -1,6 +1,7 @@
 # The same checks as .github/workflows, for a GitLab mirror of the project.
-# Merge requests: lint, the build, unit and integration tests, the GitHub-only checks of tests/ci,
-# and — unless the merge request touches documents alone — the smoke walk in Chromium, WebKit and
+# Merge requests: lint, the build, unit and integration tests (the unit job also holds the checks
+# of the whole project: every text in Russian and English, the rules of the architecture), and —
+# unless the merge request touches documents alone — the smoke walk in Chromium, WebKit and
 # Firefox. main: every everyday walk in the three browsers, shared out among runners. Schedules:
 # the slow walks of tests/ci as well, the saves of the previous release and npm audit.
 # Jobs name what they wait for (`needs`), so tests do not wait for the build and the walks do not
@@ -171,18 +172,6 @@ unit:
       coverage_report:
         coverage_format: cobertura
         path: coverage/cobertura-coverage.xml
-
-# the slow whole-project scans of tests/ci (every text in Russian and English)
-ci-checks:
-  stage: test:unit
-  needs: []
-  script:
-    - npm run test:ci -- --reporter=default --reporter=junit --outputFile.junit=reports/ci-checks.xml
-  artifacts:
-    when: always
-    expire_in: 2 weeks
-    reports:
-      junit: reports/ci-checks.xml
 
 # ---------- integration ----------
 
