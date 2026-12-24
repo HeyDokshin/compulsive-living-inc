@@ -12,19 +12,43 @@ export const Config = z.object({
     .prefault({}),
   /** The buildings neighbours live in (model ids); each neighbour gets one of them, the same one every time. */
   houses: z.array(z.string()).min(1).default(['villagers:house_wharf', 'villagers:house_timber']),
+  /** What a newcomer lives in until a house is built: a tent (a model id). */
+  tent: z.string().default('villagers:tent'),
   startResidents: z.number().int().min(0).max(8).default(3).meta({ label: 'start residents', step: 1 }),
   /** A home's distance from other buildings (cells of free ground) and from other homes (middle to middle). */
   homeClearance: z.number().int().min(0).max(10).default(3).meta({ label: 'home clearance', step: 1 }),
   /** A home's plot: so many cells square (its house about as wide). */
   homeSize: z.number().int().min(2).max(6).default(4).meta({ label: 'home size', step: 1 }),
   homeSpacing: z.number().min(0).max(30).default(8).meta({ label: 'home spacing', step: 0.5 }),
-  maxResidents: z.number().int().min(0).max(16).default(8).meta({ label: 'max residents', step: 1 }),
-  /** Those who come first (they have a story to tell) may move in though the island is full; while there is room they take turns with the others. */
-  firstOverLimit: z.boolean().default(true).meta({ label: 'first over the limit' }),
-  /** How many may live here at most, those over the limit counted (every neighbour with a story fits by default). */
+  /** As many may live here besides the player. An island that holds more from before keeps them all. */
+  maxResidents: z.number().int().min(0).max(16).default(10).meta({ label: 'max residents', step: 1 }),
+  /** Tourists: one comes every so many days from so many stars of the island's rating (the highest step reached counts), and stays so many days. */
+  tourists: z
+    .object({
+      tiers: z.array(z.object({ stars: z.number().int().min(0).max(10), every: z.number().int().min(1).max(30) })).default([
+        { stars: 1, every: 4 },
+        { stars: 3, every: 3 },
+        { stars: 5, every: 2 },
+        { stars: 8, every: 1 },
+      ]),
+      stay: z.number().int().min(1).max(14).default(1).meta({ label: 'stay (days)', step: 1 }),
+      /** How many are known to come next. */
+      queue: z.number().int().min(1).max(10).default(3).meta({ step: 1 }),
+      /** Stars the island needs for a tourist to agree to stay. */
+      inviteFrom: z.number().int().min(0).max(10).default(1).meta({ label: 'invite from (stars)', step: 1 }),
+      /** Where they stand: this far south of the island middle (cells), or as near as there is room, at most `range` away. */
+      offset: z.number().int().min(-30).max(30).default(5).meta({ step: 1 }),
+      range: z.number().int().min(1).max(60).default(24).meta({ step: 1 }),
+    })
+    .prefault({}),
+  /** May those who come first (they have a story to tell) move in though the island is full? Not since the island holds ten: they wait for a place. */
+  firstOverLimit: z.boolean().default(false).meta({ label: 'first over the limit' }),
+  /** With `firstOverLimit`: how many may live here at most, those over the limit counted. */
   mostResidents: z.number().int().min(0).max(32).default(24).meta({ label: 'most residents (over the limit)', step: 1 }),
   /** A newcomer every this many days while there is room. */
   arrivalEvery: z.number().int().min(1).max(30).default(2).meta({ label: 'arrival every (days)', step: 1 }),
+  /** After someone leaves, nobody new moves in by themselves for this many days: time to ask a tourist to stay. */
+  vacancyDays: z.number().int().min(0).max(30).default(4).meta({ label: 'free place kept (days)', step: 1 }),
   /** Daily chance that a villager with few hearts thinks about moving. */
   leaveChance: z.number().min(0).max(1).default(0.12).meta({ label: 'leave chance', step: 0.01 }),
   /** How often what shows over a neighbour's head is the rain, the cold or their mood of the day. */

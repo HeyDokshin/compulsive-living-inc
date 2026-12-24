@@ -129,7 +129,8 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     choices(who)[0]![1]()
     await new Promise((resolve) => setTimeout(resolve))
   }
-  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove, registry, chapters }
+  const invite = (who: string) => (services.get('villagers:bond') as { invite(id: string): boolean }).invite(who)
+  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove, registry, chapters, invite }
 }
 
 it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
@@ -169,7 +170,7 @@ it('counts a skipped scene as neutral, restores progress and pays only once acro
   expect(add).toHaveBeenCalledExactlyOnceWith(reward)
 })
 
-it('starts with a mix of neighbours and still admits every story neighbour beyond eight', () => {
+it('starts with a mix of neighbours and fills the island to ten, those with a story included', () => {
   const { save, enter, people, hooks, events } = island()
   save.hasData = false
   enter()
@@ -177,8 +178,12 @@ it('starts with a mix of neighbours and still admits every story neighbour beyon
   const starters = Object.keys(people.save().residents)
   expect(starters.filter((k) => first.includes(k))).toHaveLength(2)
   expect(starters).toHaveLength(3)
-  for (let dayIndex = 10; dayIndex <= 300; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
-  expect(Object.keys(people.save().residents)).toEqual(expect.arrayContaining(first))
+  for (let dayIndex = 10; dayIndex <= 300; dayIndex += 10) {
+    events.emit('time:day', { dayIndex, catchUp: true } as never)
+    expect(Object.keys(people.save().residents).length).toBeLessThanOrEqual(10)
+  }
+  // (sixteen have a story: the island holds ten, the rest wait for a place)
+  expect(Object.keys(people.save().residents)).toHaveLength(10)
 })
 
 it('adds destinations to an old finale without replacing an existing marker or answer', () => {
@@ -190,14 +195,14 @@ it('adds destinations to an old finale without replacing an existing marker or a
 })
 
 it('keeps the bond after moving out and back in', () => {
-  const { people, events } = island()
+  const { people, events, invite } = island()
   people.load(upgrade(people, { residents: { [id]: { points: 42, leaving: 8 } }, nextArrival: 30 }))
   events.emit('time:day', { dayIndex: 8, catchUp: true } as never)
   expect(people.save().past[id]).toMatchObject({ points: 42 })
   expect(people.save().residents[id]).toBeUndefined()
-  // (long enough for everyone to have moved in, whoever the dice bring first)
-  for (let dayIndex = 30; dayIndex <= 300; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
+  expect(invite(id)).toBe(true)
   expect(people.save().residents[id]!.points).toBe(42)
+  expect(people.save().past[id]).toBeUndefined()
 })
 
 it('requires a separate visit for each ending even on an island without groves, rivers or flowers', async () => {
@@ -273,12 +278,15 @@ it('does not offer to spend materials when a visit already earned that ending', 
   expect(remove).not.toHaveBeenCalled()
 })
 
-it('resumes story arrivals on a full legacy island with no arrival date, without evicting anyone', () => {
+it('resumes story arrivals on a legacy island with no arrival date up to ten, without evicting anyone', () => {
   const { people, enter, events, hooks } = island()
   const original = ['kryak', 'kudryashka', 'plombir', 'shishka', 'pyatnyshko', 'pirozhok', 'ugu', 'tuchka'].map((name) => 'villagers:' + name)
   people.load(upgrade(people, { residents: Object.fromEntries(original.map((key) => [key, { points: 0, leaving: -1 }])) }))
   enter()
   const first = hooks.run('villagers:first', [], {} as never)
   for (let dayIndex = 10; dayIndex <= 200; dayIndex += 10) events.emit('time:day', { dayIndex, catchUp: true } as never)
-  expect(Object.keys(people.save().residents).sort()).toEqual([...new Set([...original, ...first])].sort())
+  const now = Object.keys(people.save().residents)
+  expect(now).toEqual(expect.arrayContaining(original))
+  expect(now).toHaveLength(10)
+  expect(now.filter((key) => !original.includes(key)).every((key) => first.includes(key))).toBe(true)
 })

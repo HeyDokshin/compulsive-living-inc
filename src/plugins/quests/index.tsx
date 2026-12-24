@@ -6,7 +6,7 @@
  */
 import { definePlugin, pickDaily, signal, ui, z, type Entity, type RegistryEntry, type Signal } from '@sdk'
 import { Board } from './board'
-import { advance, pickTasks, rate, tierOf, type DailyTask, type Rating, type TaskTemplate } from './logic'
+import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 
 export interface TaskDef extends TaskTemplate, RegistryEntry {}
 export interface AchievementDef extends RegistryEntry {
@@ -101,7 +101,7 @@ export default definePlugin({
   id: 'quests',
   version: '0.1.0',
   description: 'Задания дня, пабблы, достижения, рейтинг острова и проекты',
-  dependsOn: ['items', 'piers'],
+  dependsOn: ['items', 'piers', 'rating'],
   optionalDependsOn: ['collection', 'economy', 'crafting', 'villagers', 'museum', 'shop', 'house', 'decor', 'landscaping', 'terrain', 'daily', 'minimap'],
 
   setup(api) {
@@ -149,7 +149,7 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         description: z.string().default(''),
-        stars: z.number().int().min(1).max(5),
+        stars: z.number().int().min(1).max(10),
         bells: z.number().int().min(0),
         items: z.array(z.object({ item: z.string(), count: z.number().int().min(1) })).default([]),
         build: z.enum(['fountain', 'pier']),
@@ -347,33 +347,10 @@ export default definePlugin({
     )
 
     // --- rating and projects -------------------------------------------------------------------------------
-    const rating = (): Rating => {
-      let paths = 0
-      const blocks = api.registry('blocks')
-      for (let z = 0; z < api.world.sizeZ; z++)
-        for (let x = 0; x < api.world.sizeX; x++) {
-          const y = api.world.surfaceY(x, z)
-          if (y > 0 && blocks.isTagged(api.world.getBlock(x, y - 1, z), '#landscaping:paved')) paths++
-        }
-      const catalog = api.services.find('collection:catalog') ?? null
-      const museum = api.services.find('museum:donations') ?? null
-      const total = catalog?.all().length ?? 0
-      return rate({
-        decor: [...api.entities.query('decor', 'transform')].filter(
-          (e) => !api.interiors.roomAt(e.transform.x, e.transform.z) && !api.hooks.run('decor:fixed', false, { entity: e }),
-        ).length,
-        flowers: [...api.entities.query('flower')].length,
-        trees: [...api.entities.query('tree', 'transform')].filter((e) => !api.interiors.roomAt(e.transform.x, e.transform.z)).length,
-        paths,
-        villagers: [...api.entities.query('villager')].length,
-        museumShare: museum && total ? catalog!.all().filter((s) => museum.has(s.id)).length / total : 0,
-        houseLevel: api.services.find('house:info')?.level() ?? 1,
-        projects: Object.values(state.value.projects).filter((p) => p.state === 'built').length,
-      })
-    }
+    const rating = () => api.services.get('rating:island')
     const fund = (p: ProjectDef, actor: Entity): string | null => {
       if (state.value.projects[p.id]) return 'Уже в работе.'
-      if (rating().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
+      if (rating().now().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
       const inv = api.services.get('items:inventory')
       const wallet = api.services.find('economy:wallet') ?? null
       if (!wallet || wallet.bells.value < p.bells) return 'Не хватает свистулек.'
@@ -493,8 +470,8 @@ export default definePlugin({
         roll()
         if (what === 'points') addPoints(Number(n))
         if (what === 'rating') {
-          const r = rating()
-          return `${'★'.repeat(r.stars)} (${r.score})\n${r.tips.join('\n')}`
+          const r = rating().now()
+          return `${r.stars}/10 ★ (${r.score})`
         }
         if (what === 'build') {
           const def = projects.get(n?.includes(':') ? n : `quests:${n}`)

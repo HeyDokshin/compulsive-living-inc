@@ -22,6 +22,13 @@ import { MeadowView } from './view'
 
 export { MEADOW_MIGRATIONS } from './save'
 
+declare module '@sdk' {
+  interface Services {
+    /** The bushes the player planted (the rating counts them). */
+    'meadow:bushes': { planted(): number }
+  }
+}
+
 export default definePlugin({
   id: 'meadow',
   version: '0.1.0',
@@ -290,6 +297,7 @@ export default definePlugin({
       soon()
     })
     api.events.on('interior:changed', ({ id }) => view.setVisible(!id))
+    api.services.provide('meadow:bushes', { planted: () => planted.size })
     api.events.on('time:season', ({ season }) => view.season(season))
 
     api.commands.register({

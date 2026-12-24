@@ -260,9 +260,12 @@ describe('the people of part II over days and reloads', () => {
   it('keeps their mood, character, clothes, request and gifts through a reload and a date changed there and back', () => {
     const g = island()
     g.start()
-    const second = (file('stories/stories.arcs') as unknown as Array<{ villager: string; order: number }>).filter(ofPartTwo).map((a) => a.villager)
-    expect(second.length).toBeGreaterThan(0)
-    for (const id of second) bond(g).invite(id)
+    const all = (file('stories/stories.arcs') as unknown as Array<{ villager: string; order: number }>).filter(ofPartTwo).map((a) => a.villager)
+    expect(all).toHaveLength(8)
+    for (const id of all) bond(g).invite(id)
+    // (the island takes ten: those who found a place)
+    const second = all.filter((id) => bond(g).get(id))
+    expect(second.length).toBeGreaterThanOrEqual(7)
     const folk = () => g.savers['villagers']!.save() as { residents: Record<string, Record<string, unknown>> }
     const state = folk()
     for (const id of second)

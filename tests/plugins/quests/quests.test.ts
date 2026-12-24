@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, pickTasks, rate, tierOf, type TaskTemplate } from '../../../src/plugins/quests/logic'
+import { advance, pickTasks, tierOf, type TaskTemplate } from '../../../src/plugins/quests/logic'
 
 const t = (id: string, track: string, params?: Record<string, unknown>): TaskTemplate => ({ id, text: id, track, params, count: [2, 4], points: 50, weight: 1 })
 const templates = [
@@ -50,13 +50,5 @@ describe('achievements and rating', () => {
     expect(tierOf(0, [1, 10, 50])).toBe(0)
     expect(tierOf(12, [1, 10, 50])).toBe(2)
     expect(tierOf(99, [1, 10, 50])).toBe(3)
-  })
-  it('rates the island and gives hints for its weakest parts', () => {
-    const empty = rate({ decor: 0, flowers: 0, trees: 0, paths: 0, villagers: 0, museumShare: 0, houseLevel: 1, projects: 0 })
-    expect(empty.stars).toBe(1)
-    expect(empty.tips.length).toBe(2)
-    const lovely = rate({ decor: 40, flowers: 100, trees: 70, paths: 120, villagers: 6, museumShare: 1, houseLevel: 3, projects: 2 })
-    expect(lovely.stars).toBe(5)
-    expect(lovely.tips).toEqual([])
   })
 })

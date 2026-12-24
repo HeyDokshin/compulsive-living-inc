@@ -153,7 +153,6 @@ const Config = z.object({
     { id: 'core:net', count: 1 },
     { id: 'core:fishing_rod', count: 1 },
     { id: 'core:watering_can', count: 1 },
-    { id: 'landscaping:big_shovel', count: 1 },
     { id: 'balloons:slingshot', count: 1 },
     { id: 'core:apple', count: 3 },
   ]),

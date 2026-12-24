@@ -5,8 +5,10 @@ import {
   basementStairs,
   basementWell,
   behind,
+  mayOrder,
   moveToWall,
   nearest,
+  nearestClear,
   onSteps,
   payment,
   planRoom,
@@ -142,5 +144,32 @@ describe('stairs between the floors', () => {
     const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
     expect(nearest(p.x0 + 1, p.z0 + 4, p, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 4 })
     expect(nearest(p.x0 + 1, p.z0 + 4, p, () => false)).toBeNull()
+  })
+
+  it('never to a place that must stay clear itself (the way to the stairs, the step at a door)', () => {
+    const p = levels[0]!.room
+    const clear = [{ x: p.x0 + 2, z: p.z0 + 4 }]
+    const free = (x: number, z: number) => p.kindAt(x, z) === 'floor' && x > p.x0 + 1
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, clear, free)).not.toEqual(clear[0])
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, clear, free)).toEqual({ x: p.x0 + 2, z: p.z0 + 3 })
+    expect(nearestClear(p.x0 + 1, p.z0 + 4, p, [], free)).toEqual(clear[0])
+  })
+
+  it('nor into a doorway: an open cell of the wall is no place for a chair', () => {
+    const p = levels[0]!.room
+    // a thing on the step at a door in the back wall; everything is free, the doorway too
+    const step = { x: p.x0 + p.w - 2, z: p.z0 + 1 }
+    const to = nearestClear(step.x, step.z, p, [step], () => true)!
+    expect(p.kindAt(to.x, to.z)).toBe('floor')
+    expect(to).not.toEqual({ x: step.x, z: p.z0 })
+  })
+})
+
+describe('ordering the next house', () => {
+  it('takes a next level, no loan unpaid and no works under way', () => {
+    expect(mayOrder(0, -1, true)).toBe('ok')
+    expect(mayOrder(0, -1, false)).toBe('max')
+    expect(mayOrder(500, -1, true)).toBe('debt')
+    expect(mayOrder(0, 12, true)).toBe('busy')
   })
 })

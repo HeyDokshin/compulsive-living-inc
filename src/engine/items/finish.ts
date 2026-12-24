@@ -1,12 +1,17 @@
 import { z } from 'zod'
-import { patternUrl, UI_PATTERNS } from '../ui/patterns'
+import { isOwnPattern, patternUrl, UI_PATTERNS, type OwnPattern } from '../ui/patterns'
 
 export const Dye = z.string().regex(/^#[a-fA-F0-9]{6}$/)
 export const qualities = ['normal', 'whimsical', 'mythical', 'patterned'] as const
 const weave = z.enum(['rib', 'twill', 'basket']).optional()
 export const FinishSchema = z.discriminatedUnion('quality', [
   z.object({ quality: z.enum(['normal', 'whimsical', 'mythical']), weave, color: Dye }),
-  z.object({ quality: z.literal('patterned'), weave, color: Dye, pattern: z.enum(UI_PATTERNS) }),
+  z.object({
+    quality: z.literal('patterned'),
+    weave,
+    color: Dye,
+    pattern: z.union([z.enum(UI_PATTERNS), z.custom<OwnPattern>((v) => typeof v === 'string' && isOwnPattern(v))]),
+  }),
 ])
 export type Finish = z.infer<typeof FinishSchema>
 // An omitted finish means ordinary quality in the model's own palette, including legacy saves.
