@@ -77,8 +77,10 @@ export function Counter(props: {
     const down = all.filter(([, d]) => d < 0.95).slice(-1)
     const pct = (d: number) => `${d > 1 ? '+' : '−'}${Math.round(Math.abs(d - 1) * 100)}%`
     return [
-      up.length ? `Дороже всего сейчас: ${up.map(([c, d]) => `${c.name.toLowerCase()} (${pct(d)})`).join(', ')}.` : 'Сегодня ничего особенно не подорожало.',
-      down.length ? `А вот ${down[0]![0].name.toLowerCase()} подешевели (${pct(down[0]![1])}).` : '',
+      up.length
+        ? t('Дороже всего сейчас: {v}.', { v: up.map(([c, d]) => `${t(c.name).toLowerCase()} (${pct(d)})`).join(', ') })
+        : t('Сегодня ничего особенно не подорожало.'),
+      down.length ? t('А вот {v} подешевели ({v2}).', { v: t(down[0]![0].name).toLowerCase(), v2: pct(down[0]![1]) }) : '',
     ].join(' ')
   }
 
@@ -89,7 +91,7 @@ export function Counter(props: {
     const name = nameOf(id)
     setPending(null)
     setMode('buy')
-    if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(`Куплено: ${name}`, { icon }))
+    if (r === 'ok') void api.ui.itemIcon(id).then((icon) => api.ui.toast(t('Куплено: {name}', { name }), { icon }))
     setText(
       r === 'ok'
         ? say('thanks', { name })
@@ -113,7 +115,7 @@ export function Counter(props: {
   return (
     <div style={{ width: 'min(620px, 90vw)' }}>
       <ui.Dialogue
-        speaker="Тоша, лавочница"
+        speaker={t('Тоша, лавочница')}
         text={text}
         typeSpeed={props.typeSpeed}
         onBlip={(i, s) => voiceBlip(api, props.voicePitch, i, s)}
@@ -147,29 +149,31 @@ export function Counter(props: {
           items={
             mode === 'confirm' && pending
               ? [
-                  ['Беру!', () => buy(pending)],
-                  ['Не надо', () => (setPending(null), setMode('buy'), setText(say('cancel')))],
+                  [t('Беру!'), () => buy(pending)],
+                  [t('Не надо'), () => (setPending(null), setMode('buy'), setText(say('cancel')))],
                 ]
               : mode === 'upgrade' && next
                 ? [
-                    ['Вложиться', upgrade],
-                    ['Потом', () => (setMode('talk'), setText(say('greet')))],
+                    [t('Вложиться'), upgrade],
+                    [t('Потом'), () => (setMode('talk'), setText(say('greet')))],
                   ]
                 : [
-                    mode === 'talk' ? ['Купить', () => (setMode('buy'), setText(say('browse')))] : ['Назад', () => (setMode('talk'), setText(say('greet')))],
-                    ['Продать', () => api.ui.open('economy:sell')],
-                    mode === 'talk' && ['Что на рынке?', () => setText(`${say('market')} ${marketNews()}`)],
+                    mode === 'talk'
+                      ? [t('Купить'), () => (setMode('buy'), setText(say('browse')))]
+                      : [t('Назад'), () => (setMode('talk'), setText(say('greet')))],
+                    [t('Продать'), () => api.ui.open('economy:sell')],
+                    mode === 'talk' && [t('Что на рынке?'), () => setText(`${say('market')} ${marketNews()}`)],
                     mode === 'talk' && [
-                      'Расширить лавку',
+                      t('Расширить лавку'),
                       () => (next ? (setMode('upgrade'), setText(say('upgrade', { cost: costText }))) : setText(say('max'))),
                     ],
-                    ['Цены дня', () => api.ui.open('economy:market')],
-                    ['Пока!', () => api.ui.close()],
+                    [t('Цены дня'), () => api.ui.open('economy:market')],
+                    [t('Пока!'), () => api.ui.close()],
                   ]
           }
         />
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
-          Лавка · уровень {shop.level()} из 5 · В кошельке {formatNumber(wallet.bells.value)} 🪙
+          {t('Лавка · уровень')} {shop.level()} {t('из 5 · В кошельке')} {formatNumber(wallet.bells.value)} 🪙
         </div>
       </ui.Dialogue>
     </div>

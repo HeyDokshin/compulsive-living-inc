@@ -7,7 +7,7 @@
  *   duplicated in known recipes or inventory, while leaving ordinary shop cards and
  *   workbench learning untouched.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings, t } from '@sdk'
 import {
   BottlePoolEntrySchema,
   freshBottleState,
@@ -122,7 +122,7 @@ export default definePlugin({
         if (present.has(rec.recipeId)) continue
         const y = surfaceY(rec.x, rec.z)
         api.entities.spawn({
-          name: 'Бутылка с рецептом',
+          name: t('Бутылка с рецептом'),
           transform: { x: rec.x + 0.5, y: y + 1.05, z: rec.z + 0.5, rotY: 0.4 },
           model: { shape: 'box', size: [0.24, 0.44, 0.24], color: '#7cc6b8', anchor: 'bottom' },
           recipeBottle: { recipeId: rec.recipeId },
@@ -157,12 +157,12 @@ export default definePlugin({
         version.value++
         api.audio.play('ui:pop')
         const entry = poolReg.all().find((e) => e.recipeId === recipeId)
-        api.ui.notify(entry ? `${entry.sender}: «${entry.note}»` : `Выучен рецепт из бутылки!`, { icon: '🍾' })
+        api.ui.notify(entry ? `${t(entry.sender)}: «${t(entry.note)}»` : t('Выучен рецепт из бутылки!'), { icon: '🍾' })
         api.events.emit('bottles:opened', { recipeId, learned: true })
       } else if (res.reason === 'already_known') {
         despawnVisual(recipeId)
         version.value++
-        api.ui.toast('Этот рецепт уже известен — дубликат не добавлен.')
+        api.ui.toast(t('Этот рецепт уже известен — дубликат не добавлен.'))
         api.events.emit('bottles:opened', { recipeId, learned: false })
       }
       return res
@@ -221,7 +221,7 @@ export default definePlugin({
       id: 'bottles:open',
       entity: 'recipeBottle',
       priority: 65,
-      label: 'Открыть бутылку',
+      label: t('Открыть бутылку'),
       anim: 'none',
       run: ({ actor, target }) => {
         const recipeId = target?.recipeBottle?.recipeId
@@ -237,8 +237,12 @@ export default definePlugin({
         const missed = recoverableBottles(state).length
         const onShore = shoreBottles(state).length
         if (!missed && !onShore) return null
-        if (missed) return { icon: '🍾', text: `Пропущенных бутылок с рецептами: ${missed} — откройте их в телефоне («${APP_NAME}»).` }
-        return { icon: '🍾', text: 'На берегу ждёт бутылка с рецептом.' }
+        if (missed)
+          return {
+            icon: '🍾',
+            text: t('Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).', { missed, APP_NAME: t(APP_NAME) }),
+          }
+        return { icon: '🍾', text: t('На берегу ждёт бутылка с рецептом.') }
       },
     })
 
@@ -255,7 +259,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'bottles:recovery',
-      title: 'Бутылки с берега',
+      title: t('Бутылки с берега'),
       component: () => (
         <RecoveryWindow
           api={api}
@@ -272,18 +276,18 @@ export default definePlugin({
 
     api.commands.register({
       name: 'bottle',
-      description: 'Бутылки с рецептами: bottle [spawn | list | recover]',
+      description: t('Бутылки с рецептами: bottle [spawn | list | recover]'),
       usage: '[spawn | list | recover]',
       run: ([sub]) => {
         if (sub === 'spawn') {
           const rec = washUp()
-          return rec ? `на берегу бутылка: ${rec.recipeId}` : 'все рецепты из бутылок уже известны'
+          return rec ? t('на берегу бутылка: {recipeId}', { recipeId: rec.recipeId }) : t('все рецепты из бутылок уже известны')
         }
         if (sub === 'recover') {
           api.ui.open('bottles:recovery')
-          return `пропущенных: ${recoverableBottles(state).length}`
+          return t('пропущенных: {length}', { length: recoverableBottles(state).length })
         }
-        return `на берегу: ${shoreBottles(state).length} · к восстановлению: ${recoverableBottles(state).length}`
+        return t('на берегу: {length} · к восстановлению: {length2}', { length: shoreBottles(state).length, length2: recoverableBottles(state).length })
       },
     })
   },
@@ -306,7 +310,7 @@ function RecoveryWindow({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: 'min(420px, 86vw)' }}>
       {list.length === 0 ? (
-        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>Все бутылки с берега уже открыты.</div>
+        <div style={{ fontSize: '14px', color: 'var(--ui-text-soft)' }}>{t('Все бутылки с берега уже открыты.')}</div>
       ) : (
         list.map((rec) => {
           const entry = entryFor(rec.recipeId)
@@ -324,10 +328,10 @@ function RecoveryWindow({
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {entry?.sender ?? 'Послание с берега'}</div>
+                <div style={{ fontWeight: 700, fontSize: '14px' }}>🍾 {t(entry?.sender ?? 'Послание с берега')}</div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>{entry?.note ?? rec.recipeId}</div>
               </div>
-              <ui.Button onClick={() => onOpen(rec.recipeId)}>Открыть</ui.Button>
+              <ui.Button onClick={() => onOpen(rec.recipeId)}>{t('Открыть')}</ui.Button>
             </div>
           )
         })

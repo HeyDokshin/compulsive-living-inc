@@ -79,20 +79,23 @@ export default definePlugin({
     api.registry('options').register({
       id: OPTION,
       order: 10,
-      label: 'Погода',
+      label: t('Погода'),
       choices: [
-        ['real', 'Как за окном'],
-        ['island', 'Своя у острова'],
+        ['real', t('Как за окном')],
+        ['island', t('Своя у острова')],
       ],
       default: 'real',
       hint: () => {
         statusVersion.value
-        if (!wanted()) return 'Остров сам решает, какая погода. Игра не обращается к сети за погодой.'
+        if (!wanted()) return t('Остров сам решает, какая погода. Игра не обращается к сети за погодой.')
         const at = live.updatedAt
-        const where = live.place ? live.place.name || 'место рядом с вами' : ''
+        const where = live.place ? live.place.name || t('место рядом с вами') : ''
         const when = at ? new Date(at).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }) : ''
-        const now = at && where ? `Сейчас: ${where}, обновлено в ${when}. ` : 'Погоды из сети пока нет — остров показывает свою. '
-        return `${now}Город определяется примерно, по интернет-адресу (сервисы ipwho.is и geojs.io), хранится только в этом браузере и не попадает в сохранения. Прогноз: Open-Meteo.com.`
+        const now = at && where ? t('Сейчас: {where}, обновлено в {when}. ', { where, when }) : t('Погоды из сети пока нет — остров показывает свою. ')
+        return t(
+          '{now}Город определяется примерно, по интернет-адресу (сервисы ipwho.is и geojs.io), хранится только в этом браузере и не попадает в сохранения. Прогноз: Open-Meteo.com.',
+          { now },
+        )
       },
     })
     const rained = new Map<number, boolean>()
@@ -338,9 +341,9 @@ export default definePlugin({
       order: 10,
       line: () => {
         const parts: Array<[string, WeatherDef | undefined]> = [
-          ['утром', atHour(8)],
-          ['днём', atHour(13)],
-          ['вечером', atHour(19)],
+          [t('утром'), atHour(8)],
+          [t('днём'), atHour(13)],
+          [t('вечером'), atHour(19)],
         ]
         const groups: Array<[string[], WeatherDef]> = []
         for (const [when, w] of parts) {
@@ -352,20 +355,21 @@ export default definePlugin({
         if (!groups.length) return null
         const text =
           groups.length === 1
-            ? `Весь день ${t(groups[0]![1].name).toLowerCase()}`
-            : groups.map(([w, d]) => `${w.join(' и ')} ${t(d.name).toLowerCase()}`).join(', ')
+            ? t('Весь день {v}', { v: t(groups[0]![1].name).toLowerCase() })
+            : groups.map(([w, d]) => `${w.join(t(' и '))} ${t(d.name).toLowerCase()}`).join(', ')
         return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
       },
     })
     api.commands.register({
       name: 'weather',
-      description:
+      description: t(
         'Погода: weather (сейчас и на сегодня) · weather <id> (зафиксировать) · weather auto · weather dried <часы | off> (земля через столько часов после ливня)',
+      ),
       usage: '[id | auto | dried <hours | off>]',
       run: ([id, arg]) => {
         if (id === 'dried') {
           const h = Number(arg)
-          if (arg !== 'off' && !(h >= 0 && h <= DRIED_MOST)) throw new Error('weather dried <часы | off>')
+          if (arg !== 'off' && !(h >= 0 && h <= DRIED_MOST)) throw new Error(t('weather dried <часы | off>'))
           dried = arg === 'off' ? null : h
         } else if (id === 'auto') {
           cfg.force = ''
@@ -373,7 +377,7 @@ export default definePlugin({
         } else if (id) {
           dried = null
           const full = id.includes(':') ? id : `weather:${id}`
-          if (!types.has(full)) throw new Error(`нет погоды "${id}": ${types.ids().join(', ')}`)
+          if (!types.has(full)) throw new Error(t('нет погоды "{id}": {v}', { id, v: types.ids().join(', ') }))
           cfg.force = full
         }
         checkIn = 0
@@ -381,7 +385,21 @@ export default definePlugin({
         const now = api.time.now()
         const mine = dayWeather(all(), api.world.seed, now.dayIndex, now.season)
         const day = mine.map((t, h) => `${String(h).padStart(2, '0')} ${(atHour(h) ?? t)?.icon ?? '?'}`).join('  ')
-        return `сейчас: ${choose()?.name ?? '?'}${cfg.force ? ' (зафиксировано)' : moment ? ' (как за окном)' : ' (своя у острова)'}\nсегодня: ${day}\nземля: вода ${ground.wet.toFixed(2)} (песок ${ground.wetOpen.toFixed(2)}, укрытие ${ground.wetShade.toFixed(2)}) · свежий снег ${ground.snow.toFixed(2)} · талость ${ground.thawed.toFixed(2)} · иней ${ground.frost.toFixed(2)}`
+        return [
+          t('сейчас: {now}{how}', {
+            now: t(choose()?.name ?? '?'),
+            how: cfg.force ? t(' (зафиксировано)') : moment ? t(' (как за окном)') : t(' (своя у острова)'),
+          }),
+          t('сегодня: {day}', { day }),
+          t('земля: вода {wet} (песок {open}, укрытие {shade}) · свежий снег {snow} · талость {thawed} · иней {frost}', {
+            wet: ground.wet.toFixed(2),
+            open: ground.wetOpen.toFixed(2),
+            shade: ground.wetShade.toFixed(2),
+            snow: ground.snow.toFixed(2),
+            thawed: ground.thawed.toFixed(2),
+            frost: ground.frost.toFixed(2),
+          }),
+        ].join('\n')
       },
     })
   },

@@ -41,5 +41,19 @@
   "Семена": "Seeds",
   "Каждый день": "Every day",
   "Полка": "Shelf",
-  "Семена овощей": "Vegetable seeds"
+  "Семена овощей": "Vegetable seeds",
+  "Дороже всего сейчас: {v}.": "Dearest right now: {v}.",
+  "Сегодня ничего особенно не подорожало.": "Nothing has gone up much today.",
+  "А вот {v} подешевели ({v2}).": "But {v} have got cheaper ({v2}).",
+  "Куплено: {name}": "Bought: {name}",
+  "Тоша, лавочница": "Tosha, the shopkeeper",
+  "Беру!": "I’ll take it!",
+  "Не надо": "No, thanks",
+  "Вложиться": "Invest",
+  "Потом": "Later",
+  "Купить": "Buy",
+  "Что на рынке?": "What’s on the market?",
+  "Расширить лавку": "Extend the shop",
+  "Лавка · уровень": "Shop · level",
+  "из 5 · В кошельке": "of 5 · In the wallet"
 }

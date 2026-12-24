@@ -7,7 +7,7 @@
  *   off (`terraform.ts` has the rules). What a shovel is about to do is drawn on the cell; where it can't, red and why.
  */
 import { pavingDyes } from './dyes'
-import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry, registerStrings } from '@sdk'
+import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry, registerStrings, t as tr } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
 import { isJob, shovelJob, TERRAFORM_MODES, type Job, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
 import english from './landscaping.en.json'
@@ -139,7 +139,7 @@ export default definePlugin({
         items.register({
           id: p.id,
           name: p.name,
-          description: 'Проложите дорожку: действие на траве, песке или земле.',
+          description: tr('Проложите дорожку: действие на траве, песке или земле.'),
           stack: cfg.pathStack,
           price: p.price,
           icon: { block: p.block },
@@ -194,7 +194,7 @@ export default definePlugin({
       tags: ['core:paving'],
       tool: '#landscaping:paths',
       priority: 25,
-      label: 'Проложить дорожку',
+      label: tr('Проложить дорожку'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -227,7 +227,7 @@ export default definePlugin({
       tool: '#landscaping:path_tools',
       button: 'secondary',
       priority: 30,
-      label: 'Снять дорожку',
+      label: tr('Снять дорожку'),
       sound: 'core:dig',
       particles: 'core:clods',
       particleColor: 'block',
@@ -235,7 +235,7 @@ export default definePlugin({
       run: (ctx) => {
         const p = byBlock().get(ctx.block)!
         if (inventory().add(ctx.actor, p.id, 1, { quiet: true, finish: dyes.get(key(ctx.x, ctx.z)) }) > 0) {
-          api.ui.toast('Карманы полны')
+          api.ui.toast(tr('Карманы полны'))
           return false
         }
         api.world.setBlock(ctx.x, ctx.y, ctx.z, under.get(key(ctx.x, ctx.z)) ?? cfg.top)
@@ -324,7 +324,7 @@ export default definePlugin({
         if (job.op === 'hole') return holes.dig(ctx.x, ctx.y, ctx.z)
         return job.op === 'raise' ? raise(ctx, job.step) : lower(ctx, job.step)
       },
-      reason: (refusal) => REFUSALS[refusal],
+      reason: (refusal) => tr(REFUSALS[refusal]),
     })
     const shovel = { tool: '#core:big_shovels', sound: 'core:dig', particles: 'core:clods', particleColor: 'block' as const }
     interactions.register({
@@ -333,7 +333,7 @@ export default definePlugin({
       id: 'landscaping:hole',
       tags: ['core:digs', 'core:holes'],
       priority: 10,
-      label: 'Выкопать ямку',
+      label: tr('Выкопать ямку'),
       when: does('hole'),
       run: (ctx) => holes.dig(ctx.x, ctx.y, ctx.z),
     })
@@ -341,7 +341,7 @@ export default definePlugin({
       ...shovel,
       id: 'landscaping:raise',
       priority: 20,
-      label: 'Насыпать',
+      label: tr('Насыпать'),
       when: does('raise'),
       run: (ctx) => raise(ctx, stepOf(ctx)),
     })
@@ -350,7 +350,7 @@ export default definePlugin({
       id: 'landscaping:lower',
       tags: ['core:digs'],
       priority: 20,
-      label: 'Срыть',
+      label: tr('Срыть'),
       when: does('lower'),
       run: (ctx) => lower(ctx, stepOf(ctx)),
     })
@@ -361,13 +361,13 @@ export default definePlugin({
       idle: true,
       label: (ctx) => {
         const job = jobAt(ctx, modeFor(ctx))
-        return isJob(job) ? '' : REFUSALS[job]
+        return isJob(job) ? '' : tr(REFUSALS[job])
       },
       sound: 'ui:close',
       particles: 'core:dust',
       run: (ctx) => {
         const job = jobAt(ctx, modeFor(ctx))
-        if (!isJob(job)) api.ui.toast(`${REFUSALS[job]}.`)
+        if (!isJob(job)) api.ui.toast(`${tr(REFUSALS[job])}.`)
       },
     })
 
@@ -383,12 +383,12 @@ export default definePlugin({
       api.audio.play('ui:click')
       lookIn = 0
     }
-    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], 'Большая лопата: насыпать, срыть')
+    const modeKey = api.input.action('mode', ['KeyV', 'Pad11'], tr('Большая лопата: насыпать, срыть'))
     api.input.on(modeKey, () => {
       if (!api.ui.modalOpen.value && isHeld('#core:big_shovels')) setMode(TERRAFORM_MODES[(TERRAFORM_MODES.indexOf(mode.value) + 1) % TERRAFORM_MODES.length]!)
     })
     const showModes = signal(false)
-    const modes = TERRAFORM_MODES.map((id) => ({ id, label: MODE_NAMES[id] }))
+    const modes = TERRAFORM_MODES.map((id) => ({ id, label: tr(MODE_NAMES[id]) }))
     /** Why it can't there: said when one points there for a while. */
     const why = signal<string | null>(null)
     api.ui.slot(

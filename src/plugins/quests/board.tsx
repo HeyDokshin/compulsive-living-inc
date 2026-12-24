@@ -36,10 +36,10 @@ export function Board(props: Props) {
   const actor = api.entities.player()
   const fmt = formatNumber
   const tabs: Array<[Tab, string]> = [
-    ['tasks', '📋 Задания'],
-    ['rewards', '💠 Каталог'],
-    ['achievements', '⭐ Достижения'],
-    ['island', '🏝 Остров'],
+    ['tasks', t('📋 Задания')],
+    ['rewards', t('💠 Каталог')],
+    ['achievements', t('⭐ Достижения')],
+    ['island', t('🏝 Остров')],
   ]
 
   let body = null
@@ -63,14 +63,16 @@ export function Board(props: Props) {
           )
         })}
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {s.bonus ? 'Все задания дня выполнены — бонус получен!' : `Выполните все — и получите бонус +${props.cfg.bonus} 💠. Новые задания — завтра утром.`}
+          {s.bonus
+            ? t('Все задания дня выполнены — бонус получен!')
+            : t('Выполните все — и получите бонус +{bonus} 💠. Новые задания — завтра утром.', { bonus: props.cfg.bonus })}
         </div>
       </div>
     )
   } else if (tab === 'rewards') {
     const buy = (r: RewardDef) => {
       if (!actor) return
-      if (s.points < r.cost) return setNote('Не хватает пабблов.')
+      if (s.points < r.cost) return setNote(t('Не хватает пабблов.'))
       if (r.bells) {
         if (!api.services.find('economy:wallet')) return
         api.services.find('economy:wallet')?.add(r.bells)
@@ -78,7 +80,7 @@ export function Board(props: Props) {
       s.points -= r.cost
       props.touch()
       api.audio.play('economy:coins')
-      setNote(`Получено: ${r.bells ? `${fmt(r.bells)} 🪙` : `${t(items.get(r.item)?.name ?? r.item)}${r.count > 1 ? ` ×${r.count}` : ''}`}`)
+      setNote(t('Получено: {v}', { v: r.bells ? `${fmt(r.bells)} 🪙` : `${t(items.get(r.item)?.name ?? r.item)}${r.count > 1 ? ` ×${r.count}` : ''}` }))
     }
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -96,14 +98,14 @@ export function Board(props: Props) {
                 <ui.ItemSlot icon={api.ui.itemIcon(r.item)} count={r.count} title={t(items.get(r.item)?.name ?? r.item)} onClick={() => buy(r)} />
               )}
               <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>
-                {r.bells ? `${fmt(r.bells)} свистулек` : t(items.get(r.item)?.name ?? r.item)}
+                {r.bells ? t('{bells} свистулек', { bells: fmt(r.bells) }) : t(items.get(r.item)?.name ?? r.item)}
               </span>
               <span style={{ fontSize: '11px', fontWeight: 800 }}>{fmt(r.cost)} 💠</span>
             </div>
           ))}
         </div>
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-          {note || `У вас ${fmt(s.points)} 💠. Особые вещи в каталоге меняются каждый день.`}
+          {note || t('У вас {points} 💠. Особые вещи в каталоге меняются каждый день.', { points: fmt(s.points) })}
         </div>
       </div>
     )
@@ -124,7 +126,7 @@ export function Board(props: Props) {
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
                   {t(a.text, { value: fmt(value) })}
-                  {next !== undefined ? ` · следующая ступень: ${fmt(next)}` : ' · всё собрано!'}
+                  {next !== undefined ? t(' · следующая ступень: {next}', { next: fmt(next) }) : t(' · всё собрано!')}
                 </div>
                 {next !== undefined && bar(value / next, 'var(--ui-gold)')}
               </div>
@@ -161,7 +163,7 @@ export function Board(props: Props) {
           ))}
           {r.next !== null && <div style={{ fontSize: '13px' }}>💡 {island.about(weakest.id).tip}</div>}
         </div>
-        <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>Проекты</div>
+        <div style={{ fontWeight: 800, fontSize: '13px', color: 'var(--ui-text-soft)' }}>{t('Проекты')}</div>
         {props.projects.all().map((p) => {
           const st = s.projects[p.id]
           return (
@@ -175,15 +177,15 @@ export function Board(props: Props) {
                 </div>
               </div>
               {st?.state === 'built' ? (
-                <span style={{ fontWeight: 800, color: 'var(--ui-accent)' }}>Построено</span>
+                <span style={{ fontWeight: 800, color: 'var(--ui-accent)' }}>{t('Построено')}</span>
               ) : st?.state === 'funded' ? (
-                <span style={{ fontSize: '12px' }}>🏗 К утру</span>
+                <span style={{ fontSize: '12px' }}>{t('🏗 К утру')}</span>
               ) : (
                 <ui.Button
                   disabled={!actor}
-                  onClick={() => actor && setNote(props.fund(p, actor) ?? `Строители взялись за «${t(p.name)}» — к утру будет готово!`)}
+                  onClick={() => actor && setNote(props.fund(p, actor) ?? t('Строители взялись за «{name}» — к утру будет готово!', { name: t(p.name) }))}
                 >
-                  Начать
+                  {t('Начать')}
                 </ui.Button>
               )}
             </div>

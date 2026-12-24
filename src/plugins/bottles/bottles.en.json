@@ -9,5 +9,20 @@
   "Путник с архипелага": "A Traveller from the Archipelago",
   "Смастерите скворечник, и утром на острове станет веселее.": "Make a birdhouse, and the island will be merrier in the morning.",
   "Чайный мастер": "Tea Master",
-  "После прогулки по пляжу нет ничего лучше тёплого чайника.": "After a walk along the beach, there is nothing better than a warm teapot."
+  "После прогулки по пляжу нет ничего лучше тёплого чайника.": "After a walk along the beach, there is nothing better than a warm teapot.",
+  "Бутылки с берега": "Bottles from the Shore",
+  "Бутылки с рецептами на берегу и восстановление пропущенных бутылок": "Bottles with recipes on the shore, and recovery of missed bottles",
+  "Бутылка с рецептом": "Bottle with a recipe",
+  "Выучен рецепт из бутылки!": "Learned a recipe from a bottle!",
+  "Этот рецепт уже известен — дубликат не добавлен.": "This recipe is already known: no duplicate was added.",
+  "Открыть бутылку": "Open the bottle",
+  "Пропущенных бутылок с рецептами: {missed} — откройте их в телефоне («{APP_NAME}»).": "Missed bottles with recipes: {missed}. Open them on the phone (“{APP_NAME}”).",
+  "На берегу ждёт бутылка с рецептом.": "A bottle with a recipe is waiting on the shore.",
+  "Бутылки с рецептами: bottle [spawn | list | recover]": "Bottles with recipes: bottle [spawn | list | recover]",
+  "на берегу бутылка: {recipeId}": "a bottle on the shore: {recipeId}",
+  "все рецепты из бутылок уже известны": "all the bottle recipes are already known",
+  "на берегу: {length} · к восстановлению: {length2}": "on the shore: {length} · to recover: {length2}",
+  "Все бутылки с берега уже открыты.": "All the bottles from the shore have been opened.",
+  "Послание с берега": "A message from the shore",
+  "Открыть": "Open"
 }

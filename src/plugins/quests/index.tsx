@@ -211,12 +211,12 @@ export default definePlugin({
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
-          api.ui.notify(`Задание выполнено: ${t(def.text, { count: task.goal })} +${def.points} 💠`, { icon: '✅' })
+          api.ui.notify(t('Задание выполнено: {v} +{points} 💠', { v: t(def.text, { count: task.goal }), points: def.points }), { icon: '✅' })
           checkAchievements()
           if (!state.value.bonus && state.value.tasks.every((x) => x.done) && api.time.claim(`quests:bonus:${state.value.day}`)) {
             state.value.bonus = true
             addPoints(cfg.bonus)
-            api.ui.notify(`Все задания дня выполнены! Бонус +${cfg.bonus} 💠`, { icon: '🎉' })
+            api.ui.notify(t('Все задания дня выполнены! Бонус +{bonus} 💠', { bonus: cfg.bonus }), { icon: '🎉' })
           }
         }
       }
@@ -236,7 +236,7 @@ export default definePlugin({
         for (let i = have; i < tier; i++) pts += a.points[i] ?? 0
         state.value.achievements[a.id] = tier
         state.value.points += pts
-        api.ui.notify(`Достижение «${t(a.name)}» — ступень ${tier}! +${pts} 💠`, { icon: a.icon })
+        api.ui.notify(t('Достижение «{name}» — ступень {tier}! +{pts} 💠', { name: t(a.name), tier, pts }), { icon: a.icon })
       }
     }
     const points = signal(0)
@@ -302,14 +302,14 @@ export default definePlugin({
     api.placement.mark('questBoard', 'building')
     api
       .findRegistry('minimap:marks')
-      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: 'Доска острова', order: 24, minor: true, of: 'questBoard' })
+      ?.register({ id: 'quests:board', color: '#a9744f', icon: '📋', label: t('Доска острова'), order: 24, minor: true, of: 'questBoard' })
     const placeBoard = () => {
       const spec = { building: true, ground: ['#core:ground'] }
       const at = api.placement.find({ x: Math.floor(api.world.sizeX / 2) + cfg.boardX, z: Math.floor(api.world.sizeZ / 2) + cfg.boardZ }, spec)
       if (!at) return null
       api.placement.clear(at, spec)
       return api.entities.spawn({
-        name: 'Доска острова',
+        name: t('Доска острова'),
         transform: { x: at.x + 0.5, y: at.y, z: at.z + 0.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:board', size: [1, 2, 1], color: '#b07a50', anchor: 'bottom' },
         blocker: { w: 1, d: 1, h: 2 },
@@ -326,7 +326,7 @@ export default definePlugin({
       priority: 50,
       anim: 'none',
       sound: 'ui:open',
-      label: 'Доска острова',
+      label: t('Доска острова'),
       run: () => void api.ui.open('quests:board'),
     })
 
@@ -334,7 +334,7 @@ export default definePlugin({
     api.registry('items:pocket-info').register({
       id: 'quests:points',
       component: () => (
-        <ui.GlassPill title="Пабблы">
+        <ui.GlassPill title={t('Пабблы')}>
           <span>{formatNumber(state.value.points)}</span>
           <span>💠</span>
         </ui.GlassPill>
@@ -353,13 +353,14 @@ export default definePlugin({
     // --- rating and projects -------------------------------------------------------------------------------
     const rating = () => api.services.get('rating:island')
     const fund = (p: ProjectDef, actor: Entity): string | null => {
-      if (state.value.projects[p.id]) return 'Уже в работе.'
-      if (rating().now().stars < p.stars) return `Нужен рейтинг острова ${'★'.repeat(p.stars)}.`
+      if (state.value.projects[p.id]) return t('Уже в работе.')
+      if (rating().now().stars < p.stars) return t('Нужен рейтинг острова {stars}.', { stars: '★'.repeat(p.stars) })
       const inv = api.services.get('items:inventory')
       const wallet = api.services.find('economy:wallet') ?? null
-      if (!wallet || wallet.bells.value < p.bells) return 'Не хватает свистулек.'
+      if (!wallet || wallet.bells.value < p.bells) return t('Не хватает свистулек.')
       for (const it of p.items)
-        if (inv.count(actor, it.item) < it.count) return `Нужно ещё: ${items.get(it.item)?.name ?? it.item} ×${it.count - inv.count(actor, it.item)}.`
+        if (inv.count(actor, it.item) < it.count)
+          return t('Нужно ещё: {v} ×{v2}.', { v: t(items.get(it.item)?.name ?? it.item), v2: it.count - inv.count(actor, it.item) })
       wallet.spend(p.bells)
       for (const it of p.items) inv.remove(actor, it.item, it.count)
       state.value.projects[p.id] = { state: 'funded', day: api.time.dayIndex + 1 }
@@ -372,7 +373,7 @@ export default definePlugin({
         const def = projects.get(id)
         if (def && build(def)) {
           p.state = 'built'
-          api.ui.notify(`Построено: ${def.name}!`, { icon: '🏗️' })
+          api.ui.notify(t('Построено: {name}!', { name: t(def.name) }), { icon: '🏗️' })
         }
       }
       touch()
@@ -384,7 +385,7 @@ export default definePlugin({
       if (!at) return false
       api.placement.clear(at, spec)
       api.entities.spawn({
-        name: 'Фонтан',
+        name: t('Фонтан'),
         transform: { x: at.x + 1.5, y: at.y, z: at.z + 1.5, rotY: 0 },
         model: { shape: 'voxel', ref: 'quests:fountain', size: [3, 2, 3], color: '#d8d2c8', anchor: 'bottom' },
         blocker: { w: 3, d: 3, h: 2 },
@@ -438,7 +439,7 @@ export default definePlugin({
 
     api.ui.window({
       id: 'quests:board',
-      title: 'Доска острова',
+      title: t('Доска острова'),
       component: () => (
         <Board
           api={api}
@@ -462,13 +463,13 @@ export default definePlugin({
       line: () => {
         roll()
         const names = state.value.tasks.map((t) => tasks.get(t.id)?.text.replace('{count}', String(t.goal)).toLowerCase()).filter(Boolean)
-        return names.length ? { icon: '📋', text: `Задания дня: ${names.join(', ')}. Подробности — на доске острова.` } : null
+        return names.length ? { icon: '📋', text: t('Задания дня: {v}. Подробности — на доске острова.', { v: names.join(', ') }) } : null
       },
     })
 
     api.commands.register({
       name: 'quests',
-      description: 'Задания: quests · quests points 500 · quests done (выполнить все) · quests build fountain|pier · quests rating',
+      description: t('Задания: quests · quests points 500 · quests done (выполнить все) · quests build fountain|pier · quests rating'),
       usage: '[points N | done | build id | rating]',
       run: ([what, n]) => {
         roll()
@@ -479,11 +480,11 @@ export default definePlugin({
         }
         if (what === 'build') {
           const def = projects.get(n?.includes(':') ? n : `quests:${n}`)
-          if (!def) throw new Error(`нет проекта "${n}": ${projects.ids().join(', ')}`)
-          if (!build(def)) throw new Error('не нашлось места')
+          if (!def) throw new Error(t('нет проекта "{n}": {v}', { n: n ?? '', v: projects.ids().join(', ') }))
+          if (!build(def)) throw new Error(t('не нашлось места'))
           state.value.projects[def.id] = { state: 'built', day: api.time.dayIndex }
           touch()
-          return `построено: ${def.name}`
+          return t('построено: {name}', { name: def.name })
         }
         if (what === 'done') for (const t of state.value.tasks) bump(tasks.get(t.id)?.track ?? '', t.goal)
         return `${state.value.points} 💠\n${state.value.tasks.map((t) => `${t.done ? '✓' : '·'} ${tasks.get(t.id)?.text.replace('{count}', String(t.goal))} (${t.progress}/${t.goal})`).join('\n')}`
@@ -496,7 +497,7 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   const s = state.value
   const done = s.tasks.filter((t) => t.done).length
   return (
-    <div class="cl-pill" title="Пабблы за задания дня">
+    <div class="cl-pill" title={t('Пабблы за задания дня')}>
       <span>💠</span>
       <span>{formatNumber(s.points)}</span>
       {s.tasks.length > 0 && (

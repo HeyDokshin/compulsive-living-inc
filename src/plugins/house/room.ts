@@ -183,3 +183,20 @@ export function nearestClear(x: number, z: number, p: RoomPlan, clear: ReadonlyA
 export function mayOrder(debt: number, readyDay: number, next: boolean): 'ok' | 'max' | 'debt' | 'busy' {
   return !next ? 'max' : debt > 0 ? 'debt' : readyDay >= 0 ? 'busy' : 'ok'
 }
+
+/** Wall lamps of a room without windows: two on the back wall, one or two on each side (area cells). */
+export const lampsOf = (p: RoomPlan): Cell[] => {
+  const x1 = p.x0 + p.w - 1
+  return [
+    { x: p.x0 + Math.floor(p.w / 2) - 1, z: p.z0 },
+    { x: x1 - 1, z: p.z0 },
+    { x: x1, z: p.z0 + 3 },
+    { x: x1, z: p.z0 + p.d - 3 },
+    { x: p.x0, z: p.z0 + p.d - 2 },
+    { x: p.x0 + 2, z: p.z0 + p.d - 1 },
+    { x: x1 - 2, z: p.z0 + p.d - 1 },
+  ]
+}
+
+/** Whether the cell is this one. */
+export const onCell = (c: { x: number; z: number } | null, x: number, z: number): boolean => !!c && c.x === x && c.z === z
