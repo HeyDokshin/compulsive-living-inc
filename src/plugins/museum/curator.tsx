@@ -326,7 +326,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
           </ui.Grid>
         )}
         {mode === 'archive' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: '8px 0', maxHeight: '220px', overflowY: 'auto' }}>
             {letters > 0 && (
               <div
                 style={{ display: 'flex', gap: '8px', alignItems: 'center', padding: '8px 10px', borderRadius: '10px', background: 'rgba(255,250,240,0.72)' }}
