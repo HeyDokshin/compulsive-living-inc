@@ -41,6 +41,8 @@ npm run e2e:smoke
 
 Slow checks in `tests/ci` (a year on one island, saves from the previous release and so on) run on GitHub. Put new slow tests there.
 
+Text the player reads goes through `t()` with an entry in both languages. A Russian text left in the code without English fails `npm run check`; `node tools/untranslated.mjs <file>` lists what a file still has.
+
 ## Pull requests
 
 Every pull request into `main` becomes a release of its own. Say what yours changes in a new file, `changes/<name>.md` (name it after your branch):
