@@ -6,13 +6,17 @@
  * first — bells and the thing change hands only on a yes. The first visit of a day, Тоша tells what's
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
-import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry } from '@sdk'
+import { definePlugin, pickDaily, signal, z, type Entity, type PluginApi, type RegistryEntry, registerStrings } from '@sdk'
 import { Counter } from './counter'
 import { DressingSchema, type DressingDef } from './dressing'
 import { ShowSchema, type ShowDef } from './showing'
 import { makeKeeper, type Keeper } from './keeper'
 import { nextLevel, shelfCount, shelfPool } from './levels'
 import { SHOP_ROOM, setupShopRoom } from './room'
+import english from './shop.en.json'
+
+// English under the Russian text: the shopkeeper's lines and the shelves
+registerStrings('en', english)
 
 export interface ShelfDef extends RegistryEntry {
   name: string

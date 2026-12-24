@@ -18,7 +18,7 @@ import {
 } from '@sdk'
 import { tradeSchema, nextLesson, putAway, albumSchema, record, submit, display, type Album, type Trade } from './progress'
 import { hall, installRooms, visit } from './rooms'
-import en from './en.json'
+import en from './workshops.en.json'
 registerStrings('en', en)
 declare module '@sdk' {
   interface GameEvents {

@@ -25,7 +25,7 @@ export function Counter(props: {
   const items = api.registry('items')
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('shop:dialogue').get(`shop:${topic}`)?.lines ?? ['…']
-    return lines[Math.floor(Math.random() * lines.length)]!.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
+    return t(lines[Math.floor(Math.random() * lines.length)]!, vars)
   }
   const priceOf = (id: string) =>
     shop
