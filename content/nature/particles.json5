@@ -2,7 +2,7 @@
   { id: 'nature:leaves', count: 10, colors: ['#7cc45e', '#9ad97a'], size: [0.06, 0.12], speed: [0.4, 1.2], spread: 1.5,
     gravity: 1.4, drag: 2, life: [0.8, 1.4], radius: 0.9, spin: 5 },
   // (snow shaken off a crown: it sifts down slowly and wide)
-  { id: 'nature:snowfall', count: 16, colors: ['#ffffff', '#eef4fb', '#dfe9f5'], size: [0.05, 0.11], speed: [0.2, 0.9], spread: 1.6,
+  { id: 'nature:snowfall', count: 28, colors: ['#ffffff', '#eef4fb', '#dfe9f5'], size: [0.05, 0.11], speed: [0.2, 0.9], spread: 1.6,
     gravity: 2.6, drag: 1.6, life: [0.9, 1.5], radius: 1.1, spin: 2 },
   { id: 'nature:chips', count: 7, colors: ['#d9b48a', '#b0805a'], size: [0.05, 0.1], speed: [1.6, 2.6], spread: 0.9,
     gravity: 9, drag: 0.6, life: [0.35, 0.6], radius: 0.2 },

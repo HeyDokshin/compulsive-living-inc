@@ -165,7 +165,23 @@ export default definePlugin({
       },
     })
     api.events.on('interior:changed', () => void (check = 0))
-    api.events.on('session:started', () => void (check = 0))
+    // Where snow was knocked off things (a shaken tree, a bush walked through) stays bare over a save and a load.
+    let restored = false
+    api.save.register<{ bare: Array<[number, number, number, number]> }>({
+      version: 1,
+      save: () => ({ bare: api.render.weather.bareOfSnow() }),
+      load: (d) => {
+        api.render.weather.snowBack()
+        for (const [x, z, radius, ago] of d.bare ?? []) api.render.weather.shedSnow(x, z, radius, ago)
+        restored = true
+      },
+    })
+    api.events.on('session:started', () => {
+      check = 0
+      // (another island, or a save from before this was kept: nothing of the last one's stays bare)
+      if (!restored) api.render.weather.snowBack()
+      restored = false
+    })
     api.config.onChange(() => void (check = 0))
 
     api.commands.register({

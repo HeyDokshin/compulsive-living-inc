@@ -16,11 +16,12 @@ import {
   registerStrings,
   t as tr,
 } from '@sdk'
+import { Config } from './config'
 import { fallPose, type FallPose } from './fall'
-import { DEFAULT_RULES, chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
+import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
 import english from './nature.en.json'
-import { Shape, treeSize } from './size'
+import { treeSize } from './size'
 
 // English under the Russian text: trees, saplings and what lies on the ground
 registerStrings('en', english)
@@ -88,92 +89,15 @@ declare module '@sdk' {
 }
 
 // l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1); fill: how full the crown is
-// (0…1) — leafing out in spring, thinning in autumn, bare boughs in winter (evergreens say `fill: '1'`)
+// (0…1). Crowns stay whole all year: a tree is one closed shell with no boughs inside, so a thinned crown shows
+// torn holes and crumbs, not bare boughs; a kind may still thin its own (`seasons` in its def)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '0.8' },
+  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '1' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
-  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '0.78' },
+  autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '0.3' },
+  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '1' },
 }
-
-export const Config = z.object({
-  trees: z.number().int().min(0).max(300).default(48).meta({ step: 1 }),
-  /** Share of wild trees (no fruit); the rest are mostly the island's native fruit. */
-  oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'wild share', step: 0.05 }),
-  /** Of the fruit trees, how many bear a non-native fruit. */
-  foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
-  /** How thick a rock is to one walking past (blocks from the middle); a trunk: `shape.trunk`. */
-  girth: z
-    .object({
-      rock: z.number().min(0.05).max(0.49).default(0.42).meta({ step: 0.01 }),
-    })
-    .prefault({}),
-  rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
-  /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
-  wobble: z
-    .object({
-      seconds: z.number().min(0.1).max(3).default(1.1).meta({ step: 0.05 }),
-      speed: z.number().min(1).max(80).default(26).meta({ step: 1 }),
-      lean: z.number().min(0).max(0.5).default(0.09).meta({ step: 0.005 }),
-      /** Share of the lean the other way round, so it sways, not swings on a hinge. */
-      cross: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
-    })
-    .default({ seconds: 1.1, speed: 26, lean: 0.09, cross: 0.45 }),
-  /** What comes down from a tree: how long it falls (s), how high it hops (share of the fall), one after another (s), how far it turns over (rad). */
-  fall: z
-    .object({
-      seconds: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
-      bounce: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
-      gap: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
-      roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
-    })
-    .prefault({}),
-  /** Snow on a crown comes down when the tree is shaken: it lies on one if it lies this deep (blocks) out from under it (`shape.snowReach`). */
-  snow: z
-    .object({
-      deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
-    })
-    .prefault({}),
-  /** Size of grown trees: blocks per voxel of the tree's model. 1/6: a grown tree is 3.7–5.2 blocks, about three
-   * heights of the player (docs/20-visual-rules.md, «Масштаб»). What has to fit the tree goes with it: `shape`. */
-  treeScale: z
-    .number()
-    .min(0.03)
-    .max(0.2)
-    .default(1 / 6)
-    .meta({ label: 'tree scale', step: 0.005 }),
-  shape: Shape,
-  /** Sticks lying under the trees: so many more every morning, and no more than `max` at a time (shaken down ones too). */
-  sticks: z
-    .object({
-      perDay: z.number().int().min(0).max(40).default(7).meta({ step: 1 }),
-      max: z.number().int().min(0).max(80).default(14).meta({ step: 1 }),
-      item: z.string().default('core:stick'),
-      /** What each may look like. */
-      models: z.array(z.string()).default(['core:stick', 'core:stick_branch', 'core:stick_log', 'core:stick_twig']),
-    })
-    .prefault({}),
-  digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
-  rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
-  /** Chance a hit on a rock gives iron instead of stone. */
-  ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),
-  /** Chance a dig spot holds a fossil (otherwise iron). */
-  fossilChance: z.number().min(0).max(1).default(0.75).meta({ label: 'dig spot fossil chance', step: 0.05 }),
-  daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
-  fruitDays: z.number().int().min(1).max(30).default(DEFAULT_RULES.fruitDays).meta({ label: 'days per fruit', step: 1 }),
-  /** As many fruit as a tree holds (the models have three places for them). */
-  fruitMax: z.number().int().min(0).max(3).default(DEFAULT_RULES.fruitMax).meta({ label: 'fruit per tree', step: 1 }),
-  /** Felling a tree: so many blows of an axe by someone who has eaten (`energy`), so many portions spent. */
-  fell: z
-    .object({
-      blows: z.number().int().min(1).max(20).default(3).meta({ step: 1 }),
-      cost: z.number().int().min(0).max(10).default(1).meta({ step: 1 }),
-    })
-    .prefault({}),
-  woodPerDay: z.number().int().min(1).max(20).default(DEFAULT_RULES.woodPerDay).meta({ label: 'wood per tree per day', step: 1 }),
-})
-type Config = z.infer<typeof Config>
 
 interface Planned {
   trees: Array<{ x: number; y: number; z: number; kind: string }>
@@ -600,10 +524,16 @@ export default definePlugin({
       )
       return d > cfg.snow.deep
     }
+    /** The snow on its crown comes down, if there is any left on it. */
+    const snowOff = (e: Entity) => {
+      const t = e.transform!
+      if (snowy(e, t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
+        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + size(e.tree?.stage ?? 2).snowHeight, z: t.z })
+    }
     const leaves = (e: Entity) => {
       const t = e.transform!
       const s = size(e.tree?.stage ?? 2)
-      if (snowy(e, t.x, t.z)) api.fx.burst('nature:snowfall', { x: t.x, y: t.y + s.snowHeight, z: t.z })
+      snowOff(e)
       const colors = canopyColors(e)
       api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.crown, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
     }
@@ -652,6 +582,7 @@ export default definePlugin({
         const e = ctx.target!
         const today = api.time.dayIndex
         startWobble(e)
+        snowOff(e)
         const gave = chop(e.tree!, today, rules())
         if (gave) {
           const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
