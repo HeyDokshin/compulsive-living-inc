@@ -2,7 +2,7 @@
  * Talking to Тоша: buy today's goods (she asks before every purchase), grow the shop, or go sell /
  * check the market. The first visit of a day opens with what's new.
  */
-import { ui, useEffect, useState, voiceBlip, type PluginApi, type ReadonlySignal, type Signal } from '@sdk'
+import { formatNumber, type PluginApi, type ReadonlySignal, type Signal, ui, useEffect, useState, voiceBlip } from '@sdk'
 import type { Shop } from './index'
 
 export function Counter(props: {
@@ -102,7 +102,7 @@ export function Counter(props: {
   }
 
   const next = shop.next()
-  const costText = next ? [`${next.bells.toLocaleString('ru-RU')} 🪙`, ...next.items.map((it) => `${nameOf(it.item)} × ${it.count}`)].join(', ') : ''
+  const costText = next ? [`${formatNumber(next.bells)} 🪙`, ...next.items.map((it) => `${nameOf(it.item)} × ${it.count}`)].join(', ') : ''
   const upgrade = () => {
     const r = shop.upgrade(actor)
     setMode('talk')
@@ -134,7 +134,7 @@ export function Counter(props: {
                       <ui.ItemSlot icon={api.ui.itemIcon(g.id)} title={items.get(g.id)?.name} onClick={() => g.left > 0 && ask(g.id)} />
                       <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>{items.get(g.id)?.name}</span>
                       <span style={{ fontSize: '11px', fontWeight: 800, color: g.price <= wallet.bells.value ? 'var(--ui-text)' : '#d9774a' }}>
-                        {g.price.toLocaleString('ru-RU')} 🪙{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
+                        {formatNumber(g.price)} 🪙{Number.isFinite(g.left) && g.left !== 1 ? ` · ${g.left}` : ''}
                       </span>
                     </div>
                   ))}
@@ -169,7 +169,7 @@ export function Counter(props: {
           }
         />
         <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)', textAlign: 'right' }}>
-          Лавка · уровень {shop.level()} из 5 · В кошельке {wallet.bells.value.toLocaleString('ru-RU')} 🪙
+          Лавка · уровень {shop.level()} из 5 · В кошельке {formatNumber(wallet.bells.value)} 🪙
         </div>
       </ui.Dialogue>
     </div>

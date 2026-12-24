@@ -25,6 +25,16 @@ export function walkTs(dir: string, out: string[] = []): string[] {
   return out
 }
 
+/** Every file under a folder whose name matches, full paths. */
+export function walk(dir: string, name: RegExp, out: string[] = []): string[] {
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    const full = resolve(dir, ent.name)
+    if (ent.isDirectory()) walk(full, name, out)
+    else if (name.test(ent.name)) out.push(full)
+  }
+  return out.sort()
+}
+
 /** The whole source text of each plugin in src/plugins, by plugin id (its folder). */
 export function pluginSources(): Map<string, string> {
   const dir = resolve(SRC, 'plugins')

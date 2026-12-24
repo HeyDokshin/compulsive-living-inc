@@ -1,5 +1,5 @@
 /** The island board: today's tasks, rewards for Pubbles, achievements, the island rating and projects. */
-import { t, ui, useState, type Entity, type PluginApi, type RegistryView, type Services, type Signal } from '@sdk'
+import { type Entity, formatNumber, type PluginApi, type RegistryView, type Services, type Signal, t, ui, useState } from '@sdk'
 import type { AchievementDef, ProjectDef, QuestState, QuestsConfig, RewardDef, TaskDef } from './index'
 import { tierOf } from './logic'
 
@@ -34,7 +34,7 @@ export function Board(props: Props) {
   const [note, setNote] = useState('')
   const items = api.registry('items')
   const actor = api.entities.player()
-  const fmt = (n: number) => n.toLocaleString('ru-RU')
+  const fmt = formatNumber
   const tabs: Array<[Tab, string]> = [
     ['tasks', '📋 Задания'],
     ['rewards', '💠 Каталог'],

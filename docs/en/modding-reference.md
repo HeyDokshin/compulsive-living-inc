@@ -168,7 +168,7 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 |---|---|
 | Basics | `definePlugin`, `z` (zod), `JSON5`, `SDK_VERSION`, `deepMerge`, `downloadFile` |
 | Interface | `h`, `Fragment`, `ui`, `signal`, `computed`, `effect`, `batch`, `useSignal`, `useComputed`, `useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`, `UI_PATTERNS` |
-| Texts and voices | `t`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
+| Texts and voices | `t`, `tn`, `formatNumber`, `localeTag`, `locale`, `registerStrings`, `voiceBlip`, `voiceLine` |
 | Ingredients | `matches`, `have`, `plan`, `tally` |
 | Deeds | `api.deeds.did(kind, { actor, id, of, count, facts })` tells what somebody did; `api.deeds.on(fn)` hears every plugin's deeds at once, `api.deeds.fits(deed, params)` says whether a deed is what a task asks for (`tag`, `ids`, `place`, or a fact by name), `api.deeds.byPlayer(deed)` whether the player did it. Daily tasks, stories, festivals and the lighthouse count deeds, so a mod's activity counts in all of them: tell `mymod:dance` and give a task `track: 'mymod:dance'`. The game's kinds: `catch`, `pick`, `craft`, `cook`, `sell`, `buy`, `talk`, `gift`, `help`, `donate`, `harvest`, and the engine's `interact`, `open`, `visit`. A mod's kinds carry its id |
 | Chance | `api.random()` for what happens on the island (who moves in, what drops): the plugin's own row of numbers from the island's seed, saved with it, with `pick`, `chance`, `range`, `int`. `pickDaily` (same choice all day), `hash01`, `jitter`, `seededRandom(seed)` (the same row of numbers for the same seed), `daySeed(seed, day)`. `Math.random` only for what decorates a frame |

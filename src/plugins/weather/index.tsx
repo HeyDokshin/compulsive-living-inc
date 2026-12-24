@@ -6,7 +6,7 @@
  * moves the plants, leaves puddles, fresh snow and rime on the ground, and tells other plugins (`weather:forecast`) what it is like and on which days it
  * rained — the garden counts that as watering.
  */
-import { definePlugin, effect, signal, ui } from '@sdk'
+import { definePlugin, effect, localeTag, signal, ui } from '@sdk'
 import { dayWeather, rainedOn, weatherAt } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { daylightAt, LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -86,7 +86,7 @@ export default definePlugin({
         if (!wanted()) return 'Остров сам решает, какая погода. Игра не обращается к сети за погодой.'
         const at = live.updatedAt
         const where = live.place ? live.place.name || 'место рядом с вами' : ''
-        const when = at ? new Date(at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : ''
+        const when = at ? new Date(at).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }) : ''
         const now = at && where ? `Сейчас: ${where}, обновлено в ${when}. ` : 'Погоды из сети пока нет — остров показывает свою. '
         return `${now}Город определяется примерно, по интернет-адресу (сервисы ipwho.is и geojs.io), хранится только в этом браузере и не попадает в сохранения. Прогноз: Open-Meteo.com.`
       },

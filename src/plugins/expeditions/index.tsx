@@ -11,7 +11,7 @@
  * opens once they are solved, with a short story and a reward. Places, notes and puzzles are data
  * (content/expeditions/*.json5).
  */
-import { definePlugin, signal, t, ui, z, type Entity, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, ui, z } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import './strings'
@@ -642,7 +642,7 @@ export default definePlugin({
       if (first) {
         if (p.goal.reward.bells && api.services.find('economy:wallet')) {
           api.services.find('economy:wallet')?.add(p.goal.reward.bells)
-          api.ui.notify(t('exp.reward', { n: p.goal.reward.bells.toLocaleString('ru-RU') }), { icon: p.icon })
+          api.ui.notify(t('exp.reward', { n: formatNumber(p.goal.reward.bells) }), { icon: p.icon })
         }
         api.events.emit('expeditions:finished', { place: p.id })
         void api.save.saveNow()

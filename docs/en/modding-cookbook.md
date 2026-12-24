@@ -222,3 +222,14 @@ registerStrings('ru', { Stool: 'Табуретка' })
 ```
 
 Register both languages. A text missing in English falls back to the Russian one.
+
+A line with a number in it needs the right form of the word. Give each form its own key and read the line with `tn`; `{n}` is the number, written the way the language writes it:
+
+```js
+registerStrings('en', { 'my_mod.days.one': '{n} day', 'my_mod.days.other': '{n} days' })
+registerStrings('ru', { 'my_mod.days.one': '{n} день', 'my_mod.days.few': '{n} дня', 'my_mod.days.many': '{n} дней' })
+
+tn('my_mod.days', 3) // "3 days" · "3 дня"
+```
+
+For a number on its own use `formatNumber(12500)` ("12,500" · "12 500"), and for dates pass `localeTag()` to `toLocaleDateString`.

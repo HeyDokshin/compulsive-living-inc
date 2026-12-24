@@ -15,7 +15,7 @@
  * (script.ts). The state and its rules are pure (story.ts). Villagers join in through
  * `villagers:bond` and the `villagers:*` hooks, so neither knows the other's insides.
  */
-import { definePlugin, islandMap, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type Signal } from '@sdk'
+import { definePlugin, type Entity, formatNumber, islandMap, PLACE_KINDS, PlaceFinder, signal, type Signal, t, z } from '@sdk'
 import { isArc, type ArcDef, type Cell, type ChapterDef, type CrossDef, type CrossTale, type ExchangeDef, type Reward, type Saved, type Tale } from './defs'
 import { Journal } from './journal'
 import { closingId, exchangeId, exchangeScenes, openingId, scenesOf } from './script'
@@ -394,7 +394,7 @@ export default definePlugin({
       [
         ...(r.items ?? []).map((it) => `${t(items.get(it.item)?.name ?? it.item)}${it.count > 1 ? ` ×${it.count}` : ''}`),
         ...(r.recipe ? [t('st.recipe', { name: recipeName(r.recipe) })] : []),
-        ...(r.bells ? [`${r.bells.toLocaleString('ru-RU')} 🪙`] : []),
+        ...(r.bells ? [`${formatNumber(r.bells)} 🪙`] : []),
       ].join(', ')
     const give = (r: Reward) => {
       const p = player()

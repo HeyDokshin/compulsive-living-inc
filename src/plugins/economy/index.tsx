@@ -4,7 +4,20 @@
  * content/economy/economy.market.json5) sets today's price for each kind of goods; the box near the
  * middle of the island buys anything with a price except tools, at today's market price.
  */
-import { definePlugin, signal, ui, useEffect, useRef, useState, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import {
+  definePlugin,
+  type Entity,
+  formatNumber,
+  type PluginApi,
+  type ReadonlySignal,
+  type RegistryEntry,
+  signal,
+  ui,
+  useEffect,
+  useRef,
+  useState,
+  z,
+} from '@sdk'
 import { categoryOf, demand, formatDemand } from './market'
 
 export interface Wallet {
@@ -68,7 +81,7 @@ const Config = z.object({
 })
 type Config = z.infer<typeof Config>
 
-export const formatBells = (n: number) => n.toLocaleString('ru-RU')
+export const formatBells = (n: number) => formatNumber(n)
 
 export default definePlugin({
   id: 'economy',

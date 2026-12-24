@@ -4,7 +4,7 @@
  * Tasks, achievements, rewards and projects are data (content/quests/*.json5); what counts for a
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
-import { definePlugin, pickDaily, signal, ui, z, type Entity, type RegistryEntry, type Signal } from '@sdk'
+import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, ui, z } from '@sdk'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 
@@ -331,7 +331,7 @@ export default definePlugin({
       id: 'quests:points',
       component: () => (
         <ui.GlassPill title="Пабблы">
-          <span>{state.value.points.toLocaleString('ru-RU')}</span>
+          <span>{formatNumber(state.value.points)}</span>
           <span>💠</span>
         </ui.GlassPill>
       ),
@@ -494,7 +494,7 @@ function Leaves({ state }: { state: Signal<QuestState> }) {
   return (
     <div class="cl-pill" title="Пабблы за задания дня">
       <span>💠</span>
-      <span>{s.points.toLocaleString('ru-RU')}</span>
+      <span>{formatNumber(s.points)}</span>
       {s.tasks.length > 0 && (
         <span style={{ opacity: 0.6, fontSize: '12px' }}>
           · {done}/{s.tasks.length}

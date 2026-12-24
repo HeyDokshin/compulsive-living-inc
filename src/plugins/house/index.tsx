@@ -7,7 +7,7 @@ The rooms lie one
  * over another — an attic, a basement dug as a work of its own — and one walks between them on stairs.
  * Levels and finishes are data: content/house/house.levels.json5, house.finishes.json5.
  */
-import { sameFinish, type Finish, t, regrow, definePlugin, signal, z, type Entity, type RegistryEntry, type Services } from '@sdk'
+import { definePlugin, type Entity, type Finish, formatNumber, type RegistryEntry, regrow, sameFinish, type Services, signal, t, z } from '@sdk'
 import {
   approach,
   atticWell,
@@ -883,7 +883,7 @@ export default definePlugin({
         if (s.debt > 0)
           return {
             icon: '🏠',
-            text: `Кредит за дом: ${s.debt.toLocaleString('ru-RU')} 🪙. Платить можно у почтового ящика.`,
+            text: `Кредит за дом: ${formatNumber(s.debt)} 🪙. Платить можно у почтового ящика.`,
           }
         return levelDef(s.level + 1) || canDig() ? null : { icon: '🏠', text: 'Дом построен полностью. Самое время его обставить!' }
       },

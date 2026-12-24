@@ -1,5 +1,5 @@
 /** The mailbox window: the house loan, the next house and the basement. */
-import { ui, t, type PluginApi, type ReadonlySignal } from '@sdk'
+import { formatNumber, type PluginApi, type ReadonlySignal, t, ui } from '@sdk'
 import type { HouseState, LevelDef } from './index'
 import { payment } from './room'
 
@@ -15,7 +15,7 @@ export function Mailbox(props: {
   const bells = wallet.bells.value
   const cur = props.levelDef(s.level)
   const next = props.levelDef(s.level + 1)
-  const fmt = (n: number) => n.toLocaleString('ru-RU')
+  const fmt = formatNumber
   const pay = (want: number) => {
     const n = payment(want, s.debt, bells)
     if (!n || !wallet.spend(n)) return
