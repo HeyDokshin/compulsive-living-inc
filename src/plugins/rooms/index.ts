@@ -11,7 +11,20 @@
 import { FinishMaterials, type Finish, definePlugin, type PluginApi } from '@sdk'
 import { Config } from './config'
 import { MeshBuilder } from './geometry'
-import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, surfaceBoxes, wallPieces, type RoomBox, type Side, type WallRun } from './shell'
+import {
+  cutAway,
+  dayBlend,
+  facesCamera,
+  floorShade,
+  planWalls,
+  sideOf,
+  surfaceBoxes,
+  wainscotTop,
+  wallPieces,
+  type RoomBox,
+  type Side,
+  type WallRun,
+} from './shell'
 import { lightDirection } from './windowLight'
 import { buildWindowSun, directLight, poolLeft, type SunNow } from './windowSun'
 import { buildCutFlight, buildFlight, buildWell, type Cell, type StairLine } from './stairs'
@@ -429,7 +442,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       const paper = new MeshBuilder(tiles)
       const wood = new MeshBuilder(tiles)
       const trim = new MeshBuilder(tiles)
-      const wainH = look.wainscot ? Math.min(height, look.wainscot.height) : 0
+      const wainH = look.wainscot ? wainscotTop(look.wainscot.height, height, cfg.sill) : 0
       const pieces = wallPieces(
         run,
         height,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MeshBuilder } from '../../../src/plugins/rooms/geometry'
 import { buildCutFlight, buildFlight, buildWell } from '../../../src/plugins/rooms/stairs'
 import { Config } from '../../../src/plugins/rooms/config'
-import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces } from '../../../src/plugins/rooms/shell'
+import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wainscotTop, wallPieces } from '../../../src/plugins/rooms/shell'
 
 const box = { x0: 10, z0: 20, w: 8, d: 6 }
 
@@ -67,6 +67,12 @@ describe('room shell', () => {
     expect([cfg.sill, cfg.windowTop, cfg.lampHeight, cfg.knobHeight]).toEqual([0.85, 1.95, 1.6, 0.45])
     const south = planWalls(box, [{ x: 13, z: 25 }], [{ x: 12, z: 20 }], 0.3).find((r) => r.side === 'south')!
     expect(wallPieces(south, 3, { top: cfg.doorTop }, { sill: cfg.sill, top: cfg.windowTop })).toContainEqual({ a: 13, b: 14, y0: 1.68, y1: 3 })
+  })
+
+  it('panels a wall no higher than the window sill, nor than the wall itself', () => {
+    expect(wainscotTop(1.25, 3, 0.85)).toBe(0.85)
+    expect(wainscotTop(0.7, 3, 0.85)).toBe(0.7)
+    expect(wainscotTop(1.25, 0.55, 0.85)).toBe(0.55)
   })
 
   it('never cuts a door above its wall', () => {
