@@ -5,6 +5,7 @@ import { NOISE_TEXTURE_GLSL } from './ground/noise'
 import { HORIZON_GLSL } from './lampHorizon'
 import { Vector4, type Material, type DataTexture } from 'three'
 import { CELL_LAMPS, GRID_LAMPS } from './lampGrid'
+import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
 
 /**
  * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
@@ -29,6 +30,9 @@ export const createWeatherUniforms = () => ({
   /** How thick snow lies on things at full cover (0…1), and its colour (linear). */
   uThingSnow: { value: 1 },
   uThingSnowColor: { value: [0.84, 0.925, 1.0] as [number, number, number] },
+  /** Where snow was knocked off things (snowShed.ts: x, z, radius, when), and how long till it lies again (s). */
+  uSnowShed: { value: createSnowShed() },
+  uSnowBack: { value: 240 },
   /** Wet things: how much darker, and how strong their sheen is. */
   uThingWet: { value: 0.3 },
   uWetSpecularAA: { value: 0 },
@@ -137,6 +141,10 @@ uniform float uSnow;
 uniform float uWetness;
 uniform float uThingSnow;
 uniform vec3 uThingSnowColor;
+uniform vec4 uSnowShed[${SNOW_SHED_SPOTS}];
+uniform float uSnowBack;
+// (it slides off over this long, s)
+#define SNOW_SHED_FALL 0.35
 uniform float uThingWet;
 uniform float uWetSheen;
 uniform vec3 uPuddleSky;
@@ -170,6 +178,13 @@ if (uWeatherOn > 0.5) {
       snowUp = mix(thingUp.y, (SNOW_CAP_HEIGHT) * 2.0 - 0.45, 0.75);
     #endif
     float cap = smoothstep(from - 0.14, from + 0.24, snowUp + ragged * 1.5) * smoothstep(0.0, 0.12, uSnow) * open;
+    // knocked off (a shaken tree, a bush walked through): bare for a while, then it gathers again
+    for (int i = 0; i < ${SNOW_SHED_SPOTS}; i++) {
+      vec4 shed = uSnowShed[i];
+      float age = (uTime - shed.w) / uSnowBack;
+      if (shed.z > 0.0 && age >= 0.0 && age < 1.0)
+        cap *= 1.0 - (1.0 - smoothstep(shed.z * 0.75, shed.z, distance(vGIWorld.xz, shed.xy))) * (1.0 - smoothstep(${SNOW_SHED_BARE.toFixed(2)}, 1.0, age)) * min(1.0, (uTime - shed.w) / SNOW_SHED_FALL);
+    }
     #ifdef SNOW_CAP_HEIGHT
       // and the cap is one soft heap: lit as snow lying level, not as the leaves under it
       normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), cap * 0.8));

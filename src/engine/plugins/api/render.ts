@@ -16,6 +16,7 @@ import type { Entity } from '../../types'
 import * as THREE from 'three'
 import type { ApiContext } from './context'
 import { createWeatherLook, type WeatherLook } from './weatherLook'
+import { shedSnow } from '../../render/snowShed'
 
 /** The picture: scene, models, the look of the ground, camera, textures. */
 export interface GroundMask {
@@ -211,6 +212,9 @@ export interface RenderApi {
        * ground, thicker far away (only where `drawsMist`); `pools` — mist lying where `mistPools` says, near and far; `seaGlow` — the sea's surf glowing where it breaks (never a river's); `lawn` — the season's colour over grass and soil
        * (hex, multiplies their own; white: none). What a plugin set goes back to what it was when the plugin unloads. */
       set(c: WeatherLook): void
+      /** Knock the snow off the things standing within `radius` blocks of (x, z): a shaken tree, a bush walked through.
+       * They stay bare a while, then it gathers again. False if that place is bare already: nothing came down. */
+      shedSnow(x: number, z: number, radius: number): boolean
       /** How much of the weather is drawn at this quality: 0 plain, 1 with the sheen of what is wet, 2 with everything. */
       readonly detail: number
       /** Is `setCover`'s mist drawn at this quality? If not, draw your own. */
@@ -418,6 +422,10 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       weather: {
         set: (c) => weather.set(c),
         daylight: (hours) => weather.daylight(hours),
+        shedSnow: (x, z, radius) => {
+          const u = game.renderer.uniforms
+          return shedSnow(u.weather.uSnowShed.value, x, z, radius, u.style.uTime.value, u.weather.uSnowBack.value)
+        },
         get detail() {
           return game.renderer.uniforms.weather.uWeatherDetail.value
         },

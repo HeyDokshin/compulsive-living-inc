@@ -89,6 +89,7 @@ export function applyTerrainLook(uniforms: SceneUniforms, render: Render): void 
   uniforms.weather.uThingWet.value = tr.thingWet
   uniforms.weather.uWetSheen.value = tr.wetSheen
   uniforms.weather.uThingSnow.value = tr.thingSnow
+  uniforms.weather.uSnowBack.value = tr.thingSnowBack
   uniforms.weather.uWeatherDetail.value = render.weatherDetail
   uniforms.style.uGust.value = gustWave(render.wind.gustLength, render.wind.gustSpeed, render.wind.gustDepth)
   uniforms.terrain.uFrostWhite.value = tr.frost
