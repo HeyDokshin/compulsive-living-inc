@@ -101,8 +101,9 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
     const actor = [...game.entities.world.with('player')][0]!
     game.services.get<Services['items:inventory']>('items:inventory').add(actor, 'farm:seeds_tomato', 1)
   })
-  const click = async (item: string | null) => {
-    const hit = await page.evaluate(
+  /** Where on the screen the bed is, with `item` in the hands. */
+  const bed = (item: string | null) =>
+    page.evaluate(
       ({ item, at }) => {
         const actor = [...game.entities.world.with('player', 'inventory')][0]!
         const inv = game.services.get<Services['items:inventory']>('items:inventory')
@@ -114,18 +115,54 @@ test('walk into the greenhouse and grow a crop with ordinary mouse actions', asy
             const cell = game.renderer.pick(x, y)
             if (cell?.x === at.x + 1 && cell.z === at.z + 2) points.push({ x, y })
           }
-        return points[Math.floor(points.length / 2)]
+        return points[Math.floor(points.length / 2)] ?? null
       },
       { item, at },
     )
-    expect(hit, `the bed is on the screen to click with ${item ?? 'empty hands'}`).toEqual({ x: expect.any(Number), y: expect.any(Number) })
+  /** What could keep a click from doing its work: said when one did nothing. */
+  const state = () =>
+    page.evaluate(() => {
+      const p = [...game.entities.world.with('player', 'transform')][0]!
+      return {
+        window: game.ui.openId.value,
+        modal: game.ui.modalOpen.value,
+        locked: game.ui.holds.locked.value,
+        scene: game.services.get<Services['scenes:play']>('scenes:play').current.value,
+        action: p.biped?.action?.name ?? null,
+        velocity: { vx: p.player.vx, vz: p.player.vz },
+        position: { x: p.transform.x, z: p.transform.z },
+        held: game.services.get<Services['items:inventory']>('items:inventory').held(p),
+        day: game.time.now().dayIndex,
+        crops: [...game.entities.world.with('crop')].map((e) => ({ watered: e.crop.watered, sheltered: e.crop.sheltered })),
+      }
+    })
+  const click = async (item: string | null) => {
+    // one clicks at a thing that stays where it is: the move before is over (a click during it is not taken)
+    // and the camera, which follows the player with a delay, has come to rest — the bed is where it was a moment ago
+    await page.waitForFunction(() => ![...game.entities.world.with('player', 'transform')][0]!.biped?.action, null, { timeout: WAIT })
+    let hit = await bed(item)
+    await expect
+      .poll(
+        async () => {
+          const was = hit
+          hit = await bed(item)
+          return !!hit && was?.x === hit.x && was.y === hit.y
+        },
+        { message: `the bed stays where it is on the screen to click with ${item ?? 'empty hands'}`, timeout: WAIT },
+      )
+      .toBe(true)
     await page.mouse.click(hit!.x, hit!.y)
   }
+  /** The click did its work, or what kept it from that. */
+  const done = (what: string, check: () => boolean) =>
+    page.waitForFunction(check, null, { timeout: WAIT }).catch(async (error: unknown) => {
+      throw new Error(`${what}: ${JSON.stringify(await state())}`, { cause: error })
+    })
   await click('farm:seeds_tomato')
-  await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.sheltered))
+  await done('nothing was planted', () => [...game.entities.world.with('crop')].some((e) => e.crop.sheltered))
   for (let d = 0; d < 5; d++) {
     await click('core:watering_can')
-    await page.waitForFunction(() => [...game.entities.world.with('crop')].some((e) => e.crop.watered === game.time.now().dayIndex))
+    await done(`day ${d}: the bed was not watered`, () => [...game.entities.world.with('crop')].some((e) => e.crop.watered === game.time.now().dayIndex))
     await run(page, 'day next')
     await lived(page, 0.9)
     await page.evaluate(() => game.ui.close())

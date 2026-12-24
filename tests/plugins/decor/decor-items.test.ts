@@ -1,5 +1,5 @@
 /** Items of decor pieces as pieces come and go: the real decor plugin over a stub api. */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { Registry } from '../../../src/engine/registry/Registry'
@@ -13,9 +13,8 @@ const nothing: never = new Proxy(function () {}, {
   apply: () => nothing,
 }) as never
 
-// the glow of lamps is drawn on a canvas
-beforeAll(() => void vi.stubGlobal('document', nothing))
-afterAll(() => void vi.unstubAllGlobals())
+// the glow of lamps is drawn on a canvas (stubbed globals are put back after each test: `unstubGlobals`)
+beforeEach(() => void vi.stubGlobal('document', nothing))
 
 function island() {
   const registries: Record<string, Registry<{ id: string }>> = {}

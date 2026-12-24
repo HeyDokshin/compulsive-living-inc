@@ -37,7 +37,12 @@ export type G = {
   interiors: { current: string | null; area(id: string): { x: number; z: number } }
   changingPlace: boolean
   world: { onIsland: boolean; surfaceY(x: number, z: number): number }
-  renderer: { chunks: { pending: number }; iso: { shotWeight: number }; frameStats(): FrameCost; scene: { getObjectByName(n: string): unknown } }
+  renderer: {
+    chunks: { pending: number }
+    iso: { shotWeight: number }
+    frameStats(): FrameCost
+    scene: { getObjectByName(n: string): unknown; traverseVisible(each: (o: { isSprite?: boolean }) => void): void }
+  }
   entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number } }> } }
   engineConfig: { camera: { zoom: number } }
   scheduler: { setEnabled(id: string, on: boolean): boolean }

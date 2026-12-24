@@ -5,7 +5,7 @@
  */
 import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, run, settled, skipLesson, test, type FrameCost, type G } from './walk'
+import { frame, gameUrl, run, settled, skipLesson, test, WAIT, type FrameCost, type G } from './walk'
 
 declare const game: G
 test.setTimeout(900_000)
@@ -81,6 +81,20 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
     await skipLesson(page)
+    // the hour was set a moment ago and its weather eases in over seconds of the game: the morning's mist
+    // (thirty wisps, a draw each) is still going, and a frame counted meanwhile is the cost of a change of
+    // weather, not of the island at 11 — which has no sprite in view
+    await page.waitForFunction(
+      () => {
+        let sprites = 0
+        game.renderer.scene.traverseVisible((o) => {
+          if (o.isSprite) sprites++
+        })
+        return sprites === 0
+      },
+      null,
+      { timeout: WAIT },
+    )
 
     const island = await frame(page, `${browserName} ${level} island`)
     info.annotations.push({ type: `${level} island frame`, description: JSON.stringify(island) })
