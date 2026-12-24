@@ -20,6 +20,7 @@ The files in this folder are the project's own design notes. Most are in Russian
 | [03-gameplay](03-gameplay.md) | game design |
 | [04-roadmap](04-roadmap.md) | stages of development |
 | [08-master-plan](08-master-plan.md) | plan for reaching the concept art |
+| [25-test-strategy](25-test-strategy.md) | EN · test strategy: levels, risks, what is not tested and why |
 | [14-neighbor-stories](audits/14-neighbor-stories.md) | the neighbours' stories |
 
 ## Graphics and art
