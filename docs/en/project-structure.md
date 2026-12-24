@@ -126,6 +126,8 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | `tests/ci/` | slow walks, on GitHub only | `npm run e2e:ci` |
 | `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
 
+On GitHub a walk that fails gets one more try; one that passes only then is named in the run's summary. To refresh `tests/e2e/durations.json`, download the `e2e-*` artifacts of a green run and pass their `report.json` files to `node tools/e2e-shares.mjs --record`.
+
 ## Tools
 
 | Path | Use |

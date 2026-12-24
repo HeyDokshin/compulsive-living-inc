@@ -332,11 +332,13 @@ export default definePlugin({
       for (const piece of pieces.all()) registerPiece(complete(piece))
     }
     api.events.on('content:loaded', registerItems)
-    // one by one as they come (there are thousands of items); other plugins add pieces too (villagers' photos)
+    // one by one as they come and go (there are thousands of items); other plugins add pieces too (villagers' photos)
+    const forget = (id: string) => byItem.forEach((what, item) => void (what.piece.id === id && byItem.delete(item)))
     pieces.onChange(({ id, kind }) => {
       const piece = kind === 'register' ? pieceOf(id) : undefined
       if (piece) registerPiece(piece)
-      else registerItems()
+      else if (kind === 'unregister') forget(id)
+      else if (kind !== 'tag') registerItems()
     })
     patterns.onChange(registerItems)
     finishes.onChange(registerItems)

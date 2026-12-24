@@ -16,7 +16,7 @@ function pond(x0: number, x1: number, z0: number, z1: number, into = new Set<str
   return into
 }
 
-function game(cells: Set<string>, config: Record<string, unknown> = {}, latePose = false) {
+function game(cells: Set<string>, config: Record<string, unknown> = {}, latePose = false, nothingLives = false) {
   const g = fakeGame()
   const rocks = new RockClearance(64)
   g.services['boulders:clearance'] = rocks
@@ -68,7 +68,7 @@ function game(cells: Set<string>, config: Record<string, unknown> = {}, latePose
   let n = 0
   const caught: string[] = []
   g.services['collection:catalog'] = {
-    pick: () => (n++, { id: `test:${n}`, name: `test:${n}`, size: 2, model: 'none', place: ['pond'] }),
+    pick: () => (nothingLives ? undefined : (n++, { id: `test:${n}`, name: `test:${n}`, size: 2, model: 'none', place: ['pond'] })),
     celebrate: (_a: Entity, id: string) => void caught.push(id),
   }
   g.load(fishing)
@@ -301,6 +301,28 @@ describe('fishing', () => {
     expect(second).not.toBe(first)
     f.reel()
     expect(f.caught).toEqual([second])
+  })
+
+  it('too early a pull loses nothing: the fish goes on nibbling, and it is the one caught', () => {
+    const f = game(pond(12, 18, 8, 14))
+    f.cast(12, 11)
+    expect(f.wait(() => /nibble/.test(f.shadows()) && f.label() !== 'Подсечь!', 40)).toBe(true)
+    const nibbling = /^(\S+) \(pond\) nibble/m.exec(f.shadows())?.[1]
+    expect(f.reel()).toBe(false)
+    expect(f.caught).toEqual([])
+    expect(f.wait(() => f.label() === 'Подсечь!', 40)).toBe(true)
+    expect(/^(\S+) \(pond\) nibble/m.exec(f.shadows())?.[1]).toBe(nibbling)
+    f.reel()
+    expect(f.caught).toEqual([nibbling])
+  })
+
+  it('where nothing lives now, no other fish comes instead: the cast stays empty', () => {
+    const f = game(pond(12, 18, 8, 14), {}, false, true)
+    f.cast(12, 11)
+    expect(f.wait(() => f.label() === 'Подсечь!', 60)).toBe(false)
+    expect(f.shadows()).toBe('рядом нет рыб')
+    f.reel()
+    expect(f.caught).toEqual([])
   })
 
   it('a fish swims in only from where it can reach the bobber', () => {
