@@ -5,7 +5,7 @@
 #   bake (true: a new picture; 'faces': no picture, one colour per face, for blocky things; false: keep the
 #   pack's own picture, for packs that are light already), drop? (skip
 #   loose pieces lower than this), lod? (also a lighter copy of each thing, `<name>_lod`, with this share of
-#   its triangles), clean? ({ name: [r, g, b] }: what is painted red or pink on it becomes this colour — fruit
+#   its triangles; or { '*': share, name: share } — a thin flower takes less thinning than a bush), clean? ({ name: [r, g, b] }: what is painted red or pink on it becomes this colour — fruit
 #   and stray paint on a tree), normals? (true: also bake the fine relief of the pack into a normal map),
 #   even? (true: every thing gets as fine a picture, however big it is in the pack; { name: share } for some
 #   less), cage? (how far from the light copy the original is looked for, a share of its size), quality?
@@ -320,7 +320,7 @@ for n, low in list(lows.items()) if C.get('lod') else []:
     bpy.context.scene.collection.objects.link(far)
     only(far)
     d = far.modifiers.new('dec', 'DECIMATE')
-    d.ratio = C['lod']
+    d.ratio = C['lod'].get(n, C['lod']['*']) if isinstance(C['lod'], dict) else C['lod']
     bpy.ops.object.modifier_apply(modifier=d.name)
     lows[far.name] = far
 

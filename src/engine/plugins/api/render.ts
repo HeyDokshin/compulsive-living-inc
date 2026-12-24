@@ -125,7 +125,7 @@ export interface RenderApi {
       info(id: string): Promise<{ size: [number, number, number]; pivot: [number, number, number]; scale: number } | null>
       /** Geometry (blocks, standing on y = 0) and picture of a `mesh` model, to draw in a way of your own
        * (dispose the geometry; the picture is shared); `light`: its light copy, if it has one. Null for other models. */
-      meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; map: THREE.Texture | null } | null>
+      meshParts(id: string, light?: boolean): Promise<{ geometry: THREE.BufferGeometry; far: THREE.BufferGeometry | null; map: THREE.Texture | null } | null>
       /**
        * Load these models ahead (a house's next levels): when an entity takes one on later it shows at once instead of
        * after its file loads. Unknown ids are skipped.

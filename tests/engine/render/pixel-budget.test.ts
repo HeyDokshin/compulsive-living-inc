@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canvasAntialias, pixelRatio } from '../../../src/engine/render/pixelBudget'
+import { canvasAntialias, pixelRatio, upscaleSharpen } from '../../../src/engine/render/pixelBudget'
 
 const render = { maxPixelRatio: 2, maxPixels: 4.5, supersample: 1 }
 
@@ -33,5 +33,21 @@ describe('what the canvas itself needs', () => {
     // with post effects the scene goes into targets of its own: the canvas gets a finished picture
     expect(canvasAntialias({ postfx: true })).toBe(false)
     expect(canvasAntialias({ postfx: false })).toBe(true)
+  })
+})
+
+describe('how much a stretched picture is sharpened', () => {
+  it('leaves alone a picture drawn pixel for pixel, or with more pixels than the screen has', () => {
+    expect(upscaleSharpen(2, 2, 0.6)).toBe(0)
+    expect(upscaleSharpen(1, 1.5, 0.6)).toBe(0)
+    expect(upscaleSharpen(2, 0, 0.6)).toBe(0)
+  })
+
+  it('sharpens more the further the browser stretches it, up to the amount asked for', () => {
+    // a 2× screen drawn at 1.6×: stretched 1.25 times, half way to the full amount
+    expect(upscaleSharpen(2, 1.6, 0.6)).toBeCloseTo(0.3, 6)
+    expect(upscaleSharpen(2, 1.31, 0.6)).toBeCloseTo(0.6, 6)
+    expect(upscaleSharpen(2, 1, 0.6)).toBe(0.6)
+    expect(upscaleSharpen(2, 1, 0)).toBe(0)
   })
 })

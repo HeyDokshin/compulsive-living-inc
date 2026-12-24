@@ -2,6 +2,7 @@
 import type { PluginApi, Season } from '@sdk'
 import type { MeadowConfig } from './config'
 import { commonKinds, Kind, kindOf, KINDS, STRIDE, type Meadow } from './scatter'
+import { Detail } from './detail'
 import { patchShader, PUSHERS } from './shader'
 import {
   bloomShape,
@@ -44,6 +45,8 @@ type Texture = InstanceType<THREE['Texture']>
 /** One way a kind of plant looks: its shape and what it is drawn with. */
 interface Variant {
   geo: Geometry
+  /** Its light copy, drawn where the camera is not near. */
+  far?: Geometry
   mat: Material
 }
 
@@ -65,6 +68,7 @@ export class MeadowView {
   private meshes: InstancedMesh[] = []
   /** Meshes of what the snow covers: those under it are left out, a few meshes a frame when the snow changes. */
   private covered: Covered[] = []
+  private detailed = new Detail()
   private coveredAt = 0
   private snowSeen = -1
   private visible = true
@@ -176,6 +180,8 @@ export class MeadowView {
     const T = this.T
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
     if (turf) mat.defines = { ...mat.defines, MEADOW_TURF: '' }
+    // a bush's leaves look every way: its snow lies on its top (see the engine's surfaceWeather.ts)
+    if (weather) mat.defines = { ...mat.defines, SNOW_CAP_HEIGHT: 'vMeadowTip' }
     const own = {
       uRoot: { value: look.root },
       uTip: { value: look.tip },
@@ -268,7 +274,7 @@ export class MeadowView {
             if (!p) continue
             let mat = mats.get(p.map)
             if (!mat) mats.set(p.map, (mat = this.material(look, k === 'weed' || this.sinks(k), p.map, k === Kind.Bush)))
-            variants.push({ geo: this.plant(p.geometry), mat })
+            variants.push({ geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
           }
           if (variants.length) this.packs.set(k, variants)
         }
@@ -301,6 +307,7 @@ export class MeadowView {
     for (const list of this.packs.values())
       for (const v of list) {
         v.geo.dispose()
+        v.far?.dispose()
         v.mat.dispose()
       }
     this.packs.clear()
@@ -440,7 +447,8 @@ export class MeadowView {
         mesh.setColorAt(per[b]!, tint.setRGB(a[o + 5]!, k === Kind.Turf ? a[o + 4]! : Math.abs(r), rose))
         per[b]!++
       }
-      for (const mesh of meshes) {
+      for (let b = 0; b < buckets; b++) {
+        const mesh = meshes[b]
         if (!mesh) continue
         mesh.computeBoundingSphere()
         if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway, and the world's curve
@@ -458,6 +466,10 @@ export class MeadowView {
             tint: (mesh.instanceColor.array as Float32Array).slice(),
             shown: new Uint8Array(mesh.count).fill(1),
           })
+        const light = variants[b % nv]!.far
+        if (!light || !split) continue
+        const at = Math.floor(b / nv)
+        this.api.render.add(this.detailed.add(T, mesh, light, (at % rx) * region, Math.floor(at / rx) * region, region))
       }
     }
     this.coveredAt = this.covered.length
@@ -558,6 +570,7 @@ export class MeadowView {
     this.shared.uGrow.value = zoomGrowth(ppb, c.fadeOut, c.fadeIn)
     const cam = this.api.render.camera
     this.focus.copy(cam.target)
+    this.detailed.show(this.visible && !this.api.interiors.current, ppb, this.focus.x, this.focus.z, c.detail)
     // the nearest few to where the camera looks
     nearestWalkers(this.shared.uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
     this.walkTrace(dt)
@@ -567,6 +580,7 @@ export class MeadowView {
   setVisible(v: boolean): void {
     this.visible = v
     for (const m of this.meshes) m.visible = v && m.count > 0
+    this.detailed.hide()
     for (const m of this.weedMeshes) m.visible = v
   }
 
@@ -576,6 +590,7 @@ export class MeadowView {
       m.dispose()
     }
     this.meshes = []
+    this.detailed.clear()
     this.covered.length = 0
   }
 }

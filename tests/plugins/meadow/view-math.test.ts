@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearestWalkers, packShown, turfBladesFor, zoomGrowth } from '../../../src/plugins/meadow/viewMath'
+import { nearestWalkers, packShown, regionIsFar, turfBladesFor, zoomGrowth } from '../../../src/plugins/meadow/viewMath'
 
 const walker = (x: number, z: number) => ({ transform: { x, z } })
 
@@ -53,5 +53,20 @@ describe('how much grass the quality and the zoom allow', () => {
     expect(zoomGrowth(40, 12, 24)).toBe(1)
     // no fade set: always full
     expect(zoomGrowth(1, 24, 24)).toBe(1)
+  })
+})
+
+describe('regionIsFar', () => {
+  it('draws the region the camera looks into, and those beside it, in full', () => {
+    expect(regionIsFar(8, 8, 0, 0, 16, 16, 6, 1, true)).toBe(false)
+    expect(regionIsFar(20, 8, 0, 0, 16, 16, 6, 1, false)).toBe(false)
+    expect(regionIsFar(30, 8, 0, 0, 16, 16, 6, 1, false)).toBe(true)
+    // by the corner, not by the sides
+    expect(regionIsFar(21, 21, 0, 0, 16, 16, 6, 1, false)).toBe(true)
+  })
+
+  it('keeps what it showed a little past the line', () => {
+    expect(regionIsFar(22.5, 8, 0, 0, 16, 16, 6, 1, false)).toBe(false)
+    expect(regionIsFar(22.5, 8, 0, 0, 16, 16, 6, 1, true)).toBe(true)
   })
 })

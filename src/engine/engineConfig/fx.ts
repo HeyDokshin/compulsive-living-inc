@@ -266,6 +266,12 @@ export const fxConfig = z
       })
       .prefault({}),
     /**
+     * HDR pipeline: how much the picture is sharpened when it is drawn with fewer pixels than the screen has (the
+     * budget of pixels on a big dense screen, dynamic resolution) and stretched; 0 — never. A picture drawn pixel
+     * for pixel is left as it is.
+     */
+    sharpen: z.number().min(0).max(1).default(0.6).meta({ label: 'sharpen when stretched', step: 0.05 }),
+    /**
      * Blue noise (HDR pipeline): a grain before the picture becomes 8 bits, so slow gradients (fog, dusk sky)
      * do not band; and the screen of holes a fading tree is cut by.
      */

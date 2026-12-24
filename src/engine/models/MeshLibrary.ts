@@ -197,7 +197,8 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform float uFoliageLight, uLeafThickness;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;',
+        '#include <common>\nuniform float uFoliageLight, uLeafThickness;\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nuniform float uTrunkMoss;\nvarying vec3 vLeafAt;\nvarying float vMossSide;\n' +
+          LEAF_CLUMPS,
       )
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT + TRUNK_MOSS)
       .replace(
@@ -220,7 +221,7 @@ export function leafMaterial(uniforms: SceneUniforms, model: MeshModel, spec: No
   }
   material.customProgramCacheKey = () => 'leaf'
   const drawn = stylize(uniforms, material)
-  if (colors.fill < 1) LEAF_SHADOWS.set(drawn, leafDepth(own))
+  if (colors.fill < 1) LEAF_SHADOWS.set(drawn, leafDepth(own, model.map))
   return drawn
 }
 
@@ -230,15 +231,19 @@ const LEAF_SHADOWS = new WeakMap<Material, Material>()
 export const leafShadow = (material: Material): Material | undefined => LEAF_SHADOWS.get(material)
 
 /** The shadow pass of a thinned crown: the plain depth, but for the clumps the crown has lost (LEAF_FRAGMENT). */
-function leafDepth(own: Record<string, { value: unknown }>): Material {
-  const depth = new MeshDepthMaterial()
+function leafDepth(own: Record<string, { value: unknown }>, map: Texture | null): Material {
+  // with the picture: what is a leaf is read off it, and without it nothing would be cut out of the shadow
+  const depth = new MeshDepthMaterial({ map })
   depth.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeafAt = position;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uLeaf;\nuniform vec2 uLeafTone;\nuniform float uLeafFill;\nvarying vec3 vLeafAt;\n' + LEAF_CLUMPS,
+      )
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + LEAF_FRAGMENT)
   }
   depth.customProgramCacheKey = () => 'leaf-depth'
@@ -277,6 +282,25 @@ if (uTrunkMoss > 0.0 && leafMask < 0.5) {
 }
 `
 
+/**
+ * Clumps of a crown (after `common`): a soft field of lumps a few voxels across, 0…1, with a finer one over it for
+ * a ragged rim; and the level of it a crown of this `fill` keeps what lies under (the field is bell-shaped round 0.5).
+ */
+const LEAF_CLUMPS = `
+#define LEAF_CLUMP_BIAS 4.5
+float leafHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float leafNoise(vec3 p) {
+  vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 o = vec2(0.0, 1.0);
+  return mix(
+    mix(mix(leafHash(i), leafHash(i + o.yxx), f.x), mix(leafHash(i + o.xyx), leafHash(i + o.yyx), f.x), f.y),
+    mix(mix(leafHash(i + o.xxy), leafHash(i + o.yxy), f.x), mix(leafHash(i + o.xyy), leafHash(i + o.yyy), f.x), f.y),
+    f.z);
+}
+float leafClump(vec3 at) { return leafNoise(at / 3.4) * 0.9 + leafNoise(at / 1.1 + 11.3) * 0.1; }
+float leafKeep(float fill) { return mix(0.3, 0.7, fill); }
+`
+
 const LEAF_FRAGMENT = `
 float leafMask, leafThinness;
 {
@@ -290,10 +314,18 @@ float leafMask, leafThinness;
   leafThinness = smoothstep(0.48,1.32,tone);
   vec3 turned = mix(own, uLeaf * tone, uLeafTone.y);
   diffuseColor.rgb = mix(own, turned, leaf);
-  // a thinner crown out of season: whole clumps of leaves (cells of a few voxels) are gone
-  if (uLeafFill < 1.0 && leaf > 0.5) {
-    vec3 cell = floor(vLeafAt / 2.5);
-    if (fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453) > uLeafFill) discard;
+  // a thinner crown out of season: whole clumps of leaves are gone. What is a leaf is asked of the picture
+  // seen from afar (a coarse level of it), so a clump goes with the dark lines and specks drawn into it, and
+  // the clumps are soft lumps of noise with a ragged rim, not cubes: neither leaves rings nor straight cuts
+  if (uLeafFill < 1.0) {
+    #ifdef USE_MAP
+      vec3 far = texture2D(map, vMapUv, LEAF_CLUMP_BIAS).rgb;
+      float farMost = max(max(far.r, far.g), max(far.b, 1e-4));
+      float crown = max(smoothstep(0.04, 0.14, (far.g - far.r) / farMost), smoothstep(0.02, 0.1, (min(far.r, far.b) - far.g) / farMost));
+    #else
+      float crown = leaf;
+    #endif
+    if (max(crown * 1.6, leaf) > 0.5 && leafClump(vLeafAt) > leafKeep(uLeafFill)) discard;
   }
 }
 `

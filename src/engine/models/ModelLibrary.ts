@@ -375,14 +375,14 @@ export class ModelLibrary {
   }
 
   /** A still glTF thing's geometry (world units, standing on its middle) and picture, for a plugin that draws it its own way. */
-  async meshParts(id: string, light = false): Promise<{ geometry: BufferGeometry; map: Texture | null } | null> {
+  async meshParts(id: string, light = false): Promise<{ geometry: BufferGeometry; far: BufferGeometry | null; map: Texture | null } | null> {
     const got = await this.getModel(id)
     const own = this.meshModels.get(id)
     if (!got || !own) return null
     const [x, y, z] = got.def.pivot ?? defaultPivot(got.model)
     const s = got.def.scale
-    const geometry = (light && own.lod) || own.geometry
-    return { geometry: geometry.clone().translate(-x, -y, -z).scale(s, s, s), map: own.map }
+    const placed = (g: BufferGeometry) => g.clone().translate(-x, -y, -z).scale(s, s, s)
+    return { geometry: placed((light && own.lod) || own.geometry), far: !light && own.lod ? placed(own.lod) : null, map: own.map }
   }
 
   private readonly lampCache = new Map<string, readonly ModelLamp[]>()

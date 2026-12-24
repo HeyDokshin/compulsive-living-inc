@@ -113,6 +113,8 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fabric': true,
     'render.characters.light': false,
     'render.detail.max': 256,
+    // a picture stretched over a big dense screen is sharpened (see render/sharpen.ts)
+    'fx.sharpen': 0.6,
   },
   high: {
     'render.wetSpecularAA': 0,
@@ -158,6 +160,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fabric': true,
     'render.characters.light': false,
     'render.detail.max': 256,
+    'fx.sharpen': 0.6,
   },
   // HDR at phone cost: AO at half resolution. Fur thinner (fewer shells), block close-ups up to 128 texels.
   medium: {
@@ -204,6 +207,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fabric': true,
     'render.characters.light': false,
     'render.detail.max': 128,
+    'fx.sharpen': 0,
   },
   // Simple shadows (without them things look flat), no post effects, flat world (lets the mesher merge faces: ~3× fewer triangles).
   low: {
@@ -252,6 +256,7 @@ export const QUALITY_PRESETS: Record<Quality, Record<string, number | boolean | 
     'render.characters.fabric': false,
     'render.characters.light': true,
     'render.detail.max': 64,
+    'fx.sharpen': 0,
   },
 }
 

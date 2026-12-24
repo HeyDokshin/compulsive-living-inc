@@ -187,8 +187,19 @@ export const Config = z.object({
       rise: z.number().min(0).max(120).default(20).meta({ step: 1 }),
     })
     .prefault({}),
-  /** Below this vegetation density (the quality level's) plants are drawn by their light copies, where they have one. */
-  lightBelow: z.number().min(0).max(2).default(1.5).meta({ label: 'light copies below', step: 0.05 }),
+  /** Below this vegetation density (the quality level's) plants are drawn by their light copies alone, where they have one. */
+  lightBelow: z.number().min(0).max(2).default(0.8).meta({ label: 'light copies below', step: 0.05 }),
+  /** Above it: the full models beside where the camera looks, the light copies elsewhere. */
+  detail: z
+    .object({
+      /** Regions within this many blocks of where the camera looks are drawn in full. */
+      distance: z.number().min(0).max(64).default(6).meta({ label: 'full models within', step: 1 }),
+      /** How far past that line a region keeps what it shows (blocks). */
+      slack: z.number().min(0).max(8).default(1).meta({ step: 0.25 }),
+      /** …and only when a block is at least this many pixels of the picture: from high above, light copies everywhere. */
+      pixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
+    })
+    .prefault({}),
   /** Region size (blocks) of the grass/meadow meshes: whole regions off screen are skipped. */
   region: z.number().int().min(8).max(128).default(16).meta({ step: 8 }),
   regionSparse: z.number().int().min(8).max(128).default(48).meta({ label: 'region of sparse plants', step: 8 }),
