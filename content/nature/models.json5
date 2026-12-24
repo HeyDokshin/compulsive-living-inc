@@ -194,6 +194,6 @@
   { id: 'nature:tree_dead', mesh: { file: 'nature:trees', node: 'dead', lod: 'dead_lod', size: 24, bright: 1.6 } },
   { id: 'nature:tree_bonsai', mesh: { file: 'nature:trees', node: 'bonsai', lod: 'bonsai_lod', size: 22, leaf: 0.15, bright: 1.6 } },
   { id: 'nature:young', mesh: { file: 'nature:trees', node: 'sapling', lod: 'sapling_lod', size: 9, leaf: 0.225, bright: 1.35 } },
-  { id: 'nature:stump', scale: 0.111, mesh: { file: 'nature:trees', node: 'stump', lod: 'stump_lod', size: 8, bright: 2 } },
-  { id: 'nature:stump_old', scale: 0.111, mesh: { file: 'nature:trees', node: 'stump_old', lod: 'stump_old_lod', size: 8, bright: 1.6 } },
+  { id: 'nature:stump', mesh: { file: 'nature:trees', node: 'stump', lod: 'stump_lod', size: 8, bright: 2 } },
+  { id: 'nature:stump_old', mesh: { file: 'nature:trees', node: 'stump_old', lod: 'stump_old_lod', size: 8, bright: 1.6 } },
 ]

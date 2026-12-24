@@ -6,6 +6,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
+import { Config as Nature } from '../../src/plugins/nature'
 import { Config as Rooms } from '../../src/plugins/rooms/config'
 import { SCONCE } from '../../src/plugins/rooms/shell'
 import { HallConfig as Museum } from '../../src/plugins/museum/interior'
@@ -14,7 +15,7 @@ import { Config as Villagers } from '../../src/plugins/villagers/config'
 import { config as Workshops } from '../../src/plugins/workshops'
 import { repoJson5, repoPath } from '../helpers/content'
 
-type Model = { id: string; scale?: number; layers?: unknown[]; skinned?: { height?: number } }
+type Model = { id: string; scale?: number; layers?: unknown[]; skinned?: { height?: number }; mesh?: { size?: number } }
 type Pieces = { entries?: Array<{ id: string; model: string; layer?: string }> } | Array<{ id: string; model: string; layer?: string }>
 
 const packs = readdirSync(repoPath('content'))
@@ -56,6 +57,30 @@ for (const pack of packs) {
     hung.push([piece.id, (model?.layers?.length ?? Number.NaN) * (model?.scale ?? 1 / 12)])
   }
 }
+
+/** Grown trees as they may look: the longest side of each model (voxels), which for a tree is its height or near it. */
+const trees = [...models.values()].filter((m) => m.id.startsWith('nature:tree_')).map((m): [string, number] => [m.id, m.mesh?.size ?? Number.NaN])
+
+describe('proportions: trees', () => {
+  const { treeScale, shape } = Nature.parse({})
+
+  it('finds the trees', () => expect(trees.length).toBeGreaterThan(10))
+
+  it.each(trees)('%s: a grown tree stands two and a half to four player heights', (_id, size) => {
+    expect((size * treeScale) / H).toBeGreaterThanOrEqual(2.5)
+    expect((size * treeScale) / H).toBeLessThanOrEqual(4)
+  })
+
+  it('a young tree is taller than the player, a sapling is not', () => {
+    const lowest = Math.min(...trees.map(([, size]) => size))
+    expect(lowest * treeScale * shape.young).toBeGreaterThan(H)
+    expect(models.get('nature:young')!.mesh!.size! / 12).toBeLessThan(H)
+  })
+
+  it('fruit hang where a shaken tree drops them from: above the head', () => {
+    expect(shape.crown * treeScale).toBeGreaterThan(H)
+  })
+})
 
 describe('proportions: rooms', () => {
   it('the player is as tall as the rule assumes', () => expect(H).toBe(1.4))
