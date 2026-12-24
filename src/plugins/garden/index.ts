@@ -32,7 +32,8 @@ const SpeciesSchema = z.looseObject({
 
 declare module '@sdk' {
   interface Components {
-    flower?: { finish?: Finish; species: string; color: string; watered: number; planted: number }
+    /** `wild`: grew by itself on a new island (not the player's planting; the rating leaves it out). */
+    flower?: { finish?: Finish; species: string; color: string; watered: number; planted: number; wild: boolean }
   }
   interface Registries {
     'garden:species': Species
@@ -82,7 +83,16 @@ export default definePlugin({
     const items = () => api.services.get('items:inventory')
     api.components.define(
       'flower',
-      z.object({ finish: FinishSchema.optional(), species: z.string(), color: z.string(), watered: z.number().default(-1), planted: z.number().default(0) }),
+      z.object({
+        finish: FinishSchema.optional(),
+        species: z.string(),
+        color: z.string(),
+        watered: z.number().default(-1),
+        planted: z.number().default(0),
+        wild: z.boolean().default(false),
+      }),
+      // 2: `wild`. Flowers from before can't be told apart: all of them count as planted.
+      { version: 2, migrations: { 1: (old) => old } },
     )
 
     // Items for every species × color, plus seed bags — generated from the species data.
@@ -137,10 +147,10 @@ export default definePlugin({
       })
       e.name = `${s.name}, ${COLOR_NAMES[f.color] ?? f.color}`
     }
-    const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish) => {
+    const spawnFlower = (speciesId: string, color: string, x: number, y: number, z: number, finish?: Finish, wild = false) => {
       const e = api.entities.spawn({
         transform: { x: x + 0.5, y, z: z + 0.5, rotY: api.random() * Math.PI * 2 },
-        flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex },
+        flower: { finish, species: speciesId, color, watered: -1, planted: api.time.dayIndex, wild },
         blobShadow: { radius: 0.18, opacity: 0.2 },
       })
       look(e)
@@ -179,7 +189,7 @@ export default definePlugin({
           const z = cz + Math.floor(rand() * 5) - 2
           const y = wildAt(x, z)
           if (y === null) continue
-          spawnFlower(s.id, rand() < 0.75 ? color : s.base[Math.floor(rand() * s.base.length)]!, x, y, z)
+          spawnFlower(s.id, rand() < 0.75 ? color : s.base[Math.floor(rand() * s.base.length)]!, x, y, z, undefined, true)
           n++
         }
         p++

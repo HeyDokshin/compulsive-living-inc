@@ -1327,6 +1327,7 @@
   "Поговорить": "Talk to",
   "{name} дарит вам: {item}": "{name} gives you: {item}",
   "Постучать": "Knock",
+  "В палатке тесно: в гости зовут, когда построен дом.": "A tent is too small for guests: you are asked in once a house is built.",
   "Разговор": "Conversation",
   "Это не ваше — вещи хозяев остаются у них.": "That belongs to your neighbour. Leave it here.",
   "Ждут вашей помощи": "Waiting for your help",

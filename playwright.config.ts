@@ -15,7 +15,7 @@ export default defineConfig({
   fullyParallel: true,
   // on GitHub a walk that fails gets one more try; one that passes only then is named in the run's summary
   retries: process.env.CI ? 1 : 0,
-  // the JSON report is what tools/e2eLanes.mjs reads: who needed a second try, how long each walk took
+  // the JSON report is what tools/e2e-shares.mjs reads: who needed a second try, how long each walk took
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'e2e-report' }], ['json', { outputFile: 'e2e-results/report.json' }]],
   outputDir: 'e2e-results',
   use: { viewport: { width: 1100, height: 700 }, trace: 'off' },

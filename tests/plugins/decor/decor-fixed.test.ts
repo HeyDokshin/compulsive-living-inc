@@ -1,4 +1,4 @@
-/** Furniture that belongs to the island (hook `decor:fixed`): the real decor and quests plugins over a stub api. */
+/** Furniture that belongs to the island (hook `decor:fixed`): the real decor and rating plugins over a stub api. */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
@@ -6,7 +6,7 @@ import type { InteractionDef } from '../../../src/engine/interact/Interactions'
 import { Registry } from '../../../src/engine/registry/Registry'
 import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import decor from '../../../src/plugins/decor'
-import quests from '../../../src/plugins/quests'
+import rating from '../../../src/plugins/rating'
 import type { PluginApi } from '../../../src/sdk'
 import { fakeQuery } from '../../helpers/fakeApi'
 
@@ -46,7 +46,7 @@ function island() {
     events,
     hooks,
   })
-  for (const p of [decor, quests]) p.setup!(new Proxy(own(p.id), { get: (o, k) => (k in o ? o[k as string] : nothing) }) as unknown as PluginApi)
+  for (const p of [decor, rating]) p.setup!(new Proxy(own(p.id), { get: (o, k) => (k in o ? o[k as string] : nothing) }) as unknown as PluginApi)
   registry('decor:pieces').register({ id: 'x:bench', name: 'b', model: 'm', layer: 'floor', push: true, variants: [{ id: 'v', palette: {} }] } as never, 'x')
   hooks.tap('decor:fixed', (is, { entity }) => is || !!entity.projectProp)
   const bench = (x: number, more = {}) => {
@@ -80,7 +80,7 @@ describe("the island's own furniture", () => {
   })
   it("does not count towards the island's rating", () => {
     const i = island()
-    const rating = () => i.commands.quests!.run(['rating'])
+    const rating = () => i.commands.rating!.run([])
     const before = rating()
     for (let x = 0; x < 20; x++) i.bench(x, OURS)
     expect(rating()).toBe(before)

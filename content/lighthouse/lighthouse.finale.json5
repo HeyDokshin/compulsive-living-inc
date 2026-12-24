@@ -1,0 +1,49 @@
+// The ways to the lighthouse finale (stage 38): three chapters that open one after another once the
+// lighthouse story is told. Each walks three paths — exploration, friendship, projects. Steps without
+// `optional` must all be taken; of the optional ones any `need` will do (another way round). No step asks for
+// all of a collection (tests/plugins/lighthouse/finale.test.ts keeps every step under three quarters).
+//   metric  finds — atlas finds made · islets — islets visited · routes — expedition routes finished ·
+//           friends — neighbours with enough hearts (lighthouse config `finaleHearts`) · stories — neighbours'
+//           stories told to the end · projects — community projects finished · office — the office's level ·
+//           rating — the island's stars
+//   text    a text key (src/plugins/lighthouse/strings.ts), `{count}` filled in
+{
+  entries: [
+    {
+      id: 'lighthouse:f1', order: 1, title: 'lh.f1', need: 1,
+      steps: [
+        { path: 'exploration', metric: 'finds', count: 6, text: 'lh.fs.finds' },
+        { path: 'friendship', metric: 'friends', count: 2, text: 'lh.fs.friends' },
+        { path: 'projects', metric: 'projects', count: 1, text: 'lh.fs.projects' },
+        { path: 'exploration', metric: 'islets', count: 2, text: 'lh.fs.islets', optional: true },
+        { path: 'friendship', metric: 'stories', count: 2, text: 'lh.fs.stories', optional: true },
+        { path: 'projects', metric: 'office', count: 2, text: 'lh.fs.office', optional: true },
+      ],
+    },
+    {
+      id: 'lighthouse:f2', order: 2, title: 'lh.f2', need: 2,
+      steps: [
+        { path: 'exploration', metric: 'finds', count: 8, text: 'lh.fs.finds' },
+        { path: 'friendship', metric: 'friends', count: 4, text: 'lh.fs.friends' },
+        { path: 'projects', metric: 'projects', count: 2, text: 'lh.fs.projects' },
+        { path: 'exploration', metric: 'islets', count: 3, text: 'lh.fs.islets', optional: true },
+        { path: 'exploration', metric: 'routes', count: 1, text: 'lh.fs.routes', optional: true },
+        { path: 'friendship', metric: 'stories', count: 5, text: 'lh.fs.stories', optional: true },
+        { path: 'projects', metric: 'office', count: 3, text: 'lh.fs.office', optional: true },
+        { path: 'projects', metric: 'rating', count: 3, text: 'lh.fs.rating', optional: true },
+      ],
+    },
+    {
+      id: 'lighthouse:f3', order: 3, title: 'lh.f3', need: 2,
+      steps: [
+        { path: 'exploration', metric: 'finds', count: 9, text: 'lh.fs.finds' },
+        { path: 'friendship', metric: 'friends', count: 6, text: 'lh.fs.friends' },
+        { path: 'projects', metric: 'projects', count: 3, text: 'lh.fs.projects' },
+        { path: 'exploration', metric: 'routes', count: 2, text: 'lh.fs.routes', optional: true },
+        { path: 'friendship', metric: 'stories', count: 8, text: 'lh.fs.stories', optional: true },
+        { path: 'projects', metric: 'office', count: 3, text: 'lh.fs.office', optional: true },
+        { path: 'projects', metric: 'rating', count: 5, text: 'lh.fs.rating', optional: true },
+      ],
+    },
+  ],
+}

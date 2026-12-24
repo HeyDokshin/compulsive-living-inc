@@ -163,10 +163,19 @@ describe('shipped content', () => {
       // what grows only on the islets isn't sold at home
       expect(items.get(k.sapling!)!.tags!.includes('nature:away_saplings'), k.id).toBe(!!k.away)
     }
-    const grown = all('expeditions.places').flatMap((p) => p.trees ?? [])
+    // the islets of the route each grow a kind of their own; the far ones (sailed to on a ticket) grow those same kinds, mixed
+    const places = all('expeditions.places') as Array<Entry & { ticket?: string }>
+    const grown = places.filter((p) => !p.ticket).flatMap((p) => p.trees ?? [])
     expect(grown.length).toBe(3)
     expect(new Set(grown.map((x) => x.kind)).size).toBe(3)
     for (const x of grown) expect(kinds.get(x.kind)?.away, x.kind).toBe(true)
+    const far = places.filter((p) => p.ticket)
+    expect(far.length).toBeGreaterThanOrEqual(2)
+    for (const p of far) {
+      expect(items.get(p.ticket!)?.tags, p.id).toContain('expeditions:tickets')
+      expect(p.trees?.length, p.id).toBeGreaterThan(0)
+      for (const x of p.trees ?? []) expect(grown.some((g) => g.kind === x.kind), `${p.id}: ${x.kind}`).toBe(true)
+    }
     expect(
       fruit
         .filter((k) => k.away)

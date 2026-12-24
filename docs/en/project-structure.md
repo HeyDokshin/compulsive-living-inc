@@ -123,10 +123,10 @@ A comment at the top of `index` explains what the plugin does. Good ones to read
 | `tests/architecture/` | the rules: layers, plugin dependencies, file size, SDK exports, links in docs | `npx vitest run tests/architecture` |
 | `tests/tools/` | the scripts in `tools/` | |
 | `tests/e2e/` | the built game in a real browser | `npm run e2e:smoke` |
-| `tests/ci/` | slow checks, on GitHub only | `npm run test:ci`, `npm run e2e:ci` |
+| `tests/ci/` | slow walks, on GitHub only | `npm run e2e:ci` |
 | `tests/helpers/` | shared helpers; `fakeApi.ts` runs a plugin without the game | |
 
-On a pull request the walks of `tests/e2e/` are shared out among runners by how long each takes: `tools/e2eLanes.mjs` reads `tests/e2e/durations.json` and gives every walk Playwright lists to one lane (`npm run e2e:lane -- --project chromium --lane 3/9`; add `--dry` to see the lane only). A new walk needs nothing: it weighs as the middle one until it is timed. To refresh the times, download the `e2e-*` artifacts of a green run and pass their `report.json` files to `node tools/e2eLanes.mjs --record`.
+On GitHub a walk that fails gets one more try; one that passes only then is named in the run's summary. To refresh `tests/e2e/durations.json`, download the `e2e-*` artifacts of a green run and pass their `report.json` files to `node tools/e2e-shares.mjs --record`.
 
 ## Tools
 

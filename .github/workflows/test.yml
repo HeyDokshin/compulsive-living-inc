@@ -1,5 +1,4 @@
-# Every push: the checks (lint, format, types, unit tests) and the GitHub-only checks of tests/ci
-# (every text in Russian and English) — a minute or two.
+# Every push: the checks (lint, format, types, unit tests) — a minute or two.
 # Pull requests (and by hand): also the walks through the built game in Chromium and WebKit —
 # the engine of the macOS app and Safari — and the GitHub-only walks: the one file needs nothing
 # else on the disk, a year on one island, an island of the previous release still loads; and how
@@ -78,8 +77,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: GitHub-only checks (tests/ci)
-        run: npm run test:ci
 
   build:
     name: Build
@@ -102,15 +99,14 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    # the walks are slow on a software GPU: each browser's are shared out among runners side by side,
-    # by how long each takes (tools/e2eLanes.mjs, tests/e2e/durations.json), so no runner is left with
-    # twenty minutes of them while another has two seconds. A walk cannot be split, so the longest one
-    # (about eight minutes in Chromium) is the least any lane can take: Chromium has nine lanes, none
-    # much over that; WebKit is two to three times faster and three lanes keep it under Chromium.
+    # the walks are slow on a software GPU: each browser's are shared out among runners side by side, by
+    # how long each walk took last time (tools/e2e-shares.mjs, tests/e2e/durations.json) — the longest
+    # share is about as long as the longest walk, 8 minutes. Chromium has more shares: it alone measures
+    # the frame budgets, and its software GPU is the slower one.
     name: Play (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.of }})
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -148,7 +144,7 @@ jobs:
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps ${{ matrix.browser }}
-      - run: npm run e2e:lane -- --project ${{ matrix.browser }} --lane ${{ matrix.shard }}/${{ matrix.of }}
+      - run: node tools/e2e-shares.mjs ${{ matrix.browser }} ${{ matrix.shard }} ${{ matrix.of }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

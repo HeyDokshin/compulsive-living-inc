@@ -14,7 +14,7 @@
     "rooms.e2e.ts › into the house and the museum and back, saved and loaded in a room": 402,
     "shop.e2e.ts › buying, a new day, the biggest shop, a walk round and out": 264,
     "smoke.e2e.ts › the island comes up, walks, digs, saves and loads": 108,
-    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 1,
+    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 0,
     "water-waves.e2e.ts › GPU wakes move the surface normals, stop at dry cells and decay": 1
   },
   "webkit": {
@@ -28,11 +28,11 @@
     "quality.e2e.ts › a frame on low stays within its budget": 0,
     "quality.e2e.ts › a frame on medium stays within its budget": 0,
     "quality.e2e.ts › a frame on ultra stays within its budget": 0,
-    "reflections.e2e.ts › real water shader rejects disjoint depths and fades previous-frame edges": 1,
+    "reflections.e2e.ts › real water shader rejects disjoint depths and fades previous-frame edges": 0,
     "rooms.e2e.ts › into the house and the museum and back, saved and loaded in a room": 216,
     "shop.e2e.ts › buying, a new day, the biggest shop, a walk round and out": 228,
     "smoke.e2e.ts › the island comes up, walks, digs, saves and loads": 0,
-    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 1,
+    "water-optics.e2e.ts › water optics reject dry geometry and attenuate light by distance and water type": 0,
     "water-waves.e2e.ts › GPU wakes move the surface normals, stop at dry cells and decay": 1
   }
 }

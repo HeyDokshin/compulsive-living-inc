@@ -44,9 +44,52 @@ const TILES: Record<UiPattern, { size: number; svg: string }> = {
   },
 }
 
+/**
+ * A pattern of the player's own: a square grid of cells, filled in or not. Its id is the drawing
+ * itself (`own:` and the cells as hex, four to a digit), so a thing carries its pattern with it
+ * and nothing else has to be remembered to draw it.
+ */
+export const PATTERN_GRID = 12
+const OWN = /^own:[0-9a-f]{36}$/
+export type OwnPattern = `own:${string}`
+export type Pattern = UiPattern | OwnPattern
+
+export function isOwnPattern(id: string): id is OwnPattern {
+  return OWN.test(id)
+}
+
+export function encodePattern(cells: readonly boolean[]): OwnPattern {
+  let hex = ''
+  for (let i = 0; i < PATTERN_GRID * PATTERN_GRID; i += 4)
+    hex += ((cells[i] ? 8 : 0) | (cells[i + 1] ? 4 : 0) | (cells[i + 2] ? 2 : 0) | (cells[i + 3] ? 1 : 0)).toString(16)
+  return `own:${hex}`
+}
+
+/** The cells of a pattern of one's own, row by row (null: not such an id). */
+export function decodePattern(id: string): boolean[] | null {
+  if (!isOwnPattern(id)) return null
+  const cells: boolean[] = []
+  for (const digit of id.slice(4)) {
+    const n = parseInt(digit, 16)
+    cells.push(!!(n & 8), !!(n & 4), !!(n & 2), !!(n & 1))
+  }
+  return cells
+}
+
+/** (a drawing's tile is two pixels to a cell, about the size of the ready-made ones) */
+function tileOf(p: string): { size: number; view?: number; svg: string } {
+  const cells = decodePattern(p)
+  if (!cells) return TILES[p as UiPattern] ?? { size: PATTERN_GRID, svg: '' }
+  let svg = ''
+  cells.forEach((on, i) => {
+    if (on) svg += `<rect x="${i % PATTERN_GRID}" y="${Math.floor(i / PATTERN_GRID)}" width="1" height="1" fill="F"/>`
+  })
+  return { size: PATTERN_GRID * 2, view: PATTERN_GRID, svg }
+}
+
 /** The tile as a CSS `url(...)` in this color. */
-export function patternUrl(p: UiPattern, color: string): string {
-  const t = TILES[p]
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${t.size}" height="${t.size}" viewBox="0 0 ${t.size} ${t.size}">${t.svg.replaceAll('F', color)}</svg>`
+export function patternUrl(p: Pattern, color: string): string {
+  const t = tileOf(p)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${t.size}" height="${t.size}" viewBox="0 0 ${t.view ?? t.size} ${t.view ?? t.size}">${t.svg.replaceAll('F', color)}</svg>`
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }

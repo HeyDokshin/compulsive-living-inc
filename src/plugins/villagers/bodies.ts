@@ -23,7 +23,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   }
 
   /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
-  const placeHome = (v: VillagerDef): Entity | null => {
+  const placeHome = (v: VillagerDef, tent = false): Entity | null => {
     const cx = Math.floor(api.world.sizeX / 2)
     const cz = Math.floor(api.world.sizeZ / 2)
     const n = cfg.homeSize
@@ -50,7 +50,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     return api.entities.spawn({
       name: `Дом: ${v.name}`,
       transform: { x: plot.x + n / 2, y: api.world.ground, z: plot.z + n / 2, rotY: 0 },
-      model: { shape: 'voxel', ref: houseOf(cfg.houses, v.id, v.building), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
+      model: { shape: 'voxel', ref: tent ? cfg.tent : houseOf(cfg.houses, v.id, v.building), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
       blocker: { w: n, d: n, h: 4 },
       villagerHome: { id: v.id },
     })

@@ -1,0 +1,15 @@
+// The office's catalogue: what is ordered here comes by letter the next morning.
+//   tag / exclude  what a page takes, and what it never does
+//   counts         how many things the page holds at each of the office's five levels (0 = all there are, −1 = closed);
+//                  which ones is the island's own choice, the same every day, and a bigger level only adds to it
+//   markup         the price is the thing's price × this
+{
+  entries: [
+    { id: 'administration:furniture', title: 'ad.catalog.furniture', tag: '#decor:pieces', exclude: ['#decor:rare', '#decor:unique', '#decor:combo', '#decor:combo_rare'], counts: [-1, -1, 12, 24, 24], markup: 1.2, order: 10 },
+    { id: 'administration:special', title: 'ad.catalog.special', tag: '#decor:rare', exclude: [], counts: [-1, -1, 4, 8, 8], markup: 1.2, order: 20 },
+    { id: 'administration:wallpapers', title: 'ad.catalog.wallpapers', tag: '#house:wallpapers', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 30 },
+    { id: 'administration:floors', title: 'ad.catalog.floors', tag: '#house:floorings', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 40 },
+    { id: 'administration:paths', title: 'ad.catalog.paths', tag: '#landscaping:catalog_paths', exclude: [], counts: [-1, -1, 0, 0, 0], markup: 1, order: 25 },
+    { id: 'administration:tickets', title: 'ad.catalog.tickets', tag: '#expeditions:tickets', exclude: [], counts: [-1, -1, -1, 0, 0], markup: 1, order: 50 },
+  ],
+}

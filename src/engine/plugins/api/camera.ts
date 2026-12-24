@@ -1,5 +1,6 @@
 import type { Camera, Vector3 } from 'three'
 import type { CameraShot, IsoCamera } from '../../render/IsoCamera'
+import type { ViewMode } from '../../render/viewModes'
 import type { Dispose } from '../../util/disposables'
 
 /**
@@ -28,6 +29,10 @@ export interface CameraView {
   /** Tilted up from the usual pitch by this many degrees (to see the sky); set it back when done. */
   tilt: number
   tiltBy(degrees: number): void
+  /** The view: from above, level with the horizon, or from the eyes. Setting it moves nobody. */
+  view: ViewMode
+  /** How far the view from the eyes is blended in (0…1). */
+  readonly eyeShown: number
   /** Turn by quarter turns. */
   rotate(steps: number): void
   /** Horizontal direction the camera looks along (unit XZ). */
@@ -86,6 +91,15 @@ export function createCameraView(iso: IsoCamera, track: (fn: Dispose) => Dispose
       iso.tilt = degrees
     },
     tiltBy: (degrees) => iso.tiltBy(degrees),
+    get view() {
+      return iso.view
+    },
+    set view(mode) {
+      iso.setView(mode)
+    },
+    get eyeShown() {
+      return iso.eyeShown
+    },
     rotate: (steps) => iso.rotate(steps),
     forwardXZ: () => iso.forwardXZ(),
     screenToWorldDir: (right, up, out) => iso.screenToWorldDir(right, up, out),

@@ -1,11 +1,28 @@
 // Path kits: hold one and press the action key on grass, sand or soil to pave that cell.
 // Each is an item (same id) sold in bundles at the shop.
 // look: the surface of a sample of it in the shop.
+// catalog: not on Тоша's shelf — ordered from the island office's catalogue (its third level).
 {
   entries: [
     { id: 'landscaping:stone', name: 'Каменная плитка', block: 'landscaping:path_stone', price: 60, look: { material: 'house:flags', color: '#cfc8bb' } },
     { id: 'landscaping:brick', name: 'Кирпичная плитка', block: 'landscaping:path_brick', price: 70, look: { material: 'house:brick', color: '#d98f72' } },
     { id: 'landscaping:wood', name: 'Доски для настила', block: 'landscaping:path_wood', price: 50, look: { material: 'core:planks', color: '#e0b482' } },
     { id: 'landscaping:dirt', name: 'Мешочек земли для тропинки', block: 'landscaping:path_dirt', price: 30, look: { material: 'core:dirt', color: '#ffffff' } },
+    { id: 'landscaping:slate', name: 'Сланцевая плитка', block: 'landscaping:path_slate', price: 70, catalog: true, look: { material: 'house:flags', color: '#8f9bb0' } },
+    { id: 'landscaping:sandstone', name: 'Плитка из песчаника', block: 'landscaping:path_sandstone', price: 70, catalog: true, look: { material: 'house:flags', color: '#e6cfa0' } },
+    { id: 'landscaping:mossy', name: 'Замшелый булыжник', block: 'landscaping:path_mossy', price: 80, catalog: true, look: { material: 'house:masonry', color: '#a9b89a' } },
+    { id: 'landscaping:marble', name: 'Мраморная плитка', block: 'landscaping:path_marble', price: 120, catalog: true, look: { material: 'house:tiles', color: '#f2efe9' } },
+    { id: 'landscaping:basalt', name: 'Базальтовая плитка', block: 'landscaping:path_basalt', price: 90, catalog: true, look: { material: 'house:flags', color: '#5c6068' } },
+    { id: 'landscaping:terracotta', name: 'Терракотовая плитка', block: 'landscaping:path_terracotta', price: 80, catalog: true, look: { material: 'house:tiles', color: '#d9825c' } },
+    { id: 'landscaping:rose', name: 'Розовая плитка', block: 'landscaping:path_rose', price: 90, catalog: true, look: { material: 'house:tiles', color: '#f0b8c4' } },
+    { id: 'landscaping:cobble', name: 'Булыжник', block: 'landscaping:path_cobble', price: 60, catalog: true, look: { material: 'house:masonry', color: '#b9bcc6' } },
+    { id: 'landscaping:boardwalk', name: 'Тёмные доски для настила', block: 'landscaping:path_boardwalk', price: 60, catalog: true, look: { material: 'core:planks', color: '#9a6b48' } },
+    { id: 'landscaping:white_boards', name: 'Белёные доски', block: 'landscaping:path_white_boards', price: 70, catalog: true, look: { material: 'house:painted_wood', color: '#f1e9da' } },
+    { id: 'landscaping:parquet', name: 'Узкие дощечки', block: 'landscaping:path_parquet', price: 90, catalog: true, look: { material: 'house:parquet', color: '#d8a060' } },
+    { id: 'landscaping:gravel', name: 'Мешочек гравия', block: 'landscaping:path_gravel', price: 40, catalog: true, look: { material: 'core:stone', color: '#d6d0c6' } },
+    { id: 'landscaping:sandy', name: 'Мешочек песка для тропинки', block: 'landscaping:path_sandy', price: 30, catalog: true, look: { material: 'core:sand', color: '#ffffff' } },
+    { id: 'landscaping:clay', name: 'Мешочек красной глины', block: 'landscaping:path_clay', price: 40, catalog: true, look: { material: 'core:mud', color: '#e09a7c' } },
+    { id: 'landscaping:shells', name: 'Мешочек ракушечника', block: 'landscaping:path_shells', price: 60, catalog: true, look: { material: 'core:sand_shells', color: '#ffffff' } },
+    { id: 'landscaping:mulch', name: 'Мешочек коры', block: 'landscaping:path_mulch', price: 40, catalog: true, look: { material: 'core:bark', color: '#b08060' } },
   ],
 }
