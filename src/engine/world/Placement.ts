@@ -36,8 +36,6 @@ export type Fits = (x: number, z: number, spec?: SiteSpec) => number | null
 /** How far around its middle a body reaches into neighbouring cells (blocks). */
 const BODY = 0.3
 const ANY: SiteSpec = {}
-/** Cells a grown building keeps from other buildings even where it stood closer. */
-const WALL_GAP = 1
 /** How near a grown building is looked a place for when the rules do not say. */
 const GROW_REACH = 12
 
@@ -151,9 +149,8 @@ export class Placement {
     this.aside = true
     // where it stands it needs only free, level ground under it: it was let stand this near its neighbours once
     // already, what has been put by its walls since stays there, and a path trodden to its door is ground enough
-    const { apart: _apart, front: _front, ground: _ground, ...rest } = spec
-    // …but never wall to wall with another building
-    const bare = { ...rest, apart: WALL_GAP }
+    // (the rules still keep it `gap` cells from other buildings)
+    const { apart: _apart, front: _front, ground: _ground, ...bare } = spec
     const here = this.relax((fits) => fits(want.x, want.z, bare))
     // else a few steps away, where the paths to it still lead, before anywhere on the island
     const site =

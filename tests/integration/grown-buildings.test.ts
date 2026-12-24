@@ -62,6 +62,19 @@ for (const seed of [7, 4242, 20260101])
     expect(tower.blocker.w).toBe(5)
     expect(tower.blocker.d).toBe(tower.blocker.w)
     for (const b of [shop, office, tower]) expect(under(game, b).map((e) => e.name ?? e.model?.ref)).toEqual([])
+    // every house on the island keeps two cells from every other
+    const houses = all(game).filter(
+      (e) => e.blocker && e.transform && (e.blocker.w ?? 1) * (e.blocker.d ?? 1) > 1 && !game.interiors.roomAt(e.transform.x, e.transform.z),
+    ) as Built[]
+    expect(houses.length).toBeGreaterThan(4)
+    for (const b of houses) {
+      const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 4, d: b.blocker.d + 4 } } as Built
+      const close = under(game, ring).filter((e) => e !== b && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
+      expect(
+        close.map((e) => e.name ?? e.model?.ref),
+        b.name ?? b.model?.ref,
+      ).toEqual([])
+    }
     expect(errors).not.toHaveBeenCalled()
   }, 60_000)
 
@@ -94,13 +107,13 @@ it.each([7, 4242, 20260101, 1, 42, 99])(
       const old = front[component]
       const moved = Math.max(Math.abs((now.x + now.x1) / 2 - (old.x + old.x1) / 2), Math.abs(now.z1 - old.z1))
       // (its middle shifts by half of what it grew by, too)
-      expect(moved, `${component} moved`).toBeLessThanOrEqual(NEAR + (now.x1 - now.x - (old.x1 - old.x)) / 2)
+      expect(moved, `${component} moved`).toBeLessThanOrEqual((CROWDED[seed] ?? NEAR) + (now.x1 - now.x - (old.x1 - old.x)) / 2)
       expect(
         under(game, b).map((e) => e.name ?? e.model?.ref),
         component,
       ).toEqual([])
-      // …and not wall to wall with another building: a cell between them at least
-      const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 2, d: b.blocker.d + 2 } } as Built
+      // …and not close up to another building: two cells between them at least
+      const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 4, d: b.blocker.d + 4 } } as Built
       const touching = under(game, ring).filter((e) => e !== b && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
       expect(
         touching.map((e) => e.name ?? e.model?.ref),
@@ -113,6 +126,8 @@ it.each([7, 4242, 20260101, 1, 42, 99])(
 )
 /** How far a grown building's door may end up from where it was (cells). */
 const NEAR = 12
+/** Islands whose middle is built up too closely for that: there the shop goes as far as it must to stand two cells from its neighbours. */
+const CROWDED: Record<number, number> = { 4242: 24 }
 
 it('a grown building that has no room where it stood goes to the nearest free place', async () => {
   const game = await island(4242)
