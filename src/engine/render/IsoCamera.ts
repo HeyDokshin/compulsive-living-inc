@@ -133,6 +133,11 @@ export class IsoCamera {
   shownZoom = 1
 
   /** Horizontal direction the camera looks along (unit XZ). */
+  /** Where the camera stands. */
+  get eye(): Vector3 {
+    return this.camera.position
+  }
+
   forwardXZ(): { x: number; z: number } {
     const yaw = MathUtils.degToRad(this.viewYaw)
     return { x: -Math.sin(yaw), z: -Math.cos(yaw) }

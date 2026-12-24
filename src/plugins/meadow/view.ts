@@ -20,7 +20,7 @@ import {
 } from './shapes'
 
 import { TraceField } from './trace'
-import { nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
+import { isLight, nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
 
 /** Few and simple: clover, reeds, grass gone to seed. */
 const SPARSE: ReadonlySet<Kind> = new Set([Kind.Clover, Kind.Reed, Kind.Plume])
@@ -396,8 +396,10 @@ export class MeadowView {
     const s = new T.Vector3()
     const tint = new T.Color()
     for (let k = 0; k < KINDS; k++) {
-      // (what is thin on the ground and simple goes by larger regions: fewer draws, hardly more triangles)
-      const region = SPARSE.has(k) ? this.cfg.regionSparse : k === Kind.Bush ? this.cfg.bushes.region : this.cfg.region
+      const variants = this.variants(k)
+      // (what is thin on the ground or simple goes by larger regions: fewer draws, hardly more triangles)
+      const fine = isLight(variants, this.cfg.lightTriangles) ? this.cfg.regionLight : this.cfg.region
+      const region = SPARSE.has(k) ? this.cfg.regionSparse : k === Kind.Bush ? this.cfg.bushes.region : fine
       const rx = Math.ceil(this.api.world.sizeX / region)
       const rz = Math.ceil(this.api.world.sizeZ / region)
       const n = m.counts[k]!
@@ -405,7 +407,6 @@ export class MeadowView {
       const a = m.items[k]!
       // split dense meadow layers into 16×16 culled regions so off-screen flora is skipped completely
       const split = k !== Kind.Pebble && k !== Kind.Shell
-      const variants = this.variants(k)
       const nv = variants.length
       const buckets = (split ? rx * rz : 1) * nv
       const per = new Int32Array(buckets)
@@ -451,8 +452,8 @@ export class MeadowView {
         const mesh = meshes[b]
         if (!mesh) continue
         mesh.computeBoundingSphere()
-        if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway, and the world's curve
-        mesh.frustumCulled = split
+        if (mesh.boundingSphere) mesh.boundingSphere.radius += 2 // sway
+        mesh.frustumCulled = false
         // bushes are few and big enough to cast a shadow
         mesh.castShadow = k === Kind.Bush
         mesh.receiveShadow = true
@@ -466,10 +467,10 @@ export class MeadowView {
             tint: (mesh.instanceColor.array as Float32Array).slice(),
             shown: new Uint8Array(mesh.count).fill(1),
           })
-        const light = variants[b % nv]!.far
-        if (!light || !split) continue
+        if (!split) continue
         const at = Math.floor(b / nv)
-        this.api.render.add(this.detailed.add(T, mesh, light, (at % rx) * region, Math.floor(at / rx) * region, region))
+        const far = this.detailed.add(T, mesh, variants[b % nv]!.far, (at % rx) * region, Math.floor(at / rx) * region, region)
+        if (far) this.api.render.add(far)
       }
     }
     this.coveredAt = this.covered.length
@@ -542,7 +543,7 @@ export class MeadowView {
         mesh.dispose()
         continue
       }
-      mesh.frustumCulled = false
+      this.detailed.loose(mesh)
       mesh.castShadow = true
       mesh.receiveShadow = true
       mesh.visible = this.visible && !this.api.interiors.current
@@ -557,6 +558,7 @@ export class MeadowView {
       m.dispose()
     }
     this.weedMeshes.length = 0
+    this.detailed.clearLoose()
   }
 
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
@@ -570,7 +572,7 @@ export class MeadowView {
     this.shared.uGrow.value = zoomGrowth(ppb, c.fadeOut, c.fadeIn)
     const cam = this.api.render.camera
     this.focus.copy(cam.target)
-    this.detailed.show(this.visible && !this.api.interiors.current, ppb, this.focus.x, this.focus.z, c.detail)
+    this.detailed.show(this.visible && !this.api.interiors.current, ppb, this.focus.x, this.focus.z, c.detail, this.api.render.inView)
     // the nearest few to where the camera looks
     nearestWalkers(this.shared.uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
     this.walkTrace(dt)

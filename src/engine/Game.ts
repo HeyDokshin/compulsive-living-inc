@@ -41,6 +41,7 @@ import {
 } from './session/settings'
 import { Audio } from './audio/Audio'
 import { Particles } from './fx/Particles'
+import { ViewCulled } from './render/ViewCulled'
 import { createLogger } from './util/log'
 import { ClockPill, DateCard } from './time/Clock'
 import { RoomTransit } from './session/RoomTransit'
@@ -92,6 +93,8 @@ export class Game extends GameCore {
   readonly icons: IconService
   readonly audio: Audio
   readonly particles: Particles
+  /** What plugins put in the scene to be drawn only when in the picture (`api.render.add(…, { cull: true })`). */
+  readonly viewCulled = new ViewCulled()
   readonly sessions: SessionManager
   readonly title: Title
   /** Sunrise and sunset by the clock as the weather tells them (`render.weather.daylight`); null: the config's own. */
@@ -116,6 +119,7 @@ export class Game extends GameCore {
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
+    this.renderer.sea = () => this.world.sea
     this.renderer.isDeck = (id) => this.blocks.isTagged(id, '#core:deck')
     this.renderer.entityRenderer.footSurfaces.floor = liftedFloor(this.walk, this.renderer.groundLift)
     this.input.attach(this.renderer.renderer.domElement)
@@ -466,6 +470,7 @@ export class Game extends GameCore {
       this.ui.padScroll(this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
     add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
+    add('engine:cull', 'render', 950, () => this.viewCulled.cull(this.renderer.inView))
     let panelRefresh = 0
     add('engine:render', 'render', 1000, (ctx) => {
       this.particles.update(ctx.dt)

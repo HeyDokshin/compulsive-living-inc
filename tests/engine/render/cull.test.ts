@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inView, shadowHalf, type CullView } from '../../../src/engine/render/ViewCull'
+import { aimCull, inView, shadowHalf, type CullView } from '../../../src/engine/render/ViewCull'
 
 const view: CullView = { x: 64, y: 10, z: 64, fx: 0, fz: -1, halfW: 6, halfH: 4, pitch: Math.PI / 4, curvature: 0, margin: 2 }
 
@@ -21,6 +21,48 @@ describe('view culling', () => {
     // The surface is eight blocks below the unbent point, at the center of the shot.
     expect(inView(shot, 64, 10, 64, 0)).toBe(true)
     expect(inView({ ...shot, curveOffset: 0 }, 64, 10, 64, 0)).toBe(false)
+  })
+  describe('behind the horizon', () => {
+    // looking north from 20 blocks back and 12 up, at the ground at sea level (8), the world rolling by 0.02
+    const camera = {
+      viewTarget: { x: 64, y: 8, z: 64 },
+      halfWidth: 200,
+      halfHeight: 200,
+      viewPitch: 30,
+      viewDistance: 24,
+      forwardXZ: () => ({ x: 0, z: -1 }),
+      eye: { x: 64, y: 20, z: 84 },
+    }
+    const aimed = (floor?: number, curvature = 0.02): CullView => {
+      const c: CullView = { ...view }
+      aimCull(c, camera, { x: 64, z: 64 }, curvature, { cullMargin: 0, horizonDepth: 2 }, floor === undefined ? undefined : floor + 2)
+      return c
+    }
+    it('finds where the line of sight grazes the world', () => {
+      const c = aimed(8)
+      // from s = -20, 12 over the floor: touch = -20 + √(12 / 0.02 + 400)
+      expect(c.horizonFrom).toBeCloseTo(-20 + Math.sqrt(1000), 6)
+      // the line passes through the eye and touches the rolled floor
+      expect(c.horizonTop! - c.horizonSlope! * -20).toBeCloseTo(20, 6)
+      expect(c.horizonTop! - c.horizonSlope! * c.horizonFrom!).toBeCloseTo(8 - 0.02 * c.horizonFrom! ** 2, 6)
+    })
+    it('hides what stands behind it and keeps what rises over it', () => {
+      const c = aimed(8)
+      expect(inView(c, 64, 8.5, 64 - 5, 0.5)).toBe(true) // before the horizon
+      expect(inView(c, 64, 8.5, 64 - 30, 0.5)).toBe(false) // a flower far behind it
+      expect(inView(aimed(), 64, 8.5, 64 - 30, 0.5)).toBe(true) // …drawn while nothing is known to hide it
+      expect(inView(c, 64, 8.5, 64 - 30, 12)).toBe(true) // a tower there shows over the edge
+      expect(inView(c, 64 + 40, 8.5, 64 - 30, 0.5)).toBe(false) // the world rolls the same all across the picture
+    })
+    it('keeps a thing whose near side is still on this side', () => {
+      const c = aimed(8)
+      const edge = c.horizonFrom!
+      expect(inView(c, 64, 8.5, 64 - (edge + 2), 3)).toBe(true)
+    })
+    it('is off on a flat world and with the camera under the floor', () => {
+      expect(aimed(8, 0).horizonFrom).toBeUndefined()
+      expect(aimed(40).horizonFrom).toBeUndefined()
+    })
   })
   it('turns with the camera', () => {
     const east = { ...view, fx: 1, fz: 0 }

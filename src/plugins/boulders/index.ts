@@ -412,12 +412,11 @@ class BouldersView {
       geo.setAttribute('above', new T.BufferAttribute(above, 1))
       geo.setIndex(new T.BufferAttribute(index, 1))
       geo.computeBoundingSphere()
-      geo.boundingSphere!.radius += 2 // (the world's curve)
       const mesh = new T.Mesh(geo, this.material)
       mesh.castShadow = this.cfg.castShadow
       mesh.receiveShadow = true
       mesh.visible = !this.api.interiors.current
-      this.api.render.add(mesh)
+      this.api.render.add(mesh, { cull: true })
       this.meshes.push(mesh)
     }
     this.api.services.get('terrain:water').setObstacles?.('boulders', obstacles)

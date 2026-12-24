@@ -23,6 +23,14 @@ export interface CullView {
   dist?: number
   /** Extra world units around the picture (shadows of things just outside it). */
   margin: number
+  /**
+   * The horizon of the rolled world, seen from the camera (see `aimCull`): past `horizonFrom` (forward of the
+   * curvature origin) what lies under the line `horizonTop - horizonSlope · forward` is behind the edge of the world.
+   * Left out where nothing solid is known to stand in the way (a flat world, a room).
+   */
+  horizonFrom?: number
+  horizonTop?: number
+  horizonSlope?: number
 }
 
 /** Can a ball at (x, y, z) with radius r show up in the picture? */
@@ -33,6 +41,11 @@ export function inView(v: CullView, x: number, y: number, z: number, r: number):
   const right = dx * -v.fz + dz * v.fx
   const pad = r + v.margin
   const fromCurveOrigin = fwd + (v.curveOffset ?? 0)
+  // behind the horizon: its nearest, highest point is still under the line of sight that grazes the edge of the world
+  if (v.horizonFrom !== undefined) {
+    const near = fromCurveOrigin - pad
+    if (near > v.horizonFrom && y + pad - v.curvature * near * near < v.horizonTop! - v.horizonSlope! * near) return false
+  }
   const drop = v.curvature * fromCurveOrigin * fromCurveOrigin
   const deep = fwd * Math.cos(v.pitch) - (y - v.y - drop) * Math.sin(v.pitch)
   const wider = v.dist && deep > 0 ? 1 + deep / v.dist : 1
@@ -56,10 +69,23 @@ export interface CullCamera {
   /** Degrees. */
   viewPitch: number
   viewDistance: number
+  /** Where the camera stands. */
+  eye?: { x: number; y: number; z: number }
 }
 
-/** Point the view at what the camera sees now (every frame: nothing is made here). */
-export function aimCull(c: CullView, iso: CullCamera, curveCenter: { x: number; z: number }, curvature: number, margin: number): void {
+/**
+ * Point the view at what the camera sees now (every frame: nothing is made here).
+ * Under `sea` (less `horizonDepth`: water is seen through) the world is solid everywhere, so the rolled world hides
+ * what is behind its edge, and that is not drawn either.
+ */
+export function aimCull(
+  c: CullView,
+  iso: CullCamera,
+  curveCenter: { x: number; z: number },
+  curvature: number,
+  render: { cullMargin: number; horizonDepth: number },
+  sea?: number,
+): void {
   const f = iso.forwardXZ()
   const focus = iso.viewTarget
   c.x = focus.x
@@ -73,5 +99,17 @@ export function aimCull(c: CullView, iso: CullCamera, curveCenter: { x: number; 
   c.pitch = iso.viewPitch * (Math.PI / 180)
   c.dist = iso.viewDistance
   c.curvature = curvature
-  c.margin = margin
+  c.margin = render.cullMargin
+  c.horizonFrom = c.horizonTop = c.horizonSlope = undefined
+  const eye = iso.eye
+  if (sea === undefined || !eye || curvature <= 0) return
+  const floor = sea - render.horizonDepth
+  // the floor, rolled: y = floor - k·s². The line from the eye that touches it does so at s = touch
+  const s = (eye.x - curveCenter.x) * f.x + (eye.z - curveCenter.z) * f.z
+  const over = eye.y - floor + curvature * s * s
+  if (over <= 0) return // the camera is under the floor
+  const touch = s + Math.sqrt(over / curvature)
+  c.horizonFrom = touch
+  c.horizonTop = floor + curvature * touch * touch
+  c.horizonSlope = 2 * curvature * touch
 }

@@ -194,6 +194,14 @@ export class EntityRenderer {
         const turns = was !== undefined && view.visible && (view.userData.skinned || view.userData.rig)
         view.userData.yaw = view.rotation.y = turns ? lerpAngle(was, rotY, turning) : rotY
         view.visible = visible
+        // (what is in the picture is decided here, on the rolled world; three's own check is of the flat one. Parts attach later.)
+        if (visible && (view.userData.cullNodes === undefined || (this.frame + (e.uid ?? 0)) % 15 === 0)) {
+          const nodes = countNodes(view)
+          if (view.userData.cullNodes !== nodes) {
+            view.userData.cullNodes = nodes
+            view.traverse(neverCulled)
+          }
+        }
       }
       if (!visible) continue
       if (this.lampGlow > 0.01 && this.lamps && spec.shape === 'voxel' && spec.ref) {
@@ -506,6 +514,10 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const lerpAngle = (a: number, b: number, t: number) => {
   const d = ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI
   return a + d * t
+}
+
+function neverCulled(o: Object3D): void {
+  o.frustumCulled = false
 }
 
 function countNodes(o: Object3D): number {

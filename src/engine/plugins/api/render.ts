@@ -52,8 +52,10 @@ export interface RenderApi {
     /**
      * Add an object to the scene. When the plugin unloads it is removed and what it held is freed: geometries,
      * materials and the canvas or data textures on them. No need to dispose those by hand.
+     * `cull`: what is in it — now or put there later — is drawn only when in the picture, as the rolled world shows it
+     * (three's own check takes the world for flat). For things spread over the island or moving about it.
      */
-    add<T extends THREE.Object3D>(object: T): T
+    add<T extends THREE.Object3D>(object: T, opts?: { cull?: boolean }): T
     /** Give a custom material the game's look: world curvature, optional sway (plants) or flowing UVs. */
     stylize<T extends THREE.Material>(material: T, opts?: StyleOptions): T
     /** A procedural material (`materials` registry) as a tiling sRGB texture, `size` texels across
@@ -71,6 +73,11 @@ export interface RenderApi {
     readonly grassDensity: number
     /** Screen pixels per block at the current zoom (detail decisions: texture sizes, fur). */
     readonly pixelsPerBlock: number
+    /**
+     * Can a ball at (x, y, z) with radius r show up in the picture? Knows the rolled world and its horizon, which
+     * three's own check does not: a mesh that hides itself by this sets `frustumCulled = false`.
+     */
+    inView(x: number, y: number, z: number, r: number): boolean
     /** Camera smoothly follows this entity (null = free camera). */
     follow(entity: Entity | null): void
     /**
@@ -301,6 +308,7 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
       get pixelsPerBlock() {
         return game.renderer.pixelsPerBlock
       },
+      inView: (x, y, z, r) => game.renderer.inView(x, y, z, r),
       get vegetationDensity() {
         return game.engineConfig.render.vegetation.density
       },
@@ -325,8 +333,9 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         return mesh
       },
       material: (id, size = 256) => shared(game.materialTextures.get(id, size)),
-      add: (obj) => {
+      add: (obj, opts) => {
         game.renderer.scene.add(obj)
+        if (opts?.cull) track(game.viewCulled.add(obj))
         track(() => {
           obj.removeFromParent()
           // (the object's own way of freeing itself first, then everything in it)

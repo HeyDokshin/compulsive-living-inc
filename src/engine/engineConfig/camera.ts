@@ -4,7 +4,8 @@ export const cameraConfig = z
   .object({
     /** Vertical field of view (degrees) of the telephoto (miniature) perspective. */
     fov: z.number().min(12).max(40).default(22).meta({ label: 'FOV°', step: 1 }),
-    pitch: z.number().min(10).max(89).default(44).meta({ label: 'pitch°', step: 0.5 }),
+    /** Low enough for the rolling world's horizon to show at the top of the picture (see style.curvature). */
+    pitch: z.number().min(10).max(89).default(30).meta({ label: 'pitch°', step: 0.5 }),
     /** Tilted up all the way, the camera looks this little down (the sky shows), and the focus sinks this far down the picture (halves of it). */
     minPitch: z.number().min(2).max(60).default(6).meta({ label: 'lowest pitch°', step: 0.5 }),
     skyLift: z.number().min(0).max(0.9).default(0.5).meta({ label: 'sky lift', step: 0.05 }),

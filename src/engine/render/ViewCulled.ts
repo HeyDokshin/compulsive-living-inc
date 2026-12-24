@@ -1,0 +1,45 @@
+import { Vector3, type Mesh, type Object3D } from 'three'
+
+/** Can a ball at (x, y, z) with radius r show up in the picture (`ViewCull.inView`)? */
+type InView = (x: number, y: number, z: number, r: number) => boolean
+
+/**
+ * Objects whose parts are drawn only when in the picture — as the rolled world shows them. three's own check takes
+ * the world for flat: near the horizon it drops what is seen and keeps what is not. The parts are looked up every
+ * frame, so what is put into such an object later is covered as well. Hidden by layers, not `visible`: whether a
+ * part is shown at all stays its owner's to say. An object taken out of the scene is forgotten (its parts stay
+ * unchecked by three, so they are drawn).
+ */
+export class ViewCulled {
+  private readonly roots = new Set<Object3D>()
+  private readonly at = new Vector3()
+  private inView: InView = () => true
+
+  /** From now on; the returned function ends it. */
+  add(root: Object3D): () => void {
+    this.roots.add(root)
+    return () => void this.roots.delete(root)
+  }
+
+  /** Every frame. */
+  cull(inView: InView): void {
+    this.inView = inView
+    for (const root of this.roots) {
+      if (!root.parent) this.roots.delete(root)
+      else if (root.visible) root.traverseVisible(this.each)
+    }
+  }
+
+  private readonly each = (o: Object3D): void => {
+    const drawn = o as Mesh & { isSprite?: boolean; isLine?: boolean; isPoints?: boolean }
+    if (!drawn.isMesh && !drawn.isSprite && !drawn.isLine && !drawn.isPoints) return
+    o.frustumCulled = false
+    const m = o.matrixWorld.elements
+    const scale = Math.max(Math.hypot(m[0]!, m[1]!, m[2]!), Math.hypot(m[4]!, m[5]!, m[6]!), Math.hypot(m[8]!, m[9]!, m[10]!))
+    const geometry = drawn.isSprite ? undefined : drawn.geometry
+    if (geometry && !geometry.boundingSphere) geometry.computeBoundingSphere()
+    const ball = geometry?.boundingSphere
+    const at = ball ? this.at.copy(ball.center).applyMatrix4(o.matrixWorld) : this.at.setFromMatrixPosition(o.matrixWorld)
+    o.layers.mask = this.inView(at.x, at.y, at.z, (ball ? ball.radius : 1) * scale) ? 1 : 0
+  }
+}

@@ -67,3 +67,11 @@ export function regionIsFar(x: number, z: number, x0: number, z0: number, x1: nu
   const dz = Math.max(0, z0 - z, z - z1)
   return Math.hypot(dx, dz) > distance + (wasFar ? -slack : slack)
 }
+
+/** Are these models all light (under `most` triangles each)? Such plants are drawn by larger regions. */
+export function isLight(
+  models: ReadonlyArray<{ geo: { index: { count: number } | null; attributes: { position?: { count: number } } } }>,
+  most: number,
+): boolean {
+  return models.every(({ geo }) => (geo.index ? geo.index.count : (geo.attributes.position?.count ?? 0)) / 3 < most)
+}
