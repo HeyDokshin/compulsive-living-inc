@@ -100,11 +100,11 @@ export const Config = z.object({
           'meadow:sagebrush',
           'meadow:bromeliad',
         ]),
-      /** Snow comes off a bush someone walks through: one within `reach` blocks of them, where snow lies at least `deep` (blocks); it is bare `radius` blocks around, and the puff rises from `height` up it. Looked for every `every` seconds. */
+      /** Snow comes off a bush someone walks through: one within `reach` blocks of them, where snow lies at least `deep` (blocks); the bush is found `radius` blocks around where it stands, and the puff rises from `height` up it. Looked for every `every` seconds. */
       snow: z
         .object({
           reach: z.number().min(0.1).max(2).default(0.6).meta({ step: 0.05 }),
-          radius: z.number().min(0.2).max(3).default(0.8).meta({ step: 0.05 }),
+          radius: z.number().min(0.05).max(1).default(0.25).meta({ step: 0.05 }),
           deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
           height: z.number().min(0).max(2).default(0.5).meta({ step: 0.05 }),
           every: z.number().min(0).max(1).default(0.1).meta({ step: 0.01 }),

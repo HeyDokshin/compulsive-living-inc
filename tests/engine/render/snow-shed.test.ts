@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSnowShed, shedSnow, SNOW_SHED_SPOTS } from '../../../src/engine/render/snowShed'
+import { bareSpots, createSnowShed, shedSnow, SNOW_SHED_SPOTS } from '../../../src/engine/render/snowShed'
 
 describe('shedSnow', () => {
   it('bares a place once: a second shake brings nothing down until the snow gathers again', () => {
@@ -28,5 +28,24 @@ describe('shedSnow', () => {
     shedSnow(spots, 500, 0, 1, 200, 1000)
     expect(spots[0]).toBe(500)
     expect(spots[4]).toBe(10)
+  })
+})
+
+describe('bareSpots', () => {
+  it('lists what is still bare, and comes back the same on another clock', () => {
+    const spots = createSnowShed()
+    shedSnow(spots, 50, 60, 0.3, 20, 600) // the snow lies on this one again by the time of the save
+    shedSnow(spots, 10.123, 20, 0.8, 100, 600)
+    shedSnow(spots, 30, 40, 0.3, 130, 600)
+    const saved = bareSpots(spots, 140, 60)
+    expect(saved).toEqual([
+      [10.12, 20, 0.8, 40],
+      [30, 40, 0.3, 10],
+    ])
+    // a new session: the clock starts from nothing
+    const again = createSnowShed()
+    for (const [x, z, r, ago] of saved) shedSnow(again, x, z, r, 5, 60, ago)
+    expect(bareSpots(again, 5, 60)).toEqual(saved)
+    expect(bareSpots(again, 30, 60)).toEqual([[30, 40, 0.3, 35]])
   })
 })

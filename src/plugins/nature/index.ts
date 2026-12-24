@@ -131,13 +131,13 @@ const Config = z.object({
       roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
     })
     .prefault({}),
-  /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up, and the crown is bare `crown` blocks around the trunk till it gathers again. */
+  /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up; the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
   snow: z
     .object({
       reach: z.number().min(0.5).max(6).default(2.6).meta({ step: 0.1 }),
       deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
       height: z.number().min(0.5).max(5).default(2.2).meta({ step: 0.1 }),
-      crown: z.number().min(0.5).max(6).default(1.9).meta({ step: 0.1 }),
+      crown: z.number().min(0.1).max(2).default(0.6).meta({ step: 0.1 }),
     })
     .prefault({}),
   treeScale: z
