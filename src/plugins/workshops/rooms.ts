@@ -1,9 +1,9 @@
 import { t, locale, type Finish, type PluginApi, type Services, type Signal } from '@sdk'
+import { wallColumn } from '@shared/roomWalls'
 import type { Album, Trade } from './progress'
 import { CRAFTS, LOOM, POT, WITHY, craftPose, freshCraft, freshPose, headTurn, stepCraft } from './craft'
 export const hall = 'workshops:hall'
-const floor = 8,
-  height = 4
+const floor = 8
 const door = 8
 // Leave clearance for the tail and ears while turning at the counter.
 export const aisleOffset = 0.38
@@ -72,7 +72,7 @@ export interface CraftPace {
   /** How fast the paws go to the tool and back to the sides (1/s). */
   reach: number
 }
-export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace }) {
+export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string) => void, cfg: { craft: CraftPace; wallHeight: number }) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
   const define = () => {
@@ -181,8 +181,9 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         const edge = x === 0 || x === 15 || z === 0 || z === 15
         const stand = stands.get(cell(x, z))
         api.world.setBlock(wx, floor - 1, wz, exit ? 'museum:mat' : 'museum:parquet')
-        if (edge && !exit) for (let h = 0; h < height; h++) api.world.setBlock(wx, floor + h, wz, 'museum:wall')
-        else if (stand && !stand.mentor && !stand.tool && !stand.prop) {
+        if (edge) wallColumn(api.world, wx, wz, floor, cfg.wallHeight, exit ? null : 'museum:wall')
+        if (edge && !exit) continue
+        if (stand && !stand.mentor && !stand.tool && !stand.prop) {
           api.world.setBlock(wx, floor, wz, id === hall ? 'museum:pedestal' : 'museum:desk')
           tables.push(at(x, z))
         }
@@ -190,7 +191,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     shell = api.services.get('rooms:kit').build({
       box: { x0: ox, z0: oz, w: 16, d: 16 },
       floorY: floor,
-      height,
+      height: cfg.wallHeight,
       doors: [at(door, 15)],
       windows: [at(3, 0), at(8, 0), at(12, 0), at(0, 7), at(15, 7)],
       lamps: [at(0, 3), at(15, 11)],
@@ -201,7 +202,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         floor: { material: 'museum:parquet', color: '#dfb789' },
         door: wood,
         trim: ivory,
-        wainscot: { ...wood, height: 1.1 },
+        wainscot: { ...wood, height: 0.85 },
         curtain: rug,
         mat: rug,
       },
@@ -230,7 +231,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       v = z - oz
     return active && u >= 0 && v >= 0 && u < 16 && v < 16 ? stands.get(cell(u, v)) : undefined
   }
-  api.hooks.tap('movement:blocked', (prev, { x, y, z }) => prev || (y >= floor && y < floor + height && !!stand(x, z)))
+  api.hooks.tap('movement:blocked', (prev, { x, y, z }) => prev || (y >= floor && y < floor + cfg.wallHeight && !!stand(x, z)))
   api.registry('interactions').register({
     id: 'workshops:inspect',
     priority: 72,

@@ -6,6 +6,7 @@
  * sleep and the door stays shut. Their furniture is theirs: it can't be taken.
  */
 import { hash01, t, z, type Entity, type PluginApi, type RegistryEntry, type Services } from '@sdk'
+import { wallColumn } from '@shared/roomWalls'
 
 type Shell = ReturnType<Services['rooms:kit']['build']>
 
@@ -34,7 +35,6 @@ declare module '@sdk' {
 /** The room of a neighbour's home: cells across, walls included, its floor level and wall height. */
 export const ROOM = 8
 const FLOOR = 8
-const WALLS = 4
 
 /** The building a neighbour lives in: their own (`building` in their card) or one of `houses`, the same one for them every time. */
 export const houseOf = (houses: readonly string[], villagerId: string, own?: string): string =>
@@ -60,6 +60,8 @@ export function setupHomes(
     sendBack(villagerId: string): void
     furnished(villagerId: string): boolean
     setFurnished(villagerId: string): void
+    /** How high the rooms' walls are (blocks). */
+    walls: number
   },
 ): Homes {
   const looks = api.createRegistry<HomeLook>('villagers:homes', HomeLookSchema)
@@ -108,8 +110,8 @@ export function setupHomes(
         const door = x === p.door.x && z === p.door.z
         const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + ROOM - 1 || z === p.z0 + ROOM - 1)
         w.setBlock(x, FLOOR, z, 'villagers:floor')
-        // (islands saved before this had a wall there too: cleared)
-        if (ring || door) for (let y = FLOOR + 1; y <= FLOOR + WALLS; y++) w.setBlock(x, y, z, door ? 'air' : 'villagers:wall')
+        // (a rebuild in the same world leaves nothing of the old walls or doorway)
+        if (ring || door) wallColumn(w, x, z, FLOOR + 1, opts.walls, door ? null : 'villagers:wall')
       }
     shell?.dispose()
     shell = null
@@ -118,7 +120,7 @@ export function setupHomes(
       shell = kit.build({
         box: { x0: p.x0, z0: p.z0, w: ROOM, d: ROOM },
         floorY: FLOOR + 1,
-        height: WALLS,
+        height: opts.walls,
         doors: [p.door],
         windows: p.windows,
         look: { wall: look.wall, wainscot: look.wainscot ?? null, floor: look.floor, trim: look.trim, door: look.door, curtain: look.curtain, mat: look.mat },

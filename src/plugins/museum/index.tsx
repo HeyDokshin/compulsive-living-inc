@@ -106,6 +106,8 @@ const Config = z.object({
   depth: z.number().int().min(1).max(12).default(5).meta({ step: 1 }),
   /** Free walkable rows kept in front of the door. */
   frontRows: z.number().int().min(1).max(6).default(2).meta({ label: 'front rows', step: 1 }),
+  /** Keep this far from other big buildings (cells): it never stands before the shop's door. */
+  clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
   /** Chance that an identified fossil is one the museum doesn't have yet. */
   newFossilChance: z.number().min(0).max(1).default(0.7).meta({ label: 'new fossil chance', step: 0.05 }),
   /** Item that is identified into a fossil species. */
@@ -375,7 +377,7 @@ export default definePlugin({
     api.findRegistry('minimap:marks')?.register({ id: 'museum:building', color: '#6f8fc0', icon: '🏛️', label: tr('Музей'), order: 13, of: 'museum' })
     const place = () => {
       // on the ground level only: buildings never go on raised land
-      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground }
+      const spec = { w: cfg.width, d: cfg.depth, front: cfg.frontRows, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.clearance }
       const plot = api.placement.find({ x: api.world.sizeX / 2 - cfg.width / 2, z: api.world.sizeZ / 2 - cfg.depth / 2 }, spec)
       if (!plot) {
         api.log.warn('no flat plot for the museum on this island')

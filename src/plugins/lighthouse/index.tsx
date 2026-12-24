@@ -11,6 +11,7 @@
  * generated island (places.ts) and kept with it. Nothing waits for a date or a lucky roll: quests
  * count what the player does, finds stay until found, and a skipped scene loses nothing.
  */
+import { lighthouseSite, Site } from './site'
 import { definePlugin, islandMap, jitter, PLACE_KINDS, PlaceFinder, signal, t, z, type Entity, type PluginApi, type Signal } from '@sdk'
 import { Atlas } from './atlas'
 import {
@@ -58,8 +59,8 @@ const Config = z.object({
   startDelay: z.number().min(0).max(120).default(6).meta({ label: 'start after (s)', step: 1 }),
   /** …and this long after somebody's scene (a lesson, an arrival): time to look around on one's own. */
   startAfterScene: z.number().min(0).max(600).default(60).meta({ label: 'start after a scene (s)', step: 5 }),
-  /** Blocks from the lighthouse's middle that count as having come to it. */
-  near: z.number().min(1).max(10).default(3.6).meta({ step: 0.1 }),
+  /** Blocks from the lighthouse's walls that count as having come to it. */
+  near: z.number().min(0.5).max(10).default(2.1).meta({ step: 0.1 }),
   /** Finds keep at least this far apart (and from the lighthouse and the island's middle), blocks. */
   spacing: z.number().min(3).max(40).default(11).meta({ step: 1 }),
   /** Radius of the hint circle on the map, blocks. */
@@ -71,8 +72,9 @@ const Config = z.object({
   beamSpeed: z.number().min(0).max(4).default(0.6).meta({ label: 'beam speed', step: 0.05 }),
   beamLength: z.number().min(4).max(60).default(22).meta({ label: 'beam length', step: 1 }),
   beamOpacity: z.number().min(0).max(1).default(0.22).meta({ label: 'beam opacity', step: 0.01 }),
-  /** Height of the lamp above the lighthouse's foot (blocks). */
-  lampHeight: z.number().min(1).max(12).default(6.1).meta({ step: 0.05 }),
+  /** Height of the lamp above the lighthouse's foot (blocks): the lamp room of the restored tower (8.7 high). */
+  lampHeight: z.number().min(1).max(12).default(7.3).meta({ step: 0.05 }),
+  site: Site,
   /** Seconds between sparkles over a find near the player. */
   sparkle: z.number().min(0.2).max(10).default(2.2).meta({ step: 0.1 }),
   /** The finale: hearts from which a neighbour counts as a close friend. */
@@ -300,18 +302,12 @@ export default definePlugin({
     const placeFinder = () => (finder ??= new PlaceFinder(map(), api.world.seed | 0, 1 + api.engineConfig.placement.edge))
     api.events.on('world:generated', () => (finder = null))
 
-    const siteLighthouse = (): Cell | null => {
-      const spec = { w: 3, d: 3, front: 1, ground: ['#core:ground'] }
-      const cell = api.placement.relax<Cell>((fits) => {
-        for (const p of placeFinder().rank('cape')) {
-          const y = fits(p.x - 1, p.z - 1, spec)
-          if (y !== null) return { x: p.x, y, z: p.z }
-        }
-        return null
-      })
-      if (cell) api.placement.clear({ x: cell.x - 1, z: cell.z - 1 }, spec)
-      return cell
-    }
+    const towerQuery = api.entities.query('lighthouse', 'transform')
+    const { siteLighthouse, plotOf, fromWalls } = lighthouseSite(api, cfg.site.plots, {
+      capes: () => placeFinder().rank('cape'),
+      restored: () => opened('tower'),
+      towers: towerQuery,
+    })
     const siteFinds = (): Record<string, Cell> => {
       const s = state.value.sites
       const wishes = finds.all().filter((f) => !s.finds[f.id])
@@ -333,18 +329,20 @@ export default definePlugin({
     }
 
     // --- entities ----------------------------------------------------------------------------------------
-    const towers = () => [...api.entities.query('lighthouse', 'transform')]
+    const towers = () => [...towerQuery]
     const markers = () => [...api.entities.query('storyFind', 'transform')]
     const towerModel = () => (opened('tower') ? 'lighthouse:tower' : 'lighthouse:ruin')
     const spawnTower = () => {
       const c = state.value.sites.lighthouse
       if (!c) return
+      const plot = plotOf(c)
+      api.placement.clear(plot, plot)
       api.entities.spawn({
         name: t('lh.name'),
-        transform: { x: c.x + 0.5, y: c.y, z: c.z + 0.5, rotY: 0 },
-        model: { shape: 'voxel', ref: towerModel(), size: [3, opened('tower') ? 8 : 5, 3], color: '#e4ddd0', anchor: 'bottom' },
-        blocker: { w: 3, d: 3, h: 6 },
-        blobShadow: { radius: 1.8, opacity: 0.25 },
+        transform: { x: plot.x + plot.w / 2, y: c.y, z: plot.z + plot.d / 2, rotY: 0 },
+        model: { shape: 'voxel', ref: towerModel(), size: [plot.w, cfg.site.height, plot.d], color: '#e4ddd0', anchor: 'bottom' },
+        blocker: { w: plot.w, d: plot.d, h: cfg.site.height },
+        blobShadow: { radius: plot.w * cfg.site.shade, opacity: 0.25 },
         lighthouse: {},
       })
     }
@@ -500,8 +498,7 @@ export default definePlugin({
         if ((look -= dt) > 0 || !outdoors()) return
         look = 0.5
         const p = player()
-        const c = state.value.sites.lighthouse
-        if (p?.transform && c && Math.hypot(p.transform.x - c.x - 0.5, p.transform.z - c.z - 0.5) <= cfg.near) {
+        if (p?.transform && fromWalls(p.transform.x, p.transform.z) <= cfg.near) {
           const q = activeQuest(order, story())
           if (q?.track === 'visit') track('visit', 1, (pp) => !pp.evening || evening())
         }
@@ -610,9 +607,12 @@ export default definePlugin({
           const c = state.value.sites.lighthouse
           const p = player()
           if (!c || !p?.transform) throw new Error('no lighthouse')
+          // before its door: a cell out from the front of its plot
+          const tower = towers()[0]
+          const front = Math.floor(tower ? tower.transform.z + (tower.blocker?.d ?? 1) / 2 : c.z + 1)
           p.transform.x = c.x + 0.5
-          p.transform.z = c.z + 2.5
-          p.transform.y = api.world.surfaceY(c.x, c.z + 2)
+          p.transform.z = front + 1.5
+          p.transform.y = api.world.surfaceY(c.x, front + 1)
         }
         if (what === 'reset') {
           state.value = { story: loadStory(null), sites: state.value.sites, finale: [] }

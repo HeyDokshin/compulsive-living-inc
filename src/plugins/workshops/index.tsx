@@ -35,6 +35,8 @@ export const config = z.object({
   orderReward: money.default(120),
   showReward: money.default(240),
   projectReward: money.default(360),
+  /** Walls of a workshop and of the exhibition hall (blocks): about two player heights. */
+  wallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'wall height', step: 1 }),
   /** The mentors' work at their tools. */
   craft: z
     .object({

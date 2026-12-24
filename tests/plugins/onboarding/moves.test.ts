@@ -1,7 +1,8 @@
 /** The pure moves of the introduction: turning the view by quarters, the arrow at the edge of the screen. */
 import { describe, expect, it } from 'vitest'
 import { quarterTurn } from '../../../src/plugins/onboarding/arrival'
-import { edgeArrow, onScreen } from '../../../src/plugins/onboarding/edge'
+import { Config } from '../../../src/plugins/onboarding/config'
+import { edgeArrow, onScreen, overDoor } from '../../../src/plugins/onboarding/edge'
 
 describe('turning the view by quarters', () => {
   it('goes the short way round', () => {
@@ -43,5 +44,19 @@ describe('the arrow at the edge of the screen', () => {
     expect(a.left).toBeCloseTo(8)
     expect(a.top).toBeCloseTo(92)
     expect(a.angle).toBeCloseTo((Math.PI * 3) / 4)
+  })
+})
+
+describe('the marker at the shop', () => {
+  const shop = { transform: { x: 55.5, y: 8, z: 64.5 }, blocker: { w: 7, d: 5, h: 7 } }
+  const { markerDoor, markerBob } = Config.parse({})
+
+  it('hangs before the front wall, over the door and under the eaves: a marker over the roof is never in the picture', () => {
+    const p = overDoor(shop, markerDoor, { x: 0, y: 0, z: 0 })
+    expect(p.z).toBeGreaterThan(shop.transform.z + shop.blocker.d / 2)
+    expect(Math.abs(p.x - shop.transform.x)).toBeLessThan(shop.blocker.w / 2)
+    // its tip (0.3 under its middle) clears the 1.68 door opening at the lowest of its bobbing
+    expect(p.y - shop.transform.y - markerBob - 0.3).toBeGreaterThan(1.68)
+    expect(p.y - shop.transform.y).toBeLessThan(shop.blocker.h / 2)
   })
 })

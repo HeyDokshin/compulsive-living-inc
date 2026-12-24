@@ -36,6 +36,17 @@ describe('placement rules', () => {
     expect(faultAt(draw('T.....', '......', '......', '......', '......', '.....T'), 2, 2, b, rules)).toBeNull()
   })
 
+  it('keeps houses two cells from other buildings, whatever else is let go', () => {
+    const gap: SiteRules = { ...rules, gap: 2 }
+    const house = { w: 2, d: 2 }
+    // one free cell between them, then two: only the second is far enough
+    expect(faultAt(draw('B.....', '......', '......', '......', '......', '......'), 2, 2, house, gap, ['edge', 'clearance'])).toBe('crowded')
+    expect(faultAt(draw('B......', '.......', '.......', '.......', '.......', '.......', '.......'), 3, 3, house, gap, ['edge', 'clearance'])).toBeNull()
+    // a thing that is no building may stand nearer once the ring is let go, and a one-cell thing by a house's wall (its mailbox) too
+    expect(faultAt(draw('T.....', '......', '......', '......', '......', '......'), 2, 2, house, gap, ['edge', 'clearance'])).toBeNull()
+    expect(faultAt(draw('......', '..B...', '......', '......'), 3, 1, { building: true }, gap, ['edge', 'clearance'])).toBeNull()
+  })
+
   it('keeps everything out of a building’s ring, but not trees out of each other’s', () => {
     const m = draw('.......', '.......', '..B.T..', '.......', '.......')
     expect(faultAt(m, 3, 3, {}, rules)).toBe('crowded')

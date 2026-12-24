@@ -2,7 +2,7 @@ import type { InteractionContext, InteractionDef } from '../../interact/Interact
 import { cellContext } from '../../interact/cellContext'
 import type { Components, Entity } from '../../types'
 import { AIR } from '../../world/BlockPalette'
-import type { Fits, Site, SiteMark, SiteSpec } from '../../world/Placement'
+import type { Fits, Grown, Site, SiteMark, SiteSpec } from '../../world/Placement'
 import type { PathSpec } from '../../world/WalkService'
 import type { WorldGenContext } from '../../world/WorldGen'
 import type { WalkRules, Walking } from '../../world/land/walk'
@@ -98,6 +98,11 @@ export interface WorldApi {
     relax<T>(attempt: (fits: Fits) => T | null): T | null
     /** Take the wild things (weeds…) off a plot about to be built on. */
     clear(site: { x: number; z: number }, spec: SiteSpec): void
+    /**
+     * A building from a save made when its plot was smaller: as big as `now`, its front where it was if the ground
+     * there is free, else at the nearest free place (`spec`, as for `find`). Nothing of the player's is touched.
+     */
+    grow(building: Entity, now: { w: number; d: number; h: number }, spec?: SiteSpec): Grown
     /** What entities with this component are: one-cell buildings, wild things, walking bodies. */
     mark(component: keyof Components & string, as: SiteMark): void
   }
@@ -205,6 +210,7 @@ export function createWorldApi(ctx: ApiContext): WorldApi {
       find: (near, spec, from, to) => game.placement.find(near, spec, from, to),
       relax: (attempt) => game.placement.relax(attempt),
       clear: (site, spec) => game.placement.clear(site, spec),
+      grow: (e, now, spec) => game.placement.grow(e, now, spec),
       mark: (component, as) => void track(game.placement.mark(component, as)),
     },
     interactions: {

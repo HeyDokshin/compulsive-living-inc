@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MeshBuilder } from '../../../src/plugins/rooms/geometry'
 import { buildCutFlight, buildFlight, buildWell } from '../../../src/plugins/rooms/stairs'
-import { cutAway, dayBlend, facesCamera, floorShade, planWalls, sideOf, wallPieces } from '../../../src/plugins/rooms/shell'
+import { Config } from '../../../src/plugins/rooms/config'
+import { cutAway, dayBlend, facesCamera, floorShade, openingTop, planWalls, sideOf, wainscotTop, wallPieces } from '../../../src/plugins/rooms/shell'
 
 const box = { x0: 10, z0: 20, w: 8, d: 6 }
 
@@ -58,6 +59,29 @@ describe('room shell', () => {
     expect(wallPieces(south, 4, { top: 2.3 }, { sill: 1, top: 2.6 })).toContainEqual({ a: 13, b: 14, y0: 2.3, y1: 4 })
     // a low wall: nothing above the door
     expect(wallPieces(south, 0.5, { top: 0.5 }, { sill: 0.5, top: 0.5 }).filter((p) => p.a === 13)).toEqual([])
+  })
+
+  it('cuts a door at 120 % of the player and windows between table and door top', () => {
+    const cfg = Config.parse({})
+    expect(cfg.doorTop).toBe(1.68)
+    expect([cfg.sill, cfg.windowTop, cfg.lampHeight, cfg.knobHeight]).toEqual([0.85, 1.95, 2, 0.45])
+    const south = planWalls(box, [{ x: 13, z: 25 }], [{ x: 12, z: 20 }], 0.3).find((r) => r.side === 'south')!
+    expect(wallPieces(south, 3, { top: cfg.doorTop }, { sill: cfg.sill, top: cfg.windowTop })).toContainEqual({ a: 13, b: 14, y0: 1.68, y1: 3 })
+  })
+
+  it('panels a wall no higher than the window sill, nor than the wall itself', () => {
+    expect(wainscotTop(1.25, 3, 0.85)).toBe(0.85)
+    expect(wainscotTop(0.7, 3, 0.85)).toBe(0.7)
+    expect(wainscotTop(1.25, 0.55, 0.85)).toBe(0.55)
+  })
+
+  it('never cuts a door above its wall', () => {
+    const cfg = Config.parse({})
+    const south = planWalls(box, [{ x: 13, z: 25 }], [{ x: 12, z: 20 }], 0.3).find((r) => r.side === 'south')!
+    const low = cfg.lowHeight
+    expect(openingTop(low, cfg.doorTop)).toBe(low)
+    expect(openingTop(3, cfg.doorTop)).toBe(cfg.doorTop)
+    expect(wallPieces(south, low, { top: openingTop(low, cfg.doorTop) }, { sill: low, top: low }).filter((p) => p.a === 13)).toEqual([])
   })
 
   it('knows which walls stand between the room and the camera', () => {

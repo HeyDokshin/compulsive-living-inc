@@ -17,6 +17,7 @@ import {
   windowsOf,
   type Steps,
 } from '../../../src/plugins/house/room'
+import { Config } from '../../../src/plugins/house/config'
 
 describe('house room', () => {
   it('centers the room and puts the door in the front wall', () => {
@@ -137,6 +138,20 @@ describe('stairs between the floors', () => {
     const down = basementWell(levels[0]!.room, 0.75, 4)
     onSteps(down, wayLength(down), at)
     expect(at.y).toBeLessThan(-2)
+  })
+
+  it('rise the three blocks of the hall in equal steps, as the house is built', () => {
+    const cfg = Config.parse({})
+    expect([cfg.wallHeight, cfg.atticWallHeight, cfg.basementWallHeight]).toEqual([3, 3, 3])
+    const up = stairsUp(levels[1]!.room, cfg.wallHeight, cfg.stairCells)
+    expect(up.rise * up.cells.length).toBeCloseTo(3)
+    // every cell of the flight is a whole block higher or the same: nobody steps up more than a block
+    const blocks = up.cells.map((_c, i) => Math.max(1, Math.round((i + 1) * up.rise)))
+    expect(blocks.at(-1)).toBe(3)
+    expect(Math.max(...blocks.map((b, i) => b - (blocks[i - 1] ?? 0)))).toBe(1)
+    const at = { x: 0, y: 0, z: 0 }
+    onSteps(up, wayLength(up), at)
+    expect(at.y).toBe(3)
   })
 
   it('find things in their way the nearest free place', () => {

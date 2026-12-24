@@ -2,11 +2,27 @@ import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { repoPath, repoText } from '../../helpers/content'
+import { Config } from '../../../src/plugins/shop'
 import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../../../src/plugins/shop/dressing'
-import { goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
+import { COUNTER_TOP, goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount, shelfPool } from '../../../src/plugins/shop/levels'
 import { eveningAt, layPools } from '../../../src/plugins/shop/pools'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
+
+describe('the shop room', () => {
+  // its beams, cabinets and shelves are drawn for this height (content/shop/shop.dressing.json5, tools/models/market.py)
+  it('is a hall four blocks high, as its dressing is drawn', () => {
+    expect(Config.parse({}).wallHeight).toBe(4)
+  })
+
+  it('has its window sills level with the counters that stand before them, and the pots on them', () => {
+    const { sill } = Config.parse({})
+    expect(sill).toBeGreaterThanOrEqual(COUNTER_TOP)
+    const dressing = JSON5.parse(readFileSync(repoPath('content/shop/shop.dressing.json5'), 'utf8')) as { entries: Array<{ id: string; at: number[][] }> }
+    const pots = dressing.entries.find((e) => e.id === 'shop:west_sill')!
+    expect(pots.at.map((at) => at[1])).toEqual(pots.at.map(() => sill))
+  })
+})
 
 describe('shop levels', () => {
   it('a shelf leaves out what is held back for now', () => {
@@ -178,7 +194,8 @@ describe('the dressing of the room', () => {
     const wrong: string[] = []
     for (const { t, box } of boxes) {
       const at = `${t.id} ${box.map((v) => v.toFixed(2)).join()}`
-      if (box[0] < 0.97 || box[1] > SHOP_W - 0.97 || box[4] < 0.97 || box[5] > SHOP_D - 0.97 || box[3] > 4.01) wrong.push(`out: ${at}`)
+      if (box[0] < 0.97 || box[1] > SHOP_W - 0.97 || box[4] < 0.97 || box[5] > SHOP_D - 0.97 || box[3] > Config.parse({}).wallHeight + 0.01)
+        wrong.push(`out: ${at}`)
       if (t.flat) continue
       for (let x = 1; x < SHOP_W - 1; x++)
         for (let z = 1; z < SHOP_D - 1; z++)

@@ -87,6 +87,10 @@ const PACKS: Record<string, Limit> = {
   'house/mossroof': BUILDING,
   'villagers/wharfside': BUILDING,
   'villagers/timber_haven': BUILDING,
+  'administration/hall': BUILDING,
+  'lighthouse/beacon': BUILDING,
+  'lighthouse/ruin': BUILDING,
+  'shop/shopfront': BUILDING,
   // clips only
   'player/walks': { triangles: 0, picture: 0, memory: 0 },
 }

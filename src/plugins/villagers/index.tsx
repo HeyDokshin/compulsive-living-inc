@@ -153,6 +153,7 @@ export default definePlugin({
     // their homes inside: a visit while they are in
     const visits = setupHomes(api, {
       defs,
+      walls: cfg.homeWalls,
       body: npcOf,
       sendBack: (id) => {
         const npc = npcOf(id)
@@ -256,6 +257,14 @@ export default definePlugin({
         Object.assign(home.transform, regrow(home.transform, was, cfg.homeSize))
         api.entities.set(home, 'blocker', { w: cfg.homeSize, d: cfg.homeSize, h: 4 })
         api.render.views.setModel(home, { ...home.model!, size: [cfg.homeSize, 3, cfg.homeSize] })
+      }
+      // a house built when another building was among the houses: the one its neighbour gets now
+      for (const home of homes) {
+        const id = home.villagerHome.id
+        const ref = houseOf(cfg.houses, id, defs.get(id)?.building)
+        if (!home.model || !state.value.residents[id] || state.value.residents[id].tent || home.model.ref === ref) continue
+        home.model.ref = ref
+        api.render.views.refresh(home)
       }
       // bodies or homes lost (content changed): put them back
       for (const id of Object.keys(state.value.residents)) {

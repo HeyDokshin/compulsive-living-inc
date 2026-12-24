@@ -16,10 +16,12 @@ import {
   registerStrings,
   t as tr,
 } from '@sdk'
+import { Config } from './config'
 import { fallPose, type FallPose } from './fall'
-import { DEFAULT_RULES, chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
+import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
 import english from './nature.en.json'
+import { treeSize } from './size'
 
 // English under the Russian text: trees, saplings and what lies on the ground
 registerStrings('en', english)
@@ -97,86 +99,6 @@ const SEASON_CANOPY: Record<Season, Record<string, string>> = {
   winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '1' },
 }
 
-const Config = z.object({
-  trees: z.number().int().min(0).max(300).default(48).meta({ step: 1 }),
-  /** Share of wild trees (no fruit); the rest are mostly the island's native fruit. */
-  oakShare: z.number().min(0).max(1).default(0.45).meta({ label: 'wild share', step: 0.05 }),
-  /** Of the fruit trees, how many bear a non-native fruit. */
-  foreignShare: z.number().min(0).max(1).default(0.1).meta({ label: 'foreign fruit share', step: 0.05 }),
-  /** How thick a trunk and a rock are to one walking past (blocks from the middle). */
-  girth: z
-    .object({
-      trunk: z.number().min(0.05).max(0.49).default(0.26).meta({ step: 0.01 }),
-      rock: z.number().min(0.05).max(0.49).default(0.42).meta({ step: 0.01 }),
-    })
-    .prefault({}),
-  rocks: z.number().int().min(0).max(40).default(6).meta({ step: 1 }),
-  /** Size of grown trees: world units per voxel of the tree rig (1/12 = character scale). */
-  /** A shaken tree's crown: how long it sways (s), how fast (rad/s) and how far it leans (rad). */
-  wobble: z
-    .object({
-      seconds: z.number().min(0.1).max(3).default(1.1).meta({ step: 0.05 }),
-      speed: z.number().min(1).max(80).default(26).meta({ step: 1 }),
-      lean: z.number().min(0).max(0.5).default(0.09).meta({ step: 0.005 }),
-      /** Share of the lean the other way round, so it sways, not swings on a hinge. */
-      cross: z.number().min(0).max(1).default(0.45).meta({ step: 0.05 }),
-    })
-    .default({ seconds: 1.1, speed: 26, lean: 0.09, cross: 0.45 }),
-  /** What comes down from a tree: how long it falls (s), how high it hops (share of the fall), one after another (s), how far it turns over (rad). */
-  fall: z
-    .object({
-      seconds: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
-      bounce: z.number().min(0).max(0.5).default(0.07).meta({ step: 0.01 }),
-      gap: z.number().min(0).max(1).default(0.12).meta({ step: 0.02 }),
-      roll: z.number().min(0).max(12).default(2.4).meta({ step: 0.1 }),
-    })
-    .prefault({}),
-  /** Snow on a crown comes down when the tree is shaken or chopped: it lies on one if it lies this deep (blocks) `reach` blocks from the trunk; it falls from `height` up; the tree is found `crown` blocks around its foot (less than to the next tree), and is bare till it gathers again. */
-  snow: z
-    .object({
-      reach: z.number().min(0.5).max(6).default(2.6).meta({ step: 0.1 }),
-      deep: z.number().min(0).max(0.2).default(0.01).meta({ step: 0.005 }),
-      height: z.number().min(0.5).max(5).default(2.2).meta({ step: 0.1 }),
-      crown: z.number().min(0.1).max(2).default(0.6).meta({ step: 0.1 }),
-    })
-    .prefault({}),
-  treeScale: z
-    .number()
-    .min(0.03)
-    .max(0.2)
-    .default(1 / 9)
-    .meta({ label: 'tree scale', step: 0.005 }),
-  /** Sticks lying under the trees: so many more every morning, and no more than `max` at a time (shaken down ones too). */
-  sticks: z
-    .object({
-      perDay: z.number().int().min(0).max(40).default(7).meta({ step: 1 }),
-      max: z.number().int().min(0).max(80).default(14).meta({ step: 1 }),
-      item: z.string().default('core:stick'),
-      /** What each may look like. */
-      models: z.array(z.string()).default(['core:stick', 'core:stick_branch', 'core:stick_log', 'core:stick_twig']),
-    })
-    .prefault({}),
-  digSpots: z.number().int().min(0).max(30).default(4).meta({ label: 'dig spots per day', step: 1 }),
-  rockHitsPerDay: z.number().int().min(1).max(20).default(5).meta({ label: 'rock hits per day', step: 1 }),
-  /** Chance a hit on a rock gives iron instead of stone. */
-  ironChance: z.number().min(0).max(1).default(0.2).meta({ label: 'rock iron chance', step: 0.05 }),
-  /** Chance a dig spot holds a fossil (otherwise iron). */
-  fossilChance: z.number().min(0).max(1).default(0.75).meta({ label: 'dig spot fossil chance', step: 0.05 }),
-  daysPerStage: z.number().int().min(1).max(30).default(DEFAULT_RULES.daysPerStage).meta({ label: 'days per growth stage', step: 1 }),
-  fruitDays: z.number().int().min(1).max(30).default(DEFAULT_RULES.fruitDays).meta({ label: 'days per fruit', step: 1 }),
-  /** As many fruit as a tree holds (the models have three places for them). */
-  fruitMax: z.number().int().min(0).max(3).default(DEFAULT_RULES.fruitMax).meta({ label: 'fruit per tree', step: 1 }),
-  /** Felling a tree: so many blows of an axe by someone who has eaten (`energy`), so many portions spent. */
-  fell: z
-    .object({
-      blows: z.number().int().min(1).max(20).default(3).meta({ step: 1 }),
-      cost: z.number().int().min(0).max(10).default(1).meta({ step: 1 }),
-    })
-    .prefault({}),
-  woodPerDay: z.number().int().min(1).max(20).default(DEFAULT_RULES.woodPerDay).meta({ label: 'wood per tree per day', step: 1 }),
-})
-type Config = z.infer<typeof Config>
-
 interface Planned {
   trees: Array<{ x: number; y: number; z: number; kind: string }>
   rocks: Array<{ x: number; y: number; z: number }>
@@ -191,7 +113,15 @@ export default definePlugin({
 
   setup(api) {
     const cfg = api.config.define(Config)
-    api.config.onChange(() => refreshAll())
+    // a tree's sizes at each stage of growth, worked out again only when the panel changes them
+    let grown = treeSize(cfg.treeScale, cfg.shape, 2)
+    let young = treeSize(cfg.treeScale, cfg.shape, 1)
+    const size = (stage: number) => (stage === 1 ? young : grown)
+    api.config.onChange(() => {
+      grown = treeSize(cfg.treeScale, cfg.shape, 2)
+      young = treeSize(cfg.treeScale, cfg.shape, 1)
+      refreshAll()
+    })
     const rules = (): GrowthRules => ({ daysPerStage: cfg.daysPerStage, fruitDays: cfg.fruitDays, fruitMax: cfg.fruitMax, woodPerDay: cfg.woodPerDay })
     const kinds = api.createRegistry<TreeKind>('nature:trees', TreeSchema)
     const blocks = api.registry('blocks')
@@ -227,7 +157,7 @@ export default definePlugin({
     api.hooks.tap('movement:round', (r, { x, z }) => {
       if (r) return r
       const e = api.world.blockerAt(x, z)
-      return e?.tree || e?.stump ? cfg.girth.trunk : e?.rock ? cfg.girth.rock : r
+      return e?.tree || e?.stump ? size(2).trunk : e?.rock ? cfg.girth.rock : r
     })
     const cellKey = (x: number, z: number) => `${x},${z}`
     /** On the home island (not an islet's tree). */
@@ -257,17 +187,26 @@ export default definePlugin({
               size: [1, 1, 1],
               color: '#ccc',
               anchor: 'bottom',
-              scale: cfg.treeScale * (t.stage === 1 ? 0.6 : 1),
+              scale: size(t.stage).scale,
               palette,
               // all trees in a few draw calls (a shaken one sways in its batch: api.render.views.tilt)
               instanced: true,
               parts: { fruitA: show(1), fruitB: show(2), fruitC: show(3) },
             }
+      if (t.stage > 0 && e.blobShadow) e.blobShadow.radius = size(t.stage).shade
       e.name = kind ? (t.stage < 2 ? tr('{name} (молодое)', { name: tr(kind.name) }) : tr(kind.name)) : tr('Дерево')
+      api.render.views.refresh(e)
+    }
+    /** A stump is as big as the tree was. */
+    const updateStump = (e: Entity) => {
+      if (!e.model) return
+      e.model.scale = cfg.treeScale
+      if (e.blobShadow) e.blobShadow.radius = size(2).stumpShade
       api.render.views.refresh(e)
     }
     const refreshAll = () => {
       for (const e of api.entities.query('tree')) updateTree(e)
+      for (const e of api.entities.query('stump')) updateStump(e)
     }
     api.events.on('time:season', () => {
       seasonOverride = undefined
@@ -535,6 +474,8 @@ export default definePlugin({
     let live = false
     api.events.on('session:started', () => {
       live = true
+      // trees and stumps are saved as they were drawn: an island from before trees grew takes today's size
+      refreshAll()
       if (oneKind) mixWild()
       oneKind = false
       // New island, or an older save from before this plugin existed: plant it now.
@@ -573,8 +514,8 @@ export default definePlugin({
       return [p.l, p.h].filter(Boolean) as string[]
     }
     /** Is there snow about the tree (and so on its crown)? Looked for out from under it, on four sides. */
-    const snowy = (x: number, z: number) => {
-      const r = cfg.snow.reach
+    const snowy = (e: Entity, x: number, z: number) => {
+      const r = size(e.tree?.stage ?? 2).snowReach
       const d = Math.max(
         api.render.ground.snowDepth(x + r, z),
         api.render.ground.snowDepth(x - r, z),
@@ -586,14 +527,15 @@ export default definePlugin({
     /** The snow on its crown comes down, if there is any left on it. */
     const snowOff = (e: Entity) => {
       const t = e.transform!
-      if (snowy(t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
-        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + cfg.snow.height, z: t.z })
+      if (snowy(e, t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
+        api.fx.burst('nature:snowfall', { x: t.x, y: t.y + size(e.tree?.stage ?? 2).snowHeight, z: t.z })
     }
     const leaves = (e: Entity) => {
       const t = e.transform!
+      const s = size(e.tree?.stage ?? 2)
       snowOff(e)
       const colors = canopyColors(e)
-      api.fx.burst('nature:leaves', { x: t.x, y: t.y + 1.6, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
+      api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.crown, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
     }
 
     interactions.register({
@@ -672,7 +614,7 @@ export default definePlugin({
       if (fruit) bringDown(e, fruit, n, by, 'nature:fruit_drop')
       wobble.delete(e)
       api.entities.despawn(e)
-      api.entities.spawn('nature:stump', { transform: t })
+      updateStump(api.entities.spawn('nature:stump', { transform: t }))
     }
     interactions.register({
       id: 'nature:dig_stump',

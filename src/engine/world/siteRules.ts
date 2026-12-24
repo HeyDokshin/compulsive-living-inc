@@ -48,6 +48,8 @@ export interface SiteRules {
   edge: number
   /** How high a step one walks up or down (blocks). */
   step: number
+  /** Free cells between a house (a plot of more than one cell) and any other building; never let go. */
+  gap?: number
 }
 
 export interface SiteShape {
@@ -114,7 +116,8 @@ export function faultAt(
     }
   const clear = !shape.anywhere && !relaxed.includes('clearance') ? rules.clearance : 0
   const edge = !shape.anywhere && !relaxed.includes('edge') ? rules.edge : 0
-  const apart = Math.max(clear, shape.apart ?? 0)
+  const big = (shape.w ?? 1) * (shape.d ?? 1) > 1
+  const apart = Math.max(clear, shape.apart ?? 0, big && !shape.anywhere ? (rules.gap ?? 0) : 0)
   const r = Math.max(apart, edge)
   for (let z = z0 - r; z < z0 + d + r; z++)
     for (let x = x0 - r; x < x0 + w + r; x++) {

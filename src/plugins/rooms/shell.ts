@@ -141,6 +141,15 @@ export function wallPieces(run: WallRun, height: number, door: { top: number }, 
   return out
 }
 
+/** The top of a door's opening: as high as doors are, but never above its wall (the low wall towards the camera). */
+export const openingTop = (wall: number, top: number): number => Math.min(wall, top)
+
+/** A wall lamp's brass plate, from the lamp's height: this far below it and above it. */
+export const SCONCE = { below: 0.12, above: 0.08 } as const
+
+/** How high a wall is panelled: as asked, but no higher than the window sill (the panelling ends under the windows) nor than the wall. */
+export const wainscotTop = (asked: number, wall: number, sill: number): number => Math.min(asked, wall, sill)
+
 /** Does a wall face the camera (it would hide the room)? Yaw in degrees, as the iso camera has it. */
 export function facesCamera(run: WallRun, yawDeg: number): boolean {
   const y = (yawDeg * Math.PI) / 180

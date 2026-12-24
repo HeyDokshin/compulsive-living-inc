@@ -6,6 +6,7 @@
       model: { shape: 'rig', ref: 'nature:tree' },
       tree: { kind: 'nature:oak', stage: 2, fruit: 0, fruitDay: 0, growDay: 0, wood: 0, woodDay: 0 },
       blocker: {},
+      // (grown and young trees: the radius goes with the tree's size, nature `shape.shade`)
       blobShadow: { radius: 0.85, opacity: 0.28 },
   } },
   // dug up with a shovel

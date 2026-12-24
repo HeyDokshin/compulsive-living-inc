@@ -1,4 +1,5 @@
-// The island office: the timber house with shutters of its own colour (the mesh is the neighbours': content/villagers/models).
+// The island office: a hall of its own (models/hall.glb, made by tools/models/house_glb.mjs). Its longest side
+// (the height) is 67.2 voxels at 1/8: 8.4 blocks, so its door opening is 1.68 — 120 % of the player.
 [
-  { id: 'administration:office', scale: 0.125, palette: { a: 'own', b: 'own', c: '#3f6f5a' }, mesh: { file: 'villagers:timber_haven', node: 'house', lod: 'house_lod', size: 32.0, paint: { pattern: 'a', glow: 'b', light: 0.6 } }, lights: [{ at: [19.2, 8.0, 28.7], color: '#ffb469', intensity: 1.3, reach: 4 }] },
+  { id: 'administration:office', scale: 0.125, mesh: { file: 'administration:hall', node: 'house', lod: 'house_lod', size: 67.2 }, lights: [{ at: [26.8, 10.0, 46.0], color: '#ffb469', intensity: 1.3, reach: 5 }] },
 ]

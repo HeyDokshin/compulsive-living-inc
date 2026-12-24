@@ -39,6 +39,7 @@ export function island(over: Record<string, unknown> = {}) {
     save: { ...save, register: (s: Saver) => void (savers[loading] = s) },
     interiors: { current: null, roomAt: () => null, define: () => {} },
     placement: {
+      grow: () => 'same',
       find: (near: { x: number; z: number }) => ({ x: Math.floor(near.x), z: Math.floor(near.z), y: STAND }),
       fits: () => STAND,
       clear: () => {},

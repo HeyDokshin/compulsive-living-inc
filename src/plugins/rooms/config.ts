@@ -1,0 +1,98 @@
+/** The rooms kit's settings (the F2 panel shows them). */
+import { z } from '@sdk'
+
+const Hex = z.string()
+const Key = z.object({ h: z.number().min(0).max(24), color: Hex, light: z.number().min(0).max(2) })
+export const Config = z.object({
+  /** Wall slab thickness, door and window heights, trims (blocks). A door opening is 120 % of the player's height
+   * (docs/20-visual-rules.md, «Масштаб»; tested in tests/architecture/proportions.test.ts). */
+  thick: z.number().min(0.1).max(0.9).default(0.32).meta({ step: 0.01 }),
+  lowHeight: z.number().min(0.1).max(2).default(0.55).meta({ label: 'cutaway wall height', step: 0.05 }),
+  doorTop: z.number().min(1.5).max(3.5).default(1.68).meta({ label: 'door top', step: 0.05 }),
+  sill: z.number().min(0.3).max(2).default(0.85).meta({ step: 0.05 }),
+  windowTop: z.number().min(1.5).max(3.8).default(1.95).meta({ label: 'window top', step: 0.05 }),
+  /** Wall lamps hang this high (above what hangs on the wall beside a window: pictures end at 1.85); the door's knob sits at this share of the door's height. */
+  lampHeight: z.number().min(0.5).max(3.5).default(2).meta({ label: 'wall lamp height', step: 0.05 }),
+  knobHeight: z.number().min(0.2).max(0.8).default(0.45).meta({ label: 'door knob (share of door)', step: 0.01 }),
+  baseboard: z.number().min(0).max(0.5).default(0.17).meta({ step: 0.01 }),
+  cornice: z.number().min(0).max(0.5).default(0.14).meta({ step: 0.01 }),
+  trimDepth: z.number().min(0.01).max(0.2).default(0.05).meta({ label: 'trim depth', step: 0.005 }),
+  frame: z.number().min(0.02).max(0.3).default(0.1).meta({ step: 0.01 }),
+  /** Stairs: steps per block, their thickness and overhang, the handrail and its posts, the board along the side. */
+  stairs: z
+    .object({
+      steps: z.number().int().min(2).max(6).default(3).meta({ step: 1 }),
+      tread: z.number().min(0.02).max(0.2).default(0.07).meta({ step: 0.01 }),
+      nosing: z.number().min(0).max(0.1).default(0.03).meta({ step: 0.005 }),
+      rail: z.number().min(0.3).max(1.5).default(0.8).meta({ step: 0.05 }),
+      post: z.number().min(0.04).max(0.2).default(0.1).meta({ step: 0.01 }),
+      stringer: z.number().min(0.05).max(0.6).default(0.28).meta({ step: 0.01 }),
+    })
+    .prefault({}),
+  /** An opening in the floor: how deep one sees into it, and how dark it is down there (1 = not). */
+  wellDepth: z.number().min(0.5).max(4).default(2.2).meta({ label: 'well depth', step: 0.1 }),
+  wellDark: z.number().min(0).max(1).default(0.12).meta({ label: 'well dark', step: 0.01 }),
+  /** Below the ground: the colors of the light and how strong it is. */
+  under: z
+    .object({
+      sky: Hex.default('#fff0dc').meta({ color: true }),
+      ground: Hex.default('#a8988a').meta({ color: true }),
+      ambient: z.number().min(0).max(3).default(1.25).meta({ step: 0.05 }),
+      sun: z.number().min(0).max(1).default(0.15).meta({ step: 0.01 }),
+    })
+    .prefault({}),
+  /** Material repeats per block on walls, and on floors. */
+  tiles: z.number().min(0.1).max(4).default(0.5).meta({ step: 0.05 }),
+  floorTiles: z.number().min(0.1).max(4).default(1).meta({ label: 'floor tiles', step: 0.05 }),
+  textureSize: z.number().int().min(64).max(1024).default(512).meta({ label: 'texture size', step: 64 }),
+  /** Corners and the floor along the walls get darker (0 off … 1 strong), over this many blocks. */
+  floorShade: z.number().min(0).max(1).default(0.32).meta({ label: 'floor shade', step: 0.01 }),
+  floorShadeReach: z.number().min(0.2).max(4).default(1.4).meta({ label: 'floor shade reach', step: 0.1 }),
+  /** The sky behind the windows and the light through them along the day (wraps round midnight). */
+  sky: z.array(Key).default([
+    { h: 0, color: '#1d2850', light: 0.12 },
+    { h: 5, color: '#2a3766', light: 0.1 },
+    { h: 6.5, color: '#f2b48e', light: 0.55 },
+    { h: 8.5, color: '#a9dcf6', light: 0.9 },
+    { h: 15.5, color: '#9fd6f4', light: 0.95 },
+    { h: 18, color: '#f6a676', light: 0.75 },
+    { h: 19.5, color: '#6b4f86', light: 0.25 },
+    { h: 21, color: '#1d2850', light: 0.12 },
+  ]),
+  /** Light falling through the windows: color by day and by night, strength. */
+  sunlight: Hex.default('#fff1cf').meta({ color: true }),
+  moonlight: Hex.default('#9fb6ff').meta({ color: true }),
+  lightPool: z.number().min(0).max(1).default(0.42).meta({ label: 'light pool', step: 0.01 }),
+  beam: z.number().min(0).max(1).default(0.14).meta({ step: 0.01 }),
+  motes: z.number().int().min(0).max(200).default(36).meta({ label: 'dust motes per window', step: 1 }),
+  /** The sun's (and the moon's) own patch through each window: it follows the light and breaks at the walls (`windowSun.ts`). */
+  sun: z
+    .object({
+      light: z.number().min(0).max(1).default(0.62).meta({ step: 0.01 }),
+      /** What is left of the soft pool under a window while the sun's patch lies in the room (0…1). */
+      pool: z.number().min(0).max(1).default(0.45).meta({ label: 'pool under the sun', step: 0.05 }),
+      /** How high the sun stands at noon and where (degrees; 0: towards +z, 90: +x); it crosses half the sky in a day. */
+      noon: z.number().min(10).max(85).default(52).meta({ step: 1 }),
+      azimuth: z.number().min(0).max(360).default(135).meta({ step: 5 }),
+      panesX: z.number().int().min(1).max(6).default(2).meta({ label: 'panes across', step: 1 }),
+      panesY: z.number().int().min(1).max(6).default(2).meta({ label: 'panes up', step: 1 }),
+      bar: z.number().min(0).max(0.3).default(0.07).meta({ label: 'frame bar', step: 0.005 }),
+      soft: z.number().min(0).max(0.3).default(0.018).meta({ label: 'blur per block', step: 0.005 }),
+      fade: z.number().min(0).max(1).default(0.08).meta({ label: 'dimmer per block', step: 0.01 }),
+      margin: z.number().min(0).max(1).default(0.3).meta({ step: 0.05 }),
+      leaves: z.number().min(0).max(1).default(0.14).meta({ label: 'leaf shade', step: 0.01 }),
+      leafSize: z.number().min(0.1).max(4).default(1).meta({ label: 'leaf size', step: 0.05 }),
+      leafSpeed: z.number().min(0).max(2).default(0.12).meta({ label: 'leaf stir', step: 0.01 }),
+    })
+    .prefault({}),
+  /** Lamps on the walls: their glow and the warmth of the room in the evening. */
+  lamp: Hex.default('#ffc978').meta({ color: true }),
+  lampGlow: z.number().min(0).max(2).default(0.9).meta({ label: 'lamp glow', step: 0.05 }),
+  evening: z.number().min(0).max(1).default(0.35).meta({ label: 'warm evening light', step: 0.01 }),
+  /** Where lamps get real light (`api.render.lights.max`): how bright a wall lamp lights the room, how far (blocks). */
+  lampLight: z.number().min(0).max(8).default(0.55).meta({ label: 'lamp light', step: 0.05 }),
+  lampReach: z.number().min(0.5).max(12).default(4.5).meta({ label: 'lamp reach', step: 0.1 }),
+  /** …and the room's ambient light at night is this much dimmer then, so the lamps' pools read (0…1). */
+  nightDim: z.number().min(0).max(1).default(0.5).meta({ label: 'night dim', step: 0.01 }),
+})
+export type Config = z.infer<typeof Config>
