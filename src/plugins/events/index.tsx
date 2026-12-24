@@ -181,6 +181,8 @@ export default definePlugin({
     }
     // Event decor belongs to the event: it can't be taken home.
     api.hooks.tap('decor:canTake', (ok, { entity }) => ok && !entity.eventDecor)
+    // (a festival's decorations are the island's, not the player's furnishing: not turned, pushed or rated)
+    api.hooks.tap('decor:fixed', (is, { entity }) => is || !!entity.eventDecor)
     api.hooks.tap('decor:canPush', (ok, { entity }) => ok && !entity.eventDecor)
 
     /** What the plaza is set up for (a guest who came to prepare has no decor around yet). */

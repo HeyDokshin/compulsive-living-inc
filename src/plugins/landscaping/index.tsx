@@ -15,6 +15,8 @@ export interface PathDef extends RegistryEntry {
   name: string
   block: string
   price: number
+  /** Ordered from the island office's catalogue instead of sold at the stall. */
+  catalog?: boolean
   /** The surface of a sample of it (a `materials` id and its tint). */
   look?: { material: string; color: string }
 }
@@ -116,6 +118,7 @@ export default definePlugin({
         name: z.string(),
         block: z.string(),
         price: z.number().int().min(0).default(50),
+        catalog: z.boolean().optional(),
         look: z.object({ material: z.string(), color: z.string() }).optional(),
       }),
     )
@@ -136,7 +139,7 @@ export default definePlugin({
           stack: cfg.pathStack,
           price: p.price,
           icon: { block: p.block },
-          tags: ['landscaping:paths', 'landscaping:path_tools'],
+          tags: ['landscaping:paths', 'landscaping:path_tools', ...(p.catalog ? ['landscaping:catalog_paths'] : [])],
         })
       }
     }

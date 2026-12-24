@@ -40,6 +40,7 @@ export function island(over: Record<string, unknown> = {}) {
     interiors: { current: null, roomAt: () => null, define: () => {} },
     placement: {
       find: (near: { x: number; z: number }) => ({ x: Math.floor(near.x), z: Math.floor(near.z), y: STAND }),
+      fits: () => STAND,
       clear: () => {},
       mark: () => {},
       relax: <T>(f: (fits: () => number) => T) => f(() => STAND),

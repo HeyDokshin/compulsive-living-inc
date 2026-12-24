@@ -114,7 +114,7 @@ docs/              постоянные документы; audits/ — разб
 | Основа, от которой зависят остальные | `items`, `characters`, `player`, `terrain`, `rooms`, `decor`, `tools`, `economy`, `collection`, `scenes`, `cutscene` |
 | Мир и природа | `nature`, `flora`, `meadow`, `weeds`, `boulders`, `minerals`, `water`, `trails`, `snow`, `seasons`, `weather`, `sky`, `night`, `motes`, `ambience` |
 | Занятия | `fishing`, `bugs`, `farm`, `garden`, `kitchen`, `crafting`, `landscaping`, `treasure`, `bottles`, `balloons`, `expeditions`, `ladder`, `push`, `energy`, `storage` |
-| Люди и истории | `villagers`, `visitors`, `stories`, `quests`, `events`, `festivals`, `daily`, `onboarding`, `lighthouse`, `projects`, `mail`, `emotes`, `faces`, `voices`, `wardrobe` |
+| Люди и истории | `villagers`, `visitors`, `stories`, `quests`, `rating`, `administration`, `patterns`, `events`, `festivals`, `daily`, `onboarding`, `lighthouse`, `projects`, `mail`, `emotes`, `faces`, `voices`, `wardrobe` |
 | Места | `house`, `shop`, `museum`, `workshops`, `piers` |
 | Интерфейс и инструменты | `hud`, `phone`, `minimap`, `editor` |
 

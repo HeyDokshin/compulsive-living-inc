@@ -1,6 +1,7 @@
 /** The island atlas: the lighthouse story so far, and Efim's six pages — a map, the finds and his notes. */
 import { t, ui, useEffect, useRef, useState, type PluginApi, type RegistryView, type Signal } from '@sdk'
 import { hintCircles, type ChapterDef, type FindDef, type Opens, type PageDef, type QuestDef, type Reward, type Saved } from './defs'
+import { FinalePanel, type LighthouseFinale } from './finaleSetup'
 import { activeQuest, progressOf } from './story'
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   opened: (what: Opens) => boolean
   rewardText: (r: Reward | undefined) => string
   questTitle: (q: QuestDef) => string
+  finale: LighthouseFinale
+  told: () => boolean
 }
 
 const LIGHT_NAMES: Record<string, string> = { star: 'lh.s.c4_end.a_star', home: 'lh.s.c4_end.a_home', island: 'lh.s.c4_end.a_island' }
@@ -45,8 +48,19 @@ export function Atlas(props: Props) {
               {t(p.title)}
             </ui.Button>
           ))}
+        {saved.story.started && (
+          <ui.Button tab secondary={tab !== 'finale'} onClick={() => setTab('finale')}>
+            🗼 {t('lh.finale')}
+          </ui.Button>
+        )}
       </div>
-      {page ? <Page {...props} page={page} here={pageFinds(page.id)} /> : <Story {...props} />}
+      {tab === 'finale' ? (
+        <FinalePanel finale={props.finale} told={props.told()} />
+      ) : page ? (
+        <Page {...props} page={page} here={pageFinds(page.id)} />
+      ) : (
+        <Story {...props} />
+      )}
     </div>
   )
 }

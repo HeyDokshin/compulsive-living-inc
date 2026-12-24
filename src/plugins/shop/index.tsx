@@ -72,6 +72,10 @@ declare module '@sdk' {
   interface Services {
     'shop:counter': Shop
   }
+  interface GameHooks {
+    /** Is this thing not sold for now (the big shovel, until the island office is big enough)? */
+    'shop:withheld': { value: boolean; ctx: { item: string } }
+  }
   interface GameEvents {
     'shop:bought': { id: string; price: number }
     'shop:upgraded': { level: number }
@@ -206,6 +210,7 @@ export default definePlugin({
       newsDay = -1
     })
 
+    const withheld = (item: string) => api.hooks.run('shop:withheld', false, { item })
     const shop: Shop = {
       keeper: () => (room.inside() ? room.keeper() : (tosha?.obj ?? null)),
       inside: () => room.inside(),
@@ -219,7 +224,7 @@ export default definePlugin({
             return count === null ? [] : [{ shelf, count }]
           })
           .map(({ shelf, count }) => {
-            const pool = shelfPool(shelf, items)
+            const pool = shelfPool(shelf, items, withheld)
             const ids = count > 0 ? pickDaily(pool, count, api.world.seed, api.time.dayIndex, shelf.id) : pool
             return {
               shelf,
