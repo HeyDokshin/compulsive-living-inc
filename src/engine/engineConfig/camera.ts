@@ -14,6 +14,14 @@ export const cameraConfig = z
     /** …and degrees a pixel with two fingers on a touch screen. */
     touchTilt: z.number().min(0.02).max(1).default(0.22).meta({ label: 'touch tilt', step: 0.02 }),
     tiltSmoothing: z.number().min(1).max(40).default(10).meta({ label: 'tilt smoothing', step: 0.5 }),
+    /** The view from the eyes: how high above the feet, how far ahead of the middle of the head, how fast it blends in. */
+    eyeHeight: z.number().min(0.3).max(3).default(1.25).meta({ label: 'eye height', step: 0.05 }),
+    eyeAhead: z.number().min(0).max(1).default(0.35).meta({ label: 'eye ahead', step: 0.05 }),
+    eyeSmoothing: z.number().min(1).max(40).default(6).meta({ label: 'eye smoothing', step: 0.5 }),
+    /** …its lens (degrees: wide, unlike the far lens of the view from above), how far ahead it looks and how near it still draws. */
+    eyeFov: z.number().min(20).max(100).default(58).meta({ label: 'eye lens (°)', step: 1 }),
+    eyeReach: z.number().min(2).max(60).default(12).meta({ label: 'eye reach', step: 1 }),
+    eyeNear: z.number().min(0.02).max(1).default(0.12).meta({ label: 'eye near', step: 0.01 }),
     /** Looking up, the camera keeps this far (blocks) above the ground. */
     clearance: z.number().min(0).max(4).default(0.5).meta({ step: 0.1 }),
     /** Strength of camera shakes (bites, thuds); 0 turns them off. */

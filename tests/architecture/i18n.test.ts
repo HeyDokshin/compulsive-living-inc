@@ -1,5 +1,5 @@
 /**
- * Every text key is there in Russian and in English (GitHub only, `npm run test:ci`):
+ * Every text key is there in Russian and in English:
  * - each key registered for one language is registered for the other, with the same `{placeholders}`;
  * - each key the code asks for by name — `t('…')` — is registered;
  * - each key built from a template — t(`settings.${id}`) — has at least one registered key with its prefix.

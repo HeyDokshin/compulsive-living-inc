@@ -1,0 +1,7 @@
+// Things of the expeditions.
+{
+  entries: [
+    { id: 'expeditions:ticket', name: 'Билет на дальний островок', description: 'Покажите его Осе у причала: один билет — одна поездка на дальний островок и обратно.', stack: 10, model: 'expeditions:note', price: 2500,
+      tags: ['expeditions:tickets'] },
+  ],
+}

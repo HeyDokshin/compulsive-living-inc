@@ -10,6 +10,7 @@ import cameraSmall from './assets/camera-plus-24.svg'
 import turn from './assets/refresh.svg'
 import { Calm } from './calm'
 import { setupPhotoMode } from './photo'
+import { setupView } from './view'
 
 const OPTION = 'hud:layout'
 /** Seconds without a change of place after which the player counts as standing (longer than a tick). */
@@ -126,6 +127,8 @@ export default definePlugin({
         ),
       { order: 10 },
     )
+    // by the clock, after the turning buttons: the camera's view (from above, level, from the eyes)
+    setupView(api)
     // the tool bar's first button: a picture of the island
     const photoMode = setupPhotoMode(api)
     // …and an app on the phone (the only way there with a gamepad)

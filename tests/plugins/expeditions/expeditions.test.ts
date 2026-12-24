@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { landBy, layout, reachable, spread, spreadAll, Top, treeSites, type Pt, type Shape } from '../../../src/plugins/expeditions/gen'
-import { freshProgress, goalOpen, loadProgress, putRight, touch } from '../../../src/plugins/expeditions/progress'
+import { boarding, freshProgress, goalOpen, loadProgress, putRight, touch } from '../../../src/plugins/expeditions/progress'
 
 const SHAPES: Shape[] = ['caves', 'cape', 'spring']
 
@@ -139,5 +139,20 @@ describe('puzzle spots', () => {
     ]
     const rest = [{ x: 9, z: 9 }]
     expect(spreadAll(narrow, rest, 4, 3, [])).toHaveLength(4)
+  })
+})
+
+describe('boarding the boat', () => {
+  const pockets = (n: number) => (item: string) => (item === 'expeditions:ticket' ? n : 0)
+  it('the islets of the route are free', () => {
+    expect(boarding({}, pockets(0))).toBe('free')
+  })
+  it('a far islet takes a ticket, and there is no going without one', () => {
+    expect(boarding({ ticket: 'expeditions:ticket' }, pockets(2))).toBe('ticket')
+    expect(boarding({ ticket: 'expeditions:ticket' }, pockets(0))).toBe('none')
+  })
+  it('nobody sails twice at once: no second ticket goes while the boat is under way', () => {
+    expect(boarding({ ticket: 'expeditions:ticket' }, pockets(2), true)).toBe('busy')
+    expect(boarding({}, pockets(0), true)).toBe('busy')
   })
 })

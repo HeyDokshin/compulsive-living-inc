@@ -213,6 +213,7 @@ export class HdrFX {
       this.vignette.offset = fx.vignette.offset
     }
     this.probe.every = fx.adapt.every
+    this.probe.patience = fx.adapt.patience
     this.probe.enabled = fx.adapt.enabled
     if (!fx.adapt.enabled) this.eye.reset()
     this.updateLut(fx.grade)
@@ -328,6 +329,11 @@ export class HdrFX {
     // (first of all: nothing of this frame is drawn yet, so taking the measurement waits for nothing)
     this.probe.collect()
     this.adapt(dt)
+    this.draw(dt)
+    this.probe.mark()
+  }
+
+  private draw(dt: number): void {
     // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
     const { near, far } = this.camera
     if (this.effects && (near !== this.near || far !== this.far)) {

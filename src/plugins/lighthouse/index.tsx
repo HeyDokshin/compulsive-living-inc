@@ -25,6 +25,7 @@ import {
   type Reward,
   type Saved,
 } from './defs'
+import { setupFinale } from './finaleSetup'
 import './strings'
 import { activeQuest, bump, chapterDone, complete, currentChapter, loadStory, questOrder, settled } from './story'
 
@@ -74,6 +75,8 @@ const Config = z.object({
   lampHeight: z.number().min(1).max(12).default(6.1).meta({ step: 0.05 }),
   /** Seconds between sparkles over a find near the player. */
   sparkle: z.number().min(0.2).max(10).default(2.2).meta({ step: 0.1 }),
+  /** The finale: hearts from which a neighbour counts as a close friend. */
+  finaleHearts: z.number().int().min(1).max(5).default(3).meta({ label: 'finale: hearts of a close friend', step: 1 }),
 })
 type Cfg = z.infer<typeof Config>
 
@@ -87,7 +90,25 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Старый маяк: сквозная история острова, находки и атлас',
   dependsOn: ['items'],
-  optionalDependsOn: ['scenes', 'decor', 'terrain', 'economy', 'collection', 'villagers', 'museum', 'crafting', 'minimap', 'daily', 'mail', 'onboarding'],
+  optionalDependsOn: [
+    'scenes',
+    'decor',
+    'terrain',
+    'economy',
+    'collection',
+    'villagers',
+    'museum',
+    'crafting',
+    'minimap',
+    'daily',
+    'mail',
+    'onboarding',
+    'expeditions',
+    'stories',
+    'projects',
+    'administration',
+    'rating',
+  ],
 
   setup(api) {
     const cfg: Cfg = api.config.define(Config)
@@ -130,13 +151,20 @@ export default definePlugin({
     api.components.define('storyFind', z.object({ id: z.string() }))
 
     // --- state ------------------------------------------------------------------------------------------
-    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} } })
+    const fresh = (): Saved => ({ story: loadStory(null), sites: { lighthouse: null, finds: {} }, finale: [] })
     const state: Signal<Saved> = signal(fresh())
     const touch = () => (state.value = { ...state.value })
     api.save.register<Saved>({
-      version: 1,
+      version: 2,
       save: () => state.value,
-      load: (d) => (state.value = { story: loadStory(d?.story), sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...d?.sites?.finds } } }),
+      load: (d) =>
+        (state.value = {
+          story: loadStory(d?.story),
+          sites: { lighthouse: d?.sites?.lighthouse ?? null, finds: { ...d?.sites?.finds } },
+          finale: Array.isArray(d?.finale) ? d.finale.filter((x): x is string => typeof x === 'string') : [],
+        }),
+      // v1 had no finale: none of its chapters is open
+      migrations: { 1: (d) => ({ ...(d as object), finale: [] }) },
     })
     let order: QuestDef[] = []
     const reorder = () => (order = questOrder(chapters.all(), quests.all()) as QuestDef[])
@@ -148,6 +176,16 @@ export default definePlugin({
     api.services.provide('lighthouse:story', {
       has: (what) => opened(what === 'ferry' ? 'tower' : what),
       chapter: () => currentChapter(order, story()),
+    })
+
+    /** The lighthouse story is told to its end. */
+    const told = () => chapters.all().length > 0 && chapters.all().every((c) => chapterDone(order, c.id, story().done))
+    const finale = setupFinale(api, {
+      hearts: cfg.finaleHearts,
+      told,
+      finds: () => story().finds.length,
+      open: () => state.value.finale,
+      setOpen: (ids) => void (state.value = { ...state.value, finale: ids }),
     })
 
     // --- helpers ----------------------------------------------------------------------------------------
@@ -515,6 +553,8 @@ export default definePlugin({
           opened={opened}
           rewardText={rewardText}
           questTitle={questTitle}
+          finale={finale}
+          told={told}
         />
       ),
     })
@@ -575,7 +615,7 @@ export default definePlugin({
           p.transform.y = api.world.surfaceY(c.x, c.z + 2)
         }
         if (what === 'reset') {
-          state.value = { story: loadStory(null), sites: state.value.sites }
+          state.value = { story: loadStory(null), sites: state.value.sites, finale: [] }
           layOut()
         }
         const q = activeQuest(order, story()) as QuestDef | null

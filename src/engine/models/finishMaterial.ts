@@ -1,12 +1,12 @@
 import { Color, RepeatWrapping, TextureLoader, type Material, type Texture } from 'three'
 import type { Finish } from '../items/finish'
-import { patternUrl, type UiPattern } from '../ui/patterns'
+import { patternUrl, type Pattern } from '../ui/patterns'
 import { disposeWeathered } from '../render/surfaceWeather'
 
 /** Shared by held items, placed instances and garment parts. Retain the underlying shader and lighting. */
 export class FinishMaterials {
   private variants = new Map<string, Material>()
-  private tiles = new Map<UiPattern, Texture>()
+  private tiles = new Map<Pattern, Texture>()
   clear() {
     for (const m of this.variants.values()) {
       disposeWeathered(m)

@@ -1,0 +1,11 @@
+// The island office's levels, bought one after another: whistles and things, brought in parts.
+//   soon  what the level opens is not in the game yet: it is shown, but takes nothing
+// What each level opens is told in src/plugins/administration/strings.ts (ad.opens.<level>).
+{
+  entries: [
+    { id: 'administration:level_2', level: 2, bells: 12000, items: [{ item: 'core:wood', count: 30 }, { item: 'core:stone', count: 20 }] },
+    { id: 'administration:level_3', level: 3, bells: 30000, items: [{ item: 'core:wood', count: 60 }, { item: 'core:stone', count: 40 }] },
+    { id: 'administration:level_4', level: 4, bells: 60000, items: [{ item: 'core:wood', count: 80 }, { item: 'core:stone', count: 60 }] },
+    { id: 'administration:level_5', level: 5, bells: 100000, items: [{ item: 'core:wood', count: 100 }, { item: 'core:stone', count: 80 }] },
+  ],
+}
