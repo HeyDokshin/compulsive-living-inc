@@ -1,5 +1,5 @@
 /** Game build version written into saves. */
-export const GAME_VERSION = '0.87.8'
+export const GAME_VERSION = '0.87.9'
 
 /** Version of the modding SDK. Goes up when a change breaks existing mods. */
 export const SDK_VERSION = 3
