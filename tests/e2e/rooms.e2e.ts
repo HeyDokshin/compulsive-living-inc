@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
+import { frame, gameUrl, NOISE, run, seen, settled, skipLesson, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -76,9 +76,16 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await page.evaluate(() => {
     const a = game.interiors.area('house:home')
     const p = [...game.entities.world.with('player', 'transform')][0]!.transform
-    // the starting room is 8 × 8, centered in its 16 × 16 area: the window is the 3rd cell of the back wall
-    Object.assign(p, { x: a.x + 4 + 2 + 0.5, z: a.z + 4 + 1 + 0.5, rotY: Math.PI })
+    // the room is centered in its 16 × 16 area. A new island's tent is 6 × 6 with one window in the middle of the
+    // back wall; from 8 cells wide there are two, the left one the 3rd cell of the wall (house/room.ts, windowsOf)
+    const works = (game as unknown as { services: { get(id: string): { rooms(): Array<{ w: number; d: number }> } } }).services.get('house:works')
+    const hall = works.rooms()[0]!
+    const x0 = (16 - hall.w) / 2
+    const z0 = (16 - hall.d) / 2
+    Object.assign(p, { x: a.x + x0 + (hall.w >= 8 ? 2 : Math.floor(hall.w / 2)) + 0.5, z: a.z + z0 + 1 + 0.5, rotY: Math.PI })
   })
+  // E acts on the cell in front, worked out with a frame: pressed before one, it acts where the player stood before
+  await seen(page)
   // no hint on screen says what E does: the curtains' own label tells whether they are drawn
   const curtains = () =>
     page.evaluate(() => {
@@ -93,12 +100,69 @@ test('into the house and the museum and back, saved and loaded in a room', async
   // again only when a press long ago changed nothing, so one late press can't open them back
   for (let i = 0; i < 20 && (await curtains()) === 'Задёрнуть шторы'; i++) {
     await page.keyboard.press('KeyE')
+    // a question about some other cell ("leave or light?" at the door) would hold every later press: say what it
+    // asked and put it away, as a player would
+    const asked = await page.evaluate(() => {
+      const ui = (game as unknown as { ui: { openId: { value: string | null } } }).ui
+      if (ui.openId.value !== 'player:choice') return null
+      const texts = [...document.querySelectorAll('button')].map((b) => b.textContent)
+      game.ui.close()
+      return texts
+    })
+    if (asked) console.log(`[choice] ${browserName}: ${asked.join(' | ')}`)
     await expect
       .poll(curtains, { timeout: 5000 })
       .toBe('Открыть шторы')
       .catch(() => undefined)
   }
-  expect(await curtains()).toBe('Открыть шторы')
+  // what stood in the way, if they did not draw: said in the failure itself (a runner's screenshots are far away)
+  const stuck = await page.evaluate(() => {
+    const g = game as unknown as {
+      ui: { openId: { value: unknown }; modalOpen: { value: unknown }; cinema: { value: unknown }; holds: { locked: { value: unknown } } }
+      services: { get(id: string): { rooms(): unknown; current?: { value: unknown } } }
+    }
+    const e = [...game.entities.world.with('player', 'transform')][0]! as unknown as {
+      transform: { x: number; y: number; z: number; rotY: number }
+      biped?: { action?: unknown }
+    }
+    const t = e.transform
+    // which cells around the player the curtains answer to
+    const def = game.registries
+      .get('interactions')
+      .all()
+      .find((d) => d.id === 'house:curtains') as unknown as { when(ctx: object): boolean }
+    const near = [-1, 0, 1].flatMap((dz) =>
+      [-1, 0, 1].map((dx) => {
+        try {
+          return `${dx},${dz}:${def.when({ actor: e, x: Math.floor(t.x) + dx, z: Math.floor(t.z) + dz })}`
+        } catch (error) {
+          return `${dx},${dz}:${String(error)}`
+        }
+      }),
+    )
+    const safe = (read: () => unknown): unknown => {
+      try {
+        return read()
+      } catch (error) {
+        return String(error)
+      }
+    }
+    return JSON.stringify({
+      at: [t.x, t.y, t.z, t.rotY],
+      area: safe(() => game.interiors.area('house:home')),
+      place: game.interiors.current,
+      rooms: safe(() => g.services.get('house:works').rooms()),
+      window: safe(() => g.ui.openId.value),
+      modal: safe(() => g.ui.modalOpen.value),
+      cinema: safe(() => g.ui.cinema.value),
+      locked: safe(() => g.ui.holds.locked.value),
+      scene: safe(() => g.services.get('scenes:play').current?.value ?? null),
+      action: safe(() => e.biped?.action ?? null),
+      buttons: safe(() => [...document.querySelectorAll('button')].map((b) => b.textContent)),
+      near,
+    })
+  })
+  expect(await curtains(), stuck).toBe('Открыть шторы')
   await page.waitForTimeout(1500)
   await shot('curtains drawn')
 

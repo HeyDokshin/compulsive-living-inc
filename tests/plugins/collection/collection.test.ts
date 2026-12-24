@@ -62,6 +62,29 @@ describe('species availability', () => {
     expect(pickByRarity([], [1], rand)).toBeUndefined()
   })
 
+  it('rarity only makes a species come less often: it is there at every hour, month and weather its neighbour is (HEY-44)', () => {
+    const where = { months: [3, 4, 5], hours: [16, 9] as [number, number], weather: 'rain' as const }
+    for (const hemisphere of ['north', 'south'] as const)
+      for (let month = 0; month < 12; month++)
+        for (let hour = 0; hour < 24; hour++)
+          for (const raining of [false, true]) {
+            const now = { month, hour, raining, hemisphere }
+            const common = isAvailable(habitat({ ...where, rarity: 1 }), now, 'river')
+            for (let rarity = 2; rarity <= 5; rarity++) expect(isAvailable(habitat({ ...where, rarity }), now, 'river')).toBe(common)
+          }
+    // the same water, the same hours: how often each comes follows the weights alone
+    const list = [1, 2, 3, 4, 5].map((rarity) => ({ id: `r${rarity}`, rarity }))
+    const weights = [10, 6, 3, 1.4, 0.5]
+    let seed = 7
+    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+    const counts = [0, 0, 0, 0, 0]
+    const rolls = 20000
+    for (let i = 0; i < rolls; i++) counts[pickByRarity(list, weights, rand)!.rarity - 1]!++
+    const total = weights.reduce((a, b) => a + b, 0)
+    weights.forEach((w, i) => expect(counts[i]! / rolls).toBeCloseTo(w / total, 1))
+    expect(counts.every((n) => n > 0)).toBe(true)
+  })
+
   it('describes seasons and hours for the encyclopedia', () => {
     expect(describeMonths([])).toBe('круглый год')
     expect(describeMonths([9, 10, 11, 12])).toBe('сен–дек')

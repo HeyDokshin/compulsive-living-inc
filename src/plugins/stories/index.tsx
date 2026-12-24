@@ -48,7 +48,7 @@ declare module '@sdk' {
   }
   interface Services {
     /** Stories whose tellers are away: they go on by letter, from the journal (the museum's keeper opens it too). */
-    'stories:archive': { waiting(): number; open(): void }
+    'stories:archive': { waiting(): number; open(): void; /** The stories told to the end (arc ids). */ ended(): string[] }
   }
   interface Components {
     storySpot?: { arc: string }
@@ -598,6 +598,7 @@ export default definePlugin({
     api.events.on('villagers:movedOut', nudge)
     api.services.provide('stories:archive', {
       waiting,
+      ended: () => order.filter((x) => !!peek(x).ending).map((x) => x.id),
       open: () => {
         const a = order.find(byLetter)
         if (a) picked.value = a.id

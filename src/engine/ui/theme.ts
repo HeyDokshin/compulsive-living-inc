@@ -26,7 +26,7 @@ ${windowPatternCss('#a9773f', 0.085)}
   --ui-spring: cubic-bezier(.3, 1.4, .5, 1);
   --ui-zoom: 1;
   --ui-radius: 20px;
-  --ui-font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  --ui-font: "Nunito", ui-rounded, "SF Pro Rounded", "Varela Round", system-ui, sans-serif;
   /* liquid glass: the HUD floats over the island, frosted, with slowly drifting luminous patterns */
   --ui-glass: rgba(255, 255, 255, .26);
   --ui-glass-dim: var(--lg-film-dim, rgba(0, 0, 0, .46));
@@ -225,7 +225,7 @@ ${windowPatternCss('#a9773f', 0.085)}
 .cl-window-inner:has(.cl-window-layout) > .cl-window-body, .cl-title-panel:has(.cl-window-layout) > .cl-window-body { padding-bottom: 0; }
 .cl-window-scroll { min-height: 0; overflow: auto; padding: 4px 4px 12px; }
 .cl-window-actions { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 0 14px;
-  border-top: 1px solid var(--ui-line); background: var(--ui-bg); }
+  border-top: 1px solid var(--ui-line); }
 .cl-window-inner:has(.cl-dialogue-wrap) { overflow: visible; }
 .cl-window.wide { max-width: min(calc(96vw / var(--ui-zoom)), 1040px); }
 .cl-window-body > * { max-width: 100%; }

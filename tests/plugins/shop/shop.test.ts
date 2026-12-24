@@ -3,11 +3,18 @@ import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../../../src/plugins/shop/dressing'
 import { goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
-import { followSpot, giveWay, nextLevel, shelfCount } from '../../../src/plugins/shop/levels'
+import { followSpot, giveWay, nextLevel, shelfCount, shelfPool } from '../../../src/plugins/shop/levels'
 import { eveningAt, layPools } from '../../../src/plugins/shop/pools'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
 
 describe('shop levels', () => {
+  it('a shelf leaves out what is held back for now', () => {
+    const items = { has: () => true, tagged: () => [], isTagged: () => false }
+    const shelf = { items: ['core:shovel', 'landscaping:big_shovel'] }
+    expect(shelfPool(shelf, items)).toEqual(['core:shovel', 'landscaping:big_shovel'])
+    expect(shelfPool(shelf, items, (id) => id === 'landscaping:big_shovel')).toEqual(['core:shovel'])
+  })
+
   it('shows a shelf by level, or not yet', () => {
     const daily = { count: 3, levels: [3, 6, 12, 16, 16] }
     expect([1, 2, 3, 4, 5].map((l) => shelfCount(daily, l))).toEqual([3, 6, 12, 16, 16])

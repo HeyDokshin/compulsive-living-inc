@@ -54,6 +54,8 @@ export interface Sites {
 export interface Saved {
   story: StoryState
   sites: Sites
+  /** Chapters of the finale that have opened (they stay open). */
+  finale: string[]
 }
 
 /** Where the pages not yet found lie, roughly: a circle around each, not centred on it. */
