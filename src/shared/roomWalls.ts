@@ -1,6 +1,7 @@
 /**
- * The collision blocks of a room's wall (pure, tested in tests/shared/roomWalls.test.ts): rooms keep their blocks
- * in the save, so a wall drawn lower than it was saved must also lose the blocks that stood above it.
+ * The collision blocks of a room's wall (pure, tested in tests/shared/roomWalls.test.ts). A room's world is made
+ * anew each time one enters it, but a room is also rebuilt in place (a new level, a wall height changed in the
+ * panel): a wall rebuilt lower must lose the blocks that stood above it.
  */
 
 export interface WallWorld {

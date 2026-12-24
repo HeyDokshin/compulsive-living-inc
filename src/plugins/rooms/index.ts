@@ -17,7 +17,9 @@ import {
   facesCamera,
   floorShade,
   planWalls,
+  openingTop,
   sideOf,
+  SCONCE,
   surfaceBoxes,
   wainscotTop,
   wallPieces,
@@ -56,6 +58,8 @@ export interface ShellSpec {
   floorY: number
   /** Wall height above the floor. */
   height: number
+  /** The windows' sill above the floor, where the room's own furniture sets it (default: the kit's `sill`). */
+  sill?: number
   doors: ReadonlyArray<{ x: number; z: number }>
   windows: ReadonlyArray<{ x: number; z: number }>
   look: ShellLook
@@ -246,6 +250,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   const root = api.render.add(new T.Group())
   root.name = 'room-shell'
   const { box, floorY: Y, height: H, look } = spec
+  const sill = spec.sill ?? cfg.sill
   const runs = planWalls(box, spec.doors, spec.windows, cfg.thick)
   const disposables: Array<{ dispose(): void }> = []
   const finishes = new FinishMaterials()
@@ -442,12 +447,12 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
       const paper = new MeshBuilder(tiles)
       const wood = new MeshBuilder(tiles)
       const trim = new MeshBuilder(tiles)
-      const wainH = look.wainscot ? wainscotTop(look.wainscot.height, height, cfg.sill) : 0
+      const wainH = look.wainscot ? wainscotTop(look.wainscot.height, height, sill) : 0
       const pieces = wallPieces(
         run,
         height,
-        { top: Math.min(height, cfg.doorTop) },
-        cutaway ? { sill: height, top: height } : { sill: cfg.sill, top: cfg.windowTop },
+        { top: openingTop(height, cfg.doorTop) },
+        cutaway ? { sill: height, top: height } : { sill: sill, top: cfg.windowTop },
       )
       for (const p of pieces) {
         // wainscot below, paper above; the wall's top gets a cap of trim
@@ -470,19 +475,19 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
         if (!cutaway && cfg.cornice > 0) boxOn(trim, run, a, b, height - cfg.cornice, height, -cfg.trimDepth * 1.4, 0.001, ['top'])
       }
       for (const o of run.openings) {
-        const top = o.kind === 'door' ? Math.min(height, cfg.doorTop) : cutaway ? height : cfg.windowTop
+        const top = o.kind === 'door' ? openingTop(height, cfg.doorTop) : cutaway ? height : cfg.windowTop
         const f = cfg.frame
         // reveals: the inside of the opening, through the wall
         if (o.kind === 'window' && !cutaway) {
           windows.push({ run, a: o.a, b: o.b })
-          boxOn(trim, run, o.a - f, o.b + f, cfg.sill - 0.06, cfg.sill, -0.14, cfg.thick * 0.5) // sill
-          boxOn(trim, run, o.a - f, o.a, cfg.sill, top + f, -cfg.trimDepth, 0.001) // frame
-          boxOn(trim, run, o.b, o.b + f, cfg.sill, top + f, -cfg.trimDepth, 0.001)
+          boxOn(trim, run, o.a - f, o.b + f, sill - 0.06, sill, -0.14, cfg.thick * 0.5) // sill
+          boxOn(trim, run, o.a - f, o.a, sill, top + f, -cfg.trimDepth, 0.001) // frame
+          boxOn(trim, run, o.b, o.b + f, sill, top + f, -cfg.trimDepth, 0.001)
           boxOn(trim, run, o.a - f, o.b + f, top, top + f, -cfg.trimDepth, 0.001)
           const mid = (o.a + o.b) / 2
-          boxOn(trim, run, mid - 0.025, mid + 0.025, cfg.sill, top, cfg.thick * 0.45, cfg.thick * 0.55) // mullion
-          boxOn(trim, run, o.a, o.b, (cfg.sill + top) / 2 - 0.025, (cfg.sill + top) / 2 + 0.025, cfg.thick * 0.45, cfg.thick * 0.55)
-          for (const end of [o.a, o.b]) boxOn(paper, run, end - 0.001, end + 0.001, cfg.sill, top, 0, cfg.thick)
+          boxOn(trim, run, mid - 0.025, mid + 0.025, sill, top, cfg.thick * 0.45, cfg.thick * 0.55) // mullion
+          boxOn(trim, run, o.a, o.b, (sill + top) / 2 - 0.025, (sill + top) / 2 + 0.025, cfg.thick * 0.45, cfg.thick * 0.55)
+          for (const end of [o.a, o.b]) boxOn(paper, run, end - 0.001, end + 0.001, sill, top, 0, cfg.thick)
           boxOn(paper, run, o.a, o.b, top - 0.001, top, 0, cfg.thick)
           // a lamp on each side of a run of windows
           const ax = alongX(run)
@@ -572,7 +577,7 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
   let clothGeo: InstanceType<Three['Mesh']>['geometry'] | null = null
   if (curtainMat) {
     const c = new MeshBuilder(tiles)
-    c.cloth(true, 0, 1, 0, Y + cfg.windowTop + 0.2, Y + Math.max(0.15, cfg.sill - 0.3), 3, 0.04, 1)
+    c.cloth(true, 0, 1, 0, Y + cfg.windowTop + 0.2, Y + Math.max(0.15, sill - 0.3), 3, 0.04, 1)
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(c.pos, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(c.nor, 3))
@@ -590,13 +595,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     const ax = alongX(run)
     const mid = (wnd.a + wnd.b) / 2
     const width = wnd.b - wnd.a
-    const h = cfg.windowTop - cfg.sill
+    const h = cfg.windowTop - sill
     const [gp] = across(run, cfg.thick * 0.6, cfg.thick * 0.6)
     const inward: [number, number] = [-run.out[0], -run.out[1]]
     const plane = (geo: InstanceType<Three['PlaneGeometry']>, mat: InstanceType<Three['Material']>, order: number) => {
       disposables.push(geo)
       const m = new T.Mesh(geo, mat)
-      m.position.set(ax ? mid : gp, Y + cfg.sill + h / 2, ax ? gp : mid)
+      m.position.set(ax ? mid : gp, Y + sill + h / 2, ax ? gp : mid)
       // face into the room
       m.rotation.y = Math.atan2(inward[0], inward[1])
       m.renderOrder = order
@@ -618,13 +623,13 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     pool.position.set((ax ? mid : run.plane) + inward[0] * (depth / 2 + 0.25), Y + 0.006, (ax ? run.plane : mid) + inward[1] * (depth / 2 + 0.25))
     pool.rotation.y = Math.atan2(inward[0], inward[1])
     pool.renderOrder = 3
-    const beamGeo = new T.PlaneGeometry(width + 0.2, Math.hypot(depth, cfg.sill + h * 0.5))
+    const beamGeo = new T.PlaneGeometry(width + 0.2, Math.hypot(depth, sill + h * 0.5))
     disposables.push(beamGeo)
     const beam = new T.Mesh(beamGeo, beamMat)
-    beam.position.set((ax ? mid : run.plane) + inward[0] * (depth * 0.55), Y + (cfg.sill + h * 0.5) / 2, (ax ? run.plane : mid) + inward[1] * (depth * 0.55))
+    beam.position.set((ax ? mid : run.plane) + inward[0] * (depth * 0.55), Y + (sill + h * 0.5) / 2, (ax ? run.plane : mid) + inward[1] * (depth * 0.55))
     beam.rotation.order = 'YXZ'
     beam.rotation.y = Math.atan2(inward[0], inward[1])
-    beam.rotation.x = -Math.atan2(depth, cfg.sill + h * 0.5) + Math.PI / 2
+    beam.rotation.x = -Math.atan2(depth, sill + h * 0.5) + Math.PI / 2
     beam.renderOrder = 4
     const holder = new T.Group()
     holder.add(...glass)
@@ -666,14 +671,14 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     for (let i = 0; i < cfg.motes; i++) {
       const t = Math.random()
       const side = (Math.random() - 0.5) * width
-      const yy = Y + 0.2 + (1 - t) * (cfg.sill + h * 0.6) + (Math.random() - 0.5) * 0.4
+      const yy = Y + 0.2 + (1 - t) * (sill + h * 0.6) + (Math.random() - 0.5) * 0.4
       const x = (ax ? mid + side : run.plane) + inward[0] * (0.2 + t * depth)
       const z = (ax ? run.plane : mid + side) + inward[1] * (0.2 + t * depth)
       moteHome.push(x, yy, z, Math.random() * Math.PI * 2)
       motes.push(x, yy, z)
     }
   }
-  const sun = windows.length ? buildWindowSun(api, windows, box, Y, cfg.sill, cfg.windowTop, spec.blinds ?? 0) : null
+  const sun = windows.length ? buildWindowSun(api, windows, box, Y, sill, cfg.windowTop, spec.blinds ?? 0) : null
   if (sun) {
     root.add(sun.mesh)
     disposables.push(sun)
@@ -722,8 +727,8 @@ function buildShell(api: PluginApi, cfg: Config, T: Three, tex: Textures, spec: 
     const [p0, p1] = across(s.run, -0.02, 0.001)
     const along = ax ? s.x : s.z
     // a little brass plate and a cream shade
-    if (ax) b.box([along - 0.07, s.y - 0.12, p0], [along + 0.07, s.y + 0.08, p1])
-    else b.box([p0, s.y - 0.12, along - 0.07], [p1, s.y + 0.08, along + 0.07])
+    if (ax) b.box([along - 0.07, s.y - SCONCE.below, p0], [along + 0.07, s.y + SCONCE.above, p1])
+    else b.box([p0, s.y - SCONCE.below, along - 0.07], [p1, s.y + SCONCE.above, along + 0.07])
     toMesh(b, trimMat, g)
     const shadeGeo = new T.CylinderGeometry(0.09, 0.14, 0.2, 10)
     disposables.push(shadeGeo)

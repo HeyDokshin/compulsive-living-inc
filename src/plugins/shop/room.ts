@@ -41,8 +41,9 @@ export function setupShopRoom(
     shop: Services['shop:counter']
     version: ReadonlySignal<number>
     look: KeeperLook
-    /** How high the room's walls are (blocks). */
+    /** How high the room's walls are (blocks), and its windows' sills. */
     walls: number
+    sill: number
     /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
     follow: { gap: number; speed: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
@@ -84,7 +85,7 @@ export function setupShopRoom(
         // the door's cell stays open: stepping into it is the way out
         const door = x === p.door.x && z === p.door.z
         const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + W - 1 || z === p.z0 + D - 1)
-        // (islands saved before this had a wall in the doorway, and taller walls: cleared)
+        // (a rebuild in the same world, e.g. at a new level, leaves nothing of the old walls or doorway)
         if (ring || door) wallColumn(w, x, z, FLOOR + 1, opts.walls, door ? null : 'shop:wall')
       }
     // (islands remember the room's blocks: furniture that stood elsewhere before is cleared)
@@ -103,6 +104,7 @@ export function setupShopRoom(
       floorY: FLOOR + 1,
       night: opts.night,
       height: opts.walls,
+      sill: opts.sill,
       doors: [p.door],
       windows: [p.z0 + D - 4, p.z0 + D - 3].flatMap((z) => [
         { x: p.x0, z },
@@ -110,7 +112,7 @@ export function setupShopRoom(
       ]),
       look: {
         wall: { material: 'house:panel', color: '#cfa06c' },
-        wainscot: { material: 'house:panel', color: '#ad7d4e', height: 0.85 },
+        wainscot: { material: 'house:panel', color: '#ad7d4e', height: opts.sill },
         floor: { material: 'house:parquet', color: '#d6a674' },
         trim: { material: 'core:wood', color: '#ad8a68' },
         door: { material: 'core:wood', color: '#b9794f' },

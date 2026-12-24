@@ -110,7 +110,7 @@ export function setupHomes(
         const door = x === p.door.x && z === p.door.z
         const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + ROOM - 1 || z === p.z0 + ROOM - 1)
         w.setBlock(x, FLOOR, z, 'villagers:floor')
-        // (islands saved before this had a wall in the doorway, and taller walls: cleared)
+        // (a rebuild in the same world leaves nothing of the old walls or doorway)
         if (ring || door) wallColumn(w, x, z, FLOOR + 1, opts.walls, door ? null : 'villagers:wall')
       }
     shell?.dispose()

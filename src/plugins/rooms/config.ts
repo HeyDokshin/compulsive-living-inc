@@ -11,8 +11,8 @@ export const Config = z.object({
   doorTop: z.number().min(1.5).max(3.5).default(1.68).meta({ label: 'door top', step: 0.05 }),
   sill: z.number().min(0.3).max(2).default(0.85).meta({ step: 0.05 }),
   windowTop: z.number().min(1.5).max(3.8).default(1.95).meta({ label: 'window top', step: 0.05 }),
-  /** Wall lamps hang this high; the door's knob sits at this share of the door's height. */
-  lampHeight: z.number().min(0.5).max(3.5).default(1.6).meta({ label: 'wall lamp height', step: 0.05 }),
+  /** Wall lamps hang this high (above what hangs on the wall beside a window: pictures end at 1.85); the door's knob sits at this share of the door's height. */
+  lampHeight: z.number().min(0.5).max(3.5).default(2).meta({ label: 'wall lamp height', step: 0.05 }),
   knobHeight: z.number().min(0.2).max(0.8).default(0.45).meta({ label: 'door knob (share of door)', step: 0.01 }),
   baseboard: z.number().min(0).max(0.5).default(0.17).meta({ step: 0.01 }),
   cornice: z.number().min(0).max(0.5).default(0.14).meta({ step: 0.01 }),

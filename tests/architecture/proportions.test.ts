@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
 import { Config as Rooms } from '../../src/plugins/rooms/config'
+import { SCONCE } from '../../src/plugins/rooms/shell'
+import { HallConfig as Museum } from '../../src/plugins/museum/interior'
 import { Config as Shop } from '../../src/plugins/shop'
 import { Config as Villagers } from '../../src/plugins/villagers/config'
 import { config as Workshops } from '../../src/plugins/workshops'
@@ -33,8 +35,13 @@ const walls: Array<[string, number]> = [
   ['the attic', house.atticWallHeight],
   ['the basement', house.basementWallHeight],
   ['a neighbour’s room', Villagers.parse({}).homeWalls],
-  ['the shop', Shop.parse({}).wallHeight],
   ['a workshop', Workshops.parse({}).wallHeight],
+]
+
+/** Public halls: higher than a living room. The shop is one until its dressing is redrawn for three blocks. */
+const halls: Array<[string, number]> = [
+  ['the museum', Museum.parse({}).wallHeight],
+  ['the shop', Shop.parse({}).wallHeight],
 ]
 
 /** Things that hang on walls, with how tall each is (a model of layers: one layer is one voxel high). */
@@ -62,9 +69,19 @@ describe('proportions: rooms', () => {
     expect(rooms.windowTop).toBeLessThanOrEqual(rooms.doorTop + 0.3)
   })
 
-  it('wall lamps hang above the head and no higher than the door', () => {
-    expect(rooms.lampHeight).toBeGreaterThan(H)
-    expect(rooms.lampHeight).toBeLessThanOrEqual(rooms.doorTop)
+  it('wall lamps hang above the head and under the cornice', () => {
+    expect(rooms.lampHeight - SCONCE.below).toBeGreaterThan(H)
+    expect(rooms.lampHeight + SCONCE.above).toBeLessThanOrEqual(Math.min(...walls.map(([, h]) => h)) - rooms.cornice)
+  })
+
+  // a lamp hangs in the wall cell beside a window, where a picture may hang too
+  it.each(hung)('%s hangs clear of a wall lamp', (_id, height) => {
+    expect(Decor.parse({}).wallHeight + height).toBeLessThanOrEqual(rooms.lampHeight - SCONCE.below)
+  })
+
+  it.each(halls)('%s: a public hall is no higher than three player heights', (_name, height) => {
+    expect(height / H).toBeGreaterThan(2.2)
+    expect(height / H).toBeLessThanOrEqual(3)
   })
 
   it.each(walls)('%s: the wall is about two player heights', (_name, height) => {

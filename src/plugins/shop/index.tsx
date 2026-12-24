@@ -87,8 +87,11 @@ declare module '@sdk' {
 }
 
 export const Config = z.object({
-  /** Walls of the room inside (blocks): about two player heights. */
-  wallHeight: z.number().int().min(2).max(8).default(3).meta({ label: 'wall height', step: 1 }),
+  /** Walls of the room inside (blocks). A hall, higher than a living room: its beams, cabinets and shelves are
+   * drawn for four (content/shop/shop.dressing.json5, tools/models/market.py). */
+  wallHeight: z.number().int().min(2).max(8).default(4).meta({ label: 'wall height', step: 1 }),
+  /** The windows' sill: level with the counters that stand before them. */
+  sill: z.number().min(0.5).max(2).default(1.05).meta({ label: 'window sill', step: 0.05 }),
   /** Stall footprint (cells) — matches the model (48 × 32 voxels at 1/16). */
   width: z.number().int().min(1).max(8).default(3).meta({ step: 1 }),
   depth: z.number().int().min(1).max(8).default(2).meta({ step: 1 }),
@@ -355,6 +358,7 @@ export default definePlugin({
     const room = setupShopRoom(api, {
       shop,
       walls: cfg.wallHeight,
+      sill: cfg.sill,
       version,
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
