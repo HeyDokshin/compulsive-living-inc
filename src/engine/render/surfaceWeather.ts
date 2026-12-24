@@ -12,6 +12,8 @@ import { CELL_LAMPS, GRID_LAMPS } from './lampGrid'
  * The ground has its own snow and puddles (terrainMaterial.ts) and shares the lamps.
  *
  * Wraps a lit material that is already `stylize`d (it reads the world position of the bounced light).
+ * A material may define `SNOW_CAP_HEIGHT` (a GLSL float in its fragment shader: how high up the thing a point is,
+ * 0…1): its snow then lies as a cap on its top instead of on every face that looks up.
  */
 
 /** Lamps that light the island at once (the nearest and brightest, see `LampList.choose`). */
@@ -159,7 +161,19 @@ if (uWeatherOn > 0.5) {
     diffuseColor.rgb *= 1.0 - uThingWet * thingWet * (0.6 + 0.4 * max(thingUp.y, 0.0));
     float ragged = (twNoise(vGIWorld.xz * 2.3 + vGIWorld.y * 1.7) - 0.5) * 0.3 + (twNoise(vGIWorld.xz * 8.1 + vGIWorld.y * 5.0) - 0.5) * 0.22;
     float from = mix(1.02, 0.6, min(1.0, uSnow * uThingSnow));
-    float cap = smoothstep(from, from + 0.1, thingUp.y + ragged) * smoothstep(0.0, 0.12, uSnow) * open;
+    // a wide rim: on a thing of many small faces (a bush, a crown) each face is dusted by how far it looks up,
+    // and the noise carries the snow's edge across them; a narrow one whitens whole faces — a heap of white shards
+    float snowUp = thingUp.y;
+    #ifdef SNOW_CAP_HEIGHT
+      // a thing whose faces look every way (a bush of leaves): the snow lies on its top as a cap, by how high up it
+      // a point is (the define: 0 at its foot … 1 at its top), not on each leaf by itself
+      snowUp = mix(thingUp.y, (SNOW_CAP_HEIGHT) * 2.0 - 0.45, 0.75);
+    #endif
+    float cap = smoothstep(from - 0.14, from + 0.24, snowUp + ragged * 1.5) * smoothstep(0.0, 0.12, uSnow) * open;
+    #ifdef SNOW_CAP_HEIGHT
+      // and the cap is one soft heap: lit as snow lying level, not as the leaves under it
+      normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), cap * 0.8));
+    #endif
     // bluer where it is thin
     diffuseColor.rgb = mix(diffuseColor.rgb, uThingSnowColor * mix(vec3(0.82, 0.89, 1.0), vec3(1.0), cap), cap * 0.96);
     thingWet *= 1.0 - cap;

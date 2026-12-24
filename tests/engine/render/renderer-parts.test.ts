@@ -98,11 +98,28 @@ describe('the cull view', () => {
   it('follows the camera', () => {
     const c: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
     const camera = { viewTarget: { x: 1, y: 2, z: 3 }, halfWidth: 8, halfHeight: 5, viewPitch: 90, viewDistance: 40, forwardXZ: () => ({ x: 0.6, z: 0.8 }) }
-    aimCull(c, camera, { x: 1, z: 3 }, 0.002, 4)
-    expect(c).toEqual({ x: 1, y: 2, z: 3, fx: 0.6, fz: 0.8, halfW: 8, halfH: 5, pitch: Math.PI / 2, dist: 40, curvature: 0.002, margin: 4, curveOffset: 0 })
+    aimCull(c, camera, { x: 1, z: 3 }, { curvature: 0.002, eyeCurvature: 0.001 }, { cullMargin: 4, horizonDepth: 3 })
+    expect(c).toEqual({
+      x: 1,
+      y: 2,
+      z: 3,
+      fx: 0.6,
+      fz: 0.8,
+      halfW: 8,
+      halfH: 5,
+      pitch: Math.PI / 2,
+      dist: 40,
+      curvature: 0.002,
+      margin: 4,
+      curveOffset: 0,
+      eyes: 0,
+    })
     // the curve's middle lags 5 behind the focus, along the view
-    aimCull(c, camera, { x: 1 - 3, z: 3 - 4 }, 0.002, 4)
+    aimCull(c, camera, { x: 1 - 3, z: 3 - 4 }, { curvature: 0.002, eyeCurvature: 0.001 }, { cullMargin: 4, horizonDepth: 3 })
     expect(c.curveOffset).toBeCloseTo(5)
+    // from the eyes the world rolls away more gently
+    aimCull(c, { ...camera, eyeShown: 1 }, { x: 1, z: 3 }, { curvature: 0.002, eyeCurvature: 0.001 }, { cullMargin: 4, horizonDepth: 3 })
+    expect(c.curvature).toBeCloseTo(0.001)
   })
 })
 

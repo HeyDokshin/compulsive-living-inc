@@ -212,7 +212,7 @@ export default definePlugin({
 
     const fish: Fish[] = []
     // One tracked container: fish, bobber and line come and go as its children.
-    const group = api.render.add(new T.Group())
+    const group = api.render.add(new T.Group(), { cull: true })
     // indoors only the room is drawn
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))

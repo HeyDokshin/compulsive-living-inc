@@ -28,6 +28,8 @@ import {
   type Effect,
 } from 'postprocessing'
 import { N8AOPostPass } from 'n8ao'
+import { upscaleSharpen } from './pixelBudget'
+import { SharpenEffect } from './sharpen'
 import type { EngineConfig } from '../engineConfig'
 import { buildGradeLut, gradeKey, NEUTRAL_GRADE, type GradeSettings } from './gradeLut'
 import { Adaptation, blendGrade, meanLogLuminance } from './exposure'
@@ -79,6 +81,10 @@ export class HdrFX {
   private vignette: VignetteEffect | null = null
   private haze: HazeEffect | null = null
   private dither: DitherEffect | null = null
+  /** The last pass when the picture is drawn smaller than the screen: sharpened, then the grain (see sharpen.ts). */
+  private finish: EffectPass | null = null
+  private sharpen: SharpenEffect | null = null
+  private stretched = false
   private hazeOn = true
   private near = 0
   private far = 0
@@ -192,6 +198,7 @@ export class HdrFX {
       fx.haze.enabled,
       fx.haze.volume,
       fx.dither.enabled && fx.dither.size,
+      this.stretched && fx.sharpen > 0,
     ])
     if (key !== this.structure) {
       this.structure = key
@@ -299,7 +306,12 @@ export class HdrFX {
       this.composer.removePass(this.effects)
       this.effects.dispose()
     }
-    this.bloom = this.vignette = this.haze = this.dither = null
+    if (this.finish) {
+      this.composer.removePass(this.finish)
+      this.finish.dispose()
+    }
+    this.finish = null
+    this.bloom = this.vignette = this.haze = this.dither = this.sharpen = null
     const list: Effect[] = []
     // SMAA first: it reads the scene itself
     if (fx.smaa) list.push(new SMAAEffect({ preset: SMAA_PRESETS[fx.smaaPreset] }))
@@ -319,10 +331,18 @@ export class HdrFX {
     list.push(new LUT3DEffect(this.lut))
     if (fx.vignette.darkness > 0) list.push((this.vignette = new VignetteEffect({ darkness: fx.vignette.darkness, offset: fx.vignette.offset })))
     // last: the grain goes over the finished picture, in display values
-    if (fx.dither.enabled) list.push((this.dither = new DitherEffect(fx.dither.size, fx.dither.amount)))
+    const grain = fx.dither.enabled ? (this.dither = new DitherEffect(fx.dither.size, fx.dither.amount)) : null
+    // a stretched picture is sharpened in a pass of its own (it reads its neighbours, as SMAA does: one such a pass)
+    const sharp = this.stretched && fx.sharpen > 0
+    if (grain && !sharp) list.push(grain)
     this.effects = new EffectPass(this.camera, ...list)
     this.near = this.far = 0
     this.composer.addPass(this.effects)
+    if (sharp) {
+      this.sharpen = new SharpenEffect(0)
+      this.finish = new EffectPass(this.camera, ...(grain ? [this.sharpen, grain] : [this.sharpen]))
+      this.composer.addPass(this.finish)
+    }
   }
 
   render(dt: number): void {
@@ -334,6 +354,14 @@ export class HdrFX {
   }
 
   private draw(dt: number): void {
+    if (this.cfg) {
+      const sharp = upscaleSharpen(window.devicePixelRatio, this.renderer.getPixelRatio(), this.cfg.sharpen)
+      if (sharp > 0 !== this.stretched) {
+        this.stretched = sharp > 0
+        this.apply(this.cfg)
+      }
+      if (this.sharpen) this.sharpen.amount = sharp
+    }
     // the pass keeps a copy of the camera's near and far, and the zoom moves them: a stale copy makes every depth wrong
     const { near, far } = this.camera
     if (this.effects && (near !== this.near || far !== this.far)) {
@@ -380,6 +408,7 @@ export class HdrFX {
     this.probe.dispose()
     this.optics?.dispose()
     this.effects?.dispose()
+    this.finish?.dispose()
     this.lut?.dispose()
     disposeN8AO(this.ao)
     this.composer.dispose()

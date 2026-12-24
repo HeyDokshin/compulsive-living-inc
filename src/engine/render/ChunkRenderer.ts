@@ -204,15 +204,19 @@ export class ChunkRenderer {
 
   /** Every frame: show the chunks that are allowed and in the picture. */
   cull(): void {
-    const half = this.world.height / 2
-    const r = Math.hypot(8, half, 8)
     for (const [ci, m] of this.meshes) {
       const c = this.world.chunks[ci]
       if (!c) continue
-      const v = this.isVisible(c.cx, c.cz) && this.inView(this.world.originX + c.cx * 16 + 8, half, this.world.originZ + c.cz * 16 + 8, r)
-      if (m.opaque) m.opaque.visible = v
-      if (m.transparent) m.transparent.visible = v
+      const v = this.isVisible(c.cx, c.cz)
+      if (m.opaque) m.opaque.visible = v && this.meshInView(m.opaque)
+      if (m.transparent) m.transparent.visible = v && this.meshInView(m.transparent)
     }
+  }
+
+  /** By the ball around what the mesh holds (the land, not the chunk's whole column of air over it). */
+  private meshInView(mesh: Mesh): boolean {
+    const s = mesh.geometry.boundingSphere
+    return !s || this.inView(mesh.position.x + s.center.x, mesh.position.y + s.center.y, mesh.position.z + s.center.z, s.radius)
   }
 
   /**

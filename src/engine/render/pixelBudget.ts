@@ -18,6 +18,18 @@ export function pixelRatio(device: number, width: number, height: number, render
   return (area > 0 ? Math.min(ratio, Math.sqrt((render.maxPixels * 1e6) / area)) : ratio) * render.supersample
 }
 
+/** The picture is sharpened in full once the screen has this many times more pixels along a side than it is drawn with. */
+const SHARPEN_FULL = 1.5
+
+/**
+ * How much a picture drawn at the ratio `drawn` is sharpened on a screen of the ratio `device` (0…`amount`): not at
+ * all when it has a pixel for every pixel of the screen or more, more the further the browser has to stretch it.
+ */
+export function upscaleSharpen(device: number, drawn: number, amount: number): number {
+  if (!(drawn > 0) || device <= drawn) return 0
+  return amount * Math.min(1, (device / drawn - 1) / (SHARPEN_FULL - 1))
+}
+
 /**
  * Should the canvas itself be multisampled? Only when the scene is drawn straight onto it (no post effects).
  * With them the scene goes into targets of its own, antialiased there, and the canvas gets a finished picture:

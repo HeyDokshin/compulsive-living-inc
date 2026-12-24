@@ -18,6 +18,14 @@ describe('what the quality levels switch in the picture', () => {
     expect(QUALITY_PRESETS.low['fx.glass.enabled']).toBe(false)
   })
 
+  it('sharpens a picture stretched over a big dense screen on the upper levels only', () => {
+    expect(EngineConfigSchema.parse({}).fx.sharpen).toBeGreaterThan(0)
+    expect(QUALITY_PRESETS.ultra['fx.sharpen']).toBeGreaterThan(0)
+    expect(QUALITY_PRESETS.high['fx.sharpen']).toBeGreaterThan(0)
+    expect(QUALITY_PRESETS.medium['fx.sharpen']).toBe(0)
+    expect(QUALITY_PRESETS.low['fx.sharpen']).toBe(0)
+  })
+
   // the look the game was tuned to (HEY-81): Medium keeps all of it, Low falls back to the classic pipeline
   it('keeps the reference look on Medium and a plain pipeline on Low', () => {
     const cfg = EngineConfigSchema.parse({})

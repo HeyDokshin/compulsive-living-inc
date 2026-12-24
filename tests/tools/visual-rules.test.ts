@@ -65,6 +65,8 @@ const CHARACTER: Limit = { triangles: 48_000, picture: 1024, memory: 15 }
 const LIGHT: Limit = { triangles: 12_000, picture: 512, memory: 4 }
 const FURNITURE: Limit = { triangles: 29_000, picture: 1024, memory: 14 }
 const SMALL: Limit = { triangles: 9_000, picture: 1024, memory: 6 }
+/** Seen at the closest zoom, and many of a kind: full models by the camera, light copies beyond (meadow `detail`). */
+const PLANTS: Limit = { triangles: 40_000, picture: 2048, memory: 26 }
 const BUILDING: Limit = { triangles: 40_000, picture: 1024, memory: 14 }
 
 /** Files that hold a pack of still things (any other file is a character). Limits: docs/20-visual-rules.md. */
@@ -76,9 +78,9 @@ const PACKS: Record<string, Limit> = {
   'balloons/balloons': SMALL,
   'core/fruits': SMALL,
   'core/sticks': SMALL,
-  'meadow/garden': SMALL,
+  'meadow/garden': PLANTS,
   'meadow/lilies': SMALL,
-  'meadow/plants': SMALL,
+  'meadow/plants': PLANTS,
   'minerals/minerals': SMALL,
   'house/hearthwood': BUILDING,
   'house/mosswood': BUILDING,

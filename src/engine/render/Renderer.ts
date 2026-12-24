@@ -176,7 +176,7 @@ export class Renderer {
     )
 
     this.entityRenderer = new EntityRenderer(uniforms, this.scene, entities, library, world)
-    this.entityRenderer.inView = this.island.inView = this.inViewFn
+    this.entityRenderer.inView = this.island.inView = this.inView
     this.entityRenderer.lift = this.groundLift
     this.picker = new ScenePicker(
       {
@@ -201,7 +201,7 @@ export class Renderer {
     this.resize()
   }
 
-  private inViewFn = (x: number, y: number, z: number, r: number) => inView(this.cull, x, y, z, r)
+  readonly inView = (x: number, y: number, z: number, r: number) => inView(this.cull, x, y, z, r)
 
   /** The chunks being drawn: a room's while inside one, else the island's. */
   get chunks(): ChunkRenderer {
@@ -231,7 +231,7 @@ export class Renderer {
     const m = this.cfg.interior.mesh
     room.round = roomLand(m)
     room.aoCurve = this.island.aoCurve
-    room.inView = this.inViewFn
+    room.inView = this.inView
     this.scene.add(room.group)
     this.active = room
   }
@@ -326,8 +326,8 @@ export class Renderer {
 
   /** What the camera sees, refreshed every frame. */
   private cull: CullView = { x: 0, y: 0, z: 0, fx: 0, fz: -1, halfW: 1, halfH: 1, pitch: 1, curvature: 0, margin: 0 }
-
   private readonly curveCenter = new Vector3()
+  sea: (() => number) | null = null // Y of the island's sea surface, from the game: the horizon hides what is behind it (ViewCull)
 
   /** What the last frame cost: draw calls and triangles over all its passes, and of each pass. */
   frameStats(): FrameCostReport {
@@ -371,7 +371,7 @@ export class Renderer {
     this.iso.update(ctx.dt)
     // The follow camera can still be catching up after a room exit while a shot is already outdoors.
     this.curveCenter.copy(this.iso.target).lerp(this.iso.shot.target, this.iso.shotWeight)
-    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style.curvature, this.cfg.render.cullMargin)
+    aimCull(this.cull, this.iso, this.curveCenter, this.cfg.style, this.cfg.render, this.active === this.island ? this.sea?.() : undefined)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
     this.entityRenderer.ghosts = this.iso.shotWeight < 0.5
@@ -434,7 +434,7 @@ export class Renderer {
     placeMoss(this.uniforms.style, this.cfg.render.vegetation.trunkMoss, this.cfg.light.sunAzimuth)
     advanceSwell(this.uniforms.terrain.uSwellOffset.value, ctx.dt, this.uniforms.style.uWind.value)
     this.uniforms.style.uTime.value += ctx.dt
-    this.uniforms.style.uCurve.value = this.cfg.style.curvature
+    this.uniforms.style.uCurve.value = this.cull.curvature // (as aimed this frame: gentler from the eyes)
     this.uniforms.style.uCurveCenter.value.copy(this.curveCenter)
     const f = this.iso.forwardXZ()
     this.uniforms.style.uCurveDir.value.set(f.x, f.z)

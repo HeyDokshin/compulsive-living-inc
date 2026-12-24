@@ -236,7 +236,7 @@ export default definePlugin({
     const T = api.render.three
     const catalog = () => api.services.get('collection:catalog')
     const blocks = api.registry('blocks')
-    const group = api.render.add(new T.Group())
+    const group = api.render.add(new T.Group(), { cull: true })
     // indoors only the room is drawn
     group.visible = !api.interiors.current
     api.events.on('interior:changed', ({ id }) => void (group.visible = !id))
