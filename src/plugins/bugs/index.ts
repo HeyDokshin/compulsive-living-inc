@@ -133,10 +133,12 @@ const gait = (d: {
     })
     .prefault({})
 
-const Config = z.object({
+export const Config = z.object({
   maxBugs: z.number().int().min(0).max(40).default(9).meta({ label: 'max bugs', step: 1 }),
   radius: z.number().min(5).max(40).default(15).meta({ step: 1 }),
   spawnEvery: z.number().min(0.1).max(30).default(1.6).meta({ label: 'spawn every (s)', step: 0.1 }),
+  /** How far from a tree's middle a bug sits on its trunk (blocks): on the bark of a trunk 0.39 thick. */
+  onTrunk: z.number().min(0.1).max(0.6).default(0.42).meta({ label: 'on a trunk', step: 0.01 }),
   /** Bugs never appear closer than this to the player. */
   minSpawnDistance: z.number().min(0).max(20).default(5).meta({ label: 'min spawn distance', step: 0.5 }),
   /** A walking player scares bugs closer than this (blocks): closer than that one sneaks. 0: walking never scares. */
@@ -285,9 +287,9 @@ export default definePlugin({
           // on the trunk, on the side facing the camera-ish (south/east) so it can be seen
           const side = Math.random() < 0.5 ? 0 : Math.PI / 2
           return {
-            x: t.transform!.x + Math.sin(side) * 0.3,
+            x: t.transform!.x + Math.sin(side) * cfg.onTrunk,
             y: t.transform!.y + 0.75 + Math.random() * 0.35,
-            z: t.transform!.z + Math.cos(side) * 0.3,
+            z: t.transform!.z + Math.cos(side) * cfg.onTrunk,
             host: t,
             heading: side,
           }

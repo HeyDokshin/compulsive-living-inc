@@ -5,10 +5,12 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Config as Office } from '../../src/plugins/administration'
+import { Config as Bugs } from '../../src/plugins/bugs'
 import { Config as Decor } from '../../src/plugins/decor'
 import { Config as House } from '../../src/plugins/house/config'
 import { Site as Lighthouse } from '../../src/plugins/lighthouse/site'
 import { Config as Nature } from '../../src/plugins/nature'
+import { Config as Weather } from '../../src/plugins/weather/config'
 import { Config as Rooms } from '../../src/plugins/rooms/config'
 import { SCONCE } from '../../src/plugins/rooms/shell'
 import { HallConfig as Museum } from '../../src/plugins/museum/interior'
@@ -123,6 +125,19 @@ describe('proportions: trees', () => {
 
   it('fruit hang where a shaken tree drops them from: above the head', () => {
     expect(shape.crown * treeScale).toBeGreaterThan(H)
+  })
+
+  it('a bug on a trunk sits on its bark, not inside it or out in the air', () => {
+    const trunk = shape.trunk * treeScale
+    expect(Bugs.parse({}).onTrunk).toBeGreaterThan(trunk)
+    expect(Bugs.parse({}).onTrunk).toBeLessThanOrEqual(trunk + 0.1)
+  })
+
+  it('a crown keeps the rain off as far as it reaches, and drips within that', () => {
+    const { drip } = Weather.parse({})
+    expect(drip.shade).toBeCloseTo(shape.snowReach * treeScale, 1)
+    expect(drip.reach).toBeLessThanOrEqual(drip.shade)
+    expect(drip.reach).toBeGreaterThanOrEqual(drip.shade / 2)
   })
 })
 

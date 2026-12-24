@@ -57,10 +57,10 @@ export const Config = z.object({
   drip: z
     .object({
       perTree: z.number().min(0).max(4).default(0.5).meta({ label: 'drops per tree', step: 0.05 }),
-      reach: z.number().min(0.3).max(3).default(1.3).meta({ label: 'reach', step: 0.1 }),
+      reach: z.number().min(0.3).max(3).default(2).meta({ label: 'reach', step: 0.1 }),
       range: z.number().min(4).max(40).default(14).meta({ label: 'range', step: 1 }),
-      /** How far from the trunk a crown keeps the ground damp (blocks). */
-      shade: z.number().min(0.5).max(5).default(2.6).meta({ label: 'shade', step: 0.1 }),
+      /** How far from the trunk a crown keeps the ground damp (blocks): as far as a grown crown reaches. */
+      shade: z.number().min(0.5).max(5).default(3.9).meta({ label: 'shade', step: 0.1 }),
       most: z.number().min(0).max(200).default(40).meta({ label: 'most', step: 5 }),
     })
     .prefault({}),

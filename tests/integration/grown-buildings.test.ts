@@ -99,6 +99,13 @@ it.each([7, 4242, 20260101, 1, 42, 99])(
         under(game, b).map((e) => e.name ?? e.model?.ref),
         component,
       ).toEqual([])
+      // …and not wall to wall with another building: a cell between them at least
+      const ring = { ...b, blocker: { ...b.blocker, w: b.blocker.w + 2, d: b.blocker.d + 2 } } as Built
+      const touching = under(game, ring).filter((e) => e !== b && (e.blocker!.w ?? 1) * (e.blocker!.d ?? 1) > 1)
+      expect(
+        touching.map((e) => e.name ?? e.model?.ref),
+        `${component} touches`,
+      ).toEqual([])
     }
     expect(errors).not.toHaveBeenCalled()
   },
@@ -150,3 +157,19 @@ it.each([7, 4242, 20260101, 1, 42, 12345])(
   },
   60_000,
 )
+
+it('a neighbour who built a timber house before it was kept for the player lives in the wharf house', async () => {
+  const game = await island(7)
+  game.tick(50)
+  const home = all(game).find((e) => (e as { villagerHome?: unknown }).villagerHome && e.model) as Entity & { villagerHome: { id: string } }
+  const office = game.services.get<{ build(id: string): boolean }>('villagers:office')
+  expect(office.build(home.villagerHome.id)).toBe(true)
+  const house = home.model!.ref
+  home.model!.ref = 'villagers:house_timber'
+  expect(await game.sessions.save()).not.toBeNull()
+  await game.sessions.load()
+  game.tick(50)
+  const now = all(game).find((e) => (e as { villagerHome?: { id: string } }).villagerHome?.id === home.villagerHome.id)!
+  expect(house).toBe('villagers:house_wharf')
+  expect(now.model!.ref).toBe('villagers:house_wharf')
+}, 60_000)
