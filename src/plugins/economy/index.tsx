@@ -17,8 +17,14 @@ import {
   useRef,
   useState,
   z,
+  registerStrings,
+  t,
 } from '@sdk'
 import { categoryOf, demand, formatDemand } from './market'
+import english from './economy.en.json'
+
+// English under the Russian text: the groups of goods on the market
+registerStrings('en', english)
 
 export interface Wallet {
   readonly bells: ReadonlySignal<number>
@@ -179,7 +185,7 @@ export default definePlugin({
           .sort((a, b) => b[1] - a[1])
           .slice(0, 3)
         if (!hot.length) return { icon: '📉', text: 'Сегодня на рынке всё дёшево — может, лучше подождать.' }
-        return { icon: '📈', text: `Сегодня в цене: ${hot.map(([c, m]) => `${c.name.toLowerCase()} ${formatDemand(m)}`).join(', ')}.` }
+        return { icon: '📈', text: `Сегодня в цене: ${hot.map(([c, m]) => `${t(c.name).toLowerCase()} ${formatDemand(m)}`).join(', ')}.` }
       },
     })
 
@@ -349,17 +355,17 @@ function SellBox({ api, cfg, wallet, market }: { api: PluginApi; cfg: Config; wa
             <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <ui.ItemSlot finish={finish} icon={api.ui.itemIcon(id)} count={n} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 800 }}>{items.get(id)?.name ?? id}</div>
+                <div style={{ fontWeight: 800 }}>{t(items.get(id)?.name ?? id)}</div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
                   {formatBells(price(id))} 🪙 за штуку{trend(id)}
                   {missing(id) ? ' · 🏛 этого ещё нет в музее' : ''}
                 </div>
               </div>
-              <ui.Button secondary onClick={() => done(sell(id, 1, index), items.get(id)?.name ?? id)}>
+              <ui.Button secondary onClick={() => done(sell(id, 1, index), t(items.get(id)?.name ?? id))}>
                 Продать 1
               </ui.Button>
               {n > 1 && (
-                <ui.Button secondary onClick={() => done(sell(id, n, index), `${items.get(id)?.name ?? id} ×${n}`)}>
+                <ui.Button secondary onClick={() => done(sell(id, n, index), `${t(items.get(id)?.name ?? id)} ×${n}`)}>
                   Все
                 </ui.Button>
               )}
@@ -388,7 +394,7 @@ function MarketBoard({ market, period }: { market: Market; period: number }) {
         return (
           <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ width: '24px', textAlign: 'center' }}>{c.icon}</span>
-            <span style={{ flex: 1, fontWeight: 700 }}>{c.name}</span>
+            <span style={{ flex: 1, fontWeight: 700 }}>{t(c.name)}</span>
             <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '2px', height: '22px' }}>
               {days.map((d) => {
                 const m = market.demand(c, d)

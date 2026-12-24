@@ -133,27 +133,6 @@
   },
   "locales": {},
   "content": {
-    "content/administration/items.json5": 2,
-    "content/balloons/balloons.rewards.json5": 6,
-    "content/balloons/items.json5": 2,
-    "content/bottles/bottles.recipes.json5": 11,
-    "content/core/blocks.json5": 6,
-    "content/crafting/scenes.scripts.json5": 12,
-    "content/daily/scenes.scripts.json5": 2,
-    "content/economy/economy.market.json5": 8,
-    "content/editor/editor.kinds.json5": 79,
-    "content/emotes/emotes.emotes.json5": 15,
-    "content/garden/garden.species.json5": 3,
-    "content/kitchen/decor.pieces.json5": 4,
-    "content/ladder/items.json5": 2,
-    "content/meadow/items.json5": 2,
-    "content/onboarding/scenes.scripts.json5": 16,
-    "content/player/prefabs.json5": 1,
-    "content/projects/blocks.json5": 2,
-    "content/treasure/treasure.locations.json5": 5,
-    "content/wardrobe/blocks.json5": 1,
-    "content/weather/weather.types.json5": 14,
-    "content/weeds/items.json5": 2,
-    "content/weeds/prefabs.json5": 1
+    "content/editor/editor.kinds.json5": 77
   }
 }

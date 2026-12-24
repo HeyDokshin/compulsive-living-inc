@@ -4,7 +4,7 @@
  * Tasks, achievements, rewards and projects are data (content/quests/*.json5); what counts for a
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
-import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, ui, z, registerStrings } from '@sdk'
+import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, t, ui, z, registerStrings } from '@sdk'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
 import english from './quests.en.json'
@@ -204,14 +204,14 @@ export default definePlugin({
     // --- tracking ------------------------------------------------------------------------------------
     const bump = (track: string, amount: number, match: (params: Record<string, unknown>) => boolean = () => true) => {
       roll()
-      for (const t of state.value.tasks) {
-        const def = tasks.get(t.id)
+      for (const task of state.value.tasks) {
+        const def = tasks.get(task.id)
         if (!def || def.track !== track || !match(def.params ?? {})) continue
-        if (advance(t, amount) && api.time.claim(taskKey(state.value.day, t.id))) {
+        if (advance(task, amount) && api.time.claim(taskKey(state.value.day, task.id))) {
           state.value.stats.tasks = (state.value.stats.tasks ?? 0) + 1
           addPoints(def.points)
           jingle()
-          api.ui.notify(`Задание выполнено: ${def.text.replace('{count}', String(t.goal))} +${def.points} 💠`, { icon: '✅' })
+          api.ui.notify(`Задание выполнено: ${t(def.text, { count: task.goal })} +${def.points} 💠`, { icon: '✅' })
           checkAchievements()
           if (!state.value.bonus && state.value.tasks.every((x) => x.done) && api.time.claim(`quests:bonus:${state.value.day}`)) {
             state.value.bonus = true
@@ -236,7 +236,7 @@ export default definePlugin({
         for (let i = have; i < tier; i++) pts += a.points[i] ?? 0
         state.value.achievements[a.id] = tier
         state.value.points += pts
-        api.ui.notify(`Достижение «${a.name}» — ступень ${tier}! +${pts} 💠`, { icon: a.icon })
+        api.ui.notify(`Достижение «${t(a.name)}» — ступень ${tier}! +${pts} 💠`, { icon: a.icon })
       }
     }
     const points = signal(0)

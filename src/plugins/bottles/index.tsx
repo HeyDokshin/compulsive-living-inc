@@ -7,7 +7,7 @@
  *   duplicated in known recipes or inventory, while leaving ordinary shop cards and
  *   workbench learning untouched.
  */
-import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal } from '@sdk'
+import { definePlugin, signal, ui, z, type Entity, type PluginApi, type ReadonlySignal, registerStrings } from '@sdk'
 import {
   BottlePoolEntrySchema,
   freshBottleState,
@@ -22,6 +22,10 @@ import {
   type BottleState,
   type OpenBottleResult,
 } from './state'
+import english from './bottles.en.json'
+
+// English under the Russian text: who sends a bottle and what the note says
+registerStrings('en', english)
 
 export interface BottleService {
   state(): BottleState

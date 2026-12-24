@@ -6,7 +6,7 @@
  * moves the plants, leaves puddles, fresh snow and rime on the ground, and tells other plugins (`weather:forecast`) what it is like and on which days it
  * rained — the garden counts that as watering.
  */
-import { definePlugin, effect, localeTag, signal, ui } from '@sdk'
+import { definePlugin, effect, localeTag, signal, t, ui, registerStrings } from '@sdk'
 import { dayWeather, rainedOn, weatherAt } from './forecast'
 import { groundAfter, type Ground, type HourSky } from './ground'
 import { daylightAt, LiveWeather, momentAt, rainyDays, typeFor, type Moment } from './live'
@@ -14,6 +14,10 @@ import { Config, TypeSchema } from './config'
 import { NightMist } from './nightMist'
 import { Precipitation } from './precipitation'
 import type { Look, WeatherDef } from './types'
+import english from './weather.en.json'
+
+// English under the Russian text: the kinds of weather
+registerStrings('en', english)
 
 export type { WeatherDef, WeatherForecast } from './types'
 
@@ -347,7 +351,9 @@ export default definePlugin({
         }
         if (!groups.length) return null
         const text =
-          groups.length === 1 ? `Весь день ${groups[0]![1].name.toLowerCase()}` : groups.map(([w, d]) => `${w.join(' и ')} ${d.name.toLowerCase()}`).join(', ')
+          groups.length === 1
+            ? `Весь день ${t(groups[0]![1].name).toLowerCase()}`
+            : groups.map(([w, d]) => `${w.join(' и ')} ${t(d.name).toLowerCase()}`).join(', ')
         return { icon: (current ?? groups[0]![1]).icon, text: text[0]!.toUpperCase() + text.slice(1) + '.' }
       },
     })
@@ -394,7 +400,7 @@ function WeatherPill({ shown }: { shown: ReturnType<typeof signal<{ def: Weather
   return (
     <ui.Pill>
       <span>{face.icon}</span>
-      <span>{face.name}</span>
+      <span>{t(face.name)}</span>
       {s.temp !== null && <span style={{ color: 'var(--ui-text-soft)' }}>{s.temp > 0 ? `+${s.temp}` : s.temp < 0 ? `−${-s.temp}` : '0'}°</span>}
     </ui.Pill>
   )

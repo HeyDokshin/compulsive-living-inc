@@ -46,17 +46,17 @@ export function Board(props: Props) {
   if (tab === 'tasks') {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {s.tasks.map((t) => {
-          const def = props.tasks.get(t.id)
+        {s.tasks.map((task) => {
+          const def = props.tasks.get(task.id)
           return (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', opacity: t.done ? 0.6 : 1 }}>
-              <span style={{ width: '20px' }}>{t.done ? '✅' : '▫️'}</span>
+            <div key={task.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', opacity: task.done ? 0.6 : 1 }}>
+              <span style={{ width: '20px' }}>{task.done ? '✅' : '▫️'}</span>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: '14px' }}>{def?.text.replace('{count}', fmt(t.goal)) ?? t.id}</div>
-                {bar(t.progress / t.goal)}
+                <div style={{ fontWeight: 700, fontSize: '14px' }}>{def ? t(def.text, { count: fmt(task.goal) }) : task.id}</div>
+                {bar(task.progress / task.goal)}
               </div>
               <span style={{ fontSize: '12px', color: 'var(--ui-text-soft)', width: '64px', textAlign: 'right' }}>
-                {fmt(t.progress)}/{fmt(t.goal)}
+                {fmt(task.progress)}/{fmt(task.goal)}
               </span>
               <span style={{ fontWeight: 800, width: '56px', textAlign: 'right' }}>+{def?.points ?? 0} 💠</span>
             </div>
@@ -78,7 +78,7 @@ export function Board(props: Props) {
       s.points -= r.cost
       props.touch()
       api.audio.play('economy:coins')
-      setNote(`Получено: ${r.bells ? `${fmt(r.bells)} 🪙` : `${items.get(r.item)?.name ?? r.item}${r.count > 1 ? ` ×${r.count}` : ''}`}`)
+      setNote(`Получено: ${r.bells ? `${fmt(r.bells)} 🪙` : `${t(items.get(r.item)?.name ?? r.item)}${r.count > 1 ? ` ×${r.count}` : ''}`}`)
     }
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -93,10 +93,10 @@ export function Board(props: Props) {
                   🪙
                 </button>
               ) : (
-                <ui.ItemSlot icon={api.ui.itemIcon(r.item)} count={r.count} title={items.get(r.item)?.name} onClick={() => buy(r)} />
+                <ui.ItemSlot icon={api.ui.itemIcon(r.item)} count={r.count} title={t(items.get(r.item)?.name ?? r.item)} onClick={() => buy(r)} />
               )}
               <span style={{ fontSize: '11px', textAlign: 'center', lineHeight: 1.2 }}>
-                {r.bells ? `${fmt(r.bells)} свистулек` : (items.get(r.item)?.name ?? r.item)}
+                {r.bells ? `${fmt(r.bells)} свистулек` : t(items.get(r.item)?.name ?? r.item)}
               </span>
               <span style={{ fontSize: '11px', fontWeight: 800 }}>{fmt(r.cost)} 💠</span>
             </div>
@@ -119,11 +119,11 @@ export function Board(props: Props) {
               <span style={{ fontSize: '22px', width: '28px', textAlign: 'center', filter: tier ? 'none' : 'grayscale(1) opacity(.4)' }}>{a.icon}</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 800, fontSize: '14px' }}>
-                  {a.name} <span style={{ color: 'var(--ui-gold)' }}>{'★'.repeat(tier)}</span>
+                  {t(a.name)} <span style={{ color: 'var(--ui-gold)' }}>{'★'.repeat(tier)}</span>
                   <span style={{ color: 'var(--ui-line)' }}>{'★'.repeat(a.tiers.length - tier)}</span>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                  {a.text.replace('{value}', fmt(value))}
+                  {t(a.text, { value: fmt(value) })}
                   {next !== undefined ? ` · следующая ступень: ${fmt(next)}` : ' · всё собрано!'}
                 </div>
                 {next !== undefined && bar(value / next, 'var(--ui-gold)')}
@@ -168,10 +168,10 @@ export function Board(props: Props) {
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 800 }}>
-                  {p.name} <span style={{ color: 'var(--ui-gold)', fontSize: '12px' }}>{'★'.repeat(p.stars)}</span>
+                  {t(p.name)} <span style={{ color: 'var(--ui-gold)', fontSize: '12px' }}>{'★'.repeat(p.stars)}</span>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--ui-text-soft)' }}>
-                  {p.description} {fmt(p.bells)} 🪙{p.items.map((it) => ` · ${items.get(it.item)?.name ?? it.item} ×${it.count}`).join('')}
+                  {t(p.description)} {fmt(p.bells)} 🪙{p.items.map((it) => ` · ${t(items.get(it.item)?.name ?? it.item)} ×${it.count}`).join('')}
                 </div>
               </div>
               {st?.state === 'built' ? (
@@ -181,7 +181,7 @@ export function Board(props: Props) {
               ) : (
                 <ui.Button
                   disabled={!actor}
-                  onClick={() => actor && setNote(props.fund(p, actor) ?? `Строители взялись за «${p.name}» — к утру будет готово!`)}
+                  onClick={() => actor && setNote(props.fund(p, actor) ?? `Строители взялись за «${t(p.name)}» — к утру будет готово!`)}
                 >
                   Начать
                 </ui.Button>
