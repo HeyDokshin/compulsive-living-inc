@@ -1,7 +1,7 @@
-/** The marker: an arrow over the stall (and over Капа leading the way home), and one at the screen's edge when it is out of sight. */
+/** The marker: an arrow at the shop's door (and over Капа leading the way home), and one at the screen's edge when it is out of sight. */
 import { signal, type Entity, type PluginApi, type ReadonlySignal, type Services } from '@sdk'
 import type { OnboardingConfig } from './config'
-import { edgeArrow, onScreen, type EdgeArrow } from './edge'
+import { edgeArrow, onScreen, overDoor, type EdgeArrow } from './edge'
 import type { Stage } from './state'
 
 interface Deps {
@@ -30,6 +30,7 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
   arrowHead.add(dot)
   let markerTime = 0
   const ndc = new T.Vector3()
+  const label = new T.Vector3()
   /** The arrow at the edge of the screen (moved by hand: no re-render per frame). */
   let edge: HTMLElement | null = null
   let shopLabel: HTMLElement | null = null
@@ -40,7 +41,7 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
     id: 'marker',
     phase: 'render',
     run: ({ dt }) => {
-      // over the stall, or over Капа leading the way home
+      // at the shop's door, or over Капа leading the way home
       const toShop = stage.value === 'shop' && !scenes().current.value && !api.interiors.changing && !cam.shotWeight
       const s = toShop ? stall() : leading() ? actor('kapa') : undefined
       const hinted = toShop && !!s && api.interiors.current === null
@@ -53,10 +54,11 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
         return
       }
       markerTime += dt
-      const above = toShop ? (s.blocker?.h ?? 0) + cfg.markerHeight : cfg.leadHeight
       marker.scale.setScalar(toShop ? 1 : cfg.leadScale)
       const lift = api.render.ground.lift(s.transform.x, s.transform.z)
-      marker.position.set(s.transform.x, s.transform.y + lift + above + Math.sin(markerTime * 2.4) * cfg.markerBob, s.transform.z)
+      if (toShop) overDoor(s, cfg.markerDoor, marker.position)
+      else marker.position.set(s.transform.x, s.transform.y + cfg.leadHeight, s.transform.z)
+      marker.position.y += lift + Math.sin(markerTime * 2.4) * cfg.markerBob
       marker.rotation.y = markerTime * 1.6
       // off screen: an arrow at the edge points the way
       if (!edge) return
@@ -65,8 +67,11 @@ export function setupMarker(api: PluginApi, cfg: OnboardingConfig, { stage, scen
       edge.style.opacity = inside ? '0' : '1'
       if (shopLabel) {
         shopLabel.style.opacity = toShop ? '1' : '0'
-        shopLabel.style.left = `clamp(102px, ${(ndc.x * 0.5 + 0.5) * 100}%, calc(100% - 102px))`
-        shopLabel.style.top = `clamp(130px, ${(-ndc.y * 0.5 + 0.5) * 100}%, calc(100% - 100px))`
+        label.copy(marker.position)
+        label.y += cfg.markerDoor.label
+        label.project(cam.camera)
+        shopLabel.style.left = `clamp(102px, ${(label.x * 0.5 + 0.5) * 100}%, calc(100% - 102px))`
+        shopLabel.style.top = `clamp(130px, ${(-label.y * 0.5 + 0.5) * 100}%, calc(100% - 100px))`
       }
       if (inside) return
       edgeArrow(ndc.x, ndc.y, arrow)

@@ -1,4 +1,4 @@
-/** Where the arrow at the screen's edge goes when the marker is off screen (tested in tests/plugins/onboarding/moves.test.ts). */
+/** Where the marker hangs at a building's door, and where the arrow at the screen's edge goes when it is off screen (tested in tests/plugins/onboarding/moves.test.ts). */
 
 /** Is a point (normalized device coordinates, −1…1) well inside the screen? */
 export const onScreen = (ndcX: number, ndcY: number) => Math.abs(ndcX) < 0.92 && Math.abs(ndcY) < 0.88
@@ -19,5 +19,25 @@ export function edgeArrow(ndcX: number, ndcY: number, out: EdgeArrow): EdgeArrow
   out.left = (ex * 0.5 + 0.5) * 100
   out.top = (-ey * 0.5 + 0.5) * 100
   out.angle = Math.atan2(-ey, ex)
+  return out
+}
+
+interface Point {
+  x: number
+  y: number
+  z: number
+}
+
+/** The place of the marker before a building's front (+z), at its door. Writes into `out`. */
+export function overDoor<P extends Point>(
+  building: { transform?: Point; blocker?: { d?: number } },
+  door: { side: number; height: number; out: number },
+  out: P,
+): P {
+  const at = building.transform
+  if (!at) return out
+  out.x = at.x + door.side
+  out.y = at.y + door.height
+  out.z = at.z + (building.blocker?.d ?? 1) / 2 + door.out
   return out
 }

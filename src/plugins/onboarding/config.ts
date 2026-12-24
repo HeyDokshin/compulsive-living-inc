@@ -128,8 +128,16 @@ export const Config = z.object({
   /** Seconds the kit scene waits in the shop for Тоша to be standing there (a slow first frame), then plays without her. */
   practiceSeconds: z.number().min(1).max(300).default(30),
   keeperWait: z.number().min(0).max(120).default(30).meta({ label: 'keeper wait (s)', step: 1 }),
-  /** The marker over the shop: height over its roof (the shop's own height), bobbing, color. */
-  markerHeight: z.number().min(0).max(10).default(1.2).meta({ step: 0.1 }),
+  /** The marker at the shop's door (over the roof it would be out of the picture): along the front from its middle, height over the ground, out from the wall (blocks). */
+  markerDoor: z
+    .object({
+      side: z.number().min(-6).max(6).default(2.6).meta({ step: 0.1 }),
+      height: z.number().min(1).max(10).default(2.7).meta({ step: 0.1 }),
+      out: z.number().min(0).max(4).default(0.6).meta({ step: 0.1 }),
+      /** The shop's name over the middle of the arrow, clear of its shaft (0.83 up). */
+      label: z.number().min(0).max(4).default(1.3).meta({ step: 0.1 }),
+    })
+    .prefault({}),
   /** …and over Капа walking home: height over her feet, size. */
   leadHeight: z.number().min(0.5).max(6).default(2.3).meta({ label: 'marker over Kapa', step: 0.1 }),
   leadScale: z.number().min(0.1).max(2).default(0.5).meta({ step: 0.05 }),
