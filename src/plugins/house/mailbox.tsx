@@ -1,7 +1,11 @@
 /** The mailbox window: the house loan, the next house and the basement. */
-import { formatNumber, type PluginApi, type ReadonlySignal, t, ui } from '@sdk'
+import { formatNumber, type PluginApi, type ReadonlySignal, t, ui, registerStrings } from '@sdk'
 import type { HouseState, LevelDef } from './index'
 import { payment } from './room'
+import english from './house.en.json'
+
+// English under the Russian text: the levels of the house, its wallpaper and floors
+registerStrings('en', english)
 
 export function Mailbox(props: {
   api: PluginApi

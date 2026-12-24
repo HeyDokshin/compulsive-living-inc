@@ -1,5 +1,9 @@
 /** UI texts of the museum's halls, research and keepsakes (exhibits' and artifacts' own texts are content, in Russian). */
 import { registerStrings } from '@sdk'
+import english from './museum.en.json'
+
+// English under the Russian text: research, the archive, the exhibits and the keeper's lines
+registerStrings('en', english)
 
 registerStrings('ru', {
   'mus.artifact_look': 'Артефакт: {name}',

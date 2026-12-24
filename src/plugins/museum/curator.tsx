@@ -65,7 +65,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
   const actor = api.entities.player()
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
     const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
-    return fill(lines[Math.floor(Math.random() * lines.length)]!, vars)
+    return fill(t(lines[Math.floor(Math.random() * lines.length)]!), vars)
   }
   const [text, setText] = useState(() => {
     const first = !deps.met()
@@ -277,7 +277,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                     const id = deps.identify(actor)
                     const s = id ? catalog.get(id) : undefined
                     if (!s) return
-                    setText(`${say('assess', { name: s.name, description: s.description ?? '' })}${deps.donated(s.id) ? ' ' + say('assess_dup') : ''}`)
+                    setText(`${say('assess', { name: t(s.name), description: t(s.description ?? '') })}${deps.donated(s.id) ? ' ' + say('assess_dup') : ''}`)
                   },
                 ],
               ] as Array<[string, () => void]>)
@@ -316,7 +316,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   const s = catalog.get(id)
                   const res = s ? deps.donate(actor, id) : { ok: false, unlocked: [] }
                   if (!s || !res.ok) return
-                  const base = say('thanks', { name: s.name, description: s.description ?? '' })
+                  const base = say('thanks', { name: t(s.name), description: t(s.description ?? '') })
                   const note = res.unlocked.length ? ` ${say('archive_unlocked', { title: res.unlocked[0]!.title })}` : ''
                   setText(`${base}${note}`)
                   if (candidates.length <= 1) setMode('talk')
@@ -424,7 +424,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700 }}>{ex.title}</div>
+                    <div style={{ fontWeight: 700 }}>{t(ex.title)}</div>
                     <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{ex.curatorText}</div>
                     <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{progressOf(ex)}</div>
                   </div>
@@ -434,7 +434,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       disabled={claimed}
                       onClick={() => {
                         const res = deps.claimExhibit(ex.id)
-                        if (res.claimed) setText(`Награда за экспозицию «${ex.title}» выдана (+${res.bells} 🪙)!`)
+                        if (res.claimed) setText(`Награда за экспозицию «${t(ex.title)}» выдана (+${res.bells} 🪙)!`)
                       }}
                       style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', opacity: claimed ? 0.6 : 1 }}
                     >
@@ -469,14 +469,14 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                 >
                   <div>
                     <div style={{ fontWeight: 700 }}>
-                      {chain.title} ({done}/{chain.steps.length} · артефакты {arts}/{chain.artifacts.length})
+                      {t(chain.title)} ({done}/{chain.steps.length} · артефакты {arts}/{chain.artifacts.length})
                     </div>
-                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{active ? `${active.title}: ${active.description}` : 'Цепочка завершена!'}</div>
+                    <div style={{ fontSize: '0.84em', opacity: 0.85 }}>{active ? `${t(active.title)}: ${t(active.description)}` : 'Цепочка завершена!'}</div>
                     {chain.artifacts
                       .filter((a) => a.id in rState.unlockedArtifacts)
                       .map((a) => (
                         <div key={a.id} style={{ fontSize: '0.84em', marginTop: '4px' }}>
-                          <b>{a.title}.</b> {a.lore}
+                          <b>{t(a.title)}.</b> {t(a.lore)}
                         </div>
                       ))}
                   </div>
@@ -485,7 +485,7 @@ export function Curator({ deps }: { deps: CuratorDeps }) {
                       type="button"
                       onClick={() => {
                         const res = deps.claimResearch(claimable.id)
-                        if (res.claimed) setText(`Награда за этап «${claimable.title}» получена (+${res.bells} 🪙)!`)
+                        if (res.claimed) setText(`Награда за этап «${t(claimable.title)}» получена (+${res.bells} 🪙)!`)
                       }}
                       style={{ whiteSpace: 'nowrap', padding: '5px 9px', borderRadius: '8px', cursor: 'pointer' }}
                     >

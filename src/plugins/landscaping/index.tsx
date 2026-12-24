@@ -7,9 +7,13 @@
  *   off (`terraform.ts` has the rules). What a shovel is about to do is drawn on the cell; where it can't, red and why.
  */
 import { pavingDyes } from './dyes'
-import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry } from '@sdk'
+import { type Finish, definePlugin, signal, ui, z, type InteractionContext, type RegistryEntry, registerStrings } from '@sdk'
 import { createPreview, type PreviewShape } from './preview'
 import { isJob, shovelJob, TERRAFORM_MODES, type Job, type Refusal, type ShovelMode, type Spot, type TerraformMode } from './terraform'
+import english from './landscaping.en.json'
+
+// English under the Russian text: paths and what they are laid from
+registerStrings('en', english)
 
 export interface PathDef extends RegistryEntry {
   name: string

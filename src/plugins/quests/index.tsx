@@ -4,9 +4,13 @@
  * Tasks, achievements, rewards and projects are data (content/quests/*.json5); what counts for a
  * task is a tracker fed by game events (catching, watering, selling, talking…).
  */
-import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, ui, z } from '@sdk'
+import { definePlugin, type Entity, formatNumber, pickDaily, type RegistryEntry, signal, type Signal, ui, z, registerStrings } from '@sdk'
 import { Board } from './board'
 import { advance, pickTasks, tierOf, type DailyTask, type TaskTemplate } from './logic'
+import english from './quests.en.json'
+
+// English under the Russian text: achievements, daily tasks and island projects
+registerStrings('en', english)
 
 export interface TaskDef extends TaskTemplate, RegistryEntry {}
 export interface AchievementDef extends RegistryEntry {
