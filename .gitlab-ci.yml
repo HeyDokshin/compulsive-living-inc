@@ -1,0 +1,317 @@
+# The same checks as .github/workflows, for a GitLab mirror of the project.
+# Merge requests: lint, the build, unit and integration tests (the unit job also holds the checks
+# of the whole project: every text in Russian and English, the rules of the architecture), and —
+# unless the merge request touches documents alone — the smoke walk in Chromium, WebKit and
+# Firefox. main: every everyday walk in the three browsers, shared out among runners. Schedules:
+# the slow walks of tests/ci as well, the saves of the previous release and npm audit.
+# Jobs name what they wait for (`needs`), so tests do not wait for the build and the walks do not
+# wait for the tests. A failed pipeline on main or a schedule is reported to Slack when the masked
+# CI/CD variable SLACK_WEBHOOK_URL is set.
+
+stages:
+  - build
+  - test:unit
+  - test:integration
+  - test:e2e
+  - notify
+
+# one pipeline per push: merge request pipelines for branches, branch pipelines for main
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+variables:
+  npm_config_cache: $CI_PROJECT_DIR/.npm
+  PLAYWRIGHT_BROWSERS_PATH: $CI_PROJECT_DIR/.cache/ms-playwright
+  FF_USE_FASTZIP: 'true'
+
+default:
+  image: node:26-bookworm
+  interruptible: true
+  # a runner that died is not a failed test
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - scheduler_failure
+  cache: &npm_cache
+    key:
+      files:
+        - package-lock.json
+      prefix: npm
+    paths:
+      - .npm/
+    policy: pull
+  before_script:
+    - npm ci --prefer-offline --no-audit --no-fund
+
+# What the game is made of. A merge request that changes none of it (docs/, changes/, *.md at the
+# root) walks nothing: the game it would make is the one main already has.
+.game_paths: &game_paths
+  - src/**/*
+  - content/**/*
+  - config/**/*
+  - mods/**/*
+  - tools/**/*
+  - tests/e2e/**/*
+  - tests/ci/**/*
+  - index.html
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - vite.config.ts
+  - playwright*.config.ts
+  - .gitlab-ci.yml
+
+# ---------- build ----------
+
+build:
+  stage: build
+  cache:
+    <<: *npm_cache
+    # the one job that writes the package cache
+    policy: pull-push
+  script:
+    - npm run build
+    # the review environment below links to this job's files
+    - echo "BUILD_JOB_ID=$CI_JOB_ID" > build.env
+  artifacts:
+    paths:
+      - dist/
+    reports:
+      dotenv: build.env
+    expire_in: 1 week
+
+lint:
+  stage: build
+  script:
+    - npm run lint
+    - npm run format:check
+
+# The game of a merge request, playable from the build's files: the one file needs no server.
+review:
+  stage: build
+  needs:
+    - job: build
+      artifacts: true
+  variables:
+    GIT_STRATEGY: none
+  cache: []
+  before_script: []
+  script:
+    - echo "The game of this merge request is at $CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/file/dist/index.html"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    url: $CI_PROJECT_URL/-/jobs/$BUILD_JOB_ID/artifacts/file/dist/index.html
+    on_stop: review:stop
+    # the build's files are kept for a week
+    auto_stop_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *game_paths
+
+review:stop:
+  stage: build
+  needs: []
+  variables:
+    GIT_STRATEGY: none
+  cache: []
+  before_script: []
+  script:
+    - echo "The review environment is closed"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *game_paths
+      when: manual
+      allow_failure: true
+
+# Known vulnerabilities in the packages (as .github/workflows/security.yml): new advisories appear
+# without any change here, so schedules run it too.
+audit:
+  stage: build
+  needs: []
+  script:
+    # everything, for the log (development tools never reach players: it doesn't fail)
+    - npm audit || true
+    # what goes into the game file: high or critical fails
+    - npm audit --omit=dev --audit-level=high
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - package.json
+        - package-lock.json
+
+# ---------- unit ----------
+
+unit:
+  stage: test:unit
+  needs: []
+  script:
+    # measuring coverage slows the heaviest tests past the everyday five seconds: they get more time here
+    - >
+      npx vitest run
+      --exclude 'tests/integration/**'
+      --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      --coverage --coverage.reporter=text-summary --coverage.reporter=cobertura
+      --testTimeout=30000
+  coverage: '/Lines\s*:\s*(\d+\.?\d*)%/'
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: reports/unit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+
+# ---------- integration ----------
+
+integration:
+  stage: test:integration
+  needs: []
+  script:
+    - >
+      npx vitest run tests/integration
+      --reporter=default --reporter=junit --outputFile.junit=reports/integration.xml
+  artifacts:
+    when: always
+    expire_in: 2 weeks
+    reports:
+      junit: reports/integration.xml
+
+# ---------- e2e ----------
+
+# The walks through the built game, opened from disk. playwright.ci.config.ts is the config that
+# knows all three browsers; E2E_FILTER picks the files (a pattern on their paths, empty = all of
+# CI_SUITE).
+.e2e:
+  stage: test:e2e
+  needs:
+    - job: build
+      artifacts: true
+  timeout: 90 minutes
+  variables:
+    CI_SUITE: all
+    E2E_FILTER: e2e/
+    E2E_SHARD: ''
+    PLAYWRIGHT_JUNIT_OUTPUT_FILE: reports/e2e.xml
+    PLAYWRIGHT_HTML_OUTPUT_DIR: e2e-report
+    PLAYWRIGHT_HTML_OPEN: never
+  cache:
+    - *npm_cache
+    # the browsers follow the Playwright version in the lockfile
+    - key:
+        files:
+          - package-lock.json
+        prefix: playwright-$BROWSER
+      paths:
+        - .cache/ms-playwright/
+      policy: pull-push
+  script:
+    - npx playwright install --with-deps $BROWSER
+    - |
+      set -- npx playwright test --config playwright.ci.config.ts $E2E_FILTER --project "$BROWSER" --trace off --reporter=list,junit,html
+      if [ -n "$E2E_SHARD" ]; then set -- "$@" --shard "$E2E_SHARD"; fi
+      # headless Firefox gets no WebGL context without a GPU (HEY-166): run it in a window on a
+      # virtual display, where Mesa gives it software OpenGL (as .github/workflows/nightly.yml)
+      if [ "$BROWSER" = firefox ]; then set -- xvfb-run -a "$@" --headed; fi
+      "$@"
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - e2e-report/
+      - e2e-results/
+    reports:
+      junit: reports/e2e.xml
+
+# merge requests: the smoke walk in every browser, when the game changed
+e2e:smoke:
+  extends: .e2e
+  parallel:
+    matrix:
+      - BROWSER: [chromium, firefox, webkit]
+  variables:
+    E2E_FILTER: e2e/smoke
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *game_paths
+
+# main, schedules and by hand: every walk, each browser's shared out among four runners.
+# Schedules walk tests/ci as well (the one file on its own, a year on the island).
+e2e:
+  extends: .e2e
+  parallel:
+    matrix:
+      - BROWSER: [chromium, firefox, webkit]
+        E2E_SHARD: ['1/4', '2/4', '3/4', '4/4']
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        E2E_FILTER: ''
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+# An island of the previous release still loads (the shares above skip this check: it needs the
+# previous release built).
+save-compat:
+  extends: .e2e
+  variables:
+    BROWSER: chromium
+    E2E_FILTER: save-compat
+    CI_SUITE: ci
+    GIT_DEPTH: 0
+  script:
+    - |
+      # the newest release this commit comes after, not one made from it (as in test.yml)
+      git fetch --tags --quiet
+      here=$(git tag --points-at HEAD --list 'v*')
+      tag=$(git tag --merged HEAD --list 'v*' --sort=-v:refname | grep -vxF "${here:-none}" | head -1)
+      if [ -z "$tag" ]; then echo "No previous release: nothing to check"; exit 0; fi
+      echo "Previous release: $tag"
+      git worktree add --detach old "$tag"
+      (cd old && npm ci --prefer-offline --no-audit --no-fund && npm run build)
+      export OLD_DIST=old/dist/index.html
+      npx playwright install --with-deps chromium
+      npx playwright test --config playwright.ci.config.ts save-compat --project chromium --trace off --reporter=list,junit,html
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - e2e-report/
+      - e2e-results/
+    reports:
+      junit: reports/e2e.xml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ---------- notify ----------
+
+# Merge request failures reach their author through GitLab; Slack hears of main and schedules.
+notify:slack:
+  stage: notify
+  image: curlimages/curl:latest
+  interruptible: false
+  cache: []
+  dependencies: []
+  before_script: []
+  variables:
+    GIT_STRATEGY: none
+  rules:
+    - if: $SLACK_WEBHOOK_URL && $CI_PIPELINE_SOURCE != "merge_request_event"
+      when: on_failure
+  script:
+    - |
+      curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' \
+        --data "{\"text\":\":x: Pipeline failed on *${CI_PROJECT_PATH}* (${CI_COMMIT_REF_NAME}, ${CI_COMMIT_SHORT_SHA}): ${CI_PIPELINE_URL}\"}" \
+        "$SLACK_WEBHOOK_URL"
