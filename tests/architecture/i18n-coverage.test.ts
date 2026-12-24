@@ -65,6 +65,13 @@ describe('the scan for Russian left in the code', () => {
     expect(untranslated(src, english).map((f) => f.text)).toEqual(["Д'Артаньян"])
   })
 
+  it('takes the English of a file under the Russian text for a text of the code too, and checks its {placeholders}', () => {
+    const src = "const a = t('Писем: {n}')\nconst b = 'Выйти'\n"
+    const now = report([{ path: 'a.ts', text: src }], [{ path: 'a.en.json', text: '{ "Писем: {n}": "Letters: {n}" }' }])
+    expect(now.texts).toEqual({ 'a.ts': 1 })
+    expect(now.pairs).toEqual([['Писем: {n}', 'Letters: {n}']])
+  })
+
   it('counts a number or a date formatted for one country', () => {
     expect(fixedLocales("n.toLocaleString('ru-RU'); d.toLocaleTimeString(\"ru-RU\", {}); n.toLocaleString(t('x.locale'))")).toBe(2)
   })
@@ -97,7 +104,7 @@ describe('the scan for Russian in the content', () => {
 })
 
 describe('English coverage', () => {
-  const now = report(sources)
+  const now = report(sources, files)
   const packs = contentReport(content, new Set([...englishKeys(sources), ...fileKeys(files)]))
 
   it('no pack of content has more Russian without English than it had', () => {
@@ -126,7 +133,12 @@ describe('English coverage', () => {
   })
 
   it('an English entry under a Russian text fills in the same {placeholders}', () => {
-    const fields = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
+    // ({a} and {sya} are the endings of the speaker's gender: English does without them)
+    const fields = (s: string) =>
+      [...s.matchAll(/\{(\w+)\}/g)]
+        .map((m) => m[1])
+        .filter((f) => f !== 'a' && f !== 'sya')
+        .sort()
     const off = now.pairs.filter(([ru, en]) => fields(ru).join() !== fields(en).join()).map(([ru, en]) => `${ru} → ${en}`)
     expect(off).toEqual([])
   })
