@@ -5,7 +5,7 @@ const Hex = z.string()
 const Key = z.object({ h: z.number().min(0).max(24), color: Hex, light: z.number().min(0).max(2) })
 export const Config = z.object({
   /** Wall slab thickness, door and window heights, trims (blocks). A door opening is 120 % of the player's height
-   * (docs/20-visual-rules.md, «Масштаб»). */
+   * (docs/20-visual-rules.md, «Масштаб»; tested in tests/architecture/proportions.test.ts). */
   thick: z.number().min(0.1).max(0.9).default(0.32).meta({ step: 0.01 }),
   lowHeight: z.number().min(0.1).max(2).default(0.55).meta({ label: 'cutaway wall height', step: 0.05 }),
   doorTop: z.number().min(1.5).max(3.5).default(1.68).meta({ label: 'door top', step: 0.05 }),

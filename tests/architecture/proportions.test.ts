@@ -1,0 +1,85 @@
+/**
+ * Proportions (docs/20-visual-rules.md, «Масштаб»): everything is measured from the player's height. Rooms: a door
+ * opening is 120 % of the player, a living room's wall about two heights, windows and lamps between table and door top.
+ */
+import { existsSync, readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { Config as Decor } from '../../src/plugins/decor'
+import { Config as House } from '../../src/plugins/house/config'
+import { Config as Rooms } from '../../src/plugins/rooms/config'
+import { Config as Shop } from '../../src/plugins/shop'
+import { Config as Villagers } from '../../src/plugins/villagers/config'
+import { config as Workshops } from '../../src/plugins/workshops'
+import { repoJson5, repoPath } from '../helpers/content'
+
+type Model = { id: string; scale?: number; layers?: unknown[]; skinned?: { height?: number } }
+type Pieces = { entries?: Array<{ id: string; model: string; layer?: string }> } | Array<{ id: string; model: string; layer?: string }>
+
+const packs = readdirSync(repoPath('content'))
+const models = new Map<string, Model>()
+for (const pack of packs) {
+  const file = `content/${pack}/models.json5`
+  if (existsSync(repoPath(file))) for (const m of repoJson5<Model[]>(file)) models.set(m.id, m)
+}
+/** The player's height (blocks). */
+const H = models.get('player:boy')!.skinned!.height!
+/** The top of a table (blocks): a window sill is no lower. */
+const TABLE = 0.69
+
+const rooms = Rooms.parse({})
+const house = House.parse({})
+const walls: Array<[string, number]> = [
+  ['the hall of the house', house.wallHeight],
+  ['the attic', house.atticWallHeight],
+  ['the basement', house.basementWallHeight],
+  ['a neighbour’s room', Villagers.parse({}).homeWalls],
+  ['the shop', Shop.parse({}).wallHeight],
+  ['a workshop', Workshops.parse({}).wallHeight],
+]
+
+/** Things that hang on walls, with how tall each is (a model of layers: one layer is one voxel high). */
+const hung: Array<[string, number]> = []
+for (const pack of packs) {
+  const file = `content/${pack}/decor.pieces.json5`
+  if (!existsSync(repoPath(file))) continue
+  const data = repoJson5<Pieces>(file)
+  for (const piece of Array.isArray(data) ? data : (data.entries ?? [])) {
+    if (piece.layer !== 'wall') continue
+    const model = models.get(piece.model)
+    hung.push([piece.id, (model?.layers?.length ?? Number.NaN) * (model?.scale ?? 1 / 12)])
+  }
+}
+
+describe('proportions: rooms', () => {
+  it('the player is as tall as the rule assumes', () => expect(H).toBe(1.4))
+
+  it('a door opening is 120 % of the player', () => expect(rooms.doorTop).toBeCloseTo(H * 1.2, 2))
+
+  it('a window starts at table height and ends near the door top', () => {
+    expect(rooms.sill).toBeGreaterThanOrEqual(TABLE)
+    expect(rooms.sill).toBeLessThan(H)
+    expect(rooms.windowTop).toBeGreaterThanOrEqual(rooms.doorTop)
+    expect(rooms.windowTop).toBeLessThanOrEqual(rooms.doorTop + 0.3)
+  })
+
+  it('wall lamps hang above the head and no higher than the door', () => {
+    expect(rooms.lampHeight).toBeGreaterThan(H)
+    expect(rooms.lampHeight).toBeLessThanOrEqual(rooms.doorTop)
+  })
+
+  it.each(walls)('%s: the wall is about two player heights', (_name, height) => {
+    expect(height / H).toBeGreaterThanOrEqual(1.9)
+    expect(height / H).toBeLessThanOrEqual(2.2)
+    expect(height).toBeGreaterThan(rooms.windowTop)
+  })
+
+  it('finds the things that hang on walls', () => {
+    expect(hung.length).toBeGreaterThan(5)
+    expect(hung.filter(([, h]) => !(h > 0))).toEqual([])
+  })
+
+  it.each(hung)('%s hangs clear of the cornice of the lowest wall', (_id, height) => {
+    const lowest = Math.min(...walls.map(([, h]) => h))
+    expect(Decor.parse({}).wallHeight + height).toBeLessThanOrEqual(lowest - rooms.cornice)
+  })
+})

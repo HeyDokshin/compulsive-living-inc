@@ -195,7 +195,7 @@ const FinishSchema = z.object({
   order: z.number().default(0),
 })
 
-const Config = z.object({
+export const Config = z.object({
   /** Brightness of lamp and bonfire light at night. */
   glow: z.number().min(0).max(2).default(1).meta({ step: 0.05 }),
   /** Ground blocks things can stand on (tags). */
