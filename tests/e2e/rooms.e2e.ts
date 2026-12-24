@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
+import { frame, gameUrl, NOISE, run, seen, settled, skipLesson, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -84,6 +84,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
     const z0 = (16 - hall.d) / 2
     Object.assign(p, { x: a.x + x0 + (hall.w >= 8 ? 2 : Math.floor(hall.w / 2)) + 0.5, z: a.z + z0 + 1 + 0.5, rotY: Math.PI })
   })
+  // E acts on the cell in front, worked out with a frame: pressed before one, it acts where the player stood before
+  await seen(page)
   // no hint on screen says what E does: the curtains' own label tells whether they are drawn
   const curtains = () =>
     page.evaluate(() => {
