@@ -2,7 +2,7 @@
  * Talking to Тоша: buy today's goods (she asks before every purchase), grow the shop, or go sell /
  * check the market. The first visit of a day opens with what's new.
  */
-import { formatNumber, type PluginApi, type ReadonlySignal, type Signal, ui, useEffect, useState, voiceBlip } from '@sdk'
+import { formatNumber, type PluginApi, type ReadonlySignal, type Signal, t, ui, useEffect, useState, voiceBlip } from '@sdk'
 import type { Shop } from './index'
 
 export function Counter(props: {
@@ -32,7 +32,7 @@ export function Counter(props: {
       .today()
       .flatMap((s) => s.goods)
       .find((g) => g.id === id)?.price ?? 0
-  const nameOf = (id: string) => items.get(id)?.name ?? id
+  const nameOf = (id: string) => t(items.get(id)?.name ?? id)
   // what she opens with: a question about a thing, the day's news, or hello
   const [opening] = useState(() => {
     const id = props.asking.value

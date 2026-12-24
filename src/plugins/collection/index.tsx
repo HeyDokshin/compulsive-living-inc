@@ -4,9 +4,10 @@
  * `collection:catalog` service: which species live in a place right now, a weighted pick, and
  * `celebrate()` — the shared "you caught it!" moment (pockets, encyclopedia, toast, jingle, sparkles).
  */
-import { definePlugin, signal, ui, useState, z, locale, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
+import { definePlugin, signal, ui, useState, z, locale, registerStrings, t, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry } from '@sdk'
 import { catchFlow } from './catchFlow'
 import { installCatchWindow } from './catchWindow'
+import english from './species.en.json'
 import { describeHours, describeMonths, habitatTag, isAvailable, pickByRarity, type Conditions } from './availability'
 
 export type Kind = 'fish' | 'bug' | 'fossil' | 'mineral'
@@ -98,6 +99,9 @@ const Config = z.object({
 
 const KIND_TAG: Record<Kind, string> = { fish: 'collection:fish', bug: 'collection:bugs', fossil: 'collection:fossils', mineral: 'collection:minerals' }
 const KIND_VERB: Record<Kind, string> = { fish: 'Поймана рыба', bug: 'Поймано насекомое', fossil: 'Окаменелость', mineral: 'Найден минерал' }
+// the names and descriptions of the species, under their Russian text
+registerStrings('en', english)
+
 const KIND_TITLE: Record<Kind, string> = { fish: 'Рыбы', bug: 'Насекомые', fossil: 'Окаменелости', mineral: 'Минералы' }
 const PLACE_NAMES: Record<string, string> = {
   river: 'река',
@@ -324,7 +328,7 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
             <div key={s.id} class={known ? undefined : 'cl-silhouette'}>
               <ui.ItemSlot
                 icon={api.ui.itemIcon(s.id)}
-                title={known ? s.name : '???'}
+                title={known ? t(s.name) : '???'}
                 selected={selected === s.id}
                 onClick={() => setSelected(selected === s.id ? null : s.id)}
               />
@@ -336,12 +340,12 @@ function Book({ api, catalog }: { api: PluginApi; catalog: Catalog }) {
         {sel && catalog.has(sel.id) ? (
           <div>
             <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--ui-text)' }}>
-              {sel.name}
+              {t(sel.name)}
               {alive(sel.kind) && isAvailable(sel, c) ? (
                 <span style={{ color: 'var(--ui-accent)', fontSize: '12px', marginLeft: '8px' }}>● сейчас можно поймать</span>
               ) : null}
             </div>
-            <div>{sel.description}</div>
+            <div>{sel.description && t(sel.description)}</div>
             <div style={{ marginTop: '4px' }}>
               {alive(sel.kind) && (
                 <>

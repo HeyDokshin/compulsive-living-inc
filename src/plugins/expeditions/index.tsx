@@ -11,10 +11,14 @@
  * opens once they are solved, with a short story and a reward. Places, notes and puzzles are data
  * (content/expeditions/*.json5).
  */
-import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, ui, z } from '@sdk'
+import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, ui, z, registerStrings } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
 import './strings'
+import english from './islets.en.json'
+
+// English under the Russian text: the far islets' creatures and the ticket
+registerStrings('en', english)
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 

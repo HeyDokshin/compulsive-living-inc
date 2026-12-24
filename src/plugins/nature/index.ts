@@ -4,10 +4,14 @@
  * with fossils. Trees change color with the seasons. Everything advances on `time:day`, including days
  * missed while away. Trees on an expedition's islet are the same entities at the islet's coordinates.
  */
-import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season } from '@sdk'
+import { definePlugin, nearDrop, z, type Entity, type InteractionContext, type PluginApi, type RegistryEntry, type Season, registerStrings } from '@sdk'
 import { fallPose, type FallPose } from './fall'
 import { DEFAULT_RULES, chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import english from './nature.en.json'
+
+// English under the Russian text: trees, saplings and what lies on the ground
+registerStrings('en', english)
 
 /** Trees for other plugins (an islet grows its own). */
 export interface Trees {

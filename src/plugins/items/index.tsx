@@ -43,6 +43,10 @@ import { setupHeldViews } from './heldView'
 import { DockTools, HeldHud, Pockets } from './pockets'
 import grid from './assets/grid.svg'
 import gridSmall from './assets/grid-24.svg'
+import english from './items.en.json'
+
+// English under the Russian text: the tools and things everyone has
+registerStrings('en', english)
 
 registerStrings('en', {
   'Новое в карманах': 'New in your pockets',

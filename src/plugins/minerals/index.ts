@@ -3,7 +3,11 @@
  * of the collections (content/minerals/collection.species.json5): a page in the encyclopedia, a place in
  * the museum, and material for the workbench.
  */
-import { definePlugin, z } from '@sdk'
+import { definePlugin, z, registerStrings } from '@sdk'
+import english from './minerals.en.json'
+
+// English under the Russian text: the stones and what is made of them
+registerStrings('en', english)
 
 const Config = z.object({
   /** Chance that a blow which broke something off also brings out a mineral. */
