@@ -6,11 +6,8 @@ import { GROUND_LIGHTS } from '../../../src/engine/render/ground/lights'
 import { lampLight, withWeather } from '../../../src/engine/render/surfaceWeather'
 import { buildVoxelGeometry, type VoxelModel } from '../../../src/engine/models/voxelModel'
 import { stylize } from '../../../src/engine/render/style'
-import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 import type { Entity } from '../../../src/engine/types'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const uniforms = createSceneUniforms()
 
 describe('outdoor lamp visibility', () => {
   const solid = (id: number) => id === 1
@@ -60,6 +57,7 @@ describe('outdoor lamp visibility', () => {
     h.texture.dispose()
   })
   it('filters wet highlights once per surface before divergent branches', () => {
+    const uniforms = createSceneUniforms()
     const mat = withWeather(uniforms, stylize(uniforms, new MeshLambertMaterial({ userData: { microBevel: true } })))
     const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
     mat.onBeforeCompile(shader, {} as WebGLRenderer)
@@ -96,13 +94,16 @@ describe('micro bevels', () => {
       expect(plain).toEqual(a)
       expect(rimDistance?.length).toBe(4 * a.colorIndex.length)
       // Two top faces: u runs along z and v along x.
+      let checked = 0
       for (let i = 0; i < b.colorIndex.length; i++) {
         if (b.normal[i * 3 + 1] !== 1) continue
         const x = b.position[i * 3]!
+        if (x === 0 || x === 1 || x === 2) checked++
         if (x === 1) expect(rimDistance!.slice(i * 4 + 2, i * 4 + 4)).toContain(255)
         if (x === 0) expect(rimDistance![i * 4 + 2]).toBe(0)
         if (x === 2) expect(rimDistance![i * 4 + 3]).toBe(0)
       }
+      expect(checked).toBeGreaterThan(0)
     }
   })
   it('ignores a diagonal solid that touches the edge of a visible voxel face', () => {
@@ -113,6 +114,7 @@ describe('micro bevels', () => {
     expect(geo.rimDistance![vertex * 4 + 3]).toBe(255)
   })
   it('keeps shader variants distinct and suppresses subpixel highlights', () => {
+    const uniforms = createSceneUniforms()
     const plain = stylize(uniforms, new MeshLambertMaterial())
     const mat = stylize(uniforms, new MeshLambertMaterial({ userData: { microBevel: true } }))
     const shader = { ...ShaderLib.lambert, uniforms: {} } as Parameters<typeof mat.onBeforeCompile>[0]
@@ -122,15 +124,5 @@ describe('micro bevels', () => {
     expect(plain.customProgramCacheKey()).not.toBe(mat.customProgramCacheKey())
     plain.dispose()
     mat.dispose()
-  })
-  it('uses detailed materials on High and Ultra', () => {
-    for (const [level, p] of Object.entries(QUALITY_PRESETS)) {
-      expect(p['render.models.surfaceDetail']).toBe(level === 'high' || level === 'ultra')
-    }
-  })
-  it('opts in only on Ultra and switches all three effects off below it', () => {
-    for (const [level, p] of Object.entries(QUALITY_PRESETS)) {
-      for (const key of ['render.wetSpecularAA', 'render.lamps.occlusion', 'render.models.microBevel']) expect(Number(p[key]) > 0).toBe(level === 'ultra')
-    }
   })
 })

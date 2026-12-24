@@ -2,25 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { landGrid } from '../../../src/engine/world/land/landGrid'
 import { landMaterials } from '../../../src/engine/world/land/landMaterials'
-import { LAND_PAD, type LandInput } from '../../../src/engine/world/land/landParams'
+import { DRY, LAND_PAD, SHORE_FILL, type LandInput } from '../../../src/engine/world/land/landParams'
 import { landShore } from '../../../src/engine/world/land/landShore'
 import { landSide } from '../../../src/engine/world/land/landSide'
+import { GRASS, land0, landChunk, SAND, WATER } from './landFixtures'
 
-const GRASS = 1
-const WATER = 2
-const SAND = 3
-const table = { kind: new Uint8Array([0, 1, 2, 1]), tiles: new Float32Array(72), liquid: new Uint8Array([0, 0, 1, 0]) }
-const land = { subdiv: 3, lip: 0.16, lipWidth: 0.4, lean: 0.09, foot: 0.16, turf: 0.6, turfMax: 1.3, shoreDrop: 0.3, shoreLean: 0.75, ao: 0.4 }
 const H = 8
-const PAD = LAND_PAD
 
-function chunk(block: (x: number, y: number, z: number) => number, more: Partial<LandInput['land']> = {}): LandInput {
-  const PX = 16 + PAD * 2
-  const vol = new Uint16Array(PX * PX * (H + 2))
-  for (let y = 0; y < H; y++)
-    for (let z = -PAD; z < 16 + PAD; z++) for (let x = -PAD; x < 16 + PAD; x++) vol[x + PAD + (z + PAD) * PX + (y + 1) * PX * PX] = block(x, y, z)
-  return { vol, sx: 16, sy: H, sz: 16, pad: PAD, table, land: { ...land, ...more }, origin: [0, 0] }
-}
+const chunk = (block: (x: number, y: number, z: number) => number, more: Partial<LandInput['land']> = {}) => landChunk(H, 0, block, { ...land0, ...more })
 
 // grass west of x 8, sand east of it, up to y 3; a pond two deep in the grass, a dug hole in the sand
 const world = (x: number, y: number, z: number) => {
@@ -38,7 +27,7 @@ describe('the grid of a chunk', () => {
     expect(g.solid(0, 4, 0)).toBe(false)
     expect(g.liquid(3, 3, 3)).toBe(true)
     expect(g.solid(3, 3, 3)).toBe(false)
-    expect(g.solid(-PAD, 3, 16 + PAD - 1)).toBe(true)
+    expect(g.solid(-LAND_PAD, 3, 16 + LAND_PAD - 1)).toBe(true)
     expect(g.liquid(3, -1, 3)).toBe(false)
   })
 
@@ -102,7 +91,7 @@ describe('the shore and the wet ground', () => {
   it('draws a shore off its cells no further than it may', () => {
     for (let z = 1; z < 7; z += 0.4) {
       softAt(6.2, z)
-      expect(Math.hypot(soft.dx, soft.dz)).toBeLessThanOrEqual(0.3 * 1.8 + 1e-9)
+      expect(Math.hypot(soft.dx, soft.dz)).toBeLessThanOrEqual(input.land.shoreWarp! * SHORE_FILL + 1e-9)
     }
   })
 
@@ -114,7 +103,7 @@ describe('the shore and the wet ground', () => {
     expect(wet.under).toBeLessThanOrEqual(0)
     expect(wet.near).toBeGreaterThan(0)
     wetAt(12.5, 4, 6.5)
-    expect(wet).toEqual({ under: -0.7, near: 0 })
+    expect(wet).toEqual({ under: -DRY, near: 0 })
   })
 })
 

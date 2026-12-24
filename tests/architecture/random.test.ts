@@ -39,6 +39,10 @@ const LOOKS: Record<string, number> = {
   'src/plugins/weather/precipitation.ts': 6,
 }
 
+/** What the list held when it was last made shorter: the files on it, and their uses added up. Both only go down. */
+const LISTED = 27
+const USES = 119
+
 const uses = new Map<string, number>()
 for (const dir of ['plugins', 'shared']) {
   for (const f of walkTs(`${SRC}/${dir}`)) {
@@ -59,4 +63,9 @@ it('lowers the counts as files stop using it', () => {
     .filter(([f, n]) => (uses.get(f) ?? 0) < n)
     .map(([f, n]) => `${f}: ${uses.get(f) ?? 0} now, the list says ${n}`)
   expect(stale).toEqual([])
+})
+
+it('adds no file to the list, and no use to a file on it', () => {
+  expect(Object.keys(LOOKS).length).toBeLessThanOrEqual(LISTED)
+  expect(Object.values(LOOKS).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(USES)
 })

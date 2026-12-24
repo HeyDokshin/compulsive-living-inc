@@ -4,19 +4,7 @@
  * same from their seed (the water of a loaded island is worked out again from it) — only on purpose.
  */
 import { describe, expect, it } from 'vitest'
-import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
-import { generateWorld, type WorldGenStep } from '../../../src/engine/world/WorldGen'
-import { Config, connect, ponds, rivers, shape, surface, voxels, type TerrainData } from '../../../src/plugins/terrain/gen'
-
-const cfg = Config.parse({})
-const steps: WorldGenStep[] = [
-  { id: 't:shape', order: 100, run: (c) => shape(c, cfg) },
-  { id: 't:rivers', order: 200, run: (c) => rivers(c, cfg) },
-  { id: 't:ponds', order: 210, run: (c) => ponds(c, cfg) },
-  { id: 't:paths', order: 250, run: (c) => connect(c, cfg) },
-  { id: 't:surface', order: 300, run: (c) => surface(c, cfg) },
-  { id: 't:voxels', order: 400, run: (c) => voxels(c, cfg) },
-]
+import { island } from './terrainIsland'
 
 /** FNV-1a over numbers (each taken as 32 bits). */
 function hash(h: number, values: ArrayLike<number>): number {
@@ -28,16 +16,7 @@ function hash(h: number, values: ArrayLike<number>): number {
 }
 
 async function fingerprint(seed: number) {
-  let t: TerrainData | undefined
-  const world = new VoxelWorld()
-  await generateWorld(world, [...steps, { id: 't:grab', order: 999, run: (c) => void (t = c.data.terrain as TerrainData) }], {
-    seed,
-    chunksX: 8,
-    chunksZ: 8,
-    height: 32,
-    tier: 2,
-  })
-  const d = t!
+  const { world, data: d } = await island(seed)
   let data = 2166136261
   for (const a of [d.land, d.tier, d.river, d.oceanDistance, d.bridge ?? [], d.stairs ?? []]) data = hash(data, a)
   // blocks by their ids (the numbers of a palette depend on the order blocks were first used in — which is pinned too)

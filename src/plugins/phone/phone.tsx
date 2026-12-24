@@ -67,11 +67,12 @@ const CSS = `
 .cl-phone-button:focus-visible { outline: 3px solid var(--ui-gold); outline-offset: 4px; }
 `
 
-let styled = false
+/** The page the sheet was put into: once a page. */
+let styledIn: Document | null = null
 /** The phone's look (once per page). */
 export function useStyle(): void {
-  if (styled || typeof document === 'undefined') return
-  styled = true
+  if (typeof document === 'undefined' || styledIn === document) return
+  styledIn = document
   const s = document.createElement('style')
   s.textContent = CSS
   document.head.appendChild(s)

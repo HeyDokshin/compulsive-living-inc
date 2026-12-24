@@ -92,7 +92,6 @@ describe('what is told, and what a bad file costs', () => {
     // a file that is not an object at all: the defaults
     c.setFileData('p', [] as never)
     expect(c.get('p')).toEqual({ speed: 2, nested: { on: true, color: '#fff' } })
-    error.mockRestore()
   })
 
   it('what the game keeps moving is live in the config and stays out of the file', () => {
@@ -120,7 +119,9 @@ describe('describeSchema', () => {
     if (nested.kind === 'object') expect(nested.fields.color).toMatchObject({ kind: 'string', meta: { color: true } })
   })
 
-  it('engine config parses from an empty object', () => {
-    expect(EngineConfigSchema.parse({}).camera.zoom).toBe(4.6)
+  it('engine config parses from an empty object: every value has a default, and the defaults are valid', () => {
+    const defaults = EngineConfigSchema.parse({})
+    expect(defaults.camera.zoom).toBeGreaterThan(0)
+    expect(EngineConfigSchema.parse(defaults)).toEqual(defaults)
   })
 })

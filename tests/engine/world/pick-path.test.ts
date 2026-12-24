@@ -33,7 +33,7 @@ describe('click-to-walk path', () => {
     const target = { x: 6, z: 1 }
     const path = findPath({ x: 0, z: 1 }, { canStep: (_a, b) => free(b), isGoal: (c) => Math.abs(c.x - target.x) + Math.abs(c.z - target.z) === 1, target })!
     expect(path).not.toBe(null)
-    expect(path.every(free)).toBe(true)
+    expect(path.filter((c) => !free(c))).toEqual([])
     const last = path[path.length - 1]!
     expect(Math.abs(last.x - 6) + Math.abs(last.z - 1)).toBe(1)
     expect(path.some((c) => c.z >= 4)).toBe(true) // had to go around the wall

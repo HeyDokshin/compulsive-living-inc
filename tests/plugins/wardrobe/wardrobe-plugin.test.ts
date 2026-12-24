@@ -108,6 +108,6 @@ describe('wardrobe plugin', () => {
     const options = g.registry('wardrobe:options')
     for (const o of OPTIONS) options.register(o as never, 'test')
     expect(options.all()).toHaveLength(OPTIONS.length)
-    expect(() => options.register({ id: 'test:bad', kind: 'hat' } as never, 'test')).toThrow()
+    expect(() => options.register({ id: 'test:bad', kind: 'hat' } as never, 'test')).toThrow(/invalid entry "test:bad": kind/)
   })
 })

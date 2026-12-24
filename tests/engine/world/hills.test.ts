@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { LAND_PAD } from '../../../src/engine/world/land/landParams'
+import { HILL_PARAMS } from './landFixtures'
 import { buildHillField, HILL_SLICE_PAD, sampleHill, sampleHillAndGrad, sliceHillField } from '../../../src/engine/world/land/hills'
 
-const params = { height: 0.67, scale: 0.045, coverage: 0.55, seed: 42 }
+const params = HILL_PARAMS
 
 describe('small hills field', () => {
   it('stays within [0, height] and rises meaningfully on open land', () => {
@@ -146,8 +148,8 @@ describe('small hills field', () => {
       expect(ga.gz).toBeCloseTo(gf.gz, 6)
       expect(gb.gz).toBeCloseTo(gf.gz, 6)
     }
-    // Also check chunk padding border reached by LAND_PAD=3
-    for (const x of [16 - 3, 16 + 3]) {
+    // Also check chunk padding border reached by the land mesher
+    for (const x of [16 - LAND_PAD, 16 + LAND_PAD]) {
       sampleHillAndGrad(s0, x, 8.25, ga)
       sampleHillAndGrad(s1, x, 8.25, gb)
       sampleHillAndGrad(field, x, 8.25, gf)
@@ -163,7 +165,7 @@ describe('small hills field', () => {
         sizeX: 128,
         sizeZ: 128,
         isWater,
-        params: { height: 0.67, scale: 0.045, coverage: 0.55, seed },
+        params: { ...params, seed },
       })
       let maxH = 0
       let land = 0
@@ -178,7 +180,7 @@ describe('small hills field', () => {
         }
       }
       expect(maxH, `seed ${seed} peak`).toBeGreaterThanOrEqual(0.52)
-      expect(maxH, `seed ${seed} cap`).toBeLessThanOrEqual(0.67 + 1e-5)
+      expect(maxH, `seed ${seed} cap`).toBeLessThanOrEqual(params.height + 1e-5)
       expect(above03 / land, `seed ${seed} >0.3 share`).toBeGreaterThanOrEqual(0.08)
     }
   })

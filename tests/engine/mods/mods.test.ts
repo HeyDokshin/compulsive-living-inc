@@ -100,7 +100,7 @@ describe('mod code', () => {
     expect(() => joinPath('main.js', '../x.js')).toThrow('за пределы')
     expect(shimSource('G', ['z', 'ui'])).toContain('export const ui = m["ui"];')
   })
-  it('example: hives fill up to the limit', () => {
+  it('a module of the example mod is plain code: its hives fill by the flowers around, up to the limit', () => {
     const cfg = { flowersPerJar: 3, maxJars: 3 }
     expect(afterNight(0, 2, cfg)).toBe(0)
     expect(afterNight(0, 7, cfg)).toBe(2)
@@ -182,6 +182,7 @@ describe('content patches', () => {
     loader.reloadPack('mine')
     expect(items.get('core:apple')).toMatchObject({ price: 100 }) // not valid: the original stays
     expect(items.has('mine:pie')).toBe(false)
-    expect(items.check({ id: 'x', price: -1 } as never).length).toBeGreaterThan(1)
+    // everything wrong with an entry is said at once, each under the field it is in
+    expect(items.check({ id: 'x', price: -1 } as never).map((said) => said.split(':')[0])).toEqual(['id', 'name', 'price'])
   })
 })

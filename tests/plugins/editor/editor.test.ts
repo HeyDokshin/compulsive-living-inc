@@ -38,7 +38,11 @@ describe('content editor', () => {
     expect(readPack(JSON.parse(writePack(p)!))).toEqual(p)
     p = putEntry(p, { id: 'core:x', n: 4 }, { id: 'core:x', n: 4 }) // back to what it was
     expect(p.patch).toEqual({})
+  })
+  it('writes no file for a pack with nothing left in it', () => {
     expect(writePack(dropEntry(readPack([{ id: 'm:a' }]), 'm:a'))).toBeNull()
+  })
+  it('names the file of a registry', () => {
     expect(packPath('villagers:lines')).toBe('content/villagers.lines.json5')
     expect(packPath('items')).toBe('content/items.json5')
   })
@@ -68,12 +72,16 @@ describe('content editor', () => {
     expect(fields.find((f) => f.key === 'name')!.required).toBe(true)
     expect(fields.find((f) => f.key === 'layer')).toMatchObject({ options: ['floor', 'wall'], required: false })
   })
-  it('helps with ids, search and fields', () => {
+  it('finds a free id for a copy and makes an id out of a name', () => {
     expect(freeId('mine', 'core:apple', (id) => ['mine:apple', 'mine:apple_2'].includes(id))).toBe('mine:apple_3')
     expect(slug('Мой сад!')).toBe('moi_sad')
     expect(slug('7 ☀')).toBe('my_mod')
+  })
+  it('searches by name, whatever the case', () => {
     expect(matches({ id: 'core:apple', name: 'Яблоко' }, 'ябл')).toBe(true)
     expect(matches({ id: 'core:apple', name: 'Яблоко' }, 'peach')).toBe(false)
+  })
+  it('a field set to nothing is taken out', () => {
     expect(setField({ a: 1, b: 2 }, 'a', undefined)).toEqual({ b: 2 })
   })
 })

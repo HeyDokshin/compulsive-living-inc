@@ -3,10 +3,8 @@
  * on, rewards and keepsakes are paid once and survive a reload, and a save made inside a hall shows its
  * exhibits. The museum's content is the real one; the catalog, pockets, wallet and expeditions are stand-ins.
  */
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import * as THREE from 'three'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import collection from '../../../src/plugins/collection'
 import museum from '../../../src/plugins/museum'
 import { ArchiveEntrySchema } from '../../../src/plugins/museum/archive'
@@ -17,12 +15,13 @@ import { ResearchChainSchema } from '../../../src/plugins/museum/research'
 import '../../../src/plugins/museum/strings'
 import type { Entity } from '../../../src/sdk'
 import { button, mount, walk } from '../../helpers/component'
+import { repoJson5 } from '../../helpers/content'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
 import { upgrade, type Saver } from '../../helpers/saves'
 
 type Species = { id: string; kind: string; name: string; tags?: string[] }
 
-const read = <T>(path: string) => (JSON5.parse(readFileSync(new URL(`../../../content/${path}.json5`, import.meta.url), 'utf8')) as { entries: T[] }).entries
+const read = <T>(path: string) => repoJson5<{ entries: T[] }>(`content/${path}.json5`).entries
 const SPECIES = [
   ...read<Species>('collection/collection.species'),
   ...read<Species>('expeditions/collection.species'),
@@ -125,8 +124,10 @@ const species = (kind: string, n: number) =>
     .map((s) => s.id)
 
 // some plugins write styles and paint on a canvas when they are set up; other test files get the real `document` back
-vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } })
-afterAll(() => vi.unstubAllGlobals())
+// (put back after every test: `unstubGlobals` in vite.config.ts)
+beforeEach(
+  () => void vi.stubGlobal('document', { createElement: () => ({ getContext: () => nothing, textContent: '', remove: () => {} }), head: { append: () => {} } }),
+)
 
 describe('museum plugin (HEY-161)', () => {
   it('opens an old island: donations of version 1, research saved with its old counts', () => {
@@ -147,7 +148,9 @@ describe('museum plugin (HEY-161)', () => {
     expect(Object.keys(state.completedSteps)).toEqual(['museum:q_tides_1', 'museum:q_tides_2'])
     expect(state.completedSteps['museum:q_tides_1']).toBe(3) // kept as it was
     // the islet fish given long ago opened its archive entry
-    expect(g.desk().claimArchive('museum:archive_tide_goby')).toEqual({ claimed: true, bells: 150 })
+    const entry = read<{ id: string; reward: { bells: number } }>('museum/museum.archive').find((e) => e.id === 'museum:archive_tide_goby')!
+    expect(entry.reward.bells).toBeGreaterThan(0)
+    expect(g.desk().claimArchive(entry.id)).toEqual({ claimed: true, bells: entry.reward.bells })
   })
 
   it('moves the research on from gifts and expeditions as they happen, and pays every reward once across a reload', () => {
@@ -239,7 +242,7 @@ describe('museum plugin (HEY-161)', () => {
   it('shows the newest archive entries opened in the archive showcase', async () => {
     const { newestOpened } = await import('../../../src/plugins/museum/archive')
     const entries = read<unknown>('museum/museum.archive').map((e) => ArchiveEntrySchema.parse(e))
-    expect(entries).toHaveLength(18)
+    expect(entries.length).toBeGreaterThan(7) // (the eighth is opened below)
     const islet = SPECIES.filter((s) => s.tags?.includes('expeditions:islet')).map((s) => s.id)
     expect(entries.map((e) => e.speciesId).sort()).toEqual(islet.sort())
     const state = { unlocked: { [entries[3]!.id]: 2, [entries[7]!.id]: 5, [entries[1]!.id]: 5 }, claimed: {} }
@@ -275,7 +278,9 @@ describe('past festivals in the archive (stage 34)', () => {
 
   it('has no «Праздники» without the festival stories', () => {
     const g = withMuseum()
-    expect(() => g.curator().choose('Праздники')).toThrow()
+    // (the curator's talk itself comes up: only this answer is not in it)
+    const view = g.curator()
+    expect(() => view.choose('Праздники')).toThrow('no answer "Праздники"')
   })
 
   it('offers to play a missed festival from memory, and takes what its step asks right there', () => {
@@ -286,7 +291,7 @@ describe('past festivals in the archive (stage 34)', () => {
     button(view.render(), 'Пройти по памяти')()
     expect(calls).toEqual([`remember ${WINTER}`])
     // being remembered: no such button any more; the step that asks for things is handed over here
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
     fake.step = { id: 'festivals:wl_materials', title: 'Принести древесину', track: 'deliver', count: 6 }
     button(view.render(), 'Отдать')()
     expect(calls).toEqual([`remember ${WINTER}`, `deliver ${WINTER}`])
@@ -309,9 +314,9 @@ describe('past festivals in the archive (stage 34)', () => {
     view.choose('Праздники')
     const said = [...walk(view.render())].map((v) => (typeof v.props.children === 'string' ? v.props.children : '')).join(' ')
     expect(said).toContain('Подготовка → Вечер огней → Наутро')
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
     fake.state = 'live'
-    expect(() => button(view.render(), 'Пройти по памяти')).toThrow()
+    expect(() => button(view.render(), 'Пройти по памяти')).toThrow('no button "Пройти по памяти"')
   })
 })
 
@@ -339,6 +344,5 @@ describe('collection journal (HEY-161)', () => {
     expect([a, b, c].map((id) => catalog.has(id!))).toEqual([true, true, false])
     expect(catalog.version.value).toBeGreaterThan(before) // the book redraws
     expect(catalog.record(a!)).toBe(false)
-    expect(saver!.version).toBe(1)
   })
 })

@@ -14,20 +14,24 @@ import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import projects from '../../../src/plugins/projects'
 import type { ProjectState } from '../../../src/plugins/projects/logic'
 import { findPath, type Cell, type PluginApi } from '../../../src/sdk'
-import { fakeControl, fakeQuery } from '../../helpers/fakeApi'
+import { fakeControl, fakeQuery, nothing, STAND } from '../../helpers/fakeApi'
 import projectData from '../../../content/projects/projects.projects.json5?raw'
 import stageData from '../../../content/projects/projects.stages.json5?raw'
 
-/** Answers anything with more of itself. */
-const nothing: never = new Proxy(function () {}, {
-  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
-  apply: () => nothing,
-}) as never
-
 const W = 40
 const D = 18
-const STAND = 5
 const TRAIL = 'projects:shore_trail'
+
+/** The projects and their stages as shipped: what a test expects of a stage or a reward is read from here. */
+const DEFS = (JSON5.parse(projectData) as { entries: Array<{ id: string; length: number; reward: { bells: number; items: Array<{ item: string }> } }> }).entries
+const STAGES = (
+  JSON5.parse(stageData) as { entries: Array<{ project: string; order: number; need: number; accepts: Array<{ do: string; per: number; worth: number }> }> }
+).entries
+const def = (project = TRAIL) => DEFS.find((d) => d.id === project)!
+/** The stage of a project that is on after `done` of them (0: the first). */
+const stage = (done: number, project = TRAIL) => STAGES.filter((s) => s.project === project).sort((a, b) => a.order - b.order)[done]!
+/** What all the rewards come to. */
+const ALL_BELLS = DEFS.reduce((n, d) => n + d.reward.bells, 0)
 
 /** As `garden` has them: a colour that has to be bred is not a wild one. */
 const TAGS: Record<string, string[]> = { 'garden:tulip': ['garden:flowers', 'garden:wild'], 'garden:tulip_blue': ['garden:flowers'] }
@@ -255,7 +259,7 @@ const left = (id: string) => i.pockets.filter((s) => s.id === id).reduce((n, s) 
 
 describe('the sign and what one gives', () => {
   it('stands beside the trail that was chosen, once', () => {
-    expect(i.state().route).toHaveLength(24)
+    expect(i.state().route).toHaveLength(def().length)
     expect(i.props('sign')).toHaveLength(1)
     const { x, z } = i.props('sign')[0]!.transform!
     expect(i.state().route).not.toContainEqual({ x: Math.floor(x), z: Math.floor(z) })
@@ -278,14 +282,16 @@ describe('the sign and what one gives', () => {
     i.read()
     i.talk('villagers:a')
     i.talk('villagers:a')
-    expect(i.state()).toMatchObject({ started: true, given: 10, helpers: ['villagers:a'] })
+    expect(i.state()).toMatchObject({ started: true, given: stage(0).accepts[2]!.worth, helpers: ['villagers:a'] })
   })
   it('takes only what the stage still needs', () => {
     i.read()
     put('core:stick', 4)
     put('core:stick', 30)
     i.give(0)
-    expect(left('core:stick')).toBe(19)
+    // as many sticks as fill the stage, and no more
+    const sticks = stage(0).accepts[0]!
+    expect(left('core:stick')).toBe(34 - Math.ceil(stage(0).need / sticks.worth) * sticks.per)
     expect(i.state()).toMatchObject({ stage: 1, given: 0 })
   })
   it('takes whistles by the hundred, and a tag from whatever answers to it', () => {
@@ -293,10 +299,13 @@ describe('the sign and what one gives', () => {
     i.talk('villagers:a')
     i.talk('villagers:b')
     i.talk('villagers:c')
-    i.bells.value = 250
+    // two portions and a half: the half stays in the wallet
+    const bells = stage(1).accepts[2]!
+    expect(bells.do).toBe('bells')
+    i.bells.value = bells.per * 2.5
     i.give(2)
-    expect(i.bells.value).toBe(50)
-    expect(i.state()).toMatchObject({ stage: 1, given: 4 })
+    expect(i.bells.value).toBe(bells.per / 2)
+    expect(i.state()).toMatchObject({ stage: 1, given: bells.worth * 2 })
   })
   it('goes on from a save', () => {
     i.read()
@@ -306,7 +315,7 @@ describe('the sign and what one gives', () => {
     i = island()
     i.load(d)
     i.start()
-    expect(i.state()).toMatchObject({ started: true, given: 10, helpers: ['villagers:a'], route })
+    expect(i.state()).toMatchObject({ started: true, given: stage(0).accepts[2]!.worth, helpers: ['villagers:a'], route })
   })
 })
 
@@ -398,7 +407,7 @@ describe('what a filled stage brings', () => {
       .forEach((s, n) => (s.build = kinds[n]!))
     const next = () => (fill(), i.tick())
     next()
-    expect(i.deck().length).toBeGreaterThan(24)
+    expect(i.deck().length).toBeGreaterThan(def().length)
     expect(i.props('bench')).toEqual([])
     next()
     const benches = i.props('bench').length
@@ -420,7 +429,7 @@ describe('what a filled stage brings', () => {
     i.give(1)
     expect(left('garden:tulip_blue')).toBe(5)
     expect(left('garden:tulip')).toBe(0)
-    expect(i.state().given).toBe(6)
+    expect(i.state().given).toBe(2 * stage(3).accepts[1]!.worth)
   })
   it('leaves the ways down to a narrow beach open', () => {
     i = island()
@@ -468,13 +477,13 @@ describe('what a filled stage brings', () => {
     const furniture = i.props().length
     i.tick()
     expect(i.state()).toMatchObject({ stage: 4, shown: 4 })
-    expect(i.bells.value).toBe(5000)
-    expect(left('decor:stone_lantern_default')).toBe(1)
+    expect(i.bells.value).toBe(def().reward.bells)
+    expect(left(def().reward.items[0]!.item)).toBe(1)
     expect(i.props('sign')).toHaveLength(2)
     i.start()
     i.out()
     i.tick()
-    expect(i.bells.value).toBe(5000)
+    expect(i.bells.value).toBe(def().reward.bells)
     expect(i.props()).toHaveLength(furniture + 1)
     expect(i.played).toEqual(['projects:shore_open'])
   })
@@ -484,7 +493,7 @@ describe('what a filled stage brings', () => {
       if (n === 3) i.full()
       i.tick()
     }
-    expect([...i.entities].some((e) => e.item?.id === 'decor:stone_lantern_default')).toBe(true)
+    expect([...i.entities].some((e) => e.item?.id === def().reward.items[0]!.item)).toBe(true)
   })
 })
 
@@ -555,7 +564,7 @@ describe('the island and the trail', () => {
     // one is sent there: seen through the fog of a beach nobody has been to
     expect(mark.always).toBe(true)
     const note = i.registry('daily:sections').get('projects:today') as unknown as { line(): { text: string } | null }
-    expect(mark.places()).toHaveLength(4)
+    expect(mark.places()).toHaveLength(DEFS.length)
     const before = note.line()!.text
     i.read()
     expect(note.line()!.text).not.toBe(before)
@@ -563,7 +572,7 @@ describe('the island and the trail', () => {
       fill()
       i.tick()
     }
-    expect(mark.places()).toHaveLength(3)
+    expect(mark.places()).toHaveLength(DEFS.length - 1)
     expect(note.line()).not.toBeNull()
     for (const p of ['stars', 'pier', 'greenhouse'])
       for (let n = 0; n < 4; n++) {
@@ -604,12 +613,12 @@ describe('the four community projects', () => {
     expect(i.state()).toEqual(trail)
     i.read()
     const board = i.board()
-    expect(board.choices).toHaveLength(4)
+    expect(board.choices).toHaveLength(DEFS.length)
     const garden = board.choices.find((p) => p.id === 'projects:greenhouse')!
     board.select(garden)
     put('core:stick', 4)
     board.give(garden.id, 0)
-    expect(i.state(garden.id)).toMatchObject({ started: true, given: 12 })
+    expect(i.state(garden.id)).toMatchObject({ started: true, given: 4 * stage(0, garden.id).accepts[0]!.worth })
     expect(i.state()).toEqual(trail)
     expect(left('core:stick')).toBe(0)
   })
@@ -633,15 +642,15 @@ describe('the four community projects', () => {
     }
     const progress = () => (i.services['projects:progress'] as { all(): { done: boolean }[] }).all()
     expect(progress().map((p) => p.done)).toEqual([true, true, true, true])
-    expect(new Set(i.played).size).toBe(16)
-    expect(i.bells.value).toBe(14000)
-    expect(i.given).toHaveLength(4)
+    expect(new Set(i.played).size).toBe(STAGES.length)
+    expect(i.bells.value).toBe(ALL_BELLS)
+    expect(i.given).toHaveLength(DEFS.length)
     i.load(i.saved())
     i.start()
     i.out()
     i.tick()
-    expect(i.played).toHaveLength(16)
-    expect(i.given).toHaveLength(4)
+    expect(i.played).toHaveLength(STAGES.length)
+    expect(i.given).toHaveLength(DEFS.length)
     for (const id of ids.slice(0, 3)) expect(i.props('sign', id).map((e) => e.model?.ref)).toEqual(['decor:sign'])
   })
 })
@@ -653,10 +662,10 @@ describe('walk-in greenhouse', () => {
     i.services['snow:cover'] = { roof: (area: unknown) => void roofs.push(area) }
     const sign = i.props('sign', id)[0]!
     sign.model!.ref = id
-    const old = i.state(id)
-    old.started = true
-    old.stage = old.shown = 4
-    i.load(i.saved())
+    // an island saved with the greenhouse finished, as the miniature it then was
+    const old = i.saved() as { projects: Record<string, ProjectState> }
+    Object.assign(old.projects[id]!, { started: true, stage: 4, shown: 4 })
+    i.load(old as never)
     i.start()
     const back = i.props('glasshouse', id)[0]!
     expect(back.blocker).toMatchObject({ w: 7, d: 1 })

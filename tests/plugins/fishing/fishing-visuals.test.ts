@@ -1,6 +1,4 @@
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
+import { afterEach, describe, expect, it } from 'vitest'
 import * as T from 'three'
 import { splitLine, liftCrossing, fishingLine } from '../../../src/plugins/fishing/lineWater'
 import { catchSpray, stepDrop } from '../../../src/shared/catchSpray'
@@ -9,8 +7,14 @@ import { portraitMaterial } from '../../../src/plugins/collection/portraitMateri
 import { stylize } from '../../../src/engine/render/style'
 import type { PluginApi } from '@sdk'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { repoJson5 } from '../../helpers/content'
 
 const uniforms = createSceneUniforms()
+
+/** What a test made that is to be let go after it, passed or not. */
+const made: Array<{ dispose(): void }> = []
+const own = <M extends { dispose(): void }>(m: M) => (made.push(m), m)
+afterEach(() => made.splice(0).forEach((m) => m.dispose()))
 
 const split = (p: number[], level: (x: number, z: number) => number) => {
   const pieces: Array<{ wet: boolean; a: number[]; b: number[] }> = []
@@ -102,7 +106,7 @@ describe('lift and droplets', () => {
     for (let i = 0; i < 12; i++) stepDrop(b, 1 / 60, 8.5)
     for (const key of ['x', 'y', 'z', 'vx', 'vy', 'vz'] as const) expect(a[key]).toBeCloseTo(b[key], 10)
     const group = new T.Group()
-    const spray = catchSpray(T, group, () => 1)
+    const spray = own(catchSpray(T, group, () => 1))
     const mesh = group.children[0] as T.InstancedMesh
     spray.update(0.1)
     expect(mesh.count).toBe(0)
@@ -126,10 +130,13 @@ describe('scale sheen', () => {
     for (const id of ['squid', 'octopus', 'ray', 'river_lamprey']) expect(scaleColors('collection:' + id, palette)).toEqual([])
   })
   it('uses the actual koi palette in the portrait, while squid and octopus remain matte', () => {
-    const definitions = JSON5.parse(readFileSync('content/collection/models.json5', 'utf8')) as { id: string; style: string; palette: Record<string, string> }[]
+    const definitions = repoJson5<{ id: string; style: string; palette: Record<string, string> }[]>('content/collection/models.json5')
+    // the koi as drawn: `s` its red spots, `B` the pupil of its eye
+    const koiPaint = definitions.find((d) => d.id === 'collection:koi')!.palette
     const api = { registry: () => ({ get: (id: string) => definitions.find((d) => d.id === id) }), render: { three: T } } as unknown as PluginApi
     const koi = portraitMaterial(api, 'collection:koi')
     const carp = portraitMaterial(api, 'collection:carp')
+    made.push(koi.mat, carp.mat)
     expect(koi.mat.customProgramCacheKey()).toBe(carp.mat.customProgramCacheKey())
     expect(koi.wet).not.toBe(carp.wet)
     const compile = (m: T.Material) => {
@@ -140,17 +147,15 @@ describe('scale sheen', () => {
       return shader
     }
     const shader = compile(koi.mat)
-    expect(shader.uniforms.scalePalette!.value).toContainEqual(new T.Color('#ed4926'))
-    expect(shader.uniforms.scalePalette!.value).not.toContainEqual(new T.Color('#182037'))
+    expect(shader.uniforms.scalePalette!.value).toContainEqual(new T.Color(koiPaint.s))
+    expect(shader.uniforms.scalePalette!.value).not.toContainEqual(new T.Color(koiPaint.B))
     expect(shader.uniforms.scaleWet).toBe(koi.wet)
-    koi.mat.dispose()
-    carp.mat.dispose()
     for (const id of ['collection:squid', 'collection:octopus']) {
       const portrait = portraitMaterial(api, id)
+      made.push(portrait.mat)
       const shader = compile(portrait.mat)
       expect(shader.uniforms.scalePalette).toBeUndefined()
       expect(shader.vertexShader).toContain(id.endsWith('squid') ? 'transformed.yz +=' : 'transformed.xz *=')
-      portrait.mat.dispose()
     }
   })
   it('keeps the shared mask in linear RGB and changes only the outgoing light', () => {

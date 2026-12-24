@@ -104,7 +104,6 @@ describe('parts of a geometry picked by what is painted', () => {
     expect(geo.getAttribute('glow')).toBeUndefined()
     setGlow(geo, [1, 2, 2], lit)
     expect([...geo.getAttribute('glow').array].map((v) => Math.round(v * 10) / 10)).toEqual([0, 0.8, 0.8])
-    setGlow(geo, [1, 2, 2], def())
   })
 })
 

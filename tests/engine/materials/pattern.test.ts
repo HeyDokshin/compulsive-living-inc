@@ -29,6 +29,10 @@ describe('noise', () => {
 })
 
 describe('patterns', () => {
+  it('there are patterns to check', () => {
+    expect(LAYER_KINDS.length).toBeGreaterThan(0)
+  })
+
   it.each(LAYER_KINDS)('%s stays within 0…1 and is the same every time', (kind) => {
     const a = { kind, scale: 4, octaves: 4, roughness: 0.5, seed: 11, params: {} }
     for (let i = 0; i < 60; i++) {

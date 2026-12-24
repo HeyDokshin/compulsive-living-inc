@@ -27,6 +27,8 @@ describe('daily tasks', () => {
   it('never repeats the same kind of task in a day, and goals are in range', () => {
     for (let d = 0; d < 30; d++) {
       const day = pickTasks(templates, 5, 1, d)
+      // (six tasks of five kinds: one of each)
+      expect(day).toHaveLength(5)
       expect(day.filter((x) => x.id === 'a' || x.id === 'f').length).toBeLessThanOrEqual(1)
       for (const x of day) {
         expect(x.goal).toBeGreaterThanOrEqual(2)
@@ -48,18 +50,5 @@ describe('achievements and rating', () => {
     expect(tierOf(0, [1, 10, 50])).toBe(0)
     expect(tierOf(12, [1, 10, 50])).toBe(2)
     expect(tierOf(99, [1, 10, 50])).toBe(3)
-  })
-})
-
-describe('calendar events', async () => {
-  const { isOn } = await import('../../../src/plugins/events/calendar')
-  it('checks date ranges, also over the new year, and weekdays', () => {
-    expect(isOn({ from: [11, 15], to: [11, 30] }, { month: 11, day: 20, weekday: 5 })).toBe(true)
-    expect(isOn({ from: [11, 15], to: [11, 30] }, { month: 12, day: 1, weekday: 2 })).toBe(false)
-    expect(isOn({ from: [12, 15], to: [1, 7] }, { month: 1, day: 3, weekday: 1 })).toBe(true)
-    expect(isOn({ from: [12, 15], to: [1, 7] }, { month: 1, day: 8, weekday: 2 })).toBe(false)
-    expect(isOn({ weekdays: [6] }, { month: 3, day: 7, weekday: 6 })).toBe(true)
-    expect(isOn({ weekdays: [6] }, { month: 3, day: 8, weekday: 0 })).toBe(false)
-    expect(isOn({}, { month: 3, day: 8, weekday: 0 })).toBe(false)
   })
 })

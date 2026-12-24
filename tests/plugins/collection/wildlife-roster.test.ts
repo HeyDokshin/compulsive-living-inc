@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { isAvailable } from '../../../src/plugins/collection/availability'
 import { parseHall } from '../../../src/plugins/museum/layout'
+import { repoJson5 } from '../../helpers/content'
 
 interface RawSpecies {
   id: string
@@ -32,7 +31,7 @@ interface RawRig {
 }
 
 const loadEntries = <T>(path: string): T[] => {
-  const parsed = JSON5.parse(readFileSync(path, 'utf8')) as T[] | { entries: T[] }
+  const parsed = repoJson5<T[] | { entries: T[] }>(path)
   return Array.isArray(parsed) ? parsed : parsed.entries
 }
 

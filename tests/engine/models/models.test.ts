@@ -1,8 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import JSON5 from 'json5'
-import { readFileSync } from 'node:fs'
 import { buildVoxelGeometry, parseLayers, parseVox, voxelAt } from '../../../src/engine/models/voxelModel'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
+import { repoJson5 } from '../../helpers/content'
+
+const SIDES = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+] as const
+
+/** The cells reached from `start` by steps to a side, through the cells `open` lets in (their keys). */
+function flood(
+  start: readonly [number, number, number],
+  open: (x: number, y: number, z: number) => boolean,
+  key: (x: number, y: number, z: number) => number,
+): Set<number> {
+  const seen = new Set([key(...start)])
+  const todo = [start]
+  while (todo.length) {
+    const [x, y, z] = todo.pop()!
+    for (const [dx, dy, dz] of SIDES) {
+      const next = [x + dx, y + dy, z + dz] as const
+      if (!open(...next) || seen.has(key(...next))) continue
+      seen.add(key(...next))
+      todo.push(next)
+    }
+  }
+  return seen
+}
 
 describe('voxel models', () => {
   it('parses text layers (bottom→top, back→front, left→right)', () => {
@@ -43,17 +71,7 @@ describe('voxel models', () => {
     let faces = 0
     for (let x = 0; x < 3; x++)
       for (let y = 0; y < 2; y++)
-        for (let z = 0; z < 3; z++)
-          if (voxelAt(m, x, y, z))
-            for (const [dx, dy, dz] of [
-              [1, 0, 0],
-              [-1, 0, 0],
-              [0, 1, 0],
-              [0, -1, 0],
-              [0, 0, 1],
-              [0, 0, -1],
-            ] as const)
-              if (!voxelAt(m, x + dx, y + dy, z + dz)) faces++
+        for (let z = 0; z < 3; z++) if (voxelAt(m, x, y, z)) for (const [dx, dy, dz] of SIDES) if (!voxelAt(m, x + dx, y + dy, z + dz)) faces++
     const g = buildVoxelGeometry(m, [1.5, 0, 1.5])
     const at = (i: number) => g.position.slice(i * 3, i * 3 + 3)
     let area = 0
@@ -84,16 +102,18 @@ describe('voxel models', () => {
   })
 
   it('core character content is valid', () => {
-    const models = JSON5.parse(readFileSync('content/core/models.json5', 'utf8')) as unknown[]
-    const parsed = models.map((m) => ModelDefSchema.parse(m))
+    const parsed = repoJson5<unknown[]>('content/core/models.json5').map((m) => ModelDefSchema.parse(m))
     for (const m of parsed) expect(() => parseLayers(m.layers!, m.palette)).not.toThrow()
-    const rigs = (JSON5.parse(readFileSync('content/core/rigs.json5', 'utf8')) as unknown[]).map((r) => RigDefSchema.parse(r))
+    const rigs = repoJson5<unknown[]>('content/core/rigs.json5').map((r) => RigDefSchema.parse(r))
     const ids = new Set(parsed.map((m) => m.id))
-    for (const part of rigs[0]!.parts) if (part.model) expect(ids.has(part.model)).toBe(true)
+    // every part of every rig that is drawn has its model
+    const drawn = rigs.flatMap((r) => r.parts).flatMap((part) => (part.model ? [part.model] : []))
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(drawn.filter((id) => !ids.has(id))).toEqual([])
   })
 
   it('the parcel is a closed box with a ribbon in the paint of what is inside', () => {
-    const items = (JSON5.parse(readFileSync('content/items/models.json5', 'utf8')) as unknown[]).map((m) => ModelDefSchema.parse(m))
+    const items = repoJson5<unknown[]>('content/items/models.json5').map((m) => ModelDefSchema.parse(m))
     const parcel = items.find((m) => m.id === 'items:parcel')!
     const m = parseLayers(parcel.layers!, parcel.palette)
     expect(m.size).toEqual([8, 7, 8])
@@ -106,37 +126,16 @@ describe('voxel models', () => {
   })
 
   it('the tree crown is solid: no air inside, no gaps up a column, one piece', () => {
-    const defs = (JSON5.parse(readFileSync('content/nature/models.json5', 'utf8')) as unknown[]).map((m) => ModelDefSchema.parse(m))
+    const defs = repoJson5<unknown[]>('content/nature/models.json5').map((m) => ModelDefSchema.parse(m))
     const def = defs.find((d) => d.id === 'nature:canopy')!
     expect(def.softNormals).toBeGreaterThan(0)
     const m = parseLayers(def.layers!, def.palette!)
     const [W, H, D] = m.size
     const full = (x: number, y: number, z: number) => voxelAt(m, x, y, z) > 0
-    // flood the air from outside: every empty cell is reached, so nothing hollow hides inside
-    const seen = new Set<number>()
     const key = (x: number, y: number, z: number) => ((y + 1) * (D + 2) + z + 1) * (W + 2) + x + 1
-    const todo: [number, number, number][] = [[-1, -1, -1]]
-    seen.add(key(-1, -1, -1))
-    while (todo.length) {
-      const [x, y, z] = todo.pop()!
-      for (const [dx, dy, dz] of [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-      ] as const) {
-        const nx = x + dx,
-          ny = y + dy,
-          nz = z + dz
-        if (nx < -1 || ny < -1 || nz < -1 || nx > W || ny > H || nz > D) continue
-        const inside = nx >= 0 && ny >= 0 && nz >= 0 && nx < W && ny < H && nz < D
-        if ((inside && full(nx, ny, nz)) || seen.has(key(nx, ny, nz))) continue
-        seen.add(key(nx, ny, nz))
-        todo.push([nx, ny, nz])
-      }
-    }
+    const inside = (x: number, y: number, z: number) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D
+    // flood the air from outside (a cell round the model): every empty cell is reached, so nothing hollow hides inside
+    const seen = flood([-1, -1, -1], (x, y, z) => x >= -1 && y >= -1 && z >= -1 && x <= W && y <= H && z <= D && !(inside(x, y, z) && full(x, y, z)), key)
     let solid = 0
     for (let y = 0; y < H; y++)
       for (let z = 0; z < D; z++)
@@ -156,26 +155,7 @@ describe('voxel models', () => {
       for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (full(x, y, z)) return [x, y, z] as const
       throw new Error('empty crown')
     })()
-    const joined = new Set([key(...first)])
-    const stack = [first as readonly [number, number, number]]
-    while (stack.length) {
-      const [x, y, z] = stack.pop()!
-      for (const [dx, dy, dz] of [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-      ] as const) {
-        const nx = x + dx,
-          ny = y + dy,
-          nz = z + dz
-        if (nx < 0 || ny < 0 || nz < 0 || nx >= W || ny >= H || nz >= D || !full(nx, ny, nz) || joined.has(key(nx, ny, nz))) continue
-        joined.add(key(nx, ny, nz))
-        stack.push([nx, ny, nz])
-      }
-    }
+    const joined = flood(first, (x, y, z) => inside(x, y, z) && full(x, y, z), key)
     expect(joined.size).toBe(solid)
   })
 })

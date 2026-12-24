@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import {
   BalloonRewardSchema,
@@ -13,13 +11,14 @@ import {
   type BalloonRewardDef,
 } from '../../../src/plugins/balloons/state'
 import { addItems, countItems, createInventory, removeItems } from '../../../src/plugins/items/inventory'
+import { repoJson5 } from '../../helpers/content'
 
 const loadPackRewards = (): BalloonRewardDef[] => {
-  const raw = JSON5.parse(readFileSync('content/balloons/balloons.rewards.json5', 'utf8')) as {
-    entries: unknown[]
-  }
+  const raw = repoJson5<{ entries: unknown[] }>('content/balloons/balloons.rewards.json5')
   return raw.entries.map((entry) => BalloonRewardSchema.parse(entry))
 }
+/** A reward of the test's own: three logs, whatever the pack as shipped gives. */
+const WOOD: BalloonRewardDef[] = [BalloonRewardSchema.parse({ id: 'test:wood_bundle', title: 'Wood', itemId: 'core:wood', count: 3 })]
 
 describe('floating surprise balloons (HEY-53)', () => {
   it('validates the balloons reward content pack', () => {
@@ -29,7 +28,7 @@ describe('floating surprise balloons (HEY-53)', () => {
   })
 
   it('supports miss -> reload -> recovery -> claim -> reload and blocks repeat recovery after claim', () => {
-    const defs = loadPackRewards()
+    const defs = WOOD
     const inv = createInventory(4)
     let state = freshBalloonState()
 
@@ -65,9 +64,8 @@ describe('floating surprise balloons (HEY-53)', () => {
   })
 
   it('does not consume or partially deliver a reward when inventory is full', () => {
-    const defs = loadPackRewards()
     const state = freshBalloonState()
-    const rec = scheduleBalloon(state, defs, 5)! // wood_bundle: count 3
+    const rec = scheduleBalloon(state, WOOD, 5)!
     markBalloonMissed(state, rec.id)
 
     // Fill all 2 pockets completely with non-stacking or full stacks.
@@ -101,12 +99,12 @@ describe('floating surprise balloons (HEY-53)', () => {
       return addItems(inv, itemId, count, 30) === 0
     })
     expect(ok.ok).toBe(true)
-    expect(countItems(inv, rec.itemId)).toBe(24 + rec.count)
+    expect(countItems(inv, rec.itemId)).toBe(24 + 3)
     expect(recoverableBalloons(state)).toHaveLength(0)
   })
 
   it('normalizes an in-flight balloon to missed on reload and loads legacy saves safely', () => {
-    const defs = loadPackRewards()
+    const defs = WOOD
     const flyingState = freshBalloonState()
     const rec = scheduleBalloon(flyingState, defs, 3)!
     expect(rec.status).toBe('flying')

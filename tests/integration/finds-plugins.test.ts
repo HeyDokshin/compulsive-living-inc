@@ -57,9 +57,25 @@ const SPOTS = [
   { id: 'treasure:cliff_box', title: 'Шкатулка', itemId: 'core:stone', offsetX: 14, offsetZ: -2 },
 ].map((d) => TreasureLocationSchema.parse(d))
 const MARGIN = TreasureConfig.parse({}).edgeMargin
-const onIsland = (i: number) => resolveLocationCoords(SPOTS[i]!, ISLAND, ISLAND, MARGIN)
+// Where the island has them: its middle (64, 64 of 128 cells) and each spot's own offsets from it — written out,
+// not asked of the code that places them
+const ON_ISLAND = [
+  { x: 52, z: 74 },
+  { x: 78, z: 62 },
+]
+const onIsland = (i: number) => ON_ISLAND[i]!
 
 describe('treasure markers (HEY-156)', () => {
+  it('are counted from the middle of the place, and kept off its edges', () => {
+    expect(ISLAND).toBe(128)
+    expect(SPOTS.map((d) => resolveLocationCoords(d, ISLAND, ISLAND, MARGIN))).toEqual(ON_ISLAND)
+    // a place too small for the offsets: no nearer the edge than the margin, on either side
+    const far = TreasureLocationSchema.parse({ ...SPOTS[0]!, offsetX: -500, offsetZ: 500 })
+    expect(resolveLocationCoords(far, 40, 30, 4)).toEqual({ x: 4, z: 25 })
+    // (the cells of a room are others: the tests below tell a marker left at them from one on the island)
+    expect(SPOTS.map((d) => resolveLocationCoords(d, ROOM, ROOM, MARGIN))).not.toEqual(ON_ISLAND)
+  })
+
   const setup = () => {
     const g = island()
     g.load(treasure)
@@ -277,7 +293,7 @@ describe('bottles by the day (HEY-157)', () => {
     g.place(null)
     expect(records()).toHaveLength(1)
     // no sand on this flat island: the fallback cell, taken from the island's size and not the room's
-    expect(records()[0]).toMatchObject({ x: Math.floor(ISLAND * 0.25), z: ISLAND - 5 })
+    expect(records()[0]).toMatchObject({ x: 32, z: 123 }) // a quarter of the island along, five cells from its far edge
     expect([...g.entities].filter((e) => e.recipeBottle)).toHaveLength(1)
   })
 })

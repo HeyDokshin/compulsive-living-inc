@@ -4,10 +4,7 @@ import { advanceLod, transitionMaterial } from '../../../src/engine/render/lodTr
 import { ModelBatches } from '../../../src/engine/render/Batches'
 import { ModelSchema } from '../../../src/engine/types'
 import type { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
-import { QUALITY_PRESETS } from '../../../src/engine/session/settings'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const uniforms = createSceneUniforms()
 
 describe('tree LOD transitions', () => {
   it('uses seconds, reverses continuously and snaps on cuts or re-entry', () => {
@@ -24,9 +21,9 @@ describe('tree LOD transitions', () => {
       advanceLod(s, 19, 18, hz / 10 + 6, 0.02, 0)
       expect(s.blend).toBe(1)
     }
-    for (const [level, preset] of Object.entries(QUALITY_PRESETS)) expect(preset['render.lodTransition']).toBe(level === 'ultra' ? 0.22 : 0)
   })
   it('shares the tilt and one proxy shadow across both draws, including after buffer growth', () => {
+    const uniforms = createSceneUniforms()
     const scene = new Scene(),
       rich = new BoxGeometry(1, 1, 1, 3, 3, 3),
       coarse = new BoxGeometry(),
@@ -78,6 +75,7 @@ describe('tree LOD transitions', () => {
     coarse.dispose()
   })
   it('does not duplicate a part without a compatible shadow copy', () => {
+    const uniforms = createSceneUniforms()
     const scene = new Scene(),
       rich = new BoxGeometry(),
       coarse = new BoxGeometry(),

@@ -16,7 +16,7 @@ export function miniatureDistance(halfHeight: number, fovDeg: number): number {
 }
 
 /** Everything nearer than this in front of a shot's focus is cut away (blocks), unless the shot says otherwise. */
-const DEFAULT_CLIP = 6
+export const DEFAULT_CLIP = 6
 
 /** A shot taken with `take`: write its fields to move it, `end` it when done. */
 export interface CameraShot {

@@ -5,24 +5,19 @@
  * The internet is answered "offline" (the weather), as in the other walks.
  */
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { gameUrl, NOISE, settled, type G } from '../e2e/walk'
+import { gameUrl, settled, test, type G } from '../e2e/walk'
 
 declare const game: G & { title: G['title'] & { visible: { value: boolean } } }
 
-test('the built file needs nothing else on the disk', async ({ page }) => {
+test('the built file needs nothing else on the disk', async ({ page, errors }) => {
   const html = readFileSync('dist/index.html', 'utf8')
   // nothing in the page points at a local file: scripts, styles and workers are inlined
   const local = [...html.matchAll(/\b(?:src|href)\s*=\s*["'](?!data:|blob:|https?:|#|mailto:)([^"']+)["']/g)].map((m) => m[1]!)
   expect(local.filter((p) => !/^(manifest\.webmanifest|icon-[\w-]+\.png|sw\.js)$/.test(p.replace(/^\.\//, '')))).toEqual([])
 
-  const errors: string[] = []
   const requested: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   page.on('request', (r) => {
     const url = r.url()
     if (url.startsWith('file:')) requested.push(url)
@@ -41,5 +36,4 @@ test('the built file needs nothing else on the disk', async ({ page }) => {
   // the page itself, and (where the browser allows a worker from file://) nothing else
   const others = requested.filter((r) => r.split('?')[0] !== url.split('?')[0])
   expect(others).toEqual([])
-  expect(errors).toEqual([])
 })

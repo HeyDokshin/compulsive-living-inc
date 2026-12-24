@@ -23,7 +23,11 @@ describe('a normal bent towards the open sky', () => {
 
   it('does not turn inside out when the sky lies straight behind the surface', () => {
     bentNormal([0, 1, 0], [0, -1, 0], 1, out)
-    expect(Number.isFinite(out[1])).toBe(true)
+    // nothing to lean to: the normal stays, it is not flipped
+    expect(out).toEqual([0, 1, 0])
+    // nearly straight behind: still out of the surface's side, not through it
+    bentNormal([0, 1, 0], [0.3, -0.9, 0], 1, out)
+    expect(out[1]).toBeGreaterThan(0)
     expect(Math.hypot(...out)).toBeCloseTo(1, 9)
   })
 

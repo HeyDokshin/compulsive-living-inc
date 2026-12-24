@@ -1,6 +1,5 @@
 import { it, expect } from 'vitest'
 import JSON5 from 'json5'
-import { readFileSync } from 'node:fs'
 import {
   CRAFTS,
   MENTOR,
@@ -13,10 +12,13 @@ import {
   type CraftKind,
   type CraftPose,
 } from '../../../src/plugins/workshops/craft'
+import { config } from '../../../src/plugins/workshops'
 import { tradeSchema } from '../../../src/plugins/workshops/progress'
+import { repoText } from '../../helpers/content'
 
 const kinds = Object.keys(CRAFTS) as CraftKind[]
-const pace = { cycle: 4, settle: 0.5 }
+// (the pace the mentors work at in the game)
+const pace = config.parse({}).craft
 const dt = 1 / 60
 const values = (p: CraftPose) => [p.armL.pitch, p.armL.spread, p.armR.pitch, p.armR.spread, p.lean, p.work, p.spin, p.slide, p.nod]
 
@@ -96,12 +98,12 @@ it('turns the head to the hero as far as a neck goes and leaves the rest to the 
 })
 
 it('is made for the mentors and tools as they are drawn', () => {
-  const rigs = JSON5.parse(readFileSync('content/workshops/rigs.json5', 'utf8')) as Array<{
+  const rigs = JSON5.parse(repoText('content/workshops/rigs.json5')) as Array<{
     id: string
     scale: number
     parts: Array<{ name: string; at: [number, number, number]; parent?: string }>
   }>
-  const trades = tradeSchema.array().parse(JSON5.parse(readFileSync('content/workshops/workshops.trades.json5', 'utf8')))
+  const trades = tradeSchema.array().parse(JSON5.parse(repoText('content/workshops/workshops.trades.json5')))
   expect(new Set(trades.map((t) => t.craft)).size).toBe(3)
   for (const t of trades) {
     const rig = rigs.find((r) => r.id === t.mentor)!

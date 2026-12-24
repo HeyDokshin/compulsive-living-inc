@@ -37,7 +37,7 @@ const run = (steps: number, level = levels(), first = [stone]) => {
 describe('a step of the ripples on the water', () => {
   it('still water stays still', () => {
     const f = run(5, levels(), [])
-    expect(f.every((v) => v === 0)).toBe(true)
+    expect(f.filter((v) => v !== 0)).toHaveLength(0)
   })
 
   it('a stone raises the water where it fell, and a ring runs out from it, the same on every side', () => {
@@ -77,7 +77,7 @@ describe('a step of the ripples on the water', () => {
 
   it('a stone thrown into another body of water (another level) does not stir this one', () => {
     const f = run(3, levels(), [{ ...stone, level: 9 }])
-    expect(f.every((v) => v === 0)).toBe(true)
+    expect(f.filter((v) => v !== 0)).toHaveLength(0)
   })
 
   it('when the field moves with the camera by whole cells, the ripples stay where they were in the world', () => {

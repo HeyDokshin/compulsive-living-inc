@@ -1,9 +1,9 @@
 /** The furniture packs (tools/models/furniture.py): light enough for the one-file game, every zone known. */
-import { existsSync, readFileSync } from 'node:fs'
-import JSON5 from 'json5'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ModelDefSchema, type ModelDef } from '../../../src/engine/models/defs'
 import { paintKey } from '../../../src/engine/models/paintMaterial'
+import { repoJson5, repoPath } from '../../helpers/content'
 
 interface Gltf {
   nodes: Array<{ name: string; mesh: number; extras?: { mean?: number[] } }>
@@ -12,9 +12,8 @@ interface Gltf {
   materials: Array<{ normalTexture?: object; pbrMetallicRoughness: { baseColorTexture?: object; metallicRoughnessTexture?: object } }>
 }
 function pack(name: string) {
-  const path = `content/decor/models/${name}.glb`
-  const file = existsSync(path) ? readFileSync(path) : Buffer.alloc(0)
-  const gltf = (file.length ? JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) : { nodes: [] }) as Gltf
+  const file = readFileSync(repoPath(`content/decor/models/${name}.glb`))
+  const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as Gltf
   const node = (n: string) => gltf.nodes.find((x) => x.name === n)
   const prim = (n: string) => gltf.meshes[node(n)!.mesh]!.primitives[0]!
   const triangles = (n: string) => gltf.accessors[prim(n).indices]!.count / 3
@@ -75,7 +74,7 @@ describe.each(Object.entries(PACKS))('the pack %s', (name, BUDGET) => {
 
 describe('tables', () => {
   it('are as high as what stands on them is put (`surface`, also in saves)', () => {
-    const pieces = (JSON5.parse(readFileSync('content/decor/decor.pieces.json5', 'utf8')) as { entries: Array<{ id: string; surface?: number }> }).entries
+    const pieces = repoJson5<{ entries: Array<{ id: string; surface?: number }> }>('content/decor/decor.pieces.json5').entries
     const tables: Record<string, string[]> = { furniture: ['table', 'coffee_table'], furniture_more: ['sideboard', 'low_bench'] }
     for (const [name, ids] of Object.entries(tables))
       for (const id of ids) expect(Math.abs(pack(name).ratio(id) - pieces.find((p) => p.id === `decor:${id}`)!.surface!), id).toBeLessThan(0.01)
@@ -83,7 +82,7 @@ describe('tables', () => {
 })
 
 describe('models painted by zones', () => {
-  const defs = (JSON5.parse(readFileSync('content/decor/models.json5', 'utf8')) as unknown[]).map((d) => ModelDefSchema.parse(d))
+  const defs = repoJson5<unknown[]>('content/decor/models.json5').map((d) => ModelDefSchema.parse(d))
   const set = defs.filter((d) => d.mesh && d.mesh.file.slice(6) in PACKS)
 
   it('are the eighteen things of the set, each with its node and far copy in the pack', () => {

@@ -1,5 +1,5 @@
 /** A sound from a file leaves the audio graph when it has played out (or did not load): nothing piles up on the bus. */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Audio } from '../../../src/engine/audio/Audio'
 import { Registry } from '../../../src/engine/registry/Registry'
 
@@ -55,8 +55,6 @@ function audio(fetch: () => Promise<unknown>) {
   return { a, ...fake }
 }
 
-afterEach(() => vi.unstubAllGlobals())
-
 describe('a sound from a file', () => {
   it('is on its bus while it plays and off it when it ends', async () => {
     const g = audio(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }))
@@ -73,10 +71,9 @@ describe('a sound from a file', () => {
       throw new Error('offline')
     })
     const idle = g.connected.size
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     g.a.play('test:bell')
     await vi.waitFor(() => expect(g.connected.size).toBe(idle))
     expect(g.sources).toHaveLength(0)
-    quiet.mockRestore()
   })
 })

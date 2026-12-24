@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { callRate } from '../../../src/plugins/ambience/calls'
-import { seasonShare } from '../../../src/plugins/seasons/cover'
 import { darkness, goldenAt, nightOf, pickGlow, roll, showerOn } from '../../../src/plugins/sky/events'
 
 describe('the sky', () => {
@@ -25,21 +23,5 @@ describe('the sky', () => {
   it('glows round dawn and dusk only', () => {
     expect([goldenAt(18, 18, 2), goldenAt(16, 18, 2), goldenAt(12, 18, 2)]).toEqual([1, 0, 0])
     expect(goldenAt(17, 18, 2)).toBeGreaterThan(goldenAt(16.5, 18, 2))
-  })
-})
-
-describe('the seasons', () => {
-  it('share every day between them, without a jump', () => {
-    const all = ['spring', 'summer', 'autumn', 'winter'] as const
-    for (let m = 0; m < 12; m++) for (let d = 1; d <= 28; d++) expect(all.reduce((n, s) => n + seasonShare(s, m, d), 0)).toBeCloseTo(1)
-    expect(seasonShare('summer', 6, 16)).toBe(1)
-    expect(seasonShare('winter', 6, 16, true)).toBe(1)
-    expect(Math.abs(seasonShare('autumn', 7, 31) - seasonShare('autumn', 8, 1))).toBeLessThan(0.05)
-  })
-  it('have voices of their own', () => {
-    const cricket = { hours: [19.5, 5.5] as [number, number], seasons: { summer: 1 }, dry: true }
-    expect(callRate(cricket, 'summer', 23, true)).toBe(1)
-    expect(callRate(cricket, 'summer', 3, true)).toBe(1)
-    expect([callRate(cricket, 'winter', 23, true), callRate(cricket, 'summer', 12, true), callRate(cricket, 'summer', 23, false)]).toEqual([0, 0, 0])
   })
 })

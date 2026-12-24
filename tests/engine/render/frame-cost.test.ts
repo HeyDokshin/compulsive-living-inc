@@ -133,7 +133,7 @@ describe('the cost of a frame by pass', () => {
     renderer.render(quad, null)
     cost.only = null
     cost.end()
-    const [shadows, scene, post, glass] = [0, 1, 2, 3]
+    const [shadows, scene, post, glass] = (['shadows', 'scene', 'post', 'glass'] as const).map((pass) => FRAME_PASSES.indexOf(pass))
     // the scene comes back after its shadows (it is still being drawn); nothing comes back after a whole render
     expect(seen).toEqual([scene, shadows, scene, post, post, glass])
   })

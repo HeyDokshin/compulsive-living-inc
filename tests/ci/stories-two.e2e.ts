@@ -5,9 +5,9 @@
  * opens only when both their own are over, pays once and stays in the journal; the island is saved
  * and loaded with all of it — and nothing is written to the console as an error on the way.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { NOISE, WAIT, gameUrl, settled, skipLesson } from '../e2e/walk'
+import { gameUrl, settled, skipLesson, test, WAIT } from '../e2e/walk'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const game: any
@@ -57,11 +57,6 @@ async function next(page: Page, id: string, done: number) {
 }
 
 test('part II: an arc, a recipe for a thing, a story of two, and all of it after a reload', async ({ page }) => {
-  const errors: string[] = []
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(String(e)))
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
   await page.goto(gameUrl())
@@ -103,14 +98,15 @@ test('part II: an arc, a recipe for a thing, a story of two, and all of it after
   // --- their recipe: asked for a thing, told when it is brought, once -------------------------------
   const knows = () => page.evaluate((r) => game.services.get('crafting:book').knows(r), plan.trade.recipe)
   expect(await knows()).toBe(false)
-  await stories(page, 'trade', short(plan.guest.id))
+  // (asked, not refused: a refusal would leave the recipe untold for another reason)
+  expect(await stories(page, 'trade', short(plan.guest.id))).not.toContain('refused')
   await quiet(page)
   expect(await knows(), 'nothing is told for nothing').toBe(false)
   await page.evaluate((w) => {
     const p = [...game.entities.world.with('player', 'transform')][0]!
     game.services.get('items:inventory').add(p, w.wants, w.count, { quiet: true })
   }, plan.trade)
-  await stories(page, 'trade', short(plan.guest.id))
+  expect(await stories(page, 'trade', short(plan.guest.id))).not.toContain('refused')
   await expect.poll(knows, { timeout: WAIT }).toBe(true)
   await quiet(page)
   expect(await owned(plan.trade.wants), 'what was asked for was given').toBe(0)
@@ -143,5 +139,4 @@ test('part II: an arc, a recipe for a thing, a story of two, and all of it after
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, null)
   expect(await look()).toEqual(was)
-  expect(errors).toEqual([])
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { have, plan, tally, type HasTag } from '../../../src/engine/items/recipes'
-import { demand, formatDemand } from '../../../src/plugins/economy/market'
+import { putInto, takeFrom, isEmpty } from '../../../src/plugins/storage/slots'
 import { pickDaily } from '../../../src/engine/util/daily'
 
 const tags: Record<string, string[]> = { 'garden:rose_red': ['garden:flowers'], 'garden:tulip_white': ['garden:flowers'], 'core:apple': ['core:fruits'] }
@@ -43,26 +43,6 @@ describe('recipes', () => {
   })
 })
 
-describe('market', () => {
-  const fish = { id: 'economy:fish', amplitude: 0.35 }
-  it('is deterministic, bounded and moves over the week', () => {
-    expect(demand(42, 100, fish)).toBe(demand(42, 100, fish))
-    const week = Array.from({ length: 14 }, (_, d) => demand(42, 100 + d, fish))
-    for (const m of week) {
-      expect(m).toBeGreaterThanOrEqual(0.6)
-      expect(m).toBeLessThanOrEqual(1.4)
-    }
-    expect(new Set(week).size).toBeGreaterThan(3)
-    const other = Array.from({ length: 14 }, (_, d) => demand(43, 100 + d, fish))
-    expect(other).not.toEqual(week) // another island, other prices
-  })
-  it('formats', () => {
-    expect(formatDemand(1.3)).toBe('+30%')
-    expect(formatDemand(0.85)).toBe('−15%')
-    expect(formatDemand(1)).toBe('±0%')
-  })
-})
-
 describe('shop stock', () => {
   const pool = ['a', 'b', 'c', 'd', 'e']
   it('picks distinct goods, the same all day, different on other days', () => {
@@ -75,8 +55,7 @@ describe('shop stock', () => {
   })
 })
 
-describe('chest slots', async () => {
-  const { putInto, takeFrom, isEmpty } = await import('../../../src/plugins/storage/slots')
+describe('chest slots', () => {
   it('tops up stacks, then fills empty slots, and reports what did not fit', () => {
     const slots: Array<{ id: string; count: number } | null> = [{ id: 'core:wood', count: 28 }, null, null]
     expect(putInto(slots, 'core:wood', 5, 30)).toBe(0)
@@ -88,53 +67,5 @@ describe('chest slots', async () => {
     const slots: Array<{ id: string; count: number } | null> = [{ id: 'core:shell', count: 2 }]
     expect(takeFrom(slots, 0, 5)).toBe(2)
     expect(isEmpty(slots)).toBe(true)
-  })
-})
-
-describe('repainting', async () => {
-  const { repaint } = await import('../../../src/plugins/crafting/repaint')
-  /** Pockets of `slots` slots, one thing in each. */
-  const pockets = (slots: number, things: string[]) => {
-    const has = [...things]
-    return {
-      has,
-      count: (id: string) => has.filter((x) => x === id).length,
-      remove: (id: string, n: number) => {
-        let taken = 0
-        for (; taken < n && has.includes(id); taken++) has.splice(has.indexOf(id), 1)
-        return taken
-      },
-      add: (id: string, n: number) => {
-        let left = n
-        for (; left > 0 && has.length < slots; left--) has.push(id)
-        return left
-      },
-    }
-  }
-
-  it('takes one paint and changes one thing', () => {
-    const inv = pockets(9, ['paint', 'paint', 'bed', 'bed'])
-    expect(repaint(inv, 'paint', 'bed', 'bed_blue')).toBe('done')
-    expect(inv.has.sort()).toEqual(['bed', 'bed_blue', 'paint'])
-  })
-
-  it('changes nothing without paint, without the thing, or into the same colour', () => {
-    for (const [things, to, result] of [
-      [['bed'], 'bed_blue', 'no_paint'],
-      [['paint'], 'bed_blue', 'missing'],
-      [['paint', 'bed'], 'bed', 'same'],
-    ] as const) {
-      const inv = pockets(9, [...things])
-      expect(repaint(inv, 'paint', 'bed', to)).toBe(result)
-      expect(inv.has).toEqual(things)
-    }
-  })
-
-  it('gives both back when the new thing has no room', () => {
-    const inv = { ...pockets(9, ['paint', 'bed']) }
-    const add = inv.add
-    inv.add = (id, n) => (id === 'bed_blue' ? n : add(id, n))
-    expect(repaint(inv, 'paint', 'bed', 'bed_blue')).toBe('full')
-    expect(inv.has.sort()).toEqual(['bed', 'paint'])
   })
 })

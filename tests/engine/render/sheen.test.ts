@@ -4,8 +4,6 @@ import { clothShare, fuzz, glazeShare, highlight, SHEEN_GLSL, formShade } from '
 import { withFormShade } from '../../../src/engine/render/characterMaterial'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
-const uniforms = createSceneUniforms()
-
 const CLOTH = 0
 const WOOD = 0.4
 const GLAZE = 0.9
@@ -87,6 +85,7 @@ describe('form shade on a plain material (skinned characters)', () => {
   }
 
   it('shades the lit colour by the sun and its shadow, with the depth every figure shares', () => {
+    const uniforms = createSceneUniforms()
     const mat = withFormShade(uniforms, new MeshLambertMaterial())
     const shader = compile(mat)
     expect(shader.uniforms.uShade).toBe(uniforms.plush.uShade)
@@ -99,6 +98,7 @@ describe('form shade on a plain material (skinned characters)', () => {
   })
 
   it('is its own program: not shared with the same material left plain', () => {
+    const uniforms = createSceneUniforms()
     const mat = withFormShade(uniforms, new MeshLambertMaterial())
     expect(mat.customProgramCacheKey()).not.toBe(new MeshLambertMaterial().customProgramCacheKey())
     mat.dispose()

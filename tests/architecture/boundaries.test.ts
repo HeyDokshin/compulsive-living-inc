@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, posix, relative, resolve } from 'node:path'
 import { ROOT, SRC, walkTs } from './sources'
 
-const SIM_DIRS = ['config', 'content', 'ecs', 'events', 'input', 'interact', 'loop', 'mods', 'registry', 'save', 'time', 'util', 'world']
+/** Folders of the engine that draw the game, or hand the drawing to plugins: these may lean on three.js. */
+const SCREEN_DIRS = ['debug', 'fx', 'models', 'plugins', 'render']
+/** Every other folder of the engine is the simulation — a new one too, unless it is put on the list above on purpose. */
+const SIM_DIRS = readdirSync(resolve(SRC, 'engine'), { withFileTypes: true })
+  .filter((d) => d.isDirectory() && !SCREEN_DIRS.includes(d.name))
+  .map((d) => d.name)
 
 function collectSpecifiers(source: string): string[] {
   const specs: string[] = []
@@ -109,18 +114,23 @@ describe('architecture layer boundaries', () => {
       }
     }
 
+    // (what a run that was cut short left behind)
+    rmSync(tmpDir, { recursive: true, force: true })
     try {
       const good = lintFile('good.ts', `import { definePlugin } from '@sdk'\nimport { helper } from './local'\nexport { helper, definePlugin }\n`)
       expect(good.ok).toBe(true)
 
       const badEngineAlias = lintFile('bad-alias.ts', `import { Game } from '@engine/Game'\nexport { Game }\n`)
       expect(badEngineAlias.ok).toBe(false)
+      expect(badEngineAlias.output).toContain('no-restricted-imports')
 
       const badThree = lintFile('bad-three.ts', `import { Scene } from 'three'\nexport { Scene }\n`)
       expect(badThree.ok).toBe(false)
+      expect(badThree.output).toContain('no-restricted-imports')
 
       const badRelative = lintFile('bad-rel.ts', `import { Game } from '../../engine/Game'\nexport { Game }\n`)
       expect(badRelative.ok).toBe(false)
+      expect(badRelative.output).toContain('no-restricted-imports')
 
       const shared = lintFile('shared.ts', `import { catchSpray } from '@shared/catchSpray'\nexport { catchSpray }\n`)
       expect(shared.ok).toBe(true)

@@ -1,10 +1,6 @@
 import { approachRoute, swimApproach } from '../../../src/plugins/fishing/swim'
 import { expect, it } from 'vitest'
 import { newPose, poseFish, fitSpine } from '../../../src/plugins/fishing/pose'
-import { createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
-import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const uniforms = createSceneUniforms()
 
 const stream = (x: number, z: number) => x >= 0 && x < 6 && z === 0
 const swimmer = () => ({
@@ -76,13 +72,6 @@ it('keeps tall fish submerged and flat fish close to the bed, with distinct stro
   expect(idle).toBeCloseTo(0.016 * b.strength, 3)
   poseFish(b, { ...f, state: 'flee' }, 0.53, 0.05)
   expect(b.power).toBeGreaterThan(idle * 3)
-})
-it('leaves water transparent over opaque fish', () => {
-  const water = createWaterMaterial(uniforms)
-  expect(water.transparent).toBe(true)
-  expect(water.depthWrite).toBe(false)
-  expect(water.depthTest).toBe(true)
-  water.dispose()
 })
 
 it('carries phase through a stop and escape at different frame rates', () => {

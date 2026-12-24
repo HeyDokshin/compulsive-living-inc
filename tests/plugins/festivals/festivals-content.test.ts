@@ -1,14 +1,16 @@
 /** The four festival stories as shipped (stage 34): each arc, its steps, and everything they name is there, in both languages. */
-import { readFileSync, readdirSync } from 'node:fs'
-import JSON5 from 'json5'
-import { describe, expect, it } from 'vitest'
+import { readdirSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { setLocale, t } from '../../../src/engine/i18n/i18n'
 import { PARTS, stepOrder } from '../../../src/plugins/festivals/arc'
 import { ArcSchema, DriftLook, SetOutLook, StepSchema, type ArcDef, type FestStepDef, type Reward } from '../../../src/plugins/festivals/defs'
 import '../../../src/plugins/festivals/strings'
+import { repoJson5, repoPath, repoText } from '../../helpers/content'
 
 const DIR = 'content/festivals'
-const parse = (path: string) => JSON5.parse(readFileSync(path, 'utf8')) as unknown
+const parse = (path: string) => repoJson5(path)
+/** The names in a folder of the repository. */
+const dir = (path: string) => readdirSync(repoPath(path))
 const entries = <T>(path: string): T[] => {
   const data = parse(path) as T[] | { entries: T[] }
   return Array.isArray(data) ? data : data.entries
@@ -16,21 +18,32 @@ const entries = <T>(path: string): T[] => {
 /** Ids of every entry of the files with this name, in all packs. */
 const idsOf = (file: string) =>
   new Set(
-    readdirSync('content')
-      .filter((pack) => readdirSync(`content/${pack}`).includes(file))
+    dir('content')
+      .filter((pack) => dir(`content/${pack}`).includes(file))
       .flatMap((pack) => entries<{ id: string }>(`content/${pack}/${file}`).map((e) => e.id)),
   )
 
-const arcs = entries<unknown>(`${DIR}/festivals.arcs.json5`).map((a) => ArcSchema.parse(a) as ArcDef)
-const steps = entries<unknown>(`${DIR}/festivals.steps.json5`).map((s) => StepSchema.parse(s) as FestStepDef)
-const pieces = entries<{ id: string; model: string; glow?: object; variants: Array<{ id: string }> }>(`${DIR}/decor.pieces.json5`)
-const pieceItems = pieces.flatMap((p) => p.variants.map((v) => `${p.id}_${v.id}`))
-const recipes = entries<{ id: string; piece?: string }>(`${DIR}/crafting.recipes.json5`)
-const dishes = entries<{ id: string; learn: string }>(`${DIR}/kitchen.dishes.json5`)
-const tags = (parse(`${DIR}/items.json5`) as { tags: Record<string, string[]> }).tags
-
-const events = entries<{ id: string; season?: string; prep?: number; guest?: string; hours?: [number, number] }>('content/events/events.calendar.json5')
-const guests = entries<{ id: string; head: string }>('content/events/events.guests.json5')
+type Piece = { id: string; model: string; glow?: object; variants: Array<{ id: string }> }
+let arcs: ArcDef[] = []
+let steps: FestStepDef[] = []
+let pieces: Piece[] = []
+let pieceItems: string[] = []
+let recipes: Array<{ id: string; piece?: string }> = []
+let dishes: Array<{ id: string; learn: string }> = []
+let tags: Record<string, string[]> = {}
+let events: Array<{ id: string; season?: string; prep?: number; guest?: string; hours?: [number, number] }> = []
+let guests: Array<{ id: string; head: string }> = []
+beforeAll(() => {
+  arcs = entries<unknown>(`${DIR}/festivals.arcs.json5`).map((a) => ArcSchema.parse(a) as ArcDef)
+  steps = entries<unknown>(`${DIR}/festivals.steps.json5`).map((s) => StepSchema.parse(s) as FestStepDef)
+  pieces = entries<Piece>(`${DIR}/decor.pieces.json5`)
+  pieceItems = pieces.flatMap((p) => p.variants.map((v) => `${p.id}_${v.id}`))
+  recipes = entries(`${DIR}/crafting.recipes.json5`)
+  dishes = entries(`${DIR}/kitchen.dishes.json5`)
+  tags = (parse(`${DIR}/items.json5`) as { tags: Record<string, string[]> }).tags
+  events = entries('content/events/events.calendar.json5')
+  guests = entries('content/events/events.guests.json5')
+})
 
 /** What each festival is: its event and guest, the tag of its things, its two recipes and its two activities. */
 const FESTIVALS = [
@@ -91,8 +104,12 @@ describe('the year of festivals', () => {
 })
 
 describe.each(FESTIVALS)('$event', (fest) => {
-  const arc = arcs.find((a) => a.event === fest.event)!
-  const order = stepOrder(steps, arc.id)
+  let arc!: ArcDef
+  let order: FestStepDef[] = []
+  beforeAll(() => {
+    arc = arcs.find((a) => a.event === fest.event)!
+    order = stepOrder(steps, arc.id)
+  })
 
   it('is the one story of its festival, which is seasonal, prepared a week ahead, and has a guest of its own', () => {
     expect(arcs.filter((a) => a.event === fest.event)).toHaveLength(1)
@@ -123,8 +140,8 @@ describe.each(FESTIVALS)('$event', (fest) => {
     const models = idsOf('models.json5')
     const items = new Set([...idsOf('items.json5'), ...pieceItems, ...dishes.map((d) => d.id)])
     const allTags = new Set(
-      readdirSync('content')
-        .filter((pack) => readdirSync(`content/${pack}`).includes('items.json5'))
+      dir('content')
+        .filter((pack) => dir(`content/${pack}`).includes('items.json5'))
         .flatMap((pack) => {
           const data = parse(`content/${pack}/items.json5`) as { tags?: Record<string, string[]> } | unknown[]
           const list = entries<{ tags?: string[] }>(`content/${pack}/items.json5`)
@@ -187,19 +204,15 @@ describe('the festivals’ words', () => {
 
   it('every key the content uses is there in Russian and in English', () => {
     const keys = new Set<string>()
-    for (const f of readdirSync(DIR).filter((n) => n.endsWith('.json5') && n !== 'models.json5'))
-      for (const m of readFileSync(`${DIR}/${f}`, 'utf8').matchAll(/'(fest\.[\w.]+)'/g)) keys.add(m[1]!)
+    for (const f of dir(DIR).filter((n) => n.endsWith('.json5') && n !== 'models.json5'))
+      for (const m of repoText(`${DIR}/${f}`).matchAll(/'(fest\.[\w.]+)'/g)) keys.add(m[1]!)
     expect(keys.size).toBeGreaterThan(180)
-    try {
-      setLocale('ru')
-      for (const k of keys) expect(t(k), k).not.toBe(k)
-      setLocale('en')
-      for (const k of keys) {
-        expect(t(k), k).not.toBe(k)
-        expect(/[а-яё]/i.test(t(k)), k).toBe(false)
-      }
-    } finally {
-      setLocale('ru')
+    setLocale('ru')
+    for (const k of keys) expect(t(k), k).not.toBe(k)
+    setLocale('en') // (put back after the test: tests/setup.ts)
+    for (const k of keys) {
+      expect(t(k), k).not.toBe(k)
+      expect(/[а-яё]/i.test(t(k)), k).toBe(false)
     }
   })
 })

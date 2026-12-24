@@ -12,14 +12,7 @@ import type { BlockDef, Entity, GameEvents, GameHooks } from '../../../src/engin
 import type { PluginApi } from '../../../src/sdk'
 import tools, { type Holes } from '../../../src/plugins/tools'
 import landscaping, { type GroundWork } from '../../../src/plugins/landscaping'
-
-/** Answers anything with more of itself. */
-const nothing: never = new Proxy(function () {}, {
-  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
-  apply: () => nothing,
-  construct: () => nothing,
-  set: () => true,
-}) as never
+import { nothing } from '../../helpers/fakeApi'
 
 const N = 12
 const GROUND = 4
@@ -140,7 +133,7 @@ describe('the shovel', () => {
     expect(i.dig(4, 4)).toBe('tools:fill_hole')
     expect(i.world.getBlock(4, GROUND, 4)).toBe('core:grass')
     expect(i.holes().at(4, 4)).toBeUndefined()
-    expect(i.holes().at(5, 4)).toBeDefined()
+    expect(i.holes().at(5, 4)).toMatchObject({ y: GROUND, block: 'core:grass' })
   })
 
   it('leaves what it must not touch, and says why', () => {

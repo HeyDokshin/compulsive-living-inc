@@ -4,9 +4,9 @@
  * picks the shovel by its number and digs with it, shoots a balloon down with the slingshot, and the island saves and loads back.
  * The long walks (onboarding, rooms, quality) run before a merge.
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl, NOISE, run, seen, settled, WAIT, type G } from './walk'
+import { gameUrl, run, seen, settled, test, WAIT, type G } from './walk'
 
 type Smoke = Omit<G, 'entities' | 'world'> & {
   world: G['world'] & { voxels: { getId(x: number, y: number, z: number): string } }
@@ -19,11 +19,6 @@ declare const game: Smoke
 
 test('the island comes up, walks, digs, saves and loads', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'the quick walk is Chromium only; WebKit walks in the long ones')
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   await page.setViewportSize({ width: 800, height: 500 })
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
@@ -123,6 +118,4 @@ test('the island comes up, walks, digs, saves and loads', async ({ page, browser
   await page.evaluate(() => game.sessions.load(game.sessions.session.slot))
   await settled(page, null)
   expect(await page.evaluate(() => game.world.onIsland)).toBe(true)
-
-  expect(errors).toEqual([])
 })

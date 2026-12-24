@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { buildBlockTable, faceTextures, planAtlas, tileRect } from '../../../src/engine/render/BlockAtlas'
+import { describe, expect, it, vi } from 'vitest'
+import { BlockAtlas, buildBlockTable, faceTextures, planAtlas, tileRect } from '../../../src/engine/render/BlockAtlas'
 import { BlockPalette } from '../../../src/engine/world/BlockPalette'
 import { KIND_OPAQUE, KIND_TRANSPARENT } from '../../../src/engine/world/mesher/mesher'
 import type { BlockDef } from '../../../src/engine/types'
@@ -34,5 +34,27 @@ describe('atlas', () => {
     // removed block → missing texture
     const r = palette.num('mod:removed')
     expect([...t.tiles.slice(r * 24, r * 24 + 4)]).toEqual(tileRect(plan, 0))
+  })
+
+  it('counts the versions of its table: one more when the table is refreshed, one more when the atlas is built again', async () => {
+    // a canvas that draws nothing (the stub is taken away after the test: `unstubGlobals`)
+    const ctx = {
+      fillStyle: '',
+      fillRect: () => {},
+      clearRect: () => {},
+      drawImage: () => {},
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: () => {},
+    }
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) })
+    const atlas = new BlockAtlas()
+    const palette = new BlockPalette()
+    const blocks = [{ id: 't:stone', color: '#888888', solid: true } as BlockDef]
+    expect(atlas.tableVersion).toBe(1)
+    atlas.refreshTable(blocks, palette)
+    expect(atlas.tableVersion).toBe(2)
+    expect(await atlas.rebuild(blocks, () => undefined, palette)).toBe(true)
+    expect(atlas.tableVersion).toBe(3)
+    atlas.dispose()
   })
 })

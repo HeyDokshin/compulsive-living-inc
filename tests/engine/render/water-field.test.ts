@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { aroundObstacle, obstacleDistance, sampleWaterFlow, waterCharacter, type WaterObstacle } from '../../../src/engine/render/waterCharacter'
-import { visualWaterLevels } from '../../../src/plugins/terrain/waterCells'
-import { waterlineObstacle } from '../../../src/plugins/boulders/waterline'
+import { aroundObstacle, sampleWaterFlow, waterCharacter, type WaterObstacle } from '../../../src/engine/render/waterCharacter'
 import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 import { ShaderLib, type Material, type WebGLRenderer } from 'three'
 import type { WaterKind } from '../../../src/engine/world/places'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const uniforms = createSceneUniforms()
 
 const river = (x: number, z: number): WaterKind | null => (x >= 12 ? 'sea' : x >= 1 && z >= 1 && z < 7 ? 'river' : null)
 const options = (kind: (x: number, z: number) => WaterKind | null, obstacles: WaterObstacle[] = []) => ({
@@ -60,7 +56,7 @@ describe('visual river current', () => {
         { ...boulder, low: 1, high: 3 },
       ]),
     )
-    expect(noContact.contact!.every((n) => n === 255)).toBe(true)
+    expect(noContact.contact!.filter((n) => n !== 255)).toHaveLength(0)
     expect(sampleWaterFlow(noContact, 6.5, 3.5).strength).toBeCloseTo(1, 1)
     const pond = () => 'pond' as const
     const m = waterCharacter(15, 8, pond, options(pond, [boulder]))
@@ -87,39 +83,6 @@ describe('visual river current', () => {
 })
 
 describe('water levels and geometry', () => {
-  it('continues under a plank bridge but does not tunnel through a stone cap', () => {
-    const w = {
-      sizeX: 8,
-      sizeZ: 3,
-      height: 10,
-      AIR: 'air',
-      surfaceY(x: number, z: number) {
-        return z === 1 && (x === 3 || x === 6) ? 7 : 5
-      },
-      getBlock(x: number, y: number, z: number): string {
-        if (y < 0 || y >= 10) return 'air'
-        if (y < 5) return 'earth'
-        if (z !== 1) return 'air'
-        if (x === 3 && y === 6) return 'core:planks'
-        if (x === 6 && y === 6) return 'stone'
-        return y === 5 ? 'water' : 'air'
-      },
-    }
-    const { height, ground } = visualWaterLevels(w, (id) => id === 'water')
-    const at = (x: number) => height[x + 8]!
-    expect(at(2)).toBe(6)
-    expect(at(3)).toBe(6)
-    expect(at(6)).toBe(0)
-    expect(ground[3 + 8]).toBe(7)
-    const m = waterCharacter(8, 3, (x, z) => (height[x + z * 8] ? 'river' : null), {
-      levelAt: (x, z) => height[x + z * 8]!,
-      groundAt: (x, z) => ground[x + z * 8]!,
-    })
-    // Open west end drains, the stone cap breaks the connection to the east.
-    expect(sampleWaterFlow(m, 3.5, 1.5).strength).toBeGreaterThan(0.5)
-    expect(sampleWaterFlow(m, 3.5, 1.5).x).toBeLessThan(-0.8)
-  })
-
   it('keeps the nearest water type and height on the matching bank, never on tall terraces', () => {
     const kind = (x: number, z: number): WaterKind | null => (x === 1 && z === 2 ? 'pond' : x === 5 && z === 2 ? 'sea' : null)
     const m = waterCharacter(7, 5, kind, {
@@ -132,21 +95,11 @@ describe('water levels and geometry', () => {
     expect(at(4, 2)).toEqual([5, 255, 0])
     expect(at(3, 2)).toEqual([0, 0, 0])
   })
-
-  it('uses the transformed triangle section of a tapering rock, rather than its largest radius', () => {
-    const p = new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 0, 2, 0])
-    const indices = [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4, 0, 2, 1, 0, 3, 2]
-    const lower = waterlineObstacle(p, indices, 0, 0.5)!,
-      upper = waterlineObstacle(p, indices, 0, 1.5)!
-    expect(lower.radius).toBeGreaterThan(upper.radius * 2.9)
-    expect(obstacleDistance(lower, 0, 0)).toBeCloseTo(-0.75)
-    expect(obstacleDistance(upper, 0.5, 0)).toBeCloseTo(0.25)
-    expect(waterlineObstacle(p, indices, 0, 3)).toBeNull()
-  })
 })
 
 describe('shared surface shader controls', () => {
   it('uses the same flow, contact and shoreline textures in both passes', () => {
+    const uniforms = createSceneUniforms()
     const ground = createTerrainMaterial(uniforms),
       water = createWaterMaterial(uniforms)
     const compile = (m: Material, base: typeof ShaderLib.lambert) => {

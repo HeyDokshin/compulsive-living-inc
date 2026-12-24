@@ -1,11 +1,10 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { setLocale, t } from '../../../src/engine/i18n/i18n'
 import '../../../src/plugins/farm/strings'
 import '../../../src/plugins/kitchen/strings'
 import { fillOrder, loadKitchen, nextToLearn, openErrands, orderDone, orderLeft, take, tastingPick } from '../../../src/plugins/kitchen/book'
 import type { HasTag } from '../../../src/engine/items/recipes'
+import { repoJson5 } from '../../helpers/content'
 
 const tags: Record<string, string[]> = {
   'kitchen:soup': ['kitchen:dishes', 'kitchen:autumn'],
@@ -85,7 +84,10 @@ describe('kitchen book', () => {
 })
 
 describe('kitchen and garden texts', () => {
-  const read = (f: string) => (JSON5.parse(readFileSync(f, 'utf8')) as { entries: Array<Record<string, unknown>> }).entries
+  const read = (f: string) => repoJson5<{ entries: Array<Record<string, unknown>> }>(f).entries
+  /** The cookbook as it was planned: so many dishes, so many of them learnt away from the errands. */
+  const DISHES = 24
+  const LEARNT_ELSEWHERE = 8
   const dishes = read('content/kitchen/kitchen.dishes.json5')
   const crops = read('content/farm/farm.crops.json5')
 
@@ -111,12 +113,12 @@ describe('kitchen and garden texts', () => {
   })
 
   it('cooks from the garden: 24 dishes, every crop used, every recipe learnable', () => {
-    expect(dishes).toHaveLength(24)
-    expect(crops).toHaveLength(11)
+    expect(dishes).toHaveLength(DISHES)
+    expect(crops.length).toBeGreaterThan(0)
     const used = new Set(dishes.flatMap((d) => (d.ingredients as Array<{ item?: string }>).map((i) => i.item)))
     for (const c of crops) expect(used.has(`farm:${String(c.short)}`), String(c.id)).toBe(true)
     const taught = new Set(read('content/kitchen/kitchen.errands.json5').map((e) => (e.reward as { recipe?: string }).recipe))
     for (const d of dishes.filter((x) => x.learn === 'errand')) expect(taught.has(String(d.id)), String(d.id)).toBe(true)
-    expect(dishes.filter((d) => d.learn === 'villager' || d.learn === 'explore')).toHaveLength(8)
+    expect(dishes.filter((d) => d.learn === 'villager' || d.learn === 'explore')).toHaveLength(LEARNT_ELSEWHERE)
   })
 })

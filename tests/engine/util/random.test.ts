@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { daySeed, mulberry32, seededRandom } from '../../../src/engine/util/random'
 
@@ -27,12 +25,5 @@ describe('steady random numbers', () => {
   it('the island’s own generator is as steady', () => {
     const r = mulberry32(1)
     expect([r(), r()].map((v) => Math.round(v * 2 ** 32))).toEqual([2693262067, 11749833])
-  })
-
-  it('plugins take it from the SDK instead of writing their own', () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []))
-    const own = [...files('src/plugins'), ...files('src/shared')].filter((f) => /1664525|0x6d2b79f5/.test(readFileSync(f, 'utf8')))
-    expect(own).toEqual([])
   })
 })

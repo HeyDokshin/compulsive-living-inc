@@ -13,12 +13,11 @@ import {
 } from 'three'
 import { CloudLayer } from '../../../src/engine/render/CloudLayer'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
-
-const uniforms = createSceneUniforms()
-const field = uniforms.cloud
 import { GI_FRAGMENT } from '../../../src/engine/render/gi/giShader'
 
 it('modulates the directional light before shading without dimming point lights', () => {
+  const uniforms = createSceneUniforms()
+  const field = uniforms.cloud
   expect(GI_FRAGMENT).toMatch(/getDirectionalLightInfo\( directionalLight, directLight \);\s*directLight.color \*= clSunLight;/)
   expect(GI_FRAGMENT.match(/directLight.color \*= clSunLight/g)).toHaveLength(1)
   expect(uniforms.gi.uCloudAt).toBe(field.uCloudAt)
@@ -26,6 +25,8 @@ it('modulates the directional light before shading without dimming point lights'
 })
 
 it('uses one drifting shadow tile at every camera pitch and only marches visible sky', () => {
+  const uniforms = createSceneUniforms()
+  const field = uniforms.cloud
   const scene = new Scene()
   const layer = new CloudLayer(uniforms, scene)
   const iso = { camera: new PerspectiveCamera(20), target: new Vector3() }
@@ -59,7 +60,6 @@ it('uses one drifting shadow tile at every camera pitch and only marches visible
     layer.hide()
     expect(field.uCloudBase.value).toBe(0)
   } finally {
-    field.uCloudAt.value.set(0, 0)
     layer.dispose()
   }
   expect(scene.children).toHaveLength(0)

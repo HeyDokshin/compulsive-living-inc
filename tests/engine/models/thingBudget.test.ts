@@ -1,40 +1,29 @@
-import { readdirSync, readFileSync, existsSync } from 'node:fs'
-import JSON5 from 'json5'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
 import { buildThing, isSmall, type ModelBuild } from '../../../src/engine/models/thingMesh'
 import { defaultPivot, parseLayers } from '../../../src/engine/models/voxelModel'
+import { repoJson5, repoPath } from '../../helpers/content'
 
-const THINGS = [
-  'kitchen',
-  'festivals',
-  'stories',
-  'farm',
-  'garden',
-  'expeditions',
-  'museum',
-  'decor',
-  'crafting',
-  'economy',
-  'fishing',
-  'quests',
-  'items',
-  'ladder',
-  'balloons',
-]
+/** The packs whose models may be round: creatures, what they wear (the workshops sew clothes too), trees. Every other pack is a set of things. */
+const ROUND = ['collection', 'core', 'nature', 'villagers', 'wardrobe', 'workshops']
+
+/** The models of a pack (a list, or a file with `entries`); none where the pack has no models. */
+const modelsOf = (pack: string) => {
+  const file = `content/${pack}/models.json5`
+  if (!existsSync(repoPath(file))) return []
+  const raw = repoJson5(file)
+  return (Array.isArray(raw) ? raw : (raw as { entries: unknown[] }).entries).map((d) => ModelDefSchema.parse(d))
+}
+const PACKS = readdirSync(repoPath('content'))
 
 /** Triangles a thing may cost: small things are drawn many times over, big ones (stalls, houses) once. */
 const BUDGET = (small: boolean) => (small ? 8000 : 48000)
-const BUILD: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
+/** As the game builds them, before anyone tunes it (look.ts hands these to the model library). */
+const BUILD: ModelBuild = EngineConfigSchema.parse({}).render.models
 
-const models = readdirSync('content')
-  .map((pack) => `content/${pack}/models.json5`)
-  .filter((f) => existsSync(f))
-  .flatMap((f) => {
-    const raw = JSON5.parse(readFileSync(f, 'utf8')) as unknown
-    return (Array.isArray(raw) ? raw : (raw as { entries: unknown[] }).entries).map((d) => ModelDefSchema.parse(d))
-  })
-  .filter((d) => d.layers && !d.round && d.style !== 'blocks')
+const models = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round && d.style !== 'blocks')
 
 describe('things built from voxels', () => {
   it('keeps a small thing of many pieces in plain voxel faces: rounded off it looks like soap', () => {
@@ -48,12 +37,13 @@ describe('things built from voxels', () => {
     const m = parseLayers(layers, palette)
     const g = buildThing(m, defaultPivot(m), { style: 'auto', scale: 1 / 16, palette }, BUILD)
     expect(g.normal.length).toBeGreaterThan(0)
-    for (const n of g.normal) expect(Math.abs(n) === 0 || Math.abs(n) === 1).toBe(true)
+    expect([...g.normal].filter((n) => Math.abs(n) !== 0 && Math.abs(n) !== 1)).toEqual([])
   })
 
   it('draws the dishware 32 voxels to a block, in plain voxels and at least two colours', () => {
-    const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync('content/kitchen/models.json5', 'utf8')))
-    for (const d of defs.filter((m) => m.id !== 'kitchen:stove')) {
+    const dishes = modelsOf('kitchen').filter((m) => m.id !== 'kitchen:stove')
+    expect(dishes.length).toBeGreaterThan(0)
+    for (const d of dishes) {
       expect(d.scale, d.id).toBe(1 / 32)
       expect(d.style, d.id).toBe('blocks')
       expect(new Set(d.layers!.flat().join('').replaceAll('.', '')).size, d.id).toBeGreaterThanOrEqual(2)
@@ -64,8 +54,9 @@ describe('things built from voxels', () => {
 
   it('draws the things of the farm and the festivals twice as fine, in plain voxels, at the size they were', () => {
     for (const pack of ['farm', 'festivals']) {
-      const defs = ModelDefSchema.array().parse(JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')))
-      for (const d of defs.filter((m) => m.layers)) {
+      const things = modelsOf(pack).filter((m) => m.layers)
+      expect(things.length, pack).toBeGreaterThan(0)
+      for (const d of things) {
         expect(d.scale, d.id).toBe(1 / 32)
         expect(d.style, d.id).toBe('blocks')
         // (the farm's beds are twelve sixteenths, a garland sixteen)
@@ -76,10 +67,9 @@ describe('things built from voxels', () => {
   })
 
   it('rounds off no thing in the sets of things', () => {
-    const rounded = THINGS.flatMap((pack) => {
-      const raw = JSON5.parse(readFileSync(`content/${pack}/models.json5`, 'utf8')) as unknown
-      return (Array.isArray(raw) ? raw : (raw as { entries: unknown[] }).entries).map((d) => ModelDefSchema.parse(d))
-    }).filter((d) => d.round || d.sdf)
+    const rounded = PACKS.filter((pack) => !ROUND.includes(pack))
+      .flatMap(modelsOf)
+      .filter((d) => d.round || d.sdf)
     expect(rounded.map((d) => d.id)).toEqual([])
   })
 
@@ -103,16 +93,14 @@ describe('things built from voxels', () => {
 })
 
 describe('trees from a file', () => {
-  const file = readFileSync('content/nature/models/trees.glb')
+  const file = readFileSync(repoPath('content/nature/models/trees.glb'))
   const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString('utf8')) as {
     nodes: Array<{ name: string; mesh: number }>
     meshes: Array<{ primitives: Array<{ indices: number }> }>
     accessors: Array<{ count: number }>
   }
   const triangles = new Map(gltf.nodes.map((n) => [n.name, gltf.accessors[gltf.meshes[n.mesh]!.primitives[0]!.indices]!.count / 3]))
-  const models = (JSON5.parse(readFileSync('content/nature/models.json5', 'utf8')) as unknown[])
-    .map((d) => ModelDefSchema.parse(d))
-    .filter((d) => d.mesh?.file === 'nature:trees')
+  const models = modelsOf('nature').filter((d) => d.mesh?.file === 'nature:trees')
 
   it("are all there, within a tree's budget, several times lighter far away", () => {
     expect(models.length).toBeGreaterThan(10)

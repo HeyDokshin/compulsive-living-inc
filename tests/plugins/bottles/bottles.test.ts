@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import {
   BottlePoolEntrySchema,
@@ -15,18 +13,17 @@ import {
 } from '../../../src/plugins/bottles/state'
 import { cardId } from '../../../src/plugins/crafting/index'
 import { addItems, countItems, createInventory } from '../../../src/plugins/items/inventory'
+import { repoJson5 } from '../../helpers/content'
 
 const loadPool = (): BottlePoolEntry[] => {
-  const raw = JSON5.parse(readFileSync('content/bottles/bottles.recipes.json5', 'utf8')) as {
-    entries: unknown[]
-  }
+  const raw = repoJson5<{ entries: unknown[] }>('content/bottles/bottles.recipes.json5')
   return raw.entries.map((e) => BottlePoolEntrySchema.parse(e))
 }
+/** Bottles of the test's own, in the order they wash up: 'test:a', 'test:b', 'test:c'. */
+const POOL: BottlePoolEntry[] = ['a', 'b', 'c'].map((n) => ({ id: `bottles:${n}`, recipeId: `test:${n}`, sender: 'Sender', note: 'Note' }))
 
 const loadCraftingCardRecipes = (): Set<string> => {
-  const raw = JSON5.parse(readFileSync('content/crafting/crafting.recipes.json5', 'utf8')) as {
-    entries: Array<{ id: string; learned?: string }>
-  }
+  const raw = repoJson5<{ entries: Array<{ id: string; learned?: string }> }>('content/crafting/crafting.recipes.json5')
   return new Set(raw.entries.filter((r) => r.learned === 'card').map((r) => r.id))
 }
 
@@ -59,7 +56,7 @@ describe('shore recipe bottles (HEY-59)', () => {
   })
 
   it('preserves an unopened bottle across reload and learns its recipe once', () => {
-    const pool = loadPool()
+    const pool = POOL
     const book = makeBook()
     const inv = createInventory(6)
     let state = freshBottleState()
@@ -82,7 +79,7 @@ describe('shore recipe bottles (HEY-59)', () => {
   })
 
   it('recovers a missed bottle after reload and blocks repeat attempts without duplicates', () => {
-    const pool = loadPool()
+    const pool = POOL
     const book = makeBook()
     const inv = createInventory(6)
     let state = freshBottleState()
@@ -112,7 +109,7 @@ describe('shore recipe bottles (HEY-59)', () => {
   })
 
   it('does not duplicate recipe or card when recipe was already known before pickup', () => {
-    const pool = loadPool()
+    const pool = POOL
     const book = makeBook()
     const inv = createInventory(6)
     const state = freshBottleState()
@@ -135,7 +132,7 @@ describe('shore recipe bottles (HEY-59)', () => {
   })
 
   it('loads legacy saves safely without disturbing existing known recipes', () => {
-    const pool = loadPool()
+    const pool = POOL
     const existingKnown = [pool[0]!.recipeId, pool[1]!.recipeId]
     const book = makeBook(existingKnown)
     const state = loadBottleState(undefined)
