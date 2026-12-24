@@ -2,12 +2,32 @@
  * What the walks share: the game's handle as tests see it, waiting for a place to settle, and the
  * cost of a frame (draw calls and triangles, all passes).
  */
-import type { Page } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // errors the browser prints about the software GPU, not about the game
 export const NOISE = /GL Driver|GPU stall|swiftshader|WebGL: |Automatic fallback to software|ReadPixels|TUNNEL/i
+
+/**
+ * The walks' `test`: what the page throws and what it writes to the console as an error is gathered from the
+ * start (`errors`), and a walk that leaves any has failed — checked as the test ends, so one that stopped half
+ * way still says what the page had written by then.
+ */
+export const test = base.extend<{ errors: string[] }>({
+  errors: [
+    async ({ page }, use) => {
+      const errors: string[] = []
+      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+      page.on('console', (m) => {
+        if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
+      })
+      await use(errors)
+      expect(errors, 'errors the page wrote').toEqual([])
+    },
+    { auto: true },
+  ],
+})
 
 export type G = {
   sessions: { session: { slot: string }; save(): Promise<unknown>; load(slot: string): Promise<void> }
@@ -17,7 +37,7 @@ export type G = {
   interiors: { current: string | null; area(id: string): { x: number; z: number } }
   changingPlace: boolean
   world: { onIsland: boolean; surfaceY(x: number, z: number): number }
-  renderer: { chunks: { pending: number }; frameStats(): FrameCost; scene: { getObjectByName(n: string): unknown } }
+  renderer: { chunks: { pending: number }; iso: { shotWeight: number }; frameStats(): FrameCost; scene: { getObjectByName(n: string): unknown } }
   entities: { world: { with(...c: string[]): Iterable<{ transform: { x: number; y: number; z: number; rotY: number } }> } }
   engineConfig: { camera: { zoom: number } }
   scheduler: { setEnabled(id: string, on: boolean): boolean }
@@ -145,5 +165,5 @@ export async function skipLesson(page: Page): Promise<void> {
   await run(page, 'scene skip')
   await page.waitForSelector('.cl-scene-skip', { state: 'detached', timeout: WAIT })
   // the camera comes back to the player
-  await page.waitForTimeout(3000)
+  await page.waitForFunction(() => game.renderer.iso.shotWeight === 0, null, { timeout: WAIT })
 }

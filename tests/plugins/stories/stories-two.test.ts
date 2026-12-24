@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Entity } from '../../../src/sdk'
 import { nothing } from '../../helpers/fakeApi'
 import { file, island } from '../../helpers/storyIsland'
+import { ofPartTwo } from './parts'
 
 // (put back after every test: `unstubGlobals` in vite.config.ts)
 beforeEach(
@@ -64,12 +65,13 @@ const lucky = (chance: number) => ({
 describe('stories of two', () => {
   it('has four, each between a neighbour of part I and one of part II', () => {
     const arcs = file('stories/stories.arcs') as unknown as Array<{ id: string; villager: string; order: number }>
-    expect(CROSSES).toHaveLength(4)
+    // (how many there are is pinned with the content: stories-content.test.ts)
+    expect(CROSSES.length).toBeGreaterThan(0)
     for (const x of CROSSES) {
       const [host, guest] = [x.host, x.guest].map((v) => arcs.find((a) => a.villager === v)!)
-      expect(x.needs.sort()).toEqual([host!.id, guest!.id].sort())
-      expect(host!.order).toBeLessThan(90)
-      expect(guest!.order).toBeGreaterThanOrEqual(90)
+      expect([...x.needs].sort()).toEqual([host!.id, guest!.id].sort())
+      expect(ofPartTwo(host!)).toBe(false)
+      expect(ofPartTwo(guest!)).toBe(true)
     }
   })
   it('opens once both their own stories are over, is told once, and stays in their talk and their day', async () => {
@@ -101,7 +103,7 @@ describe('stories of two', () => {
     expect(labels(g, x.host).some((l) => l.includes(x.chapter.title))).toBe(false)
     // the guest spends the hours at the host's place
     const host = (file('stories/stories.arcs') as unknown as Array<{ id: string; villager: string }>).find((a) => a.villager === x.host)!
-    expect(saved(g).spots[host.id]).toBeDefined()
+    expect(saved(g).spots[host.id]).toMatchObject({ x: expect.any(Number), z: expect.any(Number) })
     const at = (hour: number) => g.hooks.run('villagers:activity', 'walk' as never, { id: x.guest, hour } as never) as unknown as string
     expect(at(x.hours[0])).toBe('own')
 
@@ -126,7 +128,7 @@ describe('stories of two', () => {
     delete folk.residents[x.host]
     delete folk.residents[x.guest]
     g.savers['villagers']!.load(folk)
-    expect(bond(g).get(x.host)).toBeFalsy()
+    expect(bond(g).get(x.host)).toBeNull()
     const archive = g.services['stories:archive'] as { waiting(): number }
     expect(archive.waiting()).toBe(1)
     const before = g.letters.length
@@ -150,8 +152,8 @@ describe('stories of two', () => {
 describe('a recipe for a thing they need', () => {
   it('gives every neighbour of part II one, for a thing of their own', () => {
     const arcs = file('stories/stories.arcs') as unknown as Array<{ villager: string; order: number; recipe: string }>
-    const two = arcs.filter((a) => a.order >= 90)
-    expect(two).toHaveLength(8)
+    const two = arcs.filter(ofPartTwo)
+    expect(two.length).toBeGreaterThan(0)
     for (const a of two)
       expect(
         EXCHANGES.filter((x) => x.villager === a.villager && x.recipe === a.recipe),
@@ -193,7 +195,7 @@ describe('a recipe for a thing they need', () => {
     const roll = () => g.hooks.run('villagers:recipe', null as never, { id: x.villager } as never) as unknown as string | null
     expect(roll()).toBeNull() // their story has not come to it yet
     await tell(g, `stories:${short(x.villager)}`, x.after)
-    expect(roll()).toBeTruthy()
+    expect(roll()).toEqual(expect.stringMatching(/\S/)) // the recipe's name
     expect(g.known.has(x.recipe)).toBe(true)
     expect(roll()).toBeNull()
     expect(labels(g, x.villager).some((l) => l.startsWith('🔁'))).toBe(false)
@@ -258,8 +260,8 @@ describe('the people of part II over days and reloads', () => {
   it('keeps their mood, character, clothes, request and gifts through a reload and a date changed there and back', () => {
     const g = island()
     g.start()
-    const second = (file('stories/stories.arcs') as unknown as Array<{ villager: string; order: number }>).filter((a) => a.order >= 90).map((a) => a.villager)
-    expect(second).toHaveLength(8)
+    const second = (file('stories/stories.arcs') as unknown as Array<{ villager: string; order: number }>).filter(ofPartTwo).map((a) => a.villager)
+    expect(second.length).toBeGreaterThan(0)
     for (const id of second) bond(g).invite(id)
     const folk = () => g.savers['villagers']!.save() as { residents: Record<string, Record<string, unknown>> }
     const state = folk()

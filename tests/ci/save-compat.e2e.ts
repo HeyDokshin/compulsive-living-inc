@@ -12,7 +12,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { gameUrl, NOISE, settled, type G } from '../e2e/walk'
+import { gameUrl, lived, NOISE, settled, type G } from '../e2e/walk'
 
 type Compat = G & {
   sessions: G['sessions'] & {
@@ -118,7 +118,7 @@ test('an island saved by the previous release loads, plays and saves here', asyn
   await play(old.page, ['expedition solve', 'expedition home'])
   await settled(old.page, null)
   await play(old.page, ['time +3d'])
-  await old.page.waitForTimeout(1500)
+  await lived(old.page, 1.5)
   await old.page.evaluate(() => game.sessions.save())
   const before = await old.page.evaluate(() => game.sessions.exportSlot(game.sessions.session.slot))
   expect(old.errors).toEqual([])

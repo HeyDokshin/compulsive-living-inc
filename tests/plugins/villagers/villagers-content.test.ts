@@ -3,6 +3,7 @@ import { ModelDefSchema } from '../../../src/engine/models/defs'
 import { existsSync, readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { repoPath } from '../../helpers/content'
 
 const files = import.meta.glob<string>('../../../content/**/*.json5', { query: '?raw', import: 'default', eager: true })
 const all = <T>(name: string): T[] =>
@@ -25,12 +26,16 @@ interface Villager {
 }
 
 const villagers = all<Villager>('villagers.villagers')
+/** Those drawn as one skinned model (the rest are put together of parts). */
+const skinnedOnes = villagers.filter((v) => v.skin)
 const models = new Map(
   all<{ id: string; skinned?: { light?: string; clipsFrom?: string; walks?: string; clips?: Record<string, string> } }>('models').map((m) => [m.id, m]),
 )
 
 describe('neighbours', () => {
   it('have names of their own', () => {
+    expect(villagers.length).toBeGreaterThan(0)
+    expect(skinnedOnes.length).toBeGreaterThan(0)
     expect(new Set(villagers.map((v) => v.id)).size).toBe(villagers.length)
     expect(new Set(villagers.map((v) => v.name)).size).toBe(villagers.length)
   })
@@ -38,13 +43,12 @@ describe('neighbours', () => {
   it('have a skinned model with its light copy, if they have one', () => {
     const glb = (id: string) => {
       const [pack, name] = id.split(':')
-      return `content/${pack}/models/${name}.glb`
+      return repoPath(`content/${pack}/models/${name}.glb`)
     }
-    for (const v of villagers) {
-      if (!v.skin) continue
-      const skinned = models.get(v.skin)?.skinned
+    for (const v of skinnedOnes) {
+      const skinned = models.get(v.skin!)?.skinned
       expect(skinned, v.id).toBeDefined()
-      for (const id of [v.skin, skinned!.light!, skinned!.clipsFrom!]) expect(existsSync(glb(id)), `${v.id}: ${id}`).toBe(true)
+      for (const id of [v.skin!, skinned!.light!, skinned!.clipsFrom!]) expect(existsSync(glb(id)), `${v.id}: ${id}`).toBe(true)
     }
   })
 
@@ -52,16 +56,19 @@ describe('neighbours', () => {
     /** Names of the animations in a glb (its JSON is the first chunk). */
     const clipsOf = (id: string): string[] => {
       const [pack, name] = id.split(':')
-      const file = readFileSync(`content/${pack}/models/${name}.glb`)
+      const file = readFileSync(repoPath(`content/${pack}/models/${name}.glb`))
       const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as { animations?: { name: string }[] }
       return (json.animations ?? []).map((a) => a.name)
     }
+    let checked = 0
     for (const [id, { skinned }] of models) {
       if (!skinned?.clipsFrom || !skinned.clips) continue
+      checked++
       const walks = models.get(skinned.clipsFrom)?.skinned?.walks
       const there = [...clipsOf(skinned.clipsFrom), ...(walks ? clipsOf(walks) : [])]
       for (const clip of Object.values(skinned.clips)) expect(there, id).toContain(clip)
     }
+    expect(checked).toBeGreaterThan(0)
   })
 
   it('have parts, an outfit, a character and a home', () => {
@@ -80,17 +87,16 @@ describe('neighbours', () => {
 it('fits daily wraps to a bone present in both versions of every skinned neighbour', () => {
   const wardrobe = all<{ id: string; wardrobe: string[] }>('villagers.personalities')
   const outfits = all<{ id: string; parts: Record<string, string> }>('villagers.outfits')
-  for (const v of villagers) {
-    if (!v.skin) continue
-    const skin = ModelDefSchema.parse(models.get(v.skin)).skinned!
+  for (const v of skinnedOnes) {
+    const skin = ModelDefSchema.parse(models.get(v.skin!)).skinned!
     const socket = skin.attachment!
     expect(socket.slot).toBe('wrap')
     const options = wardrobe.find((p) => p.id === v.personality)!.wardrobe
     const wraps = outfits.filter((o) => options.includes(o.id) && o.parts.wrap)
     expect(wraps.length, v.id).toBeGreaterThanOrEqual(2)
     for (const wrap of wraps) expect(models.has(wrap.parts.wrap!)).toBe(true)
-    for (const key of [v.skin, skin.light!]) {
-      const file = readFileSync('content/' + key.replace(':', '/models/') + '.glb')
+    for (const key of [v.skin!, skin.light!]) {
+      const file = readFileSync(repoPath('content/' + key.replace(':', '/models/') + '.glb'))
       const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString())
       const bones = json.skins[0].joints.map((i: number) => json.nodes[i].name.replaceAll('.', ''))
       expect(bones, key).toContain(socket.bone)

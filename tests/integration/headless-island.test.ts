@@ -34,7 +34,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('every plugin starts on a new island, with someone to play and nothing gone wrong', async () => {
+it('every plugin starts on a new island, with someone to play who stands on the ground', async () => {
   const game = await island()
   expect(notLoaded(game)).toEqual([])
   expect(plugins.length).toBeGreaterThan(60)
@@ -43,6 +43,11 @@ it('every plugin starts on a new island, with someone to play and nothing gone w
   const at = players[0]!.transform!
   expect(at.y).toBeGreaterThan(0)
   expect(game.world.isSolid(Math.floor(at.x), Math.floor(at.y) - 1, Math.floor(at.z))).toBe(true)
+  expect(errors).not.toHaveBeenCalled()
+}, 60_000)
+
+it('the first moments of a new island go by with every system at work and nothing gone wrong', async () => {
+  const game = await island()
   game.tick(200)
   expect(stopped(game)).toEqual([])
   expect(errors).not.toHaveBeenCalled()
@@ -120,11 +125,11 @@ it('the same island lived the same way goes the same way: who is where, and what
 
 const at = (t?: { x: number; y: number; z: number; rotY?: number }) => (t ? [t.x, t.y, t.z, t.rotY ?? 0].map((n) => n.toFixed(3)).join(',') : '-')
 
-/** How many entities there are of each saved kind (what they are made of). */
+/** How many entities there are with each part (what they are made of), their look aside: it is not saved. */
 function kinds(game: HeadlessGame): Record<string, number> {
   const out: Record<string, number> = {}
   for (const e of game.entities.world.entities) {
-    for (const k of ['player', 'villager', 'item', 'tree', 'flower', 'decor', 'weed']) if (k in e) out[k] = (out[k] ?? 0) + 1
+    for (const k of Object.keys(e)) if (k !== 'view') out[k] = (out[k] ?? 0) + 1
   }
   return out
 }

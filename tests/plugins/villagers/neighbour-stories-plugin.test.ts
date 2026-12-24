@@ -9,13 +9,18 @@ import { RandomStreams } from '../../../src/engine/util/RandomStreams'
 import type { GameEvents, GameHooks } from '../../../src/engine/types'
 import type { PluginApi } from '../../../src/sdk'
 import villagers from '../../../src/plugins/villagers'
+import { Config } from '../../../src/plugins/villagers/config'
+import { hearts } from '../../../src/plugins/villagers/talk'
 import stories from '../../../src/plugins/stories'
+import { nothing } from '../../helpers/fakeApi'
 import { upgrade } from '../../helpers/saves'
 
 const data = import.meta.glob<string>('../../../content/{stories,villagers}/*.json5', { query: '?raw', import: 'default', eager: true })
 const id = 'villagers:ponchik'
 const arc = 'stories:ponchik'
-const stub: never = new Proxy(function () {}, { get: (_, key) => (key === Symbol.iterator ? () => [][Symbol.iterator]() : stub), apply: () => stub }) as never
+/** What an answer in a talk does to the friendship, as the plugin has it. */
+const POINTS = Config.parse({}).answerPoints
+type Chapter = { id: string; arc: string; reward: { bells?: number; recipe?: string } }
 interface Save<T> {
   save(): T
   load(d: unknown): void
@@ -66,8 +71,10 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     ['mail:box', { send }],
     ['crafting:book', { learn, knows: () => false }],
   ])
-  const saves: unknown[] = []
-  const save = { hasData: true, register: (s: unknown) => saves.push(s), saveNow: vi.fn() }
+  // (each plugin's saver, by the plugin being set up)
+  const saves: Record<string, unknown> = {}
+  let loading = ''
+  const save = { hasData: true, register: (s: unknown) => void (saves[loading] = s), saveNow: vi.fn() }
   const deeds = new Deeds({ has: (key) => regs.has(key), get: (key) => regs.get(key)! })
   events.on('interaction:performed', ({ id, ctx }) => deeds.did('interact', { actor: ctx.actor, id, of: 'interactions' }))
   const own: Record<string, unknown> = {
@@ -102,8 +109,10 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     },
     entities: { query: (key: string) => (key === 'player' ? [actor] : []), player: () => actor, spawn: (x: unknown) => x },
   }
-  const api = new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : stub) }) as unknown as PluginApi
+  const api = new Proxy(own, { get: (o, k) => (k in o ? o[k as string] : nothing) }) as unknown as PluginApi
+  loading = 'villagers'
   villagers.setup!(api)
+  loading = 'stories'
   stories.setup!(api)
   for (const [path, raw] of Object.entries(data)) {
     const key = path.split('/').pop()!.replace('.json5', '').replace('.', ':')
@@ -111,15 +120,16 @@ function island(realSites = false, reply?: 'good' | 'neutral' | 'bad') {
     const parsed = JSON5.parse(raw)
     for (const row of Array.isArray(parsed) ? parsed : parsed.entries) registry(key).register(row)
   }
-  const people = saves[0] as Save<People>,
-    story = saves[1] as Save<Progress>
+  const people = saves['villagers'] as Save<People>,
+    story = saves['stories'] as Save<Progress>
+  const chapters = regs.get('stories:chapters')!.all() as unknown as Chapter[]
   const enter = () => events.emit('session:started', { loaded: save.hasData, slot: 'test' })
   const choices = (who = id) => hooks.run('villagers:choices', [], { id: who, npc: {} as never })
   const choose = async (who = id) => {
     choices(who)[0]![1]()
     await new Promise((resolve) => setTimeout(resolve))
   }
-  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove, registry }
+  return { hooks, events, save, enter, people, story, choose, add, walkTo, choices, send, learn, slots, remove, registry, chapters }
 }
 
 it('migrates v1 friendships, keeps the saved look and respects unfinished stories at night', () => {
@@ -129,7 +139,7 @@ it('migrates v1 friendships, keeps the saved look and respects unfinished storie
   const state = JSON.parse(JSON.stringify(people.save()))
   expect(state.past).toEqual({})
   expect(state.residents[id].points).toBe(42)
-  expect(state.residents[id].level).toBeDefined()
+  expect(state.residents[id].level).toBe(hearts(42))
   expect(state.residents[id].today.day).toBe(7)
   state.residents[id].today.mood = 'villagers:calm'
   state.residents[id].today.outfit = 'villagers:outfit_moss'
@@ -141,12 +151,12 @@ it('migrates v1 friendships, keeps the saved look and respects unfinished storie
 })
 
 it('counts a skipped scene as neutral, restores progress and pays only once across a replay', async () => {
-  const { people, story, choose, add } = island()
+  const { people, story, choose, add, chapters } = island()
   people.load(upgrade(people, { residents: { [id]: { points: 42 } } }))
   await choose()
   const saved = JSON.parse(JSON.stringify(story.save()))
   expect(saved.arcs[arc].answers[arc + '_1']).toBe('neutral')
-  expect(people.save().residents[id]!.points).toBe(43)
+  expect(people.save().residents[id]!.points).toBe(42 + POINTS.neutral)
   saved.arcs[arc].progress = [1]
   for (let i = 0; i < 2; i++) {
     story.load(structuredClone(saved))
@@ -154,7 +164,9 @@ it('counts a skipped scene as neutral, restores progress and pays only once acro
     await choose()
     expect(story.save().arcs[arc]!.done).toBe(1)
   }
-  expect(add).toHaveBeenCalledExactlyOnceWith(600)
+  const reward = chapters.find((ch) => ch.id === arc + '_1')!.reward.bells
+  expect(reward).toBeGreaterThan(0)
+  expect(add).toHaveBeenCalledExactlyOnceWith(reward)
 })
 
 it('starts with a mix of neighbours and still admits every story neighbour beyond eight', () => {
@@ -189,9 +201,10 @@ it('keeps the bond after moving out and back in', () => {
 })
 
 it('requires a separate visit for each ending even on an island without groves, rivers or flowers', async () => {
-  const { story, enter, choose, hooks, walkTo } = island(true)
+  const { story, enter, choose, hooks, walkTo, chapters } = island(true)
   const residents = hooks.run('villagers:first', [], {} as never)
-  expect(residents).toHaveLength(16)
+  // everyone with a story of their own
+  expect(residents).toHaveLength(new Set(chapters.map((ch) => ch.arc)).size)
   for (const who of residents) {
     const key = who.replace('villagers:', 'stories:')
     for (const ending of ['a', 'b']) {
@@ -214,8 +227,8 @@ it('requires a separate visit for each ending even on an island without groves, 
   }
 })
 
-it('completes all 48 chapters despite every hurtful answer, retaining penalties, letters and recipes', async () => {
-  const { people, story, enter, choose, walkTo, hooks, events, learn, send } = island(true, 'bad')
+it('completes every chapter despite every hurtful answer, retaining penalties, letters and recipes', async () => {
+  const { people, story, enter, choose, walkTo, hooks, events, learn, send, chapters } = island(true, 'bad')
   const ids = hooks.run('villagers:first', [], {} as never)
   people.load(upgrade(people, { residents: Object.fromEntries(ids.map((who) => [who, { points: 12 }])) }))
   for (const who of ids) {
@@ -227,7 +240,7 @@ it('completes all 48 chapters despite every hurtful answer, retaining penalties,
       people.load(residents)
       story.load(progress)
       enter()
-      expect(people.save().residents[who]!.points).toBe(12 - n * 3)
+      expect(people.save().residents[who]!.points).toBe(12 + n * POINTS.bad)
       expect(story.save().arcs[key]!.answers[key + '_' + n]).toBe('bad')
       const goal = Object.values(story.save().goals[key]!)[0]
       if (goal) walkTo(goal)
@@ -236,9 +249,12 @@ it('completes all 48 chapters despite every hurtful answer, retaining penalties,
       expect(story.save().arcs[key]!.done, key).toBe(n)
     }
   }
-  expect(send).toHaveBeenCalledTimes(48)
+  expect(chapters.length).toBeGreaterThan(0)
+  expect(send).toHaveBeenCalledTimes(chapters.length)
   // (the second eight tell their recipe in an exchange, not with a chapter)
-  expect(new Set(learn.mock.calls.map((call) => call.at(0))).size).toBe(8)
+  const told = new Set(chapters.flatMap((ch) => (ch.reward.recipe ? [ch.reward.recipe] : [])))
+  expect(told.size).toBeGreaterThan(0)
+  expect(new Set(learn.mock.calls.map((call) => call.at(0)))).toEqual(told)
 })
 
 it('does not offer to spend materials when a visit already earned that ending', async () => {

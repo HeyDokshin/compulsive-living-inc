@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { LOCAL_WAVE_GLSL, WAVE_STEP_GLSL } from '../../src/engine/render/LocalWaterWaves'
 
-test('GPU wakes move the surface normals, stop at dry cells and decay', async ({ page }) => {
+test('GPU wakes move the surface normals, stop at dry cells and decay', async ({ page, browserName }) => {
   const measurements = await page.evaluate(
     ({ step, slope }) => {
       const canvas = document.createElement('canvas')
@@ -117,6 +117,8 @@ test('GPU wakes move the surface normals, stop at dry cells and decay', async ({
     },
     { step: WAVE_STEP_GLSL, slope: LOCAL_WAVE_GLSL },
   )
+  // (Chromium, software GL included, has them: there a missing measurement is a failure, not a skip)
+  if (browserName === 'chromium') expect(measurements, 'half-float render targets in Chromium').not.toBeNull()
   test.skip(!measurements, 'Half-float render targets are unavailable')
   const m = measurements!
   expect(Math.abs(m.ringSlope!)).toBeGreaterThan(4)

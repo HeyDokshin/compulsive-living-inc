@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { moonlight, seaGlowTonight } from '../../../src/plugins/sky/moon'
-import { moonFull } from '../../../src/engine/time/calendar'
 
 const MOON = { dark: 0.55, bright: 1.2, ambient: 0.4 }
 
@@ -20,13 +19,6 @@ describe('moonlight', () => {
     const dusk = moonlight(19, 0, MOON).sun
     expect(dusk).toBeGreaterThan(0.55)
     expect(dusk).toBeLessThan(1)
-  })
-})
-
-describe('how full the moon is', () => {
-  it('full about half a month after the new moon of 6 January 2000', () => {
-    expect(moonFull(Date.UTC(2000, 0, 6, 18))).toBeLessThan(0.02)
-    expect(moonFull(Date.UTC(2000, 0, 21, 5))).toBeGreaterThan(0.98)
   })
 })
 

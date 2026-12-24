@@ -39,7 +39,9 @@ describe('bevelled boxes', () => {
     for (let i = 0; i < g.position.length; i += 3) {
       expect(g.position[i]).toBeGreaterThanOrEqual(0)
       expect(g.position[i]).toBeLessThanOrEqual(4)
+      expect(g.position[i + 1]).toBeGreaterThanOrEqual(0)
       expect(g.position[i + 1]).toBeLessThanOrEqual(2)
+      expect(g.position[i + 2]).toBeGreaterThanOrEqual(0)
       expect(g.position[i + 2]).toBeLessThanOrEqual(6)
     }
     // every triangle winds so that it faces along its normal (outwards)

@@ -27,4 +27,15 @@ describe('Hooks', () => {
     off()
     expect(hooks.run('price', 10, { item: 'x' })).toBe(20)
   })
+
+  it('taps may come and go while a hook runs', () => {
+    const h = new Hooks<{ x: { value: number; ctx: null } }>()
+    const off: Array<() => void> = []
+    off.push(h.tap('x', (v) => (off[1]!(), v + 1)))
+    off.push(h.tap('x', (v) => v + 10))
+    expect(h.run('x', 0, null)).toBe(11) // this run still sees both
+    expect(h.run('x', 0, null)).toBe(1)
+    off[0]!()
+    expect(h.run('x', 0, null)).toBe(0)
+  })
 })

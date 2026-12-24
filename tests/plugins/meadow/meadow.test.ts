@@ -204,7 +204,9 @@ describe('meadow shapes', async () => {
     expect(roots.length).toBeGreaterThan(0)
     expect(Math.max(...roots.map(Math.abs))).toBe(0)
   })
+})
 
+describe('what grows where on the meadow', () => {
   it('leaves trodden ground bare, with gravel on it', () => {
     const g = ground()
     g.worn = new Uint8Array(g.land.length)
@@ -392,21 +394,21 @@ describe('meadow shapes', async () => {
 
 describe('how the lawn grows', async () => {
   const { dayGrowth, grow, tallness, thickness, throughYear } = await import('../../../src/plugins/meadow/growth')
-  const { MEADOW_MIGRATIONS } = await import('../../../src/plugins/meadow/index')
-  const migrateMeadow = (data: unknown, from: number) => upgrade({ version: 3, migrations: MEADOW_MIGRATIONS }, data, from)
+  /** Days the winter is waited through before giving up: nothing grows then. */
+  const NEVER = 50
   const g = { perDay: { spring: 0.34, summer: 0.25, autumn: 0.17, winter: 0 }, rain: 1.6 }
 
   it('brings back what was pulled up in a few days, sooner in spring and after rain, not in winter', () => {
     const days = (season: 'spring' | 'autumn' | 'winter', rained: boolean) => {
       const growing = new Map([[7, 0]])
       let n = 0
-      while (growing.size && n < 50) (grow(growing, dayGrowth(g, season, rained)), n++)
+      while (growing.size && n < NEVER) (grow(growing, dayGrowth(g, season, rained)), n++)
       return n
     }
     expect(days('spring', false)).toBe(3)
     expect(days('spring', true)).toBe(2)
     expect(days('autumn', false)).toBe(6)
-    expect(days('winter', true)).toBe(50)
+    expect(days('winter', true)).toBe(NEVER)
   })
 
   it('sprouts few and short, then thick and tall', () => {
@@ -450,7 +452,9 @@ describe('how the lawn grows', async () => {
     })
     expect(total(growMeadow(land, 7, rules), Kind.Turf)).toBe(0)
   })
+})
 
+describe('kinds of wildflowers', () => {
   it('mixes into a patch only what is next to its own kind', () => {
     const tints = (mix: number) => {
       const m = growMeadow(ground(), 7, { ...rules, bloomShare: 0.9, bloomPer: 2, bloomMix: mix, bloomStray: 0.3 })
@@ -488,6 +492,13 @@ describe('how the lawn grows', async () => {
     expect(new Set(to.slice(12)).size).toBe(1)
     expect([...commonKinds(new Int32Array([1, 2, 3]), 3, 5)]).toEqual([0, 1, 2])
   })
+})
+
+describe('meadow saves', async () => {
+  const { MEADOW_MIGRATIONS } = await import('../../../src/plugins/meadow/index')
+  // a step for every past version: the version saved now is the one after the last of them
+  const version = Math.max(...Object.keys(MEADOW_MIGRATIONS).map(Number)) + 1
+  const migrateMeadow = (data: unknown, from: number) => upgrade({ version, migrations: MEADOW_MIGRATIONS }, data, from)
 
   it('reads old saves: pulled grass starts to grow back, the rest stays taken', () => {
     expect(

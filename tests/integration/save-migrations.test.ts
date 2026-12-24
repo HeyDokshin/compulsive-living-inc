@@ -4,16 +4,16 @@
  * data, and what it saves afterwards is checked.
  */
 import { readdirSync, readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import balloons from '../../src/plugins/balloons'
 import bottles from '../../src/plugins/bottles'
 import crafting from '../../src/plugins/crafting'
-import { loadProgress, migrateProgress } from '../../src/plugins/expeditions/progress'
+import expeditions from '../../src/plugins/expeditions'
 import festivals from '../../src/plugins/festivals'
 import house from '../../src/plugins/house'
 import items from '../../src/plugins/items'
 import landscaping from '../../src/plugins/landscaping'
-import { loadResearchState, migrateResearchState } from '../../src/plugins/museum/research'
+import museum from '../../src/plugins/museum'
 import nature from '../../src/plugins/nature'
 import shop from '../../src/plugins/shop'
 import villagers from '../../src/plugins/villagers'
@@ -21,18 +21,22 @@ import { fakeGame, nothing } from '../helpers/fakeApi'
 import { upgrade, type Saver } from '../helpers/saves'
 import { ROOT } from '../architecture/sources'
 
-/** A plugin loaded, its saver, and a round trip through it from version 1. */
-function saverOf(plugin: { id: string; setup?(api: never): void }) {
+/**
+ * A plugin loaded, its saver (the first, or the one of a part of its save: `'research'`), and a round trip through it
+ * from version 1. `config`: what the test's island has set of the plugin's config (the rest is as the plugin has it).
+ */
+function saverOf(plugin: { id: string; setup?(api: never): void }, part?: string, config: object = {}) {
   const g = fakeGame()
-  const savers: Saver[] = []
+  const savers: Array<Saver & { part?: string }> = []
   Object.assign(g.api, {
     testing: false,
-    save: { hasData: true, register: (s: Saver) => void savers.push(s) },
-    config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+    save: { hasData: true, register: (s: Saver, part?: string) => void savers.push({ ...s, part }) },
+    config: { define: (s: { parse(v: unknown): unknown }) => s.parse(config), onChange: () => {} },
     interiors: { current: null, roomAt: () => null, define: () => {} },
   })
   g.load(plugin as never)
-  const saver = savers[0]!
+  const saver = (part ? savers.find((s) => s.part === part) : savers[0])!
+  expect(saver, `${plugin.id}: a saver${part ? ` of '${part}'` : ''}`).toBeDefined()
   return {
     g,
     saver,
@@ -93,26 +97,27 @@ describe('every save that has an older version', () => {
 })
 
 describe('saves of older versions', () => {
-  afterEach(() => vi.unstubAllGlobals())
-
   it('villagers: residents and their friendship stay; news and those who left start empty', () => {
     const { fromV1 } = saverOf(villagers)
     const after = fromV1({ residents: { 'villagers:rue': { points: 120, day: 3 } }, nextArrival: 12 })
     expect(after.nextArrival).toBe(12)
     expect(after.residents['villagers:rue']).toMatchObject({ points: 120, day: 3 })
-    expect(after.residents['villagers:rue'].level).toBeTypeOf('number') // known before letters: no letter owed
+    expect(after.residents['villagers:rue'].level).toBe(5) // known before letters, at all five hearts: no letter owed
     expect(after.news).toEqual([])
     expect(after.past).toEqual({})
   })
 
   it('items: pockets from before the quick bar keep every thing; the owner’s get a bar with the tools on it', () => {
+    // this island's pockets: so many cells, and so many of the quick bar before them
+    const POCKETS = 20
+    const BAR = 4
     const g = fakeGame()
     const defs: Record<string, { schema: { parse(v: unknown): unknown }; opts?: { version?: number; migrations?: Record<number, (d: unknown) => unknown> } }> =
       {}
     Object.assign(g.api, {
       testing: false,
       save: { hasData: true, register: () => {} },
-      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({}), onChange: () => {} },
+      config: { define: (s: { parse(v: unknown): unknown }) => s.parse({ pocketSize: POCKETS, hotbarSize: BAR }), onChange: () => {} },
       components: { define: (name: string, schema: never, opts?: never) => void (defs[name] = { schema, opts }) },
     })
     g.items({ id: 'core:axe', stack: 1, tags: ['core:tools'] }, { id: 'core:apple' }, { id: 'core:fishing_rod', stack: 1, tags: ['core:tools'] })
@@ -125,10 +130,10 @@ describe('saves of older versions', () => {
     const me = g.player(0)
     me.inventory = pockets
     g.events.emit('session:started', { loaded: true } as never)
-    expect(me.inventory!.hotbar).toBe(6)
-    expect(me.inventory!.slots).toHaveLength(30)
+    expect(me.inventory!.hotbar).toBe(BAR)
+    expect(me.inventory!.slots).toHaveLength(BAR + POCKETS)
     expect(me.inventory!.slots.slice(0, 2).map((x) => x?.id)).toEqual(['core:axe', 'core:fishing_rod'])
-    expect(me.inventory!.slots[6]).toEqual({ id: 'core:apple', count: 3 })
+    expect(me.inventory!.slots[BAR]).toEqual({ id: 'core:apple', count: 3 })
     expect(me.inventory!.slots[me.inventory!.equipped!]!.id).toBe('core:fishing_rod')
   })
 
@@ -185,7 +190,9 @@ describe('saves of older versions', () => {
   })
 
   it('house: a house from before the basement has none, dug or being dug, and keeps all it had', () => {
-    const { fromV1 } = saverOf(house)
+    // (what a basement is finished with when it is dug: this island's own choice)
+    const cellar = { basementWall: 't:wall_cellar', basementFloor: 't:floor_cellar' }
+    const { fromV1 } = saverOf(house, undefined, cellar)
     const v1 = {
       level: 3,
       debt: 1200,
@@ -199,9 +206,7 @@ describe('saves of older versions', () => {
       furnished: true,
     }
     const after = fromV1(v1)
-    expect(after).toMatchObject({ ...v1, basement: false, digging: false, installed: {} })
-    expect(after.basementWall).toBeTypeOf('string')
-    expect(after.basementFloor).toBeTypeOf('string')
+    expect(after).toMatchObject({ ...v1, basement: false, digging: false, installed: {}, ...cellar })
     // saved after the basement came while still marked v1: its own basement stays
     expect(fromV1({ ...v1, basement: true, basementWall: 'house:wall_rose' })).toMatchObject({ basement: true, basementWall: 'house:wall_rose' })
   })
@@ -214,9 +219,10 @@ describe('saves of older versions', () => {
       goals: ['expeditions:caves'],
       visits: { 'expeditions:caves': 3 },
     }
-    expect(loadProgress(migrateProgress(JSON.parse(JSON.stringify(v1))))).toEqual({ ...v1, grown: [], fruits: [] })
+    const { fromV1 } = saverOf(expeditions)
+    expect(fromV1(v1)).toEqual({ ...v1, grown: [], fruits: [] })
     // saved after trees came while still marked v1: they stay grown
-    expect(migrateProgress({ ...v1, grown: ['expeditions:caves'] }).grown).toEqual(['expeditions:caves'])
+    expect(fromV1({ ...v1, grown: ['expeditions:caves'] }).grown).toEqual(['expeditions:caves'])
   })
 
   it('museum research: completed steps, artifacts and rewards stay; the old event counts go', () => {
@@ -226,9 +232,9 @@ describe('saves of older versions', () => {
       unlockedArtifacts: { 'museum:old_hook': 40 },
       claimedRewards: { 'museum:fish_1': 41 },
     }
-    const after = loadResearchState(migrateResearchState(JSON.parse(JSON.stringify(v1))))
-    expect(after).toEqual({ completedSteps: v1.completedSteps, unlockedArtifacts: v1.unlockedArtifacts, claimedRewards: v1.claimedRewards })
-    expect('progress' in migrateResearchState(v1)).toBe(false)
+    const { saver, fromV1 } = saverOf(museum, 'research')
+    expect(fromV1(v1)).toEqual({ completedSteps: v1.completedSteps, unlockedArtifacts: v1.unlockedArtifacts, claimedRewards: v1.claimedRewards })
+    expect(upgrade(saver, v1, 1)).not.toHaveProperty('progress')
   })
 
   it('festivals: the first version of the save round-trips, and an island without one starts fresh', () => {

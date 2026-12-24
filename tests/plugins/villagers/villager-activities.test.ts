@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/villagers/config'
 import { setupRoutine } from '../../../src/plugins/villagers/routine'
 import type { ActivityDef, Brain } from '../../../src/plugins/villagers/types'
-import { fakeGame } from '../../helpers/fakeApi'
+import { fakeGame, nothing } from '../../helpers/fakeApi'
 
 function village(schedule: Array<[number, number, string]>) {
   const g = fakeGame()
@@ -42,7 +42,6 @@ function village(schedule: Array<[number, number, string]>) {
   const brain = (): Brain => (tick({ dt: 5 }), routine.brains.get(npc)!)
   return { g, activities, brain, asked, npc }
 }
-const nothing: never = new Proxy(function () {}, { get: () => nothing, apply: () => nothing }) as never
 
 it("a mod's activity is where its villager goes at its hour, and what they turn to there", () => {
   const v = village([[0, 24, 'mymod:dance']])
@@ -85,6 +84,6 @@ it('an activity may send them beside a thing, not onto it, or nowhere at all', (
   b.path = []
   b.wait = 0
   v.brain()
-  expect(v.asked.length).toBeGreaterThan(1)
+  expect(v.asked).toHaveLength(2)
   expect(v.asked.at(-1)!.beside).toBe(false)
 })

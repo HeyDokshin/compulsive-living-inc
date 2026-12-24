@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_NAME, cleanName, parseSeed } from '../../../src/engine/session/names'
 
 describe('names and seeds', () => {
-  it('cleans names', () => {
+  it('trims a name, joins its spaces and cuts it to the longest allowed', () => {
     expect(cleanName('  Тихая   бухта ')).toBe('Тихая бухта')
     expect(cleanName('я'.repeat(50))).toHaveLength(MAX_NAME)
     expect(cleanName('   ')).toBe('')

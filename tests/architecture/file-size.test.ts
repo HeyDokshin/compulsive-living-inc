@@ -32,6 +32,10 @@ const KNOWN: Record<string, number> = {
   'src/plugins/wardrobe/index.tsx': 650,
 }
 
+/** What the list held when it was last made shorter: the files on it, and their ceilings added up. Both only go down. */
+const LISTED = 16
+const CEILINGS = 13380
+
 describe('file size', () => {
   const sizes = new Map<string, number>()
   for (const file of walkTs(SRC)) sizes.set(relative(ROOT, file).split('\\').join('/'), readFileSync(file, 'utf8').split('\n').length - 1)
@@ -54,5 +58,10 @@ describe('file size', () => {
       else if (lines <= ceiling - STEP) stale.push(`${file}: ${lines} lines — lower its ceiling to ${Math.ceil(lines / STEP) * STEP}`)
     }
     expect(stale).toEqual([])
+  })
+
+  it('adds nothing to the list, and raises no ceiling', () => {
+    expect(Object.keys(KNOWN).length).toBeLessThanOrEqual(LISTED)
+    expect(Object.values(KNOWN).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(CEILINGS)
   })
 })

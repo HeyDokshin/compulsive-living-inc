@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TraceField } from '../src/plugins/meadow/trace'
+import { TraceField } from '../../../src/plugins/meadow/trace'
 
 /** The amount pressed into the cell under a point (0 … 1). */
 const at = (f: TraceField, x: number, z: number) => f.amountAt(x, z)

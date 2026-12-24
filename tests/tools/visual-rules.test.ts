@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { glbInfo } from '../../tools/glbInfo.mjs'
+import { repoPath } from '../helpers/content'
 
 /** A GLB file of one triangle, with a PNG header of the given size as its picture (if any). */
 function glb(picture?: { width: number; height: number }): Uint8Array {
@@ -88,14 +89,23 @@ const PACKS: Record<string, Limit> = {
   'player/walks': { triangles: 0, picture: 0, memory: 0 },
 }
 
-const files = readdirSync('content', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.glb'))
+const CONTENT = repoPath('content')
+const files = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
+  .map((f) => f.split('\\').join('/'))
+  .filter((f) => f.endsWith('.glb'))
 const idOf = (file: string) => `${file.split('/')[0]}/${basename(file, '.glb')}`
 
 describe('the model files', () => {
+  it('are found, and every pack with limits of its own is one of them', () => {
+    const ids = new Set(files.map(idOf))
+    expect(files.length).toBeGreaterThan(0)
+    expect(Object.keys(PACKS).filter((id) => !ids.has(id))).toEqual([])
+  })
+
   it.each(files)('%s stays within the limits of its kind', (file) => {
     const id = idOf(file)
     const limit = PACKS[id] ?? (id.endsWith('_light') ? LIGHT : CHARACTER)
-    const { triangles, textures, gpuBytes } = glbInfo(readFileSync(join('content', file)))
+    const { triangles, textures, gpuBytes } = glbInfo(readFileSync(join(CONTENT, file)))
     expect(triangles, 'triangles').toBeLessThanOrEqual(limit.triangles)
     for (const t of textures) expect(Math.max(t.width, t.height), 'picture').toBeLessThanOrEqual(limit.picture)
     expect(gpuBytes / 1024 ** 2, 'graphics memory, MB').toBeLessThanOrEqual(limit.memory)

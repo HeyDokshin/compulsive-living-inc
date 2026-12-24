@@ -1,22 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { keyName, shownKey, withKey, withPadKey } from '../../../src/engine/input/keyNames'
 import { nextBox, type Box } from '../../../src/engine/ui/focus'
-import { wrapText } from '../../../src/plugins/emotes/bubble'
-
-describe('key names and bindings', () => {
-  it('names keys and shows the one of the device in use', () => {
-    expect(['KeyW', 'Digit1', 'Space', 'ArrowUp', 'Mouse0', 'Pad0', 'Pad12'].map(keyName)).toEqual(['W', '1', 'Пробел', '↑', 'ЛКМ', 'A', '✚↑'])
-    expect(shownKey(['Space', 'Pad0'], 'keyboard')).toBe('Space')
-    expect(shownKey(['Space', 'Pad0'], 'gamepad')).toBe('Pad0')
-    expect(shownKey(['KeyC'], 'gamepad')).toBe('KeyC')
-    expect(shownKey([], 'keyboard')).toBeUndefined()
-  })
-  it('replaces keyboard keys and keeps the pad and the mouse', () => {
-    expect(withKey(['Space', 'Enter', 'Pad0'], 'KeyX')).toEqual(['KeyX', 'Pad0'])
-    expect(withKey(['Mouse0'], 'KeyX')).toEqual(['KeyX', 'Mouse0'])
-    expect(withPadKey(['Space', 'Pad0'], 'Pad7')).toEqual(['Space', 'Pad7'])
-  })
-})
+import { isImageUrl, UiHost } from '../../../src/engine/ui/UiHost'
 
 describe('moving around a window', () => {
   // a 3 × 2 grid of slots with a button under it on the right
@@ -40,17 +24,7 @@ describe('moving around a window', () => {
   })
 })
 
-describe('speech bubbles', () => {
-  it('break lines between words', () => {
-    const width = (s: string) => s.length
-    expect(wrapText('Привет, Аня! Как дела сегодня?', 14, width)).toEqual(['Привет, Аня!', 'Как дела', 'сегодня?'])
-    expect(wrapText('оченьдлинноеслово да', 8, width)).toEqual(['оченьдлинноеслово', 'да'])
-    expect(wrapText('  ', 8, width)).toEqual([])
-  })
-})
-
-describe('toast icons', async () => {
-  const { isImageUrl, UiHost } = await import('../../../src/engine/ui/UiHost')
+describe('toast icons', () => {
   it('shows pictures as images and emoji as text (an emoji is no file to load)', () => {
     expect(isImageUrl('data:image/png;base64,AAAA')).toBe(true)
     expect(isImageUrl('blob:file:///x')).toBe(true)
@@ -58,7 +32,9 @@ describe('toast icons', async () => {
     expect(isImageUrl('✉️')).toBe(false)
     expect(isImageUrl('🎣')).toBe(false)
   })
+})
 
+describe('UiHost', () => {
   it('gives Esc to whoever took it (photo mode) before it opens the menu', () => {
     const host = new UiHost()
     const got: string[] = []

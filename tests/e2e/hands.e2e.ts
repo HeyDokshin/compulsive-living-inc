@@ -3,9 +3,9 @@
  * after a load as well; taking hold of furniture, pushing and pulling it by half cells; a bed lying over two cells; not
  * walking through people.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Page, type TestInfo } from '@playwright/test'
 import { offline } from './offline'
-import { gameUrl, lived, NOISE, run, seen, settled, WAIT, type G } from './walk'
+import { gameUrl, lived, run, seen, settled, test, WAIT, type G } from './walk'
 
 type T = { x: number; y: number; z: number; rotY: number }
 type Ent = {
@@ -147,13 +147,8 @@ const onScreen = (page: Page, c: { x: number; z: number }) =>
     return points.reduce((best, p) => (distance(p) < distance(best) ? p : best))
   }, c)
 
-/** A new island, the lesson done; what the player does is watched. Returns the errors the browser wrote and a picture of a step. */
+/** A new island, the lesson done; what the player does is watched. Returns a picture of a step. */
 async function start(page: Page, info: TestInfo) {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
   await offline(page)
   await page.addInitScript(() => {
@@ -167,7 +162,7 @@ async function start(page: Page, info: TestInfo) {
   await settled(page, null)
   await watch(page)
 
-  return { errors, shot }
+  return { shot }
 }
 
 /** The keys that walk east and west, whichever way the camera looks. */
@@ -274,7 +269,7 @@ for (const [label, date] of [
   ['summer', [2027, 7, 10]],
 ] as const)
   test(`digging in ${label}: either shovel, by key and by click, and a dig spot`, async ({ page }, info) => {
-    const { errors } = await start(page, info)
+    await start(page, info)
     const { digs, spots } = digging(page)
     // the neighbours are held still where the season's 11:00 puts them, not where the device's hour had them
     await season(page, date)
@@ -283,11 +278,10 @@ for (const [label, date] of [
     await digs('Digit1', 'click', `${label}, shovel, click`)
     await digs('Digit6', 'key', `${label}, big shovel, key`)
     await spots(`${label}, dig spot`)
-    expect(errors).toEqual([])
   })
 
 test('digging after a save and a load', async ({ page }, info) => {
-  const { errors, shot } = await start(page, info)
+  const { shot } = await start(page, info)
   await pin(page)
   const { digs } = digging(page)
   await page.evaluate(() => game.sessions.save())
@@ -296,11 +290,10 @@ test('digging after a save and a load', async ({ page }, info) => {
   await digs('Digit1', 'key', 'after a load')
   await unpin(page)
   await shot('dug')
-  expect(errors).toEqual([])
 })
 
 test('furniture: held, pushed and pulled by half cells; a bed over two cells, also from an old save', async ({ page }, info) => {
-  const { errors, shot } = await start(page, info)
+  const { shot } = await start(page, info)
   const [east, west] = await directions(page)
   const c = (await atGrass(page))!
   const thing = (piece: string, dx = 0) =>
@@ -378,12 +371,10 @@ test('furniture: held, pushed and pulled by half cells; a bed over two cells, al
   })
   expect(after.blocker).toMatchObject({ w: 1, d: 2, loose: true })
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThanOrEqual(0.5)
-
-  expect(errors).toEqual([])
 })
 
 test('a neighbour in the way: one stops or goes round, never through, and is never shut in', async ({ page }, info) => {
-  const { errors, shot } = await start(page, info)
+  const { shot } = await start(page, info)
   const lane = (await atGrass(page))!
   await still(page)
   const [east] = await directions(page)
@@ -405,5 +396,4 @@ test('a neighbour in the way: one stops or goes round, never through, and is nev
   await page.waitForFunction((x) => [...game.entities.world.with('player', 'transform')][0]!.transform.x > x + 0.6, npc.x, { timeout: WAIT })
   await page.keyboard.up(east!)
   await page.evaluate(() => clearInterval((globalThis as unknown as { hold: number }).hold))
-  expect(errors).toEqual([])
 })

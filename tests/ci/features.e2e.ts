@@ -11,9 +11,9 @@
  * (`?test` keeps the days quiet), the balloon is moved to the island's edge, and Ося's boat window opens
  * without the lighthouse's third chapter that she waits for.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, type Page, type TestInfo } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { gameUrl, NOISE, seen, settled, skipLesson, WAIT, type G } from '../e2e/walk'
+import { gameUrl, seen, settled, skipLesson, test, WAIT, type G } from '../e2e/walk'
 
 type Ent = {
   transform: { x: number; y: number; z: number; rotY: number }
@@ -36,7 +36,7 @@ interface Services {
   'scenes:play': { current: { value: string | null } }
   'villagers:bond': { get(id: string): object | null; body(id: string): Ent | undefined; invite(id: string): boolean }
   'crafting:book': { knows(id: string): boolean }
-  'treasure:service': { isDiscovered(id: string): boolean }
+  'treasure:service': { isDiscovered(id: string): boolean; locations(): Array<{ id: string; bells: number }> }
   'bottles:service': { washUp(): { recipeId: string; x: number; z: number } | null }
   'balloons:service': {
     spawn(): { id: string; itemId: string; count: number } | null
@@ -255,12 +255,7 @@ async function choose(page: Page, label: RegExp | string): Promise<void> {
  * one that fails does not hide the others). Returns a picture of a step, a check that a step left no errors,
  * and the wallet and the pockets.
  */
-async function island(page: Page, info: TestInfo) {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
+async function island(page: Page, info: TestInfo, errors: string[]) {
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
   /** After each step: what it showed was seen, and the browser said nothing wrong. */
   const clean = (step: string) => expect(errors, `errors by ${step}`).toEqual([])
@@ -286,8 +281,8 @@ async function island(page: Page, info: TestInfo) {
   return { shot, clean, wallet, owned }
 }
 
-test("the museum: in by its door, out by the hall's door", async ({ page }, info) => {
-  const { shot, clean } = await island(page, info)
+test("the museum: in by its door, out by the hall's door", async ({ page, errors }, info) => {
+  const { shot, clean } = await island(page, info, errors)
 
   // --- the museum: in by its door, out by the hall's door ------------------------------------------
   const front = await page.evaluate(() => {
@@ -331,8 +326,8 @@ test("the museum: in by its door, out by the hall's door", async ({ page }, info
   clean('the museum')
 })
 
-test("a chapter of a neighbour's story: the talk and its question, the deed, the reward", async ({ page }, info) => {
-  const { shot, clean, wallet, owned } = await island(page, info)
+test("a chapter of a neighbour's story: the talk and its question, the deed, the reward", async ({ page, errors }, info) => {
+  const { shot, clean, wallet, owned } = await island(page, info, errors)
 
   // --- a neighbour's story: the talk and its question, the deed, the reward ---------------------------
   // the neighbours stand still while one is walked up to: a slow browser gives them time to wander off to
@@ -421,8 +416,8 @@ test("a chapter of a neighbour's story: the talk and its question, the deed, the
   clean('the story')
 })
 
-test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift", async ({ page }, info) => {
-  const { shot, clean, wallet, owned } = await island(page, info)
+test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift", async ({ page, errors }, info) => {
+  const { shot, clean, wallet, owned } = await island(page, info, errors)
 
   // --- a community project: its sign, and a gift to its stage -----------------------------------------
   const project = await page.evaluate(() => {
@@ -481,6 +476,11 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
     if (!near) return null
     return {
       id: near.treasureSpot!.locationId,
+      bells:
+        game.services
+          .get('treasure:service')
+          .locations()
+          .find((l) => l.id === near.treasureSpot!.locationId)?.bells ?? 0,
       at: { x: Math.floor(near.transform.x), z: Math.floor(near.transform.z) },
       key: tools.indexOf('core:shovel') + 1,
     }
@@ -493,7 +493,8 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   const bells = await wallet()
   await useAt(page, tr.at, () => page.evaluate((id) => game.services.get('treasure:service').isDiscovered(id), tr.id), 'digging the treasure')
   await toasted(page, 'Найден клад')
-  expect(await wallet()).toBeGreaterThan(bells)
+  expect(tr.bells, 'the treasure holds money').toBeGreaterThan(0)
+  expect(await wallet()).toBe(bells + tr.bells)
   expect(await page.evaluate((id) => [...game.entities.world.with('treasureSpot')].some((e) => e.treasureSpot!.locationId === id), tr.id)).toBe(false)
   await shot('treasure')
   // hands empty again
@@ -543,8 +544,8 @@ test("a project's sign, a treasure dug up, a bottle opened and a balloon's gift"
   clean('the balloon')
 })
 
-test("an islet: Ося's boat there, a note read, home from the pier", async ({ page }, info) => {
-  const { shot, clean } = await island(page, info)
+test("an islet: Ося's boat there, a note read, home from the pier", async ({ page, errors }, info) => {
+  const { shot, clean } = await island(page, info, errors)
 
   // --- an islet: Ося's boat there, a note of Нора's read, home from the pier ------------------------
   const islet = await page.evaluate(

@@ -11,6 +11,9 @@ type Steps = { __b?(v: object): void; __r?(v: object): void; diffed?(v: object):
 export function mount<P extends object>(fn: (props: P) => ComponentChildren, props: P) {
   const self = { props, context: {}, __h: [] as unknown[], setState: () => {} }
   const steps = options as unknown as Steps
+  // (another build of Preact may name its steps otherwise: then hooks would have no component, so say it here)
+  if (typeof steps.__b !== 'function' || typeof steps.__r !== 'function' || typeof steps.diffed !== 'function')
+    throw new Error('mount: Preact has no render steps `__b`, `__r`, `diffed` to call (its hooks are not loaded, or their names changed)')
   /** The component again, with the state its hooks have now. */
   const render = (): ComponentChildren => {
     const vnode = { type: fn, props, __c: self }

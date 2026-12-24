@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { repoPath, repoText } from '../../helpers/content'
 import { dressingAt, dressingPlace, DressingSchema, wallIsCut } from '../../../src/plugins/shop/dressing'
 import { goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount } from '../../../src/plugins/shop/levels'
@@ -99,7 +100,7 @@ describe('the shop floor plan', () => {
 })
 
 describe('how goods are shown', () => {
-  const rules = (JSON5.parse(readFileSync('content/shop/shop.display.json5', 'utf8')) as { entries: unknown[] }).entries
+  const rules = (JSON5.parse(repoText('content/shop/shop.display.json5')) as { entries: unknown[] }).entries
     .map((e) => ShowSchema.parse(e))
     .sort((a, b) => a.order - b.order)
   const named = (tags: string[], size: [number, number, number] | null) => ruleFor(rules, tags, size)?.id
@@ -123,9 +124,9 @@ describe('how goods are shown', () => {
 })
 
 describe('the dressing of the room', () => {
-  const read = (file: string) => JSON5.parse(readFileSync(file, 'utf8')) as unknown
+  const read = (file: string) => JSON5.parse(repoText(file)) as unknown
   // where each thing of the pack lies, from the .glb itself (blocks, from where it stands)
-  const glb = readFileSync('content/shop/models/market.glb')
+  const glb = readFileSync(repoPath('content/shop/models/market.glb'))
   const doc = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8')) as {
     nodes: Array<{ name: string; mesh: number; translation: number[]; scale: number[] }>
     meshes: Array<{ primitives: Array<{ attributes: { POSITION: number } }> }>
@@ -215,7 +216,10 @@ describe('lamplight painted in the shop', () => {
       expect(m.position[i]).toBeLessThanOrEqual(SHOP_W - 1)
       expect(m.position[i + 2]).toBeLessThanOrEqual(SHOP_D - 1)
     }
-    for (const v of m.uv) expect(v >= 0 && v <= 1).toBe(true)
+    for (const v of m.uv) {
+      expect(v).toBeGreaterThanOrEqual(0)
+      expect(v).toBeLessThanOrEqual(1)
+    }
     expect(layPools([[-9, -9, 1, 1]]).index).toEqual([])
   })
 

@@ -5,8 +5,8 @@ import { PLACE_KINDS } from '../../../src/engine/world/places'
 import type { ArcDef, ChapterDef, CrossDef, ExchangeDef } from '../../../src/plugins/stories/defs'
 import { checkArc, checkCross, exchangeScenes, scenesOf } from '../../../src/plugins/stories/script'
 import { checkScript } from '../../../src/plugins/scenes/script'
-import { checkAnswers, type LineDef } from '../../../src/plugins/villagers/talk'
-import type { PersonalityDef, QuestionDef, RequestDef, VillagerDef } from '../../../src/plugins/villagers'
+import type { LineDef } from '../../../src/plugins/villagers/talk'
+import type { QuestionDef, RequestDef, VillagerDef } from '../../../src/plugins/villagers'
 
 const files = import.meta.glob<string>('../../../content/**/*.json5', { query: '?raw', import: 'default', eager: true })
 const all = <T>(name: string): T[] =>
@@ -52,7 +52,12 @@ const itemTags = new Set([
   'garden:seeds',
 ])
 const carried = (what: string) => (what.startsWith('#') ? itemTags.has(what.slice(1)) : itemIds.has(what))
-const plugins = Object.values(import.meta.glob<string>('../../../src/plugins/*/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).join('\n')
+/** Every id the plugins' own code names (`id: 'tools:dig'`): the actions a story may ask for are among them. */
+const pluginIds = new Set(
+  Object.values(import.meta.glob<string>('../../../src/plugins/*/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).flatMap((text) =>
+    [...text.matchAll(/\bid: ['"`]([\w:-]+)['"`]/g)].map((m) => m[1]!),
+  ),
+)
 
 describe("neighbours' stories content", () => {
   it('tells sixteen different neighbours three chapters each, with nothing to get stuck on', () => {
@@ -82,10 +87,11 @@ describe("neighbours' stories content", () => {
         if (w.do === 'visit') expect([...PLACE_KINDS, 'spot'], ch.id).toContain(w.place)
         if (w.do === 'act') {
           expect(w.ids?.length, ch.id).toBeGreaterThan(0)
-          for (const id of w.ids ?? []) expect(plugins, `${ch.id}: ${id}`).toContain(`id: '${id}'`)
+          for (const id of w.ids ?? []) expect(pluginIds.has(id), `${ch.id}: no action ${id}`).toBe(true)
         }
         expect(w.count ?? 1, ch.id).toBeLessThanOrEqual(3)
-        expect(w.label && w.hand, ch.id).toBeTruthy()
+        expect(w.label, `${ch.id}: label`).toMatch(/\S/)
+        expect(w.hand, `${ch.id}: hand`).toMatch(/\S/)
       }
   })
   it('asks each neighbour for something of their own, never for what an ordinary request does (HEY-165)', () => {
@@ -206,56 +212,8 @@ describe('stories of two and recipes for a thing (stage 37)', () => {
   })
 })
 
-describe('conversation rules content', () => {
-  const people = all<PersonalityDef>('villagers.personalities')
-  it('every question has a fitting, a neutral and a hurtful answer; every character has two', () => {
-    const qs = all<QuestionDef>('villagers.questions')
-    for (const q of qs) expect(checkAnswers(q.answers), q.id).toEqual([])
-    for (const p of people) expect(qs.filter((q) => q.personality === p.id).length, p.id).toBeGreaterThanOrEqual(2)
-  })
-  it('requests name a real thing and what is given for it', () => {
-    const rs = all<RequestDef>('villagers.requests')
-    for (const r of rs) {
-      expect(hasItem(r.item), r.id).toBe(true)
-      expect(!!r.reward.bells || hasItem(r.reward.item ?? ''), r.id).toBe(true)
-      expect(items.get(r.item)?.tags ?? [], `${r.id}: an island may not have this fruit`).not.toContain('core:fruits')
-    }
-    for (const p of people)
-      expect(
-        rs.some((r) => r.personality === p.id),
-        p.id,
-      ).toBe(true)
-  })
-  it('moods, outfits and life stories are there for everyone', () => {
-    const moods = new Set(all<{ id: string }>('villagers.moods').map((m) => m.id))
-    const outfits = new Set(all<{ id: string }>('villagers.outfits').map((o) => o.id))
-    expect(moods.has('villagers:calm')).toBe(true)
-    for (const p of people) {
-      expect(
-        Object.keys(p.moods).filter((m) => !moods.has(m)),
-        p.id,
-      ).toEqual([])
-      expect(
-        p.wardrobe.filter((o) => !outfits.has(o)),
-        p.id,
-      ).toEqual([])
-      expect(p.wardrobe.length, p.id).toBeGreaterThan(1)
-    }
-    const bios = [...villagers.values()].map((v) => v.bio)
-    expect(bios.every(Boolean)).toBe(true)
-    expect(new Set(bios).size).toBe(bios.length)
-  })
-  it('leaves no gap in a line: only names everyone fills in', () => {
-    const known = /^(name|phrase|animal|player|a|sya|hearts|item|request|other|fancy|level)$/
-    const texts = [
-      ...lines.flatMap((l) => l.lines),
-      ...all<QuestionDef>('villagers.questions').flatMap((q) => [q.text, ...q.answers.flatMap((a) => [a.text, a.reply])]),
-      ...all<RequestDef>('villagers.requests').map((r) => r.text),
-    ]
-    for (const s of texts) for (const m of s.matchAll(/\{([^}]*)\}/g)) expect(m[1], s).toMatch(known)
-    // stories are written for one neighbour: nothing but the player's name
-    for (const m of JSON.stringify(chapters).matchAll(/\{(\w*|…)\}/g)) expect(m[1]).toBe('player')
-  })
+it('leaves no gap in a chapter: stories are written for one neighbour, with nothing to fill in but the player’s name', () => {
+  for (const m of JSON.stringify(chapters).matchAll(/\{(\w*|…)\}/g)) expect(m[1]).toBe('player')
 })
 
 it('offers a non-delivery route without a friendship requirement for every chapter and both endings', () => {

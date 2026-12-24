@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, posix, relative, resolve } from 'node:path'
 import { ROOT, SRC, walkTs } from './sources'
 
-const SIM_DIRS = ['config', 'content', 'ecs', 'events', 'input', 'interact', 'loop', 'mods', 'registry', 'save', 'time', 'util', 'world']
+/** Folders of the engine that draw the game, or hand the drawing to plugins: these may lean on three.js. */
+const SCREEN_DIRS = ['debug', 'fx', 'models', 'plugins', 'render']
+/** Every other folder of the engine is the simulation — a new one too, unless it is put on the list above on purpose. */
+const SIM_DIRS = readdirSync(resolve(SRC, 'engine'), { withFileTypes: true })
+  .filter((d) => d.isDirectory() && !SCREEN_DIRS.includes(d.name))
+  .map((d) => d.name)
 
 function collectSpecifiers(source: string): string[] {
   const specs: string[] = []

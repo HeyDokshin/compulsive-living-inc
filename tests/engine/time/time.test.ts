@@ -112,7 +112,7 @@ describe('TimeService', () => {
     expect(t.now().hour).toBeCloseTo(18.5, 1)
   })
 
-  it('going back starts the chosen day again (stage 29)', () => {
+  it('going back starts the chosen day again', () => {
     const { t, days } = clock('real')
     t.reset()
     const start = t.now().dayIndex

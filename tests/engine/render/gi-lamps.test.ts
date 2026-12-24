@@ -50,7 +50,7 @@ describe('light of lamps bounced off what is around', () => {
 
   it('with no lamp there is no light at all', () => {
     const v = new LampField(new GiBaker(redWall()), P).update(lamps(), 0, null, 0)
-    expect(v.data.every((x) => x === 0)).toBe(true)
+    expect(Math.max(...v.data)).toBe(0)
   })
 
   it('a wall between the lamp and a surface keeps the light from it', () => {
@@ -107,6 +107,6 @@ describe('light of lamps bounced off what is around', () => {
     const after = f.update(lamps(A), 1, AT_B, 1)
     expect(Array.from(after.data)).toEqual(Array.from(alone.data))
     const dark = f.update(lamps(), 0, new Float32Array([5.5, 2.5, 8.5, 4]), 1)
-    expect(dark.data.every((x) => x === 0)).toBe(true)
+    expect(Math.max(...dark.data)).toBe(0)
   })
 })

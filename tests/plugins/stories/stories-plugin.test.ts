@@ -8,7 +8,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nothing } from '../../helpers/fakeApi'
 import { file, island, POND_FISH } from '../../helpers/storyIsland'
 
-type Chapter = { id: string; arc: string; order: number; title: string; task: { ways: Array<{ hand: string }> }; reward: { bells?: number } }
+type Chapter = {
+  id: string
+  arc: string
+  order: number
+  title: string
+  task: { ways: Array<{ hand: string }> }
+  reward: { bells?: number; items?: Array<{ item: string; count: number }> }
+}
 const CHAPTERS = file('stories/stories.chapters') as unknown as Chapter[]
 const chapter = (id: string) => CHAPTERS.find((c) => c.id === id)!
 const PONCHIK = 'villagers:ponchik'
@@ -47,6 +54,7 @@ describe('stories as a plugin (HEY-163)', () => {
     g.start()
     expect(g.bond().ids()).toContain(PONCHIK) // someone with a story to tell comes first
     const ch1 = chapter('stories:ponchik_1')
+    const gift = ch1.reward.items![0]!
     await choose(g, PONCHIK, ch1.title)
     expect(g.played).toHaveLength(1)
     expect(stories_(g).arcs['stories:ponchik']).toMatchObject({ done: 0, started: true })
@@ -56,7 +64,7 @@ describe('stories as a plugin (HEY-163)', () => {
     await choose(g, PONCHIK, ch1.task.ways[1]!.hand)
     expect(g.pockets.get(POND_FISH)).toBe(0) // brought
     expect(g.wallet.bells).toBe(ch1.reward.bells)
-    expect(g.pockets.get('stories:night_lantern_amber')).toBe(1)
+    expect(g.pockets.get(gift.item)).toBe(gift.count)
     expect(g.letters).toHaveLength(1)
     expect(g.played.length).toBe(2) // the opening and the closing talk
 
@@ -73,7 +81,7 @@ describe('stories as a plugin (HEY-163)', () => {
     await g.settle()
     expect(stories_(g).arcs['stories:ponchik']!.done).toBe(1)
     expect(g.wallet.bells).toBe(ch1.reward.bells)
-    expect(g.pockets.get('stories:night_lantern_amber')).toBe(1)
+    expect(g.pockets.get(gift.item)).toBe(gift.count)
   })
 
   it('counts a skipped question as the neutral answer, and a bad one costs a little friendship, never the story', async () => {
@@ -81,8 +89,12 @@ describe('stories as a plugin (HEY-163)', () => {
       const g = island()
       g.start()
       g.answer(fit)
-      folk(g).residents[PONCHIK]!.points = 50 // friends already: there is something to lose
+      // friends already: there is something to lose (put in the way a save is: what `save()` gives is not the plugin's to write into)
+      const friends = JSON.parse(JSON.stringify(folk(g))) as Villagers
+      friends.residents[PONCHIK]!.points = 50
+      g.savers['villagers']!.load(friends)
       const before = folk(g).residents[PONCHIK]!.points
+      expect(before).toBe(50)
       await choose(g, PONCHIK, chapter('stories:ponchik_1').title)
       return { g, gained: folk(g).residents[PONCHIK]!.points - before }
     }
@@ -90,11 +102,10 @@ describe('stories as a plugin (HEY-163)', () => {
     expect(stories_(skipped.g).arcs['stories:ponchik']!.answers).toEqual({ 'stories:ponchik_1': 'neutral' })
     expect(skipped.gained).toBe((await answered('neutral')).gained)
     expect(skipped.gained).toBeLessThan((await answered('good')).gained)
-    const before = 0
 
     const { g: bad, gained } = await answered('bad')
     expect(stories_(bad).arcs['stories:ponchik']).toMatchObject({ started: true, answers: { 'stories:ponchik_1': 'bad' } })
-    expect(gained).toBeLessThan(before)
+    expect(gained).toBeLessThan(0)
     // and the chapter goes on: what to do is still there
     bad.pockets.set(POND_FISH, 1)
     await choose(bad, PONCHIK, chapter('stories:ponchik_1').task.ways[1]!.hand)
@@ -106,13 +117,13 @@ describe('stories as a plugin (HEY-163)', () => {
     g.start()
     const mayLeave = () => g.hooks.run('villagers:mayLeave', true, { id: PONCHIK } as never)
     const mayWake = () => g.hooks.run('villagers:mayWake', false, { id: PONCHIK } as never)
-    const other =
-      g
-        .bond()
-        .ids()
-        .find((id) => !g.arcs.some((a) => a.villager === id)) ?? 'villagers:nobody'
+    const other = g
+      .bond()
+      .ids()
+      .find((id) => !g.arcs.some((a) => a.villager === id))
+    expect(other, 'a neighbour without a story lives here').toBeDefined()
     expect([mayLeave(), mayWake()]).toEqual([false, true])
-    expect(g.hooks.run('villagers:mayWake', false, { id: other } as never)).toBe(false) // without a story: asleep is asleep
+    expect(g.hooks.run('villagers:mayWake', false, { id: other! } as never)).toBe(false) // without a story: asleep is asleep
     for (const ending of ['a', 'a', 'a']) {
       g.commands['stories']!(['next', 'ponchik', ending])
       await g.settle()
@@ -177,28 +188,5 @@ describe('villagers with stories (HEY-163)', () => {
     expect(Object.values(today()).every((t) => t!.day === 101)).toBe(true)
     g.day(100) // back to the same day: the same faces
     expect(today()).toEqual(was)
-  })
-})
-
-describe('three answers on screen (HEY-163)', () => {
-  it('draws all three answer buttons alike, the usual menu marks the first', async () => {
-    const { Choices } = await import('../../../src/engine/ui/components')
-    const items: Array<[string, () => void]> = [
-      ['a', () => {}],
-      ['b', () => {}],
-      ['c', () => {}],
-    ]
-    const secondary = (even: boolean) =>
-      (Choices({ items, even }) as unknown as { props: { children: Array<{ props: { secondary: boolean } }> } }).props.children.map((b) => b.props.secondary)
-    expect(secondary(true)).toEqual([true, true, true])
-    expect(secondary(false)).toEqual([false, true, true])
-  })
-
-  it('wraps a long answer inside the screen', async () => {
-    const { UI_CSS } = await import('../../../src/engine/ui/theme')
-    const rule = /\.cl-choices \.cl-btn \{([^}]*)\}/.exec(UI_CSS)?.[1] ?? ''
-    expect(rule).toMatch(/overflow-wrap:\s*anywhere/)
-    expect(rule).toMatch(/max-width:\s*100%/)
-    expect(rule).not.toMatch(/white-space:\s*nowrap/)
   })
 })

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   BoxGeometry,
   type BufferGeometry,
@@ -15,11 +15,13 @@ import { WaterOptics } from '../../../src/engine/render/WaterOptics'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
-const uniforms = createSceneUniforms()
-const waterOptics = uniforms.waterOptics
 import { createTerrainMaterial, createWaterMaterial } from '../../../src/engine/render/terrainMaterial'
 
+type Uniforms = ReturnType<typeof createSceneUniforms>
+
 function setup() {
+  const uniforms = createSceneUniforms()
+  const waterOptics = uniforms.waterOptics
   const scene = new Scene()
   const camera = new PerspectiveCamera(30, 2, 0.4, 200)
   const geo = new BoxGeometry()
@@ -66,25 +68,17 @@ function setup() {
       expect(target).not.toBe(previous)
     }),
   }
-  return { optics, renderer: fake as unknown as WebGLRenderer, fake, scene, surface, water, dryLine, previous, camera }
+  return { optics, renderer: fake as unknown as WebGLRenderer, fake, scene, surface, water, dryLine, previous, camera, uniforms, waterOptics }
 }
-afterEach(() => {
-  waterOptics.uOpticsReady.value = waterOptics.uWaterCapture.value = 0
-  waterOptics.uOpticsColor.value = waterOptics.uOpticsDepth.value = null
-  uniforms.style.uCurve.value = 0
-  uniforms.style.uCurveCenter.value.set(0, 0, 0)
-  uniforms.style.uCurveDir.value.set(0, 0)
-})
-
 /** Bend the world away along -z from the origin, as for a camera that looks that way. */
-const roll = (curve: number) => {
+const roll = (uniforms: Uniforms, curve: number) => {
   uniforms.style.uCurve.value = curve
   uniforms.style.uCurveDir.value.set(0, -1)
 }
 
 describe('current frame water optics', () => {
   it('captures the bed, fish and wet marks with depth while excluding water and dry overlays', () => {
-    const { optics, renderer, fake, water, dryLine, previous, camera } = setup()
+    const { optics, renderer, fake, water, dryLine, previous, camera, waterOptics } = setup()
     expect(optics.capture(renderer, 640, 360)).toBe(true)
     expect(fake.render).toHaveBeenCalledOnce()
     expect(water.layers.mask).toBe(17)
@@ -105,7 +99,7 @@ describe('current frame water optics', () => {
   })
 
   it('invalidates stale color and depth on resize, camera changes or when there is no visible water', () => {
-    const { optics, renderer, fake, camera, water } = setup()
+    const { optics, renderer, fake, camera, water, waterOptics } = setup()
     expect(optics.capture(renderer, 320, 240)).toBe(true)
     camera.position.set(10, 7, 8)
     camera.lookAt(0, 0, 0)
@@ -125,7 +119,7 @@ describe('current frame water optics', () => {
   })
 
   it('does not draw the island a second time when all water is outside the picture', () => {
-    const { optics, renderer, fake, water, dryLine, camera } = setup()
+    const { optics, renderer, fake, water, dryLine, camera, waterOptics } = setup()
     camera.position.set(0, 10, 10)
     camera.lookAt(0, 0, 0)
     // moved, as the camera was, without anybody having updated the matrices yet
@@ -184,11 +178,11 @@ describe('current frame water optics', () => {
   })
 
   it('looks for water where the rolling world draws it, not where it lies flat', () => {
-    const { optics, renderer, water } = setup()
+    const { optics, renderer, water, uniforms } = setup()
     // above the picture while flat, rolled down into it
     water.position.set(0, 20, -40)
     expect(optics.capture(renderer, 640, 360)).toBe(false)
-    roll(0.0125)
+    roll(uniforms, 0.0125)
     expect(optics.capture(renderer, 640, 360)).toBe(true)
     // and in the picture while flat, rolled away below it
     water.position.set(0, 0, -40)
@@ -199,10 +193,10 @@ describe('current frame water optics', () => {
   })
 
   it('keeps a long stretch of water whose ends are rolled away while its middle is in sight', () => {
-    const { optics, renderer, water } = setup()
+    const { optics, renderer, water, uniforms } = setup()
     water.position.y = -2
     water.scale.z = 200
-    roll(0.05)
+    roll(uniforms, 0.05)
     expect(optics.capture(renderer, 640, 360)).toBe(true)
     optics.dispose()
   })
@@ -220,7 +214,7 @@ describe('current frame water optics', () => {
   })
 
   it('restores renderer and layer state even if a capture fails', () => {
-    const { optics, renderer, fake, dryLine, previous, water } = setup()
+    const { optics, renderer, fake, dryLine, previous, water, waterOptics } = setup()
     fake.render.mockImplementationOnce(() => {
       throw new Error('capture failed')
     })
@@ -235,6 +229,7 @@ describe('current frame water optics', () => {
   })
 
   it('uses the same capture uniform in the bed and water shaders, and keeps the fallback tint', () => {
+    const uniforms = createSceneUniforms()
     const water = createWaterMaterial(uniforms)
     const bed = createTerrainMaterial(uniforms)
     const compile = (mat: typeof water | typeof bed, source: typeof ShaderLib.standard) => {
@@ -244,8 +239,8 @@ describe('current frame water optics', () => {
     }
     const a = compile(water, ShaderLib.standard)
     const b = compile(bed, ShaderLib.lambert)
-    expect(a.uniforms.uOpticsReady).toBe(waterOptics.uOpticsReady)
-    expect(b.uniforms.uWaterCapture).toBe(waterOptics.uWaterCapture)
+    expect(a.uniforms.uOpticsReady).toBe(uniforms.waterOptics.uOpticsReady)
+    expect(b.uniforms.uWaterCapture).toBe(uniforms.waterOptics.uWaterCapture)
     expect(b.fragmentShader).toContain('uBedTint * (1.-uWaterCapture)')
     expect(a.fragmentShader).toContain('return vec4(sum+initial')
     expect(a.fragmentShader).toContain('waterCoverage-diffuseColor.a')
@@ -255,6 +250,7 @@ describe('current frame water optics', () => {
   })
 
   it('a rare night glows in the sea foam, never in a river or a pond', () => {
+    const uniforms = createSceneUniforms()
     const water = createWaterMaterial(uniforms)
     const shader = { ...ShaderLib.standard, uniforms: {} } as Parameters<typeof water.onBeforeCompile>[0]
     water.onBeforeCompile(shader, {} as WebGLRenderer)

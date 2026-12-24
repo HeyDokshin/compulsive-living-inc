@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { landBy, layout, reachable, spread, spreadAll, Top, treeSites, type Pt, type Shape } from '../../../src/plugins/expeditions/gen'
 import { freshProgress, goalOpen, loadProgress, putRight, touch } from '../../../src/plugins/expeditions/progress'
+import { repoJson5 } from '../../helpers/content'
 
 const SHAPES: Shape[] = ['caves', 'cape', 'spring']
 
@@ -45,12 +46,16 @@ describe('spots by kind', () => {
 })
 
 describe("an islet's trees", () => {
-  // the shipped seeds (content/expeditions/expeditions.places.json5)
-  const ISLETS: Array<[Shape, number, number]> = [
-    ['caves', 3131, 4],
-    ['cape', 7717, 5],
-    ['spring', 5050, 5],
-  ]
+  // the islets as shipped: the shape and seed of each, and how many trees it is to have
+  type Place = { shape: Shape; seed: number; trees: Array<{ count: number }> }
+  const ISLETS = repoJson5<{ entries: Place[] }>('content/expeditions/expeditions.places.json5').entries.map((p): [Shape, number, number] => [
+    p.shape,
+    p.seed,
+    p.trees.reduce((n, t) => n + t.count, 0),
+  ])
+  it('there are three of them, one of each shape', () => {
+    expect(ISLETS.map(([shape]) => shape).sort()).toEqual([...SHAPES].sort())
+  })
   for (const [shape, seed, n] of ISLETS)
     it(`${shape}: all stand on open ground, the same every visit, out of everyone's way`, () => {
       const l = layout(shape, seed, 44, 44)

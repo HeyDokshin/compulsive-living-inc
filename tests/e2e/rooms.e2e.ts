@@ -3,9 +3,9 @@
  * inside, loaded again (straight into the room), out to the island, into the museum and back. No
  * errors on the way, and each frame stays within its budget of draw calls and triangles.
  */
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { offline } from './offline'
-import { frame, gameUrl, NOISE, run, settled, skipLesson, type G } from './walk'
+import { frame, gameUrl, lived, run, settled, skipLesson, test, type G } from './walk'
 
 /**
  * What a frame may cost (all passes, 1100 × 700, default zoom, quality High, once models have loaded —
@@ -34,11 +34,6 @@ declare const game: G
 test.setTimeout(900_000)
 
 test('into the house and the museum and back, saved and loaded in a room', async ({ page, browserName }, info) => {
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 
   await offline(page)
@@ -99,7 +94,7 @@ test('into the house and the museum and back, saved and loaded in a room', async
       .catch(() => undefined)
   }
   expect(await curtains()).toBe('Открыть шторы')
-  await page.waitForTimeout(1500)
+  await lived(page, 1.5)
   await shot('curtains drawn')
 
   // saved in the room, loaded straight back into it
@@ -126,10 +121,8 @@ test('into the house and the museum and back, saved and loaded in a room', async
   await settled(page, MUSEUM)
   expect(await page.evaluate(() => !!game.renderer.scene.getObjectByName('room-shell'))).toBe(true)
   await page.evaluate(() => (game.engineConfig.camera.zoom = 1.8))
-  await page.waitForTimeout(1000)
+  await lived(page, 1)
   await shot('museum')
   await run(page, 'museum out')
   await settled(page, null)
-
-  expect(errors).toEqual([])
 })

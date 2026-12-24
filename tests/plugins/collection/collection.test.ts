@@ -9,14 +9,6 @@ import {
   pickByRarity,
   type Habitat,
 } from '../../../src/plugins/collection/availability'
-import { planBite, reelDoes } from '../../../src/plugins/fishing/bite'
-import { WATER_POND, WATER_RIVER, waterKindAt } from '../../../src/plugins/terrain/gen'
-import { Blockers } from '../../../src/engine/world/Blockers'
-import { Entities } from '../../../src/engine/ecs/Entities'
-import { Registry } from '../../../src/engine/registry/Registry'
-import { EventBus } from '../../../src/engine/events/EventBus'
-import { Hooks } from '../../../src/engine/events/Hooks'
-import type { GameEvents, GameHooks, PrefabDef } from '../../../src/engine/types'
 
 const habitat = (h: Partial<Habitat>): Habitat => ({ place: ['river'], months: [], weather: 'any', rarity: 1, ...h })
 const cond = { month: 10, hour: 12, raining: false, hemisphere: 'north' as const } // November, noon
@@ -76,65 +68,5 @@ describe('habitat tags', () => {
   it('stay a namespace and a name for a place of another pack', () => {
     expect(habitatTag('collection:fish', 'sea')).toBe('collection:fish_sea')
     expect(habitatTag('collection:fish', 'expeditions:caves')).toBe('collection:fish_expeditions_caves')
-  })
-})
-
-describe('fishing bites', () => {
-  it('plans nibbles before the bite within the rules', () => {
-    const rules = { minNibbles: 1, maxNibbles: 3, gapMin: 0.5, gapMax: 1 }
-    let seed = 1
-    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-    // the ends of the roll: the fewest nibbles at the shortest gaps, the most at the longest
-    expect(planBite(rules, () => 0)).toEqual({ nibbles: [0.5], biteAt: 1 })
-    const most = planBite(rules, () => 0.999999)
-    expect(most.nibbles).toHaveLength(3)
-    expect(most.biteAt).toBeCloseTo(4, 4)
-    for (let i = 0; i < 50; i++) {
-      const plan = planBite(rules, rand)
-      expect(plan.nibbles.length).toBeGreaterThanOrEqual(1)
-      expect(plan.nibbles.length).toBeLessThanOrEqual(3)
-      const times = [...plan.nibbles, plan.biteAt]
-      for (let k = 1; k < times.length; k++) {
-        const gap = times[k]! - times[k - 1]!
-        expect(gap).toBeGreaterThanOrEqual(0.5)
-        expect(gap).toBeLessThanOrEqual(1)
-      }
-    }
-  })
-
-  it('never loses a fish: early waits, a bite is caught, no fish reels in', () => {
-    expect(reelDoes(true, false)).toBe('wait')
-    expect(reelDoes(true, true)).toBe('catch')
-    expect(reelDoes(false, false)).toBe('in')
-  })
-})
-
-describe('water kinds', () => {
-  it('tells rivers, ponds and the sea apart', () => {
-    const land = new Uint8Array([0, 1, 1, 1])
-    const river = new Uint8Array([0, WATER_RIVER, WATER_POND, 0])
-    expect(waterKindAt({ land, river }, 0)).toBe('sea')
-    expect(waterKindAt({ land, river }, 1)).toBe('river')
-    expect(waterKindAt({ land, river }, 2)).toBe('pond')
-  })
-})
-
-describe('blockers', () => {
-  it('index multi-cell footprints and follow despawns', () => {
-    const entities = new Entities(new Registry<PrefabDef>('prefabs'), new EventBus<GameEvents>(), new Hooks<GameHooks>())
-    const blockers = new Blockers(entities)
-    const tree = entities.spawn({ transform: { x: 3.5, y: 10, z: 3.5, rotY: 0 }, blocker: { w: 1, d: 1, h: 3 } })
-    const hall = entities.spawn({ transform: { x: 12.5, y: 10, z: 22.5, rotY: 0 }, blocker: { w: 5, d: 5, h: 6 } })
-    expect(blockers.at(3, 3)).toBe(tree)
-    expect(blockers.at(4, 3)).toBeUndefined()
-    // 5×5 around (12.5, 22.5): x 10..14, z 20..24
-    expect(blockers.at(10, 20)).toBe(hall)
-    expect(blockers.at(14, 24)).toBe(hall)
-    expect(blockers.at(15, 24)).toBeUndefined()
-    expect(blockers.isBlocked(12, 10, 22)).toBe(true)
-    expect(blockers.isBlocked(12, 17, 22)).toBe(false) // above the roof
-    entities.despawn(hall)
-    expect(blockers.at(12, 22)).toBeUndefined()
-    expect(blockers.at(3, 3)).toBe(tree)
   })
 })

@@ -293,7 +293,7 @@ describe('bottles by the day (HEY-157)', () => {
     g.place(null)
     expect(records()).toHaveLength(1)
     // no sand on this flat island: the fallback cell, taken from the island's size and not the room's
-    expect(records()[0]).toMatchObject({ x: Math.floor(ISLAND * 0.25), z: ISLAND - 5 })
+    expect(records()[0]).toMatchObject({ x: 32, z: 123 }) // a quarter of the island along, five cells from its far edge
     expect([...g.entities].filter((e) => e.recipeBottle)).toHaveLength(1)
   })
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { fbm, periodicNoise, renderMaterial, renderSurface } from '../../../src/engine/materials/generate'
 import { LAYER_KINDS, MaterialSchema, type MaterialDef } from '../../../src/engine/materials/schema'
 
@@ -107,7 +107,11 @@ describe('materials as surfaces', () => {
     ],
   })
   const size = 64
-  const { color, normal } = renderSurface(grass, size)
+  let color: Uint8ClampedArray
+  let normal: Uint8ClampedArray
+  beforeAll(() => {
+    ;({ color, normal } = renderSurface(grass, size))
+  })
 
   it('tell how they differ from their average, so the ground keeps its own color', () => {
     for (let c = 0; c < 4; c++) {

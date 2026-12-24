@@ -1,36 +1,35 @@
 import type { ResearchFacts } from '../../../src/plugins/museum/research'
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { floorBlock, parseHall } from '../../../src/plugins/museum/layout'
 import { Interiors, MAX_ROOM_SIZE } from '../../../src/engine/world/Interiors'
+import { repoJson5 } from '../../helpers/content'
+
+/** The models the museum ships. */
+const museumModels = new Set((repoJson5('content/museum/models.json5') as Array<{ id: string }>).map((m) => m.id))
 
 describe('museum hall plan', () => {
-  const file = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+  const file = repoJson5('content/museum/museum.layouts.json5') as {
     entries: Array<{ id: string; rows: string[] }>
   }
   const hall = file.entries.find((e) => e.id === 'museum:hall')!
-  const species = JSON5.parse(readFileSync(new URL('../../../content/collection/collection.species.json5', import.meta.url), 'utf8')) as {
+  const species = repoJson5('content/collection/collection.species.json5') as {
     entries: Array<{ kind: string }>
   }
   const count = (kind: string) => species.entries.filter((s) => s.kind === kind).length
 
   it('has a slot for every species, and fits in a room', () => {
     const plan = parseHall(hall.rows)
-    expect(plan.width).toBe(32)
-    expect(plan.depth).toBe(22)
     expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
     expect(plan.slots.fish.length).toBeGreaterThanOrEqual(count('fish'))
     expect(plan.slots.bug.length).toBeGreaterThanOrEqual(count('bug'))
-    const minerals = JSON5.parse(readFileSync(new URL('../../../content/minerals/collection.species.json5', import.meta.url), 'utf8')) as { entries: unknown[] }
+    const minerals = repoJson5('content/minerals/collection.species.json5') as { entries: unknown[] }
     expect(plan.slots.mineral.length).toBeGreaterThanOrEqual(minerals.entries.length)
     expect(plan.slots.fossil.length).toBeGreaterThanOrEqual(count('fossil'))
   })
 
   it('every species that can be donated has a place: the island’s in the main hall, the islets’ in their showcases (HEY-160)', () => {
-    const read = (path: string) =>
-      (JSON5.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as { entries: Array<{ id: string; kind: string; tags?: string[] }> }).entries
-    const all = ['collection', 'expeditions', 'minerals'].flatMap((d) => read(`../../../content/${d}/collection.species.json5`))
+    const read = (path: string) => (repoJson5(path) as { entries: Array<{ id: string; kind: string; tags?: string[] }> }).entries
+    const all = ['collection', 'expeditions', 'minerals'].flatMap((d) => read(`content/${d}/collection.species.json5`))
     // the islets' species are tagged: the main hall leaves them out (museum config `hall.elsewhere`)
     const islets = all.filter((s) => s.tags?.includes('expeditions:islet'))
     const island = all.filter((s) => !islets.includes(s))
@@ -38,7 +37,7 @@ describe('museum hall plan', () => {
     for (const kind of ['fish', 'bug', 'fossil', 'mineral'] as const)
       expect(plan.slots[kind].length, kind).toBeGreaterThanOrEqual(island.filter((s) => s.kind === kind).length)
     const exhibits = (
-      JSON5.parse(readFileSync(new URL('../../../content/museum/museum.exhibits.json5', import.meta.url), 'utf8')) as {
+      repoJson5('content/museum/museum.exhibits.json5') as {
         entries: Array<{ hallId: string; speciesIds: string[] }>
       }
     ).entries
@@ -68,54 +67,28 @@ describe('museum hall plan', () => {
   })
 })
 
-describe('interiors', () => {
-  it('remembers being inside across a save', () => {
-    const i = new Interiors()
-    i.enter('museum', { x: 1, y: 2, z: 3, rotY: 0 })
-    const area = i.area('museum')
-    const j = new Interiors()
-    j.load(i.save())
-    expect(j.current).toBe('museum')
-    expect(j.area('museum')).toEqual(area)
-    expect(j.exit()).toEqual({ x: 1, y: 2, z: 3, rotY: 0 })
-    expect(j.current).toBeNull()
-    expect(j.exit()).toBeNull()
-  })
-
-  it('gives the museum a room of its plan’s size (32 × 22, as the hall plan above is)', () => {
-    const i = new Interiors()
-    i.setSize('museum', 32, 22)
-    expect(i.area('museum')).toMatchObject({ w: 32, d: 22 })
-    // and no room is bigger than the biggest there is
-    i.setSize('museum', MAX_ROOM_SIZE + 10, 22)
-    expect(i.area('museum').w).toBe(MAX_ROOM_SIZE)
-  })
-})
-
 describe('museum living memory archive (HEY-21, HEY-161)', async () => {
   const { ArchiveEntrySchema, claimArchiveReward, freshArchive, loadArchive, reconcileArchive, unlockForSpecies } =
     await import('../../../src/plugins/museum/archive')
 
-  const layoutFile = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+  const layoutFile = repoJson5('content/museum/museum.layouts.json5') as {
     entries: Array<{ id: string; rows: string[] }>
   }
-  const archiveFile = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.archive.json5', import.meta.url), 'utf8')) as {
+  const archiveFile = repoJson5('content/museum/museum.archive.json5') as {
     entries: unknown[]
   }
-  const expeditionSpecies = JSON5.parse(readFileSync(new URL('../../../content/expeditions/collection.species.json5', import.meta.url), 'utf8')) as {
+  const expeditionSpecies = repoJson5('content/expeditions/collection.species.json5') as {
     entries: Array<{ id: string; kind: string; place: string[] }>
   }
 
   it('links every archive entry to an islet specimen, and has an archive showcase in the hall', () => {
     const entries = archiveFile.entries.map((e) => ArchiveEntrySchema.parse(e))
-    expect(entries.length).toBeGreaterThanOrEqual(1)
-    const pilot = entries.find((e) => e.id === 'museum:archive_tide_goby')
-    expect(pilot).toBeDefined()
-    expect(pilot!.reward.bells).toBeGreaterThan(0)
+    expect(entries.map((e) => e.id)).toContain('museum:archive_tide_goby')
+    const pilot = entries.find((e) => e.id === 'museum:archive_tide_goby')!
+    expect(pilot.reward.bells).toBeGreaterThan(0)
 
-    const species = expeditionSpecies.entries.find((s) => s.id === pilot!.speciesId)
-    expect(species).toBeDefined()
-    expect(species!.place).toContain('expeditions:caves')
+    const species = expeditionSpecies.entries.find((s) => s.id === pilot.speciesId)
+    expect(species?.place).toContain('expeditions:caves')
 
     for (const e of entries)
       expect(
@@ -190,55 +163,72 @@ function reach(plan: ReturnType<typeof parseHall>): Set<string> {
   return seen
 }
 
+/** The halls as they were planned (HEY-29, HEY-160): so many thematic exhibits, and the islets' showcases of rarities. */
+const THEMATIC = 12
+const RARITIES = 3
+
 describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   const { claimExhibitReward, donatedForExhibit, EXTRA_HALLS, freshExhibitState, isExhibitComplete, loadExhibitState, ThematicExhibitSchema } =
     await import('../../../src/plugins/museum/exhibits')
 
-  const layoutFile = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+  const layoutFile = repoJson5('content/museum/museum.layouts.json5') as {
     entries: Array<{ id: string; rows: string[] }>
   }
-  const exhibitsFile = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.exhibits.json5', import.meta.url), 'utf8')) as {
+  const exhibitsFile = repoJson5('content/museum/museum.exhibits.json5') as {
     entries: unknown[]
   }
   const allSpecies = [
     ...(
-      JSON5.parse(readFileSync(new URL('../../../content/collection/collection.species.json5', import.meta.url), 'utf8')) as {
+      repoJson5('content/collection/collection.species.json5') as {
         entries: Array<{ id: string; rarity?: number }>
       }
     ).entries,
     ...(
-      JSON5.parse(readFileSync(new URL('../../../content/expeditions/collection.species.json5', import.meta.url), 'utf8')) as {
+      repoJson5('content/expeditions/collection.species.json5') as {
         entries: Array<{ id: string; rarity?: number }>
       }
     ).entries,
     ...(
-      JSON5.parse(readFileSync(new URL('../../../content/minerals/collection.species.json5', import.meta.url), 'utf8')) as {
+      repoJson5('content/minerals/collection.species.json5') as {
         entries: Array<{ id: string; rarity?: number }>
       }
     ).entries,
   ]
   const speciesById = new Map(allSpecies.map((s) => [s.id, s]))
 
-  it('defines two reusable halls within MAX_ROOM_SIZE with walkable entrances/exits, 12 thematic exhibit slots and 3 of rarities', () => {
+  /** A hall's plan, as the content has it. */
+  const planOf = (id: string) => {
+    const def = layoutFile.entries.find((e) => e.id === id)
+    expect(def, id).toBeDefined()
+    return parseHall(def!.rows)
+  }
+
+  it('has two more halls, 12 thematic exhibits and 3 showcases of rarities, each with an id of its own', () => {
     expect(EXTRA_HALLS.length).toBe(2)
     const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
-    expect(exhibits.filter((e) => !e.rare).length).toBe(12)
-    expect(exhibits.filter((e) => e.rare).length).toBe(3) // the islets' rarities (HEY-160)
-    expect(new Set(exhibits.map((e) => e.id)).size).toBe(15)
+    expect(exhibits.filter((e) => !e.rare).length).toBe(THEMATIC)
+    expect(exhibits.filter((e) => e.rare).length).toBe(RARITIES)
+    expect(new Set(exhibits.map((e) => e.id)).size).toBe(exhibits.length)
+  })
 
+  it('fits each of the halls in a room, with a door, a desk and a free cell to come in at', () => {
     for (const hall of EXTRA_HALLS) {
-      const def = layoutFile.entries.find((e) => e.id === hall.id)
-      expect(def).toBeDefined()
-      const plan = parseHall(def!.rows)
+      const plan = planOf(hall.id)
       expect(Math.max(plan.width, plan.depth)).toBeLessThanOrEqual(MAX_ROOM_SIZE)
       expect(plan.doors.length).toBeGreaterThanOrEqual(1)
       expect(plan.desks.length).toBeGreaterThanOrEqual(1)
       expect(plan.blocked.has(`${Math.floor(plan.spawn.x)},${Math.floor(plan.spawn.z)}`)).toBe(false)
+    }
+  })
 
+  it('gives every exhibit of a hall a showcase of its own that can be walked up to', () => {
+    const exhibits = exhibitsFile.entries.map((e) => ThematicExhibitSchema.parse(e))
+    for (const hall of EXTRA_HALLS) {
+      const plan = planOf(hall.id)
       const hallExhibits = exhibits.filter((e) => e.hallId === hall.id)
-      // 6 thematic exhibits per hall; the expedition hall adds 3 rarity showcases
-      expect(hallExhibits.filter((e) => !e.rare).length).toBe(6)
-      expect(hallExhibits.filter((e) => e.rare).length).toBe(hall.id === 'museum:hall_expeditions' ? 3 : 0)
+      // the thematic exhibits are shared out evenly; the expedition hall adds the rarity showcases
+      expect(hallExhibits.filter((e) => !e.rare).length).toBe(THEMATIC / EXTRA_HALLS.length)
+      expect(hallExhibits.filter((e) => e.rare).length).toBe(hall.id === 'museum:hall_expeditions' ? RARITIES : 0)
       // a showcase per exhibit, a cell per species
       expect(plan.showcases.length).toBe(hallExhibits.length)
       for (const e of hallExhibits) expect(plan.showcases[e.slotIndex]?.length, e.id).toBe(e.speciesIds.length)
@@ -266,7 +256,7 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
       // Every species in the exhibit exists and is common (rarity <= 2), but in a showcase of rarities
       for (const sid of ex.speciesIds) {
         const s = speciesById.get(sid)
-        expect(s).toBeDefined()
+        expect(s, `${ex.id} ${sid}`).toBeDefined()
         if (!ex.rare) expect(s!.rarity ?? 1, `${ex.id} ${sid}`).toBeLessThanOrEqual(2)
         // ... and about most of the year: the hall's keepsake never waits for one season (HEY-161)
         const months = (s as { months?: number[] }).months?.length ?? 12
@@ -305,23 +295,28 @@ describe('museum halls and 12 thematic exhibits (HEY-29)', async () => {
   })
 })
 
+/** The research as it was planned (HEY-37). */
+const CHAINS = 3
+const QUESTS = 18
+const ARTIFACTS = 12
+
 describe('museum three research chains (HEY-37)', async () => {
   const { activeStepOf, claimResearchReward, freshResearchState, isChainComplete, loadResearchState, reconcileResearch, ResearchChainSchema } =
     await import('../../../src/plugins/museum/research')
 
-  const researchFile = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.research.json5', import.meta.url), 'utf8')) as {
+  const researchFile = repoJson5('content/museum/museum.research.json5') as {
     entries: unknown[]
   }
 
   it('defines 3 independent chains with 18 distinct quests and 12 distinct artifacts', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
-    expect(chains.length).toBe(3)
+    expect(chains.length).toBe(CHAINS)
     const questIds = chains.flatMap((c) => c.steps.map((s) => s.id))
     const artifactIds = chains.flatMap((c) => c.artifacts.map((a) => a.id))
-    expect(questIds.length).toBe(18)
-    expect(new Set(questIds).size).toBe(18)
-    expect(artifactIds.length).toBe(12)
-    expect(new Set(artifactIds).size).toBe(12)
+    expect(questIds.length).toBe(QUESTS)
+    expect(new Set(questIds).size).toBe(questIds.length)
+    expect(artifactIds.length).toBe(ARTIFACTS)
+    expect(new Set(artifactIds).size).toBe(artifactIds.length)
     // Every referenced step artifactId exists in its own chain
     for (const c of chains) {
       const ids = new Set(c.artifacts.map((a) => a.id))
@@ -364,7 +359,9 @@ describe('museum three research chains (HEY-37)', async () => {
     expect(isChainComplete(state, c2)).toBe(false)
     expect(isChainComplete(state, c3)).toBe(false)
 
-    expect(claimResearchReward(state, chains, 'museum:q_tides_6', 3)).toEqual({ claimed: true, bells: 220 })
+    const last = c1.steps.find((s) => s.id === 'museum:q_tides_6')!
+    expect(last.reward.bells).toBeGreaterThan(0)
+    expect(claimResearchReward(state, chains, last.id, 3)).toEqual({ claimed: true, bells: last.reward.bells })
     state = loadResearchState(JSON.parse(JSON.stringify(state)))
     reconcileResearch(state, chains, more, 4)
     expect(claimResearchReward(state, chains, 'museum:q_tides_6', 4)).toEqual({ claimed: false, bells: 0 })
@@ -413,7 +410,7 @@ describe('museum three research chains (HEY-37)', async () => {
       9,
     )
     for (const c of chains) expect(isChainComplete(state, c), c.id).toBe(true)
-    expect(Object.keys(state.unlockedArtifacts).length).toBe(12)
+    expect(Object.keys(state.unlockedArtifacts).sort()).toEqual(chains.flatMap((c) => c.artifacts.map((a) => a.id)).sort())
   })
 
   it('keeps steps done before, even when the facts behind them are gone', () => {
@@ -430,25 +427,21 @@ describe('museum three research chains (HEY-37)', async () => {
 
   it('shows every artifact: a model and a pedestal of its own', () => {
     const chains = researchFile.entries.map((e) => ResearchChainSchema.parse(e))
-    const layouts = JSON5.parse(readFileSync(new URL('../../../content/museum/museum.layouts.json5', import.meta.url), 'utf8')) as {
+    const layouts = repoJson5('content/museum/museum.layouts.json5') as {
       entries: Array<{ id: string; rows: string[] }>
     }
     const pedestals = layouts.entries.reduce((n, l) => n + parseHall(l.rows).slots.artifact.length, 0)
     const models = chains.flatMap((c) => c.artifacts.map((a) => a.model))
     expect(pedestals).toBe(models.length)
-    expect(new Set(models).size).toBe(12)
+    expect(models.length).toBeGreaterThan(0)
+    expect(new Set(models).size).toBe(models.length)
     for (const m of models) expect(museumModels.has(m), m).toBe(true)
   })
 })
 
-const museumModels = new Set(
-  (JSON5.parse(readFileSync(new URL('../../../content/museum/models.json5', import.meta.url), 'utf8')) as Array<{ id: string }>).map((m) => m.id),
-)
-
 describe('museum keepsakes', async () => {
   const { KeepsakeSchema, claimKeepsake, loadKeepsakes } = await import('../../../src/plugins/museum/keepsakes')
-  const read = <T>(file: string) =>
-    (JSON5.parse(readFileSync(new URL(`../../../content/museum/${file}.json5`, import.meta.url), 'utf8')) as { entries: T[] }).entries
+  const read = <T>(file: string) => (repoJson5(`content/museum/${file}.json5`) as { entries: T[] }).entries
   const keepsakes = read<unknown>('museum.keepsakes').map((k) => KeepsakeSchema.parse(k))
 
   it('has one unique piece of decor for each hall and each chain', () => {

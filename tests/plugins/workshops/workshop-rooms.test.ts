@@ -3,9 +3,10 @@ import { ModelLibrary } from '../../../src/engine/models/ModelLibrary'
 import { it, expect, vi } from 'vitest'
 import * as THREE from 'three'
 import JSON5 from 'json5'
-import { readFileSync } from 'node:fs'
+import { repoText } from '../../helpers/content'
 import { fakeGame } from '../../helpers/fakeApi'
 import { signal, type PluginApi } from '../../../src/sdk'
+import { config } from '../../../src/plugins/workshops'
 import { aisleOffset, hall, installRooms, layout, visit } from '../../../src/plugins/workshops/rooms'
 import { albumSchema, display, record, tradeSchema, nextLesson } from '../../../src/plugins/workshops/progress'
 import { ModelDefSchema, RigDefSchema } from '../../../src/engine/models/defs'
@@ -13,8 +14,10 @@ import { sdfToVoxelModel } from '../../../src/engine/models/sdfBody'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 
 const uniforms = createSceneUniforms()
-const file = (name: string) => JSON5.parse(readFileSync('content/workshops/' + name + '.json5', 'utf8'))
+const file = (name: string) => JSON5.parse(repoText('content/workshops/' + name + '.json5'))
 const trades = tradeSchema.array().parse(file('workshops.trades'))
+/** Everything the workshops teach to make: each thing has a stand in the museum. */
+const works = trades.flatMap((b) => b.recipes)
 it('unlocks every class without orders and counts distinct works only', () => {
   for (const b of trades) {
     let a = albumSchema.parse({})
@@ -26,13 +29,16 @@ it('unlocks every class without orders and counts distinct works only', () => {
       next.recipes.forEach((r) => known.add(r))
       for (const id of next.recipes) a = record(a, id, id + '_default')
     }
-    expect(known.size).toBe(10)
+    expect(known.size).toBeGreaterThan(0)
+    expect([...known].sort()).toEqual([...b.recipes].sort())
     expect(a.orders).toEqual([])
   }
 })
 it('builds all three new garment meshes from their SDF definitions', () => {
   const defs = ModelDefSchema.array().parse(file('models'))
-  for (const o of file('wardrobe.options')) {
+  const options = file('wardrobe.options')
+  expect(options).toHaveLength(3)
+  for (const o of options) {
     const d = defs.find((x) => x.id === o.parts.top)!
     const model = sdfToVoxelModel(d.sdf!, d.palette)
     expect(model.voxels.some(Boolean)).toBe(true)
@@ -93,14 +99,14 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
   g.services['rooms:kit'] = { build: () => ({ dispose: despawn }) }
   const api = g.api as unknown as PluginApi
   const book = signal(albumSchema.parse({}))
-  installRooms(api, book, speak, { craft: { cycle: 4, settle: 0.5, headTurn: 1.1, reach: 7 } })
+  installRooms(api, book, speak, config.parse({}))
   g.events.emit('content:loaded', {} as never)
-  expect(interiors.define).toHaveBeenCalledTimes(4)
+  expect(interiors.define).toHaveBeenCalledTimes(trades.length + 1) // each workshop and the hall
   for (const b of trades) {
     visit(api, b.id)
     const cells = layout(trades, b.id, book.value)
     expect(new Set(cells.map((s) => s.x + ',' + s.z)).size).toBe(cells.length)
-    expect(draw.getObjectByName(b.mentor)).toBeDefined()
+    expect(draw.getObjectByName(b.mentor)).toBeInstanceOf(THREE.Object3D)
     g.act('workshops:inspect', { actor, x: 107, z: 106 })
     expect(speak).toHaveBeenLastCalledWith(b.id)
     tick({ dt: 0.1 })
@@ -142,10 +148,10 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
     for (const [i, works] of [...b.shows.map((s) => s.works), [b.study, b.project]].entries()) book.value = display(book.value, b.id + '/' + i, works)
   }
   visit(api, hall)
-  expect(despawn).toHaveBeenCalledTimes(3)
+  expect(despawn).toHaveBeenCalledTimes(trades.length)
   g.events.emit('session:started', { loaded: true, slot: 'test' })
   const stands = layout(trades, hall, book.value)
-  expect(stands).toHaveLength(30)
+  expect(stands).toHaveLength(works.length)
   for (const b of trades) for (const id of b.recipes) expect(draw.getObjectByName(id)?.userData.finish.color).toBe('#abcdef')
   interiors.current = null
   g.events.emit('interior:changed', { id: null })

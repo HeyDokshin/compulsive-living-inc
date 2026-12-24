@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import items from '../../../src/plugins/items'
+import weeds from '../../../src/plugins/weeds'
+import { fakeGame, nothing } from '../../helpers/fakeApi'
 import { chooseSpots, growToday } from '../../../src/plugins/weeds/spots'
 
 const base = { seed: 7, day: 3, sizeX: 64, sizeZ: 64, want: 8, margin: 3, tries: 500, ok: () => true }
@@ -34,10 +36,14 @@ describe('weeds', () => {
 })
 
 describe('weeds and things lying in them', () => {
-  const priority = (file: string, id: string) => Number(new RegExp(`id: '${id}',[^}]*?priority: (-?\\d+)`).exec(readFileSync(file, 'utf8'))?.[1])
   it('the weed is pulled first, then what lies there is picked up', () => {
-    const pickup = priority('src/plugins/items/index.tsx', 'items:pickup')
+    const g = fakeGame()
+    vi.stubGlobal('document', nothing)
+    g.load(items)
+    g.load(weeds)
+    const priority = (id: string) => (g.registry('interactions').get(id) as unknown as { priority?: number }).priority
+    const pickup = priority('items:pickup')
     expect(pickup).toBeGreaterThan(0)
-    expect(priority('src/plugins/weeds/index.ts', 'weeds:pull')).toBeGreaterThan(pickup)
+    expect(priority('weeds:pull')).toBeGreaterThan(pickup!)
   })
 })

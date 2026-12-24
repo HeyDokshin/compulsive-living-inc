@@ -6,9 +6,9 @@
  * each with its own guest, its activities out in its own hours and the things they put into the
  * world — and nothing is written to the console as an error on the way.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { offline } from '../e2e/offline'
-import { NOISE, WAIT, gameUrl, lived, run, settled, skipLesson } from '../e2e/walk'
+import { gameUrl, lived, run, settled, skipLesson, test, WAIT } from '../e2e/walk'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const game: any
@@ -33,11 +33,6 @@ async function pastScenes(page: Page): Promise<void> {
 }
 
 test('Winter Lights: preparation, the evening and the morning after', async ({ page }) => {
-  const errors: string[] = []
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(String(e)))
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
   await page.goto(gameUrl())
@@ -120,8 +115,6 @@ test('Winter Lights: preparation, the evening and the morning after', async ({ p
   await page.evaluate(() => game.title.continue?.())
   await settled(page, null)
   expect((await look()).state).toBe('finished')
-
-  expect(errors).toEqual([])
 })
 
 /** `prep` and `day`: [month from 0, day] of a day of preparation and a day of the festival. */
@@ -166,11 +159,6 @@ const YEAR = [
 
 test('Spring Bloom, the Summer Festival and the Harvest Fair, one after another', async ({ page }) => {
   test.setTimeout(900_000)
-  const errors: string[] = []
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text())
-  })
-  page.on('pageerror', (e) => errors.push(String(e)))
   await offline(page)
   await page.addInitScript(() => localStorage.setItem('cl-settings', JSON.stringify({ quality: 'low' })))
   await page.goto(gameUrl())
@@ -249,6 +237,4 @@ test('Spring Bloom, the Summer Festival and the Harvest Fair, one after another'
     await expect.poll(async () => (await look(f.arc)).state, { timeout: WAIT }).toBe('finished')
     await expect.poll(async () => (await look(f.arc)).setOut, { timeout: WAIT }).toBe(0)
   }
-
-  expect(errors).toEqual([])
 })

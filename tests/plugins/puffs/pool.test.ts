@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { breathAmount, PuffPool, scatter, steamAmount } from '../src/plugins/puffs/pool'
+import { breathAmount, PuffPool, scatter, steamAmount } from '../../../src/plugins/puffs/pool'
 
 describe('puffs', () => {
   it('never hold more than their pool, and are all gone once they have lived', () => {

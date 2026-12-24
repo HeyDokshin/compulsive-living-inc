@@ -8,13 +8,7 @@ import type { Entity, GameEvents, GameHooks } from '../../../src/engine/types'
 import decor from '../../../src/plugins/decor'
 import quests from '../../../src/plugins/quests'
 import type { PluginApi } from '../../../src/sdk'
-import { fakeQuery } from '../../helpers/fakeApi'
-
-/** Answers anything with more of itself. */
-const nothing: never = new Proxy(function () {}, {
-  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
-  apply: () => nothing,
-}) as never
+import { fakeQuery, nothing } from '../../helpers/fakeApi'
 
 // the glow of lamps is drawn on a canvas
 // (put back after every test: `unstubGlobals` in vite.config.ts)
@@ -80,11 +74,12 @@ describe("the island's own furniture", () => {
   })
   it("does not count towards the island's rating", () => {
     const i = island()
-    const rating = () => i.commands.quests!.run(['rating'])
-    const before = rating()
+    // the command answers with the stars and the score in brackets
+    const score = () => Number(/\((\d+)\)/.exec(i.commands.quests!.run(['rating']))![1])
+    const before = score()
     for (let x = 0; x < 20; x++) i.bench(x, OURS)
-    expect(rating()).toBe(before)
+    expect(score()).toBe(before)
     for (let x = 0; x < 20; x++) i.bench(x)
-    expect(rating()).not.toBe(before)
+    expect(score()).toBeGreaterThan(before)
   })
 })

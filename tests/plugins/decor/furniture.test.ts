@@ -1,7 +1,5 @@
 /** The furniture set: finishes for each part, every combination a thing of its own, old ids as they were. */
-import { readFileSync } from 'node:fs'
-import JSON5 from 'json5'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { locale, t } from '../../../src/engine/i18n/i18n'
@@ -12,15 +10,25 @@ import { choiceRows, expandVariants, finishKey, variantWith, type FinishDef } fr
 import { shelfPool } from '../../../src/plugins/shop/levels'
 import { letterGifts, LETTER_SKIP } from '../../../src/plugins/villagers/letterGifts'
 import type { ItemDef, PluginApi } from '../../../src/sdk'
+import { repoJson5 } from '../../helpers/content'
+import { nothing } from '../../helpers/fakeApi'
 
 const read = <T>(file: string): T[] => {
-  const raw = JSON5.parse(readFileSync(`content/${file}.json5`, 'utf8')) as T[] | { entries: T[] }
+  const raw = repoJson5<T[] | { entries: T[] }>(`content/${file}.json5`)
   return Array.isArray(raw) ? raw : raw.entries
 }
-const finishes = read<FinishDef>('decor/decor.finishes')
-const pieces = read<PieceDef>('decor/decor.pieces')
+let finishes: FinishDef[] = []
+let pieces: PieceDef[] = []
+/** The pieces made of parts: the set. */
+let set: PieceDef[] = []
+beforeAll(() => {
+  finishes = read<FinishDef>('decor/decor.finishes')
+  pieces = read<PieceDef>('decor/decor.pieces')
+  set = pieces.filter((p) => p.parts)
+})
 const piece = (id: string) => pieces.find((p) => p.id === id)!
-const set = pieces.filter((p) => p.parts)
+/** Every finish of every piece of the set, as the plugin makes them. */
+const variants = () => set.flatMap((p) => expandVariants(p, finishes))
 
 const COUNT: Record<string, number> = {
   'decor:bed': 120,
@@ -55,7 +63,7 @@ const OLD: Record<string, string[]> = {
 describe('combinations of finishes', () => {
   it('make 2160 things out of eighteen', () => {
     expect(Object.fromEntries(set.map((p) => [p.id, expandVariants(p, finishes).length]))).toEqual(COUNT)
-    expect(Object.values(COUNT).reduce((a, b) => a + b)).toBe(2160)
+    expect(variants()).toHaveLength(2160)
   })
 
   it('keep the old variants, first and not as combinations', () => {
@@ -73,7 +81,7 @@ describe('combinations of finishes', () => {
       expect(new Set(all.map((v) => JSON.stringify([v.choice!.a, v.choice!.b]))).size).toBe(all.length)
       for (const v of all) {
         expect(`${p.id}_${v.id}`).toMatch(ID_PATTERN)
-        for (const key of ['a', 'b', 'p', 'P']) expect(v.palette[key], `${p.id} ${v.id} ${key}`).toBeTruthy()
+        for (const key of ['a', 'b', 'p', 'P']) expect(v.palette[key], `${p.id} ${v.id} ${key}`).toMatch(/^(own|#[0-9a-f]{6})$/i)
       }
     }
   })
@@ -114,15 +122,9 @@ describe('combinations of finishes', () => {
         lang,
       ).toEqual([])
     }
-    locale.value = 'ru'
   })
 })
 
-/** Answers anything with more of itself. */
-const nothing: never = new Proxy(function () {}, {
-  get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? () => [][Symbol.iterator]() : nothing),
-  apply: () => nothing,
-}) as never
 // the glow of lamps is drawn on a canvas (put back after every test: `unstubGlobals` in vite.config.ts)
 beforeEach(() => void vi.stubGlobal('document', nothing))
 
@@ -194,7 +196,8 @@ describe('where the set turns up', () => {
       expect(combos(items, pool), id).toEqual([])
     }
     const custom = shelfPool(shelf('shop:custom'), items)
-    expect(custom.length).toBe(2160 - 52)
+    // every combination, and none of the finishes the shop always had
+    expect(custom).toHaveLength(variants().filter((v) => v.combo).length)
     expect(custom.every((id) => items.isTagged(id, '#decor:combo'))).toBe(true)
   })
 

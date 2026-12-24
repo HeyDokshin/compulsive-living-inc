@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals'
 import type { ComponentChildren, VNode } from 'preact'
 import * as THREE from 'three'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Interactions } from '../../src/engine/interact/Interactions'
 import type { Entity } from '../../src/engine/types'
 import crafting from '../../src/plugins/crafting'
@@ -22,8 +22,6 @@ import { Talk } from '../../src/plugins/villagers/talkUi'
 import { ui, type PluginApi } from '../../src/sdk'
 import { button, mount, walk } from '../helpers/component'
 import { type fakeControl, fakeGame, nothing, STAND } from '../helpers/fakeApi'
-
-afterEach(() => vi.restoreAllMocks())
 
 /** A game with the real pockets; `given()`: what a plugin is given. */
 function game() {
@@ -81,12 +79,15 @@ describe('the flowers (HEY-152)', () => {
     const flowers = () => [...g.entities].filter((e) => e.flower).length
     g.day(101)
     const born = flowers()
-    expect(born).toBeGreaterThan(2)
+    expect(born).toBe(4) // each of the two has one child
     g.day(100)
     g.day(101)
     expect(flowers()).toBe(born)
   })
 })
+
+/** How many gifts a neighbour takes in a day on the test's island. */
+const GIFTS_A_DAY = 2
 
 /** A neighbour with the real villagers plugin and the real pockets, and their talk window to press in. */
 function neighbour() {
@@ -94,7 +95,8 @@ function neighbour() {
   const windows: Record<string, () => VNode<Record<string, unknown>>> = {}
   let saver!: { load(d: unknown): void }
   Object.assign(g.api.world as object, { ground: STAND - 1, height: 16 })
-  Object.assign(g.api.config as object, { onChange: () => {} })
+  // (this island's own rule, whatever the plugin has it at)
+  Object.assign(g.api.config as object, { define: (s: { parse(v: unknown): unknown }) => s.parse({ giftsPerDay: GIFTS_A_DAY }), onChange: () => {} })
   Object.assign(g.api, {
     save: { hasData: true, register: (s: typeof saver) => void (saver ??= s) },
     interiors: { current: null, roomAt: () => null, define: () => {} },
@@ -405,7 +407,8 @@ describe('toasts and hints (HEY-153)', () => {
 })
 
 describe('the pockets window', () => {
-  it('is nothing but round cells — the pockets, then the quick bar: a click holds a thing, a second click on two cells moves it', () => {
+  /** The real pockets' window over pockets of eight: a scroll on the quick bar (two cells), apples in the first pocket. */
+  function pocketsWindow() {
     const g = fakeGame()
     const windows: Record<string, { bare?: boolean; component(): VNode<Record<string, unknown>> }> = {}
     Object.assign(g.api, {
@@ -423,22 +426,36 @@ describe('the pockets window', () => {
     me.inventory!.hotbar = 2
     me.inventory!.slots[2] = { id: 't:apple', count: 3 }
     me.inventory!.slots[0] = { id: 't:scroll', count: 1 }
-    expect(windows['items:pockets']!.bare).toBe(true) // no frame, title or close button around it
-    const window = windows['items:pockets']!.component()
-    const pockets = mount(window.type as (p: object) => ComponentChildren, window.props)
-    const cells = () => [...walk(pockets.render())].filter((v) => v.type === ui.Cell)
+    const window = windows['items:pockets']!
+    const vnode = window.component()
+    const pockets = mount(vnode.type as (p: object) => ComponentChildren, vnode.props)
+    const all = () => [...walk(pockets.render())]
+    return { inv, me, window, all, cells: () => all().filter((v) => v.type === ui.Cell) }
+  }
+
+  it('is nothing but round cells: the pockets, then the quick bar', () => {
+    const { window, all, cells } = pocketsWindow()
+    expect(window.bare).toBe(true) // no frame, title or close button around it
     // the pockets first (slots 2…7), the quick bar under them (slots 0, 1)
     expect(cells().map((c) => c.props.title)).toEqual(['Яблоко', undefined, undefined, undefined, undefined, undefined, 'Свиток', undefined])
-    expect([...walk(pockets.render())].filter((v) => v.type === ui.Button || v.type === 'button')).toEqual([])
+    expect(all().filter((v) => v.type === ui.Button || v.type === 'button')).toEqual([])
+  })
+
+  it('a click holds a thing', () => {
+    const { inv, me, cells } = pocketsWindow()
     ;(cells()[0]!.props.onClick as () => void)()
     expect(inv.held(me)).toBe('t:apple')
     expect(cells()[0]!.props.held).toBe(true)
-    // without a pointer: picked with the second button, put on another cell with it
+  })
+
+  it('without a pointer a thing is picked with the second button and put on another cell with it, still in the hands', () => {
+    const { inv, me, cells } = pocketsWindow()
+    ;(cells()[0]!.props.onClick as () => void)()
     ;(cells()[0]!.props.onSecond as () => void)()
     expect(cells()[0]!.props.carried).toBe(true)
     ;(cells()[7]!.props.onSecond as () => void)()
     expect(me.inventory!.slots.map((s) => s?.id)).toEqual(['t:scroll', 't:apple', undefined, undefined, undefined, undefined, undefined, undefined])
-    expect(inv.held(me)).toBe('t:apple') // still in the hands, now on the bar
+    expect(inv.held(me)).toBe('t:apple') // now on the bar
     expect(cells().some((c) => c.props.carried)).toBe(false)
   })
 })

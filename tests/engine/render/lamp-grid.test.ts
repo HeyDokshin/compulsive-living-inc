@@ -87,7 +87,8 @@ describe('lamps listed by where they reach', () => {
     expect(grid.dropped).toBeGreaterThan(0)
     const ids = [0, 1, 2, 3].map((s) => grid.at(101, 50, s))
     // the brightest four of the seven (indices into the chosen list, best first: the brightest come first)
-    expect(ids.every((id) => id >= 0 && grid.color[id * 4]! >= 4)).toBe(true)
+    expect(ids.filter((id) => id < 0)).toEqual([])
+    expect(ids.filter((id) => grid.color[id * 4]! < 4)).toEqual([])
   })
 
   it('brightness scales the colour, and the cells do not swim with the camera', () => {

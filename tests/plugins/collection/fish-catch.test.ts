@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { ComponentChildren } from 'preact'
 import { locale, signal, type Services } from '../../../src/sdk'
 import items from '../../../src/plugins/items'
@@ -7,13 +7,9 @@ import { windowId } from '../../../src/plugins/collection/catchFlow'
 import { type fakeControl, fakeGame, nothing } from '../../helpers/fakeApi'
 import { button, mount, text, walk } from '../../helpers/component'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  locale.value = 'ru'
-})
 const fish = 'collection:koi'
 function game() {
-  vi.stubGlobal('document', nothing)
+  vi.stubGlobal('document', nothing) // (put back after the test, as the language is: vite.config.ts, tests/setup.ts)
   const g = fakeGame()
   const openId = signal<string | null>(null)
   let win!: { id: string; closable: boolean; closeOnBackdrop: boolean; onBack: () => boolean; component: () => ComponentChildren }

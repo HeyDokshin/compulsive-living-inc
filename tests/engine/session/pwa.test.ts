@@ -37,6 +37,7 @@ describe('installable game', () => {
     const m = JSON.parse(manifest())
     expect(m.name).toBe('Compulsive Living')
     expect(m.start_url).toBe('./')
+    expect(ICON_SIZES.length).toBeGreaterThan(0)
     for (const s of ICON_SIZES) expect(m.icons.some((i: { src: string }) => i.src === `icon-${s}.png`)).toBe(true)
     expect(m.icons.some((i: { purpose: string }) => i.purpose === 'maskable')).toBe(true)
   })
@@ -44,6 +45,7 @@ describe('installable game', () => {
   it('the service worker keeps the files under a cache named by version', () => {
     const sw = serviceWorker('9.9.9')
     expect(sw).toContain("'compulsive-living-9.9.9'")
+    expect(OFFLINE_FILES.length).toBeGreaterThan(0)
     for (const f of OFFLINE_FILES) expect(sw).toContain(JSON.stringify(f))
     expect(() => new Function(sw)).not.toThrow() // valid script
   })

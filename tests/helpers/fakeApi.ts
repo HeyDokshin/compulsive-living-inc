@@ -22,6 +22,9 @@ export const nothing: never = new Proxy(function () {}, {
 /** The ground is this high everywhere. */
 export const STAND = 5
 
+/** The day a fake game begins on (`g.day(TODAY + 1)`: the next morning). */
+export const TODAY = 100
+
 type Plugin = { id: string; setup?(api: PluginApi): void }
 
 /**
@@ -76,7 +79,7 @@ export function fakeGame() {
   events.on('interior:changed', ({ id }) => id && deeds.did('visit', { id }))
   let rolled: number | null = null
   const time = {
-    dayIndex: 100,
+    dayIndex: TODAY,
     hour: 12,
     get sunHour(): number {
       return this.hour
@@ -85,11 +88,22 @@ export function fakeGame() {
     claimed: (k: string) => claims.has(k),
     claim: (k: string) => !claims.has(k) && !!claims.add(k),
   }
+  /** Who listens to a query's entities coming and going (`onAdded`, `onRemoved`), by what the query asks of them. */
+  const watches: Watch[] = []
+  const tell = (e: Entity, kind: 'added' | 'removed', of: (w: Watch) => boolean = () => true) => {
+    for (const w of watches) if (of(w) && w.keys.every((k) => k in e)) for (const fn of [...w[kind]]) fn(e)
+  }
   const spawn = (a: unknown, b?: unknown) => {
     // a prefab's name, or the parts themselves
     const e = { ...((typeof a === 'string' ? b : a) as object) } as Entity
     entities.add(e)
+    tell(e, 'added')
     return e
+  }
+  const query = (...keys: string[]) => {
+    const watch: Watch = { keys, added: new Set(), removed: new Set() }
+    watches.push(watch)
+    return fakeQuery(entities, keys, watch)
   }
   const ui = {
     modalOpen: { value: false },
@@ -105,13 +119,24 @@ export function fakeGame() {
     random: islandRandom(() => rolled ?? seeded()),
     deeds,
     entities: {
-      query: (...keys: string[]) => fakeQuery(entities, keys),
+      query,
       player: () => fakeQuery(entities, ['player', 'transform']).first,
       spawn,
-      despawn: (e: Entity) => entities.delete(e),
+      // (those who listen hear of what goes while it still has its parts, and of a part set once it is there)
+      despawn: (e: Entity) => {
+        if (entities.has(e)) tell(e, 'removed')
+        return entities.delete(e)
+      },
       has: (e: Entity) => entities.has(e),
-      set: (e: Entity, k: string, v: unknown) => void Object.assign(e, { [k]: v }),
-      unset: (e: Entity, k: string) => void delete (e as Record<string, unknown>)[k],
+      set: (e: Entity, k: string, v: unknown) => {
+        const came = entities.has(e) && !(k in e)
+        Object.assign(e, { [k]: v })
+        if (came) tell(e, 'added', (w) => w.keys.includes(k))
+      },
+      unset: (e: Entity, k: string) => {
+        if (entities.has(e) && k in e) tell(e, 'removed', (w) => w.keys.includes(k))
+        delete (e as Record<string, unknown>)[k]
+      },
     },
     services: {
       provide: (name: string, impl: unknown) => void (services[name] = impl),
@@ -197,8 +222,19 @@ export function fakeControl(modal: () => boolean = () => false) {
   }
 }
 
-/** What `api.entities.query` gives, over a test's own set of entities: it follows what comes and goes, as the engine's do. */
-export function fakeQuery(entities: Iterable<Entity>, keys: readonly string[]) {
+/** Those told of a query's entities: what the query asks of an entity, and who hears of one coming or going. */
+export type Watch = { keys: readonly string[]; added: Set<(e: Entity) => void>; removed: Set<(e: Entity) => void> }
+
+/**
+ * What `api.entities.query` gives, over a test's own set of entities: it follows what comes and goes, as the engine's do.
+ * `onAdded` and `onRemoved` are heard only with a `watch` (a game's own queries have one: told by `api.entities`
+ * `spawn`, `despawn`, `set` and `unset`, not of an entity put into the set by hand).
+ */
+export function fakeQuery(entities: Iterable<Entity>, keys: readonly string[], watch?: Watch) {
+  const listen = (to?: Set<(e: Entity) => void>) => (fn: (e: Entity) => void) => {
+    to?.add(fn)
+    return () => void to?.delete(fn)
+  }
   const all = () => [...entities].filter((e) => keys.every((k) => k in e))
   return {
     [Symbol.iterator]: () => all()[Symbol.iterator](),
@@ -208,7 +244,7 @@ export function fakeQuery(entities: Iterable<Entity>, keys: readonly string[]) {
     get first() {
       return all()[0]
     },
-    onAdded: () => () => {},
-    onRemoved: () => () => {},
+    onAdded: listen(watch?.added),
+    onRemoved: listen(watch?.removed),
   }
 }

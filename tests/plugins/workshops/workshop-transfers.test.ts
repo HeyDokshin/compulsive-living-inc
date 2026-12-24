@@ -6,7 +6,7 @@ import garden from '../../../src/plugins/garden'
 import landscaping from '../../../src/plugins/landscaping'
 import type { Services } from '../../../src/sdk'
 import JSON5 from 'json5'
-import { readFileSync } from 'node:fs'
+import { repoText } from '../../helpers/content'
 const finish = { quality: 'mythical', color: '#df795e' } as const
 afterEach(() => vi.unstubAllGlobals())
 function setup() {
@@ -44,7 +44,7 @@ for (const collapse of [true, false])
     }
   })
 function register(g: ReturnType<typeof fakeGame>, path: string) {
-  const file = JSON5.parse(readFileSync('content/' + path + '.json5', 'utf8'))
+  const file = JSON5.parse(repoText('content/' + path + '.json5'))
   const name = path.split('/')[1]!.replace('.', ':')
   for (const x of Array.isArray(file.entries) ? file.entries : file) g.registry(name).register(x, 'test')
   g.events.emit('content:loaded', {} as never)

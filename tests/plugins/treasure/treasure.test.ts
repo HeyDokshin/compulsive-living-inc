@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import {
@@ -8,9 +7,10 @@ import {
   undiscoveredLocations,
   type TreasureLocationDef,
 } from '../../../src/plugins/treasure/state'
+import { repoText } from '../../helpers/content'
 
 const loadPackLocations = (): TreasureLocationDef[] => {
-  const raw = JSON5.parse(readFileSync('content/treasure/treasure.locations.json5', 'utf8')) as {
+  const raw = JSON5.parse(repoText('content/treasure/treasure.locations.json5')) as {
     entries: unknown[]
   }
   return raw.entries.map((entry) => TreasureLocationSchema.parse(entry))

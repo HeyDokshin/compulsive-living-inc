@@ -16,11 +16,17 @@ describe('generative music', () => {
     expect(melody.every((m) => DAY.scale.includes(m))).toBe(true)
   })
 
-  it('rests the melody every fourth phrase; night mood is slower', () => {
+  it('rests the melody every fourth phrase', () => {
     const c = new Composer(() => 0) // always "play"
     const restPhrase = Array.from({ length: 64 }, (_, i) => c.notesAt(192 + i, DAY)).flat()
     expect(restPhrase.some((n) => n.voice === 'bell')).toBe(false)
+  })
+
+  it('the night mood is slower', () => {
     expect(NIGHT.bpm).toBeLessThan(DAY.bpm)
+  })
+
+  it('tunes the A above middle C to 440 Hz', () => {
     expect(midiToHz(69)).toBe(440)
   })
 
