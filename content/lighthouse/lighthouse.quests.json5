@@ -1,6 +1,6 @@
 // Main quests of the lighthouse story, played one at a time (chapter by chapter, by `order`).
 // `track` says what counts (only while the quest is the active one):
-//   visit {evening?} — come up to the lighthouse (in the evening: 18:00–04:00)
+//   visit {evening?} — come up to the lighthouse (in the evening: from the sunset on, while the light shines)
 //   deliver {item} — hand `count` of the item over at the lighthouse
 //   find — atlas pages found in all (pages found earlier count)
 //   catch {kind: fish|bug} · pick {tag} · talk (different neighbours) · gift · donate · craft
