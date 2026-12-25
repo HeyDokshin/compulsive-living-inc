@@ -189,15 +189,15 @@ export const renderConfig = z
     /** How things are built from their voxel models (furniture, tools, exhibits, buildings). */
     models: z
       .object({
-        /** 'auto': soft-edged boxes, or plain voxel faces for small things of many pieces; 'blocks': plain voxel faces (cheapest). */
+        /** 'auto': one solid with soft edges, or plain voxel faces for small things of many pieces; 'blocks': plain voxel faces (cheapest). */
         style: z.enum(['auto', 'blocks']).default('auto'),
         /** Outer edge shading on block models, in voxel units. Zero keeps flat normals. */
         microBevel: z.number().min(0).max(0.25).default(0).meta({ step: 0.01 }),
-        /** Directional wood, stone relief and wear on marked block models. */
+        /** Wood, stone, brick, cloth… of things drawn per pixel, wear on their edges. */
         surfaceDetail: z.boolean().default(false),
-        /** Bevel on the edges of boxes (voxels). */
+        /** Rounding of a thing's outer edges (voxels). */
         bevel: z.number().min(0).max(2).default(0.45).meta({ step: 0.05 }),
-        /** More boxes than this and a small thing keeps plain voxel faces instead (a bevel on every voxel is too much). */
+        /** More pieces than this and a small thing keeps plain voxel faces instead (rounding every voxel is too much). */
         maxBoxes: z.number().int().min(1).max(500).default(36).meta({ label: 'max boxes', step: 1 }),
         /** Shades of one material closer than this merge into one piece (sum of RGB differences). */
         merge: z.number().min(0).max(255).default(70).meta({ label: 'merge shades', step: 1 }),
