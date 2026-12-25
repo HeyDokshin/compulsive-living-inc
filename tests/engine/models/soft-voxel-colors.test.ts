@@ -4,31 +4,36 @@ import { buildSoftVoxels } from '../../../src/engine/models/softVoxels'
 import { parseLayers, voxelAt, type GeometryData, type VoxelModel } from '../../../src/engine/models/voxelModel'
 import { modelsOf, PACKS } from '../../helpers/models'
 
+/** Where in a triangle to look: its middle, and next to each corner (shares of its corners). */
+const SPOTS = [
+  [1 / 3, 1 / 3, 1 / 3],
+  [0.8, 0.1, 0.1],
+  [0.1, 0.8, 0.1],
+  [0.1, 0.1, 0.8],
+] as const
+
 /** The area (square voxels) of flat triangles that lie, at least in part, over voxels of another colour than theirs. */
 const astray = (m: VoxelModel, g: GeometryData) => {
+  // (plain loops, nothing made per triangle: there are hundreds of thousands)
+  const p = g.position
+  const at = [0, 0, 0]
   let area = 0
   for (let t = 0; t < g.index.length; t += 3) {
-    const p = [0, 1, 2].map((k) => [0, 1, 2].map((d) => g.position[g.index[t + k]! * 3 + d]!))
-    const d = [0, 1, 2].find((d) => Number.isInteger(p[0]![d]) && p[1]![d] === p[0]![d] && p[2]![d] === p[0]![d])
-    if (d === undefined) continue
-    const c = g.colorIndex[g.index[t]!]!
-    const s = g.normal[g.index[t]! * 3 + d]!
-    // its middle, and next to each corner
-    const over = [
-      [1, 1, 1],
-      [8, 1, 1],
-      [1, 8, 1],
-      [1, 1, 8],
-    ].every((w) => {
-      const sum = w[0]! + w[1]! + w[2]!
-      const at = [0, 1, 2].map((k) => (k === d ? p[0]![k]! - s / 2 : (p[0]![k]! * w[0]! + p[1]![k]! * w[1]! + p[2]![k]! * w[2]!) / sum))
+    const [a, b, c] = [g.index[t]! * 3, g.index[t + 1]! * 3, g.index[t + 2]! * 3]
+    let d = 0
+    while (d < 3 && !(Number.isInteger(p[a + d]) && p[b + d] === p[a + d] && p[c + d] === p[a + d])) d++
+    if (d === 3) continue
+    const [u, v] = [(d + 1) % 3, (d + 2) % 3]
+    for (const [wa, wb, wc] of SPOTS) {
+      at[d] = p[a + d]! - g.normal[a + d]! / 2
+      at[u] = p[a + u]! * wa + p[b + u]! * wb + p[c + u]! * wc
+      at[v] = p[a + v]! * wa + p[b + v]! * wb + p[c + v]! * wc
       const under = voxelAt(m, Math.floor(at[0]!), Math.floor(at[1]!), Math.floor(at[2]!))
       // (nothing under it: the foot of a rounded corner that hangs over a gap)
-      return !under || under === c
-    })
-    if (over) continue
-    const [u, v] = [(d + 1) % 3, (d + 2) % 3]
-    area += Math.abs((p[1]![u]! - p[0]![u]!) * (p[2]![v]! - p[0]![v]!) - (p[1]![v]! - p[0]![v]!) * (p[2]![u]! - p[0]![u]!)) / 2
+      if (!under || under === g.colorIndex[g.index[t]!]) continue
+      area += Math.abs((p[b + u]! - p[a + u]!) * (p[c + v]! - p[a + v]!) - (p[b + v]! - p[a + v]!) * (p[c + u]! - p[a + u]!)) / 2
+      break
+    }
   }
   return area
 }
@@ -44,8 +49,9 @@ describe('the colours of soft-edged voxels', () => {
   })
 
   it('lays every flat triangle of every thing over voxels of its own colour', () => {
-    const things = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round)
-    expect(things.length).toBeGreaterThan(300)
+    // (those in plain voxel faces have no soft corners)
+    const things = PACKS.flatMap(modelsOf).filter((d) => d.layers && !d.round && d.style !== 'blocks')
+    expect(things.length).toBeGreaterThan(150)
     expect(things.flatMap((d) => strays(d.id, parseLayers(d.layers!, d.palette)))).toEqual([])
   })
 
