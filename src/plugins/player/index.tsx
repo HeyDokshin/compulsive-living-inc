@@ -22,6 +22,7 @@ import { Taps } from './taps'
 import { Footprints } from './footprints'
 import { Crowd } from './crowd'
 import { Cursor, RayWatch } from './cursor'
+import { Reach, ReachConfig } from './reach'
 import english from './player.en.json'
 
 registerStrings('en', english)
@@ -58,6 +59,8 @@ interface Walk {
   /** Cell to face (and act on) when the path ends. */
   target?: Cell
   act: boolean
+  /** There is something to pick up there: it is turned to as it is picked up (`Reach`). */
+  pick?: boolean
   stuckFor: number
 }
 
@@ -80,6 +83,8 @@ interface Shared {
   walkGait: Gait | null
   /** The click-walk is a run (a double click or tap). */
   clickRun: boolean
+  /** What is being done with a cell (from `start` on). */
+  reach: Reach | null
 }
 const shared = new WeakMap<object, Shared>()
 const stateOf = (api: PluginApi) => {
@@ -97,6 +102,7 @@ const stateOf = (api: PluginApi) => {
         keysAt: -Infinity,
         walkGait: null,
         clickRun: false,
+        reach: null,
       }),
     )
   return st
@@ -136,6 +142,8 @@ const Config = z.object({
   unstickStep: z.number().min(0.05).max(1).default(0.2).meta({ label: 'unstick ring step', step: 0.05 }),
   /** The action button held this long (s) on one cell is a hold (pushing), not a tap. */
   holdAct: z.number().min(0.1).max(2).default(0.35).meta({ label: 'hold to push (s)', step: 0.05 }),
+  /** Picking things up. */
+  reach: ReachConfig,
   /** The gamepad's pace button: taps this close together (s) run, held this long (s) walks slowly. */
   pace: z
     .object({
@@ -317,7 +325,8 @@ export default definePlugin({
           }
           // Input: keys + left stick, relative to the camera (up = away from the camera).
           // No walking while a window is open or during a tool swing / pickup; a scene's lock takes the keys only.
-          const busy = api.ui.modalOpen.value || !!e.biped?.action
+          const facing = !!st.reach?.facing
+          const busy = api.ui.modalOpen.value || !!e.biped?.action || facing
           const locked = busy || api.control.locked
           let r = locked ? 0 : Number(api.input.isDown(keys.right)) - Number(api.input.isDown(keys.left)) + api.input.stick.x
           let u = locked ? 0 : Number(api.input.isDown(keys.up)) - Number(api.input.isDown(keys.down)) - api.input.stick.y
@@ -376,7 +385,7 @@ export default definePlugin({
             } else {
               endWalk(st)
               if (w.target) {
-                t.rotY = Math.atan2(w.target.x + 0.5 - t.x, w.target.z + 0.5 - t.z)
+                if (!w.act || !w.pick) t.rotY = Math.atan2(w.target.x + 0.5 - t.x, w.target.z + 0.5 - t.z)
                 if (w.act) api.events.emit('player:arrived', { x: w.target.x, z: w.target.z })
               }
             }
@@ -432,8 +441,8 @@ export default definePlugin({
             }
           } else ((stepDist = 0.6), (printDist = 0.3))
           footprints.update(dt)
-          // Face where the body actually goes.
-          if (Math.hypot(p.vx, p.vz) > 0.1) {
+          // Face where the body actually goes (one who has turned to a thing keeps to it).
+          if (!facing && Math.hypot(p.vx, p.vz) > 0.1) {
             const want = Math.atan2(p.vx, p.vz)
             const diff = Math.atan2(Math.sin(want - t.rotY), Math.cos(want - t.rotY))
             t.rotY += diff * Math.min(1, cfg.turnSpeed * dt)
@@ -532,23 +541,8 @@ export default definePlugin({
       },
     })
 
-    /** What the move being played will do, and in how many seconds. */
-    let pending: { id: string; x: number; z: number; button: InteractionButton; via: 'click' | 'key'; in: number } | null = null
-    api.systems.add({
-      id: 'useLands',
-      phase: 'preUpdate',
-      run: ({ dt }) => {
-        const p = pending
-        if (!p) return
-        // called off: another action took over, a window opened, a scene began
-        if (!player.biped?.action || api.ui.modalOpen.value || api.control.locked) return void (pending = null)
-        if ((p.in -= dt) > 0) return
-        pending = null
-        // the world may have changed meanwhile: only what was meant to happen does
-        const ctx = { ...api.interactions.at(player, p.x, p.z), button: p.button, via: p.via }
-        if (api.interactions.find(ctx)?.id === p.id) api.interactions.perform(ctx)
-      },
-    })
+    const reach = (st.reach = new Reach(api, player, cfg.reach))
+    api.systems.add({ id: 'useLands', phase: 'preUpdate', run: ({ dt }) => reach.update(dt) })
     /** Two things to do with one cell: which? */
     const choice = signal<{ x: number; z: number; via: 'click' | 'key'; options: Array<{ button: InteractionButton; label: string }> } | null>(null)
     api.ui.window({
@@ -567,7 +561,7 @@ export default definePlugin({
                 secondary={i > 0}
                 onClick={() => {
                   api.ui.close()
-                  perform(c.x, c.z, o.button, c.via)
+                  reach.begin({ x: c.x, z: c.z, button: o.button, via: c.via })
                 }}
               >
                 {o.label}
@@ -590,8 +584,8 @@ export default definePlugin({
           player.biped.action = { name: first.anim ?? 'swing', t: 0 }
         return
       }
-      if (player.biped?.action) return
-      if (options.length === 1) return perform(x, z, first.button ?? 'primary', via)
+      if (reach.busy) return
+      if (options.length === 1) return reach.begin({ x, z, button: first.button ?? 'primary', via })
       choice.value = {
         x,
         z,
@@ -603,22 +597,6 @@ export default definePlugin({
       }
       api.ui.open('player:choice')
     }
-    const perform = (x: number, z: number, button: InteractionButton, via: 'click' | 'key') => {
-      if (api.ui.modalOpen.value || player.biped?.action || api.control.locked) return
-      const ctx = { ...api.interactions.at(player, x, z), button, via }
-      const found = api.interactions.find(ctx)
-      const anim = found?.anim ?? (ctx.held ? api.registry('items').get(ctx.held)?.held?.anim : undefined) ?? 'swing'
-      const wait = found && anim !== 'none' && player.view ? (api.render.models.skinned(player.view)?.hit(anim) ?? 0) : 0
-      // a move with a moment of effect (the axe lands): it is done then, not as the move begins
-      if (found && wait > 0 && player.biped) {
-        player.biped.action = { name: anim as Exclude<typeof anim, 'none'>, t: 0 }
-        pending = { id: found.id, x, z, button, via, in: wait }
-        return
-      }
-      const def = api.interactions.perform(ctx)
-      if (def && player.biped && anim !== 'none') player.biped.action = { name: anim, t: 0 }
-    }
-
     /** What holding the action button on the cell would begin, if anything. */
     const holdable = (x: number, z: number, via: 'click' | 'key') => api.interactions.find({ ...api.interactions.at(player, x, z), button: 'hold', via })
     /** Held long enough, still on the cell it began at: begin it. False: nothing is (the press stays what it was). */
@@ -627,7 +605,7 @@ export default definePlugin({
       if (!p || performance.now() - p.at < cfg.holdAct * 1000) return false
       st.press = null
       // (walking by with the button down, another cell is in front by now)
-      if (player.biped?.action || (p.via === 'key' && (cursor.front.x !== p.x || cursor.front.z !== p.z))) return false
+      if (reach.busy || (p.via === 'key' && (cursor.front.x !== p.x || cursor.front.z !== p.z))) return false
       return !!holdable(p.x, p.z, p.via) && !!api.interactions.perform({ ...api.interactions.at(player, p.x, p.z), button: 'hold', via: p.via })
     }
 
@@ -664,25 +642,8 @@ export default definePlugin({
     })
 
     // Pick up: what lies or grows in front, underfoot or right by — with whatever is in the hands.
-    const PICK_AROUND = [
-      [0, 0],
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const
-    const pickAt = (x: number, z: number): boolean => {
-      const ctx = { ...api.interactions.at(player, x, z), held: null, via: 'key' as const }
-      if (api.interactions.find({ ...ctx })?.anim !== 'pickup') return false
-      if (!api.interactions.perform(ctx)) return false
-      if (player.biped) player.biped.action = { name: 'pickup', t: 0 }
-      return true
-    }
     api.input.on(api.input.action('pickUp', ['KeyF', 'Pad2'], 'Подобрать'), () => {
-      const t = player.transform
-      if (!t || api.ui.modalOpen.value || api.control.locked || player.biped?.action) return
-      if (pickAt(cursor.front.x, cursor.front.z)) return
-      for (const [dx, dz] of PICK_AROUND) if (pickAt(Math.floor(t.x) + dx, Math.floor(t.z) + dz)) return
+      if (!api.ui.modalOpen.value && !api.control.locked && !reach.busy) reach.pickNear(cursor.front)
     })
 
     // Click: walk next to the clicked cell and act on it (or just walk there).
@@ -717,7 +678,7 @@ export default definePlugin({
       if (!path) return false
       const end = path.at(-1) ?? start
       const short = !isGoal(end.x, end.z)
-      st.walk = { path, target, act: actsThere && !short, stuckFor: 0 }
+      st.walk = { path, target, act: actsThere && !short, pick: def?.anim === 'pickup', stuckFor: 0 }
       st.walkGait = null
       lastGoal = target
       st.lookIn = 0 // straighten the new path right away
