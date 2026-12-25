@@ -26,6 +26,7 @@ registerStrings('ru', {
   'lh.fs.office': 'Уровень администрации: {count}',
   'lh.fs.rating': 'Звёзд у острова: {count}',
   'lh.map.tower': 'Маяк',
+  'lh.what': 'маяк',
   'lh.map.hints': 'Где искать находки',
   // --- the cast
   'lh.cast.kapa': 'Капа',
@@ -219,6 +220,7 @@ registerStrings('en', {
   'lh.fs.office': 'The office’s level: {count}',
   'lh.fs.rating': 'The island’s stars: {count}',
   'lh.map.tower': 'Lighthouse',
+  'lh.what': 'the lighthouse',
   'lh.map.hints': 'Where to look for finds',
   'lh.cast.kapa': 'Kapa',
   'lh.cast.kapa.title': 'island keeper',
