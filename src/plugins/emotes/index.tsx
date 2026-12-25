@@ -170,7 +170,9 @@ export default definePlugin({
           }
           const t = s.entity.view?.position ?? s.entity.transform!
           const pop = Math.min(1, s.age / 0.16)
-          const grow = pop < 1 ? 1 - (1 - pop) ** 2 * (1 - pop * 2.2) : 1
+          // springs out of the head, and draws back into it at the end
+          const left = Math.min(1, (s.life - s.age) / 0.16)
+          const grow = (pop < 1 ? 1 - (1 - pop) ** 2 * (1 - pop * 2.2) : 1) * left * (2 - left)
           s.sprite.material.opacity = Math.min(1, (s.life - s.age) / 0.25)
           s.sprite.scale.set(s.w * k * grow, s.h * k * grow, 1)
           s.sprite.position.set(t.x, t.y + s.height + Math.sin(s.age * 3) * 0.03, t.z)
