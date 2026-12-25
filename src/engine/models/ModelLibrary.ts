@@ -27,6 +27,7 @@ import { paintKey, paintMaterial } from './paintMaterial'
 import { createPlantMaterial } from './plantMaterial'
 import { ModelFabrics } from './ModelFabrics'
 import { ModelGeometries } from './ModelGeometries'
+import { ModelSpots } from './modelSpots'
 import { chimneysFor, lampsFor, leafColors, leafKey, placeMatrices, resolveColors } from './modelGeometry'
 import { PLUSH_LOOK, type CharacterLook, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 import { RoundParts } from './RoundParts'
@@ -124,7 +125,7 @@ export class ModelLibrary {
     this.skinned.clear()
     this.meshes.clear()
     this.meshModels.clear()
-    for (const spots of [this.lampCache, this.smokeCache]) spots.clear()
+    for (const spots of [this.lamps, this.chimneys]) spots.clear()
   }
 
   dispose(): void {
@@ -387,29 +388,15 @@ export class ModelLibrary {
     return { geometry: placed((light && own.lod) || own.geometry), far: !light && own.lod ? placed(own.lod) : null, map: own.map }
   }
 
-  private readonly lampCache = new Map<string, readonly ModelLamp[]>()
-  private readonly smokeCache = new Map<string, readonly ModelSpot[]>()
+  private readonly lamps = new ModelSpots((d) => !!d.lights?.length, lampsFor)
+  private readonly chimneys = new ModelSpots((d) => !!d.smoke?.length, chimneysFor)
   /** The lamps on a model (`lights` in its def), in blocks from where it stands; none while it loads. */
   lampsOf(id: string): readonly ModelLamp[] {
-    return this.spots(this.lampCache, id, (d) => !!d.lights?.length, lampsFor)
+    return this.lamps.of(id, this.defOf(id), this.ready.get(id))
   }
   /** Where smoke leaves a model (`smoke` in its def: chimney tops), in blocks from where it stands; none while it loads. */
   chimneysOf(id: string): readonly ModelSpot[] {
-    return this.spots(this.smokeCache, id, (d) => !!d.smoke?.length, chimneysFor)
-  }
-  private spots<T>(cache: Map<string, readonly T[]>, id: string, has: (d: ModelDef) => boolean, make: (d: ModelDef, m: VoxelModel) => T[]): readonly T[] {
-    const was = cache.get(id)
-    if (was) return was
-    const def = this.defOf(id)
-    if (!def || !has(def)) {
-      cache.set(id, [])
-      return []
-    }
-    const model = this.ready.get(id)
-    if (!model) return []
-    const got = make(def, model)
-    cache.set(id, got)
-    return got
+    return this.chimneys.of(id, this.defOf(id), this.ready.get(id))
   }
 
   private withModel(id: string, cb: (model: VoxelModel, def: ModelDef) => void): void {

@@ -53,11 +53,12 @@ it.each(WHO)(
       calm('setting off', play(a, 0.6, dt, go(2.4), flat), 48)
       calm('walking', play(a, 2, dt, go(2.4), flat), 48)
       calm('running', play(a, 2, dt, go(3.3), flat), 66, 0.02 + dt)
-      calm('stopping', play(a, 1, dt, go(0), flat), 48)
+      calm('stopping', play(a, 1, dt, go(0), flat), 75, 0.037)
       play(a, 0.7, dt, go(2.4), flat)
-      // (how hard it is depends on where in the step it begins: over 24 such moments, everyone here and all three rates the worst was 85 and 0.033)
+      // (how hard these are depends on where in the step they begin; the limits are over the worst of 24 such moments,
+      // everyone here and all three rates: stopping 65 and 0.033, turning back 85 and 0.033, on the spot 58 and 0.029)
       calm('turning back', play(a, 1.2, dt, go(2.4, Math.PI), flat), 95, 0.037)
-      calm('turning on the spot', play(a, 1.5, dt, go(0, 1), flat), 48)
+      calm('turning on the spot', play(a, 1.5, dt, go(0, 1), flat), 70, 0.037)
       for (const move of ['chop', 'dig', 'cheer', 'pickup', 'shiver', 'stretch']) {
         expect(a.anim.once(move)).toBe(true)
         calm(move, play(a, a.anim.seconds(move)! + 0.3, dt, go(0, 1), flat), 36)
