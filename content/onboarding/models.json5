@@ -19,7 +19,7 @@
   // Ося, the same way: a seal in a sailor's jersey.
   { id: 'onboarding:osya', skinned: { height: 1.36, light: 'onboarding:osya_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
       eyes: { left: [0.155, 1.355], right: [-0.158, 1.355], size: [0.046, 0.046], front: 0.1, color: '#1d1a20', lid: '#aeb0b0', drawn: true },
-      mouth: { at: [0, 1.192], wide: 0.056 },
+      mouth: { at: [0, 1.192], wide: 0.066 },
       surfaces: [
         { color: '#969da3', is: 'fur' }, { color: '#8a9096', is: 'fur' }, { color: '#787e84', is: 'fur' }, { color: '#a3a8ac', is: 'fur' },
         { color: '#cec6b8', is: 'fur', from: 1.02 }, { color: '#bdb7ae', is: 'fur', from: 1.02 }, { color: '#2b2b30', is: 'gloss', from: 1.27, to: 1.34 },
