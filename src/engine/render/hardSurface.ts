@@ -113,23 +113,33 @@ export function withHardSurface<T extends Material>(uniforms: SceneUniforms, mat
         float surfaceSeam = 0.0;
         vec2 surfaceSeamD = vec2(0.0);`
         }
-        vec2 surfaceHere = hardSurfaceDetail(vSurfacePos, surfaceN, vHardSurface, surfaceEdge, surfaceSeam, surfacePx);
-        ${made ? 'diffuseColor.rgb = mix(diffuseColor.rgb, WORN_THROUGH(vHardSurface), hardBare);' : ''}
+        // here, then a pixel over and a pixel up: how its height changes there (worked out, not taken from the neighbours:
+        // those come in squares of four). One call in a loop: three of them would be the whole of every surface three times
+        vec2 surfaceHere = vec2(0.0), surfaceRise = vec2(0.0);
+        float surfaceBareness = 0.0;
+        int surfaceLooks = vHardSurface < 0.5 ? 0 : surfacePx < 0.6 ? 3 : 1;
+        for (int look = 0; look < surfaceLooks; look++) {
+          hardTone = look == 0;
+          vec3 lookAt = vSurfacePos + (look == 1 ? surfaceDx : look == 2 ? surfaceDy : vec3(0.0));
+          float lookSeam = surfaceSeam + (look == 1 ? surfaceSeamD.x : look == 2 ? surfaceSeamD.y : 0.0);
+          vec2 found = hardSurfaceDetail(lookAt, surfaceN, vHardSurface, surfaceEdge, lookSeam, surfacePx);
+          if (look == 0) { surfaceHere = found; surfaceBareness = hardBare; }
+          else if (look == 1) surfaceRise.x = found.y - surfaceHere.y;
+          else surfaceRise.y = found.y - surfaceHere.y;
+        }
+        ${made ? 'diffuseColor.rgb = mix(diffuseColor.rgb, WORN_THROUGH(vHardSurface), surfaceBareness);' : ''}
         diffuseColor.rgb *= max(0.0, 1.0 + surfaceHere.x);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `surfaceBare = normal;
         if (vHardSurface > 0.5 && surfacePx < 0.6) {
-          // its relief in the light: how the height changes a pixel over and a pixel up (worked out, not taken from the
-          // neighbours: those come in squares of four)
-          float hx = hardSurfaceDetail(vSurfacePos + surfaceDx, surfaceN, vHardSurface, surfaceEdge, surfaceSeam + surfaceSeamD.x, surfacePx).y - surfaceHere.y;
-          float hy = hardSurfaceDetail(vSurfacePos + surfaceDy, surfaceN, vHardSurface, surfaceEdge, surfaceSeam + surfaceSeamD.y, surfacePx).y - surfaceHere.y;
+          // its relief in the light
           vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
           float unit = max(length(sx), length(sy)) / max(surfacePx, 1e-5);
           vec3 rx = cross(sy, normal), ry = cross(normal, sx);
           float det = dot(sx, rx);
-          vec3 grad = sign(det) * unit * (hx * rx + hy * ry);
+          vec3 grad = sign(det) * unit * (surfaceRise.x * rx + surfaceRise.y * ry);
           if (abs(det) > 1e-10) normal = normalize(abs(det) * normal - grad * (1.0 - smoothstep(0.35, 0.6, surfacePx)));
         }
         ${made ? FIRE_LIGHT : '#include <emissivemap_fragment>'}`,

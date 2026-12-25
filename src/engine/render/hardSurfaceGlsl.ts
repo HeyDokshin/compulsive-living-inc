@@ -8,13 +8,6 @@ export const HARD_SURFACE_GLSL = `
 // how much of a detail this many units wide is still seen when a pixel covers px of them
 float seen(float wide, float px) { return 1.0 - smoothstep(0.3, 0.9, px / wide); }
 
-/** Smooth noise in space (0…1) out of two layers of the noise picture. */
-float noise3(vec3 p) {
-  float i = floor(p.z);
-  float f = p.z - i;
-  vec2 o = p.xy + i * vec2(37.0, 17.0);
-  return mix(tNoise(o), tNoise(o + vec2(37.0, 17.0)), f * f * (3.0 - 2.0 * f));
-}
 vec2 cellHash(vec2 c) { return textureLod(uNoise, (mod(c, 128.0) + 0.5) / 128.0, 0.0).rg; }
 
 /** The face's own two directions: along it level (or x on top), and up it (or z on top). */
@@ -22,6 +15,11 @@ vec2 faceUv(vec3 p, vec3 n) {
   vec3 a = abs(n);
   return a.y > max(a.x, a.z) ? p.xz : a.x > a.z ? p.zy : p.xy;
 }
+
+// The slope of the relief asks the surface twice more a pixel, and only for its height: what is lighter or darker without
+// being higher is left out then, and so is whatever is too fine to be seen.
+bool hardTone = true;
+#define TONE_ONLY(value) (hardTone ? (value) : 0.0)
 
 // each gives (tone: how much lighter or darker, relief: how high)
 vec2 woodSurface(vec3 p, vec3 n, float kind, float px) {
@@ -40,24 +38,27 @@ vec2 woodSurface(vec3 p, vec3 n, float kind, float px) {
   float t = fract(rings);
   // the summer wood darkens slowly, the next spring starts pale
   float ring = (smoothstep(0.0, 0.78, t) - smoothstep(0.84, 1.0, t)) - 0.45;
-  float fibre = noise3(q * vec3(0.32, 3.1, 3.1)) - 0.5;
-  float pore = noise3(q * vec3(0.55, 6.5, 6.5) + 11.0);
-  float board = noise3(q * vec3(0.05, 0.21, 0.21) + 4.0) - 0.5;
   float line = seen(1.3, px);
   float fine = seen(0.32, px);
-  float tone = -0.17 * ring * line + 0.13 * fibre * fine + 0.16 * board - 0.1 * smoothstep(0.68, 0.9, pore) * seen(0.16, px);
+  float finest = seen(0.16, px);
+  float fibre = fine > 0.0 ? noise3(q * vec3(0.32, 3.1, 3.1)) - 0.5 : 0.0;
+  float pore = finest > 0.0 ? TONE_ONLY(noise3(q * vec3(0.55, 6.5, 6.5) + 11.0)) : 0.0;
+  float board = TONE_ONLY(noise3(q * vec3(0.05, 0.21, 0.21) + 4.0) - 0.5);
+  float tone = -0.17 * ring * line + 0.13 * fibre * fine + 0.16 * board - 0.1 * smoothstep(0.68, 0.9, pore) * finest;
   float high = -0.05 * ring * line + 0.07 * fibre * fine;
   // a cut end: rings round the heart, darker, a crack or two out of it
-  float r = length(q.yz - vec2(0.7, 0.4)) * 1.15 + noise3(q * 0.4) * 1.1;
-  float end = (smoothstep(0.0, 0.7, fract(r)) - smoothstep(0.8, 1.0, fract(r)) - 0.45) * seen(0.85, px);
-  tone = mix(tone, -0.2 * end - 0.1 + 0.12 * fibre * fine, endGrain);
-  high = mix(high, -0.06 * end, endGrain);
+  if (endGrain > 0.0) {
+    float r = length(q.yz - vec2(0.7, 0.4)) * 1.15 + noise3(q * 0.4) * 1.1;
+    float end = (smoothstep(0.0, 0.7, fract(r)) - smoothstep(0.8, 1.0, fract(r)) - 0.45) * seen(0.85, px);
+    tone = mix(tone, -0.2 * end - 0.1 + 0.12 * fibre * fine, endGrain);
+    high = mix(high, -0.06 * end, endGrain);
+  }
   tone -= 0.34 * smoothstep(0.45, 0.95, knot) * (1.0 - endGrain);
   return vec2(tone, high);
 }
 
 vec2 stoneSurface(vec3 p, float px) {
-  float broad = noise3(p * 0.23) - 0.5;
+  float broad = TONE_ONLY(noise3(p * 0.23) - 0.5);
   float mid = noise3(p * 0.85 + 7.0) - 0.5;
   float fine = (noise3(p * 2.7 + 3.0) - 0.5) * seen(0.37, px);
   float pit = smoothstep(0.7, 0.86, noise3(p * 1.7 + 21.0)) * seen(0.55, px);
@@ -91,13 +92,13 @@ vec2 tileSurface(vec3 p, float along, float px) {
   float f = abs(fract(q) - 0.5) * 3.0;
   float joint = 1.0 - smoothstep(0.0, 0.14 + px, 1.5 - f);
   float grit = (noise3(p * 1.9) - 0.5) * seen(0.5, px);
-  float stain = noise3(p * vec3(0.4, 0.15, 0.4)) - 0.5;
+  float stain = TONE_ONLY(noise3(p * vec3(0.4, 0.15, 0.4)) - 0.5);
   float shown = seen(1.6, px);
   return vec2((-0.4 * joint + (h.x - 0.5) * 0.24) * shown + 0.12 * grit + 0.16 * stain, (0.3 * sqrt(max(0.0, 1.0 - f * f * 0.42)) - 0.3 * joint) * shown + 0.05 * grit);
 }
 
 vec2 plasterSurface(vec3 p, float px) {
-  float broad = noise3(p * 0.16) - 0.5;
+  float broad = TONE_ONLY(noise3(p * 0.16) - 0.5);
   float trowel = noise3(p * vec3(0.5, 1.1, 0.5) + 6.0) - 0.5;
   float fine = (noise3(p * 3.1) - 0.5) * seen(0.32, px);
   return vec2(0.09 * broad + 0.06 * trowel + 0.06 * fine, 0.09 * trowel + 0.035 * fine);
@@ -107,15 +108,15 @@ vec2 paintSurface(vec3 p, vec3 n, float px) {
   vec2 uv = faceUv(p, n);
   // the brush went along the longer way; a thick coat, drops of light in it
   float stroke = (tNoise(vec2(uv.x * 0.28, uv.y * 3.3)) - 0.5) * seen(0.3, px);
-  float broad = noise3(p * 0.3 + 2.0) - 0.5;
+  float broad = TONE_ONLY(noise3(p * 0.3 + 2.0) - 0.5);
   float peel = (noise3(p * 1.5) - 0.5) * seen(0.6, px);
   return vec2(0.07 * stroke + 0.08 * broad, 0.045 * stroke + 0.035 * peel);
 }
 
 vec2 metalSurface(vec3 p, vec3 n, float px) {
   vec2 uv = faceUv(p, n);
-  float brush = (tNoise(vec2(uv.x * 0.5, uv.y * 7.0)) - 0.5) * seen(0.15, px);
-  float broad = noise3(p * 0.5) - 0.5;
+  float brush = TONE_ONLY(tNoise(vec2(uv.x * 0.5, uv.y * 7.0)) - 0.5) * seen(0.15, px);
+  float broad = TONE_ONLY(noise3(p * 0.5) - 0.5);
   float dent = noise3(p * 0.9 + 4.0) - 0.5;
   return vec2(0.12 * brush + 0.16 * broad, 0.07 * dent);
 }
@@ -128,10 +129,10 @@ vec2 clothSurface(vec3 p, vec3 n, float px) {
   bool over = mod(c.x + c.y, 2.0) < 0.5;
   vec2 f = t - c - 0.5;
   float thread = (over ? 1.0 - 3.0 * f.y * f.y : 1.0 - 3.0 * f.x * f.x) - 0.75;
-  float slub = tNoise(over ? vec2(uv.x * 0.7, c.y) : vec2(uv.y * 0.7, c.x + 40.0)) - 0.5;
+  float slub = TONE_ONLY(tNoise(over ? vec2(uv.x * 0.7, c.y) : vec2(uv.y * 0.7, c.x + 40.0)) - 0.5);
   float weave = seen(0.27, px);
   float fold = noise3(vec3(uv.x * 0.42, uv.y * 0.12, 3.0)) - 0.5;
-  float worn = noise3(p * 0.21 + 9.0) - 0.5;
+  float worn = TONE_ONLY(noise3(p * 0.21 + 9.0) - 0.5);
   return vec2(weave * (0.12 * thread + 0.12 * slub) + 0.08 * fold + 0.08 * worn, weave * 0.055 * thread + 0.55 * fold);
 }
 
@@ -139,7 +140,7 @@ vec2 clothSurface(vec3 p, vec3 n, float px) {
 vec2 paintedSurface(vec3 p, float px) {
   float stroke = (tNoise(vec2(p.x * 0.2, dot(p.yz, vec2(2.7, 3.3)))) - 0.5) * seen(0.3, px);
   float grain = (noise3(p * vec3(0.24, 2.3, 2.3) + 5.0) - 0.5) * seen(0.4, px);
-  float broad = noise3(p * vec3(0.12, 0.3, 0.3) + 2.0) - 0.5;
+  float broad = TONE_ONLY(noise3(p * vec3(0.12, 0.3, 0.3) + 2.0) - 0.5);
   return vec2(0.05 * stroke + 0.07 * grain + 0.1 * broad, 0.03 * stroke + 0.055 * grain);
 }
 
@@ -149,14 +150,14 @@ vec2 barkSurface(vec3 p, float px) {
   float crack = smoothstep(0.62, 0.9, 1.0 - abs(noise3(p * vec3(0.75, 0.5, 0.5) + 13.0) * 2.0 - 1.0));
   float fine = (noise3(p * vec3(1.1, 3.6, 3.6)) - 0.5) * seen(0.3, px);
   float deep = smoothstep(0.5, 0.95, ridge) * seen(0.9, px);
-  float broad = noise3(p * 0.17 + 9.0) - 0.5;
+  float broad = TONE_ONLY(noise3(p * 0.17 + 9.0) - 0.5);
   return vec2(-0.34 * deep - 0.14 * crack + 0.16 * fine + 0.24 * broad, -0.26 * deep - 0.09 * crack + 0.08 * fine);
 }
 
 vec2 leatherSurface(vec3 p, float px) {
   float pebble = (noise3(p * 4.2) - 0.5) * seen(0.24, px);
   float crease = smoothstep(0.8, 1.0, 1.0 - abs(noise3(p * vec3(0.8, 0.8, 0.8) + 3.0) * 2.0 - 1.0)) * seen(0.4, px);
-  float worn = noise3(p * 0.24 + 6.0) - 0.5;
+  float worn = TONE_ONLY(noise3(p * 0.24 + 6.0) - 0.5);
   return vec2(0.09 * pebble - 0.12 * crease + 0.2 * worn, 0.05 * pebble - 0.06 * crease);
 }
 
@@ -183,8 +184,8 @@ vec2 paperSurface(vec3 p, float px) {
 /** The potter's rings run round x, the axis of the wheel. */
 vec2 claySurface(vec3 p, float px) {
   float ring = sin(p.x * 5.2 + 2.4 * noise3(p * vec3(0.5, 0.25, 0.25))) * seen(0.6, px);
-  float fleck = smoothstep(0.7, 0.84, noise3(p * 3.1 + 15.0)) * seen(0.32, px);
-  float broad = noise3(p * 0.3 + 1.0) - 0.5;
+  float fleck = TONE_ONLY(smoothstep(0.7, 0.84, noise3(p * 3.1 + 15.0))) * seen(0.32, px);
+  float broad = TONE_ONLY(noise3(p * 0.3 + 1.0) - 0.5);
   float grit = (noise3(p * 4.4) - 0.5) * seen(0.22, px);
   return vec2(0.035 * ring - 0.16 * fleck + 0.2 * broad + 0.08 * grit, 0.05 * ring + 0.03 * grit);
 }
@@ -198,7 +199,7 @@ vec2 ironSurface(vec3 p, float px) {
   // flats left by the hammer
   float blow = noise3(p * 1.05 + 8.0);
   float blow2 = noise3(p * 1.9 + 31.0) - 0.5;
-  float rust = smoothstep(0.64, 0.82, noise3(p * 0.7 + 23.0));
+  float rust = TONE_ONLY(smoothstep(0.64, 0.82, noise3(p * 0.7 + 23.0)));
   float grit = (noise3(p * 5.0) - 0.5) * seen(0.2, px);
   return vec2(0.22 * (blow - 0.5) + 0.12 * grit + 0.12 * rust, 0.16 * abs(blow - 0.5) + 0.07 * blow2 + 0.02 * grit);
 }
