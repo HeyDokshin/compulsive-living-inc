@@ -58,6 +58,10 @@ describe('a made thing', () => {
     expect(max.x + min.x).toBeCloseTo(0, 1)
   })
 
+  it('is one object to turn over, scale or put in a hand', () => {
+    expect(lib.createVoxel('test:cupboard').children).toHaveLength(1)
+  })
+
   it('is drawn once for each finish of what stands still and of each part', () => {
     expect(meshes(lib.createVoxel('test:cupboard'))).toHaveLength(4)
     const one = meshes(lib.createVoxel('test:cupboard')).map((m) => m.material)
@@ -88,7 +92,7 @@ describe('a made thing', () => {
 
   it('takes a dye on what it names, and never on metal or glass', () => {
     const plain = meshes(lib.createVoxel('test:cupboard'))
-    const dyed = meshes(lib.createVoxel('test:cupboard', { finish: { quality: 0, dye: '#3366cc' } as never }))
+    const dyed = meshes(lib.createVoxel('test:cupboard', { finish: { quality: 'normal', color: '#3366cc' } }))
     const changed = dyed.filter((m, i) => m.material !== plain[i]!.material)
     expect(changed.length).toBe(2)
     for (const m of changed) expect(m.geometry.hasAttribute('dyed')).toBe(true)

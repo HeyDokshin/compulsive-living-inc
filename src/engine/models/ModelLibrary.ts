@@ -151,18 +151,15 @@ export class ModelLibrary {
       if (def.winged && this.look.round) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const objects = def.made ? this.made.objects(id, def, pivot, opts) : [this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)]
-      for (const o of objects) {
-        if (!o) continue
-        o.scale.setScalar(s)
-        o.position.multiplyScalar(s)
-        o.traverse((part) => {
-          if (!(part instanceof Mesh)) return
-          if (opts.shadow === false) part.castShadow = false
-          if (opts.weather) part.material = weathered(this.uniforms, part.material as Material)
-        })
-        group.add(o)
-      }
+      const o = def.made ? this.made.object(id, def, pivot, opts) : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish)
+      if (!o) return
+      o.scale.setScalar(s)
+      o.traverse((part) => {
+        if (!(part instanceof Mesh)) return
+        if (opts.shadow === false) part.castShadow = false
+        if (opts.weather) part.material = weathered(this.uniforms, part.material as Material)
+      })
+      group.add(o)
     })
     return group
   }
@@ -314,10 +311,9 @@ export class ModelLibrary {
         }
         if (def.made) {
           const look = { palette: opts.palette, finish: opts.clothing?.[part.name] }
-          for (const o of this.made.objects(modelId, def, part.pivot, look, false)) {
-            o.castShadow &&= castShadow
-            g.add(o)
-          }
+          const o = this.made.object(modelId, def, part.pivot, look, false)
+          for (const mesh of o.children) mesh.castShadow &&= castShadow
+          g.add(o)
           return
         }
         const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])

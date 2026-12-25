@@ -1,11 +1,11 @@
 /** Made things (models/made.ts) as geometry: one a finish, the parts that turn apart or all of it as it stands. */
-import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, Mesh, type Material, type Object3D } from 'three'
+import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Group, Mesh, type Material } from 'three'
 import type { Finish } from '../items/finish'
 import { setHardSurfaceAttributes } from '../render/hardSurface'
 import { LOD_MIN_TRIANGLES } from '../render/lod'
 import type { ModelDef } from './defs'
 import type { FaceAtlas } from './FaceAtlas'
-import { boundsOf, buildMade, facesOf, type MadeFinish, type MadeGroup } from './made'
+import { boundsOf, buildMade, facesOf, finishOf, type MadeFinish, type MadeGroup } from './made'
 import type { ModelGeometries } from './ModelGeometries'
 import { setGlow, toGeometry } from './modelGeometry'
 import type { ModelMaterials } from './ModelMaterials'
@@ -18,6 +18,8 @@ const FAR = 0.45
 const QUICK = 0.6
 
 const RAD = Math.PI / 180
+/** What takes no dye. */
+const SHINY = new Set<MadeFinish>(['metal', 'glass'])
 
 export interface MadeLook {
   palette?: Record<string, string>
@@ -73,7 +75,7 @@ export class MadeModels {
       })
       names = groups.map((g) => {
         const name = `${key}|${g.part}|${g.finish}`
-        known.set(name, this.geometry(def, g, colors, pivot, detail))
+        known.set(name, this.geometry(def, g, colors, pivot, detail, quick))
         return { name, part: g.part, finish: g.finish }
       })
       this.names.set(key, names)
@@ -88,7 +90,7 @@ export class MadeModels {
         part,
         finish: group,
         geo,
-        material: group === 'metal' || group === 'glass' ? base : this.materials.finishes.get(base, finish),
+        material: SHINY.has(group) ? base : this.materials.finishes.get(base, finish),
       }
     })
   }
@@ -100,6 +102,7 @@ export class MadeModels {
     colors: string[],
     pivot: readonly [number, number, number],
     detail: boolean,
+    quick: boolean,
   ): BufferGeometry {
     const geo = toGeometry(data, colors)
     const color = geo.getAttribute('color')
@@ -111,9 +114,11 @@ export class MadeModels {
       if (detail) setHardSurfaceAttributes(geo, data.kind, def.scale, data)
       // (all the draws of one thing have the same corners' data: they may be merged into one with others of their kind)
       if (facesOf(made!).size) geo.setAttribute('face', new Float32BufferAttribute(data.face.length ? data.face : new Float32Array(data.kind.length * 3), 3))
-      if (made!.dye !== undefined) {
-        const takes = new Set([...made!.dye].map((c) => Object.keys(def.palette).indexOf(c) + 1))
-        geo.setAttribute('dyed', new Float32BufferAttribute(data.colorIndex.map((c) => Number(takes.has(c))), 1)) // prettier-ignore
+      // (metal and glass take no dye, nor do they where all of it is one draw)
+      const takes = (c: string) => made!.dye?.includes(c) ?? !SHINY.has(finishOf(made!.of[c] ?? 'plain'))
+      if (made!.dye !== undefined || (quick && !Object.keys(made!.of).every(takes))) {
+        const of = [0, ...Object.keys(def.palette).map((c) => Number(takes(c)))]
+        geo.setAttribute('dyed', new Float32BufferAttribute(data.colorIndex.map((c) => of[c]!), 1)) // prettier-ignore
       }
     } else if (finish === 'metal')
       geo.setAttribute('scratchPosition', new Float32BufferAttribute(data.own.at.map((v) => v * def.scale * 16), 3)) // prettier-ignore
@@ -154,9 +159,9 @@ export class MadeModels {
     return { geo, key }
   }
 
-  /** All of it as objects to show, in voxels: its parts are groups named after them, each in one that stands as the part does at rest. */
-  objects(id: string, def: ModelDef, pivot: readonly [number, number, number], look: MadeLook, parts = true): Object3D[] {
-    const out: Object3D[] = []
+  /** All of it to show, in voxels: its parts are groups named after them, each in one that stands as the part does at rest. */
+  object(id: string, def: ModelDef, pivot: readonly [number, number, number], look: MadeLook, parts = true): Group {
+    const out = new Group()
     const groups = new Map<string, Group>()
     const made = def.made!
     if (parts)
@@ -171,7 +176,7 @@ export class MadeModels {
         rest.position.set(p.at[0] - x, p.at[1] - y, p.at[2] - z)
         rest.rotation.set(p.turn[0] * RAD, p.turn[1] * RAD, p.turn[2] * RAD)
         if (on) on.add(rest)
-        else out.push(rest)
+        else out.add(rest)
       }
     for (const p of this.pieces(id, def, pivot, look, { parts })) {
       const mesh = new Mesh(p.geo, p.material)
@@ -179,7 +184,7 @@ export class MadeModels {
       mesh.receiveShadow = true
       const at = groups.get(p.part)
       if (at) at.add(mesh)
-      else out.push(mesh)
+      else out.add(mesh)
     }
     return out
   }
