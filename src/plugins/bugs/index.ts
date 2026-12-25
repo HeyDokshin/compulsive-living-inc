@@ -395,7 +395,8 @@ export default definePlugin({
           host: spot.host,
           heading: spot.heading,
           away: spot.heading,
-          beat: Math.random() * 10,
+          // (they face every way: no two beat together)
+          beat: spot.heading * 3,
           aloft: place === 'air' || (flier && place === 'water') ? 1 : 0,
           grown: 0,
           held: newPosture(),
