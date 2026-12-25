@@ -108,7 +108,9 @@ function lathe(s: ShapeOf<'turned'>, solid: Solid, { fine }: Making): void {
   if (line[0]![0] > 1e-3) line.unshift([0, line[0]![1]])
   if (line.at(-1)![0] > 1e-3) line.push([0, line.at(-1)![1]])
   const points = rounded(line, fine < COARSE ? 0 : s.edge, false, s.edge >= SEEN_ROUND && widest > 0.8)
-  const sides = s.sides ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
+  // (its own number of sides is for close up; flat sides stay as many)
+  const own = s.sides && (fine < COARSE && !s.flat ? Math.max(4, Math.round(s.sides * 0.6)) : s.sides)
+  const sides = own ?? Math.max(s.ribs ? s.ribs.count * (fine < COARSE ? 1 : 3) : 0, sidesFor(widest * Math.max(...s.oval), fine))
   solid.frame = within(solid.frame, frameAlong(s.at, s.along))
   const flatRolled = UNROLLED.has(solid.kind)
   // (a basket's withies go round it, not up)
@@ -170,7 +172,8 @@ function tube(s: ShapeOf<'tube'>, solid: Solid, { fine }: Making): void {
     s.smooth ? Math.max(2, Math.round((n > 8 ? 2 : 4) * fine)) : 1,
     s.closed,
   )
-  const sides = s.sides ?? Math.max(4, Math.min(12, Math.round((5 + 5 * Math.sqrt(thickest)) * fine)))
+  const own = s.sides && (fine < COARSE ? Math.max(4, Math.round(s.sides * 0.6)) : s.sides)
+  const sides = own ?? Math.max(4, Math.min(12, Math.round((5 + 5 * Math.sqrt(thickest)) * fine)))
   const at = (i: number): P3 => {
     const p = points[(i + points.length) % points.length]!
     return [p[0], p[1], p[2]]
@@ -319,6 +322,7 @@ function sheet(s: ShapeOf<'sheet'>, solid: Solid, { fine, paint, face }: Making)
       return solid.corner(p, n, { own, side, seam, edge: 0, face: rect && share ? [rect[0] + share[0] * rect[2], rect[1] + share[1] * rect[3], 1] : undefined })
     },
     (a, b, c) => solid.tri(a, b, c),
+    fine < COARSE,
   )
 }
 
