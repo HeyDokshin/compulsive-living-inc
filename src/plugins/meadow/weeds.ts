@@ -20,8 +20,8 @@ export class Weeds {
 
   constructor(
     private api: PluginApi,
-    /** Hands plants of one look to the engine (`at`: matrices, `tints`: for the shader). */
-    private show: (look: Look, at: Float32Array, tints: Float32Array, casts: boolean) => Plants,
+    /** Hands plants of one look to the engine. */
+    private show: (look: Look, casts: boolean) => Plants,
   ) {
     this.standing = api.entities.query('weed', 'transform')
     this.standing.onAdded(() => this.again())
@@ -58,7 +58,10 @@ export class Weeds {
       tints[v]!.push(0.3 + r * 0.4, r, 0)
     }
     variants.forEach((look, v) => {
-      if (at[v]!.length) this.plants.push(this.show(look, new Float32Array(at[v]!), new Float32Array(tints[v]!), true))
+      if (!at[v]!.length) return
+      const plants = this.show(look, true)
+      plants.put(0, new Float32Array(at[v]!), new Float32Array(tints[v]!))
+      this.plants.push(plants)
     })
   }
 

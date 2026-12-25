@@ -2,7 +2,14 @@
 import type { PluginApi } from '@sdk'
 import type { MeadowConfig } from './config'
 import type { Growing } from './growth'
-import { Top, type MeadowGround } from './scatter'
+import { Top, Water, type MeadowGround } from './land'
+
+/** What was taken from the meadow, planted in it and grows back, by cell (x · 65536 + z). */
+export interface Kept {
+  took: ReadonlyMap<number, number>
+  planted: ReadonlySet<number>
+  growing: Growing
+}
 
 /** Cells where something stands or lies (flowers, things, furniture): all but those who walk and fly. */
 export function standing(api: PluginApi, g: MeadowGround, out?: Uint8Array): Uint8Array {
@@ -17,60 +24,93 @@ export function standing(api: PluginApi, g: MeadowGround, out?: Uint8Array): Uin
   return taken
 }
 
-/** The island's columns as the meadow reads them (reusing `out`'s arrays when the size matches). */
-export function readGround(
-  api: PluginApi,
-  cfg: MeadowConfig,
-  took: ReadonlyMap<number, number>,
-  planted: ReadonlySet<number>,
-  growing: Growing,
-  out?: MeadowGround,
-): MeadowGround {
-  const w = api.world
-  const { sizeX, sizeZ } = w
-  const n = sizeX * sizeZ
-  const g: MeadowGround =
-    out && out.sizeX === sizeX && out.sizeZ === sizeZ
-      ? out
-      : {
-          sizeX,
-          sizeZ,
-          land: new Int16Array(n),
-          top: new Uint8Array(n),
-          surface: new Int16Array(n),
-          blocked: new Uint8Array(n),
-          took: new Uint8Array(n),
-          planted: new Uint8Array(n),
-          grown: new Uint8Array(n),
-          worn: new Uint8Array(n),
-        }
-  const rocks = api.services.find('boulders:clearance')
-  g.rock = rocks ? (x, z, low, high) => rocks.blocked(x, z, 0, low, high) : undefined
-  const trails = api.services.find('trails:wear') ?? null
-  const blocks = api.registry('blocks')
-  const liquid = new Set(blocks.resolve('#core:liquid').map((b) => b.id))
-  const lawn = new Set(blocks.resolve(cfg.lawn).map((b) => b.id))
-  const beach = new Set(blocks.resolve(cfg.beach).map((b) => b.id))
-  for (let z = 0; z < sizeZ; z++)
-    for (let x = 0; x < sizeX; x++) {
-      const i = x + z * sizeX
-      const y = w.surfaceY(x, z)
-      g.land[i] = y
-      g.surface[i] = 0
-      g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
-      g.took![i] = took.get(x * 65536 + z) ?? 0
-      g.grown![i] = Math.round((growing.get(x * 65536 + z) ?? 1) * 255)
-      g.planted![i] = planted.has(x * 65536 + z) ? 1 : 0
-      g.worn![i] = trails ? Math.round(trails.at(x, z) * 255) : 0
-      let top = y
-      while (top < w.height && liquid.has(w.getBlock(x, top, z))) top++
-      if (top > y) {
-        g.top[i] = Top.Water
-        g.surface[i] = top
-        continue
-      }
-      const id = y > 0 ? w.getBlock(x, y - 1, z) : ''
-      g.top[i] = lawn.has(id) ? Top.Lawn : beach.has(id) ? Top.Sand : Top.None
+/** Reads the island's columns into `ground`, all of them or one at a time. */
+export class GroundReader {
+  readonly ground: MeadowGround
+  private readonly liquid: ReadonlySet<string>
+  private readonly lawn: ReadonlySet<string>
+  private readonly beach: ReadonlySet<string>
+
+  constructor(
+    private readonly api: PluginApi,
+    cfg: MeadowConfig,
+    private readonly kept: Kept,
+    /** What was read before, to write over if the island is of the same size. */
+    was?: MeadowGround,
+  ) {
+    const { sizeX, sizeZ } = api.world
+    const n = sizeX * sizeZ
+    this.ground =
+      was && was.sizeX === sizeX && was.sizeZ === sizeZ
+        ? was
+        : {
+            sizeX,
+            sizeZ,
+            land: new Int16Array(n),
+            top: new Uint8Array(n),
+            surface: new Float32Array(n),
+            water: new Uint8Array(n),
+            blocked: new Uint8Array(n),
+            took: new Uint8Array(n),
+            planted: new Uint8Array(n),
+            grown: new Uint8Array(n),
+            worn: new Uint8Array(n),
+          }
+    const rocks = api.services.find('boulders:clearance')
+    this.ground.rock = rocks ? (x, z, r, low, high) => rocks.blocked(x, z, r, low, high) : undefined
+    const blocks = api.registry('blocks')
+    const ids = (tag: string) => new Set(blocks.resolve(tag).map((b) => b.id))
+    this.liquid = ids('#core:liquid')
+    this.lawn = ids(cfg.lawn)
+    this.beach = ids(cfg.beach)
+  }
+
+  /** The whole island. */
+  all(): void {
+    const { sizeX, sizeZ } = this.ground
+    for (let z = 0; z < sizeZ; z++) for (let x = 0; x < sizeX; x++) this.column(x, z)
+  }
+
+  /** One column. */
+  column(x: number, z: number): void {
+    const { ground: g, api, kept } = this
+    const w = api.world
+    const i = x + z * g.sizeX
+    const key = x * 65536 + z
+    const y = w.surfaceY(x, z)
+    g.land[i] = y
+    g.surface[i] = 0
+    g.water[i] = Water.None
+    g.blocked![i] = w.blockerAt(x, z) ? 1 : 0
+    g.took![i] = kept.took.get(key) ?? 0
+    g.grown![i] = Math.round((kept.growing.get(key) ?? 1) * 255)
+    g.planted![i] = kept.planted.has(key) ? 1 : 0
+    g.worn![i] = this.wear(x, z)
+    if (y < w.height && this.liquid.has(w.getBlock(x, y, z))) {
+      g.top[i] = Top.Water
+      g.surface[i] = api.render.water.surfaceAt(x, z) ?? y
+      const kind = api.services.get('terrain:water').kindAt(x, z)
+      g.water[i] = kind === 'pond' ? Water.Pond : kind === 'river' ? Water.River : Water.Sea
+      return
     }
-  return g
+    const id = y > 0 ? w.getBlock(x, y - 1, z) : ''
+    g.top[i] = this.lawn.has(id) ? Top.Lawn : this.beach.has(id) ? Top.Sand : Top.None
+  }
+
+  private wear(x: number, z: number): number {
+    const trails = this.api.services.find('trails:wear')
+    return trails ? Math.round(trails.at(x, z) * 255) : 0
+  }
+
+  /** The trails are worn otherwise: each cell where they are. */
+  worn(changed: (x: number, z: number) => void): void {
+    const { sizeX, sizeZ, worn } = this.ground
+    for (let z = 0; z < sizeZ; z++)
+      for (let x = 0; x < sizeX; x++) {
+        const now = this.wear(x, z)
+        if (worn![x + z * sizeX] === now) continue
+        worn![x + z * sizeX] = now
+        changed(x, z)
+      }
+  }
 }
