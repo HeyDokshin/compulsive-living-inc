@@ -8,20 +8,20 @@ export const SIGN = 'projects:sign'
 /** The suns on its rail, each unpainted, half painted or whole. */
 const SUNS = 4
 
-/** What a sign has on it. `share`: how much of the project is done (0…1); at 1 a rosette. */
-export function signPalette(picture: string | undefined, share: number, earth?: string): Record<string, string> {
+/** What a sign has on it. `share`: how much of the project is given (0…1); `done`: all of it stands, so a rosette. */
+export function signPalette(picture: string | undefined, share: number, done: boolean, earth?: string): Record<string, string> {
   const out: Record<string, string> = {}
   if (picture) out['projects:sign'] = picture
   for (let i = 0; i < SUNS; i++) {
     const painted = share * SUNS - i
     if (painted > 1e-6) out[`projects:step_${i + 1}`] = painted > 1 - 1e-6 ? 'projects:step_full' : 'projects:step_half'
   }
-  if (share < 1) out['projects:done'] = ''
+  if (!done) out['projects:done'] = ''
   if (earth) out.e = earth
   return out
 }
 
-export function setupSigns(api: PluginApi, sand: string, shareOf: (project: string) => { def: ProjectDef; share: number } | null) {
+export function setupSigns(api: PluginApi, sand: string, shareOf: (project: string) => { def: ProjectDef; share: number; done: boolean } | null) {
   const ours = api.entities.query('projectProp', 'transform')
   const of = (project: string): Entity[] => [...ours].filter((e) => e.projectProp.project === project && e.projectProp.part === 'sign')
   /** Earth of the ground a post stands in, where that is not the lawn's. */
@@ -32,7 +32,7 @@ export function setupSigns(api: PluginApi, sand: string, shareOf: (project: stri
     return {
       shape: 'voxel',
       ref: SIGN,
-      palette: signPalette(it?.def.picture, it?.share ?? 0, earth(at.x, at.y, at.z)?.e),
+      palette: signPalette(it?.def.picture, it?.share ?? 0, it?.done ?? false, earth(at.x, at.y, at.z)?.e),
       size: [1, 1, 1],
       color: '#e2b27f',
       anchor: 'bottom',

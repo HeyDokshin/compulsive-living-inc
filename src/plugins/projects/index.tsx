@@ -191,7 +191,7 @@ export default definePlugin({
       if (!def) return null
       const { stage, given } = mine(def)
       const all = stagesOf(def)
-      return { def, share: all.length ? (stage + given / (all[stage]?.need ?? 1)) / all.length : 0 }
+      return { def, share: all.length ? (stage + given / (all[stage]?.need ?? 1)) / all.length : 0, done: over(def) }
     }
     const signs = setupSigns(api, cfg.sand, shareOf)
     state.subscribe(() => signs.dress())

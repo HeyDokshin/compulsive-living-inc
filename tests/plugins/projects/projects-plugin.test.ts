@@ -680,7 +680,10 @@ describe('the signs of the projects', () => {
     expect(suns(TRAIL)).toEqual(['full', 'half', '', ''])
     expect(on(TRAIL)['projects:done']).toBe('')
     for (let n = 1; n < 4; n++) {
+      // (all is given, the last of it is not built yet)
+      expect(on(TRAIL)['projects:done']).toBe('')
       i.command(['fill', TRAIL])
+      expect(on(TRAIL)['projects:done']).toBe('')
       i.tick()
     }
     expect(suns(TRAIL)).toEqual(['full', 'full', 'full', 'full'])
