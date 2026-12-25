@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { insectPlan } from '../../src/shared/insectLegs'
 import { GROUND, HILLS, insect, INSECTS, standIn, TRUNK, walkers } from '../helpers/insects'
 
-/** How far a planted foot may be drawn from where it stood put down (blocks): a tenth of a foot's own width. */
+/** How far a planted foot may be drawn from where it was put down (blocks): less than a pixel at the closest zoom. */
 const SLIP = 0.003
 
 describe('insects on their feet', () => {

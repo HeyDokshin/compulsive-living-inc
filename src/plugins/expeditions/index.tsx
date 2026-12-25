@@ -14,6 +14,7 @@
 import { definePlugin, type Entity, formatNumber, type PluginApi, type RegistryEntry, type Season, signal, t, ui, z, registerStrings } from '@sdk'
 import { landBy, layout, seaAround, spread, spreadAll, Top, treeSites, type Layout, type Pt, type Shape } from './gen'
 import { boarding, freshProgress, goalOpen, loadProgress, migrateProgress, putRight, touch, type Progress } from './progress'
+import { leave, sit, type Spot } from './spots'
 import './strings'
 import english from './islets.en.json'
 
@@ -111,17 +112,6 @@ type Thing =
   | { kind: 'puzzle'; puzzle: PuzzleDef; index: number; obj: Obj }
   | { kind: 'goal' }
   | { kind: 'fish' | 'bug'; spot: Spot }
-
-interface Spot {
-  x: number
-  y: number
-  z: number
-  species: string | null
-  /** Seconds until someone new comes. */
-  wait: number
-  obj: Obj | null
-  t: number
-}
 
 export default definePlugin({
   id: 'expeditions',
@@ -288,6 +278,7 @@ export default definePlugin({
     /** The flat sea beyond the islet's world (meshes of our own: freed with the islet). */
     let backdrop: Array<ReturnType<typeof api.render.blockSurface>> = []
     const clear = () => {
+      for (const s of built?.spots ?? []) leave(s)
       group.clear()
       for (const m of backdrop) {
         m.removeFromParent()
@@ -396,7 +387,7 @@ export default definePlugin({
           taken.push(p)
           if (kind === 'bug') keep.push(p)
           const o = at(p)
-          const spot: Spot = { ...o, species: null, wait: 0, obj: null, t: Math.random() * 10 }
+          const spot: Spot = { ...o, species: null, wait: 0, obj: null, sits: null, t: Math.random() * 10 }
           spots.push(spot)
           things.set(cellKey(ox + p.x, oz + p.z), { kind, spot })
         }
@@ -437,8 +428,7 @@ export default definePlugin({
 
     /** Someone at a spot, or not (after a catch: a while later). */
     const fill = (spot: Spot, kind: 'fish' | 'bug', place: string) => {
-      spot.obj?.removeFromParent()
-      spot.obj = null
+      leave(spot)
       const s = catalog().pick(kind, place)
       spot.species = s?.id ?? null
       if (!s) return
@@ -448,7 +438,10 @@ export default definePlugin({
         m.position.set(spot.x, spot.y - 0.08, spot.z)
         group.add(m)
         spot.obj = m
-      } else spot.obj = put(s.model, spot.x, spot.y, spot.z)
+        return
+      }
+      if (sit(api, spot, s)) group.add(spot.obj!)
+      else spot.obj = put(s.model, spot.x, spot.y, spot.z)
     }
 
     // the islet's own light and mist on top of the day's weather
@@ -521,9 +514,9 @@ export default definePlugin({
           }
           if (!s.obj) continue
           s.t += dt
-          // fish shadows circle slowly; bugs sit and turn now and then
+          // fish shadows circle slowly; bugs sit, look about and turn now and then
           if (s.obj instanceof T.Mesh) s.obj.position.set(s.x + Math.cos(s.t * 0.6) * 0.22, s.y - 0.08, s.z + Math.sin(s.t * 0.6) * 0.22)
-          else s.obj.rotation.y = Math.sin(s.t * 0.4) * 1.2
+          else s.sits?.show(dt, s.x, s.y + api.render.ground.lift(s.x, s.z), s.z)
         }
       },
     })
@@ -681,8 +674,7 @@ export default definePlugin({
       catalog().celebrate(ctx.actor, spot.species, spot)
       spot.species = null
       spot.wait = cfg.respawn
-      spot.obj?.removeFromParent()
-      spot.obj = null
+      leave(spot)
       return true
     }
     interactions.register({

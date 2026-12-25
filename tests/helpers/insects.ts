@@ -106,6 +106,9 @@ export function standIn(id: string) {
     return { slip, short, steps: count, jump, few: few / frames }
   }
   return {
+    root,
+    def,
+    rig,
     body,
     pose,
     /** Off along a winding way, slower and faster, with a stop on the way; `few`: the share of the time fewer than `least` feet are down. */
