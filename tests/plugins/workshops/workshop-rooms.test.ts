@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import JSON5 from 'json5'
 import { repoText } from '../../helpers/content'
 import { fakeGame } from '../../helpers/fakeApi'
+import { setLocale } from '../../../src/engine/i18n/i18n'
 import { signal, type PluginApi } from '../../../src/sdk'
 import { config } from '../../../src/plugins/workshops'
 import { aisleOffset, hall, installRooms, layout, visit } from '../../../src/plugins/workshops/rooms'
@@ -161,6 +162,16 @@ it('builds walkable workshops with the right speaker, a reachable exit and 30 mu
   interiors.current = null
   g.events.emit('interior:changed', { id: null })
   expect(draw.children[0]?.children).toHaveLength(0)
+})
+
+it('the stands keep their names as they are written, whatever language the room was built in: they are translated when shown', () => {
+  const rooms = () => [hall, ...trades.map((b) => b.id)].map((room) => layout(trades, room, albumSchema.parse({})).map((s) => s.label))
+  setLocale('ru')
+  const russian = rooms()
+  setLocale('en')
+  const english = rooms()
+  setLocale('ru')
+  expect(english).toEqual(russian)
 })
 
 it('builds nonempty Three.js models that fit their pedestals and the artisan aisle', async () => {
