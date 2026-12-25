@@ -29,6 +29,8 @@ const GROOVE_SHADE = 0.34
 const GOLDEN = 2.39996
 /** Under this fineness what is tiny is left out. */
 const COARSE = 0.75
+/** Under this one it is so far away that a rib is one edge. */
+const FAINT = 0.5
 
 export function fruit(f: z.infer<typeof FruitSchema>, fine: number, corner: PlantCorner, triangle: PlantTriangle): void {
   const n = f.profile.length - 1
@@ -65,7 +67,11 @@ export function fruit(f: z.infer<typeof FruitSchema>, fine: number, corner: Plan
   }
   const streak = (t: number, a: number) =>
     f.streaks ? smooth(-0.15, 0.3, Math.cos(a * f.streaks.count) - 0.12 + 0.6 * rolling(a * 4, t * 11)) * (1 - (2 * t - 1) ** 6) : 0
-  const sides = grains ? grains.around * 2 : ribs ? ribs.count * (fine < COARSE ? 1 : ribs.count > 7 ? 2 : 3) : Math.max(5, Math.round(f.sides * fine))
+  const sides = grains
+    ? grains.around * 2
+    : ribs
+      ? ribs.count * (fine < FAINT ? 1 : fine < COARSE || ribs.count > 7 ? 2 : 3)
+      : Math.max(5, Math.round(f.sides * fine))
   const rows = grains ? grains.rows * 2 : Math.max(3, Math.round(f.rows * fine))
   const ring = (k: number) => {
     const t = k / rows

@@ -617,7 +617,7 @@
     id: 'festivals:scarecrow', scale: 0.0625,
     palette: {d:'#8f5e3c',c:'#6687b8',s:'#ecd49a',r:'#d8553f',h:'#c2924e',n:'#3a2a2a'},
     made: {
-      of: {d:'wood',c:'paper',s:'cloth',r:'cloth',h:'wicker',n:'plain'},
+      of: {d:'wood',c:'paper',s:'cloth',r:'cloth',h:'wicker',n:'plain'}, dye: 'cr',
       shapes: [
         {is:'board',key:'d',from:[0,-2,0],to:[0,13,0],size:[1.5,1.5],end:[1.2,1.2],uneven:.6},
         {is:'board',key:'d',from:[-6.3,9.2,.1],to:[6.3,9,.1],size:[.9,.9],roll:8,uneven:.6},

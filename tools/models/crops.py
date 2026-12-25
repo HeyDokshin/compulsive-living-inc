@@ -188,7 +188,7 @@ def pea(p, k):
 
 def berry(p, at, r, along=(0, -1, 0), key='f'):
     p.fruit(key, at, [(0, 0), (r * .85, r * .12), (r, r * .7), (r * .74, r * 1.6), (r * .3, r * 2.15), (0, r * 2.3)], along, rows=6, sides=8, tone=(1.04, .92), shine=.6, seeds={'key': 'y', 'count': 13, 'size': r * .11}, **({'over': {'key': 'F', 'from': .3, 'to': 0}}))
-    p.leaves('s', (at[0], at[1] + r * .06, at[2]), 6, r * 1.0, r * .42, .3, -.62, cup=0, rows=3, cols=1, root=1, vary=.2)
+    p.leaves('s', (at[0], at[1] + r * .06, at[2]), 6, r * .85, r * .42, .42, -.55, cup=0, rows=3, cols=1, root=1, vary=.2)
 
 
 def strawberry(p, k):
