@@ -1,10 +1,12 @@
 /**
  * What nobody uses is not kept (`noUnusedLocals` cannot see it: an exported name or a line of text looks used):
  * - every name a file exports is used in that file or named by another one;
- * - every text key is asked for: by its own name in the code or the content, or by a template with its beginning.
+ * - every text key is asked for: by its own name in the code or the content, or by a template with its beginning;
+ * - so is every model and material of the content (a material also by its tag).
  */
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
+import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { ROOT, walk } from './sources'
 
@@ -60,5 +62,29 @@ describe('text keys', () => {
   it('each is asked for', () => {
     const unused = [...keys].filter(([k]) => !literals.has(k) && !beginnings.some((b) => k.startsWith(b)) && !BUILT.some((re) => re.test(k)))
     expect(unused.map(([k, path]) => `${k} (${path})`)).toEqual([])
+  })
+})
+
+describe('models and materials', () => {
+  type Entry = { id: string; tags?: string[] }
+  const content = read('content', /\.json5$/)
+  const all = [...src, ...content, ...read('mods', /\.(m?js|json5)$/)].map(({ text }) => text).join('\n')
+  const named = new Map<string, number>()
+  for (const [, id] of all.matchAll(/['"`](#?[\w-]+:[\w./-]+)['"`]/g)) named.set(id!, (named.get(id!) ?? 0) + 1)
+  const beginnings = [...new Set([...all.matchAll(/`([\w-]+:[\w./-]*)\$\{/g)].map((m) => m[1]!))]
+
+  it.each(['models', 'materials'])('each of the %s is used', (registry) => {
+    const entries = content
+      .filter(({ path }) => path.endsWith(`/${registry}.json5`))
+      .flatMap(({ text }) => {
+        const pack = JSON5.parse(text) as Entry[] | { entries: Entry[] }
+        return Array.isArray(pack) ? pack : pack.entries
+      })
+    expect(entries.length).toBeGreaterThan(20)
+    // (once: where it is defined)
+    const unused = entries.filter(
+      ({ id, tags = [] }) => (named.get(id) ?? 0) < 2 && !tags.some((tag) => named.has(`#${tag}`)) && !beginnings.some((b) => id.startsWith(b)),
+    )
+    expect(unused.map((e) => e.id)).toEqual([])
   })
 })
