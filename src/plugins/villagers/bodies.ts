@@ -23,6 +23,11 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     return { x: Math.floor(home.transform!.x), z: Math.floor(home.transform!.z - d / 2 + 0.001) + d }
   }
 
+  /** A tent on the island is of the cloth it is of inside (`tent` of their home's look); a house has its own colours. */
+  const clothOf = (id: string, ref: string | undefined) => {
+    const cloth = ref === cfg.tent ? api.findRegistry('villagers:homes')?.get(defs.get(id)?.personality ?? '')?.tent?.cloth : undefined
+    return cloth && { C: cloth[0], c: cloth[1] }
+  }
   /** What a home's plot needs. */
   const site = () => ({ w: cfg.homeSize, d: cfg.homeSize, front: 1, ground: ['#core:grassland'], level: api.world.ground, apart: cfg.homeClearance })
   /** A flat square plot (`homeSize`) with a free row in front, away from other buildings and homes. */
@@ -50,10 +55,11 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
     })
     if (!plot) return null
     api.placement.clear(plot, spec)
+    const ref = tent ? cfg.tent : houseOf(cfg.houses, v.id, v.building)
     return api.entities.spawn({
       name: `Дом: ${v.name}`,
       transform: { x: plot.x + n / 2, y: api.world.ground, z: plot.z + n / 2, rotY: 0 },
-      model: { shape: 'voxel', ref: tent ? cfg.tent : houseOf(cfg.houses, v.id, v.building), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
+      model: { shape: 'voxel', ref, palette: clothOf(v.id, ref), size: [n, 3, n], color: '#f7ecd6', anchor: 'bottom' },
       blocker: { w: n, d: n, h: 4 },
       villagerHome: { id: v.id },
     })
@@ -61,7 +67,7 @@ export function setupBodies(api: PluginApi, { cfg, defs, outfits, personalities,
   /** Their home with this building (the one it has, by default), as big as its plot lets it. */
   const drawHome = (home: Entity, ref = home.model?.ref) => {
     const n = cfg.homeSize
-    if (home.model) drawOnPlot(api, home, { ...home.model, ref, size: [n, 3, n] }, { w: n, d: n })
+    if (home.model) drawOnPlot(api, home, { ...home.model, ref, palette: clothOf(home.villagerHome!.id, ref), size: [n, 3, n] }, { w: n, d: n })
   }
   /** A home from a save made when homes were smaller: as big as now, on nothing that stands there; whoever is in stays in. */
   const growHome = (home: Home) => {

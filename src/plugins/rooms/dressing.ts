@@ -40,9 +40,9 @@ export const DressingSchema = z.object({
   at: z.array(z.tuple([z.number(), z.number(), z.number(), z.number().optional(), z.number().optional()])).min(1),
 })
 
-/** What of a set there is at a level: everything up to it. */
-export const dressingAt = <T extends { set: string; level: number }>(defs: readonly T[], set: string, level: number): T[] =>
-  defs.filter((d) => d.set === set && d.level <= level)
+/** What of a set (or several) there is at a level: everything up to it. */
+export const dressingAt = <T extends { set: string; level: number }>(defs: readonly T[], set: string | readonly string[], level: number): T[] =>
+  defs.filter((d) => (typeof set === 'string' ? d.set === set : set.includes(d.set)) && d.level <= level)
 
 export interface Place {
   x: number

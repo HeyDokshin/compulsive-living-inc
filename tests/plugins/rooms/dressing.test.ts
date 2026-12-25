@@ -21,6 +21,7 @@ describe('dressing', () => {
     ]
     expect(dressingAt(defs, 'one', 2).map((d) => d.id)).toEqual(['a'])
     expect(dressingAt(defs, 'one', 3).map((d) => d.id)).toEqual(['a', 'b'])
+    expect(dressingAt(defs, ['one', 'two'], 1).map((d) => d.id)).toEqual(['a', 'c'])
   })
 })
 

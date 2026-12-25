@@ -1,6 +1,6 @@
 /**
  * Neighbours' homes you can visit: each villager's house is a room of its own (an 8 × 8 room in the
- * engine's rooms, drawn by the rooms kit), furnished after the neighbour's character — wallpaper,
+ * engine's rooms, drawn by the rooms kit; 6 × 6 while they live in a tent), furnished after the neighbour's character — wallpaper,
  * floor and furniture are data (content/villagers/villagers.homes.json5, by personality). Knock when
  * they are in (the `home` activity of their day) and they let you in and wait inside; at night they
  * sleep and the door stays shut. Their furniture is theirs: it can't be taken.
@@ -11,6 +11,9 @@ import { wallColumn } from '@shared/roomWalls'
 type Shell = ReturnType<Services['rooms:kit']['build']>
 
 const Surface = z.object({ material: z.string(), color: z.string() })
+const Furniture = z
+  .array(z.object({ piece: z.string(), variant: z.string(), x: z.number().int(), z: z.number().int(), rot: z.number().default(0) }))
+  .default([])
 export const HomeLookSchema = z.looseObject({
   /** The personality this look is for (`villagers:personalities` id). */
   id: z.string(),
@@ -21,8 +24,10 @@ export const HomeLookSchema = z.looseObject({
   curtain: Surface.default({ material: 'house:curtain', color: '#fffaf2' }),
   door: Surface.default({ material: 'core:wood', color: '#e9c9a3' }),
   mat: Surface.default({ material: 'house:doormat', color: '#e8d2ae' }),
+  /** The same home while it is a tent: the two colours of its cloth, its ground sheet, its furniture. */
+  tent: z.object({ cloth: z.tuple([z.string(), z.string()]), ground: Surface.optional(), furniture: Furniture }).optional(),
   /** Furniture, inner cells from the back left corner (0…5); z = -1 hangs on the back wall. */
-  furniture: z.array(z.object({ piece: z.string(), variant: z.string(), x: z.number().int(), z: z.number().int(), rot: z.number().default(0) })).default([]),
+  furniture: Furniture,
 })
 export type HomeLook = z.infer<typeof HomeLookSchema> & RegistryEntry
 
@@ -34,6 +39,7 @@ declare module '@sdk' {
 
 /** The room of a neighbour's home: cells across, walls included, its floor level and wall height. */
 export const ROOM = 8
+export const TENT = 6
 const FLOOR = 8
 
 /** The building a neighbour lives in: their own (`building` in their card) or one of `houses`, the same one for them every time. */
@@ -58,6 +64,8 @@ export function setupHomes(
     body(villagerId: string): Entity | undefined
     /** Back into their house on the island (hidden: they are at home). */
     sendBack(villagerId: string): void
+    /** Do they live in a tent still? */
+    inTent(villagerId: string): boolean
     furnished(villagerId: string): boolean
     setFurnished(villagerId: string): void
     /** How high the rooms' walls are (blocks). */
@@ -79,19 +87,23 @@ export function setupHomes(
   /** Where the room lies in its world: the ring of walls, the door, the windows, where the host stands. */
   const plan = (room: string) => {
     const a = api.interiors.area(room)
-    const x0 = a.x + Math.floor((a.w - ROOM) / 2)
-    const z0 = a.z + Math.floor((a.d - ROOM) / 2)
+    const tent = opts.inTent(owners.get(room) ?? '')
+    const size = tent ? TENT : ROOM
+    const x0 = a.x + Math.floor((a.w - size) / 2)
+    const z0 = a.z + Math.floor((a.d - size) / 2)
     return {
       x0,
       z0,
-      door: { x: x0 + ROOM / 2, z: z0 + ROOM - 1 },
+      size,
+      tent,
+      door: { x: x0 + size / 2, z: z0 + size - 1 },
       windows: [
         { x: x0 + 2, z: z0 },
-        { x: x0 + ROOM - 3, z: z0 },
+        { x: x0 + size - 3, z: z0 },
         { x: x0, z: z0 + 3 },
-        { x: x0 + ROOM - 1, z: z0 + 3 },
+        { x: x0 + size - 1, z: z0 + 3 },
       ],
-      host: { x: x0 + ROOM / 2 + 0.5, z: z0 + 3.5 },
+      host: { x: x0 + size / 2 + 0.5, z: z0 + size / 2 - 0.5 },
     }
   }
   const lookOf = (villagerId: string) => looks.get(opts.defs.get(villagerId)?.personality ?? '') ?? looks.all()[0]
@@ -104,11 +116,12 @@ export function setupHomes(
     const p = plan(room)
     const w = api.world
     const look = lookOf(villagerId)
-    for (let z = p.z0; z < p.z0 + ROOM; z++)
-      for (let x = p.x0; x < p.x0 + ROOM; x++) {
+    const tent = p.tent ? look?.tent : undefined
+    for (let z = p.z0; z < p.z0 + p.size; z++)
+      for (let x = p.x0; x < p.x0 + p.size; x++) {
         // the door's cell stays open: stepping into it is the way out
         const door = x === p.door.x && z === p.door.z
-        const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + ROOM - 1 || z === p.z0 + ROOM - 1)
+        const ring = !door && (x === p.x0 || z === p.z0 || x === p.x0 + p.size - 1 || z === p.z0 + p.size - 1)
         w.setBlock(x, FLOOR, z, 'villagers:floor')
         // (a rebuild in the same world leaves nothing of the old walls or doorway)
         if (ring || door) wallColumn(w, x, z, FLOOR + 1, opts.walls, door ? null : 'villagers:wall')
@@ -118,12 +131,13 @@ export function setupHomes(
     const kit = api.services.find('rooms:kit')
     if (kit && look)
       shell = kit.build({
-        box: { x0: p.x0, z0: p.z0, w: ROOM, d: ROOM },
+        box: { x0: p.x0, z0: p.z0, w: p.size, d: p.size },
         floorY: FLOOR + 1,
         height: opts.walls,
         doors: [p.door],
         windows: p.windows,
         look: { wall: look.wall, wainscot: look.wainscot ?? null, floor: look.floor, trim: look.trim, door: look.door, curtain: look.curtain, mat: look.mat },
+        ...(tent ? { tent, dressing: { set: ['villagers:tent', look.id] } } : {}),
       })
     // their furniture, set up the first time anyone comes in (then it is saved with the island)
     const decor = api.services.find('decor:pieces')
@@ -132,7 +146,7 @@ export function setupHomes(
       // floor things first, then what goes on them and on the walls
       const order = { floor: 0, rug: 1, top: 2, wall: 3 } as const
       const layer = (piece: string) => decor.get(piece)?.layer ?? 'floor'
-      for (const f of [...look.furniture].sort((a, b) => order[layer(a.piece)] - order[layer(b.piece)]))
+      for (const f of [...(tent ?? look).furniture].sort((a, b) => order[layer(a.piece)] - order[layer(b.piece)]))
         decor.place(f.piece, f.variant, p.x0 + 1 + f.x, p.z0 + 1 + f.z, f.rot, undefined, FLOOR + 1)
     }
     // the host waits in the middle of the room, facing the door

@@ -1,6 +1,7 @@
 /** Home as a tent: an island furnished before the cloth had slopes keeps every thing, and what stood by a wall stays by it as the house grows. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeadlessGame } from '../../src/engine/headless/HeadlessGame'
+import { roomId, type HomeLook } from '../../src/plugins/villagers/homes'
 import type { Entity } from '../../src/sdk'
 import { carried, clock, goInto, having, headlessIsland, playerOf, reload, service } from '../helpers/headlessIsland'
 
@@ -135,5 +136,63 @@ describe('a tent becomes a hut', () => {
     expect(at(lamp)).toEqual([5.5, 2.5])
     expect(at(stool)).toEqual(stool0)
     expect(at(picture)).toEqual([2.5, -0.5])
+  }, 60_000)
+})
+
+describe('a neighbour’s tent', () => {
+  const homes = (g: HeadlessGame) => g.registries.get('villagers:homes').all() as unknown as HomeLook[]
+  const residents = (g: HeadlessGame) => having(g, 'villagerHome').map((e) => e.villagerHome!.id)
+  const lookOf = (g: HeadlessGame, id: string) => {
+    const { personality } = g.registries.get('villagers:villagers').get(id) as unknown as { personality: string }
+    return homes(g).find((h) => h.id === personality)!
+  }
+  const inside = (g: HeadlessGame, id: string) =>
+    having(g, 'decor')
+      .filter((e) => g.interiors.roomAt(e.transform!.x, e.transform!.z) === roomId(id))
+      .map((e) => e.decor!.piece)
+      .sort()
+
+  it('is furnished as they are, and anew when their house is built', async () => {
+    const g = await headlessIsland(7)
+    const id = residents(g)[0]!
+    const look = lookOf(g, id)
+    expect(having(g, 'villagerHome').find((e) => e.villagerHome!.id === id)!.model!.palette).toEqual({ C: look.tent!.cloth[0], c: look.tent!.cloth[1] })
+    goInto(g, roomId(id))
+    expect(inside(g, id)).toEqual(look.tent!.furniture.map((f) => f.piece).sort())
+    goInto(g, null)
+    expect(service(g, 'villagers:office').build(id)).toBe(true)
+    expect(having(g, 'villagerHome').find((e) => e.villagerHome!.id === id)!.model!.palette).toBeUndefined()
+    expect(inside(g, id)).toEqual([])
+    await reload(g)
+    goInto(g, roomId(id))
+    expect(inside(g, id)).toEqual(look.furniture.map((f) => f.piece).sort())
+  }, 60_000)
+
+  it('has room for all that every character keeps in one', async () => {
+    const g = await headlessIsland(7)
+    const pieces = service(g, 'decor:pieces')
+    const kit = service(g, 'rooms:kit')
+    const box = { x0: 0, z0: 0, w: 6, d: 6 }
+    for (const { id, tent } of homes(g)) {
+      expect(tent, id).toBeDefined()
+      const cells = new Set<string>()
+      for (const f of tent!.furniture) {
+        const def = pieces.get(f.piece)!
+        expect(
+          def?.variants.some((v) => v.id === f.variant),
+          `${id}: ${f.piece} ${f.variant}`,
+        ).toBe(true)
+        // the way in and the host's place stay free
+        if (def.layer === 'floor') {
+          for (let d = 0; d < (def.size?.[1] ?? 1); d++) {
+            const cell = `${f.x},${f.z + d}`
+            expect(cells.has(cell), `${id}: two things at ${cell}`).toBe(false)
+            cells.add(cell)
+          }
+          expect(kit.underCloth(box, f.x + 1, f.x + 2), `${id}: ${f.piece} under the cloth`).toBeGreaterThanOrEqual(def.tall ?? 0)
+        }
+      }
+      for (const free of ['2,1', '2,2', '2,3']) expect(cells.has(free), `${id}: ${free}`).toBe(false)
+    }
   }, 60_000)
 })

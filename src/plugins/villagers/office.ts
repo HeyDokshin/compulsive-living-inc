@@ -37,6 +37,8 @@ declare module '@sdk' {
 }
 
 interface Deps {
+  /** Their furniture is taken away: the next visit finds the room furnished as it is by then. */
+  emptied(id: string): void
   cfg: VillagersConfig
   resident: (id: string) => Resident | undefined
   touch: () => void
@@ -57,7 +59,7 @@ interface Deps {
 /** Kept with the island's claims: leaving on that day is what the office asked of them, not their own idea. */
 export const askedToLeave = (id: string, day: number) => `villagers:asked:${id}:${day}`
 
-export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeOf, npcOf, door, drawHome, site, houseFor, outside }: Deps) {
+export function setupOffice(api: PluginApi, { emptied, cfg, resident, touch, homes, homeOf, npcOf, door, drawHome, site, houseFor, outside }: Deps) {
   const fits = (id: string, x: number, z: number) => {
     const home = homeOf(id)
     const blocker = home?.blocker
@@ -119,6 +121,8 @@ export function setupOffice(api: PluginApi, { cfg, resident, touch, homes, homeO
       const home = homeOf(id)
       if (!r?.tent || !home?.model) return false
       r.tent = false
+      // (a new home, furnished anew on the first visit)
+      emptied(id)
       drawHome(home, houseFor(id))
       touch()
       api.events.emit('villagers:homeBuilt', { id })

@@ -74,7 +74,8 @@ export interface TentForm {
 }
 
 export interface RoomDressing {
-  set: string
+  /** One set, or several together. */
+  set: string | readonly string[]
   /** Everything of the set up to this level (default 1); `Shell.dress` changes it. */
   level?: number
   /** Its own light for its lanterns. */

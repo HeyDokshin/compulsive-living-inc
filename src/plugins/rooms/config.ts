@@ -131,7 +131,7 @@ export const Config = z.object({
       /** What hangs there (half a block high, standing on its foot). */
       lamp: z.string().default('house:camp_lantern'),
       /** The sheet on the ground, its folded edge, the poles, the ropes and ties, the ground it stands on (and under snow). */
-      ground: Cover.default({ material: 'core:canvas', color: '#fbe3b8' }),
+      ground: Cover.default({ material: 'house:doormat', color: '#ecd3a2' }),
       hem: Cover.default({ material: 'core:canvas', color: '#c99c62' }),
       pole: Cover.default({ material: 'core:wood', color: '#e6c39a' }),
       rope: Cover.default({ material: 'core:canvas', color: '#ead2a0' }),
