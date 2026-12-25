@@ -145,7 +145,7 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
-- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 ### Recipes
 
