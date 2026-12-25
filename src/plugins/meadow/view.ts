@@ -2,26 +2,19 @@
 import type { PluginApi, Season } from '@sdk'
 import type { MeadowConfig } from './config'
 import { commonKinds, Kind, kindOf, KINDS, STRIDE, type Meadow } from './scatter'
+import type { Shape } from './builder'
+import { CloseUp, type Places } from './close'
 import { Detail } from './detail'
-import { patchShader, PUSHERS } from './shader'
-import {
-  bloomShape,
-  bushShape,
-  cloverShape,
-  lilyShape,
-  pebbleShape,
-  plumeShape,
-  reedShape,
-  shellShape,
-  tuftShape,
-  turfShape,
-  weedShape,
-  type Shape,
-} from './shapes'
-
+import { plumeShape, tuftShape, turfShape } from './grass'
+import { Copy, Paint, type KindLook, type Material } from './paint'
+import { packGrowth, PUSHERS } from './shader'
+import { bloomShape, bushShape, cloverShape, lilyShape, pebbleShape, reedShape, shellShape, weedShape } from './shapes'
 import { TraceField } from './trace'
-import { isLight, nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
+import { Weeds } from './weeds'
+import { closeRadius, isLight, nearestWalkers, packShown, turfBladesFor, zoomGrowth } from './viewMath'
 
+/** Kinds with a fine copy near the focus. */
+const FINE: ReadonlySet<Kind> = new Set([Kind.Tuft, Kind.Turf, Kind.Clover, Kind.Pebble, Kind.Shell, Kind.Plume])
 /** Few and simple: clover, reeds, grass gone to seed. */
 const SPARSE: ReadonlySet<Kind> = new Set([Kind.Clover, Kind.Reed, Kind.Plume])
 
@@ -37,9 +30,7 @@ interface Covered {
 /** Plants looked at in one frame after the snow changes. */
 const COVERED_A_FRAME = 6000
 type Geometry = NonNullable<ConstructorParameters<THREE['InstancedMesh']>[0]>
-type Material = InstanceType<THREE['MeshLambertMaterial']>
 type Vec3 = InstanceType<THREE['Vector3']>
-type Color = InstanceType<THREE['Color']>
 type Texture = InstanceType<THREE['Texture']>
 
 /** One way a kind of plant looks: its shape and what it is drawn with. */
@@ -50,21 +41,14 @@ interface Variant {
   mat: Material
 }
 
-interface KindLook {
-  root: Color
-  tip: Color
-  alt: Color
-  /** Four head colours (the same four for most kinds). */
-  heads: Color[]
-  altAmount: number
-  sway: number
-}
-
 export class MeadowView {
   private T: THREE
   private geometries: Geometry[] = []
   private materials: Material[] = []
-  private looks: KindLook[] = []
+  /** The fine copies of the kinds that have one, for the few blocks round the focus. */
+  private fine = new Map<Kind, { geometry: Geometry; material: Material }>()
+  private close: CloseUp
+  private paint: Paint
   private meshes: InstancedMesh[] = []
   /** Meshes of what the snow covers: those under it are left out, a few meshes a frame when the snow changes. */
   private covered: Covered[] = []
@@ -72,29 +56,18 @@ export class MeadowView {
   private coveredAt = 0
   private snowSeen = -1
   private visible = true
-  private shared = {
-    uGrow: { value: 1 },
-    uRise: { value: 1 },
-    uPush: { value: new Float32Array(PUSHERS * 4) },
-    uTrace: { value: null as Texture | null },
-    uTraceAt: { value: null as Vec3 | null },
-  }
   /** Where walkers pressed the grass down, and the picture of it the shader reads. */
   private trace: TraceField
   private traceMap: InstanceType<THREE['DataTexture']>
-  private seasonNow: Season
   private walkers
   private focus: Vec3
-  private weedLook: KindLook
   private weedMat: Material
   private weedGeo: Geometry | null = null
-  private weedMeshes: InstancedMesh[] = []
   /** Plants drawn from models (`models` in the config), once they are loaded. */
   private packs = new Map<Kind | 'weed', Variant[]>()
   private packLooks = new Map<Kind | 'weed', KindLook>()
   private packKey = ''
-  private weedsDirty = true
-  private weeds
+  private weeds: Weeds
 
   constructor(
     private api: PluginApi,
@@ -103,42 +76,33 @@ export class MeadowView {
     private changed: () => void,
   ) {
     this.T = api.render.three
-    this.seasonNow = api.time.season
+    this.paint = new Paint(api, cfg)
+    this.close = new CloseUp(api)
+    this.weeds = new Weeds(api, this.detailed)
     this.walkers = api.entities.query('biped', 'transform')
     this.focus = new this.T.Vector3()
     this.trace = new TraceField(cfg.trace.cells, cfg.trace.cell)
     this.traceMap = this.traceTexture()
-    this.shared.uTraceAt.value = new this.T.Vector3(0, 0, this.trace.size)
-    for (let k = 0; k < KINDS; k++) {
-      const look: KindLook = {
-        root: new this.T.Color(),
-        tip: new this.T.Color(),
-        alt: new this.T.Color(),
-        heads: [0, 1, 2, 3].map(() => new this.T.Color()),
-        altAmount: 0,
-        sway: 0,
-      }
-      this.looks.push(look)
-      const hideUnderSnow = this.sinks(k)
-      this.materials.push(this.material(look, hideUnderSnow, null, k === Kind.Bush, k === Kind.Turf))
-    }
-    this.weedLook = {
-      root: new this.T.Color(),
-      tip: new this.T.Color(),
-      alt: new this.T.Color(),
-      heads: [0, 1, 2, 3].map(() => new this.T.Color()),
-      altAmount: 0,
-      sway: 0,
-    }
-    this.weedMat = this.material(this.weedLook, true)
-    this.weeds = api.entities.query('weed', 'transform')
-    this.weeds.onAdded(() => void (this.weedsDirty = true))
-    this.weeds.onRemoved(() => void (this.weedsDirty = true))
+    for (let k = 0; k < KINDS; k++)
+      this.materials.push(
+        this.paint.material(this.paint.looks[k]!, {
+          hideUnderSnow: this.sinks(k),
+          weather: k === Kind.Bush,
+          turf: k === Kind.Turf,
+          own: true,
+          copy: FINE.has(k) ? Copy.Coarse : Copy.Only,
+        }),
+      )
+    this.weedMat = this.paint.material(this.paint.weed, { hideUnderSnow: true, own: true })
     this.reshape()
     api.onDispose(() => {
       this.clear()
-      this.clearWeeds()
+      this.weeds.clear()
       for (const g of this.geometries) g.dispose()
+      for (const f of this.fine.values()) {
+        f.geometry.dispose()
+        f.material.dispose()
+      }
       for (const m of this.materials) m.dispose()
       this.clearPacks()
       this.weedGeo?.dispose()
@@ -155,7 +119,7 @@ export class MeadowView {
     map.wrapS = map.wrapT = T.ClampToEdgeWrapping
     map.generateMipmaps = false
     map.needsUpdate = true
-    this.shared.uTrace.value = map
+    this.paint.shared.uTrace.value = map
     return map
   }
 
@@ -173,37 +137,7 @@ export class MeadowView {
     t.decay(dt, c.recover)
     for (const e of this.walkers) t.stamp(e.transform.x, e.transform.z, this.cfg.pushRadius, c.depth)
     if (t.pack()) this.traceMap.needsUpdate = true
-    this.shared.uTraceAt.value!.set(t.originX, t.originZ, t.size)
-  }
-
-  private material(look: KindLook, hideUnderSnow: boolean, map: Texture | null = null, weather = false, turf = false): Material {
-    const T = this.T
-    const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map })
-    if (turf) mat.defines = { ...mat.defines, MEADOW_TURF: '' }
-    // a bush's leaves look every way: its snow lies on its top (see the engine's surfaceWeather.ts)
-    if (weather) mat.defines = { ...mat.defines, SNOW_CAP_HEIGHT: 'vMeadowTip' }
-    const own = {
-      uRoot: { value: look.root },
-      uTip: { value: look.tip },
-      uAlt: { value: look.alt },
-      uHeads: { value: look.heads },
-      uAltAmount: {
-        get value() {
-          return look.altAmount
-        },
-      },
-      uSwayAmp: {
-        get value() {
-          return look.sway
-        },
-      },
-    }
-    mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, own, this.shared)
-      patchShader(shader)
-    }
-    mat.customProgramCacheKey = () => (hideUnderSnow ? 'meadow-snow' : 'meadow')
-    return this.api.render.stylize(mat, { hideUnderSnow, weather, rooted: turf })
+    this.paint.shared.uTraceAt.value.set(t.originX, t.originZ, t.size)
   }
 
   /** A grass voxel's size in blocks, or 0 for the soft grass. */
@@ -230,9 +164,31 @@ export class MeadowView {
     this.geometries = shapes.map((s) => this.geometry(s))
     this.weedGeo?.dispose()
     this.weedGeo = this.geometry(weedShape(c.weeds.height, c.weeds.stalks))
-    this.weedsDirty = true
-    this.season(this.seasonNow)
+    this.refine()
+    this.weeds.again()
+    this.paint.repaint(this.packLooks)
     this.loadPacks()
+  }
+
+  /** The fine copies' shapes. */
+  private refine(): void {
+    this.close.clear()
+    const c = this.cfg
+    const shapes: Array<[Kind, Shape]> = [
+      [Kind.Tuft, tuftShape(c.blades, c.height, this.voxel(), true)],
+      [Kind.Turf, turfShape(Math.max(1, this.turfBlades), c.turf.height, this.voxel(), true)],
+      [Kind.Clover, cloverShape(true)],
+      [Kind.Pebble, pebbleShape(true)],
+      [Kind.Shell, shellShape(true)],
+      [Kind.Plume, plumeShape(c.plumes.height, true)],
+    ]
+    for (const [k, shape] of shapes) {
+      const was = this.fine.get(k)
+      was?.geometry.dispose()
+      const look = this.paint.looks[k]!
+      const material = was?.material ?? this.paint.material(look, { hideUnderSnow: this.sinks(k), turf: k === Kind.Turf, own: true, copy: Copy.Fine })
+      this.fine.set(k, { geometry: this.geometry(shape), material })
+    }
   }
 
   /** The models plants look like, if the config's lists changed or the content with them came (it loads after the plugins start). */
@@ -254,18 +210,10 @@ export class MeadowView {
       (all) => {
         if (key !== this.packKey) return
         this.clear()
-        this.clearWeeds()
+        this.weeds.clear()
         this.clearPacks()
         for (const [k, parts] of all) {
-          const look = {
-            root: new this.T.Color(1, 1, 1),
-            tip: new this.T.Color(1, 1, 1),
-            alt: new this.T.Color(1, 1, 1),
-            heads: [],
-            altAmount: 0,
-            sway: 0,
-          } as KindLook
-          for (let i = 0; i < 4; i++) look.heads.push(new this.T.Color(1, 1, 1))
+          const look = this.paint.look()
           this.packLooks.set(k, look)
           const variants: Variant[] = []
           // the things of a pack share a picture: one material for them
@@ -273,13 +221,13 @@ export class MeadowView {
           for (const p of parts) {
             if (!p) continue
             let mat = mats.get(p.map)
-            if (!mat) mats.set(p.map, (mat = this.material(look, k === 'weed' || this.sinks(k), p.map, k === Kind.Bush)))
+            if (!mat) mats.set(p.map, (mat = this.paint.material(look, { hideUnderSnow: k === 'weed' || this.sinks(k), map: p.map, weather: k === Kind.Bush })))
             variants.push({ geo: this.plant(p.geometry), far: p.far ? this.plant(p.far) : undefined, mat })
           }
           if (variants.length) this.packs.set(k, variants)
         }
-        this.season(this.seasonNow)
-        this.weedsDirty = true
+        this.paint.repaint(this.packLooks)
+        this.weeds.again()
         this.changed()
       },
     )
@@ -324,49 +272,15 @@ export class MeadowView {
     g.setAttribute('normal', new this.T.BufferAttribute(s.normal, 3))
     g.setAttribute('bend', new this.T.BufferAttribute(s.bend, 1))
     g.setAttribute('shade', new this.T.BufferAttribute(s.shade, 1))
+    g.setAttribute('foot', new this.T.BufferAttribute(s.foot ?? new Float32Array(s.position.length), 3))
     if (s.root) g.setAttribute('root', new this.T.BufferAttribute(s.root, 2))
     g.setIndex(new this.T.BufferAttribute(s.index, 1))
     return g
   }
 
-  /** Colours for the season (the grass's tips change). */
+  /** Colours for the season. */
   season(s: Season): void {
-    this.seasonNow = s
-    const c = this.cfg
-    const set = (k: Kind, root: string, tip: string, alt = tip, altAmount = 0, sway = 0, head: string | readonly string[] = root) => {
-      const l = this.looks[k]!
-      l.root.set(root)
-      l.tip.set(tip)
-      l.alt.set(alt)
-      for (let i = 0; i < 4; i++) l.heads[i]!.set(typeof head === 'string' ? head : head[i % head.length]!)
-      l.altAmount = altAmount
-      l.sway = sway
-    }
-    set(Kind.Tuft, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway)
-    set(Kind.Turf, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway * 0.5)
-    set(Kind.Plume, c.grassRoot, c.grassDry, c.grassDry, 0, c.sway * 1.3, c.plumes.head)
-    set(Kind.Clover, c.cloverColors.root, c.cloverColors.tip, c.cloverColors.tip, 0, c.sway * 0.5)
-    set(Kind.Pebble, c.stone.root, c.stone.tip)
-    set(Kind.Shell, c.shell.root, c.shell.tip)
-    set(Kind.Reed, c.reed.root, c.reed.tip, c.grassTip.autumn, s === 'autumn' ? 0.8 : 0.2, c.sway * 1.4, c.reed.head)
-    set(Kind.Lily, c.lily.root, c.lily.tip, c.lily.tip, 0, c.sway * 0.15)
-    // bushes turn with the year like the grass does, a little
-    const b = c.bushes
-    set(Kind.Bush, b.root, b.tip, s === 'autumn' ? c.grassTip.autumn : b.alt, s === 'autumn' ? 0.7 : 0.3, b.sway)
-    set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
-    const w = this.weedLook
-    const wc = c.weeds
-    w.root.set(wc.root)
-    w.tip.set(s === 'autumn' ? wc.autumn : wc.tip)
-    w.alt.copy(w.tip)
-    for (const h of w.heads) h.set(wc.head)
-    w.sway = wc.sway
-    // models have their own colours; in autumn some of the greens turn
-    for (const [k, l] of this.packLooks) {
-      l.alt.set(k !== Kind.Bloom && k !== Kind.Lily && s === 'autumn' ? c.grassTip.autumn : '#ffffff')
-      l.altAmount = 0.8
-      l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : k === Kind.Lily ? c.sway * 0.15 : c.sway * 0.8
-    }
+    this.paint.season(s, this.packLooks)
   }
 
   /** Blades of turf per cell. */
@@ -378,11 +292,12 @@ export class MeadowView {
     this.turfBlades = n
     this.geometries[Kind.Turf]!.dispose()
     this.geometries[Kind.Turf] = this.geometry(turfShape(Math.max(1, n), this.cfg.turf.height, this.voxel()))
+    this.refine()
   }
 
   /** A new day: what grew overnight starts to rise. */
   morning(): void {
-    this.shared.uRise.value = 0
+    this.paint.shared.uRise.value = 0
   }
 
   /** `fresh`: cells (as `cellKey`) whose grass grew overnight, and what share of its height is new. */
@@ -395,6 +310,8 @@ export class MeadowView {
     const p = new T.Vector3()
     const s = new T.Vector3()
     const tint = new T.Color()
+    const { ground } = this.api.render
+    const close: Parameters<CloseUp['set']>[0][number][] = []
     for (let k = 0; k < KINDS; k++) {
       const variants = this.variants(k)
       // (what is thin on the ground or simple goes by larger regions: fewer draws, hardly more triangles)
@@ -432,20 +349,29 @@ export class MeadowView {
       for (let b = 0; b < buckets; b++)
         meshes.push(per[b]! ? new T.InstancedMesh(variants[b % nv]!.geo, variants[b % nv]!.mat, per[b]!) : (null as unknown as InstancedMesh))
       per.fill(0)
+      const near = this.fine.get(k)
+      // (they come row by row: the order `CloseUp` looks them up in)
+      const places: Places | null = near ? { at: new Float32Array(n * 16), tint: new Float32Array(n * 3), count: n } : null
+      if (near && places) close.push({ ...near, places })
       for (let i = 0; i < n; i++) {
         const o = i * STRIDE
         const b = which(i)
         const mesh = meshes[b]!
         q.setFromAxisAngle(up, a[o + 3]!)
         // (on the land's soft swells; what the snow adds is not its ground)
-        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : this.api.render.ground.lift(a[o]!, a[o + 2]!) - this.api.render.ground.snowDepth(a[o]!, a[o + 2]!)
+        const rise = k === Kind.Reed || k === Kind.Lily ? 0 : ground.lift(a[o]!, a[o + 2]!) - ground.snowDepth(a[o]!, a[o + 2]!)
         mat.compose(p.set(a[o]!, a[o + 1]! + rise, a[o + 2]!), q, s.setScalar(k === Kind.Turf ? 1 : a[o + 4]!))
         mesh.setMatrixAt(per[b]!, mat)
         // r: tint, g: a steady random number (which ones the snow hides first)
         const r = (Math.sin(a[o]! * 12.9898 + a[o + 2]! * 78.233) * 43758.5453) % 1
-        // (of turf: how tall it is); b: how much of it is this morning's growth
+        // (of turf: how tall it is); b: the lawn's shade under it and how much of it is this morning's growth
         const rose = k === Kind.Tuft || k === Kind.Turf ? (fresh.get(Math.floor(a[o]!) * 65536 + Math.floor(a[o + 2]!)) ?? 0) : 0
-        mesh.setColorAt(per[b]!, tint.setRGB(a[o + 5]!, k === Kind.Turf ? a[o + 4]! : Math.abs(r), rose))
+        tint.setRGB(a[o + 5]!, k === Kind.Turf ? a[o + 4]! : Math.abs(r), packGrowth(ground.lawnShade(a[o]!, a[o + 2]!), rose))
+        mesh.setColorAt(per[b]!, tint)
+        if (places) {
+          mat.toArray(places.at, i * 16)
+          tint.toArray(places.tint, i * 3)
+        }
         per[b]!++
       }
       for (let b = 0; b < buckets; b++) {
@@ -473,6 +399,7 @@ export class MeadowView {
         if (far) this.api.render.add(far)
       }
     }
+    this.close.set(close)
     this.coveredAt = this.covered.length
     this.snowSeen = -1
     this.underSnow(Infinity)
@@ -514,67 +441,25 @@ export class MeadowView {
     }
   }
 
-  /** The weeds as they are now: one mesh, made again when one comes up or is pulled (a few times a day). */
-  private buildWeeds(): void {
-    this.weedsDirty = false
-    this.clearWeeds()
-    const n = this.weeds.size
-    if (!n || !this.weedGeo) return
-    const T = this.T
-    const variants = this.packs.get('weed') ?? [{ geo: this.weedGeo, mat: this.weedMat }]
-    const meshes = variants.map((v) => new T.InstancedMesh(v.geo, v.mat, n))
-    for (const mesh of meshes) mesh.count = 0
-    const mat = new T.Matrix4()
-    const q = new T.Quaternion()
-    const up = new T.Vector3(0, 1, 0)
-    const p = new T.Vector3()
-    const s = new T.Vector3(1, 1, 1)
-    const tint = new T.Color()
-    for (const e of this.weeds) {
-      const t = e.transform
-      q.setFromAxisAngle(up, t.rotY)
-      const r = Math.abs((Math.sin(t.x * 12.9898 + t.z * 78.233) * 43758.5453) % 1)
-      const mesh = meshes[Math.min(meshes.length - 1, Math.floor(r * meshes.length))]!
-      mesh.setMatrixAt(mesh.count, mat.compose(p.set(t.x, t.y + this.api.render.ground.lift(t.x, t.z) - this.api.render.ground.snowDepth(t.x, t.z), t.z), q, s))
-      mesh.setColorAt(mesh.count++, tint.setRGB(0.3 + r * 0.4, r, 0))
-    }
-    for (const mesh of meshes) {
-      if (!mesh.count) {
-        mesh.dispose()
-        continue
-      }
-      this.detailed.loose(mesh)
-      mesh.castShadow = true
-      mesh.receiveShadow = true
-      mesh.visible = this.visible && !this.api.interiors.current
-      this.api.render.add(mesh)
-      this.weedMeshes.push(mesh)
-    }
-  }
-
-  private clearWeeds(): void {
-    for (const m of this.weedMeshes) {
-      this.api.render.remove(m)
-      m.dispose()
-    }
-    this.weedMeshes.length = 0
-    this.detailed.clearLoose()
-  }
-
   /** Every frame: walkers near the focus, how tall the grass stands at this zoom. */
   frame(dt: number): void {
-    if (this.weedsDirty) this.buildWeeds()
+    const on = this.visible && !this.api.interiors.current
+    this.weeds.update(this.packs.get('weed') ?? (this.weedGeo ? [{ geo: this.weedGeo, mat: this.weedMat }] : []), on)
     this.underSnow()
-    const rise = this.shared.uRise
+    this.paint.soil()
+    const { uRise: rise, uGrow, uClose, uPush } = this.paint.shared
     if (rise.value < 1) rise.value = this.cfg.growth.rise > 0 ? Math.min(1, rise.value + dt / this.cfg.growth.rise) : 1
     const c = this.cfg
     const ppb = this.api.render.pixelsPerBlock
-    this.shared.uGrow.value = zoomGrowth(ppb, c.fadeOut, c.fadeIn)
+    uGrow.value = zoomGrowth(ppb, c.fadeOut, c.fadeIn)
     const cam = this.api.render.camera
     this.focus.copy(cam.target)
-    this.detailed.show(this.visible && !this.api.interiors.current, ppb, this.focus.x, this.focus.z, c.detail, this.api.render.inView)
+    this.detailed.show(on, ppb, this.focus.x, this.focus.z, c.detail, this.api.render.inView)
+    const radius = closeRadius(ppb, c.close)
+    uClose.value.set(this.focus.x, this.focus.z, radius)
+    this.close.show(on, this.focus.x, this.focus.z, radius > 0 ? c.close.distance : 0)
     // the nearest few to where the camera looks
-    nearestWalkers(this.shared.uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
+    nearestWalkers(uPush.value, this.dist, this.walkers, this.focus.x, this.focus.z, c.pushRadius, c.pushStrength)
     this.walkTrace(dt)
   }
   private dist = new Float64Array(PUSHERS)
@@ -583,7 +468,8 @@ export class MeadowView {
     this.visible = v
     for (const m of this.meshes) m.visible = v && m.count > 0
     this.detailed.hide()
-    for (const m of this.weedMeshes) m.visible = v
+    this.weeds.setVisible(v)
+    if (!v) this.close.show(false, 0, 0, 0)
   }
 
   private clear(): void {
@@ -593,6 +479,7 @@ export class MeadowView {
     }
     this.meshes = []
     this.detailed.clear(this.api)
+    this.close.clear()
     this.covered.length = 0
   }
 }

@@ -75,3 +75,8 @@ export function isLight(
 ): boolean {
   return models.every(({ geo }) => (geo.index ? geo.index.count : (geo.attributes.position?.count ?? 0)) / 3 < most)
 }
+
+/** How far round the focus the fine grass stands (blocks) at this zoom: all of `distance` a third above `pixels` a block, drawing in to nothing at it. */
+export function closeRadius(pixelsPerBlock: number, c: { distance: number; pixels: number }): number {
+  return c.distance * Math.min(1, Math.max(0, (pixelsPerBlock / Math.max(1, c.pixels) - 1) * 3))
+}

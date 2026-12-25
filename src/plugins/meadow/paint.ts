@@ -1,0 +1,192 @@
+/** What the meadow's plants are drawn with: their materials, and their colours through the seasons. */
+import type { PluginApi, Season } from '@sdk'
+import type { MeadowConfig } from './config'
+import { Kind, KINDS } from './scatter'
+import { patchShader, PUSHERS } from './shader'
+
+type THREE = PluginApi['render']['three']
+export type Material = InstanceType<THREE['MeshLambertMaterial']>
+type Color = InstanceType<THREE['Color']>
+type Vec3 = InstanceType<THREE['Vector3']>
+type Texture = InstanceType<THREE['Texture']>
+
+export interface KindLook {
+  root: Color
+  tip: Color
+  alt: Color
+  /** Four head colours (the same four for most kinds). */
+  heads: Color[]
+  altAmount: number
+  sway: number
+  /** How much of its root's colour is the lawn's under it. */
+  soil: number
+  /** How far it drifts lying on the water (blocks). */
+  drift: number
+}
+
+/** Which copy of a shape a material draws: the fine one near the focus, the coarse one everywhere else, or the only one. */
+export const enum Copy {
+  Coarse = -1,
+  Only = 0,
+  Fine = 1,
+}
+
+interface MaterialOptions {
+  hideUnderSnow: boolean
+  map?: Texture | null
+  weather?: boolean
+  turf?: boolean
+  /** One of the shapes of this plugin (they say where each blade stands), not a model. */
+  own?: boolean
+  copy?: Copy
+}
+
+export class Paint {
+  readonly looks: KindLook[] = []
+  readonly weed: KindLook
+  /** Uniforms every plant shares. */
+  readonly shared
+  private seasonNow: Season
+  private tone: Color
+
+  constructor(
+    private api: PluginApi,
+    private cfg: MeadowConfig,
+  ) {
+    const T = api.render.three
+    this.seasonNow = api.time.season
+    this.tone = new T.Color()
+    this.shared = {
+      uGrow: { value: 1 },
+      uRise: { value: 1 },
+      uPush: { value: new Float32Array(PUSHERS * 4) },
+      uTrace: { value: null as Texture | null },
+      uTraceAt: { value: new T.Vector3() as Vec3 },
+      uClose: { value: new T.Vector3() as Vec3 },
+      uSoilSunny: { value: new T.Color() as Color },
+      uSoilShady: { value: new T.Color() as Color },
+      uTakesShade: { value: new T.Vector2() },
+      uDry: { value: new T.Color() as Color },
+    }
+    for (let k = 0; k < KINDS; k++) this.looks.push(this.look())
+    this.weed = this.look()
+  }
+
+  look(color = '#ffffff'): KindLook {
+    const C = this.api.render.three.Color
+    return {
+      root: new C(color),
+      tip: new C(color),
+      alt: new C(color),
+      heads: [0, 1, 2, 3].map(() => new C(color)),
+      altAmount: 0,
+      sway: 0,
+      soil: 0,
+      drift: 0,
+    }
+  }
+
+  material(look: KindLook, o: MaterialOptions): Material {
+    const T = this.api.render.three
+    const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, map: o.map ?? null })
+    const defines: Record<string, string> = {}
+    if (o.own) defines.MEADOW_OWN = ''
+    if (o.turf) defines.MEADOW_TURF = ''
+    // a bush's leaves look every way: its snow lies on its top (see the engine's surfaceWeather.ts)
+    if (o.weather) defines.SNOW_CAP_HEIGHT = 'vMeadowTip'
+    mat.defines = { ...mat.defines, ...defines }
+    const own = {
+      uRoot: { value: look.root },
+      uTip: { value: look.tip },
+      uAlt: { value: look.alt },
+      uHeads: { value: look.heads },
+      uCopy: { value: o.copy ?? Copy.Only },
+      uAltAmount: {
+        get value() {
+          return look.altAmount
+        },
+      },
+      uSwayAmp: {
+        get value() {
+          return look.sway
+        },
+      },
+      uSoilShare: {
+        get value() {
+          return look.soil
+        },
+      },
+      uDrift: {
+        get value() {
+          return look.drift
+        },
+      },
+    }
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, own, this.shared)
+      patchShader(shader)
+    }
+    mat.customProgramCacheKey = () => (o.hideUnderSnow ? 'meadow-snow' : 'meadow')
+    return this.api.render.stylize(mat, { hideUnderSnow: o.hideUnderSnow, weather: o.weather ?? false, rooted: o.turf ?? false })
+  }
+
+  /** Colours for the season (the grass's tips change). `models`: the looks of plants drawn from models. */
+  season(s: Season, models: ReadonlyMap<Kind | 'weed', KindLook>): void {
+    this.seasonNow = s
+    const c = this.cfg
+    const set = (k: Kind, root: string, tip: string, alt = tip, altAmount = 0, sway = 0, head: string | readonly string[] = root) => {
+      const l = this.looks[k]!
+      l.root.set(root)
+      l.tip.set(tip)
+      l.alt.set(alt)
+      for (let i = 0; i < 4; i++) l.heads[i]!.set(typeof head === 'string' ? head : head[i % head.length]!)
+      l.altAmount = altAmount
+      l.sway = sway
+    }
+    set(Kind.Tuft, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway)
+    set(Kind.Turf, c.grassRoot, c.grassTip[s], c.grassDry, c.dryAmount, c.sway * 0.7)
+    set(Kind.Plume, c.grassRoot, c.grassDry, c.grassDry, 0, c.sway * 1.3, c.plumes.head)
+    set(Kind.Clover, c.cloverColors.root, c.cloverColors.tip, c.cloverColors.tip, 0, c.sway * 0.5, c.cloverColors.heads)
+    set(Kind.Pebble, c.stone.root, c.stone.tip)
+    set(Kind.Shell, c.shell.root, c.shell.tip)
+    set(Kind.Reed, c.reed.root, c.reed.tip, c.grassTip.autumn, s === 'autumn' ? 0.8 : 0.2, c.sway * 1.4, c.reed.head)
+    set(Kind.Lily, c.lily.root, c.lily.tip, c.lily.tip, 0, c.sway * 0.15)
+    // bushes turn with the year like the grass does, a little
+    const b = c.bushes
+    set(Kind.Bush, b.root, b.tip, s === 'autumn' ? c.grassTip.autumn : b.alt, s === 'autumn' ? 0.7 : 0.3, b.sway)
+    set(Kind.Bloom, c.blooms.stem, c.blooms.leaf, c.blooms.leaf, 0, c.sway * 0.8, c.blooms.colors)
+    for (const k of [Kind.Tuft, Kind.Turf, Kind.Plume]) this.looks[k]!.soil = c.soil.share
+    this.looks[Kind.Lily]!.drift = c.sway * 0.15
+    this.shared.uDry.value.set(c.grassDry)
+    this.shared.uTakesShade.value.set(c.shade.root, c.shade.tip)
+    this.tone.set(c.soil.tone)
+    const w = this.weed
+    const wc = c.weeds
+    w.root.set(wc.root)
+    w.tip.set(s === 'autumn' ? wc.autumn : wc.tip)
+    w.alt.copy(w.tip)
+    for (const h of w.heads) h.set(wc.head)
+    w.sway = wc.sway
+    // models have their own colours; in autumn some of the greens turn
+    for (const [k, l] of models) {
+      l.alt.set(k !== Kind.Bloom && k !== Kind.Lily && s === 'autumn' ? c.grassTip.autumn : '#ffffff')
+      l.altAmount = 0.8
+      l.sway = k === 'weed' ? wc.sway : k === Kind.Bush ? b.sway : k === Kind.Lily ? c.sway * 0.15 : c.sway * 0.8
+      l.drift = k === Kind.Lily ? c.sway * 0.15 : 0
+    }
+  }
+
+  /** The same season again, for what came since or for new settings. */
+  repaint(models: ReadonlyMap<Kind | 'weed', KindLook>): void {
+    this.season(this.seasonNow, models)
+  }
+
+  /** Every frame: the lawn's colour as the season has it now, for the roots of what grows in it. */
+  soil(): void {
+    const { block } = this.cfg.soil
+    const ground = this.api.render.ground
+    const { uSoilSunny: sunny, uSoilShady: shady } = this.shared
+    ground.lawnColor(block, 0, sunny.value).multiply(this.tone)
+    ground.lawnColor(block, 1, shady.value).multiply(this.tone)
+  }
+}

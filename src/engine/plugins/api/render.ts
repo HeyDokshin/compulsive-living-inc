@@ -198,6 +198,11 @@ export interface RenderApi {
       readonly snowVersion: number
       /** How much rain water stands on flat ground at world (x, z): 0 = none … 1 = a puddle (none under snow). */
       puddleAt(x: number, z: number): number
+      /** Which way the lawn's soft patches of colour lean at world (x, z): 0 the sunny ones … 1 the shady. */
+      lawnShade(x: number, z: number): number
+      /** The colour a block's top is drawn in patches that lean so, the season's colour in it, before its material's
+       * own light and dark (linear, written into `out`): what grows there takes it at the root. */
+      lawnColor(block: string, shade: number, out: THREE.Color): THREE.Color
       /**
        * A layer of the island's ground under this id (`namespace:name`): put, replaced, or (null) taken away. There is
        * room for four at a time, and their maps are all the island's size. A layer is taken away with its plugin.
@@ -424,6 +429,8 @@ export function createRenderApi(ctx: ApiContext): RenderApi {
         },
         snowDepth: (x, z) => game.renderer.snowDepthAt(x, z),
         puddleAt: (x, z) => game.renderer.puddleAt(x, z),
+        lawnShade: (x, z) => game.renderer.cover.lawnShade(x, z),
+        lawnColor: (block, shade, out) => game.renderer.cover.lawnColor(block, shade, out),
         layer: (id, layer) => {
           ctx.mine('Ground layer', id)
           if (layer) once(`layer:${id}`, () => game.renderer.cover.setLayer(id, null))

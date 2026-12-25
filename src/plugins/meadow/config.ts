@@ -47,9 +47,34 @@ export const Config = z.object({
   grassTip: z
     .object({ spring: color().default('#b4d274'), summer: color().default('#a0c460'), autumn: color().default('#d6b458'), winter: color().default('#94a060') })
     .prefault({}),
+  /** The roots take the lawn's own colour under them (its patches, its season): how much of it, whose colour, and what that is multiplied by (the ground's picture is darker and warmer than its colour). */
+  soil: z
+    .object({
+      share: z.number().min(0).max(1).default(1).meta({ label: 'root like the lawn', step: 0.05 }),
+      block: z.string().default('core:grass'),
+      tone: color().default('#cfd195'),
+    })
+    .prefault({}),
+  /**
+   * How much of the corners' shade (ambient occlusion) thin plants take at the root and at the tip: that shade is worked out
+   * from the picture's depth, takes a blade leaning over for a ceiling and blackens it. Under 1 only with a picture that
+   * reads it out of the alpha (0.6 and 0.1 are right then); one that does not would show the grass far too bright.
+   */
+  shade: z
+    .object({
+      root: z.number().min(0).max(1).default(1).meta({ label: 'corner shade at the root', step: 0.05 }),
+      tip: z.number().min(0).max(1).default(1).meta({ label: 'corner shade at the tip', step: 0.05 }),
+    })
+    .prefault({}),
   grassDry: color().default('#d4c36e'),
   dryAmount: z.number().min(0).max(1).default(0.32).meta({ label: 'dry patches', step: 0.05 }),
-  cloverColors: z.object({ root: color().default('#5b9a42'), tip: color().default('#92c966') }).prefault({}),
+  cloverColors: z
+    .object({
+      root: color().default('#5b9a42'),
+      tip: color().default('#92c966'),
+      heads: z.array(color()).length(4).default(['#f6f1e6', '#f3d5de', '#e9a9c0', '#f6f1e6']),
+    })
+    .prefault({}),
   stone: z.object({ root: color().default('#8c8880'), tip: color().default('#d4cfc4') }).prefault({}),
   shell: z.object({ root: color().default('#e7b9a2'), tip: color().default('#fbefe4') }).prefault({}),
   reed: z.object({ root: color().default('#5e8b46'), tip: color().default('#bfcc7e'), head: color().default('#7a4a2b') }).prefault({}),
@@ -208,6 +233,13 @@ export const Config = z.object({
       slack: z.number().min(0).max(8).default(1).meta({ step: 0.25 }),
       /** …and only when a block is at least this many pixels of the picture: from high above, light copies everywhere. */
       pixels: z.number().min(0).max(400).default(140).meta({ label: 'full models from px a block', step: 5 }),
+    })
+    .prefault({}),
+  /** Round where the camera looks (blocks) the grass is drawn blade by blade, with midribs and small ones between; it needs a block to be this many pixels of the picture. */
+  close: z
+    .object({
+      distance: z.number().min(0).max(24).default(7).meta({ label: 'fine grass within', step: 0.5 }),
+      pixels: z.number().min(0).max(400).default(90).meta({ label: 'fine grass from px a block', step: 5 }),
     })
     .prefault({}),
   /**

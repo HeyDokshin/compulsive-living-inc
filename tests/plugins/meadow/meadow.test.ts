@@ -149,7 +149,7 @@ describe('meadow', () => {
 })
 
 describe('meadow shapes', async () => {
-  const s = await import('../../../src/plugins/meadow/shapes')
+  const s = { ...(await import('../../../src/plugins/meadow/shapes')), ...(await import('../../../src/plugins/meadow/grass')) }
   const all = {
     tuft: s.tuftShape(7, 0.4),
     clover: s.cloverShape(),
