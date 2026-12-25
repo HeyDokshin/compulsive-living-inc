@@ -20,6 +20,8 @@ import type { ParticleDef } from './defs'
 import { createLogger } from '../util/log'
 
 const log = createLogger('fx')
+/** How fast a leaf slides aside as it falls (blocks a second). */
+const FLUTTER = 0.75
 
 export interface BurstOptions {
   /** Use this color for every particle (e.g. the color of the dug block). */
@@ -39,6 +41,7 @@ export class Particles {
   private rot: Float32Array
   private info: Float32Array // size, life, age, spin, gravity, drag, shrink(0/1), glow(0/1)
   private col: Float32Array
+  private thin: Float32Array
   private geometry: BufferGeometry
   private lit: InstancedMesh
   private glow: InstancedMesh
@@ -61,6 +64,7 @@ export class Particles {
     this.rot = new Float32Array(max * 3)
     this.info = new Float32Array(max * 8)
     this.col = new Float32Array(max * 3)
+    this.thin = new Float32Array(max)
     this.geometry = new BoxGeometry(1, 1, 1)
     this.lit = new InstancedMesh(this.geometry, stylize(this.uniforms, new MeshLambertMaterial()), max)
     this.glow = new InstancedMesh(this.geometry, stylize(this.uniforms, new MeshBasicMaterial({ transparent: true, opacity: 0.95 })), max)
@@ -96,6 +100,7 @@ export class Particles {
         [rnd(def.size) * (opts.scale ?? 1), rnd(def.life), 0, def.spin * (Math.random() * 2 - 1), def.gravity, def.drag, def.shrink ? 1 : 0, def.glow ? 1 : 0],
         i * 8,
       )
+      this.thin[i] = def.thin
       this.c.set(opts.color ?? def.colors[Math.floor(Math.random() * def.colors.length)] ?? '#ffffff')
       this.col.set([this.c.r, this.c.g, this.c.b], i * 3)
     }
@@ -118,6 +123,10 @@ export class Particles {
         this.pos[i * 3 + k]! += this.vel[i * 3 + k]! * dt
         this.rot[i * 3 + k]! += this.info[o + 3]! * dt
       }
+      // a leaf slides to and fro on the air
+      const flutter = (1 - this.thin[i]!) * dt * Math.cos(this.info[o + 2]! * 4.5 + this.info[o + 1]! * 40)
+      this.pos[i * 3]! += flutter * FLUTTER
+      this.pos[i * 3 + 2]! += flutter * FLUTTER * (this.info[o + 3]! > 0 ? 0.7 : -0.7)
       i++
     }
     let nl = 0
@@ -129,7 +138,7 @@ export class Particles {
       this.e.set(this.rot[p * 3]!, this.rot[p * 3 + 1]!, this.rot[p * 3 + 2]!)
       this.q.setFromEuler(this.e)
       this.v.set(this.pos[p * 3]!, this.pos[p * 3 + 1]!, this.pos[p * 3 + 2]!)
-      this.s.setScalar(Math.max(0.0001, size))
+      this.s.set(Math.max(0.0001, size), Math.max(0.0001, size * this.thin[p]!), Math.max(0.0001, size * (0.6 + 0.4 * this.thin[p]!)))
       this.m.compose(this.v, this.q, this.s)
       this.c.setRGB(this.col[p * 3]!, this.col[p * 3 + 1]!, this.col[p * 3 + 2]!)
       const mesh = this.info[o + 7] ? this.glow : this.lit
@@ -166,6 +175,7 @@ export class Particles {
     this.vel.copyWithin(i * 3, last * 3, last * 3 + 3)
     this.rot.copyWithin(i * 3, last * 3, last * 3 + 3)
     this.col.copyWithin(i * 3, last * 3, last * 3 + 3)
+    this.thin[i] = this.thin[last]!
     this.info.copyWithin(i * 8, last * 8, last * 8 + 8)
   }
 }

@@ -13,8 +13,10 @@ export const Shape = z
     /** Snow on a crown: looked for this far from the trunk, and it falls from this high. */
     snowReach: z.number().min(4).max(60).default(23.4).meta({ step: 0.5 }),
     snowHeight: z.number().min(4).max(60).default(19.8).meta({ step: 0.5 }),
-    /** The middle of the crown above the foot: leaves fly from there. */
+    /** The middle of the crown above the foot: a felled tree comes down on it. */
     crown: z.number().min(4).max(60).default(14.4).meta({ step: 0.5 }),
+    /** The lower boughs above the foot: leaves come off from there (higher up they would fall inside the crown). */
+    boughs: z.number().min(4).max(60).default(11.5).meta({ step: 0.5 }),
     /** The round shade under a tree, and under a stump. */
     shade: z.number().min(1).max(30).default(7.65).meta({ step: 0.05 }),
     stumpShade: z.number().min(1).max(30).default(4.5).meta({ step: 0.05 }),
@@ -34,6 +36,7 @@ export interface TreeSize {
   snowReach: number
   snowHeight: number
   crown: number
+  boughs: number
   shade: number
   stumpShade: number
 }
@@ -48,6 +51,7 @@ export function treeSize(treeScale: number, shape: Shape, stage: number): TreeSi
     snowReach: shape.snowReach * k,
     snowHeight: shape.snowHeight * k,
     crown: shape.crown * k,
+    boughs: shape.boughs * k,
     shade: shape.shade * k,
     stumpShade: shape.stumpShade * treeScale,
   }

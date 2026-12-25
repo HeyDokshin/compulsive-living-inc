@@ -18,9 +18,9 @@ import {
   t as tr,
 } from '@sdk'
 import { Config } from './config'
-import { fallPose, type FallPose } from './fall'
 import { chop, cut, liveDay, newTree, shake, stickDue, type GrowthRules, type TreeState } from './growth'
 import { cellRandom, dayRandom, firstFruit, lookAt, pickWeighted, stickFalls } from './looks'
+import { treeMotion } from './motion'
 import english from './nature.en.json'
 import { treeSize } from './size'
 
@@ -89,15 +89,17 @@ declare module '@sdk' {
   }
 }
 
-// l, d, h: the leaves' colours; tint: how far a tree's own colours lean to `l` (0…1); fill: how full the crown is
+// l, d, h: the leaves' colours, most of them and the deeper and lighter ones among them; tint: how far a tree's own
+// colours lean to these (0…1); fill: how full the crown is
 // (0…1). Crowns stay whole all year: a tree is one closed shell with no boughs inside, so a thinned crown shows
 // torn holes and crumbs, not bare boughs; a kind may still thin its own (`seasons` in its def)
 const SEASON_CANOPY: Record<Season, Record<string, string>> = {
-  spring: { l: '#f7dfe6', d: '#d3a0b2', h: '#fff3f3', tint: '0.6', fill: '1' },
+  // (blossom, with young green leaves among it)
+  spring: { l: '#f6cfdb', d: '#9cc468', h: '#fff1f3', tint: '0.92', fill: '1' },
   summer: { l: '#7ab858', d: '#548c3e', h: '#a2d478', tint: '0.3', fill: '1' },
   autumn: { l: '#e69c48', d: '#c27436', h: '#f4c868', tint: '0.75', fill: '1' },
   // (what is white on them in winter is the snow itself)
-  winter: { l: '#6f9464', d: '#4c7050', h: '#8aab78', tint: '0.3', fill: '1' },
+  winter: { l: '#6f8f66', d: '#4c6b50', h: '#8aa67c', tint: '0.7', fill: '1' },
 }
 
 interface Planned {
@@ -165,9 +167,7 @@ export default definePlugin({
     const atHome = (e: { transform: { x: number; z: number } }) => !api.interiors.roomAt(e.transform.x, e.transform.z)
     const homeTrees = () => [...api.entities.query('tree', 'transform')].filter(atHome)
 
-    // a shaken (or chopped) tree's crown sways a moment where it stands — it stays in its batch
-    const wobble = new Map<Entity, number>()
-    const startWobble = (e: Entity) => void wobble.set(e, clock)
+    const motion = treeMotion(api, cfg)
 
     // --- looks ------------------------------------------------------------------------------
     let seasonOverride: Season | undefined
@@ -221,50 +221,8 @@ export default definePlugin({
     })
     api.events.on('plugin:loaded', ({ id }) => id === api.id && refreshAll())
 
-    // A shaken tree wobbles for a moment.
-    let clock = 0
-    api.systems.add({
-      id: 'wobble', // (on an islet too)
-      phase: 'render',
-      run: ({ dt }) => {
-        clock += dt
-        const w = cfg.wobble
-        for (const [e, start] of wobble) {
-          const age = clock - start
-          if (age < w.seconds && api.entities.has(e)) {
-            // a sway that dies down, a little round both axes so it doesn't look like a hinge
-            const fade = 1 - age / w.seconds
-            const a = Math.sin(age * w.speed) * w.lean * fade * fade
-            api.render.views.tilt(e, 'canopy', a * w.cross, a)
-            continue
-          }
-          wobble.delete(e)
-          api.render.views.tilt(e, null)
-        }
-        for (const [e, f] of falling) {
-          const age = clock - f.start
-          const here = api.entities.has(e) // (picked up on its way down)
-          if (here && !f.landed && age >= cfg.fall.seconds) {
-            f.landed = true
-            api.audio.play(f.sound, { at: e.transform! })
-          }
-          if (here && fallPose(age, f.from, cfg.fall, pose)) {
-            api.render.views.offset(e, pose.x, pose.y, pose.z, pose.roll)
-            continue
-          }
-          falling.delete(e)
-          api.render.views.offset(e, null)
-        }
-      },
-    })
-
     // --- things coming down from a tree ---------------------------------------------------------
     // They lie where they land from the start (saved, picked up there); only their picture falls.
-    const falling = new Map<Entity, { start: number; from: FallPose; sound: string; landed: boolean }>()
-    const pose: FallPose = { x: 0, y: 0, z: 0, roll: 0 }
-    api.onDispose(() => {
-      for (const e of falling.keys()) api.render.views.offset(e, null)
-    })
     /** Where a tree's fruit hang (blocks from its foot, as it is turned). */
     const hangs = (e: Entity): Array<{ x: number; y: number; z: number }> => {
       const m = e.model
@@ -278,7 +236,8 @@ export default definePlugin({
             .get(m.ref)
             ?.parts.filter((p) => p.name.startsWith('fruit'))) ||
         []
-      return parts.map(({ at: [x, y, z] }) => ({ x: (c * x + n * z) * s, y: y * s, z: (c * z - n * x) * s }))
+      // (a fruit hangs by its top, and lies on its bottom)
+      return parts.map(({ at: [x, y, z], pivot }) => ({ x: (c * x + n * z) * s, y: (y - pivot[1]) * s, z: (c * z - n * x) * s }))
     }
     /** `count` things from a tree into the cells round it, one after another; with no room there, to `by`'s feet. */
     const bringDown = (tree: Entity, item: string, count: number, by: Entity, sound: string): Entity[] => {
@@ -292,9 +251,9 @@ export default definePlugin({
         const e = items().spawnDrop(item, 1, at.x + 0.5, at.y, at.z + 0.5)
         const h = places[i % Math.max(1, places.length)]
         if (h) {
-          const from = { x: t.x + h.x - at.x - 0.5, y: t.y + h.y - at.y, z: t.z + h.z - at.z - 0.5, roll: cfg.fall.roll * (i % 2 ? -1 : 1) }
-          falling.set(e, { start: clock + i * cfg.fall.gap, from, sound, landed: false })
-          api.render.views.offset(e, from.x, from.y, from.z, from.roll)
+          const roll = cfg.fall.roll * (i % 2 ? -1 : 1)
+          const from = { x: t.x + h.x - at.x - 0.5, y: t.y + h.y - at.y, z: t.z + h.z - at.z - 0.5, roll, size: cfg.fall.hung, tall: 1 }
+          motion.drop(e, from, i * cfg.fall.gap, sound)
         }
         out.push(e)
       }
@@ -531,12 +490,11 @@ export default definePlugin({
       if (snowy(e, t.x, t.z) && api.render.weather.shedSnow(t.x, t.z, cfg.snow.crown))
         api.fx.burst('nature:snowfall', { x: t.x, y: t.y + size(e.tree?.stage ?? 2).snowHeight, z: t.z })
     }
-    const leaves = (e: Entity) => {
+    const leaves = (e: Entity, amount = 1) => {
       const t = e.transform!
       const s = size(e.tree?.stage ?? 2)
-      snowOff(e)
       const colors = canopyColors(e)
-      api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.crown, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)] })
+      api.fx.burst('nature:leaves', { x: t.x, y: t.y + s.boughs, z: t.z }, { color: colors[Math.floor(Math.random() * colors.length)], amount })
     }
 
     interactions.register({
@@ -550,8 +508,9 @@ export default definePlugin({
       run: (ctx) => {
         const e = ctx.target!
         if (e.tree!.stage < 2) return false
-        startWobble(e)
+        motion.sway(e, ctx.actor)
         api.audio.play('nature:rustle', { at: e.transform })
+        snowOff(e)
         leaves(e)
         const kind = kinds.get(e.tree!.kind)
         const n = shake(e.tree!, api.time.dayIndex, rules())
@@ -582,8 +541,9 @@ export default definePlugin({
       run: (ctx) => {
         const e = ctx.target!
         const today = api.time.dayIndex
-        startWobble(e)
+        motion.sway(e, ctx.actor)
         snowOff(e)
+        leaves(e, cfg.wobble.chopLeaves)
         const gave = chop(e.tree!, today, rules())
         if (gave) {
           const cell = freeCellsAround(api, e, blocked, 1, ctx.actor)[0] ?? feet(ctx.actor)
@@ -613,7 +573,7 @@ export default definePlugin({
       leaves(e)
       api.audio.play('nature:fell', { at: t })
       if (fruit) bringDown(e, fruit, n, by, 'nature:fruit_drop')
-      wobble.delete(e)
+      motion.fell(e, by, size(2).crown, canopyColors(e))
       api.entities.despawn(e)
       updateStump(api.entities.spawn('nature:stump', { transform: t }))
     }
