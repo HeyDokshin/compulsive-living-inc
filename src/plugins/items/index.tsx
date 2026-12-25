@@ -220,6 +220,8 @@ export default definePlugin({
     api.components.define(
       'item',
       z.object({ finish: FinishSchema.optional(), id: z.string(), count: z.number().int().min(1).default(1), dropped: z.boolean().optional() }),
+      // 2: `finish`, its paint. Things from before have none.
+      { version: 2, migrations: { 1: (old) => old } },
     )
 
     // Pockets + starting kit for the configured component (the player).
