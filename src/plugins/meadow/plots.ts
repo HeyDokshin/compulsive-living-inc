@@ -21,6 +21,11 @@ export interface Growth {
   reach: number
 }
 
+const enum Stale {
+  Waiting = 1,
+  Urgent,
+}
+
 export class Plots {
   readonly side: number
   readonly cols: number
@@ -29,9 +34,10 @@ export class Plots {
   readonly meadows: Meadow[]
   /** What stands in each cell of the island (`Took` flags), so it can be taken. */
   readonly cells: Uint8Array<ArrayBuffer>
-  /** Plots to be grown anew, and how many they are. */
+  /** Plots to be grown anew: now, for the ground changed there, or in their turn; and how many there are of either. */
   private readonly stale: Uint8Array
-  private left = 0
+  private urgent = 0
+  private waiting = 0
   /** Is there water in the plot? */
   private readonly wet: Uint8Array
   private readonly area: Area = { x0: 0, z0: 0, x1: 0, z1: 0 }
@@ -57,13 +63,16 @@ export class Plots {
     return Math.floor(x / this.side) + Math.floor(z / this.side) * this.cols
   }
 
-  /** Grow all of them anew. */
+  /** Grow all of them anew, in their turn. */
   all(): void {
-    this.stale.fill(1)
-    this.left = this.stale.length
+    for (let p = 0; p < this.stale.length; p++) {
+      if (this.stale[p]) continue
+      this.stale[p] = Stale.Waiting
+      this.waiting++
+    }
   }
 
-  /** The ground changed in this cell: whatever it may tell is grown anew. */
+  /** The ground changed in this cell: whatever it may tell is grown anew, ahead of the rest. */
   changed(x: number, z: number, by: Growth): void {
     const reach = Math.max(by.reach, ROCKS)
     const { side, cols, rows } = this
@@ -72,20 +81,24 @@ export class Plots {
         const p = c + r * cols
         // how far the cell is from the plot
         const away = Math.max(c * side - x, x - (c + 1) * side + 1, r * side - z, z - (r + 1) * side + 1)
-        if (this.stale[p] || (away > NEXT && !this.wet[p])) continue
-        this.stale[p] = 1
-        this.left++
+        if (this.stale[p] === Stale.Urgent || (away > NEXT && !this.wet[p])) continue
+        if (this.stale[p]) this.waiting--
+        this.stale[p] = Stale.Urgent
+        this.urgent++
       }
   }
 
-  /** Grow up to `most` of the plots that are to be; `grown` hears of each. */
+  /** Grow the plots where the ground changed, and up to `most` of those waiting their turn; `grown` hears of each. */
   grow(ground: MeadowGround, by: Growth, grown: (plot: number, meadow: Meadow) => void, most = Infinity): void {
     const { area, side, cols } = this
-    for (let p = 0; p < this.stale.length && this.left > 0 && most > 0; p++) {
+    for (let p = 0; p < this.stale.length && (this.urgent > 0 || (this.waiting > 0 && most > 0)); p++) {
       if (!this.stale[p]) continue
+      if (this.stale[p] === Stale.Urgent) this.urgent--
+      else if (most > 0) {
+        this.waiting--
+        most--
+      } else continue
       this.stale[p] = 0
-      this.left--
-      most--
       area.x0 = (p % cols) * side
       area.z0 = Math.floor(p / cols) * side
       area.x1 = Math.min(this.sizeX, area.x0 + side)

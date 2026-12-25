@@ -284,7 +284,7 @@ export const Config = z.object({
     })
     .prefault({}),
   /** When all the land has to be laid anew (its hills changed), this many squares of it a frame. */
-  squares: z.number().int().min(1).max(400).default(24).meta({ label: 'squares laid a frame', step: 1 }),
+  squares: z.number().int().min(1).max(400).default(12).meta({ label: 'squares laid a frame', step: 1 }),
   /** Side of the regions (blocks) in which only a few kinds of flowers and lilies grow. */
   region: z.number().int().min(8).max(128).default(8).meta({ step: 8 }),
   /** Top blocks that make a lawn, and a beach. */

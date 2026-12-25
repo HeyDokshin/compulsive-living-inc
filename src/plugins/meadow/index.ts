@@ -137,7 +137,7 @@ export default definePlugin({
         plots.changed(edits[i]!, edits[i + 1]!, growth)
       }
       edits.length = 0
-      plots.grow(reader.ground, growth, lay)
+      plots.grow(reader.ground, growth, lay, 0)
     }
     const edited = (x: number, z: number) => {
       if (grown && x >= 0 && z >= 0 && x < grown.plots.sizeX && z < grown.plots.sizeZ) edits.push(x, z)

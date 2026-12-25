@@ -164,6 +164,27 @@ describe('the meadow in plots', () => {
     expect(grown / 240).toBeLessThan((plots.cols * plots.rows) / 8)
   })
 
+  it('an edit is answered at once and by itself while the rest wait their turn', async () => {
+    const { api } = await land(7)
+    const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map() })
+    reader.all()
+    const by: Growth = { seed: 7, rules, reach: lilyReach(cfg.lily) }
+    const plots = new Plots(SIZE, SIZE, 8)
+    const laid: number[] = []
+    const lay = (p: number) => void laid.push(p)
+    plots.all()
+    plots.changed(60, 60, by)
+    plots.grow(reader.ground, by, lay, 0)
+    expect(laid).toContain(plots.at(60, 60))
+    expect(laid.length).toBeLessThan(20)
+    const first = laid.length
+    plots.grow(reader.ground, by, lay, 10)
+    expect(laid.length).toBe(first + 10)
+    plots.grow(reader.ground, by, lay)
+    expect(new Set(laid).size).toBe(plots.cols * plots.rows)
+    expect(laid.length).toBe(plots.cols * plots.rows)
+  })
+
   it('together are the meadow grown in one piece', async () => {
     const { api } = await land(7)
     const reader = new GroundReader(api, cfg, { took: new Map(), planted: new Set(), growing: new Map() })

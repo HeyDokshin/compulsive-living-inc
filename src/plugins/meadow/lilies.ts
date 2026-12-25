@@ -1,7 +1,8 @@
 /**
  * Where water lilies float: on ponds, on river water away from its falls, and in bays of the sea shut in by land —
  * never off an open beach. A lily keeps clear of the bank, of rocks and of the next one. Decided per cell by a hash of
- * it and the seed, as the rest of the meadow (`scatter.ts`), and the same ones at every quality level: they are few. Pure.
+ * it and the seed, as the rest of the meadow (`scatter.ts`), and at any quality level as many: they are few
+ * (one more, where a low one leaves out the reeds). Pure.
  */
 import { nearLand, Top, Water, type MeadowGround } from './land'
 import { hash, patch } from './noise'
