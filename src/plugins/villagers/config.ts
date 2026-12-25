@@ -122,6 +122,8 @@ export const Config = z.object({
   /** Neighbours come up to say hello once a day: from this close (cells), not more often than every so many seconds. */
   hailRadius: z.number().min(0).max(20).default(8).meta({ label: 'hail radius', step: 0.5 }),
   hailEvery: z.number().min(1).max(600).default(35).meta({ label: 'hail every (s)', step: 1 }),
+  /** They walk no nearer than this (blocks) to a player who is busy: talking with someone, in a scene, in a window. */
+  giveRoom: z.number().min(0).max(10).default(3).meta({ label: 'gives room (blocks)', step: 0.5 }),
   /** Seconds between a neighbour's little emotes (average). */
   emoteEvery: z.number().min(3).max(600).default(26).meta({ label: 'emote every (s)', step: 1 }),
   /** Neighbours within this many cells answer the player's emotes. */
