@@ -16,7 +16,7 @@ export function installCatchWindow(api: PluginApi, flow: CatchFlow) {
   })
   api.ui.window({
     id: windowId,
-    title: l('Улов', 'Catch'),
+    title: 'Улов',
     bare: true,
     closable: false,
     closeOnBackdrop: false,

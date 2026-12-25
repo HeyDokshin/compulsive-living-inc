@@ -137,7 +137,7 @@ export default definePlugin({
       const zPos = Math.max(laneMargin, Math.min(api.world.sizeZ - 1 - laneMargin, Math.floor(api.world.sizeZ * 0.5) + lane))
       const baseY = api.world.ground + cfg.altitude
       api.entities.spawn({
-        name: tr(def?.title ?? 'Воздушный подарок'),
+        name: def?.title ?? 'Воздушный подарок',
         transform: { x, y: baseY, z: zPos, rotY: 0 },
         model: { shape: 'voxel', ref: cfg.model, size: [1, cfg.height, 1], color: def?.color ?? '#e6645a', anchor: 'bottom' },
         balloon: { recordId: rec.id, dir, baseY, phase: state.seq * 1.1, speed: cfg.speed },
@@ -264,7 +264,7 @@ export default definePlugin({
       id: 'balloons:pop',
       entity: 'balloon',
       priority: 65,
-      label: tr('Лопнуть шарик'),
+      label: 'Лопнуть шарик',
       anim: 'none',
       run: ({ actor, target }) => {
         const b = target?.balloon
@@ -358,7 +358,7 @@ export default definePlugin({
       priority: 70,
       inPlace: true,
       anim: 'swing',
-      label: tr('Выстрелить по шарику'),
+      label: 'Выстрелить по шарику',
       when: (ctx) => !!aim(ctx.actor),
       run: (ctx) => {
         const target = aim(ctx.actor)
@@ -370,7 +370,7 @@ export default definePlugin({
         aimed.add(id)
         shooters.set(id, ctx.actor)
         api.entities.spawn({
-          name: tr('Камешек'),
+          name: 'Камешек',
           transform: { x: t.x + Math.sin(t.rotY) * 0.3, y: t.y + 1.2, z: t.z + Math.cos(t.rotY) * 0.3, rotY: 0 },
           model: { shape: 'box', size: [0.14, 0.14, 0.14], color: '#b8b0a2', anchor: 'center' },
           pebble: { recordId: id },
@@ -384,7 +384,7 @@ export default definePlugin({
       tool: '#balloons:slingshots',
       priority: -10,
       idle: true,
-      label: tr('Шариков рядом нет'),
+      label: 'Шариков рядом нет',
       sound: 'core:swing',
       run: () => {
         const now = performance.now() / 1000
@@ -420,13 +420,13 @@ export default definePlugin({
 
     api.ui.window({
       id: 'balloons:recovery',
-      title: tr('Воздушные подарки'),
+      title: 'Воздушные подарки',
       component: () => (
         <RecoveryWindow
           api={api}
           version={version}
           recoverable={() => recoverableBalloons(state)}
-          rewardTitle={(id) => rewardsReg.get(id)?.title ?? id}
+          rewardTitle={(id) => tr(rewardsReg.get(id)?.title ?? id)}
           itemName={itemNameOf}
           onClaim={(recordId) => {
             const pl = playerEntity()

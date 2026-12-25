@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { setLocale } from '../../../src/engine/i18n/i18n'
+import '../../../src/plugins/collection'
 import {
   describeHours,
   describeMonths,
@@ -84,6 +86,17 @@ describe('species availability', () => {
     expect(describeMonths([3, 4, 5, 6, 9, 10])).toBe('мар–июн, сен–окт')
     expect(describeHours([19, 4])).toBe('19:00–04:00')
     expect(describeHours(undefined)).toBe('весь день')
+  })
+
+  it('describes them in English in the English game', () => {
+    setLocale('en')
+    expect([[], [9, 10, 11, 12], [3, 4, 5, 6, 9, 10], [1, 2, 7, 8]].map(describeMonths)).toEqual([
+      'all year',
+      'Sep–Dec',
+      'Mar–Jun, Sep–Oct',
+      'Jan–Feb, Jul–Aug',
+    ])
+    expect(describeHours(undefined)).toBe('all day')
   })
 })
 

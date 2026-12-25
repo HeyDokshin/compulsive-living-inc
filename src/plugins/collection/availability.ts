@@ -1,3 +1,5 @@
+import { t } from '@sdk'
+
 /** When and where a species can be found (pure: no game state, tested in tests/plugins/collection/collection.test.ts). */
 
 export interface Habitat {
@@ -55,10 +57,11 @@ export function pickByRarity<T extends { rarity: number }>(list: readonly T[], w
 }
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
+const month = (m: number) => t(MONTHS[m - 1]!)
 
 /** "круглый год", "сен–дек", "мар–июн, сен–окт" — for the encyclopedia. */
 export function describeMonths(months: number[]): string {
-  if (!months.length || months.length >= 12) return 'круглый год'
+  if (!months.length || months.length >= 12) return t('круглый год')
   const set = new Set(months)
   const runs: Array<[number, number]> = []
   // start each run at a month whose previous month is not in the set (handles wrap over the new year)
@@ -68,11 +71,11 @@ export function describeMonths(months: number[]): string {
     while (set.has(end === 12 ? 1 : end + 1) && (end === 12 ? 1 : end + 1) !== m) end = end === 12 ? 1 : end + 1
     runs.push([m, end])
   }
-  return runs.map(([a, b]) => (a === b ? MONTHS[a - 1] : `${MONTHS[a - 1]}–${MONTHS[b - 1]}`)).join(', ')
+  return runs.map(([a, b]) => (a === b ? month(a) : `${month(a)}–${month(b)}`)).join(', ')
 }
 
 export function describeHours(hours: [number, number] | undefined): string {
-  if (!hours || hours[0] === hours[1]) return 'весь день'
+  if (!hours || hours[0] === hours[1]) return t('весь день')
   const f = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
   return `${f(hours[0])}–${f(hours[1])}`
 }
