@@ -547,7 +547,7 @@ export class ModelLibrary {
     const gloss = !!def.gloss || !!def.sdf
     if (!hard && !fabric && !pat && !map && !gloss) return glow ? this.glowMaterial : this.material
     // a flat thing's picture is its own (each palette has one): its material too
-    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}`
+    const key = `${id}${hard ? '|hard' : ''}${map ? `|${geo.uuid}` : ''}${pat ? `|${JSON.stringify(pattern)}` : ''}${glow ? '|glow' : ''}${gloss ? '|gloss' : ''}${fabric ? '|fabric' : ''}`
     let m = this.fabricMaterials.get(key)
     if (!m) {
       const mat =

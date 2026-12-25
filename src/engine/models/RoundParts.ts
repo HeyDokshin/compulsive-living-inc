@@ -71,7 +71,7 @@ export class RoundParts {
       colors = { ...palette }
       for (const [from, to] of Object.entries(face.erase)) colors[from] = palette?.[to] ?? def.palette[to] ?? '#ff00ff'
     }
-    const key = `round|${id}|${pivot.join(',')}|${colors ? JSON.stringify(colors) : ''}|${def.sdf ? `sdf:${def.sdf.res ?? 2.2}` : `${round.subdiv},${round.smooth},${round.iso}`}`
+    const key = `round|${id}|${pivot.join(',')}|${colors ? JSON.stringify(colors) : ''}|${def.sdf ? `sdf:${def.sdf.res ?? 2.2}` : `${round.subdiv},${round.smooth},${round.iso}`}${this.fabric.key(def)}`
     let geo = this.geometries.cache.get(key)
     let furGeo = this.geometries.cache.get(key + '|fur')
     if (!geo) {
