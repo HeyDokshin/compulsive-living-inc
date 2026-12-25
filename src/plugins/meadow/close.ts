@@ -67,6 +67,8 @@ export class CloseUp {
   private picked = new Int32Array(ROOM)
   private x = Infinity
   private z = Infinity
+  /** How far round there they were picked. */
+  private reach = 0
   private snow = -1
 
   constructor(private api: PluginApi) {}
@@ -81,7 +83,12 @@ export class CloseUp {
   /** Where the plants of a kind stand in a plot (none: undefined). */
   put(kind: number, plot: number, places: Places | undefined): void {
     this.kinds.get(kind)!.places[plot] = places
-    this.x = this.z = Infinity
+    // (one out of sight of the close-up changes nothing in it)
+    const { side, cols } = this.cut
+    const x = (plot % cols) * side
+    const z = Math.floor(plot / cols) * side
+    const away = Math.max(x - this.x, this.x - x - side, z - this.z, this.z - z - side)
+    if (away <= this.reach) this.x = this.z = Infinity
   }
 
   /** Every frame: the plants round (x, z), `radius` blocks of them (0: none). */
@@ -96,7 +103,8 @@ export class CloseUp {
       this.snow = snow
       this.x = x
       this.z = z
-      for (const k of this.kinds.values()) this.pick(k, radius + AHEAD)
+      this.reach = radius + AHEAD
+      for (const k of this.kinds.values()) this.pick(k, this.reach)
     }
     for (const k of this.kinds.values()) if (k.mesh) k.mesh.visible = k.mesh.count > 0
   }
