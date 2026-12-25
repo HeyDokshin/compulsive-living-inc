@@ -17,8 +17,11 @@ export function placesOf(skin, size) {
   const at = new Float32Array(size * size * 3).fill(NaN)
   /** @param {number} v @param {number} k */
   const u = (v, k) => (uv[v * 2 + k] ?? 0) * size - 0.5
+  /** @type {number[]} */
+  const slivers = []
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = /** @type {[number, number, number]} */ (index.slice(t, t + 3))
+    let met = false
     const [ax, ay, bx, by, cx, cy] = [u(a, 0), u(a, 1), u(b, 0), u(b, 1), u(c, 0), u(c, 1)]
     const area = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
     if (Math.abs(area) < 1e-9) continue
@@ -31,8 +34,23 @@ export function placesOf(skin, size) {
         const n = 1 - l - m
         if (l < -1e-6 || m < -1e-6 || n < -1e-6) continue
         for (let k = 0; k < 3; k++) at[(y * size + x) * 3 + k] = position[a * 3 + k] * l + position[b * 3 + k] * m + position[c * 3 + k] * n
+        met = true
       }
+    if (!met) slivers.push(t)
   }
+  // one too thin to have the middle of a texel in it is still seen: it takes those along its edges that are nobody's
+  for (const t of slivers)
+    for (let e = 0; e < 3; e++) {
+      const [a, b] = /** @type {[number, number]} */ ([index[t + e], index[t + ((e + 1) % 3)]])
+      const steps = Math.ceil(2 * Math.hypot(u(b, 0) - u(a, 0), u(b, 1) - u(a, 1))) + 1
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps
+        const [x, y] = [Math.round(u(a, 0) * (1 - f) + u(b, 0) * f), Math.round(u(a, 1) * (1 - f) + u(b, 1) * f)]
+        const o = (y * size + x) * 3
+        if (x < 0 || y < 0 || x >= size || y >= size || !Number.isNaN(at[o])) continue
+        for (let k = 0; k < 3; k++) at[o + k] = position[a * 3 + k] * (1 - f) + position[b * 3 + k] * f
+      }
+    }
   return at
 }
 

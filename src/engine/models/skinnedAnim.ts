@@ -123,6 +123,11 @@ export class Anim implements SkinnedAnim {
   private readonly life = new BodyLife()
   /** What it was asked to glance toward (`gaze`): the eyes go there too. */
   gazeTarget: Parameters<SkinnedAnim['gaze']>[0] = null
+  /** Where the head is held (degrees to the left, up), and how much it is held there rather than left to itself. */
+  private headTurn = 0
+  private headUp = 0
+  private headHeld = false
+  private heeding = 0
   /** (one function for all frames) */
   private readonly gazing = (idle: number): number => {
     const to = this.gazeTarget
@@ -231,6 +236,13 @@ export class Anim implements SkinnedAnim {
 
   gaze(target: Parameters<SkinnedAnim['gaze']>[0]): void {
     this.gazeTarget = target
+  }
+
+  head(turn: number | null, up = 0): void {
+    this.headHeld = turn !== null
+    if (turn === null) return
+    this.headTurn = turn
+    this.headUp = up
   }
 
   grab(on: boolean, back = false): void {
@@ -355,8 +367,10 @@ export class Anim implements SkinnedAnim {
     this.leaning += (within(this.turning / FULL_TURN, 1) * (1 - idle) - this.leaning) * follow(LEAN_TIME, dt)
     this.over('lean', (this.leaning * b.lean * free) / 10)
     this.over('sway', (life.weight * b.sway) / 10)
-    this.over('glance', (life.look * b.glance) / 10)
-    this.over('lift', (life.lift * b.glance * 0.4) / 10)
+    this.heeding = approach(this.heeding, this.headHeld ? 1 : 0, slide)
+    const heed = smooth(this.heeding)
+    this.over('glance', (life.look * b.glance * (1 - heed) + this.headTurn * heed) / 10)
+    this.over('lift', (life.lift * b.glance * 0.4 * (1 - heed) + this.headUp * heed) / 10)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
       const side = life.weight * b.sway * this.hipsBare.y

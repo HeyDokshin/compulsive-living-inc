@@ -40,6 +40,14 @@ class G:
 # the skinned models of the pack, kept as they are (made by rig_fit.py, not here)
 SKINNED = """  // Тоша (content/shop/models/*.glb, made by tools/models/rig_fit.py): she plays the player's clips.
   { id: 'shop:tosha', skinned: { height: 1.46, light: 'shop:tosha_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' },
+      eyes: { left: [0.187, 1.354], right: [-0.187, 1.352], size: [0.05, 0.053], front: 0.1, color: '#1c1312', lid: '#cd6a3b', drawn: true },
+      mouth: { at: [0, 1.176], wide: 0.056 },
+      surfaces: [
+        { color: '#d16536', is: 'fur' }, { color: '#c75b2c', is: 'fur' }, { color: '#f2eae1', is: 'fur' }, { color: '#844e30', is: 'fur' },
+        { color: '#5e311a', is: 'fur' }, { color: '#432315', is: 'fur' }, { color: '#2a1c18', is: 'gloss', from: 1.24, to: 1.33 },
+        { color: '#71714c', is: 'cloth', from: 0.4, to: 1.16 }, { color: '#888863', is: 'cloth', from: 0.4, to: 1.16 },
+        { color: '#274a30', is: 'cloth', from: 0.25, to: 0.9 }, { color: '#325337', is: 'cloth', from: 0.25, to: 0.9 },
+      ],
       soft: [
         { bone: 'spine005', from: [0.34, 1.6, -0.05], to: [0.42, 1.88, -0.05], size: [0.14, 0.1, 0.14], mirror: true, freq: 3.6, most: 14 },
         { bone: 'spine', from: [0.15, 0.34, -0.3], to: [0.75, 0.3, -0.32], size: [0.2, 0.24, 0.24], ramp: 0.8, freq: 1.6, damp: 0.3, most: 22 },

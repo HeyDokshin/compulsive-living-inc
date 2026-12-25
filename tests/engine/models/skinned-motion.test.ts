@@ -32,7 +32,7 @@ function figure() {
   const steps = { contact: [new Float32Array([1]), new Float32Array([1])] as const, rise: 0 }
   const lays = { ...(Object.fromEntries(LAYS.map((name) => [name, []])) as unknown as Template['lays']), lean }
   const t: Template = {
-    ...{ scene: body, clips: new Map(clips.map((c) => [c.name, c])), scale: 1, sole: 0, roles: {}, walkPace: 1, runPace: 1.8 },
+    ...{ scene: body, clips: new Map(clips.map((c) => [c.name, c])), scale: 1, sole: 0, eyeLevel: 1.4, roles: {}, walkPace: 1, runPace: 1.8 },
     ...{ soles: undefined, idleRise: 0, walkSteps: { stride: 1, ...steps }, runSteps: { stride: 2, ...steps } },
     ...{ hits: {}, lays, soft: [], grip: new Quaternion() },
   }
