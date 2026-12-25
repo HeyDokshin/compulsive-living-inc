@@ -10,7 +10,7 @@
  * close-ups off in the settings; faces still play then.
  */
 import { definePlugin, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
-import { shotFor, standOff, type ShotInput } from './shot'
+import { shotFor, standOff, type Shot, type ShotInput } from './shot'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** A character: an entity, or a rig object a plugin placed itself (the shopkeeper). */
@@ -18,8 +18,11 @@ type Target = Entity | Obj
 type Expression = NonNullable<ReturnType<Services['faces:control']['ofLine']>>
 
 export interface Cutscene {
-  /** While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). */
-  conversation(windowId: string, who: () => Target | null | undefined): void
+  /**
+   * While window `windowId` is open, it is a conversation with `who()` (an entity or a rig object). `frame`: whoever
+   * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
+   */
+  conversation(windowId: string, who: () => Target | null | undefined, frame?: (shot: Shot, aspect: number) => void): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
   begin(who: Target): void
   /** A line they say: their face shows what it says (a leading `[joy]` tag wins). */
@@ -114,6 +117,7 @@ export default definePlugin({
     const cam = api.render.camera
     const faces = () => api.services.find('faces:control') ?? null
     const windows = new Map<string, () => Target | null | undefined>()
+    const frames = new Map<string, (shot: Shot, aspect: number) => void>()
     const bars = signal(false)
     /** The HUD is aside while the close-up lasts. */
     let shot: (() => void) | null = null
@@ -190,7 +194,10 @@ export default definePlugin({
     }
 
     const service: Cutscene = {
-      conversation: (id, fn) => void windows.set(id, fn),
+      conversation(id, fn, frame) {
+        windows.set(id, fn)
+        if (frame) frames.set(id, frame)
+      },
       begin,
       end,
       line(text) {
@@ -327,6 +334,7 @@ export default definePlugin({
             }
           }
           Object.assign(goal, shotFor(input))
+          frames.get(window_ ?? '')?.(goal, input.aspect)
           framed = true
         }
         // ease towards it, so someone else joining is a camera move, not a cut
