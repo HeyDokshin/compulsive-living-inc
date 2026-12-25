@@ -10,7 +10,7 @@ import { fakeGame, nothing } from '../../helpers/fakeApi'
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }
 type Seasons = Record<'spring' | 'summer' | 'autumn' | 'winter', number>
-type Config = { day: number; morning: number; evening: number; seasons: Seasons; seeds: { from: number; to: number; seasons: Seasons } }
+type Config = { day: number; morning: number; evening: number; seasons: Seasons; seeds: { from: number; to: number; calm: number; seasons: Seasons } }
 
 function withMotes() {
   const g = fakeGame()
@@ -29,6 +29,7 @@ function withMotes() {
         camera: { target: new THREE.Vector3(10, 5, 10), halfHeight: 3, camera: new THREE.PerspectiveCamera(22, 1.6) },
         pixelsPerBlock: 20,
         vegetationDensity: 1,
+        weather: { gust: () => 1, direction: [1, 0] },
       },
       { get: (o, k) => (k in o ? o[k as never] : nothing) },
     ),
@@ -75,14 +76,17 @@ describe('motes plugin', () => {
     const noon = (seeds.from + seeds.to) / 2
     expect(seeds.seasons.summer).toBeGreaterThan(0)
     expect(seeds.seasons.winter).toBe(0)
-    expect(m.at(noon, 1)).toBeCloseTo(seeds.seasons.summer)
+    // (in puffs: few of them, then many)
+    const shares = Array.from({ length: 600 }, () => m.at(noon, 1))
+    expect(Math.min(...shares)).toBeCloseTo(seeds.calm * seeds.seasons.summer)
+    expect(Math.max(...shares)).toBeGreaterThan(0.8 * seeds.seasons.summer)
     expect(m.at(1, 1)).toBe(0)
     m.time.season = 'winter'
     expect(m.at(noon, 1)).toBe(0)
     // none to show: not drawn at all
     expect(m.seeds.visible).toBe(false)
     m.time.season = 'summer'
-    expect(m.at(noon, 1)).toBeCloseTo(seeds.seasons.summer)
+    expect(m.at(noon, 1)).toBeGreaterThan(0)
     expect(m.seeds.visible).toBe(true)
     m.services['weather:forecast'] = { current: () => ({ precipitation: 'rain', light: { sun: 0.4 } }), wind: () => 0.5 }
     expect(m.at(noon, 1)).toBe(0)
